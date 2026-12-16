@@ -86,3 +86,10 @@ describe('SyncStatus', () => {
     expect(onReconnect).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('nom annoncé du bouton : il contient le texte affiché (WCAG 2.5.3)', () => {
+  it('« À jour » est dans le nom, suivi du libellé complet', () => {
+    render(<SyncStatus phase={{ kind: 'idle' }} lastSavedAt={null} variant="short" onOpen={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Synchronisation : À jour (synchronisé). Voir le détail' })).toBeTruthy();
+  });
+});

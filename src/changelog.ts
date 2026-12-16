@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.16',
+    date: '2026-12-16',
+    title: 'Mises à jour de fond',
+    items: [
+      "Lecteur d'écran et commande vocale : le bouton de synchronisation annonce ce qu'il affiche (« À jour »), suivi du détail.",
+      "Coulisses : bibliothèques de l'app et du serveur mises à jour, dont deux correctifs de sécurité d'outils de développement.",
+    ],
+  },
+  {
     version: '2026.11.26',
     date: '2026-11-26',
     title: 'Lecture des documents plus rapide',

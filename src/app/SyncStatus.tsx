@@ -86,9 +86,13 @@ interface SyncStatusProps {
 /** Indicateur touchable : ouvre le détail. */
 export const SyncStatus: React.FC<SyncStatusProps> = ({ phase, lastSavedAt, variant, onOpen }) => {
   const label = syncLabel(phase, variant);
+  const full = syncLabel(phase, 'full');
+  // Le nom annoncé contient le texte affiché (WCAG 2.5.3, « étiquette dans le nom ») : on peut
+  // dire « À jour » à la commande vocale. Le libellé complet suit quand il apporte plus.
+  const spoken = full.includes(label) ? full : `${label} (${full.toLocaleLowerCase('fr-FR')})`;
   return (
     <button type="button" onClick={onOpen} title={syncTitle(phase, lastSavedAt)} aria-haspopup="dialog"
-      aria-label={`Synchronisation : ${syncLabel(phase, 'full')}. Voir le détail`}
+      aria-label={`Synchronisation : ${spoken}. Voir le détail`}
       className={`touch-target flex items-center rounded-full hover:bg-on-surface/8 ${variant === 'full' ? 'gap-2 -mx-2 px-2 h-8' : 'gap-1.5 px-2 h-10'}`}>
       <span className={`w-2 h-2 rounded-full shrink-0 ${DOT[phase.kind]}`} aria-hidden="true"></span>
       {variant === 'full' ? label : <span className="text-xs font-medium text-on-surface-variant @max-[18rem]:sr-only">{label}</span>}
