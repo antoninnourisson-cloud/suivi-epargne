@@ -14,6 +14,10 @@ test.describe('Alertes chiffrées (démo)', () => {
     await openDemo(page);
     const list = page.locator('#todo-list');
     await expect(list).toBeVisible();
+    // En décembre, les tâches épinglées (restitution, intérêts des parents, « Avant le 31 décembre »)
+    // passent devant : l'alerte peut être dans la partie repliée.
+    const more = list.getByRole('button', { name: /^Voir tout/ });
+    if (await more.count()) await more.click();
     const alert = list.getByRole('listitem').filter({ hasText: /dorment sur votre compte courant/ });
     await expect(alert).toBeVisible();
     // Puce du gain : « +39 €/an », avec le texte complet pour les lecteurs d'écran.
