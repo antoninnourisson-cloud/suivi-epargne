@@ -301,6 +301,13 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
       primary: go('Voir mes dons', 'donations'),
     });
   }
+  // Trois derniers jours de l'année : la clôture (proposée dès le 1er janvier) part des soldes
+  // du 31 décembre, encore faut-il les avoir notés.
+  if (i.now.getMonth() === 11 && i.now.getDate() >= 29 && i.accounts.some(a => a.totalAmount > 0)) out.push({
+    key: `closing-eve-${year}`, icon: 'calendar-check', tone: 'info', snoozable: true, pinned: true,
+    text: `${i.now.getDate() === 31 ? 'Notez vos soldes ce soir ou demain matin' : 'Le 31 décembre au soir, notez vos soldes'} : la clôture de l'année ${year} part de là.`,
+    primary: go('Actualiser mes soldes', 'update'),
+  });
   // Restitution du capital des parents (même tableau que « À rendre », Comptes › Parents) :
   // en décembre, puis après la date prévue tant que rien n'est enregistré. Épinglée en tête.
   const restitution = i.restitution;

@@ -6,7 +6,8 @@ import { defineConfig, devices } from '@playwright/test';
 import { E2E_BUILD, E2E_DIST } from './e2e/target';
 
 const CI = !!process.env.CI;
-const PORT = E2E_BUILD ? 4173 : 5173;
+// E2E_PORT : deux séries en parallèle sur le même build (par exemple à deux dates, TEST_NOW).
+const PORT = Number(process.env.E2E_PORT) || (E2E_BUILD ? 4173 : 5173);
 
 export default defineConfig({
   testDir: 'e2e',

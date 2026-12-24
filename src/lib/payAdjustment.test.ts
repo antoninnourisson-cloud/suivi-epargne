@@ -37,8 +37,8 @@ describe('computeMonthTarget', () => {
   // Paie déclarée dans le rituel : l'objectif suit le montant REÇU (lib/payDistribution).
   it('paie déclarée : à placer selon le montant reçu, prime et versements en plus du mois compris', () => {
     const base = withConfig({ paydayDay: 27 });
-    const computed = computeMonthlySavingsCapacity(base);
-    const pay = computeMonthlyPay(base);
+    const computed = computeMonthlySavingsCapacity(base, 2026);
+    const pay = computeMonthlyPay(base, 2026);
     const received = (patch: Partial<PayRecord>): GlobalAppData => ({
       ...base,
       pays: [{ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: pay, lines: [], done: {}, ...patch }],
@@ -80,7 +80,7 @@ describe('computeMonthTarget', () => {
 
   it('même objectif que le Pilotage : calcul + réglage de la paie en cours', () => {
     const base = withConfig({ paydayDay: 27 });
-    const computed = computeMonthlySavingsCapacity(base);
+    const computed = computeMonthlySavingsCapacity(base, 2026);
     const data = withConfig({ paydayDay: 27, payAdjustment: { period: '2026-09', extra: 500 } });
     expect(computeMonthTarget(data, OCT_19).total).toBeCloseTo(Math.max(0, computed + 500), 2);
     // À la paie suivante, la prime n'est plus comptée.
@@ -93,7 +93,7 @@ describe('computeMonthTarget', () => {
     // Sans paie déclarée : le plan de la paie habituelle, avec ce montant fixe.
     expect(computeMonthTarget(withConfig({ paydayDay: 27, paydayAmount: 650 }), OCT_19)).toMatchObject({ total: 650, source: 'payday' });
     expect(computeMonthTarget(withConfig({ paydayDay: 27 }), OCT_19)).toMatchObject({ source: 'calc' });
-    expect(computeMonthTarget(withConfig({ paydayDay: 27 }), OCT_19).computed).toBeCloseTo(computeMonthlySavingsCapacity(withConfig({ paydayDay: 27 })), 2);
+    expect(computeMonthTarget(withConfig({ paydayDay: 27 }), OCT_19).computed).toBeCloseTo(computeMonthlySavingsCapacity(withConfig({ paydayDay: 27 }), 2026), 2);
   });
 });
 

@@ -12,6 +12,8 @@ import type { AgendaEvent } from '../lib/agenda';
 import { lepTimelineFromData } from '../lib/lep';
 import { computeEmergencyFund, DEFAULT_EMERGENCY_MONTHS } from '../lib/planning';
 import { withAssumedRates } from '../lib/performance';
+import { formatISODay } from '../lib/dates';
+import { payYearOf } from '../lib/payCalendar';
 import { useTodayDate } from '../hooks/useToday';
 import { recordError } from '../lib/errorJournal';
 
@@ -57,11 +59,12 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   // + abonnements actifs. Le Pilotage, lui, les affiche séparément.
   const allCharges = useMemo(() => [...doc.expenses, ...subscriptionsAsExpenses(doc.subscriptions)], [doc.expenses, doc.subscriptions]);
   // Épargne prévue chaque mois (projections, alertes) : même montant que le rappel de paie.
-  const monthPlan = useMemo(() => c.paydayAmount ?? computeMonthlySavingsCapacity(fullData), [c.paydayAmount, fullData]);
+  const payYear = payYearOf(c.paydayDay, formatISODay(today));
+  const monthPlan = useMemo(() => c.paydayAmount ?? computeMonthlySavingsCapacity(fullData, payYear), [c.paydayAmount, fullData, payYear]);
   // Objectif de la paie en cours pour la jauge de l'Accueil : comme le Pilotage, il compte la
   // capacité et la somme en plus saisies pour cette paie (lib/payAdjustment).
   const monthGoal = useMemo(() => computeMonthTarget(fullData, today).total, [fullData, today]);
-  const monthlyPay = useMemo(() => computeMonthlyPay(fullData), [fullData]);
+  const monthlyPay = useMemo(() => computeMonthlyPay(fullData, payYear), [fullData, payYear]);
   // Événements à venir ; l'Accueil n'en montre que les premiers (homeAgenda, lib/home).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
   const agendaNext = useMemo(() => (seasonalMod ? seasonalMod.buildAgenda(fullData, today).events : NO_EVENTS), [seasonalMod, fullData, today, discreet]);

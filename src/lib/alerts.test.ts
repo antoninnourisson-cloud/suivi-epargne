@@ -175,6 +175,12 @@ describe('place libérée après la restitution', () => {
     expect(a.detail).toContain('peu ou pas d\'intérêts en plus');
   });
 
+  it("date passée sans restitution enregistrée : plus de futur, on attend l'enregistrement", () => {
+    const at = (d: Date) => byKind(run({ accounts, today: d, restitution: { plannedDate: '2027-01-01' } }), 'restitution-room')[0].title;
+    expect(at(new Date(2027, 0, 1))).toMatch(/^Après la restitution \(1er janvier 2027\), /);
+    expect(at(new Date(2027, 0, 2))).toMatch(/^Une fois la restitution enregistrée, 7\s000\s€ de place sur le Livret A/);
+  });
+
   it('rien si la restitution est faite, non prévue, ou sans capital parental', () => {
     expect(byKind(run({ accounts, restitution: { plannedDate: '2027-01-01', done: true } }), 'restitution-room')).toHaveLength(0);
     expect(byKind(run({ accounts }), 'restitution-room')).toHaveLength(0);

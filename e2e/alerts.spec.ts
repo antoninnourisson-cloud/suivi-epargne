@@ -33,7 +33,7 @@ test.describe('Alertes chiffrées (démo)', () => {
     const list = page.locator('#todo-list');
     const more = list.getByRole('button', { name: /^Voir tout/ });
     if (await more.count()) await more.click();
-    const alert = list.getByRole('listitem').filter({ hasText: /Après la restitution/ });
+    const alert = list.getByRole('listitem').filter({ hasText: /Après la restitution|Une fois la restitution enregistrée/ });
     await expect(alert).toContainText(/7\s000\s€ de place sur le Livret A/);
     await expect(alert.getByTestId('gain-chip')).toContainText(/€\/an/);
     // Le gain n'est que l'écart de taux ; les intérêts offerts par les parents s'arrêtent.

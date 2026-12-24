@@ -27,6 +27,7 @@ import {
 } from './finance';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
+import { payYearOf } from './payCalendar';
 import { formatEUR } from './format';
 import { round2 } from './money';
 
@@ -307,7 +308,7 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
   const asOf = input.receivedOn ? parseISODate(input.receivedOn) : new Date();
   const split = activeSavingsSplit(c, asOf);
   // Paie habituelle jamais négative (salaire encore vide).
-  const estimated = computeMonthlyPay(data);
+  const estimated = computeMonthlyPay(data, payYearOf(c.paydayDay, formatISODay(asOf)));
   const expectedPay = Number.isFinite(estimated) ? round2(Math.max(0, estimated)) : 0;
   const extra = input.kind === 'extra';
   const fixedTransfers = extra ? [] : fixedTransfersOf(data);
@@ -341,7 +342,7 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
 /** Plan de la paie habituelle, sans reste du mois dernier : l'estimation avant la paie. */
 export const usualPayDistribution = (data: GlobalAppData, asOf: Date = new Date()): PayDistribution =>
   recommendPayDistribution(data, {
-    amount: Math.max(0, finite(computeMonthlyPay(data)) ?? 0),
+    amount: Math.max(0, finite(computeMonthlyPay(data, payYearOf(data.config?.paydayDay, formatISODay(asOf)))) ?? 0),
     receivedOn: formatISODay(asOf),
   });
 

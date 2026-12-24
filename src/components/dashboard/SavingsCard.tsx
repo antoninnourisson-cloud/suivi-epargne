@@ -7,7 +7,8 @@ import React, { useState } from 'react';
 import { CalendarCheck, Percent, PiggyBank, Target, Wallet } from 'lucide-react';
 import { Button, Card } from '../ui';
 import { formatEUR, formatSignedEUR, frenchDay } from '../../lib/format';
-import { parseISODate } from '../../lib/dates';
+import { formatISODay, parseISODate } from '../../lib/dates';
+import { isPayOverdue } from '../../lib/payCalendar';
 import type { PayPeriodSavings, SavingsGauge } from '../../lib/home';
 import type { YearGoalProgress } from '../../lib/yearGoal';
 import { deMonth } from '../motivation/text';
@@ -77,7 +78,9 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
         <div className="mb-4 p-3 rounded-xl bg-surface-container flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <p className="text-sm text-on-surface-variant flex items-center gap-1.5 min-w-0">
             <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
-            Paie attendue le {frenchDay(parseISODate(period.start))} : reçue ?
+            {isPayOverdue(period.start, formatISODay(new Date()))
+              ? `Paie du ${frenchDay(parseISODate(period.start))} pas encore notée.`
+              : `Paie attendue le ${frenchDay(parseISODate(period.start))} : reçue ?`}
           </p>
           <Button variant="tonal" size="sm" onClick={onPayReceived}>J'ai reçu ma paie</Button>
         </div>

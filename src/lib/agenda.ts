@@ -131,9 +131,9 @@ export const buildAgenda = (data: GlobalAppData, asOfDate: Date = new Date(), mo
   // s'ils restent à vérifier.
   const hasTracked = accounts.some(a => tracksDeposits(a.type) && a.totalAmount > 0);
   for (let y = today.getFullYear(); y <= horizon.getFullYear(); y++) {
-    if (!isYearClosed(data.config, y - 1) && closingApplies(data, y - 1)) push(new Date(y, 0, 2), {
+    if (!isYearClosed(data.config, y - 1) && closingApplies(data, y - 1)) push(new Date(y, 0, 1), {
       kind: 'review', title: `Clôture de l'année ${y - 1}`,
-      detail: `Soldes au 31 décembre, intérêts${hasTracked ? `, relevés des placements${accounts.some(a => a.type === AccountType.ASSURANCE_VIE) ? ' et taux servi' : ''}` : ''}, paramètres fiscaux, bilan et archive, dans Historique`,
+      detail: `Soldes au 31 décembre, intérêts${hasTracked ? `, relevés des placements${accounts.some(a => a.type === AccountType.ASSURANCE_VIE) ? ' et taux servi' : ''}` : ''}, paramètres fiscaux, bilan et archive, dans Analyses › Évolution`,
       view: 'history',
     });
     else if ((data.fiscalConfig?.paramsReviewedYear ?? 0) < y) push(new Date(y, 0, 20), { kind: 'fiscal', title: 'Paramètres fiscaux de l\'année', detail: 'Barème de l\'impôt, plafond LEP, abattement', view: 'settings' });
@@ -208,7 +208,7 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
   }).map(w => ({ month: Number(w.key.slice(5, 7)) - 1, saved: w.saved }));
   const saved = monthly.reduce((s, x) => s + x.saved, 0);
   const sorted = [...monthly].sort((a, b) => b.saved - a.saved);
-  const pay = computeMonthlyPay(data);
+  const pay = computeMonthlyPay(data, year);
   const interest = accounts.reduce((s, a) => s + computeAccruedInterest(a, year, new Date(year + 1, 0, 1)), 0);
   const done = data.parentalRestitution?.done;
   const offered = done?.interestsOffered.find(i => i.year === year)?.amount;

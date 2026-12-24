@@ -104,7 +104,7 @@ describe('projectSavings', () => {
     expect(projectSavings([la], CFG, 1000, 1, undefined, undefined, new Date(2026, 9, 1)).interest).toBeCloseTo(4.25, 8);
   });
   it('ne verse plus au-delà du plafond du Livret A (seuls les intérêts le dépassent, comme en vrai)', () => {
-    const r = projectSavings([la, av], CFG, 1000, 3, [{ accountId: 'la', pct: 100 }]);
+    const r = projectSavings([la, av], CFG, 1000, 3, [{ accountId: 'la', pct: 100 }], undefined, new Date(2026, 9, 1));
     expect(r.byAccount.find(b => b.accountId === 'la')!.amount).toBeLessThan(CFG.ceilings.livretA * 1.03);
     expect(r.byAccount.find(b => b.accountId === 'av')!.amount).toBeGreaterThan(10000);
   });

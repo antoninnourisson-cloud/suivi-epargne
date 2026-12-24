@@ -109,6 +109,9 @@ describe('Paramètres : import de fichier', () => {
   });
 });
 
+/** Dernière tranche du barème, seule (le remboursement transport a aussi son « Au-delà de 50 % »). */
+const LAST_BRACKET = /^Au-delà de [^%]*€$/;
+
 describe('Paramètres : affichage des taux et du thème', () => {
   it('affiche les taux exacts en %, avec une virgule à la saisie, et la dernière tranche en mots', () => {
     render(<Harness />);
@@ -128,7 +131,7 @@ describe('Paramètres : affichage des taux et du thème', () => {
 
   it('écrit « Au-delà de » pour la dernière tranche, sans nombre sentinelle', () => {
     render(<Harness />);
-    expect(screen.getByText(/^Au-delà de /)).toBeTruthy();
+    expect(screen.getByText(LAST_BRACKET)).toBeTruthy();
     expect(screen.queryByDisplayValue(/999\s?999\s?999/)).toBeNull();
   });
 
@@ -137,9 +140,9 @@ describe('Paramètres : affichage des taux et du thème', () => {
     const count = DEFAULT_FISCAL_CONFIG.taxBrackets.length;
     fireEvent.click(screen.getByRole('button', { name: /^Fiscalité et barème/ }));
     fireEvent.click(screen.getByRole('button', { name: `Supprimer la tranche ${count}` }));
-    expect(screen.queryByText(/^Au-delà de /)).toBeNull();
+    expect(screen.queryByText(LAST_BRACKET)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Ajouter une tranche/ }));
-    expect(screen.getByText(/^Au-delà de /)).toBeTruthy();
+    expect(screen.getByText(LAST_BRACKET)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Ajouter une tranche/ }));
     fireEvent.click(screen.getByText('quitter-ecran'));
     const brackets = latest.fiscal.taxBrackets;

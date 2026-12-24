@@ -7,7 +7,7 @@ import { Yield } from './Yield';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { AccountType, type SavingsAccount } from '../types';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const year = new Date().getFullYear();
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
@@ -132,10 +132,12 @@ describe('Rendement', () => {
     expect(screen.queryByText('Manque à gagner')).toBeNull();
   });
 
-  // Le 1er janvier, aucun intérêt n'est encore acquis sur l'année : rien à comparer.
-  it.skipIf(new Date().getMonth() === 0 && new Date().getDate() === 1)("gains d'un livret imposable : option pour le barème signalée quand elle coûte moins (barème complet)", () => {
+  // Date figée : début janvier, les intérêts acquis sur l'année sont trop faibles pour être comparés.
+  it("gains d'un livret imposable : option pour le barème signalée quand elle coûte moins (barème complet)", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 15, 12));
     const boost = acc({ id: 'lb', name: 'Livret Boost', type: AccountType.LIVRET_BANCAIRE, isTaxable: true, interestRate: 3, totalAmount: 10000, ownedAmount: 10000,
-      movements: [{ id: 'i', date: `${year - 1}-01-01`, amount: 10000, label: 'Solde initial', type: 'IN', tag: 'initial' }] });
+      movements: [{ id: 'i', date: '2025-01-01', amount: 10000, label: 'Solde initial', type: 'IN', tag: 'initial' }] });
     // Tranche à 0 % : les gains y restent, l'option ne coûte rien.
     render(<Yield accounts={[boost]} fiscalConfig={DEFAULT_FISCAL_CONFIG} taxableIncome={9_000} />);
     expect(screen.getByText(/Votre tranche d'impôt est estimée à 0\s%/)).toBeTruthy();

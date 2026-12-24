@@ -18,7 +18,7 @@
 import React, { Suspense, useCallback, useEffect, useId, useState } from 'react';
 import { PayChecklist as PayChecklistData, PayChecklistLine, PayRecord, SavingsAccount } from '../types';
 import { PAY_LEISURE_LINE, PlacementStep, buildPayLines, isPayTodoLine, payPeriodOf } from '../lib/finance';
-import { currentSavingsMonth, savingsMonthOfPay, validPayday, type PayCalendarData } from '../lib/payCalendar';
+import { currentSavingsMonth, isPayOverdue, savingsMonthOfPay, validPayday, type PayCalendarData } from '../lib/payCalendar';
 import { formatISODay, parseISODate } from '../lib/dates';
 import { elideDe, formatEUR, formatMonth, frenchDay, toInputAmount } from '../lib/format';
 import { parseFrenchNumber } from '../lib/numbers';
@@ -255,7 +255,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
   const extras = (ritual?.doc.pays ?? []).filter(p => p.kind === 'extra' && savingsMonthOfPay(p) === savingsMonth);
 
   const headline = !declared ? (
-    <>{expectedOn ? `Paie attendue vers le ${dayLabel(expectedOn, today)}` : 'Paie pas encore déclarée'} · environ <MoneyText value={plan.expectedPay} decimals={0} /></>
+    <>{!expectedOn ? 'Paie pas encore déclarée' : isPayOverdue(expectedOn, today) ? `Paie du ${dayLabel(expectedOn, today)} pas encore notée` : `Paie attendue vers le ${dayLabel(expectedOn, today)}`} · environ <MoneyText value={plan.expectedPay} decimals={0} /></>
   ) : allDone ? (
     <>Tout est fait · <MoneyText value={savingsPart} decimals={decimals} /> placés · le compte courant démarre à <MoneyText value={leisureLeft} decimals={decimals} /></>
   ) : (

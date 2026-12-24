@@ -249,11 +249,13 @@ const restitutionRoom = (input: AlertsInput): Alert | null => {
   const worth = gain >= MIN_GAIN_PER_YEAR
     ? `environ ${eur(gain)} d'intérêts par an de plus que sur ${fallback.label} (${formatRate(fallback.rate)} net).`
     : `peu ou pas d'intérêts en plus que sur ${fallback.label} (${formatRate(fallback.rate)} net), mais un argent disponible à tout moment.`;
+  // Date passée sans restitution enregistrée : l'Accueil demande déjà de l'enregistrer.
+  const late = formatISODay(input.today) > r.plannedDate;
   return {
     id: `restitution-room-${r.plannedDate}`,
     kind: 'restitution-room',
     tone: 'info',
-    title: `Après la restitution (${fullDate(r.plannedDate)}), ${listFr(parts)}.`,
+    title: `${late ? 'Une fois la restitution enregistrée' : `Après la restitution (${fullDate(r.plannedDate)})`}, ${listFr(parts)}.`,
     detail: `Votre plan de placement remplira cette place en priorité : ${worth}`
       + (offered >= 1 ? ` Les intérêts du capital de vos parents, qu'ils vous offrent (environ ${eur(offered)} par an), s'arrêtent à la restitution.` : ''),
     gain: gain >= MIN_GAIN_PER_YEAR ? { amount: gain, per: 'an', label: "d'intérêts par an en plus une fois remplie" } : undefined,

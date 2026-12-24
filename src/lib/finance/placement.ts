@@ -25,8 +25,11 @@ export const payslipSuperNet = (e: PayslipExtractedData): number | undefined =>
  * Le super net vient de la fiche de paie de référence si elle en donne un, sinon de la
  * formule (même règle que le Pilotage).
  */
-/** Paie mensuelle nette (« super net ») : fiche de paie de référence, sinon la formule. */
-export const computeMonthlyPay = (data: GlobalAppData): number => {
+/**
+ * Paie mensuelle nette (« super net ») : fiche de paie de référence, sinon la formule, avec les
+ * règles de `year` (année de la paie : payYearOf, lib/payCalendar).
+ */
+export const computeMonthlyPay = (data: GlobalAppData, year?: number): number => {
   const c = data.config || ({} as GlobalAppData['config']);
   const formula = computeIncome(
     {
@@ -35,15 +38,16 @@ export const computeMonthlyPay = (data: GlobalAppData): number => {
       taxRateManual: c.taxRateManual ?? 0,
     },
     data.fiscalConfig || DEFAULT_FISCAL_CONFIG,
-    data.workBenefits || DEFAULT_WORK_BENEFITS
+    data.workBenefits || DEFAULT_WORK_BENEFITS,
+    year,
   ).superNet;
   const payslip = (data.payslips || []).find(p => p.id === data.activePayslipId);
   return (payslip && payslipSuperNet(payslip.extracted)) ?? formula;
 };
 
-export const computeMonthlySavingsCapacity = (data: GlobalAppData): number => {
+export const computeMonthlySavingsCapacity = (data: GlobalAppData, year?: number): number => {
   const c = data.config || ({} as GlobalAppData['config']);
-  const superNet = computeMonthlyPay(data);
+  const superNet = computeMonthlyPay(data, year);
   const totalFixed = totalFixedCharges(data.expenses || [], data.subscriptions || []);
   return computeSavingsCapacity(superNet, totalFixed, c.leisureBudget ?? 0, c.projectSavings ?? 0);
 };

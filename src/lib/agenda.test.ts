@@ -37,7 +37,7 @@ describe('buildAgenda', () => {
     expect(has('subscription', '2027-08-06')).toBe(true);              // annuel : tout l'horizon
     expect(has('restitution', '2027-01-01')).toBe(true);
     expect(has('rates', '2027-02-01')).toBe(true);
-    expect(has('review', '2027-01-02')).toBe(true);
+    expect(has('review', '2027-01-01')).toBe(true);
     // Paramètres fiscaux : une étape de la clôture de janvier, pas un rendez-vous à part.
     expect(has('fiscal', '2027-01-20')).toBe(false);
     expect(events.map(e => e.date)).toEqual([...events.map(e => e.date)].sort());
@@ -48,11 +48,11 @@ describe('buildAgenda', () => {
     const { events } = buildAgenda(base({ accounts: [av] }), NOW);
     const january = events.filter(e => e.date.startsWith('2027-01'));
     expect(january.find(e => e.kind === 'review')).toMatchObject({
-      date: '2027-01-02', title: "Clôture de l'année 2026", view: 'history',
-      detail: 'Soldes au 31 décembre, intérêts, relevés des placements et taux servi, paramètres fiscaux, bilan et archive, dans Historique',
+      date: '2027-01-01', title: "Clôture de l'année 2026", view: 'history',
+      detail: 'Soldes au 31 décembre, intérêts, relevés des placements et taux servi, paramètres fiscaux, bilan et archive, dans Analyses › Évolution',
     });
     expect(january.some(e => e.kind === 'statement')).toBe(false);
-    expect(buildAgenda(base({ accounts: [acc({})] }), NOW).events.find(e => e.kind === 'review')?.detail).toBe('Soldes au 31 décembre, intérêts, paramètres fiscaux, bilan et archive, dans Historique');
+    expect(buildAgenda(base({ accounts: [acc({})] }), NOW).events.find(e => e.kind === 'review')?.detail).toBe('Soldes au 31 décembre, intérêts, paramètres fiscaux, bilan et archive, dans Analyses › Évolution');
     const fiscalOn20 = (d: GlobalAppData) => buildAgenda(d, NOW).events.some(e => e.kind === 'fiscal' && e.date === '2027-01-20');
     // Rien à clôturer (aucun compte) : pas de clôture, les paramètres fiscaux restent à part.
     expect(buildAgenda(base(), NOW).events.some(e => e.kind === 'review')).toBe(false);

@@ -425,6 +425,16 @@ describe('liste « À faire »', () => {
     });
   });
 
+  it("trois derniers jours de l'année : noter ses soldes avant la clôture", () => {
+    const eve = (d: Date, total = 100) => buildHomeTodos(base({ now: d, accounts: [acc('la', AccountType.LIVRET_A, total, { totalAmount: total })] })).find(t => t.key === 'closing-eve-2026');
+    expect(eve(new Date(2026, 11, 28))).toBeUndefined();
+    expect(eve(new Date(2026, 11, 29))?.text).toBe("Le 31 décembre au soir, notez vos soldes : la clôture de l'année 2026 part de là.");
+    expect(eve(new Date(2026, 11, 31))?.text).toMatch(/^Notez vos soldes ce soir ou demain matin/);
+    expect(eve(new Date(2026, 11, 31))?.primary?.action).toEqual({ type: 'navigate', view: 'update' });
+    expect(eve(new Date(2027, 0, 1))).toBeUndefined();
+    expect(eve(new Date(2026, 11, 31), 0)).toBeUndefined();
+  });
+
   describe('restitution du capital des parents', () => {
     const parents = [acc('la', AccountType.LIVRET_A, 0, { name: 'Livret A', parentalCapital: 10000, interestRate: 3, openingDate: '2020-01-01' })];
     const dec = (day: number, over: Partial<HomeTodoInput> = {}) => buildHomeTodos(base({

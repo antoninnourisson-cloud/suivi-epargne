@@ -51,9 +51,9 @@ const EXTRA_RECEIVED: Record<ExtraNature, string> = {
 };
 
 export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
-  const { geminiApiKey, pickerApiKey, onDeletePay, onValidateReview, onOpenKeys, onClose } = props;
+  const { geminiApiKey, pickerApiKey, onDeletePay, onOpenKeys, onClose } = props;
   const {
-    today, existing, ids, review, step, setStep, receivedOn, setReceivedOn, monthChoice, setMonthChoice,
+    today, existing, ids, review, confirmReview, startExtra, step, setStep, receivedOn, setReceivedOn, monthChoice, setMonthChoice,
     changingMonth, setChangingMonth, dateOk, month, suggestion, kindChoice, setKindChoice, kind, natureChoice, setNatureChoice,
     nature, occasion, setOccasion, payslip, slipPeriod, amountText, setAmountText, bonusOpen, setBonusOpen, bonusText,
     setBonusText, amount, bonusRaw, bonusTooHigh, expected, balanceShown, setBalanceText, includesPay, setIncludesPay, seen,
@@ -157,11 +157,22 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
 
   return (
     <Modal open onClose={onClose} label={existing ? (existing.kind === 'extra' ? "Modifier l'argent reçu" : 'Modifier la paie') : kind === 'extra' ? 'Argent reçu' : "J'ai reçu ma paie"} variant="page" closeOnScrim={false} className="sm:max-w-2xl p-4 sm:p-6">
-      {step === 0 && review && (
+      {step === 0 && (
         <>
-          {heading(`Bilan ${elideDe(formatMonth(review.key))}`)}
-          <p className="text-sm text-on-surface-variant mb-4">Avant de répartir la nouvelle paie : ce que le mois qui s'achève a donné.</p>
-          <PayReviewCard review={review} onValidate={() => { onValidateReview(review.key); setStep(1); }} validateLabel="Continuer" title="Résultat du mois" />
+          {heading(review ? `Bilan ${elideDe(formatMonth(review.key))}` : 'Bilan du mois')}
+          <p className="text-sm text-on-surface-variant mb-4">Avant de répartir la nouvelle paie : ce que le mois qui s'achève a donné, jusqu'au jour où elle est arrivée.</p>
+          <div className="mb-4 max-w-xs">
+            <TextField label="Paie reçue le" type="date" value={receivedOn} onChange={e => setReceivedOn(e.target.value)} error={!dateOk ? 'Date non reconnue.' : undefined} />
+          </div>
+          {review
+            ? <PayReviewCard review={review} onValidate={confirmReview} validateLabel="Continuer" title="Résultat du mois" />
+            : dateOk && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p role="status" className="text-sm text-on-surface">À cette date, aucun bilan n'est à valider.</p>
+                <Button onClick={confirmReview}>Continuer</Button>
+              </div>
+            )}
+          <Button variant="text" onClick={startExtra} className="mt-3 -ml-3">Ce n'est pas ma paie (remboursement, vente, cadeau)</Button>
         </>
       )}
 
@@ -284,10 +295,10 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
               </div>
             </div>
 
-            {!existing && suggestion === 'extra' && (
+            {!existing && (suggestion === 'extra' || kindChoice !== undefined) && (
               <fieldset className="rounded-2xl border border-outline-variant p-4">
-                <legend className="px-1 text-sm font-medium text-on-surface">Une paie est déjà déclarée pour l'épargne {elideDe(monthName)}</legend>
-                {([['extra', 'Versement en plus (remboursement, vente, cadeau, prime à part)'], ['regular', 'Paie régulière (elle remplace la précédente comme début du mois)']] as const).map(([v, label]) => (
+                <legend className="px-1 text-sm font-medium text-on-surface">{suggestion === 'extra' ? `Une paie est déjà déclarée pour l'épargne ${elideDe(monthName)}` : 'Quel argent avez-vous reçu ?'}</legend>
+                {([['extra', 'Versement en plus (remboursement, vente, cadeau, prime à part)'], ['regular', suggestion === 'extra' ? 'Paie régulière (elle remplace la précédente comme début du mois)' : 'Ma paie du mois']] as const).map(([v, label]) => (
                   <label key={v} className="flex items-start gap-3 min-h-12 py-2 text-sm text-on-surface cursor-pointer">
                     <input type="radio" name={`${ids}-kind`} value={v} checked={(kindChoice ?? 'extra') === v} onChange={() => setKindChoice(v)} className="mt-0.5 w-5 h-5 accent-primary" />
                     {label}

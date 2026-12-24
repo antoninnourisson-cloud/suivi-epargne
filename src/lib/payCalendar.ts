@@ -84,6 +84,16 @@ export const expectedPayDate = (paydayDay: number | undefined, payMonth: string)
   return formatISODay(new Date(y, m - 1, day ? effectivePayday(day, y, m - 1) : 1));
 };
 
+/**
+ * Année de la paie qui finance le mois d'épargne de la date `iso` : le 1er janvier 2027, avec une
+ * paie le 27, c'est encore celle de décembre 2026 (ses règles d'impôt aussi).
+ */
+export const payYearOf = (paydayDay: number | undefined, iso: string): number => {
+  const day = validPayday(paydayDay);
+  const month = savingsMonthOf(iso);
+  return Number((day !== undefined && day >= SAVINGS_MONTH_CUTOFF_DAY ? shiftMonth(month, -1) : month).slice(0, 4));
+};
+
 /** Mois d'épargne d'une paie déclarée : celui choisi s'il est lisible, sinon la règle du 15. */
 export const savingsMonthOfPay = (p: Pick<PayRecord, 'receivedOn' | 'savingsMonth'>): string =>
   typeof p.savingsMonth === 'string' && MONTH_KEY.test(p.savingsMonth) ? p.savingsMonth : savingsMonthOf(p.receivedOn);
@@ -153,6 +163,9 @@ export const payWindows = (data: PayCalendarData, today: string, count = 12): Pa
     return { ...a, end };
   }).slice(-count);
 };
+
+/** Paie attendue le `start`, toujours pas déclarée plus de 5 jours après : elle n'est plus « attendue ». */
+export const isPayOverdue = (start: string, today: string): boolean => dayDiff(today, start) > 5;
 
 /** Mois d'épargne en cours : la dernière fenêtre ouverte à `today`. */
 export const currentSavingsMonth = (data: PayCalendarData, today: string): PayWindow => {

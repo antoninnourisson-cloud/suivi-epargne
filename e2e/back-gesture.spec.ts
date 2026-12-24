@@ -37,4 +37,18 @@ test.describe('Geste Retour', () => {
     await expect(page).toHaveTitle(placeTitle('Accueil'));
     expect(page.url()).toContain('demo=1');
   });
+
+  test('changer d\'écran après avoir défilé : le nouvel écran s\'ouvre en haut, bouton « Mouvement » visible', async ({ page }) => {
+    await openDemo(page);
+    const scrolled = () => page.evaluate(() => document.scrollingElement?.scrollTop ?? 0);
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    for (const name of ['Pilotage', 'Accueil']) {
+      await page.evaluate(() => window.scrollTo(0, 600));
+      await expect.poll(scrolled).toBeGreaterThan(200);
+      await nav.getByRole('button', { name, exact: true }).click();
+      await expect(page).toHaveTitle(placeTitle(name));
+      await expect.poll(scrolled).toBe(0);
+      await expect(page.getByRole('button', { name: 'Ajouter un mouvement' })).toBeVisible();
+    }
+  });
 });

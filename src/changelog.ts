@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24',
+    date: '2026-12-24',
+    title: "Prêt pour le changement d'année",
+    items: [
+      "« J'ai reçu ma paie » commence par la date où elle est arrivée : le bilan du mois s'arrête à ce jour-là. Une paie notée en retard ne gonfle plus le mois qui se termine avec les virements du suivant.",
+      "Remboursement, vente ou cadeau reçu avant la paie : « Ce n'est pas ma paie » passe directement à la suite, sans clore le mois en cours.",
+      "Du 29 au 31 décembre, l'Accueil rappelle de noter vos soldes : la clôture de l'année part de là. L'Agenda l'annonce désormais au 1er janvier.",
+      "Restitution : après la date prévue, les conseils ne parlent plus d'elle au futur tant qu'elle n'est pas enregistrée.",
+      "Une paie passée depuis plus de cinq jours n'est plus « attendue » : « Paie du 27 novembre pas encore notée ». En janvier, la paie de décembre reste estimée avec les règles de 2026.",
+      "Téléphone : changer d'écran ramène bien en haut de la page. On arrivait parfois au milieu, à la hauteur de l'écran précédent.",
+    ],
+  },
+  {
     version: '2026.12.16',
     date: '2026-12-16',
     title: 'Mises à jour de fond',

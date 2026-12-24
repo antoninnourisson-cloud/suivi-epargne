@@ -78,7 +78,7 @@ describe('estimation du revenu de l\'année en cours', () => {
     const current = (t: ReturnType<typeof lepTimelineFromData>) => t?.years.find(y => y.year === 2026);
     const alone = current(lepTimelineFromData(doc, asOf));
     const both = current(lepTimelineFromData(second, asOf));
-    const expected = computeIncome({ grossAnnual: 24_000, extraMonthlyIncome: 600, taxRateManual: 0 }, second.fiscalConfig, second.workBenefits).netTaxableYear;
+    const expected = computeIncome({ grossAnnual: 24_000, extraMonthlyIncome: 600, taxRateManual: 0 }, second.fiscalConfig, second.workBenefits, 2026).netTaxableYear;
     expect(alone?.source).toBe('estimation');
     expect(both?.rfr).toBe(Math.round(expected));
     expect(both!.rfr).toBeGreaterThan(alone!.rfr + 600 * 12 * 0.9);

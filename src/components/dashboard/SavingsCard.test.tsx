@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 // Carte « Épargne de novembre » : un seul chiffre pour le mois d'épargne en cours, une seule
 // jauge avec l'objectif et le seuil « bon mois », et le taux d'épargne sur la même fenêtre.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SavingsCard } from './SavingsCard';
 import { savingsGauge, type PayPeriodSavings } from '../../lib/home';
 
-afterEach(() => cleanup());
+// Le 28 septembre 2026 : la paie du 27 est attendue depuis la veille.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 8, 28, 12)); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const period = (over: Partial<PayPeriodSavings> = {}): PayPeriodSavings => ({
   key: '2026-10', declared: true,
@@ -43,6 +45,11 @@ describe('SavingsCard', () => {
     expect(screen.getByText(/Paie attendue le 27 septembre : reçue \?/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: "J'ai reçu ma paie" }));
     expect(onPayReceived).toHaveBeenCalledOnce();
+    cleanup();
+    // Six jours après, toujours rien : elle n'est plus « attendue ».
+    vi.setSystemTime(new Date(2026, 9, 3, 12));
+    render(<SavingsCard gauge={savingsGauge({ saved: 0, goal: 773, period: p, today: '2026-10-03' })} period={p} monthlyPay={2000} onPayReceived={onPayReceived} />);
+    expect(screen.getByText('Paie du 27 septembre pas encore notée.')).toBeTruthy();
     cleanup();
     // Mois civil (sans jour de paie) : rien à déclarer.
     const civil = period({ declared: false, byPay: false, since: 'depuis le 1er octobre' });

@@ -314,16 +314,14 @@ const sanitizePays = (v: unknown): PayRecord[] => arr<unknown>(v).flatMap(p => {
 const migratePays = (doc: AppDoc & Record<string, unknown>, fromVersion: number) => {
   const paydayDay = doc.config.paydayDay;
   const pays = doc.pays;
-  let theoretical: number | undefined;
   const payFor = (payMonth: string): PayRecord => {
     const receivedOn = expectedPayDate(paydayDay, payMonth);
     const savingsMonth = savingsMonthOf(receivedOn);
     const existing = pays.find(p => p.kind !== 'extra' && p.savingsMonth === savingsMonth);
     if (existing) return existing;
-    if (theoretical === undefined) {
-      const pay = computeMonthlyPay(doc);
-      theoretical = Number.isFinite(pay) ? round2(Math.max(0, pay)) : 0;
-    }
+    // Règles de l'année de cette paie, pas du jour où le fichier est relu : même résultat à toute date.
+    const estimated = computeMonthlyPay(doc, Number(receivedOn.slice(0, 4)));
+    const theoretical = Number.isFinite(estimated) ? round2(Math.max(0, estimated)) : 0;
     let id = `pay-${savingsMonth}`;
     for (let n = 2; pays.some(p => p.id === id); n++) id = `pay-${savingsMonth}-${n}`;
     const created: PayRecord = { id, receivedOn, savingsMonth, amount: theoretical, lines: [], done: {} };

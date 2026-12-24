@@ -3,7 +3,7 @@
 // une ligne corrigée, enregistrée en une fois puis annulée d'un seul « Annuler » ; une prime
 // placée en entier que l'Accueil reprend comme objectif ; une fiche de paie saisie sur place
 // qui rejoint l'écran Fiches de paie.
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Locator, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
 import { goTo, screenReady } from './nav';
 
@@ -30,6 +30,9 @@ const ritual = async (page: Page) => {
   return dialog;
 };
 
+/** Paie reçue aujourd'hui : entre le jour de paie et sa saisie, la fenêtre propose le jour de paie. */
+const receivedToday = async (page: Page, dialog: Locator) => dialog.getByLabel('Reçue le').fill(await page.evaluate(() => new Date().toLocaleDateString('sv')));
+
 const card = (page: Page) => page.locator('#pay-checklist');
 
 test('déclarer la paie depuis le Pilotage, corriger une ligne, enregistrer puis annuler', async ({ page }) => {
@@ -37,7 +40,7 @@ test('déclarer la paie depuis le Pilotage, corriger une ligne, enregistrer puis
   page.on('pageerror', e => errors.push(e.message));
   await openDemo(page);
   await expect(card(page).getByRole('heading', { name: 'Ma paie' })).toBeVisible();
-  await expect(card(page).getByText(/^Paie attendue vers le/)).toBeVisible();
+  await expect(card(page).getByText(/^Paie (attendue vers le .*|du .* pas encore notée) · environ/)).toBeVisible();
   await card(page).getByRole('button', { name: "J'ai reçu ma paie" }).click();
 
   const dialog = await ritual(page);
@@ -66,7 +69,7 @@ test('déclarer la paie depuis le Pilotage, corriger une ligne, enregistrer puis
   await status.getByRole('button', { name: 'Annuler' }).click();
   await expect(card(page).getByRole('button', { name: "J'ai reçu ma paie" })).toBeVisible();
   await expect(card(page).getByRole('checkbox')).toHaveCount(0);
-  await expect(card(page).getByText(/^Paie attendue vers le/)).toBeVisible();
+  await expect(card(page).getByText(/^Paie (attendue vers le .*|du .* pas encore notée) · environ/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -74,6 +77,7 @@ test('compte courant : solde prérempli, reste du mois dernier à répartir, mon
   await openDemo(page);
   await card(page).getByRole('button', { name: "J'ai reçu ma paie" }).click();
   const dialog = await ritual(page);
+  await receivedToday(page, dialog);
   const current = dialog.getByRole('region', { name: /^Compte courant/ });
   // Le solde connu de la démo date de 2 jours : estimation, solde + paie.
   await expect(current).toContainText(/Estimation : 3\s900\s€ le .* \(il y a 2 jours\), plus votre paie\./);
@@ -103,7 +107,9 @@ test('compte courant : solde prérempli, reste du mois dernier à répartir, mon
   await status.getByRole('button', { name: 'Annuler' }).click();
   await expect(card(page).getByRole('button', { name: "J'ai reçu ma paie" })).toBeVisible();
   await card(page).getByRole('button', { name: "J'ai reçu ma paie" }).click();
-  await expect((await ritual(page)).getByRole('region', { name: /^Compte courant/ })).toContainText(/Estimation : 3\s900\s€/);
+  const again = await ritual(page);
+  await receivedToday(page, again);
+  await expect(again.getByRole('region', { name: /^Compte courant/ })).toContainText(/Estimation : 3\s900\s€/);
 });
 
 test('lien direct : prime placée en entier, « Tout est fait », et l’Accueil reprend l’objectif', async ({ page, isMobile }) => {
@@ -160,7 +166,7 @@ test("Accueil : la routine et la carte du mois d'épargne ouvrent le rituel, pui
   await expect(routine).toBeVisible();
   await expect(routine.getByText('Paie reçue et répartie')).toBeVisible();
   const savings = page.getByRole('region', { name: /^Épargne (de |d')(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)$/ });
-  await expect(savings.getByText(/^Paie attendue le .* : reçue \?$/)).toBeVisible();
+  await expect(savings.getByText(/^Paie (attendue le .* : reçue \?|du .* pas encore notée\.)$/)).toBeVisible();
   await savings.getByRole('button', { name: "J'ai reçu ma paie", exact: true }).click();
 
   const dialog = await ritual(page);

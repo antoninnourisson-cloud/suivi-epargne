@@ -137,7 +137,7 @@ describe('schéma v2 (octobre 2026) → v3 : paies reçues', () => {
     const [pay] = m.pays;
     expect(pay).toMatchObject({ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', toSave: 950, bonus: 150 });
     // Montant reçu = paie théorique du moment + somme en plus (« prime comprise »).
-    expect(pay.amount).toBe(round2(computeMonthlyPay({ ...m, pays: [] }) + 150));
+    expect(pay.amount).toBe(round2(computeMonthlyPay({ ...m, pays: [] }, 2026) + 150));
     expect(pay.lines.map(l => l.key)).toEqual(['t:e:e1', 's:acc-la']);
     expect(pay.done['s:acc-la']).toEqual({ amount: 1100, movementId: 'm3' });
   });

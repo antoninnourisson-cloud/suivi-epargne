@@ -154,7 +154,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
        */
       checkPayLine: (lines: PayChecklistLine[], line: PayChecklistLine, amount: number, alreadyRecorded = false): boolean => {
         const { window, pay } = currentOpenPay();
-        const estimated = computeMonthlyPay(docRef.current);
+        const estimated = computeMonthlyPay(docRef.current, Number(window.start.slice(0, 4)));
         const r = recordPay(commandStateRef.current, {
           pay: pay ? { id: pay.id } : { receivedOn: window.start, savingsMonth: window.key, amount: Number.isFinite(estimated) ? Math.max(0, estimated) : 0 },
           lines, done: [{ key: line.key, amount, alreadyRecorded }], transferDate: localTodayISO(),

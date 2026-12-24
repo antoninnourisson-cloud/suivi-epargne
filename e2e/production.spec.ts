@@ -70,7 +70,7 @@ test.describe('Build publié', () => {
   // Seul le build publié (dist, E2E_DIST) ferme la porte du mode démo : le développement et
   // dist-e2e l'ouvrent exprès.
   test('?demo=1 ne mène pas au mode démo', async ({ page }) => {
-    test.skip(!E2E_DIST, 'Le mode démo existe hors du build publié.');
+    test.skip(!E2E_DIST || E2E_DIST === 'dist-e2e', 'Le mode démo existe hors du build publié.');
     await page.route(WORKER_ORIGIN, route => route.abort());
     await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: '' }));
     await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);

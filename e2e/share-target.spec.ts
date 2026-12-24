@@ -93,6 +93,8 @@ test.describe('Partager vers Pécule (démo)', () => {
 test.describe('Partager vers Pécule (service worker du build)', () => {
   test.skip(!E2E_BUILD, 'Le service worker n’existe que dans le build.');
   test.use({ serviceWorkers: 'allow' });
+  // TEST_NOW ne décale que la page : le service worker daterait le fichier d'aujourd'hui, donc périmé.
+  test.skip(!!process.env.TEST_NOW, 'Le service worker garde la vraie date.');
 
   // Le filtre d'intention Android (WebAPK) ne connaît que les types MIME ; sans `id`, l'identité
   // de l'app installée reste `start_url` (en ajouter un mal résolu en ferait une autre app).

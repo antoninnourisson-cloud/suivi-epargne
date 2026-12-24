@@ -191,6 +191,9 @@ export const useViewFocus = (place: Place, seq: number, isAuthenticated: boolean
     const main = mainRef.current;
     if (!main) return;
     main.scrollTo({ top: 0 });
+    // Au téléphone, c'est la page entière qui défile, pas <main> : sans cette ligne, on arrivait
+    // sur le nouvel écran à la hauteur où l'on avait laissé le précédent.
+    document.scrollingElement?.scrollTo?.({ top: 0 });
     if (firstViewRef.current) { firstViewRef.current = false; return; }
     // Le titre de l'écran (h1 ou h2) ; à défaut, la zone principale elle-même. Les écrans
     // chargés à la demande peuvent arriver après coup : on réessaie tant que le focus n'est

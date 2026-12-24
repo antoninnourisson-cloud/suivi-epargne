@@ -19,6 +19,8 @@ const SERVER_TESTS = ['worker/test/**/*.test.ts', 'edge/test/**/*.test.ts'];
 export default mergeConfig(viteConfig, defineConfig({
   test: {
     exclude: EXCLUDE,
+    // Date du jour décalée par TEST_NOW (voir scripts/test-clock.ts) ; sans elle, aucun effet.
+    setupFiles: ['./scripts/test-clock.ts'],
     // Marge pour une machine lente (couverture, sortie de veille) : les tests les plus longs
     // (séquences aléatoires, rendu jsdom) prennent 1 à 2 s en temps normal.
     testTimeout: 20_000,

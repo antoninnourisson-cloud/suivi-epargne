@@ -10,9 +10,9 @@ import { extraNatureOf } from '../../lib/extraNature';
 import type { RecordPayInput } from '../../lib/commands';
 import { computeMonthlyPay, computeMonthlySavingsCapacity } from '../../lib/finance';
 import { allocationSentence, balanceIncludesPay, currentAccountPrefill, recommendPayDistribution } from '../../lib/payDistribution';
-import { savingsMonthOf } from '../../lib/payCalendar';
+import { currentSavingsMonth, payYearOf, savingsMonthOf } from '../../lib/payCalendar';
 import { isPayReviewDone, liveDone, payslipForMonth, payslipPeriodOf, suggestedPayKind } from '../../lib/payRecords';
-import { computeGoodMonths, computePayReview, motivationSettings } from '../../lib/motivation';
+import { computeGoodMonths, computePayReview, motivationSettings, type PayReview } from '../../lib/motivation';
 import { localTodayISO, parseISODate } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { round2 } from '../../lib/money';
@@ -69,40 +69,55 @@ const LEISURE_LINE = 't:leisure';
 const LEISURE_LABEL = 'Argent plaisir (reste sur le compte courant)';
 
 
-export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPay, onSavePayslip, onClose, editPayId }: SheetProps) => {
+export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPay, onValidateReview, onSavePayslip, onClose, editPayId }: SheetProps) => {
   const today = localTodayISO();
   const pays = useMemo(() => doc.pays ?? [], [doc.pays]);
   const existing = editPayId ? pays.find(p => p.id === editPayId) : undefined;
   const ids = useId();
 
-  // --- Étape 0 : bilan du mois précédent, s'il reste à valider (même calcul que l'Accueil) ---
-  const review = useMemo(() => {
+  // Date de réception, commune au bilan et à la paie. Jour de paie déjà passé et paie pas encore
+  // déclarée : c'est lui qui est proposé, pas aujourd'hui (paie du 27 notée le 29 : les virements
+  // du 28 appartiennent au nouveau mois).
+  const calendar = useMemo(() => ({ paydayDay: doc.config.paydayDay, payslips: doc.payslips, pays }), [doc.config.paydayDay, doc.payslips, pays]);
+  const openMonth = useMemo(() => currentSavingsMonth(calendar, today), [calendar, today]);
+  const duePay = (openMonth.source === 'payday' || openMonth.source === 'payslip') && openMonth.key === savingsMonthOf(today) ? openMonth.start : undefined;
+  const [receivedOn, setReceivedOn] = useState(existing?.receivedOn ?? duePay ?? today);
+  const dateOk = ISO_DAY.test(receivedOn) && !Number.isNaN(parseISODate(receivedOn).getTime());
+
+  // --- Étape 0 : bilan du mois que cette paie termine, s'il reste à valider ---
+  // Même calcul que l'Accueil une fois la paie notée : la paie déclarée ici ferme le mois
+  // d'épargne en cours à sa date de réception, même versée avant son jour habituel.
+  const reviewAt = (on: string): PayReview | undefined => {
     if (existing) return undefined;
     const c = doc.config;
     const motivation = motivationSettings(c);
     if (!motivation.enabled) return undefined;
-    // La paie déclarée ici termine le mois d'épargne en cours, même versée avant son jour
-    // habituel : le bilan proposé est celui qu'afficherait l'Accueil une fois la paie notée (sinon
-    // il y reviendrait en carte « à valider » juste après le rituel).
-    const withThisPay = [...pays, { id: 'paie-en-cours', receivedOn: today, savingsMonth: savingsMonthOf(today) }];
+    const withThisPay = [...pays, { id: 'paie-en-cours', receivedOn: on, savingsMonth: savingsMonthOf(on) }];
     const goodMonths = computeGoodMonths({ accounts: doc.accounts, today, paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay, threshold: motivation.threshold, trackingStartISO: c.trackingStartDate });
-    const plan = c.paydayAmount ?? computeMonthlySavingsCapacity(doc);
+    const plan = c.paydayAmount ?? computeMonthlySavingsCapacity(doc, payYearOf(c.paydayDay, on));
     const r = computePayReview({ accounts: doc.accounts, goodMonths, today, plan, trackingStartISO: c.trackingStartDate, pays: withThisPay });
     return r && !isPayReviewDone(r.key, c.payReviewsDone, pays) ? r : undefined;
-    // Calculé à l'ouverture : valider le bilan ne doit pas faire disparaître l'étape en cours.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const [step, setStep] = useState<Step>(review ? 0 : 1);
+  };
+  const [step, setStep] = useState<Step>(() => (reviewAt(receivedOn) ? 0 : 1));
+  // Décidé à l'ouverture : valider le bilan ne doit pas faire disparaître l'étape en cours.
+  const [hasReview] = useState(step === 0);
+  const review = step === 0 && dateOk ? reviewAt(receivedOn) : undefined;
+  // Mois que seule cette paie termine (reçue en avance) : validé avec elle, à l'enregistrement.
+  // Fermer la fenêtre sans enregistrer ne doit pas valider un mois encore en cours.
+  const [reviewWithPay, setReviewWithPay] = useState<string | undefined>(undefined);
+  const confirmReview = () => {
+    if (review?.key === openMonth.key) setReviewWithPay(review.key);
+    else if (review) onValidateReview(review.key);
+    setStep(1);
+  };
 
   // --- Étape 1 : la paie ---
   const expected = useMemo(() => {
-    const v = computeMonthlyPay(doc);
+    const v = computeMonthlyPay(doc, payYearOf(doc.config.paydayDay, dateOk ? receivedOn : today));
     return Number.isFinite(v) ? Math.max(0, v) : 0;
-  }, [doc]);
-  const [receivedOn, setReceivedOn] = useState(existing?.receivedOn ?? today);
+  }, [doc, dateOk, receivedOn, today]);
   const [monthChoice, setMonthChoice] = useState<string | undefined>(existing && existing.savingsMonth !== savingsMonthOf(existing.receivedOn) ? existing.savingsMonth : undefined);
   const [changingMonth, setChangingMonth] = useState(false);
-  const dateOk = ISO_DAY.test(receivedOn) && !Number.isNaN(parseISODate(receivedOn).getTime());
   const month = monthChoice ?? (dateOk ? savingsMonthOf(receivedOn) : savingsMonthOf(today));
   // Deuxième paie sur un mois qui en a déjà une : proposée comme versement en plus.
   const suggestion = existing ? existing.kind : suggestedPayKind(pays, month);
@@ -119,6 +134,13 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const slipPeriod = payslipPeriodOf(month);
   const initialAmount = existing?.amount ?? payslipForMonth(doc.payslips, savingsMonthOf(today))?.extracted.netPaid ?? expected;
   // Argent reçu en plus : le montant part vide (la paie estimée n'a rien à voir avec un remboursement de 40 €).
+  // « Ce n'est pas ma paie » (étape du bilan) : rien à valider, le mois continue.
+  const startExtra = () => {
+    setKindChoice('extra');
+    setReceivedOn(today);
+    setAmountText('');
+    setStep(1);
+  };
   const [amountText, setAmountText] = useState(!existing && suggestion === 'extra' ? '' : toInputAmount(Math.round(initialAmount * 100) / 100));
   const [bonusOpen, setBonusOpen] = useState(!!existing?.bonus);
   const [bonusText, setBonusText] = useState(existing?.bonus ? toInputAmount(existing.bonus) : '');
@@ -287,18 +309,19 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     };
     const refused = onRecordPay(input);
     if (refused) { setError(refused); return; }
+    if (reviewWithPay && kind !== 'extra') onValidateReview(reviewWithPay);
     onClose();
   };
 
   const monthName = monthLabel(month, today);
-  const stepCount = review ? 3 : 2;
-  const stepIndex = review ? step + 1 : step;
+  const stepCount = hasReview ? 3 : 2;
+  const stepIndex = hasReview ? step + 1 : step;
 
   // Ce que l'épargne conseillée contient de plus que l'épargne visée (calculé sur le résultat).
   const savingsNote = savingsNoteOf(allocation);
 
   return {
-    today, existing, ids, review, step, setStep, expected, receivedOn, setReceivedOn, monthChoice, setMonthChoice,
+    today, existing, ids, review, confirmReview, startExtra, step, setStep, expected, receivedOn, setReceivedOn, monthChoice, setMonthChoice,
     changingMonth, setChangingMonth, dateOk, month, suggestion, kindChoice, setKindChoice, kind, natureChoice, setNatureChoice,
     nature, occasion, setOccasion, payslip, slipPeriod, amountText, setAmountText, bonusOpen, setBonusOpen, bonusText,
     setBonusText, amount, bonusRaw, bonusTooHigh, prefill, balanceShown, setBalanceText, includesPay, setIncludesPay, seen,
