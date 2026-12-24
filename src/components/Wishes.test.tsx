@@ -51,6 +51,25 @@ const SAMPLE = [
   wish('d', 'Vélo électrique', 1490, { category: 'Gros projets', url: 'https://www.exemple.fr/velo' }),
 ];
 
+describe('Envies : tri et envies à portée', () => {
+  it('« Possible sans toucher à la précaution » sous les envies à portée seulement', () => {
+    render(<Harness initial={SAMPLE} emergencyFund={emergency(5100)} />); // 100 € au-delà de la précaution
+    const notes = screen.getAllByText('Possible sans toucher à la précaution').map(el => el.closest('li')!.textContent);
+    expect(notes).toHaveLength(2);
+    expect(notes[0]).toContain('Lampe');
+    expect(notes[1]).toContain('Atlas du monde');
+  });
+
+  it('tri par prix : la moins chère d’abord, les envies sans prix à la fin', () => {
+    const { price: _p, ...unpriced } = wish('z', 'Rideaux', 0);
+    render(<Harness initial={[unpriced, ...SAMPLE]} />);
+    const names = () => within(screen.getByRole('list', { name: 'Envies : Maison' })).getAllByRole('button', { name: /^Modifier/ }).map(b => b.getAttribute('aria-label'));
+    expect(names()).toEqual(['Modifier Rideaux', 'Modifier Aspirateur robot', 'Modifier Lampe']);
+    fireEvent.click(screen.getByRole('button', { name: 'Par prix' }));
+    expect(names()).toEqual(['Modifier Lampe', 'Modifier Aspirateur robot', 'Modifier Rideaux']);
+  });
+});
+
 describe('Envies', () => {
   it('liste vide : accueil et bouton d’ajout, pas de total', () => {
     render(<Harness />);

@@ -176,15 +176,18 @@ export interface WishGroup { category: string; wishes: Wish[]; total: number }
 /**
  * Envies à acheter, groupées par catégorie : dans l'ordre des catégories, puis celles que
  * seule une envie connaît (fichier plus ancien, catégorie retirée ailleurs). Une catégorie
- * sans envie à acheter n'est pas listée. Dans un groupe : l'ordre d'ajout.
+ * sans envie à acheter n'est pas listée. Dans un groupe : l'ordre d'ajout (la plus ancienne
+ * d'abord), ou le prix (la moins chère d'abord, les envies sans prix à la fin).
  */
-export const groupWishes = (wishes: readonly Wish[], categories: readonly string[]): WishGroup[] => {
+export type WishSort = 'age' | 'price';
+export const groupWishes = (wishes: readonly Wish[], categories: readonly string[], sort: WishSort = 'age'): WishGroup[] => {
   const open = openWishes(wishes);
   const names = [...categories];
   for (const w of open) if (!names.includes(w.category)) names.push(w.category);
   return names
     .map(category => {
       const list = open.filter(w => w.category === category);
+      if (sort === 'price') list.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity) || 0);
       return { category, wishes: list, total: wishesTotal(list) };
     })
     .filter(g => g.wishes.length > 0);

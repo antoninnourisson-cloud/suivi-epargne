@@ -14,6 +14,16 @@ const open = async (page: Page, view?: string) => {
 const accountRow = (page: Page, name: string) =>
   page.locator('tbody > tr').filter({ has: page.getByRole('button', { name: `${name} : voir les mouvements`, exact: true }) });
 
+/** Déplie un compte ; sa fiche est la ligne juste en dessous. */
+const openAccount = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: `${name} : voir les mouvements`, exact: true }).click();
+  return accountRow(page, name).locator('xpath=following-sibling::tr[1]');
+};
+const editAccount = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: `Actions pour ${name}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Modifier' }).click();
+};
+
 test.describe('Comptes (démo)', () => {
   test("« À faire » nomme le compte à revérifier, et « Confirmer le solde » l'éteint", async ({ page }) => {
     await open(page);
@@ -33,7 +43,7 @@ test.describe('Comptes (démo)', () => {
 
   test("le placement affiche son gain et son rendement annuel ; Rendement montre l'effet de l'inflation", async ({ page }) => {
     await open(page, 'accounts');
-    await expect(accountRow(page, 'Assurance vie')).toContainText(/Gain \+300\s€ · \+[\d,]+\s% par an depuis juin 2024/);
+    await expect(await openAccount(page, 'Assurance vie')).toContainText(/Gain \+300\s€ · \+[\d,]+\s% par an depuis juin 2024/);
 
     await open(page, 'yield');
     await expect(page.getByRole('heading', { name: 'Rendement', level: 3, exact: true })).toBeVisible();
@@ -46,13 +56,13 @@ test.describe('Comptes (démo)', () => {
   test("le taux servi d'une assurance vie se change à une date d'effet (historisé)", async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-11-05T10:00:00')); // année du jour figée
     await open(page, 'accounts');
-    await page.getByRole('button', { name: 'Modifier Assurance vie' }).first().click();
+    await editAccount(page, 'Assurance vie');
     const rate = page.getByLabel('Taux servi (fonds euros)');
     await expect(rate).toHaveValue('2,6');
     await rate.fill('2,9');
     await page.getByLabel('Nouveau taux à partir du').fill('2026-01-01');
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await page.getByRole('button', { name: 'Modifier Assurance vie' }).first().click();
+    await editAccount(page, 'Assurance vie');
     await expect(page.getByLabel('Taux servi (fonds euros)')).toHaveValue('2,9');
     await expect(page.getByText('1 changement(s) de taux gardé(s)')).toBeVisible();
   });
@@ -67,8 +77,8 @@ test.describe('Comptes (démo)', () => {
     await page.getByLabel('Taux actuel').fill('3,5');
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     const row = accountRow(page, 'Livret bancaire');
-    await expect(row).toContainText('Livret bancaire (imposé)');
     await expect(row).toContainText("Solde vérifié aujourd'hui");
+    await expect(await openAccount(page, 'Livret bancaire')).toContainText('Livret bancaire (imposé)');
   });
 
   test('mouvements d’un compte : dans la page, sur deux niveaux, actions dans « ⋮ » sur téléphone', async ({ page, isMobile }) => {

@@ -13,6 +13,7 @@ import { parseISODate, formatISODay as formatISODayLocal } from '../lib/dates';
 import { ChevronDown, FileSpreadsheet, History, Trash2, Undo2 } from 'lucide-react';
 import { movementsCsvRows } from '../lib/yearClosing';
 import { downloadCsv } from '../services/fileDownload';
+import { MovementSearch } from './MovementSearch';
 import { useToast } from './Toast';
 import { isRestitutionMovement, findCancellingGroups, CancellingGroup } from '../lib/accountOps';
 import { isInitialBalance } from '../lib/finance';
@@ -140,6 +141,8 @@ export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMoveme
       />
 
       {toolsSlot}
+
+      {entries.length > 0 && <MovementSearch accounts={accounts} />}
 
       <details className="group rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low" open={!!trackingStartDate}>
         <summary className="list-none cursor-pointer min-h-12 px-4 py-3 flex items-center justify-between gap-3 text-sm font-medium text-on-surface [&::-webkit-details-marker]:hidden">

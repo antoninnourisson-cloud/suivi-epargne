@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-7',
+    date: '2026-12-24',
+    title: "Tout trouver, plus vite",
+    items: [
+      "La loupe, en haut de l'écran : tapez « verrou », « facture », le nom d'un compte ou un montant, et le bon endroit s'ouvre.",
+      "Comptes : une ligne courte par compte (nom, montant, état du solde). Touchez-le pour le reste ; modifier et supprimer sont dans « ⋮ ». La recherche de mouvements passe dans l'onglet Mouvements.",
+      "Évolution : la courbe arrive tout de suite, et « Votre année » passe dessous (devant en janvier et février).",
+      "Évolution, mois par mois : la colonne « Variation tout compris » est expliquée, et les centimes s'affichent comme ailleurs.",
+      "Envies : une icône par catégorie, « Possible sans toucher à la précaution » sous chaque envie à votre portée, et un tri par ancienneté ou par prix.",
+    ],
+  },
+  {
     version: '2026.12.24-6',
     date: '2026-12-24',
     title: "Relevés, captures et factures",

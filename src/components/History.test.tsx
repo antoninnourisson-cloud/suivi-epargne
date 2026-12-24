@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Historique (Material 3) : un seul bilan annuel, onglets accessibles, états vides.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { emptyData } from '../lib/schema';
 import { History } from './History';
@@ -23,8 +23,27 @@ describe('History', () => {
   it('un seul relevé : chiffres de synthèse, et la courbe attend un deuxième point', () => {
     render(<History history={[snap('2026-09-30', 15200, 8200)]} expensesHistory={[]} />);
     expect(screen.getByText('Total actuel')).toBeTruthy();
-    expect(screen.getByText('Votre part actuelle')).toBeTruthy();
+    expect(screen.getByText('Votre part')).toBeTruthy();
     expect(screen.getByText("L'historique se construit au fil des mois")).toBeTruthy();
+  });
+
+  it('sans capital des parents : un seul chiffre, pas deux fois le même', () => {
+    render(<History history={[snap('2027-01-31', 8400.5, 8400.5)]} expensesHistory={[]} />);
+    expect(screen.getByText('Votre patrimoine').nextElementSibling!.textContent!.replace(/\s/g, ' ')).toBe('8 400,50 €');
+    expect(screen.queryByText('Votre part')).toBeNull();
+  });
+
+  it('bilan annuel et clôture : devant en janvier-février, sous la courbe ensuite', () => {
+    const order = (now: string) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
+      try {
+        render(<History history={[snap('2026-05-31', 14000, 7000), snap('2026-08-31', 15200, 8200)]} expensesHistory={[]} closingSlot={<p>Clôture</p>} />);
+        const after = screen.getByText('Clôture').compareDocumentPosition(screen.getByRole('group', { name: 'Évolution affichée' })) & Node.DOCUMENT_POSITION_FOLLOWING;
+        return after ? 'devant' : 'dessous';
+      } finally { cleanup(); vi.useRealTimers(); }
+    };
+    expect(order('2027-01-10T12:00:00')).toBe('devant');
+    expect(order('2027-03-01T12:00:00')).toBe('dessous');
   });
 
   it('Patrimoine / Charges fixes en bouton segmenté (pas d’onglets dans l’onglet) ; tableau mois par mois avec l’écart réel en mois', () => {
@@ -47,8 +66,8 @@ describe('History', () => {
     const table = screen.getByRole('table', { name: 'Variation de votre patrimoine mois par mois' });
     const header = (name: string) => screen.getByRole('columnheader', { name });
     // Colonne visible sous 640 px avec « Votre part » ; celle du total va avec la colonne Total.
-    expect(header('Variation de votre part').className).toMatch(/(^|\s)sm:hidden/);
-    expect(header('Variation du total').className).toMatch(/max-sm:hidden/);
+    expect(header('Variation tout compris').className).toMatch(/(^|\s)sm:hidden/);
+    expect(header('Variation du total, tout compris').className).toMatch(/max-sm:hidden/);
     expect(header('Total').className).toMatch(/max-sm:hidden/);
     const cells = Array.from(table.querySelectorAll('tbody tr')[0].children).map(c => [c.className.includes('max-sm:hidden') ? 'large' : c.className.match(/(^|\s)sm:hidden/) ? 'phone' : 'all', c.textContent]);
     expect(cells.filter(([where]) => where !== 'large').map(([, t]) => t?.replace(/\s/g, ' '))).toEqual(['janv. 27', '8 400 €', '+200 €']);

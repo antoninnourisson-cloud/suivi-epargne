@@ -4,7 +4,7 @@
 // (action rare) est dans Paramètres ; l'en-tête garde l'état de la synchronisation, touchable
 // pour le détail (feuille rendue ici, hors de l'en-tête collant).
 import React, { useState } from 'react';
-import { Eye, EyeOff, LogOut, Moon, Sun } from 'lucide-react';
+import { Eye, EyeOff, LogOut, Moon, Search, Sun } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { openSettingsSection } from '../components/settings/sections';
 import { SCREEN_ICONS, SCREEN_LABELS, SIDE_SCREENS, type Place, type Screen, type View } from '../navigation';
@@ -71,6 +71,8 @@ interface AppShellProps {
   onToggleDiscreet: () => void;
   /** Déconnexion du menu latéral (ordinateur) ; confirmée si des modifications attendent. */
   onRequestLogout: (alwaysConfirm: boolean) => void;
+  /** Loupe : écrans, réglages, comptes et mouvements (search/SearchSheet). */
+  onSearch: () => void;
   mainRef: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;
   /** Bouton d'ajout, barre du bas, fenêtres : après la zone principale. */
@@ -79,7 +81,7 @@ interface AppShellProps {
   navAction?: React.ReactNode;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScreen, syncPhase, lastSavedAt, hasPendingEdits, onRetrySync, onReconnect, isDark, onToggleTheme, discreet, onToggleDiscreet, onRequestLogout, mainRef, children, overlays, navAction }) => {
+export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScreen, syncPhase, lastSavedAt, hasPendingEdits, onRetrySync, onReconnect, isDark, onToggleTheme, discreet, onToggleDiscreet, onSearch, onRequestLogout, mainRef, children, overlays, navAction }) => {
   const [syncOpen, setSyncOpen] = useState(false);
   const openSync = () => setSyncOpen(true);
   return (
@@ -98,6 +100,7 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
             <div className="flex items-center -my-3 -mr-3">
               <DiscreetButton discreet={discreet} onToggle={onToggleDiscreet} />
               <IconButton onClick={onToggleTheme} label={themeLabel(isDark)} icon={isDark ? Sun : Moon} />
+              <IconButton onClick={onSearch} label="Rechercher" icon={Search} />
             </div>
           </div>
         </div>
@@ -119,8 +122,10 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
         <h1 className="text-[22px] font-bold text-primary dark:text-on-surface flex items-center gap-2"><Logo className="w-8 h-8" /> <span className="@max-[14rem]:sr-only">Pécule</span></h1>
         <div className="flex items-center gap-1 -mr-3">
           <SyncStatus phase={syncPhase} lastSavedAt={lastSavedAt} variant="short" onOpen={openSync} />
+          <IconButton onClick={onSearch} label="Rechercher" icon={Search} />
           <DiscreetButton discreet={discreet} onToggle={onToggleDiscreet} />
-          <IconButton onClick={onToggleTheme} label={themeLabel(isDark)} icon={isDark ? Sun : Moon} />
+          {/* Quatre boutons ne tiennent qu'à partir de 23 rem : le thème reste dans Paramètres › Affichage. */}
+          <IconButton onClick={onToggleTheme} label={themeLabel(isDark)} icon={isDark ? Sun : Moon} className="@max-[23rem]:hidden" />
         </div>
       </header>
 

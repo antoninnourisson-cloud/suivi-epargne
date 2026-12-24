@@ -19,7 +19,7 @@ const lastProps: Record<string, Record<string, unknown>> = {};
 vi.mock('./screens', () => {
   const stub = (name: string) => (props: Record<string, unknown>) => { renders[name] = (renders[name] ?? 0) + 1; lastProps[name] = props; return <div data-testid={name} />; };
   const names = ['AccountUpdate', 'AccountsView', 'AdvancesCard', 'Agenda', 'AskPeculeEntry', 'AssistantPilot', 'CloudBackupPanel', 'Dashboard', 'Donations', 'DriveBackupsPanel',
-    'FiscalCalendar', 'FiscalWatchCard', 'History', 'Journal', 'LowPointCard', 'MotivationSettings', 'ParentalShare', 'Payslips', 'ServerSecurityPanel',
+    'FiscalCalendar', 'FiscalWatchCard', 'History', 'Journal', 'LowPointCard', 'MotivationSettings', 'ParentalShare', 'Payslips', 'SearchSheet', 'ServerSecurityPanel',
     'SetAsideVersionsPanel', 'Settings', 'ShareTargetHost', 'Simulator', 'SoloPlanCard', 'Subscriptions', 'TaxNoticePanel', 'TaxReturnHelper',
     'TransferManager', 'Wishes', 'Yield', 'ViewLoader'];
   return {

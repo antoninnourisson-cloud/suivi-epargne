@@ -11,6 +11,7 @@ const open = async (page: Page, view: string) => {
 test.describe('Maturité fiscale (démo)', () => {
   test("l'assurance vie annonce un impôt réduit, et rappelle les prélèvements sociaux dus", async ({ page }) => {
     await open(page, 'accounts');
+    await page.getByRole('button', { name: 'Assurance vie : voir les mouvements', exact: true }).click();
     const row = page.getByRole('row').filter({ hasText: 'Assureur Démo' });
     await expect(row).toContainText(/Impôt réduit dans \d+ mois/);
     await expect(row).toContainText(/prélèvements sociaux \(17,2\s%\) toujours dus/);

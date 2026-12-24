@@ -36,7 +36,8 @@ const shot = async (page: Page, name: string) => {
 /** Taux affiché dans la fiche du compte (Comptes › Soldes › Modifier). */
 const expectAccountRate = async (page: Page, name: string, rate: string) => {
   await goTo(page, 'Mes comptes', true);
-  await page.getByRole('button', { name: `Modifier ${name}` }).first().click();
+  await page.getByRole('button', { name: `Actions pour ${name}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Modifier' }).click();
   await expect(page.getByLabel('Taux actuel')).toHaveValue(rate);
   await page.getByRole('button', { name: 'Annuler', exact: true }).first().click();
 };

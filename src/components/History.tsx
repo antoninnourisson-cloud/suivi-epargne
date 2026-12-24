@@ -1,8 +1,8 @@
 // ================================================
 // FILE: src/components/History.tsx
-// Analyses › Évolution (ex-Historique) : « Votre année » (le seul bilan annuel), puis, au
-// choix (bouton segmenté, pas d'onglets dans l'onglet), l'évolution du patrimoine (un relevé
-// par mois) ou celle des charges fixes.
+// Analyses › Évolution (ex-Historique) : au choix (bouton segmenté, pas d'onglets dans
+// l'onglet), l'évolution du patrimoine (un relevé par mois) ou celle des charges fixes, puis
+// « Votre année » (le seul bilan annuel) et la clôture, qui passent devant en janvier-février.
 // ================================================
 import React, { useMemo, useState } from 'react';
 import { PortfolioSnapshot, ExpenseSnapshot } from '../types';
@@ -16,14 +16,14 @@ import { describeEvolution } from '../lib/chartData';
 import { AreaSeriesChart, type AreaRow, type AreaSeries } from './charts/AreaSeriesChart';
 import { ChartFrame } from './charts/ChartFrame';
 import { ChartLegend } from './charts/ChartParts';
-import { Card, DataTable, EmptyState, MoneyText, PageHeader, SegmentedButton, StatTile, type Column } from './ui';
+import { Card, DataTable, EmptyState, MoneyText, PageHeader, SegmentedButton, type Column } from './ui';
 
 interface HistoryProps {
   history: PortfolioSnapshot[];
   expensesHistory: ExpenseSnapshot[];
   // Données complètes, pour le bilan annuel (facultatif).
   reviewData?: GlobalAppData;
-  // Clôture de l'année écoulée (year/YearClosingCard), en tête de l'écran.
+  // Clôture de l'année écoulée (year/YearClosingCard), avec « Votre année ».
   closingSlot?: React.ReactNode;
 }
 
@@ -35,7 +35,8 @@ const TABS: { value: Tab; label: string; icon: React.ComponentType<{ className?:
 
 interface DeltaRow { date: string; total: number; owned: number; deltaTotal: number | null; deltaOwned: number | null; monthsGap: number }
 
-const fmt = (n: number) => formatEUR(n, 0);
+// Centimes comme partout dans l'app : affichés seulement quand il y en a.
+const fmt = (n: number) => formatEUR(n);
 // Formateurs créés une fois (toLocaleDateString en recrée un à chaque appel, pour chaque point).
 const MONTH_SHORT = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: '2-digit' });
 const MONTH_LONG = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
@@ -47,7 +48,7 @@ const monthLong = (iso: string) => MONTH_LONG.format(parseISODate(iso));
 const deltaCell = (value: number | null, monthsGap: number) => value === null
   ? <span className="text-on-surface-variant">—</span>
   : <>
-    <MoneyText value={value} decimals={0} signed tone="auto" />
+    <MoneyText value={value} signed tone="auto" />
     {monthsGap > 1 && <span className="block text-xs text-on-surface-variant">sur {monthsGap} mois</span>}
   </>;
 
@@ -59,9 +60,17 @@ const DELTA_COLUMNS: Column<DeltaRow>[] = [
   { key: 'date', header: 'Mois', cell: r => monthLabel(r.date) },
   { key: 'total', header: 'Total', numeric: true, className: 'max-sm:hidden', cell: r => fmt(r.total) },
   { key: 'owned', header: 'Votre part', numeric: true, cell: r => fmt(r.owned) },
-  { key: 'deltaOwned', header: 'Variation de votre part', numeric: true, className: 'sm:hidden', cell: r => deltaCell(r.deltaOwned, r.monthsGap) },
-  { key: 'delta', header: 'Variation du total', numeric: true, className: 'max-sm:hidden', cell: r => deltaCell(r.deltaTotal, r.monthsGap) },
+  { key: 'deltaOwned', header: 'Variation tout compris', numeric: true, className: 'sm:hidden', cell: r => deltaCell(r.deltaOwned, r.monthsGap) },
+  { key: 'delta', header: 'Variation du total, tout compris', numeric: true, className: 'max-sm:hidden', cell: r => deltaCell(r.deltaTotal, r.monthsGap) },
 ];
+
+/** Chiffre de synthèse serré : deux ou trois tiennent sur une ligne de téléphone, avant la courbe. */
+const Figure: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div className="min-w-0">
+    <dt className="text-xs font-medium text-on-surface-variant">{label}</dt>
+    <dd className="mt-0.5 text-base sm:text-2xl text-on-surface tabular-nums">{children}</dd>
+  </div>
+);
 
 export const History: React.FC<HistoryProps> = ({ history, expensesHistory, reviewData, closingSlot }) => {
   const t = chartTheme(useIsDark());
@@ -109,16 +118,20 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   const first = sorted[0];
   const totalGrowth = latest && first ? latest.totalAmount - first.totalAmount : 0;
 
+  // Clôture et bilan annuel : en tête tant que l'année vient de finir, sous la courbe ensuite.
+  const yearFirst = new Date().getMonth() < 2;
+  const yearCards = <>
+    {closingSlot}
+    {/* Un seul bilan annuel : « Votre année » (ses pages de motivation disparaissent quand
+        « Bons mois et jalons » est désactivé). */}
+    {reviewData && <YearInReviewCard data={reviewData} />}
+  </>;
+
   return (
     <div className="space-y-6 animate-fade-in pb-20">
       <PageHeader title="Évolution" subtitle="L'évolution de votre patrimoine et de vos charges fixes. Un point est enregistré automatiquement chaque mois." />
 
-      {/* Clôture de l'année écoulée : ouverte en janvier-février, repliée le reste de l'année. */}
-      {closingSlot}
-
-      {/* Un seul bilan annuel : « Votre année » (ses pages de motivation disparaissent quand
-          « Bons mois et jalons » est désactivé). */}
-      {reviewData && <YearInReviewCard data={reviewData} />}
+      {yearFirst && yearCards}
 
       <SegmentedButton label="Évolution affichée" options={TABS} value={tab} onChange={setTab} />
       <div className="space-y-6">
@@ -127,13 +140,12 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
             {/* Un seul point : les chiffres de synthèse sont déjà justes ; seuls la courbe et
                 le tableau exigent au moins deux points. */}
             {latest && (
-              <Card>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <StatTile label="Total actuel" value={fmt(latest.totalAmount)} />
-                  <StatTile label="Votre part actuelle" value={fmt(latest.ownedAmount)} />
-                  <StatTile label={`Évolution depuis ${monthLabel(first.date)}`} value={<MoneyText value={totalGrowth} decimals={0} signed tone="auto" />} />
-                </div>
-              </Card>
+              <dl className="flex flex-wrap justify-between gap-x-4 gap-y-3 px-1">
+                {/* Sans capital des parents, le total EST votre part : un seul chiffre. */}
+                <Figure label={showParents ? 'Total actuel' : 'Votre patrimoine'}>{fmt(latest.totalAmount)}</Figure>
+                {showParents && <Figure label="Votre part">{fmt(latest.ownedAmount)}</Figure>}
+                <Figure label={`Depuis ${monthLabel(first.date)}`}><MoneyText value={totalGrowth} signed tone="auto" /></Figure>
+              </dl>
             )}
             {sorted.length < 2 ? (
               <Card>
@@ -161,6 +173,9 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                 </Card>
 
                 <Card title="Mois par mois">
+                  <p className="mb-3 text-sm text-on-surface-variant">
+                    Tout ce qui a fait bouger votre argent dans le mois : épargne, intérêts, cours des placements, retraits. L'Accueil, lui, ne compte que l'épargne, et celle de décembre commence dès la paie de fin novembre.
+                  </p>
                   <DataTable caption="Variation de votre patrimoine mois par mois" columns={DELTA_COLUMNS} rows={deltas} rowKey={r => r.date} />
                 </Card>
               </>
@@ -188,6 +203,8 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
           )
         )}
       </div>
+
+      {!yearFirst && yearCards}
     </div>
   );
 };

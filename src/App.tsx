@@ -36,8 +36,10 @@ import { useAccountActions } from './app/useAccountActions';
 import { useAppBadge, useCloudBackup, usePersistentStorage } from './app/useBackgroundTasks';
 import type { NeedPrefill } from './components/need/NeedMoneySheet';
 import { knownPeople } from './lib/advances';
-import { AdvanceSheet, AppLockScreen, AskPeculeSheet, Lazy, NeedMoneySheet, QuickAddModal, WhatsNewModal, usePreloadScreens } from './app/screens';
+import { AdvanceSheet, AppLockScreen, AskPeculeSheet, Lazy, NeedMoneySheet, QuickAddModal, SearchSheet, WhatsNewModal, usePreloadScreens } from './app/screens';
 import { openSettingsSection } from './components/settings/sections';
+import { requestPaySheet } from './components/pilot/paySheetRequest';
+import type { SearchTarget } from './lib/searchIndex';
 import { ScreenRouter, useAccountForm, useScreenData } from './app/ScreenRouter';
 import { SyncBanners, useSyncToasts } from './app/SyncBanners';
 import { SyncDialogsHost, useSyncDialogs } from './app/SyncDialogs';
@@ -114,6 +116,17 @@ const AppRoot: React.FC = () => {
   const auth = useAuthSession({ isAuthenticated, setIsAuthenticated, data, lock, addToast, dialog, openLogoutDialog: syncDialogs.openLogout });
   const nav = useViewState(data.lastView, data.setLastView);
   const { navigate: setView, openLinkedView, openScreen, selectTab, seq } = nav;
+  // Loupe de l'en-tête : la feuille se ferme, puis l'endroit trouvé s'ouvre.
+  const [searchOpen, setSearchOpen] = useState(false);
+  if (searchOpen && !isAuthenticated) setSearchOpen(false);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const goTo = (t: SearchTarget) => {
+    setSearchOpen(false);
+    if (t.kind === 'view') setView(t.view);
+    else if (t.kind === 'section') { openSettingsSection(t.section); setView('settings'); }
+    else if (t.action === 'pay') { requestPaySheet(); setView('pilot'); }
+    else ({ quickadd: () => openQuickAdd(), transfer: openTransfer, need: openNeed, advance: openAdvance, ask: openAsk })[t.action]();
+  };
   const lockFlow = useLockFlow({
     lock, load: { isLoading: data.isLoadingData, isAuthenticated, loadFailed: data.loadFailed },
     addToast, setView, logout: auth.logout,
@@ -188,7 +201,7 @@ const AppRoot: React.FC = () => {
           place={place} onNavigate={setView} onOpenScreen={openScreen}
           syncPhase={syncPhase(data.syncStatus, data.syncConflict, data.lastSavedAt)} lastSavedAt={data.lastSavedAt}
           hasPendingEdits={hasPendingEdits()} onRetrySync={data.retrySync} onReconnect={() => void auth.reconnect()}
-          isDark={isDark} onToggleTheme={toggleTheme} discreet={discreet} onToggleDiscreet={toggleDiscreet} onRequestLogout={auth.requestLogout} mainRef={mainRef}
+          isDark={isDark} onToggleTheme={toggleTheme} discreet={discreet} onToggleDiscreet={toggleDiscreet} onRequestLogout={auth.requestLogout} onSearch={openSearch} mainRef={mainRef}
           navAction={<>{data.accounts.length > 0 && <QuickAddNavButton onClick={() => openQuickAdd()} />}<AskNavButton onClick={openAsk} className={data.accounts.length > 0 ? 'mt-3' : ''} /></>}
           overlays={<>
             {/* Ajout rapide flottant (téléphone), masqué là où l'écran a déjà son propre ajout ou
@@ -202,6 +215,8 @@ const AppRoot: React.FC = () => {
             {needOpen && <Lazy><NeedMoneySheet accounts={data.accounts} config={data.doc.config} fiscalConfig={data.fiscalConfig} emergency={derived.emergency}
               onClose={closeNeed} onRecord={actions.recordNeed} onPlan={actions.planNeed} prefill={needPrefill ?? undefined} /></Lazy>}
             <StableBottomNav place={place} onOpenScreen={openScreen} moreOpen={moreNavOpen} setMoreOpen={setMoreNavOpen} onAsk={openAsk} />
+            {searchOpen && <Lazy><SearchSheet accounts={data.accounts} hasParental={!hiddenTabs.includes('parents')} onClose={() => setSearchOpen(false)} onGo={goTo}
+              onOpenAccount={a => { setSearchOpen(false); accountForm.setShowForm(false); accountForm.setEditingAccount(a); setView('accounts'); }} /></Lazy>}
             {askOpen && <Lazy><AskPeculeSheet data={fullData} geminiApiKey={data.geminiApiKey} taxEstimate={derived.taxEstimate} monthPlan={derived.monthPlan}
               onClose={closeAsk} onOpenSettings={section => { openSettingsSection(section); setView('settings'); }} /></Lazy>}
             {/* Une fois après chaque mise à jour : ce qui a changé. */}

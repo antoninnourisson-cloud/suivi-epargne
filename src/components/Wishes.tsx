@@ -7,7 +7,7 @@
 // seulement si ce parcours se termine par un retrait enregistré ou prévu.
 // ================================================
 import React, { useMemo, useRef, useState } from 'react';
-import { ChevronDown, ExternalLink, Gift, Pencil, Plus, ShoppingBag, Tags, Trash2, Undo2 } from 'lucide-react';
+import { Check, ChevronDown, ExternalLink, Gift, Pencil, Plus, ShoppingBag, Tags, Trash2, Undo2 } from 'lucide-react';
 import type { Wish } from '../types';
 import type { EmergencyFund } from '../lib/planning';
 import { localTodayISO, parseISODate } from '../lib/dates';
@@ -15,14 +15,15 @@ import { frenchDay } from '../lib/format';
 import { spendableBeyondPrecaution } from '../lib/needMoney';
 import {
   addWishCategory, boughtWishes, groupWishes, markWishBought, moveWishes, openWishes, removeWishCategory, renameWishCategory, restoreWish,
-  isStillWantedDue, stalePriceNote, wishCategoriesOf, wishCountIn, wishesToComplete, wishesTotal, workTime,
+  isStillWantedDue, stalePriceNote, wishCategoriesOf, wishCountIn, wishesToComplete, wishesTotal, workTime, type WishSort,
 } from '../lib/wishes';
 import { useUndoableRemove } from './Toast';
 import { focusAfterRemoval } from './focusAfterRemoval';
 import type { NeedPrefill } from './need/NeedMoneySheet';
+import { wishCategoryIcon } from './wishes/categoryIcon';
 import { WishSheet } from './wishes/WishSheet';
 import { WishCategoriesSheet } from './wishes/WishCategoriesSheet';
-import { Button, Card, Chip, EmptyState, IconButton, ListItem, MoneyText, PageHeader } from './ui';
+import { Button, Card, Chip, EmptyState, IconButton, ListItem, MoneyText, PageHeader, SegmentedButton } from './ui';
 
 interface WishesProps {
   wishes: Wish[];
@@ -38,6 +39,8 @@ interface WishesProps {
   onBuy: (prefill: NeedPrefill) => void;
 }
 
+const SORTS: { value: WishSort; label: string }[] = [{ value: 'age', label: 'Par ancienneté' }, { value: 'price', label: 'Par prix' }];
+
 /** « amazon.fr » : le site d'un lien, pour dire où il mène. */
 const siteOf = (url: string): string => {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
@@ -47,13 +50,14 @@ export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWish
   const [sheet, setSheet] = useState<{ wish?: Wish } | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [boughtOpen, setBoughtOpen] = useState(false);
+  const [sort, setSort] = useState<WishSort>('age');
   const removeWithUndo = useUndoableRemove();
   const listRef = useRef<HTMLDivElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
 
   const cats = wishCategoriesOf(categories);
   const today = new Date();
-  const groups = useMemo(() => groupWishes(wishes, wishCategoriesOf(categories)), [wishes, categories]);
+  const groups = useMemo(() => groupWishes(wishes, wishCategoriesOf(categories), sort), [wishes, categories, sort]);
   const bought = useMemo(() => boughtWishes(wishes), [wishes]);
   const open = openWishes(wishes);
   const total = wishesTotal(open);
@@ -115,12 +119,15 @@ export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWish
     const price = w.price;
     const work = workTime(price, monthlyPay);
     const askAgain = isStillWantedDue(w, today);
+    // Achetable seule, sans entamer l'épargne de précaution (chaque envie est jugée à part).
+    const affordable = price !== undefined && spendable !== null && price <= spendable;
     return (
       <ListItem
         key={w.id}
         className="px-4 sm:px-6"
         headline={w.name}
-        supporting={(w.note || w.url || stale || work || askAgain) ? <>
+        supporting={(w.note || w.url || stale || work || askAgain || affordable) ? <>
+          {affordable && <span className="flex items-center gap-1 text-primary"><Check className="w-4 h-4 shrink-0" aria-hidden="true" /> Possible sans toucher à la précaution</span>}
           {work && <span className="block">{work.charAt(0).toUpperCase() + work.slice(1)}</span>}
           {w.note && <span className="block">{w.note}</span>}
           {w.url && (
@@ -183,8 +190,10 @@ export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWish
         </Card>
       )}
 
+      {open.length > 1 && <SegmentedButton label="Trier les envies" options={SORTS} value={sort} onChange={setSort} />}
+
       {groups.map(g => (
-        <Card key={g.category} padding="none" title={g.category} icon={Gift} action={<MoneyText value={g.total} className="text-base font-medium" />} className="pb-1">
+        <Card key={g.category} padding="none" title={g.category} icon={wishCategoryIcon(g.category)} action={<MoneyText value={g.total} className="text-base font-medium" />} className="pb-1">
           <ul className="divide-y divide-outline-variant" aria-label={`Envies : ${g.category}`}>{g.wishes.map(wishRow)}</ul>
         </Card>
       ))}

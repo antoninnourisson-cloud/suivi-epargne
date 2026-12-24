@@ -1,14 +1,13 @@
 // ================================================
 // FILE: src/components/MovementSearch.tsx
-// Recherche dans les mouvements de tous les comptes : par libellé (sans tenir compte des
-// accents ni des majuscules), par montant (« 250 », « 13,50 ») ou par date (« 2026-09 »,
-// « 09/2026 », « 15/09/2026 »).
+// Recherche dans les mouvements de tous les comptes (lib/movementSearch), avec le sens et le
+// solde net : Comptes › Mouvements. La loupe de l'en-tête cherche partout (search/SearchSheet).
 // ================================================
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount } from '../types';
 import { Search, X } from 'lucide-react';
 import { formatSignedEUR } from '../lib/format';
-import { parseFrenchNumber } from '../lib/numbers';
+import { searchMovements, type MovementDirection } from '../lib/movementSearch';
 import { parseISODate } from '../lib/dates';
 import { Card, IconButton, ListItem, MoneyText, SegmentedButton } from './ui';
 
@@ -16,8 +15,7 @@ interface MovementSearchProps {
   accounts: SavingsAccount[];
 }
 
-type Direction = 'all' | 'IN' | 'OUT';
-const DIRECTIONS: { value: Direction; label: string }[] = [
+const DIRECTIONS: { value: MovementDirection; label: string }[] = [
   { value: 'all', label: 'Tous' },
   { value: 'IN', label: 'Entrées' },
   { value: 'OUT', label: 'Sorties' },
@@ -25,38 +23,11 @@ const DIRECTIONS: { value: Direction; label: string }[] = [
 
 const MAX_RESULTS = 100;
 const DAY = new Intl.DateTimeFormat('fr-FR');
-const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
-/** « 15/09/2026 » → « 2026-09-15 », « 09/2026 » → « 2026-09 » ; sinon tel quel. */
-const toIsoFragment = (q: string): string | null => {
-  let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(q);
-  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-  m = /^(\d{1,2})\/(\d{4})$/.exec(q);
-  if (m) return `${m[2]}-${m[1].padStart(2, '0')}`;
-  if (/^\d{4}(-\d{2}){0,2}$/.test(q)) return q;
-  return null;
-};
-
 export const MovementSearch: React.FC<MovementSearchProps> = ({ accounts }) => {
   const [query, setQuery] = useState('');
-  const [direction, setDirection] = useState<Direction>('all');
+  const [direction, setDirection] = useState<MovementDirection>('all');
 
-  const results = useMemo(() => {
-    const q = query.trim();
-    if (!q) return [];
-    const text = normalize(q);
-    const isoFragment = toIsoFragment(q);
-    const amount = isoFragment ? null : parseFrenchNumber(q);
-    return accounts
-      .flatMap(a => a.movements.map(m => ({ account: a, m })))
-      .filter(({ m }) => direction === 'all' || m.type === direction)
-      .filter(({ account, m }) => {
-        if (isoFragment) return m.date.startsWith(isoFragment);
-        if (amount !== null) return Math.abs(m.amount - amount) < 0.005 || String(m.amount).startsWith(q.replace(',', '.'));
-        return normalize(m.label).includes(text) || normalize(account.name).includes(text);
-      })
-      .sort((x, y) => y.m.date.localeCompare(x.m.date));
-  }, [accounts, query, direction]);
+  const results = useMemo(() => searchMovements(accounts, query, direction), [accounts, query, direction]);
 
   // Solde net de VOTRE part : les mouvements de la part des parents n'y entrent pas.
   const net = results.filter(r => r.m.kind !== 'parental').reduce((sum, r) => sum + (r.m.type === 'IN' ? r.m.amount : -r.m.amount), 0);
@@ -79,10 +50,11 @@ export const MovementSearch: React.FC<MovementSearchProps> = ({ accounts }) => {
           />
           {query && <IconButton icon={X} label="Effacer la recherche" onClick={() => setQuery('')} />}
         </label>
-        <SegmentedButton
+        {/* Le sens ne trie que des résultats : rien à choisir avant de chercher. */}
+        {query.trim() && <SegmentedButton
           label="Sens du mouvement" options={DIRECTIONS} value={direction} onChange={setDirection}
           className="w-full sm:w-auto [&>button]:whitespace-nowrap max-sm:[&>button]:flex-1 max-sm:[&>button]:h-12 max-sm:[&>button]:px-1 max-sm:[&>button]:gap-1"
-        />
+        />}
       </div>
 
       {query.trim() && (

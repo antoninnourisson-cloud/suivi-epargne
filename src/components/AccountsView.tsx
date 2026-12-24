@@ -5,19 +5,17 @@ import React, { useMemo, useState } from 'react';
 import { AccountMovement, AccountType, FiscalConfig, SavingsAccount } from '../types';
 import type { View } from '../navigation';
 import { AccountForm } from './AccountForm';
-import { MovementSearch } from './MovementSearch';
+import { AccountDetails } from './accounts/AccountDetails';
 import { RegulatedRatesEditor } from './RegulatedRatesEditor';
 import { AccountMovementList, type DisplayMovement } from './AccountMovementList';
 import { AccountTotal } from './AccountTotal';
-import { computeMaturityCountdown, computePeeAvailability, describeMaturity } from '../lib/finance';
-import { elideDe, formatEUR, formatRate, formatSignedEUR } from '../lib/format';
-import { PlusCircle, Pencil, Trash2, Clock, ChevronDown, Tag, CheckCircle2, TrendingUp, FileText } from 'lucide-react';
+import { elideDe, formatEUR, formatSignedEUR } from '../lib/format';
+import { PlusCircle, Pencil, Trash2, ChevronDown, Tag, CheckCircle2, FileText } from 'lucide-react';
 import { signedAmount } from '../lib/money';
-import { localTodayISO, parseISODate } from '../lib/dates';
+import { localTodayISO } from '../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../lib/freshness';
-import { accountPerformance, isMarketAccount } from '../lib/performance';
 import { ACCOUNT_TYPE_LABELS, totalsForTag } from '../lib/accountTypes';
-import { Button, Card, Chip, IconButton, MoneyText, PageHeader } from './ui';
+import { Button, Card, Chip, MoneyText, OverflowMenu, PageHeader } from './ui';
 
 interface AccountsViewProps {
   accounts: SavingsAccount[];
@@ -37,27 +35,6 @@ interface AccountsViewProps {
   /** « Lire un relevé » depuis la fiche d'un compte (proposé pour ce compte). */
   onReadStatement?: (accountId: string) => void;
 }
-
-const monthYear = (iso: string) => parseISODate(iso).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-const pctText = (fraction: number) => formatRate(Math.round(fraction * 1000) / 10).replace(/^(?=\d)/, '+');
-
-/** Ligne « performance » d'un placement (gain et rendement annuel), ou `null` si rien à dire. */
-const PerformanceLine: React.FC<{ account: SavingsAccount }> = ({ account }) => {
-  const perf = accountPerformance(account);
-  if (!perf) return null;
-  if (!perf.measured && account.totalDeposits === undefined) {
-    return <p className="mt-1 text-xs text-on-surface-variant">Performance : actualisez la valeur du compte pour la mesurer.</p>;
-  }
-  const rate = perf.annualized !== null
-    ? `${pctText(perf.annualized)} par an depuis ${monthYear(perf.since)}`
-    : perf.periodReturn !== null ? `${pctText(perf.periodReturn)} depuis ${monthYear(perf.since)}` : null;
-  return (
-    <p className="mt-1 text-xs text-on-surface-variant flex items-center gap-1 flex-wrap">
-      <TrendingUp className="w-3.5 h-3.5 shrink-0 text-primary" aria-hidden="true" />
-      <span>Gain <MoneyText value={perf.gain} signed tone="auto" className="font-medium" />{account.totalDeposits === undefined ? ' depuis son ajout' : ''}{rate ? ` · ${rate}` : ''}</span>
-    </p>
-  );
-};
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
   accounts, fiscalConfig, onUpdateAccounts, setView, editingAccount, setEditingAccount, showForm, setShowForm,
@@ -108,16 +85,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         subtitle={<>{accounts.length} compte{accounts.length > 1 ? 's' : ''} · <button type="button" onClick={() => setView('journal')} className="underline underline-offset-2 text-primary hover:no-underline">voir les mouvements</button></>}
         actions={!showForm ? <Button onClick={() => openForm(undefined)}><PlusCircle className="w-4 h-4" aria-hidden="true" /> Ajouter un compte</Button> : undefined}
       />
-      {!showForm && <MovementSearch accounts={accounts} />}
-      {!showForm && accounts.some(a => [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP].includes(a.type)) && (
-        <details className="rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low group">
-          <summary className="list-none cursor-pointer px-5 min-h-12 flex items-center justify-between text-sm font-medium text-on-surface">
-            Mettre à jour les taux des livrets
-            <ChevronDown className="w-4 h-4 text-on-surface-variant transition-transform group-open:rotate-180" aria-hidden="true" />
-          </summary>
-          <div className="px-5 pb-5"><RegulatedRatesEditor accounts={accounts} onApply={onUpdateAccounts} /></div>
-        </details>
-      )}
       {showForm ? (
         <AccountForm
           onSave={handleSaveAccount}
@@ -151,10 +118,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 <thead className="bg-surface-container border-b border-outline-variant">
                   <tr>
                     <th scope="col" className="px-4 md:px-6 py-3 text-xs font-medium text-on-surface-variant">Compte</th>
-                    <th scope="col" className="px-4 md:px-6 py-3 text-xs font-medium text-on-surface-variant text-right">Ma part</th>
+                    <th scope="col" className="pl-2 pr-1 md:px-6 py-3 text-xs font-medium text-on-surface-variant text-right">Ma part</th>
                     {/* Mode solo : plus de colonne des parents. */}
                     {hasParental && <th scope="col" className="hidden md:table-cell px-6 py-3 text-xs font-medium text-on-surface-variant text-right">Parents</th>}
-                    <th scope="col" className="hidden md:table-cell px-6 py-3 text-right"><span className="sr-only">Actions</span></th>
+                    <th scope="col" className="w-12 py-3"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
@@ -163,105 +130,48 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     const fresh = balanceFreshness(acc);
                     return (
                       <React.Fragment key={acc.id}>
-                        <tr className="hover:bg-on-surface/4 group transition-colors">
-                          <td className="px-4 md:px-6 py-4 align-top">
+                        <tr className="hover:bg-on-surface/4 transition-colors">
+                          <td className="pl-4 md:pl-6 py-2 align-middle">
                             <button type="button" onClick={() => setEditingAccount(open ? undefined : acc)} aria-expanded={open}
-                              className="min-h-12 md:min-h-0 font-medium text-on-surface flex items-center gap-1 text-left hover:text-primary">
-                              {acc.name} <ChevronDown className={`w-4 h-4 text-on-surface-variant transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" /><span className="sr-only">: voir les mouvements</span>
+                              className="min-h-12 w-full font-medium text-on-surface flex items-center gap-1 text-left hover:text-primary">
+                              {acc.name} <ChevronDown className={`w-4 h-4 shrink-0 text-on-surface-variant transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" /><span className="sr-only">: voir les mouvements</span>
                             </button>
-                            <div className="text-xs text-on-surface-variant">{[acc.institution, ACCOUNT_TYPE_LABELS[acc.type]].filter(Boolean).join(' · ')}</div>
-                            {acc.tags && acc.tags.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mt-1">
-                                {acc.tags.map(t => <span key={t} className="text-xs bg-secondary-container text-on-secondary-container px-2 py-0.5 rounded-sm font-medium">{t}</span>)}
-                              </div>
-                            )}
-                            {(() => {
-                              // PEE : déjà sans impôt sur le revenu, mais chaque versement est
-                              // bloqué 5 ans : on annonce le prochain déblocage.
-                              if (acc.type === AccountType.PEE) {
-                                const pee = computePeeAvailability(acc, fiscalConfig);
-                                const release = pee.nextRelease;
-                                if (!release) {
-                                  // Dates de versement inconnues : on ne devine aucune date.
-                                  if (!pee.undated || pee.blocked < 0.5) return null;
-                                  return (
-                                    <div className="mt-1 text-xs font-medium text-primary flex items-center gap-1">
-                                      <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                      Date de déblocage inconnue
-                                    </div>
-                                  );
-                                }
-                                return (
-                                  <div className="mt-1 text-xs font-medium text-primary flex items-center gap-1">
-                                    <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                    {release.last ? 'Disponible' : `${formatEUR(release.amount, 0)} disponibles`} dans {release.monthsRemaining} mois
-                                  </div>
-                                );
-                              }
-                              // Compte à rebours de maturité fiscale (PEA/AV) : même calcul que
-                              // Rendement, pour ne jamais annoncer un régime différent d'un écran à
-                              // l'autre. Les prélèvements sociaux restent dus : on le dit.
-                              const maturity = computeMaturityCountdown(acc, fiscalConfig);
-                              if (!maturity) return null;
-                              const text = describeMaturity(acc, maturity, fiscalConfig);
-                              return (
-                                <div className="mt-1 text-xs">
-                                  <div className="font-medium text-primary flex items-center gap-1">
-                                    <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                    {text.short}
-                                  </div>
-                                  <div className="text-on-surface-variant">{text.detail}</div>
-                                </div>
-                              );
-                            })()}
-                            {isMarketAccount(acc) && <PerformanceLine account={acc} />}
-                            {fresh.limit !== null && (
-                              <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs">
-                                <span className={fresh.stale ? 'font-medium text-tertiary' : 'text-on-surface-variant'}>Solde {describeCheckAge(fresh.days)}</span>
-                                {offersBalanceCheck(acc.type, fresh) && (
-                                  <Button type="button" variant="text" size="sm" onClick={() => markChecked(acc)} className="-ml-3 max-md:h-12!">
-                                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Confirmer le solde<span className="sr-only"> {elideDe(acc.name)} : il est à jour aujourd'hui</span>
-                                  </Button>
-                                )}
-                              </div>
-                            )}
-                            {/* Téléphone : part des parents et total banque sur leur propre ligne
-                                (un montant n'est jamais coupé), boutons en dessous à droite. Le
-                                total banque quitte la colonne « Ma part », trop étroite à 320 px. */}
-                            <div className="md:hidden mt-2 flex flex-wrap items-center gap-1">
-                              {acc.parentalCapital > 0 && (
-                                <div className="basis-full min-w-0 text-xs">
-                                  <span className="font-medium text-parents whitespace-nowrap">Parents : {formatEUR(acc.parentalCapital)}</span>
-                                  <AccountTotal account={acc} className="sm:hidden" />
-                                </div>
+                            {/* Une seule ligne d'état ; banque, type, fiscalité et performance sont dans la fiche dépliée. */}
+                            <div className="-mt-2 pb-2 flex flex-wrap items-center gap-x-2 text-xs text-on-surface-variant">
+                              {fresh.limit !== null
+                                ? <span className={fresh.stale ? 'font-medium text-tertiary' : undefined}>Solde {describeCheckAge(fresh.days)}</span>
+                                : <span>{ACCOUNT_TYPE_LABELS[acc.type]}</span>}
+                              {fresh.limit !== null && offersBalanceCheck(acc.type, fresh) && (
+                                <Button type="button" variant="text" size="sm" onClick={() => markChecked(acc)} className="-ml-3 -mb-2 max-md:h-12!">
+                                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Confirmer le solde<span className="sr-only"> {elideDe(acc.name)} : il est à jour aujourd'hui</span>
+                                </Button>
                               )}
-                              <span className="flex-1" />
-                              <IconButton icon={Pencil} label={`Modifier ${acc.name}`} onClick={e => { e.stopPropagation(); openForm(acc); }} />
-                              <IconButton icon={Trash2} tone="danger" label={`Supprimer ${acc.name}`} onClick={e => { e.stopPropagation(); handleDeleteAccount(acc); }} />
                             </div>
                           </td>
-                          <td className="px-4 md:px-6 py-4 text-right align-top"><div className="text-base font-medium text-on-surface whitespace-nowrap tabular-nums">{formatEUR(acc.ownedAmount)}</div><AccountTotal account={acc} className="max-sm:hidden" /></td>
-                          {hasParental && <td className="hidden md:table-cell px-6 py-4 text-right align-top font-medium text-parents tabular-nums">{formatEUR(acc.parentalCapital)}</td>}
-                          <td className="hidden md:table-cell px-4 py-2 text-right align-top">
-                            <div className="flex justify-end md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
-                              <IconButton icon={Pencil} label={`Modifier ${acc.name}`} onClick={e => { e.stopPropagation(); openForm(acc); }} />
-                              <IconButton icon={Trash2} tone="danger" label={`Supprimer ${acc.name}`} onClick={e => { e.stopPropagation(); handleDeleteAccount(acc); }} />
-                            </div>
+                          <td className="pl-2 pr-1 md:px-6 py-2 text-right align-middle"><div className="text-base font-medium text-on-surface whitespace-nowrap tabular-nums">{formatEUR(acc.ownedAmount)}</div><AccountTotal account={acc} className="max-sm:hidden" /></td>
+                          {hasParental && <td className="hidden md:table-cell px-6 py-2 text-right align-middle font-medium text-parents tabular-nums">{formatEUR(acc.parentalCapital)}</td>}
+                          <td className="w-12 pr-1 md:pr-4 py-2 align-middle">
+                            <OverflowMenu label={`Actions pour ${acc.name}`} actions={[
+                              { label: 'Modifier', icon: Pencil, onClick: () => openForm(acc) },
+                              ...(onReadStatement ? [{ label: 'Lire un relevé', icon: FileText, onClick: () => onReadStatement(acc.id) }] : []),
+                              { label: 'Supprimer', icon: Trash2, tone: 'danger' as const, onClick: () => handleDeleteAccount(acc) },
+                            ]} />
                           </td>
                         </tr>
                         {open && (
                           <tr className="bg-surface-container animate-in slide-in-from-top-2">
                             <td colSpan={hasParental ? 4 : 3} className="p-4">
                               <div className="space-y-2">
+                                <AccountDetails account={acc} fiscalConfig={fiscalConfig} />
                                 {onReadStatement && (
                                   <Button variant="tonal" onClick={() => onReadStatement(acc.id)} aria-label={`Lire un relevé ${elideDe(acc.name)}`}>
                                     <FileText className="w-4 h-4" aria-hidden="true" /> Lire un relevé
                                   </Button>
                                 )}
-                                <label className="flex items-center gap-3 min-h-12 text-sm text-on-surface cursor-pointer">
+                                {acc.movements.filter(m => Math.abs(m.amount) < 1).length > 1 && <label className="flex items-center gap-3 min-h-12 text-sm text-on-surface cursor-pointer">
                                   <input type="checkbox" checked={groupSmallMovements} onChange={e => setGroupSmallMovements(e.target.checked)} className="w-5 h-5 accent-primary" />
                                   Regrouper les mouvements de moins de 1 €
-                                </label>
+                                </label>}
                                 <AccountMovementList
                                   key={acc.id}
                                   movements={buildDisplayMovements(acc.movements)}
@@ -281,6 +191,16 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             </div>
           </Card>
         </>
+      )}
+      {/* Après les comptes : un réglage de deux fois par an ne passe pas devant eux. */}
+      {!showForm && accounts.some(a => [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP].includes(a.type)) && (
+        <details className="rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low group">
+          <summary className="list-none cursor-pointer px-5 min-h-12 flex items-center justify-between text-sm font-medium text-on-surface">
+            Mettre à jour les taux des livrets
+            <ChevronDown className="w-4 h-4 text-on-surface-variant transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="px-5 pb-5"><RegulatedRatesEditor accounts={accounts} onApply={onUpdateAccounts} /></div>
+        </details>
       )}
     </div>
   );

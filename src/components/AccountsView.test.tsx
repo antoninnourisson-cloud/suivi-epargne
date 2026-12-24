@@ -15,12 +15,12 @@ const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
   id: 'a', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'Banque', totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, movements: [], ...over,
 });
 
-const setup = (accounts: SavingsAccount[]) => {
+const setup = (accounts: SavingsAccount[], opened?: string) => {
   const handleSaveAccount = vi.fn();
   render(
     <AccountsView
       accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} onUpdateAccounts={vi.fn()} setView={vi.fn()}
-      editingAccount={undefined} setEditingAccount={vi.fn()} showForm={false} setShowForm={vi.fn()}
+      editingAccount={accounts.find(a => a.id === opened)} setEditingAccount={vi.fn()} showForm={false} setShowForm={vi.fn()}
       handleSaveAccount={handleSaveAccount} handleDeleteAccount={vi.fn()} handleDeleteMovement={vi.fn()} handleRenameMovement={vi.fn()}
       hasParental={false}
     />,
@@ -28,6 +28,8 @@ const setup = (accounts: SavingsAccount[]) => {
   return { handleSaveAccount };
 };
 
+/** Fiche dépliée d'un compte : la ligne juste sous la sienne. */
+const detailsOf = (name: string) => rowOf(name).nextElementSibling as HTMLElement;
 const rowOf = (name: string) => screen.getByRole('button', { name: `${name} : voir les mouvements` }).closest('tr')!;
 
 describe('Mes comptes', () => {
@@ -65,7 +67,7 @@ describe('Mes comptes', () => {
   });
 
   it('placement : gain et rendement annuel, ou invitation à actualiser la valeur', () => {
-    setup([
+    const both = [
       acc({
         id: 'pea', name: 'PEA', type: AccountType.PEA, totalAmount: 1100, ownedAmount: 1100, totalDeposits: 1000,
         movements: [
@@ -74,9 +76,23 @@ describe('Mes comptes', () => {
         ],
       }),
       acc({ id: 'c', name: 'Crypto', type: AccountType.CRYPTO, movements: [{ id: 'i', date: daysAgo(30), amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' }] }),
-    ]);
-    expect(within(rowOf('PEA')).getByText(/Gain/).textContent).toMatch(/Gain \+100\s€ · \+[\d,]+\s% par an depuis janvier 2024/);
-    expect(within(rowOf('Crypto')).getByText('Performance : actualisez la valeur du compte pour la mesurer.')).toBeTruthy();
+    ];
+    setup(both, 'pea');
+    // Ligne repliée : le nom, le montant, l'état ; le reste est dans la fiche.
+    expect(rowOf('PEA').textContent).not.toMatch(/Gain/);
+    expect(within(detailsOf('PEA')).getByText(/Gain/).textContent).toMatch(/Gain \+100\s€ · \+[\d,]+\s% par an depuis janvier 2024/);
+    cleanup();
+    setup(both, 'c');
+    expect(within(detailsOf('Crypto')).getByText('Performance : actualisez la valeur du compte pour la mesurer.')).toBeTruthy();
+  });
+});
+
+describe('Mes comptes : actions d’un compte', () => {
+  it('modifier, lire un relevé et supprimer sont dans « ⋮ »', () => {
+    setup([acc({ id: 'la', name: 'Livret A' })]);
+    expect(screen.queryByRole('button', { name: /^(Modifier|Supprimer)/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Actions pour Livret A' }));
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Modifier', 'Supprimer']);
   });
 });
 

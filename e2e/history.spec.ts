@@ -31,8 +31,8 @@ test.describe('Historique (démo)', () => {
     // Téléphone : la variation suit « Votre part » (la colonne Total est masquée) ; ordinateur :
     // celle du total, à côté de la colonne Total.
     const narrow = page.viewportSize()!.width < 640;
-    await expect(deltas.getByRole('columnheader', { name: 'Variation de votre part' })).toBeVisible({ visible: narrow });
-    await expect(deltas.getByRole('columnheader', { name: 'Variation du total' })).toBeVisible({ visible: !narrow });
+    await expect(deltas.getByRole('columnheader', { name: 'Variation tout compris' })).toBeVisible({ visible: narrow });
+    await expect(deltas.getByRole('columnheader', { name: 'Variation du total, tout compris' })).toBeVisible({ visible: !narrow });
     await expect(deltas.getByRole('columnheader', { name: 'Total', exact: true })).toBeVisible({ visible: !narrow });
   });
 });

@@ -41,7 +41,7 @@ test.describe('écrans Material 3 (démo)', () => {
       // Première ouverture : le serveur de dev compile l'écran (lent quand deux tests tournent).
       // Chacun est l'onglet d'un écran : son titre devient un titre de section (h3).
       await expect(page.getByRole('heading', { name: title, level: 3, exact: true })).toBeAttached({ timeout: 15_000 });
-      if (view === 'accounts') await page.getByLabel('Rechercher un mouvement').fill('a');
+      if (view === 'transfers') await page.getByLabel('Rechercher un mouvement').fill('a');
       expect.soft(await overflowOf(), view).toEqual({ scroll: 0, wide: [], scrollers: [] });
       // Les panneaux et choix d'un écran se mesurent aussi : chacun a son propre contenu.
       const parts = view === 'transfers' ? ['Échéances récurrentes'] : view === 'history' ? ['Charges fixes'] : [];

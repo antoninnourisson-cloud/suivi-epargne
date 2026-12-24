@@ -42,8 +42,13 @@ const readAccounts = async (page: Page, isMobile: boolean): Promise<Figures> => 
     const owned = euros(await row.locator('td').nth(1).locator('div').first().textContent());
     let parental: number;
     if (isMobile) {
-      const tag = row.getByText(/^Parents : /);
+      // Téléphone : la part des parents est dans la fiche dépliée.
+      const toggle = page.getByRole('button', { name: `${name} : voir les mouvements`, exact: true });
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const tag = row.locator('xpath=following-sibling::tr[1]').getByText(/^Parents : /);
       parental = (await tag.count()) ? euros(await tag.textContent()) : 0;
+      await toggle.click();
     } else {
       // Mode solo : plus de colonne « Parents » (textes et colonnes selon les données).
       const column = await page.locator('thead th').filter({ hasText: /^Parents$/ }).count();
