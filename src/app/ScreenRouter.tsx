@@ -19,7 +19,7 @@ import { revealElementById } from '../components/revealElement';
 import {
   AccountUpdate, AccountsView, AdvancesCard, Agenda, AskPeculeEntry, AssistantPilot, CloudBackupPanel, Dashboard, Donations, DriveBackupsPanel,
   FiscalCalendar, FiscalWatchCard, History, Journal, Lazy, LowPointCard, MotivationSettings, ParentalShare, Payslips, RateChangesSheet, ServerSecurityPanel,
-  SetAsideVersionsPanel, Settings, ShareTargetHost, Simulator, SoloPlanCard, StatementImport, Subscriptions, TaxNoticePanel, TaxReturnHelper,
+  SetAsideVersionsPanel, Settings, ShareTargetHost, Simulator, SoloPlanCard, StatementImport, Subscriptions, SalaryPowerCard, TaxNoticePanel, TaxReturnHelper, WithholdingCard,
   TransferManager, ViewLoader, Wishes, Yield, YearClosingCard, YearClosingSheet,
 } from './screens';
 import type { DerivedData } from './useDerivedData';
@@ -233,7 +233,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           milestonesSeen={c.milestonesSeen} payReviewsDone={c.payReviewsDone} rfrByYear={c.rfrByYear}
           taxReturnFiledYear={c.taxReturnFiledYear} onMarkTaxReturnFiled={y => data.patchConfig({ taxReturnFiledYear: y })}
           restitutionDoneOn={doc.parentalRestitution?.done?.date} restitutionPlannedDate={doc.parentalRestitution?.plannedDate}
-          yearClosing={derived.yearClosing} pays={doc.pays}
+          yearClosing={derived.yearClosing} occasionalTodos={derived.occasionalTodos} pays={doc.pays}
           rateChanges={rateChanges} onOpenRateChanges={openRates} advances={doc.advances}
           onOpenYearClosing={openClosing} yearGoal={derived.yearGoal} donations={doc.donations} taxEstimate={derived.taxEstimate} retirementCeiling={c.retirementCeiling} wishesToComplete={wishesToComplete(doc.wishes ?? NO_WISHES)}
           plannedWithdrawals={c.plannedWithdrawals} onRecordPlannedWithdrawal={actions.recordPlannedWithdrawal} onDeletePlannedWithdrawal={actions.deletePlannedWithdrawal}
@@ -285,6 +285,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
             ? <Lazy><SoloPlanCard accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} restitutionISO={doc.parentalRestitution.plannedDate} split={c.savingsSplit} emergencyTarget={derived.emergency?.target} cashBuffer={derived.emergency?.cashBuffer} /></Lazy>
             : undefined} />}
         {tab === 'donations' && <Donations donations={doc.donations} onUpdate={data.setDonations} pickerApiKey={c.pickerApiKey ?? ''} taxEstimates={derived.taxEstimates} ceiling75={doc.fiscalConfig.donation75Ceiling}
+          withholdingSlot={<Lazy><WithholdingCard payslips={doc.payslips} donations={doc.donations} fiscalConfig={doc.fiscalConfig} onOpenPayslips={() => setView('payslips')} /></Lazy>}
           taxHelper={<Lazy><TaxReturnHelper data={derived.fullData} taxEstimates={derived.taxEstimates} allowanceRate={doc.fiscalConfig.standardAllowance} allowanceCap={doc.fiscalConfig.standardAllowanceCap} ceiling75={doc.fiscalConfig.donation75Ceiling} /></Lazy>} />}
         {tab === 'subscriptions' && <Subscriptions subscriptions={doc.subscriptions} onUpdate={data.setSubscriptions} monthlyPay={derived.monthlyPay}
           bankFees={doc.bankFees} onUpdateBankFees={data.setBankFees} geminiApiKey={data.geminiApiKey} onOpenKeys={() => openSettings('keys')}
@@ -293,7 +294,8 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           onUpdateCategories={wishCategories => data.patchConfig({ wishCategories })} emergency={derived.emergency} monthlyPay={derived.monthlyPay} onBuy={prefill => onBuyWish?.(prefill)} />}
         {tab === 'payslips' && <Payslips payslips={doc.payslips} onUpdatePayslips={data.setPayslips} geminiApiKey={data.geminiApiKey} pickerApiKey={c.pickerApiKey ?? ''} onApplyToPilotage={actions.applyPayslip} activePayslipId={doc.activePayslipId} onClearActivePayslip={actions.clearActivePayslip}
           onOpenKeys={() => { openSettingsSection('keys'); setView('settings'); }}
-          sharedFile={sharedPayslip} onSharedFileTaken={sharedPayslipTaken} onPayslipSaved={actions.attachPayslip} />}
+          sharedFile={sharedPayslip} onSharedFileTaken={sharedPayslipTaken} onPayslipSaved={actions.attachPayslip}
+          raiseSlot={<Lazy><SalaryPowerCard payslips={doc.payslips} income={{ grossAnnual: c.grossAnnual, extraMonthlyIncome: c.extraMonthlyIncome ?? 0, taxRateManual: 0 }} fiscalConfig={doc.fiscalConfig} workBenefits={doc.workBenefits} /></Lazy>} />}
         {shareMarker !== null && <Lazy><ShareTargetHost marker={shareMarker} ready={shareReady} data={data} onImportStatement={actions.importStatement}
           insights={statementInsights} onBalances={fillBalances} onBill={file => { setSharedBill(file); setView('subscriptions'); }}
           onPayslip={file => { setSharedPayslip(file); setView('payslips'); }} onOpenKeys={() => openSettings('keys')} onDone={onShareDone} /></Lazy>}

@@ -47,6 +47,8 @@ interface PayslipsProps {
    * propose d'ajuster le montant reçu s'il diffère (useAccountActions, attachPayslip).
    */
   onPayslipSaved?: (record: PayslipRecord) => void;
+  /** Carte « Préparer une augmentation » (payslips/SalaryPowerCard). */
+  raiseSlot?: React.ReactNode;
 }
 
 const fmt = (n: number | undefined) =>
@@ -73,7 +75,7 @@ const monthLabel = (period: string) => {
   return d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
 };
 
-export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, geminiApiKey, pickerApiKey, onApplyToPilotage, activePayslipId, onClearActivePayslip, onOpenKeys, sharedFile, onSharedFileTaken, onPayslipSaved }) => {
+export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, geminiApiKey, pickerApiKey, onApplyToPilotage, activePayslipId, onClearActivePayslip, onOpenKeys, sharedFile, onSharedFileTaken, onPayslipSaved, raiseSlot }) => {
   const t = chartTheme(useIsDark());
   const listRef = useRef<HTMLUListElement>(null);
   const importRef = useRef<HTMLButtonElement>(null);
@@ -169,6 +171,8 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
           </ChartFrame>
         </Card>
       )}
+
+      {!draft && payslips.length > 0 && raiseSlot}
 
       {/* --- HISTORIQUE --- */}
       {payslips.length === 0 && !draft && (

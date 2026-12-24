@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-9',
+    date: '2026-12-24',
+    title: "Impôt à la source et augmentation",
+    items: [
+      "Impôts › Dons et déclaration : l'impôt retenu sur vos fiches de paie, comparé à celui que vous devrez vraiment. Pécule dit ce qu'il manquera, ou ce qui vous sera rendu.",
+      "L'Accueil vous prévient au printemps et à l'automne si l'écart dépasse 100 €.",
+      "Pilotage › Fiches de paie : votre salaire face aux prix de l'INSEE, et ce qu'une augmentation vous laisserait vraiment.",
+      "Une fois vos livrets bien remplis, un rappel unique : les avantages du PEA et de l'assurance vie dépendent de la date du premier versement.",
+      "En octobre, un lien vers le simulateur officiel des aides.",
+    ],
+  },
+  {
     version: '2026.12.24-8',
     date: '2026-12-24',
     title: "Gestes, couleurs et contraste",

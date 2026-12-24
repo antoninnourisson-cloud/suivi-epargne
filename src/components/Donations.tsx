@@ -22,6 +22,8 @@ import { focusAfterRemoval } from './focusAfterRemoval';
 interface DonationsProps {
   // Aide à la déclaration (composée par App).
   taxHelper?: React.ReactNode;
+  /** Carte « Impôt à la source » (tax/WithholdingCard). */
+  withholdingSlot?: React.ReactNode;
   /** Impôt estimé par année de revenus (cette année et l'an passé) : plafonne la réduction. */
   taxEstimates?: Readonly<Record<number, { taxDue: number; taxableIncome: number }>>;
   ceiling75?: number;
@@ -40,7 +42,7 @@ const checkboxRow = 'flex items-start gap-3 min-h-12 py-2 text-sm text-on-surfac
 type Draft = { date: string; amount: string; organization: string; rate: 66 | 75; receiptReceived: boolean; receiptFileId?: string; receiptFileName?: string; note: string };
 const emptyDraft = (): Draft => ({ date: localTodayISO(), amount: '', organization: '', rate: 66, receiptReceived: false, note: '' });
 
-export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, pickerApiKey, taxEstimates, ceiling75, taxHelper }) => {
+export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, pickerApiKey, taxEstimates, ceiling75, taxHelper, withholdingSlot }) => {
   const thisYear = new Date().getFullYear();
   // Jusqu'en juin, c'est l'année écoulée qu'on déclare : on l'affiche par défaut.
   const [year, setYear] = useState(() => new Date().getMonth() < 6 && donations.some(d => d.date.startsWith(`${thisYear - 1}-`)) ? thisYear - 1 : thisYear);
@@ -267,6 +269,7 @@ export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, picke
           </Button>
         </form>
       </Card>
+      {withholdingSlot}
       {taxHelper}
     </div>
   );

@@ -145,6 +145,30 @@ export const splitTransportRefund = (
   return { refund, taxable: Math.max(0, taxable) };
 };
 
+/**
+ * Impôt annuel sur des salaires imposables (case 1AJ) : abattement de 10 % avec son minimum et
+ * son plafond, barème, décote d'une personne seule.
+ */
+export const incomeTaxOnSalaries = (beforeAllowance: number, fiscalConfig: FiscalConfig): { tax: number; taxableIncome: number } => {
+  // L'abattement de 10 % est plafonné par la loi ; sans plafond l'impôt des hauts revenus est
+  // fortement sous-estimé. Le champ étant récent, on retombe sur le plafond par défaut si les
+  // données de l'utilisateur ne le contiennent pas (ou contiennent une valeur inexploitable),
+  // afin de ne jamais propager un NaN dans tout le calcul de la paie nette après impôt.
+  const allowanceCap = Number.isFinite(fiscalConfig.standardAllowanceCap as number)
+    ? (fiscalConfig.standardAllowanceCap as number)
+    : DEFAULT_STANDARD_ALLOWANCE_CAP;
+  const allowanceMin = Number.isFinite(fiscalConfig.standardAllowanceMin as number)
+    ? (fiscalConfig.standardAllowanceMin as number)
+    : DEFAULT_STANDARD_ALLOWANCE_MIN;
+  // Minimum légal (sans dépasser le revenu lui-même), puis plafond.
+  const allowance = Math.min(
+    Math.max(Math.min(allowanceMin, Math.max(0, beforeAllowance)), beforeAllowance * fiscalConfig.standardAllowance),
+    allowanceCap
+  );
+  const taxableIncome = Math.max(0, beforeAllowance - allowance);
+  return { tax: applyDecote(computeIncomeTax(taxableIncome, fiscalConfig.taxBrackets), fiscalConfig), taxableIncome };
+};
+
 /** Impôt estimé des salaires d'une année de revenus (dons, aide à la déclaration). */
 export interface SalaryTaxEstimate {
   /** Impôt annuel après décote. */
@@ -210,24 +234,7 @@ export const computeIncome = (
     ? workBenefits.mutuelle.totalCost * (workBenefits.mutuelle.employerRate / 100)
     : 0;
   const netAnnualBeforeAllowance = (netSalaryOnly + nonDeductibleCsg + mutuelleEmployerPart + transport.taxable + input.extraMonthlyIncome) * 12;
-  // L'abattement de 10 % est plafonné par la loi ; sans plafond l'impôt des hauts revenus est
-  // fortement sous-estimé. Le champ étant récent, on retombe sur le plafond par défaut si les
-  // données de l'utilisateur ne le contiennent pas (ou contiennent une valeur inexploitable),
-  // afin de ne jamais propager un NaN dans tout le calcul de la paie nette après impôt.
-  const allowanceCap = Number.isFinite(fiscalConfig.standardAllowanceCap as number)
-    ? (fiscalConfig.standardAllowanceCap as number)
-    : DEFAULT_STANDARD_ALLOWANCE_CAP;
-  const allowanceMin = Number.isFinite(fiscalConfig.standardAllowanceMin as number)
-    ? (fiscalConfig.standardAllowanceMin as number)
-    : DEFAULT_STANDARD_ALLOWANCE_MIN;
-  // Minimum légal (sans dépasser le revenu lui-même), puis plafond.
-  const standardAllowanceAmount = Math.min(
-    Math.max(Math.min(allowanceMin, Math.max(0, netAnnualBeforeAllowance)), netAnnualBeforeAllowance * fiscalConfig.standardAllowance),
-    allowanceCap
-  );
-  const netTaxableYear = Math.max(0, netAnnualBeforeAllowance - standardAllowanceAmount);
-
-  const taxAmount = applyDecote(computeIncomeTax(netTaxableYear, fiscalConfig.taxBrackets), fiscalConfig);
+  const { tax: taxAmount, taxableIncome: netTaxableYear } = incomeTaxOnSalaries(netAnnualBeforeAllowance, fiscalConfig);
   const monthlyTax = taxAmount / 12;
   // Taux équivalent au prélèvement à la source : l'assiette du PAS est le net imposable
   // AVANT la déduction de 10 % (CGI art. 204 F ; BOI-IR-PAS-20-20-10 § 60). Même base que

@@ -49,7 +49,7 @@ import { findStaleBalances } from '../lib/freshness';
 import {
   availabilitySlices, buildHomeTodos, daysSinceLastMovement, findCeilingAlerts, findInactiveEmptyAccounts, homeAgenda,
   monthDelta as computeMonthDelta, parentalYearEndInterest, payPeriodSavings, savingsGauge, savingsOn, savingsProjection, upcomingDebits as findUpcomingDebits,
-  type HomeAction, type HomeTodoIcon,
+  type HomeAction, type HomeTodo, type HomeTodoIcon,
 } from '../lib/home';
 import type { YearClosingStatus } from '../lib/yearClosing';
 import { GoodMonthsCard } from './motivation/GoodMonthsCard';
@@ -117,6 +117,8 @@ interface DashboardProps {
   onValidatePayReview?: (key: string) => void;
   // Clôture de l'année écoulée (lib/yearClosing) : une tâche en janvier-février.
   yearClosing?: YearClosingStatus | null;
+  /** Tâches rares (lib/occasionalTodos). */
+  occasionalTodos?: HomeTodo[];
   /** Paies déclarées (lib/payCalendar) : début des mois d'épargne, versements rattachés, routine. */
   pays?: PayRecord[];
   /** « Demander à Pécule » (entrée et fenêtre chargées à part), sous l'épargne nette. */
@@ -156,7 +158,7 @@ const SLICE_STYLE: Record<'available' | 'tax' | 'locked', Pick<AvailabilitySegme
   locked: { color: 'bg-outline', hatch: 'dense' },
 };
 
-export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling }) => {
   // Date du jour partagée (useToday) : l'Accueil resté ouvert passe au lendemain à minuit.
   const today = useToday();
   const choices = useHomeChoices(today);
@@ -309,6 +311,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     advanceReminders: advanceReminders(advances, pays ?? [], today),
     depositsDue: depositsDue(accounts, today),
     yearEndTax,
+    occasional: occasionalTodos,
   });
 
   const run = (a: HomeAction) => {
@@ -340,6 +343,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
       case 'record-planned-withdrawal': onRecordPlannedWithdrawal?.(a.id); break;
       case 'delete-planned-withdrawal': onDeletePlannedWithdrawal?.(a.id); break;
       case 'open-rate-changes': onOpenRateChanges?.(); break;
+      case 'show-withholding': onNavigate?.('donations'); revealElementById('withholding'); break;
+      case 'open-url': window.open(a.url, '_blank', 'noopener,noreferrer'); break;
     }
   };
   const todos: TodoSpec[] = homeTodos.map(t => ({

@@ -47,7 +47,8 @@ const PAYSLIPS: PayslipRecord[] = NETS.map((net, i) => {
   const period = `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, '0')}`;
   return {
     id: `ps-${period}`, fileId: `demo-${period}`, fileName: `Bulletin ${period}.pdf`, addedAt: `${iso(p)}T09:00:00.000Z`, reviewed: true,
-    extracted: { period, employer: 'Entreprise Démo', grossAmount: i === NETS.length - 1 ? 2230 : 2667, netAmount: Math.round(net * 1.06), netPaid: net },
+    extracted: { period, employer: 'Entreprise Démo', grossAmount: i === NETS.length - 1 ? 2230 : 2667, netAmount: Math.round(net * 1.06), netPaid: net,
+      netTaxable: Math.round(net * 1.09), incomeTaxWithheld: Math.round(net * 1.06) - net },
   };
 });
 

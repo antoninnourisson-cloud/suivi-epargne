@@ -8,3 +8,5 @@ export { buildTaxReturnAlert } from '../lib/taxReturn';
 export { yearClosingStatus } from '../lib/yearClosing';
 // Objectif de l'année (fixé à la clôture) : sa ligne dans la carte de l'objectif du mois.
 export { yearGoalProgress } from '../lib/yearGoal';
+// Tâches rares : impôt à la source, dates du PEA et de l'assurance vie, aides.
+export { occasionalTodos } from '../lib/occasionalTodos';

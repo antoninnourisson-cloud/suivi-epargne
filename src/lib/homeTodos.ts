@@ -52,7 +52,11 @@ export type HomeAction =
   | { type: 'record-planned-withdrawal'; id: string }
   | { type: 'delete-planned-withdrawal'; id: string }
   /** « Les taux ont changé » : la feuille du rituel (taux de la veille, autres comptes). */
-  | { type: 'open-rate-changes' };
+  | { type: 'open-rate-changes' }
+  /** Impôts › Dons et déclaration, carte « Impôt à la source ». */
+  | { type: 'show-withholding' }
+  /** Site officiel, dans un nouvel onglet. */
+  | { type: 'open-url'; url: string };
 
 export interface HomeTodo {
   /** Stable (sert au « Plus tard ») : ne pas changer sans raison. */
@@ -160,6 +164,8 @@ export interface HomeTodoInput {
    * l'écran de mi-novembre à fin décembre seulement. Absent : la tâche reste générale.
    */
   yearEndTax?: YearEndTaxFigures | null;
+  /** Tâches rares, déjà prêtes (lib/occasionalTodos, chargé à part). */
+  occasional?: HomeTodo[];
 }
 
 /** Durée habituelle d'un « Plus tard » : 7 jours. */
@@ -482,5 +488,6 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
     text: `Épargne de précaution : il manque ${eur0(i.emergency.missing)} pour couvrir ${i.emergency.months} mois de dépenses.`,
     detail: 'Gardez-la sur des livrets disponibles à tout moment avant de placer sur l\'assurance vie.',
   });
+  out.push(...(i.occasional ?? []));
   return out;
 };

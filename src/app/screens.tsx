@@ -32,6 +32,8 @@ export const ServerSecurityPanel = lazyWithRetry(() => import('../components/Set
 export const SetAsideVersionsPanel = lazyWithRetry(() => import('../components/sync/SetAsideVersionsPanel').then(m => ({ default: m.SetAsideVersionsPanel })));
 export const TaxNoticePanel = lazyWithRetry(() => import('../components/TaxNoticePanel').then(m => ({ default: m.TaxNoticePanel })));
 export const MotivationSettings = lazyWithRetry(() => import('../components/motivation/MotivationSettings').then(m => ({ default: m.MotivationSettings })));
+export const WithholdingCard = lazyWithRetry(() => import('../components/tax/WithholdingCard').then(m => ({ default: m.WithholdingCard })));
+export const SalaryPowerCard = lazyWithRetry(() => import('../components/payslips/SalaryPowerCard').then(m => ({ default: m.SalaryPowerCard })));
 export const TaxReturnHelper = lazyWithRetry(() => import('../components/TaxReturnHelper').then(m => ({ default: m.TaxReturnHelper })));
 export const SoloPlanCard = lazyWithRetry(() => import('../components/SoloPlanCard').then(m => ({ default: m.SoloPlanCard })));
 export const YearClosingCard = lazyWithRetry(() => import('../components/year/YearClosingCard').then(m => ({ default: m.YearClosingCard })));
