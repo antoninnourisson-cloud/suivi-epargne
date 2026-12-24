@@ -6,10 +6,18 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Modal } from './Modal';
 
 const settle = () => new Promise<void>(r => setTimeout(r, 30));
+/** Geste Retour : attend que le navigateur l'ait vraiment servi (un délai fixe échouait sur un ordinateur chargé). */
+const goBack = async () => {
+  const served = new Promise<void>(r => window.addEventListener('popstate', () => r(), { once: true }));
+  window.history.back();
+  await served;
+  await settle();
+};
 const entryState = () => window.history.state as { pecModal?: boolean } | null;
 
 describe('Geste Retour', () => {
-  afterEach(async () => { cleanup(); await settle(); });
+  // La fenêtre retire elle-même son entrée en se fermant : la servir avant le test suivant.
+  afterEach(async () => { cleanup(); await vi.waitFor(() => expect(entryState()?.pecModal).toBeFalsy()); await settle(); });
 
   it("ouvrir pose une entrée ; Retour ferme la fenêtre sans changer l'adresse", async () => {
     window.history.replaceState(null, '', '/?partage=1');
@@ -18,8 +26,7 @@ describe('Geste Retour', () => {
     render(<Modal open onClose={onClose} label="Feuille" variant="sheet"><button>Ok</button></Modal>);
     expect(window.history.length).toBe(before + 1);
     expect(entryState()?.pecModal).toBe(true);
-    window.history.back();
-    await settle();
+    await goBack();
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(window.location.search).toBe('?partage=1');
   });
@@ -32,8 +39,8 @@ describe('Geste Retour', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
     rerender(<Host open={false} />);
+    await vi.waitFor(() => expect(entryState()?.pecModal).toBeFalsy());
     await settle();
-    expect(entryState()?.pecModal).toBeFalsy();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -45,8 +52,7 @@ describe('Geste Retour', () => {
     </>);
     const { rerender } = render(<Both withHigh={false} />);
     rerender(<Both withHigh />);
-    window.history.back();
-    await settle();
+    await goBack();
     expect(high).toHaveBeenCalledTimes(1);
     expect(low).not.toHaveBeenCalled();
   });
@@ -54,13 +60,11 @@ describe('Geste Retour', () => {
   it("voile qui ne ferme pas : Retour laisse la fenêtre ouverte et remet l'entrée", async () => {
     const onClose = vi.fn();
     render(<Modal open onClose={onClose} label="Parcours" variant="page" closeOnScrim={false}><button>Ok</button></Modal>);
-    window.history.back();
-    await settle();
+    await goBack();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'Parcours' })).toBeTruthy();
     expect(entryState()?.pecModal).toBe(true);
-    window.history.back();
-    await settle();
+    await goBack();
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -74,8 +78,7 @@ describe('Geste Retour', () => {
   it('sous le verrou (fenêtre inerte) : Retour ne ferme pas', async () => {
     const onClose = vi.fn();
     render(<div {...{ inert: true }}><Modal open onClose={onClose} label="Fenêtre"><input aria-label="Champ" /></Modal></div>);
-    window.history.back();
-    await settle();
+    await goBack();
     expect(onClose).not.toHaveBeenCalled();
   });
 });
