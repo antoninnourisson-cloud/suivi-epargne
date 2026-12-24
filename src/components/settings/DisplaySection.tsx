@@ -1,12 +1,14 @@
 // Carte « Affichage » des Paramètres : thème automatique (comme l'appareil), clair ou sombre,
 // et mode discret (montants masqués). Réglages propres à cet appareil (pas dans le fichier Drive).
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { SegmentedButton } from '../ui';
 import { useTheme } from '../../hooks/useTheme';
 import { useDiscreetMode } from '../../hooks/useDiscreetMode';
 import { PREFERENCE_LABEL, type ThemePreference } from '../../lib/theme';
 import { DISCREET_AMOUNT } from '../../lib/format';
+import { haptic, hapticsOn, setHaptics } from '../../lib/haptics';
+import { dailyBriefOn, setDailyBrief } from '../dashboard/DailyBrief';
 import { Hint } from './SettingsCard';
 import { SwitchRow } from './fields';
 
@@ -26,6 +28,8 @@ let refocusDiscreetSwitch = false;
 export const DisplaySection: React.FC = () => {
   const { preference, setPreference } = useTheme();
   const { discreet, setDiscreet } = useDiscreetMode();
+  const [brief, setBrief] = useState(dailyBriefOn);
+  const [vibrate, setVibrate] = useState(hapticsOn);
   const discreetRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!refocusDiscreetSwitch) return;
@@ -47,6 +51,18 @@ export const DisplaySection: React.FC = () => {
           onChange={next => { refocusDiscreetSwitch = true; setDiscreet(next); }}
         />
       </div>
+      <SwitchRow
+        label="L'essentiel à l'ouverture"
+        hint="À la première ouverture du jour, une phrase en tête de l'Accueil : votre épargne, la semaine, et ce qu'il y a à faire."
+        checked={brief}
+        onChange={next => { setDailyBrief(next); setBrief(next); }}
+      />
+      <SwitchRow
+        label="Vibrations"
+        hint="Sur téléphone : un petit retour quand c'est enregistré, un peu plus marqué pour un nouveau jalon."
+        checked={vibrate}
+        onChange={next => { setHaptics(next); setVibrate(next); haptic('saved'); }}
+      />
     </div>
   );
 };

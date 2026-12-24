@@ -33,6 +33,13 @@ const ritual = async (page: Page) => {
 /** Paie reçue aujourd'hui : entre le jour de paie et sa saisie, la fenêtre propose le jour de paie. */
 const receivedToday = async (page: Page, dialog: Locator) => dialog.getByLabel('Reçue le').fill(await page.evaluate(() => new Date().toLocaleDateString('sv')));
 
+/** Dernier écran d'une paie nouvelle : ce qui vient d'être fait, puis « Terminé ». */
+const finish = async (dialog: Locator, title: 'Paie répartie' | 'Paie enregistrée') => {
+  await expect(dialog.getByRole('heading', { name: title })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Terminé' }).click();
+  await expect(dialog).toBeHidden();
+};
+
 const card = (page: Page) => page.locator('#pay-checklist');
 
 test('déclarer la paie depuis le Pilotage, corriger une ligne, enregistrer puis annuler', async ({ page }) => {
@@ -50,7 +57,7 @@ test('déclarer la paie depuis le Pilotage, corriger une ligne, enregistrer puis
   await dialog.getByRole('checkbox', { name: /^Livret A/ }).check();
   await dialog.getByRole('textbox', { name: 'Montant fait pour Livret A' }).fill('123');
   await dialog.getByRole('button', { name: 'Enregistrer les cases cochées' }).click();
-  await expect(dialog).toBeHidden();
+  await finish(dialog, 'Paie enregistrée');
 
   // Carte « Ma paie » : la paie reçue, le reste à faire (sans la ligne Plaisir), la ligne faite dans le détail.
   const status = page.getByRole('status').filter({ hasText: 'Virement de paie' });
@@ -100,7 +107,7 @@ test('compte courant : solde prérempli, reste du mois dernier à répartir, mon
   await expect(dialog.getByRole('button', { name: 'Rétablir les montants conseillés' })).toHaveCount(0);
 
   await dialog.getByRole('button', { name: 'Tout marquer fait' }).click();
-  await expect(dialog).toBeHidden();
+  await finish(dialog, 'Paie répartie');
   // « Tout est fait » note aussi ce qui reste sur le compte courant ; un seul « Annuler » défait tout.
   const status = page.getByRole('status').filter({ hasText: 'Compte courant :' });
   await expect(status).toBeVisible();
@@ -125,7 +132,7 @@ test('lien direct : prime placée en entier, « Tout est fait », et l’Accueil
   // L'épargne conseillée : le sous-total du groupe Épargne (prime et reste du compte courant compris).
   const toSave = euros((await dialog.getByRole('heading', { level: 3, name: /^Épargne\s*\d/ }).textContent())!);
   await dialog.getByRole('button', { name: 'Tout marquer fait' }).click();
-  await expect(dialog).toBeHidden();
+  await finish(dialog, 'Paie répartie');
 
   // Carte « Ma paie » : tout est fait ; ce qui est placé (prime comprise, placée en entier) vaut l'épargne du rituel.
   await expect(card(page).getByText('Tout est fait', { exact: true })).toBeVisible();
@@ -153,7 +160,7 @@ test('fiche de paie saisie dans le rituel : son net payé devient le montant, et
   await expect(slip).toContainText('Net payé');
   await dialog.getByRole('button', { name: 'Voir la répartition' }).click();
   await dialog.getByRole('button', { name: 'Enregistrer les cases cochées' }).click();
-  await expect(dialog).toBeHidden();
+  await finish(dialog, 'Paie enregistrée');
   await expect(card(page).getByText(/^Paie reçue le .* : 2\s600,40\s€/)).toBeVisible();
 
   await goTo(page, 'Fiches de paie', isMobile);
@@ -172,7 +179,7 @@ test("Accueil : la routine et la carte du mois d'épargne ouvrent le rituel, pui
   const dialog = await ritual(page);
   await dialog.getByRole('button', { name: 'Voir la répartition' }).click();
   await dialog.getByRole('button', { name: 'Tout marquer fait' }).click();
-  await expect(dialog).toBeHidden();
+  await finish(dialog, 'Paie répartie');
 
   // De retour sur l'Accueil : plus d'invitation, l'étape « Paie reçue et répartie » est faite.
   await goTo(page, 'Accueil', isMobile);
@@ -193,7 +200,7 @@ test('autre argent reçu : la nature d’abord, un cadeau placé (avec la questi
   const pay = await ritual(page);
   await pay.getByRole('button', { name: 'Voir la répartition' }).click();
   await pay.getByRole('button', { name: 'Tout marquer fait' }).click();
-  await expect(pay).toBeHidden();
+  await finish(pay, 'Paie répartie');
 
   /** « Autre argent reçu » : la feuille du versement en plus, bilan éventuel passé. */
   const extra = async () => {
@@ -254,6 +261,6 @@ test('paie déclarée avant son jour habituel : le rituel commence par le bilan 
   await expect(dialog.getByRole('heading', { name: 'Votre paie' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Voir la répartition' }).click();
   await dialog.getByRole('button', { name: 'Tout marquer fait' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('region', { name: /^Bilan d/ })).toHaveCount(0);
+  await finish(dialog, 'Paie répartie');
+  await expect(page.getByRole('button', { name: /^Bilan d/ })).toHaveCount(0);
 });

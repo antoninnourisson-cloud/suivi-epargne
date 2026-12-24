@@ -483,7 +483,7 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
     : `${filled} étape${filled > 1 ? 's' : ''} sur ${total} faite${filled > 1 ? 's' : ''}`;
 
   return (
-    <Modal open onClose={onClose} label={title} variant="page" closeOnScrim={false} className="sm:max-w-xl p-0" initialFocusRef={titleRef}>
+    <Modal open onClose={onClose} label={title} variant="page" closeOnScrim={false} className="sm:max-w-xl p-0 pb-[env(safe-area-inset-bottom)]!" initialFocusRef={titleRef}>
       {apiKey && <input ref={fileRef} type="file" accept="application/pdf,image/*" onChange={onStatementFile} className="hidden" tabIndex={-1} aria-hidden="true" data-statement-input />}
       <div className="px-4 sm:px-6 pt-4 sm:pt-6">
         <div className="flex items-start justify-between gap-2">

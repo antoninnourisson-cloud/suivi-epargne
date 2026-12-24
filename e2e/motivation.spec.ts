@@ -42,6 +42,10 @@ test.describe('Motivation (démo)', () => {
 
   test('le bilan du mois se valide puis disparaît', async ({ page }) => {
     await openDemo(page);
+    // Une ligne sur l'Accueil, qui s'ouvre sur le bilan complet.
+    const line = page.getByRole('button', { name: /^Bilan d.* mis de côté/ });
+    await line.click();
+    await expect(line).toHaveCount(0);
     const review = page.getByRole('region', { name: /^Bilan d/ });
     await expect(review).toBeVisible();
     await expect(review).toContainText('Versements');
@@ -82,6 +86,6 @@ test.describe('Motivation (démo)', () => {
     await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
     await expect(page.getByRole('region', { name: 'Mon épargne nette' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Bons mois', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('region', { name: /^Bilan d/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Bilan d/ })).toHaveCount(0);
   });
 });

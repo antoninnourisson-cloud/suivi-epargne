@@ -179,8 +179,9 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, label, children, va
         tabIndex={-1}
         onClick={e => e.stopPropagation()}
         // Material 3 : boîte de dialogue (coins de 28 px, surface « container high ») ou
-        // feuille du bas, avec sa poignée.
-        className={`bg-surface-container-high text-on-surface shadow-xl w-full outline-hidden rounded-3xl max-h-[90vh] overflow-y-auto ${sheet ? 'max-sm:rounded-b-none max-sm:max-h-[min(85vh,calc(100dvh-var(--kb-inset,0px)-1rem))] pb-[env(safe-area-inset-bottom)]' : ''} ${page ? 'max-sm:rounded-none max-sm:h-dvh max-sm:max-h-dvh pb-[env(safe-area-inset-bottom)]' : ''} ${className}`}
+        // feuille du bas, avec sa poignée. Bas : 24 px plus la barre de gestes, sinon le dernier
+        // bouton touche le bord de l'écran.
+        className={`bg-surface-container-high text-on-surface shadow-xl w-full outline-hidden rounded-3xl max-h-[90vh] overflow-y-auto ${sheet ? 'max-sm:rounded-b-none max-sm:max-h-[min(85vh,calc(100dvh-var(--kb-inset,0px)-1rem))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]' : ''} ${page ? 'max-sm:rounded-none max-sm:h-dvh max-sm:max-h-dvh pb-[calc(1.5rem+env(safe-area-inset-bottom))]' : ''} ${className}`}
       >
         {/* Poignée remontée dans le rembourrage du haut, puis 8 px fixes avant le contenu,
             quel que soit le rembourrage passé (p-4 ou p-6) : elle ne touche jamais le titre. */}

@@ -46,6 +46,20 @@ export interface SheetProps extends PayRitualProps {
 
 type Step = 0 | 1 | 2;
 interface RowState { checked: boolean; amount: string; accountId?: string; already: boolean }
+/** Dernier écran du rituel : ce que cette paie vient de faire. */
+export interface PaySummary {
+  /** Épargne et projets. */
+  placed: number;
+  /** Virements fixes. */
+  transfers: number;
+  leisure: number;
+  /** Lignes pas encore cochées. */
+  left: number;
+  /** Part de `placed` venue du compte courant (argent qui dormait), pas de cette paie. */
+  fromCurrent: number;
+  /** Ce que cette paie met de côté, seule base de l'estimation sur un an ; 0 avec une prime. */
+  monthly: number;
+}
 export interface AddedRow { id: string; accountId: string; amount: string; checked: boolean }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -246,6 +260,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
 
   // Le titre de chaque étape reçoit le focus (annoncé par les lecteurs d'écran).
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [summary, setSummary] = useState<PaySummary | null>(null);
   const firstRender = useRef(true);
   useEffect(() => {
     if (firstRender.current) { firstRender.current = false; return; }
@@ -310,7 +325,21 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     const refused = onRecordPay(input);
     if (refused) { setError(refused); return; }
     if (reviewWithPay && kind !== 'extra') onValidateReview(reviewWithPay);
-    onClose();
+    // Une paie de plus : un dernier écran dit ce qui vient d'être fait. Une correction, un
+    // versement en plus : la feuille se ferme, comme avant.
+    if (existing || kind === 'extra') { onClose(); return; }
+    const sumOf = (isIn: (l: PayChecklistLine) => boolean) => round2([...sentLines, ...extraLines].filter(isIn)
+      .reduce((s, l) => s + (done.find(d => d.key === l.key)?.amount ?? 0), 0));
+    const isTodo = (l: PayChecklistLine) => l.key !== LEISURE_LINE && l.amount > 0 && !done.some(d => d.key === l.key);
+    const placed = sumOf(l => l.kind === 'saving' || l.key === 't:projects');
+    // Le plan place aussi l'argent qui dormait sur le compte courant : il ne se répète pas chaque mois.
+    const fixed = sentLines.filter(isFixedLine).reduce((s, l) => s + l.amount, 0);
+    const payShare = round2(Math.max(0, (amount ?? 0) - fixed - leisureAmount));
+    setSummary({
+      placed, transfers: sumOf(isFixedLine), leisure: leisureAmount, left: [...sentLines, ...extraLines].filter(isTodo).length,
+      fromCurrent: round2(Math.max(0, placed - payShare)), monthly: bonus > 0 ? 0 : Math.min(placed, payShare),
+    });
+    requestAnimationFrame(() => headingRef.current?.focus());
   };
 
   const monthName = monthLabel(month, today);
@@ -328,6 +357,6 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     balanceInvalid, balance, before, balanceHelp, step1Ok, imp, slipNet, slipGap, dist, doneBefore, frozen, lines, rowOf,
     patchRow, setAdded, added, transferDate, setTransferDate, error, savingAccounts, suggestions, allocation, gapSentence,
     fixedLines, savingLines, projectLine, fixedSum, savingSum, projectsSum, available, leisureLive, bar, modified,
-    resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote,
+    resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, summary,
   };
 };

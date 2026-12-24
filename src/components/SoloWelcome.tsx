@@ -31,7 +31,7 @@ export const SoloWelcome: React.FC<Props> = ({ done, accounts, onClose }) => {
           {interest && <> Les intérêts de leur capital en {interest.year}, <MoneyText value={interest.amount} className="font-medium text-on-surface" />, vous restent.</>}</p>
         <p>À partir de maintenant, chaque montant affiché dans Pécule est à vous : plus de part à mettre de côté pour eux, et leur place sur vos livrets est libre.</p>
       </div>
-      <Button className="mt-6 mb-6 sm:mb-0 w-full max-sm:h-12" onClick={onClose}>C'est parti</Button>
+      <Button className="mt-6 w-full max-sm:h-12" onClick={onClose}>C'est parti</Button>
     </Modal>
   );
 };

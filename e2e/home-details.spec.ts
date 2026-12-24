@@ -64,6 +64,9 @@ test.describe('Accueil : plus de détails (démo)', () => {
 test.describe('Accueil : épargne de précaution (démo)', () => {
   test('la durée de survie (ex-Pilotage) est une ligne de la carte, qui nomme son épargne et sa base', async ({ page }) => {
     await openDemo(page);
+    // La carte est dans « Plus de détails ».
+    await expect(page.getByRole('progressbar', { name: 'Épargne de précaution' })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Plus de détails/ }).click();
     const card = page.locator('section, div').filter({ has: page.getByRole('progressbar', { name: 'Épargne de précaution' }) }).last();
     await expect(card.getByText(/^Sans revenu, en ne payant que vos charges fixes \([\d\s  ]+€ par mois\), votre épargne disponible, placements compris \([\d\s  ]+€\), tiendrait .+\.$/)).toBeVisible();
   });

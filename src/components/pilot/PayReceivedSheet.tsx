@@ -16,6 +16,7 @@
 //     montants conseillés »), « + Autre compte » ; « Tout marquer fait » ou
 //     « Enregistrer » (seulement les cases cochées) passent par UNE commande (recordPay), avec
 //     un seul « Annuler ». « Tout est fait » enregistre aussi le solde du compte courant.
+//  Fin. Une paie nouvelle : ce qui vient d'être fait, en trois montants (PayDone).
 // « Modifier la paie » rouvre la même feuille sur la paie déclarée (étapes 1 et 2) : les
 // lignes déjà faites restent faites, le plan reste figé s'il l'est.
 // « Autre argent reçu » (versement en plus) : sa nature se choisit en premier (Remboursement,
@@ -33,6 +34,7 @@ import { placementReason, type PayBarKey } from '../../lib/pilotView';
 import { Modal } from '../Modal';
 import { Button, IconButton, MoneyText, TextField, fieldClass } from '../ui';
 import { PartSwatch, PayBar } from './PayBar';
+import { PayDone } from './PayDone';
 import { PayReviewCard } from '../motivation/PayReviewCard';
 import { PayslipDraftCard, PayslipPickButtons } from '../payslips/PayslipImportParts';
 import { usePayReceivedForm, parseAmount, dayLabel, monthLabel, type AddedRow, type SheetProps } from './usePayReceivedForm';
@@ -60,7 +62,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
     balanceInvalid, balance, before, balanceHelp, step1Ok, imp, slipNet, slipGap, dist, doneBefore, frozen, lines, rowOf,
     patchRow, setAdded, added, transferDate, setTransferDate, error, savingAccounts, suggestions, allocation, gapSentence,
     fixedLines, savingLines, projectLine, fixedSum, savingSum, projectsSum, available, leisureLive, bar, modified,
-    resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, prefill,
+    resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, prefill, summary,
   } = usePayReceivedForm(props);
 
   const groupHeading = (key: PayBarKey, label: string, amount: number, note?: string) => (
@@ -156,8 +158,10 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
   );
 
   return (
-    <Modal open onClose={onClose} label={existing ? (existing.kind === 'extra' ? "Modifier l'argent reçu" : 'Modifier la paie') : kind === 'extra' ? 'Argent reçu' : "J'ai reçu ma paie"} variant="page" closeOnScrim={false} className="sm:max-w-2xl p-4 sm:p-6">
-      {step === 0 && (
+    // Dernier écran : la paie est dans le document, la suivante serait « Argent reçu » ; le nom ne change pas.
+    <Modal open onClose={onClose} label={summary ? "J'ai reçu ma paie" : existing ? (existing.kind === 'extra' ? "Modifier l'argent reçu" : 'Modifier la paie') : kind === 'extra' ? 'Argent reçu' : "J'ai reçu ma paie"} variant="page" closeOnScrim={false} className="sm:max-w-2xl p-4 sm:p-6">
+      {summary && <PayDone summary={summary} headingRef={headingRef} onClose={onClose} />}
+      {!summary && step === 0 && (
         <>
           {heading(review ? `Bilan ${elideDe(formatMonth(review.key))}` : 'Bilan du mois')}
           <p className="text-sm text-on-surface-variant mb-4">Avant de répartir la nouvelle paie : ce que le mois qui s'achève a donné, jusqu'au jour où elle est arrivée.</p>
@@ -176,7 +180,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
         </>
       )}
 
-      {step === 1 && (
+      {!summary && step === 1 && (
         <>
           {heading(kind === 'extra' ? (nature ? EXTRA_NATURE_TITLE[nature] : 'Argent reçu') : existing ? 'Modifier la paie' : 'Votre paie')}
           <div className="space-y-5">
@@ -393,7 +397,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
         </>
       )}
 
-      {step === 2 && (
+      {!summary && step === 2 && (
         <>
           {heading(kind === 'extra' ? EXTRA_PLAN_TITLE[nature ?? 'other'] : 'Que faire de votre paie')}
           <div className="rounded-2xl bg-surface-container p-4">

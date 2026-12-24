@@ -125,6 +125,27 @@ export const CURRENT_ACCOUNT_FRESH_DAYS = 15;
 export const offersBalanceCheck = (type: AccountType, f: Pick<BalanceFreshness, 'days' | 'stale'>): boolean =>
   f.stale || (type === AccountType.COMPTE_COURANT && (f.days === null || f.days > CURRENT_ACCOUNT_FRESH_DAYS));
 
+/**
+ * Ordre de l'écran « Actualiser » : le solde vérifié il y a le plus longtemps d'abord (jamais
+ * vérifié en tête), les comptes vides à la fin ; à égalité, l'ordre de l'utilisateur.
+ */
+export const oldestCheckFirst = (accounts: SavingsAccount[], now: Date = new Date()): SavingsAccount[] => {
+  const age = new Map(accounts.map(a => [a.id, a.totalAmount > 0.005 ? balanceFreshness(a, now).days ?? Infinity : -1]));
+  return [...accounts].sort((a, b) => (age.get(a.id) === age.get(b.id) ? 0 : age.get(b.id)! - age.get(a.id)!));
+};
+
+/**
+ * Comptes que « Tout est inchangé » peut confirmer d'un geste : ceux qui ne bougent que si vous
+ * y touchez (livrets, compte courant), pas encore vérifiés aujourd'hui. Un placement ou un bien
+ * change de valeur tout seul : il n'en est que si son solde est à revérifier.
+ */
+export const canConfirmInBulk = (account: SavingsAccount, now: Date = new Date()): boolean => {
+  if (!(account.totalAmount > 0.005)) return false;
+  const f = balanceFreshness(account, now);
+  if (f.days === 0) return false;
+  return f.stale || (f.limit !== null && f.limit < 400);
+};
+
 /** Solde constaté il y a `maxDays` jours au plus. */
 export const isRecentlyChecked = (account: Pick<SavingsAccount, 'balanceCheckedAt' | 'movements'>, maxDays: number, now: Date = new Date()): boolean => {
   const today = formatISODay(now);

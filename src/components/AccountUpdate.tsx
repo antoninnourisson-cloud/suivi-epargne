@@ -12,16 +12,18 @@ import { Button } from './Button';
 import { Card, EmptyState, PageHeader } from './ui';
 import { AccountUpdateRow } from './update/AccountUpdateRow';
 import {
-  DEFAULT_ADJUST, breakdownDraft, clearStoredDrafts, draftToUpdate, loadStoredDrafts, parseDeposits, saveStoredDrafts,
+  DEFAULT_ADJUST, breakdownDraft, clearStoredDrafts, draftToUpdate, isUnlikelyBalance, loadStoredDrafts, parseDeposits, saveStoredDrafts,
   type Adjust, type Draft, type DraftField,
 } from './update/draft';
-import { Save, Wallet, CheckCircle, FileText, Percent } from 'lucide-react';
+import { CheckCheck, Save, Wallet, CheckCircle, FileText, Percent } from 'lucide-react';
 import { useSaveFeedback } from '../hooks/useSaveFeedback';
 import { useToast } from './Toast';
+import { Dialog, emptyDialog, type DialogState } from './Dialog';
 import { parseFrenchNumber } from '../lib/numbers';
 import { tracksDeposits, depositsAfterWithdrawal } from '../lib/finance';
 import { updateBalances, type CommandPatch } from '../lib/commands';
-import { localTodayISO } from '../lib/dates';
+import { localTodayISO, parseISODate } from '../lib/dates';
+import { balanceFreshness, canConfirmInBulk, describeCheckAge, oldestCheckFirst } from '../lib/freshness';
 import { formatEUR, toInputAmount } from '../lib/format';
 
 interface AccountUpdateProps {
@@ -98,7 +100,13 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
+  // Le plus ancien solde en tête. L'ordre se décide à l'ouverture de l'écran : une ligne ne se
+  // déplace jamais sous le doigt, même une fois enregistrée. Un compte ajouté entre-temps suit.
+  const [order] = useState(() => oldestCheckFirst(accounts, parseISODate(today)).map(a => a.id));
+  const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
+  const listed = [...accounts].sort((a, b) => rank(a.id) - rank(b.id));
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [question, setQuestion] = useState<DialogState>(emptyDialog);
   // « Inchangé » : soldes confirmés tels quels, enregistrés avec le reste (le constat est
   // daté, sans mouvement : le rappel « Solde à vérifier » s'éteint).
   const [confirmed, setConfirmed] = useState<Set<string>>(() => new Set());
@@ -172,6 +180,9 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
   // Confirmés sans écart (une saisie l'emporte sur « Inchangé »).
   const confirmedCount = accounts.filter(account => confirmed.has(account.id) && !breakdowns[account.id].changed).length;
   const pendingCount = changedCount + confirmedCount;
+  // « Tout est inchangé » : les comptes qui restent à confirmer, sans ceux déjà modifiés.
+  const unconfirmed = accounts.filter(a => !confirmed.has(a.id) && !breakdowns[a.id].changed && canConfirmInBulk(a, parseISODate(today)));
+  const confirmRest = () => { setSaveError(null); setConfirmed(prev => new Set([...prev, ...unconfirmed.map(a => a.id)])); };
 
   // Saisie directe du total affiché par la banque : la part propre en est déduite, le
   // capital parental (qui ne bouge pas) restant tel quel.
@@ -196,7 +207,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
     clearStoredDrafts();
   };
 
-  const handleSaveAll = () => {
+  const handleSaveAll = (sure = false) => {
     const rows = accounts
       .map(account => ({ account, draft: updates[account.id] ?? draftFrom(account), b: breakdowns[account.id] }))
       .filter(r => r.b.changed || confirmed.has(r.account.id));
@@ -204,6 +215,21 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
     if (invalid) {
       setSaveError(`${invalid.account.name} : ${Object.values(invalid.b.errors)[0]}`);
       setExpanded(prev => new Set(prev).add(invalid.account.id));
+      return;
+    }
+    // Faute de frappe probable (un chiffre en trop) : une question avant d'enregistrer.
+    const odd = sure ? [] : rows.filter(r => r.b.owned !== null && isUnlikelyBalance(r.account.type, r.account.ownedAmount, r.b.owned));
+    if (odd.length > 0) {
+      setExpanded(prev => new Set([...prev, ...odd.map(r => r.account.id)]));
+      setQuestion({
+        open: true, kind: 'confirm',
+        title: odd.length === 1 ? `Vraiment ${formatEUR(odd[0].b.owned!)} ?` : 'Vraiment ces montants ?',
+        message: odd.map(({ account, b }) => {
+          const { days } = balanceFreshness(account, parseISODate(today));
+          return `${account.name}${account.parentalCapital > 0 ? ', votre part' : ''} : ${formatEUR(b.owned!)}. Il y avait ${formatEUR(account.ownedAmount)}${days === null ? '' : ` (${describeCheckAge(days)})`}.`;
+        }).join('\n'),
+        cancelLabel: 'Corriger', confirmLabel: "Oui, c'est juste", onConfirm: () => handleSaveAll(true),
+      });
       return;
     }
     const r = updateBalances({ accounts }, { updates: rows.map(x => ({ ...draftToUpdate(x.account, x.draft, x.b), ...(confirmed.has(x.account.id) ? { confirm: true } : {}) })) });
@@ -261,7 +287,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
           )}
           {/* Bouton désactivé : on dit pourquoi (Button, état désactivé Material 3). */}
           {pendingCount === 0 && saveStatus === 'idle' && <span id="update-save-why" className="text-sm text-on-surface-variant">Aucun solde modifié ni confirmé</span>}
-          <Button onClick={handleSaveAll} isLoading={saveStatus === 'pending'} disabled={pendingCount === 0} aria-describedby={pendingCount === 0 && saveStatus === 'idle' ? 'update-save-why' : undefined}>
+          <Button onClick={() => handleSaveAll()} isLoading={saveStatus === 'pending'} disabled={pendingCount === 0} aria-describedby={pendingCount === 0 && saveStatus === 'idle' ? 'update-save-why' : undefined}>
             <Save className="w-4 h-4" aria-hidden="true" /> Tout enregistrer
           </Button>
         </>}
@@ -271,9 +297,17 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
         <p role="alert" className="mb-4 rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium">{saveError}</p>
       )}
 
+      <Dialog state={question} onClose={() => setQuestion(emptyDialog)} />
+
+      {unconfirmed.length > 1 && (
+        <Button variant="tonal" onClick={confirmRest} className="mb-4 max-sm:w-full max-sm:h-12">
+          <CheckCheck className="w-4 h-4" aria-hidden="true" /> {pendingCount > 0 ? 'Le reste est inchangé' : 'Tout est inchangé'}
+        </Button>
+      )}
+
       <Card padding="none" className="overflow-hidden">
         <ul className="divide-y divide-outline-variant" aria-label="Comptes à actualiser">
-          {accounts.map(account => (
+          {listed.map(account => (
             <AccountUpdateRow
               key={account.id}
               account={account}
@@ -311,7 +345,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
           <span className="text-sm font-medium">{changedLabel}</span>
           <span className="flex items-center gap-1 shrink-0">
             <Button variant="text" onClick={resetDrafts} className="text-inverse-primary! enabled:hover:bg-inverse-primary/10!">Abandonner</Button>
-            <Button onClick={handleSaveAll} isLoading={saveStatus === 'pending'} className="bg-inverse-primary! text-inverse-surface!">
+            <Button onClick={() => handleSaveAll()} isLoading={saveStatus === 'pending'} className="bg-inverse-primary! text-inverse-surface!">
               <Save className="w-4 h-4" aria-hidden="true" /> Enregistrer
             </Button>
           </span>

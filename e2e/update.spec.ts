@@ -39,6 +39,18 @@ test.describe('Actualiser les soldes (démo)', () => {
     await expect(page.getByRole('button', { name: 'Solde de LEP inchangé' })).toHaveCount(0);
   });
 
+  test('un zéro de trop : confirmation demandée, « Corriger » revient à la saisie', async ({ page, isMobile }) => {
+    await openUpdate(page, isMobile);
+    await page.getByRole('button', { name: /^LDDS/ }).click();
+    await page.getByLabel('Ma part sur LDDS').fill('30000');
+    await page.getByRole('button', { name: 'Tout enregistrer' }).click();
+    const dialog = page.getByRole('dialog', { name: /^Vraiment 30\s000\s€/ });
+    await expect(dialog).toContainText(/Il y avait 3\s000\s€/);
+    await dialog.getByRole('button', { name: 'Corriger' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('1 compte modifié')).toBeVisible();
+  });
+
   test('un nouveau solde est enregistré', async ({ page, isMobile }) => {
     await openUpdate(page, isMobile);
     await page.getByRole('button', { name: /^LDDS/ }).click();

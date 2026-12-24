@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { clearStoredDrafts, loadStoredDrafts, saveStoredDrafts, UPDATE_DRAFTS_KEY, type Draft } from './draft';
+import { AccountType } from '../../types';
+import { clearStoredDrafts, isUnlikelyBalance, loadStoredDrafts, saveStoredDrafts, UPDATE_DRAFTS_KEY, type Draft } from './draft';
 
 const fakeStorage = () => {
   const m = new Map<string, string>();
@@ -42,5 +43,21 @@ describe('conservation de la saisie « Actualiser »', () => {
     expect(() => saveStoredDrafts({ la: d({ touched: ['owned'] }) })).not.toThrow();
     expect(loadStoredDrafts()).toEqual({});
     expect(() => clearStoredDrafts()).not.toThrow();
+  });
+});
+
+describe('isUnlikelyBalance : un chiffre en trop ou en moins', () => {
+  const L = AccountType.LIVRET_A, CC = AccountType.COMPTE_COURANT;
+  it('demande confirmation pour un zéro de trop, un de moins, une virgule oubliée', () => {
+    expect(isUnlikelyBalance(L, 1250, 12_500)).toBe(true);
+    expect(isUnlikelyBalance(L, 12_500, 1250)).toBe(true);
+    expect(isUnlikelyBalance(L, 1250.3, 125_030)).toBe(true);
+  });
+  it('se tait pour un gros versement, un petit compte, un compte neuf ou vidé, et la paie sur le compte courant', () => {
+    expect(isUnlikelyBalance(L, 3000, 9000)).toBe(false);
+    expect(isUnlikelyBalance(L, 50, 500)).toBe(false);
+    expect(isUnlikelyBalance(L, 0, 8000)).toBe(false);
+    expect(isUnlikelyBalance(L, 8000, 0)).toBe(false);
+    expect(isUnlikelyBalance(CC, 180, 2600)).toBe(false);
   });
 });

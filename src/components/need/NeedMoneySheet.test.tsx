@@ -57,9 +57,18 @@ describe('NeedMoneySheet', () => {
     expect(options).toEqual([expect.stringMatching(/^Livret A \(5\s000\s€ à vous\)$/), expect.stringMatching(/^LEP/), expect.stringMatching(/^Assurance vie/)]);
     expect(dialog.textContent).toMatch(/Chaque montant sera viré sur Compte courant\./);
     expect(dialog.textContent).not.toMatch(/précaution passera/);
+    expect(dialog.textContent).toMatch(/Il vous restera 4\s200\s€ sur le Livret A\. Votre épargne de précaution reste atteinte\./);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(props.onRecord).toHaveBeenCalledWith([{ accountId: 'la', amount: 800 }], '2026-11-04');
     expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it('montants rapides : un toucher remplit le champ', () => {
+    const { dialog } = setup();
+    fireEvent.click(within(within(dialog).getByRole('group', { name: 'Montants rapides' })).getByRole('button', { name: /^500\s€$/ }));
+    expect((within(dialog).getByLabelText("Montant dont j'ai besoin") as HTMLInputElement).value).toBe('500');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Voir où le prendre' }));
+    expect(within(dialog).getByRole('heading', { name: /^Où prendre 500\s€$/ })).toBeTruthy();
   });
 
   it('gros besoin : placements ensuite avec l’impôt, phrase de précaution, ce qui manque ; lignes modifiables', () => {

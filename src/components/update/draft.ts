@@ -9,7 +9,7 @@
 // `touched` : champs saisis par l'utilisateur. Les champs NON modifiés suivent les comptes
 // en direct (un ajout rapide fait pendant que l'écran est ouvert n'est pas écrasé par un
 // ancien solde au moment d'enregistrer).
-import type { SavingsAccount } from '../../types';
+import { AccountType, type SavingsAccount } from '../../types';
 import type { BalanceUpdate } from '../../lib/commands';
 import { suggestCreditedInterest, tracksDeposits } from '../../lib/finance';
 import { parseFrenchNumber } from '../../lib/numbers';
@@ -119,6 +119,18 @@ export const breakdownDraft = (account: SavingsAccount, d: Draft): DraftBreakdow
     interestLabel: suggestion ? `Intérêts ${suggestion.year}` : 'Intérêts',
     cash, rest: round2(ownDiff - interest - cash), errors, changed,
   };
+};
+
+/**
+ * Montant invraisemblable face au solde connu : un chiffre en trop ou en moins (1 250 → 12 500),
+ * une virgule oubliée (1 250,30 → 125 030). Cinq fois plus ou cinq fois moins, avec au moins
+ * 1 000 € d'écart ; le compte courant, qui reçoit la paie, est jugé plus largement. Un compte
+ * neuf (0 €) ou vidé ne demande rien. Une question à l'enregistrement, jamais un refus.
+ */
+export const isUnlikelyBalance = (type: AccountType, before: number, after: number): boolean => {
+  if (!(before > 0) || !(after > 0)) return false;
+  const [factor, gap] = type === AccountType.COMPTE_COURANT ? [8, 3000] : [5, 1000];
+  return Math.abs(after - before) >= gap && (after >= before * factor || after * factor <= before);
 };
 
 /** Demande d'enregistrement (commande updateBalances) tirée d'une ligne. */

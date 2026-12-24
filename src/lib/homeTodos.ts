@@ -67,8 +67,10 @@ export interface HomeTodo {
    * 7 jours.
    */
   snoozeUntil?: string;
-  /** En tête de la liste, avant le tri par montant (clôture de l'année en janvier-février). */
+  /** En tête de son groupe, avant le tri par montant (clôture de l'année en janvier-février). */
   pinned?: boolean;
+  /** Échéance (AAAA-MM-JJ), jamais inventée : absente, la tâche se fait « quand vous voulez ». */
+  due?: string;
   primary?: { label: string; action: HomeAction };
   secondary?: { label: string; action: HomeAction };
 }
@@ -191,6 +193,8 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
   const closingOpen = !!closing && closing.inSeason && !closing.closed;
   if (closing && closingOpen) out.push({
     key: `year-closing-${closing.year}`, icon: 'calendar-check', tone: 'action', snoozable: true, pinned: true,
+    // La clôture n'est proposée qu'en janvier et février (inSeason).
+    due: formatISODay(new Date(year, 2, 0)),
     // Même compte que la feuille (closingProgress) : l'étape « Clôturer » compte aussi, d'où + 1.
     text: `Clôture de l'année ${closing.year} : ${closing.done} étape${closing.done > 1 ? 's' : ''} sur ${closing.total + 1} faite${closing.done > 1 ? 's' : ''}.`,
     detail: 'Soldes au 31 décembre, intérêts, relevés, bilan et archive : tout au même endroit, dans l\'ordre.',
@@ -215,7 +219,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
     const r = due.recurring;
     const account = i.accounts.find(a => a.id === r.accountId)?.name ?? '';
     out.push({
-      key: `rec-${r.id}-${due.dueDate}`, icon: 'repeat', tone: 'action',
+      key: `rec-${r.id}-${due.dueDate}`, icon: 'repeat', tone: 'action', due: due.dueDate,
       text: `Échéance du ${dayMonth(due.dueDate)} : ${r.label}, ${r.type === 'IN' ? '+' : '−'}${eur0(r.amount)} sur ${account}`,
       primary: { label: 'Enregistrer', action: { type: 'record-recurring', due } },
       secondary: { label: 'Pas ce mois-ci', action: { type: 'skip-recurring', recurringId: r.id } },
@@ -231,7 +235,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
     const orphan = p.lines.some(l => !i.accounts.some(a => a.id === l.accountId));
     const list = takes.length > 1 ? `${takes.slice(0, -1).join(', ')} et ${takes[takes.length - 1]}` : takes[0];
     out.push({
-      key: `withdrawal-${p.id}`, icon: 'wallet', tone: 'action', pinned: true,
+      key: `withdrawal-${p.id}`, icon: 'wallet', tone: 'action', pinned: true, due: p.needDate,
       text: `Retrait prévu : prendre ${list}, pour le ${dayMonth(p.needDate)}.`,
       detail: p.date < p.needDate
         ? `Fait le ${dayMonth(p.date)} ou après, ce retrait garde les intérêts de la quinzaine qui vient de finir.`
@@ -248,7 +252,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
     const closing = lep.status === 'closing' || lep.status === 'closed-due';
     out.push({
       key: `lep-${lep.status}-${lep.closeBy ?? lep.overYear ?? ''}`, icon: 'shield', tone: closing ? 'action' : 'info',
-      snoozable: lep.status !== 'closed-due',
+      snoozable: lep.status !== 'closed-due', due: closing ? lep.closeBy : undefined,
       text: lepText.title, detail: lepText.detail,
       primary: lep.estimated ? go('Importer mon avis', 'settings') : go('Voir mes comptes', 'accounts'),
     });
@@ -257,6 +261,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
   const rateChanges = i.rateChanges ?? [];
   if (rateChanges.length > 0) out.push({
     key: 'rate-changes', icon: 'percent', tone: 'action', pinned: true,
+    due: rateChanges.map(r => r.effectiveDate).sort()[0],
     text: `Les taux ont changé : ${rateChanges.map(r => `${r.groupLabel} ${formatRate(r.current)} → ${formatRate(r.value)} au ${effectiveDay(r.effectiveDate, year)}`).join(' ; ')}.`,
     detail: 'Vérifiez la source, corrigez si besoin, puis appliquez à tous les comptes concernés en un geste.',
     primary: i.can.rateChanges ? { label: 'Voir et appliquer', action: { type: 'open-rate-changes' } } : undefined,
@@ -291,7 +296,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
     }
     const finalReminder = isYearEndFinalReminder(i.now);
     out.push({
-      key: `year-end-tax-${year}-${finalReminder ? 'last' : 'early'}`, icon: 'calendar-check', tone: 'info', snoozable: true,
+      key: `year-end-tax-${year}-${finalReminder ? 'last' : 'early'}`, icon: 'calendar-check', tone: 'info', snoozable: true, due: `${year}-12-31`,
       // « Plus tard » avant le 15 décembre : masquée jusqu'au 15 décembre, où revient le dernier rappel.
       snoozeUntil: finalReminder ? undefined : `${year}-12-15`,
       text: 'Avant le 31 décembre',
@@ -311,7 +316,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
   // Trois derniers jours de l'année : la clôture (proposée dès le 1er janvier) part des soldes
   // du 31 décembre, encore faut-il les avoir notés.
   if (i.now.getMonth() === 11 && i.now.getDate() >= 29 && i.accounts.some(a => a.totalAmount > 0)) out.push({
-    key: `closing-eve-${year}`, icon: 'calendar-check', tone: 'info', snoozable: true, pinned: true,
+    key: `closing-eve-${year}`, icon: 'calendar-check', tone: 'info', snoozable: true, pinned: true, due: `${year}-12-31`,
     text: `${i.now.getDate() === 31 ? 'Notez vos soldes ce soir ou demain matin' : 'Le 31 décembre au soir, notez vos soldes'} : la clôture de l'année ${year} part de là.`,
     primary: go('Actualiser mes soldes', 'update'),
   });
@@ -324,13 +329,13 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
     const today = formatISODay(i.now);
     const detail = `${formatEUR(plan.total)} à rendre à vos parents, compte par compte. Leurs intérêts ${plan.interestYear} vous restent.`;
     if (today > plannedDate) out.push({
-      key: `restitution-due-${plannedDate}`, icon: 'gift', tone: 'action', snoozable: true, pinned: true,
+      key: `restitution-due-${plannedDate}`, icon: 'gift', tone: 'action', snoozable: true, pinned: true, due: plannedDate,
       text: `La restitution était prévue le ${effectiveDay(plannedDate, year)} : enregistrez-la.`,
       detail,
       primary: go('Enregistrer la restitution', 'parental'),
     });
     else if (i.now.getMonth() === 11 || daysBetween(i.now, parseISODate(plannedDate)) <= 31) out.push({
-      key: `restitution-prep-${plannedDate}`, icon: 'gift', tone: 'action', snoozable: true, pinned: true,
+      key: `restitution-prep-${plannedDate}`, icon: 'gift', tone: 'action', snoozable: true, pinned: true, due: plannedDate,
       text: `Préparer la restitution du ${effectiveDay(plannedDate, year)}`,
       detail,
       primary: go('Voir la restitution', 'parental'),
@@ -373,7 +378,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
   });
   const tr = i.taxReturnAlert;
   if (tr && i.taxReturnFiled !== String(tr.incomeYear)) out.push({
-    key: tr.key, icon: 'clipboard', tone: 'action', snoozable: true,
+    key: tr.key, icon: 'clipboard', tone: 'action', snoozable: true, due: tr.deadline,
     text: `${tr.title} : Pécule a préparé les cases à vérifier.`,
     detail: tr.detail,
     primary: i.can.navigate ? { label: 'Voir les cases', action: { type: 'show-tax-return' } } : undefined,

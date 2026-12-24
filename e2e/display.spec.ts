@@ -147,8 +147,10 @@ test.describe('Affichage (démo)', () => {
     for (const view of ['dashboard', 'settings']) {
       await openDemo(page, view === 'dashboard' ? undefined : view);
       // Tout déplier : « Plus de détails » sur l'Accueil, chaque carte des Paramètres.
-      const closed = page.locator('main button[aria-expanded="false"]');
+      // « Plus tard » n'ouvre ses choix que pour une tâche à la fois : un seul est ouvert, à la fin.
+      const closed = page.locator('main button[aria-expanded="false"]').filter({ hasNotText: 'Plus tard' });
       for (let n = await closed.count(); n > 0; n = await closed.count()) await closed.first().click();
+      if (view === 'dashboard') await page.getByRole('button', { name: 'Plus tard' }).first().click();
       await page.waitForTimeout(500); // contenus chargés à la demande
       const small = await page.evaluate(() => {
         const interactive = 'button, a[href], [role="button"], [role="switch"], [role="tab"], summary, label';

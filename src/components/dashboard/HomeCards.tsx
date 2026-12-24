@@ -1,7 +1,7 @@
 // Cartes simples de l'Accueil : premier lancement, épargne de précaution, prochaines
 // échéances, prélèvements des 7 prochains jours. Rendu seul : les calculs viennent de lib.
-import React from 'react';
-import { CalendarClock, CalendarDays, LifeBuoy, Sprout } from 'lucide-react';
+import React, { useId, useState } from 'react';
+import { CalendarDays, ChevronDown, LifeBuoy, Sprout } from 'lucide-react';
 import { Button, Card, MoneyText, SegmentedButton } from '../ui';
 import { formatEUR, frenchDay } from '../../lib/format';
 import { parseISODate } from '../../lib/dates';
@@ -73,7 +73,8 @@ export const EmergencyCard: React.FC<{ emergency: EmergencyFund; onSetMonths?: (
   </Card>
 );
 
-export const AgendaCard: React.FC<{ events: AgendaEvent[]; onNavigate?: (view: View) => void }> = ({ events, onNavigate }) => (
+/** Ce qui arrive : les prochaines échéances et, repliés en une ligne, les prélèvements de la semaine. */
+export const AgendaCard: React.FC<{ events: AgendaEvent[]; debits?: UpcomingDebit[]; onNavigate?: (view: View) => void }> = ({ events, debits = [], onNavigate }) => (
   <Card title="Prochaines échéances" icon={CalendarDays} action={onNavigate && <Button variant="text" onClick={() => onNavigate('agenda')} className="-my-2">Tout voir</Button>}>
     <ul className="divide-y divide-outline-variant -my-2">
       {events.map(e => (
@@ -83,14 +84,24 @@ export const AgendaCard: React.FC<{ events: AgendaEvent[]; onNavigate?: (view: V
         </li>
       ))}
     </ul>
+    {debits.length > 0 && <UpcomingDebits debits={debits} separated={events.length > 0} />}
   </Card>
 );
 
-export const UpcomingDebitsCard: React.FC<{ debits: UpcomingDebit[] }> = ({ debits }) => (
-  <Card title="Prélèvements des 7 prochains jours" icon={CalendarClock} action={
-    <p className="text-base font-medium text-on-surface tabular-nums whitespace-nowrap"><span className="sr-only">Total : </span>{formatEUR(debits.reduce((sum, x) => sum + x.s.amount, 0))}</p>
-  }>
-    <ul className="divide-y divide-outline-variant -my-2">
+const UpcomingDebits: React.FC<{ debits: UpcomingDebit[]; separated: boolean }> = ({ debits, separated }) => {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  return (
+    <div className={separated ? 'mt-2 pt-1 border-t border-outline-variant' : ''}>
+    <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={listId}
+      className="w-full min-h-12 flex items-center justify-between gap-3 text-sm text-left rounded-xl hover:bg-on-surface/4">
+      <span className="min-w-0 font-medium text-on-surface">{debits.length > 1 ? `${debits.length} prélèvements` : '1 prélèvement'} sous 7 jours</span>
+      <span className="shrink-0 flex items-center gap-2 font-medium text-on-surface tabular-nums">
+        {formatEUR(debits.reduce((sum, x) => sum + x.s.amount, 0))}
+        <ChevronDown className={`w-5 h-5 text-on-surface-variant transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </span>
+    </button>
+    <ul id={listId} hidden={!open} className="divide-y divide-outline-variant">
       {debits.map(({ s, date, inDays }) => (
         <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
           <span className="min-w-0 truncate">
@@ -103,5 +114,6 @@ export const UpcomingDebitsCard: React.FC<{ debits: UpcomingDebit[] }> = ({ debi
         </li>
       ))}
     </ul>
-  </Card>
-);
+    </div>
+  );
+};

@@ -8,6 +8,7 @@ import { CalendarCheck, Check, Flag, Hourglass, Minus, ShieldCheck, Sparkles } f
 import type { GoodMonthsSummary, Milestone, MonthResult } from '../../lib/motivation';
 import { parseISODate } from '../../lib/dates';
 import { formatEUR } from '../../lib/format';
+import { haptic } from '../../lib/haptics';
 import { Button, Card } from '../ui';
 import { MilestonesSheet } from './MilestonesSheet';
 import { deMonth, payMonthName } from './text';
@@ -44,6 +45,8 @@ export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({ summary, today, 
     const t = window.setTimeout(() => setMounted(true), 100);
     return () => window.clearTimeout(t);
   }, []);
+  const celebrating = mounted && fresh.length > 0;
+  useEffect(() => { if (celebrating) haptic('milestone'); }, [celebrating]);
 
   return (
     <Card title="Bons mois" icon={CalendarCheck}>

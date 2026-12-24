@@ -64,6 +64,8 @@ export const STORAGE_KEYS = {
   todoSnoozed: { key: 'todo_snoozed', kind: 'trace' },
   /** Choix datés de l'Accueil (échéance passée ce mois-ci, taux d'AV vérifié, hausse de salaire vue), élagués. */
   homeMarks: { key: 'home_marks', kind: 'trace' },
+  /** Jour où « l'essentiel en dix secondes » a été montré. */
+  dailyBriefShown: { key: 'daily_brief_shown', kind: 'trace' },
   dismissedRateRevision: { key: 'dismissed_rate_revision', kind: 'trace' },
   /** Restitution (sa date) dont la page « Cette épargne est entièrement la vôtre » a été lue. */
   soloWelcomeSeen: { key: 'solo_welcome_seen', kind: 'trace' },
@@ -90,6 +92,10 @@ export const STORAGE_KEYS = {
   theme: { key: 'theme', kind: 'preference' },
   /** Mode discret (« 1 ») : montants affichés en « •••• € » ; absent = montants visibles. */
   discreetAmounts: { key: 'discreet_amounts', kind: 'preference' },
+  /** « L'essentiel à l'ouverture » coupé (« 1 ») ; absent = montré. */
+  dailyBriefOff: { key: 'daily_brief_off', kind: 'preference' },
+  /** Vibrations (« 1 ») ; absent = aucune. */
+  haptics: { key: 'haptics', kind: 'preference' },
   dashboardDateRange: { key: 'dashboard_date_range', kind: 'preference' },
   homeMoreOpen: { key: 'home_more_open', kind: 'preference' },
   todoOpen: { key: 'todo_open', kind: 'preference' },

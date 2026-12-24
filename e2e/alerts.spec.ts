@@ -25,6 +25,7 @@ test.describe('Alertes chiffrées (démo)', () => {
     await expect(chip).toContainText(/\+\d[\d\s]*\s€\/an/);
     await expect(chip).toContainText(/Gain estimé : \d[\d\s]*\s€ d'intérêts par an/);
     await alert.getByRole('button', { name: 'Plus tard' }).click();
+    await alert.getByRole('group', { name: 'Me le redemander' }).getByRole('button', { name: 'La semaine prochaine' }).click();
     await expect(list.getByRole('listitem').filter({ hasText: /dorment sur votre compte courant/ })).toHaveCount(0);
   });
 

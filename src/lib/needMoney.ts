@@ -141,12 +141,22 @@ export const precautionAfter = (
   lines: PlannedWithdrawalLine[],
   emergency: { target: number; cashBuffer?: number } | null | undefined,
 ): { after: number; target: number } | null => {
+  const p = precautionState(accounts, lines, emergency);
+  return p && p.after < p.target - EPS && p.after < p.before - EPS ? { after: p.after, target: p.target } : null;
+};
+
+/** Épargne de précaution avant et après le retrait, face à son objectif ; `null` sans objectif connu. */
+export const precautionState = (
+  accounts: SavingsAccount[],
+  lines: PlannedWithdrawalLine[],
+  emergency: { target: number; cashBuffer?: number } | null | undefined,
+): { before: number; after: number; target: number } | null => {
   if (!emergency || !(emergency.target > 0)) return null;
   const buffer = emergency.cashBuffer ?? 0;
   const before = emergencySavingsOf(accounts, buffer);
   const taken = (id: string) => lines.filter(l => l.accountId === id).reduce((s, l) => s + l.amount, 0);
   const after = emergencySavingsOf(accounts.map(a => ({ ...a, ownedAmount: a.ownedAmount - taken(a.id) })), buffer);
-  return after < emergency.target - EPS && after < before - EPS ? { after, target: emergency.target } : null;
+  return { before, after, target: emergency.target };
 };
 
 

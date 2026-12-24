@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, X, AlertCircle } from 'lucide-react';
+import { haptic } from '../lib/haptics';
 
 interface ToastAction {
   label: string;
@@ -35,6 +36,7 @@ export const useToasts = () => {
 
   const addToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
     const id = crypto.randomUUID();
+    if (toast.kind === 'success') haptic('saved');
     // Le minuteur vit dans ToastView : il se met en pause au survol et au focus (WCAG 2.2.1).
     setToasts(prev => pushToast(prev, { ...toast, id }));
     return id;
@@ -66,18 +68,30 @@ export const toastDurationMs = (t: Pick<ToastItem, 'message' | 'kind' | 'action'
   return t.durationMs ?? (t.action ? 10_000 : 3000);
 };
 
+/** Temps laissé pour « Annuler » une fois refermée la fenêtre qui cachait le toast. */
+const AFTER_MODAL_MS = 5000;
+const modalOpen = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
+
 /** Un toast : durée selon `toastDurationMs`, en pause tant que la souris est dessus ou que le
- *  focus est dedans. */
+ *  focus est dedans. Un « Annuler » caché par une fenêtre (fin du rituel de paie) attend
+ *  qu'elle se ferme : il ne disparaît jamais sans avoir été vu. */
 const ToastView: React.FC<{ t: ToastItem; onDismiss: (id: string) => void }> = ({ t, onDismiss }) => {
   const [paused, setPaused] = useState(false);
   const remaining = useRef(toastDurationMs(t));
+  const hasAction = !!t.action;
   useEffect(() => {
     if (paused || remaining.current === null) return;
     const left = remaining.current;
     const started = Date.now();
-    const timer = window.setTimeout(() => onDismiss(t.id), left);
+    let covered = false;
+    const expire = () => {
+      if (hasAction && modalOpen()) { covered = true; timer = window.setTimeout(expire, 500); return; }
+      if (covered) { covered = false; timer = window.setTimeout(expire, AFTER_MODAL_MS); return; }
+      onDismiss(t.id);
+    };
+    let timer = window.setTimeout(expire, left);
     return () => { window.clearTimeout(timer); remaining.current = Math.max(1500, left - (Date.now() - started)); };
-  }, [paused, t.id, onDismiss]);
+  }, [paused, t.id, hasAction, onDismiss]);
   return (
     <div
       role={t.kind === 'error' ? 'alert' : undefined}

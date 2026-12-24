@@ -11,7 +11,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CalendarClock, Info, Lightbulb, Plus, Trash2, Wallet, X } from 'lucide-react';
 import type { FiscalConfig, GlobalAppData, PlannedWithdrawal, PlannedWithdrawalLine, SavingsAccount } from '../../types';
 import type { EmergencyFund } from '../../lib/planning';
-import { bestWithdrawalDay, needSources, planNeed, plannedDay, precautionAfter, withdrawalCost, type WithdrawalCost } from '../../lib/needMoney';
+import { bestWithdrawalDay, needSources, planNeed, plannedDay, precautionAfter, precautionState, withdrawalCost, type WithdrawalCost } from '../../lib/needMoney';
 import { hasParentalCapital } from '../../lib/parentalMode';
 import { payAccountOf } from '../../lib/payDistribution';
 import { localTodayISO, parseISODate } from '../../lib/dates';
@@ -19,7 +19,7 @@ import { parseFrenchNumber } from '../../lib/numbers';
 import { EPS, round2 } from '../../lib/money';
 import { elideLe, formatEUR, frenchDay, toInputAmount } from '../../lib/format';
 import { Modal } from '../Modal';
-import { Button, IconButton, TextField, fieldClass } from '../ui';
+import { Button, Chip, IconButton, TextField, fieldClass } from '../ui';
 
 /** Parcours ouvert pour une envie d'achat (onglet Envies) : montant prérempli, rappel du nom, et suite à donner. */
 export interface NeedPrefill {
@@ -48,6 +48,8 @@ export interface NeedMoneySheetProps {
 
 interface Row { id: string; accountId: string; amount: string }
 
+/** Montants proposés d'un toucher ; le champ reste libre. */
+const QUICK_AMOUNTS = [200, 500, 1000];
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const parseAmount = (text: string): number | null => {
   const v = parseFrenchNumber(text);
@@ -100,6 +102,12 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
   const total = lines.reduce((s, l) => s + l.amount, 0);
   const rowsOk = parsed.every(p => p.value !== null && (!p.account || p.value <= p.account.ownedAmount + EPS)) && lines.length > 0;
   const precaution = precautionAfter(accounts, lines, emergency);
+  const precautionKept = (() => { const p = precautionState(accounts, lines, emergency); return !!p && p.after >= p.target - EPS; })();
+  // Ce qui restera à vous, compte par compte (deux lignes sur le même compte s'additionnent).
+  const left = accounts
+    .map(a => ({ name: a.name, taken: lines.filter(l => l.accountId === a.id).reduce((s, l) => s + l.amount, 0), owned: a.ownedAmount }))
+    .filter(x => x.taken > 0)
+    .map(x => ({ name: x.name, amount: round2(x.owned - x.taken) }));
   // Conseil des quinzaines : ce que le jour conseillé fait garder, face à un retrait aujourd'hui.
   const quinzaineGain = future && day < needDate
     ? lines.reduce((s, l) => {
@@ -145,6 +153,9 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
           <div className="space-y-5">
             <TextField label="Montant dont j'ai besoin" inputMode="decimal" value={amountText} onChange={e => setAmountText(e.target.value)} suffix="€" placeholder="800"
               error={amountText.trim() !== '' && amount === null ? 'Montant non reconnu (exemple : 1 234,56)' : undefined} />
+            <div role="group" aria-label="Montants rapides" className="flex flex-wrap gap-2 -mt-2">
+              {QUICK_AMOUNTS.map(v => <Chip key={v} selected={amount === v} onClick={() => setAmountText(toInputAmount(v))} className="max-sm:h-12">{formatEUR(v, 0)}</Chip>)}
+            </div>
             <TextField label="Pour le" type="date" value={needDate} min={today} onChange={e => setNeedDate(e.target.value)}
               error={needDate !== '' && !dateOk ? "Choisissez aujourd'hui ou un jour à venir." : undefined}
               supporting={dateOk && future ? 'Pécule vous rappellera le retrait sur l\'Accueil, au meilleur jour.' : undefined} />
@@ -213,6 +224,12 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
               <p className="rounded-xl p-3 flex items-start gap-2 bg-tertiary-container text-on-tertiary-container">
                 <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>Le meilleur jour : le {dayOf(day)}. Retiré ce jour-là plutôt qu'aujourd'hui, l'argent garde environ {formatEUR(quinzaineGain, 0)} d'intérêts : un livret compte par quinzaine, du 1er au 15 et du 16 à la fin du mois.</span>
+              </p>
+            )}
+            {rowsOk && (
+              <p role="status" className="text-on-surface">
+                Il vous restera {left.map((x, i) => `${i === 0 ? '' : i === left.length - 1 ? ' et ' : ', '}${formatEUR(x.amount)} sur ${elideLe(x.name)}`).join('')}.
+                {precautionKept && ' Votre épargne de précaution reste atteinte.'}
               </p>
             )}
             {precaution && (

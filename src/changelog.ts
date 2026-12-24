@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-3',
+    date: '2026-12-24',
+    title: "Un Accueil plus court, qui suit le mois",
+    items: [
+      "Accueil : l'ordre suit le moment. Jour de paie, la paie passe en tête ; une échéance à dix jours ou moins, c'est « À faire ». Le bilan du mois tient sur une ligne, les prélèvements rejoignent l'agenda, l'épargne de précaution est dans « Plus de détails ».",
+      "« À faire » est rangé par date : d'ici la fin du mois, le mois prochain, quand vous voulez. « Plus tard » vous laisse choisir : demain, la semaine prochaine ou le mois prochain.",
+      "L'essentiel à la première ouverture du jour : votre épargne, la semaine, et ce qu'il y a à faire, en une phrase. Elle se coupe dans Paramètres › Affichage.",
+      "Actualiser : « Tout est inchangé » confirme vos livrets d'un seul toucher, et les soldes les plus anciens passent en premier. Un zéro de trop ? Pécule demande avant d'enregistrer.",
+      "« J'ai besoin d'argent » : montants rapides, et ce qu'il vous restera après le retrait.",
+      "Paie répartie : un dernier écran résume ce que vous venez de faire. Le grand chiffre monte jusqu'à son nouveau total, et des vibrations discrètes s'activent dans Paramètres › Affichage. Sur téléphone, le dernier bouton d'une fenêtre ne touche plus le bord de l'écran.",
+    ],
+  },
+  {
     version: '2026.12.24-2',
     date: '2026-12-24',
     title: 'Petites corrections avant janvier',

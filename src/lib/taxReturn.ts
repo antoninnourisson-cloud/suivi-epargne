@@ -382,7 +382,8 @@ export const buildTaxReturnReminder = (data: Pick<GlobalAppData, 'payslips' | 'd
   };
 };
 
-export type TaxReturnAlert = TaxReturnReminder & { key: string };
+/** `deadline` : prochaine date limite en ligne connue (la plus proche, tous départements), sinon absente. */
+export type TaxReturnAlert = TaxReturnReminder & { key: string; deadline?: string };
 
 /**
  * Où en est la campagne, au jour dit. Dates limites connues (TAX_RETURN_CALENDAR) : elles sont
@@ -409,7 +410,8 @@ export const buildTaxReturnAlert = (
 ): TaxReturnAlert | null => {
   const season = taxReturnSeason(asOf);
   if (!season) return null;
-  return { key: `tax-return-${season.incomeYear}`, ...buildTaxReturnReminder(data, season.incomeYear, taxReturnTiming(asOf)) };
+  const deadline = [...(TAX_RETURN_CALENDAR[asOf.getFullYear()]?.onlineDeadlines ?? [])].sort().find(iso => iso >= formatISODay(asOf));
+  return { key: `tax-return-${season.incomeYear}`, ...buildTaxReturnReminder(data, season.incomeYear, taxReturnTiming(asOf)), ...(deadline ? { deadline } : {}) };
 };
 
 // ---------------------------------------------------------------------------

@@ -1,14 +1,16 @@
 // Carte « À faire » de l'accueil : un seul modèle pour toutes les alertes (une phrase, une
-// action principale, « Plus tard »), les deux plus importantes d'abord, le reste derrière
-// « Voir tout ».
+// action principale, « Plus tard »), les deux plus proches d'abord, le reste derrière
+// « Voir tout », rangé par échéance (lib/todoDue).
 import React, { useState } from 'react';
-import { lsGet, lsGetJSON, lsSet, lsSetJSON } from '../lib/storage';
-import { ChevronDown, ListTodo } from 'lucide-react';
-import { Button, Card } from './ui';
+import { lsGet, lsSet } from '../lib/storage';
+import { CalendarClock, ChevronDown, ListTodo } from 'lucide-react';
+import { Button, Card, Chip } from './ui';
 import { formatEUR } from '../lib/format';
-import { sortAlerts, type AlertGain } from '../lib/alerts';
-import { snoozeEndMs } from '../lib/homeTodos';
-import { pruneSnoozed, storageKey } from '../lib/storageKeys';
+import type { AlertGain } from '../lib/alerts';
+import { localTodayISO } from '../lib/dates';
+import { dueLabel, groupTodos, isUrgent, snoozeChoices } from '../lib/todoDue';
+import { storageKey } from '../lib/storageKeys';
+import { useTodoSnooze, type TodoSnooze } from './useTodoSnooze';
 
 export interface TodoSpec {
   key: string;
@@ -21,14 +23,16 @@ export interface TodoSpec {
   secondary?: { label: string; onClick: () => void };
   /** Contenu déplié sous l'alerte (ex. éditeur de taux). */
   extra?: React.ReactNode;
-  /** Masque l'alerte 7 jours (ou jusqu'à sa date de retour, `snoozeUntil`). Absent = pas de « Plus tard » (l'alerte a sa propre sortie). */
+  /** « Plus tard » : demain, la semaine prochaine, le mois prochain. Absent = pas de « Plus tard » (l'alerte a sa propre sortie). */
   snoozable?: boolean;
-  /** « Plus tard » jusqu'à ce jour (AAAA-MM-JJ) au lieu de 7 jours ; passé ou absent : 7 jours. */
+  /** Date de retour propre à la tâche (AAAA-MM-JJ), proposée en plus par « Plus tard ». */
   snoozeUntil?: string;
   /** Ce que l'alerte vaut en euros : puce « +39 €/an », et rang dans la liste. */
   gain?: AlertGain;
-  /** En tête de la liste quel que soit son montant (lu par sortAlerts : clôture, retrait prévu, taux, restitution). */
+  /** En tête de son groupe quel que soit son montant (lu par sortAlerts : clôture, retrait prévu, taux, restitution). */
   pinned?: boolean;
+  /** Échéance (AAAA-MM-JJ) : le groupe et la date affichée (« dans 8 jours »). Absent : « Quand vous voulez ». */
+  due?: string;
 }
 
 const PER: Record<AlertGain['per'], { short: string; long: string }> = {
@@ -48,29 +52,24 @@ const GainChip: React.FC<{ gain: AlertGain }> = ({ gain }) => {
   );
 };
 
-const SNOOZE_KEY = storageKey('todoSnoozed');
 const OPEN_KEY = storageKey('todoOpen');
 const SHOWN_BY_DEFAULT = 2;
-const readSnoozed = (): Record<string, number> => lsGetJSON<Record<string, number>>(SNOOZE_KEY, {}, (v): v is Record<string, number> => !!v && typeof v === 'object' && !Array.isArray(v));
 
-export const TodoList: React.FC<{ items: TodoSpec[] }> = ({ items }) => {
-  const [snoozed, setSnoozed] = useState(readSnoozed);
+/** `snooze` : les reports tenus par l'écran, qui en a besoin pour son ordre ; absent : ceux de la liste. */
+export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze }> = ({ items, snooze }) => {
+  const own = useTodoSnooze();
+  const { isSnoozed, snooze: postpone } = snooze ?? own;
+  const [asking, setAsking] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [open, setOpen] = useState(() => lsGet(OPEN_KEY) !== '0');
-  const now = Date.now();
-  const visible = items.filter(i => !(snoozed[i.key] > now));
+  const today = localTodayISO();
+  const visible = items.filter(i => !isSnoozed(i.key));
   if (visible.length === 0) return null;
-  // Tâches épinglées d'abord, puis actions avant informations ; dans chaque groupe, la plus
-  // grosse somme en euros d'abord.
-  const sorted = sortAlerts(visible);
-  const shown = showAll ? sorted : sorted.slice(0, SHOWN_BY_DEFAULT);
+  // Par échéance ; à date égale : épinglées, puis actions avant informations, puis la plus
+  // grosse somme en euros. Repliée, la liste montre les deux premières, sans titres de groupe.
+  const groups = groupTodos(visible, today);
+  const folded = [{ key: 'first', title: '', items: groups.flatMap(g => g.items).slice(0, SHOWN_BY_DEFAULT) }];
 
-  const snooze = (item: TodoSpec) => {
-    // Les reports finis sont retirés au passage : la liste ne grossit plus sans fin.
-    const next = { ...pruneSnoozed(snoozed, now), [item.key]: snoozeEndMs(item.snoozeUntil, now) };
-    setSnoozed(next);
-    lsSetJSON(SNOOZE_KEY, next);
-  };
   const toggle = () => setOpen(o => { lsSet(OPEN_KEY, o ? '0' : '1'); return !o; });
   const count = `${visible.length} élément${visible.length > 1 ? 's' : ''}`;
 
@@ -89,8 +88,10 @@ export const TodoList: React.FC<{ items: TodoSpec[] }> = ({ items }) => {
       </button>
       {open && (
         <div id="todo-list" className="px-3 pb-3 sm:px-4 sm:pb-4">
-          <ul className="space-y-2">
-            {shown.map(item => {
+          {(showAll ? groups : folded).map(g => (<React.Fragment key={g.key}>
+          {g.title && <h3 id={`todo-group-${g.key}`} className="px-2 pt-3 pb-2 text-sm font-medium text-on-surface-variant">{g.title}</h3>}
+          <ul className="space-y-2" aria-labelledby={g.title ? `todo-group-${g.key}` : undefined}>
+            {g.items.map(item => {
               const isAction = item.tone === 'action';
               return (
                 <li key={item.key} className="p-4 rounded-xl bg-surface-container-lowest dark:bg-surface-container-low text-sm">
@@ -100,6 +101,11 @@ export const TodoList: React.FC<{ items: TodoSpec[] }> = ({ items }) => {
                     </span>
                     <div className="flex-1 min-w-48 pt-1.5">
                       <p className="font-medium text-on-surface">{item.text}</p>
+                      {item.due && (
+                        <p className={`mt-1 flex items-center gap-1 text-xs font-medium ${isUrgent(item, today) ? 'text-primary' : 'text-on-surface-variant'}`} data-testid="todo-due">
+                          <CalendarClock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />{dueLabel(item.due, today)}
+                        </p>
+                      )}
                       {item.gain && <p className="mt-1.5"><GainChip gain={item.gain} /></p>}
                       {item.detail && <p className="text-xs mt-1 text-on-surface-variant">{item.detail}</p>}
                     </div>
@@ -110,7 +116,15 @@ export const TodoList: React.FC<{ items: TodoSpec[] }> = ({ items }) => {
                     <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
                       {item.primary && <Button size="sm" variant="filled" className="px-5!" onClick={item.primary.onClick}>{item.primary.label}</Button>}
                       {item.secondary && <Button size="sm" variant="text" onClick={item.secondary.onClick}>{item.secondary.label}</Button>}
-                      {item.snoozable && <Button size="sm" variant="text" className="ml-auto text-on-surface-variant!" onClick={() => snooze(item)}>Plus tard</Button>}
+                      {item.snoozable && <Button size="sm" variant="text" className="ml-auto text-on-surface-variant!" aria-expanded={asking === item.key} onClick={() => setAsking(k => (k === item.key ? null : item.key))}>Plus tard</Button>}
+                    </div>
+                  )}
+                  {asking === item.key && (
+                    <div role="group" aria-label="Me le redemander" className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-on-surface-variant" aria-hidden="true">Me le redemander :</span>
+                      {snoozeChoices(item, Date.now()).map(c => (
+                        <Chip key={c.label} kind="suggestion" className="max-sm:h-12" onClick={() => { setAsking(null); postpone(item.key, c.until); }}>{c.label}</Chip>
+                      ))}
                     </div>
                   )}
                   {item.extra && <div className="mt-3">{item.extra}</div>}
@@ -118,10 +132,11 @@ export const TodoList: React.FC<{ items: TodoSpec[] }> = ({ items }) => {
               );
             })}
           </ul>
-          {sorted.length > SHOWN_BY_DEFAULT && (
+          </React.Fragment>))}
+          {visible.length > SHOWN_BY_DEFAULT && (
             <div className="mt-2 flex justify-center">
               <Button variant="text" onClick={() => setShowAll(s => !s)} aria-expanded={showAll}>
-                {showAll ? 'Voir moins' : `Voir tout (${sorted.length})`}
+                {showAll ? 'Voir moins' : `Voir tout (${visible.length})`}
               </Button>
             </div>
           )}

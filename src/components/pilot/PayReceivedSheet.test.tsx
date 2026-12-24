@@ -140,7 +140,30 @@ describe('Rituel : répartition et enregistrement', () => {
     expect(input.transferDate).toBe('2026-10-29');
     expect(input.done.map(d => d.key).sort()).toEqual(input.lines.map(l => l.key).sort());
     for (const d of input.done) expect(d.amount).toBe(input.lines.find(l => l.key === d.key)!.amount);
+    // Dernier écran : les trois montants, qui font la paie entière, et l'année à ce rythme.
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Paie répartie' })).toBeTruthy();
+    const sum = (kinds: (l: typeof input.lines[number]) => boolean) => input.lines.filter(kinds).reduce((s, l) => s + l.amount, 0);
+    const placed = sum(l => l.kind === 'saving' || l.key === 't:projects');
+    const shown = screen.getAllByRole('definition').map(x => Number(x.textContent!.replace(/[^\d,]/g, '').replace(',', '.')));
+    expect(shown[0]).toBeCloseTo(placed, 2);
+    expect(shown.reduce((s, x) => s + x, 0)).toBeCloseTo(2500, 2);
+    expect(screen.getByText(/^Avec la même paie chaque mois, vous mettriez environ/).textContent).toMatch(/C'est une estimation\.$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));
     expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it('dernier écran : la fenêtre garde son nom une fois la paie dans le document', () => {
+    const doc = makeDoc();
+    const props = {
+      doc, geminiApiKey: '', pickerApiKey: '', onRecordPay: vi.fn((_: RecordPayInput) => null as string | null), onDeletePay: vi.fn(), onValidateReview: vi.fn(), onSavePayslip: vi.fn(), onClose: vi.fn(),
+    };
+    const { rerender } = render(<PayReceivedSheet {...props} />);
+    toPlan();
+    fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
+    const { pay, lines, done } = props.onRecordPay.mock.calls[0][0];
+    rerender(<PayReceivedSheet {...props} doc={{ ...doc, pays: [{ ...pay, id: 'p1', lines, done: Object.fromEntries(done.map(d => [d.key, { amount: d.amount }])) } as NonNullable<GlobalAppData['pays']>[number]] }} />);
+    expect(within(screen.getByRole('dialog', { name: "J'ai reçu ma paie" })).getByRole('heading', { name: 'Paie répartie' })).toBeTruthy();
   });
 
   it('« Enregistrer » : seulement la case cochée, avec son montant et son compte corrigés', () => {
@@ -154,6 +177,8 @@ describe('Rituel : répartition et enregistrement', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
     const input = props.onRecordPay.mock.calls[0][0];
     expect(input.done).toEqual([{ key: 's:la', amount: 321.5, accountId: 'av' }]);
+    expect(screen.getByRole('heading', { name: 'Paie enregistrée' })).toBeTruthy();
+    expect(screen.getByText(/reste(nt)? à faire : la carte « Ma paie » les? garde\.$/)).toBeTruthy();
   });
 
   it('« + Autre compte » : une ligne ajoutée, faite, hors plan conseillé', () => {
@@ -228,9 +253,16 @@ describe('Rituel : répartition et enregistrement', () => {
     const partial = props.onRecordPay.mock.calls[0][0];
     expect(partial.done).toEqual([{ key: 's:la', amount: Math.round((base + 50) * 100) / 100 }]);
     expect(partial.lines.find(l => l.key === 't:leisure')?.amount).toBe(150);
-    // « Tout est fait » : le plaisir est fait avec ce qui reste vraiment ; la somme vaut l'argent à répartir.
+  });
+
+  it('« Tout marquer fait » avec un montant changé : le plaisir est fait avec ce qui reste vraiment', () => {
+    const props = setup(makeDoc());
+    fireEvent.change(amountField(), { target: { value: '2500' } });
+    toPlan();
+    const base = toSaveValue();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), { target: { value: String(base + 50).replace('.', ',') } });
     fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
-    const all = props.onRecordPay.mock.calls[1][0];
+    const all = props.onRecordPay.mock.calls[0][0];
     expect(all.done.find(d => d.key === 't:leisure')).toEqual({ key: 't:leisure', amount: 150 });
     expect(Math.round(all.done.reduce((s, d) => s + d.amount, 0) * 100)).toBe(250000);
   });
@@ -480,6 +512,20 @@ describe('Rituel : le compte courant', () => {
     expect(input.currentAccountId).toBe('cc');
     // Argent conservé au centime : les lignes valent la paie + le reste.
     expect(Math.round(input.done.reduce((s, d) => s + d.amount, 0) * 100)).toBe(203000);
+  });
+
+  it('dernier écran : l’argent qui dormait est dit à part, et ne gonfle pas l’estimation sur un an', () => {
+    const props = setup(withCurrent());
+    fireEvent.change(amountField(), { target: { value: '2000' } });
+    fireEvent.change(balanceField(), { target: { value: '5000' } });
+    toPlan();
+    fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
+    const input = props.onRecordPay.mock.calls[0][0];
+    // 5 000 € à répartir, dont 2 000 € de paie : 800 € de loyer et 200 € de plaisir laissent 1 000 € de la paie.
+    const placed = input.done.filter(d => d.key.startsWith('s:')).reduce((s, d) => s + d.amount, 0);
+    expect(placed).toBeCloseTo(4000, 2);
+    expect(screen.getByText(/qui attendaient sur votre compte courant/).textContent).toMatch(/^Dont 3\s000\s€/);
+    expect(screen.getByText(/^Avec la même paie chaque mois/).textContent).toMatch(/environ 12\s000\s€ de côté en un an/);
   });
 
   it('paie pas encore dans le solde, découvert : « Découvert de 50 € avant la paie »', () => {

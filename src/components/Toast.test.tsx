@@ -91,6 +91,20 @@ describe('ToastContainer : durée réelle', () => {
     act(() => { vi.advanceTimersByTime(1100); });
     expect(onDismiss).toHaveBeenCalledWith('t1');
   });
+  it('« Annuler » caché par une fenêtre : attend qu’elle se ferme, puis reste encore 5 s', () => {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    const onDismiss = mount({ message: 'Paie notée', kind: 'success', action: { label: 'Annuler', onClick: vi.fn() } });
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(onDismiss).not.toHaveBeenCalled();
+    dialog.remove();
+    act(() => { vi.advanceTimersByTime(4900); });
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(700); });
+    expect(onDismiss).toHaveBeenCalledWith('t1');
+  });
   it('erreur longue : jamais fermée toute seule', () => {
     const onDismiss = mount({ message: 'x'.repeat(120), kind: 'error' });
     act(() => { vi.advanceTimersByTime(10 * 60_000); });

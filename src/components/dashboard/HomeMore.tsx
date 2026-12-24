@@ -32,9 +32,11 @@ const chartFallback = <div className="h-full w-full rounded-xl bg-surface-contai
 interface HomeMoreProps {
   accounts: SavingsAccount[];
   projection: SavingsProjection | null;
+  /** Épargne de précaution (manquante, elle a aussi sa ligne dans « À faire »). */
+  emergency?: React.ReactNode;
 }
 
-export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, projection }) => {
+export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, projection, emergency }) => {
   // Période du graphique, mémorisée sur l'appareil (une valeur abîmée est ignorée).
   const [range, setRange] = useState<DateRange>(() => lsGetJSON(RANGE_KEY, defaultDateRange(new Date()), isDateRange));
   useEffect(() => { lsSetJSON(RANGE_KEY, range); }, [range]);
@@ -59,6 +61,7 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, projection }) => {
 
   return (
     <div id="home-more" className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      {emergency}
       {projection && (
         <Card title="Projection de trajectoire" icon={TrendingUp}>
           <p className="text-sm text-on-surface-variant -mt-2 mb-4">

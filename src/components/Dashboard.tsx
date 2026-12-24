@@ -27,7 +27,12 @@ import { DeltaBadge, MoneyText, PageHeader, Sparkline, StatTile, Card } from './
 import { AvailabilityBar, type AvailabilitySegment } from './dashboard/AvailabilityBar';
 import { SavingsCard } from './dashboard/SavingsCard';
 import { HomeMore } from './dashboard/HomeMore';
-import { AgendaCard, EmergencyCard, UpcomingDebitsCard, WelcomeCard } from './dashboard/HomeCards';
+import { AgendaCard, EmergencyCard, WelcomeCard } from './dashboard/HomeCards';
+import { DailyBrief } from './dashboard/DailyBrief';
+import { useTodoSnooze } from './useTodoSnooze';
+import { useCountUp } from '../hooks/useCountUp';
+import { dailyBrief, homeMoment, homeOrder, isPayPending, type HomeBlock } from '../lib/homeMoment';
+import { isUrgent } from '../lib/todoDue';
 import { useHomeChoices } from './dashboard/useHomeChoices';
 import { useBackupCodeCheckDue } from './dashboard/useBackupCodeCheckDue';
 import type { SettingsSection } from './settings/sections';
@@ -46,7 +51,7 @@ import {
 } from '../lib/home';
 import type { YearClosingStatus } from '../lib/yearClosing';
 import { GoodMonthsCard } from './motivation/GoodMonthsCard';
-import { PayReviewCard } from './motivation/PayReviewCard';
+import { FoldedPayReview } from './motivation/FoldedPayReview';
 import { MonthRoutineCard } from './dashboard/MonthRoutineCard';
 import { computeMonthRoutine, type RoutineStepKey } from '../lib/monthRoutine';
 import { isPayReviewDone } from '../lib/payRecords';
@@ -153,6 +158,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
   const choices = useHomeChoices(today);
   const { codeCheckDue: backupCodeCheckDue, uploadProblem: backupProblem } = useBackupCodeCheckDue();
   const [ratesEditorOpen, setRatesEditorOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const snooze = useTodoSnooze();
+  const [order, setOrder] = useState<{ day: string; blocks: HomeBlock[] } | null>(null);
 
   // --- Où j'en suis ---
   const mySavings = useMemo(() => savingsOn(accounts, today), [accounts, today]);
@@ -161,6 +169,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
   const unlockCost = useMemo(() => computeUnlockCost(accounts, fiscalConfig), [accounts, fiscalConfig]);
   const balanceAt = useCallback((iso: string) => computeAccountBalanceAtDate(accounts, iso), [accounts]);
   const spark = useMemo(() => homeSparkline({ history, current: mySavings, today, balanceAt }), [history, mySavings, today, balanceAt]);
+  const shownSavings = useCountUp(mySavings);
+  const weekDelta = useMemo(() => deltaOverDays(mySavings, balanceAt, today, 7), [mySavings, balanceAt, today]);
   const delta30 = useMemo(() => deltaOverDays(mySavings, balanceAt, today), [mySavings, balanceAt, today]);
   const monthDelta = useMemo(() => computeMonthDelta(history, mySavings, today), [history, mySavings, today]);
 
@@ -219,7 +229,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
       // les virements qui restent, dans la carte « Ma paie » du Pilotage.
       case 'pay':
         if (!routine?.payDeclared) openPaySheet?.();
-        else if (showPayReview) revealElementById('pay-review', { delayMs: 0 });
+        else if (showPayReview) { setReviewOpen(true); revealElementById('pay-review'); }
         else { onNavigate?.('pilot'); revealElementById('pay-checklist'); }
         break;
       case 'payslip': onNavigate?.('payslips'); break;
@@ -327,7 +337,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     }
   };
   const todos: TodoSpec[] = homeTodos.map(t => ({
-    key: t.key, icon: TODO_ICONS[t.icon], tone: t.tone, text: t.text, detail: t.detail, gain: t.gain, snoozable: t.snoozable, snoozeUntil: t.snoozeUntil, pinned: t.pinned,
+    key: t.key, icon: TODO_ICONS[t.icon], tone: t.tone, text: t.text, detail: t.detail, gain: t.gain, snoozable: t.snoozable, snoozeUntil: t.snoozeUntil, pinned: t.pinned, due: t.due,
     primary: t.primary && { label: t.primary.label, onClick: () => run(t.primary!.action) },
     secondary: t.secondary && { label: t.secondary.label, onClick: () => run(t.secondary!.action) },
     extra: t.key === 'rates' && ratesEditorOpen && onUpdateAccounts ? <RegulatedRatesEditor accounts={accounts} onApply={onUpdateAccounts} /> : undefined,
@@ -337,12 +347,60 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
   const showUnlockDetails = availability.taxLocked > 0 && (unlockCost.extraTax >= 1 || unlockCost.closesPea || !!unlockCost.nextFree || unlockCost.unknown.length > 0);
   const goal = monthGoal ?? monthPlan;
   const showSavingsCard = (goal !== undefined && goal > 0) || monthlyPay > 0 || motivation.enabled || !!yearGoal;
-  const moreSummary = `${projection ? 'Projection, évolution' : 'Évolution'} et répartition par établissement`;
+  const moreSummary = `${projection ? 'Projection, évolution' : 'Évolution'}${emergency ? ', épargne de précaution' : ''} et répartition par établissement`;
+
+  // --- Selon le moment du mois : la phrase sous le chiffre, et l'ordre des blocs ---
+  const gauge = savingsGauge({ saved: period.saved, goal, threshold: motivation.enabled ? motivation.threshold : 0, period, today });
+  const payPending = isPayPending(period, today) && !!openPaySheet;
+  const waiting = homeTodos.filter(t => !snooze.isSnoozed(t.key));
+  // L'ordre se décide une fois par jour, à l'ouverture de l'écran : rien ne se déplace sous le doigt.
+  const blockOrder = order?.day === today ? order.blocks : homeOrder({ payPending, urgent: waiting.some(t => isUrgent(t, today)) });
+  if (order?.day !== today) setOrder({ day: today, blocks: blockOrder });
+  const moment = homeMoment(period, gauge, today);
+
+  const monthCard = showSavingsCard && (
+    <SavingsCard
+      gauge={gauge}
+      period={period}
+      monthlyPay={monthlyPay}
+      onPayReceived={paydayDay ? openPaySheet : undefined}
+      yearGoal={yearGoal ?? undefined}
+    />
+  );
+  const goodMonthsCard = goodMonths && goodMonths.months.length > 0 && (
+    <GoodMonthsCard
+      summary={goodMonths}
+      today={today}
+      milestones={milestones}
+      next={upcomingMilestone}
+      fresh={freshMilestones}
+      onAcknowledge={onMarkMilestonesSeen ? () => onMarkMilestonesSeen(freshMilestones.map(m => m.id)) : undefined}
+    />
+  );
+  const blocks: Record<HomeBlock, React.ReactNode> = {
+    ask: askSlot,
+    // Routine du mois d'épargne, étape par étape ; repliée en une ligne une fois faite.
+    routine: routine && <MonthRoutineCard routine={routine} onOpen={openRoutineStep} />,
+    // Bilan du mois d'épargne précédent, s'il n'a pas été vu dans le rituel de paie.
+    review: showPayReview && payReview && (
+      <FoldedPayReview review={payReview} open={reviewOpen} onOpen={() => setReviewOpen(true)} onAction={onNavigate} onValidate={() => onValidatePayReview?.(payReview.key)} />
+    ),
+    todo: <TodoList items={todos} snooze={snooze} />,
+    month: monthCard,
+    rest: (goodMonthsCard || agenda.length > 0 || debits.length > 0) && (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        {goodMonthsCard}
+        {(agenda.length > 0 || debits.length > 0) && <AgendaCard events={agenda} debits={debits} onNavigate={onNavigate} />}
+      </div>
+    ),
+  };
 
   return (
     <div className="space-y-6">
       <PageHeader visuallyHidden title="Accueil" />
       <InstallPrompt />
+      {/* Paie à répartir : la phrase sous le grand chiffre le dit déjà. */}
+      {!payPending && <DailyBrief today={today} text={dailyBrief({ savings: mySavings, weekDelta, todos: waiting, today })} />}
 
       {/* 1. Où j'en suis : le chiffre principal, sa tendance et sa disponibilité. */}
       <Card variant="elevated" aria-label="Mon épargne nette">
@@ -350,12 +408,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
           <StatTile
             size="hero"
             label="Mon épargne nette"
-            value={formatEUR(mySavings, 0)}
+            value={shownSavings.counting
+              ? <><span aria-hidden="true">{formatEUR(shownSavings.value, 0)}</span><span className="sr-only">{formatEUR(mySavings, 0)}</span></>
+              : formatEUR(mySavings, 0)}
             delta={<DeltaBadge value={delta30} period="sur 30 jours" />}
             hint={<>
               {/* Mode solo (après la restitution) : plus de mention des parents. */}
               {hasParentalCapital ? 'Votre part, hors capital de vos parents' : 'Le total de vos comptes'}
               {monthDelta !== null && <> · <MoneyText value={monthDelta} signed decimals={0} tone="auto" className="font-medium" /> depuis le début du mois</>}
+              {moment && <span className="block mt-1 text-sm font-medium text-on-surface">{moment}</span>}
             </>}
           />
           {spark.length >= 2 && (
@@ -379,46 +440,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
         </div>
       </Card>
 
-      {askSlot}
+      {/* 2. Les blocs du mois, dans l'ordre du moment (lib/homeMoment). */}
+      {blockOrder.map(key => <React.Fragment key={key}>{blocks[key]}</React.Fragment>)}
 
-      {/* Routine du mois d'épargne, étape par étape ; repliée en une ligne une fois faite. */}
-      {routine && <MonthRoutineCard routine={routine} onOpen={openRoutineStep} />}
-
-      {/* Bilan du mois d'épargne précédent, s'il n'a pas été vu dans le rituel de paie. */}
-      {showPayReview && payReview && (
-        <PayReviewCard review={payReview} onAction={onNavigate} onValidate={() => onValidatePayReview?.(payReview.key)} />
-      )}
-
-      {/* 2. Ce qu'il y a à faire. */}
-      <TodoList items={todos} />
-
-      {/* 3. Le mois en cours et ce qui arrive. */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        {showSavingsCard && (
-          <SavingsCard
-            gauge={savingsGauge({ saved: period.saved, goal, threshold: motivation.enabled ? motivation.threshold : 0, period, today })}
-            period={period}
-            monthlyPay={monthlyPay}
-            onPayReceived={paydayDay ? openPaySheet : undefined}
-            yearGoal={yearGoal ?? undefined}
-          />
-        )}
-        {goodMonths && goodMonths.months.length > 0 && (
-          <GoodMonthsCard
-            summary={goodMonths}
-            today={today}
-            milestones={milestones}
-            next={upcomingMilestone}
-            fresh={freshMilestones}
-            onAcknowledge={onMarkMilestonesSeen ? () => onMarkMilestonesSeen(freshMilestones.map(m => m.id)) : undefined}
-          />
-        )}
-        {emergency && <EmergencyCard emergency={emergency} onSetMonths={onSetEmergencyMonths} />}
-        {agenda.length > 0 && <AgendaCard events={agenda} onNavigate={onNavigate} />}
-        {debits.length > 0 && <UpcomingDebitsCard debits={debits} />}
-      </div>
-
-      {/* 4. Pour aller plus loin : repliable, mémorisé ; rien n'est calculé tant que c'est replié. */}
+      {/* 3. Pour aller plus loin : repliable, mémorisé ; rien n'est calculé tant que c'est replié. */}
       <div>
         <button
           type="button"
@@ -433,7 +458,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
           </span>
           <ChevronDown className={`w-5 h-5 shrink-0 text-on-surface-variant transition-transform ${choices.moreOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
-        {choices.moreOpen && <HomeMore accounts={accounts} projection={projection} />}
+        {choices.moreOpen && <HomeMore accounts={accounts} projection={projection}
+          emergency={emergency && <EmergencyCard emergency={emergency} onSetMonths={onSetEmergencyMonths} />} />}
       </div>
     </div>
   );
