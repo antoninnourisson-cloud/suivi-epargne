@@ -3,6 +3,7 @@
 import React from 'react';
 import { Check, Flag, X } from 'lucide-react';
 import type { Milestone } from '../../lib/motivation';
+import { formatEUR, formatPeriod } from '../../lib/format';
 import { Modal } from '../Modal';
 import { Button, IconButton } from '../ui';
 
@@ -10,9 +11,11 @@ interface MilestonesSheetProps {
   open: boolean;
   onClose: () => void;
   milestones: Milestone[];
+  /** Mois estimé de chaque jalon en euros ('AAAA-MM') et épargne mensuelle qui le donne. */
+  forecast?: { dates: Record<string, string>; monthPlan: number };
 }
 
-export const MilestonesSheet: React.FC<MilestonesSheetProps> = ({ open, onClose, milestones }) => {
+export const MilestonesSheet: React.FC<MilestonesSheetProps> = ({ open, onClose, milestones, forecast }) => {
   const achieved = milestones.filter(m => m.achieved).length;
   return (
     <Modal open={open} onClose={onClose} label="Vos jalons" variant="sheet" className="max-w-lg p-6">
@@ -42,6 +45,7 @@ export const MilestonesSheet: React.FC<MilestonesSheetProps> = ({ open, onClose,
                     </span>
                   </p>
                   <p className="text-sm text-on-surface-variant mt-0.5">{m.detail}</p>
+                  {!m.achieved && forecast?.dates[m.id] && <p className="mt-0.5 text-sm font-medium text-primary">Vers {formatPeriod(forecast.dates[m.id])}</p>}
                   {!m.achieved && m.progress !== undefined && (
                     <div className="mt-2 h-1.5 rounded-full bg-surface-container-highest overflow-hidden" role="progressbar" aria-label={m.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
                       <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
@@ -53,6 +57,9 @@ export const MilestonesSheet: React.FC<MilestonesSheetProps> = ({ open, onClose,
           );
         })}
       </ul>
+      {forecast && Object.keys(forecast.dates).length > 0 && (
+        <p className="mt-4 text-xs text-on-surface-variant">Dates estimées en gardant {formatEUR(forecast.monthPlan, 0)} d'épargne par mois et les taux d'aujourd'hui : elles peuvent avancer ou reculer.</p>
+      )}
       <div className="mt-5 flex justify-end">
         <Button variant="tonal" onClick={onClose}>Fermer</Button>
       </div>

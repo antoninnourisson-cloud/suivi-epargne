@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { AccountType, type AccountMovement, type GlobalAppData, type SavingsAccount } from '../types';
+import { curveMarks, yearAgo } from './curveStory';
+
+const nb = (s: string) => s.replace(/\s/g, ' ');
+const point = (month: string, owned: number, total = owned) => ({ date: `${month}-03`, ownedAmount: owned, totalAmount: total });
+const mv = (date: string, amount: number, over: Partial<AccountMovement> = {}): AccountMovement => ({ id: date + amount, date, amount, label: 'Mouvement', type: 'IN', ...over });
+const acc = (over: Partial<SavingsAccount> = {}) => ({ id: 'a', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 0, ownedAmount: 0, parentalCapital: 0, movements: [], ...over }) as unknown as SavingsAccount;
+const data = (over: Partial<GlobalAppData> = {}) => ({ accounts: [], ...over }) as unknown as GlobalAppData;
+const texts = (marks: ReturnType<typeof curveMarks>) => marks.map(m => [m.n, m.month, ...m.texts.map(nb)]);
+
+describe('repères de la courbe', () => {
+  it('rien à raconter : aucun repère', () => {
+    expect(curveMarks([], data())).toEqual([]);
+    expect(curveMarks([point('2026-10', 5000), point('2026-11', 5400)], data())).toEqual([]);
+  });
+
+  it('la restitution est expliquée, et ne ressemble pas à une perte', () => {
+    const marks = curveMarks([point('2026-12', 8000, 17500), point('2027-01', 8300)], data({ parentalRestitution: { done: { date: '2027-01-01', accounts: [{ accountId: 'a', name: 'Livret A', amount: 9500 }], interestsOffered: [] } } }));
+    expect(texts(marks)).toEqual([[1, '2027-01', "Capital rendu à vos parents (9 500 €). Votre part, elle, n'a pas baissé."]]);
+  });
+
+  it('livret plein : le premier mois où son solde total touche le plafond', () => {
+    const a = acc({ totalAmount: 22950, ceiling: 22950, movements: [mv('2026-10-28', 500), mv('2026-11-28', 450)] });
+    expect(texts(curveMarks([point('2026-09', 1000), point('2026-10', 1000), point('2026-11', 1000), point('2026-12', 1000)], data({ accounts: [a] })))).toEqual([[1, '2026-11', 'Livret A plein (22 950 €).']]);
+    // Déjà plein au premier point : pas de repère.
+    expect(curveMarks([point('2026-11', 1000), point('2026-12', 1000)], data({ accounts: [a] }))).toEqual([]);
+  });
+
+  it('gros retrait, mais ni virement entre comptes, ni part des parents, ni petit retrait', () => {
+    const out = (o: Partial<AccountMovement>) => mv('2026-11-10', 2000, { type: 'OUT', label: 'Voiture', ...o });
+    const h = [point('2026-10', 5000), point('2026-11', 3000)];
+    expect(texts(curveMarks(h, data({ accounts: [acc({ movements: [out({})] })] })))).toEqual([[1, '2026-11', 'Retrait de 2 000 € : Voiture (Livret A).']]);
+    for (const o of [{ linkId: 'v' }, { kind: 'parental' as const }, { amount: 900 }]) expect(curveMarks(h, data({ accounts: [acc({ movements: [out(o)] })] }))).toEqual([]);
+  });
+
+  it('palier, prime et cours ; plusieurs raisons le même mois tiennent sur un repère', () => {
+    const cours = acc({ type: AccountType.PEA, name: 'PEA', movements: [mv('2026-12-15', 900, { kind: 'valuation', type: 'OUT' })] });
+    const marks = curveMarks([point('2026-10', 9000), point('2026-11', 10500), point('2026-12', 9800)],
+      data({ accounts: [cours], pays: [{ receivedOn: '2026-11-27', amount: 3000, bonus: 1200 }, { receivedOn: '2026-11-28', amount: 100, kind: 'extra' }] as unknown as GlobalAppData['pays'] }));
+    expect(texts(marks)).toEqual([[1, '2026-11', '10 000 € à vous, pour la première fois.', 'Prime de 1 200 €.'], [2, '2026-12', 'Cours de vos placements : −900 €.']]);
+  });
+
+  it('six repères au plus, les plus parlants, numérotés dans l’ordre des dates', () => {
+    const months = Array.from({ length: 10 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`);
+    const a = acc({ movements: months.map((m, i) => mv(`${m}-10`, 1000 + i, { type: 'OUT' })) });
+    const marks = curveMarks(months.map(m => point(m, 5000)), data({ accounts: [a] }));
+    expect(marks.map(m => m.month)).toEqual(months.slice(-6));
+    expect(marks.map(m => m.n)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});
+
+describe('« il y a un an »', () => {
+  const today = new Date(2027, 0, 4);
+  it('compare votre part, jamais le capital des parents', () => {
+    expect(yearAgo([point('2026-01', 8200, 17700), point('2027-01', 14600)], today)).toEqual({ then: 8200, now: 14600 });
+  });
+  it('seulement si c’est encourageant et si le point existe', () => {
+    expect(yearAgo([point('2026-01', 8200), point('2027-01', 7000)], today)).toBeNull();
+    expect(yearAgo([point('2026-03', 8200), point('2027-01', 14600)], today)).toBeNull();
+    expect(yearAgo([point('2026-01', 0), point('2027-01', 14600)], today)).toBeNull();
+    expect(yearAgo([], today)).toBeNull();
+  });
+});

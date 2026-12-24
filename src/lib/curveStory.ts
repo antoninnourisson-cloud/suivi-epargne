@@ -1,0 +1,88 @@
+// Ce que raconte la courbe d'Évolution : des repères datés sur les mois où quelque chose l'a fait
+// bouger (capital rendu, gros retrait, livret plein, palier, prime, cours), et « il y a un an ».
+// Un point de la courbe vaut la fin de son mois (lib/monthlyPoints). Fonctions pures.
+import { AccountType, type GlobalAppData, type PortfolioSnapshot, type SavingsAccount } from '../types';
+import { formatISODay } from './dates';
+import { isInitialBalance } from './finance';
+import { formatEUR, formatSignedEUR } from './format';
+import { SAVINGS_TIERS } from './motivation';
+
+export interface CurveMark {
+  /** 'YYYY-MM' : mois du point marqué. */
+  month: string;
+  /** Numéro écrit sur la courbe et devant l'explication. */
+  n: number;
+  texts: string[];
+}
+type StoryData = Pick<GlobalAppData, 'accounts' | 'pays' | 'parentalRestitution'>;
+
+/** Au-delà, les numéros se chevauchent sur un téléphone. */
+const MAX_MARKS = 6;
+const MAX_TEXTS = 3;
+const BIG_WITHDRAWAL = 1000;
+const BIG_BONUS = 300;
+const LIVRETS = [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP];
+const eur = (n: number) => formatEUR(n, 0);
+
+/** Solde total d'un compte à la fin d'un mois, reconstruit à partir de ses mouvements. */
+const totalAtEndOf = (a: SavingsAccount, month: string): number =>
+  a.movements.reduce((t, m) => (m.date.slice(0, 7) > month && !isInitialBalance(m) ? t - (m.type === 'IN' ? m.amount : -m.amount) : t), a.totalAmount);
+
+export const curveMarks = (history: PortfolioSnapshot[], data: StoryData): CurveMark[] => {
+  const points = [...history].sort((a, b) => a.date.localeCompare(b.date));
+  const months = points.map(p => p.date.slice(0, 7));
+  // Le premier point n'a pas de saut à expliquer.
+  const shown = new Set(months.slice(1));
+  const found: { month: string; text: string; rank: number; weight: number }[] = [];
+  const add = (month: string, rank: number, weight: number, text: string) => { if (shown.has(month)) found.push({ month, rank, weight, text }); };
+
+  const done = data.parentalRestitution?.done;
+  if (done) {
+    const given = done.accounts.reduce((s, a) => s + a.amount, 0);
+    add(done.date.slice(0, 7), 0, given, `Capital rendu à vos parents${given > 0 ? ` (${eur(given)})` : ''}. Votre part, elle, n'a pas baissé.`);
+  }
+  const market = new Map<string, number>();
+  for (const a of data.accounts ?? []) {
+    for (const m of a.movements) {
+      const month = m.date.slice(0, 7);
+      if (m.kind === 'valuation') market.set(month, (market.get(month) ?? 0) + (m.type === 'IN' ? m.amount : -m.amount));
+      else if (m.type === 'OUT' && !m.kind && !m.tag && !m.linkId && m.amount >= BIG_WITHDRAWAL) add(month, 1, m.amount, `Retrait de ${eur(m.amount)} : ${m.label} (${a.name}).`);
+    }
+    const ceiling = a.ceiling ?? 0;
+    if (LIVRETS.includes(a.type) && ceiling > 0) {
+      const full = months.map(month => totalAtEndOf(a, month) >= ceiling - 0.5);
+      const at = full.findIndex((f, i) => i > 0 && f && !full[i - 1]);
+      if (at > 0) add(months[at], 2, ceiling, `${a.name} plein (${eur(ceiling)}).`);
+    }
+  }
+  for (const tier of SAVINGS_TIERS) {
+    const at = points.findIndex((p, i) => i > 0 && p.ownedAmount >= tier && points[i - 1].ownedAmount < tier);
+    if (at > 0) add(months[at], 3, tier, `${eur(tier)} à vous, pour la première fois.`);
+  }
+  for (const p of data.pays ?? []) {
+    const extra = p.kind === 'extra' ? p.amount : p.bonus ?? 0;
+    if (extra >= BIG_BONUS) add(p.receivedOn.slice(0, 7), 4, extra, p.kind === 'extra' ? `Versement en plus de ${eur(extra)}.` : `Prime de ${eur(extra)}.`);
+  }
+  for (const [month, change] of market) {
+    const owned = points.find(p => p.date.startsWith(month))?.ownedAmount ?? 0;
+    if (Math.abs(change) >= 300 && Math.abs(change) >= owned * 0.03) add(month, 5, Math.abs(change), `Cours de vos placements : ${formatSignedEUR(change, 0)}.`);
+  }
+
+  found.sort((a, b) => a.rank - b.rank || b.weight - a.weight);
+  const kept = new Map<string, string[]>();
+  for (const f of found) {
+    const texts = kept.get(f.month);
+    if (texts) { if (texts.length < MAX_TEXTS) texts.push(f.text); } else if (kept.size < MAX_MARKS) kept.set(f.month, [f.text]);
+  }
+  return [...kept].sort(([a], [b]) => a.localeCompare(b)).map(([month, texts], i) => ({ month, n: i + 1, texts }));
+};
+
+/** Votre part il y a un an et aujourd'hui (sans le capital des parents) ; null si elle n'a pas grandi. */
+export const yearAgo = (history: PortfolioSnapshot[], today: Date): { then: number; now: number } | null => {
+  const points = [...history].sort((a, b) => a.date.localeCompare(b.date));
+  const last = points[points.length - 1];
+  const target = formatISODay(new Date(today.getFullYear() - 1, today.getMonth(), 1)).slice(0, 7);
+  const before = points.find(p => p.date.startsWith(target));
+  if (!last || !before || before.ownedAmount < 1 || last.ownedAmount < before.ownedAmount + 1) return null;
+  return { then: before.ownedAmount, now: last.ownedAmount };
+};

@@ -512,7 +512,7 @@ describe('fournisseurs : toasts et confirmation hors d’App', () => {
 describe('écran mémoïsé', () => {
   const doc = emptyData();
   const data = { doc, geminiApiKey: '', patchConfig: () => {}, setActivePayslipId: () => {} } as unknown as ScreenData;
-  const derived = {} as DerivedData;
+  const derived = { projectionHypotheses: {} } as DerivedData;
   const actions = {} as AccountActions;
   const fiscalWatch = { proposals: [] } as unknown as FiscalWatch;
   const accountForm: AccountFormState = { editingAccount: undefined, setEditingAccount: () => {}, showForm: false, setShowForm: () => {} };
@@ -553,7 +553,7 @@ describe('partage vers Pécule (aiguillage)', () => {
     const Parent = () => {
       const [place, setPlace] = useState<Place>({ screen: 'dashboard' });
       const [marker, setMarker] = useState<string | null>('1');
-      return <ScreenRouter place={place} setView={v => setPlace(placeOf(v))} onSelectTab={() => {}} hiddenTabs={[]} data={data} derived={{} as DerivedData} actions={{ importStatement: () => null } as unknown as AccountActions}
+      return <ScreenRouter place={place} setView={v => setPlace(placeOf(v))} onSelectTab={() => {}} hiddenTabs={[]} data={data} derived={{ projectionHypotheses: {} } as DerivedData} actions={{ importStatement: () => null } as unknown as AccountActions}
         fiscalWatch={{ proposals: [] } as unknown as FiscalWatch} accountForm={accountForm} onSignedOutEverywhere={() => {}} onRequestLogout={() => {}}
         shareMarker={marker} shareReady onShareDone={() => { onShareDone(); setMarker(null); }} onOpenTransfer={() => {}} />;
     };

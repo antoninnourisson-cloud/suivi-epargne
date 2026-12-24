@@ -4,14 +4,15 @@
 // prélèvements, révisions de taux, restitution, rendez-vous fiscaux…), groupé par mois.
 // Chaque événement ouvre l'écran concerné.
 // ================================================
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { GlobalAppData } from '../types';
 import { buildAgenda, AgendaEvent, AgendaKind } from '../lib/agenda';
 import { frenchDay } from '../lib/format';
 import { parseISODate, daysBetween } from '../lib/dates';
 import { useTodayDate } from '../hooks/useToday';
-import { CalendarDays, Wallet, CalendarClock, Repeat, Percent, HandCoins, Landmark, FileText, HandHeart, Sparkles, Hourglass, ChevronRight, ShieldAlert } from 'lucide-react';
-import { Card, EmptyState, MoneyText, PageHeader } from './ui';
+import { CalendarDays, CalendarPlus, Wallet, CalendarClock, Repeat, Percent, HandCoins, Landmark, FileText, HandHeart, Sparkles, Hourglass, ChevronRight, ShieldAlert } from 'lucide-react';
+import { Button, Card, EmptyState, MoneyText, PageHeader } from './ui';
+import { CalendarSheet } from './agenda/CalendarSheet';
 
 interface AgendaProps {
   data: GlobalAppData;
@@ -59,6 +60,7 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
   // Date du jour partagée : l'écran resté ouvert passe au lendemain à minuit (« dans N jours »).
   const today = useTodayDate();
   const { events, later } = useMemo(() => buildAgenda(data, today), [data, today]);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const groups = useMemo(() => {
     const map = new Map<string, AgendaEvent[]>();
@@ -116,7 +118,9 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
       <PageHeader
         title="Agenda"
         subtitle="Les douze prochains mois : paies, prélèvements, révisions de taux et rendez-vous fiscaux. Les abonnements mensuels sont affichés sur deux mois."
+        actions={<Button variant="tonal" aria-haspopup="dialog" onClick={() => setCalendarOpen(true)}><CalendarPlus className="w-4 h-4" aria-hidden="true" /> Mettre dans Google Agenda</Button>}
       />
+      {calendarOpen && <CalendarSheet data={data} today={today} onClose={() => setCalendarOpen(false)} />}
 
       {groups.length === 0 && later.length === 0 && (
         <Card><EmptyState icon={CalendarDays} title="Rien de prévu">Ajoutez vos abonnements ou votre jour de paie pour voir arriver vos échéances.</EmptyState></Card>

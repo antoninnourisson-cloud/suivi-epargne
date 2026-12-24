@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-11',
+    date: '2026-12-24',
+    title: "La courbe raconte, les dates dans votre agenda",
+    items: [
+      "Analyses › Évolution : des numéros sur la courbe expliquent chaque saut (gros retrait, livret plein, prime, capital rendu à vos parents).",
+      "« Il y a un an » : votre part d'alors et celle d'aujourd'hui, seulement quand elle a grandi.",
+      "Analyses › Agenda : touchez une date pour l'ouvrir déjà remplie dans Google Agenda. Les montants restent dans Pécule.",
+      "Vos jalons en euros ont une date estimée (« vers mars 2028 »).",
+    ],
+  },
+  {
     version: '2026.12.24-10',
     date: '2026-12-24',
     title: "Comparer deux emplois, mots expliqués",

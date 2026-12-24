@@ -3,7 +3,7 @@
 // (k€ sur les grandes échelles), infobulle en carte qui écrit chaque série.
 // Animation coupée si l'utilisateur a demandé moins de mouvement.
 import React, { useId, useMemo } from 'react';
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip } from 'recharts';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, ReferenceDot, Tooltip as RechartsTooltip } from 'recharts';
 import { formatEUR } from '../../lib/format';
 import { useIsDark, chartTheme, usePrefersReducedMotion, axisTick } from '../../lib/chartTheme';
 import { formatAxisEUR, maxAbs, niceTicks } from '../../lib/chartData';
@@ -30,6 +30,8 @@ interface AreaSeriesChartProps {
   stacked?: boolean;
   /** Ligne de total dans l'infobulle (somme des séries). */
   totalLabel?: string;
+  /** Points numérotés (`label` : graduation du point) ; leur explication s'écrit sous la courbe. */
+  marks?: { label: string; n: number }[];
 }
 
 const value = (row: AreaRow, key: string): number => {
@@ -37,7 +39,7 @@ const value = (row: AreaRow, key: string): number => {
   return typeof v === 'number' && Number.isFinite(v) ? v : 0;
 };
 
-export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({ data, series, stacked = false, totalLabel }) => {
+export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({ data, series, stacked = false, totalLabel, marks = [] }) => {
   const t = chartTheme(useIsDark());
   const reduced = usePrefersReducedMotion();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -54,7 +56,7 @@ export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({ data, series, 
 
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer={false}>
+      <AreaChart data={data} margin={{ top: marks.length > 0 ? 14 : 8, right: marks.length > 0 ? 14 : 8, left: 0, bottom: 0 }} accessibilityLayer={false}>
         <defs>
           {series.map(s => (
             <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
@@ -100,6 +102,15 @@ export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({ data, series, 
             animationEasing="ease-out"
           />
         ))}
+        {marks.map(m => {
+          const row = data.find(r => r.label === m.label);
+          if (!row) return null;
+          const values = series.map(s => value(row, s.key));
+          return (
+            <ReferenceDot key={m.label} x={m.label} y={stacked ? values.reduce((a, b) => a + b, 0) : Math.max(...values)} r={10} fill={t.surface} stroke={t.text} strokeWidth={2} ifOverflow="visible"
+              label={{ value: m.n, position: 'center', fontSize: 12, fontWeight: 500, fill: t.text }} />
+          );
+        })}
       </AreaChart>
     </ResponsiveContainer>
   );

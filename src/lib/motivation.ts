@@ -226,7 +226,7 @@ export interface Milestone {
   progress?: number;
 }
 
-const SAVINGS_TIERS = [10_000, 25_000, 50_000, 100_000];
+export const SAVINGS_TIERS = [10_000, 25_000, 50_000, 100_000];
 const STREAK_TIERS = [3, 6, 12];
 const LIVRETS = [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP];
 

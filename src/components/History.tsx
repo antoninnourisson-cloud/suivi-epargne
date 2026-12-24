@@ -13,6 +13,8 @@ import { YearInReviewCard } from './year/YearInReviewCard';
 import type { GlobalAppData } from '../types';
 import { useIsDark, chartTheme } from '../lib/chartTheme';
 import { describeEvolution } from '../lib/chartData';
+import { curveMarks, yearAgo } from '../lib/curveStory';
+import { CurveStory } from './history/CurveStory';
 import { AreaSeriesChart, type AreaRow, type AreaSeries } from './charts/AreaSeriesChart';
 import { ChartFrame } from './charts/ChartFrame';
 import { ChartLegend } from './charts/ChartParts';
@@ -114,6 +116,11 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
     return rows.reverse();
   }, [sorted]);
 
+  // Repères numérotés : ce qui a fait bouger la courbe (lib/curveStory).
+  const marks = useMemo(() => (reviewData ? curveMarks(sorted, reviewData) : []), [sorted, reviewData]);
+  const chartMarks = useMemo(() => marks.map(m => ({ label: monthLabel(`${m.month}-01`), n: m.n })), [marks]);
+  const lastYear = useMemo(() => yearAgo(sorted, new Date()), [sorted]);
+
   const latest = sorted[sorted.length - 1];
   const first = sorted[0];
   const totalGrowth = latest && first ? latest.totalAmount - first.totalAmount : 0;
@@ -147,6 +154,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                 <Figure label={`Depuis ${monthLabel(first.date)}`}><MoneyText value={totalGrowth} signed tone="auto" /></Figure>
               </dl>
             )}
+            {lastYear && <p className="px-1 text-base text-on-surface">Il y a un an, <MoneyText value={lastYear.then} decimals={0} /> à vous. Aujourd'hui, <b className="font-medium"><MoneyText value={lastYear.now} decimals={0} /></b>.</p>}
             {sorted.length < 2 ? (
               <Card>
                 <EmptyState icon={LineChartIcon} title="L'historique se construit au fil des mois">
@@ -168,8 +176,9 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                     ]} /> : undefined}
                     table={<DataTable caption="Votre patrimoine mois par mois" columns={wealthColumns} rows={sorted} rowKey={r => r.date} />}
                   >
-                    <AreaSeriesChart data={chartData} series={showParents ? wealthSeries : wealthSeries.slice(0, 1)} stacked={showParents} totalLabel={showParents ? 'Total' : undefined} />
+                    <AreaSeriesChart data={chartData} series={showParents ? wealthSeries : wealthSeries.slice(0, 1)} stacked={showParents} totalLabel={showParents ? 'Total' : undefined} marks={chartMarks} />
                   </ChartFrame>
+                  {marks.length > 0 && <CurveStory marks={marks} />}
                 </Card>
 
                 <Card title="Mois par mois">

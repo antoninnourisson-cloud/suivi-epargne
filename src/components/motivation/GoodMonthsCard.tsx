@@ -3,7 +3,7 @@
 // unique de la carte « Épargne de novembre » (dashboard/SavingsCard) : plus deux jauges du même
 // montant.
 // Ton positif : on montre ce qui est acquis, jamais la menace de perdre la série.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Check, Flag, Hourglass, Minus, ShieldCheck, Sparkles } from 'lucide-react';
 import type { GoodMonthsSummary, Milestone, MonthResult } from '../../lib/motivation';
 import { parseISODate } from '../../lib/dates';
@@ -21,6 +21,8 @@ interface GoodMonthsCardProps {
   /** Jalons atteints pas encore montrés (célébrés une seule fois). */
   fresh: Milestone[];
   onAcknowledge?: () => void;
+  /** Dates estimées des jalons, calculées seulement quand la feuille s'ouvre. */
+  forecastMilestones?: () => { dates: Record<string, string>; monthPlan: number };
 }
 
 type Status = 'good' | 'joker' | 'missed' | 'pending';
@@ -32,8 +34,9 @@ const STATUS: Record<Status, { label: string; icon: React.ComponentType<{ classN
   pending: { label: 'en cours', icon: Hourglass, dot: 'border-2 border-dashed border-primary text-primary' },
 };
 
-export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({ summary, today, milestones, next, fresh, onAcknowledge }) => {
+export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({ summary, today, milestones, next, fresh, onAcknowledge, forecastMilestones }) => {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const forecast = useMemo(() => (sheetOpen ? forecastMilestones?.() : undefined), [sheetOpen, forecastMilestones]);
   const { streak, bestStreak, months, jokersUsed } = summary;
   const year = Number(today.slice(0, 4));
   // Le joker appartient à l'année du mois d'épargne (lib/motivation).
@@ -114,7 +117,7 @@ export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({ summary, today, 
         <Button variant="tonal" onClick={() => setSheetOpen(true)} aria-haspopup="dialog">Voir vos jalons</Button>
       </div>
 
-      <MilestonesSheet open={sheetOpen} onClose={() => setSheetOpen(false)} milestones={milestones} />
+      <MilestonesSheet open={sheetOpen} onClose={() => setSheetOpen(false)} milestones={milestones} forecast={forecast} />
     </Card>
   );
 };

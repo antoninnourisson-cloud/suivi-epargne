@@ -43,6 +43,8 @@ import { formatEUR } from '../lib/format';
 import { InstallPrompt } from './InstallPrompt';
 import { RegulatedRatesEditor } from './RegulatedRatesEditor';
 import { computeGoodMonths, computeMilestones, computePayReview, motivationSettings, nextMilestone } from '../lib/motivation';
+import { milestoneDates } from '../lib/milestoneDates';
+import type { SavingsSplit } from '../lib/finance';
 import { computeAlerts } from '../lib/alerts';
 import { lepStillEligible } from '../lib/idleCash';
 import { findStaleBalances } from '../lib/freshness';
@@ -142,6 +144,10 @@ interface DashboardProps {
   donations?: Donation[];
   taxEstimate?: { taxDue: number; taxableIncome: number };
   retirementCeiling?: { year: number; amount: number };
+  /** Dates estimées des jalons (lib/milestoneDates) : mêmes hypothèses que les autres projections. */
+  savingsSplit?: SavingsSplit;
+  restitutionInMonths?: number;
+  assumedRates?: Readonly<Record<string, number>>;
 }
 
 const TODO_ICONS: Record<HomeTodoIcon, TodoSpec['icon']> = {
@@ -158,7 +164,7 @@ const SLICE_STYLE: Record<'available' | 'tax' | 'locked', Pick<AvailabilitySegme
   locked: { color: 'bg-outline', hatch: 'dense' },
 };
 
-export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, restitutionInMonths, assumedRates }) => {
   // Date du jour partagée (useToday) : l'Accueil resté ouvert passe au lendemain à minuit.
   const today = useToday();
   const choices = useHomeChoices(today);
@@ -206,6 +212,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     () => (goodMonths ? computeMilestones({ accounts, mySavings, monthlySpending, goodMonths, rfrByYear, restitutionDoneOn }) : []),
     [goodMonths, accounts, mySavings, monthlySpending, rfrByYear, restitutionDoneOn]
   );
+  const forecastMilestones = useCallback(() => ({
+    dates: milestoneDates(milestones, { accounts, fiscalConfig, monthPlan: monthPlan ?? 0, mySavings, monthlySpending, split: savingsSplit, restitutionInMonths, rates: assumedRates }, parseISODate(today)),
+    monthPlan: monthPlan ?? 0,
+  }), [milestones, accounts, fiscalConfig, monthPlan, mySavings, monthlySpending, savingsSplit, restitutionInMonths, assumedRates, today]);
   const upcomingMilestone = useMemo(() => nextMilestone(milestones), [milestones]);
   // Jalons atteints jamais montrés : célébrés une fois, jusqu'au « Merci ».
   const freshMilestones = useMemo(() => (milestonesSeen ? milestones.filter(m => m.achieved && !milestonesSeen.includes(m.id)) : []), [milestones, milestonesSeen]);
@@ -385,6 +395,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
       milestones={milestones}
       next={upcomingMilestone}
       fresh={freshMilestones}
+      forecastMilestones={forecastMilestones}
       onAcknowledge={onMarkMilestonesSeen ? () => onMarkMilestonesSeen(freshMilestones.map(m => m.id)) : undefined}
     />
   );
