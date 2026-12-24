@@ -43,8 +43,8 @@ test.describe('Geste Retour', () => {
     const scrolled = () => page.evaluate(() => document.scrollingElement?.scrollTop ?? 0);
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
     for (const name of ['Pilotage', 'Accueil']) {
-      await page.evaluate(() => window.scrollTo(0, 600));
-      await expect.poll(scrolled).toBeGreaterThan(200);
+      // Écran chargé à la demande : la page n'est pas tout de suite assez longue pour défiler.
+      await expect.poll(async () => { await page.evaluate(() => window.scrollTo(0, 600)); return scrolled(); }).toBeGreaterThan(200);
       await nav.getByRole('button', { name, exact: true }).click();
       await expect(page).toHaveTitle(placeTitle(name));
       await expect.poll(scrolled).toBe(0);
