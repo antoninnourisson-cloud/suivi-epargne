@@ -269,6 +269,49 @@ describe('tournée quotidienne des rappels', () => {
       expect(payTitles()).toHaveLength(1);
     });
 
+    it('« Me le rappeler demain » : renvoyé le lendemain une seule fois, et rien si la paie est déclarée', async () => {
+      const snooze = (token: unknown, origin = ORIGIN) => worker.fetch(new Request(`${W}/push/snooze`, {
+        method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+      }), env);
+      await subscribeDevice();
+      google.files = [{ id: 'f1', modifiedTime: '2026-10-27T10:00:00Z', content: withPayday() }];
+      vi.setSystemTime(new Date('2026-10-27T07:00:00Z'));
+      await runCron();
+      const first = push.sent.find(x => x.message.title.startsWith('Paie reçue'))!.message;
+      expect(first.snooze).toBeTruthy();
+      expect(first.snooze).not.toContain('u1');
+      expect(kv.keysWithPrefix('snooze')).toEqual([]);
+      // Les autres notifications n'ont pas de bouton.
+      expect(push.sent.filter(x => x.message.snooze)).toHaveLength(1);
+
+      // Jeton inventé, mal formé ou autre site : rien ne bouge, et la réponse n'apprend rien.
+      expect(await (await snooze('A'.repeat(22))).json()).toEqual({ ok: true });
+      expect(await (await snooze('sent:u1:payday:2026-11')).json()).toEqual({ ok: true });
+      // Un autre texte chiffré par le serveur n'ouvre rien non plus.
+      for (const other of ['sent:u1:recurring:r1', JSON.stringify({ snooze: 'user:u1', until: Date.now() + DAY })]) await snooze(await encryptString(other, env.ENCRYPTION_KEY));
+      expect(await kv.get('user:u1')).toBeTruthy();
+      expect((await snooze(first.snooze, 'https://ailleurs.example')).status).toBe(403);
+      expect(await kv.get('sent:u1:payday:2026-11')).toBe('2');
+
+      expect((await snooze(first.snooze)).status).toBe(200);
+      expect(await kv.get('sent:u1:payday:2026-11')).toBeNull();
+      vi.setSystemTime(new Date('2026-10-28T07:00:00Z'));
+      await runCron();
+      expect(payTitles()).toHaveLength(2);
+      // Deux jours après, l'ancien bouton n'a plus d'effet.
+      vi.setSystemTime(new Date('2026-10-29T07:00:01Z'));
+      await snooze(first.snooze);
+      expect(await kv.get('sent:u1:payday:2026-11')).toBe('2');
+
+      const second = push.sent.filter(x => x.message.title.startsWith('Paie reçue'))[1].message;
+      await snooze(second.snooze);
+      const paid = { ...withPayday(), pays: [{ id: 'p1', receivedOn: '2026-10-28', savingsMonth: '2026-11', amount: 300, lines: [], done: {} }] };
+      google.files = [{ id: 'f1', modifiedTime: '2026-10-28T10:00:00Z', content: paid }];
+      vi.setSystemTime(new Date('2026-10-29T07:00:00Z'));
+      await runCron();
+      expect(payTitles()).toHaveLength(2);
+    });
+
     it('la clé de la paie d’octobre (nouvelle forme) ne bloque pas la paie de novembre', async () => {
       await subscribeDevice();
       google.files = [{ id: 'f1', modifiedTime: '2026-11-27T10:00:00Z', content: withPayday() }];

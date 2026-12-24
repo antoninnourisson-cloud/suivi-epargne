@@ -10,12 +10,13 @@ interface FoldedPayReviewProps {
   review: PayReview;
   open: boolean;
   onOpen: () => void;
+  lines?: React.ComponentProps<typeof PayReviewCard>['lines'];
   onValidate: () => void;
   onAction?: React.ComponentProps<typeof PayReviewCard>['onAction'];
 }
 
-export const FoldedPayReview: React.FC<FoldedPayReviewProps> = ({ review, open, onOpen, onValidate, onAction }) =>
-  open ? <PayReviewCard review={review} onAction={onAction} onValidate={onValidate} /> : (
+export const FoldedPayReview: React.FC<FoldedPayReviewProps> = ({ review, open, onOpen, onValidate, onAction, lines }) =>
+  open ? <PayReviewCard review={review} lines={lines} onAction={onAction} onValidate={onValidate} /> : (
     <button type="button" onClick={onOpen} aria-expanded={false}
       className="w-full min-h-14 flex items-center gap-3 px-5 py-3 rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low text-left hover:bg-on-surface/4 transition-colors">
       <ClipboardCheck className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />

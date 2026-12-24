@@ -121,6 +121,7 @@ export interface PushMessage {
   body: string;
   url?: string;   // ouvert au clic
   tag?: string;   // regroupe/remplace les notifications d'un même sujet
+  snooze?: string; // jeton du bouton « Me le rappeler demain » (handlers/snooze.ts)
 }
 
 /**

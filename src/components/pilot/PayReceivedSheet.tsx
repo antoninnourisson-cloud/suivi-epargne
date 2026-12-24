@@ -24,10 +24,13 @@
 // placé par défaut, « + Autre compte » reste possible) ; le reste est placé. Pour un cadeau,
 // « Pour une occasion ? » dit en une phrase s'il faut le déclarer (impots.gouv.fr, don manuel).
 // ================================================
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ArrowLeft, CalendarDays, CheckCheck, ExternalLink, FileText, Info, KeyRound, PenLine, Plus, Trash2, Wallet, X } from 'lucide-react';
 import type { ExtraNature, PayChecklistLine } from '../../types';
 import { euros, total as totalOf } from '../../lib/advances';
+import { buildAgenda } from '../../lib/agenda';
+import { parseISODate } from '../../lib/dates';
+import { monthSummary } from '../../lib/monthSummary';
 import { EXTRA_NATURES, EXTRA_NATURE_EXAMPLE, EXTRA_NATURE_LABEL, EXTRA_NATURE_TITLE } from '../../lib/extraNature';
 import { shiftMonth } from '../../lib/payCalendar';
 import { elideDe, formatEUR, formatMonth, toInputAmount } from '../../lib/format';
@@ -66,6 +69,8 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
     resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, prefill, summary,
     typed, workAdvances, advanceIds, setAdvanceIds, refund, refundTooHigh, refundGuess,
   } = usePayReceivedForm(props);
+  const { doc } = props;
+  const events = useMemo(() => (step === 0 ? buildAgenda(doc, parseISODate(today)).events : []), [step, doc, today]);
 
   const groupHeading = (key: PayBarKey, label: string, amount: number, note?: string) => (
     <div className="mt-6 border-b border-outline-variant pb-2">
@@ -171,7 +176,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
             <TextField label="Paie reçue le" type="date" value={receivedOn} onChange={e => setReceivedOn(e.target.value)} error={!dateOk ? 'Date non reconnue.' : undefined} />
           </div>
           {review
-            ? <PayReviewCard review={review} onValidate={confirmReview} validateLabel="Continuer" title="Résultat du mois" />
+            ? <PayReviewCard review={review} lines={monthSummary({ review, accounts: doc.accounts, events, trackingStartISO: doc.config.trackingStartDate })} onValidate={confirmReview} validateLabel="Continuer" title="Résultat du mois" />
             : dateOk && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p role="status" className="text-sm text-on-surface">À cette date, aucun bilan n'est à valider.</p>

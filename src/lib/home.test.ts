@@ -569,7 +569,7 @@ describe('liste « À faire »', () => {
   it('rappel annuel du code de secours : dû, il mène aux Paramètres et se reporte ; sinon rien', () => {
     const [todo] = buildHomeTodos(base({ backupCodeCheckDue: true }));
     expect(todo).toMatchObject({ key: 'backup-code-check-2026', icon: 'shield', tone: 'action', snoozable: true });
-    expect(todo.text).toMatch(/code de secours est toujours à portée de main/);
+    expect(todo.text).toMatch(/une fois par an, essayez de l'ouvrir avec votre code/);
     expect(todo.primary?.action).toEqual({ type: 'check-backup-code' });
     // Clé par année : un « Plus tard » de l'an passé ne le cache pas l'année suivante.
     expect(buildHomeTodos(base({ now: new Date(2027, 9, 20), lastExportAt: '2027-10-01', backupCodeCheckDue: true }))[0].key).toBe('backup-code-check-2027');

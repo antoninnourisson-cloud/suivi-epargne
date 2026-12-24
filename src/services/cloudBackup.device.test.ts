@@ -16,7 +16,7 @@ vi.mock('./backendService', async importOriginal => ({
 
 import {
   enableWithNewCode, enableWithExistingCode, uploadNow, maybeAutoUpload, decryptServerBackup, getDeviceEnrollment,
-  disableAndScheduleDeletion, cancelServerDeletion, getServerBackups, getServerDeletion, readStatus, failureCode, verifyRecoveryCode,
+  disableAndScheduleDeletion, cancelServerDeletion, getServerBackups, getServerDeletion, readStatus, failureCode, verifyRecoveryCode, checkServerCopy, tryBackup,
 } from './cloudBackup';
 
 // Faux serveur : les copies chiffrées reçues, par date.
@@ -123,6 +123,65 @@ describe('sauvegarde de secours sur cet appareil', () => {
     // La clé de l'appareil chiffre toujours : l'envoi suivant se relit avec le même code.
     await uploadNow(portfolio(700));
     expect((JSON.parse(await decryptServerBackup(latest(), code)) as GlobalAppData).accounts[0].totalAmount).toBe(700);
+  });
+
+  describe('contrôle mensuel, sans code', () => {
+    const later = (days: number) => new Date(Date.now() + days * 86_400_000);
+    it('le lendemain de l’envoi, puis une fois par mois ; jamais avant', async () => {
+      await enableWithNewCode(generateRecoveryCode().code);
+      expect(await checkServerCopy()).toBe(false); // rien d'envoyé
+      await uploadNow(portfolio(100));
+      expect(await checkServerCopy(later(0.5))).toBe(false);
+      expect(await checkServerCopy(later(2))).toBe(true);
+      expect(readStatus().intactAt).toBe(readStatus().triedAt);
+      // Un envoi par semaine n'efface ni ne repousse le contrôle.
+      await uploadNow(portfolio(200));
+      expect(readStatus().intactAt).toBeTruthy();
+      expect(await checkServerCopy(later(20))).toBe(false);
+      expect(await checkServerCopy(later(33))).toBe(true);
+    });
+    it('copie changée ou disparue : notée en erreur, et l’envoi suivant repart sans attendre', async () => {
+      await enableWithNewCode(generateRecoveryCode().code);
+      await uploadNow(portfolio(100));
+      const good = server.get(latest())!;
+      const blob = JSON.parse(good) as { ct: string };
+      server.set(latest(), JSON.stringify({ ...blob, ct: (blob.ct.startsWith('A') ? 'B' : 'A') + blob.ct.slice(1) }));
+      expect(await checkServerCopy(later(2))).toBe(false);
+      expect(readStatus()).toMatchObject({ lastError: 'CORRUPTED' });
+      expect(await maybeAutoUpload(portfolio(100), later(2))).toBe(true);
+      expect(readStatus().lastError).toBeUndefined();
+
+      server.set(latest(), good.slice(0, 40)); // coupée
+      expect(await checkServerCopy(later(4))).toBe(false);
+      expect(readStatus().lastError).toBe('CORRUPTED');
+      await uploadNow(portfolio(100));
+      server.clear();
+      expect(await checkServerCopy(later(6))).toBe(false);
+      expect(readStatus().lastError).toBe('NO_BACKUP');
+    });
+    it('copie d’un autre appareil, ou serveur injoignable : rien à reprocher à la copie', async () => {
+      await enableWithNewCode(generateRecoveryCode().code);
+      await uploadNow(portfolio(100));
+      server.set('2026-12-31', JSON.stringify({ ...JSON.parse(server.get(latest())!), createdAt: '2026-12-31T00:00:00.000Z' }));
+      expect(await checkServerCopy(later(2))).toBe(false);
+      vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('hors ligne'); }));
+      expect(await checkServerCopy(later(4))).toBe(false);
+      expect(readStatus().lastError).toBeUndefined();
+      expect(readStatus().lastUploadAt).toBeTruthy();
+    });
+  });
+
+  it('essai avec le code : la copie s’ouvre, comparée aux données, sans rien remplacer', async () => {
+    const { code } = generateRecoveryCode();
+    await enableWithNewCode(code);
+    expect(await codeOf(tryBackup(code, portfolio(100)))).toBe('NO_BACKUP');
+    await uploadNow(portfolio(100));
+    expect(await tryBackup(code, portfolio(100))).toEqual({ date: latest(), accounts: 1, same: true });
+    expect(readStatus().openedAt).toBeTruthy();
+    expect(await tryBackup(code, portfolio(150))).toMatchObject({ same: false });
+    expect(await codeOf(tryBackup(generateRecoveryCode().code, portfolio(100)))).toBe('WRONG_CODE');
+    server.set(latest(), '{"coup');
+    expect(await codeOf(tryBackup(code, portfolio(100)))).toBe('CORRUPTED');
   });
 
   it('autre appareil sans aucune copie sur le serveur : NO_BACKUP', async () => {

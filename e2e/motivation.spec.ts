@@ -47,6 +47,7 @@ test.describe('Motivation (démo)', () => {
     await line.click();
     await expect(line).toHaveCount(0);
     const review = page.getByRole('region', { name: /^Bilan d/ });
+    await expect(review.getByText('Plus gros retrait :')).toBeVisible();
     await expect(review).toBeVisible();
     await expect(review).toContainText('Versements');
     await review.getByRole('button', { name: 'Valider' }).click();

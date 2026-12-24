@@ -120,9 +120,10 @@ Six lectures (dates de 2027, écrans, finances, IA, expérience, technique), 90 
 - **Lot 6b, gestes et affichage** (✅ en ligne, 2026.12.24-8) : bas de feuille fixe, glissements, contraste, couleurs.
 - ✅ **Lot 7a, impôts et salaire** (2026.12.24-9) : impôt à la source, augmentation, dates du PEA et de l'assurance vie, droits oubliés.
 - ✅ **Lot 7b, projets** (2026.12.24-10) : offres d'emploi, mots de la finance, page pour un proche, paie attendue le jour ouvré d'avant (week-end, jours sans virement).
-- **Lot 8a, la courbe et l'agenda** (2026.12.24-11) : courbe annotée, « il y a un an », jalons datés, liens Google Agenda.
-- **Lot 8b, motivation** : bilan à partager sans montant, plein écran, pousse, répit (deux par an, en plus du joker), saison.
-- **Lot 8c, automatismes** : essai de la sauvegarde (contrôle mensuel sans code, ouverture réelle au rappel annuel), résumé du mois, « Me le rappeler demain » ; une seule horloge dans le code, à étaler.
+- ✅ **Lot 8a, la courbe et l'agenda** (2026.12.24-11) : courbe annotée, « il y a un an », jalons datés, liens Google Agenda.
+- ✅ **Lot 8b, motivation** (2026.12.24-12) : bilan à partager sans montant, plein écran, pousse, répit (deux par an, en plus du joker), saison.
+- ✅ **Lot 8c, automatismes** (2026.12.24-13) : défilement au doigt réparé (e2e/scroll.spec.ts), essai de la sauvegarde (contrôle mensuel sans code, ouverture réelle au rappel annuel), résumé du mois, « Me le rappeler demain ».
+- **Lot 8d, une seule horloge dans le code** (invisible) : `src/lib/clock.ts` et règle de lint.
 - Peut-être : acheter un logement. **Refusés, ne pas reproposer** : durée sans salaire, coût des frais en euros, frais réels ou forfait, contrats et garanties, déménagement, fichier résumé pour un widget, Gemini qui prépare une action, liens et étiquettes NFC, ajout prérempli par un lien, dictée, IA sur le téléphone, équivalences, mot de remerciement.
 
 ### Audit complet d'octobre 2026 (lots 1, 2 et 3 faits, puis l'audit du 29 octobre)

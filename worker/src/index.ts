@@ -59,6 +59,7 @@ import { handleAuthStart, handleAuthCallback, handleExchange, handleBind, handle
 import { handleSubscribe, handleUnsubscribe, handleDevices, handleRemoveDevice, handleTestPush, handleLockResetAlert } from './handlers/push';
 import { handleFiscalSources, handleFiscalWatch, handleFiscalWatchRun, handleHealth, handleStatus } from './handlers/status';
 import { backupRoute } from './handlers/backup';
+import { handleSnooze } from './handlers/snooze';
 import { runDailyReminders, runScheduledFiscalWatch, retryFiscalWatchIfFailed } from './handlers/cron';
 export { BACKUP_MAX_BYTES, BACKUP_DELETION_DELAY_MS, BACKUP_PUTS_PER_DAY } from './handlers/backup';
 
@@ -114,6 +115,7 @@ const route = async (req: Request, env: Env, url: URL, r: string): Promise<Respo
     case 'GET /push/devices': return handleDevices(req, env);
     case 'POST /push/remove': return handleRemoveDevice(req, env);
     case 'POST /push/test': return handleTestPush(req, env);
+    case 'POST /push/snooze': return handleSnooze(req, env);
     default: return json(req, env, { error: 'NOT_FOUND' }, 404);
   }
 };

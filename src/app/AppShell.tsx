@@ -134,7 +134,7 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
       </header>
 
       {place.screen === 'dashboard' && <PullToSync scrollRef={mainRef} onSync={onPullSync} />}
-      <main ref={mainRef} id="contenu" tabIndex={-1} className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto overscroll-y-contain relative h-dvh pb-40 md:pb-24">
+      <main ref={mainRef} id="contenu" tabIndex={-1} className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto relative h-dvh pb-40 md:pb-24">
         <div className="max-w-7xl mx-auto pb-20">
           {children}
         </div>

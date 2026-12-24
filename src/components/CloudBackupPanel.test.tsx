@@ -12,6 +12,7 @@ const svc = vi.hoisted(() => {
     isCloudBackupAvailable: vi.fn(() => true),
     getDeviceEnrollment: vi.fn(async () => null as { enabledAt: string; codeCheckedAt?: string } | null),
     verifyRecoveryCode: vi.fn(async (_code: string) => true),
+    tryBackup: vi.fn(async (_code: string, _data: unknown) => ({ date: '2026-12-20', accounts: 6, same: true })),
     listServerBackups: vi.fn(async () => [] as string[]),
     readStatus: vi.fn(() => ({})),
     enableWithNewCode: vi.fn(async (_code: string) => undefined),
@@ -259,9 +260,9 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
     svc.getDeviceEnrollment.mockResolvedValue({ enabledAt: '2024-09-01T00:00:00Z' });
     const { toast } = setup();
     expect(await screen.findByText(/n'a pas été retapé depuis un an/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Vérifier mon code/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Essayer la sauvegarde/ }));
     const field = screen.getByLabelText('Code de secours');
-    const check = screen.getByRole('button', { name: 'Vérifier ce code' });
+    const check = screen.getByRole('button', { name: 'Essayer avec ce code' });
     expect(check).toHaveProperty('disabled', true);
 
     svc.verifyRecoveryCode.mockResolvedValueOnce(false);
@@ -273,11 +274,36 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
     const code = realGenerate().code;
     svc.getDeviceEnrollment.mockResolvedValue({ enabledAt: '2024-09-01T00:00:00Z', codeCheckedAt: new Date().toISOString() });
     fireEvent.change(field, { target: { value: code } });
-    fireEvent.click(screen.getByRole('button', { name: 'Vérifier ce code' }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success', message: expect.stringMatching(/Code de secours vérifié/) })));
+    fireEvent.click(screen.getByRole('button', { name: 'Essayer avec ce code' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success', message: expect.stringMatching(/Code de secours vérifié, et la copie du 20 décembre 2026 s'ouvre : 6 comptes, identique à vos données/) })));
     expect(svc.verifyRecoveryCode).toHaveBeenLastCalledWith(code);
     // Relu après la vérification : le rappel laisse place à la date du contrôle.
     expect(await screen.findByText(/Code de secours vérifié le/)).toBeTruthy();
     expect(screen.queryByText(/n'a pas été retapé depuis un an/)).toBeNull();
+  });
+
+  it('bon code, mais copie abîmée ou absente : dit franchement', async () => {
+    svc.getDeviceEnrollment.mockResolvedValue({ enabledAt: '2026-09-01T00:00:00Z' });
+    const { toast } = setup();
+    const attempt = async (code: 'CORRUPTED' | 'NO_BACKUP') => {
+      svc.tryBackup.mockRejectedValueOnce(code === 'CORRUPTED' ? new CloudBackupError('CORRUPTED') : new NetworkError('hors ligne'));
+      fireEvent.click(await screen.findByRole('button', { name: /Essayer la sauvegarde/ }));
+      fireEvent.change(screen.getByLabelText('Code de secours'), { target: { value: realGenerate().code } });
+      fireEvent.click(screen.getByRole('button', { name: 'Essayer avec ce code' }));
+    };
+    await attempt('CORRUPTED');
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'error', message: expect.stringMatching(/la copie ne s'ouvre pas : Copie abîmée/) })));
+    await attempt('NO_BACKUP');
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'success', message: expect.stringMatching(/Copie pas essayée : Serveur injoignable/) })));
+  });
+
+  it('dernier essai et contrôle mensuel : dits sur les lignes du code et des copies', async () => {
+    svc.getDeviceEnrollment.mockResolvedValue({ enabledAt: '2026-09-01T00:00:00Z', codeCheckedAt: new Date().toISOString() });
+    svc.listServerBackups.mockResolvedValue(['2026-12-20', '2026-12-13']);
+    svc.readStatus.mockReturnValue({ openedAt: new Date().toISOString(), intactAt: '2026-12-22T12:00:00Z' });
+    setup();
+    expect(await screen.findByText(/Dernier essai réussi le/)).toBeTruthy();
+    expect(await screen.findByText(/2 copies sur le serveur, la dernière du 20 décembre 2026. Contrôlée le 22 décembre : intacte./)).toBeTruthy();
+    svc.readStatus.mockReturnValue({});
   });
 });

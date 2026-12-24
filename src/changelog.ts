@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-13',
+    date: '2026-12-24',
+    title: "Défilement réparé, le mois en bref, une sauvegarde essayée pour de vrai",
+    items: [
+      "Le défilement au doigt remarche sur tous les écrans : « tirer pour synchroniser » le bloquait depuis la version 8 du jour.",
+      "Bilan du mois : comparé à d'habitude, intérêts gagnés, plus gros retrait et prochaine date, en quelques lignes.",
+      "Sauvegarde de secours : une fois par mois, Pécule vérifie que la copie du serveur est intacte, sans rien vous demander.",
+      "Paramètres › Données : « Essayer la sauvegarde » ouvre la dernière copie avec votre code et la compare à vos données, sans rien remplacer.",
+      "Notification de paie : un bouton « Me le rappeler demain », sans ouvrir l'app.",
+    ],
+  },
+  {
     version: '2026.12.24-12',
     date: '2026-12-24',
     title: "Mois de répit, une pousse qui grandit, votre année à partager",

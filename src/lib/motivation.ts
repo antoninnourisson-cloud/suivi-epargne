@@ -361,6 +361,8 @@ export interface PayReview {
   /** Variations de valeur des placements (hors épargne versée). */
   valuation: number;
   byAccount: { accountId: string; name: string; net: number }[];
+  /** Moyenne des mois terminés d'avant (six au plus), dès trois mois. */
+  usual?: { average: number; months: number };
   insight: string;
   action?: { label: string; view: 'pilot' | 'accounts' | 'update' };
 }
@@ -400,6 +402,8 @@ export const computePayReview = (input: {
     if (Math.abs(net) >= 0.01) byAccount.push({ accountId: a.id, name: a.name, net: Math.round(net * 100) / 100 });
   }
   byAccount.sort((x, y) => y.net - x.net);
+  const before = done.slice(0, -1).slice(-6);
+  const usual = before.length >= 3 ? { average: before.reduce((s, m) => s + m.saved, 0) / before.length, months: before.length } : undefined;
   const threshold = input.goodMonths.threshold;
   const plan = input.plan && input.plan > 0 ? input.plan : undefined;
   let insight: string;
@@ -413,7 +417,7 @@ export const computePayReview = (input: {
   return {
     key: last.key, payMonth: last.payMonth, start: last.start, end: last.end, saved: last.saved, threshold, good: last.good, joker: !!last.joker, ...(last.respite ? { respite: true } : {}), plan,
     deposits: Math.round(deposits * 100) / 100, withdrawals: Math.round(withdrawals * 100) / 100,
-    valuation: Math.round(valuation * 100) / 100, byAccount, insight, action,
+    valuation: Math.round(valuation * 100) / 100, byAccount, ...(usual ? { usual } : {}), insight, action,
   };
 };
 

@@ -156,8 +156,11 @@ html.dark { color-scheme: dark; }
 /* Chiffres à chasse fixe partout : les montants s'alignent en colonne et ne « dansent »
    pas quand ils changent. */
 /* Glisser vers la droite change d'onglet (useSwipeTabs) : sans cette ligne, le navigateur ferait
-   en plus « page précédente ». Le geste Retour d'Android, lui, vient du système et reste. */
-html { overscroll-behavior-x: none; }
+   en plus « page précédente ». Le geste Retour d'Android, lui, vient du système et reste.
+   Vers le bas, `contain` retire le rechargement de Chrome (remplacé par PullToSync). Sur la page
+   entière seulement : sur <main>, qui ne défile pas lui-même au téléphone, Chrome bloquerait tout
+   défilement au doigt (e2e/scroll.spec.ts). */
+html { overscroll-behavior: none contain; }
 
 body { font-variant-numeric: tabular-nums; }
 

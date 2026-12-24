@@ -474,9 +474,9 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
   // (Paramètres, Données), le rappel disparaît pour un an ; « Plus tard » le reporte.
   if (i.backupCodeCheckDue && i.can.openSettings) out.push({
     key: `backup-code-check-${year}`, icon: 'shield', tone: 'action', snoozable: true,
-    text: 'Sauvegarde de secours : vérifiez que votre code de secours est toujours à portée de main.',
-    detail: "Sans lui, les copies chiffrées sont illisibles, et on ne s'en aperçoit que le jour où on en a besoin. Retapez-le une fois par an ; perdu, créez-en un nouveau en désactivant puis en réactivant la sauvegarde.",
-    primary: { label: 'Vérifier mon code', action: { type: 'check-backup-code' } },
+    text: 'Sauvegarde de secours : une fois par an, essayez de l\'ouvrir avec votre code.',
+    detail: "Pécule ouvre la dernière copie sur cet appareil et la compare à vos données, sans rien remplacer. Code perdu : créez-en un nouveau en désactivant puis en réactivant la sauvegarde.",
+    primary: { label: 'Essayer la sauvegarde', action: { type: 'check-backup-code' } },
   });
   for (const a of i.alerts) out.push({
     key: a.id, icon: ALERT_ICONS[a.kind], tone: a.tone, snoozable: true,

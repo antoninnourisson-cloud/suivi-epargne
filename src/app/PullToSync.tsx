@@ -1,5 +1,5 @@
 // Accueil sur téléphone : tirer vers le bas depuis le haut de l'écran relit Drive (remplace le
-// rechargement complet que Chrome ferait, voir overscroll-behavior dans AppShell). Le détail de
+// rechargement complet que Chrome ferait, voir overscroll-behavior dans index.css). Le détail de
 // la synchronisation (point de l'en-tête) garde son bouton : le geste n'est qu'un raccourci.
 import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';

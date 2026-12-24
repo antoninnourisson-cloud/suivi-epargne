@@ -56,6 +56,7 @@ import {
 import type { YearClosingStatus } from '../lib/yearClosing';
 import { GoodMonthsCard } from './motivation/GoodMonthsCard';
 import { FoldedPayReview } from './motivation/FoldedPayReview';
+import { monthSummary } from '../lib/monthSummary';
 import { MonthRoutineCard } from './dashboard/MonthRoutineCard';
 import { computeMonthRoutine, type RoutineStepKey } from '../lib/monthRoutine';
 import { isPayReviewDone } from '../lib/payRecords';
@@ -409,7 +410,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     routine: routine && <MonthRoutineCard routine={routine} onOpen={openRoutineStep} />,
     // Bilan du mois d'épargne précédent, s'il n'a pas été vu dans le rituel de paie.
     review: showPayReview && payReview && (
-      <FoldedPayReview review={payReview} open={reviewOpen} onOpen={() => setReviewOpen(true)} onAction={onNavigate} onValidate={() => onValidatePayReview?.(payReview.key)} />
+      <FoldedPayReview review={payReview} open={reviewOpen}
+        lines={reviewOpen ? monthSummary({ review: payReview, accounts, events: agendaNext, trackingStartISO: trackingStartDate }) : undefined}
+        onOpen={() => setReviewOpen(true)} onAction={onNavigate} onValidate={() => onValidatePayReview?.(payReview.key)} />
     ),
     todo: <TodoList items={todos} snooze={snooze} />,
     month: monthCard,

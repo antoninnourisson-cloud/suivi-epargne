@@ -9,11 +9,14 @@
 // limitée au chiffrement, avec son sel et sa valeur de contrôle — jamais le code lui-même.
 // Elle permet l'envoi automatique hebdomadaire sans redemander le code. Restaurer exige
 // toujours de saisir le code.
+//
+// Deux contrôles : chaque mois, sans code, la copie du serveur est comparée à l'empreinte de celle
+// envoyée (checkServerCopy) ; avec le code retapé, elle est vraiment ouverte (tryBackup).
 // ================================================
 import type { GlobalAppData } from '../types';
 import type { BackupEnrollment } from '../lib/recoveryCodeCheck';
 import { lsDel, lsGetJSON, lsSetJSON } from '../lib/storage';
-import { canonicalize, withoutDeviceOnlyFields } from '../lib/schema';
+import { canonicalize, validateImport, withoutDeviceOnlyFields } from '../lib/schema';
 import {
   CloudBackupError, b64urlDecode, b64urlEncode, decryptBackup, deriveBackupKey, encryptBackup, newSalt,
   parseBackupBlob, parseRecoveryCode, sha256b64url, shouldAutoUpload, type CloudBackupBlobV1,
@@ -40,6 +43,15 @@ interface StoredKey { key: CryptoKey; salt: string; kcv: string; enabledAt: stri
 export interface CloudBackupStatus {
   lastUploadAt?: string;
   lastHash?: string;
+  /** Copie envoyée par cet appareil : date de création et empreinte du texte chiffré. */
+  sentAt?: string;
+  sentPrint?: string;
+  /** Dernier contrôle mensuel réussi : la copie du serveur est celle envoyée, au caractère près. */
+  intactAt?: string;
+  /** Dernier contrôle tenté, réussi ou non : un par jour au plus. */
+  triedAt?: string;
+  /** Dernière ouverture réussie avec le code de secours. */
+  openedAt?: string;
   lastError?: string;
   lastErrorAt?: string;
 }
@@ -244,10 +256,15 @@ export const uploadNow = (data: GlobalAppData): Promise<void> => {
       const { key, salt, kcv } = stored!;
       const clean = withoutDeviceOnlyFields(data);
       const hash = await sha256b64url(canonicalize(clean));
-      const body = JSON.stringify(await encryptBackup(JSON.stringify(clean), key, { salt, kcv }));
+      const blob = await encryptBackup(JSON.stringify(clean), key, { salt, kcv });
+      const body = JSON.stringify(blob);
       if (new TextEncoder().encode(body).length > MAX_BACKUP_BYTES) fail('TOO_LARGE');
       await api('/backup', { method: 'PUT', body });
-      writeStatus({ lastUploadAt: new Date().toISOString(), lastHash: hash });
+      const { intactAt, openedAt } = readStatus();
+      writeStatus({
+        lastUploadAt: new Date().toISOString(), lastHash: hash, sentAt: blob.createdAt, sentPrint: await sha256b64url(blob.ct),
+        ...(intactAt ? { intactAt } : {}), ...(openedAt ? { openedAt } : {}),
+      });
     } catch (e) {
       writeStatus({ ...readStatus(), lastError: failureCode(e), lastErrorAt: new Date().toISOString() });
       throw e;
@@ -276,6 +293,61 @@ export const maybeAutoUpload = async (data: GlobalAppData, now = new Date()): Pr
   } catch {
     return false;
   }
+};
+
+// ---------- Contrôles ----------
+
+const DAY_MS = 24 * 3600 * 1000;
+const CHECK_INTERVAL_MS = 30 * DAY_MS;
+/** Date illisible ou absente : il y a une éternité. */
+const elapsed = (iso: string | undefined, now: Date): number => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) ? now.getTime() - t : Infinity; };
+
+/**
+ * Contrôle mensuel (le premier, le lendemain d'un envoi : le serveur met jusqu'à une minute à montrer
+ * une copie neuve partout), sans code et sans rien ouvrir : la dernière copie du serveur est-elle, au
+ * caractère près, celle que cet appareil a envoyée ? Abîmée, elle est notée en erreur (tâche de
+ * l'Accueil) et l'envoi suivant repart aussitôt. Envoyée par un autre appareil : c'est lui qui la
+ * contrôle. Renvoie `true` si une copie a été contrôlée et trouvée intacte.
+ */
+export const checkServerCopy = async (now = new Date()): Promise<boolean> => {
+  try {
+    const s = readStatus();
+    if (!isCloudBackupAvailable() || inFlight || !s.sentPrint || !(await loadKey())) return false;
+    if (elapsed(s.intactAt, now) < CHECK_INTERVAL_MS || elapsed(s.sentAt, now) < DAY_MS || elapsed(s.triedAt, now) < DAY_MS) return false;
+    writeStatus({ ...s, triedAt: now.toISOString() });
+    const [latest] = await listServerBackups();
+    if (!latest) return fail('NO_BACKUP');
+    const blob = await fetchBlob(latest);
+    if (blob.createdAt !== s.sentAt) return false;
+    if (await sha256b64url(blob.ct) !== s.sentPrint) return fail('CORRUPTED');
+    writeStatus({ ...readStatus(), intactAt: now.toISOString() });
+    return true;
+  } catch (e) {
+    const code = e instanceof SyntaxError ? 'CORRUPTED' : failureCode(e);
+    // Hors ligne ou session finie : ce n'est pas la copie qui est en cause, on réessaiera.
+    if (code === 'CORRUPTED' || code === 'NO_BACKUP' || code === 'UNSUPPORTED_FORMAT') {
+      const { lastHash: _h, lastUploadAt: _u, ...rest } = readStatus();
+      writeStatus({ ...rest, lastError: code, lastErrorAt: now.toISOString() });
+    }
+    return false;
+  }
+};
+
+export interface BackupTrial { date: string; accounts: number; /** Mêmes données qu'à l'écran. */ same: boolean }
+
+/**
+ * Essai réel : la dernière copie du serveur est ouverte avec le code retapé, relue comme pour une
+ * restauration, et comparée aux données du moment. Rien n'est remplacé ; le code n'est pas gardé.
+ */
+export const tryBackup = async (code: string, data: GlobalAppData, now = new Date()): Promise<BackupTrial> => {
+  const [date] = await listServerBackups();
+  if (!date) return fail('NO_BACKUP');
+  let copy: GlobalAppData;
+  try { copy = JSON.parse(await decryptServerBackup(date, code)) as GlobalAppData; }
+  catch (e) { throw e instanceof SyntaxError ? new CloudBackupFailureError('CORRUPTED') : e; }
+  if (validateImport(copy).length > 0) return fail('CORRUPTED');
+  writeStatus({ ...readStatus(), openedAt: now.toISOString() });
+  return { date, accounts: copy.accounts.length, same: canonicalize(withoutDeviceOnlyFields(copy)) === canonicalize(withoutDeviceOnlyFields(data)) };
 };
 
 // ---------- Restauration ----------

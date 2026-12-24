@@ -60,6 +60,13 @@ describe('PayReviewCard', () => {
     deposits: 620, withdrawals: 0, valuation: 0, byAccount: [], insight: 'Bon mois : 620 € mis de côté.',
   };
 
+  it('« En bref » : les lignes données, dans l’ordre ; rien sans ligne', () => {
+    const { rerender } = render(<PayReviewCard review={review} onValidate={() => undefined} lines={[{ id: 'withdrawal', label: 'Plus gros retrait', text: 'aucun.' }, { id: 'next', label: 'À venir', text: 'Révision des taux, le 1er février.' }]} />);
+    expect(screen.getByLabelText('En bref').textContent).toBe('Plus gros retrait : aucun.À venir : Révision des taux, le 1er février.');
+    rerender(<PayReviewCard review={review} onValidate={() => undefined} />);
+    expect(screen.queryByLabelText('En bref')).toBeNull();
+  });
+
   it("s'intitule « Bilan d'octobre » (mois d'épargne), ou le titre donné par le rituel", () => {
     const onValidate = vi.fn();
     render(<PayReviewCard review={review} onValidate={onValidate} />);

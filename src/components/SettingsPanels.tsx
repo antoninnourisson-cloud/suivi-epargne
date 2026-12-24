@@ -9,7 +9,7 @@ import type { GlobalAppData } from '../types';
 import {
   isCloudBackupAvailable, getDeviceEnrollment, getServerBackups, readStatus, generateRecoveryCode, enableWithNewCode,
   enableWithExistingCode, uploadNow, decryptServerBackup, disableAndScheduleDeletion, cancelServerDeletion, failureCode, FAILURE_MESSAGES,
-  verifyRecoveryCode, type CloudBackupStatus, type ServerDeletion,
+  verifyRecoveryCode, tryBackup, type BackupTrial, type CloudBackupStatus, type ServerDeletion,
 } from '../services/cloudBackup';
 import { backupCodeCheckDue, type BackupEnrollment } from '../lib/recoveryCodeCheck';
 import { RecoveryCodeCheck, DownloadCodeButton } from './settings/RecoveryCodeCheck';
@@ -211,8 +211,17 @@ export const CloudBackupPanel: React.FC<{
       setError('Ce code ne correspond pas à la sauvegarde de cet appareil. Code perdu ? Désactivez puis réactivez la sauvegarde pour en créer un nouveau.');
       return;
     }
+    // Le bon code : on ouvre pour de bon la dernière copie. Sans copie ou sans réseau, le code reste vérifié.
+    const trial = await tryBackup(codeInput, getData()).catch((e: unknown) => e);
     reset();
-    toast?.({ message: "Code de secours vérifié : c'est le bon. Prochain rappel dans un an.", kind: 'success' });
+    if (trial instanceof Error) {
+      const code = failureCode(trial);
+      const notTried = code === 'OFFLINE' || code === 'SESSION_EXPIRED' || code === 'RATE_LIMITED' || code === 'NO_BACKUP' || code === 'SERVER';
+      toast?.({ message: `Code de secours vérifié : c'est le bon. ${notTried ? `Copie pas essayée : ${FAILURE_MESSAGES[code]}` : `Mais la copie ne s'ouvre pas : ${FAILURE_MESSAGES[code]} Envoyez-en une nouvelle.`}`, kind: notTried ? 'success' : 'error' });
+      return;
+    }
+    const t = trial as BackupTrial;
+    toast?.({ message: `Code de secours vérifié, et la copie du ${dayLabel(t.date)} s'ouvre : ${t.accounts} compte${t.accounts > 1 ? 's' : ''}${t.same ? ', identique à vos données' : ''}. Prochain rappel dans un an.`, kind: 'success' });
   });
   const sendNow = () => run(async () => {
     await uploadNow(getData());
@@ -302,8 +311,8 @@ export const CloudBackupPanel: React.FC<{
               : 'Pas activée sur cet appareil.'}
             {enrolled && (backupCodeCheckDue(enrolled, new Date())
               ? <span className="block font-medium text-tertiary">Votre code de secours n'a pas été retapé depuis un an : vérifiez qu'il est toujours à portée de main.</span>
-              : enrolled.codeCheckedAt && <span className="block text-on-surface-variant">Code de secours vérifié le {new Date(enrolled.codeCheckedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</span>)}
-            {dates && <span className="block text-on-surface-variant">{hasCopies ? `${dates.length} copie${dates.length > 1 ? 's' : ''} sur le serveur, la dernière du ${dayLabel(dates[0])}.` : 'Aucune copie sur le serveur.'}</span>}
+              : enrolled.codeCheckedAt && <span className="block text-on-surface-variant">{status.openedAt && status.openedAt >= enrolled.codeCheckedAt ? 'Dernier essai réussi' : 'Code de secours vérifié'} le {new Date(enrolled.codeCheckedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</span>)}
+            {dates && <span className="block text-on-surface-variant">{hasCopies ? `${dates.length} copie${dates.length > 1 ? 's' : ''} sur le serveur, la dernière du ${dayLabel(dates[0])}.${enrolled && status.intactAt ? ` Contrôlée le ${new Date(status.intactAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} : intacte.` : ''}` : 'Aucune copie sur le serveur.'}</span>}
           </p>
 
           {mode === 'idle' && (
@@ -311,7 +320,7 @@ export const CloudBackupPanel: React.FC<{
               {enrolled ? (
                 <>
                   <Button variant="tonal" onClick={sendNow} disabled={busy}><CloudUpload className="w-4 h-4" aria-hidden="true" /> Envoyer maintenant</Button>
-                  <Button variant="outlined" onClick={() => { reset(); setMode('check'); }} disabled={busy}><KeyRound className="w-4 h-4" aria-hidden="true" /> Vérifier mon code</Button>
+                  <Button variant="outlined" onClick={() => { reset(); setMode('check'); }} disabled={busy}><KeyRound className="w-4 h-4" aria-hidden="true" /> Essayer la sauvegarde</Button>
                   {hasCopies && <Button variant="outlined" onClick={() => { reset(); setMode('restore'); }} disabled={busy}><CloudDownload className="w-4 h-4" aria-hidden="true" /> Restaurer</Button>}
                   <Button variant="text" onClick={disable} disabled={busy}><Trash2 className="w-4 h-4" aria-hidden="true" /> Désactiver</Button>
                 </>
@@ -362,10 +371,10 @@ export const CloudBackupPanel: React.FC<{
               <TextField label="Code de secours" value={codeInput} onChange={e => setCodeInput(e.target.value)} autoComplete="off" spellCheck={false}
                 placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" className="font-code" error={error ?? undefined}
                 supporting={mode === 'join' ? 'Le code montré lors de l\'activation sur un autre appareil.'
-                  : mode === 'check' ? 'Retapez-le depuis votre note. La vérification a lieu sur cet appareil ; le code n\'est pas envoyé.'
+                  : mode === 'check' ? 'Retapez-le depuis votre note : la dernière copie est ouverte sur cet appareil et comparée à vos données. Rien n\'est remplacé, le code n\'est pas envoyé.'
                   : 'Le déchiffrement a lieu sur cet appareil ; le code n\'est pas envoyé.'} />
               <div className="flex flex-wrap gap-2">
-                {mode === 'check' ? <Button onClick={checkCode} disabled={busy || !codeInput.trim()} isLoading={busy} loadingLabel="Vérification…">Vérifier ce code</Button>
+                {mode === 'check' ? <Button onClick={checkCode} disabled={busy || !codeInput.trim()} isLoading={busy} loadingLabel="Ouverture de la copie…">Essayer avec ce code</Button>
                   : mode === 'join'
                   ? <Button onClick={join} disabled={busy || !codeInput.trim()} isLoading={busy} loadingLabel="Activation…">Activer avec ce code</Button>
                   : <Button onClick={restore} disabled={busy || !codeInput.trim() || !restoreDate}>{busy ? 'Déchiffrement…' : 'Déchiffrer et restaurer'}</Button>}

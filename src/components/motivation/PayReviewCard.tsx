@@ -3,6 +3,7 @@
 // l'Accueil).
 import React from 'react';
 import { Check, ClipboardCheck, Coffee, Minus, ShieldCheck } from 'lucide-react';
+import type { MonthLine } from '../../lib/monthSummary';
 import type { PayReview } from '../../lib/motivation';
 import { elideDe, formatEUR, formatMonth } from '../../lib/format';
 import { Button, Card, MoneyText } from '../ui';
@@ -15,9 +16,11 @@ interface PayReviewCardProps {
   validateLabel?: string;
   /** Titre de la carte (défaut « Bilan d'octobre » ; le rituel, qui le dit déjà, en donne un autre). */
   title?: string;
+  /** « En bref » : lib/monthSummary. */
+  lines?: MonthLine[];
 }
 
-export const PayReviewCard: React.FC<PayReviewCardProps> = ({ review, onValidate, onAction, validateLabel = 'Valider', title }) => {
+export const PayReviewCard: React.FC<PayReviewCardProps> = ({ review, onValidate, onAction, validateLabel = 'Valider', title, lines = [] }) => {
   const status = review.good
     ? { label: 'Bon mois', icon: Check, cls: 'bg-secondary-container text-on-secondary-container' }
     : review.respite
@@ -46,6 +49,17 @@ export const PayReviewCard: React.FC<PayReviewCardProps> = ({ review, onValidate
       </div>
 
       <p className="mt-3 text-sm text-on-surface">{review.insight}</p>
+
+      {lines.length > 0 && (
+        <dl aria-label="En bref" className="mt-3 space-y-1.5 text-sm">
+          {lines.map(l => (
+            <div key={l.id}>
+              <dt className="inline font-medium text-on-surface">{l.label} : </dt>
+              <dd className="inline text-on-surface-variant">{l.text}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       <dl className="mt-4 grid grid-cols-3 gap-2">
         {stats.map(s => (

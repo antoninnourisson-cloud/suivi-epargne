@@ -213,6 +213,7 @@ réponses) ; sinon `401` avec `REAUTH_REQUIRED` (session inconnue, ou d'avant la
 | `GET /push/devices` 🔒 | — | `{"devices":[{"id","host","createdAt","current"}]}` |
 | `POST /push/remove` 🔒 | `{"id"}` ou `{"endpoint"}` | `{"ok":true,"removed":bool,"devices":n}` |
 | `POST /push/test` 🔒 | — | `{"ok":bool,"delivered":n}` |
+| `POST /push/snooze` | `{"token"}` | `{"ok":true}` dans tous les cas. Bouton « Me le rappeler demain » : le jeton, chiffré par le serveur et valable 2 jours, vient de la notification de paie ; il fait seulement oublier que ce rappel est parti |
 | `GET /status` | — | `{"ok","cron":{"lastRunAt","ok"},"site":{"checkedAt","ok","failing"},"fiscalWatch":{"lastSuccessAt","lastFailureAt","ok"},"notifications":{"attempted","delivered","failed"},"history":[…10 passages des crons, catégories d'erreur seulement]}` (clés KV `health:fiscal-watch` et `health:cron-log` ; surveillance, sans donnée personnelle ; `site` : pages publiques, et script principal cité par `index.html` qui doit répondre 200 en JavaScript, pour repérer un écran blanc) |
 | `PUT /backup` 🔒 | copie chiffrée (≤ 2 Mo) | `{"date","dates"}` ; conservation échelonnée (24 copies au plus) ; `429` au-delà de 20 envois par jour |
 | `GET /backup` 🔒 | — | `{"dates","deletion"?}` ; `GET /backup/:date` : la copie chiffrée |

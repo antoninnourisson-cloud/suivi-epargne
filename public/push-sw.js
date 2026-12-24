@@ -4,6 +4,8 @@
 // Le contenu arrive chiffré de bout en bout (RFC 8291) ; le navigateur le déchiffre
 // avant de le remettre ici.
 // ================================================
+const SNOOZE_URL = 'https://api.pecule-app.com/push/snooze';
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -21,13 +23,25 @@ self.addEventListener('push', (event) => {
       badge: 'pwa-192x192.png',
       // Même tag = la nouvelle notification remplace l'ancienne au lieu de s'empiler.
       tag: data.tag,
-      data: { url: data.url || './' },
+      data: { url: data.url || './', snooze: data.snooze },
+      // Jeton présent (rappel de paie) : la notification se reporte sans ouvrir l'app.
+      actions: data.snooze ? [{ action: 'open', title: 'Ouvrir' }, { action: 'later', title: 'Me le rappeler demain' }] : [],
     })
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const info = event.notification.data || {};
+  if (event.action === 'later' && info.snooze) {
+    event.waitUntil(
+      fetch(SNOOZE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: info.snooze }) })
+        .then((res) => { if (!res.ok) throw new Error(String(res.status)); })
+        // Sans réseau, le report n'est pas pris : le dire, plutôt que laisser croire à un rappel.
+        .catch(() => self.registration.showNotification('Report impossible', { body: 'Pas de réseau : Pécule ne pourra pas vous le rappeler demain.', icon: 'pwa-192x192.png', badge: 'pwa-192x192.png', tag: 'payday', data: { url: info.url } }))
+    );
+    return;
+  }
   const target = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope);
   // Écran visé (`?view=update`…) : transmis à une fenêtre déjà ouverte, ou lu au démarrage.
   const view = target.searchParams.get('view') || 'dashboard';

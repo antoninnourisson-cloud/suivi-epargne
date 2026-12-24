@@ -35,7 +35,7 @@ export const useCloudBackup = (fullData: AppDoc, ready: boolean) => {
   useEffect(() => {
     if (!ready || !isBackendEnabled()) return;
     const t = setTimeout(() => {
-      import('../services/cloudBackup').then(m => m.maybeAutoUpload(fullData)).catch(() => undefined);
+      import('../services/cloudBackup').then(async m => { if (!(await m.maybeAutoUpload(fullData))) await m.checkServerCopy(); }).catch(() => undefined);
     }, 30_000);
     return () => clearTimeout(t);
   }, [ready, fullData]);

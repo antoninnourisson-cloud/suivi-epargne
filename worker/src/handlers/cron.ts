@@ -16,6 +16,7 @@ import { accessTokenFor, isInvalidGrant, isTransientGoogleError } from './sessio
 import { pushKey, readPushList, writePushList, pruneOrphanSubscriptions, purgeUser } from './pushStore';
 import { deliver, parisDay } from './push';
 import { purgeDueBackupDeletions } from './backup';
+import { canSnooze, newSnooze } from './snooze';
 import type { Env } from '../index';
 
 const SENT_TTL = 400 * DAY;
@@ -69,7 +70,8 @@ const remindUser = async (env: Env, sub: string, now: Date, errors?: CronErrors,
   ) => {
     if (await env.STORE.get(sentKey)) return;
     for (const k of legacyKeys) if ((await env.STORE.get(k)) === LEGACY_SENT_MARK) return;
-    const { delivered, gone, tally } = await deliver(env, targets, message);
+    const withButtons = canSnooze(sentKey) ? { ...message, snooze: await newSnooze(env, sentKey) } : message;
+    const { delivered, gone, tally } = await deliver(env, targets, withButtons);
     errors?.addNotifications(tally);
     if (gone.length) subs = subs.filter(x => !gone.includes(x.endpoint));
     // Marqué « envoyé » seulement si au moins un appareil l'a reçu : sinon on réessaie demain.
