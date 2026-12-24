@@ -72,7 +72,9 @@ test.describe('Démarrage hors ligne', () => {
 
     // Drive répond de nouveau : chargement, puis envoi de la saisie (Drive n'a pas changé).
     drive.up = true;
-    await banner.getByRole('button', { name: 'Réessayer' }).click();
+    // L'app réessaie aussi toute seule : si elle passe la première, le bandeau est déjà parti. Dans les
+    // deux cas, la saisie doit arriver sur Drive (vérifié dessous).
+    await banner.getByRole('button', { name: 'Réessayer' }).click({ timeout: 5000 }).catch(() => undefined);
     await expect(banner).toBeHidden();
     await expect.poll(() => drive.patches.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
     const ldds = (drive.patches[drive.patches.length - 1] as { accounts: { name: string; totalAmount: number }[] }).accounts.find(a => a.name === 'LDDS');

@@ -6,6 +6,10 @@
 // même (paie d'octobre versée le 3 novembre → novembre). Modifiable paie par paie
 // (PayRecord.savingsMonth).
 //
+// Jour de paie un week-end ou un jour sans virement (Noël, 1er mai…) : la paie est attendue le
+// dernier jour ouvré d'avant (27 décembre 2026, un dimanche → jeudi 24). Le mois d'épargne, lui,
+// suit toujours le jour habituel : une paie du 15 avancée au 13 finance encore le mois suivant.
+//
 // Un mois d'épargne dure du jour de réception de sa paie (inclus) au jour de réception de
 // la paie suivante (exclu). Paie pas encore déclarée : sa date attendue (jour de paie, ou
 // enregistrement d'une fiche de paie à une semaine près), sinon le 1er du mois. Tout est
@@ -71,17 +75,50 @@ export const effectivePayday = (paydayDay: number, year: number, month: number) 
 export const validPayday = (paydayDay: unknown): number | undefined =>
   typeof paydayDay === 'number' && Number.isInteger(paydayDay) && paydayDay >= 1 && paydayDay <= 31 ? paydayDay : undefined;
 
-/** Mois d'épargne d'une paie reçue le `receivedOn` ('YYYY-MM-DD') : règle du 15. */
-export const savingsMonthOf = (receivedOn: string): string => {
+/**
+ * Mois d'épargne d'une paie reçue le `receivedOn` ('YYYY-MM-DD') : règle du 15. Avec le jour de
+ * paie, une paie avancée par un week-end garde le mois de son jour habituel (le 15, un dimanche,
+ * versée le vendredi 13 → mois suivant).
+ */
+export const savingsMonthOf = (receivedOn: string, paydayDay?: number): string => {
   const [y, m, d] = receivedOn.split('-').map(Number);
-  return monthKeyOf(y, m - 1 + (d >= SAVINGS_MONTH_CUTOFF_DAY ? 1 : 0));
+  const early = (validPayday(paydayDay) ?? 0) >= SAVINGS_MONTH_CUTOFF_DAY && receivedOn >= expectedPayDate(paydayDay, receivedOn.slice(0, 7));
+  return monthKeyOf(y, m - 1 + (d >= SAVINGS_MONTH_CUTOFF_DAY || early ? 1 : 0));
 };
 
-/** Date attendue de la paie versée en `payMonth` ('YYYY-MM') : jour de paie, sinon le 1er. */
-export const expectedPayDate = (paydayDay: number | undefined, payMonth: string): string => {
+/** Dimanche de Pâques (calendrier grégorien, méthode de Meeus). */
+const easterSunday = (y: number): Date => {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+  return new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1);
+};
+/** Jours où aucun virement en euros ne passe, hors week-ends (calendrier TARGET de la BCE). */
+const CLOSED = ['01-01', '05-01', '12-25', '12-26'];
+export const isBankDay = (d: Date): boolean => {
+  if (d.getDay() === 0 || d.getDay() === 6 || CLOSED.includes(formatISODay(d).slice(5))) return false;
+  const fromEaster = Math.round((d.getTime() - easterSunday(d.getFullYear()).getTime()) / MS_PER_DAY);
+  return fromEaster !== -2 && fromEaster !== 1; // Vendredi saint, lundi de Pâques
+};
+
+/** Jour de paie du mois `payMonth` ('YYYY-MM') tel que réglé, sans tenir compte des week-ends ; sinon le 1er. */
+export const usualPayDate = (paydayDay: number | undefined, payMonth: string): string => {
   const [y, m] = payMonth.split('-').map(Number);
   const day = validPayday(paydayDay);
   return formatISODay(new Date(y, m - 1, day ? effectivePayday(day, y, m - 1) : 1));
+};
+
+/** Mois d'épargne ouvert par la paie de `payMonth` : règle du 15 sur le jour habituel. */
+export const expectedSavingsMonth = (paydayDay: number | undefined, payMonth: string): string => savingsMonthOf(usualPayDate(paydayDay, payMonth));
+
+/** Date attendue de la paie versée en `payMonth` : jour de paie, ou le dernier jour ouvré d'avant. Sans jour de paie, le 1er. */
+export const expectedPayDate = (paydayDay: number | undefined, payMonth: string): string => {
+  const usual = usualPayDate(paydayDay, payMonth);
+  if (validPayday(paydayDay) === undefined) return usual;
+  const d = parseISODate(usual);
+  while (!isBankDay(d)) d.setDate(d.getDate() - 1);
+  return formatISODay(d);
 };
 
 /**
@@ -90,7 +127,7 @@ export const expectedPayDate = (paydayDay: number | undefined, payMonth: string)
  */
 export const payYearOf = (paydayDay: number | undefined, iso: string): number => {
   const day = validPayday(paydayDay);
-  const month = savingsMonthOf(iso);
+  const month = savingsMonthOf(iso, paydayDay);
   return Number((day !== undefined && day >= SAVINGS_MONTH_CUTOFF_DAY ? shiftMonth(month, -1) : month).slice(0, 4));
 };
 
@@ -137,7 +174,7 @@ export const payWindows = (data: PayCalendarData, today: string, count = 12): Pa
   for (let k = count + 1; k >= -1; k--) {
     const payMonth = monthKeyOf(t.getFullYear(), t.getMonth() - k);
     const expected = expectedPayStart(payMonth, data.paydayDay, data.payslips);
-    const key = savingsMonthOf(expectedPayDate(data.paydayDay, payMonth));
+    const key = expectedSavingsMonth(data.paydayDay, payMonth);
     anchors.set(key, { key, payMonth, ...expected });
   }
   const declared = (data.pays ?? [])

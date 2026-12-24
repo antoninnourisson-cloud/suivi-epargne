@@ -3,10 +3,11 @@
 // y ajoute les comptes et les mouvements.
 import type { SettingsSection } from '../components/settings/sections';
 import type { View } from '../navigation';
+import { GLOSSARY, type WordId } from './glossary';
 import { normalizeSearch } from './movementSearch';
 
 export type SearchAction = 'quickadd' | 'transfer' | 'need' | 'advance' | 'pay' | 'ask';
-export type SearchTarget = { kind: 'view'; view: View } | { kind: 'section'; section: SettingsSection } | { kind: 'action'; action: SearchAction };
+export type SearchTarget = { kind: 'view'; view: View } | { kind: 'section'; section: SettingsSection } | { kind: 'action'; action: SearchAction } | { kind: 'word'; word: WordId };
 export interface SearchEntry {
   label: string;
   /** Où ça se trouve (« Pilotage », « Paramètres »). */
@@ -39,13 +40,13 @@ export const SEARCH_ENTRIES: readonly SearchEntry[] = [
   view('Évolution', 'Analyses', 'history', 'courbe graphique patrimoine historique bilan votre annee cloture mois par mois'),
   view('Rendement', 'Analyses', 'yield', 'taux interets inflation performance livret a lep plafond projection retraite per'),
   view('Agenda', 'Analyses', 'agenda', 'calendrier echeances dates prelevements a venir'),
-  view('Et si…', 'Analyses', 'simulator', 'simulateur projection simulation avenir epargner plus bourse'),
+  view('Et si…', 'Analyses', 'simulator', 'simulateur projection simulation avenir epargner plus bourse comparer emploi offre salaire job travail'),
   view('Dons et déclaration', 'Impôts', 'donations', 'don association recu fiscal reduction impot declaration revenus cases impot a la source prelevement taux'),
   view('Calendrier fiscal', 'Impôts', 'taxes', 'impot dates declaration avis solde prelevement'),
   setting('Affichage', 'display', 'theme sombre clair couleur montants masquer discret contraste animation police'),
   setting('Notifications', 'notifications', 'rappels alertes prevenir push heure silence'),
   setting("Verrou de l'appareil", 'lock', 'verrou code pin empreinte biometrie securite'),
-  setting('Sauvegardes et données', 'data', 'sauvegarde exporter importer json drive restaurer version copie code de secours'),
+  setting('Sauvegardes et données', 'data', 'sauvegarde exporter importer json drive restaurer version copie code de secours proche confiance deces urgence imprimer liste des comptes'),
   setting('Compte et appareils', 'account', 'google deconnexion deconnecter appareils session serveur'),
   setting('Appareil', 'device', 'stockage hors ligne cache installer'),
   setting('Clés et services', 'keys', 'cle api gemini picker ia'),
@@ -55,6 +56,7 @@ export const SEARCH_ENTRIES: readonly SearchEntry[] = [
   setting('Veille fiscale', 'fiscal-watch', 'taux officiels nouveautes verifier plafonds'),
   setting('Motivation', 'motivation', 'bons mois jalons serie recompense'),
   setting('À propos', 'about', 'version nouveautes mises a jour quoi de neuf confidentialite'),
+  ...GLOSSARY.map((w): SearchEntry => ({ label: w.word, where: 'Mot expliqué', words: w.words, target: { kind: 'word', word: w.id } })),
 ];
 
 /**

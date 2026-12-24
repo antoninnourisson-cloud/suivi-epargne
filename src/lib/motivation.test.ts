@@ -29,7 +29,7 @@ describe('fenêtres de 30 jours à partir de la paie', () => {
     expect(payWindowStart('2026-09', 27, [slip('2026-09', '2026-09-29T10:00:00Z')])).toEqual({ start: '2026-09-29', source: 'payslip' });
   });
   it('ignore une fiche enregistrée trop tard et revient au jour de paie', () => {
-    expect(payWindowStart('2026-09', 27, [slip('2026-09', '2026-10-12T10:00:00Z')])).toEqual({ start: '2026-09-27', source: 'payday' });
+    expect(payWindowStart('2026-09', 27, [slip('2026-09', '2026-10-12T10:00:00Z')])).toEqual({ start: '2026-09-25', source: 'payday' });
   });
   it('sans jour de paie ni fiche : le 1er du mois ; un 31 devient le 30', () => {
     expect(payWindowStart('2026-09', undefined)).toEqual({ start: '2026-09-01', source: 'calendar' });
@@ -37,7 +37,7 @@ describe('fenêtres de 30 jours à partir de la paie', () => {
   });
   it('dure 30 jours et ne crée pas la fenêtre d\'une paie pas encore tombée', () => {
     const w = recentPayWindows('2026-10-02', 27, [], 3);
-    expect(w.map(x => x.start)).toEqual(['2026-07-27', '2026-08-27', '2026-09-27']);
+    expect(w.map(x => x.start)).toEqual(['2026-07-27', '2026-08-27', '2026-09-25']);
     expect(w[2].end).toBe('2026-10-27');
     expect(PAY_WINDOW_DAYS).toBe(30);
   });
@@ -90,7 +90,7 @@ describe('bons mois et séries', () => {
     // Bons mois jusqu'à décembre 2026, épargne de janvier 2027 (paie du 27 décembre) ratée.
     const acc = account([mv('2026-10-28', 600), mv('2026-11-28', 600), mv('2026-12-28', 100), mv('2027-01-28', 600)]);
     const r = computeGoodMonths({ accounts: [acc], today: '2027-02-10', paydayDay: 27 });
-    expect(r.months.find(m => m.key === '2027-01')).toMatchObject({ start: '2026-12-27', joker: true });
+    expect(r.months.find(m => m.key === '2027-01')).toMatchObject({ start: '2026-12-24', joker: true });
     expect(r.jokersUsed).toEqual(['2027']);
   });
   it('respecte un seuil personnalisé', () => {

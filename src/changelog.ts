@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-10',
+    date: '2026-12-24',
+    title: "Comparer deux emplois, mots expliqués",
+    items: [
+      "Analyses › Et si… : comparez votre emploi à une offre. Salaire, tickets-restaurant, mutuelle, transport : Pécule dit ce qu'il reste chaque mois.",
+      "Les mots compliqués sont soulignés en pointillé : touchez-les pour une explication avec vos chiffres. La loupe les trouve aussi (« décote », « quinzaine »).",
+      "Jour de paie un week-end, à Noël ou un autre jour sans virement : Pécule attend la paie le jour ouvré d'avant. Celle du samedi 27 février 2027 est donc attendue le vendredi 26.",
+      "Paramètres › Sauvegardes et données : une page pour un proche, avec vos banques et vos comptes, à imprimer ou à confier. Sans mot de passe ni numéro de compte.",
+    ],
+  },
+  {
     version: '2026.12.24-9',
     date: '2026-12-24',
     title: "Impôt à la source et augmentation",

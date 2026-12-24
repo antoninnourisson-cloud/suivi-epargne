@@ -20,7 +20,7 @@ vi.mock('./screens', () => {
   const stub = (name: string) => (props: Record<string, unknown>) => { renders[name] = (renders[name] ?? 0) + 1; lastProps[name] = props; return <div data-testid={name} />; };
   const names = ['AccountUpdate', 'AccountsView', 'AdvancesCard', 'Agenda', 'AskPeculeEntry', 'AssistantPilot', 'CloudBackupPanel', 'Dashboard', 'Donations', 'DriveBackupsPanel',
     'FiscalCalendar', 'FiscalWatchCard', 'History', 'Journal', 'LowPointCard', 'MotivationSettings', 'ParentalShare', 'Payslips', 'SearchSheet', 'ServerSecurityPanel',
-    'SetAsideVersionsPanel', 'Settings', 'ShareTargetHost', 'Simulator', 'SoloPlanCard', 'Subscriptions', 'TaxNoticePanel', 'TaxReturnHelper', 'WithholdingCard', 'SalaryPowerCard',
+    'SetAsideVersionsPanel', 'Settings', 'ShareTargetHost', 'Simulator', 'SoloPlanCard', 'Subscriptions', 'TaxNoticePanel', 'TaxReturnHelper', 'WithholdingCard', 'SalaryPowerCard', 'GlossarySheet', 'JobOffersCard', 'TrustedPagePanel',
     'TransferManager', 'Wishes', 'Yield', 'ViewLoader'];
   return {
     ...Object.fromEntries(names.map(n => [n, stub(n)])),
@@ -599,7 +599,7 @@ describe('écrans à onglets', () => {
     [{ screen: 'analyses', tab: 'evolution' }, 'Analyses', ['Évolution', 'Rendement', 'Agenda', 'Et si…'], ['History']],
     [{ screen: 'analyses', tab: 'yield' }, 'Analyses', ['Évolution', 'Rendement', 'Agenda', 'Et si…'], ['Yield']],
     [{ screen: 'analyses', tab: 'agenda' }, 'Analyses', ['Évolution', 'Rendement', 'Agenda', 'Et si…'], ['Agenda']],
-    [{ screen: 'analyses', tab: 'simulator' }, 'Analyses', ['Évolution', 'Rendement', 'Agenda', 'Et si…'], ['Simulator']],
+    [{ screen: 'analyses', tab: 'simulator' }, 'Analyses', ['Évolution', 'Rendement', 'Agenda', 'Et si…'], ['Simulator', 'JobOffersCard']],
     [{ screen: 'taxes', tab: 'donations' }, 'Impôts', ['Dons et déclaration', 'Calendrier fiscal'], ['Donations']],
     [{ screen: 'taxes', tab: 'calendar' }, 'Impôts', ['Dons et déclaration', 'Calendrier fiscal'], ['FiscalCalendar']],
   ] as [Place, string, string[], string[]][])('%o : titre « %s », onglets, et seul l’onglet choisi est monté', (place, title, tabs, mounted) => {

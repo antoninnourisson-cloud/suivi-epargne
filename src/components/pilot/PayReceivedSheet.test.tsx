@@ -315,11 +315,12 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
   it('paie notée en retard : le bilan s’arrête au jour de paie, les virements d’après sont au mois suivant', () => {
     const props = setup(december(29));
     expect(screen.getByRole('heading', { name: 'Bilan de décembre' })).toBeTruthy();
-    expect((screen.getByLabelText('Paie reçue le') as HTMLInputElement).value).toBe('2026-12-27');
-    expect(reviewSaved()).toMatch(/^340 € mis de côté/);
-    // Arrivée le 24 (avant le week-end) : le versement du 25 est déjà au nouveau mois.
-    fireEvent.change(screen.getByLabelText('Paie reçue le'), { target: { value: '2026-12-24' } });
+    // Le 27 est un dimanche, le 25 un jour sans virement : le 24 est proposé, et le versement du
+    // 25 est déjà au nouveau mois.
+    expect((screen.getByLabelText('Paie reçue le') as HTMLInputElement).value).toBe('2026-12-24');
     expect(reviewSaved()).toMatch(/^300 € mis de côté/);
+    fireEvent.change(screen.getByLabelText('Paie reçue le'), { target: { value: '2026-12-26' } });
+    expect(reviewSaved()).toMatch(/^340 € mis de côté/);
     fireEvent.change(screen.getByLabelText('Paie reçue le'), { target: { value: '2026-12-29' } });
     expect(reviewSaved()).toMatch(/^740 € mis de côté/);
     fireEvent.change(screen.getByLabelText('Paie reçue le'), { target: { value: '2026-12-24' } });
@@ -330,14 +331,14 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
   });
 
   it('paie en avance : le mois en cours n’est validé qu’une fois la paie enregistrée', () => {
-    const props = setup(december(24));
-    expect((screen.getByLabelText('Paie reçue le') as HTMLInputElement).value).toBe('2026-12-24');
+    const props = setup(december(23));
+    expect((screen.getByLabelText('Paie reçue le') as HTMLInputElement).value).toBe('2026-12-23');
     expect(reviewSaved()).toMatch(/^300 € mis de côté/);
     fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));
     expect(props.onValidateReview).not.toHaveBeenCalled();
     toPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
-    expect(props.onRecordPay.mock.calls[0][0].pay).toMatchObject({ receivedOn: '2026-12-24', savingsMonth: '2027-01' });
+    expect(props.onRecordPay.mock.calls[0][0].pay).toMatchObject({ receivedOn: '2026-12-23', savingsMonth: '2027-01' });
     expect(props.onValidateReview).toHaveBeenCalledWith('2026-12');
   });
 
@@ -355,7 +356,7 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
   });
 
   it('date qui ne termine aucun mois : rien à valider, on peut continuer', () => {
-    const props = setup(december(24));
+    const props = setup(december(23));
     fireEvent.change(screen.getByLabelText('Paie reçue le'), { target: { value: '2026-12-10' } });
     expect(screen.getByText("À cette date, aucun bilan n'est à valider.")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));

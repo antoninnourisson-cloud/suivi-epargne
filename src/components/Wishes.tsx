@@ -20,6 +20,7 @@ import {
 import { useUndoableRemove } from './Toast';
 import { focusAfterRemoval } from './focusAfterRemoval';
 import type { NeedPrefill } from './need/NeedMoneySheet';
+import { Term } from './glossary/Term';
 import { wishCategoryIcon } from './wishes/categoryIcon';
 import { WishSheet } from './wishes/WishSheet';
 import { WishCategoriesSheet } from './wishes/WishCategoriesSheet';
@@ -172,7 +173,7 @@ export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWish
             {hasPriced
               ? <>Vos envies : <b className="font-medium"><MoneyText value={total} /></b>{unpriced > 0 && <>, et {unpriced} {unpriced > 1 ? 'envies sans prix' : 'envie sans prix'}</>}.</>
               : <>Vos envies : {unpriced} {unpriced > 1 ? 'envies sans prix' : 'envie sans prix'}.</>}
-            {hasPriced && spendable !== null && <> Disponible sans toucher à votre épargne de précaution : <b className="font-medium"><MoneyText value={spendable} /></b>.</>}
+            {hasPriced && spendable !== null && <> Disponible sans toucher à votre <Term id="precaution">épargne de précaution</Term> : <b className="font-medium"><MoneyText value={spendable} /></b>.</>}
           </p>
           {hasPriced && spendable !== null && (
             <p className="mt-1 text-sm text-on-surface-variant">

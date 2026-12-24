@@ -55,7 +55,7 @@ describe('intérêts crédités proposés à part', () => {
     expect(acc(s, 'la').movements!.slice(-1).map(m => [m.label, m.amount, m.kind])).toEqual([['Intérêts 2026', 240, 'adjustment']]);
 
     const months = computeGoodMonths({ accounts: s.accounts, today: '2027-01-28', paydayDay: 27 });
-    const january = months.months.find(m => m.start === '2026-12-27')!;
+    const january = months.months.find(m => m.key === '2027-01')!;
     expect(january).toMatchObject({ saved: 300, good: false });
     expect(computePayReview({ accounts: s.accounts, goodMonths: months, today: '2027-01-28' })).toMatchObject({ deposits: 300, good: false });
     expect(computeMonthSavedAmount(s.accounts, new Date(2027, 0, 28))).toBe(300);

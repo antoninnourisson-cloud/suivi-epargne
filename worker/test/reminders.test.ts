@@ -308,16 +308,18 @@ describe('computeReminders', () => {
     });
 
     it('paie du 27 décembre : épargne de janvier de l’année suivante, bilan de décembre', () => {
-      const r = at(data(), 27, 12);
+      // Le 27 est un dimanche, le 25 un jour sans virement : rappel le jeudi 24.
+      expect(at(data(), 23, 12).some(x => x.key.startsWith('payday:'))).toBe(false);
+      const r = at(data(), 24, 12);
       const pay = r.find(x => x.key.startsWith('payday:'));
       expect(pay?.key).toBe('payday:2027-01');
       expect(pay?.legacyKeys).toEqual(['payday:2026-12']);
       expect(pay?.message.body).toMatch(/ Bilan de décembre : /);
-      const recap = at(data({ notificationPrefs: { payday: false } }), 28, 12).find(x => x.key.startsWith('recap:'));
+      const recap = at(data({ notificationPrefs: { payday: false } }), 25, 12).find(x => x.key.startsWith('recap:'));
       expect(recap?.key).toBe('recap:2026-12');
       expect(recap?.legacyKeys).toEqual(['recap:2026-11']);
       expect(recap?.message.title).toBe('Bilan de décembre');
-      const followup = at(data(), 30, 12).find(x => x.key.startsWith('payday-followup:'));
+      const followup = at(data(), 27, 12).find(x => x.key.startsWith('payday-followup:'));
       expect(followup?.key).toBe('payday-followup:2027-01');
     });
 
@@ -416,9 +418,9 @@ describe('computeReminders', () => {
     it('paie pas encore déclarée : « Paie pas encore déclarée ? », vers le rituel, et rien avant le délai', () => {
       const r = at(data(), 30);
       expect(r?.message.title).toBe('Paie pas encore déclarée ?');
-      expect(r?.message.body).toBe("Attendue le 27 septembre. Dès qu'elle est là, déclarez-la : Pécule vous dit quoi placer, et où.");
+      expect(r?.message.body).toBe("Attendue le 25 septembre. Dès qu'elle est là, déclarez-la : Pécule vous dit quoi placer, et où.");
       expect(r?.message.url).toBe(`${APP}?view=pilot&action=pay`);
-      expect(at(data(), 28)).toBeUndefined();
+      expect(at(data(), 27)).toBeUndefined();
       expect(computeReminders(migrate(data()), new Date(2026, 9, 3, 9), APP).some(x => x.key.startsWith('payday-followup:'))).toBe(false); // 3 octobre : rattrapage terminé
       // Aucune tournée réussie depuis une semaine : la relance part quand même le 5 octobre.
       expect(computeReminders(migrate(data()), new Date(2026, 9, 5, 9), APP, 7).some(x => x.key === 'payday-followup:2026-10')).toBe(true);

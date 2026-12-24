@@ -86,8 +86,8 @@ test('compte courant : solde prérempli, reste du mois dernier à répartir, mon
   const dialog = await ritual(page);
   await receivedToday(page, dialog);
   const current = dialog.getByRole('region', { name: /^Compte courant/ });
-  // Le solde connu de la démo date de 2 jours : estimation, solde + paie.
-  await expect(current).toContainText(/Estimation : 3\s900\s€ le .* \(il y a 2 jours\), plus votre paie\./);
+  // Le solde connu de la démo a deux jours au plus (moins les jours de paie) : estimation, solde + paie.
+  await expect(current).toContainText(/Estimation : 3\s900\s€ le .* \((il y a 2 jours|hier|aujourd'hui)\), plus votre paie\./);
   await dialog.getByLabel('Montant reçu').fill('2400');
   await dialog.getByLabel('Solde maintenant, paie comprise').fill('2 430');
   await expect(current.getByRole('status')).toHaveText(/^Il restait 30\s€ du mois dernier\.$/);

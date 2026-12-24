@@ -5,14 +5,14 @@
 // Fonctions pures, testées.
 // ================================================
 import { GlobalAppData, AccountType } from '../types';
-import { formatISODay, parseISODate } from './dates';
+import { formatISODay, localMonthKey, parseISODate } from './dates';
 import {
   nextSubscriptionDate, isMonthlyCharge, isSubscriptionRunning, lastPaymentDate, computeMaturityCountdown, describeMaturity, computePeeAvailability, tracksDeposits,
   computeMonthlySavingsCapacity, computeAccruedInterest,
   computeAccountBalanceAtDate, computeMonthlyPay, computeDonationSummary,
-  computeAccruedParentalInterest, effectivePayday, subscriptionMonthlyCost,
+  computeAccruedParentalInterest, subscriptionMonthlyCost,
 } from './finance';
-import { currentSavingsMonth, savingsMonthOf, savingsMonthOfPay } from './payCalendar';
+import { currentSavingsMonth, expectedPayDate, expectedSavingsMonth, savingsMonthOfPay, shiftMonth } from './payCalendar';
 import { elideDe, formatMonth } from './format';
 import { computeMonthTarget } from './payAdjustment';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
@@ -67,10 +67,10 @@ export const buildAgenda = (data: GlobalAppData, asOfDate: Date = new Date(), mo
     const current = currentSavingsMonth(calendar, formatISODay(asOfDate)).key;
     const declared = new Set((data.pays ?? []).filter(p => p.kind !== 'extra').map(savingsMonthOfPay));
     for (let k = 0, found = 0; found < 3 && k < 4; k++) {
-      const y = today.getFullYear(), m = today.getMonth() + k;
-      const d = new Date(y, m, effectivePayday(payday, new Date(y, m, 1).getFullYear(), new Date(y, m, 1).getMonth()));
+      const payMonth = shiftMonth(localMonthKey(today), k);
+      const d = parseISODate(expectedPayDate(payday, payMonth));
       if (d < today) continue;
-      const savingsMonth = savingsMonthOf(formatISODay(d));
+      const savingsMonth = expectedSavingsMonth(payday, payMonth);
       if (declared.has(savingsMonth)) continue;
       const amount = savingsMonth === current ? computeMonthTarget(data, asOfDate).total : recurring;
       // Le montant est ce qu'il faut PLACER, pas la paie reçue : le détail le dit (un seul nom

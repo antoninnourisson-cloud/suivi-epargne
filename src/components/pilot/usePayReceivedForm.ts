@@ -98,7 +98,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   // du 28 appartiennent au nouveau mois).
   const calendar = useMemo(() => ({ paydayDay: doc.config.paydayDay, payslips: doc.payslips, pays }), [doc.config.paydayDay, doc.payslips, pays]);
   const openMonth = useMemo(() => currentSavingsMonth(calendar, today), [calendar, today]);
-  const duePay = (openMonth.source === 'payday' || openMonth.source === 'payslip') && openMonth.key === savingsMonthOf(today) ? openMonth.start : undefined;
+  const duePay = (openMonth.source === 'payday' || openMonth.source === 'payslip') && openMonth.key === savingsMonthOf(today, doc.config.paydayDay) ? openMonth.start : undefined;
   const [receivedOn, setReceivedOn] = useState(existing?.receivedOn ?? prefillPay?.receivedOn ?? duePay ?? today);
   const dateOk = ISO_DAY.test(receivedOn) && !Number.isNaN(parseISODate(receivedOn).getTime());
 
@@ -110,7 +110,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     const c = doc.config;
     const motivation = motivationSettings(c);
     if (!motivation.enabled) return undefined;
-    const withThisPay = [...pays, { id: 'paie-en-cours', receivedOn: on, savingsMonth: savingsMonthOf(on) }];
+    const withThisPay = [...pays, { id: 'paie-en-cours', receivedOn: on, savingsMonth: savingsMonthOf(on, doc.config.paydayDay) }];
     const goodMonths = computeGoodMonths({ accounts: doc.accounts, today, paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay, threshold: motivation.threshold, trackingStartISO: c.trackingStartDate });
     const plan = c.paydayAmount ?? computeMonthlySavingsCapacity(doc, payYearOf(c.paydayDay, on));
     const r = computePayReview({ accounts: doc.accounts, goodMonths, today, plan, trackingStartISO: c.trackingStartDate, pays: withThisPay });
@@ -134,9 +134,10 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     const v = computeMonthlyPay(doc, payYearOf(doc.config.paydayDay, dateOk ? receivedOn : today));
     return Number.isFinite(v) ? Math.max(0, v) : 0;
   }, [doc, dateOk, receivedOn, today]);
-  const [monthChoice, setMonthChoice] = useState<string | undefined>(existing && existing.savingsMonth !== savingsMonthOf(existing.receivedOn) ? existing.savingsMonth : undefined);
+  const [monthChoice, setMonthChoice] = useState<string | undefined>(existing && existing.savingsMonth !== savingsMonthOf(existing.receivedOn, doc.config.paydayDay) ? existing.savingsMonth : undefined);
   const [changingMonth, setChangingMonth] = useState(false);
-  const month = monthChoice ?? (dateOk ? savingsMonthOf(receivedOn) : savingsMonthOf(today));
+  const ruleMonth = savingsMonthOf(dateOk ? receivedOn : today, doc.config.paydayDay);
+  const month = monthChoice ?? ruleMonth;
   // Deuxième paie sur un mois qui en a déjà une : proposée comme versement en plus.
   const suggestion = existing ? existing.kind : suggestedPayKind(pays, month);
   const [kindChoice, setKindChoice] = useState<'extra' | 'regular' | undefined>(undefined);
@@ -151,7 +152,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const payslip = kind === 'extra' ? undefined : savedSlip ?? payslipForMonth(doc.payslips, month, existing?.payslipId);
   const slipPeriod = payslipPeriodOf(month);
   // Le champ montre ce qui est arrivé sur le compte, frais remboursés compris.
-  const initialAmount = (existing && round2(existing.amount + (existing.reimbursed ?? 0))) ?? prefillPay?.amount ?? payslipForMonth(doc.payslips, savingsMonthOf(today))?.extracted.netPaid ?? expected;
+  const initialAmount = (existing && round2(existing.amount + (existing.reimbursed ?? 0))) ?? prefillPay?.amount ?? payslipForMonth(doc.payslips, savingsMonthOf(today, doc.config.paydayDay))?.extracted.netPaid ?? expected;
   // Argent reçu en plus : le montant part vide (la paie estimée n'a rien à voir avec un remboursement de 40 €).
   // « Ce n'est pas ma paie » (étape du bilan) : rien à valider, le mois continue.
   const startExtra = () => {
@@ -370,7 +371,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
 
   return {
     today, existing, ids, review, confirmReview, startExtra, step, setStep, expected, receivedOn, setReceivedOn, monthChoice, setMonthChoice,
-    changingMonth, setChangingMonth, dateOk, month, suggestion, kindChoice, setKindChoice, kind, natureChoice, setNatureChoice,
+    changingMonth, setChangingMonth, dateOk, month, ruleMonth, suggestion, kindChoice, setKindChoice, kind, natureChoice, setNatureChoice,
     nature, occasion, setOccasion, payslip, slipPeriod, amountText, setAmountText, bonusOpen, setBonusOpen, bonusText,
     setBonusText, amount, bonusRaw, bonusTooHigh, prefill, balanceShown, setBalanceText, includesPay, setIncludesPay, seen,
     balanceInvalid, balance, before, balanceHelp, step1Ok, imp, slipNet, slipGap, dist, doneBefore, frozen, lines, rowOf,

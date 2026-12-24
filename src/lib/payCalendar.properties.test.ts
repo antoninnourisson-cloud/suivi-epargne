@@ -6,8 +6,8 @@
 // Et déclarer la paie attendue à sa date ne change aucune fenêtre.
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { formatISODay } from './dates';
-import { currentSavingsMonth, expectedPayDate, payWindows, savingsMonthOf, shiftMonth, type PayCalendarData } from './payCalendar';
+import { formatISODay, parseISODate } from './dates';
+import { currentSavingsMonth, expectedPayDate, expectedSavingsMonth, isBankDay, payWindows, savingsMonthOf, shiftMonth, usualPayDate, type PayCalendarData } from './payCalendar';
 
 const RUNS = { numRuns: 2000 };
 /** Jour 0 = 1er janvier 2026 ; jusqu'à fin 2028 (29 février 2028 compris). */
@@ -27,7 +27,7 @@ const dataOf = (c: { paydayDay?: number; shifts: (number | undefined)[] }, at: s
     const [y, m, d] = expected.split('-').map(Number);
     const receivedOn = formatISODay(new Date(y, m - 1, d + s));
     // Mois d'épargne de la paie attendue, comme le propose « J'ai reçu ma paie » (modifiable).
-    return receivedOn <= at ? [{ id: `p${i}`, receivedOn, savingsMonth: savingsMonthOf(expected) }] : [];
+    return receivedOn <= at ? [{ id: `p${i}`, receivedOn, savingsMonth: expectedSavingsMonth(c.paydayDay, shiftMonth(at.slice(0, 7), -i)) }] : [];
   }),
 });
 
@@ -47,6 +47,17 @@ describe('payWindows : calendrier de paie', () => {
       const last = windows[windows.length - 1];
       expect(last.start <= at && at < last.end).toBe(true);
       expect(currentSavingsMonth(dataOf(c, at), at)).toEqual(last);
+    }), RUNS);
+  });
+
+  it('la paie attendue tombe un jour ouvré, au plus 4 jours avant le jour habituel, et garde son mois d’épargne', () => {
+    fc.assert(fc.property(fc.integer({ min: 1, max: 31 }), today, (d, at) => {
+      const month = at.slice(0, 7);
+      const expected = parseISODate(expectedPayDate(d, month)), usual = parseISODate(usualPayDate(d, month));
+      expect(isBankDay(expected)).toBe(true);
+      const early = Math.round((usual.getTime() - expected.getTime()) / 86_400_000);
+      expect(early >= 0 && early <= 4).toBe(true);
+      expect(savingsMonthOf(formatISODay(expected), d)).toBe(expectedSavingsMonth(d, month));
     }), RUNS);
   });
 

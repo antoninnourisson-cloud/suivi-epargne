@@ -10,7 +10,7 @@ import { DEFAULT_DECOTE, DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '..
 import { normalizeAccounts, dedupeMonthlySnapshots, migrateFiscalConfig, computeMonthlyPay } from './finance';
 import { round2 } from './money';
 import { sanitizePayAdjustment } from './payAdjustment';
-import { expectedPayDate, savingsMonthOf, savingsMonthOfPay } from './payCalendar';
+import { expectedSavingsMonth, savingsMonthOf, savingsMonthOfPay, usualPayDate } from './payCalendar';
 import { isExtraNature } from './extraNature';
 import { sanitizePlannedWithdrawals } from './plannedWithdrawals';
 import { sanitizeAdvances } from './advances';
@@ -319,7 +319,7 @@ const migratePays = (doc: AppDoc & Record<string, unknown>, fromVersion: number)
   const paydayDay = doc.config.paydayDay;
   const pays = doc.pays;
   const payFor = (payMonth: string): PayRecord => {
-    const receivedOn = expectedPayDate(paydayDay, payMonth);
+    const receivedOn = usualPayDate(paydayDay, payMonth);
     const savingsMonth = savingsMonthOf(receivedOn);
     const existing = pays.find(p => p.kind !== 'extra' && p.savingsMonth === savingsMonth);
     if (existing) return existing;
@@ -359,7 +359,7 @@ const migratePays = (doc: AppDoc & Record<string, unknown>, fromVersion: number)
   const reviews = doc.config.payReviewsDone;
   if (fromVersion < 3 && Array.isArray(reviews)) {
     doc.config.payReviewsDone = [...new Set(reviews.map(k =>
-      typeof k === 'string' && MONTH_KEY.test(k) ? savingsMonthOf(expectedPayDate(paydayDay, k)) : k))];
+      typeof k === 'string' && MONTH_KEY.test(k) ? expectedSavingsMonth(paydayDay, k) : k))];
   }
 };
 

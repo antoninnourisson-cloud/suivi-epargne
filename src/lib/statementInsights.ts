@@ -134,7 +134,7 @@ const OWN_TRANSFER = /\b(epargne|livret|remboursement|remb|cpam|caf|ameli|mutuel
 const isUnusual = (gap: number, expected: number) => Math.abs(gap) >= Math.max(50, expected * 0.05);
 
 /** Dernier virement de salaire du relevé, s'il n'est pas déjà noté : par son libellé, sinon par son montant. */
-export const findPay = (data: StatementData, input: { pays: PayRecord[]; expected: number; today: string }): FoundPay | null => {
+export const findPay = (data: StatementData, input: { pays: PayRecord[]; expected: number; today: string; paydayDay?: number }): FoundPay | null => {
   const { pays, expected, today } = input;
   const declared = pays.filter(p => p.kind !== 'extra');
   const candidates = data.accounts.flatMap(a => a.movements).filter(m => {
@@ -142,7 +142,7 @@ export const findPay = (data: StatementData, input: { pays: PayRecord[]; expecte
     const label = normalizeLabel(m.label);
     const named = SALARY.test(label) && (expected <= 0 || m.amount >= expected * 0.3);
     const sameAmount = expected > 0 && /\b(vir|virement)\b/.test(label) && !OWN_TRANSFER.test(label) && Math.abs(m.amount - expected) <= expected * 0.15;
-    return (named || sameAmount) && !declared.some(p => savingsMonthOfPay(p) === savingsMonthOf(m.date));
+    return (named || sameAmount) && !declared.some(p => savingsMonthOfPay(p) === savingsMonthOf(m.date, input.paydayDay));
   }).sort(byDate);
   const m = candidates.at(-1);
   if (!m) return null;

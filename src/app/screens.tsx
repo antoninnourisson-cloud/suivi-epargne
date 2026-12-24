@@ -43,6 +43,9 @@ export const ConflictDialog = lazyWithRetry(() => import('../components/sync/Con
 export const LogoutDialog = lazyWithRetry(() => import('../components/sync/LogoutDialog').then(m => ({ default: m.LogoutDialog })));
 export const QuickAddModal = lazyWithRetry(() => import('../components/agendaQuickAdd').then(m => ({ default: m.QuickAddModal })));
 // « J'ai besoin d'argent : où le prendre ? » : depuis le bouton « Mouvement » et Comptes › Mouvements.
+export const GlossarySheet = lazyWithRetry(() => import('../components/glossary/GlossarySheet').then(m => ({ default: m.GlossarySheet })));
+export const JobOffersCard = lazyWithRetry(() => import('../components/simulator/JobOffersCard').then(m => ({ default: m.JobOffersCard })));
+export const TrustedPagePanel = lazyWithRetry(() => import('../components/settings/TrustedPageSheet').then(m => ({ default: m.TrustedPagePanel })));
 export const SearchSheet = lazyWithRetry(() => import('../components/search/SearchSheet').then(m => ({ default: m.SearchSheet })));
 export const AdvanceSheet = lazyWithRetry(() => import('../components/advances/AdvanceSheet').then(m => ({ default: m.AdvanceSheet })));
 export const AdvancesCard = lazyWithRetry(() => import('../components/advances/AdvancesCard').then(m => ({ default: m.AdvancesCard })));

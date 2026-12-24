@@ -2,7 +2,9 @@
 // http://localhost:5173/?demo=1). Rien n'est lu ni écrit sur Google Drive en mode démo.
 import { AccountMovement, AccountType, GlobalAppData, PayslipRecord, PortfolioSnapshot, SavingsAccount } from '../types';
 import { computeAccountBalanceAtDate } from '../lib/finance';
+import { localMonthKey, parseISODate } from '../lib/dates';
 import { round2 } from '../lib/money';
+import { expectedPayDate, shiftMonth } from '../lib/payCalendar';
 
 const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 const d = (offsetDays: number) => {
@@ -10,11 +12,12 @@ const d = (offsetDays: number) => {
   return iso(x);
 };
 
-// Jour de paie de la démo : le 27. `payday(k)` = la paie d'il y a k paies (0 = celle en cours).
+// Jour de paie de la démo : le 27, ou le jour ouvré d'avant (lib/payCalendar). `payday(k)` = la paie d'il y a k paies (0 = celle en cours).
 const PAYDAY = 27;
 const now = new Date();
-const lastPayMonth = now.getDate() >= PAYDAY ? now.getMonth() : now.getMonth() - 1;
-const payday = (k: number) => new Date(now.getFullYear(), lastPayMonth - k, PAYDAY);
+const thisMonth = localMonthKey(now);
+const lastPayMonth = expectedPayDate(PAYDAY, thisMonth) <= iso(now) ? thisMonth : shiftMonth(thisMonth, -1);
+const payday = (k: number) => parseISODate(expectedPayDate(PAYDAY, shiftMonth(lastPayMonth, -k)));
 const afterPay = (k: number, days: number) => {
   const x = payday(k); x.setDate(x.getDate() + days);
   // La paie en cours peut être toute récente : jamais de mouvement daté dans le futur.
@@ -74,7 +77,7 @@ const ACCOUNTS: SavingsAccount[] = [
         ...avMoves,
       ] },
     // Compte courant bien au-dessus d'un mois et demi de dépenses : l'alerte « argent qui dort ».
-    { id: 'demo-cc', name: 'Compte courant', institution: 'Banque Démo', type: AccountType.COMPTE_COURANT, totalAmount: 3900, ownedAmount: 3900, parentalCapital: 0, interestRate: 0, movements: [], balanceCheckedAt: d(2) },
+    { id: 'demo-cc', name: 'Compte courant', institution: 'Banque Démo', type: AccountType.COMPTE_COURANT, totalAmount: 3900, ownedAmount: 3900, parentalCapital: 0, interestRate: 0, movements: [], balanceCheckedAt: d(2) > iso(payday(0)) ? d(2) : iso(payday(0)) },
 ];
 
 /**

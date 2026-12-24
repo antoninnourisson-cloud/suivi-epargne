@@ -73,5 +73,8 @@ describe('paie', () => {
     const pay = { id: 'p', receivedOn: '2026-11-27', amount: 2400 } as PayRecord;
     expect(findPay(data(op('2026-11-27', 'VIR SALAIRE', 2400, 'IN')), { ...input, pays: [pay] })).toBeNull();
     expect(findPay(data(op('2026-12-27', 'VIR SALAIRE', 2400, 'IN')), input)).toBeNull();
+    // Paie du 15 (un dimanche) versée le 13 : notée pour décembre, pas à noter une seconde fois.
+    const early = { id: 'e', receivedOn: '2026-11-13', savingsMonth: '2026-12', amount: 2400 } as PayRecord;
+    expect(findPay(data(op('2026-11-13', 'VIR SALAIRE', 2400, 'IN')), { ...input, pays: [early], paydayDay: 15 })).toBeNull();
   });
 });

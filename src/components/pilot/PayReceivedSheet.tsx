@@ -29,7 +29,7 @@ import { ArrowLeft, CalendarDays, CheckCheck, ExternalLink, FileText, Info, KeyR
 import type { ExtraNature, PayChecklistLine } from '../../types';
 import { euros, total as totalOf } from '../../lib/advances';
 import { EXTRA_NATURES, EXTRA_NATURE_EXAMPLE, EXTRA_NATURE_LABEL, EXTRA_NATURE_TITLE } from '../../lib/extraNature';
-import { savingsMonthOf, shiftMonth } from '../../lib/payCalendar';
+import { shiftMonth } from '../../lib/payCalendar';
 import { elideDe, formatEUR, formatMonth, toInputAmount } from '../../lib/format';
 import { placementReason, type PayBarKey } from '../../lib/pilotView';
 import { Modal } from '../Modal';
@@ -57,7 +57,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
   const { geminiApiKey, pickerApiKey, onDeletePay, onOpenKeys, onClose } = props;
   const {
     today, existing, ids, review, confirmReview, startExtra, step, setStep, receivedOn, setReceivedOn, monthChoice, setMonthChoice,
-    changingMonth, setChangingMonth, dateOk, month, suggestion, kindChoice, setKindChoice, kind, natureChoice, setNatureChoice,
+    changingMonth, setChangingMonth, dateOk, month, ruleMonth, suggestion, kindChoice, setKindChoice, kind, natureChoice, setNatureChoice,
     nature, occasion, setOccasion, payslip, slipPeriod, amountText, setAmountText, bonusOpen, setBonusOpen, bonusText,
     setBonusText, amount, bonusRaw, bonusTooHigh, expected, balanceShown, setBalanceText, includesPay, setIncludesPay, seen,
     balanceInvalid, balance, before, balanceHelp, step1Ok, imp, slipNet, slipGap, dist, doneBefore, frozen, lines, rowOf,
@@ -310,10 +310,10 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
                 <select
                   id={`${ids}-month-select`}
                   value={month}
-                  onChange={e => setMonthChoice(e.target.value === savingsMonthOf(receivedOn) ? undefined : e.target.value)}
+                  onChange={e => setMonthChoice(e.target.value === ruleMonth ? undefined : e.target.value)}
                   className={fieldClass}
                 >
-                  {[-1, 0, 1].map(d => shiftMonth(dateOk ? savingsMonthOf(receivedOn) : month, d)).map(k => (
+                  {[-1, 0, 1].map(d => shiftMonth(dateOk ? ruleMonth : month, d)).map(k => (
                     <option key={k} value={k}>{monthLabel(k, today).replace(/^./, c => c.toUpperCase())}</option>
                   ))}
                 </select>

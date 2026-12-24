@@ -18,6 +18,7 @@ export interface StatementInsightsProps {
   bankFees: BankFee[];
   /** Paie habituelle, pour la reconnaître et dire si elle sort de l'ordinaire (0 : inconnue). */
   expectedPay: number;
+  paydayDay?: number;
   today: string;
   onUpdateSubscriptions: Setter<Subscription>;
   onUpdateBankFees: Setter<BankFee>;
@@ -41,7 +42,7 @@ const Row: React.FC<{ text: React.ReactNode; detail?: React.ReactNode; label: st
 );
 
 export const StatementInsights: React.FC<StatementInsightsProps> = ({
-  data, subscriptions, expenses, pays, bankFees, expectedPay, today, onUpdateSubscriptions, onUpdateBankFees, payChosen, onChoosePay, onApplied,
+  data, subscriptions, expenses, pays, bankFees, expectedPay, paydayDay, today, onUpdateSubscriptions, onUpdateBankFees, payChosen, onChoosePay, onApplied,
 }) => {
   // Calculé une fois, sur ce qui était connu à l'ouverture : une ligne faite reste affichée, avec « Annuler ».
   const [known] = useState({ subscriptions, expenses, pays, bankFees });
@@ -49,9 +50,9 @@ export const StatementInsights: React.FC<StatementInsightsProps> = ({
     const fees = findBankFees(data);
     return {
       charges: findUntrackedCharges(data, known), prices: findPriceChanges(data, known.subscriptions),
-      fees, freshFees: newBankFees(fees, known.bankFees), pay: findPay(data, { pays: known.pays, expected: expectedPay, today }),
+      fees, freshFees: newBankFees(fees, known.bankFees), pay: findPay(data, { pays: known.pays, expected: expectedPay, today, paydayDay }),
     };
-  }, [data, known, expectedPay, today]);
+  }, [data, known, expectedPay, today, paydayDay]);
   // Identifiant de ce qui a été ajouté, par ligne : c'est lui que « Annuler » retire.
   const [added, setAdded] = useState<Record<string, string>>({});
   const mark = (key: string, id: string | null) => {

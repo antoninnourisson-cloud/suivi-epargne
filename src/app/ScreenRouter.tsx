@@ -19,7 +19,7 @@ import { revealElementById } from '../components/revealElement';
 import {
   AccountUpdate, AccountsView, AdvancesCard, Agenda, AskPeculeEntry, AssistantPilot, CloudBackupPanel, Dashboard, Donations, DriveBackupsPanel,
   FiscalCalendar, FiscalWatchCard, History, Journal, Lazy, LowPointCard, MotivationSettings, ParentalShare, Payslips, RateChangesSheet, ServerSecurityPanel,
-  SetAsideVersionsPanel, Settings, ShareTargetHost, Simulator, SoloPlanCard, StatementImport, Subscriptions, SalaryPowerCard, TaxNoticePanel, TaxReturnHelper, WithholdingCard,
+  SetAsideVersionsPanel, Settings, ShareTargetHost, Simulator, SoloPlanCard, StatementImport, Subscriptions, SalaryPowerCard, JobOffersCard, TaxNoticePanel, TaxReturnHelper, TrustedPagePanel, WithholdingCard,
   TransferManager, ViewLoader, Wishes, Yield, YearClosingCard, YearClosingSheet,
 } from './screens';
 import type { DerivedData } from './useDerivedData';
@@ -166,7 +166,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
   };
   const statementInsights: StatementImportProps['insights'] = (read, { after, setAfter, onApplied }) => <StatementInsights
     data={read} subscriptions={doc.subscriptions} expenses={doc.expenses} pays={doc.pays ?? NO_PAYS} bankFees={doc.bankFees ?? NO_FEES}
-    expectedPay={derived.monthlyPay} today={localTodayISO()} onUpdateSubscriptions={data.setSubscriptions} onUpdateBankFees={data.setBankFees}
+    expectedPay={derived.monthlyPay} paydayDay={doc.config.paydayDay} today={localTodayISO()} onUpdateSubscriptions={data.setSubscriptions} onUpdateBankFees={data.setBankFees}
     payChosen={after?.pay ?? null} onApplied={onApplied}
     onChoosePay={pay => setAfter(pay && { pay, run: () => { requestPaySheet({ amount: pay.amount, receivedOn: pay.date }); setView('pilot'); } })} />;
 
@@ -267,7 +267,8 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           monthlySpending={derived.emergency?.monthlySpending} lepEligible={lepStillEligible(derived.lepTimeline)}
           onSaveRetirementCeiling={retirementCeiling => data.patchConfig({ retirementCeiling })}
           onConfirmBalance={acc => actions.saveAccount({ ...acc, balanceCheckedAt: localTodayISO() })} />}
-        {tab === 'simulator' && <Simulator accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} paydayDay={c.paydayDay} payslips={doc.payslips} trackingStartDate={c.trackingStartDate} parentalRestitution={doc.parentalRestitution} />}
+        {tab === 'simulator' && <><Simulator accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} paydayDay={c.paydayDay} payslips={doc.payslips} trackingStartDate={c.trackingStartDate} parentalRestitution={doc.parentalRestitution} />
+          <div className="mt-6"><Lazy><JobOffersCard grossAnnual={c.grossAnnual} workBenefits={doc.workBenefits} fiscalConfig={doc.fiscalConfig} /></Lazy></div></>}
         {tab === 'evolution' && <History history={doc.history} expensesHistory={doc.expensesHistory} reviewData={derived.fullData}
           closingSlot={doc.accounts.length > 0 ? <Lazy><YearClosingCard data={derived.fullData} onOpen={openClosing} /></Lazy> : undefined} />}
         {tab === 'movements' && <Journal
@@ -316,6 +317,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
             <DriveBackupsPanel getData={data.currentData} list={data.listDriveBackups} restore={data.restoreDriveBackup} undo={data.recoverSetAside} confirm={(t, m, ok, label) => dialog.confirm(t, m, ok, true, label)} />
             <CloudBackupPanel getData={data.currentData} onImport={data.importData} undo={data.recoverSetAside} confirm={dialog.confirm} />
             <SetAsideVersionsPanel list={data.listSetAsideVersions} recover={data.recoverSetAside} confirm={dialog.confirm} />
+            <TrustedPagePanel accounts={doc.accounts} subscriptions={doc.subscriptions} />
           </Lazy>}
           fiscalWatchSlot={fiscalWatchCard(false)}
           taxNoticeSlot={<Lazy><TaxNoticePanel geminiApiKey={data.geminiApiKey} rfrByYear={c.rfrByYear || {}} householdParts={doc.fiscalConfig.lepHouseholdParts}

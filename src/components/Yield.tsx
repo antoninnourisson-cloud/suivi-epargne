@@ -17,6 +17,7 @@ import { SplitProjectionCard } from './SplitProjectionCard';
 import { round2 } from '../lib/money';
 import { csvAmount } from '../lib/csv';
 import { downloadCsv } from '../services/fileDownload';
+import { Term } from './glossary/Term';
 import { inflationOf, isInflationOutdated, realRate } from '../lib/inflation';
 import { accountPerformance, livretAOverPeriod, withAssumedRates, type ProjectionHypotheses } from '../lib/performance';
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
@@ -326,7 +327,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
     <div className="space-y-6 animate-fade-in pb-20">
       <PageHeader
         title="Rendement"
-        subtitle={<>« Net » : après frais, impôt et prélèvements sociaux. « Après inflation » : ce que gagne vraiment votre pouvoir d'achat. « Acquis » : gagné depuis le 1er janvier (règle des quinzaines pour les livrets) ; « Attendu » : l'année complète si vos soldes ne bougent plus.</>}
+        subtitle={<>« Net » : après frais, impôt et <Term id="prelevements-sociaux">prélèvements sociaux</Term>. «&nbsp;Après <Term id="inflation">inflation</Term>&nbsp;» : ce que gagne vraiment votre pouvoir d'achat. « Acquis » : gagné depuis le 1er janvier (règle des <Term id="quinzaine">quinzaines</Term> pour les livrets) ; « Attendu » : l'année complète si vos soldes ne bougent plus.</>}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -480,7 +481,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
             <p className="text-xs text-on-surface-variant flex items-start gap-1.5">
               <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
               <span>
-                Taux forfaitaire (31,4 % en 2026 prélèvements sociaux compris, 30 % sur l'assurance vie) ou régime réduit selon l'ancienneté du compte.
+                <Term id="pfu">Taux forfaitaire</Term> (31,4 % en 2026 prélèvements sociaux compris, 30 % sur l'assurance vie) ou régime réduit selon l'ancienneté du compte.
                 {hasProRata
                   ? " Quand vos versements cumulés sont connus, c'est un vrai retrait de ce montant : seule sa part de gains est imposée, avec l'abattement annuel de 4 600 € après 8 ans pour l'assurance vie, et sans les prélèvements sociaux du fonds euros, déjà payés chaque année. Sinon, tout le montant compte comme un gain : le vrai net peut être meilleur."
                   : " Tout le montant compte ici comme un gain : lors d'un vrai retrait, seule la part de gains qu'il contient est imposée. Renseignez vos versements cumulés (fiche du compte) pour un calcul plus juste."}
@@ -491,10 +492,10 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
               <p role="note" className="text-xs text-on-surface flex items-start gap-1.5">
                 <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
                 <span>
-                  Votre tranche d'impôt est estimée à {pct1(progressiveOption.marginalRate)}, sous le taux forfaitaire de 12,8 %.
+                  Votre <Term id="tranche">tranche d'impôt</Term> est estimée à {pct1(progressiveOption.marginalRate)}, sous le taux forfaitaire de 12,8 %.
                   {progressiveOption.securities && <> Imposés au barème (case 2OP de la déclaration), ces gains coûteraient environ <b className="font-medium">{fmt(progressiveOption.securities.progressive)}</b> d'impôt sur le revenu au lieu de {fmt(progressiveOption.securities.flat)}. Ce choix vaut pour tous vos revenus de placement de l'année (intérêts, dividendes, plus-values) : comparez les deux calculs au moment de déclarer.</>}
                   {progressiveOption.crypto && <> Plus-values de crypto : leur option pour le barème est distincte (case 3CN), environ {fmt(progressiveOption.crypto.progressive)} au lieu de {fmt(progressiveOption.crypto.flat)}.</>}
-                  {' '}Calcul au barème complet, décote comprise : si ces gains font passer une partie de vos revenus dans la tranche suivante, c'est compté. Non compté : avec l'option, une partie de la CSG se déduit l'année suivante, ce qui la rend encore un peu plus avantageuse. Le simulateur officiel des impôts donne le montant exact.
+                  {' '}Calcul au barème complet, <Term id="decote">décote</Term> comprise : si ces gains font passer une partie de vos revenus dans la tranche suivante, c'est compté. Non compté : avec l'option, une partie de la CSG se déduit l'année suivante, ce qui la rend encore un peu plus avantageuse. Le simulateur officiel des impôts donne le montant exact.
                 </span>
               </p>
             )}

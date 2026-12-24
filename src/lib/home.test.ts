@@ -241,13 +241,13 @@ describe('fenêtre « ce mois-ci » : la paie en cours', () => {
     // Paie le 27 : 320 € placés les 28 et 30 septembre ; le 2 octobre, le mois civil est vide.
     const accounts = [livret([mv('2026-09-28', 200), mv('2026-09-30', 120), mv('2026-08-28', 500)])];
     const p = payPeriodSavings({ accounts, today: '2026-10-02', paydayDay: 27, monthlyPay: 2000 });
-    expect(p.start).toBe('2026-09-27');
+    expect(p.start).toBe('2026-09-25'); // le 27 est un dimanche
     expect(p.end).toBe('2026-10-27');
     expect(p.byPay).toBe(true);
     // Mois d'épargne d'octobre (paie du 27 septembre), paie attendue pas encore déclarée.
     expect(p.key).toBe('2026-10');
     expect(p.declared).toBe(false);
-    expect(p.since).toBe('depuis la paie du 27 septembre');
+    expect(p.since).toBe('depuis la paie du 25 septembre');
     expect(p.saved).toBe(320);
     expect(p.rate).toBe(16);
     // Le suivi commence au premier versement (28 août) : les mois d'avant ne sont pas des
@@ -289,8 +289,8 @@ describe('fenêtre « ce mois-ci » : la paie en cours', () => {
   });
 
   it('bounds the next payday to the end of a short month and crosses the year', () => {
-    expect(payPeriodSavings({ accounts: [], today: '2027-01-31', paydayDay: 31, monthlyPay: 0 }).end).toBe('2027-02-28');
-    expect(payPeriodSavings({ accounts: [], today: '2026-12-31', paydayDay: 31, monthlyPay: 0 }).end).toBe('2027-01-31');
+    expect(payPeriodSavings({ accounts: [], today: '2027-01-31', paydayDay: 31, monthlyPay: 0 }).end).toBe('2027-02-26');
+    expect(payPeriodSavings({ accounts: [], today: '2026-12-31', paydayDay: 31, monthlyPay: 0 }).end).toBe('2027-01-29');
   });
 
   it('starts on the day the payslip was recorded when there is no payday', () => {

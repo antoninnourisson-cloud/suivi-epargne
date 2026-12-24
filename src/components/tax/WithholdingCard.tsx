@@ -5,6 +5,7 @@ import { ExternalLink, Percent } from 'lucide-react';
 import type { Donation, FiscalConfig, PayslipRecord } from '../../types';
 import { formatEUR } from '../../lib/format';
 import { isFullCheck, WITHHOLDING_MIN_MONTHS, withholdingCheck, type WithholdingCheck } from '../../lib/withholding';
+import { Term } from '../glossary/Term';
 import { Disclosure } from '../pilot/Disclosure';
 import { Button, Card, MoneyText, StatTile } from '../ui';
 
@@ -45,7 +46,7 @@ const Result: React.FC<{ c: WithholdingCheck; current: boolean }> = ({ c, curren
         <StatTile label={c.months === 12 ? `Retenu en ${c.year}` : 'Déjà retenu'} value={<MoneyText value={c.withheld} decimals={0} />} hint={`sur ${c.months} fiches`} />
         {c.months < 12 && <StatTile label="Retenu fin décembre" value={<MoneyText value={c.projectedWithheld} decimals={0} />} hint="si rien ne change" />}
         <StatTile label="Impôt estimé" value={<MoneyText value={c.tax} decimals={0} />} hint={c.donationReduction > 0 ? `moins ${formatEUR(c.donationReduction, 0)} grâce à vos dons` : undefined} />
-        <StatTile label="Taux qui suffirait" value={`${c.fairRate.toLocaleString('fr-FR')} %`} hint="de votre net imposable" />
+        <StatTile label="Taux qui suffirait" value={`${c.fairRate.toLocaleString('fr-FR')} %`} hint={<>de votre <Term id="net-imposable">net imposable</Term></>} />
       </div>
       {current && Math.abs(c.gap) >= CLOSE_ENOUGH && (
         <p className="mt-5 text-sm text-on-surface-variant">

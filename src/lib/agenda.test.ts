@@ -75,7 +75,7 @@ describe('buildAgenda', () => {
     expect(paydays.map(e => [e.date, e.title, e.amount])).toEqual([
       ['2026-10-27', 'Paie attendue · épargne de novembre', 1300],
       ['2026-11-27', 'Paie attendue · épargne de décembre', 1000],
-      ['2026-12-27', 'Paie attendue · épargne de janvier', 1000],
+      ['2026-12-24', 'Paie attendue · épargne de janvier', 1000],
     ]);
     // Avant la paie, le versement en plus du mois d'épargne suivant ne s'applique pas encore.
     expect(buildAgenda(base({ ...salary, config: data.config, pays: [{ ...extra, receivedOn: '2026-10-28', savingsMonth: '2026-12' }] }), NOW).events.find(e => e.kind === 'payday'))
@@ -86,7 +86,7 @@ describe('buildAgenda', () => {
     const declared = { id: 'pay-2026-11', receivedOn: '2026-10-24', savingsMonth: '2026-11', amount: 2400, lines: [], done: {} };
     const data = base({ config: { ...base().config, paydayDay: 27, paydayAmount: 1000 }, pays: [declared] });
     const paydays = buildAgenda(data, new Date(2026, 9, 25, 9)).events.filter(e => e.kind === 'payday');
-    expect(paydays.map(e => e.date)).toEqual(['2026-11-27', '2026-12-27', '2027-01-27']);
+    expect(paydays.map(e => e.date)).toEqual(['2026-11-27', '2026-12-24', '2027-01-27']);
     // Un ancien réglage de la paie en cours (schéma v2) devient une paie de ce mois (lib/schema) :
     // elle compte comme déclarée.
     const migrated = migrate(base({ config: { ...base().config, paydayDay: 27, paydayAmount: 1000, payAdjustment: { period: '2026-10', extra: 300 } } }));

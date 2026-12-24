@@ -18,6 +18,7 @@ import { focusAfterRemoval } from './focusAfterRemoval';
 import { fixedSavingsNote } from '../lib/pilotView';
 import { Button, IconButton, MoneyText, PageHeader, SegmentedButton, TextField, fieldClass } from './ui';
 import { Disclosure } from './pilot/Disclosure';
+import { Term } from './glossary/Term';
 import { BookletFill } from './pilot/BookletFill';
 import { OPEN_PAY_SETTINGS_EVENT, PAY_SETTINGS_INCOME_ID, takePaySettingsRequest } from './pilot/paySettingsRequest';
 
@@ -420,7 +421,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
                         {taxRateManual > 0 ? ', saisi par vous.' : `, calculé automatiquement avec le ${pendingTaxScale(fiscalConfig) ?? "barème de l'impôt"}.`}
                       </p>
                       {taxRateManual > 0 && <p>Taux calculé avec le barème : {formatRate(Math.round(autoValues.autoRate * 10) / 10)}.</p>}
-                      <p>Il s'applique à votre salaire imposable du mois, comme le prélèvement à la source sur votre fiche de paie.</p>
+                      <p>Il s'applique à votre <Term id="net-imposable">salaire imposable</Term> du mois, comme le prélèvement à la source sur votre fiche de paie.</p>
                     </div>
                     <TextField
                       label="Votre taux de prélèvement (%)"
@@ -450,6 +451,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
                 <label htmlFor={paydaySelectId} className="block text-sm font-medium text-on-surface-variant mb-1.5">Jour de paie</label>
                 <select
                   id={paydaySelectId}
+                  aria-describedby={`${paydaySelectId}-help`}
                   value={paydayDay ?? ''}
                   onChange={(e) => setPaydayDay(e.target.value ? Number(e.target.value) : undefined)}
                   className={selectClass}
@@ -457,6 +459,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
                   <option value="">Pas de jour fixe</option>
                   {Array.from({ length: 31 }, (_, i) => i + 1).map(d => <option key={d} value={d}>Le {d} du mois</option>)}
                 </select>
+                <p id={`${paydaySelectId}-help`} className="mt-1 text-xs text-on-surface-variant">Si ce jour tombe un week-end, à Noël ou un autre jour sans virement, Pécule l'attend le jour ouvré d'avant.</p>
               </div>
               {/* Plusieurs comptes courants : celui où arrive la paie (son solde est prérempli dans le rituel). */}
               {currentAccounts.length > 1 && (

@@ -36,10 +36,12 @@ import { useAccountActions } from './app/useAccountActions';
 import { useAppBadge, useCloudBackup, usePersistentStorage } from './app/useBackgroundTasks';
 import type { NeedPrefill } from './components/need/NeedMoneySheet';
 import { knownPeople } from './lib/advances';
-import { AdvanceSheet, AppLockScreen, AskPeculeSheet, Lazy, NeedMoneySheet, QuickAddModal, SearchSheet, WhatsNewModal, usePreloadScreens } from './app/screens';
+import { AdvanceSheet, AppLockScreen, AskPeculeSheet, GlossarySheet, Lazy, NeedMoneySheet, QuickAddModal, SearchSheet, WhatsNewModal, usePreloadScreens } from './app/screens';
 import { openSettingsSection } from './components/settings/sections';
 import { requestPaySheet } from './components/pilot/paySheetRequest';
 import type { SearchTarget } from './lib/searchIndex';
+import type { WordId } from './lib/glossary';
+import { GlossaryContext } from './components/glossary/glossaryContext';
 import { ScreenRouter, useAccountForm, useScreenData } from './app/ScreenRouter';
 import { SyncBanners, useSyncToasts } from './app/SyncBanners';
 import { SyncDialogsHost, useSyncDialogs } from './app/SyncDialogs';
@@ -122,10 +124,14 @@ const AppRoot: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   if (searchOpen && !isAuthenticated) setSearchOpen(false);
   const openSearch = useCallback(() => setSearchOpen(true), []);
+  // Mot de finance expliqué : touché dans un texte (glossary/Term) ou trouvé avec la loupe.
+  const [word, setWord] = useState<WordId | null>(null);
+  if (word && !isAuthenticated) setWord(null);
   const goTo = (t: SearchTarget) => {
     setSearchOpen(false);
     if (t.kind === 'view') setView(t.view);
     else if (t.kind === 'section') { openSettingsSection(t.section); setView('settings'); }
+    else if (t.kind === 'word') setWord(t.word);
     else if (t.action === 'pay') { requestPaySheet(); setView('pilot'); }
     else ({ quickadd: () => openQuickAdd(), transfer: openTransfer, need: openNeed, advance: openAdvance, ask: openAsk })[t.action]();
   };
@@ -199,6 +205,7 @@ const AppRoot: React.FC = () => {
 
     return (
       <LastSavedAtContext.Provider value={data.lastSavedAt}>
+        <GlossaryContext.Provider value={setWord}>
         <AppShell
           place={place} onNavigate={setView} onOpenScreen={openScreen}
           syncPhase={syncPhase(data.syncStatus, data.syncConflict, data.lastSavedAt)} lastSavedAt={data.lastSavedAt}
@@ -219,6 +226,7 @@ const AppRoot: React.FC = () => {
             <StableBottomNav place={place} onOpenScreen={openScreen} moreOpen={moreNavOpen} setMoreOpen={setMoreNavOpen} onAsk={openAsk} />
             {searchOpen && <Lazy><SearchSheet accounts={data.accounts} hasParental={!hiddenTabs.includes('parents')} onClose={() => setSearchOpen(false)} onGo={goTo}
               onOpenAccount={a => { setSearchOpen(false); accountForm.setShowForm(false); accountForm.setEditingAccount(a); setView('accounts'); }} /></Lazy>}
+            {word && <Lazy><GlossarySheet wordId={word} onClose={() => setWord(null)} data={fullData} taxEstimate={derived.taxEstimate} emergency={derived.emergency} /></Lazy>}
             {askOpen && <Lazy><AskPeculeSheet data={fullData} geminiApiKey={data.geminiApiKey} taxEstimate={derived.taxEstimate} monthPlan={derived.monthPlan}
               onClose={closeAsk} onOpenSettings={section => { openSettingsSection(section); setView('settings'); }} /></Lazy>}
             {/* Une fois après chaque mise à jour : ce qui a changé. */}
@@ -235,6 +243,7 @@ const AppRoot: React.FC = () => {
             fiscalWatch={fiscalWatch} accountForm={accountForm} onSignedOutEverywhere={auth.signedOutEverywhere} onRequestLogout={auth.requestLogout}
             shareMarker={shareMarker} shareReady={data.dataShown && !data.isLoadingData} onShareDone={endShare} onOpenTransfer={openTransfer} onOpenNeed={openNeed} onBuyWish={openNeedFor} />
         </AppShell>
+        </GlossaryContext.Provider>
       </LastSavedAtContext.Provider>
     );
   }

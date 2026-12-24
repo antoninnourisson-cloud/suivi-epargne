@@ -112,15 +112,17 @@ Ménage et plan de vérifications (8 novembre 2026, 2026.11.08 et 2026.11.08-2) 
 ### Audit de fin d'année et tri des idées (24 décembre 2026)
 Six lectures (dates de 2027, écrans, finances, IA, expérience, technique), 90 propositions triées par le propriétaire : 76 oui, 1 peut-être, 13 non. Fait lot par lot, chacun mis en ligne dès qu'il est prêt.
 - ✅ **Lot 1, avant le 31 décembre** (2026.12.24, en ligne) : tests indépendants de l'année et `TEST_NOW` (scripts/test-clock.ts) ; bilan du rituel de paie à la date de réception, validé avec la paie quand elle est en avance, « Ce n'est pas ma paie » ; restitution passée ; paie en retard ; soldes du 31 décembre ; paie estimée avec les règles de son année (`payYearOf`).
-- ✅ **Lot 2, prêt pour janvier** (en ligne, 2026.12.24-2 ; reste le jour de paie un week-end, en attente d'une réponse : l'employeur verse-t-il avant ou après ?) : tests rejoués à d'autres dates en CI, calendrier de paie protégé, clé Gemini bloquée, boutons principaux, déclaration au printemps, petits textes, bouton « Mouvement », intérêts 2026 en janvier, barème daté, LEP en août, prix des envies, lecture Gemini, rappel perdu, première ouverture en solo, avant-goût de « Votre année ».
+- ✅ **Lot 2, prêt pour janvier** (en ligne, 2026.12.24-2) : tests rejoués à d'autres dates en CI, calendrier de paie protégé, clé Gemini bloquée, boutons principaux, déclaration au printemps, petits textes, bouton « Mouvement », intérêts 2026 en janvier, barème daté, LEP en août, prix des envies, lecture Gemini, rappel perdu, première ouverture en solo, avant-goût de « Votre année ».
 - ✅ **Lot 3, Accueil et Actualiser** (en ligne, 2026.12.24-3) : Accueil plus court et trié par échéance, « À faire » par échéance, moment du mois, l'essentiel en dix secondes, « Tout est inchangé », garde-fou de frappe, reste après un retrait, fin du rituel de paie, chiffre qui monte, vibration.
 - ✅ **Lot 4, paie et abonnements** (en ligne, 2026.12.24-4 et 2026.12.24-5) : solde le plus bas avant la paie, remboursements attendus, abonnement partagé, paiement en plusieurs fois, argent à récupérer, qui me doit quoi, alerte si le mois décroche, temps de travail.
 - **Lot 5, relevés et documents** (✅ en ligne, 2026.12.24-6) : abonnements oubliés et frais, hausse de prix, paie repérée, soldes sur capture, facture vers abonnement, tableur.
 - **Lot 6a, écrans** (✅ en ligne, 2026.12.24-7) : Comptes compacts, recherche partout, chiffres du mois, Évolution, Envies.
 - **Lot 6b, gestes et affichage** (✅ en ligne, 2026.12.24-8) : bas de feuille fixe, glissements, contraste, couleurs.
 - ✅ **Lot 7a, impôts et salaire** (2026.12.24-9) : impôt à la source, augmentation, dates du PEA et de l'assurance vie, droits oubliés.
-- **Lot 7b, projets** : offres d'emploi, mots de la finance, page pour un proche.
-- **Lot 8, motivation et automatismes** : courbe annotée, bilan à partager, plein écran, pousse, répit, « il y a un an », jalons, saison, agenda, essai de la sauvegarde, résumé du mois, réponse depuis la notification ; une seule horloge dans le code.
+- ✅ **Lot 7b, projets** (2026.12.24-10) : offres d'emploi, mots de la finance, page pour un proche, paie attendue le jour ouvré d'avant (week-end, jours sans virement).
+- **Lot 8a, la courbe et l'agenda** (2026.12.24-11) : courbe annotée, « il y a un an », jalons datés, liens Google Agenda.
+- **Lot 8b, motivation** : bilan à partager sans montant, plein écran, pousse, répit (deux par an, en plus du joker), saison.
+- **Lot 8c, automatismes** : essai de la sauvegarde (contrôle mensuel sans code, ouverture réelle au rappel annuel), résumé du mois, « Me le rappeler demain » ; une seule horloge dans le code, à étaler.
 - Peut-être : acheter un logement. **Refusés, ne pas reproposer** : durée sans salaire, coût des frais en euros, frais réels ou forfait, contrats et garanties, déménagement, fichier résumé pour un widget, Gemini qui prépare une action, liens et étiquettes NFC, ajout prérempli par un lien, dictée, IA sur le téléphone, équivalences, mot de remerciement.
 
 ### Audit complet d'octobre 2026 (lots 1, 2 et 3 faits, puis l'audit du 29 octobre)
