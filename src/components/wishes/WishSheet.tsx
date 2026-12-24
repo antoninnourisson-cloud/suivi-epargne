@@ -9,7 +9,7 @@ import { localTodayISO } from '../../lib/dates';
 import { isValidDay, normalizeWishUrl } from '../../lib/wishes';
 import { Modal } from '../Modal';
 import { NumberInput } from '../NumberInput';
-import { Button, IconButton, TextField } from '../ui';
+import { Button, IconButton, SheetFooter, TextField } from '../ui';
 
 interface WishSheetProps {
   /** Envie à modifier ; absente : nouvelle envie. */
@@ -81,10 +81,10 @@ export const WishSheet: React.FC<WishSheetProps> = ({ wish, categories, defaultC
         <TextField label="Lien (facultatif)" type="url" inputMode="url" value={url} onChange={e => { setUrl(e.target.value); setErrors(x => ({ ...x, url: undefined })); }}
           placeholder="https://…" autoComplete="off" error={errors.url} />
         <TextField label="Note (facultative)" value={note} onChange={e => setNote(e.target.value)} placeholder="Couleur, taille, où l'acheter…" autoComplete="off" />
-        <div className="flex flex-wrap justify-end gap-2 pt-2">
+        <SheetFooter>
           <Button variant="text" onClick={onClose} className="max-sm:h-12">Annuler</Button>
           <Button type="submit" className="max-sm:h-12">{wish ? 'Enregistrer' : "Ajouter l'envie"}</Button>
-        </div>
+        </SheetFooter>
       </form>
     </Modal>
   );

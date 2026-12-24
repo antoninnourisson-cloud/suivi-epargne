@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-8',
+    date: '2026-12-24',
+    title: "Gestes, couleurs et contraste",
+    items: [
+      "Glissez vers la gauche ou la droite pour passer d'un onglet à l'autre. Les bords de l'écran restent au geste Retour du téléphone.",
+      "Tirez l'Accueil vers le bas pour synchroniser avec Drive tout de suite.",
+      "Paramètres › Affichage : six couleurs pour l'app, en clair et en sombre.",
+      "Au même endroit : un contraste renforcé ou maximal, plus lisible en plein soleil, et un interrupteur pour calmer les animations.",
+      "Le bouton pour valider reste visible en bas de chaque feuille, sans tout faire défiler.",
+      "« Ajouter un mouvement » : Dépôt, Retrait, Virement et Envie ne bougent plus quand vous passez de l'un à l'autre.",
+    ],
+  },
+  {
     version: '2026.12.24-7',
     date: '2026-12-24',
     title: "Tout trouver, plus vite",

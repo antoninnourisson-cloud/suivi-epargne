@@ -19,7 +19,7 @@ import { parseFrenchNumber } from '../../lib/numbers';
 import { EPS, round2 } from '../../lib/money';
 import { elideLe, formatEUR, frenchDay, toInputAmount } from '../../lib/format';
 import { Modal } from '../Modal';
-import { Button, Chip, IconButton, TextField, fieldClass } from '../ui';
+import { Button, Chip, fieldClass, IconButton, SheetFooter, TextField } from '../ui';
 
 /** Parcours ouvert pour une envie d'achat (onglet Envies) : montant prérempli, rappel du nom, et suite à donner. */
 export interface NeedPrefill {
@@ -160,10 +160,10 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
               error={needDate !== '' && !dateOk ? "Choisissez aujourd'hui ou un jour à venir." : undefined}
               supporting={dateOk && future ? 'Pécule vous rappellera le retrait sur l\'Accueil, au meilleur jour.' : undefined} />
           </div>
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <SheetFooter>
             <Button variant="text" onClick={onClose} className="max-sm:h-12">Annuler</Button>
             <Button onClick={propose} disabled={!step1Ok} className="max-sm:h-12">Voir où le prendre</Button>
-          </div>
+          </SheetFooter>
         </>
       )}
 
@@ -247,14 +247,14 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
           </div>
 
           {error && <p role="alert" className="mt-4 bg-error-container text-on-error-container p-3 rounded-xl text-sm font-medium">{error}</p>}
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <SheetFooter>
             <Button variant="text" onClick={() => setStep(1)} className="mr-auto -ml-3 max-sm:h-12"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> Retour</Button>
             <Button onClick={submit} disabled={!rowsOk} className="max-sm:h-12">
               {future
                 ? <><CalendarClock className="w-4 h-4" aria-hidden="true" /> Prévoir le retrait</>
                 : <><Wallet className="w-4 h-4" aria-hidden="true" /> Enregistrer</>}
             </Button>
-          </div>
+          </SheetFooter>
         </>
       )}
     </Modal>

@@ -116,6 +116,8 @@ const AppRoot: React.FC = () => {
   const auth = useAuthSession({ isAuthenticated, setIsAuthenticated, data, lock, addToast, dialog, openLogoutDialog: syncDialogs.openLogout });
   const nav = useViewState(data.lastView, data.setLastView);
   const { navigate: setView, openLinkedView, openScreen, selectTab, seq } = nav;
+  // Accueil tiré vers le bas : reprend un envoi en échec, puis relit Drive.
+  const syncNow = async () => { data.retrySync(); await data.checkRemote(); };
   // Loupe de l'en-tête : la feuille se ferme, puis l'endroit trouvé s'ouvre.
   const [searchOpen, setSearchOpen] = useState(false);
   if (searchOpen && !isAuthenticated) setSearchOpen(false);
@@ -201,7 +203,7 @@ const AppRoot: React.FC = () => {
           place={place} onNavigate={setView} onOpenScreen={openScreen}
           syncPhase={syncPhase(data.syncStatus, data.syncConflict, data.lastSavedAt)} lastSavedAt={data.lastSavedAt}
           hasPendingEdits={hasPendingEdits()} onRetrySync={data.retrySync} onReconnect={() => void auth.reconnect()}
-          isDark={isDark} onToggleTheme={toggleTheme} discreet={discreet} onToggleDiscreet={toggleDiscreet} onRequestLogout={auth.requestLogout} onSearch={openSearch} mainRef={mainRef}
+          isDark={isDark} onToggleTheme={toggleTheme} discreet={discreet} onToggleDiscreet={toggleDiscreet} onRequestLogout={auth.requestLogout} onSearch={openSearch} onPullSync={syncNow} mainRef={mainRef}
           navAction={<>{data.accounts.length > 0 && <QuickAddNavButton onClick={() => openQuickAdd()} />}<AskNavButton onClick={openAsk} className={data.accounts.length > 0 ? 'mt-3' : ''} /></>}
           overlays={<>
             {/* Ajout rapide flottant (téléphone), masqué là où l'écran a déjà son propre ajout ou

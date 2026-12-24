@@ -33,7 +33,7 @@ import { savingsMonthOf, shiftMonth } from '../../lib/payCalendar';
 import { elideDe, formatEUR, formatMonth, toInputAmount } from '../../lib/format';
 import { placementReason, type PayBarKey } from '../../lib/pilotView';
 import { Modal } from '../Modal';
-import { Button, IconButton, MoneyText, TextField, fieldClass } from '../ui';
+import { Button, fieldClass, IconButton, MoneyText, SheetFooter, TextField } from '../ui';
 import { PartSwatch, PayBar } from './PayBar';
 import { PayDone } from './PayDone';
 import { PayReviewCard } from '../motivation/PayReviewCard';
@@ -406,7 +406,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
             )}
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+          <SheetFooter>
             {existing && (
               <Button variant="text" onClick={() => { onClose(); onDeletePay(existing.id); }} className="mr-auto -ml-3 text-error! max-sm:h-12">
                 <Trash2 className="w-4 h-4" aria-hidden="true" /> {existing.kind === 'extra' ? 'Supprimer ce versement' : 'Supprimer cette paie'}
@@ -414,7 +414,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
             )}
             <Button variant="text" onClick={onClose} className="max-sm:h-12">Annuler</Button>
             <Button onClick={goToPlan} disabled={!step1Ok || !!imp.draft} className="max-sm:h-12">Voir la répartition</Button>
-          </div>
+          </SheetFooter>
         </>
       )}
 
@@ -528,11 +528,11 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
           {error && <p role="alert" className="mt-4 text-sm text-error flex items-start gap-2"><Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />{error}</p>}
 
           <p className="mt-6 text-sm text-on-surface-variant">« Enregistrer les cases cochées » garde seulement ce qui est coché ; le reste reste à faire dans la carte « Ma paie ». « Tout marquer fait » coche tout, comme conseillé.</p>
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+          <SheetFooter>
             <Button variant="text" onClick={() => setStep(1)} className="mr-auto -ml-3 max-sm:h-12"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> Retour</Button>
             <Button variant="tonal" onClick={() => submit(false)} className="max-sm:h-12"><Wallet className="w-4 h-4" aria-hidden="true" /> Enregistrer les cases cochées</Button>
             <Button onClick={() => submit(true)} className="max-sm:h-12"><CheckCheck className="w-4 h-4" aria-hidden="true" /> Tout marquer fait</Button>
-          </div>
+          </SheetFooter>
         </>
       )}
     </Modal>

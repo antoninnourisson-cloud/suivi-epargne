@@ -5,6 +5,8 @@
 // surface) par le validateur de palette dataviz, en clair sur #ffffff et en sombre sur
 // #191c19 (surface-container-low, fond des cartes en sombre).
 import { useEffect, useState } from 'react';
+import { APP_COLORS, DEFAULT_COLOR, type AppColor } from './appearance';
+import { prefersReducedMotion } from './reducedMotion';
 
 /** Suit la classe `dark` posée sur <html> par le sélecteur de thème. */
 export const useIsDark = (): boolean => {
@@ -17,14 +19,14 @@ export const useIsDark = (): boolean => {
   return dark;
 };
 
-/** `prefers-reduced-motion: reduce` : les animations recharts sont alors coupées. */
+/** Animations réduites (appareil ou Paramètres › Affichage) : celles de recharts sont alors coupées. */
 export const usePrefersReducedMotion = (): boolean => {
   const query = '(prefers-reduced-motion: reduce)';
-  const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
+  const [reduced, setReduced] = useState(prefersReducedMotion);
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia(query);
-    const onChange = () => setReduced(mq.matches);
+    const onChange = () => setReduced(prefersReducedMotion());
     mq.addEventListener?.('change', onChange);
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
@@ -57,7 +59,7 @@ export interface ChartTheme {
   surface: string;
   /** Curseur de survol (outline). */
   cursor: string;
-  /** Série principale : vert sapin. */
+  /** Série principale : la couleur de l'app (vert sapin au départ). */
   brand: string;
   /** Part des parents : or (tertiaire). */
   gold: string;
@@ -74,7 +76,16 @@ const DARK: ChartTheme = {
   brand: ACCOUNT_PALETTE_DARK[0], gold: ACCOUNT_PALETTE_DARK[1], terracotta: ACCOUNT_PALETTE_DARK[3],
 };
 
-export const chartTheme = (dark: boolean): ChartTheme => (dark ? DARK : LIGHT);
+/** Couleur de l'app choisie, posée sur <html> par useAppearance. */
+const appColor = (): AppColor => {
+  const c = typeof document === 'undefined' ? undefined : document.documentElement.dataset.couleur;
+  return c && c in APP_COLORS ? c as AppColor : DEFAULT_COLOR;
+};
+export const chartTheme = (dark: boolean): ChartTheme => {
+  const base = dark ? DARK : LIGHT;
+  const color = appColor();
+  return color === DEFAULT_COLOR ? base : { ...base, brand: APP_COLORS[color].chart[dark ? 1 : 0] };
+};
 
 /** Style commun des graduations : 12 px, on-surface-variant, chiffres tabulaires. */
 export const axisTick = (t: ChartTheme) => ({ fontSize: 12, fill: t.tick, fontVariantNumeric: 'tabular-nums' as const });

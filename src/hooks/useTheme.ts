@@ -45,6 +45,9 @@ const syncThemeColor = (dark: boolean) => {
   }
 };
 
+/** Couleur de l'app changée (useAppearance) : la barre d'état suit. */
+export const refreshThemeColor = () => syncThemeColor(document.documentElement.classList.contains('dark'));
+
 const apply = (preference: ThemePreference) => {
   const isDark = resolveDark(preference, systemDark);
   document.documentElement.classList.toggle('dark', isDark);

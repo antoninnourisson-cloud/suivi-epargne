@@ -18,7 +18,7 @@ import { localTodayISO } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { formatRate } from '../../lib/format';
 import { Modal } from '../Modal';
-import { Button, IconButton, TextField } from '../ui';
+import { Button, IconButton, SheetFooter, TextField } from '../ui';
 
 export interface RateChangesSheetProps {
   accounts: SavingsAccount[];
@@ -151,14 +151,14 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, pr
       </section>
 
       {error && <p role="alert" className="mt-4 bg-error-container text-on-error-container p-3 rounded-xl text-sm font-medium">{error}</p>}
-      <div className="mt-6 flex flex-wrap justify-end gap-2">
+      <SheetFooter>
         {proposals.length > 0 && onIgnore && (
           <Button variant="text" onClick={() => { onIgnore(); onClose(); }} className="mr-auto -ml-3 max-sm:h-12">Ignorer ces taux</Button>
         )}
         <Button onClick={apply} disabled={!valid || !somethingToDo} className="max-sm:h-12">
           <Check className="w-4 h-4" aria-hidden="true" /> Appliquer
         </Button>
-      </div>
+      </SheetFooter>
     </Modal>
   );
 };

@@ -116,8 +116,8 @@ Six lectures (dates de 2027, écrans, finances, IA, expérience, technique), 90 
 - ✅ **Lot 3, Accueil et Actualiser** (en ligne, 2026.12.24-3) : Accueil plus court et trié par échéance, « À faire » par échéance, moment du mois, l'essentiel en dix secondes, « Tout est inchangé », garde-fou de frappe, reste après un retrait, fin du rituel de paie, chiffre qui monte, vibration.
 - ✅ **Lot 4, paie et abonnements** (en ligne, 2026.12.24-4 et 2026.12.24-5) : solde le plus bas avant la paie, remboursements attendus, abonnement partagé, paiement en plusieurs fois, argent à récupérer, qui me doit quoi, alerte si le mois décroche, temps de travail.
 - **Lot 5, relevés et documents** (✅ en ligne, 2026.12.24-6) : abonnements oubliés et frais, hausse de prix, paie repérée, soldes sur capture, facture vers abonnement, tableur.
-- **Lot 6a, écrans** (2026.12.24-7) : Comptes compacts, recherche partout, chiffres du mois, Évolution, Envies.
-- **Lot 6b, gestes et affichage** : bas de feuille fixe, glissements, contraste, couleurs.
+- **Lot 6a, écrans** (✅ en ligne, 2026.12.24-7) : Comptes compacts, recherche partout, chiffres du mois, Évolution, Envies.
+- **Lot 6b, gestes et affichage** (2026.12.24-8) : bas de feuille fixe, glissements, contraste, couleurs.
 - **Lot 7, impôts et projets** : impôt à la source, PEA et assurance vie, offres d'emploi, augmentation, mots de la finance, page pour un proche, droits oubliés.
 - **Lot 8, motivation et automatismes** : courbe annotée, bilan à partager, plein écran, pousse, répit, « il y a un an », jalons, saison, agenda, essai de la sauvegarde, résumé du mois, réponse depuis la notification ; une seule horloge dans le code.
 - Peut-être : acheter un logement. **Refusés, ne pas reproposer** : durée sans salaire, coût des frais en euros, frais réels ou forfait, contrats et garanties, déménagement, fichier résumé pour un widget, Gemini qui prépare une action, liens et étiquettes NFC, ajout prérempli par un lien, dictée, IA sur le téléphone, équivalences, mot de remerciement.

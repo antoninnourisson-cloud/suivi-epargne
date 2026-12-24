@@ -7,7 +7,7 @@ import { localTodayISO } from '../../lib/dates';
 import { isValidDay } from '../../lib/wishes';
 import { Modal } from '../Modal';
 import { NumberInput } from '../NumberInput';
-import { Button, Chip, IconButton, SegmentedButton, TextField } from '../ui';
+import { Button, Chip, IconButton, SegmentedButton, SheetFooter, TextField } from '../ui';
 
 interface AdvanceSheetProps {
   /** Ligne à modifier ; absente : nouvelle ligne. */
@@ -72,7 +72,7 @@ export const AdvanceSheet: React.FC<AdvanceSheetProps> = ({ advance, people, onS
         )} />
         <TextField label="Pour quoi (facultatif)" value={label} onChange={e => setLabel(e.target.value)} placeholder={kind === 'work' ? 'Train, hôtel…' : 'Courses, cadeau commun…'} autoComplete="off" />
         <TextField label="Date" type="date" value={date} onChange={e => { setDate(e.target.value); setErrors(x => ({ ...x, date: undefined })); }} error={errors.date} />
-        <Button type="submit" className="w-full h-12!">{advance ? 'Enregistrer' : 'Noter'}</Button>
+        <SheetFooter><Button type="submit" className="w-full h-12!">{advance ? 'Enregistrer' : 'Noter'}</Button></SheetFooter>
       </form>
     </Modal>
   );

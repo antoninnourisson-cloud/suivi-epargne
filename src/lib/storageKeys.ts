@@ -90,6 +90,10 @@ export const STORAGE_KEYS = {
   themeChoice: { key: 'theme_choice', kind: 'preference' },
   /** Ancienne clé du thème, écrite même sans choix : reprise une fois par useTheme, puis effacée. */
   theme: { key: 'theme', kind: 'preference' },
+  /** Couleur, contraste et animations de l'app (lib/appearance) ; absents = réglages de départ. */
+  appColor: { key: 'app_color', kind: 'preference' },
+  appContrast: { key: 'app_contrast', kind: 'preference' },
+  appMotion: { key: 'app_motion', kind: 'preference' },
   /** Mode discret (« 1 ») : montants affichés en « •••• € » ; absent = montants visibles. */
   discreetAmounts: { key: 'discreet_amounts', kind: 'preference' },
   /** « L'essentiel à l'ouverture » coupé (« 1 ») ; absent = montré. */

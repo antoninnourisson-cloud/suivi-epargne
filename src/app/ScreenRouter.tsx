@@ -28,6 +28,7 @@ import { localTodayISO } from '../lib/dates';
 import { matchBalances } from '../lib/captures';
 import type { StatementData } from '../lib/statementImport';
 import { requestPaySheet } from '../components/pilot/paySheetRequest';
+import { useSwipeTabs } from './useSwipeTabs';
 import { StatementInsights } from '../components/statement/StatementInsights';
 import type { StatementImportProps } from '../components/StatementImport';
 import { storeCapturedBalances } from '../components/update/draft';
@@ -89,10 +90,11 @@ const ScreenFrame = ({ place, hiddenTabs, onSelectTab, children }: { place: Plac
     </ErrorBoundary>
   );
   const tabs = tabsOf(place.screen).filter(t => !hiddenTabs.includes(t.key));
+  const swipe = useSwipeTabs(tabs.map(t => t.key), place.tab, onSelectTab);
   if (!place.tab || tabs.length === 0) return content;
   const label = SCREEN_LABELS[place.screen];
   return (
-    <div className="animate-fade-in">
+    <div className="animate-fade-in" {...swipe}>
       <PageHeader title={label} />
       <Tabs fill label={label} tabs={tabs.map(t => ({ value: t.key, label: t.label }))} value={place.tab} onChange={onSelectTab}>
         <InTabPanelContext.Provider value>{content}</InTabPanelContext.Provider>

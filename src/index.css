@@ -155,6 +155,10 @@ html.dark { color-scheme: dark; }
 
 /* Chiffres à chasse fixe partout : les montants s'alignent en colonne et ne « dansent »
    pas quand ils changent. */
+/* Glisser vers la droite change d'onglet (useSwipeTabs) : sans cette ligne, le navigateur ferait
+   en plus « page précédente ». Le geste Retour d'Android, lui, vient du système et reste. */
+html { overscroll-behavior-x: none; }
+
 body { font-variant-numeric: tabular-nums; }
 
 /* Mouvement réduit : animations et transitions quasi instantanées. */
@@ -165,6 +169,13 @@ body { font-variant-numeric: tabular-nums; }
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+/* Même chose, choisie dans Paramètres › Affichage. */
+html[data-calme] :is(*, ::before, ::after) {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 /* ---------- Material 3 : réglages globaux ---------- */

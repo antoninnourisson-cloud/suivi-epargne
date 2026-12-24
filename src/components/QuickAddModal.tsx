@@ -15,7 +15,7 @@ import { Modal } from './Modal';
 import { canWithdrawOwn } from '../lib/accountOps';
 import { isQuickAddInterest } from '../lib/commands/quickAdd';
 import { normalizeWishUrl } from '../lib/wishes';
-import { Button, Chip, IconButton, SegmentedButton, TextField } from './ui';
+import { Button, Chip, IconButton, SegmentedButton, SheetFooter, TextField } from './ui';
 
 /** Choix de la feuille : dépôt, retrait, virement entre deux comptes ou envie d'achat. */
 export type QuickAddKind = 'IN' | 'OUT' | 'TRANSFER' | 'WISH';
@@ -210,8 +210,10 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
   );
 
   return (
-    <Modal open={open} onClose={onClose} label="Ajouter un mouvement" variant="sheet" className="max-w-md p-6" initialFocusRef={initialKind === 'WISH' ? nameRef : amountRef} closeOnScrim={!dirty}>
-      <form onSubmit={submit} noValidate>
+    <Modal open={open} onClose={onClose} label="Ajouter un mouvement" variant="sheet" className="max-w-md p-4 sm:p-6 max-sm:h-[85dvh] flex flex-col" initialFocusRef={initialKind === 'WISH' ? nameRef : amountRef} closeOnScrim={!dirty}>
+      {/* Hauteur fixe sur téléphone : la feuille est ancrée en bas, et un choix plus court (Virement)
+          ferait glisser les boutons Dépôt, Retrait, Virement, Envie sous le doigt. */}
+      <form onSubmit={submit} noValidate className="flex-1 flex flex-col">
         <div className="flex items-center justify-between gap-2 mb-5">
           <h2 className="min-w-0 hyphens-auto break-words text-2xl font-normal text-on-surface">Ajouter un mouvement</h2>
           <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3" />
@@ -305,8 +307,10 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" /> {transferError}
           </p>
         )}
-        <Button type="submit" disabled={!canSubmit} aria-describedby={whyDisabled ? 'quick-add-why' : undefined} className="w-full mt-6 h-12!">{transfer ? 'Enregistrer le virement' : 'Ajouter'}</Button>
-        {whyDisabled && <p id="quick-add-why" className="mt-2 text-sm text-on-surface-variant text-center">{whyDisabled}</p>}
+        <div className="flex-1" />
+        <SheetFooter note={whyDisabled && <p id="quick-add-why" className="mb-2 text-sm text-on-surface-variant text-center">{whyDisabled}</p>}>
+          <Button type="submit" disabled={!canSubmit} aria-describedby={whyDisabled ? 'quick-add-why' : undefined} className="w-full h-12!">{transfer ? 'Enregistrer le virement' : 'Ajouter'}</Button>
+        </SheetFooter>
       </form>
     </Modal>
   );

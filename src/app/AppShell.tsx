@@ -10,6 +10,7 @@ import { openSettingsSection } from '../components/settings/sections';
 import { SCREEN_ICONS, SCREEN_LABELS, SIDE_SCREENS, type Place, type Screen, type View } from '../navigation';
 import { APP_VERSION } from '../appVersion';
 import type { SyncPhase } from '../lib/sync/syncStatus';
+import { PullToSync } from './PullToSync';
 import { SyncDetailSheet, SyncStatus } from './SyncStatus';
 import { IconButton } from '../components/ui';
 
@@ -71,6 +72,8 @@ interface AppShellProps {
   onToggleDiscreet: () => void;
   /** Déconnexion du menu latéral (ordinateur) ; confirmée si des modifications attendent. */
   onRequestLogout: (alwaysConfirm: boolean) => void;
+  /** Accueil tiré vers le bas (téléphone) : relit Drive tout de suite. */
+  onPullSync: () => Promise<void>;
   /** Loupe : écrans, réglages, comptes et mouvements (search/SearchSheet). */
   onSearch: () => void;
   mainRef: React.RefObject<HTMLElement | null>;
@@ -81,7 +84,7 @@ interface AppShellProps {
   navAction?: React.ReactNode;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScreen, syncPhase, lastSavedAt, hasPendingEdits, onRetrySync, onReconnect, isDark, onToggleTheme, discreet, onToggleDiscreet, onSearch, onRequestLogout, mainRef, children, overlays, navAction }) => {
+export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScreen, syncPhase, lastSavedAt, hasPendingEdits, onRetrySync, onReconnect, isDark, onToggleTheme, discreet, onToggleDiscreet, onSearch, onPullSync, onRequestLogout, mainRef, children, overlays, navAction }) => {
   const [syncOpen, setSyncOpen] = useState(false);
   const openSync = () => setSyncOpen(true);
   return (
@@ -129,7 +132,8 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
         </div>
       </header>
 
-      <main ref={mainRef} id="contenu" tabIndex={-1} className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto relative h-dvh pb-40 md:pb-24">
+      {place.screen === 'dashboard' && <PullToSync scrollRef={mainRef} onSync={onPullSync} />}
+      <main ref={mainRef} id="contenu" tabIndex={-1} className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto overscroll-y-contain relative h-dvh pb-40 md:pb-24">
         <div className="max-w-7xl mx-auto pb-20">
           {children}
         </div>

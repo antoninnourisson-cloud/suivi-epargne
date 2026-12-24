@@ -14,7 +14,7 @@ const Harness: React.FC = () => {
   return (
     <AppShell place={{ screen: 'dashboard' }} onNavigate={() => {}} onOpenScreen={() => {}} syncPhase={{ kind: 'idle' }} lastSavedAt={null}
       hasPendingEdits={false} onRetrySync={() => {}} onReconnect={() => {}} isDark={false} onToggleTheme={() => {}}
-      discreet={discreet} onToggleDiscreet={toggleDiscreet} onRequestLogout={() => {}} onSearch={() => {}} mainRef={{ current: null }} overlays={null}>
+      discreet={discreet} onToggleDiscreet={toggleDiscreet} onRequestLogout={() => {}} onSearch={() => {}} onPullSync={async () => {}} mainRef={{ current: null }} overlays={null}>
       {/* Comme App : l'écran est reconstruit à la bascule. */}
       <div key={String(discreet)} data-testid="ecran">Épargne nette <MoneyText value={24400} /> · reste <MoneyText value={-12.5} signed /></div>
     </AppShell>

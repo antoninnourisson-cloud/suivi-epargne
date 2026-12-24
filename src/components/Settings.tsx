@@ -10,6 +10,7 @@ import {
   AlertTriangle, Download, Upload, Database, KeyRound, Fingerprint, Building2, Scale, FileSearch, Radar, Sprout, Bell,
   Smartphone, Info, Save, Palette, HardDrive, LogOut,
 } from 'lucide-react';
+import { prefersReducedMotion } from '../lib/reducedMotion';
 import { DisplaySection, displaySummary } from './settings/DisplaySection';
 import { useTheme } from '../hooks/useTheme';
 import { useDiscreetMode } from '../hooks/useDiscreetMode';
@@ -62,9 +63,6 @@ interface SettingsProps {
   onRequestLogout?: () => void;
 }
 
-const prefersReducedMotion = () => {
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
-};
 
 type Edit<T> = (prev: T) => T;
 const applyEdits = <T,>(base: T, edits: Edit<T>[]): T => edits.reduce((acc, edit) => edit(acc), base);

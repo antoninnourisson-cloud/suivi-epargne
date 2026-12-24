@@ -1,4 +1,6 @@
-// Génère src/theme/m3.css : la palette Material 3 (outil officiel de Google,
+// Génère src/theme/m3.css (vert sapin, contraste normal : le thème de départ) et, pour chaque
+// autre couleur ou contraste de src/lib/appearance.ts, un petit fichier public/themes/*.css,
+// chargé seulement sur l'appareil qui l'a choisi. C'est la palette Material 3 (outil officiel de Google,
 // material-color-utilities, spécification 2025) à partir de la couleur de Pécule.
 //   npm run theme
 // Variante « fidélité » : le vert sapin #14532d reste exactement la couleur des conteneurs
@@ -7,11 +9,12 @@
 // indigo-600…) n'est rebranchée, elles ne s'adapteraient pas au thème sombre. Le lint
 // (eslint.config.js) et src/components/paletteGuard.test.ts les refusent dans le code.
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { APP_COLORS, CONTRASTS, DEFAULT_COLOR } from '../src/lib/appearance.ts';
 import {
   argbFromHex, hexFromArgb, Blend, Hct, SchemeFidelity, MaterialDynamicColors, TonalPalette,
 } from '@material/material-color-utilities';
 
-const SEED = '#14532d';   // vert sapin Pécule
+const SEED = APP_COLORS[DEFAULT_COLOR].seed;   // vert sapin Pécule
 const GOLD = '#fbbf24';   // or Pécule (part des parents, accents)
 // Couleurs de sens (« couleurs personnalisées » de Material 3), rapprochées du vert sapin
 // (Blend.harmonize) pour rester dans la même famille : gain (vert), perte (rouge).
@@ -19,9 +22,6 @@ const GAIN = '#059669';
 const LOSS = '#e11d48';
 
 const mdc = new MaterialDynamicColors();
-const seed = Hct.fromInt(argbFromHex(SEED));
-const light = new SchemeFidelity(seed, false, 0, '2025');
-const dark = new SchemeFidelity(seed, true, 0, '2025');
 const gold = TonalPalette.fromHct(Hct.fromInt(argbFromHex(GOLD)));
 const harmonized = color => TonalPalette.fromHct(Hct.fromInt(Blend.harmonize(argbFromHex(color), argbFromHex(SEED))));
 const gain = harmonized(GAIN);
@@ -40,31 +40,40 @@ const ROLES = [
 ];
 const kebab = s => s.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
 const roleVars = scheme => ROLES.map(r => `  --md-${kebab(r)}: ${hexFromArgb(mdc[r]().getArgb(scheme))};`).join('\n');
-// Or : rôle « tertiaire » de Pécule (conteneur clair, texte foncé lisible).
-const goldVars = isDark => isDark
-  ? `  --md-tertiary: ${hex(gold, 80)};\n  --md-on-tertiary: ${hex(gold, 20)};\n  --md-tertiary-container: ${hex(gold, 30)};\n  --md-on-tertiary-container: ${hex(gold, 90)};`
-  : `  --md-tertiary: ${hex(gold, 40)};\n  --md-on-tertiary: ${hex(gold, 100)};\n  --md-tertiary-container: ${hex(gold, 90)};\n  --md-on-tertiary-container: ${hex(gold, 10)};`;
-// Erreur sur la surface inversée (icône d'une notification d'erreur) : Material n'a pas de
-// rôle « inverse-error » ; comme inverse-primary, on prend l'erreur du thème opposé.
-const inverseErrorVar = isDark => `  --md-inverse-error: ${hexFromArgb(mdc.error().getArgb(isDark ? light : dark))};`;
-
+// Tons des couleurs de sens (gain, perte, parents) selon le contraste choisi :
+// [couleur, texte posé dessus, conteneur, texte du conteneur]. « normal » : contraste AA garanti.
+const TONES = {
+  normal: { light: [40, 100, 90, 10], dark: [80, 20, 30, 90] },
+  medium: { light: [30, 100, 90, 0], dark: [88, 10, 30, 98] },
+  high: { light: [20, 100, 90, 0], dark: [95, 0, 20, 100] },
+};
 // Rôles de sens, déclarés une fois ici et employés partout (MoneyText, DeltaBadge, barres) :
 // - gain / loss : montant en hausse ou en baisse ;
-// - parents : la part des parents (même or que le rôle « tertiaire »).
-// Chaque rôle a sa couleur, son conteneur et leurs textes, en clair et en sombre (tons
-// Material : 40/100/90/10 en clair, 80/20/30/90 en sombre, contraste AA garanti).
+// - parents : la part des parents (même or que le rôle « tertiaire » de Pécule).
 const SEMANTIC = { gain, loss, parents: gold };
-const semanticVars = isDark => Object.entries(SEMANTIC).map(([name, p]) => {
-  const [c, on, container, onContainer] = isDark ? [80, 20, 30, 90] : [40, 100, 90, 10];
-  // Parents : exactement l'or du rôle tertiaire (conteneur compris).
-  const box = name === 'parents' ? p : soft(p);
+const toneVars = (name, p, box, [c, on, container, onContainer]) => [
+  `  --md-${name}: ${hex(p, c)};`,
+  `  --md-on-${name}: ${hex(p, on)};`,
+  `  --md-${name}-container: ${hex(box, container)};`,
+  `  --md-on-${name}-container: ${hex(box, onContainer)};`,
+].join('\n');
+
+/** Toutes les variables d'un thème (clair ou sombre) pour une couleur et un contraste. */
+const themeVars = (seedHex, contrast, isDark) => {
+  const seed = Hct.fromInt(argbFromHex(seedHex));
+  const scheme = dark => new SchemeFidelity(seed, dark, CONTRASTS[contrast].level, '2025');
+  const tones = TONES[contrast][isDark ? 'dark' : 'light'];
   return [
-    `  --md-${name}: ${hex(p, c)};`,
-    `  --md-on-${name}: ${hex(p, on)};`,
-    `  --md-${name}-container: ${hex(box, container)};`,
-    `  --md-on-${name}-container: ${hex(box, onContainer)};`,
+    roleVars(scheme(isDark)),
+    // Erreur sur la surface inversée (icône d'une notification d'erreur) : Material n'a pas de
+    // rôle « inverse-error » ; comme inverse-primary, on prend l'erreur du thème opposé.
+    `  --md-inverse-error: ${hexFromArgb(mdc.error().getArgb(scheme(!isDark)))};`,
+    // Or : rôle « tertiaire » de Pécule (conteneur clair, texte foncé lisible).
+    toneVars('tertiary', gold, gold, tones),
+    // Parents : exactement l'or du rôle tertiaire (conteneur compris).
+    ...Object.entries(SEMANTIC).map(([name, p]) => toneVars(name, p, name === 'parents' ? p : soft(p), tones)),
   ].join('\n');
-}).join('\n');
+};
 const semanticTheme = Object.keys(SEMANTIC).map(name => [
   `  --color-${name}: var(--md-${name});`,
   `  --color-on-${name}: var(--md-on-${name});`,
@@ -90,20 +99,34 @@ ${semanticTheme}
 }
 
 :root {
-${roleVars(light)}
-${inverseErrorVar(false)}
-${goldVars(false)}
-${semanticVars(false)}
+${themeVars(SEED, 'normal', false)}
 }
 
 html.dark {
-${roleVars(dark)}
-${inverseErrorVar(true)}
-${goldVars(true)}
-${semanticVars(true)}
+${themeVars(SEED, 'normal', true)}
 }
 `;
 
 mkdirSync('src/theme', { recursive: true });
 writeFileSync('src/theme/m3.css', css);
 console.log('src/theme/m3.css écrit');
+
+// Autres couleurs et contrastes : un fichier chacun. Sélecteurs doublés : ils l'emportent sur
+// ceux de m3.css quel que soit l'ordre de chargement (public/theme-boot.js pose le lien tôt).
+mkdirSync('public/themes', { recursive: true });
+let count = 0;
+for (const [color, { seed }] of Object.entries(APP_COLORS)) {
+  for (const contrast of Object.keys(CONTRASTS)) {
+    if (color === DEFAULT_COLOR && contrast === 'normal') continue;
+    writeFileSync(`public/themes/${color}-${contrast}.css`, `/* Généré par scripts/m3-theme.mjs (npm run theme). */
+:root:root {
+${themeVars(seed, contrast, false)}
+}
+html.dark.dark {
+${themeVars(seed, contrast, true)}
+}
+`);
+    count += 1;
+  }
+}
+console.log(`public/themes : ${count} fichiers écrits`);

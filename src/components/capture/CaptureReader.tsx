@@ -6,7 +6,7 @@ import { KeyRound, Upload, X } from 'lucide-react';
 import { CaptureError, describeCaptureError } from '../../services/captureReader';
 import { isDemoSession } from '../../services/statementReader';
 import { Modal } from '../Modal';
-import { Button, IconButton } from '../ui';
+import { Button, IconButton, SheetFooter } from '../ui';
 import { cropImage } from './cropImage';
 
 interface CaptureReaderProps<T> {
@@ -84,7 +84,7 @@ export const CaptureReader = <T,>({ title, intro, privacy, accept, file: shared,
   );
 
   return (
-    <Modal open onClose={onClose} label={title} variant="sheet" className="max-w-lg p-6" closeOnScrim={!busy}>
+    <Modal open onClose={onClose} label={title} variant="sheet" className="max-w-lg p-4 sm:p-6" closeOnScrim={!busy}>
       <div className="flex justify-between items-start gap-2">
         <h2 className="text-2xl font-normal text-on-surface">{title}</h2>
         <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3" />
@@ -115,11 +115,11 @@ export const CaptureReader = <T,>({ title, intro, privacy, accept, file: shared,
       )}
       {!canRead && <p className="mt-4 text-sm text-on-surface">La lecture demande une clé Gemini, gardée sur cet appareil.</p>}
       {error && <p role="alert" className="mt-4 rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium">{error.text}</p>}
-      <div className="mt-6 flex flex-wrap justify-end gap-2">
+      <SheetFooter>
         {(!canRead || error?.key) && onOpenKeys && <Button variant="tonal" onClick={() => { onClose(); onOpenKeys(); }}><KeyRound className="w-4 h-4" aria-hidden="true" /> Ajouter la clé Gemini</Button>}
         <Button variant={file ? 'text' : 'filled'} onClick={() => inputRef.current?.click()} disabled={busy}><Upload className="w-4 h-4" aria-hidden="true" /> {file ? 'Autre image' : 'Choisir'}</Button>
         {file && <Button onClick={() => void submit()} disabled={!canRead || busy} isLoading={busy} loadingLabel="Lecture…">{isImage ? "Lire l'image" : 'Lire le document'}</Button>}
-      </div>
+      </SheetFooter>
     </Modal>
   );
 };

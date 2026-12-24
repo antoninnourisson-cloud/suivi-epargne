@@ -9,7 +9,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileText, KeyRound, Loader2, Upload, X } from 'lucide-react';
 import { AccountType, type SavingsAccount } from '../types';
 import { Modal } from './Modal';
-import { Button, IconButton, MoneyText, fieldClass } from './ui';
+import { Button, fieldClass, IconButton, MoneyText, SheetFooter } from './ui';
 import {
   balanceOnlyByDefault, buildImportItems, initialChoice, previewAccountImport, proposeMapping, statementClosingDate, statementConsistencyGap,
   type ReviewedMovement, type StatementAccount, type StatementAccountChoice, type StatementData,
@@ -357,7 +357,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
   );
 
   return (
-    <Modal open onClose={onClose} label="Lire un relevé" variant="sheet" className="max-w-2xl p-6" initialFocusRef={pickRef} closeOnScrim={step === 'pick'}>
+    <Modal open onClose={onClose} label="Lire un relevé" variant="sheet" className="max-w-2xl p-4 sm:p-6" initialFocusRef={pickRef} closeOnScrim={step === 'pick'}>
       <div className="flex justify-between items-start gap-2 mb-4">
         {step === 'review'
           ? <h2 ref={reviewTitleRef} tabIndex={-1} className="text-2xl font-normal text-on-surface outline-none">Relecture du relevé</h2>
@@ -373,15 +373,14 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
           {error.key && <div className="flex flex-wrap items-center gap-x-4">{openKeys}<GeminiKeyLink /></div>}
         </div>
       )}
-      <div className="mt-6 flex flex-wrap justify-end gap-2">
+      <SheetFooter note={step === 'review' && items.length === 0 && !after && !applied && <p id={`${titleId}-why`} className="mb-2 text-right text-xs text-on-surface-variant">Choisissez au moins un compte, avec son solde ou des opérations.</p>}>
         {(step === 'review' || step === 'columns') && <Button variant="text" onClick={() => { setStep('pick'); setData(null); setChoices([]); setCsv(null); setError(null); setAfter(null); setApplied(false); }}>Autre relevé</Button>}
         <Button variant="text" onClick={onClose}>{applied ? 'Fermer' : 'Annuler'}</Button>
         {step === 'columns' && <Button onClick={confirmColumns}>Continuer</Button>}
         {step === 'review' && (
           <Button onClick={submit} disabled={(items.length === 0 && !after) || !!blocking} aria-describedby={items.length === 0 && !after ? `${titleId}-why` : undefined}>{!after ? 'Importer' : items.length > 0 ? 'Importer, puis noter la paie' : 'Noter la paie'}</Button>
         )}
-      </div>
-      {step === 'review' && items.length === 0 && !after && !applied && <p id={`${titleId}-why`} className="mt-2 text-right text-xs text-on-surface-variant">Choisissez au moins un compte, avec son solde ou des opérations.</p>}
+      </SheetFooter>
     </Modal>
   );
 };

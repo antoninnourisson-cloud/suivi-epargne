@@ -6,7 +6,11 @@ import { cleanUpStorage } from './lib/storageKeys';
 import { localTodayISO } from './lib/dates';
 import { installErrorJournal } from './lib/errorJournal';
 import { RootErrorBoundary } from './components/ErrorBoundary';
+import { startAppearance } from './hooks/useAppearance';
 import './index.css';
+
+// Couleur, contraste et animations choisis sur cet appareil (Paramètres › Affichage).
+startAppearance();
 
 // Journal des erreurs de l'appareil (lib/errorJournal) : scripts et promesses que rien n'a
 // rattrapés. Les erreurs d'affichage y sont notées par les ErrorBoundary.
