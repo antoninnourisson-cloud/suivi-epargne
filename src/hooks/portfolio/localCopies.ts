@@ -2,6 +2,7 @@
 // miroir des saisies pas encore sur Drive, copie hors ligne du dernier état connu de Drive,
 // abri des copies illisibles pour l'instant.
 // Le moteur de synchronisation (useDriveSync) en crée une instance par montage.
+import { clockDate } from '../../lib/clock';
 import { lsDel, lsGet, lsGetJSON, lsSet } from '../../lib/storage';
 import { canonicalize } from '../../lib/schema';
 import { sealJSON, openJSON } from '../../services/localVault';
@@ -119,7 +120,7 @@ export const createPendingStore = (sessionGen: () => number) => {
   });
   /** Copie chiffrée d'une version qui n'est pas en tête de Drive, gardée jusqu'au choix de l'utilisateur. */
   const keep = (fileId: string, data: unknown) => {
-    replace({ savedAt: new Date().toISOString(), fileId, data: data as GlobalAppData }, fileId)
+    replace({ savedAt: clockDate().toISOString(), fileId, data: data as GlobalAppData }, fileId)
       .catch(() => { /* reste en mémoire et dans le miroir */ });
   };
   return { read, replace, dropIf, keep };
@@ -137,7 +138,7 @@ export const createMirror = (fileId: () => string | null, persisted: () => strin
     /** `canon` : forme canonique de `data`, si l'appelant la connaît déjà (sinon calculée une fois). */
     write(data: GlobalAppData, canon?: string) {
       const mine = ++seq;
-      const snapshot: StoredSnapshot = { savedAt: new Date().toISOString(), fileId: fileId() ?? undefined, data };
+      const snapshot: StoredSnapshot = { savedAt: clockDate().toISOString(), fileId: fileId() ?? undefined, data };
       let canonical = canon;
       const wanted = () => mine === seq && (canonical ??= canonicalize(data)) !== persisted();
       // Stockage plein : les versions mises de côté les plus anciennes lui laissent la place.
@@ -159,7 +160,7 @@ export const createOfflineStore = (sessionGen: () => number) => {
       if (!fileId) return;
       const mine = ++seq;
       const gen = sessionGen();
-      const copy: OfflineCopy = { savedAt: new Date().toISOString(), fileId, data };
+      const copy: OfflineCopy = { savedAt: clockDate().toISOString(), fileId, data };
       sealJSON(copy, { encryptedOnly: true }).then(sealed => {
         if (mine === seq && gen === sessionGen()) lsSet(OFFLINE_KEY, sealed);
       }).catch(() => { /* pas de copie hors ligne : l'app attendra le réseau */ });

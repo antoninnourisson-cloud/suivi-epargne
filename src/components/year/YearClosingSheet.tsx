@@ -9,6 +9,7 @@
 // avance dès qu'une étape est complète à l'écran. Les autres étapes (restitution, « Votre année »,
 // déclaration, paramètres fiscaux, archive, clôture) gardent leurs boutons, dans l'ordre de la
 // liste. Calculs dans lib/yearClosingSheet.
+import { clockDate } from '../../lib/clock';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarCheck, Check, CheckCircle2, ChevronDown, Circle, Loader2, ScanText, X } from 'lucide-react';
 import type { FiscalConfig, GlobalAppData } from '../../types';
@@ -109,7 +110,7 @@ const MoneyField: React.FC<{
 export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
   year, data, onRecord, onPatchConfig, onUpdateFiscalConfig, onNavigate, getArchiveData, confirm, onClose, geminiApiKey, now: nowProp,
 }) => {
-  const now = useMemo(() => nowProp ?? new Date(), [nowProp]);
+  const now = useMemo(() => nowProp ?? clockDate(), [nowProp]);
   const today = formatISODay(now);
   const model: ClosingSheetModel = useMemo(() => buildClosingSheet(data, year, now), [data, year, now]);
   const { closing } = model;

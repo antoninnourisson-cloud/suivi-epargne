@@ -1,5 +1,6 @@
 // Capacité d'épargne et plan de placement (Pilotage, rappel de paie).
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
+import { clockDate } from '../clock';
 import { FiscalConfig, AccountType, SavingsAccount, GlobalAppData, PayslipExtractedData } from '../../types';
 import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../../constants';
 import { formatISODay } from '../dates';
@@ -96,7 +97,7 @@ export type SavingsSplit = { accountId: string; pct: number }[];
 /** Répartition personnalisée en vigueur à cette date, sinon `undefined` (plan automatique). */
 export const activeSavingsSplit = (
   config: { savingsSplit?: SavingsSplit; savingsSplitFrom?: string } | undefined,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): SavingsSplit | undefined => {
   const split = (config?.savingsSplit || []).filter(s => s.pct > 0);
   if (split.length === 0) return undefined;

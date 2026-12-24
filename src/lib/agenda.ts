@@ -4,6 +4,7 @@
 // l'app (paies, prélèvements, révisions de taux, restitution, échéances fiscales…).
 // Fonctions pures, testées.
 // ================================================
+import { clockDate } from './clock';
 import { GlobalAppData, AccountType } from '../types';
 import { formatISODay, localMonthKey, parseISODate } from './dates';
 import {
@@ -41,7 +42,7 @@ const addMonths = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth()
  * pas noyer le reste ; les annuels, sur tout l'horizon. Les maturités fiscales lointaines
  * sont renvoyées à part (`later`).
  */
-export const buildAgenda = (data: GlobalAppData, asOfDate: Date = new Date(), months = 12): { events: AgendaEvent[]; later: AgendaEvent[] } => {
+export const buildAgenda = (data: GlobalAppData, asOfDate: Date = clockDate(), months = 12): { events: AgendaEvent[]; later: AgendaEvent[] } => {
   const today = new Date(asOfDate.getFullYear(), asOfDate.getMonth(), asOfDate.getDate());
   const horizon = addMonths(today, months);
   const shortHorizon = addMonths(today, 2);
@@ -206,7 +207,7 @@ export interface YearReview {
   restitution?: { date: string; amount: number };
 }
 
-export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: Date = new Date()): YearReview => {
+export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: Date = clockDate()): YearReview => {
   const accounts = data.accounts || [];
   const complete = asOfDate >= new Date(year + 1, 0, 1);
   // Mois d'épargne de l'année déjà ouverts (mois civils sans jour de paie ni paie déclarée).

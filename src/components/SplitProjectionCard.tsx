@@ -5,6 +5,7 @@
 // retrait déduits, voir netAnnualRate) et les plafonds des livrets. Part de votre part
 // propre actuelle ; ce qui ne trouve pas de place reste compté sur le compte courant.
 // ================================================
+import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
 import { projectSavings, netAnnualRate } from '../lib/projection';
@@ -47,7 +48,7 @@ export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, m
       { label: custom ? 'Votre répartition' : `50 % ${la.name} · 50 % ${av.name}`, split: custom ? savingsSplit! : [{ accountId: la.id, pct: 50 }, { accountId: av.id, pct: 50 }] },
       { label: `100 % ${av.name}`, split: [{ accountId: av.id, pct: 100 }] },
     ];
-    return list.map(sc => ({ ...sc, result: projectSavings(accounts, fiscalConfig, monthly, years, sc.split, restitutionInMonths, new Date(), assumedRates) }));
+    return list.map(sc => ({ ...sc, result: projectSavings(accounts, fiscalConfig, monthly, years, sc.split, restitutionInMonths, clockDate(), assumedRates) }));
   }, [accounts, fiscalConfig, la, av, monthly, years, savingsSplit, restitutionInMonths, assumedRates]);
 
   if (!la || !av) return null;

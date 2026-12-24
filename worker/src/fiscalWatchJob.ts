@@ -16,6 +16,7 @@
 //  - le résultat n'est qu'une PROPOSITION : l'app le compare à ses paramètres et l'utilisateur
 //    valide chaque changement (src/lib/fiscalWatch.ts, diffFiscalWatch).
 // ================================================
+import { clockDate } from '../../src/lib/clock';
 import { fetchFiscalSources, FiscalSource } from './fiscalSources';
 import { readFiscalWatchHealth } from './cronLog';
 
@@ -59,7 +60,7 @@ const readDailyNeurons = async (store: KVNamespace, now: Date): Promise<number> 
 };
 
 /** Un passage de plus tient-il dans le plafond du jour ? */
-export const hasDailyBudget = async (store: KVNamespace, now: Date = new Date()): Promise<boolean> => {
+export const hasDailyBudget = async (store: KVNamespace, now: Date = clockDate()): Promise<boolean> => {
   const total = await readDailyNeurons(store, now);
   return total <= FISCAL_DAILY_CEILING && total + FISCAL_WATCH_BUDGET <= FISCAL_DAILY_CEILING;
 };
@@ -338,7 +339,7 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 export const runFiscalWatch = async (
   ai: AiRunner, opts: { now?: Date; fetcher?: typeof fetch; budget?: number; sources?: FiscalSource[] } = {},
 ): Promise<FiscalWatchRun> => {
-  const now = opts.now ?? new Date();
+  const now = opts.now ?? clockDate();
   const today = now.toISOString().slice(0, 10);
   const budget = opts.budget ?? FISCAL_WATCH_BUDGET;
   const sources = opts.sources ?? await fetchFiscalSources(opts.fetcher, MAX_PAGE_CHARS);
@@ -423,7 +424,7 @@ export const runFiscalWatch = async (
  */
 export const runAndStoreFiscalWatch = async (store: KVNamespace, ai: AiRunner | undefined, opts: { now?: Date; fetcher?: typeof fetch } = {}): Promise<FiscalWatchRun> => {
   if (!ai) throw new Error('AI_BINDING_MISSING');
-  const now = opts.now ?? new Date();
+  const now = opts.now ?? clockDate();
   if (!(await hasDailyBudget(store, now))) throw new Error(DAILY_BUDGET_ERROR);
   await store.put(ATTEMPT_KEY, now.toISOString(), { expirationTtl: ATTEMPT_TTL_S });
   const run = await runFiscalWatch(ai, opts);
@@ -439,7 +440,7 @@ export const runAndStoreFiscalWatch = async (store: KVNamespace, ai: AiRunner | 
 };
 
 /** Une exécution à la demande est-elle permise maintenant ? (protège le quota gratuit) */
-export const canRunOnDemand = async (store: KVNamespace, now: Date = new Date()): Promise<boolean> => {
+export const canRunOnDemand = async (store: KVNamespace, now: Date = clockDate()): Promise<boolean> => {
   if (await store.get(ATTEMPT_KEY)) return false;
   const latest = await store.get<FiscalWatchRun>(LATEST_KEY, 'json');
   return !latest || now.getTime() - new Date(latest.checkedAt).getTime() >= MIN_INTERVAL_AFTER_SUCCESS_MS;
@@ -463,7 +464,7 @@ const readRetries = async (store: KVNamespace): Promise<string[]> => {
  * n'a eu lieu aujourd'hui (jour UTC), que moins de 6 relances ont eu lieu sur 7 jours, et qu'aucun
  * succès à la demande n'est venu réparer l'échec depuis. Le succès du lundi n'est pas concerné.
  */
-export const isFiscalRetryDue = async (store: KVNamespace, now: Date = new Date()): Promise<boolean> => {
+export const isFiscalRetryDue = async (store: KVNamespace, now: Date = clockDate()): Promise<boolean> => {
   const health = await readFiscalWatchHealth(store);
   if (!health || health.ok !== false || !health.lastFailureAt) return false;
   const today = dayOf(now.toISOString());
@@ -477,7 +478,7 @@ export const isFiscalRetryDue = async (store: KVNamespace, now: Date = new Date(
 };
 
 /** Note une relance (avant de la lancer : une relance interrompue compte quand même). */
-export const noteFiscalRetry = async (store: KVNamespace, now: Date = new Date()): Promise<void> => {
+export const noteFiscalRetry = async (store: KVNamespace, now: Date = clockDate()): Promise<void> => {
   const kept = (await readRetries(store)).filter(t => now.getTime() - new Date(t).getTime() < WEEK_MS);
   await store.put(RETRIES_KEY, JSON.stringify([...kept, now.toISOString()]), { expirationTtl: 8 * 86400 });
 };

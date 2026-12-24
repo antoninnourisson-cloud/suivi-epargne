@@ -11,6 +11,7 @@
 //                « Code oublié ») ;
 // - 'device'     état propre à cet appareil (son identifiant, ses tâches de fond), gardé ;
 // - 'preference' réglage d'affichage sans rapport avec vos données (thème, cartes ouvertes).
+import { clockMs } from './clock';
 import { lsDel, lsGetJSON, lsSetJSON } from './storage';
 
 export type StorageKeyKind = 'data' | 'secret' | 'trace' | 'device' | 'preference';
@@ -202,7 +203,7 @@ export const pruneSnoozed = (snoozed: Record<string, number>, now: number): Reco
  * Ménage fait une fois au démarrage : clés d'anciennes versions effacées, clés datées reprises
  * dans `home_marks` (puis effacées), repères et reports expirés retirés. Ne lève jamais.
  */
-export const cleanUpStorage = (storage: Storage, today: string, now: number = Date.now()): void => {
+export const cleanUpStorage = (storage: Storage, today: string, now: number = clockMs()): void => {
   try {
     const keys: string[] = [];
     for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k) keys.push(k); }

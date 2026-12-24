@@ -3,6 +3,7 @@
 // Routes de connexion Google, des sessions (appareils connectés), du jeton et du compte.
 // Découpé de worker/src/index.ts sans changement de comportement.
 // ================================================
+import { clockMs } from '../../../src/lib/clock';
 import { sha256b64url, encryptString, decryptWithFallback, randomToken } from '../crypto';
 import { OAUTH_SCOPES, exchangeCode, decodeIdToken, verifyIdTokenClaims, revokeToken } from '../google';
 import { safeReturnUrl, deriveStateKey, newOAuthState, signState, verifyState, readCookie, oauthCookie, OAUTH_COOKIE, timingSafeEqual, readJsonBody } from '../security';
@@ -86,7 +87,7 @@ export const handleAuthCallback = async (req: Request, env: Env, url: URL): Prom
     return htmlPage(env, 'Connexion incomplète', 'Google n’a pas fourni de jeton de longue durée. Relancez la connexion.', 502);
   }
   const record: UserRecord = refreshToken
-    ? { email: identity.email!, refreshTokenEnc: await encryptString(refreshToken, env.ENCRYPTION_KEY), updatedAt: Date.now() }
+    ? { email: identity.email!, refreshTokenEnc: await encryptString(refreshToken, env.ENCRYPTION_KEY), updatedAt: clockMs() }
     : existing!;
   // Session AVANT le compte : une déconnexion du dernier appareil (ou la tâche quotidienne)
   // qui tournerait au même moment voit déjà cette session et ne l'efface pas

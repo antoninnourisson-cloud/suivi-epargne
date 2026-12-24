@@ -4,6 +4,7 @@
 // touchent jamais aux soldes de l'app : ils servent aux rappels avant prélèvement
 // (notification la veille sous 100 €, une semaine avant au-delà — voir findDueSubscriptions).
 // ================================================
+import { clockDate } from '../lib/clock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BankFee, Subscription, SubscriptionFrequency } from '../types';
 import { CalendarClock, Camera, ChevronDown, Landmark, Plus, Trash2, AlertCircle, Pause, Play, Pencil, X, ListChecks, Check } from 'lucide-react';
@@ -69,7 +70,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const today = new Date();
+  const today = clockDate();
   const rows = useMemo(() =>
     subscriptions
       .map(s => {

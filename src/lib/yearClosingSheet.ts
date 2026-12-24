@@ -10,6 +10,7 @@
 //    source que « Cap sur » de « Votre année »), sinon avec ce qui a été mis de côté.
 // Tout part en une seule commande (commands/yearClosing : updateBalances, applyRateChange,
 // « Taux inchangé ») : un seul « Annuler ». Fonctions pures, testées ; chargé avec la feuille.
+import { clockDate } from './clock';
 import { AccountType, type GlobalAppData, type SavingsAccount } from '../types';
 import { buildYearClosing, closingInterestRows, closingScope, parentalAt, parentalInterestOffered, type YearClosing } from './yearClosing';
 import { computeYearReview } from './agenda';
@@ -89,7 +90,7 @@ const depositsOf = (a: SavingsAccount, year: number) => round2(a.movements
   .filter(m => m.date >= `${year}-01-01` && m.date <= `${year}-12-31` && isSavingsFlow(m))
   .reduce((s, m) => s + (m.type === 'IN' ? m.amount : -m.amount), 0));
 
-export const buildClosingSheet = (data: GlobalAppData, year: number, now: Date = new Date()): ClosingSheetModel => {
+export const buildClosingSheet = (data: GlobalAppData, year: number, now: Date = clockDate()): ClosingSheetModel => {
   const closing = buildYearClosing(data, year, now);
   const yearEnd = `${year}-12-31`;
   const itemDone = (stepId: string, key: string) =>

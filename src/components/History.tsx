@@ -4,6 +4,7 @@
 // l'onglet), l'évolution du patrimoine (un relevé par mois) ou celle des charges fixes, puis
 // « Votre année » (le seul bilan annuel) et la clôture, qui passent devant en janvier-février.
 // ================================================
+import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
 import { PortfolioSnapshot, ExpenseSnapshot } from '../types';
 import { parseISODate } from '../lib/dates';
@@ -119,14 +120,14 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   // Repères numérotés : ce qui a fait bouger la courbe (lib/curveStory).
   const marks = useMemo(() => (reviewData ? curveMarks(sorted, reviewData) : []), [sorted, reviewData]);
   const chartMarks = useMemo(() => marks.map(m => ({ label: monthLabel(`${m.month}-01`), n: m.n })), [marks]);
-  const lastYear = useMemo(() => yearAgo(sorted, new Date()), [sorted]);
+  const lastYear = useMemo(() => yearAgo(sorted, clockDate()), [sorted]);
 
   const latest = sorted[sorted.length - 1];
   const first = sorted[0];
   const totalGrowth = latest && first ? latest.totalAmount - first.totalAmount : 0;
 
   // Clôture et bilan annuel : en tête tant que l'année vient de finir, sous la courbe ensuite.
-  const yearFirst = new Date().getMonth() < 2;
+  const yearFirst = clockDate().getMonth() < 2;
   const yearCards = <>
     {closingSlot}
     {/* Un seul bilan annuel : « Votre année » (ses pages de motivation disparaissent quand

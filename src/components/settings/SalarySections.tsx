@@ -2,6 +2,7 @@
 // enregistré automatiquement) reste dans Settings : ces composants ne font que l'afficher
 // et le modifier, toujours champ par champ à partir de l'état le plus récent (`prev`),
 // jamais en renvoyant une copie de ce qui est affiché.
+import { clockDate } from '../../lib/clock';
 import React, { useState } from 'react';
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import type { FiscalConfig, PayslipRecord, TaxBracket, WorkBenefits } from '../../types';
@@ -48,7 +49,7 @@ const Gain: React.FC<{ children: React.ReactNode; tone: 'gain' | 'cost' }> = ({ 
 
 /** Remboursement transport au-delà de la part exonérée (lib/finance/income) : dit ce qui devient imposable. */
 const TransportTaxHint: React.FC<{ navigo: WorkBenefits['navigo']; fiscal?: Pick<FiscalConfig, 'transportExemptUntil'> }> = ({ navigo, fiscal = {} }) => {
-  const year = new Date().getFullYear();
+  const year = clockDate().getFullYear();
   if (!(navigo.refundRate > TRANSPORT_MANDATORY_SHARE)) return null;
   const share = transportExemptShare(year, fiscal);
   const { taxable } = splitTransportRefund(navigo, year, fiscal);

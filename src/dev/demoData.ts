@@ -1,5 +1,6 @@
 // Données FICTIVES pour essayer l'app en développement (`npm run dev`, puis
 // http://localhost:5173/?demo=1). Rien n'est lu ni écrit sur Google Drive en mode démo.
+import { clockDate } from '../lib/clock';
 import { AccountMovement, AccountType, GlobalAppData, PayslipRecord, PortfolioSnapshot, SavingsAccount } from '../types';
 import { computeAccountBalanceAtDate } from '../lib/finance';
 import { localMonthKey, parseISODate } from '../lib/dates';
@@ -8,13 +9,13 @@ import { expectedPayDate, shiftMonth } from '../lib/payCalendar';
 
 const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 const d = (offsetDays: number) => {
-  const x = new Date(); x.setDate(x.getDate() - offsetDays);
+  const x = clockDate(); x.setDate(x.getDate() - offsetDays);
   return iso(x);
 };
 
 // Jour de paie de la démo : le 27, ou le jour ouvré d'avant (lib/payCalendar). `payday(k)` = la paie d'il y a k paies (0 = celle en cours).
 const PAYDAY = 27;
-const now = new Date();
+const now = clockDate();
 const thisMonth = localMonthKey(now);
 const lastPayMonth = expectedPayDate(PAYDAY, thisMonth) <= iso(now) ? thisMonth : shiftMonth(thisMonth, -1);
 const payday = (k: number) => parseISODate(expectedPayDate(PAYDAY, shiftMonth(lastPayMonth, -k)));
@@ -86,7 +87,7 @@ const ACCOUNTS: SavingsAccount[] = [
  * le capital des parents, inchangé. Le dernier point est le solde d'aujourd'hui ; la courbe
  * de l'Historique, l'Accueil et « Votre année » racontent donc la même chose.
  */
-export const demoHistory = (accounts: SavingsAccount[], today: Date = new Date()): PortfolioSnapshot[] => {
+export const demoHistory = (accounts: SavingsAccount[], today: Date = clockDate()): PortfolioSnapshot[] => {
   const parental = accounts.reduce((s, a) => s + a.parentalCapital, 0);
   return Array.from({ length: 12 }, (_, i) => {
     const back = 11 - i;

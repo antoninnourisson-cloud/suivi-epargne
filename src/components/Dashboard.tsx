@@ -1,6 +1,7 @@
 // Accueil : votre épargne et sa disponibilité, la liste « À faire », le mois en cours et ce qui
 // arrive, puis « Plus de détails » (repliable). Les règles sont dans lib/home (fonctions pures
 // testées) ; cet écran garde l'état d'affichage et le rendu.
+import { clockDate } from '../lib/clock';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, ArrowRightLeft, CalendarCheck, ChevronDown, ClipboardCheck, Clock, Download, FileWarning, Gift, Landmark, LifeBuoy,
@@ -283,7 +284,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
 
   // Liste « À faire » (lib/home) : recalculée à chaque rendu, comme avant (l'écran n'est
   // redessiné que si ses données ou ses choix changent), donc toujours à la date du jour.
-  const now = new Date();
+  const now = clockDate();
   const homeTodos = buildHomeTodos({
     now, accounts, fiscalConfig,
     can: {

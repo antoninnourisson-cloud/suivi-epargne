@@ -6,6 +6,7 @@
 // NETTOYÉ (nombres, textes entre guillemets, adresses mail et paramètres d'adresse retirés :
 // un message d'erreur peut citer un montant, un nom de compte ou un morceau de fichier) et les
 // noms des composants ou fonctions en cause.
+import { clockDate } from './clock';
 import { APP_VERSION } from '../appVersion';
 import { lsDel, lsGetJSON, lsSetJSON } from './storage';
 import { storageKey } from './storageKeys';
@@ -83,7 +84,7 @@ export const stackFrames = (stack: string): string[] => {
 };
 
 /** Entrée du journal pour une erreur quelconque (Error, texte, objet rejeté). */
-export const toEntry = (source: ErrorSource, error: unknown, componentStack?: string | null, now: Date = new Date()): ErrorEntry => {
+export const toEntry = (source: ErrorSource, error: unknown, componentStack?: string | null, now: Date = clockDate()): ErrorEntry => {
   const err = error instanceof Error ? error : null;
   const raw = err ? `${err.name}: ${err.message}` : typeof error === 'string' ? error : `Valeur rejetée (${error === null ? 'null' : typeof error})`;
   const where = componentStack ? componentNames(componentStack).slice(0, 6).join(' < ')

@@ -3,6 +3,7 @@
 // Tâches planifiées : rappels quotidiens, conservation du jeton Google, veille fiscale.
 // Découpé de worker/src/index.ts sans changement de comportement.
 // ================================================
+import { clockDate, clockMs } from '../../../src/lib/clock';
 import { readDataFile } from '../google';
 import { PushMessage } from '../webpush';
 import { CronErrors, appendCronLog, recordFiscalWatchCron, type NotificationTally } from '../cronLog';
@@ -139,7 +140,7 @@ const sweepUserRecords = async (env: Env, errors: CronErrors): Promise<void> => 
       try {
         // Date.now() (et non le début de la tâche) : une connexion faite pendant les rappels
         // reste dans le délai de grâce.
-        if (await releaseUserIfUnused(env.STORE, sub, Date.now(), { graceMs: RECENT_WRITE_GRACE_MS })) continue;
+        if (await releaseUserIfUnused(env.STORE, sub, clockMs(), { graceMs: RECENT_WRITE_GRACE_MS })) continue;
         if (await env.STORE.get(pushKey(sub))) continue;
         try {
           await accessTokenFor(env, sub);
@@ -157,7 +158,7 @@ const sweepUserRecords = async (env: Env, errors: CronErrors): Promise<void> => 
 };
 
 export const runDailyReminders = async (env: Env): Promise<void> => {
-  const now = new Date();
+  const now = clockDate();
   let usersProcessed = 0;
   const errors = new CronErrors();
   const previous = await env.STORE.get<CronHealth>('health:cron', 'json').catch(() => null);
@@ -198,7 +199,7 @@ export const runDailyReminders = async (env: Env): Promise<void> => {
  * /status, que la surveillance GitHub lit (alerte au-delà de 8 jours sans succès).
  */
 export const runScheduledFiscalWatch = async (env: Env): Promise<void> => {
-  const startedAt = new Date();
+  const startedAt = clockDate();
   let ok = false;
   try {
     const r = await runAndStoreFiscalWatch(env.STORE, env.AI);
@@ -218,7 +219,7 @@ export const runScheduledFiscalWatch = async (env: Env): Promise<void> => {
 export const retryFiscalWatchIfFailed = async (env: Env): Promise<void> => {
   try {
     if (!env.AI) return;
-    const now = new Date();
+    const now = clockDate();
     if (!(await isFiscalRetryDue(env.STORE, now))) return;
     await noteFiscalRetry(env.STORE, now);
     await runScheduledFiscalWatch(env);

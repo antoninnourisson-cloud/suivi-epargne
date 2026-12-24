@@ -6,6 +6,7 @@
 // si l'on retirait ses gains. Les calculs viennent de lib (finance, projection, performance,
 // inflation, retirement, freshness).
 // ================================================
+import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
 import { computeWeightedAnnualRate, computeGainsWithdrawal, computeParentalInterest, computeAccruedInterest, CapitalTaxRegime, computeWithdrawalTax, tracksDeposits, PEA_DEPOSIT_CEILING, computeExpectedYearInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
@@ -80,7 +81,7 @@ const CeilingInput: React.FC<{ year: number; current?: number; onSave: (amount: 
 };
 
 export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, taxableIncome, retirementCeiling, onSaveRetirementCeiling, monthlySpending, lepEligible, onConfirmBalance, hypotheses }) => {
-  const currentYear = new Date().getFullYear();
+  const currentYear = clockDate().getFullYear();
   const inflation = inflationOf(fiscalConfig);
 
   const rows = useMemo(() =>
@@ -122,7 +123,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
   // Au premier trimestre, l'année en cours repart de zéro alors que la clôture demande les
   // intérêts de l'année passée : ils restent affichés, compte par compte.
   const lastYear = currentYear - 1;
-  const lastYearRows = useMemo(() => (new Date().getMonth() < 3
+  const lastYearRows = useMemo(() => (clockDate().getMonth() < 3
     ? accounts.map(a => ({ id: a.id, name: a.name, amount: computeAccruedInterest(a, lastYear) })).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
     : []), [accounts, lastYear]);
   const { totalAnnual } = useMemo(
@@ -139,7 +140,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
   const staleCurrent = currentAccounts.filter(a => !isRecentlyChecked(a, CURRENT_ACCOUNT_FRESH_DAYS)).map(a => ({ a, f: balanceFreshness(a) }))[0];
   const hasCash = currentAccounts.some(a => a.ownedAmount > 0);
   const idle = useMemo(
-    () => computeIdleCash({ accounts, fiscalConfig, today: new Date(), monthlySpending, lepEligible }),
+    () => computeIdleCash({ accounts, fiscalConfig, today: clockDate(), monthlySpending, lepEligible }),
     [accounts, fiscalConfig, monthlySpending, lepEligible]);
 
   // --- PERFORMANCE DES PLACEMENTS (valeur, versements, gain, rendement annuel mesuré) ---
@@ -183,7 +184,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
         // Intérêts RÉELLEMENT acquis sur l'année (règle des quinzaines pour les livrets,
         // prorata journalier sinon) et non `taux × solde du jour`.
         const estimatedAnnualInterest = computeAccruedInterest(a, currentYear);
-        const tax = computeGainsWithdrawal(a, estimatedAnnualInterest, fiscalConfig, new Date(), { cryptoDisposalsThisYear: cryptoSold });
+        const tax = computeGainsWithdrawal(a, estimatedAnnualInterest, fiscalConfig, clockDate(), { cryptoDisposalsThisYear: cryptoSold });
         return {
           id: a.id, name: a.name, type: a.type, institution: a.institution,
           base, rate, estimatedAnnualInterest,
@@ -214,7 +215,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
     trackedAccounts
       .filter(a => a.totalDeposits !== undefined)
       .map(a => {
-        const tax = computeWithdrawalTax(a, a.totalAmount, fiscalConfig, new Date(), { cryptoDisposalsThisYear: cryptoSold });
+        const tax = computeWithdrawalTax(a, a.totalAmount, fiscalConfig, clockDate(), { cryptoDisposalsThisYear: cryptoSold });
         return { account: a, gain: a.totalAmount - (a.totalDeposits || 0), tax };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

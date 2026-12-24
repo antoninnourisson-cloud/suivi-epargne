@@ -2,6 +2,7 @@
 // créé sur Drive avant l'un d'eux, et chacun commence par vérifier qu'aucun fichier n'est
 // réapparu (jamais de doublon). Une copie de cet appareil remplacée par un autre contenu est
 // d'abord mise de côté (30 jours, chiffrée).
+import { clockMs } from '../../lib/clock';
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import { emptyData, isFromNewerApp, validateImport } from '../../lib/schema';
 import { readWriteStamp, withWriteStamp, type WriteStamp } from '../../lib/writeStamp';
@@ -72,7 +73,7 @@ export const useMissingFile = ({
       driveRevisionRef.current = meta?.headRevisionId ?? null;
       headStampRef.current = readWriteStamp(written);
       headSavedAtRef.current = meta?.modifiedTime ?? null;
-      lastRemoteCheckRef.current = Date.now();
+      lastRemoteCheckRef.current = clockMs();
       setOtherFiles([]);
       dispatch({ type: 'outdated', value: isFromNewerApp(written) });
       hasLoadedRef.current = true;

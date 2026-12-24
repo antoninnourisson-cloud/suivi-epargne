@@ -16,6 +16,7 @@
 // tous les appareils. Fonctions pures, testées, partagées par l'app et le serveur de
 // notifications.
 // ================================================
+import { clockDate } from './clock';
 import { AccountType, type AccountMovement, type GlobalAppData, type SavingsAccount, type YearClosingRecord } from '../types';
 import {
   computeAccruedInterest, computeAccruedParentalInterest, computeDonationSummary, findFiscalReview, pendingTaxScale, isInitialBalance, isRateReviewedSince,
@@ -208,7 +209,7 @@ const recordedInterest = (a: SavingsAccount, year: number, refISO: string): numb
  * soit), la ligne est faite : l'écart avec le calcul de Pécule n'est jamais reproposé, ce
  * seraient des intérêts fictifs (la banque a crédité ce qu'elle a crédité).
  */
-export const closingInterestRows = (data: Pick<GlobalAppData, 'accounts'>, year: number, now: Date = new Date()): {
+export const closingInterestRows = (data: Pick<GlobalAppData, 'accounts'>, year: number, now: Date = clockDate()): {
   account: SavingsAccount; expected: number; pending: { year: number; amount: number } | null; recorded: number;
 }[] => {
   const todayISO = formatISODay(now);
@@ -241,7 +242,7 @@ export const parentalInterestOffered = (data: Pick<GlobalAppData, 'accounts' | '
  * objet sont absentes : pas de compte concerné, plus de capital des parents ni de restitution
  * dans l'année.
  */
-export const buildYearClosing = (data: GlobalAppData, year: number, now: Date = new Date()): YearClosing => {
+export const buildYearClosing = (data: GlobalAppData, year: number, now: Date = clockDate()): YearClosing => {
   const accounts = data.accounts || [];
   const record = closingRecordOf(data.config, year);
   const checked = new Set(record.checked ?? []);
@@ -440,7 +441,7 @@ export interface YearClosingStatus {
  * État de la clôture pour l'Accueil : l'année écoulée, close ou non, et son avancement en
  * saison. `null` quand il n'y a rien à clôturer (aucun compte suivi l'an dernier).
  */
-export const yearClosingStatus = (data: GlobalAppData, now: Date = new Date()): YearClosingStatus | null => {
+export const yearClosingStatus = (data: GlobalAppData, now: Date = clockDate()): YearClosingStatus | null => {
   const year = closingYearOf(now);
   if (!closingApplies(data, year)) return null;
   const closed = isYearClosed(data.config, year);

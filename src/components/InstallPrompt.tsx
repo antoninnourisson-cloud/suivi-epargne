@@ -4,6 +4,7 @@
 // les notifications (obligatoires sur iPhone) et l'ouverture en un geste en dépendent.
 // Masquable 30 jours.
 // ================================================
+import { clockMs } from '../lib/clock';
 import React, { useEffect, useState } from 'react';
 import { lsSet } from '../lib/storage';
 import { storageKey } from '../lib/storageKeys';
@@ -17,7 +18,7 @@ const DISMISS_DAYS = 30;
 const recentlyDismissed = () => {
   try {
     const at = Number(localStorage.getItem(DISMISS_KEY) || 0);
-    return Date.now() - at < DISMISS_DAYS * 86_400_000;
+    return clockMs() - at < DISMISS_DAYS * 86_400_000;
   } catch { return false; }
 };
 
@@ -29,7 +30,7 @@ export const InstallPrompt: React.FC = () => {
 
   if (hidden) return null;
   const dismiss = () => {
-    lsSet(DISMISS_KEY, String(Date.now()));
+    lsSet(DISMISS_KEY, String(clockMs()));
     setHidden(true);
   };
 

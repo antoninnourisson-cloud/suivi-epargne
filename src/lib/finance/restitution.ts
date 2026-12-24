@@ -1,5 +1,6 @@
 // Restitution du capital des parents.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
+import { clockDate } from '../clock';
 import { AccountType, AccountMovement, SavingsAccount } from '../../types';
 import { formatISODay, parseISODate } from '../dates';
 import { round2 } from '../money';
@@ -29,7 +30,7 @@ export interface RestitutionPlan {
 }
 
 /** Date conseillée : le 1er janvier qui suit (les livrets créditent l'année au 31/12). */
-export const suggestedRestitutionDate = (asOfDate: Date = new Date()) => formatISODay(new Date(asOfDate.getFullYear() + 1, 0, 1));
+export const suggestedRestitutionDate = (asOfDate: Date = clockDate()) => formatISODay(new Date(asOfDate.getFullYear() + 1, 0, 1));
 
 /**
  * Ce que rapporte le capital parental jusqu'à la date de retrait, et ce qu'un retrait
@@ -107,7 +108,7 @@ export const missingSplitAccounts = (split: SavingsSplit | undefined, accounts: 
  * donnent le même solde. Date lue en heure locale (parseISODate) : `new Date('2027-01-01')`
  * tombe le 31 décembre dans un fuseau négatif.
  */
-export const monthsUntilRestitution = (r: { plannedDate?: string; done?: unknown } | undefined, now: Date = new Date()): number | undefined => {
+export const monthsUntilRestitution = (r: { plannedDate?: string; done?: unknown } | undefined, now: Date = clockDate()): number | undefined => {
   if (!r?.plannedDate || r.done) return undefined;
   const d = parseISODate(r.plannedDate);
   if (Number.isNaN(d.getTime())) return undefined;

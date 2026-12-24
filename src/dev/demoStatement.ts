@@ -3,12 +3,13 @@
 //   enregistrée ; le nouveau solde concorde exactement ;
 // - compte de dépôt : trois opérations du quotidien, seul le solde est repris par défaut ;
 // - livret jeune : aucun compte correspondant dans la démo (« Ne pas importer »).
+import { clockDate } from '../lib/clock';
 import type { BillData } from '../lib/captures';
 import type { StatementData, StatementMovement } from '../lib/statementImport';
 import { DEMO_DATA } from './demoData';
 
 const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-const daysAgo = (n: number) => { const x = new Date(); x.setDate(x.getDate() - n); return iso(x); };
+const daysAgo = (n: number) => { const x = clockDate(); x.setDate(x.getDate() - n); return iso(x); };
 
 /** Capture fictive des soldes : le Livret A a pris 150 €, un compte n'existe pas dans Pécule. */
 export const demoBalances = (): StatementData => {

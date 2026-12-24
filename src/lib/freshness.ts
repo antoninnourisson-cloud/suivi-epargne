@@ -6,6 +6,7 @@
 // la banque (« Actualiser », fiche du compte, « Confirmer le solde ») le fait. Fonctions pures,
 // partagées par l'app (À faire, Mes comptes, alertes) et le serveur de notifications.
 // ================================================
+import { clockDate } from './clock';
 import { AccountMovement, AccountType, SavingsAccount } from '../types';
 import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
 import { isInitialBalance } from './finance';
@@ -62,7 +63,7 @@ export interface BalanceFreshness {
   stale: boolean;
 }
 
-export const balanceFreshness = (account: SavingsAccount, now: Date = new Date()): BalanceFreshness => {
+export const balanceFreshness = (account: SavingsAccount, now: Date = clockDate()): BalanceFreshness => {
   const today = formatISODay(now);
   const checkedOn = lastBalanceCheck(account, today);
   const days = checkedOn ? Math.round((parseISODate(today).getTime() - parseISODate(checkedOn).getTime()) / MS_PER_DAY) : null;
@@ -81,7 +82,7 @@ export interface StaleBalance extends BalanceFreshness {
  * Un compte vide est ignoré, même avec des mouvements (livret vidé à la restitution, compte
  * fermé) : il n'y a rien à vérifier, et le rappel ne doit pas revenir tous les trois mois.
  */
-export const findStaleBalances = (accounts: SavingsAccount[], now: Date = new Date()): StaleBalance[] =>
+export const findStaleBalances = (accounts: SavingsAccount[], now: Date = clockDate()): StaleBalance[] =>
   accounts
     .filter(a => a.totalAmount > 0.005)
     .map(a => ({ id: a.id, name: a.name, type: a.type, ...balanceFreshness(a, now) }))
@@ -130,7 +131,7 @@ export const offersBalanceCheck = (type: AccountType, f: Pick<BalanceFreshness, 
  * Ordre de l'écran « Actualiser » : le solde vérifié il y a le plus longtemps d'abord (jamais
  * vérifié en tête), les comptes vides à la fin ; à égalité, l'ordre de l'utilisateur.
  */
-export const oldestCheckFirst = (accounts: SavingsAccount[], now: Date = new Date()): SavingsAccount[] => {
+export const oldestCheckFirst = (accounts: SavingsAccount[], now: Date = clockDate()): SavingsAccount[] => {
   const age = new Map(accounts.map(a => [a.id, a.totalAmount > 0.005 ? balanceFreshness(a, now).days ?? Infinity : -1]));
   return [...accounts].sort((a, b) => (age.get(a.id) === age.get(b.id) ? 0 : age.get(b.id)! - age.get(a.id)!));
 };
@@ -140,7 +141,7 @@ export const oldestCheckFirst = (accounts: SavingsAccount[], now: Date = new Dat
  * y touchez (livrets, compte courant), pas encore vérifiés aujourd'hui. Un placement ou un bien
  * change de valeur tout seul : il n'en est que si son solde est à revérifier.
  */
-export const canConfirmInBulk = (account: SavingsAccount, now: Date = new Date()): boolean => {
+export const canConfirmInBulk = (account: SavingsAccount, now: Date = clockDate()): boolean => {
   if (!(account.totalAmount > 0.005)) return false;
   const f = balanceFreshness(account, now);
   if (f.days === 0) return false;
@@ -148,7 +149,7 @@ export const canConfirmInBulk = (account: SavingsAccount, now: Date = new Date()
 };
 
 /** Solde constaté il y a `maxDays` jours au plus. */
-export const isRecentlyChecked = (account: Pick<SavingsAccount, 'balanceCheckedAt' | 'movements'>, maxDays: number, now: Date = new Date()): boolean => {
+export const isRecentlyChecked = (account: Pick<SavingsAccount, 'balanceCheckedAt' | 'movements'>, maxDays: number, now: Date = clockDate()): boolean => {
   const today = formatISODay(now);
   const checked = lastBalanceCheck(account, today);
   return !!checked && Math.round((parseISODate(today).getTime() - parseISODate(checked).getTime()) / MS_PER_DAY) <= maxDays;

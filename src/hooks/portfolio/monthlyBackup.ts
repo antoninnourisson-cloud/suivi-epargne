@@ -5,6 +5,7 @@
 // jour (sauf « Réessayer maintenant »). On garde aussi la date de la dernière copie réussie :
 // si aucune n'a réussi depuis plus de 45 jours, les Paramètres le disent clairement
 // (voir DriveBackupsPanel) au lieu d'un simple console.warn que personne ne lit.
+import { clockDate } from '../../lib/clock';
 import { lsDel, lsGet, lsGetJSON, lsSet, lsSetJSON } from '../../lib/storage';
 import { storageKey } from '../../lib/storageKeys';
 import { localMonthKey, formatISODay, daysBetween } from '../../lib/dates';
@@ -58,7 +59,7 @@ let inFlight: Promise<boolean> | null = null;
  * `force` : « Réessayer maintenant », sans attendre le lendemain.
  */
 export const attemptMonthlyBackup = (data: unknown, opts: { force?: boolean; now?: Date } = {}): Promise<boolean> => {
-  const now = opts.now ?? new Date();
+  const now = opts.now ?? clockDate();
   const month = localMonthKey(now);
   if (lsGet(LAST_BACKUP_MONTH_KEY) === month) return Promise.resolve(true);
   if (inFlight) return inFlight;
@@ -94,7 +95,7 @@ interface MonthlyBackupProblem {
  * BACKUP_STALE_DAYS jours. Sans date de réussite notée, on part du mois de la dernière copie
  * (anciennes versions de l'app), à défaut du premier échec.
  */
-export const monthlyBackupProblem = (now: Date = new Date()): MonthlyBackupProblem | null => {
+export const monthlyBackupProblem = (now: Date = clockDate()): MonthlyBackupProblem | null => {
   const state = readState();
   if (!state.firstFailAt) return null;
   let since: Date;
@@ -113,7 +114,7 @@ export const monthlyBackupProblem = (now: Date = new Date()): MonthlyBackupProbl
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 /** « La copie mensuelle sur Drive n'a pas pu être faite depuis le 3 octobre. Pécule réessaie chaque jour. » */
-export const monthlyBackupMessage = (p: MonthlyBackupProblem, now: Date = new Date()): string => {
+export const monthlyBackupMessage = (p: MonthlyBackupProblem, now: Date = clockDate()): string => {
   const year = p.since.getFullYear() === now.getFullYear() ? '' : ` ${p.since.getFullYear()}`;
   const month = MONTHS[p.since.getMonth()];
   const when = p.monthOnly ? `${month}${year}` : `le ${p.since.getDate() === 1 ? '1er' : p.since.getDate()} ${month}${year}`;

@@ -24,6 +24,7 @@
 // placé par défaut, « + Autre compte » reste possible) ; le reste est placé. Pour un cadeau,
 // « Pour une occasion ? » dit en une phrase s'il faut le déclarer (impots.gouv.fr, don manuel).
 // ================================================
+import { clockMs } from '../../lib/clock';
 import React, { useMemo } from 'react';
 import { ArrowLeft, CalendarDays, CheckCheck, ExternalLink, FileText, Info, KeyRound, PenLine, Plus, Trash2, Wallet, X } from 'lucide-react';
 import type { ExtraNature, PayChecklistLine } from '../../types';
@@ -497,7 +498,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
               </ul>
             )}
             {savingAccounts.length > 0 && (
-              <Button variant="text" size="sm" className="mt-1 -ml-3" onClick={() => setAdded(list => [...list, { id: `${Date.now()}-${list.length}`, accountId: (savingAccounts.find(a => !lines.some(l => l.accountId === a.id)) ?? savingAccounts[0]).id, amount: '', checked: true }])}>
+              <Button variant="text" size="sm" className="mt-1 -ml-3" onClick={() => setAdded(list => [...list, { id: `${clockMs()}-${list.length}`, accountId: (savingAccounts.find(a => !lines.some(l => l.accountId === a.id)) ?? savingAccounts[0]).id, amount: '', checked: true }])}>
                 <Plus className="w-4 h-4" aria-hidden="true" /> Autre compte
               </Button>
             )}

@@ -15,6 +15,7 @@
 // rien à virer, c'est ce qui reste sur le compte courant. « Comment c'est calculé » est le seul
 // texte d'explication (règle des 2/3 comprise).
 // ================================================
+import { clockDate } from '../lib/clock';
 import React, { Suspense, useCallback, useEffect, useId, useState } from 'react';
 import { PayChecklist as PayChecklistData, PayChecklistLine, PayRecord, SavingsAccount } from '../types';
 import { PAY_LEISURE_LINE, PlacementStep, buildPayLines, isPayTodoLine, payPeriodOf } from '../lib/finance';
@@ -79,7 +80,7 @@ const dayLabel = (iso: string, today: string) => `${frenchDay(parseISODate(iso))
 export const PayChecklist: React.FC<PayChecklistProps> = ({
   plan, planSteps = [], payLabel, pay, received, accounts = [], checklist, onCheck, onUncheck, onReset, paydayDay, payCalendar, ritual,
 }) => {
-  const now = new Date();
+  const now = clockDate();
   const today = formatISODay(now);
   const period = payPeriodOf(paydayDay, now, payCalendar);
   const month = period.key;

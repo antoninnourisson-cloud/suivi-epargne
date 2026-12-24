@@ -5,6 +5,7 @@
 // lire, valable deux jours. Il n'ouvre qu'un droit : oublier que CE rappel est parti, pour que la
 // tournée du lendemain le renvoie s'il est encore d'actualité. Rien n'est stocké.
 // ================================================
+import { clockMs } from '../../../src/lib/clock';
 import { decryptString, encryptString } from '../crypto';
 import { readJsonBody } from '../security';
 import { DAY } from '../sessions';
@@ -17,13 +18,13 @@ interface Snooze { snooze: string; until: number }
 export const canSnooze = (sentKey: string): boolean => sentKey.startsWith('sent:') && sentKey.split(':')[2] === 'payday';
 
 export const newSnooze = (env: Env, sentKey: string): Promise<string> =>
-  encryptString(JSON.stringify({ snooze: sentKey, until: Date.now() + 2 * DAY * 1000 } satisfies Snooze), env.ENCRYPTION_KEY);
+  encryptString(JSON.stringify({ snooze: sentKey, until: clockMs() + 2 * DAY * 1000 } satisfies Snooze), env.ENCRYPTION_KEY);
 
 const readSnooze = async (env: Env, token: unknown): Promise<string | null> => {
   if (typeof token !== 'string' || token.length > 1000) return null;
   try {
     const s = JSON.parse(await decryptString(token, env.ENCRYPTION_KEY)) as Partial<Snooze>;
-    return typeof s.snooze === 'string' && canSnooze(s.snooze) && Number(s.until) > Date.now() ? s.snooze : null;
+    return typeof s.snooze === 'string' && canSnooze(s.snooze) && Number(s.until) > clockMs() ? s.snooze : null;
   } catch { return null; }
 };
 

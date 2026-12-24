@@ -9,6 +9,7 @@
 // drive.file reste limité aux fichiers créés par l'app : le serveur ne voit rien d'autre
 // sur le Drive. Le client OAuth doit être LE MÊME que celui de l'app, sinon drive.file ne
 // donnerait pas accès au fichier existant.
+import { clockMs } from '../../src/lib/clock';
 import type { GlobalAppData } from '../../src/types';
 import { migrate } from '../../src/lib/schema';
 
@@ -83,7 +84,7 @@ const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
  * Même reçu en back-channel, on vérifie que le jeton est bien émis par Google POUR ce
  * client (OIDC Core §3.1.3.7, points 2-3) et qu'il n'est pas expiré.
  */
-export const verifyIdTokenClaims = (claims: IdTokenClaims, clientId: string, nowSeconds = Math.floor(Date.now() / 1000)): boolean => {
+export const verifyIdTokenClaims = (claims: IdTokenClaims, clientId: string, nowSeconds = Math.floor(clockMs() / 1000)): boolean => {
   if (!claims || typeof claims.sub !== 'string' || !claims.sub) return false;
   if (!claims.iss || !GOOGLE_ISSUERS.includes(claims.iss)) return false;
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];

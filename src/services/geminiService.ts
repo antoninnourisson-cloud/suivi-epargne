@@ -13,6 +13,7 @@
 // ou hors des bornes de vraisemblance devient `undefined` (à saisir à la main), jamais NaN,
 // une chaîne vide ou un montant aberrant.
 // ================================================
+import { clockDate, clockMs } from '../lib/clock';
 import { PayslipExtractedData, TaxNoticeBalance } from '../types';
 import { round2 } from '../lib/money';
 import { DEFAULT_GEMINI_MODEL, getGeminiModelOverride } from './geminiModel';
@@ -155,14 +156,14 @@ const generate = async (
 ): Promise<string> => {
   if (!apiKey) throw new GeminiError('GEMINI_API_KEY_MISSING', 'AUTH');
   const models = modelChain();
-  const deadline = Date.now() + (extra.deadlineMs ?? Number.POSITIVE_INFINITY);
+  const deadline = clockMs() + (extra.deadlineMs ?? Number.POSITIVE_INFINITY);
   let lastFailure = '';
   outer: for (const model of models) {
     const modelBody = withThinking(body, model, extra.thinkingLevel);
     for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
       if (attempt > 0) await sleep(retryDelays[attempt - 1]);
       // Moins de 5 s avant la limite totale : inutile de lancer une requête de plus.
-      const remaining = deadline - Date.now();
+      const remaining = deadline - clockMs();
       if (remaining < 5_000) { lastFailure ||= 'durée maximale atteinte'; break outer; }
       let r: ModelReply;
       try {
@@ -261,7 +262,7 @@ const payAmount = (v: unknown): number | undefined => {
 };
 
 /** Période « AAAA-MM » plausible (mois 01 à 12, année 2000 à l'an prochain), sinon `undefined`. */
-export const validPayPeriod = (v: unknown, now = new Date()): string | undefined => {
+export const validPayPeriod = (v: unknown, now = clockDate()): string | undefined => {
   const s = text(v, 7);
   const m = s ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(s) : null;
   if (!m) return undefined;
@@ -270,7 +271,7 @@ export const validPayPeriod = (v: unknown, now = new Date()): string | undefined
 };
 
 /** Champs d'une fiche de paie relus par Gemini, filtrés (voir l'en-tête du fichier). */
-export const sanitizePayslip = (parsed: Record<string, unknown>, now = new Date()): PayslipExtractedData => ({
+export const sanitizePayslip = (parsed: Record<string, unknown>, now = clockDate()): PayslipExtractedData => ({
   employer: text(parsed.employer),
   period: validPayPeriod(parsed.period, now),
   grossAmount: payAmount(parsed.grossAmount),
@@ -364,7 +365,7 @@ const validIsoDay = (v: unknown, minYear: number, maxYear: number): string | und
 };
 
 /** Champs d'un avis d'imposition relus par Gemini, filtrés : ils alimentent l'éligibilité au LEP. */
-export const sanitizeTaxNotice = (parsed: Record<string, unknown>, now = new Date()): TaxNoticeData => {
+export const sanitizeTaxNotice = (parsed: Record<string, unknown>, now = clockDate()): TaxNoticeData => {
   const year = finite(parsed.incomeYear);
   const rfr = inRange(parsed.rfr, 0, TAX_MAX_AMOUNT);
   const netTax = inRange(parsed.netTax, 0, TAX_MAX_AMOUNT);
@@ -413,7 +414,7 @@ const ANNUAL_MAX_AMOUNT = 100_000_000;
  * positifs ou nuls. Le taux est gardé jusqu'à 100 % : c'est le contrôle croisé (lib/annualStatement)
  * qui signale un taux hors de 0 à 10 %, pour que la feuille puisse le dire.
  */
-export const sanitizeAnnualStatement = (parsed: Record<string, unknown>, now = new Date()): AnnualStatementData => {
+export const sanitizeAnnualStatement = (parsed: Record<string, unknown>, now = clockDate()): AnnualStatementData => {
   const year = finite(parsed.year);
   const money = (v: unknown) => { const n = inRange(v, 0, ANNUAL_MAX_AMOUNT); return n === undefined ? undefined : round2(n); };
   const rate = inRange(parsed.rate, -100, 100);

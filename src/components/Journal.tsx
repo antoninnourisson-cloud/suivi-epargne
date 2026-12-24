@@ -6,6 +6,7 @@
 // d'un compte s'annule. Dans Comptes › Mouvements, « Faire un virement » et les échéances récurrentes
 // (toolsSlot) viennent avant la liste.
 // ================================================
+import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, ParentalRestitution } from '../types';
 import { formatEUR, formatRate } from '../lib/format';
@@ -82,16 +83,16 @@ export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMoveme
   const [accountId, setAccountId] = useState<string>('');
   const [limit, setLimit] = useState(PAGE);
   const [showCleanup, setShowCleanup] = useState(false);
-  const [trackingDraft, setTrackingDraft] = useState(() => trackingStartDate || formatISODayLocal(new Date()));
+  const [trackingDraft, setTrackingDraft] = useState(() => trackingStartDate || formatISODayLocal(clockDate()));
   // Date changée ailleurs (« Annuler » du message, autre appareil) : le champ la reprend.
   const [shownStart, setShownStart] = useState(trackingStartDate);
   if (shownStart !== trackingStartDate) {
     setShownStart(trackingStartDate);
-    setTrackingDraft(trackingStartDate || formatISODayLocal(new Date()));
+    setTrackingDraft(trackingStartDate || formatISODayLocal(clockDate()));
   }
   const addToast = useToast();
   const exportMovements = () => {
-    downloadCsv(`pecule-mouvements-${formatISODayLocal(new Date())}.csv`, movementsCsvRows(accounts));
+    downloadCsv(`pecule-mouvements-${formatISODayLocal(clockDate())}.csv`, movementsCsvRows(accounts));
     addToast?.({ message: "Fichier créé pour Excel ou Google Sheets. Il n'est pas chiffré : gardez-le à l'abri.", kind: 'success' });
   };
   const cancelling = useMemo(() => findCancellingGroups(accounts), [accounts]);

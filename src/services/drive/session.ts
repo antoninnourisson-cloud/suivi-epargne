@@ -3,6 +3,7 @@
 // Session Google : SDK chargés à la demande, jeton, connexion, déconnexion, requêtes Drive authentifiées.
 // Découpé de googleDriveService.ts sans changement de comportement.
 // ================================================
+import { clockMs } from '../../lib/clock';
 import { isBackendEnabled, hasBackendSession, fetchAccessToken, startBackendLogin, backendLogout, consumeLoginCode, saveBackendSession, type LoginOptions } from '../backendService';
 import { storageKey } from '../../lib/storageKeys';
 import { NetworkError, asNetworkError } from '../../lib/networkError';
@@ -100,11 +101,11 @@ export const waitFor = <T,>(get: () => T | undefined, what: string, timeoutMs = 
   new Promise((resolve, reject) => {
     const existing = get();
     if (existing) { resolve(existing); return; }
-    const startedAt = Date.now();
+    const startedAt = clockMs();
     const timer = setInterval(() => {
       const value = get();
       if (value) { clearInterval(timer); resolve(value); return; }
-      if (Date.now() - startedAt >= timeoutMs) { clearInterval(timer); reject(sdkUnavailable(what)); }
+      if (clockMs() - startedAt >= timeoutMs) { clearInterval(timer); reject(sdkUnavailable(what)); }
     }, 100);
   });
 
@@ -145,13 +146,13 @@ const storeToken = (resp: TokenResponse) => {
   localStorage.setItem(TOKEN_KEY, JSON.stringify(resp));
   // Les expires_in de GIS valent ~3600s ; on garde une marge.
   const ttl = (resp.expires_in ? resp.expires_in : 3500) * 1000;
-  localStorage.setItem(TOKEN_EXPIRY_KEY, (Date.now() + ttl - 60_000).toString());
+  localStorage.setItem(TOKEN_EXPIRY_KEY, (clockMs() + ttl - 60_000).toString());
   localStorage.setItem(AUTH_PERSISTENCE_KEY, 'true');
 };
 
 export const isTokenValid = (): boolean => {
   const expiry = localStorage.getItem(TOKEN_EXPIRY_KEY);
-  return expiry ? parseInt(expiry) > Date.now() : false;
+  return expiry ? parseInt(expiry) > clockMs() : false;
 };
 
 // Demande un token. prompt='' réutilise le consentement déjà accordé (pas de

@@ -2,6 +2,7 @@
 // Gemini (clé de l'utilisateur). Lecture seule. La conversation ne vit que dans cette fenêtre :
 // jamais enregistrée (ni Drive, ni appareil, ni serveur), effacée à la fermeture et à la
 // déconnexion (la fenêtre est alors retirée). Le verrou la recouvre sans l'effacer.
+import { clockDate } from '../../lib/clock';
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyRound, MessageCircleQuestion, Send, Sparkles, X } from 'lucide-react';
 import type { GlobalAppData } from '../../types';
@@ -31,7 +32,7 @@ const USUAL_SUGGESTIONS = ["Combien d'intérêts cette année ?", 'Combien me co
  * - novembre et décembre (fin d'année) : intérêts attendus, épargne depuis janvier ;
  * - janvier (clôture de l'année) : épargne des 12 derniers mois, solde de fin décembre.
  */
-export const askSuggestions = (today: Date = new Date()): string[] => {
+export const askSuggestions = (today: Date = clockDate()): string[] => {
   const month = today.getMonth();
   if (month >= 3 && month <= 5) return [...BASE_SUGGESTIONS, 'Quel impôt est estimé pour cette année ?', 'Quel revenu fiscal de référence est enregistré ?'];
   if (month >= 10) return [...BASE_SUGGESTIONS, "Combien d'intérêts vais-je toucher d'ici la fin de l'année ?", 'Combien ai-je épargné depuis le 1er janvier ?'];
@@ -51,7 +52,7 @@ interface AskPeculeProps {
 
 export const AskPecule: React.FC<AskPeculeProps> = ({ data, geminiApiKey, taxEstimate, monthPlan, onClose, onOpenSettings }) => {
   // Résumé figé à l'ouverture : toute la conversation porte sur la même photographie.
-  const [snapshot] = useState(() => (geminiApiKey ? buildAskSnapshot(data, new Date(), { taxEstimate, monthPlan }) : null));
+  const [snapshot] = useState(() => (geminiApiKey ? buildAskSnapshot(data, clockDate(), { taxEstimate, monthPlan }) : null));
   // Suggestions du mois, figées à l'ouverture comme le résumé.
   const [suggestions] = useState(() => askSuggestions());
   const [turns, setTurns] = useState<ChatTurn[]>([]);

@@ -4,6 +4,7 @@
 // version écartée est mise de côté 30 jours (voir services/setAsideVersions).
 //
 // Aucun calcul ici : la comparaison vient de lib/versionDiff, le choix de usePortfolioData.
+import { clockDate } from '../../lib/clock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Download, Loader2, Smartphone, Cloud } from 'lucide-react';
 import { Modal } from '../Modal';
@@ -112,7 +113,7 @@ export const ConflictDialog: React.FC<{
   const highlights = useMemo(() => (diff ? diffHighlights(diff, w.sides, 6) : null), [diff, w.sides]);
   const ready = conflict.remoteStatus === 'ready' && !!conflict.remote;
   const localBlocked = conflict.kind === 'conflict' && conflict.remoteFromNewerApp;
-  const day = new Date().toISOString().slice(0, 10);
+  const day = clockDate().toISOString().slice(0, 10);
   const exportNames = {
     local: `pecule-${conflict.kind === 'conflict' ? 'cet-appareil' : 'fichier-ouvert'}-${day}.json`,
     remote: `pecule-${conflict.kind === 'conflict' ? 'drive' : 'autre-fichier'}-${day}.json`,

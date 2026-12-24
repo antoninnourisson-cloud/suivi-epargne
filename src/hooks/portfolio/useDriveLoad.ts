@@ -1,6 +1,7 @@
 // Chargement : fichier Drive, copie hors ligne affichée en attendant le réseau, copies locales
 // jamais envoyées proposées (quarantaine) et mode démo. Code déplacé tel quel de useDriveSync ;
 // les références partagées arrivent par `refs`.
+import { clockDate, clockMs } from '../../lib/clock';
 import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 import { lsGet, lsGetJSON } from '../../lib/storage';
 import { canonicalize, emptyData, isFromNewerApp } from '../../lib/schema';
@@ -128,11 +129,11 @@ export const useDriveLoad = ({
     // Relevé AVANT toute attente : le miroir peut être effacé dès que l'état affiché
     // redevient celui de Drive. (Les saisies faites sur la copie hors ligne sont traitées à part.)
     const inMemory: StoredSnapshot | null = keepUnsynced && !offline && hasLocalEdits()
-      ? { savedAt: new Date().toISOString(), fileId: driveFileIdRef.current ?? undefined, data: currentData() }
+      ? { savedAt: clockDate().toISOString(), fileId: driveFileIdRef.current ?? undefined, data: currentData() }
       : null;
     // Copie hors ligne affichée ET modifiée ici : ses saisies ne sont nulle part ailleurs (relevé aussi avant toute attente).
     const shownOffline: StoredSnapshot | null = keepUnsynced && offline && hasLocalEdits()
-      ? { savedAt: new Date().toISOString(), fileId: driveFileIdRef.current ?? undefined, data: currentData() }
+      ? { savedAt: clockDate().toISOString(), fileId: driveFileIdRef.current ?? undefined, data: currentData() }
       : null;
     const storedCopies: StoredCopies = keepUnsynced ? [...[PENDING_KEY, BACKUP_KEY].map(key => [key, lsGet(key)] as const), ...heldCopies()] : [];
     clearTimeout(retryTimerRef.current);
@@ -185,7 +186,7 @@ export const useDriveLoad = ({
       // quarantaine, rattachées à leur fichier, et les données de Drive s'affichent.
       const keepLocal = offlineEdited && offline!.fileId === fileId;
       if (offlineEdited && !keepLocal) {
-        try { await pending.replace({ savedAt: new Date().toISOString(), fileId: offline!.fileId, data: local! }, fileId); }
+        try { await pending.replace({ savedAt: clockDate().toISOString(), fileId: offline!.fileId, data: local! }, fileId); }
         catch { /* le miroir, rattaché au même fichier, reste en place */ }
         if (gen !== sessionGenRef.current) return false;
       }
@@ -201,7 +202,7 @@ export const useDriveLoad = ({
       driveRevisionRef.current = meta?.headRevisionId ?? null;
       headStampRef.current = readWriteStamp(raw);
       headSavedAtRef.current = meta?.modifiedTime ?? head?.modifiedTime ?? null;
-      lastRemoteCheckRef.current = Date.now();
+      lastRemoteCheckRef.current = clockMs();
 
       // Modifications locales qui n'ont jamais atteint Drive (sync bloquée avant fermeture) ?
       // Les deux copies sont lues : une vieille quarantaine ne cache plus un miroir plus récent.

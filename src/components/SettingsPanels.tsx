@@ -2,6 +2,7 @@
 // sauvegarde de secours chiffrée, appareils et données gardés par le serveur, modèle Gemini.
 // Ils s'affichent dans les cartes repliables de l'écran (voir settings/SettingsCard) et y
 // signalent leur état pour le résumé de la carte (useCardSummary).
+import { clockDate } from '../lib/clock';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ArchiveRestore, Smartphone, Loader2, Trash2, LogOut, Activity, ShieldCheck, Copy, CloudUpload, CloudDownload, KeyRound } from 'lucide-react';
 import type { DriveBackup } from '../services/googleDriveService';
@@ -309,7 +310,7 @@ export const CloudBackupPanel: React.FC<{
                 {status.lastError && status.lastErrorAt && (!status.lastUploadAt || status.lastErrorAt > status.lastUploadAt)
                   && <span className="block text-error">Échec du dernier essai ({dateTimeLabel(status.lastErrorAt)}) : {FAILURE_MESSAGES[status.lastError as keyof typeof FAILURE_MESSAGES] ?? status.lastError}</span>}</>
               : 'Pas activée sur cet appareil.'}
-            {enrolled && (backupCodeCheckDue(enrolled, new Date())
+            {enrolled && (backupCodeCheckDue(enrolled, clockDate())
               ? <span className="block font-medium text-tertiary">Votre code de secours n'a pas été retapé depuis un an : vérifiez qu'il est toujours à portée de main.</span>
               : enrolled.codeCheckedAt && <span className="block text-on-surface-variant">{status.openedAt && status.openedAt >= enrolled.codeCheckedAt ? 'Dernier essai réussi' : 'Code de secours vérifié'} le {new Date(enrolled.codeCheckedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</span>)}
             {dates && <span className="block text-on-surface-variant">{hasCopies ? `${dates.length} copie${dates.length > 1 ? 's' : ''} sur le serveur, la dernière du ${dayLabel(dates[0])}.${enrolled && status.intactAt ? ` Contrôlée le ${new Date(status.intactAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} : intacte.` : ''}` : 'Aucune copie sur le serveur.'}</span>}

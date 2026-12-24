@@ -1,5 +1,6 @@
 // Paie : période de paie, virements à faire, liste à cocher.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
+import { clockDate } from '../clock';
 import { Subscription, Expense, PayChecklistLine } from '../../types';
 import { round2 } from '../money';
 import { PlacementStep } from './placement';
@@ -94,7 +95,7 @@ export { effectivePayday } from '../payCalendar';
  */
 export const payPeriodOf = (
   paydayDay: number | undefined,
-  asOfDate: Date = new Date(),
+  asOfDate: Date = clockDate(),
   cal: Omit<PayCalendarData, 'paydayDay'> = {},
 ): { key: string; savingsMonth: string; payDate: Date } => {
   const w = currentSavingsMonth({ ...cal, paydayDay }, formatISODay(asOfDate));

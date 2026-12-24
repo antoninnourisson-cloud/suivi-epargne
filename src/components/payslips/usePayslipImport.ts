@@ -6,6 +6,7 @@
 // recoupent pas, fiche du même mois : « Remplacer » ou « Ajouter »), puis enregistrement
 // dans la liste des fiches. Les composants d'affichage sont dans PayslipImportParts.
 // ================================================
+import { clockDate } from '../../lib/clock';
 import React, { useMemo, useState } from 'react';
 import type { PayslipExtractedData, PayslipRecord } from '../../types';
 import { openDrivePicker, downloadFileAsBase64 } from '../../services/googleDriveService';
@@ -220,7 +221,7 @@ export const usePayslipImport = ({ payslips, geminiApiKey, pickerApiKey, onSave,
       id: crypto.randomUUID(),
       fileId: draft.fileId,
       fileName: draft.fileName,
-      addedAt: new Date().toISOString(),
+      addedAt: clockDate().toISOString(),
       extracted: draft.fields,
       reviewed: true, // l'utilisateur vient de relire/valider l'écran de relecture
       ...(mode === 'add' ? { addsToPeriod: true } : {}),

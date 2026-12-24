@@ -4,6 +4,7 @@
 // marcher), et autour de toute l'app (RootErrorBoundary, index.tsx : barre du haut, fenêtres,
 // écran de verrou, fournisseurs). Chaque erreur rattrapée est notée dans le journal de
 // l'appareil (lib/errorJournal, Paramètres > Appareil).
+import { clockMs } from '../lib/clock';
 import React from 'react';
 import { AlertTriangle, RotateCw, WifiOff } from 'lucide-react';
 import { Button } from './ui';
@@ -140,8 +141,8 @@ export const lazyWithRetry = <T extends React.ComponentType<any>>(factory: () =>
         if (isOffline()) throw new NeedsNetworkError(retry);
         const KEY = storageKey('chunkReloadAt');
         const last = Number(sessionStorage.getItem(KEY) || 0);
-        if (Date.now() - last > 60_000) {
-          sessionStorage.setItem(KEY, String(Date.now()));
+        if (clockMs() - last > 60_000) {
+          sessionStorage.setItem(KEY, String(clockMs()));
           window.location.reload();
           return new Promise<never>(() => {});
         }

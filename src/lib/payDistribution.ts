@@ -19,6 +19,7 @@
 // Calcul en centimes entiers : la somme des parts vaut exactement l'argent à répartir.
 // Fonction pure, partagée par l'app et le serveur.
 // ================================================
+import { clockDate } from './clock';
 import { AccountType, type ExtraNature, type GlobalAppData, type PayBalance, type PayBalanceSource, type PayChecklistLine, type PayRecord, type SavingsAccount } from '../types';
 import { CURRENT_ACCOUNT_FRESH_DAYS, lastBalanceCheck } from './freshness';
 import {
@@ -305,7 +306,7 @@ const fixedTransfersOf = (data: GlobalAppData): PayTransfer[] => computePayTrans
 
 export const recommendPayDistribution = (data: GlobalAppData, input: PayDistributionInput): PayDistribution => {
   const c = data.config || ({} as GlobalAppData['config']);
-  const asOf = input.receivedOn ? parseISODate(input.receivedOn) : new Date();
+  const asOf = input.receivedOn ? parseISODate(input.receivedOn) : clockDate();
   const split = activeSavingsSplit(c, asOf);
   // Paie habituelle jamais négative (salaire encore vide).
   const estimated = computeMonthlyPay(data, payYearOf(c.paydayDay, formatISODay(asOf)));
@@ -340,7 +341,7 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
 };
 
 /** Plan de la paie habituelle, sans reste du mois dernier : l'estimation avant la paie. */
-export const usualPayDistribution = (data: GlobalAppData, asOf: Date = new Date()): PayDistribution =>
+export const usualPayDistribution = (data: GlobalAppData, asOf: Date = clockDate()): PayDistribution =>
   recommendPayDistribution(data, {
     amount: Math.max(0, finite(computeMonthlyPay(data, payYearOf(data.config?.paydayDay, formatISODay(asOf)))) ?? 0),
     receivedOn: formatISODay(asOf),

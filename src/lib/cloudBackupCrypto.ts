@@ -16,6 +16,8 @@
 //   illisible, comme modifier le texte chiffré.
 // ================================================
 
+import { clockDate } from './clock';
+
 const BACKUP_FORMAT = 'pecule-backup';
 const BACKUP_VERSION = 1;
 const KDF = 'HKDF-SHA256';
@@ -169,7 +171,7 @@ const aad = (h: Omit<CloudBackupBlobV1, 'iv' | 'ct'>): Uint8Array<ArrayBuffer> =
 
 /** Chiffre `plaintext` (le JSON des données) en une copie au format v1. */
 export const encryptBackup = async (
-  plaintext: string, key: CryptoKey, header: { salt: string; kcv: string }, now = new Date(), zip: Zip = canGzip() ? 'gzip' : 'none',
+  plaintext: string, key: CryptoKey, header: { salt: string; kcv: string }, now = clockDate(), zip: Zip = canGzip() ? 'gzip' : 'none',
 ): Promise<CloudBackupBlobV1> => {
   const h = {
     format: BACKUP_FORMAT, v: BACKUP_VERSION, kdf: KDF, cipher: CIPHER, zip,

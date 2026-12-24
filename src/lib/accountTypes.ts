@@ -4,6 +4,7 @@
 // simples (fiche du compte, Mes comptes). Les règles elles-mêmes vivent dans lib/finance
 // (capitalTax, availability) : ce fichier ne fait que les dire. Fonctions pures, testées.
 // ================================================
+import { clockDate } from './clock';
 import { AccountType, FiscalConfig, SavingsAccount } from '../types';
 import { round2 } from './money';
 import { PFU_INCOME_TAX_RATE, isHousingSavingsIncomeTaxExempt, socialChargesRateFor, PEL_DEPOSIT_CEILING, CEL_DEPOSIT_CEILING } from './finance';
@@ -57,7 +58,7 @@ const pct = (fraction: number) => `${(Math.round(fraction * 1000) / 10).toLocale
 export const describeAccountTax = (
   account: { type: AccountType; openingDate?: string },
   cfg: FiscalConfig,
-  asOf: Date = new Date(),
+  asOf: Date = clockDate(),
 ): string => {
   const ps = pct(socialChargesRateFor(account, cfg, asOf));
   const ir = pct(PFU_INCOME_TAX_RATE);

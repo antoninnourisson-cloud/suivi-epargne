@@ -3,6 +3,7 @@
 // Routes de la sauvegarde de secours chiffrée par l'app et effacement différé des copies.
 // Découpé de worker/src/index.ts sans changement de comportement.
 // ================================================
+import { clockDate, clockMs } from '../../../src/lib/clock';
 import { CronErrors } from '../cronLog';
 import { parisCivilDate } from '../reminders';
 import { readJsonBody } from '../security';
@@ -41,7 +42,7 @@ const backupDeletionKey = (sub: string) => `backup-deletion:${sub}`;
  */
 interface BackupDeletion { requestedAt: string; purgeAt: string; due: Record<string, string> }
 // Le marqueur survit un mois à la date prévue : la tâche quotidienne a largement le temps.
-const deletionTtl = (d: BackupDeletion, nowMs = Date.now()) =>
+const deletionTtl = (d: BackupDeletion, nowMs = clockMs()) =>
   Math.max(60, Math.ceil((Date.parse(d.purgeAt) - nowMs) / 1000) + 30 * DAY);
 const backupPrefix = (sub: string) => `backup:${sub}:`;
 const BACKUP_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -74,7 +75,7 @@ const readBackupDeletion = async (env: Env, sub: string): Promise<BackupDeletion
 };
 
 /** Écrit l'effacement programmé (`purgeAt` recalculé), ou l'efface s'il ne concerne plus aucune copie. */
-const writeBackupDeletion = async (env: Env, sub: string, d: BackupDeletion, nowMs = Date.now()): Promise<BackupDeletion | null> => {
+const writeBackupDeletion = async (env: Env, sub: string, d: BackupDeletion, nowMs = clockMs()): Promise<BackupDeletion | null> => {
   const dues = Object.values(d.due);
   if (dues.length === 0) {
     await env.STORE.delete(backupDeletionKey(sub));
@@ -93,7 +94,7 @@ const writeBackupDeletion = async (env: Env, sub: string, d: BackupDeletion, now
  * sont prévenus à nouveau. `null` s'il n'y a aucune copie. Les copies envoyées APRÈS cette
  * demande ne sont pas concernées.
  */
-export const scheduleBackupDeletion = async (env: Env, sub: string, nowMs = Date.now()): Promise<BackupDeletion | null> => {
+export const scheduleBackupDeletion = async (env: Env, sub: string, nowMs = clockMs()): Promise<BackupDeletion | null> => {
   const existing = await readBackupDeletion(env, sub);
   const due: Record<string, string> = { ...(existing?.due ?? {}) };
   const purgeAtMs = nowMs + BACKUP_DELETION_DELAY_MS;
@@ -143,7 +144,7 @@ const handleBackupPut = async (req: Request, env: Env, sub: string): Promise<Res
   if (await rateLimited(env.API_LIMITER, `backup:${sub}`)) return json(req, env, { error: 'RATE_LIMITED' }, 429, { 'Retry-After': '60' });
   const blob = parseBackupBody(await readJsonBody(req, BACKUP_MAX_BYTES));
   if (!blob) return json(req, env, { error: 'INVALID_BACKUP' }, 400);
-  const c = parisCivilDate(new Date());
+  const c = parisCivilDate(clockDate());
   const date = `${c.year}-${String(c.month).padStart(2, '0')}-${String(c.day).padStart(2, '0')}`;
   // Plafond quotidien par compte : l'envoi automatique a lieu au plus une fois par semaine.
   const countKey = `backup-puts:${sub}:${date}`;

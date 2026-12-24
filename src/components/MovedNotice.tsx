@@ -3,6 +3,7 @@
 // domaine : son service worker ne peut plus se mettre à jour. Cet écran la détecte, coupe
 // ses notifications (sinon elles arriveraient en double), vide l'ancienne origine et renvoie
 // vers la nouvelle adresse.
+import { clockMs } from '../lib/clock';
 import React, { useEffect, useState } from 'react';
 import { Sprout, Loader2 } from 'lucide-react';
 import { Modal } from './Modal';
@@ -17,7 +18,7 @@ const PENDING_KEY = storageKey('pending');
 /** `true` quand l'ancienne adresse redirige déjà vers le nouveau domaine. */
 const oldAddressRedirects = async (): Promise<boolean> => {
   try {
-    const res = await fetch(`./?demenagement=${Date.now()}`, { redirect: 'manual', cache: 'no-store' });
+    const res = await fetch(`./?demenagement=${clockMs()}`, { redirect: 'manual', cache: 'no-store' });
     return res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400);
   } catch { return false; }
 };

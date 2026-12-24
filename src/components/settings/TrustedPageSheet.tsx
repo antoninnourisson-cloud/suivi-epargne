@@ -1,5 +1,6 @@
 // « Une page pour un proche » (Paramètres › Sauvegardes et données) : choix, puis un fichier
 // fabriqué ici, sur l'appareil. Rien n'est envoyé ni gardé (texte : lib/trustedPage).
+import { clockDate } from '../../lib/clock';
 import React, { useId, useRef, useState } from 'react';
 import { Download, HeartHandshake, X } from 'lucide-react';
 import type { SavingsAccount, Subscription } from '../../types';
@@ -23,7 +24,7 @@ export const TrustedPageSheet: React.FC<Props> = ({ accounts, subscriptions, onC
   const secret = looksSecret(note);
   const hasSubs = subscriptions.some(s => s.active);
   const save = () => {
-    const html = trustedPageHtml(accounts, subscriptions, { amounts, subscriptions: withSubs, note }, new Date());
+    const html = trustedPageHtml(accounts, subscriptions, { amounts, subscriptions: withSubs, note }, clockDate());
     downloadBlob('mes-comptes-pour-un-proche.html', new Blob([html], { type: 'text/html;charset=utf-8' }));
     setDone(true);
   };

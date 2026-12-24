@@ -8,6 +8,7 @@
 // expiration). Les anciens abonnements sans session sont gardés, puis rattachés à la
 // prochaine session qui réabonne le même endpoint.
 // ================================================
+import { clockMs } from '../../src/lib/clock';
 import { b64urlDecode, sha256b64url } from './crypto';
 import type { PushSubscriptionJSON } from './webpush';
 
@@ -61,7 +62,7 @@ type UpsertResult = { ok: true; list: StoredSubscription[] } | { ok: false; erro
 
 /** Ajoute ou remplace (même endpoint) l'abonnement, rattaché à la session courante. */
 export const upsertSubscription = (
-  list: StoredSubscription[], sub: PushSubscriptionJSON, sessionHash: string, nowMs = Date.now()
+  list: StoredSubscription[], sub: PushSubscriptionJSON, sessionHash: string, nowMs = clockMs()
 ): UpsertResult => {
   const existing = list.find(x => x.endpoint === sub.endpoint);
   const others = list.filter(x => x.endpoint !== sub.endpoint);

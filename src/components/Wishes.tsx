@@ -6,6 +6,7 @@
 // « Je l'achète » ouvre « J'ai besoin d'argent » prérempli, et l'envie passe dans « Achetées »
 // seulement si ce parcours se termine par un retrait enregistré ou prévu.
 // ================================================
+import { clockDate } from '../lib/clock';
 import React, { useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ExternalLink, Gift, Pencil, Plus, ShoppingBag, Tags, Trash2, Undo2 } from 'lucide-react';
 import type { Wish } from '../types';
@@ -57,7 +58,7 @@ export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWish
   const addButtonRef = useRef<HTMLButtonElement>(null);
 
   const cats = wishCategoriesOf(categories);
-  const today = new Date();
+  const today = clockDate();
   const groups = useMemo(() => groupWishes(wishes, wishCategoriesOf(categories), sort), [wishes, categories, sort]);
   const bought = useMemo(() => boughtWishes(wishes), [wishes]);
   const open = openWishes(wishes);

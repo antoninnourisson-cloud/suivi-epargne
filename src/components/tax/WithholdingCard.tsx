@@ -1,5 +1,6 @@
 // Impôt à la source : retenu cette année, impôt estimé, et l'écart de l'été suivant
 // (calcul dans lib/withholding).
+import { clockDate } from '../../lib/clock';
 import React, { useMemo } from 'react';
 import { ExternalLink, Percent } from 'lucide-react';
 import type { Donation, FiscalConfig, PayslipRecord } from '../../types';
@@ -50,7 +51,7 @@ const Result: React.FC<{ c: WithholdingCheck; current: boolean }> = ({ c, curren
       </div>
       {current && Math.abs(c.gap) >= CLOSE_ENOUGH && (
         <p className="mt-5 text-sm text-on-surface-variant">
-          {adviceFor(c, new Date().getMonth())}{' '}
+          {adviceFor(c, clockDate().getMonth())}{' '}
           <a href={RATE_HELP} target="_blank" rel="noopener noreferrer" className="touch-target inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2">
             La règle<ExternalLink className="w-3 h-3" aria-hidden="true" /><span className="sr-only"> (impots.gouv.fr, nouvel onglet)</span>
           </a>
@@ -62,7 +63,7 @@ const Result: React.FC<{ c: WithholdingCheck; current: boolean }> = ({ c, curren
 
 export const WithholdingCard: React.FC<Props> = ({ payslips, donations, fiscalConfig, onOpenPayslips }) => {
   const { check, current } = useMemo(() => {
-    const thisYear = new Date().getFullYear();
+    const thisYear = clockDate().getFullYear();
     const now = withholdingCheck(payslips, donations, fiscalConfig, thisYear);
     // En début d'année, celle qui vient de finir : c'est elle qui se règle l'été prochain.
     const last = isFullCheck(now) ? null : withholdingCheck(payslips, donations, fiscalConfig, thisYear - 1);

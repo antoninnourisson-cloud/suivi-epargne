@@ -1,6 +1,7 @@
 // Avant d'activer la sauvegarde de secours chiffrée : l'utilisateur recopie deux groupes du
 // code (sans l'avoir sous les yeux), pour prouver qu'il l'a vraiment noté. Sinon, toutes les
 // copies seraient illisibles pour toujours, et il ne le découvrirait que le jour du besoin.
+import { clockDate } from '../../lib/clock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button, TextField } from '../ui';
@@ -9,7 +10,7 @@ import { checkGroups, pickCheckGroups, recoveryCodeFileText } from '../../lib/re
 import { downloadBlob } from '../../services/fileDownload';
 
 /** Propose le code en fichier texte (à ranger hors de l'appareil). */
-const downloadRecoveryCode = (code: string, now = new Date()): void =>
+const downloadRecoveryCode = (code: string, now = clockDate()): void =>
   downloadBlob('pecule-code-de-secours.txt', new Blob([recoveryCodeFileText(code, now)], { type: 'text/plain;charset=utf-8' }));
 
 /** Bouton « Télécharger (fichier texte) » de l'écran du code. */

@@ -3,6 +3,7 @@
 // « bon mois » et le taux d'épargne ; une seule jauge avec deux repères (objectif du Pilotage,
 // seuil « bon mois »). Paie attendue mais pas encore déclarée : « J'ai reçu ma paie » ouvre le
 // rituel. Les calculs sont dans lib/home (payPeriodSavings, savingsGauge).
+import { clockDate } from '../../lib/clock';
 import React, { useState } from 'react';
 import { CalendarCheck, Percent, PiggyBank, Target, Wallet } from 'lucide-react';
 import { Button, Card } from '../ui';
@@ -78,7 +79,7 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
         <div className="mb-4 p-3 rounded-xl bg-surface-container flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <p className="text-sm text-on-surface-variant flex items-center gap-1.5 min-w-0">
             <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
-            {isPayOverdue(period.start, formatISODay(new Date()))
+            {isPayOverdue(period.start, formatISODay(clockDate()))
               ? `Paie du ${frenchDay(parseISODate(period.start))} pas encore notée.`
               : `Paie attendue le ${frenchDay(parseISODate(period.start))} : reçue ?`}
           </p>

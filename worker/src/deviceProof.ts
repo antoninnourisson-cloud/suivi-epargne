@@ -18,6 +18,7 @@
 // 10 minutes ; quelqu'un qui copie TOUT le profil du navigateur emporte aussi la clé (le
 // navigateur peut la garder telle quelle sur le disque).
 // ================================================
+import { clockMs } from '../../src/lib/clock';
 import { b64urlDecode, b64urlEncode, utf8 } from './crypto';
 import { timingSafeEqual } from './security';
 
@@ -79,7 +80,7 @@ const nonceFor = async (secret: string, sessionHash: string, bucket: number): Pr
  * Nonces acceptés pour cette session : [courant, précédent]. Le courant est rendu à l'app
  * avec chaque réponse ; il reste valable jusqu'à la fin de la tranche suivante (5 à 10 min).
  */
-export const proofNonces = async (secret: string, sessionHash: string, nowMs = Date.now()): Promise<[string, string]> => {
+export const proofNonces = async (secret: string, sessionHash: string, nowMs = clockMs()): Promise<[string, string]> => {
   const bucket = Math.floor(nowMs / 1000 / NONCE_PERIOD_S);
   return Promise.all([nonceFor(secret, sessionHash, bucket), nonceFor(secret, sessionHash, bucket - 1)]);
 };

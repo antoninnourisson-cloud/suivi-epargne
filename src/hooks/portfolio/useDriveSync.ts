@@ -10,6 +10,7 @@
 // (chargement, copie hors ligne), useSaveQueue (sauvegarde, envoi), useSyncConflicts (conflits,
 // doublons, copies proposées). Ce hook les compose, garde la relecture de Drive, les onglets,
 // les nouvelles tentatives et la déconnexion, et expose la valeur publique.
+import { clockDate, clockMs } from '../../lib/clock';
 import { useState, useCallback, useRef, useEffect, useMemo, useReducer } from 'react';
 import { lsDel, lsGet } from '../../lib/storage';
 import { canonicalize, emptyData, isFromNewerApp } from '../../lib/schema';
@@ -150,7 +151,7 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
 
   // Heure du dernier changement de l'état affiché (montrée en cas de conflit, où elle est
   // celle de la dernière modification faite ici). Sans comparaison coûteuse à chaque saisie.
-  useEffect(() => { localEditedAtRef.current = new Date().toISOString(); }, [doc, localEditedAtRef]);
+  useEffect(() => { localEditedAtRef.current = clockDate().toISOString(); }, [doc, localEditedAtRef]);
 
   const {
     conflictCtx, syncConflict, setConflict, conflictOpen, openConflict, loadConflictRemote, resolveConflict,
@@ -208,7 +209,7 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
       driveRevisionRef.current = String(revision);
       markPersisted(remote);
       headStampRef.current = readWriteStamp(remote);
-      lastRemoteCheckRef.current = Date.now();
+      lastRemoteCheckRef.current = clockMs();
       if (canonicalize(remote) !== canonicalDoc(docRef.current)) applyData(remote);
     } catch { /* annonce illisible ou lecture ratée : le conflit naturel jouera */ }
   };
@@ -232,9 +233,9 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
     const s = statusRef.current;
     if (!fileId || !hasLoadedRef.current || conflictRef.current || remoteCheckInFlightRef.current) return;
     if (!s.isAuthenticated || s.sessionExpired || s.loading || s.loadFailed || !browserOnline()) return;
-    if (!force && Date.now() - lastRemoteCheckRef.current < REMOTE_CHECK_THROTTLE_MS) return;
+    if (!force && clockMs() - lastRemoteCheckRef.current < REMOTE_CHECK_THROTTLE_MS) return;
     remoteCheckInFlightRef.current = true;
-    lastRemoteCheckRef.current = Date.now();
+    lastRemoteCheckRef.current = clockMs();
     try {
       await runExclusive(async () => {
         if (fileId !== driveFileIdRef.current || conflictRef.current) return;
@@ -254,7 +255,7 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
         headStampRef.current = stamp;
         headSavedAtRef.current = meta.modifiedTime;
         applyData(raw);
-        if (!stampIsFromDevice(stamp, deviceId(), meta.modifiedTime)) setRemoteUpdatedAt(Date.now());
+        if (!stampIsFromDevice(stamp, deviceId(), meta.modifiedTime)) setRemoteUpdatedAt(clockMs());
       });
     } catch (err) {
       // Relecture impossible (réseau…) : sans conséquence, le contrôle avant écriture reste là.
@@ -314,7 +315,7 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
       void checkRemoteRef.current();
     };
     const onInteract = () => {
-      if (hasLoadedRef.current && Date.now() - lastRemoteCheckRef.current > LONG_PAUSE_MS) void checkRemoteRef.current();
+      if (hasLoadedRef.current && clockMs() - lastRemoteCheckRef.current > LONG_PAUSE_MS) void checkRemoteRef.current();
     };
     const onPageHide = () => { if (hasLocalEditsRef.current()) mirrorCurrentRef.current(); };
     document.addEventListener('visibilitychange', wake);

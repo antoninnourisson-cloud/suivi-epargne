@@ -16,6 +16,7 @@
 // Durée de vie : glissante (SESSION_IDLE_TTL sans utilisation), mais JAMAIS au-delà de
 // createdAt + SESSION_MAX_AGE, quel que soit l'usage.
 // ================================================
+import { clockMs } from '../../src/lib/clock';
 import { randomToken, sha256b64url } from './crypto';
 import type { DeviceKey } from './deviceProof';
 
@@ -62,7 +63,7 @@ const writeIndex = (store: KVNamespace, sub: string, hashes: string[]) =>
   hashes.length === 0 ? store.delete(indexKey(sub)) : store.put(indexKey(sub), JSON.stringify(hashes));
 
 /** Sessions vivantes de l'utilisateur ; l'index est purgé des entrées mortes à la lecture. */
-export const readSessionIndex = async (store: KVNamespace, sub: string, nowMs = Date.now()): Promise<string[]> => {
+export const readSessionIndex = async (store: KVNamespace, sub: string, nowMs = clockMs()): Promise<string[]> => {
   const raw = await readRawIndex(store, sub);
   const alive: string[] = [];
   for (const h of raw) {
@@ -73,7 +74,7 @@ export const readSessionIndex = async (store: KVNamespace, sub: string, nowMs = 
   return alive;
 };
 
-const addToSessionIndex = async (store: KVNamespace, sub: string, hash: string, nowMs = Date.now()): Promise<void> => {
+const addToSessionIndex = async (store: KVNamespace, sub: string, hash: string, nowMs = clockMs()): Promise<void> => {
   const alive = await readSessionIndex(store, sub, nowMs);
   if (alive.includes(hash)) return;
   alive.push(hash);
@@ -98,7 +99,7 @@ export const deleteAllSessions = async (store: KVNamespace, sub: string, alsoHas
 
 // ---------- Cycle de vie ----------
 
-export const createSession = async (store: KVNamespace, sub: string, email: string, nowMs = Date.now()): Promise<{ token: string; hash: string }> => {
+export const createSession = async (store: KVNamespace, sub: string, email: string, nowMs = clockMs()): Promise<{ token: string; hash: string }> => {
   const token = randomToken(32);
   const hash = await sha256b64url(token);
   await store.put(sessionKey(hash), JSON.stringify({
@@ -113,7 +114,7 @@ export const createSession = async (store: KVNamespace, sub: string, email: stri
  * passage les anciennes sessions : sans createdAt, leur première utilisation vaut création
  * (personne n'est déconnecté brutalement) ; absentes de l'index, elles y sont ajoutées.
  */
-export const loadSession = async (store: KVNamespace, hash: string, nowMs = Date.now()): Promise<SessionRecord | null> => {
+export const loadSession = async (store: KVNamespace, hash: string, nowMs = clockMs()): Promise<SessionRecord | null> => {
   const s = await store.get<SessionRecord>(sessionKey(hash), 'json');
   if (!s || typeof s.sub !== 'string') return null;
   if (isSessionExpired(s, nowMs)) {
@@ -142,7 +143,7 @@ export const loadSession = async (store: KVNamespace, hash: string, nowMs = Date
  * une liaison à l'appareil faite entre-temps par une autre requête n'est jamais effacée, et
  * une session déconnectée entre-temps n'est pas recréée.
  */
-export const touchSession = async (store: KVNamespace, hash: string, s: SessionRecord, nowMs = Date.now()): Promise<void> => {
+export const touchSession = async (store: KVNamespace, hash: string, s: SessionRecord, nowMs = clockMs()): Promise<void> => {
   if (nowMs - s.refreshedAt <= DAY * 1000) return;
   const ttl = sessionTtl(s.createdAt ?? nowMs, nowMs);
   if (ttl < MIN_KV_TTL) return;
@@ -167,7 +168,7 @@ export const deleteSession = async (store: KVNamespace, hash: string, sub: strin
  * relecture en retard) ne réécrit pas la session sans sa clé.
  */
 export const bindSession = async (
-  store: KVNamespace, hash: string, s: SessionRecord, key: DeviceKey, device?: string, nowMs = Date.now(),
+  store: KVNamespace, hash: string, s: SessionRecord, key: DeviceKey, device?: string, nowMs = clockMs(),
 ): Promise<boolean> => {
   const ttl = sessionTtl(s.createdAt ?? nowMs, nowMs);
   if (ttl < MIN_KV_TTL) return false;
@@ -180,7 +181,7 @@ export const bindSession = async (
 export const sessionPublicId = async (hash: string): Promise<string> => (await sha256b64url(`sid:${hash}`)).slice(0, 16);
 
 /** Sessions vivantes de l'utilisateur, avec leur contenu (liste des appareils connectés). */
-export const listSessions = async (store: KVNamespace, sub: string, nowMs = Date.now()): Promise<{ hash: string; session: SessionRecord }[]> => {
+export const listSessions = async (store: KVNamespace, sub: string, nowMs = clockMs()): Promise<{ hash: string; session: SessionRecord }[]> => {
   const out: { hash: string; session: SessionRecord }[] = [];
   for (const hash of await readSessionIndex(store, sub, nowMs)) {
     const session = await store.get<SessionRecord>(sessionKey(hash), 'json');
@@ -190,7 +191,7 @@ export const listSessions = async (store: KVNamespace, sub: string, nowMs = Date
 };
 
 /** Pour la tâche quotidienne : la session existe-t-elle encore (sans écriture) ? */
-export const sessionExists = async (store: KVNamespace, hash: string, nowMs = Date.now()): Promise<boolean> => {
+export const sessionExists = async (store: KVNamespace, hash: string, nowMs = clockMs()): Promise<boolean> => {
   const s = await store.get<SessionRecord>(sessionKey(hash), 'json');
   return !!s && !isSessionExpired(s, nowMs);
 };

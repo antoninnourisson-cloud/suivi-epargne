@@ -6,6 +6,7 @@
 // valeur actuelle. Sert aussi d'hypothèse de rendement quand aucun taux n'est saisi : jamais
 // un 0 % implicite. Fonctions pures, testées.
 // ================================================
+import { clockDate } from './clock';
 import { AccountMovement, AccountType, RateChange, SavingsAccount } from '../types';
 import { MS_PER_DAY, formatISODay } from './dates';
 import { averageRateBetween, tracksDeposits } from './finance';
@@ -82,7 +83,7 @@ const isReturnMovement = (m: AccountMovement) => m.kind === 'valuation' || m.kin
  * `null` sans mouvement daté, ou si les mouvements ne collent pas au solde (valeur de départ
  * négative) : on ne devine rien.
  */
-export const accountPerformance = (account: SavingsAccount, asOf: Date = new Date()): AccountPerformance | null => {
+export const accountPerformance = (account: SavingsAccount, asOf: Date = clockDate()): AccountPerformance | null => {
   const asOfISO = formatISODay(asOf);
   const all = account.movements;
   const past = all.filter(m => m.date <= asOfISO).sort((a, b) => a.date.localeCompare(b.date));
@@ -179,7 +180,7 @@ export const livretAHistoryWithOfficial = (rateHistory: RateChange[] | undefined
 export const livretAOverPeriod = (
   perf: Pick<AccountPerformance, 'since' | 'years' | 'periodReturn'>,
   accounts: Pick<SavingsAccount, 'type' | 'interestRate' | 'rateHistory'>[],
-  asOf: Date = new Date(),
+  asOf: Date = clockDate(),
 ): LivretAComparison | null => {
   if (perf.periodReturn === null) return null;
   const livretA = accounts.find(a => a.type === AccountType.LIVRET_A);
@@ -227,7 +228,7 @@ export interface AssumedRate {
  *   ramenée entre OBSERVED_RATE_FLOOR et OBSERVED_RATE_CAP ;
  * - sinon « à renseigner » : la projection compte 0 % et le dit.
  */
-export const assumedAnnualRate = (account: SavingsAccount, asOf: Date = new Date()): AssumedRate => {
+export const assumedAnnualRate = (account: SavingsAccount, asOf: Date = clockDate()): AssumedRate => {
   if (!isMarketAccount(account)) return { rate: account.interestRate ?? 0, source: 'entered' };
   if (account.interestRate !== undefined && account.interestRate !== 0) return { rate: account.interestRate, source: 'entered' };
   const perf = accountPerformance(account, asOf);
@@ -256,7 +257,7 @@ export interface ProjectionAssumption {
  * changent pas, donc le plan de placement (qui classe les comptes selon leur taux SAISI)
  * reste celui du Pilotage. `assumptions` liste ces hypothèses et les placements « à renseigner ».
  */
-export const withAssumedRates = (accounts: SavingsAccount[], asOf: Date = new Date()): { rates: Record<string, number>; assumptions: ProjectionAssumption[] } => {
+export const withAssumedRates = (accounts: SavingsAccount[], asOf: Date = clockDate()): { rates: Record<string, number>; assumptions: ProjectionAssumption[] } => {
   const assumptions: ProjectionAssumption[] = [];
   const rates: Record<string, number> = {};
   for (const a of accounts) {

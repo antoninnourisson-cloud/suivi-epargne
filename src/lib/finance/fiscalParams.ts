@@ -1,5 +1,6 @@
 // Paramètres fiscaux : barèmes, vérification annuelle, migration, nettoyage.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
+import { clockDate } from '../clock';
 import { FiscalConfig, TaxBracket, AccountMovement } from '../../types';
 import { DEFAULT_STANDARD_ALLOWANCE_CAP, DEFAULT_STANDARD_ALLOWANCE_MIN, DEFAULT_DECOTE, SOCIAL_CHARGES_LIFE_INSURANCE, DEFAULT_FISCAL_CONFIG, TAX_SCALES, LATEST_TAX_SCALE, TaxScale } from '../../constants';
 import { formatISODay } from '../dates';
@@ -22,7 +23,7 @@ export interface FiscalReview {
   annualCheckDue: boolean;  // janvier à mars : paramètres de l'année pas encore vérifiés
 }
 
-export const findFiscalReview = (cfg: FiscalConfig, asOfDate: Date = new Date()): FiscalReview => {
+export const findFiscalReview = (cfg: FiscalConfig, asOfDate: Date = clockDate()): FiscalReview => {
   const current = identifyTaxScale(cfg.taxBrackets);
   const usedYear = current?.year ?? cfg.taxScaleYear;
   const newScale = !sameTaxBrackets(cfg.taxBrackets, LATEST_TAX_SCALE.brackets) && (usedYear === undefined || usedYear < LATEST_TAX_SCALE.year)
@@ -35,14 +36,14 @@ export const findFiscalReview = (cfg: FiscalConfig, asOfDate: Date = new Date())
  * En début d'année, le barème de l'année n'est pas encore connu de Pécule (loi de finances, puis
  * mise à jour de l'app) : « barème 2026, en attendant celui de 2027 ». `undefined` le reste du temps.
  */
-export const pendingTaxScale = (cfg: Pick<FiscalConfig, 'taxBrackets'>, asOfDate: Date = new Date()): string | undefined => {
+export const pendingTaxScale = (cfg: Pick<FiscalConfig, 'taxBrackets'>, asOfDate: Date = clockDate()): string | undefined => {
   const year = asOfDate.getFullYear();
   return LATEST_TAX_SCALE.year < year && sameTaxBrackets(cfg.taxBrackets, LATEST_TAX_SCALE.brackets)
     ? `barème ${LATEST_TAX_SCALE.year}, en attendant celui de ${year}` : undefined;
 };
 
 /** Applique un barème officiel en gardant l'ancien dans l'historique. */
-export const applyTaxScale = (cfg: FiscalConfig, scale: TaxScale, asOfDate: Date = new Date()): FiscalConfig => ({
+export const applyTaxScale = (cfg: FiscalConfig, scale: TaxScale, asOfDate: Date = clockDate()): FiscalConfig => ({
   ...cfg,
   taxBrackets: scale.brackets.map(b => ({ ...b })),
   taxScaleYear: scale.year,

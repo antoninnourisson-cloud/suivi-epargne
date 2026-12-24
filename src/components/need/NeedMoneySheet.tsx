@@ -7,6 +7,7 @@
 //     précaution et ce qui manque si votre épargne ne suffit pas. Lignes modifiables (compte,
 //     montant). Aujourd'hui : « Enregistrer » vire chaque montant sur le compte courant, en une
 //     fois (un seul « Annuler ») ; plus tard : « Prévoir le retrait » crée la tâche de l'Accueil.
+import { clockMs } from '../../lib/clock';
 import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CalendarClock, Info, Lightbulb, Plus, Trash2, Wallet, X } from 'lucide-react';
 import type { FiscalConfig, GlobalAppData, PlannedWithdrawal, PlannedWithdrawalLine, SavingsAccount } from '../../types';
@@ -120,7 +121,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
   const patchRow = (id: string, patch: Partial<Row>) => { setError(null); setRows(list => list.map(r => (r.id === id ? { ...r, ...patch } : r))); };
   const addRow = () => {
     const free = sources.find(a => !rows.some(r => r.accountId === a.id)) ?? sources[0];
-    if (free) setRows(list => [...list, { id: `r${Date.now()}`, accountId: free.id, amount: '' }]);
+    if (free) setRows(list => [...list, { id: `r${clockMs()}`, accountId: free.id, amount: '' }]);
   };
 
   const submit = () => {

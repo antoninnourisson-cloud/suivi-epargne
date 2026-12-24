@@ -1,5 +1,6 @@
 // Préparer une demande d'augmentation : le brut face aux prix (INSEE), et ce qu'une hausse
 // laisse vraiment sur le compte (calculs dans lib/salaryPower).
+import { clockDate } from '../../lib/clock';
 import React, { useId, useMemo, useState } from 'react';
 import { TrendingUp } from 'lucide-react';
 import type { FiscalConfig, PayslipRecord, WorkBenefits } from '../../types';
@@ -21,7 +22,7 @@ export const SalaryPowerCard: React.FC<Props> = ({ payslips, income, fiscalConfi
   const [raise, setRaise] = useState(100);
   const { result, waitingFor } = useMemo(() => salaryVsPrices(payslips, fiscalConfig), [payslips, fiscalConfig]);
   const hasSalary = income.grossAnnual > 0;
-  const net = hasSalary ? netOfRaise(Math.max(0, raise), income, fiscalConfig, workBenefits, new Date().getFullYear()) : 0;
+  const net = hasSalary ? netOfRaise(Math.max(0, raise), income, fiscalConfig, workBenefits, clockDate().getFullYear()) : 0;
   if (!result && !waitingFor && !hasSalary) return null;
   return (
     <Card title="Préparer une augmentation" icon={TrendingUp}>

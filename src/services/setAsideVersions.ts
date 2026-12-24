@@ -7,6 +7,7 @@
 // La déconnexion les efface (clearSetAside), comme la copie locale. Elles passent après le
 // miroir des saisies pas encore envoyées : si la place manque, les plus anciennes partent
 // (storeBeforeSetAside).
+import { clockMs } from '../lib/clock';
 import { sealJSON, openJSON } from './localVault';
 import { lsGet, lsDel } from '../lib/storage';
 import { storageKey } from '../lib/storageKeys';
@@ -78,7 +79,7 @@ const writeAll = async (list: SetAsideVersion[]): Promise<SetAsideVersion[]> => 
  * Met une version de côté. Renvoie son identifiant, ou lève si elle n'a pas pu être gardée
  * (stockage bloqué ou plein) : l'appelant ne doit alors rien remplacer sans le dire.
  */
-export const setAsideVersion = (entry: Omit<SetAsideVersion, 'id' | 'setAsideAt'>, nowMs = Date.now()): Promise<string> =>
+export const setAsideVersion = (entry: Omit<SetAsideVersion, 'id' | 'setAsideAt'>, nowMs = clockMs()): Promise<string> =>
   exclusive(async () => {
     let existing: SetAsideVersion[];
     try { existing = await readAll(); } catch { throw new Error('SET_ASIDE_UNREADABLE'); }
@@ -90,7 +91,7 @@ export const setAsideVersion = (entry: Omit<SetAsideVersion, 'id' | 'setAsideAt'
   });
 
 /** Versions gardées pour ce fichier Drive (toutes si `fileId` est inconnu), les plus récentes d'abord. */
-export const listSetAside = async (fileId?: string | null, nowMs = Date.now()): Promise<SetAsideVersion[]> => {
+export const listSetAside = async (fileId?: string | null, nowMs = clockMs()): Promise<SetAsideVersion[]> => {
   let all: SetAsideVersion[];
   try { all = await readAll(); } catch { return []; }
   return pruneSetAside(all, nowMs).filter(e => !fileId || !e.fileId || e.fileId === fileId);

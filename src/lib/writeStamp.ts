@@ -7,6 +7,8 @@
 // pose une nouvelle. Une ancienne version de l'app la recopie telle quelle sans la mettre à
 // jour : d'où le contrôle de vraisemblance (`stampDevice`) avant de l'afficher.
 
+import { clockMs } from './clock';
+
 export interface WriteStamp {
   /** Date de l'écriture (ISO). */
   at: string;
@@ -68,12 +70,12 @@ const STAMP_TOLERANCE_MS = 10 * 60_000;
  * Appareil à afficher pour une version, ou null si inconnu ou douteux. `referenceISO` :
  * la date d'enregistrement donnée par Drive si on la connaît (sinon, maintenant).
  */
-export const stampDevice = (stamp: WriteStamp | null, referenceISO: string | null, nowMs = Date.now()): string | null => {
+export const stampDevice = (stamp: WriteStamp | null, referenceISO: string | null, nowMs = clockMs()): string | null => {
   if (!stamp?.device) return null;
   const ref = referenceISO && !Number.isNaN(Date.parse(referenceISO)) ? Date.parse(referenceISO) : nowMs;
   return Math.abs(ref - Date.parse(stamp.at)) <= STAMP_TOLERANCE_MS ? stamp.device : null;
 };
 
 /** La signature (jugée fiable) vient-elle de cet appareil-ci ? */
-export const stampIsFromDevice = (stamp: WriteStamp | null, deviceId: string, referenceISO: string | null, nowMs = Date.now()): boolean =>
+export const stampIsFromDevice = (stamp: WriteStamp | null, deviceId: string, referenceISO: string | null, nowMs = clockMs()): boolean =>
   !!stamp?.deviceId && stamp.deviceId === deviceId && stampDevice({ ...stamp, device: stamp.device || '?' }, referenceISO, nowMs) !== null;

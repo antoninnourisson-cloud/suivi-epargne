@@ -1,6 +1,7 @@
 // Sauvegarde : écriture sur Drive avec contrôle de révision, récupération d'un fichier disparu,
 // écritures concurrentes, sauvegarde automatique différée et envoi immédiat. Code déplacé tel
 // quel de useDriveSync ; les références partagées arrivent par `refs`.
+import { clockDate, clockMs } from '../../lib/clock';
 import { useEffect, useRef, type Dispatch, type SetStateAction, type MutableRefObject } from 'react';
 import { lsDel, lsSet } from '../../lib/storage';
 import { canonicalize } from '../../lib/schema';
@@ -52,7 +53,7 @@ export const useSaveQueue = ({
   } = refs;
 
   const announceSave = (fileId: string, revision: string | null) =>
-    lsSet(LAST_SAVE_KEY, JSON.stringify({ fileId, revision, at: Date.now() }));
+    lsSet(LAST_SAVE_KEY, JSON.stringify({ fileId, revision, at: clockMs() }));
 
   /**
    * Copie mensuelle sur Drive, à la première sauvegarde réussie du mois (non bloquante). Un
@@ -67,12 +68,12 @@ export const useSaveQueue = ({
     markPersisted(saved, fileId, canon);
     headStampRef.current = stamp;
     headSavedAtRef.current = stamp.at;
-    lastRemoteCheckRef.current = Date.now();
+    lastRemoteCheckRef.current = clockMs();
     announceSave(fileId, revision);
     clearSyncError();
     resetRetry();
     if (browserOnline()) dispatch({ type: 'online' });
-    setLastSavedAt(new Date());
+    setLastSavedAt(clockDate());
     // Le miroir n'est effacé que si Drive a TOUT rattrapé : une saisie faite pendant cette
     // écriture n'est pas encore sur Drive, son miroir est réécrit tout de suite.
     if (canonicalDoc(docRef.current) === persistedRef.current) lsDel(BACKUP_KEY); else mirrorCurrent();

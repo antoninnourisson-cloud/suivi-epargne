@@ -3,6 +3,7 @@
 // Routes de veille fiscale, de santé (/health) et de sonde publique (/status).
 // Découpé de worker/src/index.ts sans changement de comportement.
 // ================================================
+import { clockDate } from '../../../src/lib/clock';
 import { fetchFiscalSources, FiscalSource } from '../fiscalSources';
 import { cachedSiteCheck } from '../siteCheck';
 import { readCronLog, readFiscalWatchHealth } from '../cronLog';
@@ -19,7 +20,7 @@ export const handleFiscalSources = async (req: Request, env: Env): Promise<Respo
   const cached = await env.STORE.get<{ fetchedAt: string; sources: FiscalSource[] }>('fiscal-sources', 'json');
   if (cached && cached.sources.some(x => x.ok)) return json(req, env, cached);
   const sources = await fetchFiscalSources();
-  const payload = { fetchedAt: new Date().toISOString(), sources };
+  const payload = { fetchedAt: clockDate().toISOString(), sources };
   if (sources.filter(x => x.ok).length >= 4) await env.STORE.put('fiscal-sources', JSON.stringify(payload), { expirationTtl: 3 * 86400 });
   return json(req, env, payload);
 };

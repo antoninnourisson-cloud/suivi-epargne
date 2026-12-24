@@ -6,6 +6,7 @@
 // l'utilisateur. Les valeurs hors des bornes plausibles sont écartées (une IA peut se
 // tromper ou inventer) et chaque proposition garde sa source pour vérification.
 // ================================================
+import { clockDate } from './clock';
 import { FiscalConfig, SavingsAccount, TaxBracket } from '../types';
 import { REGULATED_RATE_GROUPS, applyRateChange, transportExemptUntil, TRANSPORT_TEMPORARY_LAST_YEAR, DONATION_75_CEILING, DONATION_75_RAISE_DATE } from './finance';
 import { localTodayISO } from './dates';
@@ -162,7 +163,7 @@ export const diffFiscalWatch = (r: FiscalWatchResult, fiscal: FiscalConfig, acco
   // Remboursement transport : seule une prorogation (année plus tardive) est proposée ; la
   // fin d'une mesure temporaire n'a pas besoin de la veille, elle est déjà dans l'app.
   const tr = r.transportExemptUntil;
-  const maxYear = new Date().getFullYear() + 5;
+  const maxYear = clockDate().getFullYear() + 5;
   if (inRange(tr, TRANSPORT_TEMPORARY_LAST_YEAR + 1, maxYear) && Number.isInteger(tr.value) && tr.value > transportExemptUntil(fiscal) && isOfficialSource(tr.source)) {
     const v = tr.value;
     out.push({
@@ -178,7 +179,7 @@ export const diffFiscalWatch = (r: FiscalWatchResult, fiscal: FiscalConfig, acco
   // un mois, pas la moyenne annuelle ; et seulement lu sur insee.fr ou un site de l'État.
   const inf = r.inflationAnnual;
   if (inRange(inf, -5, 20) && isInflationSource(inf.source)) {
-    const thisYear = new Date().getFullYear();
+    const thisYear = clockDate().getFullYear();
     const rawYear = inf.year ?? r.inflationYear?.value;
     const year = rawYear === undefined ? thisYear - 1
       : typeof rawYear === 'number' && Number.isInteger(rawYear) && rawYear >= 2000 && rawYear <= thisYear - 1 ? rawYear : undefined;
@@ -227,5 +228,5 @@ export const diffFiscalWatch = (r: FiscalWatchResult, fiscal: FiscalConfig, acco
 };
 
 const WATCH_INTERVAL_DAYS = 7;
-export const isWatchDue = (lastCheckISO: string | undefined, now: Date = new Date()): boolean =>
+export const isWatchDue = (lastCheckISO: string | undefined, now: Date = clockDate()): boolean =>
   !lastCheckISO || now.getTime() - new Date(lastCheckISO).getTime() >= WATCH_INTERVAL_DAYS * 86_400_000;

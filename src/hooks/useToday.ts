@@ -5,6 +5,7 @@
 // affichait l'agenda de la veille.
 // Un seul minuteur pour toute l'app (jusqu'au prochain minuit), plus une relecture au retour
 // au premier plan : un téléphone en veille ne réveille pas les minuteurs à l'heure.
+import { clockDate } from '../lib/clock';
 import { useMemo, useSyncExternalStore } from 'react';
 import { localTodayISO, parseISODate } from '../lib/dates';
 
@@ -12,7 +13,7 @@ const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Millisecondes jusqu'au prochain minuit local (plus une petite marge), à partir de `now`. */
-export const msUntilNextDay = (now: Date = new Date()): number =>
+export const msUntilNextDay = (now: Date = clockDate()): number =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime() + 500;
 
 const notify = () => { for (const l of [...listeners]) l(); };

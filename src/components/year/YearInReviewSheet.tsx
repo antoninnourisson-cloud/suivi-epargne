@@ -1,6 +1,7 @@
 // Feuille « Votre année » : les pages du récapitulatif annuel, à lire de haut en bas (une
 // carte par page : un grand chiffre, une phrase). C'est du contenu, pas un diaporama : rien
 // ne défile tout seul, tout est lisible au clavier et par les lecteurs d'écran.
+import { clockDate } from '../../lib/clock';
 import React, { useId } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import type { YearInReview, YearPage } from '../../lib/yearReview';
@@ -43,7 +44,7 @@ const PageCard: React.FC<{ page: YearPage; index: number; total: number; first: 
 
 export const YearInReviewSheet: React.FC<YearInReviewSheetProps> = ({ open, onClose, story, onShare }) => {
   const title = `Votre année ${story.year}`;
-  const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const today = clockDate().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
   return (
     <Modal open={open} onClose={onClose} label={title} variant="sheet" className="max-w-lg p-6">
       <div className="flex items-start justify-between gap-3">

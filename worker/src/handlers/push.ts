@@ -3,6 +3,7 @@
 // Routes des notifications push (abonnements, appareils, essai) et alerte « code oublié ».
 // Découpé de worker/src/index.ts sans changement de comportement.
 // ================================================
+import { clockMs } from '../../../src/lib/clock';
 import { sendPush, PushMessage } from '../webpush';
 import { type NotificationTally } from '../cronLog';
 import { readJsonBody } from '../security';
@@ -159,7 +160,7 @@ export const handleLockResetAlert = async (req: Request, env: Env): Promise<Resp
   const body = await readJsonBody(req) as { requestedAt?: unknown; device?: unknown };
   const alertKey = `alert:lock-reset:${s.hash}`;
   if (await env.STORE.get(alertKey)) return json(req, env, { ok: true, delivered: 0, throttled: true });
-  const now = Date.now();
+  const now = clockMs();
   // Date de la demande (l'appareil était peut-être hors ligne) : acceptée si elle est
   // plausible, sinon l'heure de réception.
   const asked = typeof body.requestedAt === 'string' ? Date.parse(body.requestedAt) : NaN;

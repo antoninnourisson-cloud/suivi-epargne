@@ -1,5 +1,6 @@
 // Rythme d'épargne, mouvements récurrents, placé ce mois-ci, taux d'épargne.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
+import { clockDate } from '../clock';
 import { AccountType, AccountMovement, RecurringMovement } from '../../types';
 import { MS_PER_DAY, formatISODay, localMonthKey } from '../dates';
 import { signedAmount } from '../money';
@@ -70,7 +71,7 @@ export const computeAccountBalanceAtDate = (
 export const computeRecentSavingsRate = (
   accounts: { type?: AccountType; movements: AccountMovement[] }[],
   windowDays: number = 90,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): number | null => {
   const past = new Date(asOfDate.getTime() - windowDays * MS_PER_DAY);
   // Cles de jour en heure LOCALE : les mouvements sont dates en local, une cle UTC
@@ -110,7 +111,7 @@ export interface DueRecurring {
 export const findDueRecurring = (
   recurrings: RecurringMovement[],
   accounts: { id: string; movements: AccountMovement[] }[],
-  asOfDate: Date = new Date(),
+  asOfDate: Date = clockDate(),
   skipped: Set<string> = new Set()
 ): DueRecurring[] => {
   const y = asOfDate.getFullYear();
@@ -144,7 +145,7 @@ export const findDueRecurring = (
  */
 export const computeMonthSavedAmount = (
   accounts: { type: AccountType; movements: AccountMovement[] }[],
-  asOfDate: Date = new Date(),
+  asOfDate: Date = clockDate(),
   trackingStartISO?: string
 ): number => {
   const monthKey = localMonthKey(asOfDate);

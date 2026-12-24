@@ -1,5 +1,6 @@
 // Disponibilité de l'épargne : ce qui se retire tout de suite, avec impôt, ou bloqué.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
+import { clockDate } from '../clock';
 import { AccountType, AccountMovement, FiscalConfig, SavingsAccount } from '../../types';
 import { MS_PER_DAY, formatISODay, parseISODate } from '../dates';
 import { signedAmount } from '../money';
@@ -62,7 +63,7 @@ export const ownedAmountAt = (account: Pick<SavingsAccount, 'movements' | 'owned
 export const computePeeAvailability = (
   account: Pick<SavingsAccount, 'movements' | 'contractEndDate' | 'ownedAmount' | 'openingDate'>,
   fiscalConfig: Pick<FiscalConfig, 'legalMaturity'>,
-  asOfDate: Date = new Date(),
+  asOfDate: Date = clockDate(),
   owned: number = ownedAmountAt(account, formatISODay(asOfDate))
 ): PeeAvailability => {
   const value = Math.max(0, owned);
@@ -137,7 +138,7 @@ const PEL_TERM_YEARS = 4;
 export const accountAvailabilityStatus = (
   account: Pick<SavingsAccount, 'type' | 'openingDate'> & Partial<Pick<SavingsAccount, 'contractEndDate' | 'blocked'>>,
   fiscalConfig: Pick<FiscalConfig, 'legalMaturity'>,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): AvailabilityStatus => {
   if ([AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE, AccountType.A_RECUPERER].includes(account.type)) return 'HARD_LOCKED';
   if (account.type === AccountType.AUTRE) return account.blocked ? 'HARD_LOCKED' : 'AVAILABLE';
@@ -170,7 +171,7 @@ export const computeAvailabilityBreakdown = (
   accounts: SavingsAccount[],
   fiscalConfig: Pick<FiscalConfig, 'legalMaturity'>,
   ownedOf?: (a: SavingsAccount) => number,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): AvailabilityBreakdown => {
   const asOfISO = formatISODay(asOfDate);
   const out: AvailabilityBreakdown = { available: 0, taxLocked: 0, hardLocked: 0, peeUndated: false };

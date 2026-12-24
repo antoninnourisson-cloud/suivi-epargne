@@ -1,5 +1,6 @@
 // Planification : épargne de précaution, plan « solo » après la restitution du capital des
 // parents, aide à la déclaration de revenus, revue des abonnements. Fonctions pures, testées.
+import { clockDate } from './clock';
 import { AccountType, FiscalConfig, PayslipRecord, SavingsAccount, Subscription, WorkBenefits } from '../types';
 import { subscriptionMonthlyCost, isMonthlyCharge, SavingsSplit, accountsAfterRestitution } from './finance';
 import { netMonthlyRateSchedule } from './projection';
@@ -189,7 +190,7 @@ export interface SubscriptionReviewRow {
 
 const REVIEW_EVERY_DAYS = 182;
 
-export const reviewSubscriptions = (subs: Subscription[], monthlyPay: number, asOf: Date = new Date()): SubscriptionReviewRow[] => {
+export const reviewSubscriptions = (subs: Subscription[], monthlyPay: number, asOf: Date = clockDate()): SubscriptionReviewRow[] => {
   const today = formatISODay(asOf);
   // Un paiement en plusieurs fois s'arrête tout seul : rien à revoir.
   return subs.filter(s => s.active && s.amount > 0 && !s.payments).map(s => {

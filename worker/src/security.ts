@@ -5,6 +5,7 @@
 // - state OAuth signé (HMAC) au lieu d'une écriture KV, lié au navigateur par un cookie ;
 // - lecture bornée des corps JSON, en flux (abandon dès que la limite est dépassée).
 // ================================================
+import { clockMs } from '../../src/lib/clock';
 import { b64urlDecode, b64urlEncode, randomToken, utf8 } from './crypto';
 
 interface OriginConfig { APP_URL: string; LEGACY_APP_URL?: string; EXTRA_ORIGINS?: string }
@@ -66,7 +67,7 @@ export const deriveStateKey = async (encryptionKeyB64url: string): Promise<Crypt
   return crypto.subtle.importKey('raw', bits, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 };
 
-export const newOAuthState = (returnUrl: string, nowMs = Date.now()): OAuthState =>
+export const newOAuthState = (returnUrl: string, nowMs = clockMs()): OAuthState =>
   ({ returnUrl, exp: nowMs + STATE_TTL_MS, nonce: randomToken(16) });
 
 export const signState = async (state: OAuthState, key: CryptoKey): Promise<string> => {
@@ -76,7 +77,7 @@ export const signState = async (state: OAuthState, key: CryptoKey): Promise<stri
 };
 
 /** State valide (signature + expiration), ou `null`. La comparaison est faite par WebCrypto. */
-export const verifyState = async (token: string | null, key: CryptoKey, nowMs = Date.now()): Promise<OAuthState | null> => {
+export const verifyState = async (token: string | null, key: CryptoKey, nowMs = clockMs()): Promise<OAuthState | null> => {
   if (!token || token.length > 2048) return null;
   const m = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(token);
   if (!m) return null;

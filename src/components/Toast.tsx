@@ -1,3 +1,4 @@
+import { clockMs } from '../lib/clock';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, X, AlertCircle } from 'lucide-react';
 import { haptic } from '../lib/haptics';
@@ -82,7 +83,7 @@ const ToastView: React.FC<{ t: ToastItem; onDismiss: (id: string) => void }> = (
   useEffect(() => {
     if (paused || remaining.current === null) return;
     const left = remaining.current;
-    const started = Date.now();
+    const started = clockMs();
     let covered = false;
     const expire = () => {
       if (hasAction && modalOpen()) { covered = true; timer = window.setTimeout(expire, 500); return; }
@@ -90,7 +91,7 @@ const ToastView: React.FC<{ t: ToastItem; onDismiss: (id: string) => void }> = (
       onDismiss(t.id);
     };
     let timer = window.setTimeout(expire, left);
-    return () => { window.clearTimeout(timer); remaining.current = Math.max(1500, left - (Date.now() - started)); };
+    return () => { window.clearTimeout(timer); remaining.current = Math.max(1500, left - (clockMs() - started)); };
   }, [paused, t.id, hasAction, onDismiss]);
   return (
     <div

@@ -1,5 +1,6 @@
 // « Comparer deux emplois » (Analyses › Et si…) : ce qui reste chaque mois pour chacun, avantages
 // compris (calcul dans lib/jobOffers). Rien n'est enregistré.
+import { clockDate } from '../../lib/clock';
 import React, { useId, useMemo, useState } from 'react';
 import { BriefcaseBusiness } from 'lucide-react';
 import type { FiscalConfig, WorkBenefits } from '../../types';
@@ -27,7 +28,7 @@ export const JobOffersCard: React.FC<Props> = ({ grossAnnual, workBenefits, fisc
   const id = useId();
   const [side, setSide] = useState<Side>('offer');
   const [jobs, setJobs] = useState<Record<Side, JobOffer>>(() => { const now = currentJob(grossAnnual, workBenefits); return { current: now, offer: now }; });
-  const year = new Date().getFullYear();
+  const year = clockDate().getFullYear();
   const results = useMemo(() => ({ current: evaluateOffer(jobs.current, fiscalConfig, year), offer: evaluateOffer(jobs.offer, fiscalConfig, year) }), [jobs, fiscalConfig, year]);
   const diff = results.offer.total - results.current.total;
   const job = jobs[side];

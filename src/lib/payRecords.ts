@@ -7,6 +7,7 @@
 // rattachés, le lien paie ↔ fiche de paie et le bilan du mois validé. Fonctions pures,
 // partagées par l'app et le serveur.
 // ================================================
+import { clockDate } from './clock';
 import type { AccountMovement, GlobalAppData, PayChecklist, PayRecord, PayslipRecord, SavingsAccount } from '../types';
 import { currentSavingsMonth, PayCalendarData, PayWindow, savingsMonthOfPay, shiftMonth } from './payCalendar';
 import { formatISODay } from './dates';
@@ -23,7 +24,7 @@ const payCalendarOf = (data: PayData): PayCalendarData => ({
 });
 
 /** Mois d'épargne en cours et sa paie déclarée (hors versement en plus), s'il y en a une. */
-export const openPay = (data: PayData, asOf: Date = new Date()): { window: PayWindow; pay?: PayRecord } => {
+export const openPay = (data: PayData, asOf: Date = clockDate()): { window: PayWindow; pay?: PayRecord } => {
   const window = currentSavingsMonth(payCalendarOf(data), formatISODay(asOf));
   const pays = data.pays ?? [];
   const pay = pays.find(p => p.id === window.payId)
@@ -84,7 +85,7 @@ export const payMovements = (pay: Pick<PayRecord, 'done'>, accounts: MovementHol
  * celui de payPeriodOf). `undefined` tant que le plan n'est pas figé (rien de coché). Avec
  * les comptes, une ligne dont le versement a disparu n'est plus cochée.
  */
-export const payChecklistOf = (data: PayData, asOf: Date = new Date()): PayChecklist | undefined => {
+export const payChecklistOf = (data: PayData, asOf: Date = clockDate()): PayChecklist | undefined => {
   const { window, pay } = openPay(data, asOf);
   if (!pay || pay.lines.length === 0) return undefined;
   return { month: window.payMonth, lines: pay.lines, done: data.accounts ? liveDone(pay.done, data.accounts) : pay.done };

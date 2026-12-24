@@ -1,6 +1,7 @@
 // Entrée « Votre année <Y> » de l'Historique : le chiffre d'ouverture du récapitulatif
 // annuel et un bouton qui ouvre la feuille des pages. Lien direct possible depuis la
 // notification de début janvier (`?view=history&year=2026`).
+import { clockDate } from '../../lib/clock';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { GlobalAppData } from '../../types';
@@ -21,7 +22,7 @@ const readLinkedYear = (): number | null => {
 };
 
 export const YearInReviewCard: React.FC<{ data: GlobalAppData }> = ({ data }) => {
-  const today = useMemo(() => new Date(), []);
+  const today = useMemo(() => clockDate(), []);
   const years = useMemo(() => yearsWithData(data, today), [data, today]);
   const [linked] = useState(readLinkedYear);
   const [year, setYear] = useState(() => (linked !== null && linked <= today.getFullYear() ? linked : defaultReviewYear(years, today)));

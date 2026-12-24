@@ -1,6 +1,7 @@
 // « Clôture de l'année » (Historique) : où en est la clôture de l'année écoulée (étapes faites,
 // année clôturée), et le bouton qui ouvre la feuille de clôture (year/YearClosingSheet), où
 // l'on saisit et coche tout. Aucun calcul ici : lib/yearClosing.
+import { clockDate } from '../../lib/clock';
 import React, { useMemo } from 'react';
 import { CalendarCheck } from 'lucide-react';
 import type { GlobalAppData } from '../../types';
@@ -17,7 +18,7 @@ interface YearClosingCardProps {
 }
 
 export const YearClosingCard: React.FC<YearClosingCardProps> = ({ data, onOpen, now: nowProp }) => {
-  const now = useMemo(() => nowProp ?? new Date(), [nowProp]);
+  const now = useMemo(() => nowProp ?? clockDate(), [nowProp]);
   const year = closingYearOf(now);
   const closing = useMemo(() => buildYearClosing(data, year, now), [data, year, now]);
 

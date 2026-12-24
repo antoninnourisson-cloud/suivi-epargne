@@ -1,6 +1,7 @@
 // Carte « À faire » de l'accueil : un seul modèle pour toutes les alertes (une phrase, une
 // action principale, « Plus tard »), les deux plus proches d'abord, le reste derrière
 // « Voir tout », rangé par échéance (lib/todoDue).
+import { clockMs } from '../lib/clock';
 import React, { useState } from 'react';
 import { lsGet, lsSet } from '../lib/storage';
 import { CalendarClock, ChevronDown, ListTodo } from 'lucide-react';
@@ -122,7 +123,7 @@ export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze }> = ({
                   {asking === item.key && (
                     <div role="group" aria-label="Me le redemander" className="mt-2 flex flex-wrap items-center gap-2">
                       <span className="text-xs text-on-surface-variant" aria-hidden="true">Me le redemander :</span>
-                      {snoozeChoices(item, Date.now()).map(c => (
+                      {snoozeChoices(item, clockMs()).map(c => (
                         <Chip key={c.label} kind="suggestion" className="max-sm:h-12" onClick={() => { setAsking(null); postpone(item.key, c.until); }}>{c.label}</Chip>
                       ))}
                     </div>

@@ -8,6 +8,8 @@
 // build) est donc aussi demandé : il doit répondre 200 avec un type JavaScript. Un build
 // publié à moitié, un fichier manquant ou une page d'erreur servie à sa place sont signalés.
 
+import { clockDate } from '../../src/lib/clock';
+
 const SITE_PAGES = ['', 'presentation.html', 'confidentialite.html'] as const;
 export const SITE_CHECK_KEY = 'health:site';
 /** Résultat réutilisé pendant 15 min : `/status` est public, il ne doit pas servir de relais. */
@@ -65,7 +67,7 @@ const checkMainScript = async (html: string, base: string, fetcher: typeof fetch
   }
 };
 
-export const checkSite = async (appUrl: string, fetcher: typeof fetch = fetch, now = new Date()): Promise<SiteCheck> => {
+export const checkSite = async (appUrl: string, fetcher: typeof fetch = fetch, now = clockDate()): Promise<SiteCheck> => {
   const base = appUrl.endsWith('/') ? appUrl : `${appUrl}/`;
   const failing: string[] = [];
   await Promise.all(SITE_PAGES.map(async page => {
@@ -86,7 +88,7 @@ export const checkSite = async (appUrl: string, fetcher: typeof fetch = fetch, n
 
 /** Dernier contrôle s'il a moins de 15 min, sinon un nouveau (gardé dans KV). */
 export const cachedSiteCheck = async (
-  store: KVNamespace, appUrl: string, fetcher: typeof fetch = fetch, now = new Date(),
+  store: KVNamespace, appUrl: string, fetcher: typeof fetch = fetch, now = clockDate(),
 ): Promise<SiteCheck> => {
   const last = await store.get<SiteCheck>(SITE_CHECK_KEY, 'json');
   if (last && now.getTime() - Date.parse(last.checkedAt) < SITE_CHECK_TTL_MS) return last;

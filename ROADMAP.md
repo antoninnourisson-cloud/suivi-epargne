@@ -123,7 +123,7 @@ Six lectures (dates de 2027, écrans, finances, IA, expérience, technique), 90 
 - ✅ **Lot 8a, la courbe et l'agenda** (2026.12.24-11) : courbe annotée, « il y a un an », jalons datés, liens Google Agenda.
 - ✅ **Lot 8b, motivation** (2026.12.24-12) : bilan à partager sans montant, plein écran, pousse, répit (deux par an, en plus du joker), saison.
 - ✅ **Lot 8c, automatismes** (2026.12.24-13) : défilement au doigt réparé (e2e/scroll.spec.ts), essai de la sauvegarde (contrôle mensuel sans code, ouverture réelle au rappel annuel), résumé du mois, « Me le rappeler demain ».
-- **Lot 8d, une seule horloge dans le code** (invisible) : `src/lib/clock.ts` et règle de lint.
+- ✅ **Lot 8d, une seule horloge dans le code** (24 décembre 2026, invisible) : `src/lib/clock.ts` et règle de lint.
 - Peut-être : acheter un logement. **Refusés, ne pas reproposer** : durée sans salaire, coût des frais en euros, frais réels ou forfait, contrats et garanties, déménagement, fichier résumé pour un widget, Gemini qui prépare une action, liens et étiquettes NFC, ajout prérempli par un lien, dictée, IA sur le téléphone, équivalences, mot de remerciement.
 
 ### Audit complet d'octobre 2026 (lots 1, 2 et 3 faits, puis l'audit du 29 octobre)

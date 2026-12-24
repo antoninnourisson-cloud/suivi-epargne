@@ -20,6 +20,7 @@
 // « Code oublié » ne retire JAMAIS le verrou sur place : demande, 24 heures d'attente, puis
 // reconnexion Google (voir « Réinitialisation » en bas de ce fichier et src/hooks/useAppLock.ts).
 // ================================================
+import { clockDate, clockMs } from '../lib/clock';
 import { lsDel, lsGet, lsSet } from '../lib/storage';
 
 const CREDENTIAL_ID_KEY = 'app_lock_credential_id';
@@ -180,11 +181,11 @@ export const isPinLegacyFormat = (): boolean =>
   isPinEnabled() && !(parseInt(lsGet(PIN_ITERATIONS_KEY) || '0', 10) > 0);
 
 /** Faut-il proposer de renforcer le code ? Ancien format, et pas déjà proposé aujourd'hui. */
-export const shouldSuggestStrongerPin = (now: Date = new Date()): boolean =>
+export const shouldSuggestStrongerPin = (now: Date = clockDate()): boolean =>
   isPinLegacyFormat() && lsGet(PIN_UPGRADE_ASKED_KEY) !== localDay(now);
 
 /** Note que la proposition a été faite aujourd'hui (à appeler quand on l'affiche). */
-export const markStrongerPinSuggested = (now: Date = new Date()): void => lsSet(PIN_UPGRADE_ASKED_KEY, localDay(now));
+export const markStrongerPinSuggested = (now: Date = clockDate()): void => lsSet(PIN_UPGRADE_ASKED_KEY, localDay(now));
 
 export const disablePin = (): void => {
   localStorage.removeItem(PIN_UPGRADE_ASKED_KEY);
@@ -206,7 +207,7 @@ export const getPinCooldownSeconds = (): number => {
     const { count, at } = JSON.parse(raw);
     if (!count || count < 4) return 0;
     const waitMs = Math.min(60_000, 2 ** (count - 3) * 1000);
-    return Math.max(0, Math.ceil((at + waitMs - Date.now()) / 1000));
+    return Math.max(0, Math.ceil((at + waitMs - clockMs()) / 1000));
   } catch { return 0; }
 };
 
@@ -241,7 +242,7 @@ export const verifyPin = async (pin: string): Promise<boolean> => {
   } else {
     try {
       const prev = JSON.parse(localStorage.getItem(PIN_FAILS_KEY) || '{"count":0}');
-      localStorage.setItem(PIN_FAILS_KEY, JSON.stringify({ count: (prev.count || 0) + 1, at: Date.now() }));
+      localStorage.setItem(PIN_FAILS_KEY, JSON.stringify({ count: (prev.count || 0) + 1, at: clockMs() }));
     } catch { /* stockage plein : le backoff ne fonctionne juste pas */ }
   }
   return ok;
@@ -288,7 +289,7 @@ export interface LockResetRequest {
 }
 
 /** Demande de retrait encore valable, ou `null`. */
-export const getLockResetRequest = (now: Date = new Date()): LockResetRequest | null => {
+export const getLockResetRequest = (now: Date = clockDate()): LockResetRequest | null => {
   const raw = lsGet(RESET_REQUESTED_KEY);
   const at = raw ? Date.parse(raw) : NaN;
   if (!Number.isFinite(at)) return null;
@@ -306,7 +307,7 @@ export const getLockResetRequest = (now: Date = new Date()): LockResetRequest | 
  * « Code oublié » : enregistre la demande, le délai démarre. Une demande encore valable est
  * gardée telle quelle (redemander ne repousse rien). Lève si le stockage refuse l'écriture.
  */
-export const requestLockReset = (now: Date = new Date()): LockResetRequest => {
+export const requestLockReset = (now: Date = clockDate()): LockResetRequest => {
   const existing = getLockResetRequest(now);
   if (existing) return existing;
   localStorage.setItem(RESET_REQUESTED_KEY, now.toISOString());
@@ -319,7 +320,7 @@ export const requestLockReset = (now: Date = new Date()): LockResetRequest => {
  * Annule la demande (déverrouillage réussi, ou annulation explicite). Renvoie la demande
  * qui était en cours, pour en avertir le propriétaire, ou `null`.
  */
-export const cancelLockResetRequest = (now: Date = new Date()): LockResetRequest | null => {
+export const cancelLockResetRequest = (now: Date = clockDate()): LockResetRequest | null => {
   const request = getLockResetRequest(now);
   lsDel(RESET_REQUESTED_KEY);
   lsDel(RESET_ALERTED_KEY);
@@ -365,7 +366,7 @@ export const isLockActive = (): boolean => isLockEnabled() && !isLockResetPendin
  * serveur), elle est gardée pour la session suivante. Lève si le stockage refuse l'écriture
  * (le verrou reste alors affiché).
  */
-export const markLockResetPending = (now: Date = new Date(), { carryAlert = false }: { carryAlert?: boolean } = {}): void => {
+export const markLockResetPending = (now: Date = clockDate(), { carryAlert = false }: { carryAlert?: boolean } = {}): void => {
   const request = getLockResetRequest(now);
   if (!request?.ready) throw new Error('LOCK_RESET_NOT_READY');
   if (carryAlert) localStorage.setItem(RESET_ALERT_PENDING_KEY, request.requestedAt.toISOString());
@@ -382,7 +383,7 @@ export const cancelLockReset = (): void => lsDel(RESET_PENDING_KEY);
  * réinitialisation attendait, et note la date (affichée dans Paramètres, pour repérer un
  * retrait qu'on n'aurait pas fait soi-même). Renvoie `true` si le verrou vient d'être retiré.
  */
-export const completeLockReset = (now: Date = new Date()): boolean => {
+export const completeLockReset = (now: Date = clockDate()): boolean => {
   if (!isLockResetPending()) return false;
   resetAllLocks();
   lsDel(RESET_PENDING_KEY);

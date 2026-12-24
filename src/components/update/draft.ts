@@ -9,6 +9,7 @@
 // `touched` : champs saisis par l'utilisateur. Les champs NON modifiés suivent les comptes
 // en direct (un ajout rapide fait pendant que l'écran est ouvert n'est pas écrasé par un
 // ancien solde au moment d'enregistrer).
+import { clockMs } from '../../lib/clock';
 import { AccountType, type SavingsAccount } from '../../types';
 import type { BalanceUpdate } from '../../lib/commands';
 import { suggestCreditedInterest, tracksDeposits } from '../../lib/finance';
@@ -153,7 +154,7 @@ export const draftToUpdate = (account: SavingsAccount, d: Draft, b: DraftBreakdo
 export const UPDATE_DRAFTS_KEY = storageKey('updateDrafts');
 const DRAFTS_TTL_MS = 12 * 60 * 60 * 1000;
 
-export const saveStoredDrafts = (drafts: Record<string, Draft>, now = Date.now()) => {
+export const saveStoredDrafts = (drafts: Record<string, Draft>, now = clockMs()) => {
   try {
     const kept = Object.fromEntries(Object.entries(drafts).filter(([, d]) => (d.touched?.length ?? 0) > 0));
     if (Object.keys(kept).length === 0) sessionStorage.removeItem(UPDATE_DRAFTS_KEY);
@@ -161,7 +162,7 @@ export const saveStoredDrafts = (drafts: Record<string, Draft>, now = Date.now()
   } catch { /* stockage indisponible : la saisie reste en mémoire seulement */ }
 };
 
-export const loadStoredDrafts = (now = Date.now()): Record<string, Draft> => {
+export const loadStoredDrafts = (now = clockMs()): Record<string, Draft> => {
   try {
     const raw = sessionStorage.getItem(UPDATE_DRAFTS_KEY);
     if (!raw) return {};

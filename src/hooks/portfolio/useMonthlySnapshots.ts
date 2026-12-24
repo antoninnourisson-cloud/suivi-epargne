@@ -1,5 +1,6 @@
 // Points mensuels du patrimoine et des charges (heure locale), tenus à jour dans le document
 // une fois des données de Drive chargées. Le calcul est dans lib/monthlyPoints.
+import { clockDate } from '../../lib/clock';
 import { useEffect, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { totalFixedCharges } from '../../lib/finance';
@@ -16,9 +17,9 @@ import { localMonthKey } from './syncShared';
  */
 export const useMonthlySnapshots = (doc: AppDoc, setDoc: Dispatch<SetStateAction<AppDoc>>, isLoaded: () => boolean, loadCount: number) => {
   // Réveil périodique : les points mensuels s'ouvrent sur le nouveau mois même sans saisie.
-  const [monthTick, setMonthTick] = useState(() => localMonthKey(new Date()));
+  const [monthTick, setMonthTick] = useState(() => localMonthKey(clockDate()));
   useEffect(() => {
-    const sync = () => setMonthTick(localMonthKey(new Date()));
+    const sync = () => setMonthTick(localMonthKey(clockDate()));
     const timer = setInterval(sync, 60 * 60 * 1000);
     document.addEventListener('visibilitychange', sync);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', sync); };

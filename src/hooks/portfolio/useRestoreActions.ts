@@ -2,6 +2,7 @@
 // mensuelle Drive, version mise de côté. Les données actuelles sont TOUJOURS mises de côté
 // d'abord (30 jours, chiffrées) : chaque remplacement se défait. La sauvegarde automatique
 // envoie ensuite la nouvelle version, avec contrôle de révision (voir useDriveSync).
+import { clockDate } from '../../lib/clock';
 import { useCallback } from 'react';
 import type { RefObject } from 'react';
 import { IMPORT_MAX_BYTES, IMPORT_TOO_LARGE_MESSAGE, validateImport } from '../../lib/schema';
@@ -25,7 +26,7 @@ export const useRestoreActions = (docState: DocumentState, { hasLoadedRef, offli
 
   /** Met l'état affiché de côté (30 jours, chiffré) avant de le remplacer. Lève si c'est impossible. */
   const setAsideCurrent = useCallback((reason: SetAsideVersion['reason'], label: string) =>
-    setAsideVersion({ reason, label, savedAt: new Date().toISOString(), fileId: driveFileIdRef.current ?? undefined, data: currentData() }),
+    setAsideVersion({ reason, label, savedAt: clockDate().toISOString(), fileId: driveFileIdRef.current ?? undefined, data: currentData() }),
   [currentData, driveFileIdRef]);
 
   /**

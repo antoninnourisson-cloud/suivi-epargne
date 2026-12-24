@@ -21,6 +21,10 @@ export const PALETTE_CLASS = `(${PALETTE_UTILITIES})-(${PALETTE_COLORS})-(50|[1-
  */
 const LEGACY_PALETTE = `/(^|[^a-zA-Z0-9_-])${PALETTE_CLASS}([^a-zA-Z0-9_-]|$)/`;
 
+/** L'heure se lit dans src/lib/clock.ts : un calcul qui oublie sa date se voit, et se teste. */
+const CLOCK_RULES = ['NewExpression[callee.name="Date"][arguments.length=0]', 'CallExpression[callee.object.name="Date"][callee.property.name="now"]']
+  .map(selector => ({ selector, message: "Lire l'heure avec clockDate() ou clockMs() (src/lib/clock.ts)." }));
+
 export default tseslint.config(
   { ignores: ['dist', 'dist-e2e', 'node_modules', 'worker/node_modules', 'worker/.wrangler', 'edge/node_modules', 'edge/.wrangler', 'public/push-sw.js', 'public/share-sw.js', 'dev-dist'] },
   js.configs.recommended,
@@ -82,11 +86,14 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.ts', '**/*.test.tsx'],
     rules: {
-      'no-restricted-syntax': ['error', ...[['Literal', 'value'], ['TemplateElement', 'value.raw']].map(([node, attr]) => ({
+      'no-restricted-syntax': ['error', ...CLOCK_RULES, ...[['Literal', 'value'], ['TemplateElement', 'value.raw']].map(([node, attr]) => ({
         selector: `${node}[${attr}=${LEGACY_PALETTE}]`,
         message: 'Classe de palette brute : utiliser un rôle de couleur du thème (bg-surface-container, text-on-surface-variant, text-primary, text-gain, bg-error-container…) ou un composant de src/components/ui.',
       }))],
     },
   },
+  { files: ['worker/src/**/*.ts', 'edge/src/**/*.ts'], rules: { 'no-restricted-syntax': ['error', ...CLOCK_RULES] } },
+  // Après les palettes, dont cette règle garde la liste pour ce seul fichier.
+  { files: ['src/lib/clock.ts'], rules: { 'no-restricted-syntax': 'off' } },
   { files: ['**/*.test.ts', '**/*.test.tsx', 'worker/test/**', 'edge/test/**'], rules: { '@typescript-eslint/no-explicit-any': 'off' } },
 );

@@ -3,6 +3,7 @@
 // toléré ; deux années de revenus CONSÉCUTIVES au-dessus du plafond entraînent la fermeture
 // obligatoire du livret, en pratique au printemps (au plus tard vers le 30 avril) de la
 // deuxième année qui suit la seconde année de revenus trop élevés.
+import { clockDate } from './clock';
 import { AccountType, FiscalConfig, GlobalAppData } from '../types';
 import { computeIncome } from './finance';
 import { DEFAULT_WORK_BENEFITS } from '../constants';
@@ -77,7 +78,7 @@ export const computeLepTimeline = (
   accounts: { type: AccountType }[],
   incomes: LepIncomeYear[],
   ceiling: number | undefined,
-  asOf: Date = new Date(),
+  asOf: Date = clockDate(),
 ): LepTimeline | null => {
   if (!accounts.some(a => a.type === AccountType.LEP) || !ceiling || ceiling <= 0 || incomes.length === 0) return null;
   const years = [...incomes].sort((a, b) => a.year - b.year).map(i => ({ ...i, over: i.rfr > ceiling }));
@@ -139,7 +140,7 @@ const lepHouseholdCeiling = (fiscal: FiscalConfig | undefined): number | undefin
 };
 
 /** Tout le calcul depuis les données de l'app (accueil, agenda, notifications du serveur). */
-export const lepTimelineFromData = (data: GlobalAppData, asOf: Date = new Date()): LepTimeline | null => {
+export const lepTimelineFromData = (data: GlobalAppData, asOf: Date = clockDate()): LepTimeline | null => {
   const fiscal = data.fiscalConfig;
   const ceiling = lepHouseholdCeiling(fiscal);
   if (!ceiling || !fiscal) return null;

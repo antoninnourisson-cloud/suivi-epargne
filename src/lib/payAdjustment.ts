@@ -10,6 +10,7 @@
 // PayRecord.toSave / bonus (lib/schema).
 // Une seule règle pour le Pilotage, la jauge de l'Accueil, l'agenda et le serveur.
 // ================================================
+import { clockDate } from './clock';
 import type { GlobalAppData, PayAdjustment } from '../types';
 import { openPay } from './payRecords';
 import { payBalanceBefore, recommendPayDistribution, usualPayDistribution } from './payDistribution';
@@ -41,7 +42,7 @@ const finiteOrUndefined = (v: unknown): number | undefined =>
  * en plus du mois (prime à part, deuxième employeur) s'y ajoutent, sans recompter les
  * virements fixes ni l'épargne visée.
  */
-export const computeMonthTarget = (data: GlobalAppData, asOf: Date = new Date()): MonthTarget => {
+export const computeMonthTarget = (data: GlobalAppData, asOf: Date = clockDate()): MonthTarget => {
   const { window, pay } = openPay(data, asOf);
   const extras = round2((data.pays ?? [])
     .filter(p => p.kind === 'extra' && savingsMonthOfPay(p) === window.key)

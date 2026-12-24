@@ -1,5 +1,6 @@
 // Revenus : impôt par tranches, décote, super net.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
+import { clockDate } from '../clock';
 import { FiscalConfig, TaxBracket, WorkBenefits } from '../../types';
 import { DEFAULT_STANDARD_ALLOWANCE_CAP, DEFAULT_STANDARD_ALLOWANCE_MIN, DEFAULT_DECOTE } from '../../constants';
 
@@ -201,7 +202,7 @@ export const computeIncome = (
   input: IncomeInput,
   fiscalConfig: FiscalConfig,
   workBenefits: WorkBenefits,
-  year: number = new Date().getFullYear(),
+  year: number = clockDate().getFullYear(),
 ): IncomeBreakdown => {
   const grossMonth = input.grossAnnual / 12;
   const socialCharges = grossMonth * fiscalConfig.salaryChargesRate;

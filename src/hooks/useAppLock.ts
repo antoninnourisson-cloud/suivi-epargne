@@ -19,6 +19,7 @@
 // s'affiche, sans aucune donnée). Il n'est retiré qu'après une reconnexion Google complète
 // suivie d'un chargement Drive réussi (`completeReset`). Si la session ne peut pas être
 // fermée, le verrou reste affiché.
+import { clockDate, clockMs } from '../lib/clock';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -109,7 +110,7 @@ export const shouldLockOnReturn = (
   return Math.max(now.wall - hidden.wall, now.mono - hidden.mono) >= delayMs;
 };
 
-const stampNow = (): HiddenStamp => ({ wall: Date.now(), mono: performance.now() });
+const stampNow = (): HiddenStamp => ({ wall: clockMs(), mono: performance.now() });
 
 /** Élément focalisable à retrouver au déverrouillage (encore dans la page, hors du verrou). */
 const restorableFocus = (el: Element | null): HTMLElement | null =>
@@ -149,7 +150,7 @@ export const useAppLock = () => {
   useEffect(() => {
     if (nextChange === null) return;
     // setTimeout est borné à ~24,8 jours : bien au-delà des 7 jours d'une demande.
-    const timer = setTimeout(rerender, Math.max(0, nextChange - Date.now()) + 1000);
+    const timer = setTimeout(rerender, Math.max(0, nextChange - clockMs()) + 1000);
     return () => clearTimeout(timer);
   }, [nextChange]);
 
@@ -184,7 +185,7 @@ export const useAppLock = () => {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         hidden ??= stampNow();
-        if (isLockActive() && getLockDelayMs() === 0 && Date.now() > suspendedUntil) lockNow();
+        if (isLockActive() && getLockDelayMs() === 0 && clockMs() > suspendedUntil) lockNow();
         return;
       }
       const now = stampNow();
@@ -198,7 +199,7 @@ export const useAppLock = () => {
     const onClick = (e: MouseEvent) => {
       const input = e.target;
       if (!(input instanceof HTMLInputElement) || input.type !== 'file') return;
-      suspendedUntil = Date.now() + FILE_PICKER_GRACE_MS;
+      suspendedUntil = clockMs() + FILE_PICKER_GRACE_MS;
       input.addEventListener('change', endSuspension, { once: true });
       input.addEventListener('cancel', endSuspension, { once: true });
     };
@@ -266,7 +267,7 @@ export const useAppLock = () => {
     }
     await wipeDevice();
     if (hasStoredSession()) throw new LockResetError('SESSION_STILL_OPEN');
-    markLockResetPending(new Date(), { carryAlert });
+    markLockResetPending(clockDate(), { carryAlert });
     rerender();
     setLocked(false);
   }, []);

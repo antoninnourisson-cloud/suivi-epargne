@@ -2,6 +2,7 @@
 // courbe d'épargne sur une période choisie. Montée seulement quand la section est ouverte :
 // la courbe (une boucle par jour, jusqu'à cinq ans) n'est pas recalculée à chaque saisie
 // tant qu'elle est repliée.
+import { clockDate } from '../../lib/clock';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { ChartLine, Download, Landmark, TrendingDown, TrendingUp } from 'lucide-react';
 import type { SavingsAccount } from '../../types';
@@ -38,7 +39,7 @@ interface HomeMoreProps {
 
 export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, projection, emergency }) => {
   // Période du graphique, mémorisée sur l'appareil (une valeur abîmée est ignorée).
-  const [range, setRange] = useState<DateRange>(() => lsGetJSON(RANGE_KEY, defaultDateRange(new Date()), isDateRange));
+  const [range, setRange] = useState<DateRange>(() => lsGetJSON(RANGE_KEY, defaultDateRange(clockDate()), isDateRange));
   useEffect(() => { lsSetJSON(RANGE_KEY, range); }, [range]);
 
   const series = useMemo(() => buildStackedSeries(accounts, range), [accounts, range]);

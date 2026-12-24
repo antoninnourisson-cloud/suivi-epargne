@@ -1,5 +1,6 @@
 // Petit flocon ou petite fleur posé au coin du logo ou de l'icône d'un écran vide (lib/season).
 // Décor seulement : rien n'est annoncé, rien ne bouge.
+import { clockDate } from '../lib/clock';
 import React, { useSyncExternalStore } from 'react';
 import { onSeasonTouchChange, seasonOf, seasonTouchOn } from '../lib/season';
 
@@ -8,7 +9,7 @@ const ARMS = [0, 60, 120];
 
 export const SeasonMark: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => {
   const on = useSyncExternalStore(onSeasonTouchChange, seasonTouchOn);
-  const season = on ? seasonOf(new Date()) : null;
+  const season = on ? seasonOf(clockDate()) : null;
   if (!season) return null;
   return (
     <svg viewBox="0 0 24 24" data-season={season} aria-hidden="true" className={`absolute -top-1 -right-1 ${className}`}>

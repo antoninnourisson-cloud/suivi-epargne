@@ -3,16 +3,17 @@
 // le changement d'écran : la minuterie survit. L'écran visé peut être chargé à la demande :
 // on attend que l'élément existe (3 s au plus). Le délai initial laisse App remonter en haut
 // de l'écran et poser le focus sur le titre (voir l'effet de changement d'écran dans App).
+import { clockMs } from '../lib/clock';
 import { prefersReducedMotion } from '../lib/reducedMotion';
 
 
 /** Fait défiler jusqu'à l'élément `id` et place le focus sur son titre (lecteurs d'écran). */
 export const revealElementById = (id: string, { delayMs = 300, timeoutMs = 3000 }: { delayMs?: number; timeoutMs?: number } = {}): void => {
-  const started = Date.now();
+  const started = clockMs();
   const tick = () => {
     const el = document.getElementById(id);
     if (!el) {
-      if (Date.now() - started < timeoutMs) setTimeout(tick, 100);
+      if (clockMs() - started < timeoutMs) setTimeout(tick, 100);
       return;
     }
     el.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });

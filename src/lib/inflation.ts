@@ -3,6 +3,7 @@
 // Rendement après inflation (« réel » au sens des économistes) : le taux net d'un placement
 // corrigé de la hausse des prix publiée par l'INSEE. Fonctions pures, testées.
 // ================================================
+import { clockDate } from './clock';
 import { FiscalConfig } from '../types';
 
 export interface InflationFigure { rate: number; year: number; source?: string }
@@ -31,5 +32,5 @@ export const realRate = (netPct: number, inflationPct: number): number =>
  * Le chiffre a plus d'un an de retard sur la dernière année close : celui de l'année passée
  * aurait dû paraître (mi-janvier). Sert à dire « chiffre {année}, le suivant est attendu ».
  */
-export const isInflationOutdated = (figure: InflationFigure, now: Date = new Date()): boolean =>
+export const isInflationOutdated = (figure: InflationFigure, now: Date = clockDate()): boolean =>
   figure.year < now.getFullYear() - 1 && (now.getMonth() > 0 || now.getDate() > 20);

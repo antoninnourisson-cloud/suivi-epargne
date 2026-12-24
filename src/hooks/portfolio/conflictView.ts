@@ -1,5 +1,6 @@
 // Ce que l'écran de choix entre deux versions affiche (fonction pure) et l'identité de cet
 // appareil (signature de chaque écriture : date, appareil en clair, identifiant aléatoire).
+import { clockDate } from '../../lib/clock';
 import { useCallback, useMemo, useRef } from 'react';
 import { lsGet, lsSet } from '../../lib/storage';
 import { migrate, isFromNewerApp } from '../../lib/schema';
@@ -47,6 +48,6 @@ export const useDeviceIdentity = () => {
     }
     return deviceIdRef.current;
   }, []);
-  const makeStamp = useCallback((): WriteStamp => ({ at: new Date().toISOString(), device: thisDevice, deviceId: deviceId() }), [thisDevice, deviceId]);
+  const makeStamp = useCallback((): WriteStamp => ({ at: clockDate().toISOString(), device: thisDevice, deviceId: deviceId() }), [thisDevice, deviceId]);
   return { thisDevice, deviceId, makeStamp };
 };

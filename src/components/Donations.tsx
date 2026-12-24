@@ -4,6 +4,7 @@
 // par taux (66 % / 75 %), réduction d'impôt estimée, reçus fiscaux (joignables depuis le
 // Drive). Rappel en avril côté serveur (voir worker/src/reminders.ts).
 // ================================================
+import { clockDate } from '../lib/clock';
 import React, { useMemo, useRef, useState } from 'react';
 import { Donation } from '../types';
 import { HandHeart, Plus, Trash2, AlertCircle, Pencil, FileDown, Paperclip, CheckCircle2, Info, ExternalLink, X, ClipboardCheck } from 'lucide-react';
@@ -43,9 +44,9 @@ type Draft = { date: string; amount: string; organization: string; rate: 66 | 75
 const emptyDraft = (): Draft => ({ date: localTodayISO(), amount: '', organization: '', rate: 66, receiptReceived: false, note: '' });
 
 export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, pickerApiKey, taxEstimates, ceiling75, taxHelper, withholdingSlot }) => {
-  const thisYear = new Date().getFullYear();
+  const thisYear = clockDate().getFullYear();
   // Jusqu'en juin, c'est l'année écoulée qu'on déclare : on l'affiche par défaut.
-  const [year, setYear] = useState(() => new Date().getMonth() < 6 && donations.some(d => d.date.startsWith(`${thisYear - 1}-`)) ? thisYear - 1 : thisYear);
+  const [year, setYear] = useState(() => clockDate().getMonth() < 6 && donations.some(d => d.date.startsWith(`${thisYear - 1}-`)) ? thisYear - 1 : thisYear);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

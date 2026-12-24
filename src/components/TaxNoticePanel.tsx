@@ -1,5 +1,6 @@
 // Revenus fiscaux de référence (éligibilité au LEP) : importés depuis un avis d'imposition
 // lu par Gemini, ou corrigés à la main. Rien n'est enregistré sans validation.
+import { clockDate } from '../lib/clock';
 import React, { useEffect, useRef, useState } from 'react';
 import { FileSearch, Loader2, Check, X, Upload } from 'lucide-react';
 import { describeKeyError, extractTaxNotice, fileToBase64, TaxNoticeData } from '../services/geminiService';
@@ -33,7 +34,7 @@ export const TaxNoticePanel: React.FC<Props> = ({ geminiApiKey, rfrByYear, house
   const [draft, setDraft] = useState<TaxNoticeData | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const embedded = useInSettingsCard();
-  const thisYear = new Date().getFullYear();
+  const thisYear = clockDate().getFullYear();
   const years = [thisYear - 1, thisYear - 2, thisYear - 3];
 
   const known = Object.entries(rfrByYear).filter(([, v]) => v > 0).sort(([a], [b]) => Number(b) - Number(a))[0];

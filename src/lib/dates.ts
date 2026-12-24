@@ -8,6 +8,8 @@
  * sur des jours réels.
  */
 
+import { clockDate } from './clock';
+
 export const MS_PER_DAY = 86_400_000;
 
 /** Nombre moyen de jours par mois sur le cycle grégorien (365,25 / 12). */
@@ -40,7 +42,7 @@ export const formatISODay = (d: Date): string => {
 };
 
 /** Le 'YYYY-MM-DD' d'aujourd'hui, en heure LOCALE (voir formatISODay). */
-export const localTodayISO = (): string => formatISODay(new Date());
+export const localTodayISO = (): string => formatISODay(clockDate());
 
 /**
  * Écart en jours calendaires entiers entre deux dates (négatif si `to` est passé).

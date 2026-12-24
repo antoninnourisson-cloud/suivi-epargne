@@ -7,6 +7,8 @@
 // ================================================
 
 /** Cache du fichier partagé : même nom que dans public/share-sw.js et la déconnexion (useAuthSession). */
+import { clockMs } from '../lib/clock';
+
 export const SHARE_CACHE = 'pecule-partage';
 const ENTRY = 'partage/fichier';
 /** Au-delà, un fichier reçu mais jamais lu est effacé sans être montré. */
@@ -29,7 +31,7 @@ const hasCaches = () => typeof caches !== 'undefined';
  * Prend le fichier partagé : il est effacé du cache aussitôt lu. `null` s'il n'y en a pas,
  * s'il a plus de 10 minutes (effacé aussi) ou si le stockage est indisponible.
  */
-export const takeSharedFile = async (now = Date.now()): Promise<File | null> => {
+export const takeSharedFile = async (now = clockMs()): Promise<File | null> => {
   if (!hasCaches()) return null;
   const cache = await caches.open(SHARE_CACHE);
   const url = entryUrl();

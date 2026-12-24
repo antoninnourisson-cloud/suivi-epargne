@@ -8,6 +8,7 @@
 // dans les Workers ; tout est donc fait avec WebCrypto. L'implémentation est validée
 // contre le vecteur de test de la RFC 8291 (annexe A), voir test/webpush.test.ts.
 // ================================================
+import { clockMs } from '../../src/lib/clock';
 import { b64urlDecode, b64urlEncode, concatBytes, utf8 } from './crypto';
 
 export interface PushSubscriptionJSON {
@@ -99,7 +100,7 @@ export const vapidAuthorization = async (
   subject: string,
   vapidPublicB64: string,
   vapidPrivateB64: string,
-  nowSeconds = Math.floor(Date.now() / 1000)
+  nowSeconds = Math.floor(clockMs() / 1000)
 ): Promise<string> => {
   const header = b64urlEncode(utf8(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const claims = b64urlEncode(utf8(JSON.stringify({

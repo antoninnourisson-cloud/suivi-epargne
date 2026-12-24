@@ -3,6 +3,7 @@
 // Rendement net comparé, projection de l'épargne selon la répartition, hausse de salaire
 // détectée et pastille de l'icône. Fonctions pures, testées.
 // ================================================
+import { clockDate } from './clock';
 import { AccountType, FiscalConfig, GlobalAppData, SavingsAccount, PayslipRecord } from '../types';
 import {
   SavingsSplit, payslipSuperNet, computePayTransfers, findDueRecurring, isPayTodoLine,
@@ -66,7 +67,7 @@ const incomeTaxShare = (account: { type: AccountType; openingDate?: string }, fi
 export const netAnnualRate = (
   account: { type: AccountType; interestRate?: number; managementFee?: number; openingDate?: string },
   fiscalConfig: FiscalConfig,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): number => {
   const rate = account.interestRate || 0;
   if (TAX_FREE.includes(account.type)) return rate;
@@ -131,7 +132,7 @@ export const projectSavings = (
   // Mois (à partir de maintenant) où les parents reprennent leur capital : les livrets
   // retrouvent de la place sous leurs plafonds et ce capital cesse de produire des intérêts.
   restitutionInMonths?: number,
-  asOfDate: Date = new Date(),
+  asOfDate: Date = clockDate(),
   assumedRates?: Readonly<Record<string, number>>
 ): ProjectionResult => {
   // Les plafonds se vérifient sur le solde RÉEL (part des parents comprise) ; le résultat
@@ -177,7 +178,7 @@ export const detectPayRaise = (payslips: PayslipRecord[]): { latest: PayslipReco
  * virements pas encore faits (jamais le plaisir : il reste sur le compte courant, rien à
  * virer) ; échéances récurrentes à enregistrer, taux et paramètres fiscaux à revoir.
  */
-export const computeBadgeCount = (data: GlobalAppData, asOfDate: Date = new Date()): number => {
+export const computeBadgeCount = (data: GlobalAppData, asOfDate: Date = clockDate()): number => {
   const accounts = data.accounts || [];
   const cfg = data.fiscalConfig || DEFAULT_FISCAL_CONFIG;
   let count = 0;

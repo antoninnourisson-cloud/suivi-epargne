@@ -13,6 +13,7 @@
 // Deux contrôles : chaque mois, sans code, la copie du serveur est comparée à l'empreinte de celle
 // envoyée (checkServerCopy) ; avec le code retapé, elle est vraiment ouverte (tryBackup).
 // ================================================
+import { clockDate } from '../lib/clock';
 import type { GlobalAppData } from '../types';
 import type { BackupEnrollment } from '../lib/recoveryCodeCheck';
 import { lsDel, lsGetJSON, lsSetJSON } from '../lib/storage';
@@ -208,7 +209,7 @@ export const enableWithNewCode = async (code: string): Promise<void> => {
   const bytes = readCode(code);
   const salt = newSalt();
   const { key, kcv } = await deriveBackupKey(bytes, salt, ['encrypt']);
-  await saveKey({ key, salt: b64urlEncode(salt), kcv, enabledAt: new Date().toISOString() });
+  await saveKey({ key, salt: b64urlEncode(salt), kcv, enabledAt: clockDate().toISOString() });
   clearStatus();
 };
 
@@ -223,7 +224,7 @@ export const enableWithExistingCode = async (code: string): Promise<void> => {
   const blob = await fetchBlob(latest);
   const { key, kcv } = await deriveBackupKey(bytes, b64urlDecode(blob.salt), ['encrypt']);
   if (kcv !== blob.kcv) fail('WRONG_CODE');
-  await saveKey({ key, salt: blob.salt, kcv, enabledAt: new Date().toISOString() });
+  await saveKey({ key, salt: blob.salt, kcv, enabledAt: clockDate().toISOString() });
   clearStatus();
 };
 
@@ -233,7 +234,7 @@ export const enableWithExistingCode = async (code: string): Promise<void> => {
  * est noté (`codeCheckedAt`), ce qui retire le rappel de l'Accueil pour un an.
  * Lève NOT_ENABLED sans sauvegarde sur l'appareil, TYPO/INVALID_CODE pour un code illisible.
  */
-export const verifyRecoveryCode = async (code: string, now = new Date()): Promise<boolean> => {
+export const verifyRecoveryCode = async (code: string, now = clockDate()): Promise<boolean> => {
   const stored = await loadKey();
   if (!stored) return fail('NOT_ENABLED');
   const { kcv } = await deriveBackupKey(readCode(code), b64urlDecode(stored.salt), ['encrypt']);
@@ -262,11 +263,11 @@ export const uploadNow = (data: GlobalAppData): Promise<void> => {
       await api('/backup', { method: 'PUT', body });
       const { intactAt, openedAt } = readStatus();
       writeStatus({
-        lastUploadAt: new Date().toISOString(), lastHash: hash, sentAt: blob.createdAt, sentPrint: await sha256b64url(blob.ct),
+        lastUploadAt: clockDate().toISOString(), lastHash: hash, sentAt: blob.createdAt, sentPrint: await sha256b64url(blob.ct),
         ...(intactAt ? { intactAt } : {}), ...(openedAt ? { openedAt } : {}),
       });
     } catch (e) {
-      writeStatus({ ...readStatus(), lastError: failureCode(e), lastErrorAt: new Date().toISOString() });
+      writeStatus({ ...readStatus(), lastError: failureCode(e), lastErrorAt: clockDate().toISOString() });
       throw e;
     } finally {
       inFlight = null;
@@ -281,7 +282,7 @@ export const uploadNow = (data: GlobalAppData): Promise<void> => {
  * envoi. Silencieux : une erreur est seulement notée dans le statut (affiché dans Réglages).
  * Renvoie `true` si une copie a été envoyée.
  */
-export const maybeAutoUpload = async (data: GlobalAppData, now = new Date()): Promise<boolean> => {
+export const maybeAutoUpload = async (data: GlobalAppData, now = clockDate()): Promise<boolean> => {
   try {
     if (!isCloudBackupAvailable() || inFlight) return false;
     if (!data.accounts?.length) return false; // jamais une copie vide (données pas encore chargées)
@@ -309,7 +310,7 @@ const elapsed = (iso: string | undefined, now: Date): number => { const t = Date
  * l'Accueil) et l'envoi suivant repart aussitôt. Envoyée par un autre appareil : c'est lui qui la
  * contrôle. Renvoie `true` si une copie a été contrôlée et trouvée intacte.
  */
-export const checkServerCopy = async (now = new Date()): Promise<boolean> => {
+export const checkServerCopy = async (now = clockDate()): Promise<boolean> => {
   try {
     const s = readStatus();
     if (!isCloudBackupAvailable() || inFlight || !s.sentPrint || !(await loadKey())) return false;
@@ -339,7 +340,7 @@ export interface BackupTrial { date: string; accounts: number; /** Mêmes donné
  * Essai réel : la dernière copie du serveur est ouverte avec le code retapé, relue comme pour une
  * restauration, et comparée aux données du moment. Rien n'est remplacé ; le code n'est pas gardé.
  */
-export const tryBackup = async (code: string, data: GlobalAppData, now = new Date()): Promise<BackupTrial> => {
+export const tryBackup = async (code: string, data: GlobalAppData, now = clockDate()): Promise<BackupTrial> => {
   const [date] = await listServerBackups();
   if (!date) return fail('NO_BACKUP');
   let copy: GlobalAppData;

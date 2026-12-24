@@ -3,6 +3,7 @@
 // Authentification d'une requête (session, preuve d'appareil) et jeton Google d'un utilisateur.
 // Découpé de worker/src/index.ts sans changement de comportement.
 // ================================================
+import { clockMs } from '../../../src/lib/clock';
 import { sha256b64url, encryptString, decryptWithFallback, DecryptError } from '../crypto';
 import { refreshAccessToken, GoogleAuthError } from '../google';
 import { SessionRecord, loadSession, deleteSession, isLegacySession } from '../sessions';
@@ -93,7 +94,7 @@ export const accessTokenFor = async (env: Env, sub: string): Promise<{ access_to
     // Aussi quand le jeton n'était lisible qu'avec l'ancienne clé : réécrit avec la courante,
     // pour que ENCRYPTION_KEY_PREVIOUS puisse ensuite être retirée.
     await writeUser(env.STORE, sub, {
-      ...user, refreshTokenEnc: await encryptString(tokens.refresh_token ?? refreshToken, env.ENCRYPTION_KEY), updatedAt: Date.now(),
+      ...user, refreshTokenEnc: await encryptString(tokens.refresh_token ?? refreshToken, env.ENCRYPTION_KEY), updatedAt: clockMs(),
     });
   } else {
     await touchUser(env.STORE, sub, user);

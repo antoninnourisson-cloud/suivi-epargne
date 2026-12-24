@@ -11,6 +11,7 @@
 // récompense un comportement risqué ; avec `config.gamification === false`, seules les
 // pages de chiffres restent (ni bons mois ni jalons).
 // ================================================
+import { clockDate } from './clock';
 import type { GlobalAppData } from '../types';
 import { computeYearReview, type YearReview } from './agenda';
 import { computeGoodMonths, computeMilestones, motivationSettings, type GoodMonthsSummary, type MonthResult } from './motivation';
@@ -64,7 +65,7 @@ const dayLong = (iso: string) => {
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 /** Années pour lesquelles un récapitulatif a du sens (mouvements ou relevés), la plus récente d'abord. */
-export const yearsWithData = (data: GlobalAppData, today: Date = new Date()): number[] => {
+export const yearsWithData = (data: GlobalAppData, today: Date = clockDate()): number[] => {
   const current = today.getFullYear();
   const set = new Set<number>([current]);
   for (const a of data.accounts || []) for (const m of a.movements) set.add(Number(m.date.slice(0, 4)));
@@ -76,7 +77,7 @@ export const yearsWithData = (data: GlobalAppData, today: Date = new Date()): nu
 };
 
 /** Année proposée par défaut : l'année écoulée jusqu'à fin mars, sinon l'année en cours. */
-export const defaultReviewYear = (years: number[], today: Date = new Date()): number => {
+export const defaultReviewYear = (years: number[], today: Date = clockDate()): number => {
   const y = today.getFullYear();
   return today.getMonth() <= 2 && years.includes(y - 1) ? y - 1 : y;
 };
@@ -117,7 +118,7 @@ const monthsBetween = (fromISO: string, to: Date) => {
   return (to.getFullYear() - f.getFullYear()) * 12 + (to.getMonth() - f.getMonth());
 };
 
-export const buildYearInReview = (data: GlobalAppData, year: number, today: Date = new Date()): YearInReview => {
+export const buildYearInReview = (data: GlobalAppData, year: number, today: Date = clockDate()): YearInReview => {
   const review = computeYearReview(data, year, today);
   const accounts = data.accounts || [];
   const config = data.config || ({} as GlobalAppData['config']);

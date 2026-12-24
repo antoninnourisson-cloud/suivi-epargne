@@ -1,5 +1,6 @@
 // Fiscalité du capital : PFU, maturités, retraits, coût de déblocage.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
+import { clockDate, clockMs } from '../clock';
 import { FiscalConfig, RateChange, AccountType, SavingsAccount, AccountMovement } from '../../types';
 import { MS_PER_DAY, formatISODay, parseISODate } from '../dates';
 import { SOCIAL_CHARGES_LIFE_INSURANCE } from '../../constants';
@@ -47,7 +48,7 @@ export interface CapitalTaxBreakdown {
  * nombre d'anniversaires d'ouverture passés (5 ans pile le jour du 5e anniversaire, ni la
  * veille ni le lendemain), la partie décimale la progression vers le suivant.
  */
-export const accountAgeYears = (openingISO: string, asOfDate: Date = new Date()): number => {
+export const accountAgeYears = (openingISO: string, asOfDate: Date = clockDate()): number => {
   const o = parseISODate(openingISO);
   const today = new Date(asOfDate.getFullYear(), asOfDate.getMonth(), asOfDate.getDate());
   if (today < o) return 0;
@@ -72,7 +73,7 @@ const OLD_PEL_EXEMPT_YEARS = 12;
  *   https://www.service-public.gouv.fr/particuliers/vosdroits/F16136
  * Date d'ouverture inconnue : jamais d'exonération non prouvée (imposé, par prudence).
  */
-export const isHousingSavingsIncomeTaxExempt = (account: { type: AccountType; openingDate?: string }, asOfDate: Date = new Date()): boolean => {
+export const isHousingSavingsIncomeTaxExempt = (account: { type: AccountType; openingDate?: string }, asOfDate: Date = clockDate()): boolean => {
   if (!account.openingDate || account.openingDate >= HOUSING_SAVINGS_REFORM) return false;
   if (account.type === AccountType.CEL) return true;
   if (account.type === AccountType.PEL) return accountAgeYears(account.openingDate, asOfDate) < OLD_PEL_EXEMPT_YEARS;
@@ -94,7 +95,7 @@ export const isHousingSavingsIncomeTaxExempt = (account: { type: AccountType; op
 export const socialChargesRateFor = (
   account: { type: AccountType; openingDate?: string },
   cfg: FiscalConfig,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): number =>
   account.type === AccountType.ASSURANCE_VIE || isHousingSavingsIncomeTaxExempt(account, asOfDate)
     ? (cfg.socialChargesLifeInsurance ?? SOCIAL_CHARGES_LIFE_INSURANCE) : cfg.socialChargesCapital;
@@ -109,7 +110,7 @@ const YEARLY_TAXED_INTEREST_TYPES: readonly AccountType[] = [
 ];
 
 /** Intérêts de l'année soumis à l'impôt sur le revenu (PFU) : type imposé chaque année, hors exonération d'épargne logement. */
-export const hasTaxableYearlyInterest = (account: { type: AccountType; openingDate?: string }, asOfDate: Date = new Date()): boolean =>
+export const hasTaxableYearlyInterest = (account: { type: AccountType; openingDate?: string }, asOfDate: Date = clockDate()): boolean =>
   YEARLY_TAXED_INTEREST_TYPES.includes(account.type) && !isHousingSavingsIncomeTaxExempt(account, asOfDate);
 
 /**
@@ -127,7 +128,7 @@ export const computeCapitalGainsTax = (
   account: { type: AccountType; openingDate?: string; euroFundPct?: number },
   grossInterest: number,
   fiscalConfig: FiscalConfig,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): CapitalTaxBreakdown => {
   if (grossInterest <= 0) {
     return { grossInterest, socialCharges: 0, incomeTax: 0, netInterest: grossInterest, regime: 'PFU' };
@@ -232,7 +233,7 @@ export interface MaturityCountdown {
 export const computeMaturityCountdown = (
   account: { type: AccountType; openingDate?: string; interestRate?: number; totalAmount: number },
   fiscalConfig: FiscalConfig,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): MaturityCountdown | null => {
   if (!account.openingDate) return null;
 
@@ -305,7 +306,7 @@ export const computeWeightedAnnualRate = (
   // Borne EXCLUSIVE au 1er janvier suivant : avec le 31/12 comme borne, une année pleine ne
   // pesait que 364 jours et un changement daté du 31/12 avait un poids nul.
   const yearEnd = Date.UTC(year + 1, 0, 1);
-  const now = Date.now();
+  const now = clockMs();
   const effectiveEnd = Math.min(now, yearEnd);
   // Année encore à venir : rien à pondérer, le taux courant est la seule information.
   if (effectiveEnd <= yearStart) return currentRate;
@@ -451,7 +452,7 @@ export const computeWithdrawalTax = (
   account: { type: AccountType; openingDate?: string; totalAmount: number; totalDeposits?: number; euroFundPct?: number },
   amount: number,
   fiscalConfig: FiscalConfig,
-  asOfDate: Date = new Date(),
+  asOfDate: Date = clockDate(),
   opts: { cryptoDisposalsThisYear?: number } = {},
 ): WithdrawalTax => {
   const ageYears = account.openingDate
@@ -525,7 +526,7 @@ export const computeGainsWithdrawal = (
   account: { type: AccountType; openingDate?: string; totalAmount: number; totalDeposits?: number; euroFundPct?: number },
   grossInterest: number,
   fiscalConfig: FiscalConfig,
-  asOfDate: Date = new Date(),
+  asOfDate: Date = clockDate(),
   opts: { cryptoDisposalsThisYear?: number } = {},
 ): GainsWithdrawal => {
   const simple = computeCapitalGainsTax(account, grossInterest, fiscalConfig, asOfDate);
@@ -625,7 +626,7 @@ export interface UnlockCost {
 export const computeUnlockCost = (
   accounts: SavingsAccount[],
   fiscalConfig: FiscalConfig,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): UnlockCost => {
   const out: UnlockCost = { extraTax: 0, unknown: [], closesPea: false };
   for (const a of accounts) {

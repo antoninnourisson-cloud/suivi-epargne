@@ -38,6 +38,7 @@
 //   https://www.impots.gouv.fr/toutes-les-questions/particulier/quelle-date-dois-je-faire-ma-declaration).
 //   Le calendrier de l'année suivante n'est publié qu'au printemps : formulation prudente.
 // ================================================
+import { clockDate } from './clock';
 import { AccountMovement, AccountType, GlobalAppData, SavingsAccount } from '../types';
 import { computeAccruedInterest, computeDonationSummary, cryptoDisposalsOfYear, CRYPTO_EXEMPT_DISPOSALS, hasTaxableYearlyInterest, isInitialBalance } from './finance';
 import { elideDe, formatEUR, frenchDay, plainEUR } from './format';
@@ -355,7 +356,7 @@ export const taxReturnTopics = (lines: TaxReturnLine[]): string[] => {
  * Du 1er avril au 10 juin : la déclaration des revenus de l'année écoulée est en cours
  * (ouverture en ligne en avril, dernières dates limites début juin). `null` hors saison.
  */
-export const taxReturnSeason = (asOf: Date = new Date()): { incomeYear: number } | null => {
+export const taxReturnSeason = (asOf: Date = clockDate()): { incomeYear: number } | null => {
   const m = asOf.getMonth(), d = asOf.getDate();
   const inSeason = (m >= 3 && m <= 4) || (m === 5 && d <= 10);
   return inSeason ? { incomeYear: asOf.getFullYear() - 1 } : null;
@@ -406,7 +407,7 @@ const taxReturnTiming = (asOf: Date): string => {
 /** Alerte « À faire » de l'accueil pendant la saison ; `null` hors saison. */
 export const buildTaxReturnAlert = (
   data: Pick<GlobalAppData, 'payslips' | 'donations' | 'accounts'>,
-  asOf: Date = new Date(),
+  asOf: Date = clockDate(),
 ): TaxReturnAlert | null => {
   const season = taxReturnSeason(asOf);
   if (!season) return null;

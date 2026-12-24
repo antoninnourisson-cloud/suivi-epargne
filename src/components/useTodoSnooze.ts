@@ -1,4 +1,5 @@
 // Reports « Plus tard » de la liste « À faire », gardés sur l'appareil (clé de la tâche → fin).
+import { clockMs } from '../lib/clock';
 import { useCallback, useState } from 'react';
 import { lsGetJSON, lsSetJSON } from '../lib/storage';
 import { pruneSnoozed, storageKey } from '../lib/storageKeys';
@@ -11,10 +12,10 @@ export interface TodoSnooze { isSnoozed: (key: string) => boolean; snooze: (key:
 export const useTodoSnooze = (): TodoSnooze => {
   const [snoozed, setSnoozed] = useState(readSnoozed);
   return {
-    isSnoozed: key => snoozed[key] > Date.now(),
+    isSnoozed: key => snoozed[key] > clockMs(),
     snooze: useCallback((key, until) => {
       // Les reports finis sont retirés au passage : la liste ne grossit plus sans fin.
-      const next = { ...pruneSnoozed(readSnoozed(), Date.now()), [key]: until };
+      const next = { ...pruneSnoozed(readSnoozed(), clockMs()), [key]: until };
       setSnoozed(next);
       lsSetJSON(SNOOZE_KEY, next);
     }, []),

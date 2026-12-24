@@ -1,5 +1,6 @@
 // Abonnements : coût mensuel, prochain prélèvement, rappels.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
+import { clockDate } from '../clock';
 import { Subscription, Expense } from '../../types';
 import { formatISODay, parseISODate, daysBetween } from '../dates';
 import { round2 } from '../money';
@@ -60,7 +61,7 @@ export const subscriptionYearCost = (s: Subscription, asOf: Date): number => {
  * Prochain prélèvement à partir de `from` (inclus), déduit d'une date de prélèvement connue.
  * Ne regarde pas la fin d'un paiement en plusieurs fois : voir isSubscriptionRunning.
  */
-export const nextSubscriptionDate = (s: Dated, from: Date = new Date()): Date => {
+export const nextSubscriptionDate = (s: Dated, from: Date = clockDate()): Date => {
   const anchor = parseISODate(s.anchorDate);
   const start = new Date(from.getFullYear(), from.getMonth(), from.getDate());
   if (anchor >= start) return anchor;
@@ -87,7 +88,7 @@ export interface DueSubscription {
  * Abonnements à annoncer aujourd'hui : prélèvement dans 1 à 7 jours pour les montants
  * d'au moins 100 €, uniquement la veille sinon.
  */
-export const findDueSubscriptions = (subs: Subscription[], asOfDate: Date = new Date()): DueSubscription[] => {
+export const findDueSubscriptions = (subs: Subscription[], asOfDate: Date = clockDate()): DueSubscription[] => {
   const today = new Date(asOfDate.getFullYear(), asOfDate.getMonth(), asOfDate.getDate());
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   return subs
@@ -127,7 +128,7 @@ export const isMonthlyCharge = (s: Pick<Subscription, 'frequency'>) =>
  * tombent, l'app se contente de prévenir avant. Identifiants préfixés `sub:` : jamais
  * confondus avec une charge saisie.
  */
-export const subscriptionsAsExpenses = (subs: Subscription[], asOf: Date = new Date()): Expense[] =>
+export const subscriptionsAsExpenses = (subs: Subscription[], asOf: Date = clockDate()): Expense[] =>
   subs
     .filter(s => isSubscriptionRunning(s, asOf) && isMonthlyCharge(s))
     .map(s => ({

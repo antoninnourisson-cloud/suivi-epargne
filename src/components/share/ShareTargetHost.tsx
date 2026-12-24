@@ -3,6 +3,7 @@
 // déverrouillée et les données chargées : le fichier est pris (et effacé de l'appareil), puis
 // l'utilisateur choisit ce que c'est. Rien n'est envoyé à Gemini avant ce choix ; sans clé
 // Gemini, le fichier est abandonné.
+import { clockMs } from '../../lib/clock';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, FileText, KeyRound, Landmark, ReceiptText, Repeat, Smartphone, X } from 'lucide-react';
 import type { StatementImportItem } from '../../lib/commands';
@@ -74,7 +75,7 @@ export const describeFileSize = (bytes: number): string => {
 };
 
 /** « reçu aujourd'hui à 14:32 », sinon avec la date (l'heure de réception est gardée par share-sw.js). */
-export const describeReceivedAt = (at: number, now = Date.now()): string => {
+export const describeReceivedAt = (at: number, now = clockMs()): string => {
   const d = new Date(at);
   const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   return d.toDateString() === new Date(now).toDateString()

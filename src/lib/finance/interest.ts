@@ -1,5 +1,6 @@
 // Intérêts : quinzaines, taux datés, intérêts attendus, relevés annuels.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
+import { clockDate } from '../clock';
 import { RateChange, AccountType, AccountMovement, SavingsAccount } from '../../types';
 import { formatISODay, parseISODate, daysBetween } from '../dates';
 import { signedAmount } from '../money';
@@ -131,7 +132,7 @@ const quinzaineEffectiveDate = (d: Date, isDeposit: boolean): Date => {
 export const computeAccruedInterest = (
   accountIn: { type: AccountType; totalAmount: number; movements: AccountMovement[]; interestRate?: number; rateHistory?: RateChange[]; openingDate?: string },
   year: number,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): number => {
   // Un « Solde initial » est l'argent présent à la création du compte dans l'app : il
   // rapporte depuis l'ouverture réelle du compte (ou depuis toujours si elle est inconnue),
@@ -220,7 +221,7 @@ export const computeAccruedInterest = (
  * saisi dans l'app fausse TOUT l'aval (rendement, projection, stratégie de placement,
  * manque à gagner) sans le moindre signal — d'où ce rappel.
  */
-export const lastRateRevision = (asOfDate: Date = new Date()): { key: string; date: Date; label: string } => {
+export const lastRateRevision = (asOfDate: Date = clockDate()): { key: string; date: Date; label: string } => {
   const y = asOfDate.getFullYear();
   const feb = new Date(y, 1, 1);
   const aug = new Date(y, 7, 1);
@@ -239,7 +240,7 @@ export const lastRateRevision = (asOfDate: Date = new Date()): { key: string; da
  */
 export const findStaleRegulatedRates = (
   accounts: { id: string; name: string; type: AccountType; interestRate?: number; rateHistory?: RateChange[]; rateReviewedAt?: string }[],
-  asOfDate: Date = new Date(),
+  asOfDate: Date = clockDate(),
   reminderWindowDays = 45
 ): { revision: { key: string; date: Date; label: string }; accounts: { id: string; name: string }[] } | null => {
   const revision = lastRateRevision(asOfDate);
@@ -300,7 +301,7 @@ export const computeParentalInterest = (
 export const computeAccruedParentalInterest = (
   accounts: { type: AccountType; interestRate?: number; rateHistory?: RateChange[]; totalAmount: number; ownedAmount: number; parentalCapital?: number; movements: AccountMovement[]; openingDate?: string }[],
   year: number,
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): ParentalInterestBreakdown => {
   let totalAnnual = 0;
   let totalAnnualParental = 0;
@@ -330,7 +331,7 @@ export const computeAccruedParentalInterest = (
  */
 export const findAccountsAwaitingAnnualStatement = (
   accounts: SavingsAccount[],
-  asOfDate: Date = new Date()
+  asOfDate: Date = clockDate()
 ): SavingsAccount[] => {
   const yearStart = `${asOfDate.getFullYear()}-01-01`;
   return accounts.filter(a =>
@@ -416,7 +417,7 @@ export const quinzaineWithdrawalTip = (
  * janvier au 31 mars. Revu = nouveau taux daté de l'année, ou « Taux inchangé »
  * (`rateReviewedAt`, posé par l'Accueil comme par la clôture de l'année : une seule trace).
  */
-export const findAvRateUpdatesDue = (accounts: SavingsAccount[], asOfDate: Date = new Date()): SavingsAccount[] => {
+export const findAvRateUpdatesDue = (accounts: SavingsAccount[], asOfDate: Date = clockDate()): SavingsAccount[] => {
   const m = asOfDate.getMonth(), d = asOfDate.getDate();
   if (!((m === 0 && d >= 15) || m === 1 || m === 2)) return [];
   const yearStart = `${asOfDate.getFullYear()}-01-01`;
@@ -464,6 +465,6 @@ export const applyRateChange = <T extends { interestRate?: number; rateHistory?:
   const kept = (account.rateHistory || []).filter(c => c.date < effectiveISO);
   const rateHistory = Math.abs(before - newRate) > 1e-9 ? [...kept, { date: effectiveISO, rate: before }] : kept;
   // Taux vérifié (même inchangé) : le rappel de révision est éteint.
-  const reviewed = formatISODay(new Date()) > effectiveISO ? formatISODay(new Date()) : effectiveISO;
+  const reviewed = formatISODay(clockDate()) > effectiveISO ? formatISODay(clockDate()) : effectiveISO;
   return { ...account, interestRate: newRate, rateHistory: rateHistory.length > 0 ? rateHistory : undefined, rateReviewedAt: reviewed };
 };

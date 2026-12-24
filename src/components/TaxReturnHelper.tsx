@@ -1,5 +1,6 @@
 // Aide à la déclaration de revenus : case par case, ce qu'il faut vérifier ou reporter
 // (calculs dans lib/taxReturn, aucun ici).
+import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
 import { ClipboardCheck, ExternalLink, Info } from 'lucide-react';
 import { GlobalAppData } from '../types';
@@ -31,7 +32,7 @@ const OfficialLink: React.FC<{ link: { label: string; url: string } }> = ({ link
 );
 
 export const TaxReturnHelper: React.FC<Props> = ({ data, taxEstimates, allowanceRate, allowanceCap, ceiling75 }) => {
-  const thisYear = new Date().getFullYear();
+  const thisYear = clockDate().getFullYear();
   // Au printemps, on déclare l'année précédente.
   const [year, setYear] = useState(thisYear - 1);
   const lines = useMemo(

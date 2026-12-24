@@ -6,6 +6,7 @@
 //    dès qu'un envoi réussit).
 // Relu à chaque ouverture de l'Accueil : un code retapé juste dans les Paramètres retire le
 // rappel au retour.
+import { clockDate } from '../../lib/clock';
 import { useEffect, useState } from 'react';
 import { isBackendEnabled } from '../../services/backendService';
 import { backupCodeCheckDue, backupUploadProblem, type BackupUploadProblem } from '../../lib/recoveryCodeCheck';
@@ -26,7 +27,7 @@ export const useBackupCodeCheckDue = (): BackupReminders => {
       .then(async m => {
         if (!m.isCloudBackupAvailable()) return NONE;
         const enrollment = await m.getDeviceEnrollment();
-        const now = new Date();
+        const now = clockDate();
         const problem = backupUploadProblem(enrollment, m.readStatus(), now);
         const reason = problem?.kind === 'error' ? m.FAILURE_MESSAGES[problem.code as keyof typeof m.FAILURE_MESSAGES] : undefined;
         return { codeCheckDue: backupCodeCheckDue(enrollment, now), uploadProblem: problem && { ...problem, ...(reason ? { reason } : {}) } };
