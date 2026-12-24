@@ -90,6 +90,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
   const heldAbroadValue = heldAbroad ?? (!initialData && type === AccountType.CRYPTO ? true : undefined);
   const abroadToCheck = heldAbroadValue === undefined && isLikelyForeignAccount({ type, institution, name, heldAbroad: undefined });
 
+  // Dépôt de garantie, caution : ni taux, ni plafond, ni pays ; une date pour le réclamer.
+  const toRecover = type === AccountType.A_RECUPERER;
   const isTaxableType = DEFERRED_TAX_TYPES.includes(type);
   const taxText = describeAccountTax({ type, openingDate: openingDate || undefined }, fiscalConfig);
   // Performance observée (placements déjà suivis) : aide à choisir l'hypothèse de rendement.
@@ -174,7 +176,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
       parentalCapital,
       interestRate: newRate,
       openingDate,
-      contractEndDate: type === AccountType.PEE || type === AccountType.COMPTE_A_TERME ? contractEndDate || undefined : undefined,
+      contractEndDate: type === AccountType.PEE || type === AccountType.COMPTE_A_TERME || toRecover ? contractEndDate || undefined : undefined,
       ceiling: hasCeiling(type) ? ceiling || undefined : undefined,
       isTaxable: isTaxableType,
       rateHistory: rateHistory.length > 0 ? rateHistory : undefined,
@@ -185,7 +187,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
       totalDeposits: !showDeposits ? undefined
         : parsedDeposits === null ? initialData?.totalDeposits
         : parsedDeposits !== undefined && parsedDeposits >= 0 ? parsedDeposits : undefined,
-      heldAbroad: heldAbroadValue,
+      heldAbroad: toRecover ? undefined : heldAbroadValue,
       blocked: type === AccountType.AUTRE && blocked ? true : undefined,
     });
   };
@@ -233,7 +235,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
               {Object.values(AccountType).map(t => <option key={t} value={t}>{ACCOUNT_TYPE_LABELS[t]}</option>)}
             </select>
           )} />
-          <TextField id="acc-bank" label="Banque *" value={institution} onChange={e => setInstitution(e.target.value)} required autoComplete="off" />
+          <TextField id="acc-bank" label={toRecover ? "Qui garde l'argent *" : 'Banque *'} placeholder={toRecover ? 'Propriétaire, agence…' : undefined} value={institution} onChange={e => setInstitution(e.target.value)} required autoComplete="off" />
           <p id="acc-type-tax" className="md:col-span-2 text-xs text-on-surface-variant flex items-start gap-1.5 -mt-1">
             <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
             <span>{taxText}</span>
@@ -253,7 +255,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
           {initialData && <p className="text-xs text-on-surface-variant">Un écart de solde saisi ici est enregistré comme une correction, qui ne compte pas comme épargne. Pour un versement ou des intérêts, passez plutôt par « Actualiser ».</p>}
         </fieldset>
 
-        <fieldset className={sectionClass}>
+        {!toRecover && <fieldset className={sectionClass}>
           <legend className="px-1 text-sm font-medium text-on-surface">{market ? 'Rendement et versements' : 'Taux et plafond'}</legend>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -299,10 +301,11 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
               />
             )}
           </div>
-        </fieldset>
+        </fieldset>}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <TextField label="Date d'ouverture" type="date" value={openingDate} onChange={e => setOpeningDate(e.target.value)} />
+          {toRecover && <TextField label="À réclamer le (facultatif)" type="date" value={contractEndDate} onChange={e => setContractEndDate(e.target.value)} supporting="Pécule vous le rappelle deux semaines avant, puis ce jour-là." />}
+          <TextField label={toRecover ? 'Versé le' : "Date d'ouverture"} type="date" value={openingDate} onChange={e => setOpeningDate(e.target.value)} />
           {type === AccountType.PEE && <TextField label="Fin du contrat" type="date" value={contractEndDate} onChange={e => setContractEndDate(e.target.value)} />}
           {type === AccountType.COMPTE_A_TERME && <TextField label="Échéance" type="date" value={contractEndDate} onChange={e => setContractEndDate(e.target.value)} supporting="Jusqu'à cette date, l'argent est compté comme bloqué." />}
         </div>

@@ -49,6 +49,8 @@ interface AssistantPilotProps {
   /** Rappel de paie : Paramètres › Notifications (affiché seulement avec le serveur). */
   onOpenNotifications?: () => void;
   payChecklist?: PayChecklistData;
+  /** « Avant la paie » : le solde le plus bas du compte courant (components/pilot/LowPointCard). */
+  lowPoint?: React.ReactNode;
   /** Cocher, décocher une ligne, recalculer le plan (commandes de la paie, useAccountActions). */
   onPayLineCheck: (lines: PayChecklistLine[], line: PayChecklistLine, amount: number, alreadyRecorded: boolean) => boolean;
   onPayLineUncheck: (line: PayChecklistLine) => void;
@@ -65,7 +67,7 @@ interface AssistantPilotProps {
 export const AssistantPilot: React.FC<AssistantPilotProps> = ({
   accounts, expenses, onUpdateExpenses, config, onPatchConfig,
   fiscalConfig, workBenefits, activePayslip, onClearActivePayslip,
-  subscriptions, onOpenSubscriptions, onOpenNotifications, payChecklist, onPayLineCheck, onPayLineUncheck, onPayPlanReset,
+  subscriptions, onOpenSubscriptions, onOpenNotifications, payChecklist, lowPoint, onPayLineCheck, onPayLineUncheck, onPayPlanReset,
   payCalendar, payRitual,
 }) => {
   const { grossAnnual, leisureBudget, projectSavings, taxRateManual, extraMonthlyIncome, paydayDay, paydayAmount, payAccountId, savingsSplit, savingsSplitFrom } = config;
@@ -344,6 +346,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
         payCalendar={payCalendar}
         ritual={payRitual}
       />
+      {lowPoint}
 
       {/* Réglages de la paie : un seul endroit, dans l'ordre de la barre. */}
       <section id="pay-settings" aria-labelledby="pay-settings-title">

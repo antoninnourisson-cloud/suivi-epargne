@@ -51,7 +51,7 @@ export const recentPayWindows = (
 // Bons mois
 // ---------------------------------------------------------------------------
 
-const SAVINGS_EXCLUDED = new Set([AccountType.COMPTE_COURANT, AccountType.IMMOBILIER]);
+const SAVINGS_EXCLUDED = new Set([AccountType.COMPTE_COURANT, AccountType.IMMOBILIER, AccountType.A_RECUPERER]);
 
 /**
  * Rattachement des versements à un mois d'épargne : `key` est le mois de la fenêtre et

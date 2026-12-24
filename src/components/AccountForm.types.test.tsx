@@ -138,3 +138,16 @@ describe('AccountForm : taux servi d’une assurance vie (fonds euros)', () => {
     expect(g.saved().rateHistory).toBeUndefined();
   });
 });
+
+describe('AccountForm : argent à récupérer', () => {
+  it('ni taux, ni plafond, ni pays ; une date pour le réclamer', () => {
+    const f = setup();
+    f.type(AccountType.A_RECUPERER);
+    expect(screen.queryByLabelText('Taux actuel')).toBeNull();
+    expect(screen.queryByLabelText('Plafond')).toBeNull();
+    fireEvent.change(screen.getByLabelText("Qui garde l'argent *"), { target: { value: 'Agence' } });
+    fireEvent.change(screen.getByLabelText('À réclamer le (facultatif)'), { target: { value: '2027-06-30' } });
+    f.save();
+    expect(f.saved()).toMatchObject({ type: AccountType.A_RECUPERER, institution: 'Agence', contractEndDate: '2027-06-30', ceiling: undefined, heldAbroad: undefined });
+  });
+});

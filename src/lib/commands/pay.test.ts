@@ -418,6 +418,23 @@ describe('compte courant de la paie : solde lu, puis ce qui y reste après « To
     expect(acc(back, 'cc')).toMatchObject({ ownedAmount: 430, movements: [] });
   });
 
+  it('frais remboursés avec la paie : hors du salaire, ils restent sur le compte courant ; gardés si on complète la paie, retirables', () => {
+    const s0 = withCurrent();
+    // 2 087 € arrivés : 2 000 € de salaire et 87 € de frais ; 30 € restaient avant.
+    const withRefund = { ...pay, balance: { seen: 2117, before: 30, source: 'typed' as const }, reimbursed: 87, advanceIds: ['train'] };
+    const r = ok(recordPay(s0, { pay: withRefund, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc' }));
+    const s1 = applyPatch(s0, r.next);
+    expect(s1.pays![0]).toMatchObject({ amount: 2000, reimbursed: 87, advanceIds: ['train'] });
+    expect(acc(s1, 'cc').ownedAmount).toBe(717);
+    expect(applyPatch(s1, r.undo(s1))).toEqual(s0);
+    const again = applyPatch(s1, ok(recordPay(s1, { pay: { id: r.payId }, lines: planLines, done: [], transferDate: '2026-10-28' })).next);
+    expect(again.pays![0]).toMatchObject({ reimbursed: 87, advanceIds: ['train'] });
+    const removed = applyPatch(s1, ok(recordPay(s1, { pay: { id: r.payId, reimbursed: 0, advanceIds: [] }, lines: planLines, done: [], transferDate: '2026-10-28' })).next);
+    expect(removed.pays![0]).not.toHaveProperty('reimbursed');
+    expect(removed.pays![0]).not.toHaveProperty('advanceIds');
+    expect(recordPay(s0, { pay: { ...pay, reimbursed: -1 }, lines: planLines, done: all, transferDate: '2026-10-28' }).ok).toBe(false);
+  });
+
   it('solde déjà juste : seul le constat est daté (aucun mouvement), annulé aussi', () => {
     const s0 = withCurrent({ totalAmount: 630, ownedAmount: 630 });
     const r = ok(recordPay(s0, { pay, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc' }));

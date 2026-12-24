@@ -578,3 +578,36 @@ describe('Rituel : le compte courant', () => {
     expect(props.onRecordPay.mock.calls[0][0].pay.balance).toEqual({ seen: 30, before: 30, source: 'typed' });
   });
 });
+
+describe('Frais avancés remboursés avec la paie', () => {
+  const advances = [{ id: 'train', kind: 'work' as const, amount: 87, label: 'Train', date: '2026-10-12' }];
+
+  it("l'écart est reconnu, jamais coché d'office ; coché, il ne compte pas comme du salaire", () => {
+    const doc = makeDoc({ advances, pays: [], payslips: [slip('2026-10', 2000)] });
+    const props = setup(doc);
+    const typed = Math.round((computeMonthlyPay(doc) + 87) * 100) / 100;
+    fireEvent.change(amountField(), { target: { value: String(typed).replace('.', ',') } });
+    const box = screen.getByRole('checkbox', { name: /Train/ }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(nbsp(screen.getByText(/Votre paie dépasse l'habituelle/).textContent)).toContain('87 €');
+    fireEvent.click(box);
+    expect(nbsp(screen.getByText(/remboursés restent sur votre compte courant/).textContent)).toMatch(/Les 87 € remboursés/);
+    toPlan();
+    fireEvent.click(screen.getByRole('button', { name: /Tout est fait|Tout marquer fait/ }));
+    const input = props.onRecordPay.mock.calls[0][0];
+    expect(input.pay.amount).toBeCloseTo(typed - 87, 2);
+    expect(input.pay).toMatchObject({ reimbursed: 87, advanceIds: ['train'] });
+  });
+
+  it('modifier la paie : le montant arrivé, frais compris, et la case déjà cochée', () => {
+    const paid: PayRecord = { id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2000, reimbursed: 87, advanceIds: ['train'], lines: [], done: {} };
+    setup(makeDoc({ advances, pays: [paid] }), { editPayId: 'p' });
+    expect(amountField().value.replace(/\s/g, '')).toMatch(/^2087/);
+    expect((screen.getByRole('checkbox', { name: /Train/ }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('sans frais notés, rien ne change', () => {
+    setup(makeDoc());
+    expect(screen.queryByText('Frais remboursés avec cette paie ?')).toBeNull();
+  });
+});

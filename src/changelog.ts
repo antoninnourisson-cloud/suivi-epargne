@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-5',
+    date: '2026-12-24',
+    title: "Avant la paie, argent avancé, argent à récupérer",
+    items: [
+      "Pilotage › Ce mois : « Avant la paie » annonce le solde le plus bas de votre compte courant d'ici la prochaine paie. Choisissez votre plancher : Pécule vous prévient avant de passer dessous.",
+      "Bouton « Mouvement » : « J'ai avancé de l'argent » note des frais pour le travail, ou ce que quelqu'un vous doit.",
+      "Paie plus grosse à cause de frais remboursés ? Cochez-les dans « J'ai reçu ma paie » : ils ne comptent pas comme du salaire. S'ils ne reviennent pas, Pécule vous le rappelle.",
+      "Comptes : qui vous doit quoi, avec un message prêt à envoyer. Les prénoms ne partent jamais chez Gemini.",
+      "Nouveau type de compte « Argent à récupérer » pour un dépôt de garantie : dans votre patrimoine, jamais dans l'argent disponible, avec un rappel.",
+    ],
+  },
+  {
     version: '2026.12.24-4',
     date: '2026-12-24',
     title: "Abonnements partagés et paiements en plusieurs fois",

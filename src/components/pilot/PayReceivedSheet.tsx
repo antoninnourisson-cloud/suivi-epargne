@@ -27,6 +27,7 @@
 import React from 'react';
 import { ArrowLeft, CalendarDays, CheckCheck, ExternalLink, FileText, Info, KeyRound, PenLine, Plus, Trash2, Wallet, X } from 'lucide-react';
 import type { ExtraNature, PayChecklistLine } from '../../types';
+import { euros, total as totalOf } from '../../lib/advances';
 import { EXTRA_NATURES, EXTRA_NATURE_EXAMPLE, EXTRA_NATURE_LABEL, EXTRA_NATURE_TITLE } from '../../lib/extraNature';
 import { savingsMonthOf, shiftMonth } from '../../lib/payCalendar';
 import { elideDe, formatEUR, formatMonth, toInputAmount } from '../../lib/format';
@@ -63,6 +64,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
     patchRow, setAdded, added, transferDate, setTransferDate, error, savingAccounts, suggestions, allocation, gapSentence,
     fixedLines, savingLines, projectLine, fixedSum, savingSum, projectsSum, available, leisureLive, bar, modified,
     resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, prefill, summary,
+    typed, workAdvances, advanceIds, setAdvanceIds, refund, refundTooHigh, refundGuess,
   } = usePayReceivedForm(props);
 
   const groupHeading = (key: PayBarKey, label: string, amount: number, note?: string) => (
@@ -253,6 +255,25 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
               />
             </div>
 
+            {workAdvances.length > 0 && (
+              <fieldset className="rounded-2xl border border-outline-variant p-4">
+                <legend className="px-1 text-sm font-medium text-on-surface">{kind === 'extra' ? 'Ce qui vous est remboursé' : 'Frais remboursés avec cette paie ?'}</legend>
+                {refundGuess.length > 0 && refund === 0 && (
+                  <p role="status" className="mb-1 text-sm text-on-surface">Votre paie dépasse l'habituelle d'environ {euros(totalOf(refundGuess))} : ce sont peut-être {refundGuess.length > 1 ? 'ces frais' : 'ceux-ci'}.</p>
+                )}
+                {workAdvances.map(a => (
+                  <label key={a.id} className="flex items-center gap-3 min-h-12 text-sm text-on-surface cursor-pointer">
+                    <input type="checkbox" checked={advanceIds.includes(a.id)} className="w-5 h-5 shrink-0 accent-primary"
+                      onChange={e => setAdvanceIds(ids => (e.target.checked ? [...ids, a.id] : ids.filter(x => x !== a.id)))} />
+                    <span>{a.label ?? 'Frais'} <span className="text-on-surface-variant">· {dayLabel(a.date, today)}</span> · <MoneyText value={a.amount} /></span>
+                  </label>
+                ))}
+                {refundTooHigh
+                  ? <p role="alert" className="text-sm font-medium text-error">Ces frais dépassent le montant reçu.</p>
+                  : refund > 0 && amount !== null && <p role="status" className="text-sm text-on-surface-variant">Salaire compté : <MoneyText value={amount} />. Les {euros(refund)} remboursés restent sur votre compte courant.</p>}
+              </fieldset>
+            )}
+
             {kind !== 'extra' && (
               <div>
                 <Button variant="text" size="sm" onClick={() => setBonusOpen(o => !o)} aria-expanded={bonusOpen} aria-controls={`${ids}-bonus`} className="-ml-3">
@@ -356,7 +377,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
                     {slipNet !== undefined
                       ? <>Net payé : <MoneyText value={slipNet} className="text-on-surface font-medium" />{slipGap !== undefined && Math.abs(slipGap) >= 0.5 && <>, <MoneyText value={Math.abs(slipGap)} decimals={0} /> de {slipGap > 0 ? 'plus' : 'moins'} que prévu</>}.</>
                       : 'Fiche enregistrée, sans net payé.'}
-                    {slipNet !== undefined && amount !== null && Math.abs(slipNet - amount) >= 0.005 && (
+                    {slipNet !== undefined && typed !== null && Math.abs(slipNet - typed) >= 0.005 && (
                       <Button variant="text" size="sm" onClick={() => setAmountText(toInputAmount(slipNet))} className="ml-1">Reprendre ce montant</Button>
                     )}
                   </p>

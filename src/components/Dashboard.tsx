@@ -13,7 +13,9 @@ import type { EmergencyFund } from '../lib/planning';
 import type { AgendaEvent } from '../lib/agenda';
 import type { TaxReturnAlert } from '../lib/taxReturn';
 import { revealElementById } from './revealElement';
-import type { SavingsAccount, Donation, PortfolioSnapshot, FiscalConfig, RecurringMovement, Subscription, PayslipRecord, PayRecord, PlannedWithdrawal } from '../types';
+import { advanceReminders } from '../lib/advances';
+import { depositsDue } from '../lib/deposits';
+import type { Advance, SavingsAccount, Donation, PortfolioSnapshot, FiscalConfig, RecurringMovement, Subscription, PayslipRecord, PayRecord, PlannedWithdrawal } from '../types';
 import type { RateProposalInfo } from '../lib/rateChanges';
 import type { YearGoalProgress } from '../lib/yearGoal';
 import { duePlannedWithdrawals } from '../lib/plannedWithdrawals';
@@ -128,6 +130,8 @@ interface DashboardProps {
   onOpenRateChanges?: () => void;
   /** Envies à acheter sans prix : la tâche « Envies à compléter ». */
   wishesToComplete?: number;
+  /** Argent avancé (lib/advances) : une tâche s'il n'est toujours pas revenu. */
+  advances?: Advance[];
   /** Ouvre la feuille « Clôture de l'année » (sinon : la carte de l'Historique). */
   onOpenYearClosing?: () => void;
   /** Objectif de l'année en cours (fixé à la clôture) : une ligne dans la carte de l'objectif du mois. */
@@ -152,7 +156,7 @@ const SLICE_STYLE: Record<'available' | 'tax' | 'locked', Pick<AvailabilitySegme
   locked: { color: 'bg-outline', hatch: 'dense' },
 };
 
-export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, donations, taxEstimate, retirementCeiling }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling }) => {
   // Date du jour partagée (useToday) : l'Accueil resté ouvert passe au lendemain à minuit.
   const today = useToday();
   const choices = useHomeChoices(today);
@@ -302,6 +306,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     plannedWithdrawals: duePlannedWithdrawals(plannedWithdrawals, today),
     rateChanges,
     wishesToComplete,
+    advanceReminders: advanceReminders(advances, pays ?? [], today),
+    depositsDue: depositsDue(accounts, today),
     yearEndTax,
   });
 

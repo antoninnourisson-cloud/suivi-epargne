@@ -56,6 +56,9 @@ export interface PayInput {
   payslipId?: string;
   /** Compte courant au moment de la paie (bloc « Compte courant » du rituel) ; `null` : retiré. */
   balance?: PayBalance | null;
+  /** Frais avancés remboursés avec cette paie (hors de `amount`), et leurs lignes (lib/advances). */
+  reimbursed?: number;
+  advanceIds?: string[];
 }
 
 /** Une ligne faite : montant réel, compte réellement crédité s'il change, ou déjà enregistrée. */
@@ -148,6 +151,7 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
     if (v !== undefined && v !== null && !amountOk(v)) return fail('invalid', k === 'bonus' ? 'Prime invalide.' : 'Montant à placer invalide.');
   }
   if (input.pay.savingsMonth !== undefined && !MONTH_KEY.test(input.pay.savingsMonth)) return fail('invalid', 'Mois d\'épargne invalide.');
+  if (input.pay.reimbursed !== undefined && !amountOk(input.pay.reimbursed)) return fail('invalid', 'Montant remboursé invalide.');
   if (input.pay.balance && !balanceOk(input.pay.balance)) return fail('invalid', 'Solde du compte courant invalide.');
   if (input.pay.nature !== undefined && !isExtraNature(input.pay.nature)) return fail('invalid', 'Nature de l\'argent reçu invalide.');
   // Versement en plus : sa nature (donnée, sinon celle déjà notée) nomme ses versements dans le Journal.
@@ -197,7 +201,10 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
   }
 
   const base: Partial<PayRecord> = existing ?? {};
-  const { bonus: _b, toSave: _t, kind: _k, balance: _bal, nature: _n, ...rest } = base;
+  const { bonus: _b, toSave: _t, kind: _k, balance: _bal, nature: _n, reimbursed: _r, advanceIds: _a, ...rest } = base;
+  // Frais avancés remboursés avec la paie : hors du montant, ils restent sur le compte courant.
+  const reimbursed = round2(input.pay.reimbursed ?? base.reimbursed ?? 0);
+  const advanceIds = input.pay.advanceIds ?? base.advanceIds ?? [];
   const bonus = input.pay.bonus !== undefined ? input.pay.bonus : base.bonus;
   const toSave = input.pay.toSave !== undefined ? input.pay.toSave ?? undefined : base.toSave;
   const kind = input.pay.kind ?? base.kind;
@@ -218,6 +225,8 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
     ...(toSave !== undefined ? { toSave: round2(toSave) } : {}),
     ...(payslipId ? { payslipId } : {}),
     ...(balance ? { balance } : {}),
+    ...(reimbursed > 0 ? { reimbursed } : {}),
+    ...(advanceIds.length > 0 ? { advanceIds } : {}),
     lines, done,
   };
   const nextPays = replaceOrAdd(pays, pay);
@@ -231,7 +240,7 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
   let currentChange: { accountId: string; checkedBefore?: string; createdIds: string[]; stays: number } | undefined;
   if (current) {
     const out = lines.reduce((s, l) => (STAYS_ON_CURRENT.has(l.key) || !done[l.key] ? s : s + done[l.key].amount), 0);
-    const stays = round2(balance!.before + round2(amount) - out);
+    const stays = round2(balance!.before + round2(amount) + reimbursed - out);
     const planned = stays >= current.parentalCapital - EPS
       ? planBalanceUpdate(current, { accountId: current.id, date: input.transferDate, owned: round2(stays - current.parentalCapital), parental: current.parentalCapital, confirm: true })
       : { error: 'découvert' };

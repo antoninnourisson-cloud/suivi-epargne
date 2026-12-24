@@ -34,6 +34,8 @@ interface QuickAddModalProps {
   onTransfer?: (request: TransferRequest) => string | null;
   /** « J'ai besoin d'argent : où le prendre ? » : ferme cette feuille et ouvre le retrait guidé. */
   onOpenNeed?: () => void;
+  /** « J'ai avancé de l'argent » : ferme cette feuille et ouvre le pense-bête (AdvanceSheet). */
+  onOpenAdvance?: () => void;
   /** Envie d'achat notée à la volée. Sans lui, pas de choix « Envie ». */
   onAddWish?: (wish: Wish) => void;
   /** Catégories proposées pour l'envie (la première par défaut). */
@@ -83,10 +85,12 @@ export const recentLabels = (account: SavingsAccount | undefined, dir: Direction
   return out;
 };
 
+const GUIDED_LINK = 'min-h-12 text-sm font-medium text-primary underline underline-offset-4 decoration-primary/40 hover:decoration-primary text-left';
+
 /** Puces de 32 px, zone tactile de 48 px (Material 3). */
 const CHIP_TARGET = 'relative after:absolute after:inset-x-0 after:-inset-y-2';
 
-export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, initialKind = 'IN', onClose, onSubmit, onTransfer, onOpenNeed, onAddWish, wishCategories = [] }) => {
+export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, initialKind = 'IN', onClose, onSubmit, onTransfer, onOpenNeed, onOpenAdvance, onAddWish, wishCategories = [] }) => {
   const [accountId, setAccountId] = useState('');
   const [destId, setDestId] = useState('');
   const [amount, setAmount] = useState(0);
@@ -225,10 +229,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
             />
           </div>
           {/* Retrait guidé : un lien sous les choix, pas un choix de plus. Sous 360 px, les quatre choix perdent leur icône pour tenir. */}
-          {onOpenNeed && !wish && (
-            <button type="button" onClick={onOpenNeed} className="-mt-2 min-h-12 text-sm font-medium text-primary underline underline-offset-4 decoration-primary/40 hover:decoration-primary text-left">
-              J'ai besoin d'argent : où le prendre ?
-            </button>
+          {(onOpenNeed || onOpenAdvance) && !wish && (
+            <div className="-mt-2 flex flex-col items-start">
+              {onOpenNeed && <button type="button" onClick={onOpenNeed} className={GUIDED_LINK}>J'ai besoin d'argent : où le prendre ?</button>}
+              {onOpenAdvance && <button type="button" onClick={onOpenAdvance} className={GUIDED_LINK}>J'ai avancé de l'argent : le noter</button>}
+            </div>
           )}
 
           {wish ? (<>

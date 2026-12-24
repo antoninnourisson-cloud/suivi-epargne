@@ -23,7 +23,7 @@ interface Props {
   onChange: (split: Split | undefined, from: string | undefined) => void;
 }
 
-const EXCLUDED = [AccountType.COMPTE_COURANT, AccountType.IMMOBILIER];
+const EXCLUDED = [AccountType.COMPTE_COURANT, AccountType.IMMOBILIER, AccountType.A_RECUPERER];
 
 export const SavingsSplitEditor: React.FC<Props> = ({ accounts, split, from, sampleAmount, fiscalConfig, onChange }) => {
   const eligible = accounts.filter(a => !EXCLUDED.includes(a.type));

@@ -223,7 +223,7 @@ const livretFullForecast = (input: AlertsInput): Alert | null => {
 const fallbackDestination = (input: AlertsInput, asOf: Date): { label: string; rate: number } => {
   const fiscal = input.fiscalConfig;
   const full = usableAccounts(input)
-    .filter(a => a.type !== AccountType.IMMOBILIER)
+    .filter(a => a.type !== AccountType.IMMOBILIER && a.type !== AccountType.A_RECUPERER)
     .map(a => (REGULATED_TYPES.includes(a.type) ? { ...a, totalAmount: Math.max(a.totalAmount, ceilingOf(a, fiscal)) } : a));
   const step = computePlacementStrategy(1000, full, fiscal).find(st => !st.infoOnly && st.fillAmount > 0);
   const account = step?.accountId ? full.find(a => a.id === step.accountId) : undefined;

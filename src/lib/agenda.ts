@@ -49,6 +49,12 @@ export const buildAgenda = (data: GlobalAppData, asOfDate: Date = new Date(), mo
   const events: AgendaEvent[] = [];
   const push = (d: Date, e: Omit<AgendaEvent, 'date'>) => { if (d >= today && d <= horizon) events.push({ ...e, date: formatISODay(d) }); };
 
+  // Dépôt de garantie, caution : le jour où les réclamer.
+  for (const a of accounts) {
+    if (a.type !== AccountType.A_RECUPERER || !a.contractEndDate || a.ownedAmount <= 0) continue;
+    push(parseISODate(a.contractEndDate), { kind: 'maturity', title: `À récupérer : ${a.name}`, detail: a.institution || undefined, amount: a.ownedAmount, view: 'accounts' });
+  }
+
   // Paies attendues (les trois prochaines), nommées par le mois d'épargne qu'elles ouvrent
   // (« Paie attendue · épargne de décembre », règle du 15 de lib/payCalendar). Une paie déjà
   // déclarée dans le rituel « J'ai reçu ma paie » n'est plus attendue. Celle du mois d'épargne

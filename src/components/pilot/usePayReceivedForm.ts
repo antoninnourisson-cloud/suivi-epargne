@@ -6,6 +6,7 @@
 // ================================================
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AccountType, type ExtraNature, type GlobalAppData, type PayBalance, type PayChecklistLine, type PayslipRecord } from '../../types';
+import { advancesMatching, total as totalOf, workAdvancesFor } from '../../lib/advances';
 import { extraNatureOf } from '../../lib/extraNature';
 import type { RecordPayInput } from '../../lib/commands';
 import { computeMonthlyPay, computeMonthlySavingsCapacity } from '../../lib/finance';
@@ -146,7 +147,8 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const [savedSlip, setSavedSlip] = useState<PayslipRecord | undefined>(undefined);
   const payslip = kind === 'extra' ? undefined : savedSlip ?? payslipForMonth(doc.payslips, month, existing?.payslipId);
   const slipPeriod = payslipPeriodOf(month);
-  const initialAmount = existing?.amount ?? payslipForMonth(doc.payslips, savingsMonthOf(today))?.extracted.netPaid ?? expected;
+  // Le champ montre ce qui est arrivé sur le compte, frais remboursés compris.
+  const initialAmount = (existing && round2(existing.amount + (existing.reimbursed ?? 0))) ?? payslipForMonth(doc.payslips, savingsMonthOf(today))?.extracted.netPaid ?? expected;
   // Argent reçu en plus : le montant part vide (la paie estimée n'a rien à voir avec un remboursement de 40 €).
   // « Ce n'est pas ma paie » (étape du bilan) : rien à valider, le mois continue.
   const startExtra = () => {
@@ -158,15 +160,27 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const [amountText, setAmountText] = useState(!existing && suggestion === 'extra' ? '' : toInputAmount(Math.round(initialAmount * 100) / 100));
   const [bonusOpen, setBonusOpen] = useState(!!existing?.bonus);
   const [bonusText, setBonusText] = useState(existing?.bonus ? toInputAmount(existing.bonus) : '');
-  const amount = parseAmount(amountText);
+  const typed = parseAmount(amountText);
+  // Frais avancés pour le travail (lib/advances) que cette paie rembourse : cochés à la main,
+  // jamais d'office. Ils ne comptent pas comme du salaire et restent sur le compte courant.
+  const workAdvances = useMemo(
+    () => (kind === 'extra' && nature !== 'refund' ? [] : workAdvancesFor(doc.advances, pays, existing?.id, dateOk ? receivedOn : today)),
+    [kind, nature, doc.advances, pays, existing?.id, dateOk, receivedOn, today]);
+  const [advanceIds, setAdvanceIds] = useState<string[]>(existing?.advanceIds ?? []);
+  const repaid = workAdvances.filter(a => advanceIds.includes(a.id));
+  const refund = kind === 'extra' ? 0 : totalOf(repaid);
+  const refundTooHigh = typed !== null && refund > typed;
+  const amount = typed === null ? null : round2(Math.max(0, typed - refund));
+  // L'écart avec la paie habituelle correspond à ces frais : la phrase le dit.
+  const refundGuess = kind === 'extra' || typed === null ? [] : advancesMatching(workAdvances, round2(typed - expected));
   const bonusRaw = bonusText.trim() === '' ? 0 : parseAmount(bonusText);
   const bonusTooHigh = amount !== null && bonusRaw !== null && bonusRaw > amount;
 
   // Compte courant : solde lu maintenant, paie comprise (prérempli si le solde connu est
   // récent). `null` : pas touché, la proposition suit le montant ; '' : « Je ne sais pas ».
   const prefill = useMemo(
-    () => currentAccountPrefill(doc, { receivedOn: dateOk ? receivedOn : today, amount: amount ?? 0, today }),
-    [doc, receivedOn, dateOk, amount, today]);
+    () => currentAccountPrefill(doc, { receivedOn: dateOk ? receivedOn : today, amount: typed ?? 0, today }),
+    [doc, receivedOn, dateOk, typed, today]);
   const savedBalance = existing?.balance;
   const savedSeenText = savedBalance && savedBalance.source !== 'unknown' && savedBalance.seen !== undefined ? toInputAmount(savedBalance.seen) : '';
   // Paie déjà déclarée : son solde (une ancienne paie sans solde reste à « Je ne sais pas » : même répartition).
@@ -180,7 +194,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     ? { before: 0, source: 'unknown' }
     : {
         seen,
-        before: round2(includesPay ? seen - (amount ?? 0) : seen),
+        before: round2(includesPay ? seen - (typed ?? 0) : seen),
         source: balanceText === null ? prefill.source ?? 'typed'
           : existing && savedBalance && balanceText === savedSeenText ? savedBalance.source : 'typed',
       };
@@ -197,7 +211,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
       : balanceText === null && prefill.source === 'estimated' && prefill.checkedOn && prefill.days !== undefined && prefill.known !== undefined
         ? `Estimation : ${formatEUR(prefill.known)} le ${dayLabel(prefill.checkedOn, today)} (${ageLabel(prefill.days)}), plus votre paie. Vérifiez dans votre banque.`
         : 'Le solde affiché par votre banque, maintenant.';
-  const step1Ok = amount !== null && bonusRaw !== null && !bonusTooHigh && dateOk && !balanceInvalid && (kind !== 'extra' || nature !== undefined);
+  const step1Ok = amount !== null && !refundTooHigh && bonusRaw !== null && !bonusTooHigh && dateOk && !balanceInvalid && (kind !== 'extra' || nature !== undefined);
 
   // Fiche de paie sur place : relue, enregistrée dans la liste des fiches, puis son net payé
   // devient le montant reçu.
@@ -225,7 +239,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const [added, setAdded] = useState<AddedRow[]>([]);
   const [transferDate, setTransferDate] = useState(today);
   const [error, setError] = useState<string | null>(null);
-  const savingAccounts = doc.accounts.filter(a => a.type !== AccountType.COMPTE_COURANT && a.type !== AccountType.IMMOBILIER);
+  const savingAccounts = doc.accounts.filter(a => ![AccountType.COMPTE_COURANT, AccountType.IMMOBILIER, AccountType.A_RECUPERER].includes(a.type));
   const rowOf = (l: PayChecklistLine): RowState => rows[l.key] ?? { checked: false, amount: toInputAmount(l.amount), accountId: l.accountId, already: false };
   const patchRow = (l: PayChecklistLine, patch: Partial<RowState>) => setRows(r => ({ ...r, [l.key]: { ...rowOf(l), ...patch } }));
   const suggestions = frozen ? [] : dist.steps.filter(st => st.alert && st.hint);
@@ -315,6 +329,8 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
         // Ancienne paie sans solde, laissée à « Je ne sais pas » : rien n'est ajouté.
         ...(kind === 'extra' ? { kind, ...(nature ? { nature } : {}) } : existing && !savedBalance && balance.source === 'unknown' ? {} : { balance }),
         ...(payslip ? { payslipId: payslip.id } : {}),
+        ...(refund > 0 || existing?.reimbursed ? { reimbursed: refund } : {}),
+        ...(repaid.length > 0 || existing?.advanceIds ? { advanceIds: repaid.map(a => a.id) } : {}),
       },
       lines: [...sentLines, ...extraLines],
       done,
@@ -358,5 +374,6 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     patchRow, setAdded, added, transferDate, setTransferDate, error, savingAccounts, suggestions, allocation, gapSentence,
     fixedLines, savingLines, projectLine, fixedSum, savingSum, projectsSum, available, leisureLive, bar, modified,
     resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, summary,
+    typed, workAdvances, advanceIds, setAdvanceIds, refund, refundTooHigh, refundGuess,
   };
 };

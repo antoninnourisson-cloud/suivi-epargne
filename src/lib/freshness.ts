@@ -29,7 +29,8 @@ export const freshnessLimitDays = (type: AccountType): number | null => {
     case AccountType.PEL:
     case AccountType.COMPTE_A_TERME:
       return 400;
-    case AccountType.IMMOBILIER: return null;
+    case AccountType.IMMOBILIER:
+    case AccountType.A_RECUPERER: return null;
     default: return 90;
   }
 };

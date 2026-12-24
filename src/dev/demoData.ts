@@ -115,6 +115,11 @@ export const DEMO_DATA: GlobalAppData = {
     { id: 'w6', name: 'Valise cabine', category: 'Loisirs' },
     { id: 'w5', name: 'Casque audio', price: 199, priceDate: d(60), category: 'Tech', boughtAt: d(25), boughtPrice: 189 },
   ],
+  // Argent avancé fictif : un billet de train pour le travail, des courses partagées.
+  advances: [
+    { id: 'adv1', kind: 'work', amount: 87, label: 'Train', date: d(10) },
+    { id: 'adv2', kind: 'person', who: 'Léa', amount: 24, label: 'Courses', date: d(8) },
+  ],
   payslips: PAYSLIPS,
   config: {
     grossAnnual: 32000, leisureBudget: 250, projectSavings: 100, taxRateManual: 0, extraMonthlyIncome: 0, paydayDay: PAYDAY,

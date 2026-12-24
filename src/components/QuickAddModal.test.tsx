@@ -205,9 +205,15 @@ describe('QuickAddModal, « J’ai besoin d’argent »', () => {
     fireEvent.click(screen.getByRole('button', { name: "J'ai besoin d'argent : où le prendre ?" }));
     expect(onOpenNeed).toHaveBeenCalledTimes(1);
   });
+  it('« J’ai avancé de l’argent » ouvre le pense-bête', () => {
+    const onOpenAdvance = vi.fn();
+    render(<QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={vi.fn()} onOpenAdvance={onOpenAdvance} />);
+    fireEvent.click(screen.getByRole('button', { name: "J'ai avancé de l'argent : le noter" }));
+    expect(onOpenAdvance).toHaveBeenCalledTimes(1);
+  });
   it('absent sans gestionnaire', () => {
     render(<QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: /besoin d'argent/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /besoin d'argent|avancé/ })).toBeNull();
   });
 });
 

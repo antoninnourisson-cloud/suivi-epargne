@@ -4,6 +4,9 @@ import { AccountType, AccountMovement, RecurringMovement } from '../../types';
 import { MS_PER_DAY, formatISODay, localMonthKey } from '../dates';
 import { signedAmount } from '../money';
 
+/** Comptes dont les mouvements ne sont pas de l'épargne : courant, immobilier, dépôt de garantie. */
+const NOT_SAVINGS = new Set<AccountType>([AccountType.COMPTE_COURANT, AccountType.IMMOBILIER, AccountType.A_RECUPERER]);
+
 // --- RYTHME D'ÉPARGNE RÉEL OBSERVÉ ---
 // Extrait du Dashboard (carte "Projection de trajectoire") pour être réutilisable ailleurs
 // sans dupliquer la reconstruction ni risquer que deux écrans divergent.
@@ -78,7 +81,7 @@ export const computeRecentSavingsRate = (
   let flows = 0;
   let total = 0;
   for (const a of accounts) {
-    if (a.type === AccountType.COMPTE_COURANT || a.type === AccountType.IMMOBILIER) continue;
+    if (a.type && NOT_SAVINGS.has(a.type)) continue;
     for (const m of a.movements) {
       if (m.date <= pastStr || m.date > nowStr || !isSavingsFlow(m)) continue;
       flows += 1;
@@ -148,7 +151,7 @@ export const computeMonthSavedAmount = (
   const todayKey = formatISODay(asOfDate);
   let total = 0;
   for (const a of accounts) {
-    if (a.type === AccountType.COMPTE_COURANT || a.type === AccountType.IMMOBILIER) continue;
+    if (a.type && NOT_SAVINGS.has(a.type)) continue;
     for (const m of a.movements) {
       if (!isSavingsFlow(m, trackingStartISO) || !m.date.startsWith(monthKey) || m.date > todayKey) continue;
       total += signedAmount(m);

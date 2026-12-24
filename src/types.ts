@@ -24,6 +24,9 @@ export enum AccountType {
   PEE = 'PEE',
   CRYPTO = 'Crypto',
   IMMOBILIER = 'Immobilier',
+  // Dépôt de garantie, caution : compté dans le patrimoine, jamais dans l'argent disponible.
+  // `contractEndDate` : le jour où le réclamer (rappel).
+  A_RECUPERER = 'Argent à récupérer',
   AUTRE = 'Autre'
 }
 
@@ -259,6 +262,25 @@ export interface PayRecord {
   done: PayChecklist['done']; // ce qui a été fait, lignes ajoutées comprises
   reviewedAt?: string;       // 'YYYY-MM-DD' : bilan du mois d'épargne validé
   payslipId?: string;        // fiche de paie liée, si importée
+  // Frais avancés remboursés avec cette paie : hors de `amount` (pas du salaire), ils restent
+  // sur le compte courant. `advanceIds` : les lignes réglées (lib/advances).
+  reimbursed?: number;
+  advanceIds?: string[];
+}
+
+// Argent avancé (lib/advances), sans effet sur les soldes : des frais pour le travail, remboursés
+// avec une paie, ou un compte avec quelqu'un (`who`, un prénom).
+export interface Advance {
+  id: string;
+  kind: 'work' | 'person';
+  who?: string;
+  /** Personne seulement : c'est vous qui devez. */
+  iOwe?: true;
+  amount: number;
+  label?: string;
+  date: string;          // 'YYYY-MM-DD'
+  /** Réglée à la main ; une paie qui la rembourse la règle aussi (PayRecord.advanceIds). */
+  settledOn?: string;
 }
 
 // Nature de l'argent reçu en plus de la paie (lib/extraNature) : un remboursement reste sur
@@ -487,6 +509,9 @@ export interface GlobalAppData {
     plannedWithdrawals?: PlannedWithdrawal[];
     // Catégories des envies (lib/wishes), dans l'ordre d'affichage. Absent = catégories par défaut.
     wishCategories?: string[];
+    // « Avant la paie » (lib/lowPoint) : prévenir si le compte courant doit passer sous ce
+    // montant avant la paie. Absent ou 0 : seulement en cas de découvert.
+    lowPointFloor?: number;
   };
   // Les anciens fichiers peuvent contenir `goals` (objectifs d'épargne) : jamais lu, gardé tel
   // quel par migrate() comme tout champ inconnu.
@@ -497,6 +522,8 @@ export interface GlobalAppData {
   donations?: Donation[];
   // Envies d'achats (lib/wishes). Facultative : absente = aucune envie.
   wishes?: Wish[];
+  // Argent avancé (lib/advances) : frais pour le travail, carnet « qui me doit quoi ».
+  advances?: Advance[];
   // Paies reçues (lib/payRecords) : une par mois d'épargne, plus les versements en plus.
   pays?: PayRecord[];
   // Ancien format (schéma v2) : liste unique de la paie en cours. Convertie en PayRecord par

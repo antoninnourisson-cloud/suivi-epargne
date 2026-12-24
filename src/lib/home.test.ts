@@ -348,6 +348,15 @@ describe('liste « À faire »', () => {
     expect(buildHomeTodos(base())).toEqual([]);
   });
 
+  it('dépôt à réclamer et argent avancé : une tâche chacun, vers Comptes', () => {
+    const deposit = { id: 'c', name: 'Caution', type: AccountType.A_RECUPERER, institution: 'Agence', totalAmount: 600, ownedAmount: 600, parentalCapital: 0, movements: [], contractEndDate: '2027-01-15' };
+    const todos = buildHomeTodos(base({ depositsDue: [deposit], advanceReminders: [{ key: 'advance-work', text: 'Toujours pas remboursé : 87 €', detail: 'Train' }] }));
+    expect(todos.map(t => t.key)).toEqual(['deposit-c', 'advance-work']);
+    expect(todos[0].text.replace(/\s/g, ' ')).toBe('À récupérer : Caution, 600 €');
+    expect(todos[0].detail).toBe('Prévu le 15 janvier (Agence). Une fois reçu, notez un virement depuis ce compte.');
+    expect(todos.every(t => t.primary?.action.type === 'navigate' && t.primary.action.view === 'accounts')).toBe(true);
+  });
+
   it('envies sans prix : une tâche ponctuelle « Envies à compléter », absente quand tout est complété', () => {
     const todo = (n: number) => buildHomeTodos(base({ wishesToComplete: n })).find(t => t.key === 'wishes-to-complete');
     expect(todo(0)).toBeUndefined();

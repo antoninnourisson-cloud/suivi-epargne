@@ -223,6 +223,29 @@ describe('computeReminders', () => {
       expect(applyDiscreetMode([r])[0].message.body).not.toMatch(/€/);
     });
 
+    it('compte courant trop bas avant la paie : une fois par paie, avec un solde récent seulement', () => {
+      const cc = (total: number, checked: string) => ({ id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT, institution: 'B', totalAmount: total, ownedAmount: total, parentalCapital: 0, movements: [], balanceCheckedAt: checked });
+      const low = (total: number, checked = '2026-10-04', config: Partial<GlobalAppData['config']> = {}) => computeReminders({
+        ...data(config), accounts: [acc, cc(total, checked)],
+        subscriptions: [{ id: 's', name: 'Assurance', amount: 120, frequency: 'monthly', anchorDate: '2026-08-24', active: true }],
+      }, { year: 2026, month: 10, day: 5 }, APP).filter(x => x.key.startsWith('low-point:'));
+      expect(low(500)).toEqual([]);
+      const [r] = low(100);
+      expect(r.key).toMatch(/^low-point:2026-10-2\d$/);
+      expect(r.message.body).toMatch(/^Il devrait descendre à -?−?20\s€ le 24 octobre, un découvert\./);
+      expect(low(200, '2026-10-04', { lowPointFloor: 150 })[0].message.body).toMatch(/sous votre plancher de 150\s€/);
+      expect(low(100, '2026-08-01')).toEqual([]);
+      expect(applyDiscreetMode([r])[0].message.body).not.toMatch(/€/);
+    });
+
+    it('dépôt à récupérer : le jour prévu, puis se tait', () => {
+      const deposit = { id: 'd', name: 'Caution', type: AccountType.A_RECUPERER, institution: 'Agence', totalAmount: 600, ownedAmount: 600, parentalCapital: 0, movements: [], contractEndDate: '2026-10-12' };
+      const on = (day: number) => computeReminders({ ...data(), accounts: [acc, deposit] }, { year: 2026, month: 10, day }, APP).filter(x => x.key.startsWith('money-back:'));
+      expect(on(11)).toEqual([]);
+      expect(on(12)[0]).toMatchObject({ key: 'money-back:d:2026-10-12', message: { title: 'À récupérer : Caution' } });
+      expect(on(20)).toEqual([]);
+    });
+
     it('rattrape 3 jours un cron manqué, puis se tait ; plus de bilan calendaire le 1er', () => {
       const keys = (day: number, month = 10) => at(data({ notificationPrefs: { payday: false } }), day, month).map(x => x.key).filter(k => k.startsWith('recap:'));
       expect(keys(26)).toEqual([]);

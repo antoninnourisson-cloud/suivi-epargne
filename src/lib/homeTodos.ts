@@ -14,6 +14,7 @@ import { computeRestitutionPlan, type DueRecurring, type FiscalReview } from './
 import { daysBetween, formatISODay, parseISODate } from './dates';
 import { describeFiscalAnniversary, findFiscalAnniversaries } from './fiscalClock';
 import type { RateProposalInfo } from './rateChanges';
+import type { AdvanceReminder } from './advances';
 import type { BackupUploadProblem } from './recoveryCodeCheck';
 import { isYearEndFinalReminder, isYearEndTaxSeason, type YearEndTaxFigures } from './yearEndTax';
 import { elideDe, elideLe, formatEUR, formatPeriod, formatRate, frenchDay } from './format';
@@ -150,6 +151,10 @@ export interface HomeTodoInput {
   rfrByYear?: Record<string, number>;
   /** Envies à acheter notées sans prix (lib/wishes, wishesToComplete) : une tâche ponctuelle tant qu'il en reste. */
   wishesToComplete?: number;
+  /** Argent avancé toujours pas revenu (lib/advances). */
+  advanceReminders?: AdvanceReminder[];
+  /** Dépôts et cautions à réclamer (lib/deposits). */
+  depositsDue?: SavingsAccount[];
   /**
    * Chiffres de « Avant le 31 décembre » (lib/yearEndTax, computeYearEndTax) : calculés par
    * l'écran de mi-novembre à fin décembre seulement. Absent : la tâche reste générale.
@@ -273,6 +278,14 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
     primary: i.can.updateAccounts ? { label: i.ratesEditorOpen ? 'Fermer' : 'Mettre à jour', action: { type: 'toggle-rates-editor' } } : undefined,
     secondary: { label: 'Taux inchangé', action: { type: 'dismiss-rate-reminder', revisionKey: i.staleRates.revision.key } },
   });
+  // Dépôt de garantie, caution : à réclamer (dès deux semaines avant la date prévue).
+  for (const a of i.depositsDue ?? []) out.push({
+    key: `deposit-${a.id}`, icon: 'wallet', tone: 'action', due: a.contractEndDate,
+    text: `À récupérer : ${a.name}, ${formatEUR(a.ownedAmount, Number.isInteger(a.ownedAmount) ? 0 : 2)}`,
+    detail: `Prévu le ${dayMonth(a.contractEndDate!)}${a.institution ? ` (${a.institution})` : ''}. Une fois reçu, notez un virement depuis ce compte.`,
+    primary: go('Voir', 'accounts'),
+  });
+  for (const r of i.advanceReminders ?? []) out.push({ key: r.key, icon: 'wallet', tone: 'info', text: r.text, detail: r.detail, primary: go('Voir', 'accounts') });
   // Envies notées à la volée, sans prix : une tâche qui disparaît d'elle-même une fois complétées.
   const unpriced = i.wishesToComplete ?? 0;
   if (unpriced > 0) out.push({

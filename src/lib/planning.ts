@@ -44,7 +44,7 @@ export interface EmergencyFund {
  */
 const availableSavingsOf = (accounts: Pick<SavingsAccount, 'type' | 'ownedAmount' | 'contractEndDate'>[]): number =>
   accounts
-    .filter(a => !a.contractEndDate && ![AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE].includes(a.type))
+    .filter(a => !a.contractEndDate && ![AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE, AccountType.A_RECUPERER].includes(a.type))
     .reduce((s, a) => s + a.ownedAmount, 0);
 
 /**

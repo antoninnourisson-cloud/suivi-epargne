@@ -24,7 +24,7 @@ import { registerReloadBlocker } from './services/swUpdates';
 import { localTodayISO } from './lib/dates';
 import { isSettledOnDrive, syncPhase } from './lib/sync/syncStatus';
 import { wishCategoriesOf } from './lib/wishes';
-import type { Wish } from './types';
+import type { Advance, Wish } from './types';
 // Importé ici (et pas dans l'écran, chargé à la demande) pour capter l'invitation d'installation dès le démarrage.
 import './services/installPrompt';
 import { UiProviders, useAddToast, useDialog, useMainUiShown } from './app/UiProviders';
@@ -35,7 +35,8 @@ import { useDerivedData } from './app/useDerivedData';
 import { useAccountActions } from './app/useAccountActions';
 import { useAppBadge, useCloudBackup, usePersistentStorage } from './app/useBackgroundTasks';
 import type { NeedPrefill } from './components/need/NeedMoneySheet';
-import { AppLockScreen, AskPeculeSheet, Lazy, NeedMoneySheet, QuickAddModal, WhatsNewModal, usePreloadScreens } from './app/screens';
+import { knownPeople } from './lib/advances';
+import { AdvanceSheet, AppLockScreen, AskPeculeSheet, Lazy, NeedMoneySheet, QuickAddModal, WhatsNewModal, usePreloadScreens } from './app/screens';
 import { openSettingsSection } from './components/settings/sections';
 import { ScreenRouter, useAccountForm, useScreenData } from './app/ScreenRouter';
 import { SyncBanners, useSyncToasts } from './app/SyncBanners';
@@ -84,6 +85,15 @@ const AppRoot: React.FC = () => {
     setWishes(list => [...list, { ...wish, addedAt: localTodayISO() }]);
     addToast({ message: 'Envie ajoutée', kind: 'success', action: { label: 'Annuler', onClick: () => setWishes(list => list.filter(w => w.id !== wish.id)) } });
   }, [setWishes, addToast]);
+  // « J'ai avancé de l'argent » (bouton « Mouvement ») : un pense-bête, visible dans Comptes.
+  const [advanceOpen, setAdvanceOpen] = useState(false);
+  const openAdvance = useCallback(() => { setQuickAddKind(null); setAdvanceOpen(true); }, []);
+  const { setAdvances } = data;
+  const addAdvance = useCallback((advance: Advance) => {
+    setAdvances(list => [...list, advance]);
+    setAdvanceOpen(false);
+    addToast({ message: 'Noté, à retrouver dans Comptes', kind: 'success', action: { label: 'Annuler', onClick: () => setAdvances(list => list.filter(a => a.id !== advance.id)) } });
+  }, [setAdvances, addToast]);
   const closeQuickAdd = useCallback(() => setQuickAddKind(null), []);
   // « J'ai besoin d'argent : où le prendre ? » (lien du bouton « Mouvement » et de Comptes › Mouvements).
   const [needOpen, setNeedOpen] = useState(false);
@@ -187,7 +197,8 @@ const AppRoot: React.FC = () => {
               <QuickAddFab scrollRef={mainRef} resetKey={encodePlace(place)} small={place.screen !== 'dashboard'} onClick={() => openQuickAdd()} />
             )}
             {quickAddKind && <Lazy><QuickAddModal open accounts={data.accounts} initialKind={quickAddKind} onClose={closeQuickAdd} onSubmit={actions.quickAdd} onTransfer={actions.transfer} onOpenNeed={openNeed}
-              onAddWish={addWish} wishCategories={wishCategoriesOf(data.doc.config.wishCategories)} /></Lazy>}
+              onOpenAdvance={openAdvance} onAddWish={addWish} wishCategories={wishCategoriesOf(data.doc.config.wishCategories)} /></Lazy>}
+            {advanceOpen && <Lazy><AdvanceSheet people={knownPeople(data.doc.advances)} onSave={addAdvance} onClose={() => setAdvanceOpen(false)} /></Lazy>}
             {needOpen && <Lazy><NeedMoneySheet accounts={data.accounts} config={data.doc.config} fiscalConfig={data.fiscalConfig} emergency={derived.emergency}
               onClose={closeNeed} onRecord={actions.recordNeed} onPlan={actions.planNeed} prefill={needPrefill ?? undefined} /></Lazy>}
             <StableBottomNav place={place} onOpenScreen={openScreen} moreOpen={moreNavOpen} setMoreOpen={setMoreNavOpen} onAsk={openAsk} />

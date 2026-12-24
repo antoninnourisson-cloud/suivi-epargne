@@ -13,6 +13,7 @@ import { sanitizePayAdjustment } from './payAdjustment';
 import { expectedPayDate, savingsMonthOf, savingsMonthOfPay } from './payCalendar';
 import { isExtraNature } from './extraNature';
 import { sanitizePlannedWithdrawals } from './plannedWithdrawals';
+import { sanitizeAdvances } from './advances';
 import { sanitizeWishCategories, sanitizeWishes } from './wishes';
 
 /**
@@ -289,6 +290,8 @@ const sanitizePays = (v: unknown): PayRecord[] => arr<unknown>(v).flatMap(p => {
   for (const k of ['reviewedAt', 'payslipId'] as const) {
     if (out[k] !== undefined && typeof out[k] !== 'string') delete out[k];
   }
+  if (out.reimbursed !== undefined && !(typeof out.reimbursed === 'number' && Number.isFinite(out.reimbursed) && out.reimbursed > 0)) delete out.reimbursed;
+  if (out.advanceIds !== undefined && !(Array.isArray(out.advanceIds) && out.advanceIds.every(x => typeof x === 'string'))) delete out.advanceIds;
   if (out.balance !== undefined) {
     const balance = sanitizePayBalance(out.balance);
     if (balance) out.balance = balance; else delete out.balance;
@@ -408,6 +411,7 @@ export const migrate = (raw: unknown): AppDoc => {
     if (planned) config.plannedWithdrawals = planned; else delete config.plannedWithdrawals;
   }
   // Catégories des envies : noms nettoyés et sans doublon, sans changer de version ; retirées si rien n'est lisible.
+  if (config.lowPointFloor !== undefined && !(typeof config.lowPointFloor === 'number' && Number.isFinite(config.lowPointFloor) && config.lowPointFloor >= 0)) delete config.lowPointFloor;
   if (config.wishCategories !== undefined) {
     const cats = sanitizeWishCategories(config.wishCategories);
     if (cats) config.wishCategories = cats; else delete config.wishCategories;
@@ -446,6 +450,8 @@ export const migrate = (raw: unknown): AppDoc => {
   // Envies : liste facultative, entrées illisibles écartées ; absente du fichier, elle reste absente.
   const wishes = sanitizeWishes(r.wishes);
   if (wishes) doc.wishes = wishes; else delete doc.wishes;
+  const advances = sanitizeAdvances(r.advances);
+  if (advances) doc.advances = advances; else delete doc.advances;
   return doc;
 };
 

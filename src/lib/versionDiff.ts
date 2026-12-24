@@ -66,6 +66,7 @@ const SECTION_LABELS: [keyof GlobalAppData, string][] = [
   ['payChecklist', 'Liste de la paie'],
   ['donations', 'Dons'],
   ['wishes', 'Envies'],
+  ['advances', 'Argent avancé'],
   ['parentalRestitution', 'Restitution aux parents'],
   ['fiscalConfig', 'Paramètres fiscaux'],
   ['workBenefits', 'Avantages salariés'],

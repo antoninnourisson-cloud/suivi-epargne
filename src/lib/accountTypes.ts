@@ -28,6 +28,7 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   [AccountType.PEE]: 'PEE (épargne salariale)',
   [AccountType.CRYPTO]: 'Crypto',
   [AccountType.IMMOBILIER]: 'Immobilier',
+  [AccountType.A_RECUPERER]: 'Argent à récupérer (dépôt, caution)',
   [AccountType.AUTRE]: 'Autre',
 };
 
@@ -102,6 +103,8 @@ export const describeAccountTax = (
       return "Vos versements sont déduits de votre revenu imposable, dans la limite d'un plafond (économie chiffrée dans Rendement). Bloqué jusqu'à la retraite, sauf cas prévus par la loi.";
     case AccountType.PEE:
       return `Gains sans impôt sur le revenu ; ${ps} de prélèvements sociaux. Chaque versement est bloqué 5 ans.`;
+    case AccountType.A_RECUPERER:
+      return "Dépôt de garantie ou caution : compté dans votre patrimoine, jamais dans l'argent disponible, sans intérêts.";
     case AccountType.IMMOBILIER:
       return 'Valeur estimée, comptée comme bloquée. Fiscalité non calculée par Pécule.';
     default:

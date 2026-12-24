@@ -9,7 +9,7 @@ import { payChecklistOf } from '../lib/payRecords';
 import { withSavedPayslip } from '../components/payslips/usePayslipImport';
 import type { PayRitualProps } from '../components/pilot/PayReceivedSheet';
 import type { FiscalWatch } from '../hooks/useFiscalWatch';
-import type { SavingsAccount, Wish } from '../types';
+import type { PayRecord, SavingsAccount, Wish } from '../types';
 import type { NeedPrefill } from '../components/need/NeedMoneySheet';
 import { isView, SCREEN_LABELS, tabsOf, type Place, type ScreenTab, type View } from '../navigation';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -17,8 +17,8 @@ import { openSettingsSection } from '../components/settings/sections';
 import { PAY_SETTINGS_INCOME_ID, requestPaySettings } from '../components/pilot/paySettingsRequest';
 import { revealElementById } from '../components/revealElement';
 import {
-  AccountUpdate, AccountsView, Agenda, AskPeculeEntry, AssistantPilot, CloudBackupPanel, Dashboard, Donations, DriveBackupsPanel,
-  FiscalCalendar, FiscalWatchCard, History, Journal, Lazy, MotivationSettings, ParentalShare, Payslips, RateChangesSheet, ServerSecurityPanel,
+  AccountUpdate, AccountsView, AdvancesCard, Agenda, AskPeculeEntry, AssistantPilot, CloudBackupPanel, Dashboard, Donations, DriveBackupsPanel,
+  FiscalCalendar, FiscalWatchCard, History, Journal, Lazy, LowPointCard, MotivationSettings, ParentalShare, Payslips, RateChangesSheet, ServerSecurityPanel,
   SetAsideVersionsPanel, Settings, ShareTargetHost, Simulator, SoloPlanCard, StatementImport, Subscriptions, TaxNoticePanel, TaxReturnHelper,
   TransferManager, ViewLoader, Wishes, Yield, YearClosingCard, YearClosingSheet,
 } from './screens';
@@ -35,22 +35,23 @@ import { InTabPanelContext, PageHeader, Tabs } from '../components/ui';
 
 /** Liste d'envies vide, toujours la même (pas de nouveau tableau à chaque rendu). */
 const NO_WISHES: Wish[] = [];
+const NO_PAYS: PayRecord[] = [];
 
 /** Ce que les écrans lisent et modifient : le document et des fonctions stables. */
 export const useScreenData = (data: PortfolioData) => {
   const {
     doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
-    setDonations, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
+    setDonations, setAdvances, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
     restoreDriveBackup, listSetAsideVersions, currentData,
   } = data;
   return useMemo(() => ({
     doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
-    setDonations, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
+    setDonations, setAdvances, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
     restoreDriveBackup, listSetAsideVersions, currentData,
   }), [doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
-    setDonations, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
+    setDonations, setAdvances, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
     restoreDriveBackup, listSetAsideVersions, currentData]);
 };
@@ -204,13 +205,14 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           taxReturnFiledYear={c.taxReturnFiledYear} onMarkTaxReturnFiled={y => data.patchConfig({ taxReturnFiledYear: y })}
           restitutionDoneOn={doc.parentalRestitution?.done?.date} restitutionPlannedDate={doc.parentalRestitution?.plannedDate}
           yearClosing={derived.yearClosing} pays={doc.pays}
-          rateChanges={rateChanges} onOpenRateChanges={openRates}
+          rateChanges={rateChanges} onOpenRateChanges={openRates} advances={doc.advances}
           onOpenYearClosing={openClosing} yearGoal={derived.yearGoal} donations={doc.donations} taxEstimate={derived.taxEstimate} retirementCeiling={c.retirementCeiling} wishesToComplete={wishesToComplete(doc.wishes ?? NO_WISHES)}
           plannedWithdrawals={c.plannedWithdrawals} onRecordPlannedWithdrawal={actions.recordPlannedWithdrawal} onDeletePlannedWithdrawal={actions.deletePlannedWithdrawal}
           askSlot={<Lazy><AskPeculeEntry data={derived.fullData} geminiApiKey={data.geminiApiKey} taxEstimate={derived.taxEstimate} monthPlan={derived.monthPlan} onOpenSettings={openSettings} /></Lazy>}
           onMarkMilestonesSeen={actions.markMilestonesSeen} onValidatePayReview={actions.validatePayReview} />}
 
         {tab === 'month' && <AssistantPilot
+          lowPoint={<Lazy><LowPointCard doc={derived.fullData} onFloor={floor => data.patchConfig({ lowPointFloor: floor > 0 ? floor : undefined })} onUpdateBalance={() => setView('update')} /></Lazy>}
           accounts={doc.accounts} expenses={doc.expenses} onUpdateExpenses={data.setExpenses}
           config={c} onPatchConfig={data.patchConfig}
           fiscalConfig={doc.fiscalConfig} workBenefits={doc.workBenefits}
@@ -307,6 +309,9 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           handleSaveAccount={saveAccount} handleDeleteAccount={actions.deleteAccount}
           handleDeleteMovement={actions.deleteMovement} handleRenameMovement={actions.renameMovement}
           hasParental={derived.hasParental} onReadStatement={accountId => setStatementFor({ accountId })} />}
+        {tab === 'balances' && !showForm && (doc.advances?.length ?? 0) > 0 && (
+          <div className="mt-6"><Lazy><AdvancesCard advances={doc.advances!} pays={doc.pays ?? NO_PAYS} onUpdate={data.setAdvances} /></Lazy></div>
+        )}
     </ScreenFrame>
   );
 });

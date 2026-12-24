@@ -26,7 +26,9 @@ import {
 import { LATEST_TAX_SCALE } from '../../src/constants';
 import { computeYearReview } from '../../src/lib/agenda';
 import { closingApplies, isYearClosed } from '../../src/lib/yearClosing';
-import { formatISODay, parseISODate } from '../../src/lib/dates';
+import { daysBetween, formatISODay, parseISODate } from '../../src/lib/dates';
+import { depositsDue } from '../../src/lib/deposits';
+import { computeLowPoint, lowPointFloor } from '../../src/lib/lowPoint';
 import { describeStaleBalances, findStaleBalances } from '../../src/lib/freshness';
 import { elideDe, formatEUR, formatMonth, frenchDay } from '../../src/lib/format';
 import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
@@ -447,6 +449,36 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     }
   }
 
+  // 7 ter. Compte courant trop bas avant la paie : une fois par paie, seulement avec un solde
+  //     noté récemment, et tant que le passage sous le plancher est à venir.
+  const lowPoint = computeLowPoint(data, todayKey);
+  if (lowPoint && !lowPoint.stale && lowPoint.lowOn > todayKey && lowPoint.low < lowPointFloor(data.config)) {
+    const floor = lowPointFloor(data.config);
+    out.push({
+      key: `low-point:${lowPoint.payOn}`,
+      message: {
+        title: 'Compte courant bas avant la paie',
+        body: `Il devrait descendre à ${eur(lowPoint.low)} le ${frenchDay(parseISODate(lowPoint.lowOn))}${floor > 0 ? `, sous votre plancher de ${eur(floor)}` : ', un découvert'}. Achats par carte non comptés.`,
+        url: link('pilot'),
+        tag: 'low-point',
+      },
+    });
+  }
+
+  // 7 quater. Argent à récupérer (dépôt de garantie, caution) : le jour prévu.
+  for (const a of depositsDue(accounts, todayKey, 0)) {
+    if (daysBetween(parseISODate(a.contractEndDate!), parseISODate(todayKey)) >= PAYDAY_WINDOW_DAYS + catchUp) continue;
+    out.push({
+      key: `money-back:${a.id}:${a.contractEndDate}`,
+      message: {
+        title: `À récupérer : ${a.name}`,
+        body: `${eur(a.ownedAmount)}, prévu le ${frenchDay(parseISODate(a.contractEndDate!))}.`,
+        url: link('accounts'),
+        tag: `money-back-${a.id}`,
+      },
+    });
+  }
+
   // 8. (Relevés annuels des placements : étape de la clôture de l'année, voir le n° 12.)
 
   // 9. Avril, ouverture de la déclaration en ligne (le 9 avril en 2026) : rappel pour tout
@@ -619,6 +651,8 @@ const DISCREET_BODIES: Record<string, string> = {
   sub: 'Un prélèvement approche : le détail est dans l’app.',
   recap: 'Le bilan du mois est prêt.',
   behind: 'L’épargne du mois est en retard : le détail est dans l’app.',
+  'low-point': 'Votre compte courant risque d’être bas avant la paie : le détail est dans l’app.',
+  'money-back': 'De l’argent est à récupérer : le détail est dans l’app.',
   'tax-return': 'Votre aide à la déclaration de revenus est prête dans l’app.',
   'tax-notice': 'Votre avis d’impôt est peut-être arrivé : importez-le dans l’app.',
   'fiscal-anniversary': 'Un de vos comptes atteint aujourd’hui une date fiscale : le détail est dans l’app.',

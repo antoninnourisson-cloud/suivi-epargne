@@ -139,7 +139,7 @@ export const accountAvailabilityStatus = (
   fiscalConfig: Pick<FiscalConfig, 'legalMaturity'>,
   asOfDate: Date = new Date()
 ): AvailabilityStatus => {
-  if ([AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE].includes(account.type)) return 'HARD_LOCKED';
+  if ([AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE, AccountType.A_RECUPERER].includes(account.type)) return 'HARD_LOCKED';
   if (account.type === AccountType.AUTRE) return account.blocked ? 'HARD_LOCKED' : 'AVAILABLE';
   if (account.type === AccountType.PEL) {
     return account.openingDate && accountAgeYears(account.openingDate, asOfDate) >= PEL_TERM_YEARS ? 'AVAILABLE' : 'HARD_LOCKED';

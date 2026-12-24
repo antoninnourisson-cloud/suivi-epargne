@@ -45,8 +45,8 @@ export interface ProjectionState {
 }
 
 /**
- * Prépare une projection qui commence au mois de `start` : immobilier exclu (pas de
- * versement possible), intérêts de livrets déjà acquis cette année, taux net de chaque mois
+ * Prépare une projection qui commence au mois de `start` : immobilier et argent à récupérer
+ * exclus (pas de versement possible), intérêts de livrets déjà acquis cette année, taux net de chaque mois
  * (`rateOf`, en pratique netMonthlyRateSchedule de ./projection).
  */
 export const prepareProjection = (
@@ -54,7 +54,7 @@ export const prepareProjection = (
   start: Date,
   rateOf: (a: SavingsAccount) => (m: number) => number,
 ): ProjectionSetup => {
-  const base = accounts.filter(a => a.type !== AccountType.IMMOBILIER);
+  const base = accounts.filter(a => a.type !== AccountType.IMMOBILIER && a.type !== AccountType.A_RECUPERER);
   return {
     base,
     accrued: accruedSinceJanuary(base, start),
