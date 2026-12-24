@@ -257,7 +257,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           taxHelper={<Lazy><TaxReturnHelper data={derived.fullData} taxEstimates={derived.taxEstimates} allowanceRate={doc.fiscalConfig.standardAllowance} allowanceCap={doc.fiscalConfig.standardAllowanceCap} ceiling75={doc.fiscalConfig.donation75Ceiling} /></Lazy>} />}
         {tab === 'subscriptions' && <Subscriptions subscriptions={doc.subscriptions} onUpdate={data.setSubscriptions} monthlyPay={derived.monthlyPay} />}
         {tab === 'wishes' && <Wishes wishes={doc.wishes ?? NO_WISHES} categories={c.wishCategories} onUpdateWishes={data.setWishes}
-          onUpdateCategories={wishCategories => data.patchConfig({ wishCategories })} emergency={derived.emergency} onBuy={prefill => onBuyWish?.(prefill)} />}
+          onUpdateCategories={wishCategories => data.patchConfig({ wishCategories })} emergency={derived.emergency} monthlyPay={derived.monthlyPay} onBuy={prefill => onBuyWish?.(prefill)} />}
         {tab === 'payslips' && <Payslips payslips={doc.payslips} onUpdatePayslips={data.setPayslips} geminiApiKey={data.geminiApiKey} pickerApiKey={c.pickerApiKey ?? ''} onApplyToPilotage={actions.applyPayslip} activePayslipId={doc.activePayslipId} onClearActivePayslip={actions.clearActivePayslip}
           onOpenKeys={() => { openSettingsSection('keys'); setView('settings'); }}
           sharedFile={sharedPayslip} onSharedFileTaken={sharedPayslipTaken} onPayslipSaved={actions.attachPayslip} />}

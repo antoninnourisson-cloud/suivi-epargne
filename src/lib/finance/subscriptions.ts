@@ -13,28 +13,62 @@ const FREQUENCY_MONTHS: Record<Exclude<Subscription['frequency'], 'weekly'>, num
   monthly: 1, quarterly: 3, semiannual: 6, yearly: 12,
 };
 
-/** Coût mensuel équivalent d'un abonnement. */
-export const subscriptionMonthlyCost = (s: Pick<Subscription, 'amount' | 'frequency'>): number =>
-  s.frequency === 'weekly' ? s.amount * 52 / 12 : s.amount / FREQUENCY_MONTHS[s.frequency];
+/** Ce qu'un prélèvement me coûte : ma part s'il est partagé, sinon tout. */
+export const subscriptionShare = (s: Pick<Subscription, 'amount' | 'share'>): number =>
+  s.share !== undefined && s.share > 0 && s.share < s.amount ? s.share : s.amount;
+
+/** Coût mensuel équivalent d'un abonnement (ma part s'il est partagé). */
+export const subscriptionMonthlyCost = (s: Pick<Subscription, 'amount' | 'frequency' | 'share'>): number =>
+  s.frequency === 'weekly' ? subscriptionShare(s) * 52 / 12 : subscriptionShare(s) / FREQUENCY_MONTHS[s.frequency];
+
+type Dated = Pick<Subscription, 'frequency' | 'anchorDate'>;
+
+/** Prélèvement n° `k` (0 : celui d'`anchorDate`). Mensuel le 31 → dernier jour des mois plus courts, sans dériver ensuite. */
+const occurrence = (s: Dated, k: number): Date => {
+  const anchor = parseISODate(s.anchorDate);
+  if (s.frequency === 'weekly') return new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + k * 7);
+  const y = anchor.getFullYear(), m = anchor.getMonth() + k * FREQUENCY_MONTHS[s.frequency];
+  return new Date(y, m, Math.min(anchor.getDate(), new Date(y, m + 1, 0).getDate()));
+};
+
+/** Paiement en plusieurs fois : date du dernier prélèvement. `undefined` : sans fin. */
+export const lastPaymentDate = (s: Dated & Pick<Subscription, 'payments'>): Date | undefined =>
+  s.payments !== undefined && s.payments >= 1 && s.anchorDate ? occurrence(s, Math.floor(s.payments) - 1) : undefined;
+
+/** Prélèvements d'un paiement en plusieurs fois qui restent à venir (aujourd'hui compris). */
+export const remainingPayments = (s: Dated & Pick<Subscription, 'payments'>, asOf: Date): number => {
+  const today = new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate());
+  return Array.from({ length: Math.floor(s.payments ?? 0) }, (_, k) => occurrence(s, k)).filter(d => d >= today).length;
+};
+
+/** Encore prélevé : actif, avec un montant, et pas fini s'il est payé en plusieurs fois. */
+export const isSubscriptionRunning = (s: Dated & Pick<Subscription, 'active' | 'amount' | 'payments'>, asOf: Date): boolean => {
+  const last = lastPaymentDate(s);
+  return s.active && s.amount > 0 && (!last || last >= new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate()));
+};
+
+/** Ce qu'il me coûtera sur les douze prochains mois (un paiement en plusieurs fois s'arrête avant). */
+export const subscriptionYearCost = (s: Subscription, asOf: Date): number => {
+  if (!s.payments) return subscriptionMonthlyCost(s) * 12;
+  const from = new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate());
+  const to = new Date(asOf.getFullYear() + 1, asOf.getMonth(), asOf.getDate());
+  const count = Array.from({ length: Math.floor(s.payments) }, (_, k) => occurrence(s, k)).filter(d => d >= from && d < to).length;
+  return subscriptionShare(s) * count;
+};
 
 /**
- * Prochain prélèvement à partir de `from` (inclus), déduit d'une date de prélèvement
- * connue. Mensuel le 31 → dernier jour des mois plus courts, sans dériver ensuite.
+ * Prochain prélèvement à partir de `from` (inclus), déduit d'une date de prélèvement connue.
+ * Ne regarde pas la fin d'un paiement en plusieurs fois : voir isSubscriptionRunning.
  */
-export const nextSubscriptionDate = (s: Pick<Subscription, 'frequency' | 'anchorDate'>, from: Date = new Date()): Date => {
+export const nextSubscriptionDate = (s: Dated, from: Date = new Date()): Date => {
   const anchor = parseISODate(s.anchorDate);
   const start = new Date(from.getFullYear(), from.getMonth(), from.getDate());
   if (anchor >= start) return anchor;
-  if (s.frequency === 'weekly') {
-    const weeks = Math.ceil(daysBetween(anchor, start) / 7);
-    return new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + weeks * 7);
-  }
+  if (s.frequency === 'weekly') return occurrence(s, Math.ceil(daysBetween(anchor, start) / 7));
   const step = FREQUENCY_MONTHS[s.frequency];
   const monthsApart = (start.getFullYear() - anchor.getFullYear()) * 12 + start.getMonth() - anchor.getMonth();
   for (let k = Math.max(0, Math.floor(monthsApart / step)); ; k++) {
-    const y = anchor.getFullYear(), m = anchor.getMonth() + k * step;
-    const lastDay = new Date(y, m + 1, 0).getDate();
-    const d = new Date(y, m, Math.min(anchor.getDate(), lastDay));
+    const d = occurrence(s, k);
     if (d >= start) return d;
   }
 };
@@ -57,7 +91,7 @@ export const findDueSubscriptions = (subs: Subscription[], asOfDate: Date = new 
   const today = new Date(asOfDate.getFullYear(), asOfDate.getMonth(), asOfDate.getDate());
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   return subs
-    .filter(s => s.active && s.amount > 0 && s.anchorDate)
+    .filter(s => s.anchorDate && isSubscriptionRunning(s, tomorrow))
     .flatMap(s => {
       const next = nextSubscriptionDate(s, tomorrow);
       const daysUntil = Math.round(daysBetween(today, next));
@@ -88,13 +122,14 @@ export const isMonthlyCharge = (s: Pick<Subscription, 'frequency'>) =>
 
 /**
  * Abonnements mensuels (et hebdomadaires, ramenés au mois) vus comme des charges fixes.
+ * Partagés : ma part. Payés en plusieurs fois : jusqu'au dernier prélèvement seulement.
  * Les trimestriels, semestriels et annuels n'y figurent PAS : ils sont payés quand ils
  * tombent, l'app se contente de prévenir avant. Identifiants préfixés `sub:` : jamais
  * confondus avec une charge saisie.
  */
-export const subscriptionsAsExpenses = (subs: Subscription[]): Expense[] =>
+export const subscriptionsAsExpenses = (subs: Subscription[], asOf: Date = new Date()): Expense[] =>
   subs
-    .filter(s => s.active && s.amount > 0 && isMonthlyCharge(s))
+    .filter(s => isSubscriptionRunning(s, asOf) && isMonthlyCharge(s))
     .map(s => ({
       id: `sub:${s.id}`,
       name: s.name,

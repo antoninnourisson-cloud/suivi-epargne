@@ -67,6 +67,8 @@ const PAYDAY_WINDOW_DAYS = 3;
 /** Rattrapage après une panne : au-delà, un rappel de paie n'a plus de sens. */
 const MAX_CATCH_UP_DAYS = 12;
 const PAYDAY_FOLLOWUP_DELAY_DAYS = 3;
+/** Épargne du mois sous le repère : un seul message, tant de jours avant la paie suivante. */
+const BEHIND_DAYS = 10;
 
 // Écran de l'app ouvert au clic (voir le traitement de `?view=` dans App.tsx).
 const viewUrl = (appUrl: string, view: string) =>
@@ -422,6 +424,29 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   }
 
 
+  // 7 bis. Le mois décroche : dix jours avant la paie suivante, un seul message si l'épargne du
+  //     mois est sous le repère (seuil « bon mois », ou l'objectif s'il est plus bas). Rien si
+  //     tout va bien, ni sans jour de paie connu.
+  const current = goodMonths.current;
+  if (current && current.source !== 'calendar') {
+    const [cy, cm, cd] = current.end.split('-').map(Number);
+    const daysLeft = dayNumber(cy, cm, cd) - todayN;
+    const target = !motivation.enabled ? plan : plan > 0 ? Math.min(plan, motivation.threshold) : motivation.threshold;
+    if (daysLeft <= BEHIND_DAYS && daysLeft > BEHIND_DAYS - PAYDAY_WINDOW_DAYS - catchUp && daysLeft > 1 && target > 0 && Math.round(current.saved) < Math.round(target)) {
+      out.push({
+        key: `behind:${current.key}`,
+        message: {
+          title: `Épargne ${elideDe(formatMonth(current.key))} : encore ${daysLeft} jours`,
+          body: current.saved >= 1
+            ? `${eur(current.saved)} mis de côté sur ${eur(target)}. Il reste ${daysLeft} jours avant la paie.`
+            : `Rien de mis de côté pour l'instant, sur ${eur(target)}. Il reste ${daysLeft} jours avant la paie.`,
+          url: link('dashboard'),
+          tag: 'month-behind',
+        },
+      });
+    }
+  }
+
   // 8. (Relevés annuels des placements : étape de la clôture de l'année, voir le n° 12.)
 
   // 9. Avril, ouverture de la déclaration en ligne (le 9 avril en 2026) : rappel pour tout
@@ -593,6 +618,7 @@ const DISCREET_BODIES: Record<string, string> = {
   'payday-followup': 'Votre paie attend dans l’app : à déclarer ou à répartir.',
   sub: 'Un prélèvement approche : le détail est dans l’app.',
   recap: 'Le bilan du mois est prêt.',
+  behind: 'L’épargne du mois est en retard : le détail est dans l’app.',
   'tax-return': 'Votre aide à la déclaration de revenus est prête dans l’app.',
   'tax-notice': 'Votre avis d’impôt est peut-être arrivé : importez-le dans l’app.',
   'fiscal-anniversary': 'Un de vos comptes atteint aujourd’hui une date fiscale : le détail est dans l’app.',

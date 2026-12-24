@@ -4,7 +4,7 @@ import type { Wish } from '../types';
 import {
   addWishCategory, boughtWishes, DEFAULT_WISH_CATEGORIES, groupWishes, isPriceStale, markWishBought, moveWishes, normalizeWishUrl, openWishes,
   removeWishCategory, renameWishCategory, restoreWish, safeWishUrl, sanitizeWishCategories, sanitizeWishes, stalePriceNote, wishCategoriesOf,
-  wishCountIn, wishesToComplete, wishesTotal,
+  wishCountIn, wishesToComplete, wishesTotal, isStillWantedDue, workTime,
 } from './wishes';
 
 const wish = (id: string, over: Partial<Wish> = {}): Wish => ({ id, name: `Envie ${id}`, price: 100, priceDate: '2026-11-01', category: 'Maison', ...over });
@@ -206,5 +206,26 @@ describe('achat et retour en envie', () => {
     expect(back.boughtAt).toBeUndefined();
     expect('boughtPrice' in back).toBe(false);
     expect(back).toMatchObject({ name: 'Envie a', price: 100, category: 'Maison' });
+  });
+});
+
+describe('temps de travail et « Encore envie ? »', () => {
+  it('un prix en temps de travail, d’après la paie nette du mois', () => {
+    expect([10, 60, 100, 260, 480, 900, 2000, 6000].map(p => workTime(p, 2000))).toEqual([
+      "moins d'une heure de travail", 'environ 5 h de travail', 'environ une journée de travail', 'environ 3 jours de travail',
+      'environ une semaine de travail', 'environ 2 semaines de travail', 'environ un mois de travail', 'environ 3 mois de travail',
+    ]);
+    expect(workTime(undefined, 2000)).toBeNull();
+    expect(workTime(480, 0)).toBeNull();
+  });
+  it('la question vient une semaine après, une seule fois, jamais pour une envie achetée ou sans date', () => {
+    const on = (d: string) => new Date(`${d}T12:00:00`);
+    const w = wish('a', { addedAt: '2026-12-01' });
+    expect(isStillWantedDue(w, on('2026-12-07'))).toBe(false);
+    expect(isStillWantedDue(w, on('2026-12-08'))).toBe(true);
+    expect(isStillWantedDue({ ...w, stillWantedAt: '2026-12-08' }, on('2027-01-20'))).toBe(false);
+    expect(isStillWantedDue({ ...w, boughtAt: '2026-12-05' }, on('2027-01-20'))).toBe(false);
+    expect(isStillWantedDue(wish('b'), on('2027-01-20'))).toBe(false);
+    expect(sanitizeWishes([{ ...w, stillWantedAt: 'hier' }])).toEqual([w]);
   });
 });

@@ -174,6 +174,11 @@ export interface Subscription {
   reviewedAt?: string;
   // Préavis de résiliation en jours (abonnements trimestriels, semestriels, annuels).
   noticeDays?: number;
+  // Abonnement partagé : ma part de chaque prélèvement, en euros. Le budget compte cette part,
+  // l'agenda et les rappels annoncent `amount`, le prélèvement réel.
+  share?: number;
+  // Paiement en plusieurs fois : nombre de prélèvements, le premier à `anchorDate`. Absent : sans fin.
+  payments?: number;
 }
 
 // Envie : un achat envisagé (onglet « Envies » du Pilotage). Ne touche jamais aux soldes ;
@@ -194,6 +199,10 @@ export interface Wish {
   boughtAt?: string;
   /** Prix payé, au moment de l'achat. */
   boughtPrice?: number;
+  /** 'YYYY-MM-DD' : jour où l'envie a été notée (« Encore envie ? » une semaine plus tard). */
+  addedAt?: string;
+  /** 'YYYY-MM-DD' : réponse « Toujours envie » ; la question n'est posée qu'une fois. */
+  stillWantedAt?: string;
 }
 
 // Don à une association, noté pour la déclaration de revenus (réduction d'impôt).

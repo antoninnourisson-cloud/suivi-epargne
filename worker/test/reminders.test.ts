@@ -200,6 +200,29 @@ describe('computeReminders', () => {
       expect(r?.legacyKeys).toEqual(['recap:2026-09']);
     });
 
+    it('le mois décroche : un seul message, dix jours avant la paie suivante ; rien si tout va bien', () => {
+      // Épargne d'octobre jusqu'au 26 octobre : dix jours avant le 27, c'est le 17.
+      const behind = (saved: number, day: number, config: Partial<GlobalAppData['config']> = {}, missed = 0) => computeReminders(
+        { ...data(config), accounts: [{ ...acc, movements: [acc.movements[0], { ...acc.movements[1], amount: saved }] }] }, { year: 2026, month: 10, day }, APP, missed,
+      ).filter(x => x.key.startsWith('behind:'));
+      expect(behind(140, 16)).toEqual([]);
+      const [r] = behind(140, 17);
+      expect(r.key).toBe('behind:2026-10');
+      expect(r.message.title).toBe("Épargne d'octobre : encore 10 jours");
+      expect(r.message.body).toMatch(/^140\s€ mis de côté sur 500\s€\. Il reste 10 jours avant la paie\.$/);
+      // Même clé les jours suivants (un seul envoi), puis plus rien.
+      expect(behind(140, 19).map(x => x.key)).toEqual(['behind:2026-10']);
+      expect(behind(140, 20)).toEqual([]);
+      expect(behind(140, 20, {}, 2)).toHaveLength(1);
+      // Repère atteint : silence. Objectif plus bas que le seuil : c'est lui qui compte.
+      expect(behind(520, 17)).toEqual([]);
+      expect(behind(320, 17, { paydayAmount: 300 })).toEqual([]);
+      expect(behind(0.2, 17)[0].message.body).toMatch(/^Rien de mis de côté pour l'instant, sur 500\s€/);
+      // Désactivable, et sans montant en mode discret.
+      expect(isReminderEnabled('behind:2026-10', { behind: false })).toBe(false);
+      expect(applyDiscreetMode([r])[0].message.body).not.toMatch(/€/);
+    });
+
     it('rattrape 3 jours un cron manqué, puis se tait ; plus de bilan calendaire le 1er', () => {
       const keys = (day: number, month = 10) => at(data({ notificationPrefs: { payday: false } }), day, month).map(x => x.key).filter(k => k.startsWith('recap:'));
       expect(keys(26)).toEqual([]);

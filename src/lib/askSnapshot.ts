@@ -15,7 +15,7 @@ import { round2 } from './money';
 import { formatISODay, localMonthKey } from './dates';
 import {
   computeAccruedInterest, computeAccruedParentalInterest, computeMaturityCountdown,
-  computeMonthlyPay, subscriptionMonthlyCost, type SalaryTaxEstimate,
+  computeMonthlyPay, isSubscriptionRunning, remainingPayments, subscriptionMonthlyCost, subscriptionShare, type SalaryTaxEstimate,
 } from './finance';
 import { buildAgenda } from './agenda';
 import { savingsByMonth } from './motivation';
@@ -142,9 +142,9 @@ export const buildAskSnapshot = (
     .map(r => ({ compte: accountName.get(r.accountId) ?? 'compte supprimé', sens: r.type === 'IN' ? 'versement' : 'retrait', montant: eur(r.amount), jourDuMois: r.dayOfMonth }))
     .sort((a, b) => a.jourDuMois - b.jourDuMois || a.compte.localeCompare(b.compte, 'fr'));
 
-  const activeSubs = (data.subscriptions ?? []).filter(s => s.active);
+  const activeSubs = (data.subscriptions ?? []).filter(s => isSubscriptionRunning(s, today));
   const abonnements = activeSubs
-    .map(s => ({ nom: s.name, montant: eur(s.amount), frequence: s.frequency, coutMensuel: eur(subscriptionMonthlyCost(s)), compteDebite: s.debitAccount || undefined }))
+    .map(s => ({ nom: s.name, montant: eur(s.amount), maPart: subscriptionShare(s) < s.amount ? eur(subscriptionShare(s)) : undefined, prelevementsRestants: s.payments ? remainingPayments(s, today) : undefined, frequence: s.frequency, coutMensuel: eur(subscriptionMonthlyCost(s)), compteDebite: s.debitAccount || undefined }))
     .sort((a, b) => (b.coutMensuel ?? 0) - (a.coutMensuel ?? 0) || a.nom.localeCompare(b.nom, 'fr'));
 
   // Paie nette des 12 derniers mois, d'après les fiches de paie (une par mois, la plus récente).

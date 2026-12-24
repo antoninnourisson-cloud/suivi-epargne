@@ -15,14 +15,14 @@ import { frenchDay } from '../lib/format';
 import { spendableBeyondPrecaution } from '../lib/needMoney';
 import {
   addWishCategory, boughtWishes, groupWishes, markWishBought, moveWishes, openWishes, removeWishCategory, renameWishCategory, restoreWish,
-  stalePriceNote, wishCategoriesOf, wishCountIn, wishesToComplete, wishesTotal,
+  isStillWantedDue, stalePriceNote, wishCategoriesOf, wishCountIn, wishesToComplete, wishesTotal, workTime,
 } from '../lib/wishes';
 import { useUndoableRemove } from './Toast';
 import { focusAfterRemoval } from './focusAfterRemoval';
 import type { NeedPrefill } from './need/NeedMoneySheet';
 import { WishSheet } from './wishes/WishSheet';
 import { WishCategoriesSheet } from './wishes/WishCategoriesSheet';
-import { Button, Card, EmptyState, IconButton, ListItem, MoneyText, PageHeader } from './ui';
+import { Button, Card, Chip, EmptyState, IconButton, ListItem, MoneyText, PageHeader } from './ui';
 
 interface WishesProps {
   wishes: Wish[];
@@ -32,6 +32,8 @@ interface WishesProps {
   onUpdateCategories: (categories: string[]) => void;
   /** Jauge de précaution de l'Accueil (useDerivedData) : absente sans dépenses connues. */
   emergency: EmergencyFund | null;
+  /** Paie nette du mois, pour dire un prix en temps de travail ; 0 ou absente : rien. */
+  monthlyPay?: number;
   /** « Je l'achète » : ouvre « J'ai besoin d'argent » avec ce montant et ce nom. */
   onBuy: (prefill: NeedPrefill) => void;
 }
@@ -41,7 +43,7 @@ const siteOf = (url: string): string => {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
 };
 
-export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWishes, onUpdateCategories, emergency, onBuy }) => {
+export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWishes, onUpdateCategories, emergency, monthlyPay = 0, onBuy }) => {
   const [sheet, setSheet] = useState<{ wish?: Wish } | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [boughtOpen, setBoughtOpen] = useState(false);
@@ -62,7 +64,7 @@ export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWish
   const counts = useMemo(() => Object.fromEntries(wishCategoriesOf(categories).map(c => [c, wishCountIn(wishes, c)])), [wishes, categories]);
 
   const save = (wish: Wish) => {
-    onUpdateWishes(list => (list.some(w => w.id === wish.id) ? list.map(w => (w.id === wish.id ? wish : w)) : [...list, wish]));
+    onUpdateWishes(list => (list.some(w => w.id === wish.id) ? list.map(w => (w.id === wish.id ? wish : w)) : [...list, { ...wish, addedAt: localTodayISO() }]));
     setSheet(null);
   };
 
@@ -111,19 +113,29 @@ export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWish
   const wishRow = (w: Wish) => {
     const stale = stalePriceNote(w.priceDate, today);
     const price = w.price;
+    const work = workTime(price, monthlyPay);
+    const askAgain = isStillWantedDue(w, today);
     return (
       <ListItem
         key={w.id}
         className="px-4 sm:px-6"
         headline={w.name}
-        supporting={(w.note || w.url || stale) ? <>
+        supporting={(w.note || w.url || stale || work || askAgain) ? <>
+          {work && <span className="block">{work.charAt(0).toUpperCase() + work.slice(1)}</span>}
           {w.note && <span className="block">{w.note}</span>}
           {w.url && (
             <a href={w.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 min-h-12 sm:min-h-8 font-medium text-primary underline underline-offset-2 hover:no-underline">
               Voir sur {siteOf(w.url)}<ExternalLink className="w-3 h-3" aria-hidden="true" /><span className="sr-only"> (nouvel onglet)</span>
             </a>
           )}
-          {stale && <span className="block">{stale}</span>}
+          {stale && <span className="block first-letter:uppercase">{stale}</span>}
+          {askAgain && (
+            <span role="group" aria-label={`Encore envie de ${w.name} ?`} className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="font-medium text-on-surface">Encore envie ?</span>
+              <Chip kind="suggestion" className="max-sm:h-12" onClick={() => onUpdateWishes(list => list.map(x => (x.id === w.id ? { ...x, stillWantedAt: localTodayISO() } : x)))}>Toujours</Chip>
+              <Chip kind="suggestion" className="max-sm:h-12" onClick={() => remove(w)}>Plus vraiment</Chip>
+            </span>
+          )}
         </> : undefined}
         trailing={price !== undefined ? <MoneyText value={price} /> : <span className="text-sm font-medium text-tertiary">Prix à compléter</span>}
         actions={<>

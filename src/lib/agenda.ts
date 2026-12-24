@@ -7,7 +7,7 @@
 import { GlobalAppData, AccountType } from '../types';
 import { formatISODay, parseISODate } from './dates';
 import {
-  nextSubscriptionDate, isMonthlyCharge, computeMaturityCountdown, describeMaturity, computePeeAvailability, tracksDeposits,
+  nextSubscriptionDate, isMonthlyCharge, isSubscriptionRunning, lastPaymentDate, computeMaturityCountdown, describeMaturity, computePeeAvailability, tracksDeposits,
   computeMonthlySavingsCapacity, computeAccruedInterest,
   computeAccountBalanceAtDate, computeMonthlyPay, computeDonationSummary,
   computeAccruedParentalInterest, effectivePayday, subscriptionMonthlyCost,
@@ -80,8 +80,10 @@ export const buildAgenda = (data: GlobalAppData, asOfDate: Date = new Date(), mo
 
   // Abonnements.
   for (const s of data.subscriptions || []) {
-    if (!s.active || s.amount <= 0 || !s.anchorDate) continue;
-    const limit = isMonthlyCharge(s) ? shortHorizon : horizon;
+    if (!s.anchorDate || !isSubscriptionRunning(s, today)) continue;
+    const last = lastPaymentDate(s);
+    const reach = isMonthlyCharge(s) ? shortHorizon : horizon;
+    const limit = last && last < reach ? last : reach;
     let d = nextSubscriptionDate(s, today);
     for (let guard = 0; d <= limit && guard < 60; guard++) {
       push(d, { kind: 'subscription', title: s.name, detail: s.debitAccount || undefined, amount: s.amount, view: 'subscriptions' });

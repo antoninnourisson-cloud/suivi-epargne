@@ -3,7 +3,7 @@
 // sur la liste. Module léger (aucun calcul financier) : lu par migrate et par l'écran.
 // Une envie ne touche jamais aux soldes ; elle n'est jamais envoyée à Gemini (askSnapshot).
 import type { Wish } from '../types';
-import { formatISODay, parseISODate } from './dates';
+import { daysBetween, formatISODay, parseISODate } from './dates';
 import { frenchDay } from './format';
 import { round2 } from './money';
 
@@ -109,7 +109,7 @@ export const sanitizeWishes = (raw: unknown): Wish[] | undefined => {
     seen.add(e.id);
     const priced = typeof e.price === 'number' && Number.isFinite(e.price) && e.price >= 0 && isValidDay(e.priceDate);
     const price = priced ? round2(e.price as number) : undefined;
-    const { url: _url, note: _note, boughtAt: _boughtAt, boughtPrice: _boughtPrice, price: _price, priceDate: _priceDate, ...rest } = e;
+    const { url: _url, note: _note, boughtAt: _boughtAt, boughtPrice: _boughtPrice, price: _price, priceDate: _priceDate, addedAt: _addedAt, stillWantedAt: _stillWantedAt, ...rest } = e;
     const wish: Wish = {
       ...(rest as unknown as Wish), id: e.id, name,
       category: typeof e.category === 'string' && e.category.trim() ? e.category.trim() : FALLBACK_WISH_CATEGORY,
@@ -118,6 +118,8 @@ export const sanitizeWishes = (raw: unknown): Wish[] | undefined => {
     const url = safeWishUrl(e.url);
     if (url) wish.url = url;
     if (typeof e.note === 'string' && e.note.trim()) wish.note = e.note.trim();
+    if (isValidDay(e.addedAt)) wish.addedAt = e.addedAt;
+    if (isValidDay(e.stillWantedAt)) wish.stillWantedAt = e.stillWantedAt;
     if (isValidDay(e.boughtAt)) {
       wish.boughtAt = e.boughtAt;
       const paid = typeof e.boughtPrice === 'number' && Number.isFinite(e.boughtPrice) && e.boughtPrice >= 0 ? round2(e.boughtPrice) : price;
@@ -130,6 +132,32 @@ export const sanitizeWishes = (raw: unknown): Wish[] | undefined => {
 // ---------------------------------------------------------------------------
 // Regroupement et totaux
 // ---------------------------------------------------------------------------
+
+/** Durée légale mensuelle : 35 h × 52 semaines / 12 mois. */
+const HOURS_PER_MONTH = (35 * 52) / 12;
+
+/**
+ * Prix d'une envie en temps de travail, d'après la paie nette du mois (« environ une semaine de
+ * travail »). Journée de 7 h, semaine de 5 jours. `null` sans paie connue ou sans prix.
+ */
+export const workTime = (price: number | undefined, monthlyPay: number): string | null => {
+  if (price === undefined || !(price > 0) || !(monthlyPay > 0)) return null;
+  const hours = price / (monthlyPay / HOURS_PER_MONTH);
+  if (hours < 1) return "moins d'une heure de travail";
+  if (hours < 6.5) return `environ ${Math.round(hours)} h de travail`;
+  const days = hours / 7;
+  if (days < 1.5) return 'environ une journée de travail';
+  if (days < 4.5) return `environ ${Math.round(days)} jours de travail`;
+  const weeks = days / 5;
+  if (weeks < 1.5) return 'environ une semaine de travail';
+  if (weeks < 3.5) return `environ ${Math.round(weeks)} semaines de travail`;
+  const months = hours / HOURS_PER_MONTH;
+  return months < 1.5 ? 'environ un mois de travail' : `environ ${Math.round(months)} mois de travail`;
+};
+
+/** « Encore envie ? » : une seule fois, à partir d'une semaine après avoir noté l'envie. */
+export const isStillWantedDue = (w: Wish, today: Date): boolean =>
+  !isBought(w) && isValidDay(w.addedAt) && !isValidDay(w.stillWantedAt) && daysBetween(parseISODate(w.addedAt), today) >= 7;
 
 const isBought = (w: Wish): boolean => w.boughtAt !== undefined;
 export const openWishes = (wishes: readonly Wish[]): Wish[] => wishes.filter(w => !isBought(w));

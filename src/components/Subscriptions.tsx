@@ -9,7 +9,10 @@ import { Subscription, SubscriptionFrequency } from '../types';
 import { CalendarClock, Plus, Trash2, AlertCircle, Pause, Play, Pencil, X, ListChecks, Check } from 'lucide-react';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatISODay, localTodayISO, daysBetween } from '../lib/dates';
-import { nextSubscriptionDate, subscriptionMonthlyCost, subscriptionLeadDays, SUBSCRIPTION_BIG_AMOUNT, isMonthlyCharge } from '../lib/finance';
+import {
+  isMonthlyCharge, isSubscriptionRunning, lastPaymentDate, nextSubscriptionDate, remainingPayments, SUBSCRIPTION_BIG_AMOUNT,
+  subscriptionLeadDays, subscriptionMonthlyCost, subscriptionShare, subscriptionYearCost,
+} from '../lib/finance';
 import { isBackendEnabled } from '../services/backendService';
 import { formatEUR, frenchDay } from '../lib/format';
 import { useUndoableRemove } from './Toast';
@@ -35,7 +38,9 @@ const FREQUENCY_LABEL: Record<SubscriptionFrequency, string> = {
   yearly: 'Annuel',
 };
 
-const EMPTY = { name: '', amount: '', debitAccount: '', frequency: 'monthly' as SubscriptionFrequency, anchorDate: localTodayISO(), noticeDays: '' };
+const EMPTY = { name: '', amount: '', debitAccount: '', frequency: 'monthly' as SubscriptionFrequency, anchorDate: localTodayISO(), noticeDays: '', share: '', payments: '' };
+/** Au-delà, ce n'est plus un paiement en plusieurs fois. */
+const MAX_PAYMENTS = 60;
 
 export const Subscriptions: React.FC<SubscriptionsProps> = ({ subscriptions, onUpdate, monthlyPay = 0 }) => {
   const [form, setForm] = useState(EMPTY);
@@ -47,18 +52,19 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({ subscriptions, onU
     subscriptions
       .map(s => {
         const next = nextSubscriptionDate(s, today);
-        return { s, next, inDays: daysBetween(today, next) };
+        return { s, next, inDays: daysBetween(today, next), running: isSubscriptionRunning(s, today) };
       })
-      .sort((a, b) => Number(b.s.active) - Number(a.s.active) || a.next.getTime() - b.next.getTime()),
+      .sort((a, b) => Number(b.running) - Number(a.running) || a.next.getTime() - b.next.getTime()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [subscriptions]);
 
-  const active = subscriptions.filter(s => s.active);
+  const active = subscriptions.filter(s => isSubscriptionRunning(s, today));
   const review = useMemo(() => reviewSubscriptions(subscriptions, monthlyPay), [subscriptions, monthlyPay]);
   // Même règle que le Pilotage : seuls les mensuels (et hebdomadaires) pèsent chaque mois ;
   // les autres sont payés quand ils tombent.
   const monthly = active.filter(isMonthlyCharge).reduce((sum, s) => sum + subscriptionMonthlyCost(s), 0);
-  const occasionalPerYear = active.filter(s => !isMonthlyCharge(s)).reduce((sum, s) => sum + subscriptionMonthlyCost(s) * 12, 0);
+  const occasionalPerYear = active.filter(s => !isMonthlyCharge(s)).reduce((sum, s) => sum + subscriptionYearCost(s, today), 0);
+  const perYear = active.reduce((sum, s) => sum + subscriptionYearCost(s, today), 0);
   // Comptes déjà saisis, proposés à la saisie pour éviter « BP » / « Banque Pop » / « bp ».
   const knownAccounts = Array.from(new Set(subscriptions.map(s => s.debitAccount).filter(Boolean)));
 
@@ -71,10 +77,15 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({ subscriptions, onU
     const amount = parseFrenchNumber(form.amount);
     if (amount === null || amount <= 0) { setError('Saisissez un montant supérieur à 0.'); return; }
     if (!form.anchorDate) { setError('Indiquez la date d\'un prélèvement.'); return; }
+    const share = form.share.trim() ? parseFrenchNumber(form.share) : undefined;
+    if (share === null || (share !== undefined && (share <= 0 || share >= amount))) { setError('Votre part doit être plus petite que le montant prélevé.'); return; }
+    const payments = form.payments.trim() ? parseFrenchNumber(form.payments) : undefined;
+    if (payments === null || (payments !== undefined && (!Number.isInteger(payments) || payments < 2 || payments > MAX_PAYMENTS))) { setError(`Paiement en plusieurs fois : indiquez un nombre entre 2 et ${MAX_PAYMENTS}.`); return; }
     const notice = parseFrenchNumber(form.noticeDays);
     const entry: Omit<Subscription, 'id' | 'active'> = {
       name, amount, debitAccount: form.debitAccount.trim(), frequency: form.frequency, anchorDate: form.anchorDate,
       noticeDays: !isMonthlyCharge({ frequency: form.frequency }) && notice !== null && notice > 0 ? Math.round(notice) : undefined,
+      share, payments,
     };
     if (editingId) {
       // Prix changé : l'ancien est gardé (repère les hausses dans la revue).
@@ -91,7 +102,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({ subscriptions, onU
 
   const edit = (s: Subscription) => {
     setEditingId(s.id);
-    setForm({ name: s.name, amount: String(s.amount), debitAccount: s.debitAccount, frequency: s.frequency, anchorDate: s.anchorDate, noticeDays: s.noticeDays ? String(s.noticeDays) : '' });
+    setForm({ name: s.name, amount: String(s.amount), debitAccount: s.debitAccount, frequency: s.frequency, anchorDate: s.anchorDate, noticeDays: s.noticeDays ? String(s.noticeDays) : '', share: s.share ? String(s.share).replace('.', ',') : '', payments: s.payments ? String(s.payments) : '' });
     setError(null);
   };
   const cancelEdit = () => { setEditingId(null); setForm(EMPTY); setError(null); };
@@ -128,7 +139,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({ subscriptions, onU
             {occasionalPerYear > 0 && (
               <StatTile label="Annuels et autres" value={<>{fmt(occasionalPerYear)}<span className="text-base text-on-surface-variant"> /an</span></>} hint="Payés à l'échéance, rappel avant" />
             )}
-            <StatTile label="Total sur un an" value={fmt(monthly * 12 + occasionalPerYear)} />
+            <StatTile label="Total sur un an" value={fmt(perYear)} />
           </div>
         </Card>
       )}
@@ -136,17 +147,19 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({ subscriptions, onU
       {rows.length > 0 && (
         <Card padding="none" title="Vos abonnements" icon={CalendarClock} className="pb-1">
           <ul ref={listRef} className="divide-y divide-outline-variant">
-            {rows.map(({ s, next, inDays }) => (
+            {rows.map(({ s, next, inDays, running }) => (
               <ListItem
                 key={s.id}
                 className="px-4 sm:px-6"
-                headline={<>{s.name}{!s.active && <span className="ml-2 inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium bg-surface-container-highest text-on-surface-variant align-middle">En pause</span>}</>}
+                headline={<>{s.name}{!s.active && <span className="ml-2 inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium bg-surface-container-highest text-on-surface-variant align-middle">En pause</span>}{s.active && !running && <span className="ml-2 inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium bg-surface-container-highest text-on-surface-variant align-middle">Terminé</span>}</>}
                 supporting={<>
                   {FREQUENCY_LABEL[s.frequency]}
                   {s.debitAccount && <> · {s.debitAccount}</>}
-                  {s.active && <> · prochain le <span className="whitespace-nowrap">{frenchDay(next)}</span> ({when(inDays)}) · rappel {subscriptionLeadDays(s.amount) === 1 ? 'la veille' : '7 jours avant'}</>}
+                  {subscriptionShare(s) < s.amount && <> · ma part : {fmt(subscriptionShare(s))}</>}
+                  {s.payments && <> · {s.payments} fois{running ? <>, encore {remainingPayments(s, today)}, fini le <span className="whitespace-nowrap">{frDate(formatISODay(lastPaymentDate(s)!))}</span></> : <>, fini le <span className="whitespace-nowrap">{frDate(formatISODay(lastPaymentDate(s)!))}</span></>}</>}
+                  {running && <> · prochain le <span className="whitespace-nowrap">{frenchDay(next)}</span> ({when(inDays)}) · rappel {subscriptionLeadDays(s.amount) === 1 ? 'la veille' : '7 jours avant'}</>}
                 </>}
-                trailing={<MoneyText value={-s.amount} signed tone={s.active ? 'auto' : 'neutral'} className={s.active ? '' : 'text-on-surface-variant'} />}
+                trailing={<MoneyText value={-s.amount} signed tone={running ? 'auto' : 'neutral'} className={running ? '' : 'text-on-surface-variant'} />}
                 actions={<>
                   <IconButton icon={Pencil} label={`Modifier ${s.name}`} onClick={() => edit(s)} data-focus-after-removal />
                   <IconButton icon={s.active ? Pause : Play} label={s.active ? `Mettre en pause ${s.name}` : `Réactiver ${s.name}`} onClick={() => toggle(s.id)} />
@@ -197,13 +210,19 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({ subscriptions, onU
               )}
             />
             <TextField
-              label="Date d'un prélèvement" type="date" value={form.anchorDate} onChange={e => set({ anchorDate: e.target.value })}
+              label={form.payments.trim() ? 'Date du premier prélèvement' : "Date d'un prélèvement"} type="date" value={form.anchorDate} onChange={e => set({ anchorDate: e.target.value })}
               supporting={form.anchorDate && parsedAmount !== null
                 ? `Prochain prélèvement : ${frDate(formatISODay(nextSubscriptionDate({ frequency: form.frequency, anchorDate: form.anchorDate }, today)))}`
                 : undefined}
             />
             <TextField label="Compte prélevé" list="subscription-accounts" value={form.debitAccount} onChange={e => set({ debitAccount: e.target.value })} placeholder="Ex : compte courant BP" />
             <datalist id="subscription-accounts">{knownAccounts.map(a => <option key={a} value={a} />)}</datalist>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <TextField label="Ma part, si c'est partagé (facultatif)" suffix="€" inputMode="decimal" value={form.share} onChange={e => set({ share: e.target.value })} placeholder="0,00"
+              supporting="Le budget compte votre part, le rappel annonce le prélèvement entier." />
+            <TextField label="Payé en plusieurs fois (facultatif)" suffix="fois" inputMode="numeric" value={form.payments} onChange={e => set({ payments: e.target.value })} placeholder="4"
+              supporting="La charge sort du budget toute seule après la dernière." />
           </div>
           {!isMonthlyCharge({ frequency: form.frequency }) && (
             <TextField label="Préavis de résiliation (jours, facultatif)" inputMode="numeric" value={form.noticeDays} onChange={e => set({ noticeDays: e.target.value })} placeholder="30" />

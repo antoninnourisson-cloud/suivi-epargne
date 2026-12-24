@@ -7,6 +7,7 @@ export interface NotificationCategory { id: string; label: string; prefixes: str
 export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
   { id: 'payday', label: 'Jour de paie : paie reçue ? quoi placer, et où', prefixes: ['payday'] },
   { id: 'payday-followup', label: 'Relance : paie à déclarer ou virements à faire', prefixes: ['payday-followup'] },
+  { id: 'behind', label: "Épargne du mois en retard, dix jours avant la paie", prefixes: ['behind'] },
   { id: 'subscriptions', label: 'Prélèvements des abonnements', prefixes: ['sub'] },
   { id: 'recurring', label: 'Échéances récurrentes à enregistrer', prefixes: ['recurring'] },
   { id: 'stale', label: 'Soldes non actualisés depuis un mois', prefixes: ['stale'] },

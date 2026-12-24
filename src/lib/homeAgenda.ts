@@ -2,7 +2,7 @@
 // (Extrait de home.ts, code déplacé tel quel ; home.ts le ré-exporte.)
 import { type Subscription } from '../types';
 import type { AgendaEvent } from './agenda';
-import { nextSubscriptionDate } from './finance';
+import { isSubscriptionRunning, nextSubscriptionDate } from './finance';
 import { daysBetween, formatISODay } from './dates';
 
 export interface UpcomingDebit { s: Subscription; date: Date; inDays: number }
@@ -11,7 +11,7 @@ export interface UpcomingDebit { s: Subscription; date: Date; inDays: number }
 export const upcomingDebits = (subscriptions: Subscription[], now: Date, days = 7): UpcomingDebit[] => {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return subscriptions
-    .filter(s => s.active && s.amount > 0)
+    .filter(s => isSubscriptionRunning(s, today))
     .map(s => { const date = nextSubscriptionDate(s, today); return { s, date, inDays: daysBetween(today, date) }; })
     .filter(x => x.inDays <= days)
     .sort((a, b) => a.date.getTime() - b.date.getTime());

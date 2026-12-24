@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-4',
+    date: '2026-12-24',
+    title: "Abonnements partagés et paiements en plusieurs fois",
+    items: [
+      "Abonnement partagé : notez le prélèvement entier et votre part. Le budget compte votre part, l'agenda et le rappel annoncent le vrai montant.",
+      "Paiement en plusieurs fois : « 4 fois, encore 2 », avec la date de fin. La charge sort du budget toute seule après la dernière.",
+      "Envies : le prix est aussi dit en temps de travail. Une semaine après l'avoir notée, Pécule demande une seule fois « Encore envie ? ».",
+      "Nouvelle notification, dix jours avant la paie, seulement si l'épargne du mois est en retard. Elle se coupe dans Paramètres › Notifications.",
+    ],
+  },
+  {
     version: '2026.12.24-3',
     date: '2026-12-24',
     title: "Un Accueil plus court, qui suit le mois",

@@ -39,7 +39,7 @@ const Harness: React.FC<HarnessProps> = ({ initial = [], categories, emergencyFu
   const [cats, setCats] = useState(categories);
   return (
     <ToastContext.Provider value={t => { toasts.push(t); return 'toast'; }}>
-      <Wishes wishes={list} categories={cats} onUpdateWishes={setList} onUpdateCategories={c => { setCats(c); onCategories?.(c); }} emergency={emergencyFund} onBuy={onBuy} />
+      <Wishes wishes={list} categories={cats} onUpdateWishes={setList} onUpdateCategories={c => { setCats(c); onCategories?.(c); }} emergency={emergencyFund} monthlyPay={2000} onBuy={onBuy} />
     </ToastContext.Provider>
   );
 };
@@ -266,5 +266,20 @@ describe('Envies', () => {
     expect(screen.queryByRole('region', { name: 'Maison' })).toBeNull();
     expect(within(screen.getByRole('region', { name: 'Tech' })).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByRole('region', { name: 'Lecture' }).textContent).toContain('Atlas du monde');
+  });
+});
+
+describe('Temps de travail et « Encore envie ? »', () => {
+  it('« Toujours » éteint la question ; « Plus vraiment » retire l’envie, avec « Annuler »', () => {
+    const toasts: Omit<ToastItem, 'id'>[] = [];
+    render(<Harness toasts={toasts} initial={[wish('a', 'Casque', 480, { addedAt: '2026-01-05' }), wish('b', 'Lampe', 89, { addedAt: '2026-01-05' })]} />);
+    expect(screen.getByText('Environ une semaine de travail')).toBeTruthy();
+    const ask = (name: string) => screen.queryByRole('group', { name: `Encore envie de ${name} ?` });
+    fireEvent.click(within(ask('Casque')!).getByRole('button', { name: 'Toujours' }));
+    expect(ask('Casque')).toBeNull();
+    expect(screen.getByText('Casque')).toBeTruthy();
+    fireEvent.click(within(ask('Lampe')!).getByRole('button', { name: 'Plus vraiment' }));
+    expect(screen.queryByText('Lampe')).toBeNull();
+    expect(toasts.at(-1)?.action?.label).toBe('Annuler');
   });
 });

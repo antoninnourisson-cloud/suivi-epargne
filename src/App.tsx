@@ -21,6 +21,7 @@ import { AskNavButton } from './components/AskNavButton';
 import { whatsNewPending } from './components/whatsNewGate';
 import { SoloWelcomeHost } from './app/SoloWelcomeHost';
 import { registerReloadBlocker } from './services/swUpdates';
+import { localTodayISO } from './lib/dates';
 import { isSettledOnDrive, syncPhase } from './lib/sync/syncStatus';
 import { wishCategoriesOf } from './lib/wishes';
 import type { Wish } from './types';
@@ -80,7 +81,7 @@ const AppRoot: React.FC = () => {
   // Envie notée à la volée (choix « Envie » de la feuille) : « Annuler » la retire.
   const { setWishes } = data;
   const addWish = useCallback((wish: Wish) => {
-    setWishes(list => [...list, wish]);
+    setWishes(list => [...list, { ...wish, addedAt: localTodayISO() }]);
     addToast({ message: 'Envie ajoutée', kind: 'success', action: { label: 'Annuler', onClick: () => setWishes(list => list.filter(w => w.id !== wish.id)) } });
   }, [setWishes, addToast]);
   const closeQuickAdd = useCallback(() => setQuickAddKind(null), []);

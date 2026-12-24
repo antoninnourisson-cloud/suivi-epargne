@@ -191,7 +191,8 @@ const REVIEW_EVERY_DAYS = 182;
 
 export const reviewSubscriptions = (subs: Subscription[], monthlyPay: number, asOf: Date = new Date()): SubscriptionReviewRow[] => {
   const today = formatISODay(asOf);
-  return subs.filter(s => s.active && s.amount > 0).map(s => {
+  // Un paiement en plusieurs fois s'arrête tout seul : rien à revoir.
+  return subs.filter(s => s.active && s.amount > 0 && !s.payments).map(s => {
     const yearly = subscriptionMonthlyCost(s) * 12;
     const hist = s.priceHistory || [];
     const last = hist[hist.length - 1];
