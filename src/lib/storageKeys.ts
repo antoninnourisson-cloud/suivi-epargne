@@ -65,6 +65,8 @@ export const STORAGE_KEYS = {
   /** Choix datés de l'Accueil (échéance passée ce mois-ci, taux d'AV vérifié, hausse de salaire vue), élagués. */
   homeMarks: { key: 'home_marks', kind: 'trace' },
   dismissedRateRevision: { key: 'dismissed_rate_revision', kind: 'trace' },
+  /** Restitution (sa date) dont la page « Cette épargne est entièrement la vôtre » a été lue. */
+  soloWelcomeSeen: { key: 'solo_welcome_seen', kind: 'trace' },
   taxReturnFiled: { key: 'tax_return_filed', kind: 'trace' },
   /** Saisies d'Actualiser gardées le temps de la session (sessionStorage). */
   updateDrafts: { key: 'pecule.updateDrafts', kind: 'trace' },

@@ -158,8 +158,8 @@ export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWish
           {hasPriced && spendable !== null && (
             <p className="mt-1 text-sm text-on-surface-variant">
               {total <= spendable
-                ? 'Tout est possible sans toucher à votre épargne de précaution.'
-                : <>Il manque <MoneyText value={total - spendable} /> pour tout acheter sans toucher à votre épargne de précaution.</>}
+                ? 'Vous pouvez tout acheter sans y toucher.'
+                : <>Il manque <MoneyText value={total - spendable} /> pour tout acheter sans y toucher.</>}
             </p>
           )}
         </Card>

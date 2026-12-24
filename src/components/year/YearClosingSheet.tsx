@@ -448,7 +448,7 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
               )}
               {(buttons.length > 0 || s.check) && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {buttons.map((b, i) => button(b, s.id === 'close' && !closing.closedOn ? 'filled' : i === 0 && !s.done ? 'tonal' : 'outlined', `${s.id}-${i}`))}
+                  {buttons.map((b, i) => button(b, s.id === 'close' && !closing.closedOn && !somethingToSave ? 'filled' : i === 0 && !s.done ? 'tonal' : 'outlined', `${s.id}-${i}`))}
                   {s.check && (
                     <div className={s.check.hint ? 'basis-full' : undefined}>
                       <label className="flex items-center gap-2 min-h-12 px-2 text-sm text-on-surface cursor-pointer">
@@ -508,7 +508,7 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
           <p className="text-xs text-on-surface-variant" aria-live="polite" data-saved-note={savedNote ? '' : undefined}>
             {savedNote ?? 'Soldes, intérêts, relevés et objectif : enregistrés ensemble.'}
           </p>
-          <Button variant="tonal" onClick={save} disabled={!somethingToSave} className="max-sm:h-12 shrink-0">
+          <Button onClick={save} disabled={!somethingToSave} className="max-sm:h-12 shrink-0">
             <Check className="w-4 h-4" aria-hidden="true" /> Enregistrer mes saisies
           </Button>
         </div>

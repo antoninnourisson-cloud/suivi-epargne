@@ -301,6 +301,13 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
       primary: go('Voir mes dons', 'donations'),
     });
   }
+  // De Noël au 28 : « Votre année » se remplit encore. Du 29 au 31, le rappel des soldes la remplace.
+  if (i.now.getMonth() === 11 && i.now.getDate() >= 24 && i.now.getDate() <= 28 && i.accounts.some(a => a.totalAmount > 0)) out.push({
+    key: `year-teaser-${year}`, icon: 'gift', tone: 'info', snoozable: true, snoozeUntil: `${year}-12-29`,
+    text: `Votre année ${year} sera bientôt prête.`,
+    detail: 'Mis de côté, intérêts, meilleur mois : le récapitulatif se complète jusqu\'au 31 décembre.',
+    primary: go('Voir où elle en est', 'history'),
+  });
   // Trois derniers jours de l'année : la clôture (proposée dès le 1er janvier) part des soldes
   // du 31 décembre, encore faut-il les avoir notés.
   if (i.now.getMonth() === 11 && i.now.getDate() >= 29 && i.accounts.some(a => a.totalAmount > 0)) out.push({

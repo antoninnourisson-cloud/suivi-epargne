@@ -21,11 +21,13 @@ export const showQuickAddFab = (place: Place): boolean => !HIDDEN_ON.has(place.t
 
 const LABEL = 'Ajouter un mouvement';
 
-export const QuickAddFab: React.FC<{ scrollRef: React.RefObject<HTMLElement | null>; resetKey: string; onClick: () => void }> = ({ scrollRef, resetKey, onClick }) => {
+export const QuickAddFab: React.FC<{ scrollRef: React.RefObject<HTMLElement | null>; resetKey: string; onClick: () => void; small?: boolean }> = ({ scrollRef, resetKey, onClick, small = false }) => {
   const [hidden, setHidden] = useState(false);
   // Page défilée : le bouton se réduit à son icône (56 px au lieu d'environ 150), pour ne plus
-  // recouvrir les boutons des cartes quand le défilement s'arrête.
-  const [compact, setCompact] = useState(false);
+  // recouvrir les boutons des cartes quand le défilement s'arrête. `small` : réduit d'emblée,
+  // sur les écrans dont les lignes ont leurs boutons à droite (corbeille d'un compte, envies).
+  const [scrolled, setScrolled] = useState(false);
+  const compact = small || scrolled;
   const last = useRef(0);
   useEffect(() => {
     const el = scrollRef.current;
@@ -33,12 +35,12 @@ export const QuickAddFab: React.FC<{ scrollRef: React.RefObject<HTMLElement | nu
     // Sur téléphone, c'est la page (document) qui défile ; sur ordinateur, <main>. On suit les deux.
     const read = () => Math.max(el.scrollTop, document.scrollingElement?.scrollTop ?? 0);
     setHidden(false);
-    setCompact(read() > 80);
+    setScrolled(read() > 80);
     last.current = read();
     const onScroll = () => {
       const y = read();
       const delta = y - last.current;
-      setCompact(y > 80);
+      setScrolled(y > 80);
       if (Math.abs(delta) > 8) setHidden(delta > 0 && y > 80);
       last.current = y;
     };

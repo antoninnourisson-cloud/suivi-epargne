@@ -42,6 +42,19 @@ describe('Rendement', () => {
     expect(screen.getByText(/hausse des prix de 2026, 3\s% selon l'INSEE/)).toBeTruthy();
   });
 
+  it("premier trimestre : les intérêts de l'année passée restent affichés, compte par compte ; plus après mars", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 4, 9));
+    const livret = acc({ interestRate: 2, openingDate: '2020-01-01', movements: [{ id: 'i', date: '2024-01-01', amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' }] });
+    const { unmount } = render(<Yield accounts={[livret]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    const list = screen.getByRole('list', { name: 'Intérêts de 2026 par compte' });
+    expect(list.textContent).toMatch(/Livret A20\s€Total20\s€/);
+    unmount();
+    vi.setSystemTime(new Date(2027, 3, 1, 9));
+    render(<Yield accounts={[livret]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(screen.queryByRole('list', { name: /^Intérêts de/ })).toBeNull();
+  });
+
   it('performance des placements : gain et rendement annuel ; placement sans taux signalé dans la projection', () => {
     render(<Yield accounts={[pea, acc({ id: 'c', name: 'Crypto', type: AccountType.CRYPTO, totalAmount: 500, ownedAmount: 500 })]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
     const table = screen.getByRole('table', { name: /rendement annuel de chaque placement/ });

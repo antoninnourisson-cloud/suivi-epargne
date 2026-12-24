@@ -191,6 +191,17 @@ describe('saison de la déclaration', () => {
     expect(buildTaxReturnAlert(data([]), new Date(2027, 8, 1))).toBeNull();
   });
 
+  it("l'alerte suit la campagne : l'ouverture en avril, la date limite en mai et juin", () => {
+    const detail = (d: Date) => buildTaxReturnAlert(data([]), d)?.detail;
+    // Dates de l'année pas encore connues : aucune date inventée.
+    expect(detail(new Date(2027, 4, 25))).toBe('La date limite tombe fin mai ou début juin selon votre département : vérifiez la vôtre sur impots.gouv.fr.');
+    expect(detail(new Date(2027, 5, 5))).toMatch(/^Dernières dates limites début juin/);
+    // Dates connues (2026) : celles qui restent.
+    expect(detail(new Date(2026, 4, 25))).toBe('Date limite en ligne : le 28 mai ou le 4 juin, selon votre département.');
+    expect(detail(new Date(2026, 5, 4))).toBe('Date limite en ligne : le 4 juin, selon votre département.');
+    expect(detail(new Date(2026, 5, 8))).toMatch(/^Les dates limites en ligne sont passées/);
+  });
+
   it('le rappel résume ce qui concerne l’utilisateur', () => {
     const r = buildTaxReturnReminder(data([acc({ id: 'per', type: AccountType.PER, movements: [mv('2026-02-01', 100)] })], {
       donations: [{ id: 'd', date: '2026-05-01', amount: 50, organization: 'X', rate: 66, receiptReceived: true }],

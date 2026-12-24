@@ -118,6 +118,12 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
   // sera réellement crédité au 31 décembre si rien ne bouge d'ici là.
   const expected = useMemo(() => computeExpectedYearInterest(accounts, currentYear), [accounts, currentYear]);
   const accruedTotal = useMemo(() => accounts.reduce((sum, a) => sum + computeAccruedInterest(a, currentYear), 0), [accounts, currentYear]);
+  // Au premier trimestre, l'année en cours repart de zéro alors que la clôture demande les
+  // intérêts de l'année passée : ils restent affichés, compte par compte.
+  const lastYear = currentYear - 1;
+  const lastYearRows = useMemo(() => (new Date().getMonth() < 3
+    ? accounts.map(a => ({ id: a.id, name: a.name, amount: computeAccruedInterest(a, lastYear) })).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
+    : []), [accounts, lastYear]);
   const { totalAnnual } = useMemo(
     () => computeParentalInterest(accounts, currentYear),
     [accounts, currentYear]
@@ -342,6 +348,23 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
           </Card>
         )}
       </div>
+
+      {lastYearRows.length > 0 && (
+        <Card title={`Intérêts de ${lastYear}`} icon={Coins}>
+          <ul aria-label={`Intérêts de ${lastYear} par compte`} className="divide-y divide-outline-variant">
+            {lastYearRows.map(r => (
+              <li key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0 truncate text-on-surface">{r.name}</span>
+                <MoneyText value={r.amount} className="font-medium" />
+              </li>
+            ))}
+            <li className="flex items-center justify-between gap-3 pt-3 text-sm font-medium text-on-surface">
+              <span>Total</span><MoneyText value={lastYearRows.reduce((s, r) => s + r.amount, 0)} className="text-gain" />
+            </li>
+          </ul>
+          <p className="mt-3 text-xs text-on-surface-variant">Calculés d'après vos soldes et les taux de {lastYear}. Le montant versé par votre banque se note dans la clôture de l'année (Analyses › Évolution).</p>
+        </Card>
+      )}
 
       {staleCurrent ? (
         hasCash && (

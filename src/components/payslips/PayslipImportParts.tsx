@@ -11,6 +11,7 @@ import { formatPeriod, toInputAmount } from '../../lib/format';
 import { STATEMENT_ACCEPT } from '../../services/statementReader';
 import { deMonth } from '../motivation/text';
 import { Button, Card, IconButton, TextField } from '../ui';
+import { GeminiKeyLink } from '../GeminiKeyLink';
 import { AMOUNT_FIELDS, type PayslipImport } from './usePayslipImport';
 
 interface PickButtonsProps {
@@ -74,7 +75,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
         {draft.status === 'picked' && (
           <>
             <div className="flex flex-wrap gap-2">
-              <Button variant="tonal" onClick={imp.handleExtract} disabled={!imp.hasGemini} aria-describedby={!imp.hasGemini ? keysNoteId : undefined} className="flex-1 max-sm:h-12">
+              <Button onClick={imp.handleExtract} disabled={!imp.hasGemini} aria-describedby={!imp.hasGemini ? keysNoteId : undefined} className="flex-1 max-sm:h-12">
                 <Sparkles className="w-4 h-4" aria-hidden="true" /> Analyser avec l'IA
               </Button>
               <Button variant="text" onClick={imp.toReviewing} className="max-sm:h-12">
@@ -105,6 +106,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
                 <div className="min-w-0">
                   <p>{draft.error}</p>
                   {draft.errorDetail && <p className="mt-1 text-xs break-all">Détail technique : {draft.errorDetail}</p>}
+                  {draft.keyProblem && <GeminiKeyLink className="mt-1" />}
                   {draft.retryable && (
                     <Button variant="tonal" onClick={imp.handleExtract} className="mt-3 max-sm:h-12">
                       <Sparkles className="w-4 h-4" aria-hidden="true" /> Réessayer l'analyse

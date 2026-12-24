@@ -100,12 +100,13 @@ describe('année estimée autour du 1er janvier', () => {
     expect(describeLepTimeline(t)?.detail).toContain('Si vos revenus 2027 dépassent aussi');
     expect(t.closeBy).toBe('2029-04-30');
   });
-  it("jusqu'à fin juillet l'estimation reste sur l'année écoulée ; dès août (avis publiés), sur l'année en cours", () => {
-    expect(overYear('2027-07-31T12:00:00').years).toEqual([2026]);
-    expect(overYear('2027-08-01T12:00:00').years).toEqual([2027]);
+  it("jusqu'à fin septembre l'estimation reste sur l'année écoulée (le temps d'importer l'avis), puis passe à l'année en cours", () => {
+    expect(overYear('2027-08-01T12:00:00').years).toEqual([2026]);
+    expect(overYear('2027-09-30T12:00:00').years).toEqual([2026]);
+    expect(overYear('2027-10-01T12:00:00').years).toEqual([2027]);
   });
   it('une seule année estimée : jamais deux années consécutives tirées de la même estimation', () => {
-    for (const iso of ['2027-01-02T12:00:00', '2027-05-10T12:00:00', '2027-09-01T12:00:00']) {
+    for (const iso of ['2027-01-02T12:00:00', '2027-05-10T12:00:00', '2027-11-01T12:00:00']) {
       expect(at(iso)?.years.filter(y => y.source === 'estimation')).toHaveLength(1);
       expect(at(iso)?.status).not.toBe('closing');
     }

@@ -51,6 +51,8 @@ export const AskPeculeEntry = lazyWithRetry(() => import('../components/ask/AskP
 export const AskPeculeSheet = lazyWithRetry(() => import('../components/ask/AskPecule').then(m => ({ default: m.AskPecule })));
 // Verrou de l'app : seulement sur les appareils où il est activé.
 export const AppLockScreen = lazyWithRetry(() => import('../components/AppLockScreen').then(m => ({ default: m.AppLockScreen })));
+// Une fois, à la première ouverture après la restitution (soloWelcomeGate).
+export const SoloWelcome = lazyWithRetry(() => import('../components/SoloWelcome').then(m => ({ default: m.SoloWelcome })));
 export const WhatsNewModal = lazyWithRetry(() => import('../components/WhatsNew').then(m => ({ default: m.WhatsNewModal })));
 
 /** Morceau chargé à part : rien ne s'affiche à sa place le temps de son chargement. */

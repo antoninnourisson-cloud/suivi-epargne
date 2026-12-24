@@ -3,7 +3,7 @@ import React, { useState, useMemo, useEffect, useId, useRef } from 'react';
 import { SavingsAccount, Expense, AccountType, FiscalConfig, WorkBenefits, PayslipRecord, Subscription, PayChecklist as PayChecklistData, PayChecklistLine, AppDoc } from '../types';
 import { PayChecklist } from './PayChecklist';
 import { SavingsSplitEditor } from './SavingsSplitEditor';
-import { computeIncome, computePlacementStrategy, payslipSuperNet, subscriptionsAsExpenses, computePayTransfers, computeRecentSavingsRate, activeSavingsSplit } from '../lib/finance';
+import { computeIncome, computePlacementStrategy, payslipSuperNet, pendingTaxScale, subscriptionsAsExpenses, computePayTransfers, computeRecentSavingsRate, activeSavingsSplit } from '../lib/finance';
 import { openPay } from '../lib/payRecords';
 import { allocatePay, leisureFloorOf, payBalanceBefore, recommendPayDistribution } from '../lib/payDistribution';
 import type { PayRitualProps } from './pilot/PayReceivedSheet';
@@ -414,7 +414,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
                     <div className="text-xs text-on-surface-variant max-w-sm space-y-0.5">
                       <p>
                         Taux utilisé : <strong className="font-medium text-on-surface">{formatRate(taxRateManual > 0 ? taxRateManual : Math.round(autoValues.autoRate * 10) / 10)}</strong>
-                        {taxRateManual > 0 ? ', saisi par vous.' : ', calculé automatiquement avec le barème de l\'impôt.'}
+                        {taxRateManual > 0 ? ', saisi par vous.' : `, calculé automatiquement avec le ${pendingTaxScale(fiscalConfig) ?? "barème de l'impôt"}.`}
                       </p>
                       {taxRateManual > 0 && <p>Taux calculé avec le barème : {formatRate(Math.round(autoValues.autoRate * 10) / 10)}.</p>}
                       <p>Il s'applique à votre salaire imposable du mois, comme le prélèvement à la source sur votre fiche de paie.</p>

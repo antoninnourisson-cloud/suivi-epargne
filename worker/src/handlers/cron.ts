@@ -33,7 +33,19 @@ const RECONNECT_NOTICE_TTL = 3 * DAY;
 const SESSION_EXPIRY_WARNING = 7 * DAY;
 const SESSION_EXPIRY_NOTICE_TTL = 10 * DAY;
 
-export interface CronHealth { lastRunAt: string; ok: boolean; error?: string; usersProcessed: number; notifications?: NotificationTally }
+export interface CronHealth {
+  lastRunAt: string; ok: boolean; error?: string; usersProcessed: number; notifications?: NotificationTally;
+  /** Dernière tournée sans erreur : sert au rattrapage des rappels manqués. */
+  lastOkAt?: string;
+  /** Jours sans tournée réussie que celle-ci a rattrapés. */
+  caughtUpDays?: number;
+}
+
+/** Jours entiers sans tournée réussie avant `now` (0 : celle d'hier est passée ; première fois : 0). */
+export const missedDaysSince = (previous: Pick<CronHealth, 'lastRunAt' | 'ok' | 'lastOkAt'> | null, now: Date): number => {
+  const last = Date.parse(previous?.lastOkAt ?? (previous?.ok ? previous.lastRunAt : ''));
+  return Number.isNaN(last) ? 0 : Math.max(0, Math.round((now.getTime() - last) / (DAY * 1000)) - 1);
+};
 
 const RECONNECT_MESSAGE = (env: Env): PushMessage => ({
   title: 'Pécule', body: 'Reconnectez-vous à Pécule pour garder vos rappels.', url: env.APP_URL, tag: 'reconnect',
@@ -46,7 +58,7 @@ const SESSION_EXPIRY_MESSAGE = (env: Env, expiresAtMs: number): PushMessage => (
   url: env.APP_URL, tag: 'session-expiry',
 });
 
-const remindUser = async (env: Env, sub: string, now: Date, errors?: CronErrors): Promise<void> => {
+const remindUser = async (env: Env, sub: string, now: Date, errors?: CronErrors, missedDays = 0): Promise<void> => {
   const stored = await readPushList(env, sub);
   let subs = await pruneOrphanSubscriptions(env, stored);
   const persist = async () => { if (subs.length !== stored.length) await writePushList(env, sub, subs); };
@@ -97,7 +109,7 @@ const remindUser = async (env: Env, sub: string, now: Date, errors?: CronErrors)
   try {
     const data = await readDataFile(accessToken);
     if (!data) return;
-    let reminders = computeReminders(data, parisCivilDate(now), env.APP_URL)
+    let reminders = computeReminders(data, parisCivilDate(now), env.APP_URL, missedDays)
       .filter(r => isReminderEnabled(r.key, data.config?.notificationPrefs));
     if (isDiscreet(data)) reminders = applyDiscreetMode(reminders);
     for (const reminder of reminders) {
@@ -146,13 +158,15 @@ export const runDailyReminders = async (env: Env): Promise<void> => {
   const now = new Date();
   let usersProcessed = 0;
   const errors = new CronErrors();
+  const previous = await env.STORE.get<CronHealth>('health:cron', 'json').catch(() => null);
+  const missedDays = missedDaysSince(previous, now);
   try {
     let cursor: string | undefined;
     do {
       const page = await env.STORE.list({ prefix: 'push:', cursor });
       for (const k of page.keys) {
         usersProcessed++;
-        try { await remindUser(env, k.name.slice('push:'.length), now, errors); }
+        try { await remindUser(env, k.name.slice('push:'.length), now, errors, missedDays); }
         catch (e) { console.error('reminders failed', e); errors.add(e); }
       }
       cursor = page.list_complete ? undefined : page.cursor;
@@ -166,7 +180,10 @@ export const runDailyReminders = async (env: Env): Promise<void> => {
       lastRunAt: now.toISOString(), ok: errors.count === 0, usersProcessed,
       ...(errors.count ? { error: `${errors.count} échec(s) : ${errors.messages[0]}`.slice(0, 300) } : {}),
       notifications: { ...errors.notifications },
+      ...(missedDays > 0 ? { caughtUpDays: missedDays } : {}),
     };
+    const lastOkAt = health.ok ? health.lastRunAt : previous?.lastOkAt ?? (previous?.ok ? previous.lastRunAt : undefined);
+    if (lastOkAt) health.lastOkAt = lastOkAt;
     await env.STORE.put('health:cron', JSON.stringify(health));
     // Historique public de /status : catégories d'erreur seulement, jamais le message.
     await appendCronLog(env.STORE, { at: health.lastRunAt, cron: 'daily', ok: health.ok, errors: errors.categories, notifications: errors.notifications })

@@ -69,7 +69,7 @@ export const PayReviewCard: React.FC<PayReviewCardProps> = ({ review, onValidate
 
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         {review.action && onAction && <Button variant="text" onClick={() => onAction(review.action!.view)}>{review.action.label}</Button>}
-        <Button variant="tonal" onClick={onValidate}>{validateLabel}</Button>
+        <Button onClick={onValidate}>{validateLabel}</Button>
       </div>
     </Card>
   );

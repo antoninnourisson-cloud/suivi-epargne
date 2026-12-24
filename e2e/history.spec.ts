@@ -9,7 +9,7 @@ test.describe('Historique (démo)', () => {
     await page.goto('/?demo=1&view=history');
     // Ancienne adresse : Analyses › Évolution.
     await expect(page).toHaveTitle('Analyses · Évolution · Pécule');
-    await expect(page.getByRole('heading', { name: 'Historique', level: 3, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Évolution', level: 3, exact: true })).toBeVisible();
 
     const card = page.getByRole('region', { name: 'Évolution de votre patrimoine' });
     await expect(card).toBeVisible();

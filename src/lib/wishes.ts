@@ -170,7 +170,9 @@ export const groupWishes = (wishes: readonly Wish[], categories: readonly string
 export const isPriceStale = (priceDate: string | undefined, today: Date): boolean => {
   if (!priceDate || !isValidDay(priceDate)) return false;
   const d = parseISODate(priceDate);
-  const limit = new Date(d.getFullYear(), d.getMonth() + STALE_PRICE_MONTHS, d.getDate());
+  // Relevé le 30 novembre : trois mois après, c'est le 28 février (pas le 2 mars).
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + STALE_PRICE_MONTHS + 1, 0).getDate();
+  const limit = new Date(d.getFullYear(), d.getMonth() + STALE_PRICE_MONTHS, Math.min(d.getDate(), lastDay));
   const day = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return day.getTime() > limit.getTime();
 };

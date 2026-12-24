@@ -310,7 +310,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
             {kind !== 'extra' && (
               <section aria-labelledby={`${ids}-current`} className="rounded-2xl border border-outline-variant p-4">
                 <h3 id={`${ids}-current`} className="text-sm font-medium text-on-surface flex items-center gap-2">
-                  <Wallet className="w-4 h-4 text-on-surface-variant" aria-hidden="true" /> Compte courant{prefill.account ? ` · ${prefill.account.name}` : ''}
+                  <Wallet className="w-4 h-4 text-on-surface-variant" aria-hidden="true" /> Compte courant{prefill.account && prefill.account.name !== 'Compte courant' ? ` · ${prefill.account.name}` : ''}
                 </h3>
                 <div className="mt-3 max-w-xs">
                   <TextField

@@ -2,10 +2,11 @@
 // lu par Gemini, ou corrigés à la main. Rien n'est enregistré sans validation.
 import React, { useEffect, useRef, useState } from 'react';
 import { FileSearch, Loader2, Check, X, Upload } from 'lucide-react';
-import { extractTaxNotice, fileToBase64, TaxNoticeData } from '../services/geminiService';
+import { describeKeyError, extractTaxNotice, fileToBase64, TaxNoticeData } from '../services/geminiService';
 import { formatEUR } from '../lib/format';
 import { taxBalanceSentence } from '../lib/taxNoticeBalance';
 import type { TaxNoticeBalance } from '../types';
+import { GeminiKeyLink } from './GeminiKeyLink';
 import { Button, Card } from './ui';
 import { Hint, useCardSummary, useInSettingsCard } from './settings/SettingsCard';
 import { NumberField } from './settings/fields';
@@ -28,6 +29,7 @@ interface Props {
 export const TaxNoticePanel: React.FC<Props> = ({ geminiApiKey, rfrByYear, householdParts, onSave, onSetParts, balances, onSaveBalance, initialFile }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [keyProblem, setKeyProblem] = useState(false);
   const [draft, setDraft] = useState<TaxNoticeData | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const embedded = useInSettingsCard();
@@ -54,13 +56,15 @@ export const TaxNoticePanel: React.FC<Props> = ({ geminiApiKey, rfrByYear, house
 
   async function readFile(file: File) {
     if (file.size > 15 * 1024 * 1024) { setError('Fichier trop lourd (15 Mo au plus).'); return; }
-    setBusy(true); setError(null); setDraft(null);
+    setBusy(true); setError(null); setKeyProblem(false); setDraft(null);
     try {
       const data = await extractTaxNotice(geminiApiKey, await fileToBase64(file), file.type || 'application/pdf');
       if (!data.incomeYear || data.rfr === undefined) setError("Gemini n'a pas trouvé l'année ou le revenu fiscal de référence : saisissez-les à la main ci-dessous.");
       else setDraft(data);
     } catch (err) {
-      setError(err instanceof Error ? `Lecture impossible : ${err.message.slice(0, 160)}` : 'Lecture impossible.');
+      const key = describeKeyError(err);
+      setKeyProblem(key !== null);
+      setError(key ?? (err instanceof Error ? `Lecture impossible : ${err.message.slice(0, 160)}` : 'Lecture impossible.'));
     } finally {
       setBusy(false);
     }
@@ -84,6 +88,7 @@ export const TaxNoticePanel: React.FC<Props> = ({ geminiApiKey, rfrByYear, house
         </p>
       )}
       {error && <p role="alert" className="text-xs font-medium text-error mt-2">{error}</p>}
+      {keyProblem && <GeminiKeyLink className="text-primary" />}
 
       {draft && draft.incomeYear && draft.rfr !== undefined && (
         <div className="mt-4 p-4 rounded-xl bg-secondary-container text-on-secondary-container">

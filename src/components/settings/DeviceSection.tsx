@@ -16,8 +16,8 @@ const PERSIST_TEXT: Record<PersistState, { label: string; detail: string }> = {
     detail: "Le navigateur ne l'effacera pas pour faire de la place : vos saisies pas encore envoyées sur Drive, la copie hors ligne et le verrou restent sur cet appareil.",
   },
   'not-granted': {
-    label: 'Stockage non protégé',
-    detail: "Sur un appareil presque plein, le navigateur peut effacer d'un coup ce que Pécule garde ici (saisies pas encore envoyées, copie hors ligne, verrou). Vos données sur Drive ne sont pas concernées. Le navigateur accorde la protection plus volontiers à une app installée et souvent ouverte.",
+    label: 'Stockage ordinaire',
+    detail: "C'est le réglage habituel d'un site web. Sur un appareil presque plein, le navigateur peut effacer d'un coup ce que Pécule garde ici (saisies pas encore envoyées, copie hors ligne, verrou). Vos données sur Drive ne sont pas concernées. Le navigateur accorde la protection plus volontiers à une app installée et souvent ouverte.",
   },
   unsupported: {
     label: 'Protection non proposée',

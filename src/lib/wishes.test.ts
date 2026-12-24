@@ -176,6 +176,10 @@ describe('ancienneté du prix', () => {
     expect(isPriceStale('2026-08-06', at(2026, 11, 6))).toBe(false);
     expect(isPriceStale('2026-08-06', at(2026, 11, 7))).toBe(true);
     expect(isPriceStale('2026-11-01', at(2026, 11, 5))).toBe(false);
+    // Fin de mois : relevé le 30 novembre, à revérifier dès le 1er mars (et le 29 février compte).
+    expect(isPriceStale('2026-11-30', at(2027, 2, 28))).toBe(false);
+    expect(isPriceStale('2026-11-30', at(2027, 3, 1))).toBe(true);
+    expect(isPriceStale('2027-11-30', at(2028, 2, 29))).toBe(false);
     expect(isPriceStale('2025-01-01', at(2026, 11, 5))).toBe(true);
   });
   it('une date illisible ne déclenche rien', () => {

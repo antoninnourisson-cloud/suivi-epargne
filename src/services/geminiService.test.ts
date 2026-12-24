@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  askGeminiWithSearch, extractAnnualStatement, extractBankStatement, extractPayslipData, extractTaxNotice, GeminiError, PAYSLIP_MAX_AMOUNT,
+  askGeminiWithSearch, describeKeyError, extractAnnualStatement, extractBankStatement, extractPayslipData, extractTaxNotice, GeminiError, PAYSLIP_MAX_AMOUNT,
   sanitizeAnnualStatement, sanitizePayslip, sanitizeTaxNotice, validPayPeriod, validTaxParts,
 } from './geminiService';
 
@@ -59,6 +59,22 @@ describe('extractPayslipData — reprise sur saturation', () => {
     const err = await extractPayslipData('k', 'b64', 'application/pdf', NO_WAIT).catch(e => e);
     expect(err.code).toBe('AUTH');
     expect(models).toHaveLength(1);
+  });
+
+  it('clé publiée (bloquée par Google) ou clé fausse : un message précis pour chacune', async () => {
+    const refusal = async (response: Response) => {
+      stubFetch([response]);
+      return extractPayslipData('k', 'b64', 'application/pdf', NO_WAIT).catch(e => e);
+    };
+    const leaked = await refusal(fail(403, 'Your API key was reported as leaked. Please use another API key.'));
+    expect(leaked.code).toBe('LEAKED');
+    expect(describeKeyError(leaked)).toMatch(/Google a bloqué votre clé Gemini.*créez-en une nouvelle/);
+    const wrong = await refusal(fail(400, 'API key not valid. Please pass a valid API key.'));
+    expect(wrong.code).toBe('AUTH');
+    expect(describeKeyError(wrong)).toMatch(/refuse la clé/);
+    const invalid = await refusal(fail(400, 'bad request'));
+    expect(invalid.code).toBeUndefined();
+    expect(describeKeyError(invalid)).toBeNull();
   });
 
   it('ne réessaie pas une requête invalide (400)', async () => {
@@ -256,6 +272,19 @@ describe('lecture de documents : rapide et bornée dans le temps', () => {
     }));
     expect((await extractPayslipData('k', 'b64', 'application/pdf', NO_WAIT)).grossAmount).toBe(1);
     expect(models).toEqual(['gemini-3.6-flash', 'gemini-3.8-flash']);
+  });
+
+  it('le délai couvre aussi la lecture de la réponse : Google répond, puis traîne', async () => {
+    let calls = 0;
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { signal: AbortSignal }) => {
+      if (++calls > 1) return ok({ grossAmount: 1 });
+      const json = () => new Promise((_resolve, reject) => {
+        init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+      });
+      return { ok: true, status: 200, json };
+    }));
+    expect((await extractPayslipData('k', 'b64', 'application/pdf', { ...NO_WAIT, requestTimeoutMs: 50 })).grossAmount).toBe(1);
+    expect(calls).toBe(2);
   });
 
   it('s’arrête à la durée maximale totale, au lieu d’enchaîner les essais pendant des minutes', async () => {

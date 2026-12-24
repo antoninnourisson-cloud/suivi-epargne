@@ -159,6 +159,16 @@ describe('tournée quotidienne des rappels', () => {
     await seedUser('1//rt');
   });
 
+  it('note la dernière tournée réussie, et combien de jours une panne a fait manquer', async () => {
+    await subscribeDevice();
+    google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile() }];
+    await kv.put('health:cron', JSON.stringify({ lastRunAt: '2026-09-27T07:00:20Z', ok: false, lastOkAt: '2026-09-23T07:00:10Z', usersProcessed: 1 }));
+    await runCron();
+    expect(await kv.get('health:cron', 'json')).toMatchObject({ ok: true, caughtUpDays: 4, lastOkAt: '2026-09-28T07:00:00.000Z' });
+    await runCron(); // même jour : plus rien à rattraper
+    expect(await kv.get('health:cron', 'json')).not.toHaveProperty('caughtUpDays');
+  });
+
   it('envoie le rappel dû avec son montant, une seule fois par jour', async () => {
     await subscribeDevice();
     google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile() }];

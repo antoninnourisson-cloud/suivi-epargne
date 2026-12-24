@@ -7,7 +7,7 @@ import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import type { FiscalConfig, PayslipRecord, TaxBracket, WorkBenefits } from '../../types';
 import { benefitsFromPayslips } from '../../lib/planning';
 import { formatEUR } from '../../lib/format';
-import { identifyTaxScale, sameTaxBrackets, applyTaxScale, splitTransportRefund, transportExemptShare, transportExemptUntil, TRANSPORT_MANDATORY_SHARE } from '../../lib/finance';
+import { identifyTaxScale, pendingTaxScale, sameTaxBrackets, applyTaxScale, splitTransportRefund, transportExemptShare, transportExemptUntil, TRANSPORT_MANDATORY_SHARE } from '../../lib/finance';
 import { LATEST_TAX_SCALE } from '../../constants';
 import { parseISODate } from '../../lib/dates';
 import { Button, IconButton } from '../ui';
@@ -209,6 +209,7 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
             </Button>
           )}
         </div>
+        {pendingTaxScale(fiscal) && <Hint className="mt-1">Vos estimations utilisent le {pendingTaxScale(fiscal)}. Une mise à jour de Pécule vous proposera le nouveau ici, une fois publié.</Hint>}
         <Hint className="mt-1">Source : service-public.fr. Chaque modification est enregistrée automatiquement.</Hint>
         {history.length > 0 && (
           <details className="mt-3 text-sm">

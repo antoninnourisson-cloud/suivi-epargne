@@ -64,6 +64,8 @@ const shortHash = (s: string): string => {
 // Le rappel de paie reste valable quelques jours : un cron manqué (panne, déploiement)
 // ne doit pas faire sauter le mois. La clé mensuelle garantit un seul envoi.
 const PAYDAY_WINDOW_DAYS = 3;
+/** Rattrapage après une panne : au-delà, un rappel de paie n'a plus de sens. */
+const MAX_CATCH_UP_DAYS = 12;
 const PAYDAY_FOLLOWUP_DELAY_DAYS = 3;
 
 // Écran de l'app ouvert au clic (voir le traitement de `?view=` dans App.tsx).
@@ -109,8 +111,13 @@ const interestBetween = (accounts: GlobalAppData['accounts'], from: Date, to: Da
 /**
  * Rappels du jour. `today` est la date civile à Paris ; un `Date` est accepté comme instant
  * et converti (la tâche quotidienne passe `new Date()`, les tests une date choisie).
+ *
+ * `missedDays` : jours sans tournée réussie avant celle-ci (panne du serveur, de Google ou du
+ * cron). La relance de paie et le bilan du mois, qui ne valent que quelques jours, restent
+ * d'actualité d'autant plus longtemps ; leur clé évite toujours le doublon.
  */
-export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, appUrl: string): Reminder[] => {
+export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, appUrl: string, missedDays = 0): Reminder[] => {
+  const catchUp = Math.min(Math.max(0, Math.floor(missedDays) || 0), MAX_CATCH_UP_DAYS);
   const civil = today instanceof Date ? parisCivilDate(today) : today;
   const Y = civil.year, M = civil.month - 1, D = civil.day; // M de 0 à 11, comme getMonth()
   // Les fonctions de src/lib lisent les getters LOCAUX : ce Date (midi local, à l'abri des
@@ -248,7 +255,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     // 5 bis. Trois jours après la paie attendue, une seule relance par mois d'épargne (même
     //        clé dans les deux cas) : paie pas encore déclarée, ou lignes de la paie déclarée
     //        ni faites ni cochées. Rien si tout est fait.
-    if (daysSincePay >= PAYDAY_FOLLOWUP_DELAY_DAYS && daysSincePay < PAYDAY_FOLLOWUP_DELAY_DAYS + PAYDAY_WINDOW_DAYS) {
+    if (daysSincePay >= PAYDAY_FOLLOWUP_DELAY_DAYS && daysSincePay < PAYDAY_FOLLOWUP_DELAY_DAYS + PAYDAY_WINDOW_DAYS + catchUp) {
       if (!pay) {
         const { steps } = estimate();
         if (transfers().length > 0 || steps.length > 0) {
@@ -341,7 +348,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     const [ey, em, ed] = review.end.split('-').map(Number);
     const sinceEnd = todayN - dayNumber(ey, em, ed);
     const reviewed = isPayReviewDone(review.key, data.config?.payReviewsDone, data.pays);
-    if (sinceEnd >= 0 && sinceEnd < PAYDAY_WINDOW_DAYS && !reviewed) {
+    if (sinceEnd >= 0 && sinceEnd < PAYDAY_WINDOW_DAYS + catchUp && !reviewed) {
       const [sy, sm, sd] = review.start.split('-').map(Number);
       const lastDay = new Date(ey, em - 1, ed - 1);   // dernier jour de la fenêtre (fin exclue)
       const beforeStart = new Date(sy, sm - 1, sd - 1); // veille de la fenêtre
@@ -565,7 +572,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       message: {
         title: `Clôture de l'année ${y}`,
         body: `${review.saved >= 0 ? '+' : ''}${eur(review.saved)} mis de côté, ${eur(review.interest)} d'intérêts${review.parentalInterest >= 1 ? ` (dont ${eur(review.parentalInterest)} offerts par vos parents)` : ''}. `
-          + `Soldes au 31 décembre, intérêts${waiting.length > 0 ? `, relevés de ${waiting.map(a => a.name).join(', ')}` : ''}, paramètres fiscaux, bilan et archive : tout est dans Historique, étape par étape.`,
+          + `Soldes au 31 décembre, intérêts${waiting.length > 0 ? `, relevés de ${waiting.map(a => a.name).join(', ')}` : ''}, paramètres fiscaux, bilan et archive : tout est dans Analyses › Évolution, étape par étape.`,
         url: link('history'),
         tag: 'year-closing',
       },
@@ -591,7 +598,7 @@ const DISCREET_BODIES: Record<string, string> = {
   'fiscal-anniversary': 'Un de vos comptes atteint aujourd’hui une date fiscale : le détail est dans l’app.',
   'restitution-prep': 'La restitution approche : le détail est dans l’app.',
   'restitution-day': 'C’est le jour de la restitution : le détail est dans l’app.',
-  'year-closing': 'La clôture de l’année est prête dans Historique.',
+  'year-closing': 'La clôture de l’année est prête dans Analyses › Évolution.',
   stale: 'Des soldes de comptes sont à vérifier dans l’app.',
 };
 // Titres qui portent eux-mêmes un montant : seule partie remplacée d'un titre.

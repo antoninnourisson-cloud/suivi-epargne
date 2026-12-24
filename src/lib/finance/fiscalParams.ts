@@ -31,6 +31,16 @@ export const findFiscalReview = (cfg: FiscalConfig, asOfDate: Date = new Date())
   return { newScale, annualCheckDue };
 };
 
+/**
+ * En début d'année, le barème de l'année n'est pas encore connu de Pécule (loi de finances, puis
+ * mise à jour de l'app) : « barème 2026, en attendant celui de 2027 ». `undefined` le reste du temps.
+ */
+export const pendingTaxScale = (cfg: Pick<FiscalConfig, 'taxBrackets'>, asOfDate: Date = new Date()): string | undefined => {
+  const year = asOfDate.getFullYear();
+  return LATEST_TAX_SCALE.year < year && sameTaxBrackets(cfg.taxBrackets, LATEST_TAX_SCALE.brackets)
+    ? `barème ${LATEST_TAX_SCALE.year}, en attendant celui de ${year}` : undefined;
+};
+
 /** Applique un barème officiel en gardant l'ancien dans l'historique. */
 export const applyTaxScale = (cfg: FiscalConfig, scale: TaxScale, asOfDate: Date = new Date()): FiscalConfig => ({
   ...cfg,

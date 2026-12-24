@@ -7,7 +7,7 @@
 // s'essaie sans clé. Rien n'est enregistré ici : voir lib/statementImport et la commande
 // importStatement.
 // ================================================
-import { extractBankStatement, GeminiError, type ExtractOptions } from './geminiService';
+import { describeKeyError, extractBankStatement, GeminiError, type ExtractOptions } from './geminiService';
 import type { StatementData } from '../lib/statementImport';
 import { demoRequested } from '../lib/demoMode';
 
@@ -47,9 +47,8 @@ export const statementMimeType = (file: Pick<File, 'type' | 'name'>): string | n
 /** Message en clair pour une erreur de Gemini (clé, saturation, réponse, réseau). */
 export const describeStatementError = (e: unknown): StatementReadError => {
   if (e instanceof StatementReadError) return e;
-  if (e instanceof GeminiError && e.code === 'AUTH') {
-    return new StatementReadError('Gemini refuse la clé enregistrée sur cet appareil : vérifiez-la dans les Paramètres.', 'key');
-  }
+  const key = describeKeyError(e);
+  if (key) return new StatementReadError(key, 'key');
   if (e instanceof GeminiError && e.code === 'OVERLOADED') {
     return new StatementReadError('Gemini est très sollicité en ce moment (plusieurs essais faits). Réessayez dans quelques minutes, ou actualisez vos soldes à la main.', 'busy');
   }

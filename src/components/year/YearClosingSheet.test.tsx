@@ -151,9 +151,10 @@ describe('YearClosingSheet', () => {
     fireEvent.focus(screen.getByLabelText('Crédité par la banque, Livret A'));
     fireEvent.blur(screen.getByLabelText('Crédité par la banque, Livret A'));
     expect(within(dialog).getByText('2 étapes sur 7 faites')).toBeTruthy();
-    // Barre du bas : « Enregistrer mes saisies » (tonal) ; « Clôturer 2026 » reste le seul bouton plein.
-    expect(saveButton().className).toMatch(/secondary-container/);
-    expect(within(stepEl('close')).getByRole('button', { name: 'Clôturer 2026' }).className).toMatch(/bg-primary/);
+    // Un seul bouton plein à la fois : « Enregistrer mes saisies » tant qu'il y en a, puis « Clôturer 2026 ».
+    const closeButton = () => within(stepEl('close')).getByRole('button', { name: 'Clôturer 2026' });
+    expect(saveButton().className).toMatch(/bg-primary/);
+    expect(closeButton().className).toMatch(/secondary-container/);
     fireEvent.click(saveButton());
     expect(spies.close).not.toHaveBeenCalled();
     expect(dialog.textContent).toContain('Solde de 1 compte et intérêt de 1 compte enregistrés');

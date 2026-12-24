@@ -21,6 +21,7 @@ import { formatEUR, formatSignedEUR } from '../lib/format';
 import { localTodayISO } from '../lib/dates';
 import { EPS } from '../lib/money';
 import { describeStatementError, isDemoSession, isLocalStatementFile, readStatementFile, StatementReadError, STATEMENT_FILES_ACCEPT, STATEMENT_MAX_BYTES } from '../services/statementReader';
+import { GeminiKeyLink } from './GeminiKeyLink';
 import { StatementColumns } from './StatementColumns';
 import type { CsvMapping, CsvTable } from '../lib/statementFiles';
 
@@ -359,7 +360,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
       {step !== 'review' && error && (
         <div role="alert" className="mt-3 rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium space-y-2">
           <p>{error.text}</p>
-          {error.key && openKeys}
+          {error.key && <div className="flex flex-wrap items-center gap-x-4">{openKeys}<GeminiKeyLink /></div>}
         </div>
       )}
       <div className="mt-6 flex flex-wrap justify-end gap-2">

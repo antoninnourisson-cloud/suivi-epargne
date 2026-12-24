@@ -205,6 +205,10 @@ describe('computeReminders', () => {
       expect(keys(26)).toEqual([]);
       expect(keys(29)).toEqual(['recap:2026-10']);
       expect(keys(30)).toEqual([]);
+      // Panne de quatre jours avant cette tournée : le bilan reste dû quatre jours de plus.
+      const caughtUp = (missed: number) => computeReminders(data({ notificationPrefs: { payday: false } }), new Date(2026, 9, 31, 9), APP, missed).map(x => x.key).filter(k => k.startsWith('recap:'));
+      expect(caughtUp(1)).toEqual([]);
+      expect(caughtUp(4)).toEqual(['recap:2026-10']);
       expect(keys(1)).toEqual([]); // 1er octobre : l'épargne de septembre s'est terminée le 27 septembre
     });
 
@@ -370,6 +374,8 @@ describe('computeReminders', () => {
       expect(r?.message.url).toBe(`${APP}?view=pilot&action=pay`);
       expect(at(data(), 28)).toBeUndefined();
       expect(computeReminders(migrate(data()), new Date(2026, 9, 3, 9), APP).some(x => x.key.startsWith('payday-followup:'))).toBe(false); // 3 octobre : rattrapage terminé
+      // Aucune tournée réussie depuis une semaine : la relance part quand même le 5 octobre.
+      expect(computeReminders(migrate(data()), new Date(2026, 9, 5, 9), APP, 7).some(x => x.key === 'payday-followup:2026-10')).toBe(true);
     });
 
     it("la ligne Plaisir n'est jamais un virement à faire", () => {
@@ -445,13 +451,13 @@ describe('computeReminders', () => {
   });
 
   describe("clôture de l'année", () => {
-    it('une seule notification début janvier, vers Historique, avec les chiffres du bilan', () => {
+    it('une seule notification début janvier, vers Analyses › Évolution, avec les chiffres du bilan', () => {
       const r = computeReminders(base({ accounts: [livret] }), new Date(2027, 0, 2, 9), APP).filter(x => x.key.startsWith('year-'));
       expect(r.map(x => x.key)).toEqual(['year-closing:2026']);
       expect(r[0].message.title).toBe("Clôture de l'année 2026");
-      expect(r[0].message.body).toMatch(/mis de côté, .*d'intérêts\. Soldes au 31 décembre, intérêts, paramètres fiscaux, bilan et archive : tout est dans Historique, étape par étape\.$/);
+      expect(r[0].message.body).toMatch(/mis de côté, .*d'intérêts\. Soldes au 31 décembre, intérêts, paramètres fiscaux, bilan et archive : tout est dans Analyses › Évolution, étape par étape\.$/);
       expect(r[0].message.url).toBe(`${APP}?view=history`);
-      expect(applyDiscreetMode(r)[0].message.body).toBe('La clôture de l’année est prête dans Historique.');
+      expect(applyDiscreetMode(r)[0].message.body).toBe('La clôture de l’année est prête dans Analyses › Évolution.');
       // Fenêtre d'une semaine pour un cron manqué, puis plus rien.
       expect(computeReminders(base({ accounts: [livret] }), new Date(2027, 0, 8, 9), APP).some(x => x.key === 'year-closing:2026')).toBe(true);
       expect(computeReminders(base({ accounts: [livret] }), new Date(2027, 0, 10, 9), APP).some(x => x.key.startsWith('year-'))).toBe(false);

@@ -72,7 +72,7 @@ export const SettingsCard: React.FC<SettingsCardProps> = ({ id, title, icon: Ico
           </span>
           <span className="flex-1 min-w-0">
             <span id={`${base}-title`} className="block text-base font-medium text-on-surface">{title}</span>
-            {line && <span id={`${base}-summary`} className="block text-sm text-on-surface-variant truncate">{line}</span>}
+            {line && <span id={`${base}-summary`} className="block text-sm text-on-surface-variant line-clamp-2">{line}</span>}
           </span>
           <ChevronDown className={`w-5 h-5 shrink-0 text-on-surface-variant transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>

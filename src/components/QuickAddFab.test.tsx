@@ -31,6 +31,14 @@ describe('QuickAddFab', () => {
     expect(fab().getAttribute('aria-hidden')).toBeNull();
   });
 
+  it('« small » : réduit à son icône dès l’ouverture, sans changer son nom', () => {
+    const el = document.createElement('div');
+    render(<QuickAddFab scrollRef={{ current: el }} resetKey="accounts" small onClick={vi.fn()} />);
+    const fab = document.querySelector('button.fixed') as HTMLButtonElement;
+    expect(fab.querySelector('span')?.className).toContain('sr-only');
+    expect(fab.getAttribute('aria-label')).toBe('Ajouter un mouvement');
+  });
+
   it('sur téléphone, c’est la page qui défile : le bouton se réduit à son icône au-delà de 80 px', () => {
     const el = document.createElement('div');
     Object.defineProperty(el, 'scrollTop', { value: 0, writable: true, configurable: true });

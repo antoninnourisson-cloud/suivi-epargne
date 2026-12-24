@@ -15,6 +15,7 @@ import { useTheme } from '../hooks/useTheme';
 import { useDiscreetMode } from '../hooks/useDiscreetMode';
 import { NotificationSettings } from './NotificationSettings';
 import { useToast } from './Toast';
+import { GeminiKeyLink } from './GeminiKeyLink';
 import { GeminiModelField } from './SettingsPanels';
 import { isBackendEnabled } from '../services/backendService';
 import { LATEST_VERSION } from '../changelog';
@@ -249,6 +250,7 @@ export const Settings: React.FC<SettingsProps> = ({ payslips = [], config, workB
               <TextField id="gemini-key" label="Clé API Gemini (cet appareil)" type="password" autoComplete="off" spellCheck={false}
                 value={localGeminiKey} onChange={e => setGeminiDraft(e.target.value)} placeholder="AIza..."
                 supporting="Sert à lire les fiches de paie et les relevés, et à la veille fiscale hebdomadaire. Créée sur Google AI Studio ; restreignez-la à l'API « Generative Language » dans Google Cloud." />
+              <GeminiKeyLink className="px-1 text-primary" />
               <GeminiModelField />
               <TextField id="picker-key" label="Clé API Google Picker" type="password" autoComplete="off" spellCheck={false}
                 value={localPickerKey} onChange={e => setPickerDraft(e.target.value)} placeholder="AIza..."

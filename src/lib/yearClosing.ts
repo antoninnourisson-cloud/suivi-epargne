@@ -18,7 +18,7 @@
 // ================================================
 import { AccountType, type AccountMovement, type GlobalAppData, type SavingsAccount, type YearClosingRecord } from '../types';
 import {
-  computeAccruedInterest, computeAccruedParentalInterest, computeDonationSummary, findFiscalReview, isInitialBalance, isRateReviewedSince,
+  computeAccruedInterest, computeAccruedParentalInterest, computeDonationSummary, findFiscalReview, pendingTaxScale, isInitialBalance, isRateReviewedSince,
   ownedAmountAt, suggestCreditedInterest, INTEREST_CREDITED_DEC31_TYPES,
 } from './finance';
 import { isInterestLabel } from './finance/interest';
@@ -386,7 +386,7 @@ export const buildYearClosing = (data: GlobalAppData, year: number, now: Date = 
   fiscalItems.push({
     key: 'fiscal-params', label: 'Plafond LEP, abattement et barème', done: paramsReviewed,
     detail: paramsReviewed ? `vérifiés pour ${year + 1}`
-      : `plafond LEP ${formatEUR(fiscal.lepIncomeCeiling ?? 0)}, abattement plafonné à ${formatEUR(fiscal.standardAllowanceCap ?? 0)}, barème ${fiscal.taxScaleYear ?? 'personnalisé'}`,
+      : `plafond LEP ${formatEUR(fiscal.lepIncomeCeiling ?? 0)}, abattement plafonné à ${formatEUR(fiscal.standardAllowanceCap ?? 0)}, ${pendingTaxScale(fiscal, now) ?? `barème ${fiscal.taxScaleYear ?? 'personnalisé'}`}`,
     button: paramsReviewed ? undefined : { label: 'C\'est à jour', action: { type: 'confirm-fiscal-params', year: year + 1 } },
   });
   steps.push({

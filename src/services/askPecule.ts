@@ -6,7 +6,7 @@
 // Pécule ne garde rien (ni sur Drive, ni sur l'appareil, ni sur son serveur). Lecture seule :
 // la réponse est un texte affiché, jamais une modification des données.
 // ================================================
-import { askGeminiChat, GeminiError, type ChatTurn, type ExtractOptions } from './geminiService';
+import { askGeminiChat, describeKeyError, GeminiError, type ChatTurn, type ExtractOptions } from './geminiService';
 import { parseISODate } from '../lib/dates';
 
 export type { ChatTurn };
@@ -42,7 +42,8 @@ ${snapshotJson}`;
 export const describeAskError = (e: unknown): string => {
   const code = e instanceof GeminiError ? e.code : undefined;
   if (code === 'OVERLOADED') return 'Gemini est très sollicité en ce moment (plusieurs tentatives et modèles essayés automatiquement). Réessayez dans quelques minutes.';
-  if (code === 'AUTH') return 'Gemini refuse la clé API : vérifiez-la dans les Paramètres.';
+  const key = describeKeyError(e);
+  if (key) return key;
   if (e instanceof GeminiError) return "Gemini n'a pas pu répondre à cette question. Reformulez-la ou réessayez.";
   return 'Pas de réponse : vérifiez votre connexion à Internet, puis réessayez.';
 };

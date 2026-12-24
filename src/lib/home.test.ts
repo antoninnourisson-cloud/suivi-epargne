@@ -425,6 +425,15 @@ describe('liste « À faire »', () => {
     });
   });
 
+  it("de Noël au 28 décembre : « Votre année » s'annonce, puis laisse la place au rappel des soldes", () => {
+    const teaser = (d: Date, total = 100) => buildHomeTodos(base({ now: d, accounts: [acc('la', AccountType.LIVRET_A, total, { totalAmount: total })] })).find(t => t.key === 'year-teaser-2026');
+    expect(teaser(new Date(2026, 11, 23))).toBeUndefined();
+    expect(teaser(new Date(2026, 11, 24))).toMatchObject({ text: 'Votre année 2026 sera bientôt prête.', primary: { action: { type: 'navigate', view: 'history' } } });
+    expect(teaser(new Date(2026, 11, 28))).toBeDefined();
+    expect(teaser(new Date(2026, 11, 29))).toBeUndefined();
+    expect(teaser(new Date(2026, 11, 25), 0)).toBeUndefined();
+  });
+
   it("trois derniers jours de l'année : noter ses soldes avant la clôture", () => {
     const eve = (d: Date, total = 100) => buildHomeTodos(base({ now: d, accounts: [acc('la', AccountType.LIVRET_A, total, { totalAmount: total })] })).find(t => t.key === 'closing-eve-2026');
     expect(eve(new Date(2026, 11, 28))).toBeUndefined();

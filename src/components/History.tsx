@@ -111,7 +111,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
 
   return (
     <div className="space-y-6 animate-fade-in pb-20">
-      <PageHeader title="Historique" subtitle="L'évolution de votre patrimoine et de vos charges fixes. Un point est enregistré automatiquement chaque mois." />
+      <PageHeader title="Évolution" subtitle="L'évolution de votre patrimoine et de vos charges fixes. Un point est enregistré automatiquement chaque mois." />
 
       {/* Clôture de l'année écoulée : ouverte en janvier-février, repliée le reste de l'année. */}
       {closingSlot}

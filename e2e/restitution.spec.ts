@@ -5,6 +5,8 @@
 import { test, expect, type Page } from './fixtures';
 import { readFile } from 'node:fs/promises';
 import { LATEST_VERSION } from '../src/changelog';
+import { DEMO_DATA } from '../src/dev/demoData';
+import { installFakeDrive } from './fakeDrive';
 import { goTo } from './nav';
 
 // Données de démo (src/dev/demoData.ts) : les deux comptes qui ont une part parentale.
@@ -182,4 +184,24 @@ test.describe('Répétition générale de la restitution', () => {
 
     expect(errors).toEqual([]);
   });
+});
+
+test('première ouverture après la restitution : une page à lire, une seule fois', async ({ page }) => {
+  const doneOn = new Date(Date.now() - 86_400_000).toLocaleDateString('sv');
+  const solo = {
+    ...DEMO_DATA,
+    accounts: DEMO_DATA.accounts.map(a => ({ ...a, totalAmount: a.ownedAmount, parentalCapital: 0 })),
+    parentalRestitution: { plannedDate: doneOn, done: { date: doneOn, accounts: [{ accountId: 'x', name: 'Livret A', amount: 7000 }], interestsOffered: [{ year: 2026, amount: 121.5 }] } },
+  };
+  await installFakeDrive(page, solo);
+  await page.goto('/');
+  const welcome = page.getByRole('dialog', { name: 'Cette épargne est entièrement la vôtre' });
+  await expect(welcome).toBeVisible({ timeout: 20_000 });
+  await expect(welcome).toContainText(/vous avez rendu 7\s000\s€ à vos parents/);
+  await welcome.getByRole('button', { name: "C'est parti" }).click();
+  await expect(welcome).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
+  await expect(page.getByRole('region', { name: 'Mon épargne nette' })).toBeVisible();
+  await expect(welcome).toHaveCount(0);
 });

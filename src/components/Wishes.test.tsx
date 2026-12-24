@@ -101,7 +101,7 @@ describe('Envies', () => {
     expect(flat(summary)).toContain('Vosenvies:1973€.');
     // 7 300 − 5 000 = 2 300 € au-dessus de l'objectif de précaution.
     expect(flat(summary)).toContain('Disponiblesanstoucheràvotreépargnedeprécaution:2300€.');
-    expect(summary.textContent).toContain('Tout est possible');
+    expect(summary.textContent).toContain('Vous pouvez tout acheter');
   });
 
   it('dit ce qui manque quand les envies dépassent l’argent disponible, et reste sobre sans jauge', () => {

@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-2',
+    date: '2026-12-24',
+    title: 'Petites corrections avant janvier',
+    items: [
+      "Rendement : de janvier à mars, les intérêts de l'année passée restent affichés, compte par compte. Ils servent à la clôture.",
+      "Clé Gemini bloquée par Google : Pécule le dit clairement et donne le lien pour en créer une nouvelle. La limite de temps couvre maintenant toute la lecture d'un document.",
+      "« Valider », « Continuer », « Enregistrer mes saisies » et « Analyser avec l'IA » passent en vert foncé : ils avaient l'air éteints. Hors de l'Accueil, « Mouvement » se réduit à son « + ».",
+      "Après la restitution à vos parents, une page s'affiche une seule fois : cette épargne est entièrement la vôtre.",
+      "Impôts : en mai et juin, le rappel de déclaration parle de la date limite, plus de l'ouverture en avril. Tant que le barème 2027 n'est pas dans Pécule, les estimations le disent.",
+      "Après une panne du serveur, la relance de paie et le bilan du mois sont renvoyés. Et jusqu'au 28 décembre, l'Accueil annonce « Votre année 2026 ».",
+    ],
+  },
+  {
     version: '2026.12.24',
     date: '2026-12-24',
     title: "Prêt pour le changement d'année",

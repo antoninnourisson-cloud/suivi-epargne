@@ -140,6 +140,47 @@ jobs:
           npm audit --prefix worker --audit-level=moderate
           npm audit --prefix edge --audit-level=moderate
 
+  autres-dates:
+    # Les défauts de date se trouvent AVANT le jour dit : chaque lundi (et à la main), toute la
+    # série est rejouée à des dates pièges avec TEST_NOW (scripts/test-clock.ts). Sans ce
+    # contrôle, six tests qui supposaient l'année 2026 auraient bloqué les mises en ligne au
+    # 1er janvier 2027. Jamais lancé par deploy.yml : un échec ici prévient, il ne bloque rien.
+    name: Tests à une autre date (${{ matrix.nom }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: dans cinq semaines, date: '+35 days', heure: '09:00' }
+          - { nom: fin du mois, date: "$(date +%Y-%m-01) +1 month -1 day", heure: '23:30' }
+          - { nom: 1er du mois prochain, date: "$(date +%Y-%m-01) +1 month", heure: '00:30' }
+          - { nom: 1er janvier prochain, date: "$(($(date +%Y) + 1))-01-01", heure: '00:30' }
+          - { nom: 29 février 2028, date: '2028-02-29', heure: '12:00' }
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Installation de Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Installation des dépendances (app)
+        run: npm ci
+
+      - name: Tests (app + serveur + edge) à cette date
+        run: |
+          TEST_NOW="$(date -d "${{ matrix.date }}" +%F)T${{ matrix.heure }}"
+          echo "Date simulée : $TEST_NOW" | tee -a "$GITHUB_STEP_SUMMARY"
+          export TEST_NOW
+          npm test
+
   e2e:
     # En parallèle des vérifications ci-dessus, sur deux machines (chacune la moitié des
     # parcours) : la mise en ligne attend la plus lente des trois au lieu de leur somme.

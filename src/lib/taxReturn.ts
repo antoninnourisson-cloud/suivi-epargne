@@ -41,7 +41,7 @@
 import { AccountMovement, AccountType, GlobalAppData, SavingsAccount } from '../types';
 import { computeAccruedInterest, computeDonationSummary, cryptoDisposalsOfYear, CRYPTO_EXEMPT_DISPOSALS, hasTaxableYearlyInterest, isInitialBalance } from './finance';
 import { elideDe, formatEUR, frenchDay, plainEUR } from './format';
-import { parseISODate } from './dates';
+import { formatISODay, parseISODate } from './dates';
 import { countedPayslips } from './payslipChecks';
 
 export type TaxReturnSection = 'income' | 'savings' | 'deductions' | 'abroad' | 'crypto';
@@ -372,17 +372,35 @@ export interface TaxReturnReminder {
  * Rappel de la déclaration pour tout le monde (pas seulement les donateurs) : les points de
  * l'aide qui concernent l'utilisateur, et le calendrier en termes prudents.
  */
-export const buildTaxReturnReminder = (data: Pick<GlobalAppData, 'payslips' | 'donations' | 'accounts'>, incomeYear: number): TaxReturnReminder => {
+export const buildTaxReturnReminder = (data: Pick<GlobalAppData, 'payslips' | 'donations' | 'accounts'>, incomeYear: number, timing: string = TAX_RETURN_CALENDAR_TEXT): TaxReturnReminder => {
   const topics = taxReturnTopics(buildTaxReturnChecklist(data, incomeYear));
   const summary = topics.length > 0 ? `À vérifier : ${listFr(topics)}. ` : '';
   return {
     incomeYear,
     title: `Déclaration des revenus ${incomeYear}`,
-    detail: `${summary}${TAX_RETURN_CALENDAR_TEXT}`,
+    detail: `${summary}${timing}`,
   };
 };
 
 export type TaxReturnAlert = TaxReturnReminder & { key: string };
+
+/**
+ * Où en est la campagne, au jour dit. Dates limites connues (TAX_RETURN_CALENDAR) : elles sont
+ * citées. Sinon, jamais de date inventée : l'ouverture en avril, puis la limite qui approche.
+ */
+const taxReturnTiming = (asOf: Date): string => {
+  const known = TAX_RETURN_CALENDAR[asOf.getFullYear()]?.onlineDeadlines;
+  if (known?.length) {
+    const today = formatISODay(asOf);
+    const left = [...known].sort().filter(iso => iso >= today);
+    return left.length > 0
+      ? `Date limite en ligne : ${describeTaxDeadlines(left)}${known.length > 1 ? ', selon votre département' : ''}.`
+      : 'Les dates limites en ligne sont passées : si ce n\'est pas fait, déclarez au plus vite.';
+  }
+  if (asOf.getMonth() === 3) return TAX_RETURN_CALENDAR_TEXT;
+  if (asOf.getMonth() === 4) return 'La date limite tombe fin mai ou début juin selon votre département : vérifiez la vôtre sur impots.gouv.fr.';
+  return 'Dernières dates limites début juin : si ce n\'est pas fait, vérifiez la vôtre sur impots.gouv.fr dès aujourd\'hui.';
+};
 
 /** Alerte « À faire » de l'accueil pendant la saison ; `null` hors saison. */
 export const buildTaxReturnAlert = (
@@ -391,7 +409,7 @@ export const buildTaxReturnAlert = (
 ): TaxReturnAlert | null => {
   const season = taxReturnSeason(asOf);
   if (!season) return null;
-  return { key: `tax-return-${season.incomeYear}`, ...buildTaxReturnReminder(data, season.incomeYear) };
+  return { key: `tax-return-${season.incomeYear}`, ...buildTaxReturnReminder(data, season.incomeYear, taxReturnTiming(asOf)) };
 };
 
 // ---------------------------------------------------------------------------

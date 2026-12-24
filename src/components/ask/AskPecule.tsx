@@ -8,6 +8,8 @@ import type { GlobalAppData } from '../../types';
 import type { SalaryTaxEstimate } from '../../lib/finance';
 import { buildAskSnapshot } from '../../lib/askSnapshot';
 import { askDateLabel, askPecule, describeAskError, ASK_QUESTION_MAX, type ChatTurn } from '../../services/askPecule';
+import { describeKeyError } from '../../services/geminiService';
+import { GeminiKeyLink } from '../GeminiKeyLink';
 import { Modal } from '../Modal';
 import { Button, Chip, IconButton, fieldClass } from '../ui';
 
@@ -55,7 +57,7 @@ export const AskPecule: React.FC<AskPeculeProps> = ({ data, geminiApiKey, taxEst
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [question, setQuestion] = useState('');
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<{ message: string; question: string } | null>(null);
+  const [error, setError] = useState<{ message: string; question: string; key: boolean } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   // Réponse arrivée après la fermeture : ignorée.
@@ -79,7 +81,7 @@ export const AskPecule: React.FC<AskPeculeProps> = ({ data, geminiApiKey, taxEst
       console.error('Demander à Pécule : échec', e);
       // La question sans réponse est retirée : elle reste proposée pour réessayer.
       setTurns(history);
-      setError({ message: describeAskError(e), question: q });
+      setError({ message: describeAskError(e), question: q, key: describeKeyError(e) !== null });
       setQuestion(q);
     } finally {
       if (alive.current) setPending(false);
@@ -133,7 +135,12 @@ export const AskPecule: React.FC<AskPeculeProps> = ({ data, geminiApiKey, taxEst
                   </div>
             ))}
             {pending && <p className="text-sm text-on-surface-variant" role="status">Pécule réfléchit…</p>}
-            {error && <p className="rounded-xl bg-error-container text-on-error-container px-4 py-3 text-sm" role="alert">{error.message}</p>}
+            {error && (
+              <div className="rounded-xl bg-error-container text-on-error-container px-4 py-3 text-sm" role="alert">
+                <p>{error.message}</p>
+                {error.key && <GeminiKeyLink />}
+              </div>
+            )}
             <div ref={endRef} />
           </div>
 

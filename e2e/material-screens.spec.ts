@@ -14,7 +14,7 @@ const openDemo = async (page: Page, view?: string) => {
 
 const SCREENS: [view: string, title: string][] = [
   ['journal', 'Journal'], ['transfers', 'Journal'], ['agenda', 'Agenda'],
-  ['subscriptions', 'Abonnements'], ['history', 'Historique'], ['accounts', 'Mes comptes'],
+  ['subscriptions', 'Abonnements'], ['history', 'Évolution'], ['accounts', 'Mes comptes'],
   ['simulator', 'Et si…'], ['yield', 'Rendement'], ['taxes&tab=calendar', 'Calendrier fiscal'],
 ];
 

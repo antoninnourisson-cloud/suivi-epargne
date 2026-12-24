@@ -19,6 +19,7 @@ import { BackupDeletionNotice } from './components/BackupDeletionNotice';
 import { QuickAddFab, QuickAddNavButton, showQuickAddFab } from './components/QuickAddFab';
 import { AskNavButton } from './components/AskNavButton';
 import { whatsNewPending } from './components/whatsNewGate';
+import { SoloWelcomeHost } from './app/SoloWelcomeHost';
 import { registerReloadBlocker } from './services/swUpdates';
 import { isSettledOnDrive, syncPhase } from './lib/sync/syncStatus';
 import { wishCategoriesOf } from './lib/wishes';
@@ -182,7 +183,7 @@ const AppRoot: React.FC = () => {
             {/* Ajout rapide flottant (téléphone), masqué là où l'écran a déjà son propre ajout ou
                 sa barre d'enregistrement (voir showQuickAddFab). Sur ordinateur : navAction. */}
             {data.accounts.length > 0 && showQuickAddFab(place) && (
-              <QuickAddFab scrollRef={mainRef} resetKey={encodePlace(place)} onClick={() => openQuickAdd()} />
+              <QuickAddFab scrollRef={mainRef} resetKey={encodePlace(place)} small={place.screen !== 'dashboard'} onClick={() => openQuickAdd()} />
             )}
             {quickAddKind && <Lazy><QuickAddModal open accounts={data.accounts} initialKind={quickAddKind} onClose={closeQuickAdd} onSubmit={actions.quickAdd} onTransfer={actions.transfer} onOpenNeed={openNeed}
               onAddWish={addWish} wishCategories={wishCategoriesOf(data.doc.config.wishCategories)} /></Lazy>}
@@ -193,6 +194,8 @@ const AppRoot: React.FC = () => {
               onClose={closeAsk} onOpenSettings={section => { openSettingsSection(section); setView('settings'); }} /></Lazy>}
             {/* Une fois après chaque mise à jour : ce qui a changé. */}
             {showWhatsNew && <Lazy><WhatsNewModal isNewUser={data.accounts.length === 0} /></Lazy>}
+            {/* Première ouverture après la restitution aux parents : une page à lire, une seule fois. */}
+            {!showWhatsNew && data.dataShown && !data.isLoadingData && <SoloWelcomeHost restitution={data.doc.parentalRestitution} accounts={data.accounts} />}
             <MovedNotice />
             <SyncDialogsHost data={data} dialogs={syncDialogs} addToast={addToast} onLogout={auth.logout} />
           </>}

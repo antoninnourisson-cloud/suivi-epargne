@@ -9,7 +9,7 @@
 import React, { useMemo, useState } from 'react';
 import type { PayslipExtractedData, PayslipRecord } from '../../types';
 import { openDrivePicker, downloadFileAsBase64 } from '../../services/googleDriveService';
-import { extractPayslipData, fileToBase64, GeminiError } from '../../services/geminiService';
+import { describeKeyError, extractPayslipData, fileToBase64, GeminiError } from '../../services/geminiService';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { payslipConsistency } from '../../lib/payslipChecks';
 import { STATEMENT_MAX_BYTES, statementMimeType } from '../../services/statementReader';
@@ -26,6 +26,8 @@ interface DraftPayslip {
   errorDetail?: string;
   // Échec passager (saturation, réseau) : on propose de relancer l'extraction.
   retryable?: boolean;
+  /** Clé Gemini refusée ou bloquée : le lien pour en créer une est proposé. */
+  keyProblem?: boolean;
   fields: PayslipExtractedData;
   /** Fichier de l'appareil (choisi ou partagé vers Pécule), lu sans passer par Drive ; `fileId` vide. */
   localFile?: File;
@@ -154,7 +156,7 @@ export const usePayslipImport = ({ payslips, geminiApiKey, pickerApiKey, onSave,
 
   const handleExtract = async () => {
     if (!draft || !geminiApiKey) return;
-    setDraft({ ...draft, status: 'extracting', error: undefined, errorDetail: undefined, retryable: false });
+    setDraft({ ...draft, status: 'extracting', error: undefined, errorDetail: undefined, retryable: false, keyProblem: false });
     setBadFields({});
 
     // Étape 1 : lecture du fichier (téléchargement depuis Drive, ou fichier partagé déjà sur
@@ -172,12 +174,11 @@ export const usePayslipImport = ({ payslips, geminiApiKey, pickerApiKey, onSave,
     if (analysis.error !== undefined) {
       console.error('Analyse Gemini échouée', analysis.error);
       const code = analysis.error instanceof GeminiError ? analysis.error.code : undefined;
+      const keyError = describeKeyError(analysis.error);
       const error = code === 'OVERLOADED'
         ? "Gemini n'a pas répondu à temps ou est très sollicité en ce moment (plusieurs modèles essayés automatiquement). Réessayez dans quelques minutes, ou saisissez les montants à la main."
-        : code === 'AUTH'
-          ? "Gemini refuse la clé API : vérifiez-la dans les Paramètres."
-          : "L'extraction automatique a échoué. Vous pouvez saisir les montants manuellement ci-dessous.";
-      setDraft(d => d && ({ ...d, status: 'reviewing', error, errorDetail: describeError(analysis.error, analysis.blocked), retryable: code !== 'AUTH' }));
+        : keyError ?? "L'extraction automatique a échoué. Vous pouvez saisir les montants manuellement ci-dessous.";
+      setDraft(d => d && ({ ...d, status: 'reviewing', error, errorDetail: describeError(analysis.error, analysis.blocked), retryable: !keyError, keyProblem: !!keyError }));
       return;
     }
     // Mois illisible pour l'IA : celui proposé par l'appelant reste.

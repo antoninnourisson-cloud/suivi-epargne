@@ -46,8 +46,27 @@ const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
 export class GeminiError extends Error {
   // 'OVERLOADED' : tous les modèles étaient saturés malgré les nouvelles tentatives —
   // l'UI invite alors à réessayer plus tard plutôt que d'évoquer un problème de clé.
-  constructor(message: string, public code?: 'OVERLOADED' | 'AUTH') { super(message); this.name = 'GeminiError'; }
+  // 'AUTH' : clé absente ou refusée ; 'LEAKED' : clé bloquée par Google parce qu'elle a été publiée.
+  constructor(message: string, public code?: 'OVERLOADED' | 'AUTH' | 'LEAKED') { super(message); this.name = 'GeminiError'; }
 }
+
+/**
+ * Problème de clé d'après la réponse de Google. Clé publiée quelque part : 403 « Your API key was
+ * reported as leaked » (Google la bloque pour de bon). Clé fausse ou expirée : 400 API_KEY_INVALID.
+ */
+const keyErrorOf = (status: number, body: string): 'AUTH' | 'LEAKED' | undefined => {
+  if (status !== 400 && status !== 401 && status !== 403) return undefined;
+  if (/reported as leaked/i.test(body)) return 'LEAKED';
+  return status !== 400 || /API_KEY_INVALID|API key (?:not valid|expired)/i.test(body) ? 'AUTH' : undefined;
+};
+
+/** Clé refusée ou bloquée : message en clair, le même partout. `null` pour toute autre erreur. */
+export const describeKeyError = (e: unknown): string | null => {
+  const code = e instanceof GeminiError ? e.code : undefined;
+  if (code === 'LEAKED') return 'Google a bloqué votre clé Gemini, trouvée dans un endroit public. Elle ne marchera plus : créez-en une nouvelle, puis collez-la dans Paramètres › Clés et services.';
+  if (code === 'AUTH') return 'Gemini refuse la clé API : vérifiez-la dans Paramètres › Clés et services.';
+  return null;
+};
 
 export interface ExtractOptions {
   // Délais entre deux tentatives sur un même modèle (injectables pour les tests).
@@ -74,14 +93,25 @@ const withThinking = (body: string, model: string, level: string | undefined): s
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-/** Un appel à un modèle donné, avec son propre délai maximal. */
-const callModel = async (model: string, apiKey: string, body: string, timeoutMs: number): Promise<Response> => {
+/** Corps illisible : `fallback`. Délai dépassé pendant la lecture : l'erreur remonte. */
+const unlessAborted = <T>(fallback: T) => (e: unknown): T => {
+  if ((e as { name?: string } | null)?.name === 'AbortError') throw e;
+  return fallback;
+};
+
+type ModelReply = { ok: true; data: unknown } | { ok: false; status: number; text: string };
+
+/**
+ * Un appel à un modèle donné, avec son propre délai maximal. Le délai couvre aussi la lecture de
+ * la réponse : Google peut commencer à répondre, puis traîner.
+ */
+const callModel = async (model: string, apiKey: string, body: string, timeoutMs: number): Promise<ModelReply> => {
   // Timeout : sans lui, une requête qui pend laisserait l'écran "Analyse en cours..." et le
   // bouton morts jusqu'au rechargement de la page.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(
+    const r = await fetch(
       // Clé dans l'en-tête, pas dans l'URL : une query string atterrit dans les logs
       // réseau, l'historique devtools et tout intermédiaire qui capture les URLs.
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -92,6 +122,9 @@ const callModel = async (model: string, apiKey: string, body: string, timeoutMs:
         body,
       }
     );
+    return r.ok
+      ? { ok: true, data: await r.json().catch(unlessAborted(null)) as unknown }
+      : { ok: false, status: r.status, text: await r.text().catch(unlessAborted('')) };
   } finally {
     clearTimeout(timer);
   }
@@ -131,7 +164,7 @@ const generate = async (
       // Moins de 5 s avant la limite totale : inutile de lancer une requête de plus.
       const remaining = deadline - Date.now();
       if (remaining < 5_000) { lastFailure ||= 'durée maximale atteinte'; break outer; }
-      let r: Response;
+      let r: ModelReply;
       try {
         r = await callModel(model, apiKey, modelBody, Math.min(timeoutMs, remaining));
       } catch (e: unknown) {
@@ -139,17 +172,15 @@ const generate = async (
         throw e; // réseau coupé : inutile d'insister
       }
       if (r.ok) {
-        const data: unknown = await r.json().catch(() => null);
-        const text = responseText(data);
+        const text = responseText(r.data);
         if (!text.trim()) throw new GeminiError('RÉPONSE_GEMINI_VIDE');
         return text;
       }
-      const text = await r.text().catch(() => '');
-      lastFailure = `${model} : HTTP ${r.status} — ${text.slice(0, 200)}`;
+      lastFailure = `${model} : HTTP ${r.status} — ${r.text.slice(0, 200)}`;
       // Modèle retiré (404) : inutile de le réessayer, on passe directement au suivant.
       if (r.status === 404) continue outer;
       if (!RETRYABLE_STATUS.has(r.status)) {
-        throw new GeminiError(`Gemini API ${r.status} — ${text.slice(0, 300)}`, r.status === 401 || r.status === 403 ? 'AUTH' : undefined);
+        throw new GeminiError(`Gemini API ${r.status} — ${r.text.slice(0, 300)}`, keyErrorOf(r.status, r.text));
       }
     }
   }
@@ -475,7 +506,7 @@ export const askGeminiChat = async (apiKey: string, systemText: string, turns: C
   try {
     return (await request(true)).trim();
   } catch (e) {
-    if (!(e instanceof GeminiError) || !e.message.startsWith('Gemini API 400')) throw e;
+    if (!(e instanceof GeminiError) || e.code || !e.message.startsWith('Gemini API 400')) throw e;
     return (await request(false)).trim();
   }
 };
