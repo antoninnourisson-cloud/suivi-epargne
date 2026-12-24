@@ -67,7 +67,7 @@ export const useDocument = () => {
       setRecurringMovements: top('recurringMovements'),
       setSubscriptions: top('subscriptions'),
       setDonations: top('donations'),
-      /** Envies d'achats (liste facultative du fichier : absente = vide). */
+      // Listes facultatives du fichier (frais de la banque, argent avancé, envies) : absente = vide.
       setBankFees: (u: Updater<BankFee[]>) => setDoc(d => ({ ...d, bankFees: resolve(u, d.bankFees ?? []) })),
       setAdvances: (u: Updater<Advance[]>) => setDoc(d => ({ ...d, advances: resolve(u, d.advances ?? []) })),
       setWishes: (u: Updater<Wish[]>) => setDoc(d => ({ ...d, wishes: resolve(u, d.wishes ?? []) })),

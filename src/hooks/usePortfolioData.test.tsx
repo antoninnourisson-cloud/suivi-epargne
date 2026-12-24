@@ -209,6 +209,24 @@ describe('synchronisation Drive', () => {
     expect(drive.backups).toHaveLength(1);
   });
 
+  it('listes facultatives absentes du fichier (frais, argent avancé, envies) : créées, enregistrées, puis complétées', async () => {
+    const { result } = await load();
+    expect(result.current.doc.bankFees).toBeUndefined();
+    const fee = { id: 'f1', date: '2026-10-02', label: 'Cotisation carte', amount: 4.5 };
+    const trip = { id: 'v1', kind: 'work' as const, amount: 87, label: 'Train', date: '2026-10-05' };
+    const lamp = { id: 'e1', name: 'Lampe', price: 89, priceDate: '2026-10-05', category: 'Maison' };
+    act(() => {
+      result.current.setBankFees(list => [...list, fee]);
+      result.current.setAdvances(list => [...list, trip]);
+      result.current.setWishes(list => [...list, lamp]);
+    });
+    // « Annuler » ou un second ajout part toujours de l'état le plus récent.
+    act(() => result.current.setAdvances(list => [...list, { ...trip, id: 'v2', amount: 12 }]));
+    await flushSave();
+    await waitFor(() => expect(drive.writes.length).toBe(1));
+    expect(drive.writes[0]).toMatchObject({ bankFees: [fee], advances: [trip, { id: 'v2', amount: 12 }], wishes: [lamp] });
+  });
+
   it('garde les champs inconnus du fichier', async () => {
     drive.file = { ...baseFile(), futureFeature: { x: 1 } };
     const { result } = await load();
