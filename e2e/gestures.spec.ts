@@ -10,10 +10,14 @@ const openDemo = async (page: Page, view?: string) => {
 };
 
 // De vrais gestes du navigateur (pas des évènements simulés) : le défilement et le bord comptent.
+// Heures données au navigateur (160 ms en tout) : sur une machine lente, l'envoi des évènements
+// prend plus d'une seconde et le geste ne serait plus un glissement.
 const drag = async (page: Page, from: [number, number], to: [number, number]) => {
   const cdp = await page.context().newCDPSession(page);
+  const began = Date.now() / 1000 - 0.2;
+  let sent = 0;
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: [number, number]) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+    cdp.send('Input.dispatchTouchEvent', { type, timestamp: began + 0.02 * Math.min(sent++, 9), touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
   await send('touchStart', from);
   for (let i = 1; i <= 8; i++) await send('touchMove', [from[0] + (to[0] - from[0]) * i / 8, from[1] + (to[1] - from[1]) * i / 8]);
   await send('touchEnd');

@@ -4,7 +4,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { haptic } from '../lib/haptics';
-import { PULL_TRIGGER, hasOwnGesture } from '../lib/swipe';
+import { PULL_TRIGGER, followTouch, hasOwnGesture } from '../lib/swipe';
 
 interface PullToSyncProps {
   scrollRef: React.RefObject<HTMLElement | null>;
@@ -26,12 +26,14 @@ export const PullToSync: React.FC<PullToSyncProps> = ({ scrollRef, onSync }) => 
     let distance = 0;
     let busy = false;
     let gone = false;
-    const drop = () => { start = null; distance = 0; setPull(0); };
+    let stop = () => {};
+    const drop = () => { stop(); start = null; distance = 0; setPull(0); };
     const atTop = () => el.scrollTop <= 0 && window.scrollY <= 0;
     const onStart = (e: TouchEvent) => {
-      const p = e.touches[0];
-      distance = 0;
-      start = !busy && e.touches.length === 1 && atTop() && !hasOwnGesture(e.target, el) ? { x: p.clientX, y: p.clientY } : null;
+      drop();
+      if (busy || !e.target || e.touches.length !== 1 || !atTop() || hasOwnGesture(e.target, el)) return;
+      start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      stop = followTouch(e.target, { move: onMove, end: () => { void onEnd(); }, cancel: drop });
     };
     const onMove = (e: TouchEvent) => {
       if (!start) return;
@@ -51,17 +53,11 @@ export const PullToSync: React.FC<PullToSyncProps> = ({ scrollRef, onSync }) => 
       busy = false;
       if (!gone) setPhase('done');
     };
-    const end = () => { void onEnd(); };
     el.addEventListener('touchstart', onStart, { passive: true });
-    el.addEventListener('touchmove', onMove, { passive: true });
-    el.addEventListener('touchend', end);
-    el.addEventListener('touchcancel', drop);
     return () => {
       gone = true;
+      stop();
       el.removeEventListener('touchstart', onStart);
-      el.removeEventListener('touchmove', onMove);
-      el.removeEventListener('touchend', end);
-      el.removeEventListener('touchcancel', drop);
     };
   }, [scrollRef]);
 

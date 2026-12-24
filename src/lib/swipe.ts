@@ -27,5 +27,19 @@ export const hasOwnGesture = (target: EventTarget | null, root: Element): boolea
   return false;
 };
 
+/**
+ * Suit un doigt jusqu'à ce qu'il se lève (ou que le navigateur prenne le geste). Un toucher reste
+ * attaché à l'élément où il a commencé, même retiré de l'écran entre-temps (onglet qui finit de
+ * charger) : écoutée plus haut dans la page, sa fin serait perdue. Rend de quoi arrêter.
+ */
+export const followTouch = (target: EventTarget, on: { move?: (e: TouchEvent) => void; end: (e: TouchEvent) => void; cancel?: () => void }): (() => void) => {
+  const life = new AbortController(), { signal } = life;
+  const listen = (type: 'touchmove' | 'touchend' | 'touchcancel', fn: (e: TouchEvent) => void) => target.addEventListener(type, e => fn(e as TouchEvent), { signal, passive: true });
+  listen('touchmove', e => on.move?.(e));
+  listen('touchend', e => { life.abort(); on.end(e); });
+  listen('touchcancel', () => { life.abort(); on.cancel?.(); });
+  return () => life.abort();
+};
+
 /** Distance à tirer avant de relâcher pour synchroniser. */
 export const PULL_TRIGGER = 96;

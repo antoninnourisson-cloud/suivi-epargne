@@ -24,6 +24,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Pilotage › Fiches de paie : votre salaire face aux prix de l'INSEE, et ce qu'une augmentation vous laisserait vraiment.",
       "Une fois vos livrets bien remplis, un rappel unique : les avantages du PEA et de l'assurance vie dépendent de la date du premier versement.",
       "En octobre, un lien vers le simulateur officiel des aides.",
+      "Glisser d'un onglet à l'autre marche aussi quand l'écran est encore en train de charger.",
     ],
   },
   {

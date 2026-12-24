@@ -40,6 +40,33 @@ describe('useSwipeTabs', () => {
   });
 });
 
+/** L'élément sous le doigt est remplacé pendant le geste (écran qui finit de charger). */
+const replaced = (el: Element) => { el.replaceWith(document.createElement('p')); };
+
+describe('geste commencé sur un élément retiré entre-temps', () => {
+  it('le glissement change quand même d’onglet', () => {
+    const onSelect = vi.fn();
+    const Tabs: React.FC = () => <div {...useSwipeTabs(['soldes', 'mouvements'] as const, 'mouvements', onSelect)}><section><p>Chargement…</p></section></div>;
+    render(<Tabs />);
+    const el = screen.getByText('Chargement…');
+    fireEvent.touchStart(el, at(120, 300)); replaced(el); fireEvent.touchEnd(el, { ...at(300, 300), touches: [] });
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('soldes');
+  });
+
+  it('l’Accueil tiré ne laisse pas sa bulle à l’écran', async () => {
+    const onSync = vi.fn(async () => {});
+    const Home: React.FC = () => { const ref = useRef<HTMLElement>(null); return <><PullToSync scrollRef={ref} onSync={onSync} /><main ref={ref}><p>Chargement…</p></main></>; };
+    render(<Home />);
+    const el = screen.getByText('Chargement…');
+    fireEvent.touchStart(el, at(200, 200)); fireEvent.touchMove(el, at(200, 250));
+    expect(screen.getByTestId('pull-to-sync')).toBeTruthy();
+    replaced(el);
+    await act(async () => { fireEvent.touchEnd(el, { ...at(200, 250), touches: [] }); await Promise.resolve(); });
+    expect(screen.queryByTestId('pull-to-sync')).toBeNull();
+    expect(onSync).not.toHaveBeenCalled();
+  });
+});
+
 describe('PullToSync', () => {
   const Home: React.FC<{ onSync: () => Promise<void> }> = ({ onSync }) => {
     const ref = useRef<HTMLElement>(null);
