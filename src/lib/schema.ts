@@ -14,6 +14,7 @@ import { expectedPayDate, savingsMonthOf, savingsMonthOfPay } from './payCalenda
 import { isExtraNature } from './extraNature';
 import { sanitizePlannedWithdrawals } from './plannedWithdrawals';
 import { sanitizeAdvances } from './advances';
+import { sanitizeBankFees } from './statementInsights';
 import { sanitizeWishCategories, sanitizeWishes } from './wishes';
 
 /**
@@ -452,6 +453,8 @@ export const migrate = (raw: unknown): AppDoc => {
   if (wishes) doc.wishes = wishes; else delete doc.wishes;
   const advances = sanitizeAdvances(r.advances);
   if (advances) doc.advances = advances; else delete doc.advances;
+  const bankFees = sanitizeBankFees(r.bankFees);
+  if (bankFees) doc.bankFees = bankFees; else delete doc.bankFees;
   return doc;
 };
 

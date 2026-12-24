@@ -30,7 +30,7 @@ import { barDecimals, howItsComputed, livePayBar, payBarParts, payRuleSentence, 
 import { findMovement } from '../lib/payRecords';
 import { EXTRA_NATURE_TITLE, extraNatureOf } from '../lib/extraNature';
 import { lazyWithRetry } from './ErrorBoundary';
-import { OPEN_PAY_SHEET_EVENT, takePaySheetRequest } from './pilot/paySheetRequest';
+import { OPEN_PAY_SHEET_EVENT, takePayPrefill, takePaySheetRequest, type PayPrefill } from './pilot/paySheetRequest';
 import { PayBar } from './pilot/PayBar';
 import { Disclosure } from './pilot/Disclosure';
 import { BudgetWaterfall } from './pilot/BudgetWaterfall';
@@ -87,13 +87,15 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const idBase = useId();
   // Rituel ouvert : nouvelle paie (ou versement en plus), ou paie déclarée à modifier.
-  const [sheet, setSheet] = useState<{ editPayId?: string } | null>(null);
+  const [sheet, setSheet] = useState<{ editPayId?: string; prefill?: PayPrefill } | null>(null);
 
   // Lien direct (`?action=pay`, notification, routine) : la feuille s'ouvre d'elle-même,
   // sur la paie déclarée s'il y en a une (pour finir ses virements), sinon sur une nouvelle.
   const openFromRequest = useCallback(() => {
     if (!ritual || !takePaySheetRequest()) return;
-    setSheet(pay ? { editPayId: pay.id } : {});
+    // Paie vue dans un relevé : une nouvelle paie, montant et date déjà là.
+    const prefill = takePayPrefill();
+    setSheet(prefill ? { prefill } : pay ? { editPayId: pay.id } : {});
   }, [ritual, pay]);
   useEffect(() => {
     openFromRequest();
@@ -366,7 +368,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
 
       {sheet && ritual && (
         <Suspense fallback={null}>
-          <PayReceivedSheet {...ritual} editPayId={sheet.editPayId} onClose={() => setSheet(null)} />
+          <PayReceivedSheet {...ritual} editPayId={sheet.editPayId} prefillPay={sheet.prefill} onClose={() => setSheet(null)} />
         </Suspense>
       )}
     </Card>

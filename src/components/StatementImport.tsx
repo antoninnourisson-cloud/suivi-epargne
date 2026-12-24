@@ -14,6 +14,7 @@ import {
   balanceOnlyByDefault, buildImportItems, initialChoice, previewAccountImport, proposeMapping, statementClosingDate, statementConsistencyGap,
   type ReviewedMovement, type StatementAccount, type StatementAccountChoice, type StatementData,
 } from '../lib/statementImport';
+import type { FoundPay } from '../lib/statementInsights';
 import type { OlderBalance } from '../lib/statementDates';
 import { importStatement, type StatementImportItem } from '../lib/commands';
 import { tracksDeposits } from '../lib/finance';
@@ -24,6 +25,9 @@ import { describeStatementError, isDemoSession, isLocalStatementFile, readStatem
 import { GeminiKeyLink } from './GeminiKeyLink';
 import { StatementColumns } from './StatementColumns';
 import type { CsvMapping, CsvTable } from '../lib/statementFiles';
+
+/** Suite demandée pendant la relecture (« Noter ma paie ensuite »). */
+export interface AfterStatement { pay: FoundPay; run: () => void }
 
 export interface StatementImportProps {
   accounts: SavingsAccount[];
@@ -37,6 +41,8 @@ export interface StatementImportProps {
   onOpenKeys?: () => void;
   /** Lecture du fichier (tests) ; par défaut Gemini, ou la lecture fictive du mode démo. */
   read?: (file: File) => Promise<StatementData>;
+  /** « Ce que Pécule a remarqué » (components/statement/StatementInsights) : `after`, ce qui s'ouvre une fois le relevé fermé. */
+  insights?: (data: StatementData, next: { after: AfterStatement | null; setAfter: (after: AfterStatement | null) => void; onApplied: (any: boolean) => void }) => React.ReactNode;
   /** Fichier déjà reçu (« Partager vers Pécule ») : lu dès l'ouverture, sans repasser par le choix. */
   initialFile?: File;
 }
@@ -58,7 +64,9 @@ const olderNote = (closing: string, older: OlderBalance): string =>
     : `Ce relevé s'arrête le ${frDay(closing)}, avant un mouvement déjà enregistré le ${frDay(older.since)} : reprendre son solde effacerait ce qui a bougé depuis.`)
   + ' Laissez décoché, sauf si vous êtes sûr que ce solde est le bon.';
 
-export const StatementImport: React.FC<StatementImportProps> = ({ accounts, geminiApiKey, preferredAccountId, onClose, onImport, onOpenKeys, read, initialFile }) => {
+export const StatementImport: React.FC<StatementImportProps> = ({ accounts, geminiApiKey, preferredAccountId, onClose, onImport, onOpenKeys, read, initialFile, insights }) => {
+  const [after, setAfter] = useState<AfterStatement | null>(null);
+  const [applied, setApplied] = useState(false);
   const demo = isDemoSession();
   const canRead = demo || !!geminiApiKey;
   const [step, setStep] = useState<'pick' | 'reading' | 'columns' | 'review'>(initialFile && (canRead || isLocalStatementFile(initialFile)) ? 'reading' : 'pick');
@@ -174,10 +182,11 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
   const blocking = check && !check.ok ? check.error : null;
 
   const submit = () => {
-    if (items.length === 0 || blocking) return;
-    const refused = onImport(items);
-    if (refused) setError({ text: refused });
-    else onClose();
+    if ((items.length === 0 && !after) || blocking) return;
+    const refused = items.length > 0 ? onImport(items) : null;
+    if (refused) { setError({ text: refused }); return; }
+    onClose();
+    after?.run();
   };
 
   const openKeys = onOpenKeys && (
@@ -232,6 +241,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
         {[data.bank, data.periodStart && data.periodEnd ? `du ${frDay(data.periodStart)} au ${frDay(data.periodEnd)}` : null].filter(Boolean).join(', ') || 'Relevé lu'}
         {' · '}{plural(data.accounts.length, 'compte', 'comptes')}. Vérifiez chaque ligne avec votre relevé avant d'importer.
       </p>
+      {insights?.(data, { after, setAfter, onApplied: setApplied })}
       {data.accounts.map((s, i) => {
         const c = choices[i];
         const acc = c?.accountId ? accounts.find(a => a.id === c.accountId) : undefined;
@@ -364,14 +374,14 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
         </div>
       )}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        {(step === 'review' || step === 'columns') && <Button variant="text" onClick={() => { setStep('pick'); setData(null); setChoices([]); setCsv(null); setError(null); }}>Autre relevé</Button>}
-        <Button variant="text" onClick={onClose}>Annuler</Button>
+        {(step === 'review' || step === 'columns') && <Button variant="text" onClick={() => { setStep('pick'); setData(null); setChoices([]); setCsv(null); setError(null); setAfter(null); setApplied(false); }}>Autre relevé</Button>}
+        <Button variant="text" onClick={onClose}>{applied ? 'Fermer' : 'Annuler'}</Button>
         {step === 'columns' && <Button onClick={confirmColumns}>Continuer</Button>}
         {step === 'review' && (
-          <Button onClick={submit} disabled={items.length === 0 || !!blocking} aria-describedby={items.length === 0 ? `${titleId}-why` : undefined}>Importer</Button>
+          <Button onClick={submit} disabled={(items.length === 0 && !after) || !!blocking} aria-describedby={items.length === 0 && !after ? `${titleId}-why` : undefined}>{!after ? 'Importer' : items.length > 0 ? 'Importer, puis noter la paie' : 'Noter la paie'}</Button>
         )}
       </div>
-      {step === 'review' && items.length === 0 && <p id={`${titleId}-why`} className="mt-2 text-right text-xs text-on-surface-variant">Choisissez au moins un compte, avec son solde ou des opérations.</p>}
+      {step === 'review' && items.length === 0 && !after && !applied && <p id={`${titleId}-why`} className="mt-2 text-right text-xs text-on-surface-variant">Choisissez au moins un compte, avec son solde ou des opérations.</p>}
     </Modal>
   );
 };

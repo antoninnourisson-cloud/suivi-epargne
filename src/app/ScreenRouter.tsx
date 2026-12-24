@@ -9,7 +9,7 @@ import { payChecklistOf } from '../lib/payRecords';
 import { withSavedPayslip } from '../components/payslips/usePayslipImport';
 import type { PayRitualProps } from '../components/pilot/PayReceivedSheet';
 import type { FiscalWatch } from '../hooks/useFiscalWatch';
-import type { PayRecord, SavingsAccount, Wish } from '../types';
+import type { BankFee, PayRecord, SavingsAccount, Wish } from '../types';
 import type { NeedPrefill } from '../components/need/NeedMoneySheet';
 import { isView, SCREEN_LABELS, tabsOf, type Place, type ScreenTab, type View } from '../navigation';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -25,6 +25,12 @@ import {
 import type { DerivedData } from './useDerivedData';
 import { lepStillEligible } from '../lib/idleCash';
 import { localTodayISO } from '../lib/dates';
+import { matchBalances } from '../lib/captures';
+import type { StatementData } from '../lib/statementImport';
+import { requestPaySheet } from '../components/pilot/paySheetRequest';
+import { StatementInsights } from '../components/statement/StatementInsights';
+import type { StatementImportProps } from '../components/StatementImport';
+import { storeCapturedBalances } from '../components/update/draft';
 import { wishesToComplete } from '../lib/wishes';
 import { withTaxNoticeBalance } from '../lib/taxNoticeBalance';
 import { splitFiscalProposals, type RateProposalInfo } from '../lib/rateChanges';
@@ -36,22 +42,23 @@ import { InTabPanelContext, PageHeader, Tabs } from '../components/ui';
 /** Liste d'envies vide, toujours la même (pas de nouveau tableau à chaque rendu). */
 const NO_WISHES: Wish[] = [];
 const NO_PAYS: PayRecord[] = [];
+const NO_FEES: BankFee[] = [];
 
 /** Ce que les écrans lisent et modifient : le document et des fonctions stables. */
 export const useScreenData = (data: PortfolioData) => {
   const {
     doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
-    setDonations, setAdvances, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
+    setDonations, setAdvances, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
     restoreDriveBackup, listSetAsideVersions, currentData,
   } = data;
   return useMemo(() => ({
     doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
-    setDonations, setAdvances, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
+    setDonations, setAdvances, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
     restoreDriveBackup, listSetAsideVersions, currentData,
   }), [doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
-    setDonations, setAdvances, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
+    setDonations, setAdvances, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
     restoreDriveBackup, listSetAsideVersions, currentData]);
 };
@@ -141,6 +148,26 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
   const [sharedPayslip, setSharedPayslip] = useState<File | null>(null);
   const sharedPayslipTaken = useCallback(() => setSharedPayslip(null), []);
 
+  // Facture partagée vers Pécule, en attente de l'écran des abonnements.
+  const [sharedBill, setSharedBill] = useState<File | null>(null);
+  const sharedBillTaken = useCallback(() => setSharedBill(null), []);
+  // Soldes lus sur une capture : Actualiser est rouvert avec eux (clé : le remonter s'il était déjà affiché).
+  const [captureSeq, setCaptureSeq] = useState(0);
+  const fillBalances = (read: StatementData): string | null => {
+    const { found, unknown } = matchBalances(read, doc.accounts);
+    const names = storeCapturedBalances(doc.accounts, found, localTodayISO());
+    if (names.length === 0) return unknown.length > 0 ? `Aucun de vos comptes n'est reconnu (lu : ${unknown.join(', ')}).` : 'Aucun solde lisible sur cette image.';
+    setCaptureSeq(n => n + 1);
+    setView('update');
+    addToast({ message: `Solde lu : ${names.join(', ')}. Relisez, puis « Tout enregistrer ».${unknown.length > 0 ? ` Pas reconnu : ${unknown.join(', ')}.` : ''}`, kind: 'success' });
+    return null;
+  };
+  const statementInsights: StatementImportProps['insights'] = (read, { after, setAfter, onApplied }) => <StatementInsights
+    data={read} subscriptions={doc.subscriptions} expenses={doc.expenses} pays={doc.pays ?? NO_PAYS} bankFees={doc.bankFees ?? NO_FEES}
+    expectedPay={derived.monthlyPay} today={localTodayISO()} onUpdateSubscriptions={data.setSubscriptions} onUpdateBankFees={data.setBankFees}
+    payChosen={after?.pay ?? null} onApplied={onApplied}
+    onChoosePay={pay => setAfter(pay && { pay, run: () => { requestPaySheet({ amount: pay.amount, receivedOn: pay.date }); setView('pilot'); } })} />;
+
   const openNewAccount = () => { setView('accounts'); setEditingAccount(undefined); setShowForm(true); };
   const openSettings = (section: Parameters<typeof openSettingsSection>[0]) => { openSettingsSection(section); setView('settings'); };
   const saveAccount = (acc: SavingsAccount) => {
@@ -222,7 +249,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           payCalendar={payCalendar} payRitual={payRitual}
           />}
 
-        {screen === 'update' && <AccountUpdate accounts={doc.accounts} onCommit={actions.commit} onAddAccount={openNewAccount}
+        {screen === 'update' && <AccountUpdate key={captureSeq} accounts={doc.accounts} onCommit={actions.commit} onAddAccount={openNewAccount}
           onReadStatement={() => setStatementFor({})} onRateChanged={openRates} />}
         {ratesOpen && <Lazy><RateChangesSheet accounts={doc.accounts} proposals={rateChanges} onApply={applyRates}
           onIgnore={rateChanges.length > 0 ? ignoreRates : undefined} onClose={() => setRatesOpen(false)} /></Lazy>}
@@ -231,7 +258,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           onNavigate={v => { if (v === 'settings') openSettingsSection('fiscal'); setView(v); }}
           getArchiveData={data.currentData} confirm={dialog.confirm} onClose={() => setClosingOpen(false)} /></Lazy>}
         {statementFor && <Lazy><StatementImport accounts={doc.accounts} geminiApiKey={data.geminiApiKey} preferredAccountId={statementFor.accountId}
-          onClose={() => setStatementFor(null)} onImport={actions.importStatement} onOpenKeys={() => openSettings('keys')} /></Lazy>}
+          onClose={() => setStatementFor(null)} onImport={actions.importStatement} onOpenKeys={() => openSettings('keys')} insights={statementInsights} /></Lazy>}
 
         {tab === 'yield' && <Yield accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} restitutionInMonths={derived.restitutionInMonths}
           taxableIncome={derived.taxEstimate?.taxableIncome} retirementCeiling={c.retirementCeiling}
@@ -257,13 +284,16 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
             : undefined} />}
         {tab === 'donations' && <Donations donations={doc.donations} onUpdate={data.setDonations} pickerApiKey={c.pickerApiKey ?? ''} taxEstimates={derived.taxEstimates} ceiling75={doc.fiscalConfig.donation75Ceiling}
           taxHelper={<Lazy><TaxReturnHelper data={derived.fullData} taxEstimates={derived.taxEstimates} allowanceRate={doc.fiscalConfig.standardAllowance} allowanceCap={doc.fiscalConfig.standardAllowanceCap} ceiling75={doc.fiscalConfig.donation75Ceiling} /></Lazy>} />}
-        {tab === 'subscriptions' && <Subscriptions subscriptions={doc.subscriptions} onUpdate={data.setSubscriptions} monthlyPay={derived.monthlyPay} />}
+        {tab === 'subscriptions' && <Subscriptions subscriptions={doc.subscriptions} onUpdate={data.setSubscriptions} monthlyPay={derived.monthlyPay}
+          bankFees={doc.bankFees} onUpdateBankFees={data.setBankFees} geminiApiKey={data.geminiApiKey} onOpenKeys={() => openSettings('keys')}
+          sharedBill={sharedBill} onSharedBillTaken={sharedBillTaken} />}
         {tab === 'wishes' && <Wishes wishes={doc.wishes ?? NO_WISHES} categories={c.wishCategories} onUpdateWishes={data.setWishes}
           onUpdateCategories={wishCategories => data.patchConfig({ wishCategories })} emergency={derived.emergency} monthlyPay={derived.monthlyPay} onBuy={prefill => onBuyWish?.(prefill)} />}
         {tab === 'payslips' && <Payslips payslips={doc.payslips} onUpdatePayslips={data.setPayslips} geminiApiKey={data.geminiApiKey} pickerApiKey={c.pickerApiKey ?? ''} onApplyToPilotage={actions.applyPayslip} activePayslipId={doc.activePayslipId} onClearActivePayslip={actions.clearActivePayslip}
           onOpenKeys={() => { openSettingsSection('keys'); setView('settings'); }}
           sharedFile={sharedPayslip} onSharedFileTaken={sharedPayslipTaken} onPayslipSaved={actions.attachPayslip} />}
         {shareMarker !== null && <Lazy><ShareTargetHost marker={shareMarker} ready={shareReady} data={data} onImportStatement={actions.importStatement}
+          insights={statementInsights} onBalances={fillBalances} onBill={file => { setSharedBill(file); setView('subscriptions'); }}
           onPayslip={file => { setSharedPayslip(file); setView('payslips'); }} onOpenKeys={() => openSettings('keys')} onDone={onShareDone} /></Lazy>}
 
         {screen === 'settings' && <Settings

@@ -4,15 +4,18 @@
 // l'utilisateur choisit ce que c'est. Rien n'est envoyé à Gemini avant ce choix ; sans clé
 // Gemini, le fichier est abandonné.
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, FileText, KeyRound, Landmark, ReceiptText, X } from 'lucide-react';
+import { AlertTriangle, FileText, KeyRound, Landmark, ReceiptText, Repeat, Smartphone, X } from 'lucide-react';
 import type { StatementImportItem } from '../../lib/commands';
 import type { ScreenData } from '../../app/ScreenRouter';
 import { Modal } from '../Modal';
 import { Button, IconButton } from '../ui';
-import { StatementImport } from '../StatementImport';
+import { CaptureReader } from '../capture/CaptureReader';
+import { StatementImport, type StatementImportProps } from '../StatementImport';
 import { TaxNoticePanel } from '../TaxNoticePanel';
 import { withTaxNoticeBalance } from '../../lib/taxNoticeBalance';
 import { isDemoSession, isLocalStatementFile } from '../../services/statementReader';
+import { readBalances } from '../../services/captureReader';
+import type { StatementData } from '../../lib/statementImport';
 import { discardSharedFile, parseShareMarker, takeSharedFile, type ShareMarker } from '../../services/sharedFile';
 import { stripParam } from '../../app/useAppNavigation';
 
@@ -24,6 +27,12 @@ export interface ShareTargetHostProps {
   /** Document et clé Gemini ; l'avis d'imposition s'enregistre comme depuis les Paramètres. */
   data: Pick<ScreenData, 'doc' | 'geminiApiKey' | 'patchConfig' | 'setFiscalConfig'>;
   onImportStatement: (items: StatementImportItem[]) => string | null;
+  /** « Ce que Pécule a remarqué », comme depuis Actualiser. */
+  insights?: StatementImportProps['insights'];
+  /** Capture des soldes lue : remplit Actualiser ; renvoie le message si rien n'est reconnu. */
+  onBalances: (data: StatementData) => string | null;
+  /** Facture : ouvre les abonnements avec ce fichier. */
+  onBill: (file: File) => void;
   /** Fiche de paie : ouvre l'écran des fiches avec ce fichier comme import en cours. */
   onPayslip: (file: File) => void;
   /** Ouvre Paramètres, rubrique « Clés et services ». */
@@ -37,6 +46,7 @@ type Phase =
   | { kind: 'choose'; file: File }
   | { kind: 'statement'; file: File }
   | { kind: 'tax'; file: File }
+  | { kind: 'balances'; file: File }
   | { kind: 'no-key' }
   | { kind: 'missing' }
   | { kind: 'refused'; reason: Exclude<ShareMarker, 'received'> };
@@ -50,6 +60,8 @@ const REFUSED_TEXT: Record<Exclude<ShareMarker, 'received'>, string> = {
 const CHOICES = [
   { key: 'payslip', icon: FileText, label: 'Fiche de paie', supporting: 'L\'IA en lit les montants, vous les vérifiez. Le fichier n\'est pas copié sur votre Drive.' },
   { key: 'statement', icon: Landmark, label: 'Relevé bancaire', supporting: 'Nouveaux soldes et opérations, compte par compte, avant votre validation.' },
+  { key: 'balances', icon: Smartphone, label: 'Soldes de mes comptes', supporting: 'Une capture de l\'app de la banque : Actualiser se remplit, vous relisez et validez.' },
+  { key: 'bill', icon: Repeat, label: 'Facture d\'un abonnement', supporting: 'Nom, montant et régularité : l\'abonnement est prêt à valider.' },
   { key: 'tax', icon: ReceiptText, label: 'Avis d\'imposition', supporting: 'Revenu fiscal de référence, pour l\'éligibilité au LEP.' },
 ] as const;
 type Choice = (typeof CHOICES)[number]['key'];
@@ -104,6 +116,7 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
 
   const choose = (file: File, choice: Choice) => {
     if (choice === 'payslip') { props.onPayslip(file); onDone(); }
+    else if (choice === 'bill') { props.onBill(file); onDone(); }
     else setPhase({ kind: choice, file });
   };
 
@@ -111,7 +124,15 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
 
   if (phase.kind === 'statement') {
     return <StatementImport accounts={doc.accounts} geminiApiKey={geminiApiKey} initialFile={phase.file}
-      onClose={onDone} onImport={props.onImportStatement} onOpenKeys={props.onOpenKeys} />;
+      onClose={onDone} onImport={props.onImportStatement} onOpenKeys={props.onOpenKeys} insights={props.insights} />;
+  }
+
+  if (phase.kind === 'balances') {
+    return <CaptureReader title="Soldes de mes comptes" file={phase.file} accept="image/*" geminiApiKey={geminiApiKey} read={readBalances}
+      intro="Pécule lit les soldes affichés et remplit Actualiser. Rien n'est enregistré avant votre validation."
+      privacy="Ce qui reste de l'image part chez Google Gemini avec votre clé. Coupez votre nom et votre IBAN s'ils sont visibles."
+      onRead={d => { const problem = props.onBalances(d); if (!problem) onDone(); return problem; }}
+      onClose={onDone} onOpenKeys={props.onOpenKeys} />;
   }
 
   if (phase.kind === 'tax') {
@@ -149,7 +170,7 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
             : 'Le fichier reste sur cet appareil le temps de l\'import. Il n\'est envoyé à Google Gemini, avec votre clé, qu\'après votre choix.'}
         </p>
         <ul className="mt-4 space-y-2">
-          {CHOICES.map(c => (
+          {CHOICES.filter(c => c.key !== 'balances' || file.type.startsWith('image/')).map(c => (
             <li key={c.key}>
               <button type="button" onClick={() => choose(file, c.key)}
                 className="w-full min-h-16 flex items-start gap-4 rounded-2xl bg-surface-container-low hover:bg-on-surface/8 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary">

@@ -7,7 +7,7 @@ import { lsDel, lsGet, lsSet } from '../../lib/storage';
 import { migrate, emptyData, withoutDeviceOnlyFields, APP_SCHEMA_VERSION } from '../../lib/schema';
 import { downloadJSON } from '../../services/fileDownload';
 import { localTodayISO } from '../../lib/dates';
-import type { Advance, AppDoc, WorkBenefits, Wish } from '../../types';
+import type { Advance, AppDoc, BankFee, WorkBenefits, Wish } from '../../types';
 import { GEMINI_KEY, LAST_VIEW_KEY } from './keys';
 
 type Config = AppDoc['config'];
@@ -68,6 +68,7 @@ export const useDocument = () => {
       setSubscriptions: top('subscriptions'),
       setDonations: top('donations'),
       /** Envies d'achats (liste facultative du fichier : absente = vide). */
+      setBankFees: (u: Updater<BankFee[]>) => setDoc(d => ({ ...d, bankFees: resolve(u, d.bankFees ?? []) })),
       setAdvances: (u: Updater<Advance[]>) => setDoc(d => ({ ...d, advances: resolve(u, d.advances ?? []) })),
       setWishes: (u: Updater<Wish[]>) => setDoc(d => ({ ...d, wishes: resolve(u, d.wishes ?? []) })),
       setPays: top('pays'),

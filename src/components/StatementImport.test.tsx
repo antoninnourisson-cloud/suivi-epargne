@@ -40,6 +40,27 @@ const setup = (props: Partial<StatementImportProps> = {}) => {
 const pickFile = () => fireEvent.change(screen.getByTestId('statement-file'), { target: { files: [new File(['%PDF'], 'releve.pdf', { type: 'application/pdf' })] } });
 
 describe('StatementImport', () => {
+  it('« Noter ma paie ensuite » sans rien d autre à importer : la feuille se ferme, puis la suite s ouvre', async () => {
+    const run = vi.fn();
+    const { onClose, onImport } = setup({
+      read: vi.fn(async () => statement({ name: 'Compte inconnu', closingBalance: undefined })),
+      insights: (_data, { after, setAfter, onApplied }) => <>
+        <button type="button" onClick={() => setAfter(after ? null : { pay: { date: today, amount: 1, label: 'l' }, run })}>paie</button>
+        <button type="button" onClick={() => onApplied(true)}>suivre</button>
+      </>,
+    });
+    pickFile();
+    fireEvent.click(await screen.findByRole('button', { name: 'suivre' }));
+    // Une ligne est déjà appliquée : on ferme, on n'annule plus.
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Importer' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'paie' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Noter la paie' }));
+    expect(onImport).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+    expect(run).toHaveBeenCalled();
+  });
+
   it('sans clé Gemini : un PDF le dit et mène aux Paramètres', async () => {
     const { onClose, onOpenKeys } = setup({ geminiApiKey: '' });
     expect(screen.getByText(/demande une clé Gemini/)).toBeTruthy();

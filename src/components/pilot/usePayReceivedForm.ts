@@ -19,6 +19,7 @@ import { parseFrenchNumber } from '../../lib/numbers';
 import { round2 } from '../../lib/money';
 import { formatEUR, formatMonth, frenchDay, toInputAmount } from '../../lib/format';
 import { livePayBar, payBarParts, savingsNoteOf } from '../../lib/pilotView';
+import type { PayPrefill } from './paySheetRequest';
 import { usePayslipImport } from '../payslips/usePayslipImport';
 
 /** Ce que le rituel lit et écrit (passé par le Pilotage, depuis ScreenRouter). */
@@ -43,6 +44,8 @@ export interface SheetProps extends PayRitualProps {
   onClose: () => void;
   /** Paie à modifier (« Modifier la paie ») ; absent : nouvelle paie. */
   editPayId?: string;
+  /** Paie vue dans un relevé : montant et date proposés. */
+  prefillPay?: PayPrefill;
 }
 
 type Step = 0 | 1 | 2;
@@ -84,7 +87,7 @@ const LEISURE_LINE = 't:leisure';
 const LEISURE_LABEL = 'Argent plaisir (reste sur le compte courant)';
 
 
-export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPay, onValidateReview, onSavePayslip, onClose, editPayId }: SheetProps) => {
+export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPay, onValidateReview, onSavePayslip, onClose, editPayId, prefillPay }: SheetProps) => {
   const today = localTodayISO();
   const pays = useMemo(() => doc.pays ?? [], [doc.pays]);
   const existing = editPayId ? pays.find(p => p.id === editPayId) : undefined;
@@ -96,7 +99,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const calendar = useMemo(() => ({ paydayDay: doc.config.paydayDay, payslips: doc.payslips, pays }), [doc.config.paydayDay, doc.payslips, pays]);
   const openMonth = useMemo(() => currentSavingsMonth(calendar, today), [calendar, today]);
   const duePay = (openMonth.source === 'payday' || openMonth.source === 'payslip') && openMonth.key === savingsMonthOf(today) ? openMonth.start : undefined;
-  const [receivedOn, setReceivedOn] = useState(existing?.receivedOn ?? duePay ?? today);
+  const [receivedOn, setReceivedOn] = useState(existing?.receivedOn ?? prefillPay?.receivedOn ?? duePay ?? today);
   const dateOk = ISO_DAY.test(receivedOn) && !Number.isNaN(parseISODate(receivedOn).getTime());
 
   // --- Étape 0 : bilan du mois que cette paie termine, s'il reste à valider ---
@@ -148,7 +151,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const payslip = kind === 'extra' ? undefined : savedSlip ?? payslipForMonth(doc.payslips, month, existing?.payslipId);
   const slipPeriod = payslipPeriodOf(month);
   // Le champ montre ce qui est arrivé sur le compte, frais remboursés compris.
-  const initialAmount = (existing && round2(existing.amount + (existing.reimbursed ?? 0))) ?? payslipForMonth(doc.payslips, savingsMonthOf(today))?.extracted.netPaid ?? expected;
+  const initialAmount = (existing && round2(existing.amount + (existing.reimbursed ?? 0))) ?? prefillPay?.amount ?? payslipForMonth(doc.payslips, savingsMonthOf(today))?.extracted.netPaid ?? expected;
   // Argent reçu en plus : le montant part vide (la paie estimée n'a rien à voir avec un remboursement de 40 €).
   // « Ce n'est pas ma paie » (étape du bilan) : rien à valider, le mois continue.
   const startExtra = () => {
@@ -157,7 +160,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     setAmountText('');
     setStep(1);
   };
-  const [amountText, setAmountText] = useState(!existing && suggestion === 'extra' ? '' : toInputAmount(Math.round(initialAmount * 100) / 100));
+  const [amountText, setAmountText] = useState(!existing && !prefillPay && suggestion === 'extra' ? '' : toInputAmount(Math.round(initialAmount * 100) / 100));
   const [bonusOpen, setBonusOpen] = useState(!!existing?.bonus);
   const [bonusText, setBonusText] = useState(existing?.bonus ? toInputAmount(existing.bonus) : '');
   const typed = parseAmount(amountText);

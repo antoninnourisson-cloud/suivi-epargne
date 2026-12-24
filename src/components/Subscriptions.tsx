@@ -4,9 +4,9 @@
 // touchent jamais aux soldes de l'app : ils servent aux rappels avant prélèvement
 // (notification la veille sous 100 €, une semaine avant au-delà — voir findDueSubscriptions).
 // ================================================
-import React, { useMemo, useRef, useState } from 'react';
-import { Subscription, SubscriptionFrequency } from '../types';
-import { CalendarClock, Plus, Trash2, AlertCircle, Pause, Play, Pencil, X, ListChecks, Check } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { BankFee, Subscription, SubscriptionFrequency } from '../types';
+import { CalendarClock, Camera, ChevronDown, Landmark, Plus, Trash2, AlertCircle, Pause, Play, Pencil, X, ListChecks, Check } from 'lucide-react';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatISODay, localTodayISO, daysBetween } from '../lib/dates';
 import {
@@ -18,14 +18,27 @@ import { formatEUR, frenchDay } from '../lib/format';
 import { useUndoableRemove } from './Toast';
 import { focusAfterRemoval } from './focusAfterRemoval';
 import { reviewSubscriptions } from '../lib/planning';
+import { billToForm, type BillData } from '../lib/captures';
+import { feesOfYear } from '../lib/statementInsights';
+import { readBill } from '../services/captureReader';
+import { CaptureReader } from './capture/CaptureReader';
 import { Button, Card, IconButton, ListItem, MoneyText, PageHeader, StatTile, TextField } from './ui';
 
 interface SubscriptionsProps {
   subscriptions: Subscription[];
   onUpdate: React.Dispatch<React.SetStateAction<Subscription[]>>;
   monthlyPay?: number;
+  /** Frais de la banque notés à la lecture des relevés. */
+  bankFees?: BankFee[];
+  onUpdateBankFees?: React.Dispatch<React.SetStateAction<BankFee[]>>;
+  geminiApiKey?: string;
+  onOpenKeys?: () => void;
+  /** Facture partagée vers Pécule, à lire dès l'ouverture. */
+  sharedBill?: File | null;
+  onSharedBillTaken?: () => void;
 }
 
+const NO_FEES: BankFee[] = [];
 const fmt = (n: number) => formatEUR(n);
 const frDate = (iso: string) => iso.split('-').reverse().join('/');
 const NAME_FIELD_ID = 'subscription-name';
@@ -42,7 +55,16 @@ const EMPTY = { name: '', amount: '', debitAccount: '', frequency: 'monthly' as 
 /** Au-delà, ce n'est plus un paiement en plusieurs fois. */
 const MAX_PAYMENTS = 60;
 
-export const Subscriptions: React.FC<SubscriptionsProps> = ({ subscriptions, onUpdate, monthlyPay = 0 }) => {
+export const Subscriptions: React.FC<SubscriptionsProps> = ({
+  subscriptions, onUpdate, monthlyPay = 0, bankFees = NO_FEES, onUpdateBankFees, geminiApiKey = '', onOpenKeys, sharedBill, onSharedBillTaken,
+}) => {
+  const [bill, setBill] = useState<{ file?: File } | null>(() => (sharedBill ? { file: sharedBill } : null));
+  useEffect(() => {
+    if (!sharedBill) return;
+    setBill({ file: sharedBill });
+    onSharedBillTaken?.();
+  }, [sharedBill, onSharedBillTaken]);
+  const [fromBill, setFromBill] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +120,18 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({ subscriptions, onU
     }
     setForm({ ...EMPTY, debitAccount: form.debitAccount });
     setEditingId(null);
+    setFromBill(false);
   };
+  const onBillRead = (b: BillData): string | null => {
+    if (!b.name && b.amount === undefined) return "Ni nom ni montant lisibles sur ce document. Remplissez l'abonnement à la main.";
+    setEditingId(null);
+    setForm({ ...EMPTY, ...billToForm(b) });
+    setError(null); setFromBill(true); setBill(null);
+    window.setTimeout(() => document.getElementById(NAME_FIELD_ID)?.focus(), 0);
+    return null;
+  };
+  const feeYear = today.getFullYear();
+  const yearFees = bankFees.filter(f => f.date.startsWith(`${feeYear}-`)).sort((a, b) => b.date.localeCompare(a.date));
 
   const edit = (s: Subscription) => {
     setEditingId(s.id);
@@ -193,11 +226,37 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({ subscriptions, onU
         </Card>
       )}
 
+      {yearFees.length > 0 && (
+        <Card title="Frais de la banque" icon={Landmark}>
+          <p className="-mt-2 text-sm text-on-surface">Votre banque vous a pris <MoneyText value={feesOfYear(yearFees, feeYear)} className="font-medium" /> en {feeYear}, d'après les relevés lus.</p>
+          <details className="group mt-2">
+            <summary className="list-none cursor-pointer min-h-12 flex items-center justify-between gap-3 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
+              Voir le détail <ChevronDown className="w-5 h-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <ul className="divide-y divide-outline-variant">
+              {yearFees.map(f => (
+                <ListItem key={f.id} headline={f.label} supporting={frDate(f.date)} trailing={<MoneyText value={-f.amount} signed tone="auto" />}
+                  actions={onUpdateBankFees && <IconButton icon={Trash2} tone="danger" label={`Supprimer ${f.label} du ${frDate(f.date)}`}
+                    onClick={() => removeWithUndo(bankFees, f, onUpdateBankFees, 'Frais supprimé')} />} />
+              ))}
+            </ul>
+          </details>
+        </Card>
+      )}
+
+      {bill && <CaptureReader title="Lire une facture" file={bill.file} accept="image/*,application/pdf" geminiApiKey={geminiApiKey} read={readBill}
+        intro="Internet, assurance, énergie : Pécule lit le nom, le montant et la régularité, et remplit l'abonnement. Vous relisez, puis vous l'ajoutez."
+        privacy="Le document part chez Google Gemini avec votre clé : votre nom, votre adresse et votre numéro de client peuvent y figurer. Sur une image, coupez-les avant l'envoi."
+        onRead={onBillRead} onClose={() => setBill(null)} onOpenKeys={onOpenKeys} />}
+
       <Card
         title={editingId ? 'Modifier l\'abonnement' : 'Nouvel abonnement'}
         action={editingId ? <Button variant="text" className="max-sm:h-12" onClick={cancelEdit}><X className="w-4 h-4" aria-hidden="true" /> Annuler</Button> : undefined}
       >
         <form onSubmit={submit} className="space-y-4">
+          {!editingId && (fromBill
+            ? <p role="status" className="text-sm text-on-surface-variant">Rempli d'après la facture. Relisez, puis ajoutez l'abonnement.</p>
+            : <Button variant="tonal" className="max-sm:w-full max-sm:h-12" onClick={() => setBill({})}><Camera className="w-4 h-4" aria-hidden="true" /> Remplir avec une facture</Button>)}
           <TextField id={NAME_FIELD_ID} label="Nom de l'abonnement" value={form.name} onChange={e => set({ name: e.target.value })} placeholder="Netflix, assurance auto…" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <TextField label="Montant" suffix="€" inputMode="decimal" value={form.amount} onChange={e => set({ amount: e.target.value })} placeholder="0,00" />

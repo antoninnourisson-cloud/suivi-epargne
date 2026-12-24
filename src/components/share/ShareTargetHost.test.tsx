@@ -21,6 +21,10 @@ vi.mock('../TaxNoticePanel', () => ({
   TaxNoticePanel: (p: Record<string, unknown>) => { stubProps.TaxNoticePanel = p; return <div data-testid="tax" />; },
 }));
 
+vi.mock('../capture/CaptureReader', () => ({
+  CaptureReader: (p: Record<string, unknown>) => { stubProps.CaptureReader = p; return <div data-testid="capture" />; },
+}));
+
 import { ShareTargetHost, describeFileSize, describeReceivedAt, type ShareTargetHostProps } from './ShareTargetHost';
 
 const pdf = new File(['%PDF'], 'Bulletin octobre.pdf', { type: 'application/pdf' });
@@ -30,7 +34,7 @@ const setup = (over: Partial<ShareTargetHostProps> = {}) => {
   const props: ShareTargetHostProps = {
     marker: '1', ready: true,
     data: { doc, geminiApiKey: 'cle', patchConfig: vi.fn(), setFiscalConfig: vi.fn() },
-    onImportStatement: vi.fn(() => null), onPayslip: vi.fn(), onOpenKeys: vi.fn(), onDone: vi.fn(),
+    onImportStatement: vi.fn(() => null), onBalances: vi.fn(() => null), onBill: vi.fn(), onPayslip: vi.fn(), onOpenKeys: vi.fn(), onDone: vi.fn(),
     ...over,
   };
   return { props, ...render(<ShareTargetHost {...props} />) };
@@ -113,6 +117,34 @@ describe('Partager vers Pécule', () => {
     expect(update({ a: 1 })).toEqual({ a: 1, lepHouseholdParts: 2 });
     fireEvent.click(screen.getAllByRole('button', { name: 'Fermer' })[0]);
     expect(props.onDone).toHaveBeenCalled();
+  });
+
+  it('facture : le fichier part vers les abonnements', async () => {
+    const { props } = setup();
+    fireEvent.click(await screen.findByRole('button', { name: /Facture d'un abonnement/ }));
+    expect(props.onBill).toHaveBeenCalledWith(pdf);
+    expect(props.onDone).toHaveBeenCalled();
+  });
+
+  it('capture des soldes : proposée pour une image ; rien de reconnu, la feuille reste ouverte', async () => {
+    const image = new File(['x'], 'capture.png', { type: 'image/png' });
+    take.mockResolvedValue(image);
+    const onBalances = vi.fn<ShareTargetHostProps['onBalances']>(() => 'Aucun solde lisible.');
+    const { props } = setup({ onBalances });
+    fireEvent.click(await screen.findByRole('button', { name: /Soldes de mes comptes/ }));
+    expect(stubProps.CaptureReader.file).toBe(image);
+    const onRead = stubProps.CaptureReader.onRead as (d: object) => string | null;
+    expect(onRead({ accounts: [] })).toBe('Aucun solde lisible.');
+    expect(props.onDone).not.toHaveBeenCalled();
+    onBalances.mockReturnValue(null);
+    expect(onRead({ accounts: [] })).toBeNull();
+    expect(props.onDone).toHaveBeenCalled();
+  });
+
+  it('un PDF ne propose pas « Soldes de mes comptes »', async () => {
+    setup();
+    await screen.findByRole('dialog', { name: 'Que voulez-vous importer ?' });
+    expect(screen.queryByRole('button', { name: /Soldes de mes comptes/ })).toBeNull();
   });
 
   it('« Annuler » : fin du partage', async () => {

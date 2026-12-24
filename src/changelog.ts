@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-6',
+    date: '2026-12-24',
+    title: "Relevés, captures et factures",
+    items: [
+      "« Lire un relevé » dit ce qu'il a remarqué : un abonnement que vous ne suivez pas, un prix qui a augmenté, les frais de la banque, votre paie. Un toucher suffit pour chaque ligne, et « Annuler » revient en arrière.",
+      "Paie vue dans un relevé : « J'ai reçu ma paie » s'ouvre avec le montant et la date. Un montant inhabituel est signalé.",
+      "Pilotage › Abonnements : le total des frais pris par votre banque cette année, d'après les relevés lus.",
+      "Partagez vers Pécule une capture de l'app de votre banque : Actualiser se remplit, vous relisez et validez. Coupez d'abord votre nom et votre IBAN, ils ne quittent pas le téléphone.",
+      "Une facture d'internet ou d'assurance remplit un abonnement, prêt à valider.",
+      "Comptes › Mouvements : « Vers un tableur » crée un fichier pour Excel ou Google Sheets.",
+    ],
+  },
+  {
     version: '2026.12.24-5',
     date: '2026-12-24',
     title: "Avant la paie, argent avancé, argent à récupérer",

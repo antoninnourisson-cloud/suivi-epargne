@@ -268,6 +268,9 @@ export interface PayRecord {
   advanceIds?: string[];
 }
 
+/** Frais pris par la banque, notés à la lecture d'un relevé (lib/statementInsights). */
+export interface BankFee { id: string; date: string; label: string; amount: number }
+
 // Argent avancé (lib/advances), sans effet sur les soldes : des frais pour le travail, remboursés
 // avec une paie, ou un compte avec quelqu'un (`who`, un prénom).
 export interface Advance {
@@ -524,6 +527,8 @@ export interface GlobalAppData {
   wishes?: Wish[];
   // Argent avancé (lib/advances) : frais pour le travail, carnet « qui me doit quoi ».
   advances?: Advance[];
+  // Frais de la banque relevés dans les relevés lus : total de l'année.
+  bankFees?: BankFee[];
   // Paies reçues (lib/payRecords) : une par mois d'épargne, plus les versements en plus.
   pays?: PayRecord[];
   // Ancien format (schéma v2) : liste unique de la paie en cours. Convertie en PayRecord par

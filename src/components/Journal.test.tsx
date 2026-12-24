@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { AccountType, type SavingsAccount } from '../types';
+import * as files from '../services/fileDownload';
 import { Journal } from './Journal';
 
 afterEach(cleanup);
@@ -27,6 +28,17 @@ const setup = (trackingStartDate?: string) => {
 };
 
 describe('Journal', () => {
+  it('« Vers un tableur » : tous les mouvements, du plus ancien au plus récent', () => {
+    const download = vi.spyOn(files, 'downloadCsv').mockImplementation(() => {});
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Vers un tableur' }));
+    const [name, rows] = download.mock.calls[0];
+    expect(name).toMatch(/^pecule-mouvements-.*\.csv$/);
+    expect(rows.map(r => r[3])).toEqual(['Libellé', 'Versement des parents', 'Épargne du mois']);
+    expect(rows[2]).toEqual(['2026-09-15', 'Livret A', 'B', 'Épargne du mois', 'Versement', '250,00']);
+    download.mockRestore();
+  });
+
   it('liste les mouvements et les taux, du plus récent au plus ancien', () => {
     setup();
     expect(screen.getByRole('heading', { name: 'Journal', level: 2 })).toBeTruthy();

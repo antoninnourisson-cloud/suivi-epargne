@@ -10,7 +10,10 @@ import React, { useMemo, useState } from 'react';
 import { SavingsAccount, ParentalRestitution } from '../types';
 import { formatEUR, formatRate } from '../lib/format';
 import { parseISODate, formatISODay as formatISODayLocal } from '../lib/dates';
-import { ChevronDown, History, Trash2, Undo2 } from 'lucide-react';
+import { ChevronDown, FileSpreadsheet, History, Trash2, Undo2 } from 'lucide-react';
+import { movementsCsvRows } from '../lib/yearClosing';
+import { downloadCsv } from '../services/fileDownload';
+import { useToast } from './Toast';
 import { isRestitutionMovement, findCancellingGroups, CancellingGroup } from '../lib/accountOps';
 import { isInitialBalance } from '../lib/finance';
 import { signedAmount } from '../lib/money';
@@ -85,6 +88,11 @@ export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMoveme
     setShownStart(trackingStartDate);
     setTrackingDraft(trackingStartDate || formatISODayLocal(new Date()));
   }
+  const addToast = useToast();
+  const exportMovements = () => {
+    downloadCsv(`pecule-mouvements-${formatISODayLocal(new Date())}.csv`, movementsCsvRows(accounts));
+    addToast?.({ message: "Fichier créé pour Excel ou Google Sheets. Il n'est pas chiffré : gardez-le à l'abri.", kind: 'success' });
+  };
   const cancelling = useMemo(() => findCancellingGroups(accounts), [accounts]);
   const cancellingCount = cancelling.reduce((n, g) => n + g.movements.length, 0);
 
@@ -188,7 +196,12 @@ export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMoveme
           )}
         />
       </div>
-      <p className="text-sm text-on-surface-variant" aria-live="polite">{shown.length} entrée{shown.length > 1 ? 's' : ''}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <p className="text-sm text-on-surface-variant" aria-live="polite">{shown.length} entrée{shown.length > 1 ? 's' : ''}</p>
+        {accounts.some(a => a.movements.length > 0) && (
+          <Button variant="text" className="-mr-3 max-sm:h-12" onClick={exportMovements}><FileSpreadsheet className="w-4 h-4" aria-hidden="true" /> Vers un tableur</Button>
+        )}
+      </div>
 
       <Card padding="none">
         {shown.length === 0 ? (

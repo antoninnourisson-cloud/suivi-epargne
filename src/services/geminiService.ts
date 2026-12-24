@@ -212,6 +212,12 @@ const inRange = (v: unknown, min: number, max: number): number | undefined => {
   return n !== undefined && n >= min && n <= max ? n : undefined;
 };
 
+/** Document lu avec un schéma, réponse brute à filtrer par l'appelant (services/captureReader). */
+export const readDocument = async (apiKey: string, prompt: string, base64Data: string, mimeType: string, schema: object, options: ExtractOptions = {}): Promise<Record<string, unknown>> =>
+  parseObject(await generate(apiKey, documentRequest(prompt, base64Data, mimeType, schema),
+    options.retryDelaysMs ?? [2_000, 6_000], options.requestTimeoutMs ?? 60_000,
+    { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 150_000 }));
+
 // --- Fiches de paie ---
 
 // Schéma de sortie structurée : Gemini est contraint de répondre avec exactement cette

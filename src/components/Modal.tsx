@@ -168,7 +168,7 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, label, children, va
   return (
     <div
       ref={overlayRef}
-      className={`fixed inset-0 z-70 flex ${sheet || page ? 'items-end sm:items-center' : 'items-center p-4'} justify-center bg-scrim/40 animate-fade-in ${sheet ? 'pb-[var(--kb-inset,0px)]' : ''}`}
+      className={`fixed inset-0 m-0! z-70 flex ${sheet || page ? 'items-end sm:items-center' : 'items-center p-4'} justify-center bg-scrim/40 animate-fade-in ${sheet ? 'pb-[var(--kb-inset,0px)]' : ''}`}
       onClick={closeOnScrim ? onClose : undefined}
     >
       <div

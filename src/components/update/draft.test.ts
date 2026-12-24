@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { AccountType } from '../../types';
-import { clearStoredDrafts, isUnlikelyBalance, loadStoredDrafts, saveStoredDrafts, UPDATE_DRAFTS_KEY, type Draft } from './draft';
+import { AccountType, type SavingsAccount } from '../../types';
+import { breakdownDraft, clearStoredDrafts, isUnlikelyBalance, loadStoredDrafts, saveStoredDrafts, storeCapturedBalances, UPDATE_DRAFTS_KEY, type Draft } from './draft';
 
 const fakeStorage = () => {
   const m = new Map<string, string>();
@@ -59,5 +59,23 @@ describe('isUnlikelyBalance : un chiffre en trop ou en moins', () => {
     expect(isUnlikelyBalance(L, 0, 8000)).toBe(false);
     expect(isUnlikelyBalance(L, 8000, 0)).toBe(false);
     expect(isUnlikelyBalance(CC, 180, 2600)).toBe(false);
+  });
+});
+
+describe('soldes lus sur une capture', () => {
+  const la: SavingsAccount = { id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 15200, ownedAmount: 8200, parentalCapital: 7000, movements: [] };
+  it('le total de la banque moins la part des parents, qui ne bouge pas ; la saisie en cours des autres comptes reste', () => {
+    vi.stubGlobal('sessionStorage', fakeStorage());
+    saveStoredDrafts({ lep: d({ owned: '55', touched: ['owned'] }) });
+    expect(storeCapturedBalances([la], [{ accountId: 'la', total: 15350.5 }, { accountId: 'inconnu', total: 3 }], '2026-12-24')).toEqual(['Livret A']);
+    const drafts = loadStoredDrafts();
+    expect(drafts.la).toMatchObject({ owned: '8350,50', parental: '7000', bankTotal: '15350,50', date: '2026-12-24', touched: ['owned', 'bankTotal'] });
+    expect(breakdownDraft(la, drafts.la)).toMatchObject({ ownDiff: 150.5, parentalDiff: 0, changed: true });
+    expect(drafts.lep.owned).toBe('55');
+  });
+  it('total plus petit que la part des parents : lecture douteuse, pas reprise', () => {
+    vi.stubGlobal('sessionStorage', fakeStorage());
+    expect(storeCapturedBalances([la], [{ accountId: 'la', total: 300 }], '2026-12-24')).toEqual([]);
+    expect(loadStoredDrafts()).toEqual({});
   });
 });

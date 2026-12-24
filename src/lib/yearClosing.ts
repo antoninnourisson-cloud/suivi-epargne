@@ -461,6 +461,14 @@ const natureOf = (m: AccountMovement): string =>
     : m.kind === 'adjustment' ? 'Intérêts ou correction (hors épargne)'
     : m.type === 'IN' ? 'Versement' : 'Retrait';
 
+const MOVEMENT_HEADER = ['Date', 'Compte', 'Établissement', 'Libellé', 'Nature', 'Montant (€)'];
+type AccountMove = { a: SavingsAccount; m: AccountMovement };
+const movementRow = ({ a, m }: AccountMove): CsvCell[] => [m.date, a.name, a.institution, m.label, natureOf(m), csvAmount(signedAmount(m))];
+const movesByDate = (x: AccountMove, y: AccountMove) => x.m.date.localeCompare(y.m.date) || x.a.name.localeCompare(y.a.name);
+/** Tous les mouvements de tous les comptes, du plus ancien au plus récent (Excel, Google Sheets). */
+export const movementsCsvRows = (accounts: SavingsAccount[]): CsvCell[][] =>
+  [MOVEMENT_HEADER, ...accounts.flatMap(a => a.movements.map(m => ({ a, m }))).sort(movesByDate).map(movementRow)];
+
 /** Part des parents à une date : leur capital d'aujourd'hui, moins leurs mouvements d'après. */
 export const parentalAt = (a: Pick<SavingsAccount, 'movements' | 'parentalCapital'>, iso: string) =>
   a.movements.reduce((s, m) => (m.date > iso && m.kind === 'parental' ? s - signedAmount(m) : s), a.parentalCapital);
@@ -475,7 +483,7 @@ export const yearArchiveCsv = (data: Pick<GlobalAppData, 'accounts'>, year: numb
   const from = `${year}-01-01`, to = `${year}-12-31`;
   const moves = accounts
     .flatMap(a => a.movements.filter(m => m.date >= from && m.date <= to).map(m => ({ a, m })))
-    .sort((x, y) => x.m.date.localeCompare(y.m.date) || x.a.name.localeCompare(y.a.name));
+    .sort(movesByDate);
   const balances = accounts
     .filter(a => !(a.openingDate && a.openingDate > to))
     .map(a => ({ a, owned: round2(ownedAmountAt(a, to)), parental: round2(Math.max(0, parentalAt(a, to))) }));
@@ -484,8 +492,8 @@ export const yearArchiveCsv = (data: Pick<GlobalAppData, 'accounts'>, year: numb
     fileName: `pecule-${year}-mouvements-et-soldes.csv`,
     rows: [
       [`Mouvements ${year}`],
-      ['Date', 'Compte', 'Établissement', 'Libellé', 'Nature', 'Montant (€)'],
-      ...moves.map(({ a, m }) => [m.date, a.name, a.institution, m.label, natureOf(m), csvAmount(signedAmount(m))]),
+      MOVEMENT_HEADER,
+      ...moves.map(movementRow),
       [],
       [`Soldes au 31/12/${year}`],
       ['Compte', 'Type', 'Établissement', withParents ? 'Votre part (€)' : 'Solde (€)', ...(withParents ? ['Part des parents (€)', 'Total (€)'] : [])],

@@ -13,6 +13,7 @@ import { AccountType, type SavingsAccount } from '../../types';
 import type { BalanceUpdate } from '../../lib/commands';
 import { suggestCreditedInterest, tracksDeposits } from '../../lib/finance';
 import { parseFrenchNumber } from '../../lib/numbers';
+import { toInputAmount } from '../../lib/format';
 import { round2 } from '../../lib/money';
 import { storageKey } from '../../lib/storageKeys';
 
@@ -184,6 +185,24 @@ export const loadStoredDrafts = (now = Date.now()): Record<string, Draft> => {
     }
     return out;
   } catch { return {}; }
+};
+
+/** Soldes lus sur une capture : ils attendent dans Actualiser, comme une saisie restaurée. Un total sous la part des parents n'est pas repris. */
+export const storeCapturedBalances = (accounts: SavingsAccount[], found: { accountId: string; total: number }[], today: string): string[] => {
+  const drafts = loadStoredDrafts();
+  const kept: string[] = [];
+  for (const { accountId, total } of found) {
+    const a = accounts.find(x => x.id === accountId);
+    if (!a || total < a.parentalCapital) continue;
+    drafts[accountId] = {
+      ...(drafts[accountId] ?? { deposits: '', cashFlow: 0 }),
+      parental: toInputAmount(a.parentalCapital), date: today, owned: toInputAmount(round2(total - a.parentalCapital)), bankTotal: toInputAmount(total),
+      touched: [...new Set<DraftField>([...(drafts[accountId]?.touched ?? []), 'owned', 'bankTotal'])],
+    };
+    kept.push(a.name);
+  }
+  saveStoredDrafts(drafts);
+  return kept;
 };
 
 /** À appeler à la déconnexion : la saisie en cours ne doit pas survivre à la session. */
