@@ -33,7 +33,7 @@ import { describeStaleBalances, findStaleBalances } from '../../src/lib/freshnes
 import { elideDe, formatEUR, formatMonth, frenchDay } from '../../src/lib/format';
 import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
 import { lepTimelineFromData, describeLepTimeline } from '../../src/lib/lep';
-import { computeGoodMonths, computePayReview, motivationSettings } from '../../src/lib/motivation';
+import { computeGoodMonths, computePayReview, motivationSettings, quietInRespite } from '../../src/lib/motivation';
 import { isReminderEnabled } from '../../src/lib/notificationPrefs';
 import { computeMonthTarget } from '../../src/lib/payAdjustment';
 import { isPayReviewDone, liveDone } from '../../src/lib/payRecords';
@@ -345,6 +345,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     pays: data.pays,
     threshold: motivation.threshold,
     trackingStartISO: data.config?.trackingStartDate,
+    respite: data.config?.respiteMonths,
   });
   const review = computePayReview({ accounts, goodMonths, today: todayKey, plan, trackingStartISO: data.config?.trackingStartDate, pays: data.pays });
   const reviewWindow = review && goodMonths.months.find(m => m.key === review.key && m.start === review.start);
@@ -636,7 +637,9 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     });
   }
 
-  return out;
+  // Mois de répit : plus un mot sur l'épargne jusqu'à la paie suivante. Impôts, prélèvements,
+  // compte trop bas et argent à récupérer partent toujours.
+  return motivation.enabled && goodMonths.current?.respite ? out.filter(r => !quietInRespite(r.key)) : out;
 };
 
 // ---------- Mode discret ----------

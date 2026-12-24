@@ -34,3 +34,26 @@ test('les jalons en euros portent une date estimée', async ({ page }) => {
   await page.getByRole('button', { name: 'Voir vos jalons' }).click();
   await expect(page.getByRole('dialog', { name: 'Vos jalons' }).getByText(/^Vers [a-zéû]+ \d{4}$/).first()).toBeVisible();
 });
+
+test('un mois de répit se prend, puis s’annule', async ({ page }) => {
+  await openDemo(page);
+  const card = page.getByTestId('months-sprout');
+  await card.scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: /Prendre un répit/ }).click();
+  await expect(page.getByText(/^Répit en .* : la série continue/)).toBeVisible();
+  await page.getByRole('button', { name: 'Annuler le répit' }).click();
+  await expect(page.getByRole('button', { name: /Prendre un répit \(2 restants/ })).toBeVisible();
+});
+
+test('votre année en plein écran, puis l’image à partager sans montant', async ({ page }) => {
+  await openDemo(page, 'history');
+  await page.getByRole('button', { name: /plein écran/i }).click();
+  const story = page.getByRole('dialog', { name: /page par page/ });
+  await expect(story).toBeVisible();
+  const next = story.getByRole('button', { name: 'Suivant' });
+  while (await next.count()) await next.click();
+  await story.getByRole('button', { name: 'Partager sans montant' }).click();
+  const sheet = page.getByRole('dialog', { name: /Partager/ });
+  await expect(sheet.getByRole('img')).toBeVisible();
+  expect(await sheet.getByRole('img').getAttribute('alt')).not.toContain('€');
+});

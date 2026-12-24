@@ -16,6 +16,7 @@ import { elideDe, formatMonth, frenchDay, plainEUR } from '../lib/format';
 import { computeMonthlyPay } from '../lib/finance';
 import { liveDone, openPay, payForPayslipPeriod, payMovements, payslipPeriodOf, withPayReviewed } from '../lib/payRecords';
 import { balanceForAmount, payAccountOf, payBalanceBefore, recommendPayDistribution } from '../lib/payDistribution';
+import { validRespites } from '../lib/motivation';
 import { savingsMonthOfPay } from '../lib/payCalendar';
 import {
   type CommandError, type CommandOk, type CommandPatch, type CommandState,
@@ -456,6 +457,11 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       // Motivation : jalons déjà montrés et points de paie validés (synchronisés sur Drive).
       markMilestonesSeen: (ids: string[]) =>
         s().patchConfig({ milestonesSeen: [...new Set([...(docRef.current.config.milestonesSeen ?? []), ...ids])] }),
+      /** Mois de répit pris ou annulé (deux par an, lib/motivation). */
+      setRespite: (key: string, on: boolean) => {
+        const others = validRespites(docRef.current.config.respiteMonths).filter(k => k !== key);
+        s().patchConfig({ respiteMonths: on ? [...others, key].sort() : others });
+      },
       // Les 24 derniers suffisent : un point de paie ne revient jamais sur une paie plus ancienne.
       // La paie du mois validé, si elle est déclarée, le note aussi (reviewedAt).
       validatePayReview: (key: string) => {

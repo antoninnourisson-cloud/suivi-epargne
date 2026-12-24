@@ -5,8 +5,11 @@ import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { GlobalAppData } from '../../types';
 import { buildYearInReview, defaultReviewYear, yearsWithData } from '../../lib/yearReview';
+import { shareLines } from '../../lib/yearShare';
 import { Button } from '../ui';
 import { YearInReviewSheet } from './YearInReviewSheet';
+import { YearShareSheet } from './YearShareSheet';
+import { YearStory } from './YearStory';
 
 /** Année demandée par un lien direct (`?year=2026`), à ouvrir une seule fois. */
 const readLinkedYear = (): number | null => {
@@ -23,6 +26,7 @@ export const YearInReviewCard: React.FC<{ data: GlobalAppData }> = ({ data }) =>
   const [linked] = useState(readLinkedYear);
   const [year, setYear] = useState(() => (linked !== null && linked <= today.getFullYear() ? linked : defaultReviewYear(years, today)));
   const [open, setOpen] = useState(() => linked !== null && linked <= today.getFullYear());
+  const [view, setView] = useState<'story' | 'share' | null>(null);
   const story = useMemo(() => buildYearInReview(data, year, today), [data, year, today]);
   const options = years.includes(year) ? years : [...years, year].sort((a, b) => b - a);
 
@@ -54,6 +58,7 @@ export const YearInReviewCard: React.FC<{ data: GlobalAppData }> = ({ data }) =>
     window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : ''));
   }, [linked]);
 
+  const shareable = shareLines(story).length > 0;
   const title = `Votre année ${year}`;
   return (
     <section aria-labelledby="year-in-review-title" className="rounded-3xl p-5 sm:p-6 bg-primary-container text-on-primary-container">
@@ -78,10 +83,13 @@ export const YearInReviewCard: React.FC<{ data: GlobalAppData }> = ({ data }) =>
       <p className="mt-4 text-sm font-medium">{story.headline.label}</p>
       <p className="text-[44px] leading-[52px] font-normal tracking-tight tabular-nums">{story.headline.value}</p>
       <p className="mt-1 text-sm">{story.empty ? 'Votre année se racontera au fil des mois.' : story.headline.text}</p>
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="filled" className="max-sm:h-12" onClick={() => setOpen(true)} aria-haspopup="dialog">Voir votre année {year}</Button>
+        {!story.empty && <Button variant="tonal" className="max-sm:h-12" onClick={() => setView('story')} aria-haspopup="dialog">En plein écran</Button>}
       </div>
-      <YearInReviewSheet open={open} onClose={() => setOpen(false)} story={story} />
+      <YearInReviewSheet open={open} onClose={() => setOpen(false)} story={story} onShare={shareable ? () => { setOpen(false); setView('share'); } : undefined} />
+      <YearStory open={view === 'story'} story={story} onClose={() => setView(null)} onShare={shareable ? () => setView('share') : undefined} />
+      <YearShareSheet open={view === 'share'} story={story} onClose={() => setView(null)} />
     </section>
   );
 };

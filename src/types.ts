@@ -490,6 +490,9 @@ export interface GlobalAppData {
     gamification?: boolean;
     // Seuil d'un « bon mois » : argent mis de côté sur une paie (défaut 500 €).
     goodMonthThreshold?: number;
+    // Mois de répit ('YYYY-MM', mois d'épargne) : deux par an, la série continue et les rappels
+    // d'épargne se taisent jusqu'à la paie suivante (lib/motivation).
+    respiteMonths?: string[];
     // Jalons déjà montrés comme « nouveaux » (célébrés une seule fois, sur tous les appareils).
     milestonesSeen?: string[];
     // Points de paie validés : clés 'YYYY-MM' du mois d'épargne (lib/payCalendar). Avant le

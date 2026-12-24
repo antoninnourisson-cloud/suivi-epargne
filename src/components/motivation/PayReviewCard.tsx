@@ -2,7 +2,7 @@
 // jusqu'à ce que l'utilisateur le valide (étape 0 du rituel « J'ai reçu ma paie », sinon sur
 // l'Accueil).
 import React from 'react';
-import { Check, ClipboardCheck, Minus, ShieldCheck } from 'lucide-react';
+import { Check, ClipboardCheck, Coffee, Minus, ShieldCheck } from 'lucide-react';
 import type { PayReview } from '../../lib/motivation';
 import { elideDe, formatEUR, formatMonth } from '../../lib/format';
 import { Button, Card, MoneyText } from '../ui';
@@ -20,6 +20,8 @@ interface PayReviewCardProps {
 export const PayReviewCard: React.FC<PayReviewCardProps> = ({ review, onValidate, onAction, validateLabel = 'Valider', title }) => {
   const status = review.good
     ? { label: 'Bon mois', icon: Check, cls: 'bg-secondary-container text-on-secondary-container' }
+    : review.respite
+      ? { label: 'Mois de répit : la série continue', icon: Coffee, cls: 'bg-secondary-container text-on-secondary-container' }
     : review.joker
       ? { label: 'Couvert par le joker : la série continue', icon: ShieldCheck, cls: 'bg-tertiary-container text-on-tertiary-container' }
       : { label: 'Sous le seuil ce mois-ci', icon: Minus, cls: 'border border-outline text-on-surface-variant' };

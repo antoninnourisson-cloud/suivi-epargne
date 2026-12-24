@@ -10,6 +10,7 @@ import { PREFERENCE_LABEL, type ThemePreference } from '../../lib/theme';
 import { APP_COLORS, CONTRASTS, type AppColor, type Contrast } from '../../lib/appearance';
 import { DISCREET_AMOUNT } from '../../lib/format';
 import { haptic, hapticsOn, setHaptics } from '../../lib/haptics';
+import { seasonTouchOn, setSeasonTouch } from '../../lib/season';
 import { dailyBriefOn, setDailyBrief } from '../dashboard/DailyBrief';
 import { Hint } from './SettingsCard';
 import { SwitchRow } from './fields';
@@ -36,6 +37,7 @@ export const DisplaySection: React.FC = () => {
   const { color, contrast, calm, update } = useAppearance();
   const [brief, setBrief] = useState(dailyBriefOn);
   const [vibrate, setVibrate] = useState(hapticsOn);
+  const [season, setSeason] = useState(seasonTouchOn);
   const discreetRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!refocusDiscreetSwitch) return;
@@ -85,6 +87,12 @@ export const DisplaySection: React.FC = () => {
         hint="À la première ouverture du jour, une phrase en tête de l'Accueil : votre épargne, la semaine, et ce qu'il y a à faire."
         checked={brief}
         onChange={next => { setDailyBrief(next); setBrief(next); }}
+      />
+      <SwitchRow
+        label="Touche de saison"
+        hint="Un flocon près du logo en décembre, une fleur au printemps."
+        checked={season}
+        onChange={next => { setSeasonTouch(next); setSeason(next); }}
       />
       <SwitchRow
         label="Vibrations"

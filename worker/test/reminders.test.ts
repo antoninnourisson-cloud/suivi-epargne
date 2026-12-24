@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeReminders, parisCivilDate, applyDiscreetMode, isDiscreet, Reminder } from '../src/reminders';
 import { isReminderEnabled } from '../../src/lib/notificationPrefs';
+import { quietInRespite } from '../../src/lib/motivation';
 import { AccountType, GlobalAppData } from '../../src/types';
 import { migrate } from '../../src/lib/schema';
 import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
@@ -218,6 +219,12 @@ describe('computeReminders', () => {
       expect(behind(520, 17)).toEqual([]);
       expect(behind(320, 17, { paydayAmount: 300 })).toEqual([]);
       expect(behind(0.2, 17)[0].message.body).toMatch(/^Rien de mis de côté pour l'instant, sur 500\s€/);
+      // Mois de répit : plus un mot sur l'épargne. Un autre mois, ou la motivation coupée : sans effet.
+      expect(behind(140, 17, { respiteMonths: ['2026-10'] })).toEqual([]);
+      expect(behind(140, 17, { respiteMonths: ['2026-09'] })).toHaveLength(1);
+      expect(behind(140, 17, { respiteMonths: ['2026-10'], gamification: false })).toHaveLength(1);
+      expect(['stale:x', 'payday-followup:2026-10', 'behind:2026-10'].every(quietInRespite)).toBe(true);
+      expect(['payday:2026-10', 'sub:x', 'low-point:x', 'tax-return:2026', 'money-back:x'].some(quietInRespite)).toBe(false);
       // Désactivable, et sans montant en mode discret.
       expect(isReminderEnabled('behind:2026-10', { behind: false })).toBe(false);
       expect(applyDiscreetMode([r])[0].message.body).not.toMatch(/€/);

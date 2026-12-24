@@ -427,6 +427,14 @@ describe('actions sur les données', () => {
     expect(done[23]).toBe('k0');
   });
 
+  it('mois de répit : pris, puis annulé, sans toucher aux autres', () => {
+    const { result, setters } = setup({ ...emptyData(), config: { ...emptyData().config, respiteMonths: ['2027-03'] } });
+    act(() => result.current.setRespite('2027-01', true));
+    expect(setters.patchConfig).toHaveBeenLastCalledWith({ respiteMonths: ['2027-01', '2027-03'] });
+    act(() => result.current.setRespite('2027-03', false));
+    expect(setters.patchConfig).toHaveBeenLastCalledWith({ respiteMonths: [] });
+  });
+
   it('bilan validé dans le rituel : la paie déclarée de ce mois le note aussi', () => {
     const pays: PayRecord[] = [{ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} }];
     const { result, setters } = setup({ ...emptyData(), pays });

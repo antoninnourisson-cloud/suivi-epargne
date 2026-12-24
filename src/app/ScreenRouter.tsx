@@ -229,7 +229,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           onAddAccount={openNewAccount} lastExportAt={c.lastExportAt} onExport={actions.exportNow}
           emergency={derived.emergency} onSetEmergencyMonths={m => data.patchConfig({ emergencyMonths: m })}
           agendaNext={derived.agendaNext} lepTimeline={derived.lepTimeline} taxReturnAlert={derived.taxReturnAlert}
-          payslips={doc.payslips} gamification={c.gamification} goodMonthThreshold={c.goodMonthThreshold}
+          payslips={doc.payslips} gamification={c.gamification} goodMonthThreshold={c.goodMonthThreshold} respiteMonths={c.respiteMonths} onSetRespite={actions.setRespite}
           milestonesSeen={c.milestonesSeen} payReviewsDone={c.payReviewsDone} rfrByYear={c.rfrByYear}
           taxReturnFiledYear={c.taxReturnFiledYear} onMarkTaxReturnFiled={y => data.patchConfig({ taxReturnFiledYear: y })}
           restitutionDoneOn={doc.parentalRestitution?.done?.date} restitutionPlannedDate={doc.parentalRestitution?.plannedDate}

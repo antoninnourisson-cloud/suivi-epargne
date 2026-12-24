@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, LogOut, Moon, Search, Sun } from 'lucide-react';
 import { Logo } from '../components/Logo';
+import { SeasonMark } from '../components/SeasonMark';
 import { openSettingsSection } from '../components/settings/sections';
 import { SCREEN_ICONS, SCREEN_LABELS, SIDE_SCREENS, type Place, type Screen, type View } from '../navigation';
 import { APP_VERSION } from '../appVersion';
@@ -97,7 +98,7 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
           des écrans défile à part si la fenêtre est basse. Entrées resserrées sous 900 px de haut. */}
       <aside className="hidden md:flex md:sticky md:top-0 md:h-dvh bg-surface-container-low text-on-surface w-full md:w-72 shrink-0 flex-col">
         <div className="px-7 pt-6 pb-3">
-          <h1 className="text-2xl font-bold text-primary dark:text-on-surface flex items-center gap-3"><Logo className="w-9 h-9" /> Pécule</h1>
+          <h1 className="text-2xl font-bold text-primary dark:text-on-surface flex items-center gap-3"><span className="relative"><Logo className="w-9 h-9" /><SeasonMark /></span> Pécule</h1>
           <div className="mt-3 text-xs text-on-surface-variant font-medium flex items-center justify-between gap-2">
             <SyncStatus phase={syncPhase} lastSavedAt={lastSavedAt} variant="full" onOpen={openSync} />
             <div className="flex items-center -my-3 -mr-3">
@@ -122,7 +123,7 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
           lecteurs d'écran), sous 14 rem le nom aussi (lu quand même). Au texte normal, un écran d'au
           moins 320 px offre 20 rem : rien ne change. */}
       <header className="@container md:hidden sticky top-0 z-30 bg-surface-container text-on-surface px-4 h-16 flex items-center justify-between">
-        <h1 className="text-[22px] font-bold text-primary dark:text-on-surface flex items-center gap-2"><Logo className="w-8 h-8" /> <span className="@max-[14rem]:sr-only">Pécule</span></h1>
+        <h1 className="text-[22px] font-bold text-primary dark:text-on-surface flex items-center gap-2"><span className="relative"><Logo className="w-8 h-8" /><SeasonMark /></span> <span className="@max-[14rem]:sr-only">Pécule</span></h1>
         <div className="flex items-center gap-1 -mr-3">
           <SyncStatus phase={syncPhase} lastSavedAt={lastSavedAt} variant="short" onOpen={openSync} />
           <IconButton onClick={onSearch} label="Rechercher" icon={Search} />

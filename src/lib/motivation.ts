@@ -19,6 +19,29 @@ export const DEFAULT_GOOD_MONTH_THRESHOLD = 500;
 /** Durée d'un « mois » de suivi, compté à partir de la paie (jusqu'à la paie suivante au plus). */
 export { PAY_WINDOW_DAYS } from './payCalendar';
 
+/** Mois de répit par année d'épargne, en plus du joker. */
+export const RESPITES_PER_YEAR = 2;
+
+/** Mois de répit retenus : lisibles, deux par an au plus (les premiers pris). */
+export const validRespites = (months: unknown): string[] => {
+  const seen = new Map<string, number>();
+  return [...new Set(Array.isArray(months) ? months : [])]
+    .filter((k): k is string => typeof k === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(k)).sort()
+    .filter(k => {
+      const n = (seen.get(k.slice(0, 4)) ?? 0) + 1;
+      seen.set(k.slice(0, 4), n);
+      return n <= RESPITES_PER_YEAR;
+    });
+};
+
+/** Répits encore disponibles l'année du mois d'épargne `key`. */
+export const respitesLeft = (months: unknown, key: string): number =>
+  RESPITES_PER_YEAR - validRespites(months).filter(k => k.startsWith(key.slice(0, 4))).length;
+
+/** Rappels qui poussent à épargner ou à mettre à jour : muets pendant un mois de répit. */
+const RESPITE_QUIET = ['behind', 'payday-followup', 'stale'];
+export const quietInRespite = (reminderKey: string): boolean => RESPITE_QUIET.includes(reminderKey.split(':')[0]);
+
 export interface MotivationConfig {
   gamification?: boolean;
   goodMonthThreshold?: number;
@@ -137,6 +160,8 @@ export interface MonthResult extends PayWindow {
   inProgress: boolean;
   /** Fenêtre ratée couverte par le joker de l'année : elle ne casse pas la série. */
   joker?: boolean;
+  /** Mois de répit choisi : il ne compte pas comme un bon mois, mais ne casse pas la série. */
+  respite?: boolean;
 }
 
 export interface GoodMonthsSummary {
@@ -181,6 +206,8 @@ export const computeGoodMonths = (input: {
   pays?: PayCalendarData['pays'];
   threshold?: number;
   trackingStartISO?: string;
+  /** Mois de répit (config.respiteMonths). */
+  respite?: string[];
   count?: number;
 }): GoodMonthsSummary => {
   const threshold = input.threshold ?? DEFAULT_GOOD_MONTH_THRESHOLD;
@@ -188,16 +215,18 @@ export const computeGoodMonths = (input: {
   const windows = payWindows({ paydayDay: input.paydayDay, payslips: input.payslips, pays: input.pays }, input.today, input.count ?? 12)
     .filter(w => trackingFrom !== undefined && w.end > trackingFrom);
 
+  const respites = new Set(validRespites(input.respite));
   const months: MonthResult[] = windows.map(w => {
     const saved = savedBetween(input.accounts, w.start, w.end, input.today, input.trackingStartISO, payAttribution(w.key, input.pays));
-    return { ...w, saved, good: saved >= threshold - 0.004, inProgress: input.today < w.end };
+    const good = saved >= threshold - 0.004;
+    return { ...w, saved, good, inProgress: input.today < w.end, ...(!good && respites.has(w.key) ? { respite: true } : {}) };
   });
 
   let streak = 0, bestStreak = 0;
   const jokersUsed: string[] = [];
   for (const m of months) {
     if (m.good) { streak++; bestStreak = Math.max(bestStreak, streak); continue; }
-    if (m.inProgress) continue; // pas encore joué : ne casse rien
+    if (m.inProgress || m.respite) continue; // pas encore joué, ou répit : ne casse rien
     const year = m.key.slice(0, 4);
     if (!jokersUsed.includes(year) && streak > 0) { jokersUsed.push(year); m.joker = true; continue; }
     streak = 0;
@@ -325,6 +354,7 @@ export interface PayReview {
   threshold: number;
   good: boolean;
   joker: boolean;
+  respite?: boolean;
   plan?: number;
   deposits: number;
   withdrawals: number;
@@ -374,13 +404,14 @@ export const computePayReview = (input: {
   const plan = input.plan && input.plan > 0 ? input.plan : undefined;
   let insight: string;
   let action: PayReview['action'];
-  if (last.good && plan && last.saved >= plan) insight = `Objectif tenu : ${eur(last.saved - plan)} de plus que prévu.`;
+  if (last.respite) insight = `Mois de répit${last.saved >= 1 ? ` : ${eur(last.saved)} mis de côté quand même` : ''}. La série continue.`;
+  else if (last.good && plan && last.saved >= plan) insight = `Objectif tenu : ${eur(last.saved - plan)} de plus que prévu.`;
   else if (last.good) insight = `Bon mois : ${eur(last.saved)} mis de côté.`;
   else if (withdrawals > 0 && deposits >= threshold) insight = `Les retraits (${eur(withdrawals)}) ont fait passer ce mois sous ${eur(threshold)}.`;
   else insight = `Il a manqué ${eur(Math.max(0, threshold - last.saved))} pour un bon mois.`;
-  if (!last.good) action = { label: 'Voir quoi placer', view: 'pilot' };
+  if (!last.good && !last.respite) action = { label: 'Voir quoi placer', view: 'pilot' };
   return {
-    key: last.key, payMonth: last.payMonth, start: last.start, end: last.end, saved: last.saved, threshold, good: last.good, joker: !!last.joker, plan,
+    key: last.key, payMonth: last.payMonth, start: last.start, end: last.end, saved: last.saved, threshold, good: last.good, joker: !!last.joker, ...(last.respite ? { respite: true } : {}), plan,
     deposits: Math.round(deposits * 100) / 100, withdrawals: Math.round(withdrawals * 100) / 100,
     valuation: Math.round(valuation * 100) / 100, byAccount, insight, action,
   };

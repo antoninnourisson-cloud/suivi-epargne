@@ -42,7 +42,7 @@ import { homeSparkline, deltaOverDays } from '../lib/homeSeries';
 import { formatEUR } from '../lib/format';
 import { InstallPrompt } from './InstallPrompt';
 import { RegulatedRatesEditor } from './RegulatedRatesEditor';
-import { computeGoodMonths, computeMilestones, computePayReview, motivationSettings, nextMilestone } from '../lib/motivation';
+import { computeGoodMonths, computeMilestones, computePayReview, motivationSettings, respitesLeft, nextMilestone } from '../lib/motivation';
 import { milestoneDates } from '../lib/milestoneDates';
 import type { SavingsSplit } from '../lib/finance';
 import { computeAlerts } from '../lib/alerts';
@@ -105,6 +105,8 @@ interface DashboardProps {
   payslips?: PayslipRecord[];
   gamification?: boolean;
   goodMonthThreshold?: number;
+  respiteMonths?: string[];
+  onSetRespite?: (key: string, on: boolean) => void;
   milestonesSeen?: string[];
   payReviewsDone?: string[];
   rfrByYear?: Record<string, number>;
@@ -164,7 +166,7 @@ const SLICE_STYLE: Record<'available' | 'tax' | 'locked', Pick<AvailabilitySegme
   locked: { color: 'bg-outline', hatch: 'dense' },
 };
 
-export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, restitutionInMonths, assumedRates }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, respiteMonths, onSetRespite, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, restitutionInMonths, assumedRates }) => {
   // Date du jour partagée (useToday) : l'Accueil resté ouvert passe au lendemain à minuit.
   const today = useToday();
   const choices = useHomeChoices(today);
@@ -204,8 +206,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
   // --- Motivation : bons mois, jalons, point de paie ---
   const motivation = useMemo(() => motivationSettings({ gamification, goodMonthThreshold }), [gamification, goodMonthThreshold]);
   const goodMonths = useMemo(
-    () => (motivation.enabled ? computeGoodMonths({ accounts, today, paydayDay, payslips, pays, threshold: motivation.threshold, trackingStartISO: trackingStartDate }) : null),
-    [motivation, accounts, today, paydayDay, payslips, pays, trackingStartDate]
+    () => (motivation.enabled ? computeGoodMonths({ accounts, today, paydayDay, payslips, pays, threshold: motivation.threshold, trackingStartISO: trackingStartDate, respite: respiteMonths }) : null),
+    [motivation, accounts, today, paydayDay, payslips, pays, trackingStartDate, respiteMonths]
   );
   const monthlySpending = emergency?.monthlySpending ?? 0;
   const milestones = useMemo(
@@ -395,6 +397,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
       milestones={milestones}
       next={upcomingMilestone}
       fresh={freshMilestones}
+      respiteLeft={goodMonths.current ? respitesLeft(respiteMonths, goodMonths.current.key) : 0}
+      onSetRespite={onSetRespite}
       forecastMilestones={forecastMilestones}
       onAcknowledge={onMarkMilestonesSeen ? () => onMarkMilestonesSeen(freshMilestones.map(m => m.id)) : undefined}
     />

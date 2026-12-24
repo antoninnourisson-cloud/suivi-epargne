@@ -111,7 +111,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     const motivation = motivationSettings(c);
     if (!motivation.enabled) return undefined;
     const withThisPay = [...pays, { id: 'paie-en-cours', receivedOn: on, savingsMonth: savingsMonthOf(on, doc.config.paydayDay) }];
-    const goodMonths = computeGoodMonths({ accounts: doc.accounts, today, paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay, threshold: motivation.threshold, trackingStartISO: c.trackingStartDate });
+    const goodMonths = computeGoodMonths({ accounts: doc.accounts, today, paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay, threshold: motivation.threshold, trackingStartISO: c.trackingStartDate, respite: c.respiteMonths });
     const plan = c.paydayAmount ?? computeMonthlySavingsCapacity(doc, payYearOf(c.paydayDay, on));
     const r = computePayReview({ accounts: doc.accounts, goodMonths, today, plan, trackingStartISO: c.trackingStartDate, pays: withThisPay });
     return r && !isPayReviewDone(r.key, c.payReviewsDone, pays) ? r : undefined;

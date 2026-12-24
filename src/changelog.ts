@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.24-12',
+    date: '2026-12-24',
+    title: "Mois de répit, une pousse qui grandit, votre année à partager",
+    items: [
+      "Mois de répit : deux fois par an, mettez un mois entre parenthèses. La série continue, le joker reste intact et les rappels d'épargne se taisent.",
+      "Une feuille par bon mois : la pousse de la carte « Bons mois » grandit avec vous.",
+      "Votre année se lit en plein écran, page par page.",
+      "Partager votre année : une image sans aucun montant, dont vous choisissez les lignes.",
+      "Près du logo, un flocon en décembre et une fleur au printemps. Se coupe dans Paramètres › Affichage.",
+    ],
+  },
+  {
     version: '2026.12.24-11',
     date: '2026-12-24',
     title: "La courbe raconte, les dates dans votre agenda",

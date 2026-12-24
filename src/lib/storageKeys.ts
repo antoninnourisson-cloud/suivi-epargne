@@ -100,6 +100,8 @@ export const STORAGE_KEYS = {
   dailyBriefOff: { key: 'daily_brief_off', kind: 'preference' },
   /** Vibrations (« 1 ») ; absent = aucune. */
   haptics: { key: 'haptics', kind: 'preference' },
+  /** Touche de saison près du logo (« off ») ; absent = montrée. */
+  seasonTouch: { key: 'season_touch', kind: 'preference' },
   dashboardDateRange: { key: 'dashboard_date_range', kind: 'preference' },
   homeMoreOpen: { key: 'home_more_open', kind: 'preference' },
   todoOpen: { key: 'todo_open', kind: 'preference' },

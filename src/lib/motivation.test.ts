@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   recentPayWindows, savedBetween, computeGoodMonths, computeMilestones, nextMilestone,
-  computePayReview, detectPayslipAnomalies, motivationSettings, PAY_WINDOW_DAYS,
+  computePayReview, detectPayslipAnomalies, motivationSettings, respitesLeft, validRespites, PAY_WINDOW_DAYS,
 } from './motivation';
 import { AccountMovement, AccountType, PayslipRecord, SavingsAccount } from '../types';
 // Début d'un mois d'épargne sans paie déclarée (ex-payWindowStart de ce module).
@@ -92,6 +92,25 @@ describe('bons mois et séries', () => {
     const r = computeGoodMonths({ accounts: [acc], today: '2027-02-10', paydayDay: 27 });
     expect(r.months.find(m => m.key === '2027-01')).toMatchObject({ start: '2026-12-24', joker: true });
     expect(r.jokersUsed).toEqual(['2027']);
+  });
+  it('mois de répit : ni bon mois, ni série cassée, ni joker utilisé ; deux par an au plus', () => {
+    const acc = account([mv('2026-01-28', 600), mv('2026-02-28', 600), mv('2026-03-28', 100), mv('2026-04-28', 600), mv('2026-05-28', 0.01), mv('2026-06-28', 600)]);
+    const at = (respite?: string[]) => computeGoodMonths({ accounts: [acc], today: '2026-07-20', paydayDay: 27, respite });
+    // Sans répit : le joker couvre avril, juin casse la série.
+    expect(at()).toMatchObject({ streak: 1, jokersUsed: ['2026'] });
+    const r = at(['2026-04', '2026-06']);
+    expect(r).toMatchObject({ streak: 4, bestStreak: 4, goodCount: 4, jokersUsed: [] });
+    expect(r.months.filter(m => m.respite).map(m => m.key)).toEqual(['2026-04', '2026-06']);
+    // Un mois de répit finalement réussi compte comme un bon mois.
+    expect(at(['2026-03']).months.find(m => m.key === '2026-03')).toMatchObject({ good: true });
+    expect(at(['2026-03']).months.some(m => m.respite)).toBe(false);
+    expect(validRespites(['2026-09', '2026-01', 'x', '2026-05', '2027-01', '2026-01', 3])).toEqual(['2026-01', '2026-05', '2027-01']);
+    expect(validRespites('2026-01')).toEqual([]);
+    expect([respitesLeft(undefined, '2026-04'), respitesLeft(['2026-01'], '2026-04'), respitesLeft(['2026-01', '2026-02'], '2026-04'), respitesLeft(['2026-01', '2026-02'], '2027-01')]).toEqual([2, 1, 0, 2]);
+    const review = computePayReview({ accounts: [acc], goodMonths: computeGoodMonths({ accounts: [acc], today: '2026-04-28', paydayDay: 27, respite: ['2026-04'] }), today: '2026-04-28' });
+    expect(review).toMatchObject({ key: '2026-04', respite: true, good: false });
+    expect(review?.insight).toMatch(/^Mois de répit : 100\s€ mis de côté quand même\. La série continue\.$/);
+    expect(review?.action).toBeUndefined();
   });
   it('respecte un seuil personnalisé', () => {
     const r = computeGoodMonths({ accounts: [monthly([600])], today: '2026-02-20', paydayDay: 27, threshold: 800 });

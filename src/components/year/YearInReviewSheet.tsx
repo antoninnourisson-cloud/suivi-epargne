@@ -11,6 +11,8 @@ interface YearInReviewSheetProps {
   open: boolean;
   onClose: () => void;
   story: YearInReview;
+  /** Image sans montant (YearShareSheet). */
+  onShare?: () => void;
 }
 
 const PageCard: React.FC<{ page: YearPage; index: number; total: number; first: boolean }> = ({ page, index, total, first }) => {
@@ -39,7 +41,7 @@ const PageCard: React.FC<{ page: YearPage; index: number; total: number; first: 
   );
 };
 
-export const YearInReviewSheet: React.FC<YearInReviewSheetProps> = ({ open, onClose, story }) => {
+export const YearInReviewSheet: React.FC<YearInReviewSheetProps> = ({ open, onClose, story, onShare }) => {
   const title = `Votre année ${story.year}`;
   const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
   return (
@@ -71,7 +73,8 @@ export const YearInReviewSheet: React.FC<YearInReviewSheetProps> = ({ open, onCl
           {!story.gamification && ' Bons mois et jalons sont désactivés dans les paramètres.'}
         </p>
       )}
-      <div className="mt-5 flex justify-end">
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        {onShare && <Button variant="text" onClick={onShare} aria-haspopup="dialog">Partager sans montant</Button>}
         <Button variant="tonal" onClick={onClose}>Fermer</Button>
       </div>
     </Modal>

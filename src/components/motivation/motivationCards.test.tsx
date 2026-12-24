@@ -30,6 +30,30 @@ describe('GoodMonthsCard', () => {
   });
 });
 
+describe('mois de répit', () => {
+  const inProgress = month('2027-02', '2027-01', '2027-01-27', '2027-02-26', { saved: 40, good: false, inProgress: true });
+  const summaryOf = (m: MonthResult): GoodMonthsSummary => ({ threshold: 500, months: [m], current: m, streak: 3, bestStreak: 3, goodCount: 3, jokersUsed: [] });
+  it('se prend, puis s’annule ; plus de bouton quand les deux sont pris', () => {
+    const onSetRespite = vi.fn();
+    const props = { today: '2027-02-02', milestones: [], fresh: [], onSetRespite };
+    const { rerender } = render(<GoodMonthsCard {...props} summary={summaryOf(inProgress)} respiteLeft={2} />);
+    fireEvent.click(screen.getByRole('button', { name: /Prendre un répit \(2 restants en 2027\)/ }));
+    expect(onSetRespite).toHaveBeenCalledWith('2027-02', true);
+    rerender(<GoodMonthsCard {...props} summary={summaryOf({ ...inProgress, respite: true })} respiteLeft={1} />);
+    expect(screen.getByText(/Répit en février : la série continue/)).toBeTruthy();
+    expect(screen.getByRole('list', { name: "Derniers mois d'épargne" }).textContent).toMatch(/Février : mois de répit, 40/);
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler le répit' }));
+    expect(onSetRespite).toHaveBeenLastCalledWith('2027-02', false);
+    rerender(<GoodMonthsCard {...props} summary={summaryOf(inProgress)} respiteLeft={0} />);
+    expect(screen.queryByRole('button', { name: /répit/ })).toBeNull();
+  });
+  it('une feuille par bon mois', () => {
+    render(<GoodMonthsCard today="2027-02-02" milestones={[]} fresh={[]} summary={{ ...summaryOf(inProgress), months: [month('2026-12', '2026-11', '2026-11-27', '2026-12-24'), month('2027-01', '2026-12', '2026-12-24', '2027-01-27'), inProgress] }} />);
+    const status = [...screen.getByTestId('months-sprout').querySelectorAll('[data-status]')].map(n => n.getAttribute('data-status'));
+    expect(status).toEqual(['good', 'good', 'pending']);
+  });
+});
+
 describe('PayReviewCard', () => {
   const review: PayReview = {
     key: '2026-10', payMonth: '2026-09', start: '2026-09-27', end: '2026-10-27', saved: 620, threshold: 500, good: true, joker: false,

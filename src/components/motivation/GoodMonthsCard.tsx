@@ -4,13 +4,12 @@
 // montant.
 // Ton positif : on montre ce qui est acquis, jamais la menace de perdre la série.
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, Check, Flag, Hourglass, Minus, ShieldCheck, Sparkles } from 'lucide-react';
-import type { GoodMonthsSummary, Milestone, MonthResult } from '../../lib/motivation';
-import { parseISODate } from '../../lib/dates';
-import { formatEUR } from '../../lib/format';
+import { CalendarCheck, Coffee, Flag, ShieldCheck, Sparkles } from 'lucide-react';
+import type { GoodMonthsSummary, Milestone } from '../../lib/motivation';
 import { haptic } from '../../lib/haptics';
 import { Button, Card } from '../ui';
 import { MilestonesSheet } from './MilestonesSheet';
+import { MonthsSprout } from './MonthsSprout';
 import { deMonth, payMonthName } from './text';
 
 interface GoodMonthsCardProps {
@@ -21,23 +20,17 @@ interface GoodMonthsCardProps {
   /** Jalons atteints pas encore montrés (célébrés une seule fois). */
   fresh: Milestone[];
   onAcknowledge?: () => void;
+  /** Répits encore disponibles l'année du mois en cours, et la prise ou l'annulation du répit. */
+  respiteLeft?: number;
+  onSetRespite?: (key: string, on: boolean) => void;
   /** Dates estimées des jalons, calculées seulement quand la feuille s'ouvre. */
   forecastMilestones?: () => { dates: Record<string, string>; monthPlan: number };
 }
 
-type Status = 'good' | 'joker' | 'missed' | 'pending';
-const statusOf = (m: MonthResult): Status => (m.good ? 'good' : m.inProgress ? 'pending' : m.joker ? 'joker' : 'missed');
-const STATUS: Record<Status, { label: string; icon: React.ComponentType<{ className?: string }>; dot: string }> = {
-  good: { label: 'bon mois', icon: Check, dot: 'bg-primary text-on-primary' },
-  joker: { label: 'joker utilisé', icon: ShieldCheck, dot: 'bg-tertiary-container text-on-tertiary-container' },
-  missed: { label: 'raté', icon: Minus, dot: 'border border-outline text-on-surface-variant' },
-  pending: { label: 'en cours', icon: Hourglass, dot: 'border-2 border-dashed border-primary text-primary' },
-};
-
-export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({ summary, today, milestones, next, fresh, onAcknowledge, forecastMilestones }) => {
+export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({ summary, today, milestones, next, fresh, onAcknowledge, respiteLeft = 0, onSetRespite, forecastMilestones }) => {
   const [sheetOpen, setSheetOpen] = useState(false);
   const forecast = useMemo(() => (sheetOpen ? forecastMilestones?.() : undefined), [sheetOpen, forecastMilestones]);
-  const { streak, bestStreak, months, jokersUsed } = summary;
+  const { streak, bestStreak, months, jokersUsed, current } = summary;
   const year = Number(today.slice(0, 4));
   // Le joker appartient à l'année du mois d'épargne (lib/motivation).
   const jokerMonth = months.find(m => m.joker && m.key.startsWith(String(year)));
@@ -79,33 +72,18 @@ export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({ summary, today, 
         </p>
       </div>
 
-      {months.length > 0 && (
-        <div className="mt-4">
-          <ol aria-label="Derniers mois d'épargne" className="flex flex-wrap gap-x-1.5 gap-y-2">
-            {months.map(m => {
-              const s = statusOf(m);
-              const { icon: Icon, dot, label } = STATUS[s];
-              const name = payMonthName(m.key, year);
-              const text = `${name.charAt(0).toUpperCase()}${name.slice(1)} : ${label}, ${formatEUR(m.saved, 0)}`;
-              return (
-                <li key={m.key} className="flex flex-col items-center gap-1 w-9" title={text}>
-                  <span className={`w-7 h-7 rounded-full flex items-center justify-center ${dot}`} aria-hidden="true">
-                    <Icon className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="text-xs text-on-surface-variant" aria-hidden="true">{parseISODate(`${m.key}-01`).toLocaleDateString('fr-FR', { month: 'short' })}</span>
-                  <span className="sr-only">{text}</span>
-                </li>
-              );
-            })}
-          </ol>
-          <p className="mt-2 text-xs text-on-surface-variant flex flex-wrap gap-x-3 gap-y-1" aria-hidden="true">
-            {(['good', 'joker', 'missed', 'pending'] as Status[]).filter(s => months.some(m => statusOf(m) === s)).map(s => {
-              const { icon: Icon, label } = STATUS[s];
-              return <span key={s} className="inline-flex items-center gap-1"><Icon className="w-3 h-3" /> {label}</span>;
-            })}
-          </p>
+      {months.length > 0 && <MonthsSprout months={months} year={year} />}
+
+      {current && onSetRespite && !current.good && (current.respite ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 text-sm">
+          <p className="flex-1 min-w-48 text-on-surface"><Coffee className="inline w-4 h-4 mr-1 align-text-bottom text-secondary" aria-hidden="true" />Répit en {payMonthName(current.key, year)} : la série continue, et les rappels d'épargne se taisent jusqu'à la prochaine paie.</p>
+          <Button variant="text" className="h-12! -ml-3" onClick={() => onSetRespite(current.key, false)}>Annuler le répit</Button>
         </div>
-      )}
+      ) : respiteLeft > 0 && (
+        <Button variant="text" className="mt-1 h-12! -ml-3 text-left" onClick={() => onSetRespite(current.key, true)}>
+          <Coffee className="w-4 h-4 shrink-0" aria-hidden="true" /> Mois difficile ? Prendre un répit ({respiteLeft} {respiteLeft > 1 ? 'restants' : 'restant'} en {current.key.slice(0, 4)})
+        </Button>
+      ))}
 
       <div className="mt-4 pt-4 border-t border-outline-variant flex flex-wrap items-center justify-between gap-3">
         {next ? (

@@ -47,6 +47,8 @@ export interface YearInReview {
   /** Page d'ouverture (toujours la première de `pages` quand l'année n'est pas vide). */
   headline: YearPage;
   pages: YearPage[];
+  /** Faits sans montant, pour l'image à partager (lib/yearShare). */
+  facts?: { good?: number; counted: number; bestStreak?: number; bestMonth?: number; rate?: number; milestones?: string[] };
   /** Mise en garde éventuelle (mouvements qui n'expliquent pas l'évolution de l'épargne). */
   note?: string;
   review: YearReview;
@@ -104,7 +106,7 @@ const streakStats = (months: MonthResult[], beforeKey: string): StreakStats => {
   for (const m of months) {
     if (m.key >= beforeKey) break;
     if (m.good) { good++; run++; best = Math.max(best, run); continue; }
-    if (m.inProgress || m.joker) continue;
+    if (m.inProgress || m.joker || m.respite) continue;
     run = 0;
   }
   return { good, best };
@@ -140,10 +142,12 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   if (empty) return { year, complete, gamification: motivation.enabled, empty, headline, pages: [], review };
 
   const pages: YearPage[] = [headline];
+  const facts: NonNullable<YearInReview['facts']> = { counted: 0 };
 
   // 2. Taux d'épargne.
   if (review.savingsRate !== null && review.saved > 0) {
     const rate = Math.round(review.savingsRate);
+    facts.rate = rate;
     pages.push({
       id: 'rate', label: 'Taux d\'épargne', value: `${rate} %`,
       text: `En moyenne, ${rate} % de votre paie a rejoint votre épargne${complete ? '' : ' depuis janvier'} (rapporté à votre paie actuelle).`,
@@ -181,7 +185,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
     const count = Math.min(360, Math.max(1, monthsBetween(from, today) + 2));
     goodMonths = computeGoodMonths({
       accounts, today: formatISODay(today), paydayDay: config.paydayDay, payslips: data.payslips, pays: data.pays,
-      threshold: motivation.threshold, trackingStartISO: trackingStart, count,
+      threshold: motivation.threshold, trackingStartISO: trackingStart, respite: config.respiteMonths, count,
     });
     const inYear = goodMonths.months.filter(m => m.key.startsWith(`${Y}-`));
     const counted = inYear.filter(m => !m.inProgress || m.good);
@@ -189,15 +193,19 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
       const good = counted.filter(m => m.good).length;
       const { best } = streakStats(goodMonths.months, `${year + 1}-01`);
       const joker = goodMonths.jokersUsed.includes(Y);
+      const respites = counted.filter(m => m.respite).length;
+      Object.assign(facts, { good, counted: counted.length, bestStreak: best });
       const parts = [`Mois d'épargne où vous avez mis au moins ${eur(goodMonths.threshold)} de côté.`];
       if (best >= 2) parts.push(`Plus belle série : ${best} bons mois d'affilée.`);
       if (joker) parts.push('Le joker de l\'année a couvert un mois plus serré.');
+      if (respites > 0) parts.push(`${plural(respites, 'mois')} de répit.`);
       pages.push({ id: 'good-months', label: 'Bons mois', value: `${good} sur ${counted.length}`, text: parts.join(' '), game: true });
     }
   }
 
   // 6. Meilleur mois (mois d'épargne).
   if (review.best && review.best.saved > 0 && review.monthly.length > 1) {
+    facts.bestMonth = review.best.month;
     pages.push({
       id: 'best-month', label: 'Meilleur mois', value: capitalize(MONTHS[review.best.month]),
       text: `${eur(review.best.saved)} mis de côté : votre plus beau mois de l'année.`,
@@ -219,6 +227,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
     const before = new Set(at(`${Y}-01`, netStart).map(m => m.id));
     const reached = at(`${year + 1}-01`, review.netEnd).filter(m => !before.has(m.id));
     if (reached.length > 0) {
+      facts.milestones = reached.map(m => m.id);
       pages.push({
         id: 'milestones', label: 'Jalons atteints', value: String(reached.length),
         text: `${plural(reached.length, 'jalon')} franchi${reached.length > 1 ? 's' : ''} ${complete ? 'en' : 'depuis le début de'} ${year}.`,
@@ -261,5 +270,5 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
     ? `Vos mouvements de l'année n'expliquent pas toute l'évolution de votre épargne (écart de ${formatSignedEUR(-review.unexplainedGap, 0)}) : « mis de côté » et le meilleur mois peuvent être faussés.`
     : undefined;
 
-  return { year, complete, gamification: motivation.enabled, empty, headline, pages, note, review };
+  return { year, complete, gamification: motivation.enabled, empty, headline, pages, facts, note, review };
 };
