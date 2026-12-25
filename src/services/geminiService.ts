@@ -398,13 +398,13 @@ const ANNUAL_STATEMENT_SCHEMA = {
   properties: {
     year: { type: 'INTEGER', description: "Année du relevé (celle du 31 décembre de la valeur indiquée)" },
     valueAtYearEnd: { type: 'NUMBER', description: 'Valeur du contrat ou du compte au 31 décembre, en euros' },
-    deposits: { type: 'NUMBER', description: "Total des versements de l'année (cotisations, dépôts), en euros, hors intérêts" },
+    deposits: { type: 'NUMBER', description: "Total des versements de l'année (cotisations, dépôts), en euros, hors intérêts, sans en déduire les retraits" },
     rate: { type: 'NUMBER', description: "Taux de rendement servi sur l'année, en pourcentage (2,6 pour 2,6 %)" },
     interest: { type: 'NUMBER', description: "Intérêts ou gains crédités sur l'année, en euros" },
   },
 };
 
-const ANNUAL_STATEMENT_PROMPT = `Ce document est le relevé annuel d'un placement français (assurance vie, PEA, compte-titres, livret). Relève : l'année du relevé, la valeur au 31 décembre, le total des versements de l'année, le taux servi sur l'année (en pourcentage) et les intérêts ou gains de l'année. N'invente rien et ne calcule rien : omets un champ absent ou illisible.`;
+const ANNUAL_STATEMENT_PROMPT = `Ce document est le relevé annuel d'un placement français (assurance vie, PEA, compte-titres, livret). Relève : l'année du relevé, la valeur au 31 décembre, le total des versements de l'année (sans en déduire les retraits), le taux servi sur l'année (en pourcentage) et les intérêts ou gains de l'année. N'invente rien et ne calcule rien : omets un champ absent ou illisible.`;
 
 /** Borne de vraisemblance d'un montant du relevé annuel (garde-fou contre une lecture aberrante). */
 const ANNUAL_MAX_AMOUNT = 100_000_000;

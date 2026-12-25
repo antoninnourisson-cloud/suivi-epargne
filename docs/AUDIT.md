@@ -36,24 +36,24 @@
 ### Les cinq risques majeurs
 
 1. ✅ *Réglé le 25 décembre 2026, certificat valable jusqu'au 25 mars 2027.* **Le site peut devenir inaccessible le 31 décembre 2026 à 14 h 49** (AUDIT-RES-01, P0). Le certificat servi par GitHub expire et son renouvellement est bloqué. La surveillance regarde un autre certificat et reste au vert.
-2. **La clôture de l'année, ouverte le 1er janvier 2027, peut fausser les soldes de plusieurs façons** (AUDIT-FIN-01 à 06, AUDIT-DATA-06, P1) : intérêts enregistrés sans avoir été saisis, comptés deux fois, proposés avant impôt ; champ vidé enregistré à 0 €. La restitution datée du 2 janvier ou après perd les intérêts de 2026 dans le relevé (AUDIT-FIN-07).
+2. ✅ *Réglé le 25 décembre 2026 (lot 1.1) pour la clôture ; la restitution suit au lot 1.2.* **La clôture de l'année, ouverte le 1er janvier 2027, peut fausser les soldes de plusieurs façons** (AUDIT-FIN-01 à 06, AUDIT-DATA-06, P1) : intérêts enregistrés sans avoir été saisis, comptés deux fois, proposés avant impôt ; champ vidé enregistré à 0 €. La restitution datée du 2 janvier ou après perd les intérêts de 2026 dans le relevé (AUDIT-FIN-07).
 3. **« Annuler » n'est exact que pour la dernière opération** (AUDIT-DATA-01 et 02, P1). Annuler dans le désordre fait revenir un dépôt annulé, ou fait disparaître la moitié d'un virement : 2 000 € de patrimoine en moins dans l'essai, sans message.
 4. **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
-### Répartition des 200 constats
+### Répartition des 201 constats
 
 | Pilier | P0 | P1 | P2 | P3 | Total |
 |---|---|---|---|---|---|
-| 1. Argent, bugs, cas limites |  | 33 | 56 | 1 | 90 |
+| 1. Argent, bugs, cas limites |  | 33 | 57 | 1 | 91 |
 | 2. Architecture et volume |  |  | 16 | 2 | 18 |
 | 3. Sécurité et résilience | 1 | 2 | 9 | 1 | 13 |
 | 4. Direction artistique et usage |  |  | 56 | 6 | 62 |
 | 5. Dépôt |  |  | 7 | 3 | 10 |
 | 6. Produit |  |  |  | 7 | 7 |
-| **Ensemble** | **1** | **35** | **144** | **20** | **200** |
+| **Ensemble** | **1** | **35** | **145** | **20** | **201** |
 
-Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire).
+Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1.
 
 ---
 
@@ -191,7 +191,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-01 · `[P1 - Dette Majeure]` · Clôture : « Enregistrer mes saisies » enregistre aussi les intérêts calculés que vous n'avez pas tapés, et marque le solde comme vérifié
 
-**Statut** : `[OUVERT]` · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (seul ce qui est tapé ou coché est enregistré ; bouton inactif sinon, avec la raison ; protégé par `yearClosingRegression.test.ts` et `YearClosingSheet.test.tsx`) · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/yearClosingSheet.ts:167-184`, `src/lib/commands/balances.ts:104-107`, `src/components/year/YearClosingSheet.tsx:151-161`, `src/lib/yearClosingSheet.ts:215-219`, `src/components/year/YearClosingSheet.test.tsx:172-181`, `src/lib/yearClosingSheet.ts:167`, `src/lib/yearClosingSheet.ts:178`, `src/components/year/YearClosingSheet.tsx:148`, `src/components/year/YearClosingSheet.tsx:510`
 - **Preuve** : Mesure, seul le Livret A est rempli (312,40 € et « Inchangé »), le LDDS n'est pas touché : « Soldes de 2 comptes et intérêts de 2 comptes enregistrés », LDDS 12 180 €, balanceCheckedAt 2026-12-31, mouvement « Intérêts 2026 » 180. Mesure sans aucune saisie : deux comptes modifiés et étape « soldes » : true « Tous vos soldes ont été vérifiés depuis le 31 décembre. »
@@ -205,7 +205,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-02 · `[P1 - Dette Majeure]` · Clôture : la coche « Déjà enregistrés » est ignorée, les intérêts sont ajoutés une seconde fois au solde
 
-**Statut** : `[OUVERT]` · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (la coche écarte tout intérêt, même tapé, et la feuille le dit ; si aucun mouvement n'est ces intérêts, elle pose la question ; « Ce sont ces intérêts » règle le cas compte par compte ; protégé par `yearClosingRegression.test.ts`, `yearClosingReadings.test.ts`, `yearClosingQuestions.test.ts`, `yearClosingToday.test.ts`, `yearClosingCredit.test.ts` et `YearClosingSheet.test.tsx`) · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/yearClosingSheet.ts:100-102`, `src/lib/yearClosingSheet.ts:162-168`, `src/lib/yearClosingSheet.ts:176-182`, `src/lib/yearClosing.ts:279-288`, `src/components/year/YearClosingSheet.tsx:180-200`
 - **Preuve** : yearClosingSheet.ts:101 `done: !pending` ne regarde pas CLOSING_CHECKS.interest ; ligne 167 `read(drafts.credited[a.id] ?? creditedText(interestLine.computed))`. Mesure : « étape faite : true coche : true | ligne : {computed: 150, done: false} » puis « objectif seul enregistré → Solde de 1 compte et intérêt de 1 compte enregistrés | solde 10300 au lieu de 10150 ».
@@ -219,7 +219,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-03 · `[P1 - Dette Majeure]` · Clôture : intérêts notés en janvier, puis solde bancaire du 31 décembre saisi : comptés deux fois, et en épargne
 
-**Statut** : `[OUVERT]` · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (intérêts et corrections de janvier reconnus dans le solde du 31 décembre, solde relu en janvier jamais déplacé, question quand un mouvement noté depuis est déjà cet argent ; protégé par `yearClosingRegression.test.ts`, `yearClosingReadings.test.ts`, `yearClosingQuestions.test.ts` et `yearClosingToday.test.ts`, `yearClosingCredit.test.ts`) · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/yearClosingSheet.ts:86`, `src/lib/yearClosingSheet.ts:103`, `src/lib/yearClosingSheet.ts:176`, `src/lib/yearClosing.ts:195-201`
 - **Preuve** : Mesure : « Dépôt Intérêts 2026 daté du 5 janvier | ligne solde faite: false proposé 10000 | intérêts faits: true -> 10300, [2027-01-05 Intérêts 2026 150 épargne, 2026-12-31 Actualisation (+) 150 épargne] ». Même résultat (10 300 €) avec une correction de +150 € du 5 janvier. Avec le dépôt daté du 31 décembre : 10 150 €, correct.
@@ -233,7 +233,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-04 · `[P1 - Dette Majeure]` · Livret bancaire, CEL et PEL : intérêts proposés avant impôt, alors que la banque crédite le net
 
-**Statut** : `[OUVERT]` · **Lot** : 1.1 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (proposition après impôt et prélèvements sociaux, écrite comme telle ; protégé par `yearClosingRegression.test.ts` et `YearClosingSheet.test.tsx`) · **Lot** : 1.1 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/interest.ts:30-32`, `src/lib/finance/interest.ts:373-389`, `src/lib/yearClosing.ts:220-226`, `src/lib/yearClosingSheet.ts:26`, `src/lib/yearClosingSheet.ts:100-102`, `src/components/update/draft.ts:89-91`, `src/lib/accountTypes.ts:70-72`
 - **Preuve** : Mesure, 10 000 € placés : Livret bancaire 2 % proposé 200 (net 137,20) ; Livret bancaire 3 % proposé 300 (net 205,80) ; CEL 1,5 % proposé 150 (net 102,90) ; PEL récent 1,75 % proposé 175 (net 120,05). Le net vient de netAnnualRate, la fonction de l'app. interestGap répond alors « 62,80 € de moins que prévu. Causes possibles : un retrait en milieu de quinzaine, ou un taux changé en cours d'année. » Aucun test sur ces types.
@@ -247,7 +247,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-05 · `[P1 - Dette Majeure]` · Clôture : toute correction positive depuis le 31 décembre passe pour « intérêts enregistrés »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (seul un libellé ou une marque d'intérêts vaut « enregistrés », jamais un virement entre deux comptes ; protégé par `yearClosingRegression.test.ts`, `yearClosingReadings.test.ts`, `yearClosingQuestions.test.ts` et `yearClosingToday.test.ts`, `yearClosingCredit.test.ts`) · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/yearClosing.ts:195-201`, `src/lib/yearClosing.ts:223-227`, `src/lib/yearClosingSheet.ts:101`
 - **Preuve** : Mesure : correction de +1 000 € du 4 janvier → { expected: 150, pending: null, recorded: 1000 }, étape faite, « Livret A : 1 000,00 € : enregistrés ». Correction de 0,50 € au 31 décembre → recorded 0.5, pending null, alors qu'« Actualiser » propose encore 149,50 €.
@@ -260,7 +260,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-06 · `[P1 - Dette Majeure]` · Clôture d'un placement : « Versements 2026 » déduit les retraits, d'où de faux versements
 
-**Statut** : `[OUVERT]` · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (versements bruts, retraits affichés à part, versement ou solde initial noté en trop corrigé à sa date ; protégé par `yearClosingRegression.test.ts`, `yearClosingReadings.test.ts`, `yearClosingQuestions.test.ts`, `yearClosingToday.test.ts`, `yearClosingCredit.test.ts` et `YearClosingSheet.test.tsx`) · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/yearClosingSheet.ts:88-91`, `src/lib/yearClosingSheet.ts:172-174`, `src/components/year/YearClosingSheet.tsx:322-325`, `src/services/geminiService.ts:401`, `src/components/NumberInput.tsx:51`, `src/components/NumberInput.tsx:74-86`
 - **Preuve** : Mesure : « versements 2026 affichés 700 », puis saisie du relevé (1 200 € versés, valeur 5 850 €) → « Versement (+) 500 épargne », « Valorisation (-) 350 », versements cumulés 6 000 au lieu de 5 500. Mesure : champ prérempli -300 ; valeur 0 après passage dans le champ → « Versement (+) 300 », contrat de 4 700 € porté à 5 000 €.
@@ -861,6 +861,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 | [AUDIT-DATA-17](#audit-data-17) | P2 | Supprimer un ancien mouvement de la part des parents peut effacer leur capital restant, sans refus ni message | 1.2 |
 | [AUDIT-DATA-18](#audit-data-18) | P2 | Relecture d'une fiche de paie : « Enregistrer » accepte un mois illisible et perd un montant signalé en erreur | 1.6 |
 | [AUDIT-DATA-19](#audit-data-19) | P2 | Réponse de l'IA gardée sans contrôle de forme : une tranche vide fait échouer l'app à chaque ouverture | 1.11 |
+| [AUDIT-DATA-20](#audit-data-20) | P2 | Fiche d'un compte : « Solde total » vidé enregistre 0 €, sans question ni « Annuler » | 1.5 |
 
 <a id="audit-data-01"></a>
 
@@ -943,7 +944,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-06 · `[P1 - Dette Majeure]` · Clôture de l'année : un champ vidé enregistre 0 €, et un chiffre en trop passe sans question
 
-**Statut** : `[OUVERT]` · **Lot** : 1.1 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (champ vidé : aucune saisie ; texte illisible : refus ; montant à zéro ou dix fois trop grand : la même question que dans « Actualiser » ; protégé par `unlikelyAmount.test.ts`, `NumberInput.test.tsx` et `YearClosingSheet.test.tsx`) · **Lot** : 1.1 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/year/YearClosingSheet.tsx:95`, `src/lib/yearClosingSheet.ts:170`, `src/components/NumberInput.tsx`, `src/components/update/draft.ts:132`, `src/components/AccountUpdate.tsx:221`
 - **Preuve** : Mesure (vraie feuille + commande recordYearClosing) :<br>
@@ -1185,6 +1186,19 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Cause racine** : Le JSON externe est converti par simple affirmation de type (`v as FiscalWatchResult`), puis lu sans garde sur les éléments du barème. Dans la même veine, effectiveOr accepte une date impossible comme 2027-13-45 (seule la forme est vérifiée).
 - **Remédiation cible** : Valider champ par champ dans parseFiscalWatch (nombres finis, dates réelles, tranches objets), écarter le reste, et ne stocker que le résultat validé. Refaire ce contrôle à la lecture du stockage.
 - **Tests attendus** : fiscalWatch.test.ts : tranche null, texte à la place d'un nombre, date impossible, donc champ écarté et aucune exception.
+
+<a id="audit-data-20"></a>
+
+#### AUDIT-DATA-20 · `[P2 - Craft & Polish Pro]` · Fiche d'un compte : « Solde total » vidé enregistre 0 €, sans question ni « Annuler »
+
+**Statut** : `[OUVERT]` · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : `src/components/AccountForm.tsx:104`, `src/components/AccountForm.tsx:248`, `src/components/NumberInput.tsx`, `src/app/useAccountActions.ts` (saveAccount)
+- **Preuve** : Trouvé par la contre-lecture du lot 1.1, essai sur la vraie fiche. « Solde total » d'un Livret A de 10 000 € vidé puis quitté : le champ affiche 0, « Votre part » aussi, sans alerte. « Enregistrer » écrit « Correction de solde (-) » de 10 000 €.
+- **Conséquence** : Vous modifiez le nom du livret, vous videz le solde pour le retaper puis vous changez d'avis : le compte tombe à 0 €, sans question et sans « Annuler ». Le défaut existait avant le lot 1.1 et vient de la même cause qu'AUDIT-DATA-06.
+- **Cause racine** : Hors de la clôture, `NumberInput` traduit un champ vide par 0. La fiche n'a ni refus, ni question sur un montant invraisemblable.
+- **Remédiation cible** : Traiter un champ vidé comme une absence de saisie (mode `proposal` de `NumberInput`), passer le nouveau solde par `isUnlikelyBalance` et `oddAmountsQuestion`, comme la clôture et « Actualiser », et afficher le message de la commande avec « Annuler » (voir AUDIT-DATA-05).
+- **Tests attendus** : AccountForm : solde vidé puis enregistré, solde inchangé ; solde tapé à 0 € ou multiplié par dix, question avant l'enregistrement.
 
 ### Défauts et états incohérents
 
@@ -2842,7 +2856,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-03 · `[P2 - Craft & Polish Pro]` · Clôture de l'année : quitter la feuille perd les montants tapés, sans avertir
 
-**Statut** : `[OUVERT]` · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (saisie gardée tant que l'app reste ouverte (douze heures au plus), rendue à la réouverture, effacée à l'enregistrement et à la déconnexion ; protégé par `closingDrafts.test.ts` et `YearClosingSheet.test.tsx`) · **Lot** : 1.1 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/year/YearClosingSheet.tsx:180`, `src/components/year/YearClosingSheet.tsx:186`, `src/components/year/YearClosingSheet.tsx:487`, `src/components/year/YearClosingSheet.tsx:494`
 - **Preuve** : Mesure : saisie 10 310 puis Fermer : onClose appelé 1 fois, avertissement : non | brouillon en sessionStorage : 0
@@ -3684,14 +3698,14 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 |---|---|---|---|---|
 | 1.0 | [AUDIT-RES-01](#audit-res-01) | P0 | Le certificat du site expire le 31 décembre 2026, son renouvellement est bloqué, et la surveillance affiche « tout va bien » | `[RÉSOLU]` |
 | 1.0 | [AUDIT-SEC-01](#audit-sec-01) | P1 | Une ancienne clé Gemini reste dans l'historique public, et rien ne prouve qu'elle a été supprimée | `[RÉSOLU]` |
-| 1.1 | [AUDIT-DATA-06](#audit-data-06) | P1 | Clôture de l'année : un champ vidé enregistre 0 €, et un chiffre en trop passe sans question | `[OUVERT]` |
-| 1.1 | [AUDIT-FIN-01](#audit-fin-01) | P1 | Clôture : « Enregistrer mes saisies » enregistre aussi les intérêts calculés que vous n'avez pas tapés, et marque le solde comme vérifié | `[OUVERT]` |
-| 1.1 | [AUDIT-FIN-02](#audit-fin-02) | P1 | Clôture : la coche « Déjà enregistrés » est ignorée, les intérêts sont ajoutés une seconde fois au solde | `[OUVERT]` |
-| 1.1 | [AUDIT-FIN-03](#audit-fin-03) | P1 | Clôture : intérêts notés en janvier, puis solde bancaire du 31 décembre saisi : comptés deux fois, et en épargne | `[OUVERT]` |
-| 1.1 | [AUDIT-FIN-04](#audit-fin-04) | P1 | Livret bancaire, CEL et PEL : intérêts proposés avant impôt, alors que la banque crédite le net | `[OUVERT]` |
-| 1.1 | [AUDIT-FIN-05](#audit-fin-05) | P1 | Clôture : toute correction positive depuis le 31 décembre passe pour « intérêts enregistrés » | `[OUVERT]` |
-| 1.1 | [AUDIT-FIN-06](#audit-fin-06) | P1 | Clôture d'un placement : « Versements 2026 » déduit les retraits, d'où de faux versements | `[OUVERT]` |
-| 1.1 | [AUDIT-UX-03](#audit-ux-03) | P2 | Clôture de l'année : quitter la feuille perd les montants tapés, sans avertir | `[OUVERT]` |
+| 1.1 | [AUDIT-DATA-06](#audit-data-06) | P1 | Clôture de l'année : un champ vidé enregistre 0 €, et un chiffre en trop passe sans question | `[RÉSOLU]` |
+| 1.1 | [AUDIT-FIN-01](#audit-fin-01) | P1 | Clôture : « Enregistrer mes saisies » enregistre aussi les intérêts calculés que vous n'avez pas tapés, et marque le solde comme vérifié | `[RÉSOLU]` |
+| 1.1 | [AUDIT-FIN-02](#audit-fin-02) | P1 | Clôture : la coche « Déjà enregistrés » est ignorée, les intérêts sont ajoutés une seconde fois au solde | `[RÉSOLU]` |
+| 1.1 | [AUDIT-FIN-03](#audit-fin-03) | P1 | Clôture : intérêts notés en janvier, puis solde bancaire du 31 décembre saisi : comptés deux fois, et en épargne | `[RÉSOLU]` |
+| 1.1 | [AUDIT-FIN-04](#audit-fin-04) | P1 | Livret bancaire, CEL et PEL : intérêts proposés avant impôt, alors que la banque crédite le net | `[RÉSOLU]` |
+| 1.1 | [AUDIT-FIN-05](#audit-fin-05) | P1 | Clôture : toute correction positive depuis le 31 décembre passe pour « intérêts enregistrés » | `[RÉSOLU]` |
+| 1.1 | [AUDIT-FIN-06](#audit-fin-06) | P1 | Clôture d'un placement : « Versements 2026 » déduit les retraits, d'où de faux versements | `[RÉSOLU]` |
+| 1.1 | [AUDIT-UX-03](#audit-ux-03) | P2 | Clôture de l'année : quitter la feuille perd les montants tapés, sans avertir | `[RÉSOLU]` |
 | 1.2 | [AUDIT-FIN-07](#audit-fin-07) | P1 | Restitution datée du 2 janvier 2027 ou après : les intérêts 2026 offerts disparaissent du relevé, et l'écran conseille d'attendre le 1er janvier 2028 | `[OUVERT]` |
 | 1.2 | [AUDIT-FIN-08](#audit-fin-08) | P1 | Évolution : dès la restitution aux parents, le chiffre de tête annonce une grosse perte en rouge alors que votre part augmente | `[OUVERT]` |
 | 1.2 | [AUDIT-FIN-09](#audit-fin-09) | P1 | Fiche d'un compte : baisser « Votre part » crée du capital des parents, sans champ visible en mode solo | `[OUVERT]` |
@@ -3719,6 +3733,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.5 | [AUDIT-BUG-18](#audit-bug-18) | P2 | Champ montant : une saisie illisible garde le début du nombre tout en annonçant « la valeur précédente est conservée » | `[OUVERT]` |
 | 1.5 | [AUDIT-BUG-19](#audit-bug-19) | P2 | Mouvement rapide : une mise à jour Drive reçue pendant la saisie vide le formulaire | `[OUVERT]` |
 | 1.5 | [AUDIT-BUG-24](#audit-bug-24) | P2 | Actualiser, « Total banque » : l'erreur affichée n'empêche pas d'enregistrer l'ancienne valeur tapée | `[OUVERT]` |
+| 1.5 | [AUDIT-DATA-20](#audit-data-20) | P2 | Fiche d'un compte : « Solde total » vidé enregistre 0 €, sans question ni « Annuler » | `[OUVERT]` |
 | 1.5 | [AUDIT-FIN-30](#audit-fin-30) | P2 | Pilotage : passer sur « Brut mensuel » change le salaire, et vider le net enregistre un brut négatif | `[OUVERT]` |
 | 1.6 | [AUDIT-BUG-07](#audit-bug-07) | P2 | Relevé CSV : un crédit négatif devient une entrée, et le solde peut être pris sur la mauvaise ligne quand toutes les opérations sont du même jour | `[OUVERT]` |
 | 1.6 | [AUDIT-BUG-16](#audit-bug-16) | P2 | « J'ai besoin d'argent » : deux lignes sur le même compte dépassent le solde, l'écran affiche −500 € et accepte le retrait prévu | `[OUVERT]` |

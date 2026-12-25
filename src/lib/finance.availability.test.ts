@@ -31,6 +31,13 @@ describe('PEE : déblocage versement par versement', () => {
     expect(r.blocked).toBeCloseTo(4000, 6);
   });
 
+  it('un versement noté en trop diminue ce versement-là, pas le plus ancien', () => {
+    const r = computePeeAvailability(pee({ totalAmount: 5700, ownedAmount: 5700, movements: [...yearly, pay('2025-03-01', 300, { type: 'OUT', tag: 'deposit-correction', label: 'Versement corrigé (-)' })] }), CFG, NOW);
+    // 2020 et 2021 restent libres en entier ; 2025 n'est plus que de 700 €.
+    expect(r.available).toBeCloseTo(2000, 6);
+    expect(r.blocked).toBeCloseTo(3700, 6);
+  });
+
   it('les gains suivent les versements au prorata', () => {
     const r = computePeeAvailability(pee({ totalAmount: 6600, ownedAmount: 6600, movements: [...yearly, pay('2026-06-30', 600, { kind: 'valuation', label: 'Valorisation' })] }), CFG, NOW);
     expect(r.available).toBeCloseTo(2200, 6);

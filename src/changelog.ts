@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.25',
+    date: '2026-12-25',
+    title: "Clôture de l'année : seulement ce que vous confirmez",
+    items: [
+      "Rien ne s'enregistre sans vous : un montant proposé se tape, ou se coche (« C'est juste », « Inchangé »). Un champ vidé ne compte plus pour 0 €.",
+      "Les intérêts ne sont plus comptés deux fois : ceux notés en janvier sont reconnus, « Ce sont ces intérêts » range un mouvement noté sous un autre nom, et « Lire un relevé » ne les ajoute pas une seconde fois.",
+      "Un solde relu à la banque en janvier ne bouge plus quand vous saisissez celui du 31 décembre. Un virement de janvier est déjà noté ? La feuille annonce le solde d'aujourd'hui, à comparer avec votre banque.",
+      "Livret bancaire, CEL et PEL : les intérêts proposés le sont après impôt et prélèvements sociaux, comme la banque les crédite. Lu sur un relevé, l'impôt retenu ne compte plus comme un retrait.",
+      "Placements : les retraits de l'année sont affichés à part, sans être déduits des versements.",
+      "Feuille fermée en cours de route : votre saisie est rendue. Un solde ramené à 0 € ou dix fois trop grand pose une question avant d'enregistrer.",
+    ],
+  },
+  {
     version: '2026.12.24-13',
     date: '2026-12-24',
     title: "Défilement réparé, le mois en bref, une sauvegarde essayée pour de vrai",

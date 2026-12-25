@@ -39,6 +39,15 @@ describe('résumé du mois', () => {
     const a = account([mv('2026-11-01', 9000), mv('2026-12-05', -5000, { kind: 'parental' }), mv('2026-12-06', -700, { kind: 'valuation' }), mv('2026-12-07', -60, { kind: 'adjustment' })], { interestRate: 0 });
     expect(text(monthSummary({ review, accounts: [a] }))).toEqual(['Plus gros retrait : aucun.']);
   });
+  it('écritures de la clôture : la reprise d’un solde relu et un versement corrigé ne sont pas des retraits', () => {
+    const inDecember = (day: string) => `2026-12-${day}`;
+    // Solde relu à +300 €, dont 300 € d'intérêts notés ensuite à leur date : il ne s'est rien passé.
+    const a = account([mv('2026-11-01', 9000), mv(inDecember('05'), 300, { tag: 'reading', label: 'Actualisation (+)' }), mv(inDecember('05'), -300, { tag: 'reread', rereadOf: [`${inDecember('05')}-300`] }), mv(inDecember('10'), -200, { tag: 'deposit-correction' })], { interestRate: 0 });
+    expect(text(monthSummary({ review, accounts: [a] }))).toEqual(['Plus gros retrait : aucun.']);
+    // Relu à −350 €, avec 150 € d'intérêts notés ensuite : le retrait était de 500 €.
+    const b = account([mv('2026-11-01', 9000), mv(inDecember('05'), -350, { tag: 'reading', label: 'Actualisation (-)' }), mv(inDecember('05'), -150, { tag: 'reread', rereadOf: [`${inDecember('05')}--350`] })], { interestRate: 0 });
+    expect(text(monthSummary({ review, accounts: [b] }))).toEqual(['Plus gros retrait : 500 € le 5 décembre (Actualisation (-), Livret A).']);
+  });
   it('fenêtre à cheval sur le 1er janvier : les deux années comptent, sans trou ni doublon', () => {
     const a = account([mv('2026-01-01', 12_000, { tag: 'initial', label: 'Solde initial' })]);
     // 12 000 € à 2,4 % : 12 € par quinzaine. Finies le 1er et le 16 janvier.

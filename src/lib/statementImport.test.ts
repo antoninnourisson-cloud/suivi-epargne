@@ -179,12 +179,106 @@ describe('reviewMovements', () => {
       ],
     }, withMoves);
     expect(r.map(m => m.status)).toEqual(['duplicate', 'new', 'already-counted', 'new', 'new', 'new', 'new']);
-    expect(r[0].matched).toEqual({ date: '2026-09-16', label: 'Épargne du mois' });
+    expect(r[0].matched).toEqual({ date: '2026-09-16', label: 'Épargne du mois', amount: 320 });
     expect(r[0].selected).toBe(false);
     expect(r[1].selected).toBe(true);
     expect(r[2].selected).toBe(false);
     expect(r[4].interest).toBe(true);
     expect(r[3].interest).toBe(false);
+  });
+
+  it('intérêts du 31 décembre déjà notés à la clôture : la ligne de la banque n\'est pas ajoutée une seconde fois, même à quelques centimes près', () => {
+    const closed: SavingsAccount = { ...livretA, balanceCheckedAt: '2026-12-31', movements: [
+      { id: 'i', date: '2026-12-31', amount: 148.2, label: 'Intérêts 2026', type: 'IN', kind: 'adjustment', tag: 'interest' },
+    ] };
+    const line = (date: string, label: string, amount: number) => ({ date, label, amount, type: 'IN' as const });
+    const status = (account: SavingsAccount, ...movements: ReturnType<typeof line>[]) => reviewMovements({ movements }, account, '2027-02-10').map(m => [m.status, m.selected]);
+    expect(reviewMovements({ movements: [line('2027-01-01', 'INTERETS ACQUIS', 148.23)] }, closed, '2027-02-10')[0])
+      .toMatchObject({ status: 'duplicate', selected: false, matched: { date: '2026-12-31', label: 'Intérêts 2026', amount: 148.2 } });
+    // Un seul mouvement noté ne reconnaît qu'une ligne ; celle au centime passe d'abord.
+    expect(status(closed, line('2027-01-02', 'INTERETS PARRAINAGE', 5), line('2027-01-01', 'INTERETS ACQUIS', 148.2))).toEqual([['new', true], ['duplicate', false]]);
+    // Rien de noté, autre sens ou autre moment de l'année : une opération comme une autre.
+    expect(status({ ...closed, movements: [] }, line('2027-01-01', 'INTERETS ACQUIS', 148.23))).toEqual([['new', true]]);
+    expect(status(closed, line('2027-01-05', 'VIREMENT', 150))).toEqual([['new', true]]);
+    expect(reviewMovements({ movements: [line('2027-06-30', 'INTERETS', 20)] }, closed, '2027-07-10')[0].status).toBe('new');
+  });
+
+  describe('d\'autres intérêts, de janvier à mars, ne passent pas pour ceux du 31 décembre', () => {
+    const line = (date: string, label: string, amount: number, type: 'IN' | 'OUT' = 'IN') => ({ date, label, amount, type });
+    const noted = (amount: number, over: Partial<SavingsAccount> = {}): SavingsAccount => ({ ...livretA, balanceCheckedAt: '2026-12-31', movements: [
+      { id: 'i', date: '2026-12-31', amount, label: 'Intérêts 2026', type: 'IN', kind: 'adjustment', tag: 'interest' },
+    ], ...over });
+    const status = (a: SavingsAccount, ...movements: ReturnType<typeof line>[]) => reviewMovements({ movements }, a, '2027-03-10').map(m => m.status);
+
+    it('une prime ou une régularisation d\'un autre montant reste nouvelle, hors épargne', () => {
+      expect(reviewMovements({ movements: [line('2027-02-05', 'INTERETS PARRAINAGE', 40)] }, noted(150), '2027-03-10')[0]).toMatchObject({ status: 'new', selected: true, interest: true });
+      expect(status(noted(150), line('2027-02-05', 'REGULARISATION INTERETS', 2.4))).toEqual(['new']);
+    });
+
+    it('le montant le plus proche est reconnu, quel que soit l\'ordre du relevé', () => {
+      expect(status(noted(148.2), line('2027-01-01', 'INTERETS PARRAINAGE', 40), line('2027-01-02', 'INTERETS ACQUIS 2026', 148.23))).toEqual(['new', 'duplicate']);
+      expect(status(noted(148.2), line('2027-01-01', 'INTERETS ANTICIPES', 140), line('2027-01-02', 'INTERETS ACQUIS 2026', 148.23))).toEqual(['new', 'duplicate']);
+    });
+
+    it('intérêts détaillés en plusieurs lignes le même jour : reconnus ensemble', () => {
+      expect(status(noted(148.2), line('2027-01-01', 'INTERETS CREDITEURS', 100), line('2027-01-01', 'INTERETS FIDELITE', 48.2), line('2027-01-01', 'VIREMENT', 48.2))).toEqual(['duplicate', 'duplicate', 'new']);
+    });
+
+    it('compte imposé, noté après impôt : la ligne avant impôt et ce que la banque retient', () => {
+      const taxed = noted(68.6, { type: AccountType.LIVRET_BANCAIRE });
+      expect(status(taxed, line('2027-01-01', 'INTERETS', 100), line('2027-01-01', 'PRELEVEMENTS SOCIAUX', 18.6, 'OUT'), line('2027-01-01', 'IMPOT SUR LE REVENU', 12.8, 'OUT'), line('2027-01-01', 'RETRAIT', 50, 'OUT')))
+        .toEqual(['duplicate', 'duplicate', 'duplicate', 'new']);
+      // Relevé qui n'écrit que le montant avant impôt.
+      expect(status(taxed, line('2027-01-01', 'INTERETS', 100))).toEqual(['duplicate']);
+      // Un Livret A n'est jamais imposé : 100 € ne sont pas 68,60 €.
+      expect(status(noted(68.6), line('2027-01-01', 'INTERETS', 100))).toEqual(['new']);
+    });
+
+    it('retenue datée d\'un autre jour, ou écrite autrement : reconnue avec les intérêts', () => {
+      const taxed = noted(68.6, { type: AccountType.LIVRET_BANCAIRE });
+      const gross = line('2027-01-01', 'INTERETS', 100);
+      for (const kept of [
+        [line('2027-01-04', 'PRELEVEMENTS SOCIAUX', 18.6, 'OUT'), line('2027-01-04', 'PRELEVEMENT FORFAITAIRE', 12.8, 'OUT')],
+        [line('2027-01-01', 'PRLV SOCIAUX', 18.6, 'OUT'), line('2027-01-01', 'PRLV FORFAITAIRE OBLIGATOIRE', 12.8, 'OUT')],
+        [line('2027-01-02', 'PRELEVEMENTS FISCAUX ET SOCIAUX', 31.4, 'OUT')],
+      ]) expect(status(taxed, gross, ...kept)).toEqual(['duplicate', ...kept.map(() => 'duplicate')]);
+    });
+
+    it('rien de noté avant : la retenue est hors épargne, comme les intérêts ; pas un impôt payé d\'un compte courant', () => {
+      const lines = [line('2027-01-01', 'INTERETS', 100), line('2027-01-01', 'PRELEVEMENTS SOCIAUX', 18.6, 'OUT'), line('2027-01-01', 'RETRAIT', 50, 'OUT')];
+      const interest = (type: AccountType) => reviewMovements({ movements: lines }, { ...noted(1, { type }), movements: [] }, '2027-03-10').map(m => m.interest);
+      expect(interest(AccountType.LIVRET_BANCAIRE)).toEqual([true, true, false]);
+      expect(interest(AccountType.COMPTE_COURANT)).toEqual([true, false, false]);
+      expect(interest(AccountType.LIVRET_A)).toEqual([true, false, false]);
+    });
+
+    it('intérêts notés en deux fois pour une ligne, ou en une fois pour deux lignes de jours différents', () => {
+      const twice = noted(100);
+      twice.movements.push({ id: 'i2', date: '2026-12-31', amount: 48.2, label: 'Intérêts 2026', type: 'IN', kind: 'adjustment', tag: 'interest' });
+      expect(status(twice, line('2027-01-01', 'INTERETS ACQUIS', 148.2))).toEqual(['duplicate']);
+      expect(status(noted(148.2), line('2027-01-01', 'INTERETS', 100), line('2027-01-02', 'INTERETS', 48.2))).toEqual(['duplicate', 'duplicate']);
+    });
+
+    it('livret bancaire payé chaque mois : les intérêts de février ne sont pas ceux de janvier', () => {
+      const monthly = noted(20, { type: AccountType.LIVRET_BANCAIRE });
+      monthly.movements[0].date = '2027-01-31';
+      expect(status(monthly, line('2027-02-28', 'INTERETS', 21))).toEqual(['new']);
+    });
+
+    it('livret bancaire ouvert en novembre et payé chaque mois : janvier et février sont nouveaux', () => {
+      const monthly = noted(20, { type: AccountType.LIVRET_BANCAIRE, openingDate: '2026-11-15' });
+      monthly.movements.unshift({ id: 'n', date: '2026-11-30', amount: 10, label: 'Intérêts', type: 'IN', kind: 'adjustment', tag: 'interest' });
+      expect(status(monthly, line('2027-01-31', 'INTERETS', 21), line('2027-02-28', 'INTERETS', 20))).toEqual(['new', 'new']);
+    });
+  });
+
+  it('une écriture de la clôture n\'est jamais le double d\'une opération de la banque', () => {
+    const closing = account({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, movements: [
+      { id: 'r', date: '2027-01-05', amount: 150, label: 'Reprise sur le solde relu (-)', type: 'OUT', tag: 'reread' },
+      { id: 'd', date: '2027-01-05', amount: 200, label: 'Versement corrigé (-)', type: 'OUT', tag: 'deposit-correction' },
+    ] });
+    const r = reviewMovements({ movements: [150, 200].map(amount => ({ date: '2027-01-05', label: 'Retrait DAB', amount, type: 'OUT' as const })) }, closing);
+    expect(r.map(m => m.status)).toEqual(['new', 'new']);
   });
 
   it('élargit la fenêtre quand les libellés se ressemblent', () => {

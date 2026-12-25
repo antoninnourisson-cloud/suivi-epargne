@@ -86,11 +86,18 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     expect(text).toContain('Compte;Type;Établissement;Votre part (€);Part des parents (€);Total (€)');
     await expect(step(page, 'archive')).toContainText(/^Fait : /);
 
-    // --- Un seul « Enregistrer » : intérêts proposés et taux servi ---
+    // --- Un seul « Enregistrer » : intérêts confirmés un par un et taux servi ---
+    // Un montant seulement proposé n'est pas enregistré : l'étape reste à faire.
+    await expect(step(page, 'interest')).toContainText(/^À faire : /);
+    const right = step(page, 'interest').getByRole('checkbox', { name: /^C'est juste, / });
+    expect(await right.count()).toBeGreaterThan(0);
+    for (const box of await right.all()) await box.check();
     await sheet.getByRole('button', { name: 'Enregistrer mes saisies' }).click();
     // La feuille reste ouverte, sur la même étape ; les étapes faites se replient, et le message dit ce qui est enregistré.
     await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText(/Soldes? de \d+ comptes?.*enregistrés?/);
+    await expect(sheet).toContainText(/Intérêts de \d+ comptes et taux servi de 1 compte enregistrés/);
+    // Confirmer des intérêts ne vérifie pas le solde : l'étape 1 garde le compte jamais relu.
+    await expect(step(page, 'balances')).toContainText(/^À faire : /);
     await expect(step(page, 'statements')).toContainText(/^Fait : /);
     await expect(step(page, 'interest')).toContainText(/^Fait : /);
     await sheet.getByRole('button', { name: 'Fermer' }).click();
@@ -114,7 +121,7 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     sheet = page.getByRole('dialog', { name: "Clôture de l'année 2026" });
     await step(page, 'close').getByRole('button', { name: 'Clôturer 2026' }).click();
     const confirm = page.getByRole('dialog', { name: "Clôturer l'année 2026 ?" });
-    await expect(confirm).toContainText(/Il reste (\d+ étapes|une étape) :\s*•.*Restitution du capital de vos parents/);
+    await expect(confirm).toContainText(/Il reste (\d+ étapes|une étape) :\s*•[\s\S]*Restitution du capital de vos parents/);
     await confirm.getByRole('button', { name: 'Clôturer 2026' }).click();
     await expect(sheet).toContainText('Année clôturée : plus de rappel de clôture.');
     await expect(step(page, 'close')).toContainText(/Année clôturée le 10 janvier/);

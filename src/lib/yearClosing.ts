@@ -4,8 +4,8 @@
 // janvier. Proposée du 1er janvier à fin février (Accueil, agenda, une notification), et à
 // tout moment depuis l'Historique, pour l'année écoulée :
 //   1. soldes vérifiés au 31 décembre (fraîcheur compte par compte, lib/freshness) ;
-//   2. intérêts crédités au 31 décembre, enregistrés hors épargne (suggestCreditedInterest,
-//      la même proposition qu'« Actualiser ») ;
+//   2. intérêts crédités au 31 décembre, enregistrés hors épargne (lib/finance/interest : les
+//      mêmes règles qu'« Actualiser ») ;
 //   3. relevés annuels des placements (valeur, versements, taux servi du fonds euros) ;
 //   4. restitution du capital des parents, tant qu'il en reste (sinon l'étape disparaît) ;
 //   5. « Votre année » ; 6. ce qu'il faut préparer pour la déclaration du printemps ;
@@ -18,11 +18,12 @@
 // ================================================
 import { clockDate } from './clock';
 import { AccountType, type AccountMovement, type GlobalAppData, type SavingsAccount, type YearClosingRecord } from '../types';
+import { CLOSING_CHECKS, noInterestCheck, withClosingRecord, type YearClosings } from './closingChecks';
 import {
-  computeAccruedInterest, computeAccruedParentalInterest, computeDonationSummary, findFiscalReview, pendingTaxScale, isInitialBalance, isRateReviewedSince,
-  ownedAmountAt, suggestCreditedInterest, INTEREST_CREDITED_DEC31_TYPES,
+  computeAccruedParentalInterest, computeDonationSummary, findFiscalReview, pendingTaxScale, isInitialBalance, isRateReviewedSince,
+  existedAt, isBalanceReading, ownedAmountAt, parentalAt, tracksDeposits,
 } from './finance';
-import { isInterestLabel } from './finance/interest';
+import { computeCreditedInterest, coversInterest, interestCandidates, isCreditedAtYearEnd, sumMovements, yearEndInterestMovements } from './finance/interest';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { freshnessLimitDays, lastBalanceCheck } from './freshness';
 import { buildTaxReturnChecklist, listFr, taxReturnTopics } from './taxReturn';
@@ -30,23 +31,11 @@ import { hasParentalCapital } from './parentalMode';
 import { formatISODay, parseISODate } from './dates';
 import { formatEUR, frenchDay } from './format';
 import { csvAmount, type CsvCell } from './csv';
-import { round2, signedAmount } from './money';
+import { EPS, round2, signedAmount } from './money';
 
 export type YearClosingStepId = 'balances' | 'interest' | 'statements' | 'restitution' | 'review' | 'tax-return' | 'fiscal-params' | 'archive' | 'close';
 type Config = GlobalAppData['config'];
-export type YearClosings = Record<string, YearClosingRecord>;
-
-/**
- * Coches à la main (enregistrées dans `checked`). Le « Taux inchangé » d'une assurance vie
- * n'en est pas une : il est noté sur le compte (`rateReviewedAt`), comme depuis l'Accueil.
- */
-export const CLOSING_CHECKS = {
-  interest: 'interest',
-  review: 'review',
-  taxReturn: 'tax-return',
-  archiveJson: 'archive-json',
-  archiveCsv: 'archive-csv',
-} as const;
+export { CLOSING_CHECKS, addClosingChecks, noInterestCheck, setClosingCheck, type YearClosings } from './closingChecks';
 
 /** Ce que fait un bouton de la clôture ; l'écran relie chaque action à son gestionnaire. */
 export type YearClosingAction =
@@ -110,28 +99,9 @@ const closingRecordOf = (config: Pick<Config, 'yearClosings'> | undefined, year:
 export const isYearClosed = (config: Pick<Config, 'yearClosings'> | undefined, year: number): boolean =>
   !!closingRecordOf(config, year).closedOn;
 
-const withRecord = (closings: YearClosings | undefined, year: number, update: (r: YearClosingRecord) => YearClosingRecord): YearClosings => {
-  const key = String(year);
-  const next = update({ ...(closings?.[key] ?? {}) });
-  if (next.checked && next.checked.length === 0) delete next.checked;
-  if (!next.closedOn) delete next.closedOn;
-  return { ...(closings ?? {}), [key]: next };
-};
-
-/** Coche (ou décoche) à la main ; les autres années et les champs inconnus sont gardés. */
-export const setClosingCheck = (closings: YearClosings | undefined, year: number, check: string, checked = true): YearClosings =>
-  withRecord(closings, year, r => {
-    const rest = (r.checked ?? []).filter(c => c !== check);
-    return { ...r, checked: checked ? [...rest, check] : rest };
-  });
-
-/** Plusieurs coches d'un coup (archive : JSON et CSV). */
-export const addClosingChecks = (closings: YearClosings | undefined, year: number, checks: string[]): YearClosings =>
-  withRecord(closings, year, r => ({ ...r, checked: [...new Set([...(r.checked ?? []), ...checks])] }));
-
 /** Clôture (`closedOn` = 'AAAA-MM-JJ') ou réouverture (`null`) de l'année. */
 export const setYearClosed = (closings: YearClosings | undefined, year: number, closedOn: string | null): YearClosings =>
-  withRecord(closings, year, r => ({ ...r, closedOn: closedOn ?? undefined }));
+  withClosingRecord(closings, year, r => ({ ...r, closedOn: closedOn ?? undefined }));
 
 // ---------------------------------------------------------------------------
 // Étapes
@@ -151,24 +121,12 @@ const dayLabel = (iso: string, refYear: number) => {
 const STATEMENT_TYPES = [AccountType.ASSURANCE_VIE, AccountType.PEA, AccountType.CTO, AccountType.PER, AccountType.PEE];
 
 /**
- * Le compte était suivi par l'app au 31 décembre de l'année : un mouvement daté de l'année
- * ou d'avant (le « Solde initial » porte la date d'ajout dans l'app), ou, pour un ancien compte
- * sans aucun mouvement, un solde et une ouverture antérieure. Un compte ajouté en janvier, dont
- * le solde initial contient déjà les intérêts du 31 décembre, n'est donc pas concerné.
- */
-const existedAtYearEnd = (a: SavingsAccount, yearEnd: string) => {
-  if (a.openingDate && a.openingDate > yearEnd) return false;
-  const moves = a.movements;
-  return moves.length === 0 ? a.totalAmount > 0.005 : moves.some(m => m.date <= yearEnd);
-};
-
-/**
  * La clôture a un sens : un compte au moins existait au 31 décembre de l'année (ou un relevé
  * mensuel date de l'année). Un tout nouvel utilisateur n'a pas d'année à clôturer.
  */
 export const closingApplies = (data: Pick<GlobalAppData, 'accounts' | 'history'>, year: number): boolean => {
   const yearEnd = `${year}-12-31`;
-  return (data.accounts || []).some(a => existedAtYearEnd(a, yearEnd)) || (data.history || []).some(s => s.date <= yearEnd);
+  return (data.accounts || []).some(a => existedAt(a, yearEnd)) || (data.history || []).some(s => s.date <= yearEnd);
 };
 
 const checkedLabel = (checkedOn: string | undefined, yearEnd: string, refYear: number) =>
@@ -180,52 +138,154 @@ const checkedLabel = (checkedOn: string | undefined, yearEnd: string, refYear: n
  * annuel (étape 3). Partagé par la liste et la feuille de clôture.
  */
 export const closingScope = (data: Pick<GlobalAppData, 'accounts'>, year: number): { balanceAccounts: SavingsAccount[]; placements: SavingsAccount[] } => {
-  const inScope = (data.accounts || []).filter(a => existedAtYearEnd(a, `${year}-12-31`));
+  const inScope = (data.accounts || []).filter(a => existedAt(a, `${year}-12-31`));
   return {
     balanceAccounts: inScope.filter(a => !STATEMENT_TYPES.includes(a.type) && freshnessLimitDays(a.type) !== null),
     placements: inScope.filter(a => STATEMENT_TYPES.includes(a.type) && a.totalAmount > 0.005),
   };
 };
 
+export interface ClosingInterestRow {
+  account: SavingsAccount;
+  /** Intérêts de l'année que la banque a dû créditer, après impôt quand elle le retient. */
+  expected: number;
+  /** Ce qui reste à enregistrer (`null` : plus rien). */
+  pending: { year: number; amount: number } | null;
+  /** Intérêts enregistrés : le montant saisi, quel qu'il soit ; 0 si aucun. */
+  recorded: number;
+  /** Une partie de ces intérêts compte encore comme un versement (mouvement renommé « Intérêts » après coup). */
+  asDeposit: boolean;
+  /** « La banque n'a rien crédité » : 0 € saisi dans la clôture. */
+  none: boolean;
+  /** Entrées notées depuis le 31 décembre, sous un autre nom : l'une pourrait être ces intérêts (jamais comptée d'office). */
+  candidates: AccountMovement[];
+  /** « après impôt et prélèvements sociaux », pour un compte imposé chaque année. */
+  taxNote: string | null;
+  /** Un impôt sur le revenu est retenu par la banque. */
+  taxed: boolean;
+}
+
 /**
- * Intérêts déjà enregistrés pour l'année : les mouvements hors épargne (correction, variation
- * de valeur) ou au libellé d'intérêts, du 31 décembre à `refISO` (même lecture que
- * suggestCreditedInterest). Seuls les montants positifs comptent ; 0 si rien.
+ * Intérêts crédités au 31 décembre (étape 2), pour les comptes crédités ce jour-là (livrets,
+ * épargne logement) : un compte à terme, ou un livret payé chaque mois, suit son contrat. La ligne
+ * est faite dès que des intérêts de l'année sont enregistrés (`recorded` : l'écart avec le calcul de
+ * Pécule n'est jamais reproposé, ce seraient des intérêts fictifs), ou quand la banque n'a rien
+ * crédité (`none`). Une correction de solde ne règle rien à elle seule : notée le 31 décembre, elle
+ * date d'avant le crédit ; notée en janvier, elle vient d'un solde relu, qui ne bougera plus quand
+ * les intérêts seront notés au 31 décembre (voir LaterReading).
  */
-const recordedInterest = (a: SavingsAccount, year: number, refISO: string): number => {
-  const sum = a.movements
-    .filter(m => m.kind !== 'parental' && m.date >= `${year}-12-31` && m.date <= refISO)
-    .filter(m => m.kind === 'adjustment' || m.kind === 'valuation' || isInterestLabel(m.label))
-    .reduce((s, m) => s + signedAmount(m), 0);
-  return sum > 0.005 ? round2(sum) : 0;
+export const closingInterestRows = (
+  data: Pick<GlobalAppData, 'accounts' | 'fiscalConfig'> & { config?: Pick<Config, 'yearClosings'> }, year: number, now: Date = clockDate(),
+): ClosingInterestRow[] => {
+  const yearEnd = `${year}-12-31`;
+  const todayISO = formatISODay(now);
+  const seen = todayISO > yearEnd;
+  const fiscal = data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG;
+  const checked = data.config?.yearClosings?.[String(year)]?.checked ?? [];
+  return (data.accounts || [])
+    .filter(a => existedAt(a, yearEnd) && isCreditedAtYearEnd(a, year))
+    .map(a => ({ a, credited: computeCreditedInterest(a, year, fiscal) }))
+    .filter(r => r.credited.amount > 0.005)
+    .map(({ a, credited }) => {
+      const expected = credited.amount;
+      const none = checked.includes(noInterestCheck(a.id));
+      const { interest: noted, others } = seen ? yearEndInterestMovements(a, year, todayISO, expected) : { interest: [], others: [] };
+      const recorded = Math.max(0, sumMovements(noted));
+      const open = recorded === 0 && !none;
+      return {
+        account: a, expected, recorded, none, asDeposit: noted.some(m => !m.kind), taxNote: credited.taxNote, taxed: credited.taxed,
+        candidates: open && seen ? [...interestCandidates(a, year, todayISO), ...others.filter(m => m.type === 'IN')] : [],
+        pending: open ? { year, amount: round2(expected) } : null,
+      };
+    });
+};
+
+/** Où en sont les intérêts d'un compte, en quelques mots (liste et feuille de clôture). */
+export const closingInterestText = (row: Pick<ClosingInterestRow, 'pending' | 'recorded' | 'none'>, byHand: boolean): string => {
+  if (row.recorded > 0) return `${eur2(row.recorded)} enregistrés`;
+  if (row.none) return 'aucun intérêt crédité, d\'après votre saisie';
+  return byHand ? 'déjà enregistrés, d\'après votre coche' : `${eur2(row.pending?.amount ?? 0)} attendus : à enregistrer`;
+};
+
+/** L'étape des intérêts une fois faite, en une phrase : jamais « enregistrés » quand aucun ne l'est. */
+export const closingInterestSummary = (rows: ClosingInterestRow[], byHand: boolean): string => {
+  if (rows.some(r => r.asDeposit)) return 'Intérêts enregistrés, mais encore comptés comme un versement : ils sortiront de l\'épargne quand vous confirmerez le solde au 31 décembre.';
+  if (rows.some(r => r.recorded > 0)) return 'Intérêts enregistrés, hors épargne.';
+  return byHand ? 'Déjà enregistrés, d\'après votre coche.' : 'Aucun intérêt crédité, d\'après votre saisie.';
 };
 
 /**
- * Intérêts crédités au 31 décembre (étape 2) : la proposition d'« Actualiser », arrêtée au
- * 31 mars (après, une hausse d'un livret est un versement). Seulement les comptes crédités ce
- * jour-là (livrets, épargne logement) : un compte à terme paie selon son contrat.
- * `pending` : ce qui reste à enregistrer (`null` : déjà enregistrés).
- * Dès que des intérêts de l'année sont enregistrés (`recorded`, le montant saisi, quel qu'il
- * soit), la ligne est faite : l'écart avec le calcul de Pécule n'est jamais reproposé, ce
- * seraient des intérêts fictifs (la banque a crédité ce qu'elle a crédité).
+ * Solde lu à la banque après la date d'un relevé : il fait foi pour aujourd'hui. Ce qu'on apprend
+ * ensuite sur le 31 décembre s'inscrit à cette date et se reprend sur la relecture (BalanceUpdate,
+ * `reread`), sinon le solde du jour deviendrait faux.
  */
-export const closingInterestRows = (data: Pick<GlobalAppData, 'accounts'>, year: number, now: Date = clockDate()): {
-  account: SavingsAccount; expected: number; pending: { year: number; amount: number } | null; recorded: number;
-}[] => {
+export interface LaterReading {
+  date: string;
+  label: string;
+  kind?: 'adjustment' | 'valuation';
+  /**
+   * Un écart a été constaté ce jour-là : la banque avait déjà crédité les intérêts du 31 décembre.
+   * Un solde seulement confirmé tel quel (aucun écart) ne les comprenait pas encore.
+   */
+  withInterest: boolean;
+  /** Cet écart (0 : solde confirmé tel quel). */
+  gap: number;
+}
+
+/**
+ * Solde relu plusieurs fois en janvier : la relecture dont la hausse peut contenir les intérêts
+ * (`expected`), que la banque n'affiche parfois que quelques jours plus tard ; sinon la première.
+ */
+const laterReading = (a: SavingsAccount, yearEnd: string, todayISO: string, expected: number): LaterReading | null => {
+  const readings = a.movements.filter(m => m.date > yearEnd && m.date <= todayISO && isBalanceReading(m) && m.tag !== 'reread').sort((x, y) => x.date.localeCompare(y.date));
+  const gapOf = (m: AccountMovement) => sumMovements(readings.filter(r => r.date === m.date && r.kind === m.kind));
+  const first = (expected >= EPS ? readings.find(m => coversInterest(gapOf(m), expected)) : undefined) ?? readings[0];
+  const confirmed = a.balanceCheckedAt && a.balanceCheckedAt > yearEnd && a.balanceCheckedAt <= todayISO ? a.balanceCheckedAt : undefined;
+  const date = first?.date ?? confirmed;
+  if (!date) return null;
+  // La reprise a la nature de la lecture qu'elle compense (un placement corrigé depuis sa fiche est une
+  // correction, pas une variation de cours) ; sans lecture, celle que « Actualiser » aurait donnée.
+  const kind = first ? first.kind : tracksDeposits(a.type) ? 'valuation' : undefined;
+  const nature = kind === 'valuation' ? { label: 'Valorisation', kind: 'valuation' as const }
+    : kind === 'adjustment' ? { label: 'Correction de solde', kind: 'adjustment' as const } : { label: 'Actualisation' };
+  return { date, ...nature, withInterest: !!first, gap: first ? gapOf(first) : 0 };
+};
+
+export interface ClosingBalance {
+  /** Solde total au 31 décembre, comme la banque l'affiche. */
+  atYearEnd: number;
+  /** Solde relu depuis, qui ne bougera plus. */
+  reread: LaterReading | null;
+  /** Part des parents ce jour-là : le solde ne peut pas être plus petit. */
+  parental: number;
+  /** Intérêts de l'année notés après le 31 décembre : compris dans `atYearEnd`, à remettre à cette date. */
+  lateInterest: AccountMovement[];
+  /** Intérêts à ranger avec le solde : ceux-là, et ceux du 31 décembre encore comptés comme un versement. */
+  interestToFile: AccountMovement[];
+  /** Le solde du 31 décembre lui-même a été constaté (relevé, clôture) : seule une nouvelle lecture le change. */
+  checked: boolean;
+}
+
+/**
+ * Solde d'un compte au 31 décembre : celui de Pécule, plus les intérêts de l'année notés après cette
+ * date (vus et saisis en janvier, ils y sont déjà chez la banque). Seulement pour les comptes qui les
+ * reçoivent ce jour-là, et l'assurance vie : ceux d'un compte à terme ou d'un compte payé chaque
+ * mois appartiennent au mois où ils sont versés. Assurance vie : un versement qui s'appelle
+ * « Intérêts » reste un versement, ses versements cumulés le comprennent. `expected` : intérêts calculés.
+ */
+export const closingBalance = (a: SavingsAccount, year: number, now: Date, expected = 0): ClosingBalance => {
+  const yearEnd = `${year}-12-31`;
   const todayISO = formatISODay(now);
-  const refISO = todayISO < `${year + 1}-03-31` ? todayISO : `${year + 1}-03-31`;
-  const seen = refISO >= `${year + 1}-01-01`;
-  return (data.accounts || [])
-    .filter(a => existedAtYearEnd(a, `${year}-12-31`) && INTEREST_CREDITED_DEC31_TYPES.includes(a.type))
-    .map(a => ({ a, expected: computeAccruedInterest(a, year, new Date(year + 1, 0, 1)) }))
-    .filter(r => r.expected > 0.005)
-    .map(({ a, expected }) => {
-      const recorded = seen ? recordedInterest(a, year, refISO) : 0;
-      return {
-        account: a, expected, recorded,
-        pending: recorded > 0 ? null : seen ? suggestCreditedInterest(a, refISO) : { year, amount: round2(expected) },
-      };
-    });
+  const credited = isCreditedAtYearEnd(a, year);
+  const noted = credited || a.type === AccountType.ASSURANCE_VIE
+    ? yearEndInterestMovements(a, year, todayISO, expected).interest.filter(m => credited || m.kind) : [];
+  const lateInterest = noted.filter(m => m.date > yearEnd);
+  const parental = round2(Math.max(0, parentalAt(a, yearEnd)));
+  return {
+    atYearEnd: round2(ownedAmountAt(a, yearEnd) + parental + sumMovements(lateInterest)), parental,
+    reread: laterReading(a, yearEnd, todayISO, expected), lateInterest, interestToFile: noted.filter(m => m.date > yearEnd || !m.kind),
+    checked: a.balanceCheckedAt === yearEnd || a.movements.some(m => m.date === yearEnd && isBalanceReading(m)),
+  };
 };
 
 /**
@@ -272,20 +332,23 @@ export const buildYearClosing = (data: GlobalAppData, year: number, now: Date = 
   // 2. Intérêts crédités au 31 décembre (closingInterestRows : la proposition d'« Actualiser »).
   const interestRows = closingInterestRows(data, year, now);
   if (interestRows.length > 0) {
-    const items = interestRows.map(({ account: a, expected, pending, recorded }) => ({
-      key: a.id, label: a.name, done: !pending,
-      detail: pending ? `${eur2(pending.amount)} attendus : à enregistrer` : `${eur2(recorded || expected)} : enregistrés`,
-    }));
     const byHand = checked.has(CLOSING_CHECKS.interest);
+    const items = interestRows.map(row => ({
+      key: row.account.id, label: row.account.name, done: !row.pending || byHand, detail: closingInterestText(row, byHand),
+    }));
     const offered = parentalInterestOffered(data, year);
     const parents = offered >= 1 ? ` Dont environ ${eur0(offered)} produits par le capital de vos parents : ils vous sont offerts.` : '';
     const done = byHand || items.every(i => i.done);
     steps.push({
       id: 'interest', title: `Enregistrer les intérêts ${year}`, done, items,
       detail: (done
-        ? 'Intérêts enregistrés, hors épargne.'
-        : 'Ces comptes ont reçu leurs intérêts le 31 décembre. Saisissez ce que la banque a crédité : Pécule ne les compte pas comme de l\'argent mis de côté.') + parents,
-      check: { key: CLOSING_CHECKS.interest, label: 'Déjà enregistrés', hint: 'Cochez si vous avez déjà saisi ces intérêts dans un mouvement', checked: byHand },
+        ? closingInterestSummary(interestRows, byHand)
+        : 'Ces comptes ont reçu leurs intérêts le 31 décembre. Notez ce que la banque a crédité (0 si elle n\'a rien versé) : Pécule ne les compte pas comme de l\'argent mis de côté.') + parents,
+      check: {
+        key: CLOSING_CHECKS.interest, checked: byHand,
+        label: interestRows.length > 1 ? 'Tous déjà enregistrés' : 'Déjà enregistrés',
+        hint: `Cochez si vous avez déjà saisi ces intérêts dans un mouvement${interestRows.length > 1 ? ', pour chacun de ces comptes' : ''}`,
+      },
       buttons: [{ label: 'Actualiser', action: { type: 'navigate', view: 'update' } }],
     });
   }
@@ -459,6 +522,8 @@ const natureOf = (m: AccountMovement): string =>
   isInitialBalance(m) ? 'Solde initial'
     : m.kind === 'valuation' ? 'Variation de valeur'
     : m.kind === 'parental' ? 'Part des parents'
+    : m.tag === 'reread' ? 'Reprise sur un solde relu'
+    : m.tag === 'deposit-correction' ? 'Versement corrigé'
     : m.kind === 'adjustment' ? 'Intérêts ou correction (hors épargne)'
     : m.type === 'IN' ? 'Versement' : 'Retrait';
 
@@ -469,10 +534,6 @@ const movesByDate = (x: AccountMove, y: AccountMove) => x.m.date.localeCompare(y
 /** Tous les mouvements de tous les comptes, du plus ancien au plus récent (Excel, Google Sheets). */
 export const movementsCsvRows = (accounts: SavingsAccount[]): CsvCell[][] =>
   [MOVEMENT_HEADER, ...accounts.flatMap(a => a.movements.map(m => ({ a, m }))).sort(movesByDate).map(movementRow)];
-
-/** Part des parents à une date : leur capital d'aujourd'hui, moins leurs mouvements d'après. */
-export const parentalAt = (a: Pick<SavingsAccount, 'movements' | 'parentalCapital'>, iso: string) =>
-  a.movements.reduce((s, m) => (m.date > iso && m.kind === 'parental' ? s - signedAmount(m) : s), a.parentalCapital);
 
 /**
  * Mouvements de l'année (tous les comptes, dans l'ordre des dates), puis les soldes au

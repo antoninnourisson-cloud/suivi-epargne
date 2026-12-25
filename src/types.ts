@@ -47,7 +47,27 @@ export interface AccountMovement {
   // « Placé », le taux d'épargne ni les bilans.
   kind?: 'valuation' | 'parental' | 'adjustment';
   // Marque stable des mouvements spéciaux (le libellé, lui, peut être renommé).
-  tag?: 'initial' | 'restitution';
+  // 'initial' : solde à l'ajout du compte dans l'app, et sa correction à la baisse (sortie datée du
+  // même jour, posée par la clôture) : jamais de l'épargne, ni versée, ni retirée.
+  // 'interest' : intérêts crédités, posé par Actualiser, la clôture de l'année, l'ajout rapide
+  // et la lecture d'un relevé (toujours avec `kind: 'adjustment'`).
+  // 'reading' : écart constaté en lisant le solde à la banque (Actualiser, fiche du compte,
+  // relevé, clôture), à la différence d'un dépôt marqué « Pas de l'épargne ».
+  // 'deposit-correction' : versement noté en trop sur un placement (clôture de l'année) ; il
+  // diminue les versements, ce n'est pas un retrait. En entrée : cette correction, reprise.
+  // 'reread' : reprise, à la date d'un solde relu en janvier, de ce que la clôture apprend sur le
+  // 31 décembre (ce solde le comprenait déjà). Elle se lit avec l'écart de cette relecture
+  // (lib/finance : settledMovements), jamais comme un versement ou un retrait à part.
+  tag?: 'initial' | 'restitution' | 'interest' | 'reading' | 'deposit-correction' | 'reread';
+  // Lignes d'une même saisie qui se compensent (clôture : intérêts au 31 décembre et leur reprise
+  // sur le solde relu) : supprimées ensemble, sinon le solde du jour deviendrait faux.
+  groupId?: string;
+  // Reprise ('reread') : les lectures de solde qu'elle corrige (AccountMovement.id). Elles se lisent, se
+  // suppriment et changent de nature avec elle ; une autre lecture du même jour, non.
+  rereadOf?: string[];
+  // Correction de versements ('deposit-correction', ou 'initial' sur le solde de départ) : le mouvement
+  // qu'elle corrige (AccountMovement.id). Elle se supprime et change de nature avec lui.
+  correctionOf?: string;
   // Versement fait au titre d'une paie (PayRecord.id) : il compte dans l'épargne du mois de
   // cette paie, quelle que soit sa date (lib/payCalendar). Absent = rattaché par sa date.
   payId?: string;

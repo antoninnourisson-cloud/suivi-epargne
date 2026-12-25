@@ -61,7 +61,7 @@ const planItem = (acc: SavingsAccount, item: StatementImportItem): { account: Sa
     }
     const movement: AccountMovement = {
       id: crypto.randomUUID(), date: m.date, amount, label: m.label.trim() || 'Opération', type: m.type,
-      ...(m.interest && m.type === 'IN' ? { kind: 'adjustment' as const } : {}),
+      ...(m.interest ? { kind: 'adjustment' as const, tag: 'interest' as const } : {}),
     };
     current = applyMovement(current, movement, 1, { trackDeposits: true });
     created.push(movement.id);

@@ -23,7 +23,7 @@ const data = (accounts: SavingsAccount[], config: Partial<GlobalAppData['config'
   accounts, expenses: [], history: [],
   config: { grossAnnual: 0, leisureBudget: 0, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0, ...config },
 });
-const EMPTY: ClosingDrafts = { credited: {}, values: {}, deposits: {}, unchanged: [], rates: {} };
+const EMPTY: ClosingDrafts = { credited: {}, values: {}, deposits: {}, unchanged: [], claims: {}, rates: {} };
 
 describe('interestGap', () => {
   it('rien quand c\'est le calcul ; l\'écart en euros, puis la cause au-delà de 5 €', () => {
@@ -41,8 +41,8 @@ describe('interestGap', () => {
 describe('buildClosingSheet', () => {
   it('calculé par Pécule (la proposition d\'Actualiser), soldes au 31 décembre, objectif prérempli', () => {
     const m = buildClosingSheet(data([acc({})]), 2026, JAN);
-    expect(m.interest).toEqual([{ accountId: 'la', name: 'Livret A', computed: 300, done: false, recorded: 0 }]);
-    expect(m.balances).toEqual([expect.objectContaining({ accountId: 'la', atYearEnd: 10000, done: false })]);
+    expect(m.interest).toEqual([{ accountId: 'la', name: 'Livret A', computed: 300, done: false, byHand: false, none: false, recorded: 0, taxNote: null, taxed: false, candidates: [], status: expect.stringMatching(/^300,00\s€ attendus : à enregistrer$/) }]);
+    expect(m.balances).toEqual([{ accountId: 'la', name: 'Livret A', atYearEnd: 10000, parental: 0, reread: null, lateInterest: [], interestToFile: [], checked: false, later: [], today: 10000, done: false }]);
     expect(m.goal).toEqual({ year: 2027, suggested: 0, saved: 0 });
     expect(buildClosingSheet(data([acc({})], { yearGoals: { 2027: 9000 } }), 2026, JAN).goal.current).toBe(9000);
   });
@@ -119,7 +119,10 @@ describe('intérêts saisis différents du calcul (le scénario de la répétiti
     const m = buildClosingSheet(data(accounts), 2026, JAN);
     expect(stepFilledOnScreen(m, 'balances', EMPTY)).toBe(false);
     expect(stepFilledOnScreen(m, 'balances', { ...EMPTY, unchanged: ['ldds'] })).toBe(true);
-    expect(stepFilledOnScreen(m, 'balances', { ...EMPTY, values: { ldds: '3 010' } })).toBe(true);
+    expect(stepFilledOnScreen(m, 'balances', { ...EMPTY, values: { ldds: '3 042,90' } })).toBe(true);
+    // 3 010 € ne comprend pas les 42,90 € calculés : l'enregistrement refusera, l'étape n'est pas « faite ».
+    expect(stepFilledOnScreen(m, 'balances', { ...EMPTY, values: { ldds: '3 010' } })).toBe(false);
+    expect(stepFilledOnScreen(m, 'balances', { ...EMPTY, values: { ldds: '3 010' }, credited: { ldds: '10' } })).toBe(true);
     expect(stepFilledOnScreen(m, 'balances', { ...EMPTY, values: { ldds: 'abc' } })).toBe(false);
     expect(stepFilledOnScreen(m, 'interest', EMPTY)).toBe(false);
     expect(stepFilledOnScreen(m, 'interest', { ...EMPTY, credited: { ldds: '41' } })).toBe(true);
@@ -132,7 +135,7 @@ describe('closingSheetInput', () => {
     const accounts = [acc({})];
     const m = buildClosingSheet(data(accounts), 2026, JAN);
     const r = closingSheetInput(m, accounts, { ...EMPTY, credited: { la: '297,70' } }, '2027-01-10');
-    expect(r).toEqual({ input: { updates: [{ accountId: 'la', date: '2026-12-31', owned: 10297.7, parental: 0, interest: 297.7, interestLabel: 'Intérêts 2026', interestDate: '2026-12-31' }], rates: [], date: '2027-01-10' } });
+    expect(r).toEqual({ input: { updates: [{ accountId: 'la', date: '2026-12-31', owned: 10297.7, parental: 0, interest: 297.7, interestLabel: 'Intérêts 2026', interestDate: '2026-12-31', unverified: true }], rates: [], date: '2027-01-10' } });
   });
 
   it('solde et intérêts du même livret : une seule mise à jour ; illisible : refus', () => {

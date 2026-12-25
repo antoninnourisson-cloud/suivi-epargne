@@ -1,8 +1,8 @@
 // Modifications sans effet sur les soldes : libellé d'un mouvement, marque « ajustement »,
 // annulation d'un changement de taux des livrets.
-import type { SavingsAccount } from '../../types';
+import type { AccountMovement, SavingsAccount } from '../../types';
 import { isRestitutionMovement } from '../accountOps';
-import { REGULATED_RATE_GROUPS } from '../finance';
+import { correctedDepositLines, readingLines, REGULATED_RATE_GROUPS } from '../finance';
 import { CommandResult, CommandState, fail } from './types';
 
 /**
@@ -17,12 +17,22 @@ export const renameMovement = (accounts: SavingsAccount[], accountId: string, mo
   }));
 };
 
-/** Marque (ou démarque) un mouvement comme ajustement : il ne compte plus comme épargne. */
+/** Mouvement déclaré comme de l'épargne : ni ajustement, ni marque d'intérêts. */
+const asSavings = ({ kind: _kind, tag, ...m }: AccountMovement): AccountMovement => ({ ...m, ...(tag && tag !== 'interest' ? { tag } : {}) });
+
+/**
+ * Marque (ou démarque) un mouvement comme ajustement : il ne compte plus comme épargne. L'écart
+ * d'un solde relu et sa reprise par la clôture (readingLines) changent ensemble : seuls, ils
+ * laisseraient un versement ou un retrait qui n'a jamais eu lieu. De même pour un versement et ses
+ * corrections (correctedDepositLines).
+ */
 export const toggleMovementAdjustment = (accounts: SavingsAccount[], accountId: string, movementId: string): SavingsAccount[] =>
-  accounts.map(a => (a.id !== accountId ? a : {
-    ...a,
-    movements: a.movements.map(m => (m.id !== movementId ? m : m.kind === 'adjustment' ? { ...m, kind: undefined } : { ...m, kind: 'adjustment' as const })),
-  }));
+  accounts.map(a => {
+    const target = a.id === accountId ? a.movements.find(m => m.id === movementId) : undefined;
+    if (!target) return a;
+    const together = [...readingLines(a.movements, target), ...correctedDepositLines(a.movements, target)];
+    return { ...a, movements: a.movements.map(m => (!together.includes(m) ? m : target.kind === 'adjustment' ? asSavings(m) : { ...m, kind: 'adjustment' as const })) };
+  });
 
 /**
  * Annule un changement de taux (entrée `entryDate` de l'historique des taux) sur TOUT le

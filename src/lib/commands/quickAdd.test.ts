@@ -21,7 +21,7 @@ describe('ajout rapide : intérêts hors épargne', () => {
     const r = ok(quickAdd(s, { accountId: 'la', amount: 17, type: 'IN', label: 'Intérêts', date: '2027-01-05', id: 'i' }));
     const a = applyPatch(s, r.next).accounts[0];
     const m = a.movements.find(x => x.id === 'i')!;
-    expect(m.kind).toBe('adjustment');
+    expect(m).toMatchObject({ kind: 'adjustment', tag: 'interest' });
     expect(isSavingsFlow(m)).toBe(false);
     expect(a.ownedAmount).toBe(1017);
     expect(computeMonthSavedAmount([a], new Date(2027, 0, 20))).toBe(0);

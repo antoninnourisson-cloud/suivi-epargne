@@ -2,11 +2,13 @@
 // - l'ordre des mouvements (et des comptes) ne change aucun total, même pour un même jour ;
 // - un mouvement de 0 € ne change rien ;
 // - un virement entre deux comptes d'épargne, le même jour, ne change pas l'épargne du mois ;
-// - ni la valorisation d'un placement ni l'argent des parents ne comptent comme épargne.
+// - ni la valorisation d'un placement ni l'argent des parents ne comptent comme épargne ;
+// - fondre la reprise d'un solde relu dans l'écart du même jour ne change ni le total, ni les jours.
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { AccountMovement, AccountType } from '../../types';
-import { computeAccountBalanceAtDate, computeMonthSavedAmount } from './savings';
+import { signedAmount } from '../money';
+import { computeAccountBalanceAtDate, computeMonthSavedAmount, settledMovements } from './savings';
 
 const RUNS = { numRuns: 150 };
 const ASOF = new Date(2026, 10, 20); // novembre 2026
@@ -28,6 +30,37 @@ const account = fc.record({
   movements: fc.array(movement, { maxLength: 8 }),
 });
 const accountList = fc.array(account, { minLength: 1, maxLength: 3 });
+
+describe('settledMovements : la reprise d\'un solde relu se fond dans l\'écart du même jour', () => {
+  const cent = (list: AccountMovement[]) => Math.round(list.reduce((s, m) => s + signedAmount(m), 0) * 100);
+  const mark = fc.constantFrom<AccountMovement['tag']>(undefined, 'reading', 'reread', 'reread', 'interest');
+  it('jour par jour, la somme ne bouge pas d\'un centime ; sans reprise, rien n\'est touché', () => {
+    fc.assert(fc.property(fc.array(fc.tuple(movement, mark), { maxLength: 8 }), list => {
+      // Une reprise corrige les lectures de son jour, notées avant elle.
+      const before = list.map(([m, tag], i): AccountMovement => {
+        const readings = list.flatMap(([, t], j) => (t === 'reading' && j < i && j % 3 === i % 3 ? [`m${j}`] : []));
+        return { ...m, id: `m${i}`, date: iso(i % 3), ...(tag ? { tag } : {}), ...(tag === 'reread' && readings.length > 0 ? { rereadOf: readings } : {}) };
+      });
+      const after = settledMovements(before);
+      for (const day of [0, 1, 2]) expect(cent(after.filter(m => m.date === iso(day)))).toBe(cent(before.filter(m => m.date === iso(day))));
+      if (!before.some(m => m.tag === 'reread')) expect(after).toBe(before);
+    }), RUNS);
+  });
+
+  it('solde relu deux fois le même jour, puis repris : une seule ligne, ou aucune', () => {
+    const line = (id: string, amount: number, type: 'IN' | 'OUT', tag: AccountMovement['tag']): AccountMovement => ({ id, date: '2027-01-05', amount, type, tag, label: `${tag === 'reread' ? 'Reprise' : 'Actualisation'} (${type === 'IN' ? '+' : '-'})` });
+    const twice = [line('r1', 100, 'IN', 'reading'), line('r2', 50, 'IN', 'reading')];
+    const reprise = (amount: number): AccountMovement => ({ ...line('b', amount, 'OUT', 'reread'), rereadOf: ['r1', 'r2'] });
+    expect(settledMovements([...twice, reprise(150)])).toEqual([]);
+    expect(settledMovements([...twice, reprise(170)])).toEqual([{ ...twice[0], amount: 20, type: 'OUT', label: 'Actualisation (-)' }]);
+    // Une seconde reprise des mêmes lectures, et une lecture que ni l'une ni l'autre ne corrige.
+    const later = line('r3', 30, 'IN', 'reading');
+    expect(settledMovements([...twice, reprise(100), later, { ...reprise(50), id: 'b2' }])).toEqual([later]);
+    // Une reprise qui ne corrige aucune lecture reste telle quelle, même un jour où il y en a une.
+    const alone = [later, line('b', 150, 'OUT', 'reread')];
+    expect(settledMovements(alone)).toEqual(alone);
+  });
+});
 
 const reversed = <T,>(list: T[]) => [...list].reverse();
 

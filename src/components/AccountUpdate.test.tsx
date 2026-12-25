@@ -3,8 +3,10 @@
 // ce qui éteint le rappel « Solde à vérifier » sans créer de mouvement.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { setDiscreetAmounts } from '../lib/format';
 import { AccountUpdate } from './AccountUpdate';
 import { AccountType, type SavingsAccount } from '../types';
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { localTodayISO } from '../lib/dates';
 import { type CommandPatch } from '../lib/commands';
 import { applyPatch } from '../lib/commands/testHelpers';
@@ -23,7 +25,7 @@ const ldds: SavingsAccount = {
 
 const setup = (accounts: SavingsAccount[]) => {
   const onCommit = vi.fn<(p: CommandPatch) => void>();
-  render(<AccountUpdate accounts={accounts} onCommit={onCommit} />);
+  render(<AccountUpdate accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} onCommit={onCommit} />);
   return { onCommit };
 };
 const row = (name: RegExp) => screen.getByRole('button', { name }).closest('li')!;
@@ -70,6 +72,40 @@ describe('Actualiser : « Inchangé »', () => {
   });
 });
 
+describe('Actualiser : comptes synchronisés pendant « Vraiment ? »', () => {
+  const props = { fiscalConfig: DEFAULT_FISCAL_CONFIG, onCommit: vi.fn<(p: CommandPatch) => void>() };
+  const withDeposit = (a: SavingsAccount, amount: number): SavingsAccount => ({
+    ...a, totalAmount: a.totalAmount + amount, ownedAmount: a.ownedAmount + amount,
+    movements: [...a.movements, { id: `s${amount}`, date: daysAgo(1), amount, label: 'Virement', type: 'IN' }],
+  });
+  const ask = () => {
+    props.onCommit.mockClear();
+    const view = render(<AccountUpdate accounts={[lep, ldds]} {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /^LEP/ }));
+    fireEvent.change(screen.getByLabelText('Ma part sur LEP'), { target: { value: '50000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
+    return view;
+  };
+
+  it('un versement arrivé sur un autre compte n\'est pas effacé par « Oui »', () => {
+    const view = ask();
+    const other = withDeposit(ldds, 200);
+    view.rerender(<AccountUpdate accounts={[lep, other]} {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: "Oui, c'est juste" }));
+    const next = applyPatch({ accounts: [lep, other] }, props.onCommit.mock.calls[0][0]);
+    expect(next.accounts[0].ownedAmount).toBe(50000);
+    expect(next.accounts[1]).toEqual(other);
+  });
+
+  it('le compte en question a changé : rien ne part, l\'écran demande de relire', () => {
+    const view = ask();
+    view.rerender(<AccountUpdate accounts={[withDeposit(lep, 200), ldds]} {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: "Oui, c'est juste" }));
+    expect(props.onCommit).not.toHaveBeenCalled();
+    expect(screen.getByText('Vos comptes ont changé pendant la question. Relisez, puis enregistrez de nouveau.')).toBeTruthy();
+  });
+});
+
 describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () => {
   const pea: SavingsAccount = { id: 'pea', name: 'PEA', institution: 'Banque', type: AccountType.PEA, totalAmount: 900, ownedAmount: 900, parentalCapital: 0, movements: [], balanceCheckedAt: daysAgo(40) };
   const empty: SavingsAccount = { ...ldds, id: 'vide', name: 'Livret A', totalAmount: 0, ownedAmount: 0, balanceCheckedAt: undefined };
@@ -100,6 +136,17 @@ describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () 
     expect(screen.getByText('1 compte modifié · 2 soldes confirmés')).toBeTruthy();
   });
 
+  it('montants masqués : la question montre les siens, sinon on ne peut pas y répondre', () => {
+    setup([ldds, lep]);
+    fireEvent.click(screen.getByRole('button', { name: /^LDDS/ }));
+    fireEvent.change(screen.getByLabelText('Ma part sur LDDS'), { target: { value: '30000' } });
+    setDiscreetAmounts(true);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
+      expect(screen.getByRole('dialog', { name: /^Vraiment 30\s000\s€ \?$/ }).textContent).toMatch(/Il y avait 3\s000\s€/);
+    } finally { setDiscreetAmounts(false); }
+  });
+
   it('un zéro de trop : « Vraiment 30 000 € ? », « Corriger » n’enregistre rien, « Oui » enregistre', () => {
     const { onCommit } = setup([ldds, lep]);
     fireEvent.click(screen.getByRole('button', { name: /^LDDS/ }));
@@ -113,5 +160,19 @@ describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () 
     save();
     fireEvent.click(screen.getByRole('button', { name: "Oui, c'est juste" }));
     expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('un compte ramené à 0 € : la question est posée ; un champ vidé est refusé, jamais lu comme 0 €', () => {
+    const { onCommit } = setup([ldds, lep]);
+    fireEvent.click(screen.getByRole('button', { name: /^LDDS/ }));
+    fireEvent.change(screen.getByLabelText('Ma part sur LDDS'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getAllByText(/Montant non reconnu/).length).toBeGreaterThan(0);
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Ma part sur LDDS'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
+    expect(screen.getByRole('dialog', { name: /^Vraiment 0\s€ \?$/ })).toBeTruthy();
+    expect(onCommit).not.toHaveBeenCalled();
   });
 });

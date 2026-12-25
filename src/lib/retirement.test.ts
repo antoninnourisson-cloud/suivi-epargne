@@ -38,6 +38,12 @@ describe('versements PER de l’année', () => {
   });
 });
 
+describe('versement PER noté en trop, corrigé à la clôture', () => {
+  it('le total de l’année baisse d’autant ; un retrait, non', () => {
+    expect(perContributions([per([mv('2026-03-01', 1500), mv('2026-03-01', 300, { type: 'OUT', tag: 'deposit-correction' }), mv('2026-06-01', 400, { type: 'OUT' })])], 2026)).toBe(1200);
+  });
+});
+
 describe('économie d’impôt du PER', () => {
   const accounts = [per([mv('2026-03-01', 2000), mv('2026-09-01', 1000)])];
 

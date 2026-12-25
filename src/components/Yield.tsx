@@ -9,7 +9,7 @@
 import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
-import { computeWeightedAnnualRate, computeGainsWithdrawal, computeParentalInterest, computeAccruedInterest, CapitalTaxRegime, computeWithdrawalTax, tracksDeposits, PEA_DEPOSIT_CEILING, computeExpectedYearInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
+import { computeWeightedAnnualRate, computeGainsWithdrawal, computeParentalInterest, computeAccruedInterest, computeCreditedInterest, CapitalTaxRegime, computeWithdrawalTax, tracksDeposits, PEA_DEPOSIT_CEILING, computeExpectedYearInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
 import { computeIdleCash, describeIdleDestinations } from '../lib/idleCash';
 import { Coins, TrendingUp, AlertCircle, PiggyBank, FileDown, Landmark, Info, ExternalLink, LineChart, CheckCircle2 } from 'lucide-react';
 import { elideDe, formatEUR, formatRate } from '../lib/format';
@@ -121,11 +121,14 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
   const expected = useMemo(() => computeExpectedYearInterest(accounts, currentYear), [accounts, currentYear]);
   const accruedTotal = useMemo(() => accounts.reduce((sum, a) => sum + computeAccruedInterest(a, currentYear), 0), [accounts, currentYear]);
   // Au premier trimestre, l'année en cours repart de zéro alors que la clôture demande les
-  // intérêts de l'année passée : ils restent affichés, compte par compte.
+  // intérêts de l'année passée : ils restent affichés, compte par compte, avec le même montant
+  // que la clôture (computeCreditedInterest : après impôt quand la banque le retient).
   const lastYear = currentYear - 1;
   const lastYearRows = useMemo(() => (clockDate().getMonth() < 3
-    ? accounts.map(a => ({ id: a.id, name: a.name, amount: computeAccruedInterest(a, lastYear) })).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
-    : []), [accounts, lastYear]);
+    ? accounts.map(a => ({ id: a.id, name: a.name, ...computeCreditedInterest(a, lastYear, fiscalConfig) })).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
+    : []), [accounts, lastYear, fiscalConfig]);
+  /** Un compte au moins est imposé chaque année : la banque créditera moins que le montant brut. */
+  const taxedAtCredit = useMemo(() => accounts.some(a => computeCreditedInterest(a, currentYear, fiscalConfig).taxNote !== null), [accounts, currentYear, fiscalConfig]);
   const { totalAnnual } = useMemo(
     () => computeParentalInterest(accounts, currentYear),
     [accounts, currentYear]
@@ -337,7 +340,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
             size="hero"
             label={<span className="inline-flex items-center gap-2"><TrendingUp className="w-4 h-4" aria-hidden="true" /> Intérêts attendus sur {currentYear}</span>}
             value={<MoneyText value={expected.total} className="text-gain" />}
-            hint={<>Dont {fmt(accruedTotal)} déjà acquis. Si vos soldes ne bougent plus, c'est ce qui sera crédité au 31 décembre (versé début janvier pour les livrets){expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0) ? ', capital parental inclus' : ''}. Rythme actuel : ≈ {fmt(totalAnnual)}/an.</>}
+            hint={<>Dont {fmt(accruedTotal)} déjà acquis. Si vos soldes ne bougent plus, c'est ce qui sera crédité au 31 décembre (versé début janvier pour les livrets){taxedAtCredit ? ', avant l\'impôt et les prélèvements sociaux que la banque retient sur certains comptes' : ''}{expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0) ? ', capital parental inclus' : ''}. Rythme actuel : ≈ {fmt(totalAnnual)}/an.</>}
           />
         </Card>
         {(expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0)) && (
@@ -356,7 +359,10 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
           <ul aria-label={`Intérêts de ${lastYear} par compte`} className="divide-y divide-outline-variant">
             {lastYearRows.map(r => (
               <li key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="min-w-0 truncate text-on-surface">{r.name}</span>
+                <span className="min-w-0 text-on-surface">
+                  <span className="block truncate">{r.name}</span>
+                  {r.taxNote && <span className="block text-xs text-on-surface-variant">{r.taxNote}</span>}
+                </span>
                 <MoneyText value={r.amount} className="font-medium" />
               </li>
             ))}

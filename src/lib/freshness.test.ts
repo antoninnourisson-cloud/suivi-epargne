@@ -36,6 +36,12 @@ describe('dernier solde constaté', () => {
     expect(lastBalanceCheck(acc({ movements: [mv('2026-03-01', 'Valorisation (+)', { kind: 'valuation' })] }), '2026-10-21')).toBe('2026-03-01');
   });
 
+  it("des intérêts notés ne disent pas que le solde a été lu ; une correction de solde, si", () => {
+    expect(lastBalanceCheck(acc({ movements: [mv('2026-01-02', 'Intérêts 2025', { kind: 'adjustment' })] }), '2026-10-21')).toBeUndefined();
+    expect(lastBalanceCheck(acc({ movements: [mv('2026-01-02', 'Banque', { kind: 'adjustment', tag: 'interest' })] }), '2026-10-21')).toBeUndefined();
+    expect(lastBalanceCheck(acc({ movements: [mv('2026-01-02', 'Correction de solde (+)', { kind: 'adjustment' })] }), '2026-10-21')).toBe('2026-01-02');
+  });
+
   it('la date enregistrée prime si elle est plus récente ; une date future vaut aujourd’hui', () => {
     expect(lastBalanceCheck(acc({ balanceCheckedAt: '2026-10-10', movements: [mv('2026-09-01', 'Actualisation (+)')] }), '2026-10-21')).toBe('2026-10-10');
     expect(lastBalanceCheck(acc({ balanceCheckedAt: '2026-08-10', movements: [mv('2026-09-01', 'Actualisation (+)')] }), '2026-10-21')).toBe('2026-09-01');

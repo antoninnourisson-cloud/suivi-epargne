@@ -99,7 +99,7 @@ describe('buildYearClosing', () => {
     expect(rows[0].expected).toBeCloseTo(300, 2);
     const s = step(buildYearClosing(data({ accounts: [recorded] }), 2026, JAN), 'interest')!;
     expect(s.done).toBe(true);
-    expect(s.items[0]).toMatchObject({ done: true, detail: expect.stringMatching(/^297,70\s€ : enregistrés$/) });
+    expect(s.items[0]).toMatchObject({ done: true, detail: expect.stringMatching(/^297,70\s€ enregistrés$/) });
     // Même chose plus tard dans la saison de clôture.
     expect(closingInterestRows(data({ accounts: [recorded] }), 2026, new Date(2027, 1, 20, 12))[0]).toMatchObject({ pending: null, recorded: 297.7 });
     // Rien d'enregistré : la proposition reste entière.
@@ -109,6 +109,7 @@ describe('buildYearClosing', () => {
   it('intérêts : « Déjà enregistrés » à la main quand l\'app ne peut pas le voir', () => {
     const c = buildYearClosing(data({}, { yearClosings: { 2026: { checked: [CLOSING_CHECKS.interest] } } }), 2026, JAN);
     expect(step(c, 'interest')).toMatchObject({ done: true, check: { checked: true } });
+    expect(step(c, 'interest')!.items[0]).toMatchObject({ done: true, detail: 'déjà enregistrés, d\'après votre coche' });
   });
 
   it('intérêts : au-delà du 31 mars, la proposition reste celle arrêtée au 31 mars', () => {

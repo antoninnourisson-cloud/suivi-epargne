@@ -8,7 +8,7 @@
 import { AccountType, type AccountMovement, type SavingsAccount } from '../types';
 import { EPS, round2, signedAmount } from './money';
 import { daysBetween, parseISODate } from './dates';
-import { tracksDeposits } from './finance';
+import { isCreditedAtYearEnd, resemblesInterest, sumMovements, tracksDeposits, yearEndInterestMovements, YEARLY_TAXED_INTEREST_TYPES } from './finance';
 import type { StatementImportItem } from './commands/statement';
 import { isISODay, olderThanBalance, type OlderBalance } from './statementDates';
 
@@ -202,7 +202,8 @@ export const proposeMapping = (data: StatementData, accounts: SavingsAccount[], 
 
 /**
  * - `new` : à ajouter ;
- * - `duplicate` : un mouvement du même montant, du même sens et de date proche existe déjà ;
+ * - `duplicate` : un mouvement du même montant, du même sens et de date proche existe déjà, ou, pour
+ *   les intérêts du 31 décembre, ceux de l'année sont déjà notés (même à un autre montant) ;
  * - `already-counted` : datée au plus tard du dernier solde vérifié du compte, elle y est
  *   probablement déjà comprise (l'ajouter la compterait deux fois avant l'actualisation) ;
  * - `future` : datée après aujourd'hui (année mal lue, ou opération « à venir » d'une capture
@@ -215,13 +216,16 @@ export interface ReviewedMovement extends StatementMovement {
   /** Intérêts crédités : enregistrés hors épargne (comme dans Actualiser). */
   interest: boolean;
   /** Mouvement existant reconnu (doublon). */
-  matched?: Pick<AccountMovement, 'date' | 'label'>;
+  matched?: Pick<AccountMovement, 'date' | 'label' | 'amount'>;
   /** Cochée par défaut. */
   selected: boolean;
 }
 
 /** Intitulé d'intérêts crédités (« INTERETS CREDITEURS 2026 », « Intérêts acquis »). */
 export const isInterestLabel = (label: string): boolean => /\binterets?\b/.test(normalizeLabel(label));
+
+/** Ce que la banque retient sur des intérêts, sur une ligne à part. */
+const isInterestTaxLabel = (label: string): boolean => /\b((prelevements?|prlv|prel) (sociaux|social|forfaitaire|fiscaux|fiscal|liberatoire|obligatoire)|csg|crds|pfu|pfnl|impots?|acompte)\b/.test(normalizeLabel(label));
 
 const words = (s: string) => new Set(normalizeLabel(s).split(' ').filter(w => w.length >= 3));
 /** Mots en commun (0 à 1) : sert à départager deux doublons possibles, et à élargir la fenêtre de dates. */
@@ -248,17 +252,55 @@ const DUPLICATE_WINDOW_DAYS = 3;
 /** Même tolérance, élargie quand les libellés se ressemblent. */
 const DUPLICATE_WINDOW_SIMILAR_DAYS = 7;
 
+/** Année dont ces intérêts peuvent être le crédit du 31 décembre, d'après leur date sur le relevé : la banque les écrit ce jour-là ou début janvier. */
+const creditedYear = (date: string): number | null =>
+  date.slice(5) === '12-31' ? Number(date.slice(0, 4)) : date.slice(5) <= '01-15' ? Number(date.slice(0, 4)) - 1 : null;
+
+/**
+ * Intérêts du 31 décembre déjà notés (clôture de l'année, « Actualiser ») : la banque les écrit
+ * souvent le 1er janvier, sous un autre nom, et pas toujours au centime du montant noté. Pour le total
+ * noté, puis pour chaque mouvement : la ligne, ou les lignes (celles d'un jour, ou toutes ; avec ou
+ * sans ce que la banque retient), dont le montant est le plus proche, à la marge du calcul près ; à
+ * défaut, sur un compte imposé, la ligne avant impôt. Une prime ou des intérêts d'un autre montant
+ * restent nouveaux. Complète `matches` et `used`.
+ */
+const matchYearEndInterest = (lines: StatementMovement[], matches: (AccountMovement | undefined)[], used: Set<string>, account: SavingsAccount, today: string | undefined): void => {
+  const at = (test: (m: StatementMovement) => boolean) => lines.flatMap((m, i) => (!matches[i] && test(m) ? [i] : []));
+  const isInterest = (m: StatementMovement) => m.type === 'IN' && isInterestLabel(m.label);
+  const net = (group: number[]) => round2(group.reduce((s, i) => s + signedAmount(lines[i]), 0));
+  for (const year of new Set(at(isInterest).map(i => creditedYear(lines[i].date)))) {
+    if (year === null || !isCreditedAtYearEnd(account, year)) continue;
+    const noted = yearEndInterestMovements(account, year, today ?? '9999-12-31').interest.filter(m => m.type === 'IN' && !used.has(m.id));
+    for (const known of [noted, ...noted.map(m => [m])]) {
+      if (known.length === 0 || known.some(m => used.has(m.id))) continue;
+      const amount = sumMovements(known);
+      const all = at(m => isInterest(m) && creditedYear(m.date) === year);
+      const single = all.map(i => [i]);
+      const byDay = [...new Set(all.map(i => lines[i].date))].map(day => all.filter(i => lines[i].date === day));
+      const taxes = at(m => m.type === 'OUT' && isInterestTaxLabel(m.label) && creditedYear(m.date) === year);
+      const groups = [...single, ...byDay, ...(all.length > 0 ? [all] : [])];
+      const nearest = (list: number[][]) => [...list].sort((a, b) => Math.abs(net(a) - amount) - Math.abs(net(b) - amount))[0];
+      const beforeTax = YEARLY_TAXED_INTEREST_TYPES.includes(account.type) ? single.filter(g => amount < net(g) && amount >= net(g) * 0.6) : [];
+      const group = nearest([...groups, ...(taxes.length > 0 ? groups.map(g => [...g, ...taxes]) : [])].filter(g => resemblesInterest(net(g), amount))) ?? nearest(beforeTax);
+      if (!group) continue;
+      for (const m of known) used.add(m.id);
+      for (const i of group) matches[i] = known[0];
+    }
+  }
+};
+
 /**
  * Statut de chaque opération du relevé pour le compte choisi. Chaque mouvement existant ne
  * reconnaît qu'une opération (deux virements identiques le même jour, un seul saisi : l'autre
- * reste nouveau). La part des parents et le solde initial ne sont jamais des doublons.
+ * reste nouveau). La part des parents, le solde initial et les écritures de la clôture (reprise sur
+ * un solde relu, versement corrigé) n'existent pas à la banque : jamais des doublons.
  * Cochées par défaut : les nouvelles, sauf sur les comptes dont seul le solde est repris
  * (`balanceOnlyByDefault`). Avec `today`, une opération datée après aujourd'hui est `future`.
  */
 export const reviewMovements = (stmt: Pick<StatementAccount, 'movements'>, account: SavingsAccount, today?: string): ReviewedMovement[] => {
-  const pool = account.movements.filter(m => m.kind !== 'parental' && m.tag !== 'initial');
+  const pool = account.movements.filter(m => m.kind !== 'parental' && m.tag !== 'initial' && m.tag !== 'reread' && m.tag !== 'deposit-correction');
   const used = new Set<string>();
-  return stmt.movements.map(m => {
+  const sameAmount = (m: StatementMovement): AccountMovement | undefined => {
     const day = parseISODate(m.date);
     let best: { mv: AccountMovement; rank: number } | undefined;
     for (const e of pool) {
@@ -270,13 +312,23 @@ export const reviewMovements = (stmt: Pick<StatementAccount, 'movements'>, accou
       if (!best || rank < best.rank) best = { mv: e, rank };
     }
     if (best) used.add(best.mv.id);
-    const status: MovementStatus = best ? 'duplicate'
+    return best?.mv;
+  };
+  // Les opérations au même montant d'abord : un intérêt noté au centime ne revient pas à une autre ligne.
+  const matches = stmt.movements.map(sameAmount);
+  matchYearEndInterest(stmt.movements, matches, used, account, today);
+  // Ce que la banque retient sur des intérêts du relevé suit leur sort : hors épargne.
+  const taxed = account.type !== AccountType.COMPTE_COURANT && YEARLY_TAXED_INTEREST_TYPES.includes(account.type)
+    && stmt.movements.some(m => m.type === 'IN' && isInterestLabel(m.label));
+  return stmt.movements.map((m, i) => {
+    const match = matches[i];
+    const status: MovementStatus = match ? 'duplicate'
       : today && m.date > today ? 'future'
         : account.balanceCheckedAt && m.date <= account.balanceCheckedAt ? 'already-counted' : 'new';
     return {
       ...m, status,
-      interest: m.type === 'IN' && isInterestLabel(m.label),
-      ...(best ? { matched: { date: best.mv.date, label: best.mv.label } } : {}),
+      interest: m.type === 'IN' ? isInterestLabel(m.label) : taxed && isInterestTaxLabel(m.label),
+      ...(match ? { matched: { date: match.date, label: match.label, amount: match.amount } } : {}),
       selected: status === 'new' && !balanceOnlyByDefault(account.type),
     };
   });

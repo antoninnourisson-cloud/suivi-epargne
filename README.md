@@ -121,7 +121,7 @@ Pécule (anciennement *Suivi Épargne*) est une application web installable (PWA
 ### Agenda, bilans et parents
 - **Agenda des douze mois** (Analyses › Agenda) : paies, prélèvements, révisions de taux, rendez-vous fiscaux, maturités, fermeture du LEP, restitution.
 - **« Votre année »** (Analyses › Évolution) : l'année d'épargne racontée en quelques pages (mis de côté, intérêts, bons mois, meilleur mois, jalons, cap sur l'année suivante).
-- **Clôture de l'année** (Analyses › Évolution, proposée en janvier-février) : une liste ordonnée au lieu de rappels épars (soldes au 31 décembre, intérêts crédités, relevés des placements, restitution, « Votre année », déclaration, paramètres fiscaux de la nouvelle année, archive JSON + CSV), puis « Clôturer » pour arrêter les rappels.
+- **Clôture de l'année** (Analyses › Évolution, proposée en janvier-février) : une liste ordonnée au lieu de rappels épars (soldes au 31 décembre, intérêts crédités, relevés des placements, restitution, « Votre année », déclaration, paramètres fiscaux de la nouvelle année, archive JSON + CSV), puis « Clôturer » pour arrêter les rappels. Un montant proposé n'est enregistré que tapé ou coché ; un solde relu en janvier ne bouge pas.
 - **Abonnements** : rappel avant prélèvement, revue annuelle (coût, hausses, date limite de résiliation).
 - **Restitution du capital parental** : date conseillée (le 1er janvier garde toute l'année d'intérêts), montants par compte, rappels, enregistrement en un clic et relevé exportable, puis **mode solo** et **plan solo 2027-2030**.
 

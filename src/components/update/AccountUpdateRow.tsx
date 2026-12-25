@@ -279,7 +279,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
             className="sm:max-w-sm"
             error={b.errors.interest}
             supporting={<>
-              {b.suggestion ? `Intérêts ${b.suggestion.year} attendus : ${formatEUR(b.suggestion.amount, 2)}, crédités au 31 décembre. ` : ''}
+              {b.suggestion ? `Intérêts ${b.suggestion.year} attendus${b.suggestion.taxNote ? ` ${b.suggestion.taxNote}` : ''} : ${formatEUR(b.suggestion.amount, 2)}, crédités au 31 décembre. ` : ''}
               Les intérêts ne comptent pas comme épargne ; le reste (<MoneyText value={b.rest} decimals={2} />) est un {b.rest < 0 ? 'retrait' : 'versement'}.
             </>}
           />

@@ -73,6 +73,8 @@ export const STORAGE_KEYS = {
   taxReturnFiled: { key: 'tax_return_filed', kind: 'trace' },
   /** Saisies d'Actualiser gardées le temps de la session (sessionStorage). */
   updateDrafts: { key: 'pecule.updateDrafts', kind: 'trace' },
+  /** Saisie en cours de la clôture de l'année, gardée le temps de la session (sessionStorage). */
+  closingDrafts: { key: 'pecule.closingDrafts', kind: 'trace' },
 
   // --- État de cet appareil ---
   /** Identifiant aléatoire de cet appareil (signature des écritures). */

@@ -2,7 +2,7 @@
 // est le total mis de côté, déjà en grand sur la carte. Fonction pure.
 import type { SavingsAccount } from '../types';
 import type { AgendaEvent, AgendaKind } from './agenda';
-import { INTEREST_CREDITED_DEC31_TYPES, computeAccruedInterest, isSavingsFlow } from './finance';
+import { INTEREST_CREDITED_DEC31_TYPES, computeAccruedInterest, isWithdrawalFlow, settledMovements } from './finance';
 import { parseISODate } from './dates';
 import { plainEUR } from './format';
 import type { PayReview } from './motivation';
@@ -40,9 +40,9 @@ export const monthSummary = ({ review, accounts, events = [], trackingStartISO }
   }
   const interest = accounts.filter(a => INTEREST_CREDITED_DEC31_TYPES.includes(a.type)).reduce((s, a) => s + interestBetween(a, review.start, review.end), 0);
   if (interest >= 1) lines.push({ id: 'interest', label: 'Intérêts', text: `environ ${plainEUR(interest)} gagnés par vos livrets, versés le 31 décembre.` });
-  // Un virement entre deux de vos comptes n'est pas un retrait.
-  const out = accounts.flatMap(a => a.movements
-    .filter(m => m.type === 'OUT' && !m.linkId && isSavingsFlow(m, trackingStartISO) && m.date >= review.start && m.date < review.end)
+  // Un virement entre deux de vos comptes n'est pas un retrait, ni une écriture de la clôture.
+  const out = accounts.flatMap(a => settledMovements(a.movements)
+    .filter(m => !m.linkId && isWithdrawalFlow(m, trackingStartISO) && m.date >= review.start && m.date < review.end)
     .map(m => ({ m, name: a.name })))
     .sort((x, z) => z.m.amount - x.m.amount)[0];
   lines.push({ id: 'withdrawal', label: 'Plus gros retrait', text: out ? `${plainEUR(out.m.amount)} le ${day(out.m.date)} (${out.m.label.trim() || 'sans libellé'}, ${out.name}).` : 'aucun.' });

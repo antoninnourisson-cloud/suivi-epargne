@@ -511,6 +511,50 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
       expect(setters.patchConfig).toHaveBeenLastCalledWith({ yearGoals: { '2027': 9000 } });
     });
 
+    it('0 € crédité seul : la réponse est gardée ; « Annuler » ne retire qu’elle', () => {
+      const doc = { ...withAccounts(account('la')), config: { ...emptyData().config, yearClosings: { '2026': { checked: ['review'] } } } };
+      const { result, setters, lastToast, rerender } = setup(doc);
+      let err: string | null = 'x';
+      act(() => { err = result.current.recordYearClosing({ ...noInput, noInterest: { year: 2026, accountIds: ['la'] } }, null); });
+      expect(err).toBeNull();
+      expect(setters.setAccounts).not.toHaveBeenCalled();
+      expect(setters.patchConfig).toHaveBeenLastCalledWith({ yearClosings: { '2026': { checked: ['review', 'no-interest:la'] } } });
+      expect(lastToast().message).toBe('Aucun intérêt crédité sur 1 compte');
+      // Une autre étape est cochée avant « Annuler » : elle reste.
+      rerender({ d: { ...doc, config: { ...doc.config, yearClosings: { '2026': { checked: ['review', 'no-interest:la', 'tax-return'] } } } } });
+      act(() => lastToast().action!.onClick());
+      expect(setters.patchConfig).toHaveBeenLastCalledWith({ yearClosings: { '2026': { checked: ['review', 'tax-return'] } } });
+    });
+
+    it('solde déjà à jour, retapé à l\'identique : accepté, rien à annuler', () => {
+      const same = account('la', { balanceCheckedAt: '2027-01-05' });
+      const { result, setters, lastToast } = setup(withAccounts(same));
+      let err: string | null = 'x';
+      act(() => { err = result.current.recordYearClosing({ ...noInput, updates: [{ accountId: 'la', date: '2026-12-31', owned: 100, parental: 0, confirm: true }] }, null); });
+      expect(err).toBeNull();
+      expect(setters.setAccounts).not.toHaveBeenCalled();
+      expect(lastToast()).toMatchObject({ message: 'Solde déjà à jour', kind: 'success' });
+      expect(lastToast().action).toBeUndefined();
+    });
+
+    it('supprimer un solde relu que la clôture a complété : la fenêtre annonce le nouveau solde', () => {
+      const la = account('Livret A', { totalAmount: 290, ownedAmount: 290, movements: [
+        { id: 'i', date: '2020-01-01', amount: 100, label: 'Solde initial', type: 'IN', tag: 'initial' },
+        { id: 'c', date: '2026-12-31', amount: 150, label: 'Intérêts 2026', type: 'IN', kind: 'adjustment', tag: 'interest', groupId: 'g' },
+        { id: 'r', date: '2027-01-05', amount: 190, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
+        { id: 'b', date: '2027-01-05', amount: 150, label: 'Reprise sur le solde relu (-)', type: 'OUT', tag: 'reread', groupId: 'g', rereadOf: ['r'] },
+      ] });
+      const { result, dialog, lastToast, accountsWritten } = setup(withAccounts(la));
+      act(() => result.current.deleteMovement('Livret A', 'r'));
+      const asked = dialog.open.mock.calls[0][0];
+      expect(asked.message).toMatch(/^« Actualisation \(\+\) » est un solde relu, que la clôture a complété le même jour : les deux lignes seront supprimées ensemble\. Le solde de Livret A passera à 250,00\s€\.$/);
+      act(() => asked.onConfirm!());
+      expect(accountsWritten(0)[0]).toMatchObject({ totalAmount: 250 });
+      expect(lastToast().message).toMatch(/^Mouvement supprimé \(2 lignes, solde : 250,00\s€\)$/);
+      act(() => result.current.deleteMovement('Livret A', 'b'));
+      expect(dialog.open.mock.calls).toHaveLength(1);
+    });
+
     it('saisies sans objectif : le message de la commande seul', () => {
       const { result, setters, lastToast } = setup(withAccounts(av));
       act(() => { result.current.recordYearClosing({ ...noInput, rates: [{ accountId: 'av', rate: 3 }] }, null); });

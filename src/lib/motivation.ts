@@ -8,7 +8,7 @@
 // classement, et tout se désactive (config.gamification === false).
 // ================================================
 import { AccountMovement, AccountType, PayRecord, PayslipRecord, SavingsAccount } from '../types';
-import { isSavingsFlow } from './finance/savings';
+import { isDepositFlow, isSavingsFlow, settledMovements } from './finance/savings';
 import { signedAmount } from './money';
 import { payWindows, paySavingsMonths, savingsMonthOf, PayCalendarData, PayWindow } from './payCalendar';
 import { computeEmergencyFund } from './planning';
@@ -389,7 +389,7 @@ export const computePayReview = (input: {
   for (const a of input.accounts) {
     if (SAVINGS_EXCLUDED.has(a.type)) continue;
     let net = 0;
-    for (const m of a.movements) {
+    for (const m of settledMovements(a.movements)) {
       if (m.kind === 'valuation') {
         if (m.date >= last.start && m.date < last.end) valuation += signedAmount(m);
         continue;
@@ -397,10 +397,13 @@ export const computePayReview = (input: {
       if (!isSavingsFlow(m, input.trackingStartISO) || m.date > input.today || !inPayWindow(m, last.start, last.end, attribution)) continue;
       const v = signedAmount(m);
       net += v;
-      if (v >= 0) deposits += v; else withdrawals -= v;
+      // Versement noté en trop : il diminue les versements, ce n'est pas un retrait.
+      if (isDepositFlow(m)) deposits += v; else withdrawals -= v;
     }
     if (Math.abs(net) >= 0.01) byAccount.push({ accountId: a.id, name: a.name, net: Math.round(net * 100) / 100 });
   }
+  // Correction plus grande que les versements du mois : le reste a bien fait baisser l'épargne.
+  if (deposits < 0) { withdrawals -= deposits; deposits = 0; }
   byAccount.sort((x, y) => y.net - x.net);
   const before = done.slice(0, -1).slice(-6);
   const usual = before.length >= 3 ? { average: before.reduce((s, m) => s + m.saved, 0) / before.length, months: before.length } : undefined;

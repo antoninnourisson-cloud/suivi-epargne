@@ -9,7 +9,7 @@ import { GlobalAppData, AccountType } from '../types';
 import { formatISODay, localMonthKey, parseISODate } from './dates';
 import {
   nextSubscriptionDate, isMonthlyCharge, isSubscriptionRunning, lastPaymentDate, computeMaturityCountdown, describeMaturity, computePeeAvailability, tracksDeposits,
-  computeMonthlySavingsCapacity, computeAccruedInterest,
+  computeMonthlySavingsCapacity, computeAccruedInterest, isInitialBalance,
   computeAccountBalanceAtDate, computeMonthlyPay, computeDonationSummary,
   computeAccruedParentalInterest, subscriptionMonthlyCost,
 } from './finance';
@@ -236,7 +236,7 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
     ? formatISODay(new Date(Number(startSnap.date.slice(0, 4)), Number(startSnap.date.slice(5, 7)), 0))
     : `${year - 1}-12-31`;
   const flowsSinceStart = accounts.reduce((sum, a) => sum + a.movements
-    .filter(m => m.kind !== 'valuation' && m.kind !== 'parental' && m.kind !== 'adjustment' && m.label !== 'Solde initial' && m.date > flowsFrom && m.date <= endISO)
+    .filter(m => m.kind !== 'valuation' && m.kind !== 'parental' && m.kind !== 'adjustment' && !isInitialBalance(m) && m.date > flowsFrom && m.date <= endISO)
     .reduce((t, m) => t + (signedAmount(m)), 0), 0);
   const gap = (netEnd - netStart) - flowsSinceStart;
   const restitutionThisYear = done && (done.date.startsWith(`${year}-`) || done.date === `${year + 1}-01-01`)

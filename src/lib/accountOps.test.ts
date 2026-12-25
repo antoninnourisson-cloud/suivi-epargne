@@ -29,6 +29,19 @@ describe('applyMovement', () => {
   });
 });
 
+describe('versement noté en trop (deposit-correction)', () => {
+  // 5 000 € versés, 6 000 € de valeur : un vrai retrait emporterait une part de gains.
+  const av = acc({ type: AccountType.ASSURANCE_VIE, totalDeposits: 5000, parentalCapital: 0, ownedAmount: 6000, totalAmount: 6000 });
+  const correction = mv({ amount: 200, type: 'OUT', tag: 'deposit-correction' });
+
+  it('les versements cumulés baissent de ce montant exactement, et le reprennent à l’annulation', () => {
+    const after = applyMovement(av, correction, 1, { trackDeposits: true });
+    expect(after).toMatchObject({ totalAmount: 5800, totalDeposits: 4800 });
+    expect(applyMovement(after, correction, -1, { trackDeposits: true })).toMatchObject({ totalAmount: 6000, totalDeposits: 5000 });
+    expect(applyMovement(av, mv({ amount: 200, type: 'OUT' }), 1, { trackDeposits: true }).totalDeposits).toBeCloseTo(4833.33, 2);
+  });
+});
+
 describe('annulation exacte', () => {
   it("rétablit l'état d'avant même si la part des parents avait été plafonnée à 0", () => {
     const a = acc({ parentalCapital: 500, movements: [mv({ id: 'p1', amount: 1500, kind: 'parental' }), mv({ id: 'p2', amount: 1000, kind: 'parental', type: 'OUT' })] });

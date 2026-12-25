@@ -1,11 +1,12 @@
 // Intérêts : quinzaines, taux datés, intérêts attendus, relevés annuels.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate } from '../clock';
-import { RateChange, AccountType, AccountMovement, SavingsAccount } from '../../types';
+import { FiscalConfig, RateChange, AccountType, AccountMovement, SavingsAccount } from '../../types';
 import { formatISODay, parseISODate, daysBetween } from '../dates';
-import { signedAmount } from '../money';
-import { computeWeightedAnnualRate, tracksDeposits } from './capitalTax';
-import { isInitialBalance } from './savings';
+import { round2, signedAmount } from '../money';
+import { computeCapitalGainsTax, computeWeightedAnnualRate, tracksDeposits, YEARLY_TAXED_INTEREST_TYPES } from './capitalTax';
+import { existedAt } from './availability';
+import { isBalanceReading, isInitialBalance, settledMovements } from './savings';
 
 // --- INTÉRÊTS RÉELLEMENT ACQUIS SUR UNE ANNÉE ---
 // `taux × solde du jour` est honnête pour un RYTHME annuel ("voilà ce que rapportent mes
@@ -154,7 +155,7 @@ export const computeAccruedInterest = (
   // Solde au 31/12 de l'année précédente : point de départ, les mouvements de l'année
   // viennent ensuite s'y appliquer à leur date d'effet.
   const startBalance = accountBalanceBefore(account, yearStart);
-  const yearMovements = account.movements.filter(m => {
+  const yearMovements = settledMovements(account.movements).filter(m => {
     const d = parseISODate(m.date);
     return d >= yearStart && d < yearEnd;
   });
@@ -357,35 +358,177 @@ export const computeExpectedYearInterest = (
 };
 
 /** Libellé qui désigne des intérêts (« Intérêts », « intérêts 2026 », « Interets »…). */
-export const isInterestLabel =(label: string | undefined) => /(^|[^\p{L}])int[ée]r[êe]ts?($|[^\p{L}])/iu.test(label || '');
+export const isInterestLabel = (label: string | undefined) => /(^|[^\p{L}])int[ée]r[êe]ts?($|[^\p{L}])/iu.test(label || '');
+
+/**
+ * Mouvement d'intérêts : marqué comme tel par l'app (`tag`), ou, pour les saisies d'avant cette
+ * marque et les libellés libres, une ENTRÉE dont le libellé parle d'intérêts (« Retrait des
+ * intérêts » est un retrait). Ni la part des parents, ni un virement entre deux de vos comptes.
+ */
+export const isInterestMovement = (m: Pick<AccountMovement, 'kind' | 'label' | 'tag' | 'type' | 'linkId'>): boolean =>
+  m.kind !== 'parental' && (m.tag === 'interest' || (m.type === 'IN' && !m.linkId && isInterestLabel(m.label)));
+
+/**
+ * Compte payé en cours d'année (chaque mois ou chaque trimestre) : au moins deux versements
+ * d'intérêts notés d'avril à décembre, un seul pour un compte ouvert depuis octobre. Il n'attend pas
+ * un crédit unique au 31 décembre. Jamais un livret réglementé, dont les intérêts s'ajoutent
+ * toujours ce jour-là.
+ */
+const paidDuringYear = (account: { type: AccountType; openingDate?: string; movements: AccountMovement[] }, year: number): boolean =>
+  !REGULATED_TYPES.includes(account.type)
+  && account.movements.filter(m => isInterestMovement(m) && m.date >= `${year}-04-01` && m.date < `${year}-12-31`).length
+    >= (account.openingDate && account.openingDate >= `${year}-10-01` ? 1 : 2);
+
+/** Les intérêts de `year` s'ajoutent à ce compte en une fois, le 31 décembre. */
+export const isCreditedAtYearEnd = (account: Parameters<typeof paidDuringYear>[0], year: number): boolean =>
+  INTEREST_CREDITED_DEC31_TYPES.includes(account.type) && !paidDuringYear(account, year);
+
+/** Fin de la saison où les intérêts du 31 décembre `year` se constatent : après, la hausse d'un livret est un versement. */
+const creditSeasonEnd = (year: number) => `${year + 1}-03-31`;
+
+/**
+ * Les intérêts notés sont-ils ceux de `year` ? Jusqu'au 31 mars, oui, sauf si le libellé ne cite
+ * que des années plus anciennes : « Intérêts 2027 » ou « Intérêts au 01/01/2027 », notés en janvier
+ * 2027, sont ceux de 2026 (l'année citée est celle du crédit). Plus tard, seulement si le
+ * libellé cite l'année.
+ */
+const isInterestOfYear = (m: Pick<AccountMovement, 'date' | 'label'>, year: number): boolean => {
+  const years = (m.label.match(/\d+/g) ?? []).filter(n => /^20\d{2}$/.test(n)).map(Number);
+  return m.date <= creditSeasonEnd(year) ? years.length === 0 || years.some(y => y >= year) : years.includes(year);
+};
+
+/** Parmi les intérêts notés, ceux qui peuvent être le crédit attendu (voir yearEndInterestMovements). */
+const plausibleInterest = (noted: AccountMovement[], year: number, expected: number): AccountMovement[] => {
+  // Ce que la banque retient (sorties) suit les intérêts gardés.
+  const withTax = (test: (m: AccountMovement) => boolean) => {
+    const kept = noted.filter(m => m.type === 'IN' && (m.date <= `${year}-12-31` || m.label.includes(String(year)) || test(m)));
+    return kept.length > 0 ? noted.filter(m => m.type === 'OUT' || kept.includes(m)) : [];
+  };
+  const near = withTax(m => resemblesInterest(m.amount, expected));
+  return [noted, near].find(list => resemblesInterest(sumMovements(list), expected)) ?? withTax(m => couldBeInterest(m.amount, expected));
+};
+
+/** Intérêts de fin d'année notés un peu en avance : dès le 20 décembre. Règle de lecture, pas une date officielle. */
+const creditSeasonStart = (year: number) => `${year}-12-20`;
+
+/**
+ * Ce qui a été noté de fin décembre `year` à `todayISO` au titre des intérêts de l'année : les
+ * intérêts eux-mêmes, et, du 31 décembre au 31 mars, les corrections de solde ou variations de valeur,
+ * qui peuvent les contenir (un solde recalé en janvier sur celui de la banque les comprend). Livret
+ * bancaire payé chaque mois : une fois ceux de décembre notés, ceux d'après la mi-janvier sont ceux de
+ * janvier, sauf s'ils citent l'année. `expected` (intérêts calculés) : si le total noté ne lui ressemble
+ * pas, un mouvement d'après le 31 décembre ne compte que s'il pourrait être ces intérêts, ou cite
+ * l'année ; ceux d'un autre compte (« VIR INTERETS PEL ») ou d'un autre mois restent à leur date
+ * (`others`). SEULE lecture de ces mouvements : « Actualiser », la liste et la feuille de clôture s'en
+ * servent toutes.
+ */
+export const yearEndInterestMovements = (
+  account: { type: AccountType; movements: AccountMovement[] }, year: number, todayISO: string, expected = 0,
+): { interest: AccountMovement[]; corrections: AccountMovement[]; others: AccountMovement[] } => {
+  const noted = account.movements.filter(m => m.date >= creditSeasonStart(year) && m.date <= todayISO);
+  const all = noted.filter(m => isInterestMovement(m) && isInterestOfYear(m, year));
+  const nextMonth = (m: AccountMovement) => !REGULATED_TYPES.includes(account.type) && m.date > `${year + 1}-01-15` && !/20\d{2}/.test(m.label);
+  const ofSeason = all.some(m => !nextMonth(m)) ? all.filter(m => !nextMonth(m)) : all;
+  const interest = expected > 0.005 ? plausibleInterest(ofSeason, year, expected) : ofSeason;
+  return {
+    interest, others: all.filter(m => !interest.includes(m)),
+    corrections: noted.filter(m => m.date >= `${year}-12-31` && m.date <= creditSeasonEnd(year) && !isInterestMovement(m) && isBalanceReading(m) && !!m.kind),
+  };
+};
+
+/**
+ * Marge du calcul de Pécule : la banque ne crédite presque jamais au centime le montant calculé.
+ * 10 % des intérêts attendus, ou 5 € pour les petits montants (jamais plus de la moitié). Règle de
+ * lecture, pas un chiffre officiel : elle sert à reconnaître des intérêts notés autrement.
+ */
+export const interestMargin = (expected: number) => Math.max(expected * 0.1, Math.min(5, expected / 2));
+/** Ce montant peut être ces intérêts, à la marge du calcul près. */
+export const resemblesInterest = (amount: number, expected: number): boolean => Math.abs(amount - expected) <= interestMargin(expected);
+/**
+ * Un mouvement de ce montant pourrait être ces intérêts, notés sous un autre nom : la moitié en plus
+ * ou en moins, 5 € au moins. Au-delà, c'est un versement, même s'il tombe juste.
+ */
+export const couldBeInterest = (amount: number, expected: number): boolean => Math.abs(amount - expected) <= Math.max(expected / 2, 5);
+/** Une correction de ce montant contient sans doute les intérêts attendus. */
+export const coversInterest = (corrected: number, expected: number): boolean => corrected > 0.005 && corrected >= expected - interestMargin(expected);
+
+/**
+ * Entrées notées depuis le 31 décembre `year` qui pourraient être les intérêts de l'année, sous un
+ * autre nom (« Virement banque », « Correction de solde ») : ni virement entre comptes, ni versement
+ * d'une paie, ni solde initial, ni mouvement déjà marqué comme intérêts.
+ */
+export const interestCandidates = (account: { movements: AccountMovement[] }, year: number, todayISO: string): AccountMovement[] =>
+  account.movements.filter(m =>
+    m.type === 'IN' && !m.linkId && !m.payId && (!m.tag || m.tag === 'reading') && (!m.kind || m.kind === 'adjustment')
+    && !isInitialBalance(m) && !isInterestMovement(m)
+    && m.date >= `${year}-12-31` && m.date <= todayISO && m.date <= creditSeasonEnd(year));
+
+/**
+ * Parmi ces entrées, celle qui ressemble le plus à `amount` (intérêts saisis, sinon calculés), à la
+ * marge du calcul près : celle du 31 décembre d'abord, puis la plus proche. `null` sinon.
+ */
+export const likelyInterest = (candidates: AccountMovement[], year: number, amount: number): AccountMovement | null => {
+  const rank = (m: AccountMovement) => (m.date === `${year}-12-31` ? 0 : 1);
+  const gap = (m: AccountMovement) => Math.abs(m.amount - amount);
+  return candidates.filter(m => resemblesInterest(m.amount, amount)).sort((a, b) => rank(a) - rank(b) || gap(a) - gap(b))[0] ?? null;
+};
+
+/** Somme signée de mouvements, au centime. */
+export const sumMovements = (movements: AccountMovement[]): number => round2(movements.reduce((s, m) => s + signedAmount(m), 0));
+
+/**
+ * Intérêts de l'année que la banque crédite au 31 décembre : ceux des livrets exonérés tels
+ * quels ; ceux des comptes imposés chaque année (livret bancaire, PEL, CEL…) après ce que la
+ * banque retient, prélèvements sociaux et impôt (même fiscalité que le taux net des
+ * projections : date d'ouverture et ancienneté comprises, au 31 décembre). `taxNote` le dit ;
+ * `taxed` : un impôt sur le revenu est retenu (pas seulement les prélèvements sociaux).
+ */
+export const computeCreditedInterest = (
+  account: Parameters<typeof computeAccruedInterest>[0], year: number, fiscalConfig: FiscalConfig,
+): { amount: number; taxNote: string | null; taxed: boolean } => {
+  const gross = computeAccruedInterest(account, year, new Date(year + 1, 0, 1));
+  if (!(gross > 0) || !YEARLY_TAXED_INTEREST_TYPES.includes(account.type)) return { amount: gross, taxNote: null, taxed: false };
+  const tax = computeCapitalGainsTax(account, gross, fiscalConfig, new Date(year, 11, 31));
+  const taxed = tax.incomeTax > 0;
+  return { amount: tax.netInterest, taxNote: taxed ? 'après impôt et prélèvements sociaux' : 'après prélèvements sociaux', taxed };
+};
 
 /**
  * Intérêts à proposer quand un solde remonte (« Actualiser ») : ceux de l'année précédente,
  * crédités au 31 décembre (livrets réglementés, la plupart des livrets bancaires, fonds
- * euros) et visibles en début d'année, moins ce qui a déjà été enregistré hors épargne
- * depuis le 31/12. Proposés du 1er janvier au 31 mars seulement : en cours d'année, la
- * hausse d'un livret est un versement (ses intérêts ne tombent qu'au 31 décembre).
- * Déjà enregistré : tout mouvement hors épargne (correction, variation de valeur) et, pour
- * les saisies d'avant cette mise à part, tout mouvement dont le libellé parle d'intérêts
- * (« Intérêts », « Intérêts 2026 »…), depuis le 31/12.
- * `null` si rien à proposer. `account` : le compte AVANT l'actualisation.
+ * euros) et visibles en début d'année, après impôt quand la banque le retient, moins les
+ * corrections de solde notées depuis le 1er janvier (celle du 31 décembre même est antérieure au
+ * crédit). Rien dès que des intérêts de l'année sont enregistrés, même sous un autre nom si le dépôt
+ * est marqué « Pas de l'épargne » : l'écart avec le calcul serait un intérêt fictif.
+ * Proposés du 1er janvier au 31 mars seulement (en cours d'année, la hausse d'un livret est un
+ * versement : ses intérêts ne tombent qu'au 31 décembre), et pour un relevé daté du 31 décembre
+ * saisi après cette date (`today`) : le jour même, la banque n'a en général encore rien crédité.
+ * `answered` : la clôture tient les intérêts de cette année pour réglés (« Déjà enregistrés »,
+ * 0 € crédité). `null` si rien à proposer. `account` : le compte AVANT l'actualisation. La hausse
+ * constatée doit pouvoir les contenir (coversInterest) pour être comptée comme telle d'office. Rien
+ * pour un compte ajouté à l'app après le 31 décembre : son solde initial les comprend déjà (existedAt).
  */
 export const suggestCreditedInterest = (
-  account: Parameters<typeof computeAccruedInterest>[0],
-  dateISO: string
-): { year: number; amount: number } | null => {
+  account: Parameters<typeof computeAccruedInterest>[0] & Parameters<typeof existedAt>[0],
+  dateISO: string,
+  fiscalConfig: FiscalConfig,
+  { today = dateISO, answered }: { today?: string; answered?: (year: number) => boolean } = {},
+): { year: number; amount: number; taxNote?: string } | null => {
   const d = parseISODate(dateISO);
-  if (Number.isNaN(d.getTime()) || d.getMonth() > 2) return null;
-  const year = d.getFullYear() - 1;
-  const expected = computeAccruedInterest(account, year, new Date(year + 1, 0, 1));
-  if (!(expected > 0.005)) return null;
-  const from = `${year}-12-31`;
-  const recorded = account.movements
-    .filter(m => m.kind !== 'parental' && m.date >= from && m.date <= dateISO)
-    .filter(m => m.kind === 'adjustment' || m.kind === 'valuation' || isInterestLabel(m.label))
-    .reduce((s, m) => s + signedAmount(m), 0);
-  const amount = Math.round(Math.max(0, expected - Math.max(0, recorded)) * 100) / 100;
-  return amount > 0.005 ? { year, amount } : null;
+  if (Number.isNaN(d.getTime())) return null;
+  const yearEndStatement = dateISO.endsWith('-12-31') && today > dateISO;
+  if (d.getMonth() > 2 && !yearEndStatement) return null;
+  const year = yearEndStatement ? d.getFullYear() : d.getFullYear() - 1;
+  if (answered?.(year) || paidDuringYear(account, year) || !existedAt(account, `${year}-12-31`)) return null;
+  const expected = computeCreditedInterest(account, year, fiscalConfig);
+  if (!(expected.amount > 0.005)) return null;
+  const until = today > dateISO ? today : dateISO;
+  const { interest, corrections } = yearEndInterestMovements(account, year, until, expected.amount);
+  const corrected = Math.max(0, sumMovements(corrections.filter(m => m.date > `${year}-12-31`)));
+  if (sumMovements(interest) > 0 || coversInterest(corrected, expected.amount)) return null;
+  if (likelyInterest(interestCandidates(account, year, until).filter(m => m.kind === 'adjustment'), year, expected.amount)) return null;
+  const amount = round2(expected.amount - corrected);
+  return amount > 0.005 ? { year, amount, ...(expected.taxNote ? { taxNote: expected.taxNote } : {}) } : null;
 };
 
 /**

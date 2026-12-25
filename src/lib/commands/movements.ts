@@ -3,6 +3,7 @@
 // avait été plafonnée à 0 pendant la suppression.
 import type { AccountMovement, SavingsAccount } from '../../types';
 import { applyMovement, CancellingGroup, isRestitutionMovement, restoreBalances, snapshotBalances } from '../accountOps';
+import { readingLines } from '../finance';
 import { EPS, signedAmount } from '../money';
 import { formatEUR } from '../format';
 import { CommandResult, CommandState, fail } from './types';
@@ -11,18 +12,23 @@ export type MovementLeg = { accountId: string; movement: AccountMovement };
 
 /**
  * Toutes les lignes qu'une suppression retire : un virement interne en compte deux (le OUT
- * côté source et le IN côté destination, appariés par `linkId`). Vide si le mouvement
- * n'existe plus.
+ * côté source et le IN côté destination, appariés par `linkId`) ; une saisie de la clôture dont
+ * les lignes se compensent (`groupId`) part en entier, sinon le solde relu deviendrait faux ; un
+ * solde relu part avec ce que la clôture a repris dessus (readingLines) ; un versement part avec ses
+ * corrections, et ce qui les compense, sinon elles retireraient un argent qui n'est plus là (l'inverse
+ * non : une correction supprimée seule rend le versement entier). Vide si le mouvement n'existe plus.
  */
 const collectMovementLegs = (accounts: SavingsAccount[], accountId: string, movementId: string): MovementLeg[] => {
-  const movement = accounts.find(a => a.id === accountId)?.movements.find(m => m.id === movementId);
-  if (!movement) return [];
-  if (!movement.linkId) return [{ accountId, movement }];
-  const legs: MovementLeg[] = [];
-  accounts.forEach(acc => acc.movements.forEach(m => {
-    if (m.linkId === movement.linkId) legs.push({ accountId: acc.id, movement: m });
-  }));
-  return legs;
+  const account = accounts.find(a => a.id === accountId);
+  const movement = account?.movements.find(m => m.id === movementId);
+  if (!account || !movement) return [];
+  const { linkId, groupId } = movement;
+  if (linkId) return accounts.flatMap(acc => acc.movements.filter(m => m.linkId === linkId).map(m => ({ accountId: acc.id, movement: m })));
+  const own = groupId ? account.movements.filter(m => m.groupId === groupId) : readingLines(account.movements, movement);
+  const corrections = account.movements.filter(m => m.correctionOf === movement.id);
+  const lines = corrections.length === 0 ? own
+    : account.movements.filter(m => own.includes(m) || corrections.some(c => c.id === m.id || (c.groupId && c.groupId === m.groupId)));
+  return lines.map(m => ({ accountId, movement: m }));
 };
 
 const RESTITUTION_DELETE_ERROR = 'La restitution s\'annule depuis Part parentale.';
@@ -47,19 +53,27 @@ const removeLegs = (state: CommandState, legs: MovementLeg[]) => {
 /**
  * Ce que la suppression d'un mouvement retirerait, pour la confirmation : refus si le
  * mouvement a disparu ou si c'est une restitution (elle s'annule depuis Part parentale).
+ * `balance` : solde du compte après la suppression d'un groupe de lignes, s'il change.
  */
 export const planMovementDeletion = (accounts: SavingsAccount[], accountId: string, movementId: string):
-  { ok: true; movement: AccountMovement; legs: MovementLeg[]; isTransfer: boolean } | { ok: false; code: 'not-found' | 'forbidden'; error: string } => {
+  { ok: true; movement: AccountMovement; legs: MovementLeg[]; isTransfer: boolean; isGroup: boolean; isCorrected: boolean; balance?: { name: string; amount: number } } | { ok: false; code: 'not-found' | 'forbidden'; error: string } => {
   const movement = accounts.find(a => a.id === accountId)?.movements.find(m => m.id === movementId);
   if (!movement) return { ok: false, code: 'not-found', error: 'Mouvement introuvable.' };
   const legs = collectMovementLegs(accounts, accountId, movementId);
   if (legs.some(l => isRestitutionMovement(l.movement))) return { ok: false, code: 'forbidden', error: RESTITUTION_DELETE_ERROR };
-  const negative = negativeAfter(removeLegs({ accounts }, legs).accounts, accounts);
+  const after = removeLegs({ accounts }, legs).accounts;
+  const negative = negativeAfter(after, accounts);
   if (negative) return { ok: false, code: 'forbidden', error: negativeError(movement.label, negative) };
-  return { ok: true, movement, legs, isTransfer: legs.length > 1 };
+  const isGroup = legs.length > 1 && !movement.linkId;
+  const account = after.find(a => a.id === accountId);
+  const changed = isGroup && !!account && Math.abs(legs.reduce((s, l) => s + signedAmount(l.movement), 0)) >= EPS;
+  return {
+    ok: true, movement, legs, isTransfer: legs.length > 1 && !!movement.linkId, isGroup, isCorrected: legs.some(l => l.movement.correctionOf === movementId),
+    ...(changed ? { balance: { name: account.name, amount: account.totalAmount } } : {}),
+  };
 };
 
-/** Supprime un mouvement (et l'autre moitié d'un virement interne) depuis le journal ou la fiche du compte. */
+/** Supprime un mouvement (et les lignes qui vont avec, voir collectMovementLegs) depuis le journal ou la fiche du compte. */
 export const deleteMovement = (state: CommandState, input: { accountId: string; movementId: string }): CommandResult<{ removed: number }> => {
   const plan = planMovementDeletion(state.accounts, input.accountId, input.movementId);
   if (!plan.ok) return fail(plan.code, plan.error);
@@ -68,7 +82,9 @@ export const deleteMovement = (state: CommandState, input: { accountId: string; 
     ok: true,
     removed: plan.legs.length,
     next: { accounts },
-    message: plan.isTransfer ? `Virement supprimé (${plan.legs.length} lignes)` : 'Mouvement supprimé',
+    message: plan.isTransfer ? `Virement supprimé (${plan.legs.length} lignes)`
+      : plan.isGroup ? `Mouvement supprimé (${plan.legs.length} lignes, ${plan.balance ? `solde : ${formatEUR(plan.balance.amount, 2)}` : 'solde inchangé'})`
+      : 'Mouvement supprimé',
     undo,
   };
 };

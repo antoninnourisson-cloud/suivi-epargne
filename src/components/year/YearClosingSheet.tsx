@@ -4,36 +4,46 @@
 //  - les soldes au 31 décembre, les intérêts crédités par la banque (avec l'écart au calcul de
 //    Pécule), les relevés annuels des placements et le taux servi du fonds euros ;
 //  - l'objectif de l'année qui commence (prérempli avec le rythme prévu par le plan de l'app).
+// Un champ prérempli n'est qu'une proposition : seul ce qui est tapé ou coché (« Inchangé », « C'est
+// juste ») est enregistré, un champ vidé n'est pas une saisie, un montant illisible bloque
+// l'enregistrement. La saisie en cours est gardée si la feuille se ferme (closingDrafts).
 // Un seul « Enregistrer mes saisies » pour toutes ces saisies (une commande, un seul « Annuler ») :
 // la feuille reste ouverte, sur la même étape. Une étape faite se replie en une ligne ; le compteur
 // avance dès qu'une étape est complète à l'écran. Les autres étapes (restitution, « Votre année »,
 // déclaration, paramètres fiscaux, archive, clôture) gardent leurs boutons, dans l'ordre de la
 // liste. Calculs dans lib/yearClosingSheet.
-import { clockDate } from '../../lib/clock';
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarCheck, Check, CheckCircle2, ChevronDown, Circle, Loader2, ScanText, X } from 'lucide-react';
 import type { FiscalConfig, GlobalAppData } from '../../types';
 import type { View } from '../../navigation';
 import {
-  addClosingChecks, remainingSteps, setClosingCheck, setYearClosed, yearArchiveCsv, CLOSING_CHECKS,
+  addClosingChecks, noInterestCheck, remainingSteps, setClosingCheck, setYearClosed, yearArchiveCsv, CLOSING_CHECKS,
   type YearClosingAction, type YearClosingButton, type YearClosingStep,
 } from '../../lib/yearClosing';
 import {
-  buildClosingSheet, closingSheetInput, creditedText, interestGap, readGoal, stepFilledOnScreen,
-  type ClosingDrafts, type ClosingSheetModel, type ClosingValueLine,
+  buildClosingSheet, closingQuestion, closingSheetInput, confirmedAmounts, creditedText, interestEntry, interestGap, likelyNoted,
+  proposedValue, readGoal, restoreDrafts, setAsideCredited, stepFilledOnScreen, stepHasDraft, stillToTick,
+  type ClosingSheetModel, type ClosingValueLine,
 } from '../../lib/yearClosingSheet';
 import { yearClosingSummary, type YearClosingInput } from '../../lib/commands';
 import { applyTaxScale, findFiscalReview } from '../../lib/finance';
-import { formatISODay } from '../../lib/dates';
-import { formatEUR, formatRate, toInputAmount } from '../../lib/format';
+import { formatISODay, parseISODate } from '../../lib/dates';
+import { formatEUR, formatRate, frenchDay, toInputAmount } from '../../lib/format';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { downloadCsv, downloadJSON } from '../../services/fileDownload';
 import { extractAnnualStatement, fileToBase64 } from '../../services/geminiService';
 import { checkAnnualStatement } from '../../lib/annualStatement';
+import { useTodayDate } from '../../hooks/useToday';
 import { revealElementById } from '../revealElement';
+import { Dialog, emptyDialog, type DialogState } from '../Dialog';
 import { Modal } from '../Modal';
 import { NumberInput } from '../NumberInput';
 import { Button, IconButton, TextField } from '../ui';
+import {
+  accountBeingRead, deliverReading, editDraft, emptyClosingEntry, isClosingEntryEmpty, listenToReadings, loadClosingEntry, saveClosingEntry,
+  startReading, stillFilled, withReading, withReadingError,
+  type ClosingEntry, type ReadNote, type TextField as DraftField,
+} from './closingDrafts';
 
 /** Objectif de l'année modifié : montant, ou `null` pour le retirer. */
 export interface YearGoalChange { year: number; amount: number | null }
@@ -62,7 +72,6 @@ const eur0 = (n: number) => formatEUR(n, 0);
 const eur2 = (n: number) => formatEUR(n, 2);
 const rateText = (n: number) => String(n).replace('.', ',');
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
-const EMPTY: ClosingDrafts = { credited: {}, values: {}, deposits: {}, unchanged: [], rates: {} };
 /** Étapes saisies dans la feuille. */
 const INLINE = new Set(['balances', 'interest', 'statements']);
 
@@ -88,20 +97,25 @@ const Line: React.FC<{ name: string; done: boolean; status?: string; children?: 
 /**
  * Montant saisi, affiché comme ailleurs dans l'app (« 15 392,69 € ») : NumberInput, sur le
  * texte tapé gardé en brouillon. `name` : nom accessible complet (le même libellé revient pour
- * chaque compte). Une valeur rendue sans changement (sortie du champ) ne crée pas de saisie :
- * un solde proposé n'est « tapé » que si l'on y touche vraiment. `touchSame` : y toucher sans rien
- * changer compte comme une saisie (les intérêts crédités : passer sur le champ, c'est le confirmer).
+ * chaque compte). `typed` : `text` est une saisie, sinon la proposition de Pécule. Passer sur le champ
+ * sans rien taper ne crée pas de saisie ; retaper ou coller le montant proposé en est une. `onClear` :
+ * champ vidé, la saisie est retirée et la proposition revient. Un texte tapé illisible reste la
+ * saisie, affichée avec son message : elle bloque l'enregistrement.
  */
 const MoneyField: React.FC<{
-  label: string; name: string; text: string; onText: (text: string) => void; className?: string; supporting?: React.ReactNode; touchSame?: boolean;
-}> = ({ label, name, text, onText, className, supporting, touchSame }) => {
-  const current = parseFrenchNumber(text) ?? 0;
+  label: string; name: string; text: string; typed: boolean; onText: (text: string) => void; onClear: () => void; supporting?: React.ReactNode; aside?: React.ReactNode;
+}> = ({ label, name, text, typed, onText, onClear, supporting, aside }) => {
+  const parsed = parseFrenchNumber(text);
+  const readable = parsed !== null && (parsed >= 0 || !typed);
+  const current = readable ? parsed : 0;
   return (
-    <TextField className={className} label={label} supporting={supporting} render={p => (
+    <TextField label={label} supporting={supporting} render={p => (
       <NumberInput
         id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={current} min={0} suffix="€" className={`${p.className} tabular-nums`}
         inputRef={el => el?.setAttribute('aria-label', name)}
-        onChange={n => { if (touchSame || n !== current) onText(toInputAmount(n)); }}
+        onChange={n => onText(toInputAmount(n))}
+        proposal={{ typed, unreadable: readable || text.trim() === '' ? undefined : text, onEmpty: onClear, onUnreadable: onText }}
+        aside={aside}
       />
     )} />
   );
@@ -110,65 +124,127 @@ const MoneyField: React.FC<{
 export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
   year, data, onRecord, onPatchConfig, onUpdateFiscalConfig, onNavigate, getArchiveData, confirm, onClose, geminiApiKey, now: nowProp,
 }) => {
-  const now = useMemo(() => nowProp ?? clockDate(), [nowProp]);
+  // La feuille peut rester ouverte après minuit : la date suit.
+  const day = useTodayDate();
+  const now = nowProp ?? day;
   const today = formatISODay(now);
   const model: ClosingSheetModel = useMemo(() => buildClosingSheet(data, year, now), [data, year, now]);
   const { closing } = model;
   const closings = data.config?.yearClosings;
   const accounts = data.accounts || [];
-  const [drafts, setDrafts] = useState<ClosingDrafts>(EMPTY);
-  const [goalText, setGoalText] = useState(() => String(model.goal.current ?? model.goal.suggested));
+  // Saisie en cours, reprise si la feuille avait été fermée sans enregistrer ; `goal` : objectif
+  // tapé ou gardé (`null` : la proposition n'a pas été touchée).
+  const [start] = useState(() => {
+    const { entry: stored, amounts } = loadClosingEntry(year);
+    const { drafts, changed } = restoreDrafts(model, stored.drafts, amounts);
+    return { entry: { ...stored, drafts }, changed };
+  });
+  const [entry, setEntry] = useState(start.entry);
+  /** Comptes dont « Inchangé » confirmait un autre montant (saisie reprise, ou synchronisation) : à recocher. */
+  const [changed, setChanged] = useState(start.changed);
+  // Les comptes changent sous la feuille ouverte : « Inchangé » ne vaut que pour le montant qu'on voyait.
+  const [seen, setSeen] = useState(model);
+  if (seen !== model) {
+    setSeen(model);
+    const moved = restoreDrafts(model, entry.drafts, confirmedAmounts(seen, entry.drafts)).changed;
+    if (moved.length > 0) {
+      const ids = moved.map(l => l.accountId);
+      setEntry({ ...entry, drafts: { ...entry.drafts, unchanged: entry.drafts.unchanged.filter(id => !ids.includes(id)) } });
+      setChanged([...changed.filter(l => !ids.includes(l.accountId)), ...moved]);
+    }
+  }
+  const [restored, setRestored] = useState(() => !isClosingEntryEmpty(start.entry));
+  const { drafts } = entry;
+  const goalText = entry.goal ?? String(model.goal.current ?? model.goal.suggested);
+  useEffect(() => { saveClosingEntry(year, entry, confirmedAmounts(model, entry.drafts)); }, [year, entry, model]);
   const [error, setError] = useState<string | null>(null);
+  /** « Vraiment ce montant ? » avant d'enregistrer. */
+  const [question, setQuestion] = useState<DialogState>(emptyDialog);
   /** Ce que le dernier « Enregistrer » a enregistré (une phrase), jusqu'à la prochaine saisie. */
   const [savedNote, setSavedNote] = useState<string | null>(null);
-  /** Étapes ouvertes ou repliées à la main (sinon : repliée dès qu'elle est faite). */
-  const [opened, setOpened] = useState<Record<string, boolean>>({});
-  // Lecture d'un relevé par Gemini : compte en cours, et ce qui a été lu (résumé + avertissements) par compte.
+  /** L'étape contient une saisie pas encore enregistrée (l'objectif est dans « Votre année »). */
+  const hasDraft = (stepId: string) => (stepId === 'review' ? entry.goal !== null : stepHasDraft(model, stepId, drafts));
+  /** Étapes ouvertes ou repliées à la main, ou pendant une saisie (sinon : repliée dès qu'elle est faite). */
+  const [opened, setOpened] = useState<Record<string, boolean>>(() => Object.fromEntries(model.closing.steps.filter(s => hasDraft(s.id)).map(s => [s.id, true])));
+  // Lecture d'un relevé par Gemini : compte en cours ; ce qui a été lu est gardé avec la saisie.
   const apiKey = geminiApiKey ?? data.config?.geminiApiKey ?? '';
-  const [reading, setReading] = useState<string | null>(null);
-  const [readNotes, setReadNotes] = useState<Record<string, { summary: string; warnings: string[] }>>({});
+  const [reading, setReading] = useState<string | null>(() => accountBeingRead(year));
   const fileRef = useRef<HTMLInputElement>(null);
   const readFor = useRef<ClosingValueLine | null>(null);
   // Aucun champ n'a le focus à l'ouverture (pas de clavier d'office) : c'est le titre.
   const titleRef = useRef<HTMLHeadingElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
+  /** « Oui, c'est juste » : le bouton qui avait le focus devient inactif, le titre le reprend. */
+  const answered = useRef(false);
+  useEffect(() => {
+    if (question.open || !answered.current) return;
+    answered.current = false;
+    titleRef.current?.focus({ preventScroll: true });
+  }, [question.open]);
   /** Étape en vue au moment d'enregistrer : les étapes faites se replient, on la garde à l'écran. */
   const anchor = useRef<{ id: string; model: ClosingSheetModel } | null>(null);
 
-  const edit = <K extends 'credited' | 'values' | 'deposits' | 'rates'>(field: K, id: string, value: string) => {
-    setError(null);
-    setSavedNote(null);
-    setDrafts(d => ({ ...d, [field]: { ...d[field], [id]: value } }));
+  /** Une saisie dans cette étape : l'ancien message s'en va, et l'étape reste ouverte même si le champ est vidé. */
+  const touch = (stepId: string) => { anchor.current = null; setError(null); setSavedNote(null); setOpened(o => (o[stepId] ? o : { ...o, [stepId]: true })); };
+  const valueStep = (id: string) => (model.balances.some(l => l.accountId === id) ? 'balances' : 'statements');
+  /** Texte saisi dans un champ ; `null` ou vide : la saisie est retirée, la proposition revient. */
+  const edit = (field: DraftField, id: string, value: string | null) => {
+    touch(field === 'credited' || field === 'claims' ? 'interest' : field === 'values' ? valueStep(id) : 'statements');
+    setEntry(e => ({ ...e, drafts: editDraft(e.drafts, field, id, value) }));
   };
   const toggleUnchanged = (id: string, on: boolean) => {
-    setError(null);
-    setSavedNote(null);
-    setDrafts(d => ({ ...d, unchanged: on ? [...d.unchanged.filter(x => x !== id), id] : d.unchanged.filter(x => x !== id) }));
+    touch(valueStep(id));
+    setEntry(e => {
+      const others = e.drafts.unchanged.filter(x => x !== id);
+      const { [id]: _typed, ...values } = e.drafts.values;
+      return { ...e, drafts: { ...e.drafts, unchanged: on ? [...others, id] : others, values: on ? values : e.drafts.values } };
+    });
   };
+  const editGoal = (goal: string | null) => { touch('review'); setEntry(e => ({ ...e, goal })); };
 
   // Ce que « Enregistrer » ferait : rien de grisé si une saisie est illisible (le message le dit).
   const prepared = closingSheetInput(model, accounts, drafts, today);
   const goal = readGoal(goalText);
-  const goalChange: YearGoalChange | null = goal === undefined || goal === (model.goal.current ?? null) ? null : { year: model.goal.year, amount: goal };
-  const somethingToSave = 'error' in prepared || prepared.input.updates.length > 0 || prepared.input.rates.length > 0 || !!goalChange;
+  // Un objectif seulement proposé n'est pas un objectif choisi : tapé, ou « Garder cet objectif ».
+  const goalChange: YearGoalChange | null = entry.goal === null || goal === undefined || goal === (model.goal.current ?? null)
+    ? null : { year: model.goal.year, amount: goal };
+  const unreadableGoal = entry.goal !== null && goal === undefined;
+  const somethingToSave = 'error' in prepared || prepared.input.updates.length > 0 || prepared.input.rates.length > 0 || !!prepared.input.noInterest || !!goalChange || unreadableGoal;
 
-  const save = () => {
+  /** `asked` : la question à laquelle on vient de répondre « Oui », et la saisie sur laquelle elle portait. */
+  const save = (asked?: { entry: ClosingEntry; message: string }) => {
     if ('error' in prepared) { setError(prepared.error); return; }
     if (goal === undefined) { setError(`Objectif ${model.goal.year} non reconnu (exemple : 9 000).`); return; }
+    // Faute de frappe probable, compte ramené à zéro, retrait supposé, argent déjà noté : on demande.
+    const doubt = closingQuestion(model, accounts, drafts);
+    if (doubt && !asked) {
+      // « Oui » enregistre sur les comptes du moment : un versement synchronisé entre-temps n'est pas perdu.
+      setQuestion({ open: true, kind: 'confirm', ...doubt, onConfirm: () => latest.current.save({ entry, message: doubt.message }) });
+      return;
+    }
+    if (asked && (asked.entry !== entry || (doubt && doubt.message !== asked.message))) {
+      setError('Vos comptes ou votre saisie ont changé pendant la question. Relisez, puis enregistrez de nouveau.');
+      return;
+    }
     const inView = Array.from(listRef.current?.children ?? []).find(li => li.getBoundingClientRect().bottom > 120)?.getAttribute('data-step');
     const refused = onRecord(prepared.input, goalChange);
     if (refused) { setError(refused); return; }
+    answered.current = !!asked;
     // La feuille reste ouverte, sur la même étape ; les saisies sont devenues des données.
     const said = [
       yearClosingSummary(prepared.input),
       goalChange ? (goalChange.amount === null ? `Objectif ${goalChange.year} retiré` : `Objectif ${goalChange.year} enregistré`) : null,
     ].filter(Boolean).join(' · ');
     setSavedNote(said || 'Enregistré');
-    setDrafts(EMPTY);
-    setReadNotes({});
+    setEntry(emptyClosingEntry());
+    setRestored(false);
+    setOpened({});
     setError(null);
     anchor.current = inView ? { id: inView, model } : null;
   };
+  // Une fenêtre de confirmation répond plus tard : elle agit sur l'état du moment, pas sur celui où elle s'est ouverte.
+  const latest = useRef({ save, closings });
+  latest.current = { save, closings };
   // Les étapes faites se replient une fois les données à jour : l'étape en vue reste en vue.
   useLayoutEffect(() => {
     const a = anchor.current;
@@ -177,8 +253,11 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
     (listRef.current?.querySelector(`[data-step="${a.id}"]`) as HTMLElement | null)?.scrollIntoView?.({ block: 'start' });
   }, [model]);
 
-  const leave = (view: View) => { onClose(); onNavigate(view); };
+  /** Fermer, d'où que ça vienne : la saisie à l'écran est gardée à compter de maintenant, pas de la dernière frappe. */
+  const close = () => { saveClosingEntry(year, entry, confirmedAmounts(model, entry.drafts)); onClose(); };
+  const leave = (view: View) => { close(); onNavigate(view); };
   const run = (a: YearClosingAction) => {
+    anchor.current = null;
     switch (a.type) {
       case 'navigate': leave(a.view); break;
       // L'aide est en bas de l'écran « Dons et impôts » : on l'amène à l'écran.
@@ -205,14 +284,14 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
       case 'apply-tax-scale': onUpdateFiscalConfig(prev => { const scale = findFiscalReview(prev, now).newScale; return scale ? applyTaxScale(prev, scale, now) : prev; }); break;
       case 'confirm-fiscal-params': onUpdateFiscalConfig(prev => ({ ...prev, paramsReviewedYear: Math.max(prev.paramsReviewedYear ?? 0, a.year) })); break;
       case 'close': {
-        const close = () => onPatchConfig({ yearClosings: setYearClosed(closings, year, today) });
+        const closeYear = () => onPatchConfig({ yearClosings: setYearClosed(latest.current.closings, year, today) });
         const left = remainingSteps(closing);
-        if (left.length === 0) { close(); break; }
-        confirm(
-          `Clôturer l'année ${year} ?`,
-          `Il reste ${left.length > 1 ? `${left.length} étapes` : 'une étape'} :\n${left.map(t => `• ${t}`).join('\n')}\nLes rappels de clôture s'arrêteront quand même ; vous pourrez rouvrir l'année.`,
-          close, false, `Clôturer ${year}`,
-        );
+        const said = [
+          left.length > 0 ? `Il reste ${left.length > 1 ? `${left.length} étapes` : 'une étape'} :\n${left.map(t => `• ${t}`).join('\n')}\nLes rappels de clôture s'arrêteront quand même ; vous pourrez rouvrir l'année.` : null,
+          somethingToSave ? 'Des saisies ne sont pas encore enregistrées : elles ne compteront pas dans la clôture. Pour les garder, annulez, puis touchez « Enregistrer mes saisies ».' : null,
+        ].filter(Boolean).join('\n\n');
+        if (!said) { closeYear(); break; }
+        confirm(`Clôturer l'année ${year} ?`, said, closeYear, false, `Clôturer ${year}`);
         break;
       }
       case 'reopen': onPatchConfig({ yearClosings: setYearClosed(closings, year, null) }); break;
@@ -223,28 +302,38 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
     <Button key={key ?? b.label} variant={variant} className="max-sm:h-12" onClick={() => run(b.action)}>{b.label}</Button>
   );
 
+  // Un relevé lu arrive ici, même s'il a été demandé avant de fermer puis de rouvrir la feuille.
+  useEffect(() => listenToReadings(year, ({ update, steps }) => {
+    setReading(null);
+    steps.forEach(touch);
+    setEntry(update);
+  }), [year]);
+
   /** Lit le relevé choisi et préremplit les champs du compte ; l'utilisateur relit et enregistre comme d'habitude. */
   const readStatement = async (line: ClosingValueLine, file: File) => {
-    const note = (summary: string, warnings: string[]) => setReadNotes(n => ({ ...n, [line.accountId]: { summary, warnings } }));
-    if (file.size > 15 * 1024 * 1024) { note('', ['Fichier trop lourd (15 Mo au plus).']); return; }
+    const failed = (error: string) => ({ steps: [], update: (e: ClosingEntry) => withReadingError(e, line.accountId, error) });
+    if (file.size > 15 * 1024 * 1024) { setEntry(failed('Fichier trop lourd (15 Mo au plus).').update); return; }
+    const atStart = drafts;
+    startReading(year, line.accountId);
     setReading(line.accountId);
     try {
       const read = await extractAnnualStatement(apiKey, await fileToBase64(file), file.type || 'application/pdf');
       const { fill, warnings } = checkAnnualStatement(read, year);
       const said: string[] = [];
-      if (fill.valueAtYearEnd !== undefined) { edit('values', line.accountId, toInputAmount(fill.valueAtYearEnd)); said.push(`valeur ${eur2(fill.valueAtYearEnd)}`); }
-      if (fill.deposits !== undefined && line.depositsOfYear !== undefined) { edit('deposits', line.accountId, toInputAmount(fill.deposits)); said.push(`versements ${eur2(fill.deposits)}`); }
-      if (fill.rate !== undefined && line.rate && !line.rate.done) { edit('rates', line.accountId, rateText(fill.rate)); said.push(`taux ${formatRate(fill.rate)}`); }
+      const steps = [valueStep(line.accountId)];
+      const filled: NonNullable<ReadNote['filled']> = {};
+      if (fill.valueAtYearEnd !== undefined) { filled.values = toInputAmount(fill.valueAtYearEnd); said.push(`valeur ${eur2(fill.valueAtYearEnd)}`); }
+      if (fill.deposits !== undefined && line.depositsOfYear !== undefined) { filled.deposits = toInputAmount(fill.deposits); said.push(`versements ${eur2(fill.deposits)}`); }
+      if (fill.rate !== undefined && line.rate && !line.rate.done) { filled.rates = rateText(fill.rate); said.push(`taux ${formatRate(fill.rate)}`); }
       if (fill.interest !== undefined) {
-        const due = model.interest.find(i => i.accountId === line.accountId && !i.done);
-        if (due) edit('credited', line.accountId, toInputAmount(fill.interest));
+        const due = model.interest.some(i => i.accountId === line.accountId && !i.done);
+        if (due) { filled.credited = toInputAmount(fill.interest); steps.push('interest'); }
         said.push(`intérêts ${eur2(fill.interest)}${due ? '' : ' (non reportés : à noter si besoin)'}`);
       }
-      note(said.length ? `Lu sur le relevé : ${said.join(', ')}. Vérifiez avant d'enregistrer.` : '', warnings);
+      const summary = said.length ? `Lu sur le relevé : ${said.join(', ')}. Vérifiez avant d'enregistrer.` : '';
+      deliverReading(year, { steps, update: e => withReading(e, line.accountId, { summary, warnings, filled }, atStart) });
     } catch (err) {
-      note('', [err instanceof Error ? `Lecture impossible : ${err.message.slice(0, 160)}` : 'Lecture impossible.']);
-    } finally {
-      setReading(null);
+      deliverReading(year, failed(err instanceof Error ? `Lecture impossible : ${err.message.slice(0, 160)}` : 'Lecture impossible.'));
     }
   };
   const onStatementFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -254,37 +343,44 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
     if (file && line) void readStatement(line, file);
   };
 
-  const creditedOf = (id: string, computed: number) => drafts.credited[id] ?? creditedText(computed);
   /**
-   * Solde au 31 décembre proposé : celui de Pécule, plus les intérêts crédités ce jour-là, tels
-   * que saisis à l'étape 2 (corriger l'intérêt corrige le solde proposé). Un solde tapé à la main
-   * (`drafts.values`) n'est jamais écrasé.
+   * Solde ou valeur au 31 décembre : celui de Pécule, plus les intérêts crédités ce jour-là et le
+   * versement corrigé, tels que saisis (corriger l'intérêt corrige le solde proposé). Un solde tapé
+   * à la main (`drafts.values`) n'est jamais écrasé.
    */
-  const valueDefault = (id: string, atYearEnd: number) => {
-    const line = model.interest.find(l => l.accountId === id && !l.done);
-    const credited = line ? parseFrenchNumber(creditedOf(id, line.computed)) ?? 0 : 0;
-    return toInputAmount(Math.round((atYearEnd + credited) * 100) / 100);
+  const valueField = (l: ClosingValueLine, label: string, aside?: React.ReactNode) => {
+    const typed = drafts.values[l.accountId];
+    const proposed = proposedValue(model, l, drafts);
+    return (
+      <MoneyField label={label} name={`${label}, ${l.name}`} aside={aside} typed={typed !== undefined} text={typed ?? toInputAmount(proposed)}
+        onText={t => edit('values', l.accountId, t)} onClear={() => edit('values', l.accountId, null)}
+        supporting={typed === undefined && proposed < 0 ? 'D\'après Pécule, le compte serait en négatif : un versement n\'a sans doute pas été noté. Tapez le montant de votre relevé.' : undefined} />
+    );
   };
   const stepItem = (s: YearClosingStep, key: string) => s.items.find(i => i.key === key);
+  /** Solde relu depuis le 31 décembre : on le dit dès que quelque chose est saisi pour ce compte. */
+  const rereadNote = (l: ClosingValueLine | undefined, shown: boolean, text: (day: string) => string) => shown && l?.reread && (
+    <p className="text-sm text-on-surface-variant" data-reread={l.accountId}>{text(frenchDay(parseISODate(l.reread.date)))}</p>
+  );
+  const keepsToday = (day: string) => `Solde relu à la banque le ${day} : celui d'aujourd'hui ne changera pas.`;
 
   // --- Étapes saisies dans la feuille ---
-  const unchangedBox = (l: ClosingValueLine) => (
+  /** Case qui confirme le montant affiché à côté d'elle. */
+  const confirmBox = (label: string, name: string, checked: boolean, onToggle: (on: boolean) => void) => (
     <label className="flex items-center gap-2 h-14 text-sm text-on-surface cursor-pointer shrink-0">
-      <input type="checkbox" className="w-5 h-5 accent-primary" checked={drafts.unchanged.includes(l.accountId)} onChange={e => toggleUnchanged(l.accountId, e.target.checked)}
-        aria-label={`Inchangé, ${l.name}`} />
-      Inchangé
+      <input type="checkbox" className="w-5 h-5 accent-primary" checked={checked} onChange={e => onToggle(e.target.checked)} aria-label={`${label}, ${name}`} />
+      {label}
     </label>
   );
+  const unchangedBox = (l: ClosingValueLine) => confirmBox('Inchangé', l.name, drafts.unchanged.includes(l.accountId), on => toggleUnchanged(l.accountId, on));
 
   const balancesBody = (s: YearClosingStep) => (
     <ul className="mt-2 divide-y divide-outline-variant" aria-label={s.title}>
       {model.balances.map(l => (
         <Line key={l.accountId} name={l.name} done={l.done} status={stepItem(s, l.accountId)?.detail}>
-          <div className="flex items-end gap-3">
-            <MoneyField className="flex-1 min-w-0" label="Solde au 31 décembre" name={`Solde au 31 décembre, ${l.name}`}
-              text={drafts.values[l.accountId] ?? valueDefault(l.accountId, l.atYearEnd)} onText={t => edit('values', l.accountId, t)} />
-            {!l.done && unchangedBox(l)}
-          </div>
+          {valueField(l, 'Solde au 31 décembre', !l.done && unchangedBox(l))}
+          {/* Solde seulement confirmé avant le crédit de la banque : les intérêts s'y ajouteront, on ne promet rien. */}
+          {rereadNote(l, drafts.values[l.accountId] !== undefined && !!l.reread?.withInterest, keepsToday)}
         </Line>
       ))}
     </ul>
@@ -293,15 +389,53 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
   const interestBody = (s: YearClosingStep) => (
     <ul className="mt-2 divide-y divide-outline-variant" aria-label={s.title}>
       {model.interest.map(l => {
-        // Intérêts déjà enregistrés (le montant saisi, quel qu'il soit) : fait, jamais d'écart reproposé.
-        if (l.done) return <Line key={l.accountId} name={l.name} done status={`${eur2(l.recorded || l.computed)} enregistrés`} />;
-        const text = creditedOf(l.accountId, l.computed);
-        const credited = parseFrenchNumber(text);
-        const gap = credited !== null && credited >= 0 ? interestGap(l.computed, credited) : null;
+        // Intérêts déjà réglés : fait, jamais d'écart reproposé. « Rien crédité » se corrige ici.
+        if (l.done) {
+          const aside = setAsideCredited(l, drafts);
+          const { noted } = interestEntry(model, l, drafts);
+          return (
+            <Line key={l.accountId} name={l.name} done status={noted ? `${l.status} : « ${noted.label} », ${eur2(noted.amount)}` : l.status}>
+              {aside !== undefined && (
+                <div className="flex flex-wrap items-center gap-x-3 pl-6" data-set-aside={l.accountId}>
+                  <p className="text-sm text-on-surface">Montant tapé ({aside}) : il ne sera pas enregistré, à cause de cette coche.</p>
+                  <Button variant="text" className="-ml-3 max-sm:h-12" aria-label={`Effacer le montant tapé, ${l.name}`} onClick={() => edit('credited', l.accountId, null)}>Effacer</Button>
+                </div>
+              )}
+              {l.none && (
+                <Button variant="text" className="ml-3 max-sm:h-12" aria-label={`Corriger les intérêts, ${l.name}`}
+                  onClick={() => { touch('interest'); onPatchConfig({ yearClosings: setClosingCheck(closings, year, noInterestCheck(l.accountId), false) }); }}>Corriger</Button>
+              )}
+            </Line>
+          );
+        }
+        const { amount: credited, entered, noted } = interestEntry(model, l, drafts);
+        const typed = drafts.credited[l.accountId] !== undefined;
+        const gap = credited !== null && !noted ? interestGap(l.computed, credited, l.taxed) : null;
+        // Un mouvement déjà noté ressemble à ces intérêts : c'est à l'utilisateur de le dire.
+        const likely = noted ?? likelyNoted(model, l, drafts);
         return (
           <Line key={l.accountId} name={l.name} done={false}>
-            <p className="text-sm text-on-surface-variant">Calculé par Pécule : <span className="font-medium text-on-surface tabular-nums">{eur2(l.computed)}</span></p>
-            <MoneyField label="Crédité par la banque" name={`Crédité par la banque, ${l.name}`} text={text} onText={t => edit('credited', l.accountId, t)} touchSame />
+            <p className="text-sm text-on-surface-variant">Calculé par Pécule{l.taxNote ? `, ${l.taxNote}` : ''} : <span className="font-medium text-on-surface tabular-nums">{eur2(l.computed)}</span></p>
+            {/* La case : cochée dès qu'un montant est retenu ; inutile si le solde saisi à l'étape 1 les comprend. */}
+            {!noted && (
+              <MoneyField label="Crédité par la banque" name={`Crédité par la banque, ${l.name}`} typed={typed}
+                text={drafts.credited[l.accountId] ?? creditedText(credited ?? l.computed)}
+                onText={t => edit('credited', l.accountId, t)} onClear={() => edit('credited', l.accountId, null)}
+                aside={(typed || !entered) && confirmBox('C\'est juste', l.name, typed && credited !== null, on => edit('credited', l.accountId, on ? drafts.credited[l.accountId] ?? creditedText(credited ?? l.computed) : null))} />
+            )}
+            {likely && (
+              <div data-likely-interest={l.accountId}>
+                <p className="text-sm text-on-surface break-words">« {likely.label} », {eur2(likely.amount)}, est déjà noté le {frenchDay(parseISODate(likely.date))}.</p>
+                <label className="flex items-center gap-2 min-h-12 text-sm text-on-surface cursor-pointer">
+                  <input type="checkbox" className="w-5 h-5 shrink-0 accent-primary" checked={!!noted} aria-label={`Ce sont ces intérêts, ${l.name}`}
+                    onChange={e => edit('claims', l.accountId, e.target.checked ? likely.id : null)} />
+                  Ce sont ces intérêts
+                </label>
+                {noted && <p className="text-sm text-on-surface-variant">Il sera rangé dans les intérêts {year}, au 31 décembre, et ne comptera plus comme de l'argent mis de côté. Rien ne s'ajoute à votre solde.</p>}
+              </div>
+            )}
+            {!noted && !typed && entered && <p className="text-sm text-on-surface-variant">Compris dans le solde que vous avez saisi ou coché à l'étape des soldes.</p>}
+            {rereadNote(model.balances.find(b => b.accountId === l.accountId && b.reread?.withInterest), true, day => `Solde relu à la banque le ${day} : il comprend déjà ces intérêts et ne changera pas. Sinon, passez d'abord par « Actualiser ».`)}
             {gap?.text && (
               <p className="text-sm text-on-surface" aria-live="polite" data-gap={l.accountId}>
                 <span className="font-medium">{gap.text}.</span>{gap.causes && <span className="text-on-surface-variant"> {gap.causes}</span>}
@@ -317,15 +451,24 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
     <ul className="mt-2 divide-y divide-outline-variant" aria-label={s.title}>
       {model.statements.map(l => (
         <Line key={l.accountId} name={l.name} done={l.done} status={stepItem(s, l.accountId)?.detail}>
-          <div className="grid grid-cols-2 gap-3">
-            <MoneyField label="Valeur au 31 décembre" name={`Valeur au 31 décembre, ${l.name}`}
-              text={drafts.values[l.accountId] ?? toInputAmount(l.atYearEnd)} onText={t => edit('values', l.accountId, t)} />
+          <div className="grid grid-cols-2 items-end gap-3">
+            {valueField(l, 'Valeur au 31 décembre')}
             {l.depositsOfYear !== undefined && (
-              <MoneyField label={`Versements ${year}`} name={`Versements ${year}, ${l.name}`}
-                text={drafts.deposits[l.accountId] ?? toInputAmount(l.depositsOfYear)} onText={t => edit('deposits', l.accountId, t)} />
+              <MoneyField label={`Versements ${year}`} name={`Versements ${year}, ${l.name}`} typed={drafts.deposits[l.accountId] !== undefined}
+                text={drafts.deposits[l.accountId] ?? toInputAmount(l.depositsOfYear)} onText={t => edit('deposits', l.accountId, t)} onClear={() => edit('deposits', l.accountId, null)} />
             )}
           </div>
+          {l.depositsUnknown && (
+            <p className="text-sm text-on-surface-variant">Versements {year} : Pécule ne peut pas les retrouver pour ce compte, à cause d'un retrait. Si le total de vos versements est faux, corrigez-le dans la fiche du compte.</p>
+          )}
+          {l.depositsSince && (
+            <p className="text-sm text-on-surface-variant">Versements {year} : comptés depuis l'ajout du compte, le {frenchDay(parseISODate(l.depositsSince))}. Ceux d'avant sont déjà dans son solde de départ.</p>
+          )}
+          {(l.withdrawalsOfYear ?? 0) >= 0.005 && (
+            <p className="text-sm text-on-surface-variant">Retraits {year} : <span className="tabular-nums">{eur2(l.withdrawalsOfYear ?? 0)}</span>, notés à part. Ne les déduisez pas des versements.</p>
+          )}
           {!l.done && unchangedBox(l)}
+          {rereadNote(l, drafts.values[l.accountId] !== undefined || drafts.deposits[l.accountId] !== undefined, keepsToday)}
           {apiKey && (
             <div>
               <Button variant="text" className="-ml-3 max-sm:h-12" disabled={reading !== null} aria-label={`Lire le relevé, ${l.name}`}
@@ -335,10 +478,13 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
               </Button>
             </div>
           )}
-          {readNotes[l.accountId] && (
+          {entry.notes[l.accountId] && (
             <div aria-live="polite" data-read-note={l.accountId} className="space-y-1">
-              {readNotes[l.accountId].summary && <p className="text-sm text-on-surface">{readNotes[l.accountId].summary}</p>}
-              {readNotes[l.accountId].warnings.map(w => <p key={w} role="alert" className="text-sm font-medium text-error">{w}</p>)}
+              {entry.notes[l.accountId].summary && <p className="text-sm text-on-surface">{entry.notes[l.accountId].summary}</p>}
+              {entry.notes[l.accountId].warnings.map(w => <p key={w} role="alert" className="text-sm font-medium text-error">{w}</p>)}
+              {entry.notes[l.accountId].error && (
+                <p role="alert" className="text-sm font-medium text-error">{entry.notes[l.accountId].error}{stillFilled(entry, l.accountId) && ' Les montants déjà lus restent en place.'}</p>
+              )}
             </div>
           )}
           {l.rate && (l.rate.done ? (
@@ -368,15 +514,23 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
   );
 
   const goalBody = () => {
-    const { saved, monthly, suggested } = model.goal;
+    const { current, saved, monthly, suggested } = model.goal;
     return (
-      <MoneyField className="mt-3" label={`Objectif ${model.goal.year}`} name={`Objectif ${model.goal.year}`} text={goalText}
-        onText={t => { setError(null); setSavedNote(null); setGoalText(t); }}
-        supporting={model.goal.current === undefined
-          ? `${monthly !== undefined
-            ? `Prérempli avec le rythme prévu par votre plan : ${eur0(monthly)} par mois, soit ${eur0(suggested)} sur l'année. `
-            : 'Prérempli avec ce que vous avez mis de côté. '}En ${year} : ${eur0(saved)} mis de côté. Il s'affichera sur l'Accueil.`
-          : `En ${year} : ${eur0(saved)} mis de côté. Saisissez 0 pour retirer l'objectif.`} />
+      <div className="mt-3">
+        <MoneyField label={`Objectif ${model.goal.year}`} name={`Objectif ${model.goal.year}`} typed={entry.goal !== null} text={goalText} onText={editGoal} onClear={() => editGoal(null)}
+          supporting={current === undefined
+            ? `${monthly !== undefined
+              ? `Proposé d'après le rythme prévu par votre plan : ${eur0(monthly)} par mois, soit ${eur0(suggested)} sur l'année. `
+              : 'Proposé d\'après ce que vous avez mis de côté. '}En ${year} : ${eur0(saved)} mis de côté. Une fois enregistré, il s'affiche sur l'Accueil.`
+            : `En ${year} : ${eur0(saved)} mis de côté. Saisissez 0 pour retirer l'objectif.`} />
+        {current === undefined && suggested >= 1 && (
+          <label className="flex items-center gap-2 min-h-12 px-2 text-sm text-on-surface cursor-pointer">
+            <input type="checkbox" className="w-5 h-5 shrink-0 accent-primary" checked={entry.goal !== null && goal === suggested}
+              onChange={e => editGoal(e.target.checked ? String(suggested) : null)} />
+            Garder cet objectif
+          </label>
+        )}
+      </div>
     );
   };
 
@@ -385,7 +539,7 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
     if (s.done) return s.detail;
     switch (s.id) {
       case 'balances': return 'Comparez avec votre banque et corrigez au besoin. Même sans changement, cochez « Inchangé » : le solde est noté comme vérifié.';
-      case 'interest': return 'Ces comptes ont reçu leurs intérêts le 31 décembre. Saisissez ce que la banque a crédité : Pécule ne les compte pas comme de l\'argent mis de côté.';
+      case 'interest': return 'Ces comptes ont reçu leurs intérêts le 31 décembre. Tapez ce que la banque a crédité, ou cochez « C\'est juste » (0 si elle n\'a rien versé) : Pécule ne les compte pas comme de l\'argent mis de côté.';
       case 'statements': return `Reportez la valeur au 31 décembre et les versements de chaque relevé : les plus-values restent justes. Cochez « Inchangé » si les chiffres de Pécule sont déjà bons.${model.statements.some(l => l.rate) ? ` Le taux servi ${year} du fonds euros est publié par l'assureur en janvier.` : ''}`;
       default: return s.detail;
     }
@@ -395,9 +549,10 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
   const doneSummary = (s: YearClosingStep): string => {
     switch (s.id) {
       case 'balances': return plural(model.balances.length, 'solde vérifié', 'soldes vérifiés');
-      case 'interest': return model.interest.every(l => l.done)
-        ? `Intérêts enregistrés : ${eur2(model.interest.reduce((sum, l) => sum + (l.recorded || l.computed), 0))}`
-        : 'Intérêts déjà enregistrés';
+      case 'interest': {
+        const recorded = model.interest.reduce((sum, l) => sum + l.recorded, 0);
+        return recorded > 0 ? `Intérêts enregistrés : ${eur2(recorded)}` : s.detail;
+      }
       case 'statements': return plural(model.statements.length, 'relevé reporté', 'relevés reportés');
       case 'review': return `Votre année ${year} a été consultée`;
       case 'tax-return': return 'C\'est noté';
@@ -409,7 +564,8 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
 
   const renderStep = (s: YearClosingStep, index: number) => {
     const inline = INLINE.has(s.id);
-    const collapsible = s.done && s.id !== 'close';
+    // Une saisie pas encore enregistrée ne se cache jamais : elle partirait, ou bloquerait, sans être vue.
+    const collapsible = s.done && s.id !== 'close' && !hasDraft(s.id);
     const expanded = !collapsible || (opened[s.id] ?? false);
     const buttons = inline ? [] : s.id === 'restitution' && model.restitution
       ? [{ label: 'Préparer la restitution', action: { type: 'navigate', view: 'parental' } } as YearClosingButton]
@@ -475,6 +631,7 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
   };
 
   const title = `Clôture de l'année ${year}`;
+  const toTick = stillToTick(model, changed, drafts);
   // Compteur : une étape compte dès qu'elle est complète à l'écran (avant « Enregistrer »), et
   // l'étape « Clôturer » est comptée.
   const total = closing.steps.length;
@@ -483,15 +640,15 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
     ? 'Année clôturée : plus de rappel de clôture.'
     : `${filled} étape${filled > 1 ? 's' : ''} sur ${total} faite${filled > 1 ? 's' : ''}`;
 
-  return (
-    <Modal open onClose={onClose} label={title} variant="page" closeOnScrim={false} className="sm:max-w-xl p-0 pb-[env(safe-area-inset-bottom)]!" initialFocusRef={titleRef}>
+  return (<>
+    <Modal open onClose={close} label={title} variant="page" closeOnScrim={false} className="sm:max-w-xl p-0 pb-[env(safe-area-inset-bottom)]!" initialFocusRef={titleRef}>
       {apiKey && <input ref={fileRef} type="file" accept="application/pdf,image/*" onChange={onStatementFile} className="hidden" tabIndex={-1} aria-hidden="true" data-statement-input />}
       <div className="px-4 sm:px-6 pt-4 sm:pt-6">
         <div className="flex items-start justify-between gap-2">
           <h2 ref={titleRef} tabIndex={-1} className="text-xl font-normal text-on-surface flex items-center gap-2 outline-hidden">
             <CalendarCheck className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" /> {title}
           </h2>
-          <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
+          <IconButton icon={X} label="Fermer" onClick={close} className="-mr-3 -mt-2" />
         </div>
         <p className="mt-1 text-sm text-on-surface-variant" aria-live="polite">{summary}</p>
         {!closing.closedOn && total > 0 && (
@@ -505,15 +662,19 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
       </div>
       <div className="sticky bottom-0 px-4 sm:px-6 py-3 border-t border-outline-variant bg-surface-container-high">
         {error && <p role="alert" className="mb-3 bg-error-container text-on-error-container p-3 rounded-xl text-sm font-medium">{error}</p>}
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-on-surface-variant" aria-live="polite" data-saved-note={savedNote ? '' : undefined}>
-            {savedNote ?? 'Soldes, intérêts, relevés et objectif : enregistrés ensemble.'}
+        {/* Écran étroit : la phrase passe au-dessus du bouton plutôt que de s'écraser à côté. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p id="closing-save-note" className="flex-1 basis-32 text-xs text-on-surface-variant" aria-live="polite" data-saved-note={savedNote ? '' : undefined}>
+            {savedNote ?? (!somethingToSave ? 'Rien à enregistrer pour l\'instant : tapez un montant, ou cochez ceux qui sont justes.'
+              : restored ? 'Saisie restaurée : relisez-la, puis enregistrez.' : 'Soldes, intérêts, relevés et objectif : enregistrés ensemble.')}
+            {!savedNote && toTick.length > 0 && ` ${toTick.map(l => l.name).join(', ')} : le montant a changé depuis, recochez « Inchangé » s'il est juste.`}
           </p>
-          <Button onClick={save} disabled={!somethingToSave} className="max-sm:h-12 shrink-0">
+          <Button onClick={() => save()} disabled={!somethingToSave} aria-describedby="closing-save-note" className="max-sm:h-12 shrink-0">
             <Check className="w-4 h-4" aria-hidden="true" /> Enregistrer mes saisies
           </Button>
         </div>
       </div>
     </Modal>
-  );
+    <Dialog state={question} onClose={() => setQuestion(emptyDialog)} />
+  </>);
 };

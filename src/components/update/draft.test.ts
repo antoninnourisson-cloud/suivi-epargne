@@ -1,6 +1,8 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { AccountType, type SavingsAccount } from '../../types';
-import { breakdownDraft, clearStoredDrafts, isUnlikelyBalance, loadStoredDrafts, saveStoredDrafts, storeCapturedBalances, UPDATE_DRAFTS_KEY, type Draft } from './draft';
+import { DEFAULT_FISCAL_CONFIG } from '../../constants';
+import type { YearClosings } from '../../lib/closingChecks';
+import { breakdownDraft, clearStoredDrafts, loadStoredDrafts, saveStoredDrafts, storeCapturedBalances, UPDATE_DRAFTS_KEY, type Draft } from './draft';
 
 const fakeStorage = () => {
   const m = new Map<string, string>();
@@ -46,19 +48,31 @@ describe('conservation de la saisie « Actualiser »', () => {
   });
 });
 
-describe('isUnlikelyBalance : un chiffre en trop ou en moins', () => {
-  const L = AccountType.LIVRET_A, CC = AccountType.COMPTE_COURANT;
-  it('demande confirmation pour un zéro de trop, un de moins, une virgule oubliée', () => {
-    expect(isUnlikelyBalance(L, 1250, 12_500)).toBe(true);
-    expect(isUnlikelyBalance(L, 12_500, 1250)).toBe(true);
-    expect(isUnlikelyBalance(L, 1250.3, 125_030)).toBe(true);
+describe('intérêts proposés dans « Actualiser » et clôture de l\'année', () => {
+  const la: SavingsAccount = {
+    id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 10000, ownedAmount: 10000, parentalCapital: 0, interestRate: 1.5, openingDate: '2020-01-01',
+    movements: [{ id: 'i', date: '2020-01-01', amount: 10000, label: 'Solde initial', type: 'IN', tag: 'initial' }],
+  };
+  const typed = d({ owned: '10150', parental: '0', date: '2027-01-05', touched: ['owned'] });
+  const breakdown = (over: Partial<Draft>, options: Parameters<typeof breakdownDraft>[3]) => breakdownDraft(la, { ...typed, ...over }, DEFAULT_FISCAL_CONFIG, options);
+
+  it('relevé daté du 31 décembre, saisi en janvier : 150 € d\'intérêts, rien en épargne', () => {
+    expect(breakdown({ date: '2026-12-31' }, { today: '2027-01-05' })).toMatchObject({ interest: 150, rest: 0 });
+    expect(breakdown({ date: '2026-12-31' }, { today: '2026-12-31' })).toMatchObject({ interest: 0, rest: 150 });
   });
-  it('se tait pour un gros versement, un petit compte, un compte neuf ou vidé, et la paie sur le compte courant', () => {
-    expect(isUnlikelyBalance(L, 3000, 9000)).toBe(false);
-    expect(isUnlikelyBalance(L, 50, 500)).toBe(false);
-    expect(isUnlikelyBalance(L, 0, 8000)).toBe(false);
-    expect(isUnlikelyBalance(L, 8000, 0)).toBe(false);
-    expect(isUnlikelyBalance(CC, 180, 2600)).toBe(false);
+
+  it('petite hausse en janvier : un versement, jamais des intérêts d\'office ; l\'attendu reste proposé', () => {
+    expect(breakdown({ owned: '10020' }, { today: '2027-01-05' })).toMatchObject({ suggestion: { year: 2026, amount: 150 }, interest: 0, rest: 20 });
+    expect(breakdown({ owned: '10020', interest: '20' }, { today: '2027-01-05' })).toMatchObject({ interest: 20, rest: 0 });
+    // À la marge du calcul près, ce sont bien eux.
+    expect(breakdown({ owned: '10148.2' }, { today: '2027-01-05' })).toMatchObject({ interest: 148.2, rest: 0 });
+  });
+
+  it('intérêts réglés dans la clôture (« Déjà enregistrés », 0 € crédité) : plus proposés, pour cette année et ce compte', () => {
+    expect(breakdown({}, { today: '2027-01-05' })).toMatchObject({ interest: 150 });
+    for (const check of ['interest', 'no-interest:la']) expect(breakdown({}, { today: '2027-01-05', yearClosings: { 2026: { checked: [check] } } })).toMatchObject({ suggestion: null, interest: 0 });
+    const others: YearClosings[] = [{ 2025: { checked: ['interest'] } }, { 2026: { checked: ['no-interest:autre'] } }];
+    for (const closings of others) expect(breakdown({}, { today: '2027-01-05', yearClosings: closings })).toMatchObject({ interest: 150 });
   });
 });
 
@@ -70,7 +84,7 @@ describe('soldes lus sur une capture', () => {
     expect(storeCapturedBalances([la], [{ accountId: 'la', total: 15350.5 }, { accountId: 'inconnu', total: 3 }], '2026-12-24')).toEqual(['Livret A']);
     const drafts = loadStoredDrafts();
     expect(drafts.la).toMatchObject({ owned: '8350,50', parental: '7000', bankTotal: '15350,50', date: '2026-12-24', touched: ['owned', 'bankTotal'] });
-    expect(breakdownDraft(la, drafts.la)).toMatchObject({ ownDiff: 150.5, parentalDiff: 0, changed: true });
+    expect(breakdownDraft(la, drafts.la, DEFAULT_FISCAL_CONFIG)).toMatchObject({ ownDiff: 150.5, parentalDiff: 0, changed: true });
     expect(drafts.lep.owned).toBe('55');
   });
   it('total plus petit que la part des parents : lecture douteuse, pas reprise', () => {

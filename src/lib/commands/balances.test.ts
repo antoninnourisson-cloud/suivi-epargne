@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { AccountType, SavingsAccount } from '../../types';
+import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 import { computeGoodMonths, computePayReview } from '../motivation';
 import { computeAccountBalanceAtDate, computeMonthSavedAmount, suggestCreditedInterest } from '../finance';
 import { breakdownDraft, draftToUpdate, type Draft } from '../../components/update/draft';
 import { CommandState, quickAdd, updateBalances } from './index';
 import { applyPatch } from './testHelpers';
 
+const suggest = (a: SavingsAccount, dateISO: string) => suggestCreditedInterest(a, dateISO, DEFAULT_FISCAL_CONFIG);
+const breakdown = (a: SavingsAccount, d: Draft) => breakdownDraft(a, d, DEFAULT_FISCAL_CONFIG);
 const ok = <T extends { ok: boolean }>(r: T) => { if (!r.ok) throw new Error(JSON.stringify(r)); return r as Extract<T, { ok: true }>; };
 const acc = (s: CommandState, id: string) => s.accounts.find(a => a.id === id)!;
 const draft = (over: Partial<Draft>): Draft => ({ owned: '', parental: '0', date: '2027-01-05', deposits: '', cashFlow: 0, ...over });
@@ -20,25 +23,26 @@ const av = (): SavingsAccount => ({
 });
 
 describe('intérêts crédités proposés à part', () => {
-  it("propose de janvier à mars les intérêts de l'année écoulée, moins ce qui est déjà enregistré", () => {
-    expect(suggestCreditedInterest(livretA(), '2027-01-05')).toEqual({ year: 2026, amount: 240 });
-    expect(suggestCreditedInterest(livretA(), '2027-04-01')).toBeNull();
+  it("propose de janvier à mars les intérêts de l'année écoulée, une fois pour toutes", () => {
+    expect(suggest(livretA(), '2027-01-05')).toEqual({ year: 2026, amount: 240 });
+    expect(suggest(livretA(), '2027-04-01')).toBeNull();
     const recorded = { ...livretA(), totalAmount: 10200, ownedAmount: 10200, movements: [...livretA().movements!, { id: 'x', date: '2027-01-03', amount: 200, label: 'Intérêts 2026', type: 'IN' as const, kind: 'adjustment' as const }] };
-    expect(suggestCreditedInterest(recorded, '2027-01-05')).toEqual({ year: 2026, amount: 40 });
-    expect(suggestCreditedInterest({ ...livretA(), interestRate: 0 }, '2027-01-05')).toBeNull();
+    // La banque a crédité 200 € : les 40 € d'écart avec le calcul ne sont pas des intérêts à venir.
+    expect(suggest(recorded, '2027-01-05')).toBeNull();
+    expect(suggest({ ...livretA(), interestRate: 0 }, '2027-01-05')).toBeNull();
   });
 
   it("ne repropose pas des intérêts déjà notés à l'ancienne (simple versement « Intérêts »)", () => {
     // Avant leur mise à part, les intérêts se notaient comme un versement ordinaire.
     const old = (label: string) => ({ ...livretA(), totalAmount: 10240, ownedAmount: 10240,
       movements: [...livretA().movements!, { id: 'x', date: '2027-01-02', amount: 240, label, type: 'IN' as const }] });
-    expect(suggestCreditedInterest(old('Intérêts'), '2027-01-05')).toBeNull();
-    expect(suggestCreditedInterest(old('intérêts 2026'), '2027-01-05')).toBeNull();
-    expect(suggestCreditedInterest(old('INTERETS'), '2027-01-05')).toBeNull();
+    expect(suggest(old('Intérêts'), '2027-01-05')).toBeNull();
+    expect(suggest(old('intérêts 2026'), '2027-01-05')).toBeNull();
+    expect(suggest(old('INTERETS'), '2027-01-05')).toBeNull();
     // Un versement ordinaire n'est pas des intérêts, ni un mouvement de la part des parents.
-    expect(suggestCreditedInterest(old('Virement de paie'), '2027-01-05')).toEqual({ year: 2026, amount: 240 });
+    expect(suggest(old('Virement de paie'), '2027-01-05')).toEqual({ year: 2026, amount: 240 });
     const parental = { ...old('Intérêts'), movements: [...livretA().movements!, { id: 'p', date: '2027-01-02', amount: 240, label: 'Intérêts', type: 'IN' as const, kind: 'parental' as const }] };
-    expect(suggestCreditedInterest(parental, '2027-01-05')).toEqual({ year: 2026, amount: 240 });
+    expect(suggest(parental, '2027-01-05')).toEqual({ year: 2026, amount: 240 });
   });
 
   it('régression : 300 € versés + intérêts de janvier saisis via Actualiser ⇒ PAS un bon mois', () => {
@@ -47,7 +51,7 @@ describe('intérêts crédités proposés à part', () => {
     // Le relevé du 5 janvier affiche 300 € de versement + 240 € d'intérêts 2026.
     const before = acc(s, 'la');
     const d = draft({ owned: '10540' });
-    const b = breakdownDraft(before, d);
+    const b = breakdown(before, d);
     expect(b).toMatchObject({ interest: 240, interestLabel: 'Intérêts 2026', rest: 0, changed: true });
     const r = ok(updateBalances(s, { updates: [draftToUpdate(before, d, b)] }));
     s = applyPatch(s, r.next);
@@ -67,7 +71,7 @@ describe('intérêts crédités proposés à part', () => {
 
   it("intérêts de l'année proposés en janvier : datés du 31/12 de leur année, le reste à la date du relevé", () => {
     const d = draft({ owned: '10540' });
-    const b = breakdownDraft(livretA(), d);
+    const b = breakdown(livretA(), d);
     const u = draftToUpdate(livretA(), d, b);
     expect(u.interestDate).toBe('2026-12-31');
     const s = applyPatch({ accounts: [livretA()] }, ok(updateBalances({ accounts: [livretA()] }, { updates: [u] })).next);
@@ -76,24 +80,25 @@ describe('intérêts crédités proposés à part', () => {
     // Patrimoine au 31 décembre : intérêts compris ; pas le versement de janvier.
     expect(computeAccountBalanceAtDate(s.accounts, '2026-12-31')).toBe(10240);
     // Déjà enregistrés : plus rien à proposer.
-    expect(suggestCreditedInterest(acc(s, 'la'), '2027-01-20')).toBeNull();
+    expect(suggest(acc(s, 'la'), '2027-01-20')).toBeNull();
     // Sans proposition (intérêts saisis en cours d'année) ou date incohérente : date du relevé.
-    expect(draftToUpdate(livretA(), draft({ owned: '10300', date: '2026-10-14' })).interestDate).toBeUndefined();
+    const autumn = draft({ owned: '10300', date: '2026-10-14' });
+    expect(draftToUpdate(livretA(), autumn, breakdown(livretA(), autumn)).interestDate).toBeUndefined();
     const odd = applyPatch({ accounts: [livretA()] }, ok(updateBalances({ accounts: [livretA()] }, { updates: [{ accountId: 'la', date: '2027-01-05', owned: 10240, parental: 0, interest: 240, interestDate: '2027-02-01' }] })).next);
     expect(acc(odd, 'la').movements!.slice(-1)[0].date).toBe('2027-01-05');
   });
 
   it("l'utilisateur corrige la proposition ; au-delà de la hausse, refus", () => {
     const d = draft({ owned: '10540', interest: '100' });
-    const b = breakdownDraft(livretA(), d);
+    const b = breakdown(livretA(), d);
     expect(b).toMatchObject({ interest: 100, rest: 440 });
-    expect(breakdownDraft(livretA(), draft({ owned: '10540', interest: '600' })).errors.interest).toBeDefined();
+    expect(breakdown(livretA(), draft({ owned: '10540', interest: '600' })).errors.interest).toBeDefined();
     const r = updateBalances({ accounts: [livretA()] }, { updates: [{ accountId: 'la', date: '2027-01-05', owned: 10100, parental: 0, interest: 150 }] });
     expect(r).toMatchObject({ ok: false, code: 'invalid' });
   });
 
   it('en cours d’année, une hausse de livret reste un versement', () => {
-    const b = breakdownDraft(livretA(), draft({ owned: '10300', date: '2026-10-14' }));
+    const b = breakdown(livretA(), draft({ owned: '10300', date: '2026-10-14' }));
     expect(b).toMatchObject({ suggestion: null, interest: 0, rest: 300 });
   });
 });
@@ -101,7 +106,7 @@ describe('intérêts crédités proposés à part', () => {
 describe('placements : versement ou valorisation', () => {
   it('versements cumulés relevés ⇒ la hausse correspondante est un versement (épargne)', () => {
     const d = draft({ owned: '4500', deposits: '4200' });
-    const b = breakdownDraft(av(), d);
+    const b = breakdown(av(), d);
     expect(b).toMatchObject({ tracked: true, cash: 200, rest: 0 });
     const s = applyPatch({ accounts: [av()] }, ok(updateBalances({ accounts: [av()] }, { updates: [draftToUpdate(av(), d, b)] })).next);
     expect(acc(s, 'av')).toMatchObject({ ownedAmount: 4500, totalDeposits: 4200 });
@@ -109,17 +114,17 @@ describe('placements : versement ou valorisation', () => {
   });
 
   it('versements inchangés ⇒ variation de valeur par défaut ; « dont versé » corrigé ⇒ versements mis à jour', () => {
-    const b = breakdownDraft(av(), draft({ owned: '4400', deposits: '4000' }));
+    const b = breakdown(av(), draft({ owned: '4400', deposits: '4000' }));
     expect(b).toMatchObject({ cash: 0, rest: 100 });
     const d = draft({ owned: '4400', deposits: '4000', cash: '150' });
-    const s = applyPatch({ accounts: [av()] }, ok(updateBalances({ accounts: [av()] }, { updates: [draftToUpdate(av(), d)] })).next);
+    const s = applyPatch({ accounts: [av()] }, ok(updateBalances({ accounts: [av()] }, { updates: [draftToUpdate(av(), d, breakdown(av(), d))] })).next);
     expect(acc(s, 'av')).toMatchObject({ ownedAmount: 4400, totalDeposits: 4150 });
     expect(acc(s, 'av').movements!.map(m => [m.label, m.amount, m.kind])).toEqual([['Versement (+)', 150, undefined], ['Valorisation (-)', 50, 'valuation']]);
   });
 
   it('baisse des versements cumulés ⇒ retrait estimé (règle du prorata)', () => {
     // Retrait de 430 € : versements × (1 − 430 / 4 300) = 3 600.
-    const b = breakdownDraft(av(), draft({ owned: '3870', deposits: '3600' }));
+    const b = breakdown(av(), draft({ owned: '3870', deposits: '3600' }));
     expect(b.cash).toBeCloseTo(-430, 2);
     expect(b.rest).toBeCloseTo(0, 2);
   });
@@ -137,7 +142,19 @@ describe('updateBalances : garde-fous et annulation', () => {
     expect(updateBalances(s, { updates: [{ accountId: 'av', date: '2027-01-05', owned: 4300, parental: 0, deposits: null }] })).toMatchObject({ ok: false, code: 'invalid' });
     expect(updateBalances(s, { updates: [{ accountId: 'av', date: '2027-01-05', owned: 4300, parental: 0, deposits: 4000, cashFlow: -5000 }] })).toMatchObject({ ok: false, code: 'invalid' });
     expect(updateBalances(s, { updates: [{ accountId: 'la', date: '2027-01-05', owned: 10000, parental: 0 }] })).toMatchObject({ ok: false, code: 'nothing-to-do' });
-    expect(breakdownDraft(livretA(), draft({ owned: '1.234,56' })).errors.owned).toBe('Montant non reconnu.');
+    expect(breakdown(livretA(), draft({ owned: '1.234,56' })).errors.owned).toBe('Montant non reconnu.');
+  });
+
+  it('solde relu depuis : votre part à la date du relevé ne passe jamais sous zéro, même si celle du jour ne bouge pas', () => {
+    const acc: SavingsAccount = {
+      id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'Banque', totalAmount: 10000, ownedAmount: 5000, parentalCapital: 5000,
+      movements: [{ id: 'i', date: '2020-01-01', amount: 5000, label: 'Solde initial', type: 'IN', tag: 'initial' }],
+    };
+    const update = (amount: number) => updateBalances({ accounts: [acc] }, { updates: [{
+      accountId: 'la', date: '2026-12-31', owned: 5000, parental: 5000, reread: { amount, date: '2027-01-10', label: 'Actualisation' },
+    }] });
+    expect(update(-6000)).toMatchObject({ ok: false, error: 'Livret A : votre part ne peut pas être négative.' });
+    expect(update(-5000)).toMatchObject({ ok: true });
   });
 
   it('arrondit au centime, trace la part des parents à part, et s’annule exactement', () => {

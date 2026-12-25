@@ -26,18 +26,18 @@ export const balanceChangeMovements = (
   opts: { ownLabel: string; ownKind?: 'adjustment'; cashFlow?: number; splitValuation?: boolean },
 ): AccountMovement[] => {
   const out: AccountMovement[] = [];
-  const push = (amount: number, label: string, kind?: AccountMovement['kind']) => {
+  const push = (amount: number, label: string, kind?: AccountMovement['kind'], tag?: AccountMovement['tag']) => {
     const a = round2(amount);
     if (Math.abs(a) <= 0.001) return;
-    out.push({ id: crypto.randomUUID(), date, amount: Math.abs(a), label: `${label} (${a > 0 ? '+' : '-'})`, type: a > 0 ? 'IN' : 'OUT', ...(kind ? { kind } : {}) });
+    out.push({ id: crypto.randomUUID(), date, amount: Math.abs(a), label: `${label} (${a > 0 ? '+' : '-'})`, type: a > 0 ? 'IN' : 'OUT', ...(kind ? { kind } : {}), ...(tag ? { tag } : {}) });
   };
   const ownDiff = next.ownedAmount - old.ownedAmount;
   if (opts.splitValuation) {
     const cash = opts.cashFlow ?? 0;
     push(cash, cash > 0 ? 'Versement' : 'Retrait');
-    push(ownDiff - cash, 'Valorisation', 'valuation');
+    push(ownDiff - cash, 'Valorisation', 'valuation', 'reading');
   } else {
-    push(ownDiff, opts.ownLabel, opts.ownKind);
+    push(ownDiff, opts.ownLabel, opts.ownKind, 'reading');
   }
   push(next.parentalCapital - old.parentalCapital, 'Part des parents', 'parental');
   return out;
@@ -78,11 +78,15 @@ export const applyMovement = (
   } else {
     ownedAmount = round2(ownedAmount + flow);
     // Le solde initial n'est pas un versement suivi : les versements cumulés saisis avec la
-    // fiche le comprennent déjà (le supprimer ne doit pas les réduire).
-    if (opts.trackDeposits && !m.kind && !isInitialBalance(m) && totalDeposits !== undefined && tracksDeposits(acc.type)) {
-      totalDeposits = sign > 0
+    // fiche le comprennent déjà (le supprimer ne doit pas les réduire). Sa correction (clôture de
+    // l'année), elle, les a changés, dans les deux sens.
+    const opening = isInitialBalance(m);
+    const first = opening && m.type === 'IN' && (acc.movements.find(x => isInitialBalance(x) && x.type === 'IN')?.id ?? m.id) === m.id;
+    if (opts.trackDeposits && !m.kind && !first && totalDeposits !== undefined && tracksDeposits(acc.type)) {
+      totalDeposits = sign > 0 && m.tag !== 'deposit-correction' && !opening
         ? depositsAfterCashFlow(acc, flow)
-        : Math.max(0, round2(totalDeposits + flow)); // annulation : on retire exactement ce qui avait été ajouté
+        // Annulation, ou versement noté en trop : exactement ce montant, sans la part de gains d'un retrait.
+        : Math.max(0, round2(totalDeposits + flow));
     }
   }
   const movements = sign > 0 ? [...acc.movements, m] : acc.movements.filter(x => x.id !== m.id);
@@ -135,14 +139,15 @@ export interface CancellingGroup {
 /**
  * Mouvements d'un même compte, le même jour, dont la somme est nulle (ex. « Test +2 € »
  * puis « Test −2 € ») : sans effet sur les soldes, ils ne font qu'encombrer l'historique.
- * Exclus : virements internes, part des parents, valorisations, soldes initiaux.
+ * Exclus : virements internes, part des parents, valorisations, soldes initiaux, écritures de la
+ * clôture (la reprise d'un solde relu garde la trace de ce solde).
  */
 export const findCancellingGroups = (accounts: SavingsAccount[]): CancellingGroup[] => {
   const out: CancellingGroup[] = [];
   for (const a of accounts) {
     const byDate = new Map<string, AccountMovement[]>();
     for (const m of a.movements) {
-      if (m.kind || m.linkId || m.tag) continue;
+      if (m.kind || m.linkId || (m.tag && m.tag !== 'reading')) continue;
       byDate.set(m.date, [...(byDate.get(m.date) || []), m]);
     }
     for (const [date, list] of byDate) {

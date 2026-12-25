@@ -7,11 +7,11 @@
 
 | | |
 |---|---|
-| **Statut global** | Lot 1.0 fait, lot 1.1 en cours. 1 lot sur 44, 2 constats fermés sur 200 |
+| **Statut global** | Lots 1.0 et 1.1 faits. 2 lots sur 44, 10 constats fermés sur 201 |
 | **Phase active** | Phase 1 : Fiabilité financière, données et infrastructure de test |
-| **Prochain lot à exécuter** | [Lot 1.1](#lot-1-1), en cours |
-| **Dernier lot validé** | [Lot 1.0](#lot-1-0), 25 décembre 2026 (`0cc10de` pour le code). Point de départ audité : commit `3bc3df1` |
-| **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · **1er janvier 2027** : clôture (1.1) et restitution (1.2) |
+| **Prochain lot à exécuter** | [Lot 1.2](#lot-1-2) |
+| **Dernier lot validé** | [Lot 1.1](#lot-1-1), 25 décembre 2026 (numéro du commit : `git log --grep "lot 1.1"`). Avant lui : [lot 1.0](#lot-1-0) (`0cc10de`). Point de départ audité : commit `3bc3df1` |
+| **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · **1er janvier 2027** : restitution (1.2) |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
 
 ### Notes de passage de relais pour la prochaine session
@@ -19,6 +19,12 @@
 - Rien du code n'a été touché pendant l'audit. Branche de travail : `rituels`, publiée en avançant `main` (voir CLAUDE.md § 6.4).
 - **Ordre à respecter** : 1.0, 1.1 et 1.2 d'abord, à cause des dates. Le lot 1.3 pose les filets de test avant 1.4. Dans 1.12, commencer par AUDIT-ARCH-01 (le moteur), sinon chaque correction se fait deux fois. Dans 1.13, faire l'IndexedDB après 1.12.
 - Lot 1.0 clos le 25 décembre 2026 : ancienne clé Gemini supprimée par le propriétaire, certificat renouvelé. Prochain renouvellement avant le 25 mars 2027, marche à suivre dans MAINTENANCE.md § 8.
+- Lot 1.1 clos le 25 décembre 2026. Une seule fonction lit la saisie d'un compte (`planOf`, `src/lib/yearClosingSheet.ts`) : ne pas en écrire une seconde. Lignes de la clôture : `tag: 'reading'` (solde relu), `'reread'` (reprise sur un solde déjà relu), `'deposit-correction'` (versement noté en trop), `groupId` (lignes d'un même compte à supprimer ensemble). Tout nouveau lecteur de mouvements passe par `settledMovements`, `isDepositFlow` et `isWithdrawalFlow` (`src/lib/finance/savings.ts`) ; les lignes d'une même relecture se lisent, se marquent et se suppriment ensemble (`readingLines`). Une sortie `tag: 'initial'` corrige le solde initial : jamais de l'épargne.
+- Lot 1.1, seconde contre-lecture : 24 défauts de plus, tous reproduits puis corrigés (même argent compté deux fois, part des parents entamée au 31 décembre, réponse « Oui » appliquée à des comptes périmés, intérêts proposés deux fois par « Lire un relevé »…). Tests : `yearClosingQuestions.test.ts`, avec ses aides dans `closingTestHelpers.ts`. À retenir : une fenêtre de confirmation agit sur l'état du moment (`latest`, `saveRef`), jamais sur celui où elle s'est ouverte.
+- Lot 1.1, troisième contre-lecture : 25 défauts de plus. Cause commune : la feuille essayait de deviner QUEL mouvement de janvier était déjà dans le solde tapé. Elle ne devine plus : elle annonce le solde d'aujourd'hui qui résulte de la saisie, que l'utilisateur compare à sa banque (`accountDoubts`, `src/lib/yearClosingSheet.ts`). Chaque doute est indépendant, aucun n'en cache un autre. Autres règles nées de là : une reprise nomme les lectures qu'elle corrige (`rereadOf`), jamais « tout ce qui est du même jour » ; une correction de versements va dans les deux sens (`depositCorrections`) et se reprend à l'identique ; un relevé demandé à Gemini arrive dans la feuille du moment (`deliverReading`). Tests : `yearClosingToday.test.ts`, dont trois règles essayées sur des saisies au hasard.
+- Lot 1.1, dernière contre-lecture : 14 défauts corrigés (6 nés du lot, 8 plus anciens), tests dans `yearClosingCredit.test.ts` et `statementImport.test.ts`. Règles : un intérêt noté après le 31 décembre ne compte pour l'année que s'il peut être ce crédit (`plausibleInterest`), sinon il reste à sa date ; une correction de versements nomme le versement qu'elle corrige (`correctionOf`) et le suit s'il est supprimé ou change de nature ; une question à trancher montre toujours ses montants (`withClearAmounts`), même masqués ailleurs. Choix gardé : un petit écart relu début janvier, avant l'affichage des intérêts, est pris pour un solde qui les comprend ; la feuille le dit deux fois et renvoie à « Actualiser »
+- Test sensible à la charge : `e2e/production.spec.ts` (service worker actif hors ligne) attend 15 s ; il échoue parfois quand trois parties tournent ensemble sur un ordinateur occupé, passe toujours seul (3 fois sur 3 le 25 décembre 2026). Cause à chercher au premier lot qui touche aux parcours, sans simplement rallonger l'attente.
+- `NumberInput` a un mode « proposition » (`proposal`) : champ vidé = aucune saisie. Le lot 1.5 l'étend aux autres champs (AUDIT-DATA-20 en fait partie).
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
 - Ouvert côté propriétaire, sans urgence : supprimer la vieille copie `suivi-epargne.vercel.app`, activer « Always Use HTTPS » chez Cloudflare, essayer sur le téléphone les liens vers Google Agenda.
 
@@ -26,14 +32,14 @@
 
 | Phase | Lots | Constats | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
-| 1. Fiabilité financière, données et infrastructure de test | 1 / 15 | 109 | 1 | 35 | 71 | 2 |
+| 1. Fiabilité financière, données et infrastructure de test | 2 / 15 | 110 | 1 | 35 | 72 | 2 |
 | 2. Architecture, typage, sécurité, performance et dépôt | 0 / 8 | 29 |  |  | 24 | 5 |
 | 3. Direction artistique, design system et cinq états | 0 / 9 | 39 |  |  | 33 | 6 |
 | 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 23 |  |  | 16 | 7 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
-| **Ensemble** | **1 / 44** | **200** | **1** | **35** | **144** | **20** |
+| **Ensemble** | **2 / 44** | **201** | **1** | **35** | **145** | **20** |
 
-Constats fermés : 2 sur 200 (AUDIT-RES-01, AUDIT-SEC-01).
+Constats fermés : 10 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03).
 
 ---
 
@@ -92,7 +98,7 @@ Constats fermés : 2 sur 200 (AUDIT-RES-01, AUDIT-SEC-01).
 
 <a id="lot-1-1"></a>
 
-- [ ] **Lot 1.1 : Clôture de l'année juste** · ⏰ avant le **1er janvier 2027 (ouverture de la clôture)**
+- [x] **Lot 1.1 : Clôture de l'année juste** · ⏰ avant le **1er janvier 2027 (ouverture de la clôture)**
   - **But** : Ce qui n'a pas été saisi ou confirmé n'est jamais enregistré ; un intérêt n'est compté qu'une fois, après impôt.
   - **Constats** (7 P1, 1 P2) : [AUDIT-DATA-06](AUDIT.md#audit-data-06) P1 · [AUDIT-FIN-01](AUDIT.md#audit-fin-01) P1 · [AUDIT-FIN-02](AUDIT.md#audit-fin-02) P1 · [AUDIT-FIN-03](AUDIT.md#audit-fin-03) P1 · [AUDIT-FIN-04](AUDIT.md#audit-fin-04) P1 · [AUDIT-FIN-05](AUDIT.md#audit-fin-05) P1 · [AUDIT-FIN-06](AUDIT.md#audit-fin-06) P1 · [AUDIT-UX-03](AUDIT.md#audit-ux-03) P2
   - **Fichiers** : `src/lib/yearClosingSheet.ts`, `src/components/year/YearClosingSheet.tsx`, `src/lib/yearClosing.ts`, `src/components/NumberInput.tsx`, `src/components/update/draft.ts`, `src/lib/finance/interest.ts`, `src/components/AccountUpdate.tsx`, `src/components/year/YearClosingSheet.test.tsx`, `src/lib/accountTypes.ts`, `src/lib/commands/balances.ts`, `src/services/geminiService.ts`, `src/lib/yearClosingSheet.test.ts`, `src/lib/yearClosing.test.ts`, `src/changelog.ts`
@@ -165,11 +171,12 @@ Constats fermés : 2 sur 200 (AUDIT-RES-01, AUDIT-SEC-01).
 
 - [ ] **Lot 1.5 : Saisies justes : date, montant illisible, remplacement silencieux**
   - **But** : Une saisie vide, illisible ou périmée est refusée avec une phrase, jamais transformée.
-  - **Constats** (4 P1, 4 P2) : [AUDIT-BUG-01](AUDIT.md#audit-bug-01) P1 · [AUDIT-BUG-02](AUDIT.md#audit-bug-02) P1 · [AUDIT-DATA-04](AUDIT.md#audit-data-04) P1 · [AUDIT-DATA-05](AUDIT.md#audit-data-05) P1 · [AUDIT-BUG-18](AUDIT.md#audit-bug-18) P2 · [AUDIT-BUG-19](AUDIT.md#audit-bug-19) P2 · [AUDIT-BUG-24](AUDIT.md#audit-bug-24) P2 · [AUDIT-FIN-30](AUDIT.md#audit-fin-30) P2
+  - **Constats** (4 P1, 5 P2) : [AUDIT-BUG-01](AUDIT.md#audit-bug-01) P1 · [AUDIT-BUG-02](AUDIT.md#audit-bug-02) P1 · [AUDIT-DATA-04](AUDIT.md#audit-data-04) P1 · [AUDIT-DATA-05](AUDIT.md#audit-data-05) P1 · [AUDIT-BUG-18](AUDIT.md#audit-bug-18) P2 · [AUDIT-DATA-20](AUDIT.md#audit-data-20) P2 · [AUDIT-BUG-19](AUDIT.md#audit-bug-19) P2 · [AUDIT-BUG-24](AUDIT.md#audit-bug-24) P2 · [AUDIT-FIN-30](AUDIT.md#audit-fin-30) P2
   - **Fichiers** : `src/components/AssistantPilot.tsx`, `src/components/QuickAddModal.tsx`, `src/components/AccountForm.tsx`, `src/components/AccountUpdate.tsx`, `src/components/RecurringManager.tsx`, `src/components/NumberInput.tsx`, `src/components/update/AccountUpdateRow.tsx`, `src/lib/commands/transfer.ts`, `src/lib/schema.ts`, `src/app/ScreenRouter.tsx`, `src/app/useAccountActions.ts`, `src/components/QuickAddFab.tsx`, `src/components/SplitProjectionCard.tsx`, `src/hooks/portfolio/useDriveSync.ts`, `src/lib/commands/accounts.ts`, `src/lib/commands/quickAdd.ts`, `src/lib/dates.ts`, `src/lib/numbers.ts`, `src/lib/statementDates.ts`, `eslint.config.js`, `src/changelog.ts`
   - **Critères d'acceptation**
     - Aucune commande n'accepte une date vide, « 2026-02-31 » ou un texte ; le bouton dit « Choisissez une date ».
     - Un seul composant de montant dans l'app ; « 12.500 » et « abc » sont refusés partout avec un exemple.
+    - Fiche d'un compte : « Solde total » vidé ne change rien ; ramené à 0 € ou multiplié par dix, une question.
     - Aucun montant illisible ne devient 0 € ; règle de lint contre `safeNumber(…, 0)` sur une saisie.
     - Toucher un libellé récent ne remplace pas un montant déjà tapé.
     - Enregistrer la fiche d'un compte n'écrit que les champs modifiés, sur le compte du moment.

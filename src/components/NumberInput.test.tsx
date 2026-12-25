@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Champ numérique : une saisie ambiguë (« 12.500 ») n’est jamais devinée.
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NumberInput } from './NumberInput';
 afterEach(cleanup);
 
@@ -39,5 +40,139 @@ describe('NumberInput : saisie ambiguë', () => {
     fireEvent.change(input, { target: { value: '12abc' } });
     fireEvent.blur(input);
     expect(screen.getByRole('alert').textContent).toBe('Montant non reconnu : la valeur précédente est conservée.');
+  });
+});
+
+describe('NumberInput : champ prérempli avec une proposition', () => {
+  /** L'appelant garde le texte illisible et le repasse, comme la feuille de clôture. */
+  const setup = () => {
+    const onChange = vi.fn(), onEmpty = vi.fn(), onUnreadable = vi.fn();
+    let reset = () => {};
+    const Field = () => {
+      const [unreadable, setUnreadable] = useState<string | undefined>();
+      reset = () => setUnreadable(undefined);
+      return (
+        <NumberInput value={150} min={0} onChange={n => { onChange(n); setUnreadable(undefined); }}
+          proposal={{ unreadable, onEmpty: () => { onEmpty(); setUnreadable(undefined); }, onUnreadable: t => { onUnreadable(t); setUnreadable(t); } }} />
+      );
+    };
+    render(<Field />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.focus(input);
+    return { onChange, onEmpty, onUnreadable, input, fillFromStatement: () => act(() => reset()) };
+  };
+
+  it('vidé : aucune saisie, jamais 0 ; la proposition revient à la sortie', () => {
+    const { onChange, onEmpty, input } = setup();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+    fireEvent.blur(input);
+    expect(onEmpty).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input.value).toBe('150');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    ['12abc', 'Montant non reconnu : corrigez-le, ou videz le champ.'],
+    ['298,,07', 'Montant non reconnu : corrigez-le, ou videz le champ.'],
+    ['12.500', '« 12.500 » est ambigu : écrivez 12 500 ou 12,5.'],
+    ['-150', 'Un montant négatif n\'est pas possible ici.'],
+  ])('« %s » : le texte est rendu à l\'appelant et reste affiché, avec sa raison', (text, message) => {
+    const { onChange, onEmpty, onUnreadable, input } = setup();
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.blur(input);
+    expect(onUnreadable).toHaveBeenLastCalledWith(text);
+    expect(onEmpty).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input.value).toBe(text);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe(message);
+    // Revenir dans le champ retrouve le texte à corriger.
+    fireEvent.focus(input);
+    expect(input.value).toBe(text);
+  });
+
+  it('pendant la frappe, « 12, » n\'est pas une erreur ; un champ rempli autrement efface le message', () => {
+    const { input, fillFromStatement } = setup();
+    fireEvent.change(input, { target: { value: '12,' } });
+    fireEvent.change(input, { target: { value: '12,x' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.blur(input);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fillFromStatement();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(input.value).toBe('150');
+  });
+
+  it('passer sur le champ sans rien taper n\'est pas une saisie', () => {
+    const { onChange, onEmpty, onUnreadable, input } = setup();
+    fireEvent.blur(input);
+    for (const f of [onChange, onEmpty, onUnreadable]) expect(f).not.toHaveBeenCalled();
+  });
+
+  it('0 tapé : il reste écrit quand on revient, on peut donc l\'effacer ; un 0 proposé laisse le champ vide', () => {
+    const onEmpty = vi.fn();
+    const Field = ({ typed }: { typed: boolean }) => <NumberInput value={0} min={0} onChange={() => {}} proposal={{ typed, onEmpty, onUnreadable: () => {} }} />;
+    const { rerender } = render(<Field typed />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.focus(input);
+    expect(input.value).toBe('0');
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onEmpty).toHaveBeenCalledTimes(1);
+    fireEvent.blur(input);
+    rerender(<Field typed={false} />);
+    fireEvent.focus(input);
+    expect(input.value).toBe('');
+  });
+
+  it('la case à côté apparaît ou disparaît pendant la frappe : le champ reste le même, avec le focus et le texte', () => {
+    const Field = ({ box }: { box: boolean }) => <NumberInput value={150} onChange={() => {}} aside={box && <button type="button">C'est juste</button>} />;
+    const { rerender } = render(<Field box={false} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    input.focus();
+    fireEvent.change(input, { target: { value: '15 0' } });
+    for (const box of [true, false]) {
+      rerender(<Field box={box} />);
+      expect(screen.getByRole('textbox')).toBe(input);
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe('15 0');
+    }
+  });
+
+  it('la proposition change pendant que le champ a le focus : le texte suit, ce qu\'on verrait n\'est jamais autre chose que ce qui sera enregistré', () => {
+    let receive: (typed: number | string | null) => void = () => {};
+    /** L'appelant garde ce qui est tapé (arrondi au centime), ou le texte illisible. */
+    const Field = () => {
+      const [typed, setTyped] = useState<number | string | null>(null);
+      receive = setTyped;
+      return (
+        <NumberInput value={typeof typed === 'number' ? typed : typed === null ? 150 : 0} min={0} onChange={n => setTyped(Math.round(n * 100) / 100)}
+          proposal={{ typed: typed !== null, unreadable: typeof typed === 'string' ? typed : undefined, onEmpty: () => setTyped(null), onUnreadable: setTyped }} />
+      );
+    };
+    render(<Field />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    const type = (value: string) => { fireEvent.change(input, { target: { value } }); expect(input.value).toBe(value); };
+    /** Un relevé lu, ou un versement synchronisé, change le montant. */
+    const read = (n: number) => { act(() => receive(n)); expect(input.value).toBe(String(n).replace('.', ',')); };
+    fireEvent.focus(input);
+    read(5230.5);
+    // Ce qui est tapé n'est jamais réécrit, même arrondi au centime par l'appelant, ou vidé.
+    type('12,345');
+    type('12,350');
+    read(300);
+    type('');
+    type('12,x');
+    read(40);
+    type('0');
+    read(7);
+  });
+
+  it('0 tapé reste une saisie', () => {
+    const { onChange, onEmpty, input } = setup();
+    fireEvent.change(input, { target: { value: '0' } });
+    expect(onChange).toHaveBeenLastCalledWith(0);
+    expect(onEmpty).not.toHaveBeenCalled();
   });
 });

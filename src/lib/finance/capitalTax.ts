@@ -4,7 +4,7 @@ import { clockDate, clockMs } from '../clock';
 import { FiscalConfig, RateChange, AccountType, SavingsAccount, AccountMovement } from '../../types';
 import { MS_PER_DAY, formatISODay, parseISODate } from '../dates';
 import { SOCIAL_CHARGES_LIFE_INSURANCE } from '../../constants';
-import { isSavingsFlow } from './savings';
+import { isWithdrawalFlow } from './savings';
 import { applyDecote, computeIncomeTax } from './income';
 
 // --- FISCALITÉ DU CAPITAL (PFU / prélèvements sociaux) ---
@@ -105,7 +105,7 @@ export const socialChargesRateFor = (
  * compte à terme, épargne logement, compte courant rémunéré, « Autre ». La banque retient
  * l'acompte de 12,8 % au versement des intérêts.
  */
-const YEARLY_TAXED_INTEREST_TYPES: readonly AccountType[] = [
+export const YEARLY_TAXED_INTEREST_TYPES: readonly AccountType[] = [
   AccountType.LIVRET_BANCAIRE, AccountType.COMPTE_A_TERME, AccountType.PEL, AccountType.CEL, AccountType.COMPTE_COURANT, AccountType.AUTRE,
 ];
 
@@ -403,7 +403,7 @@ export const cryptoDisposalsOfYear = (
 ): number => accounts
   .filter(a => a.type === AccountType.CRYPTO)
   .reduce((s, a) => s + a.movements
-    .filter(m => m.type === 'OUT' && isSavingsFlow(m) && m.date.startsWith(`${year}-`) && (!beforeISO || m.date < beforeISO))
+    .filter(m => isWithdrawalFlow(m) && m.date.startsWith(`${year}-`) && (!beforeISO || m.date < beforeISO))
     .reduce((t, m) => t + m.amount, 0), 0);
 
 /** Seuil des 305 € de ventes de crypto de l'année : déjà dépassé, ou dépassé avec ce retrait. */

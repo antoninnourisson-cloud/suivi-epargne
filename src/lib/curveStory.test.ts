@@ -34,6 +34,16 @@ describe('repères de la courbe', () => {
     for (const o of [{ linkId: 'v' }, { kind: 'parental' as const }, { amount: 900 }]) expect(curveMarks(h, data({ accounts: [acc({ movements: [out(o)] })] }))).toEqual([]);
   });
 
+  it('écritures de la clôture : ni gros retrait, ni fausse baisse des cours', () => {
+    const h = [point('2026-12', 5000), point('2027-01', 5100)];
+    const reading = mv('2027-01-05', 1200, { tag: 'reading', label: 'Actualisation (+)' });
+    const quiet = [reading, mv('2027-01-05', 1200, { id: 'b', type: 'OUT', tag: 'reread', rereadOf: [reading.id] }), mv('2027-01-08', 1500, { type: 'OUT', tag: 'deposit-correction' })];
+    expect(curveMarks(h, data({ accounts: [acc({ movements: quiet })] }))).toEqual([]);
+    const value = mv('2027-01-15', 900, { kind: 'valuation', tag: 'reading' });
+    const pea = acc({ type: AccountType.PEA, name: 'PEA', movements: [value, mv('2027-01-15', 900, { id: 'b', kind: 'valuation', type: 'OUT', tag: 'reread', rereadOf: [value.id] })] });
+    expect(curveMarks(h, data({ accounts: [pea] }))).toEqual([]);
+  });
+
   it('palier, prime et cours ; plusieurs raisons le même mois tiennent sur un repère', () => {
     const cours = acc({ type: AccountType.PEA, name: 'PEA', movements: [mv('2026-12-15', 900, { kind: 'valuation', type: 'OUT' })] });
     const marks = curveMarks([point('2026-10', 9000), point('2026-11', 10500), point('2026-12', 9800)],

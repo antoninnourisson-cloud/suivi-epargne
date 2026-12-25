@@ -5,7 +5,7 @@ import { AccountType, AccountMovement, FiscalConfig, SavingsAccount } from '../.
 import { MS_PER_DAY, formatISODay, parseISODate } from '../dates';
 import { signedAmount } from '../money';
 import { accountAgeYears } from './capitalTax';
-import { isInitialBalance } from './savings';
+import { isBalanceReading, isInitialBalance, settledMovements } from './savings';
 
 // ---------------------------------------------------------------------------
 // PEE : chaque versement est bloqué 5 ans
@@ -48,6 +48,22 @@ const ownMovementsUntil = (movements: AccountMovement[], todayISO: string) =>
 export const ownedAmountAt = (account: Pick<SavingsAccount, 'movements' | 'ownedAmount'>, iso: string): number =>
   account.movements.reduce((s, m) => (m.date > iso && m.kind !== 'parental' ? s - signedAmount(m) : s), account.ownedAmount);
 
+/** Part des parents à une date : leur capital d'aujourd'hui, moins leurs mouvements d'après. */
+export const parentalAt = (a: Pick<SavingsAccount, 'movements' | 'parentalCapital'>, iso: string): number =>
+  a.movements.reduce((s, m) => (m.date > iso && m.kind === 'parental' ? s - signedAmount(m) : s), a.parentalCapital);
+
+/**
+ * Le compte était suivi par l'app ce jour-là (le 31 décembre, pour la clôture et pour les intérêts
+ * proposés) : un mouvement date de ce jour ou d'avant, ou, pour un ancien compte sans mouvement
+ * jusque-là, il contenait de l'argent (le vôtre ou celui des parents, même rendu depuis). Un compte
+ * ajouté après (« Solde initial » plus récent) contient déjà ce que la banque avait versé.
+ */
+export const existedAt = (a: Pick<SavingsAccount, 'movements' | 'ownedAmount' | 'parentalCapital' | 'openingDate'>, iso: string): boolean => {
+  if (a.openingDate && a.openingDate > iso) return false;
+  if (a.movements.some(m => m.date <= iso)) return true;
+  return !a.movements.some(isInitialBalance) && ownedAmountAt(a, iso) + Math.max(0, parentalAt(a, iso)) > 0.005;
+};
+
 /**
  * Part disponible d'un PEE à `asOfDate`. Versements (mouvements entrants hors variation de
  * valeur) rangés par date ; les retraits consomment les plus anciens d'abord. Les gains
@@ -73,7 +89,8 @@ export const computePeeAvailability = (
 
   const years = fiscalConfig.legalMaturity.pee;
   const todayISO = formatISODay(asOfDate);
-  const own = ownMovementsUntil(account.movements, todayISO).sort((a, b) => a.date.localeCompare(b.date));
+  // Reprise de la clôture sur un solde relu : ni un versement, ni un retrait (settledMovements).
+  const own = ownMovementsUntil(settledMovements(account.movements), todayISO).sort((a, b) => a.date.localeCompare(b.date));
   const releaseOf = (iso: string) => { const d = parseISODate(iso); return new Date(d.getFullYear() + years, d.getMonth(), d.getDate()); };
   // Solde initial d'un plan ouvert avant (ou à une date inconnue) : versé « au plus tard » ce jour-là.
   const isBackdated = (m: AccountMovement) => isInitialBalance(m) && (!account.openingDate || account.openingDate < m.date);
@@ -84,8 +101,12 @@ export const computePeeAvailability = (
       lots.push({ date: m.date, amount: m.amount, uncertain: isBackdated(m) && releaseOf(m.date) > asOfDate });
       continue;
     }
+    // Solde relu plus bas : une valeur qui baisse, pas un retrait des versements.
+    if (isBalanceReading(m)) continue;
     let left = m.amount;
-    for (const lot of lots) {
+    // Versement noté en trop : il diminue celui de ce jour-là, sinon le plus récent. Un retrait,
+    // lui, prend les plus anciens d'abord.
+    for (const lot of m.tag === 'deposit-correction' ? [...lots].reverse() : lots) {
       if (left <= 0) break;
       const take = Math.min(lot.amount, left);
       lot.amount -= take; left -= take;

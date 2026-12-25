@@ -252,11 +252,11 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           payCalendar={payCalendar} payRitual={payRitual}
           />}
 
-        {screen === 'update' && <AccountUpdate key={captureSeq} accounts={doc.accounts} onCommit={actions.commit} onAddAccount={openNewAccount}
+        {screen === 'update' && <AccountUpdate key={captureSeq} accounts={doc.accounts} fiscalConfig={doc.fiscalConfig} yearClosings={c.yearClosings} onCommit={actions.commit} onAddAccount={openNewAccount}
           onReadStatement={() => setStatementFor({})} onRateChanged={openRates} />}
         {ratesOpen && <Lazy><RateChangesSheet accounts={doc.accounts} proposals={rateChanges} onApply={applyRates}
           onIgnore={rateChanges.length > 0 ? ignoreRates : undefined} onClose={() => setRatesOpen(false)} /></Lazy>}
-        {closingOpen && <Lazy><YearClosingSheet year={Number(localTodayISO().slice(0, 4)) - 1} data={derived.fullData} geminiApiKey={data.geminiApiKey} onRecord={actions.recordYearClosing}
+        {closingOpen && <Lazy><YearClosingSheet key={localTodayISO().slice(0, 4)} year={Number(localTodayISO().slice(0, 4)) - 1} data={derived.fullData} geminiApiKey={data.geminiApiKey} onRecord={actions.recordYearClosing}
           onPatchConfig={data.patchConfig} onUpdateFiscalConfig={data.setFiscalConfig}
           onNavigate={v => { if (v === 'settings') openSettingsSection('fiscal'); setView(v); }}
           getArchiveData={data.currentData} confirm={dialog.confirm} onClose={() => setClosingOpen(false)} /></Lazy>}

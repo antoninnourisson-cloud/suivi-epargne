@@ -12,7 +12,7 @@ import type { FiscalProposal } from '../lib/fiscalWatch';
 import type { CancellingGroup } from '../lib/accountOps';
 import { isRestitutionMovement } from '../lib/accountOps';
 import { localTodayISO, parseISODate } from '../lib/dates';
-import { elideDe, formatMonth, frenchDay, plainEUR } from '../lib/format';
+import { elideDe, formatEUR, formatMonth, frenchDay, plainEUR } from '../lib/format';
 import { computeMonthlyPay } from '../lib/finance';
 import { liveDone, openPay, payForPayslipPeriod, payMovements, payslipPeriodOf, withPayReviewed } from '../lib/payRecords';
 import { balanceForAmount, payAccountOf, payBalanceBefore, recommendPayDistribution } from '../lib/payDistribution';
@@ -24,8 +24,9 @@ import {
   recordRestitution, undoRestitution, revertRateChange, renameMovement, toggleMovementAdjustment,
   importStatement, type StatementImportItem,
   recordPay, uncheckPayLine, updatePay, deletePay, type RecordPayInput, type UpdatePayInput,
-  recordNeedWithdrawal, applyRateChanges, type RateChangesInput, recordYearClosing, type YearClosingInput,
+  recordNeedWithdrawal, applyRateChanges, type RateChangesInput, recordYearClosing, yearClosingSummary, type YearClosingInput,
 } from '../lib/commands';
+import { addClosingChecks, noInterestCheck, setClosingCheck } from '../lib/closingChecks';
 import type { AddToast, DialogApi } from './UiProviders';
 
 type Setters = Pick<PortfolioData,
@@ -294,12 +295,16 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       deleteMovement: (accountId: string, movementId: string) => {
         const plan = planMovementDeletion(commandStateRef.current.accounts, accountId, movementId);
         if (!plan.ok) { showCommandError(plan); return; }
-        const { movement, legs, isTransfer } = plan;
+        const { movement, legs, isTransfer, isGroup, isCorrected, balance } = plan;
         deps.current.dialog.open({
           kind: 'confirm', danger: true, confirmLabel: 'Supprimer',
           title: isTransfer ? 'Supprimer le virement' : 'Supprimer le mouvement',
           message: isTransfer
             ? `« ${movement.label} » est un virement interne : les ${legs.length} lignes liées seront supprimées ensemble.`
+            : balance
+            ? `« ${movement.label} » ${isCorrected ? 'a été corrigé à la clôture' : 'est un solde relu, que la clôture a complété le même jour'} : ${legs.length === 2 ? 'les deux lignes' : `les ${legs.length} lignes`} seront supprimées ensemble. Le solde de ${balance.name} passera à ${formatEUR(balance.amount, 2)}.`
+            : isGroup
+            ? `« ${movement.label} » a été noté à la clôture avec ${legs.length === 2 ? 'une autre ligne qui le compense' : `${legs.length - 1} autres lignes qui le compensent`} : elles seront supprimées ensemble, et votre solde ne changera pas.`
             : `« ${movement.label} » sera supprimé.`,
           onConfirm: () => {
             const r = deleteMovement(commandStateRef.current, { accountId, movementId });
@@ -392,23 +397,31 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
        * Refus renvoyé, sinon `null`.
        */
       recordYearClosing: (input: YearClosingInput, goal: { year: number; amount: number | null } | null): string | null => {
+        const none = input.noInterest;
         const r = input.updates.length > 0 || input.rates.length > 0 ? recordYearClosing(commandStateRef.current, input) : null;
-        if (r && !r.ok && !(r.code === 'nothing-to-do' && goal)) return r.error;
-        if (!r?.ok && !goal) return 'Rien à enregistrer.';
+        if (r && !r.ok && !(r.code === 'nothing-to-do' && (goal || none))) return r.error;
+        if (!r?.ok && !goal && !none) return 'Rien à enregistrer.';
         const goalsBefore = docRef.current.config.yearGoals;
         if (r?.ok) commit(r.next);
+        // « La banque n'a rien crédité » : une réponse gardée, sans mouvement.
+        if (none) s().patchConfig({ yearClosings: addClosingChecks(docRef.current.config.yearClosings, none.year, none.accountIds.map(noInterestCheck)) });
         if (goal) {
           const next = { ...(goalsBefore ?? {}) };
           if (goal.amount === null) delete next[String(goal.year)]; else next[String(goal.year)] = goal.amount;
           s().patchConfig({ yearGoals: Object.keys(next).length > 0 ? next : undefined });
         }
-        const goalMessage = goal ? (goal.amount === null ? `Objectif ${goal.year} retiré` : `Objectif ${goal.year} : ${plainEUR(goal.amount)}`) : '';
+        const goalMessage = goal ? (goal.amount === null ? `Objectif ${goal.year} retiré` : `Objectif ${goal.year} : ${plainEUR(goal.amount)}`) : null;
+        const noneMessage = none ? yearClosingSummary({ updates: [], rates: [], noInterest: none }) : null;
+        // Soldes déjà à jour, retapés à l'identique : rien n'a changé, rien à annuler.
+        const changed = !!goal || !!none || (r?.ok && r.accountIds.length > 0);
         toast({
-          message: r?.ok ? (goal ? `${r.message} · ${goalMessage}` : r.message) : goalMessage, kind: 'success',
-          action: {
+          message: [r?.ok ? r.message : null, noneMessage, goalMessage].filter(Boolean).join(' · '), kind: 'success',
+          action: !changed ? undefined : {
             label: 'Annuler', onClick: () => {
               if (r?.ok) commit(r.undo(commandStateRef.current));
               if (goal) s().patchConfig({ yearGoals: goalsBefore });
+              // Seules ces réponses sont retirées : ce qui a été coché depuis reste.
+              if (none) s().patchConfig({ yearClosings: none.accountIds.reduce((all, id) => setClosingCheck(all, none.year, noInterestCheck(id), false), docRef.current.config.yearClosings ?? {}) });
             },
           },
         });

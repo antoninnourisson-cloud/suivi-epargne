@@ -79,6 +79,11 @@ describe('aide à la déclaration : PER', () => {
     expect(l!.note).toMatch(/solde de départ/);
   });
 
+  it('versement noté en trop, corrigé à la clôture : les versements à déclarer baissent d’autant', () => {
+    const per = acc({ id: 'per', type: AccountType.PER, ownedAmount: 5000, totalAmount: 5000, movements: [mv('2025-03-01', 1000), mv('2025-03-01', 200, 'OUT', { tag: 'deposit-correction' })] });
+    expect(line(buildTaxReturnChecklist(data([per]), 2025), 'per')).toMatchObject({ box: '6NS', amount: 800 });
+  });
+
   it('PER sans versement : rien à déclarer', () => {
     const per = acc({ id: 'per', type: AccountType.PER, ownedAmount: 5000, totalAmount: 5000 });
     const l = line(buildTaxReturnChecklist(data([per]), 2025), 'per');
@@ -156,6 +161,12 @@ describe('aide à la déclaration : ventes de crypto', () => {
     // Rien ne va en 3AN / 3BN sous le seuil : seul le formulaire 2086 est cité.
     expect(l).toMatchObject({ box: '2086', amount: 200, confidence: 'todo' });
     expect(l!.note).toMatch(/305 €.*exonérées.*2086/);
+  });
+
+  it('une correction de versement ou un solde relu n’est pas une vente', () => {
+    const lines = buildTaxReturnChecklist(data([crypto([mv('2025-01-05', 900), mv('2025-05-01', 400, 'OUT', { tag: 'deposit-correction' }), mv('2025-06-01', 500, 'OUT', { kind: 'valuation', tag: 'reread' })])]), 2025);
+    const none = buildTaxReturnChecklist(data([crypto([mv('2025-01-05', 900)])]), 2025);
+    expect(line(lines, 'crypto-sales')).toEqual(line(none, 'crypto-sales'));
   });
 
   it('au-delà de 305 € : plus-value en 3AN, moins-value en 3BN, et quoi rassembler', () => {

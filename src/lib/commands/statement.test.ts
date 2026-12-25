@@ -36,7 +36,7 @@ describe('importStatement', () => {
     // Part des parents intacte, total = part propre + parents.
     expect(la).toMatchObject({ ownedAmount: 8362.3, parentalCapital: 7000, totalAmount: 15362.3, balanceCheckedAt: '2026-09-30' });
     const added = la.movements!.slice(1);
-    expect(added.map(m => [m.label, m.amount, m.type, m.kind])).toEqual([['VIR PRIME', 150, 'IN', undefined], ['INTERETS', 12.3, 'IN', 'adjustment']]);
+    expect(added.map(m => [m.label, m.amount, m.type, m.kind, m.tag])).toEqual([['VIR PRIME', 150, 'IN', undefined, undefined], ['INTERETS', 12.3, 'IN', 'adjustment', 'interest']]);
     // Compte courant : écart enregistré comme dans Actualiser.
     const cc = get(s1, 'cc');
     expect(cc).toMatchObject({ ownedAmount: 3087.6, totalAmount: 3087.6, balanceCheckedAt: '2026-09-30' });

@@ -167,6 +167,17 @@ describe('point de paie', () => {
     expect(r?.insight).toBe('Objectif tenu : 100 € de plus que prévu.');
     expect(r?.action).toBeUndefined();
   });
+  it('versement noté en trop puis corrigé : il diminue les versements, ce n\'est pas un retrait', () => {
+    const review = (movements: AccountMovement[]) => {
+      const acc = account(movements);
+      return computePayReview({ accounts: [acc], goodMonths: computeGoodMonths({ accounts: [acc], today: '2026-05-02', paydayDay: 27 }), today: '2026-05-02' });
+    };
+    expect(review([mv('2026-03-28', 700), mv('2026-04-10', 200, 'OUT', { tag: 'deposit-correction' })])).toMatchObject({ saved: 500, deposits: 500, withdrawals: 0 });
+    // Correction plus grande que les versements du mois : jamais de versements négatifs.
+    expect(review([mv('2026-03-28', 100), mv('2026-04-10', 300, 'OUT', { tag: 'deposit-correction' })])).toMatchObject({ saved: -200, deposits: 0, withdrawals: 200 });
+    // Reprise d'un solde relu : fondue dans l'écart du même jour.
+    expect(review([mv('2026-03-28', 700), mv('2026-04-10', 150, 'IN', { tag: 'reading' }), mv('2026-04-10', 150, 'OUT', { tag: 'reread', rereadOf: ['2026-04-10-150-IN'] })])).toMatchObject({ saved: 700, deposits: 700, withdrawals: 0 });
+  });
   it('propose une action quand le mois est raté', () => {
     const acc = account([mv('2026-03-28', 200)]);
     const gm = computeGoodMonths({ accounts: [acc], today: '2026-05-02', paydayDay: 27 });

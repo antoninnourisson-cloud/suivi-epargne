@@ -20,6 +20,17 @@ export const setDiscreetAmounts = (on: boolean): void => { discreetAmounts = on;
 export const isDiscreetAmounts = (): boolean => discreetAmounts;
 
 /**
+ * Montants en clair le temps de fabriquer un texte : une question à trancher avant d'enregistrer (« Est-ce
+ * le solde que votre banque affiche ? ») n'a pas de sens avec « •••• € ». Les champs de saisie qu'elle
+ * relit sont en clair eux aussi.
+ */
+export const withClearAmounts = <T>(build: () => T): T => {
+  const before = discreetAmounts;
+  discreetAmounts = false;
+  try { return build(); } finally { discreetAmounts = before; }
+};
+
+/**
  * Montant en euros, format français.
  * - 'auto' (défaut) : centimes affichés sur deux chiffres seulement s'il y en a
  *   (13,50 € mais 250 €) — jamais « 13,5 € » ;

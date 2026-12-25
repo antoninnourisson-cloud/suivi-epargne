@@ -9,7 +9,7 @@
 import { clockDate } from './clock';
 import { AccountMovement, AccountType, SavingsAccount } from '../types';
 import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
-import { isInitialBalance } from './finance';
+import { isBalanceReading, isInitialBalance } from './finance';
 
 /**
  * Délai, en jours, au-delà duquel le solde d'un compte est à revérifier (`null` : jamais).
@@ -37,12 +37,12 @@ export const freshnessLimitDays = (type: AccountType): number | null => {
 };
 
 /**
- * Mouvement qui reflète un solde lu (fichiers d'avant `balanceCheckedAt`) : solde initial,
- * variation de valeur, correction ou intérêts, actualisation d'un livret. Un versement ou un
- * retrait ordinaire n'en est pas un.
+ * Mouvement qui reflète un solde lu (fichiers d'avant `balanceCheckedAt`) : solde initial, ou
+ * écart constaté à la banque (isBalanceReading). Un versement ou un retrait ordinaire n'en est
+ * pas un, même marqué « Pas de l'épargne » ; des intérêts notés non plus : on peut les connaître
+ * sans avoir lu le solde (quand il l'a été, l'enregistrement date lui-même `balanceCheckedAt`).
  */
-const isObservation = (m: AccountMovement): boolean =>
-  isInitialBalance(m) || m.kind === 'valuation' || m.kind === 'adjustment' || /^Actualisation\b/.test(m.label);
+const isObservation = (m: AccountMovement): boolean => isInitialBalance(m) || isBalanceReading(m);
 
 /** Dernier solde constaté ('YYYY-MM-DD', jamais après `todayISO`), ou `undefined` s'il n'y en a aucun. */
 export const lastBalanceCheck = (account: Pick<SavingsAccount, 'balanceCheckedAt' | 'movements'>, todayISO: string): string | undefined => {

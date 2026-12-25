@@ -51,10 +51,14 @@ const frDay = (iso: string) => iso.split('-').reverse().join('/');
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
 const movementNote = (m: ReviewedMovement): string | null => {
-  if (m.status === 'duplicate' && m.matched) return `Déjà enregistrée (« ${m.matched.label} » du ${frDay(m.matched.date)})`;
+  if (m.status === 'duplicate' && m.matched) {
+    // Intérêts notés à la clôture : le montant de la banque peut différer de quelques centimes.
+    const amount = Math.abs(m.matched.amount - m.amount) >= EPS ? `, ${formatEUR(m.matched.amount, 2)}` : '';
+    return `Déjà enregistrée (« ${m.matched.label} » du ${frDay(m.matched.date)}${amount})`;
+  }
   if (m.status === 'already-counted') return 'Antérieure au dernier solde vérifié : probablement déjà comprise';
   if (m.status === 'future') return "Datée après aujourd'hui : date mal lue, ou opération à venir";
-  if (m.interest) return 'Intérêts : enregistrés hors épargne';
+  if (m.interest) return m.type === 'IN' ? 'Intérêts : enregistrés hors épargne' : 'Retenue sur les intérêts : enregistrée hors épargne';
   return null;
 };
 

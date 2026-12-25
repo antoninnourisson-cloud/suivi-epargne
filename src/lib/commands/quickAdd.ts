@@ -39,7 +39,7 @@ export const quickAdd = (state: CommandState, input: QuickAddInput): CommandResu
   const interest = isQuickAddInterest(input);
   const movement: AccountMovement = {
     id: input.id ?? crypto.randomUUID(), date: input.date, amount, label: input.label, type: input.type,
-    ...(interest ? { kind: 'adjustment' as const } : {}),
+    ...(interest ? { kind: 'adjustment' as const, tag: 'interest' as const } : {}),
   };
   const snap = snapshotBalances(state.accounts, [account.id]);
   return {

@@ -7,12 +7,12 @@
 // updateBalances : saisie illisible refusée, arrondi au centime, part propre ≥ 0, intérêts
 // et variations de valeur hors épargne.
 import React, { useState, useEffect, useRef } from 'react';
-import { SavingsAccount } from '../types';
+import type { FiscalConfig, SavingsAccount } from '../types';
 import { Button } from './Button';
 import { Card, EmptyState, PageHeader } from './ui';
 import { AccountUpdateRow } from './update/AccountUpdateRow';
 import {
-  DEFAULT_ADJUST, breakdownDraft, clearStoredDrafts, draftToUpdate, isUnlikelyBalance, loadStoredDrafts, parseDeposits, saveStoredDrafts,
+  DEFAULT_ADJUST, breakdownDraft, clearStoredDrafts, draftToUpdate, loadStoredDrafts, parseDeposits, saveStoredDrafts,
   type Adjust, type Draft, type DraftField,
 } from './update/draft';
 import { CheckCheck, Save, Wallet, CheckCircle, FileText, Percent } from 'lucide-react';
@@ -24,10 +24,16 @@ import { tracksDeposits, depositsAfterWithdrawal } from '../lib/finance';
 import { updateBalances, type CommandPatch } from '../lib/commands';
 import { localTodayISO, parseISODate } from '../lib/dates';
 import { balanceFreshness, canConfirmInBulk, describeCheckAge, oldestCheckFirst } from '../lib/freshness';
-import { formatEUR, toInputAmount } from '../lib/format';
+import { formatEUR, withClearAmounts, toInputAmount } from '../lib/format';
+import { isUnlikelyBalance, oddAmountsQuestion } from '../lib/unlikelyAmount';
+import type { YearClosings } from '../lib/closingChecks';
 
 interface AccountUpdateProps {
   accounts: SavingsAccount[];
+  /** Taux d'impôt et de prélèvements : intérêts de l'année écoulée proposés après impôt. */
+  fiscalConfig: FiscalConfig;
+  /** Clôtures d'année : des intérêts déjà réglés là-bas ne sont pas reproposés ici. */
+  yearClosings?: YearClosings;
   /** Applique le résultat d'une commande (`commit` de useAccountActions) : active « Annuler » après l'enregistrement. */
   onCommit: (patch: CommandPatch) => void;
   onAddAccount?: () => void;
@@ -47,7 +53,7 @@ const mergeDraft = (fresh: Draft, d: Draft | undefined): Draft => {
   return merged;
 };
 
-export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit, onAddAccount, onReadStatement, onRateChanged }) => {
+export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalConfig, yearClosings, onCommit, onAddAccount, onReadStatement, onRateChanged }) => {
   const today = localTodayISO();
   // Le succès n'est annoncé qu'après une écriture Drive CONFIRMÉE (voir useSaveFeedback).
   const { status: saveStatus, markPending } = useSaveFeedback();
@@ -175,7 +181,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
     patchAdjust(id, { amount: '' });
   };
 
-  const breakdowns = Object.fromEntries(accounts.map(account => [account.id, breakdownDraft(account, updates[account.id] ?? draftFrom(account))]));
+  const breakdowns = Object.fromEntries(accounts.map(account => [account.id, breakdownDraft(account, updates[account.id] ?? draftFrom(account), fiscalConfig, { today, yearClosings })]));
   const changedCount = accounts.filter(account => breakdowns[account.id].changed).length;
   // Confirmés sans écart (une saisie l'emporte sur « Inchangé »).
   const confirmedCount = accounts.filter(account => confirmed.has(account.id) && !breakdowns[account.id].changed).length;
@@ -207,7 +213,8 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
     clearStoredDrafts();
   };
 
-  const handleSaveAll = (sure = false) => {
+  /** `asked` : la question à laquelle on vient de répondre « Oui ». */
+  const handleSaveAll = (asked?: string) => {
     const rows = accounts
       .map(account => ({ account, draft: updates[account.id] ?? draftFrom(account), b: breakdowns[account.id] }))
       .filter(r => r.b.changed || confirmed.has(r.account.id));
@@ -218,19 +225,25 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
       return;
     }
     // Faute de frappe probable (un chiffre en trop) : une question avant d'enregistrer.
-    const odd = sure ? [] : rows.filter(r => r.b.owned !== null && isUnlikelyBalance(r.account.type, r.account.ownedAmount, r.b.owned));
+    const odd = rows.filter(r => r.b.owned !== null && isUnlikelyBalance(r.account.type, r.account.ownedAmount, r.b.owned));
     if (odd.length > 0) {
-      setExpanded(prev => new Set([...prev, ...odd.map(r => r.account.id)]));
-      setQuestion({
-        open: true, kind: 'confirm',
-        title: odd.length === 1 ? `Vraiment ${formatEUR(odd[0].b.owned!)} ?` : 'Vraiment ces montants ?',
-        message: odd.map(({ account, b }) => {
-          const { days } = balanceFreshness(account, parseISODate(today));
-          return `${account.name}${account.parentalCapital > 0 ? ', votre part' : ''} : ${formatEUR(b.owned!)}. Il y avait ${formatEUR(account.ownedAmount)}${days === null ? '' : ` (${describeCheckAge(days)})`}.`;
-        }).join('\n'),
-        cancelLabel: 'Corriger', confirmLabel: "Oui, c'est juste", onConfirm: () => handleSaveAll(true),
-      });
-      return;
+      const doubt = withClearAmounts(() => oddAmountsQuestion(odd.map(({ account, b }) => {
+        const { days } = balanceFreshness(account, parseISODate(today));
+        return {
+          name: `${account.name}${account.parentalCapital > 0 ? ', votre part' : ''}`, amount: b.owned ?? 0,
+          known: `Il y avait ${formatEUR(account.ownedAmount)}${days === null ? '' : ` (${describeCheckAge(days)})`}.`,
+        };
+      })));
+      if (asked === undefined) {
+        setExpanded(prev => new Set([...prev, ...odd.map(r => r.account.id)]));
+        // « Oui » enregistre sur les comptes du moment : un versement synchronisé entre-temps n'est pas perdu.
+        setQuestion({ open: true, kind: 'confirm', ...doubt, onConfirm: () => saveRef.current(doubt.message) });
+        return;
+      }
+      if (doubt.message !== asked) {
+        setSaveError('Vos comptes ont changé pendant la question. Relisez, puis enregistrez de nouveau.');
+        return;
+      }
     }
     const r = updateBalances({ accounts }, { updates: rows.map(x => ({ ...draftToUpdate(x.account, x.draft, x.b), ...(confirmed.has(x.account.id) ? { confirm: true } : {}) })) });
     if (!r.ok) { setSaveError(r.error); return; }
@@ -245,6 +258,8 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, onCommit
     setRestoredIds([]);
     clearStoredDrafts();
   };
+  const saveRef = useRef(handleSaveAll);
+  saveRef.current = handleSaveAll;
 
   if (accounts.length === 0) {
     return (

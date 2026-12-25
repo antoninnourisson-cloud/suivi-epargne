@@ -40,9 +40,10 @@
 // ================================================
 import { clockDate } from './clock';
 import { AccountMovement, AccountType, GlobalAppData, SavingsAccount } from '../types';
-import { computeAccruedInterest, computeDonationSummary, cryptoDisposalsOfYear, CRYPTO_EXEMPT_DISPOSALS, hasTaxableYearlyInterest, isInitialBalance } from './finance';
+import { computeAccruedInterest, computeDonationSummary, cryptoDisposalsOfYear, CRYPTO_EXEMPT_DISPOSALS, hasTaxableYearlyInterest, isDepositFlow, isInitialBalance, isWithdrawalFlow } from './finance';
 import { elideDe, formatEUR, frenchDay, plainEUR } from './format';
 import { formatISODay, parseISODate } from './dates';
+import { signedAmount } from './money';
 import { countedPayslips } from './payslipChecks';
 
 export type TaxReturnSection = 'income' | 'savings' | 'deductions' | 'abroad' | 'crypto';
@@ -101,9 +102,6 @@ export const TAX_RETURN_CALENDAR_TEXT = 'La déclaration en ligne ouvre en avril
  * déclarer (3916 ou 3916-bis). Simple indice, l'utilisateur confirme sur la fiche du compte.
  */
 const LIKELY_FOREIGN = /\b(revolut|n26|wise|bunq|trade\s?republic|degiro|interactive\s?brokers|scalable|binance|kraken|coinbase|bitpanda|crypto\.com|bybit|etoro)\b/i;
-
-/** Mouvement d'argent réellement versé ou retiré (ni valorisation, ni part des parents, ni correction). */
-const isCashFlow = (m: AccountMovement) => !m.kind && !isInitialBalance(m);
 
 const inYear = (m: AccountMovement, year: number) => m.date >= `${year}-01-01` && m.date <= `${year}-12-31`;
 
@@ -224,7 +222,7 @@ export const buildTaxReturnChecklist = (
     });
   }
   const avWithdrawals = accounts.filter(a => a.type === AccountType.ASSURANCE_VIE)
-    .flatMap(a => a.movements.filter(m => m.type === 'OUT' && isCashFlow(m) && inYear(m, incomeYear)));
+    .flatMap(a => a.movements.filter(m => isWithdrawalFlow(m) && inYear(m, incomeYear)));
   if (avWithdrawals.length > 0) {
     lines.push({ id: 'life-insurance', section: 'savings', box: '2CH / 2DH / 2ZZ', label: 'Rachat d\'assurance vie', confidence: 'info',
       note: 'Votre assureur vous envoie un relevé fiscal au printemps : les montants sont pré-remplis, vérifiez-les avec lui.',
@@ -238,8 +236,8 @@ export const buildTaxReturnChecklist = (
   const pers = accounts.filter(a => a.type === AccountType.PER);
   if (pers.length > 0) {
     const deposits = pers.reduce((s, a) => s + a.movements
-      .filter(m => m.type === 'IN' && isCashFlow(m) && inYear(m, incomeYear))
-      .reduce((t, m) => t + m.amount, 0), 0);
+      .filter(m => isDepositFlow(m) && inYear(m, incomeYear))
+      .reduce((t, m) => t + signedAmount(m), 0), 0);
     // PER ouvert ou ajouté à Pécule pendant l'année : son solde de départ peut contenir des
     // versements de l'année, que l'app ne distingue pas. On ne conclut pas « rien à déclarer ».
     const startedInYear = pers.some(a => a.openingDate?.startsWith(`${incomeYear}-`)

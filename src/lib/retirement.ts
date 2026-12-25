@@ -5,8 +5,8 @@
 // L'économie d'impôt dépend de votre tranche (taux marginal). Fonctions pures, testées.
 // ================================================
 import { FiscalConfig, SavingsAccount, AccountType, TaxBracket } from '../types';
-import { applyDecote, computeIncomeTax, isInitialBalance } from './finance';
-import { round2 } from './money';
+import { applyDecote, computeIncomeTax, isDepositFlow } from './finance';
+import { round2, signedAmount } from './money';
 
 /**
  * Plafond de déduction d'un salarié quand l'avis d'impôt n'est pas saisi, par année de
@@ -37,12 +37,12 @@ export const marginalTaxRate = (taxableIncome: number, brackets: TaxBracket[]): 
   return sorted.length > 0 ? sorted[sorted.length - 1].rate : 0;
 };
 
-/** Versements volontaires de l'année sur vos PER (hors solde initial, valorisation, part des parents et corrections). */
+/** Versements volontaires de l'année sur vos PER (hors solde initial, valorisation, part des parents et corrections de solde), moins ceux notés en trop. */
 export const perContributions = (accounts: SavingsAccount[], year: number): number => round2(accounts
   .filter(a => a.type === AccountType.PER)
   .reduce((s, a) => s + a.movements
-    .filter(m => m.type === 'IN' && !m.kind && !isInitialBalance(m) && m.date.startsWith(`${year}-`))
-    .reduce((t, m) => t + m.amount, 0), 0));
+    .filter(m => isDepositFlow(m) && m.date.startsWith(`${year}-`))
+    .reduce((t, m) => t + signedAmount(m), 0), 0));
 
 export interface PerAdvantage {
   year: number;

@@ -112,6 +112,11 @@ const sanitizeAccount = (a: Record<string, unknown>): Record<string, unknown> =>
     const mv: Record<string, unknown> = { ...m, amount };
     // Paie de rattachement illisible : le versement est rattaché par sa date.
     if (mv.payId !== undefined && !(typeof mv.payId === 'string' && mv.payId)) delete mv.payId;
+    // Groupe illisible : la ligne se supprime seule, comme une ligne ordinaire.
+    if (mv.groupId !== undefined && !(typeof mv.groupId === 'string' && mv.groupId)) delete mv.groupId;
+    // Lectures reprises illisibles : la reprise se lit seule.
+    if (mv.rereadOf !== undefined && !(Array.isArray(mv.rereadOf) && mv.rereadOf.length > 0 && mv.rereadOf.every(id => typeof id === 'string' && id))) delete mv.rereadOf;
+    if (mv.correctionOf !== undefined && !(typeof mv.correctionOf === 'string' && mv.correctionOf)) delete mv.correctionOf;
     return [mv];
   });
   return out;

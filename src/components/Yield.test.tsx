@@ -55,6 +55,19 @@ describe('Rendement', () => {
     expect(screen.queryByRole('list', { name: /^Intérêts de/ })).toBeNull();
   });
 
+  it('livret bancaire : intérêts de l\'année passée après impôt, comme dans la clôture, et attendus dits « avant impôt »', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 10, 9));
+    const bank = (type: AccountType) => acc({ type, name: 'Livret bancaire', totalAmount: 10000, ownedAmount: 10000, interestRate: 2, openingDate: '2020-01-01', movements: [{ id: 'i', date: '2024-01-01', amount: 10000, label: 'Solde initial', type: 'IN', tag: 'initial' }] });
+    const { unmount } = render(<Yield accounts={[bank(AccountType.LIVRET_BANCAIRE)]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    // 200 € bruts, 137,20 € crédités.
+    expect(screen.getByRole('list', { name: 'Intérêts de 2026 par compte' }).textContent).toMatch(/après impôt et prélèvements sociaux137,20\s€Total137,20\s€/);
+    expect(screen.getByText(/ce qui sera crédité au 31 décembre .*, avant l'impôt et les prélèvements sociaux/)).toBeTruthy();
+    unmount();
+    render(<Yield accounts={[bank(AccountType.LIVRET_A)]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(screen.queryByText(/avant l'impôt et les prélèvements sociaux/)).toBeNull();
+  });
+
   it('performance des placements : gain et rendement annuel ; placement sans taux signalé dans la projection', () => {
     render(<Yield accounts={[pea, acc({ id: 'c', name: 'Crypto', type: AccountType.CRYPTO, totalAmount: 500, ownedAmount: 500 })]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
     const table = screen.getByRole('table', { name: /rendement annuel de chaque placement/ });
