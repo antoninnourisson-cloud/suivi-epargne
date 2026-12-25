@@ -1,7 +1,7 @@
 name: Surveillance
 
 # Vérifie chaque matin que Pécule répond : site, pages publiques, serveur (sa tâche
-# quotidienne et la veille fiscale du lundi), certificat TLS, en-têtes de sécurité. En cas de
+# quotidienne et la veille fiscale du lundi), les deux certificats, en-têtes de sécurité. En cas de
 # problème, ouvre (ou complète) une issue « panne » : GitHub envoie alors un e-mail. Quand
 # tout repasse au vert, l'issue est commentée puis fermée. Voir MAINTENANCE.md, « Surveillance ».
 on:
@@ -25,7 +25,10 @@ env:
   CRON_MAX_AGE_HOURS: 26
   # Veille fiscale du serveur (cron du lundi, 05:00 UTC) : alerte au-delà de ce délai sans succès.
   FISCAL_WATCH_MAX_AGE_DAYS: 8
+  # Certificats : celui de Cloudflare se renouvelle seul ; celui de GitHub Pages se renouvelle à
+  # la main (MAINTENANCE.md § 8), d'où un rappel trois semaines avant.
   CERT_MIN_DAYS: 14
+  ORIGIN_CERT_MIN_DAYS: 21
 
 jobs:
   monitor:
@@ -36,12 +39,15 @@ jobs:
       contents: read
       issues: write
     steps:
-      - name: Lecture de l'adresse du serveur
-        # Seul .env.production est récupéré : l'adresse du serveur n'est écrite qu'à un endroit.
+      - name: Lecture de l'adresse du serveur et du contrôle des certificats
+        # Deux fichiers suffisent : l'adresse du serveur n'est écrite qu'à un endroit, et le
+        # contrôle des certificats est un script testé (Node est déjà sur la machine de GitHub).
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          sparse-checkout: .env.production
+          sparse-checkout: |
+            .env.production
+            scripts/check-origin-certificate.mjs
           sparse-checkout-cone-mode: false
 
       - name: Vérifications
@@ -52,6 +58,7 @@ jobs:
           : > failures.md
           : > notices.md
           : > history.md
+          : > certificates.md
           fail()   { echo "- **Échec** : $1" >> failures.md; echo "::error::$1"; }
           notice() { echo "- $1" >> notices.md; echo "::notice::$1"; }
           ok()     { echo "OK : $1"; }
@@ -187,22 +194,25 @@ jobs:
           elif [ "$edge_unverified" = true ]; then notice "En-tête HSTS non vérifiable aujourd'hui (même raison)"
           else fail "En-tête Strict-Transport-Security absent : le Worker edge (pecule-edge) ne s'applique plus ?"; fi
 
-          # 4. Certificat TLS : expire dans plus de CERT_MIN_DAYS jours.
-          end=$(echo | timeout 20 openssl s_client -servername "$HOST" -connect "$HOST:443" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2 || true)
-          if [ -z "$end" ]; then
-            fail "Certificat TLS de $HOST : illisible (connexion HTTPS impossible ?)"
-          else
-            days=$(( ($(date -u -d "$end" +%s) - $(date -u +%s)) / 86400 ))
-            if [ "$days" -lt "$CERT_MIN_DAYS" ]; then fail "Certificat TLS de $HOST : expire dans ${days} jours ($end)"
-            else ok "Certificat TLS ($days jours restants)"; fi
-          fi
+          # 4. Deux certificats, une ligne chacun : celui de Cloudflare (les visiteurs) et celui de
+          # GitHub Pages (que Cloudflare vérifie, et qui ne se renouvelle pas derrière le proxy :
+          # MAINTENANCE.md § 8). Trop près de leur fin, ou au mauvais nom, c'est un échec.
+          certificates=$(node scripts/check-origin-certificate.mjs "$HOST" 2>&1 || true)
+          read_lines=0
+          while IFS= read -r line; do
+            case "$line" in
+              'OK '*) ok "${line#OK }"; echo "- ${line#OK }" >> certificates.md; read_lines=$((read_lines + 1)) ;;
+              'ECHEC '*) fail "${line#ECHEC }"; read_lines=$((read_lines + 1)) ;;
+            esac
+          done <<< "$certificates"
+          if [ "$read_lines" -ne 2 ]; then fail "Certificats : contrôle incomplet ($read_lines sur 2 ; voir le journal)"; echo "$certificates"; fi
 
           if [ -s failures.md ]; then echo "failed=true" >> "$GITHUB_OUTPUT"; else echo "failed=false" >> "$GITHUB_OUTPUT"; fi
           {
             echo '### Surveillance de Pécule'
             echo
             if [ -s failures.md ]; then cat failures.md; else echo 'Tout va bien.'; fi
-            cat notices.md
+            cat certificates.md notices.md
             if [ -s history.md ]; then echo; echo '#### Derniers passages des tâches du serveur'; echo; cat history.md; fi
           } >> "$GITHUB_STEP_SUMMARY"
 

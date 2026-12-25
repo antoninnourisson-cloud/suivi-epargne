@@ -2110,7 +2110,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-RES-01 · `[P0 - Bloquant Prod / Risque Données]` · Le certificat du site expire le 31 décembre 2026, son renouvellement est bloqué, et la surveillance affiche « tout va bien »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.0 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (certificat valable jusqu'au 25 mars 2027 ; protégé par `scripts/check-origin-certificate.test.ts` et la surveillance quotidienne) · **Lot** : 1.0 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `.github/workflows/monitor.yml:190`, `MAINTENANCE.md:291`, `MAINTENANCE.md:295`, `.github/workflows/deploy.yml:158`
 - **Preuve** : État lu chez GitHub le 24 décembre 2026 : « The ACME authorization is in a bad state. We need to start over. », état `bad_authz`, expiration le 31 décembre. Vérifié en direct avec openssl : le certificat servi par GitHub Pages expire le 31 décembre 2026 à 13 h 49 GMT (14 h 49 à Paris) ; celui de Cloudflare est valable jusqu'au 28 janvier 2027. monitor.yml:190-192 ne mesure que le second : « Certificat TLS (34 jours restants) », tout au vert.
@@ -3639,7 +3639,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 
 | Lot | Constat | Sév. | Titre | Statut |
 |---|---|---|---|---|
-| 1.0 | [AUDIT-RES-01](#audit-res-01) | P0 | Le certificat du site expire le 31 décembre 2026, son renouvellement est bloqué, et la surveillance affiche « tout va bien » | `[OUVERT]` |
+| 1.0 | [AUDIT-RES-01](#audit-res-01) | P0 | Le certificat du site expire le 31 décembre 2026, son renouvellement est bloqué, et la surveillance affiche « tout va bien » | `[RÉSOLU]` |
 | 1.0 | [AUDIT-SEC-01](#audit-sec-01) | P1 | Une ancienne clé Gemini reste dans l'historique public, et rien ne prouve qu'elle a été supprimée | `[OUVERT]` |
 | 1.1 | [AUDIT-DATA-06](#audit-data-06) | P1 | Clôture de l'année : un champ vidé enregistre 0 €, et un chiffre en trop passe sans question | `[OUVERT]` |
 | 1.1 | [AUDIT-FIN-01](#audit-fin-01) | P1 | Clôture : « Enregistrer mes saisies » enregistre aussi les intérêts calculés que vous n'avez pas tapés, et marque le solde comme vérifié | `[OUVERT]` |

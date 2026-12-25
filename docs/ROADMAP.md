@@ -7,18 +7,18 @@
 
 | | |
 |---|---|
-| **Statut global** | Audit terminé, aucun lot commencé. 0 lot sur 44, 0 constat fermé sur 197 |
+| **Statut global** | Lots 1.0 (reste un geste du propriétaire) et 1.1 en cours. 0 lot sur 44, 1 constat fermé sur 197 |
 | **Phase active** | Phase 1 : Fiabilité financière, données et infrastructure de test |
-| **Prochain lot à exécuter** | [Lot 1.0](#lot-1-0) : urgences hors code. Les gestes du propriétaire n'empêchent pas de commencer le [lot 1.1](#lot-1-1) |
+| **Prochain lot à exécuter** | [Lot 1.1](#lot-1-1), en cours. Le [lot 1.0](#lot-1-0) n'attend plus que la confirmation de l'ancienne clé Gemini par le propriétaire |
 | **Dernier lot validé** | Aucun. Point de départ audité : commit `3bc3df1` |
-| **Échéances** | **31 décembre 2026, 14 h 49** : certificat (1.0) · **1er janvier 2027** : clôture (1.1) et restitution (1.2) |
+| **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · **1er janvier 2027** : clôture (1.1) et restitution (1.2) |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
 
 ### Notes de passage de relais pour la prochaine session
 
 - Rien du code n'a été touché pendant l'audit. Branche de travail : `rituels`, publiée en avançant `main` (voir CLAUDE.md § 6.4).
 - **Ordre à respecter** : 1.0, 1.1 et 1.2 d'abord, à cause des dates. Le lot 1.3 pose les filets de test avant 1.4. Dans 1.12, commencer par AUDIT-ARCH-01 (le moteur), sinon chaque correction se fait deux fois. Dans 1.13, faire l'IndexedDB après 1.12.
-- La clé Gemini et le certificat dépendent du propriétaire. Les redemander au début de chaque session tant qu'ils ne sont pas confirmés.
+- L'ancienne clé Gemini dépend du propriétaire : la redemander au début de chaque session tant que sa suppression n'est pas confirmée. Le certificat est renouvelé (25 décembre 2026) ; prochaine fois avant le 25 mars 2027, marche à suivre dans MAINTENANCE.md § 8.
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
 - Ouvert côté propriétaire, sans urgence : supprimer la vieille copie `suivi-epargne.vercel.app`, activer « Always Use HTTPS » chez Cloudflare, essayer sur le téléphone les liens vers Google Agenda.
 
@@ -32,6 +32,8 @@
 | 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 22 |  |  | 16 | 6 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
 | **Ensemble** | **0 / 44** | **197** | **1** | **35** | **144** | **17** |
+
+Constats fermés : 1 sur 197 (AUDIT-RES-01).
 
 ---
 
@@ -86,6 +88,7 @@
   - **Gestes du propriétaire** (dans le navigateur ou sur le téléphone, jamais par Claude)
     - Certificat, dans Cloudflare puis GitHub : 1) Cloudflare → pecule-app.com → DNS, passer les lignes A, AAAA et www en « DNS only » (nuage gris) ; 2) GitHub → Settings → Pages, attendre « certificate » valide (si rien ne bouge au bout d'une heure : retirer puis remettre le domaine personnalisé) ; 3) repasser les lignes en « Proxied » (nuage orange).
     - Clé Gemini : Google AI Studio → API keys, supprimer l'ancienne clé si elle y figure, puis le confirmer dans la discussion.
+  - **Avancement** (25 décembre 2026) : certificat renouvelé par Claude, à la demande du propriétaire, valable jusqu'au 25 mars 2027 ; surveillance des deux certificats, chacun sur sa ligne (14 jours pour celui de Cloudflare, 21 pour celui de GitHub, selon ARB-10) ; guide et calendrier à jour ; indication sur l'ancienne clé retirée. **Reste** : la suppression de l'ancienne clé, confirmée par le propriétaire.
 
 <a id="lot-1-1"></a>
 
