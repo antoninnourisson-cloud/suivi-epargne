@@ -7,7 +7,7 @@
 
 | | |
 |---|---|
-| **Statut global** | Lot 1.0 fait, lot 1.1 en cours. 1 lot sur 44, 2 constats fermés sur 199 |
+| **Statut global** | Lot 1.0 fait, lot 1.1 en cours. 1 lot sur 44, 2 constats fermés sur 200 |
 | **Phase active** | Phase 1 : Fiabilité financière, données et infrastructure de test |
 | **Prochain lot à exécuter** | [Lot 1.1](#lot-1-1), en cours |
 | **Dernier lot validé** | [Lot 1.0](#lot-1-0), 25 décembre 2026 (`0cc10de` pour le code). Point de départ audité : commit `3bc3df1` |
@@ -29,11 +29,11 @@
 | 1. Fiabilité financière, données et infrastructure de test | 1 / 15 | 109 | 1 | 35 | 71 | 2 |
 | 2. Architecture, typage, sécurité, performance et dépôt | 0 / 8 | 29 |  |  | 24 | 5 |
 | 3. Direction artistique, design system et cinq états | 0 / 9 | 39 |  |  | 33 | 6 |
-| 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 22 |  |  | 16 | 6 |
+| 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 23 |  |  | 16 | 7 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
-| **Ensemble** | **1 / 44** | **199** | **1** | **35** | **144** | **19** |
+| **Ensemble** | **1 / 44** | **200** | **1** | **35** | **144** | **20** |
 
-Constats fermés : 2 sur 199 (AUDIT-RES-01, AUDIT-SEC-01).
+Constats fermés : 2 sur 200 (AUDIT-RES-01, AUDIT-SEC-01).
 
 ---
 
@@ -695,14 +695,15 @@ Constats fermés : 2 sur 199 (AUDIT-RES-01, AUDIT-SEC-01).
 <a id="lot-4-6"></a>
 
 - [ ] **Lot 4.6 : Évolutions retenues**
-  - **But** : Corriger un mouvement, rapprocher un compte de sa banque, et quatre finitions.
-  - **Constats** (6 P3) : [AUDIT-PROD-01](AUDIT.md#audit-prod-01) P3 · [AUDIT-PROD-02](AUDIT.md#audit-prod-02) P3 · [AUDIT-PROD-03](AUDIT.md#audit-prod-03) P3 · [AUDIT-PROD-04](AUDIT.md#audit-prod-04) P3 · [AUDIT-PROD-05](AUDIT.md#audit-prod-05) P3 · [AUDIT-PROD-06](AUDIT.md#audit-prod-06) P3
+  - **But** : Corriger un mouvement, rapprocher un compte de sa banque, un parcours guidé, et quatre finitions.
+  - **Constats** (7 P3) : [AUDIT-PROD-01](AUDIT.md#audit-prod-01) P3 · [AUDIT-PROD-02](AUDIT.md#audit-prod-02) P3 · [AUDIT-PROD-03](AUDIT.md#audit-prod-03) P3 · [AUDIT-PROD-04](AUDIT.md#audit-prod-04) P3 · [AUDIT-PROD-05](AUDIT.md#audit-prod-05) P3 · [AUDIT-PROD-06](AUDIT.md#audit-prod-06) P3 · [AUDIT-PROD-07](AUDIT.md#audit-prod-07) P3
   - **Fichiers** : `src/components/AccountsView.tsx`, `src/components/Simulator.tsx`, `src/app/useAccountActions.ts`, `src/components/Dashboard.tsx`, `src/components/Journal.tsx`, `src/components/Modal.tsx`, `src/components/settings/SalarySections.tsx`, `src/components/Toast.tsx`, `src/lib/agenda.ts`, `src/lib/commands/edits.ts`, `src/lib/commands/movements.ts`, `src/lib/commands/types.ts`, `src/lib/freshness.ts`, `src/lib/plannedWithdrawals.ts`, `src/lib/statementImport.ts`, `src/lib/tablist.ts`, `src/services/setAsideVersions.ts`, `src/lib/commands/editMovement.ts` (nouveau), `src/components/accounts/AccountDetails.tsx`, `src/changelog.ts`
   - **Critères d'acceptation**
     - Montant, date et libellé d'un mouvement se corrigent ; virement lié et paie suivent ; annulation exacte.
     - Fiche d'un compte : « Expliqué au centime jusqu'au … » ou l'écart, avec trois réponses.
     - Total des comptes, scénarios gardés, plafond du LDDS, suppression directe avec « Annuler ».
     - Retraits prévus visibles dans l'agenda.
+    - Parcours guidé en six étapes au plus, proposé une seule fois à la création du premier compte, toujours disponible dans les Paramètres ; il ne modifie aucune donnée.
     - Les évolutions écartées par l'arbitrage sont notées « non retenues », sans code.
   - **Tests attendus**
     - Banc de propriétés étendu à `editMovement`.

@@ -41,7 +41,7 @@
 4. **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
-### Répartition des 199 constats
+### Répartition des 200 constats
 
 | Pilier | P0 | P1 | P2 | P3 | Total |
 |---|---|---|---|---|---|
@@ -50,10 +50,10 @@
 | 3. Sécurité et résilience | 1 | 2 | 9 | 1 | 13 |
 | 4. Direction artistique et usage |  |  | 56 | 6 | 62 |
 | 5. Dépôt |  |  | 7 | 3 | 10 |
-| 6. Produit |  |  |  | 6 | 6 |
-| **Ensemble** | **1** | **35** | **144** | **19** | **199** |
+| 6. Produit |  |  |  | 7 | 7 |
+| **Ensemble** | **1** | **35** | **144** | **20** | **200** |
 
-Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Deux constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1) et AUDIT-UX-32 (demande du propriétaire).
+Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire).
 
 ---
 
@@ -3567,6 +3567,7 @@ Critère : fort effet, adapté à l'architecture (un document, des commandes pur
 | Total des comptes, scénarios gardés, plafond du LDDS, suppression en un geste (AUDIT-PROD-01) | quatre petites finitions très visibles | **à garder pour la v1.0** |
 | Retraits prévus dans l'agenda (AUDIT-PROD-02) | cohérence, coût minime | **à garder pour la v1.0** |
 | Historique des opérations (AUDIT-PROD-06) | filet de sécurité supplémentaire | après la v1.0 |
+| Parcours guidé (AUDIT-PROD-07) | rend l'app compréhensible sans personne à côté | demandé par le propriétaire, une fois les écrans stabilisés |
 | Raccourcis clavier globaux (AUDIT-PROD-05) | usage presque entièrement sur téléphone | ne pas faire |
 
 ### Évolutions
@@ -3579,6 +3580,7 @@ Critère : fort effet, adapté à l'architecture (un document, des commandes pur
 | [AUDIT-PROD-04](#audit-prod-04) | P3 | Évolution : corriger le montant ou la date d'un mouvement sans le supprimer | 4.6 |
 | [AUDIT-PROD-05](#audit-prod-05) | P3 | Évolution : raccourcis clavier sur ordinateur | 4.6 |
 | [AUDIT-PROD-06](#audit-prod-06) | P3 | Évolution : un historique des opérations, pour revenir en arrière après la disparition du message « Annuler » | 4.6 |
+| [AUDIT-PROD-07](#audit-prod-07) | P3 | Évolution : un parcours guidé, une fois au premier lancement, puis dans les Paramètres | 4.6 |
 
 <a id="audit-prod-01"></a>
 
@@ -3658,6 +3660,19 @@ Critère : fort effet, adapté à l'architecture (un document, des commandes pur
 - **Cause racine** : Une opération n'est pas enregistrée comme telle : seul son résultat l'est.
 - **Remédiation cible** : Une fois l'annulation refaite par opérations inverses (AUDIT-DATA-01), garder les trente dernières sur l'appareil, avec « Défaire » quand c'est encore possible et une explication sinon. Recommandation : après la v1.0, car tout dépend de la solidité de AUDIT-DATA-01.
 - **Tests attendus** : Défaire une opération ancienne avec et sans opérations postérieures sur le même compte ; refus expliqué ; aucune donnée envoyée sur Drive.
+
+<a id="audit-prod-07"></a>
+
+#### AUDIT-PROD-07 · `[P3 - Évolution Produit]` · Évolution : un parcours guidé, une fois au premier lancement, puis dans les Paramètres
+
+**Statut** : `[OUVERT]` · **Lot** : 4.6 · **Effort** : moyen · **Vérification** : demande du propriétaire, 25 décembre 2026
+
+- **Emplacements** : `src/components/dashboard/HomeCards.tsx:28`, `src/components/Settings.tsx`
+- **Preuve** : au premier lancement, une carte « Bienvenue dans Pécule » résume l'app en trois étapes, puis disparaît dès le premier compte. Rien ne présente ensuite Actualiser, la paie, les projets ou la sauvegarde, et rien ne permet d'y revenir.
+- **Conséquence** : On découvre l'app par hasard. Des fonctions utiles restent ignorées, et une personne à qui l'on montre Pécule a besoin d'explications.
+- **Cause racine** : L'app a grandi avec un seul utilisateur, qui connaissait chaque ajout.
+- **Remédiation cible** : Cinq ou six étapes au plus, une idée et une phrase par étape, posées sur les vrais écrans : ajouter un compte, actualiser un solde, enregistrer une paie, suivre un projet, retrouver sa sauvegarde. Proposé une seule fois, à la création du premier compte ; « Passer » à chaque étape ; repris là où l'on s'était arrêté. Ensuite, « Revoir le parcours guidé » dans les Paramètres, sans nouvelle entrée de menu. Il ne modifie aucune donnée. Un utilisateur déjà installé ne le voit pas s'ouvrir tout seul. À écrire après la phase 3, sur les écrans définitifs.
+- **Tests attendus** : proposé une fois et une seule, y compris sur un second appareil ; passé, repris, rouvert depuis les Paramètres ; clavier, lecteur d'écran et mouvement réduit ; aucune donnée changée ; 320 px et texte à 200 %.
 
 ---
 
@@ -3866,3 +3881,4 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 4.6 | [AUDIT-PROD-04](#audit-prod-04) | P3 | Évolution : corriger le montant ou la date d'un mouvement sans le supprimer | `[OUVERT]` |
 | 4.6 | [AUDIT-PROD-05](#audit-prod-05) | P3 | Évolution : raccourcis clavier sur ordinateur | `[OUVERT]` |
 | 4.6 | [AUDIT-PROD-06](#audit-prod-06) | P3 | Évolution : un historique des opérations, pour revenir en arrière après la disparition du message « Annuler » | `[OUVERT]` |
+| 4.6 | [AUDIT-PROD-07](#audit-prod-07) | P3 | Évolution : un parcours guidé, une fois au premier lancement, puis dans les Paramètres | `[OUVERT]` |
