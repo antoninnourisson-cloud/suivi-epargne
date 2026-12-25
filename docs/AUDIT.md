@@ -35,25 +35,25 @@
 
 ### Les cinq risques majeurs
 
-1. **Le site peut devenir inaccessible le 31 décembre 2026 à 14 h 49** (AUDIT-RES-01, P0). Le certificat servi par GitHub expire et son renouvellement est bloqué. La surveillance regarde un autre certificat et reste au vert.
+1. ✅ *Réglé le 25 décembre 2026, certificat valable jusqu'au 25 mars 2027.* **Le site peut devenir inaccessible le 31 décembre 2026 à 14 h 49** (AUDIT-RES-01, P0). Le certificat servi par GitHub expire et son renouvellement est bloqué. La surveillance regarde un autre certificat et reste au vert.
 2. **La clôture de l'année, ouverte le 1er janvier 2027, peut fausser les soldes de plusieurs façons** (AUDIT-FIN-01 à 06, AUDIT-DATA-06, P1) : intérêts enregistrés sans avoir été saisis, comptés deux fois, proposés avant impôt ; champ vidé enregistré à 0 €. La restitution datée du 2 janvier ou après perd les intérêts de 2026 dans le relevé (AUDIT-FIN-07).
 3. **« Annuler » n'est exact que pour la dernière opération** (AUDIT-DATA-01 et 02, P1). Annuler dans le désordre fait revenir un dépôt annulé, ou fait disparaître la moitié d'un virement : 2 000 € de patrimoine en moins dans l'essai, sans message.
 4. **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
-### Répartition des 197 constats
+### Répartition des 199 constats
 
 | Pilier | P0 | P1 | P2 | P3 | Total |
 |---|---|---|---|---|---|
-| 1. Argent, bugs, cas limites |  | 33 | 56 |  | 89 |
+| 1. Argent, bugs, cas limites |  | 33 | 56 | 1 | 90 |
 | 2. Architecture et volume |  |  | 16 | 2 | 18 |
 | 3. Sécurité et résilience | 1 | 2 | 9 | 1 | 13 |
-| 4. Direction artistique et usage |  |  | 56 | 5 | 61 |
+| 4. Direction artistique et usage |  |  | 56 | 6 | 62 |
 | 5. Dépôt |  |  | 7 | 3 | 10 |
 | 6. Produit |  |  |  | 6 | 6 |
-| **Ensemble** | **1** | **35** | **144** | **17** | **197** |
+| **Ensemble** | **1** | **35** | **144** | **19** | **199** |
 
-Ces 197 constats viennent de 211 observations relues une à une, dont les doublons ont été fusionnés, et de 16 constats ajoutés à la synthèse.
+Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Deux constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1) et AUDIT-UX-32 (demande du propriétaire).
 
 ---
 
@@ -185,6 +185,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 | [AUDIT-FIN-30](#audit-fin-30) | P2 | Pilotage : passer sur « Brut mensuel » change le salaire, et vider le net enregistre un brut négatif | 1.5 |
 | [AUDIT-FIN-31](#audit-fin-31) | P2 | Deux fiches de paie d'un même mois ne sont jamais additionnées : courbe fausse, fausse hausse de salaire, paie sous-estimée | 1.9 |
 | [AUDIT-FIN-32](#audit-fin-32) | P2 | Rendement : taux et plafonds écrits en dur dans les textes, et colonne « Si tout retiré » trompeuse | 1.7 |
+| [AUDIT-FIN-33](#audit-fin-33) | P3 | Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur | 1.7 |
 
 <a id="audit-fin-01"></a>
 
@@ -665,6 +666,19 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Tests attendus** : Yield.test : avec des prélèvements à 20 %, la note affiche 32,8 %. L'en-tête de colonne contient « Gain ».
 - **Nuance** : La colonne « Si tout retiré » est expliquée juste au-dessus du tableau (Yield.tsx:456) : il reste un titre à améliorer. Les taux écrits dans les textes sont le vrai défaut : la note dit « en 2026 » et sera en retard dès janvier.
 
+<a id="audit-fin-33"></a>
+
+#### AUDIT-FIN-33 · `[P3 - Évolution Produit]` · Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur
+
+**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : petit · **Vérification** : lu dans le code
+
+- **Emplacements** : `src/lib/agenda.ts:221`, `src/lib/askSnapshot.ts:107`, `src/lib/askSnapshot.ts:188`, `src/lib/monthSummary.ts:25`, `worker/src/reminders.ts:109`, `worker/src/reminders.ts:408`
+- **Preuve** : ces endroits additionnent `computeAccruedInterest`, donc le montant avant impôt, pour tous les comptes. Depuis le lot 1.1, la clôture, Actualiser et la carte de janvier du Rendement passent par `computeCreditedInterest`, qui retire ce que la banque retient.
+- **Conséquence** : Un livret bancaire de 10 000 € à 2 % rapporte 200 € avant impôt et 137,20 € crédités. La clôture propose 137,20 €, « Votre année » en compte 200 €. Aucun écart sur un Livret A, un LDDS ou un LEP, exonérés.
+- **Cause racine** : Un seul calcul servait à deux questions : « combien le compte a-t-il produit ? » et « combien la banque verse-t-elle ? ».
+- **Remédiation cible** : `computeCreditedInterest` partout où l'on parle d'argent reçu ; le montant avant impôt reste réservé à l'aide à la déclaration, où il est attendu.
+- **Tests attendus** : concordance entre la clôture, « Votre année », le résumé Gemini et le bilan envoyé par le serveur, avec un livret bancaire et un Livret A.
+
 ### Dates et calendrier
 
 | Constat | Sév. | Titre | Lot |
@@ -932,7 +946,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 **Statut** : `[OUVERT]` · **Lot** : 1.1 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/year/YearClosingSheet.tsx:95`, `src/lib/yearClosingSheet.ts:170`, `src/components/NumberInput.tsx`, `src/components/update/draft.ts:132`, `src/components/AccountUpdate.tsx:221`
-- **Preuve** : Mesurec (vraie feuille + commande recordYearClosing) :<br>
+- **Preuve** : Mesure (vraie feuille + commande recordYearClosing) :<br>
   solde du compte courant vidé puis sortie : Compte courant 1200 → 0 | alerte : aucune<br>
   valeur du PEA vidée puis sortie : PEA 6400 → 0 | alerte : aucune<br>
   PEA « 65 000 » au lieu de 6 500 : enregistré 65000 | alerte : aucune<br>
@@ -2007,10 +2021,10 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-SEC-01 · `[P1 - Dette Majeure]` · Une ancienne clé Gemini reste dans l'historique public, et rien ne prouve qu'elle a été supprimée
 
-**Statut** : `[OUVERT]` · **Lot** : 1.0 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (suppression confirmée par le propriétaire ; indication retirée des documents ; aucun test de code possible, la protection des envois de GitHub reste active) · **Lot** : 1.0 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `ROADMAP.md:1`, `MAINTENANCE.md:199`
-- **Preuve** : Parcours complet de l'historique Git : un seul secret trouvé, une clé Gemini versionnée au tout début du projet. L'alerte de GitHub a été fermée à la main comme « révoquée », avec une validité « inconnue », alors que la feuille de route écrite un mois plus tard dit encore que la suppression est à faire. Validité volontairement non testée. Emplacement non recopié ici.
+- **Preuve** : Parcours complet de l'historique Git : un seul secret trouvé, une clé Gemini. L'alerte de GitHub a été fermée à la main comme « révoquée », avec une validité « inconnue », alors que la feuille de route écrite un mois plus tard dit encore que la suppression est à faire. Validité volontairement non testée. Emplacement non recopié ici.
 - **Conséquence** : Si la clé est encore active, un inconnu peut consommer le quota Gemini du propriétaire, voire son budget si la facturation est activée.
 - **Cause racine** : Clé versionnée avant la mise en place des protections. L'alerte a été fermée sans trace de la suppression.
 - **Remédiation cible** : Par le propriétaire : ouvrir Google AI Studio, supprimer l'ancienne clé si elle y figure encore, et le confirmer. Ensuite, retirer de la feuille de route toute indication permettant de la retrouver. Réécrire l'historique n'est pas nécessaire une fois la clé morte ; le constat est alors clos.
@@ -2788,6 +2802,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 | [AUDIT-UX-30](#audit-ux-30) | P2 | Taux du Livret A et du LDDS : la tâche peut annoncer « 1,5 % → 1,5 % » | 1.7 |
 | [AUDIT-UX-13](#audit-ux-13) | P3 | Veille fiscale : jargon technique affiché (« neurones », nom du modèle, « (= app) », « cliquez ») | 3.6 |
 | [AUDIT-UX-31](#audit-ux-31) | P3 | L'écran d'attente ne ressemble à aucun écran réel | 3.8 |
+| [AUDIT-UX-32](#audit-ux-32) | P3 | La légende des mots ne couvre que la finance, pas les mots propres à l'app | 3.6 |
 
 <a id="audit-ux-01"></a>
 
@@ -3249,6 +3264,19 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 - **Remédiation cible** : Trois gabarits, dessinés sur les vrais écrans et avec les mêmes composants : chiffre principal plus sections, liste, formulaire. Un seul rayon.
 - **Tests attendus** : Test de composant par gabarit ; décalage de mise en page nul au passage au contenu (déjà mesurable dans e2e).
 
+<a id="audit-ux-32"></a>
+
+#### AUDIT-UX-32 · `[P3 - Évolution Produit]` · La légende des mots ne couvre que la finance, pas les mots propres à l'app
+
+**Statut** : `[OUVERT]` · **Lot** : 3.6 · **Effort** : moyen · **Vérification** : demande du propriétaire, 25 décembre 2026
+
+- **Emplacements** : `src/lib/glossary.ts`, `src/components/glossary/Term.tsx`
+- **Preuve** : le glossaire explique 14 mots, tous de finance ou d'impôt, et `Term` ne souligne un mot qu'à sept endroits. Aucun mot du fonctionnement de l'app n'y figure : synchronisation, copie de secours chiffrée, clé de secours, relevé OFX ou CSV, Gemini, part propre, correction de solde, capital à rendre.
+- **Conséquence** : On lit « copie de secours chiffrée » ou « OFX » sans savoir ce que c'est, ni où le demander, alors que la légende existe à deux écrans de là pour « décote ».
+- **Cause racine** : La légende a été conçue pour l'impôt et n'a pas été reprise ailleurs.
+- **Remédiation cible** : Ajouter les mots de l'app au même glossaire, avec la même feuille : au toucher sur téléphone, au survol et au clavier sur ordinateur. Un mot n'est souligné qu'à sa première apparition sur un écran. Avant d'expliquer un mot, se demander s'il peut être remplacé par un mot simple : la légende ne sert pas à garder du jargon.
+- **Tests attendus** : chaque mot du glossaire est trouvable dans la loupe ; l'explication s'ouvre au toucher, au survol et au clavier, et se ferme avec Échap ; garde de code : un mot du lexique technique affiché est soit remplacé, soit relié à sa définition.
+
 ### Accessibilité
 
 | Constat | Sév. | Titre | Lot |
@@ -3640,7 +3668,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | Lot | Constat | Sév. | Titre | Statut |
 |---|---|---|---|---|
 | 1.0 | [AUDIT-RES-01](#audit-res-01) | P0 | Le certificat du site expire le 31 décembre 2026, son renouvellement est bloqué, et la surveillance affiche « tout va bien » | `[RÉSOLU]` |
-| 1.0 | [AUDIT-SEC-01](#audit-sec-01) | P1 | Une ancienne clé Gemini reste dans l'historique public, et rien ne prouve qu'elle a été supprimée | `[OUVERT]` |
+| 1.0 | [AUDIT-SEC-01](#audit-sec-01) | P1 | Une ancienne clé Gemini reste dans l'historique public, et rien ne prouve qu'elle a été supprimée | `[RÉSOLU]` |
 | 1.1 | [AUDIT-DATA-06](#audit-data-06) | P1 | Clôture de l'année : un champ vidé enregistre 0 €, et un chiffre en trop passe sans question | `[OUVERT]` |
 | 1.1 | [AUDIT-FIN-01](#audit-fin-01) | P1 | Clôture : « Enregistrer mes saisies » enregistre aussi les intérêts calculés que vous n'avez pas tapés, et marque le solde comme vérifié | `[OUVERT]` |
 | 1.1 | [AUDIT-FIN-02](#audit-fin-02) | P1 | Clôture : la coche « Déjà enregistrés » est ignorée, les intérêts sont ajoutés une seconde fois au solde | `[OUVERT]` |
@@ -3694,6 +3722,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.7 | [AUDIT-FIN-23](#audit-fin-23) | P2 | Deux calculs du solde à une date passée : « Votre année » et l'archive annuelle se contredisent | `[OUVERT]` |
 | 1.7 | [AUDIT-FIN-28](#audit-fin-28) | P2 | Veille fiscale : un changement de taux du barème est proposé sans être montré, et un barème ancien ou incomplet est accepté | `[OUVERT]` |
 | 1.7 | [AUDIT-FIN-32](#audit-fin-32) | P2 | Rendement : taux et plafonds écrits en dur dans les textes, et colonne « Si tout retiré » trompeuse | `[OUVERT]` |
+| 1.7 | [AUDIT-FIN-33](#audit-fin-33) | P3 | Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur | `[OUVERT]` |
 | 1.7 | [AUDIT-UX-30](#audit-ux-30) | P2 | Taux du Livret A et du LDDS : la tâche peut annoncer « 1,5 % → 1,5 % » | `[OUVERT]` |
 | 1.8 | [AUDIT-FIN-16](#audit-fin-16) | P1 | Supprimer un livret vidé par virement transforme ce virement en épargne nouvelle (« Placé », bon mois, taux d'épargne) | `[OUVERT]` |
 | 1.8 | [AUDIT-FIN-17](#audit-fin-17) | P1 | La trajectoire et « livret plein dans X mois » ignorent « Repartir de zéro » | `[OUVERT]` |
@@ -3802,6 +3831,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.6 | [AUDIT-UX-21](#audit-ux-21) | P2 | Agenda : « Paie attendue » affiche le montant à placer, pas la paie | `[OUVERT]` |
 | 3.6 | [AUDIT-UX-28](#audit-ux-28) | P2 | Fenêtre « Utiliser les chiffres réels » : le mois s'affiche en code (« la fiche de 2026-08 ») | `[OUVERT]` |
 | 3.6 | [AUDIT-UX-13](#audit-ux-13) | P3 | Veille fiscale : jargon technique affiché (« neurones », nom du modèle, « (= app) », « cliquez ») | `[OUVERT]` |
+| 3.6 | [AUDIT-UX-32](#audit-ux-32) | P3 | La légende des mots ne couvre que la finance, pas les mots propres à l'app | `[OUVERT]` |
 | 3.7 | [AUDIT-A11Y-01](#audit-a11y-01) | P2 | Liens, cases à cocher et champs faits à la main sous la taille tactile de 48 px | `[OUVERT]` |
 | 3.7 | [AUDIT-A11Y-02](#audit-a11y-02) | P2 | À l'ouverture, le focus va au mauvais endroit dans plusieurs fenêtres | `[OUVERT]` |
 | 3.7 | [AUDIT-A11Y-03](#audit-a11y-03) | P2 | À faire : après « Plus tard », le focus tombe dans le vide et rien n'est annoncé | `[OUVERT]` |

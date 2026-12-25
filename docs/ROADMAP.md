@@ -7,10 +7,10 @@
 
 | | |
 |---|---|
-| **Statut global** | Lots 1.0 (reste un geste du propriétaire) et 1.1 en cours. 0 lot sur 44, 1 constat fermé sur 197 |
+| **Statut global** | Lot 1.0 fait, lot 1.1 en cours. 1 lot sur 44, 2 constats fermés sur 199 |
 | **Phase active** | Phase 1 : Fiabilité financière, données et infrastructure de test |
-| **Prochain lot à exécuter** | [Lot 1.1](#lot-1-1), en cours. Le [lot 1.0](#lot-1-0) n'attend plus que la confirmation de l'ancienne clé Gemini par le propriétaire |
-| **Dernier lot validé** | Aucun. Point de départ audité : commit `3bc3df1` |
+| **Prochain lot à exécuter** | [Lot 1.1](#lot-1-1), en cours |
+| **Dernier lot validé** | [Lot 1.0](#lot-1-0), 25 décembre 2026 (`0cc10de` pour le code). Point de départ audité : commit `3bc3df1` |
 | **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · **1er janvier 2027** : clôture (1.1) et restitution (1.2) |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
 
@@ -18,7 +18,7 @@
 
 - Rien du code n'a été touché pendant l'audit. Branche de travail : `rituels`, publiée en avançant `main` (voir CLAUDE.md § 6.4).
 - **Ordre à respecter** : 1.0, 1.1 et 1.2 d'abord, à cause des dates. Le lot 1.3 pose les filets de test avant 1.4. Dans 1.12, commencer par AUDIT-ARCH-01 (le moteur), sinon chaque correction se fait deux fois. Dans 1.13, faire l'IndexedDB après 1.12.
-- L'ancienne clé Gemini dépend du propriétaire : la redemander au début de chaque session tant que sa suppression n'est pas confirmée. Le certificat est renouvelé (25 décembre 2026) ; prochaine fois avant le 25 mars 2027, marche à suivre dans MAINTENANCE.md § 8.
+- Lot 1.0 clos le 25 décembre 2026 : ancienne clé Gemini supprimée par le propriétaire, certificat renouvelé. Prochain renouvellement avant le 25 mars 2027, marche à suivre dans MAINTENANCE.md § 8.
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
 - Ouvert côté propriétaire, sans urgence : supprimer la vieille copie `suivi-epargne.vercel.app`, activer « Always Use HTTPS » chez Cloudflare, essayer sur le téléphone les liens vers Google Agenda.
 
@@ -26,14 +26,14 @@
 
 | Phase | Lots | Constats | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
-| 1. Fiabilité financière, données et infrastructure de test | 0 / 15 | 108 | 1 | 35 | 71 | 1 |
+| 1. Fiabilité financière, données et infrastructure de test | 1 / 15 | 109 | 1 | 35 | 71 | 2 |
 | 2. Architecture, typage, sécurité, performance et dépôt | 0 / 8 | 29 |  |  | 24 | 5 |
-| 3. Direction artistique, design system et cinq états | 0 / 9 | 38 |  |  | 33 | 5 |
+| 3. Direction artistique, design system et cinq états | 0 / 9 | 39 |  |  | 33 | 6 |
 | 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 22 |  |  | 16 | 6 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
-| **Ensemble** | **0 / 44** | **197** | **1** | **35** | **144** | **17** |
+| **Ensemble** | **1 / 44** | **199** | **1** | **35** | **144** | **19** |
 
-Constats fermés : 1 sur 197 (AUDIT-RES-01).
+Constats fermés : 2 sur 199 (AUDIT-RES-01, AUDIT-SEC-01).
 
 ---
 
@@ -73,7 +73,7 @@ Constats fermés : 1 sur 197 (AUDIT-RES-01).
 
 <a id="lot-1-0"></a>
 
-- [ ] **Lot 1.0 : Urgences hors code : certificat du site et ancienne clé** · ⏰ avant le **31 décembre 2026, 14 h 49**
+- [x] **Lot 1.0 : Urgences hors code : certificat du site et ancienne clé** · ⏰ avant le **31 décembre 2026, 14 h 49**
   - **But** : Le site reste ouvert le 31 décembre, et la surveillance voit enfin le bon certificat.
   - **Constats** (1 P0, 1 P1) : [AUDIT-RES-01](AUDIT.md#audit-res-01) P0 · [AUDIT-SEC-01](AUDIT.md#audit-sec-01) P1
   - **Fichiers** : `MAINTENANCE.md`, `.github/workflows/deploy.yml`, `.github/workflows/monitor.yml`, `ROADMAP.md`, `scripts/check-origin-certificate.mjs` (nouveau)
@@ -88,7 +88,7 @@ Constats fermés : 1 sur 197 (AUDIT-RES-01).
   - **Gestes du propriétaire** (dans le navigateur ou sur le téléphone, jamais par Claude)
     - Certificat, dans Cloudflare puis GitHub : 1) Cloudflare → pecule-app.com → DNS, passer les lignes A, AAAA et www en « DNS only » (nuage gris) ; 2) GitHub → Settings → Pages, attendre « certificate » valide (si rien ne bouge au bout d'une heure : retirer puis remettre le domaine personnalisé) ; 3) repasser les lignes en « Proxied » (nuage orange).
     - Clé Gemini : Google AI Studio → API keys, supprimer l'ancienne clé si elle y figure, puis le confirmer dans la discussion.
-  - **Avancement** (25 décembre 2026) : certificat renouvelé par Claude, à la demande du propriétaire, valable jusqu'au 25 mars 2027 ; surveillance des deux certificats, chacun sur sa ligne (14 jours pour celui de Cloudflare, 21 pour celui de GitHub, selon ARB-10) ; guide et calendrier à jour ; indication sur l'ancienne clé retirée. **Reste** : la suppression de l'ancienne clé, confirmée par le propriétaire.
+  - **Avancement** (25 décembre 2026) : certificat renouvelé par Claude, à la demande du propriétaire, valable jusqu'au 25 mars 2027 ; surveillance des deux certificats, chacun sur sa ligne (14 jours pour celui de Cloudflare, 21 pour celui de GitHub, selon ARB-10), vérifiée au vert par un lancement à la main ; guide et calendrier à jour ; indication sur l'ancienne clé retirée ; suppression de l'ancienne clé confirmée par le propriétaire.
 
 <a id="lot-1-1"></a>
 
@@ -200,7 +200,7 @@ Constats fermés : 1 sur 197 (AUDIT-RES-01).
 
 - [ ] **Lot 1.7 : Placements, impôt, plafonds et solde à une date**
   - **But** : Un seul calcul du solde passé, un impôt juste sur le PEA, des plafonds qui suivent la loi.
-  - **Constats** (4 P1, 6 P2) : [AUDIT-FIN-12](AUDIT.md#audit-fin-12) P1 · [AUDIT-FIN-13](AUDIT.md#audit-fin-13) P1 · [AUDIT-FIN-14](AUDIT.md#audit-fin-14) P1 · [AUDIT-FIN-15](AUDIT.md#audit-fin-15) P1 · [AUDIT-FIN-21](AUDIT.md#audit-fin-21) P2 · [AUDIT-FIN-22](AUDIT.md#audit-fin-22) P2 · [AUDIT-FIN-23](AUDIT.md#audit-fin-23) P2 · [AUDIT-FIN-28](AUDIT.md#audit-fin-28) P2 · [AUDIT-FIN-32](AUDIT.md#audit-fin-32) P2 · [AUDIT-UX-30](AUDIT.md#audit-ux-30) P2
+  - **Constats** (4 P1, 6 P2, 1 P3) : [AUDIT-FIN-12](AUDIT.md#audit-fin-12) P1 · [AUDIT-FIN-13](AUDIT.md#audit-fin-13) P1 · [AUDIT-FIN-14](AUDIT.md#audit-fin-14) P1 · [AUDIT-FIN-15](AUDIT.md#audit-fin-15) P1 · [AUDIT-FIN-21](AUDIT.md#audit-fin-21) P2 · [AUDIT-FIN-22](AUDIT.md#audit-fin-22) P2 · [AUDIT-FIN-23](AUDIT.md#audit-fin-23) P2 · [AUDIT-FIN-28](AUDIT.md#audit-fin-28) P2 · [AUDIT-FIN-32](AUDIT.md#audit-fin-32) P2 · [AUDIT-UX-30](AUDIT.md#audit-ux-30) P2 · [AUDIT-FIN-33](AUDIT.md#audit-fin-33) P3
   - **Fichiers** : `src/components/Yield.tsx`, `src/lib/finance/capitalTax.ts`, `src/lib/finance/placement.ts`, `src/components/AccountForm.tsx`, `src/lib/agenda.ts`, `src/lib/fiscalWatch.ts`, `src/lib/accountOps.ts`, `src/lib/commands/accounts.ts`, `src/lib/finance/availability.ts`, `src/lib/finance/savings.ts`, `src/components/Dashboard.tsx`, `src/components/FiscalWatchCard.tsx`, `src/components/settings/SalarySections.tsx`, `src/lib/alerts.ts`, `src/lib/commands/edits.ts`, `src/lib/commands/movements.ts`, `src/lib/commands/pay.ts`, `src/lib/commands/transfer.ts`, `src/lib/finance/interest.ts`, `src/lib/homeAlerts.ts`, `src/lib/homeChart.ts`, `src/lib/homeTodos.ts`, `src/lib/rateChanges.ts`, `src/lib/retirement.ts`, `src/lib/simulator.ts`, `src/lib/yearClosing.ts`, `src/lib/yearEndTax.ts`, `src/lib/yearReview.ts`, `worker/src/reminders.ts`, `src/lib/finance.withdrawal.test.ts`, `src/lib/finance/capitalTax.properties.test.ts`, `src/changelog.ts`
   - **Critères d'acceptation**
     - Supprimer un retrait ou un versement rend exactement les versements cumulés d'avant.
@@ -211,6 +211,7 @@ Constats fermés : 1 sur 197 (AUDIT-RES-01).
     - Correction des versements cumulés : l'effet sur l'épargne est annoncé avant l'enregistrement.
     - Barème proposé par la veille : chaque tranche affiche son taux et ce qui change.
     - Aucun taux ni plafond écrit en dur dans un texte affiché.
+    - « Votre année », le résumé donné à Gemini et les rappels annoncent les mêmes intérêts que la clôture, après impôt quand la banque le retient.
   - **Tests attendus**
     - Cas chiffrés à la main pour le PEA (clôture, partiel, plus de 5 ans), vérifiés sur la doctrine officielle avant d'écrire le test.
     - Concordance `balanceAt` sur 10 000 tirages entre les cinq appelants.
@@ -559,13 +560,14 @@ Constats fermés : 1 sur 197 (AUDIT-RES-01).
 
 - [ ] **Lot 3.6 : Des mots courts et constants**
   - **But** : Un seul mot par chose, une phrase au plus avant d'agir.
-  - **Constats** (5 P2, 1 P3) : [AUDIT-UI-21](AUDIT.md#audit-ui-21) P2 · [AUDIT-UX-05](AUDIT.md#audit-ux-05) P2 · [AUDIT-UX-12](AUDIT.md#audit-ux-12) P2 · [AUDIT-UX-21](AUDIT.md#audit-ux-21) P2 · [AUDIT-UX-28](AUDIT.md#audit-ux-28) P2 · [AUDIT-UX-13](AUDIT.md#audit-ux-13) P3
-  - **Fichiers** : `src/components/FiscalWatchCard.tsx`, `src/components/AccountForm.tsx`, `src/components/FiscalCalendar.tsx`, `src/components/DashboardCharts.tsx`, `src/components/ParentalShare.tsx`, `src/components/pilot/BookletFill.tsx`, `src/components/StatementImport.tsx`, `src/components/Yield.tsx`, `src/app/useAccountActions.ts`, `src/components/AccountsView.tsx`, `src/components/Agenda.tsx`, `src/components/Dashboard.tsx`, `src/components/dashboard/HomeCards.tsx`, `src/components/dashboard/HomeMore.tsx`, `src/components/Donations.tsx`, `src/components/History.tsx`, `src/components/NotificationSettings.tsx`, `src/components/pilot/PayReceivedSheet.tsx`, `src/components/QuickAddModal.tsx`, `src/components/RecurringManager.tsx`, `src/components/Settings.tsx`, `src/components/SettingsPanels.tsx`, `src/components/Subscriptions.tsx`, `src/components/update/AccountUpdateRow.tsx`, `src/lib/agenda.ts`, `src/lib/format.ts`, `docs/LEXIQUE.md` (nouveau), `src/lib/accountTypes.ts`
+  - **Constats** (5 P2, 2 P3) : [AUDIT-UI-21](AUDIT.md#audit-ui-21) P2 · [AUDIT-UX-05](AUDIT.md#audit-ux-05) P2 · [AUDIT-UX-12](AUDIT.md#audit-ux-12) P2 · [AUDIT-UX-21](AUDIT.md#audit-ux-21) P2 · [AUDIT-UX-28](AUDIT.md#audit-ux-28) P2 · [AUDIT-UX-13](AUDIT.md#audit-ux-13) P3 · [AUDIT-UX-32](AUDIT.md#audit-ux-32) P3
+  - **Fichiers** : `src/lib/glossary.ts`, `src/components/glossary/Term.tsx`, `src/components/FiscalWatchCard.tsx`, `src/components/AccountForm.tsx`, `src/components/FiscalCalendar.tsx`, `src/components/DashboardCharts.tsx`, `src/components/ParentalShare.tsx`, `src/components/pilot/BookletFill.tsx`, `src/components/StatementImport.tsx`, `src/components/Yield.tsx`, `src/app/useAccountActions.ts`, `src/components/AccountsView.tsx`, `src/components/Agenda.tsx`, `src/components/Dashboard.tsx`, `src/components/dashboard/HomeCards.tsx`, `src/components/dashboard/HomeMore.tsx`, `src/components/Donations.tsx`, `src/components/History.tsx`, `src/components/NotificationSettings.tsx`, `src/components/pilot/PayReceivedSheet.tsx`, `src/components/QuickAddModal.tsx`, `src/components/RecurringManager.tsx`, `src/components/Settings.tsx`, `src/components/SettingsPanels.tsx`, `src/components/Subscriptions.tsx`, `src/components/update/AccountUpdateRow.tsx`, `src/lib/agenda.ts`, `src/lib/format.ts`, `docs/LEXIQUE.md` (nouveau), `src/lib/accountTypes.ts`
   - **Critères d'acceptation**
     - Lexique écrit : votre part, capital de vos parents, disponible, retirable avec impôt, bloqué. Appliqué partout.
     - Rendement et « Et si » sous 300 mots visibles ; aucune aide de plus de deux lignes sans repli.
     - Aucun mot technique affiché : ni neurone, ni nom de modèle, ni code de mois.
     - « Bloqué » réservé à ce qui ne peut pas sortir.
+    - La légende des mots couvre aussi ceux de l'app (synchronisation, copie de secours, OFX…) : au toucher, au survol et au clavier.
   - **Tests attendus**
     - Garde de code sur les mots abandonnés.
     - Comptage de mots dans le parcours du lot 3.5, étendu aux écrans cités.
