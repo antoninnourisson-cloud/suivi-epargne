@@ -1,16 +1,19 @@
 // Plan « solo » : à quoi ressemble votre épargne, année par année, après la restitution
 // du capital de vos parents, avec les étapes (précaution atteinte, livrets pleins).
 import React, { useMemo, useState } from 'react';
-import { Sprout, Flag, Info } from 'lucide-react';
+import { ChevronDown, Sprout, Flag, Info } from 'lucide-react';
 import { FiscalConfig, SavingsAccount } from '../types';
-import { buildSoloPlan } from '../lib/planning';
+import { buildSoloPlan, type SoloPlanYear } from '../lib/planning';
 import { withAssumedRates, type ProjectionHypotheses } from '../lib/performance';
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
 import { SavingsSplit } from '../lib/finance';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatEUR } from '../lib/format';
 import { parseISODate } from '../lib/dates';
-import { Card, TextField } from './ui';
+import { accountColor, themedSeriesColor, useIsDark } from '../lib/chartTheme';
+import { ChartFrame } from './charts/ChartFrame';
+import { ChartLegend } from './charts/ChartParts';
+import { DataTable, TextField, type Column } from './ui';
 
 interface Props {
   accounts: SavingsAccount[];
@@ -26,52 +29,70 @@ interface Props {
 }
 
 export const SoloPlanCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPlan, restitutionISO, split, emergencyTarget, cashBuffer, hypotheses }) => {
-  const [raw, setRaw] = useState(String(Math.round(monthPlan && monthPlan > 0 ? monthPlan : 500)));
+  // Tant que le champ n'a pas été touché, il suit votre plan du mois.
+  const [typed, setTyped] = useState<string | null>(null);
+  const raw = typed ?? String(Math.round(monthPlan && monthPlan > 0 ? monthPlan : 500));
   const parsed = parseFrenchNumber(raw);
-  const monthly = parsed ?? 0;
+  const monthly = Math.max(0, parsed ?? 0);
+  const error = raw.trim() !== '' && parsed === null ? 'Montant non reconnu (exemple : 500 ou 450,50) : le plan est calculé avec 0 €.'
+    : parsed !== null && parsed < 0 ? 'Un versement ne peut pas être négatif : le plan est calculé avec 0 €.' : undefined;
   // Même hypothèse de rendement qu'au Rendement et dans « Et si… » pour un placement sans taux saisi.
   const projection = useMemo(() => hypotheses ?? withAssumedRates(accounts), [hypotheses, accounts]);
   const plan = useMemo(
     () => buildSoloPlan(accounts, fiscalConfig, monthly, restitutionISO, { years: 4, split, emergencyTarget, cashBuffer, assumedRates: projection.rates }),
     [accounts, fiscalConfig, monthly, restitutionISO, split, emergencyTarget, cashBuffer, projection.rates],
   );
-  const startYear = parseISODate(restitutionISO).getFullYear();
+  const dark = useIsDark();
+  const [first, last] = [plan.years[0], plan.years[plan.years.length - 1]];
+  // Comptes qui portent quelque chose au moins une année, dans l'ordre de vos comptes : une couleur chacun.
+  const names = new Map(plan.years.flatMap(y => y.byAccount.map(b => [b.accountId, b.name] as const)));
+  const ids = [...accounts.map(a => a.id).filter(id => names.has(id)), ...[...names.keys()].filter(id => !accounts.some(a => a.id === id))];
+  const colorOf = (id: string) => themedSeriesColor(accountColor(ids, id), dark);
+  const amountOf = (y: SoloPlanYear, id: string) => y.byAccount.find(b => b.accountId === id)?.amount ?? 0;
+  const highest = Math.max(1, ...plan.years.map(y => y.total));
 
   return (
-    <Card title={`Votre plan solo ${startYear}-${startYear + 3}`} icon={Sprout}>
-      <div className="space-y-5">
-        <p className="text-sm text-on-surface-variant -mt-2">Après la restitution, vous repartez de {formatEUR(plan.startTotal, 0)} : votre part seulement. Les livrets retrouvent de la place sous leurs plafonds.</p>
+    <details className="group rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low text-on-surface">
+      <summary className="list-none cursor-pointer min-h-12 p-5 sm:p-6 flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <h3 className="text-base font-medium flex items-center gap-2"><Sprout className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" /> Votre plan solo {first.year}-{last.year}</h3>
+          <span className="block mt-1 text-sm text-on-surface-variant">Environ {formatEUR(first.total, 0)} à vous fin {first.year}, {formatEUR(last.total, 0)} fin {last.year}.</span>
+        </span>
+        <ChevronDown className="w-5 h-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="px-5 pb-5 sm:px-6 sm:pb-6 space-y-5">
+        <p className="text-sm text-on-surface-variant">Après la restitution, vous repartez d'environ {formatEUR(plan.startTotal, 0)} : votre part seulement, avec les intérêts et les versements d'ici là. Les livrets retrouvent de la place sous leurs plafonds.</p>
         <TextField
           label="Épargne par mois"
           suffix="€"
           inputMode="decimal"
           value={raw}
-          onChange={e => setRaw(e.target.value)}
-          error={raw.trim() !== '' && parsed === null ? 'Montant non reconnu (exemple : 500 ou 450,50) : le plan est calculé avec 0 €.' : undefined}
+          onChange={e => setTyped(e.target.value)}
+          error={error}
           className="max-w-xs"
         />
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm tabular-nums">
-            <caption className="sr-only">Épargne au 31 décembre de chaque année</caption>
-            <thead>
-              <tr className="border-b border-outline-variant text-xs font-medium text-on-surface-variant">
-                <th scope="col" className="py-2 pr-3 text-left">Fin</th>
-                <th scope="col" className="py-2 pr-3 text-right">Total</th>
-                <th scope="col" className="py-2 text-left">Détail</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant">
-              {plan.years.map(y => (
-                <tr key={y.year}>
-                  <th scope="row" className="py-2.5 pr-3 text-left font-medium text-on-surface align-top">{y.year}</th>
-                  <td className="py-2.5 pr-3 text-right font-medium text-on-surface whitespace-nowrap align-top">{formatEUR(y.total, 0)}</td>
-                  <td className="py-2.5 text-xs text-on-surface-variant align-top">{y.byAccount.map(b => `${b.name} ${formatEUR(b.amount, 0)}`).join(' · ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ChartFrame
+          chartClassName=""
+          summary="Votre épargne au 31 décembre de chaque année, compte par compte."
+          legend={<ChartLegend label="Comptes" items={ids.map(id => ({ key: id, label: names.get(id) ?? '', color: colorOf(id) }))} />}
+          table={<DataTable caption="Épargne au 31 décembre de chaque année" rows={plan.years} rowKey={y => String(y.year)} columns={[
+            { key: 'year', header: 'Fin', cell: y => y.year },
+            { key: 'total', header: 'Total', numeric: true, cell: y => formatEUR(y.total, 0) },
+            ...ids.map((id): Column<SoloPlanYear> => ({ key: id, header: names.get(id), numeric: true, cell: y => formatEUR(amountOf(y, id), 0) })),
+          ]} />}
+        >
+          <ul className="space-y-3">
+            {plan.years.map(y => (
+              <li key={y.year}>
+                <div className="flex justify-between gap-3 text-sm tabular-nums"><span className="text-on-surface-variant">{y.year}</span><span className="font-medium">{formatEUR(y.total, 0)}</span></div>
+                <div className="mt-1 h-5 flex gap-0.5 rounded-sm overflow-hidden" style={{ width: `${(y.total / highest) * 100}%` }}>
+                  {ids.filter(id => amountOf(y, id) > 0).map(id => <div key={id} className="h-full" style={{ backgroundColor: colorOf(id), flexGrow: amountOf(y, id) }} />)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </ChartFrame>
 
         {plan.milestones.length > 0 && (
           <ul className="space-y-1.5">
@@ -94,6 +115,6 @@ export const SoloPlanCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPla
           <span>Taux d'aujourd'hui supposés constants, intérêts nets d'impôt et de prélèvements sociaux en cas de retrait. Votre répartition personnalisée est utilisée si vous en avez une, sinon le plan « meilleur taux d'abord ».</span>
         </p>
       </div>
-    </Card>
+    </details>
   );
 };

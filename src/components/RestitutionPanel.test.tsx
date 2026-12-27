@@ -11,7 +11,7 @@ import { AccountType, type ParentalRestitution, type SavingsAccount } from '../t
 vi.mock('../services/fileDownload', () => ({ downloadCsv: vi.fn() }));
 import { downloadCsv } from '../services/fileDownload';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const restitution: ParentalRestitution = {
   plannedDate: '2027-01-01',
@@ -77,7 +77,7 @@ const account = (id: string, name: string, owned: number, parental: number): Sav
 });
 
 const setup = (accounts: SavingsAccount[], restitution?: ParentalRestitution) => {
-  const handlers = { onPlan: vi.fn(), onRestitute: vi.fn(), onUndo: vi.fn() };
+  const handlers = { onPlan: vi.fn(), onRestitute: vi.fn(() => true), onUndo: vi.fn() };
   render(<RestitutionPanel accounts={accounts} restitution={restitution} monthPlan={773} {...handlers} />);
   return handlers;
 };
@@ -100,20 +100,80 @@ describe('Restitution du capital', () => {
     expect(onPlan).toHaveBeenCalledWith(date.value);
   });
 
-  it('une date de retrait avant le 1er janvier est signalée, la date conseillée est proposée', () => {
+  const plannedFor = (value: string) => fireEvent.change(screen.getByLabelText('Date de retrait prévue'), { target: { value } });
+  const at = (day: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${day}T10:00:00`) });
+
+  it('juste avant le 1er janvier : ce qui serait perdu, et la date conseillée', () => {
+    at('2026-11-05');
     setup([account('a', 'Livret A', 3000, 7000)]);
-    fireEvent.change(screen.getByLabelText('Date de retrait prévue'), { target: { value: `${new Date().getFullYear() + 1}-06-20` } });
-    expect(screen.getByText(/d'intérêts \d{4} sont perdus/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Utiliser la date conseillée/ })).toBeTruthy();
+    plannedFor('2026-12-20');
+    expect(screen.getByText(/d'intérêts 2026 sont perdus par rapport au 1er janvier 2027/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Utiliser la date conseillée/ }));
+    expect((screen.getByLabelText('Date de retrait prévue') as HTMLInputElement).value).toBe('2027-01-01');
   });
 
-  it('enregistrement : deux temps, avec la date du retrait réel', () => {
+  it('retrait du 4 janvier ou de mars : l\'année 2026 est acquise, aucun conseil d\'attendre 2028', () => {
+    at('2027-01-02');
+    setup([account('a', 'Livret A', 3000, 12000)]);
+    for (const [day, text] of [
+      ['2027-01-04', /^Toute l'année 2026 d'intérêts est acquise \(créditée au 31 décembre\)\.$/],
+      ['2027-03-03', /^Toute l'année 2026 d'intérêts est acquise \(créditée au 31 décembre\)\. Ceux de 2027 s'y ajoutent jusqu'au retrait : environ 34\s€\.$/],
+    ] as const) {
+      plannedFor(day);
+      expect(screen.getByText(text)).toBeTruthy();
+      expect(document.body.textContent).not.toContain('2028');
+    }
+    // Les deux années sont détaillées sous le tableau.
+    expect(screen.getByText(/2026 : 204\s€ · 2027 : 34\s€/)).toBeTruthy();
+  });
+
+  it('enregistrement : deux temps, avec la date du retrait réel ; un refus garde la confirmation ouverte', () => {
+    at('2027-01-03');
     const { onRestitute } = setup([account('a', 'Livret A', 3000, 7000)]);
     fireEvent.click(screen.getByRole('button', { name: "J'ai rendu l'argent : enregistrer la restitution" }));
     const real = screen.getByLabelText('Date du retrait réel') as HTMLInputElement;
+    expect(real.max).toBe('2027-01-03');
     fireEvent.change(real, { target: { value: '2027-01-02' } });
+    onRestitute.mockReturnValueOnce(false);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer la restitution' }));
     expect(onRestitute).toHaveBeenCalledWith('2027-01-02');
+    expect(screen.getByLabelText('Date du retrait réel')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer la restitution' }));
+    expect(screen.queryByLabelText('Date du retrait réel')).toBeNull();
+  });
+
+  it('date vide ou future : rien ne part, et la raison est écrite', () => {
+    at('2026-12-24');
+    const { onPlan, onRestitute } = setup([account('a', 'Livret A', 3000, 7000)], { plannedDate: '2027-01-01' });
+    plannedFor('');
+    const change = screen.getByRole('button', { name: 'Changer la date' }) as HTMLButtonElement;
+    expect(change.disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toBe('Choisissez une date : les rappels partent de ce jour-là.');
+    plannedFor('2027-01-01');
+    fireEvent.click(screen.getByRole('button', { name: "J'ai rendu l'argent : enregistrer la restitution" }));
+    for (const [day, why] of [['', /^Indiquez le jour du retrait\.$/], ['2027-06-30', /^Ce jour n'est pas encore arrivé/]] as const) {
+      fireEvent.change(screen.getByLabelText('Date du retrait réel'), { target: { value: day } });
+      expect(screen.getByRole('alert').textContent).toMatch(why);
+      const confirm = screen.getByRole('button', { name: 'Confirmer la restitution' }) as HTMLButtonElement;
+      expect(confirm.disabled).toBe(true);
+      fireEvent.click(confirm);
+    }
+    expect(onPlan).not.toHaveBeenCalled();
+    expect(onRestitute).not.toHaveBeenCalled();
+  });
+
+  it('un seul bouton plein : « Planifier » avant la date, « J\'ai rendu l\'argent » à partir du jour prévu', () => {
+    const filled = () => screen.getAllByRole('button').filter(b => /(^|\s)bg-primary(\s|$)/.test(b.className)).map(b => b.textContent!.trim());
+    at('2026-12-24');
+    setup([account('a', 'Livret A', 3000, 7000)]);
+    expect(filled()).toEqual(['Planifier (rappels)']);
+    cleanup();
+    setup([account('a', 'Livret A', 3000, 7000)], { plannedDate: '2027-01-01' });
+    expect(filled()).toEqual([]);
+    cleanup();
+    at('2027-01-01');
+    setup([account('a', 'Livret A', 3000, 7000)], { plannedDate: '2027-01-01' });
+    expect(filled()).toEqual(["J'ai rendu l'argent : enregistrer la restitution"]);
   });
 
   it('« Annuler » referme la confirmation sans rien enregistrer', () => {
@@ -122,6 +182,22 @@ describe('Restitution du capital', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(screen.queryByLabelText('Date du retrait réel')).toBeNull();
     expect(onRestitute).not.toHaveBeenCalled();
+  });
+
+  it('app restée ouverte du 31 décembre au 2 janvier : la date du retrait réel prend le 1er janvier prévu ; un petit intérêt non nul n\'affiche jamais « 0 € »', () => {
+    at('2026-12-31');
+    const shared = [account('a', 'Livret A', 3000, 7000)];
+    const { rerender } = render(<RestitutionPanel accounts={shared} restitution={{ plannedDate: '2027-01-01' }} onPlan={vi.fn()} onRestitute={() => true} onUndo={vi.fn()} />);
+    vi.setSystemTime(new Date('2027-01-02T10:00:00'));
+    rerender(<RestitutionPanel accounts={shared} restitution={{ plannedDate: '2027-01-01' }} onPlan={vi.fn()} onRestitute={() => true} onUndo={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: "J'ai rendu l'argent : enregistrer la restitution" }));
+    expect((screen.getByLabelText('Date du retrait réel') as HTMLInputElement).value).toBe('2027-01-01');
+    cleanup();
+    at('2027-01-05');
+    render(<RestitutionPanel accounts={[{ id: 'lb', name: 'Livret bancaire', institution: 'B', type: AccountType.LIVRET_BANCAIRE, ownedAmount: 3000, parentalCapital: 5000, totalAmount: 8000, interestRate: 1, movements: [] }]} restitution={{ plannedDate: '2027-01-02' }} onPlan={vi.fn()} onRestitute={() => true} onUndo={vi.fn()} />);
+    const note = screen.getByText(/comme convenu/).textContent!.replace(/\s/g, ' ');
+    expect(note).toContain('2027 : 0,14 €');
+    expect(note).not.toContain('2027 : 0 €');
   });
 
   const done: ParentalRestitution = {

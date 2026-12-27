@@ -5,10 +5,9 @@
 import type { AccountMovement, ParentalRestitution } from '../../types';
 import { applyMovement, isRestitutionMovement, restoreBalances, round2, snapshotBalances } from '../accountOps';
 import { computeRestitutionPlan, RESTITUTION_LABEL } from '../finance';
+import { isISODay } from '../statementDates';
 import { formatEUR } from '../format';
 import { CommandResult, CommandState, fail } from './types';
-
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Id stable du mouvement de restitution d'un compte (un seul par compte et par date). */
 const restitutionMovementId = (dateISO: string, accountId: string) => `restitution-${dateISO}-${accountId}`;
@@ -17,15 +16,17 @@ const restitutionMovementId = (dateISO: string, accountId: string) => `restituti
  * Enregistre la restitution à la date du retrait réel :
  * - chaque compte perd exactement sa part parentale (mouvement « Restitution aux parents ») ;
  * - la part propre et les versements cumulés ne changent pas ;
- * - relevé : capital rendu par compte, intérêts de l'année offerts (seule l'année de la
- *   restitution est chiffrée avec certitude : les années précédentes dépendaient d'une part
- *   parentale qui a pu varier, on ne l'invente pas).
- * Refusée si elle est déjà enregistrée ou s'il n'y a rien à rendre.
+ * - relevé : capital rendu par compte, intérêts offerts de la dernière année entière et de celle du
+ *   retrait (computeRestitutionPlan) ; les années d'avant dépendaient d'une part parentale qui a pu
+ *   varier, on ne les invente pas.
+ * Refusée si elle est déjà enregistrée, s'il n'y a rien à rendre, ou si le retrait n'a pas encore eu
+ * lieu : l'argent est toujours sur les comptes.
  */
-export const recordRestitution = (state: CommandState, input: { date: string }): CommandResult<{ total: number }> => {
-  const { date } = input;
+export const recordRestitution = (state: CommandState, input: { date: string; today: string }): CommandResult<{ total: number }> => {
+  const { date, today } = input;
   if (state.parentalRestitution?.done) return fail('already-done', `La restitution est déjà enregistrée (le ${state.parentalRestitution.done.date}).`);
-  if (!ISO_DAY.test(date || '')) return fail('invalid', 'Date de retrait invalide.');
+  if (!isISODay(date)) return fail('invalid', 'Date de retrait invalide.');
+  if (date > today) return fail('invalid', 'La date du retrait est dans le futur : enregistrez la restitution une fois l\'argent rendu.');
   const plan = computeRestitutionPlan(state.accounts, date);
   if (plan.total <= 0) return fail('nothing-to-do', 'Aucune part parentale à rendre.');
 
@@ -42,7 +43,7 @@ export const recordRestitution = (state: CommandState, input: { date: string }):
     created.push(m.id);
     return applyMovement(a, m, 1);
   });
-  const interestsOffered = plan.totalInterest >= 0.5 ? [{ year: plan.interestYear, amount: round2(plan.totalInterest) }] : [];
+  const interestsOffered = plan.interests.map(i => ({ year: i.year, amount: round2(i.amount) }));
   const parentalRestitution: ParentalRestitution = {
     ...previous,
     done: { date, accounts: plan.rows.map(r => ({ accountId: r.accountId, name: r.name, amount: r.amount })), interestsOffered },

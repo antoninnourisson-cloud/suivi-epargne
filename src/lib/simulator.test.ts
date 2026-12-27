@@ -26,7 +26,7 @@ const run = (scenarios: Scenario[] = [], over: Partial<Parameters<typeof simulat
 describe('simulateur « Et si… » : courbe de référence', () => {
   it('suit le plan solo (intérêts nets puis versement réparti)', () => {
     const r = simulate({ accounts: simple(), fiscal: CFG, monthlyPlan: 500, horizon: 12, today: '2027-01-01', restitution: { done: true } });
-    const solo = buildSoloPlan(simple(), CFG, 500, '2027-01-01', { years: 1 });
+    const solo = buildSoloPlan(simple(), CFG, 500, '2027-01-01', { years: 1, now: new Date(2027, 0, 1) });
     expect(r.start).toBe(8000);
     // Même règle (Livret A versé au 31 décembre) : même solde, au centime d'arrondi près.
     expect(solo.years[0].total).toBe(Math.round(r.points[12].baseline));
@@ -39,12 +39,13 @@ describe('simulateur « Et si… » : courbe de référence', () => {
     // 19 octobre : les intérêts du Livret A acquis de janvier à septembre sont versés au
     // 31 décembre par les trois calculs.
     const today = '2026-10-19';
-    const r = simulate({ accounts: simple(), fiscal: CFG, monthlyPlan: 500, horizon: 12, today, restitution: { done: true } });
-    const solo = buildSoloPlan(simple(), CFG, 500, today, { years: 1 });
+    const r = simulate({ accounts: simple(), fiscal: CFG, monthlyPlan: 500, horizon: 15, today, restitution: { done: true } });
+    const solo = buildSoloPlan(simple(), CFG, 500, today, { years: 2, now: parseISODate(today) });
     expect(solo.years.map(y => y.year)).toEqual([2026, 2027]);
     expect(r.points[3].date).toBe('2027-01-01');
     expect(solo.years[0].total).toBe(Math.round(r.points[3].baseline));
-    expect(solo.years[1].total).toBe(Math.round(r.points[12].baseline));
+    expect(r.points[15].date).toBe('2028-01-01');
+    expect(solo.years[1].total).toBe(Math.round(r.points[15].baseline));
     const proj = projectSavings(simple(), CFG, 500, 1, undefined, undefined, parseISODate(today));
     expect(proj.total).toBeCloseTo(r.points[12].baseline, 6);
   });
@@ -74,10 +75,10 @@ describe('simulateur « Et si… » : courbe de référence', () => {
       expect(proj.total).toBeCloseTo(sim.points[years * 12].baseline, 6);
     }
     // Plan solo : chaque 31 décembre tombe au point du 1er janvier suivant (mois 3, 15).
-    const solo = buildSoloPlan(accounts, CFG, 500, today, { years: 2, assumedRates: rates });
+    const solo = buildSoloPlan(accounts, CFG, 500, today, { years: 2, assumedRates: rates, now: parseISODate(today) });
+    expect(solo.years).toHaveLength(2);
     expect(solo.years[0].total).toBe(Math.round(sim.points[3].baseline));
     expect(solo.years[1].total).toBe(Math.round(sim.points[15].baseline));
-    expect(solo.years[2].total).toBe(Math.round(sim.points[24].baseline));
     // Mois par mois : la projection Rendement à n mois suit aussi le simulateur.
     for (let m = 1; m <= 24; m++) {
       const proj = projectSavings(accounts, CFG, 500, m / 12, undefined, undefined, parseISODate(today), rates);
@@ -89,7 +90,7 @@ describe('simulateur « Et si… » : courbe de référence', () => {
     const accounts = [acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 20000, interestRate: 1.7 })];
     const r = simulate({ accounts, fiscal: CFG, monthlyPlan: 0, horizon: 12, today: '2026-10-19', restitution: { done: true } });
     expect(r.points[3].baseline).toBeCloseTo(20340, 9);
-    expect(buildSoloPlan(accounts, CFG, 0, '2026-10-19', { years: 1 }).years[0].total).toBe(20340);
+    expect(buildSoloPlan(accounts, CFG, 0, '2026-10-19', { years: 1, now: parseISODate('2026-10-19') }).years[0].total).toBe(20340);
     expect(projectSavings(accounts, CFG, 0, 1, undefined, undefined, parseISODate('2026-10-19')).total).toBeCloseTo(r.points[12].baseline, 9);
   });
 

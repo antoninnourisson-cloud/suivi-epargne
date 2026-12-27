@@ -5,6 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { AccountType, type SavingsAccount } from '../types';
 import * as files from '../services/fileDownload';
+import { recordRestitution } from '../lib/commands';
 import { Journal } from './Journal';
 
 afterEach(cleanup);
@@ -37,6 +38,26 @@ describe('Journal', () => {
     expect(rows.map(r => r[3])).toEqual(['Libellé', 'Versement des parents', 'Épargne du mois']);
     expect(rows[2]).toEqual(['2026-09-15', 'Livret A', 'B', 'Épargne du mois', 'Versement', '250,00']);
     download.mockRestore();
+  });
+
+  it('restitution : comptée une fois, sans couleur de perte ; un ancien fichier sans mouvement garde la ligne du relevé', () => {
+    const shared: SavingsAccount[] = [
+      { ...accounts[0], ownedAmount: 800, parentalCapital: 7000, totalAmount: 7800, movements: [] },
+      { ...accounts[1], id: 'lep', name: 'LEP', ownedAmount: 0, parentalCapital: 2500, totalAmount: 2500 },
+    ];
+    const r = recordRestitution({ accounts: shared }, { date: '2027-01-02', today: '2027-01-02' });
+    if (!r.ok) throw new Error(r.error);
+    const props = { onDeleteMovement: vi.fn(), onRevertRate: vi.fn(), onRemoveCancelling: vi.fn(), onSetTrackingStart: vi.fn(), onToggleAdjustment: vi.fn() };
+    const out = (from: SavingsAccount[]) => {
+      const { container, unmount } = render(<Journal {...props} accounts={from} restitution={r.next.parentalRestitution} />);
+      const lines = Array.from(container.querySelectorAll('li')).filter(li => li.textContent!.includes('Restitution'));
+      expect(lines.map(li => li.innerHTML).join('')).not.toContain('text-loss');
+      const amounts = lines.map(li => li.textContent!.replace(/\s/g, '').match(/−(\d+)/)?.[1]);
+      unmount();
+      return amounts.map(Number);
+    };
+    expect(out(r.next.accounts!).sort((a, b) => a - b)).toEqual([2500, 7000]);
+    expect(out(shared)).toEqual([9500]);
   });
 
   it('liste les mouvements et les taux, du plus récent au plus ancien', () => {

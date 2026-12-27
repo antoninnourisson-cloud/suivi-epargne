@@ -5,7 +5,7 @@ import { AccountType, AccountMovement, FiscalConfig, SavingsAccount } from '../.
 import { MS_PER_DAY, formatISODay, parseISODate } from '../dates';
 import { signedAmount } from '../money';
 import { accountAgeYears } from './capitalTax';
-import { isBalanceReading, isInitialBalance, settledMovements } from './savings';
+import { isBalanceReading, isInitialBalance, isStartingBalance, settledMovements } from './savings';
 
 // ---------------------------------------------------------------------------
 // PEE : chaque versement est bloqué 5 ans
@@ -61,7 +61,7 @@ export const parentalAt = (a: Pick<SavingsAccount, 'movements' | 'parentalCapita
 export const existedAt = (a: Pick<SavingsAccount, 'movements' | 'ownedAmount' | 'parentalCapital' | 'openingDate'>, iso: string): boolean => {
   if (a.openingDate && a.openingDate > iso) return false;
   if (a.movements.some(m => m.date <= iso)) return true;
-  return !a.movements.some(isInitialBalance) && ownedAmountAt(a, iso) + Math.max(0, parentalAt(a, iso)) > 0.005;
+  return !a.movements.some(isStartingBalance) && ownedAmountAt(a, iso) + Math.max(0, parentalAt(a, iso)) > 0.005;
 };
 
 /**

@@ -2,7 +2,7 @@
 // Actions des écrans sur les données (useAccountActions) : chemins de refus, confirmations et
 // annulations que les tests d'app.test.tsx ne couvrent pas. Les règles elles-mêmes sont dans
 // src/lib/commands (testées à part) : ici, ce que l'interface en fait (toast, fenêtre, écriture).
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { emptyData } from '../lib/schema';
 import { AccountType, type AppDoc, type SavingsAccount } from '../types';
@@ -81,6 +81,8 @@ describe('comptes', () => {
     act(() => { ok = result.current.saveAccount(account('b', { totalAmount: 10, ownedAmount: 10 })); });
     expect(ok).toBe(true);
     expect(setters.setAccounts).toHaveBeenCalledTimes(1);
+    // Une fiche enregistrée s'annule, comme les autres opérations.
+    expect(lastToast()).toMatchObject({ kind: 'success', message: '« b » ajouté', action: { label: 'Annuler' } });
     act(() => { ok = result.current.saveAccount(account('c', { totalAmount: 10, ownedAmount: 10, parentalCapital: -5 })); });
     expect(ok).toBe(false);
     expect(setters.setAccounts).toHaveBeenCalledTimes(1);
@@ -187,6 +189,18 @@ describe('mouvements', () => {
 
 describe('restitution du capital des parents', () => {
   const doc = withAccounts(account('a', { totalAmount: 1100, ownedAmount: 100, parentalCapital: 1000 }));
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 2, 10) }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('retrait daté de demain : refusé, rien d’écrit, et l’écran le sait (il garde la saisie)', () => {
+    const { result, setters, lastToast } = setup(doc);
+    let ok = true;
+    act(() => { ok = result.current.restitute('2027-01-03'); });
+    expect(ok).toBe(false);
+    expect(lastToast()).toMatchObject({ kind: 'error' });
+    expect(setters.setAccounts).not.toHaveBeenCalled();
+    expect(setters.setParentalRestitution).not.toHaveBeenCalled();
+  });
 
   it('date prévue enregistrée, sans toucher au reste', () => {
     const { result, setters } = setup(doc);
@@ -197,7 +211,7 @@ describe('restitution du capital des parents', () => {
 
   it('restituer puis annuler, avec « Rétablir »', () => {
     const { result, setters, lastToast, accountsWritten } = setup(doc);
-    act(() => result.current.restitute('2027-01-01'));
+    act(() => { result.current.restitute('2027-01-01'); });
     expect(accountsWritten(0)[0]).toMatchObject({ parentalCapital: 0, ownedAmount: 100, totalAmount: 100 });
     expect(setters.setParentalRestitution).toHaveBeenCalledWith(expect.objectContaining({ done: expect.objectContaining({ date: '2027-01-01' }) }));
     expect(lastToast()).toMatchObject({ kind: 'success', action: { label: 'Annuler' } });
@@ -212,7 +226,7 @@ describe('restitution du capital des parents', () => {
 
   it('rien à rendre : refus affiché ; rien à annuler : silence', () => {
     const { result, setters, addToast, lastToast } = setup(withAccounts(account('a')));
-    act(() => result.current.restitute('2027-01-01'));
+    act(() => { result.current.restitute('2027-01-01'); });
     expect(lastToast()).toMatchObject({ kind: 'error' });
     addToast.mockClear();
     act(() => result.current.undoRestitution());

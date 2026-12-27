@@ -346,7 +346,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
   const plan = plannedDate ? computeRestitutionPlan(i.accounts, plannedDate) : null;
   if (plannedDate && plan && plan.total > 0) {
     const today = formatISODay(i.now);
-    const detail = `${formatEUR(plan.total)} à rendre à vos parents, compte par compte. Leurs intérêts ${plan.interestYear} vous restent.`;
+    const detail = `${formatEUR(plan.total)} à rendre à vos parents, compte par compte.${plan.interests.length > 0 ? ` Leurs intérêts ${plan.interests.map(x => x.year).join(' et ')} vous restent.` : ''}`;
     if (today > plannedDate) out.push({
       key: `restitution-due-${plannedDate}`, icon: 'gift', tone: 'action', snoozable: true, pinned: true, due: plannedDate,
       text: `La restitution était prévue le ${effectiveDay(plannedDate, year)} : enregistrez-la.`,
@@ -364,7 +364,8 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
   // la projection du tableau « À rendre » (même calcul : computeRestitutionPlan).
   if (i.parentalYearEnd !== null) {
     const toDate = eur0(i.parentalYearEnd);
-    const projected = plan && plan.interestYear === year && plan.totalInterest > 1 ? plan.totalInterest : null;
+    const ofYear = plan?.interests.find(x => x.year === year)?.amount ?? 0;
+    const projected = ofYear > 1 ? ofYear : null;
     const when = projected === null || !plannedDate ? null
       : plannedDate > `${year}-12-31` ? 'au 31 décembre' : `à la restitution du ${effectiveDay(plannedDate, year)}`;
     const figures = projected !== null && eur0(projected) !== toDate

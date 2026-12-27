@@ -23,7 +23,10 @@ const NOT_SAVINGS = new Set<AccountType>([AccountType.COMPTE_COURANT, AccountTyp
  * l'argent qui existait déjà, pas une épargne nouvelle : il ne doit compter ni dans le
  * « mis de côté », ni dans les rythmes et trajectoires (il gonflait le mois de création).
  */
-export const isInitialBalance = (m: AccountMovement) => m.tag === 'initial' || (!m.tag && m.label === 'Solde initial');
+export const isInitialBalance = (m: AccountMovement) => m.kind !== 'parental' && (m.tag === 'initial' || (!m.tag && m.label === 'Solde initial'));
+
+/** Solde de départ d'un compte, part des parents comprise (`isInitialBalance` ne parle que de la vôtre). */
+export const isStartingBalance = (m: AccountMovement) => isInitialBalance(m) || m.tag === 'initial';
 
 /**
  * Écart constaté en lisant le solde à la banque : « Actualisation », « Correction de solde » (fiche

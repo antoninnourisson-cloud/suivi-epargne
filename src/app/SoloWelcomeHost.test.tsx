@@ -29,6 +29,12 @@ describe('SoloWelcomeHost', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('retrait en cours d\'année : les intérêts de toutes les années du relevé', async () => {
+    const both = { ...restitution, done: { ...restitution.done!, interestsOffered: [{ year: 2026, amount: 121.5 }, { year: 2027, amount: 5 }] } };
+    render(<SoloWelcomeHost restitution={both} accounts={[livret()]} />);
+    expect((await screen.findByRole('dialog')).textContent).toMatch(/Les intérêts de leur capital en 2026 et 2027, 126,50\s€, vous restent\./);
+  });
+
   it('rien avant la restitution, ni avec un reste de capital, ni sur un appareil neuf des mois après', () => {
     const nothing = (r: ParentalRestitution | undefined, accounts: SavingsAccount[]) => {
       const { container, unmount } = render(<SoloWelcomeHost restitution={r} accounts={accounts} />);

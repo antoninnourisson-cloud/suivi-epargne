@@ -16,7 +16,7 @@ const ok = <T extends { ok: boolean }>(r: T) => { if (!r.ok) throw new Error(JSO
 describe('recordRestitution', () => {
   it("retire exactement la part des parents de chaque compte, sans toucher à la part propre, et passe en mode solo", () => {
     const s0 = initial();
-    const r = ok(recordRestitution(s0, { date: '2027-01-01' }));
+    const r = ok(recordRestitution(s0, { date: '2027-01-01', today: '2027-01-31' }));
     const s1 = applyPatch(s0, r.next);
     for (const before of s0.accounts) {
       const after = s1.accounts.find(a => a.id === before.id)!;
@@ -35,7 +35,7 @@ describe('recordRestitution', () => {
   });
 
   it('enregistre le relevé : montants par compte et intérêts offerts de l’année', () => {
-    const r = ok(recordRestitution(initial(), { date: '2027-01-01' }));
+    const r = ok(recordRestitution(initial(), { date: '2027-01-01', today: '2027-01-31' }));
     const done = r.next.parentalRestitution?.done;
     expect(r.next.parentalRestitution?.plannedDate).toBe('2027-01-01');
     expect(done?.date).toBe('2027-01-01');
@@ -47,25 +47,38 @@ describe('recordRestitution', () => {
     expect(done?.interestsOffered).toEqual([{ year: 2026, amount: 255.5 }]);
   });
 
+  it('refuse une date future ou qui n’existe pas : rien ne quitte les comptes avant le vrai retrait', () => {
+    const s0 = initial();
+    expect(recordRestitution(s0, { date: '2027-06-30', today: '2026-12-24' })).toMatchObject({ ok: false, code: 'invalid', error: expect.stringMatching(/dans le futur/) });
+    for (const date of ['', '2027-02-30', '30/06/2027']) expect(recordRestitution(s0, { date, today: '2027-12-31' })).toMatchObject({ ok: false, code: 'invalid' });
+    expect(recordRestitution(s0, { date: '2027-01-02', today: '2027-01-02' }).ok).toBe(true);
+  });
+
+  it('retrait du 16 janvier : le relevé garde 2026 en entier, plus la quinzaine de 2027', () => {
+    const done = ok(recordRestitution(initial(), { date: '2027-01-16', today: '2027-01-16' })).next.parentalRestitution?.done;
+    // 7 000 € × 2,4 % + 2 500 € × 3,5 % = 255,50 €, puis un vingt-quatrième.
+    expect(done?.interestsOffered).toEqual([{ year: 2026, amount: 255.5 }, { year: 2027, amount: 10.65 }]);
+  });
+
   it('refuse de tourner deux fois, une date invalide, ou sans part parentale', () => {
     const s0 = initial();
-    const s1 = applyPatch(s0, ok(recordRestitution(s0, { date: '2027-01-01' })).next);
-    expect(recordRestitution(s1, { date: '2027-01-02' })).toMatchObject({ ok: false, code: 'already-done' });
-    expect(recordRestitution(s0, { date: '' })).toMatchObject({ ok: false, code: 'invalid' });
+    const s1 = applyPatch(s0, ok(recordRestitution(s0, { date: '2027-01-01', today: '2027-01-31' })).next);
+    expect(recordRestitution(s1, { date: '2027-01-02', today: '2027-01-31' })).toMatchObject({ ok: false, code: 'already-done' });
+    expect(recordRestitution(s0, { date: '', today: '2027-01-31' })).toMatchObject({ ok: false, code: 'invalid' });
     const solo: CommandState = { accounts: s0.accounts.map(a => ({ ...a, parentalCapital: 0, totalAmount: a.ownedAmount })) };
-    expect(recordRestitution(solo, { date: '2027-01-01' })).toMatchObject({ ok: false, code: 'nothing-to-do' });
+    expect(recordRestitution(solo, { date: '2027-01-01', today: '2027-01-31' })).toMatchObject({ ok: false, code: 'nothing-to-do' });
   });
 
   it("l'annulation (toast) rend soldes, mouvements et relevé à l'identique", () => {
     const s0 = initial();
-    const r = ok(recordRestitution(s0, { date: '2027-01-01' }));
+    const r = ok(recordRestitution(s0, { date: '2027-01-01', today: '2027-01-31' }));
     const s1 = applyPatch(s0, r.next);
     expect(applyPatch(s1, r.undo(s1))).toEqual(s0);
   });
 
   it("l'annulation conserve ce qui a été fait depuis (sans jamais recréer de part parentale fantôme)", () => {
     const s0 = initial();
-    const r = ok(recordRestitution(s0, { date: '2027-01-01' }));
+    const r = ok(recordRestitution(s0, { date: '2027-01-01', today: '2027-01-31' }));
     let s = applyPatch(s0, r.next);
     const add = ok(quickAdd(s, { accountId: 'la', amount: 100, type: 'IN', label: 'Paie', date: '2027-01-05', id: 'later' }));
     s = applyPatch(s, add.next);
@@ -80,7 +93,7 @@ describe('recordRestitution', () => {
 describe('undoRestitution (depuis l’écran)', () => {
   it('retire les mouvements de restitution et rétablit la part des parents exactement', () => {
     const s0 = initial();
-    const s1 = applyPatch(s0, ok(recordRestitution(s0, { date: '2027-01-01' })).next);
+    const s1 = applyPatch(s0, ok(recordRestitution(s0, { date: '2027-01-01', today: '2027-01-31' })).next);
     const u = ok(undoRestitution(s1));
     const s2 = applyPatch(s1, u.next);
     expect(s2).toEqual(s0);
@@ -95,7 +108,7 @@ describe('undoRestitution (depuis l’écran)', () => {
 
   it('un mouvement de restitution ne se supprime pas à la main', () => {
     const s0 = initial();
-    const s1 = applyPatch(s0, ok(recordRestitution(s0, { date: '2027-01-01' })).next);
+    const s1 = applyPatch(s0, ok(recordRestitution(s0, { date: '2027-01-01', today: '2027-01-31' })).next);
     const id = s1.accounts[0].movements!.find(isRestitutionMovement)!.id;
     expect(deleteMovement(s1, { accountId: 'la', movementId: id })).toMatchObject({ ok: false, code: 'forbidden', error: 'La restitution s\'annule depuis Part parentale.' });
   });

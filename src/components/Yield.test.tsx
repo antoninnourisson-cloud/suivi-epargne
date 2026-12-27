@@ -55,6 +55,21 @@ describe('Rendement', () => {
     expect(screen.queryByRole('list', { name: /^Intérêts de/ })).toBeNull();
   });
 
+  it('compte ajouté dans l\'année sans date d\'ouverture : l\'intérêt attendu est annoncé comme une estimation', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 25, 10) });
+    const added = (openingDate?: string) => acc({ interestRate: 2, openingDate, movements: [{ id: 'i', date: '2026-10-07', amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' }] });
+    const { unmount } = render(<Yield accounts={[added()]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(screen.getAllByText(/estimation : date d'ouverture inconnue/).length).toBeGreaterThan(0);
+    unmount();
+    render(<Yield accounts={[added('2019-03-01')]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(screen.queryByText(/estimation : date d'ouverture inconnue/)).toBeNull();
+    unmount();
+    // En janvier suivant, la carte « Intérêts de 2026 » annonce aussi l'estimation.
+    vi.setSystemTime(new Date(2027, 0, 5, 10));
+    render(<Yield accounts={[added()]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(within(screen.getByRole('list', { name: 'Intérêts de 2026 par compte' })).getByText(/estimation : date d'ouverture inconnue/)).toBeTruthy();
+  });
+
   it('livret bancaire : intérêts de l\'année passée après impôt, comme dans la clôture, et attendus dits « avant impôt »', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2027, 0, 10, 9));

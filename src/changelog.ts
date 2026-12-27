@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.27',
+    date: '2026-12-27',
+    title: 'Restitution à vos parents : juste, quel que soit le jour',
+    items: [
+      "Argent rendu le 4 ou le 16 janvier ? Le relevé garde tous les intérêts de 2026, et y ajoute ceux de 2027 jusqu'au retrait. Une date vide ou future est refusée, avec la raison.",
+      "Évolution : le chiffre de tête suit votre part. L'argent rendu n'apparaît plus comme une perte, et le Journal ne le compte qu'une fois.",
+      "Fiche d'un compte : modifier « Votre part » change le total, jamais la part de vos parents. Une fois tout rendu, il ne reste qu'un champ : « Solde ». Un enregistrement peut s'annuler.",
+      "Comptes : pour un compte partagé, vous confirmez le total que la banque affiche (« Confirmer 10 000 € »).",
+      "Écran Parents : ce qui leur appartient d'abord, la restitution ensuite. Le plan solo se déplie, avec une barre par année.",
+      "Compte ajouté en cours d'année : ses intérêts comptent depuis son ouverture. Sans date d'ouverture, le montant est annoncé comme une estimation.",
+    ],
+  },
+  {
     version: '2026.12.25',
     date: '2026-12-25',
     title: "Clôture de l'année : seulement ce que vous confirmez",

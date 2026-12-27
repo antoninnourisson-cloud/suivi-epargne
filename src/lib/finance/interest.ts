@@ -6,7 +6,7 @@ import { formatISODay, parseISODate, daysBetween } from '../dates';
 import { round2, signedAmount } from '../money';
 import { computeCapitalGainsTax, computeWeightedAnnualRate, tracksDeposits, YEARLY_TAXED_INTEREST_TYPES } from './capitalTax';
 import { existedAt } from './availability';
-import { isBalanceReading, isInitialBalance, settledMovements } from './savings';
+import { isBalanceReading, isInitialBalance, isStartingBalance, settledMovements } from './savings';
 
 // --- INTÉRÊTS RÉELLEMENT ACQUIS SUR UNE ANNÉE ---
 // `taux × solde du jour` est honnête pour un RYTHME annuel ("voilà ce que rapportent mes
@@ -118,6 +118,29 @@ const quinzaineEffectiveDate = (d: Date, isDeposit: boolean): Date => {
 };
 
 /**
+ * Intérêts de `year` estimés sur l'année entière : le compte a été ajouté cette année-là sans sa
+ * date d'ouverture. À dire à côté du chiffre.
+ */
+export const isInterestEstimated = (a: Pick<SavingsAccount, 'openingDate' | 'movements'>, year: number): boolean =>
+  !a.openingDate && a.movements.some(m => isStartingBalance(m) && m.date.startsWith(`${year}-`));
+
+/** Ce qui accompagne un montant isInterestEstimated, partout où il s'affiche. */
+export const ESTIMATED_NOTE = ' (estimation : date d\'ouverture inconnue)';
+
+/**
+ * Vue « part des parents seule » d'un compte, pour computeAccruedInterest : leur capital
+ * d'aujourd'hui et leurs mouvements, à leur date.
+ */
+export const parentalInterestView = (a: {
+  type: AccountType; interestRate?: number; rateHistory?: RateChange[]; openingDate?: string;
+  totalAmount: number; ownedAmount: number; parentalCapital?: number; movements: AccountMovement[];
+}) => ({
+  type: a.type, interestRate: a.interestRate, rateHistory: a.rateHistory, openingDate: a.openingDate,
+  totalAmount: a.parentalCapital ?? Math.max(0, a.totalAmount - a.ownedAmount),
+  movements: a.movements.filter(m => m.kind === 'parental').map(m => ({ ...m, kind: undefined })),
+});
+
+/**
  * Intérêts RÉELLEMENT acquis sur l'année civile `year`, en tenant compte de la date à
  * laquelle chaque euro est arrivé (ou parti).
  *
@@ -135,14 +158,26 @@ export const computeAccruedInterest = (
   year: number,
   asOfDate: Date = clockDate()
 ): number => {
-  // Un « Solde initial » est l'argent présent à la création du compte dans l'app : il
-  // rapporte depuis l'ouverture réelle du compte (ou depuis toujours si elle est inconnue),
-  // pas depuis le jour de la saisie.
+  // Un solde de départ (le vôtre, celui de vos parents) est l'argent présent à la création du
+  // compte dans l'app : il rapporte depuis l'ouverture réelle du compte, pas depuis le jour de
+  // la saisie. Ouverture inconnue : depuis le 1er janvier de l'année de saisie, une estimation
+  // dite comme telle (isInterestEstimated). Sur un compte d'avant ces mouvements de départ, ce
+  // que l'historique n'explique pas compte aussi depuis l'ouverture, si elle est connue.
+  const opened = accountIn.openingDate;
+  const untraced = opened ? accountIn.totalAmount - sumMovements(accountIn.movements) : 0;
+  const hasParental = accountIn.movements.some(m => m.kind === 'parental');
+  const departDate = opened ? [opened, ...accountIn.movements.filter(m => !hasParental || m.kind === 'parental').map(m => m.date)].sort()[0] : undefined;
   const account = {
     ...accountIn,
-    movements: accountIn.movements.map(m => isInitialBalance(m)
-      ? { ...m, date: accountIn.openingDate && accountIn.openingDate <= m.date ? accountIn.openingDate : m.date }
-      : m),
+    movements: [
+      ...(departDate && untraced > 0.005 ? [{ id: 'depart', date: departDate, amount: untraced, label: '', type: 'IN' as const }] : []),
+      ...accountIn.movements.map(m => {
+        if (!isStartingBalance(m)) return m;
+        const addedYear = Number(m.date.slice(0, 4));
+        const date = !opened ? (year >= addedYear ? `${addedYear - 1}-12-31` : m.date) : opened <= m.date ? opened : m.date;
+        return { ...m, date };
+      }),
+    ],
   };
   const currentRate = account.interestRate || 0;
   if (currentRate <= 0 && !(account.rateHistory && account.rateHistory.length > 0)) return 0;
@@ -310,14 +345,7 @@ export const computeAccruedParentalInterest = (
     const accrued = computeAccruedInterest(a, year, asOfDate);
     if (accrued <= 0) return;
     totalAnnual += accrued;
-    const parentalNow = a.parentalCapital ?? Math.max(0, a.totalAmount - a.ownedAmount);
-    // Vue « part des parents seule » : leur capital actuel et leurs mouvements.
-    const parentalView = {
-      type: a.type, interestRate: a.interestRate, rateHistory: a.rateHistory,
-      totalAmount: parentalNow,
-      movements: a.movements.filter(m => m.kind === 'parental').map(m => ({ ...m, kind: undefined })),
-    };
-    totalAnnualParental += Math.min(accrued, computeAccruedInterest(parentalView, year, asOfDate));
+    totalAnnualParental += Math.min(accrued, computeAccruedInterest(parentalInterestView(a), year, asOfDate));
   });
   return { totalAnnual, totalAnnualOwned: Math.max(0, totalAnnual - totalAnnualParental), totalAnnualParental };
 };
@@ -513,7 +541,7 @@ export const suggestCreditedInterest = (
   dateISO: string,
   fiscalConfig: FiscalConfig,
   { today = dateISO, answered }: { today?: string; answered?: (year: number) => boolean } = {},
-): { year: number; amount: number; taxNote?: string } | null => {
+): { year: number; amount: number; taxNote?: string; estimated?: boolean } | null => {
   const d = parseISODate(dateISO);
   if (Number.isNaN(d.getTime())) return null;
   const yearEndStatement = dateISO.endsWith('-12-31') && today > dateISO;
@@ -528,7 +556,7 @@ export const suggestCreditedInterest = (
   if (sumMovements(interest) > 0 || coversInterest(corrected, expected.amount)) return null;
   if (likelyInterest(interestCandidates(account, year, until).filter(m => m.kind === 'adjustment'), year, expected.amount)) return null;
   const amount = round2(expected.amount - corrected);
-  return amount > 0.005 ? { year, amount, ...(expected.taxNote ? { taxNote: expected.taxNote } : {}) } : null;
+  return amount > 0.005 ? { year, amount, ...(expected.taxNote ? { taxNote: expected.taxNote } : {}), ...(isInterestEstimated(account, year) ? { estimated: true } : {}) } : null;
 };
 
 /**

@@ -260,15 +260,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
   // --- À faire ---
   // Alertes chiffrées en euros (lib/alerts) : compte courant dormant, meilleur taux, livret
   // bientôt plein, place libérée par la restitution, contrôle des fiches de paie.
+  // Restitution : date prévue, sinon conseillée (le 1er janvier, quand il approche). La même date
+  // sert aux alertes et aux tâches.
   const hasParentalCapital = accounts.some(a => a.parentalCapital > 0);
+  const restitutionDate = restitutionPlannedDate
+    ?? (hasParentalCapital ? suggestedRestitutionDate(parseISODate(today)) : undefined);
+  const restitution = useMemo(() => (restitutionDoneOn ? { done: true } : restitutionDate ? { plannedDate: restitutionDate } : undefined), [restitutionDoneOn, restitutionDate]);
   const alerts = useMemo(() => computeAlerts({
     accounts, fiscalConfig, today: parseISODate(today), monthlySpending, monthlyPlan: monthPlan,
     lepEligible: lepStillEligible(lepTimeline),
-    restitution: restitutionDoneOn ? { done: true }
-      : restitutionPlannedDate ? { plannedDate: restitutionPlannedDate }
-      : hasParentalCapital ? { plannedDate: suggestedRestitutionDate(parseISODate(today)) } : undefined,
-    payslips,
-  }), [accounts, fiscalConfig, today, monthlySpending, monthPlan, lepTimeline, restitutionDoneOn, restitutionPlannedDate, hasParentalCapital, payslips]);
+    restitution, payslips,
+  }), [accounts, fiscalConfig, today, monthlySpending, monthPlan, lepTimeline, restitution, payslips]);
 
   // « Avant le 31 décembre » : calculé seulement de mi-novembre à fin décembre.
   const yearEndTax = useMemo(() => {
@@ -301,10 +303,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     dismissedRateRevision: choices.dismissedRateRevision,
     ratesEditorOpen,
     parentalYearEnd: parentalYearEndInterest(accounts, now),
-    // Même date que l'alerte « Après la restitution » : prévue, sinon conseillée (1er janvier).
-    restitution: restitutionDoneOn ? { done: true }
-      : restitutionPlannedDate ? { plannedDate: restitutionPlannedDate }
-      : hasParentalCapital ? { plannedDate: suggestedRestitutionDate(parseISODate(today)) } : undefined,
+    restitution,
     inactiveEmpty: findInactiveEmptyAccounts(accounts, now),
     fiscalReview: findFiscalReview(fiscalConfig, now),
     taxReturnAlert: taxReturnAlert ?? null,

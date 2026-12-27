@@ -25,6 +25,12 @@ describe('repères de la courbe', () => {
     expect(texts(curveMarks([point('2026-09', 1000), point('2026-10', 1000), point('2026-11', 1000), point('2026-12', 1000)], data({ accounts: [a] })))).toEqual([[1, '2026-11', 'Livret A plein (22 950 €).']]);
     // Déjà plein au premier point : pas de repère.
     expect(curveMarks([point('2026-11', 1000), point('2026-12', 1000)], data({ accounts: [a] }))).toEqual([]);
+    // Compte déjà plein ajouté avec une part des parents : aucun faux repère « plein » le mois d'ajout.
+    const sharedFull = acc({
+      ownedAmount: 15000, parentalCapital: 7950, totalAmount: 22950, ceiling: 22950,
+      movements: [mv('2026-12-20', 15000, { tag: 'initial', label: 'Solde initial' }), mv('2026-12-20', 7950, { kind: 'parental', tag: 'initial', label: 'Part des parents à l\'ajout du compte' })],
+    });
+    expect(curveMarks([point('2026-10', 1000), point('2026-11', 1000), point('2026-12', 16000, 23950)], data({ accounts: [sharedFull] }))[0]?.texts.map(nb)).toEqual(['10 000 € à vous, pour la première fois.']);
   });
 
   it('gros retrait, mais ni virement entre comptes, ni part des parents, ni petit retrait', () => {

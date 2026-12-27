@@ -36,9 +36,11 @@ test.describe('Comptes (démo)', () => {
     await open(page, 'accounts');
     const lep = accountRow(page, 'LEP');
     await expect(lep).toContainText('Solde vérifié il y a 4 mois');
-    await lep.getByRole('button', { name: /Confirmer le solde/ }).click();
+    // Compte partagé : on confirme le total que la banque affiche, pas « le solde ».
+    await expect(lep).toContainText(/10\s000,00\s€ à la banque|10\s000\s€ à la banque/);
+    await lep.getByRole('button', { name: /^Confirmer 10\s000/ }).click();
     await expect(accountRow(page, 'LEP')).toContainText("Solde vérifié aujourd'hui");
-    await expect(accountRow(page, 'LEP').getByRole('button', { name: /Confirmer le solde/ })).toHaveCount(0);
+    await expect(accountRow(page, 'LEP').getByRole('button', { name: /^Confirmer/ })).toHaveCount(0);
   });
 
   test("le placement affiche son gain et son rendement annuel ; Rendement montre l'effet de l'inflation", async ({ page }) => {

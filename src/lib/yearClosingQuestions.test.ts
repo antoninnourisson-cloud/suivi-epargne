@@ -248,7 +248,7 @@ describe('versements corrigés à la baisse', () => {
 describe('comptes suivis au 31 décembre', () => {
   it('compte entièrement aux parents, rendu le 1er janvier : il reste dans la clôture, avec ses intérêts', () => {
     const a = livret({ name: 'Livret parents', ownedAmount: 0, parentalCapital: 5000, totalAmount: 5000, movements: [] });
-    const r = recordRestitution({ accounts: [a] }, { date: '2027-01-01' });
+    const r = recordRestitution({ accounts: [a] }, { date: '2027-01-01', today: '2027-01-31' });
     if (!r.ok) throw new Error(r.error);
     const after = applyPatch({ accounts: [a] }, r.next).accounts[0];
     expect(after.parentalCapital).toBe(0);

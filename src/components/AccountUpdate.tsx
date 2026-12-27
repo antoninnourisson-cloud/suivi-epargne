@@ -24,6 +24,7 @@ import { tracksDeposits, depositsAfterWithdrawal } from '../lib/finance';
 import { updateBalances, type CommandPatch } from '../lib/commands';
 import { localTodayISO, parseISODate } from '../lib/dates';
 import { balanceFreshness, canConfirmInBulk, describeCheckAge, oldestCheckFirst } from '../lib/freshness';
+import { ownShare } from '../lib/accountSplit';
 import { formatEUR, withClearAmounts, toInputAmount } from '../lib/format';
 import { isUnlikelyBalance, oddAmountsQuestion } from '../lib/unlikelyAmount';
 import type { YearClosings } from '../lib/closingChecks';
@@ -200,7 +201,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
       const parental = parseFrenchNumber(u.parental) ?? 0;
       // Total inférieur à la part des parents : saisie incohérente, la part propre n'est
       // pas touchée (message sous le champ).
-      const owned = total === null || total < parental ? u.owned : toInputAmount(Math.round((total - parental) * 100) / 100);
+      const owned = total === null || total < parental ? u.owned : toInputAmount(ownShare(total, parental));
       return { ...prev, [id]: { ...u, bankTotal: val, owned } };
     });
   };

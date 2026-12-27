@@ -17,7 +17,9 @@ const SCREENS = [
   'Fiches de paie', 'Dons et impôts', 'Rendement', 'Historique', 'Agenda', 'Paramètres',
 ];
 
-const openDemo = async (page: Page) => {
+/** L'app s'ouvre le jour du retrait : une date future serait refusée. */
+const openDemo = async (page: Page, day: string) => {
+  await page.clock.setFixedTime(new Date(`${day}T10:00:00`));
   await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
@@ -75,10 +77,11 @@ const recordRestitution = async (page: Page, date: string) => {
 };
 
 test.describe('Répétition générale de la restitution', () => {
-  test('planifier, enregistrer, vérifier le mode solo et le relevé, puis annuler', async ({ page, isMobile }) => {
+  // Le lendemain du 1er janvier, puis quinze jours plus tard : 2027 a alors commencé à rapporter.
+  for (const [day, dayText, years] of [['2027-01-02', '2 janvier 2027', '2026'], ['2027-01-16', '16 janvier 2027', '2026 : .*2027']] as const) test(`le ${dayText} : planifier, enregistrer, vérifier le mode solo et le relevé, puis annuler`, async ({ page, isMobile }) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
-    await openDemo(page);
+    await openDemo(page, day);
 
     // --- Avant : les soldes de référence ---
     const before = await readAccounts(page, isMobile);
@@ -94,8 +97,8 @@ test.describe('Répétition générale de la restitution', () => {
     await page.getByRole('button', { name: 'Retirer les rappels' }).click();
     await expect(page.getByText(/^Rappels prévus/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Planifier (rappels)' }).click();
-    await expect(page.getByText(/^Rappels prévus : début décembre, puis le 1er janvier 2027/)).toBeVisible();
-    await expect(page.getByText(/^Bonne date : toute l'année 2026 d'intérêts est acquise/)).toBeVisible();
+    await expect(page.getByText('Retrait prévu le 1er janvier 2027 : enregistrez-le une fois l\'argent rendu.')).toBeVisible();
+    await expect(page.getByText(/^Toute l'année 2026 d'intérêts est acquise/)).toBeVisible();
 
     // Le tableau « À rendre » annonce exactement la part des parents de chaque compte.
     const planTable = page.locator('table').filter({ hasText: 'À rendre' });
@@ -106,14 +109,18 @@ test.describe('Répétition générale de la restitution', () => {
     const totalRow = planTable.locator('tbody tr').filter({ has: page.getByRole('cell', { name: 'Total', exact: true }) });
     expect(euros(await totalRow.locator('td').nth(1).textContent())).toBe(totalParents);
 
-    // Date du retrait effacée : refus explicite (sinon la part des parents serait mise à zéro
-    // SANS mouvement de restitution, donc impossible à rétablir depuis l'écran).
-    await recordRestitution(page, '');
-    await expect(page.getByRole('alert').filter({ hasText: 'Date de retrait invalide.' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Restitution du capital' })).toBeVisible();
+    // Date du retrait effacée ou pas encore arrivée : la raison est écrite, et rien ne peut partir.
+    await page.getByRole('button', { name: "J'ai rendu l'argent : enregistrer la restitution" }).click();
+    const confirm = page.getByRole('button', { name: 'Confirmer la restitution' });
+    for (const [value, why] of [['', 'Indiquez le jour du retrait.'], ['2027-06-30', "Ce jour n'est pas encore arrivé"]]) {
+      await page.getByLabel('Date du retrait réel').fill(value);
+      await expect(page.getByRole('alert').filter({ hasText: why })).toBeVisible();
+      await expect(confirm).toBeDisabled();
+    }
+    await confirm.locator('xpath=..').getByRole('button', { name: 'Annuler', exact: true }).click();
 
     // --- 1er passage : enregistrer puis annuler aussitôt par le toast ---
-    await recordRestitution(page, '2027-01-01');
+    await recordRestitution(page, day);
     const toast = page.getByRole('status').filter({ hasText: 'Restitution enregistrée' });
     await expect(toast).toContainText(/Restitution enregistrée : 9\s500\s€/);
     await toast.getByRole('button', { name: 'Annuler' }).click();
@@ -122,10 +129,11 @@ test.describe('Répétition générale de la restitution', () => {
 
     // --- 2e passage : enregistrer pour de bon ---
     await goTo(page, 'Part parentale', isMobile);
-    await recordRestitution(page, '2027-01-01');
-    await expect(page.getByRole('heading', { name: /^Restitution effectuée le 1er janvier 2027/ })).toBeVisible();
+    await recordRestitution(page, day);
+    const doneTitle = page.getByRole('heading', { name: `Restitution effectuée le ${dayText}` });
+    await expect(doneTitle).toBeVisible();
     await expect(page.getByText(/rendus à vos parents\. Votre part n'a pas bougé\./)).toContainText(/^9\s500\s€/);
-    await expect(page.getByText(/^Intérêts de leur capital qu'ils vous ont offerts : 2026 : /)).toBeVisible();
+    await expect(page.getByText(/^Intérêts de leur capital qu'ils vous ont offerts/)).toHaveText(new RegExp(` : ${years}`));
     // Plus de part parentale : les cartes « Mon capital / Capital parents » disparaissent.
     await expect(page.getByText('Capital parents')).toHaveCount(0);
 
@@ -134,12 +142,12 @@ test.describe('Répétition générale de la restitution', () => {
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Exporter le relevé (CSV)' }).click(),
     ]);
-    expect(download.suggestedFilename()).toBe('restitution-parents-2027-01-01.csv');
+    expect(download.suggestedFilename()).toBe(`restitution-parents-${day}.csv`);
     // Format d'Excel en français (lib/csv) : BOM UTF-8, « ; », virgule décimale.
     const csv = await readFile((await download.path())!, 'utf-8');
     const csvEuros = (n: number) => n.toFixed(2).replace('.', ',');
     expect(csv.charCodeAt(0)).toBe(0xfeff);
-    expect(csv).toContain('Relevé de restitution du capital parental;2027-01-01');
+    expect(csv).toContain(`Relevé de restitution du capital parental;${day}`);
     for (const name of WITH_PARENTS) expect(csv).toContain(`${name};${csvEuros(before[name].parental)}`);
     expect(csv).toContain(`Total;${csvEuros(totalParents)}`);
     expect(csv).toMatch(/\r\n2026;\d+,\d\d\r\n/);
@@ -152,6 +160,18 @@ test.describe('Répétition générale de la restitution', () => {
     }
     // Mode solo : plus de champ « Part des parents » dans Actualiser.
     await expect(await parentalFieldInUpdate(page, isMobile, 'Livret A')).toHaveCount(0);
+    // Évolution : un seul chiffre, le vôtre, et aucune « perte » de l'argent rendu.
+    await goTo(page, 'Historique', isMobile);
+    await expect(page.getByText('Votre patrimoine', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Total actuel', { exact: true })).toHaveCount(0);
+    const own = page.getByText(/^Votre part depuis /).locator('xpath=following-sibling::*[1]');
+    await expect(own).toHaveText(/^\+/);
+    // Journal : chaque compte porte sa sortie, comptée une seule fois.
+    await goTo(page, 'Journal', isMobile);
+    const lines = await page.getByRole('listitem').filter({ hasText: 'Restitution' }).allTextContents();
+    expect(lines).toHaveLength(WITH_PARENTS.length);
+    expect(lines.reduce((s, l) => s + euros(l.match(/−([\d\s]+(?:,\d+)?)\s?€/)?.[1] ?? 'absent'), 0)).toBe(totalParents);
+
     // Mode solo : chaque écran fonctionne sans part parentale.
     for (const label of SCREENS) {
       await goTo(page, label, isMobile);
@@ -165,7 +185,7 @@ test.describe('Répétition générale de la restitution', () => {
     const confirmUndo = page.getByRole('dialog', { name: 'Annuler la restitution ?' });
     const undoneToast = page.getByRole('status').filter({ hasText: 'Restitution annulée : la part de vos parents est rétablie' });
     await page.getByRole('button', { name: 'Annuler la restitution' }).click();
-    await expect(confirmUndo).toContainText(/9\s500\s€ de capital de vos parents seront remis sur 2 comptes, et le relevé du 1er janvier 2027 sera effacé/);
+    await expect(confirmUndo).toContainText(/9\s500\s€ de capital de vos parents seront remis sur 2 comptes, et le relevé du .* sera effacé/);
     // « Garder la restitution » ne change rien.
     await confirmUndo.getByRole('button', { name: 'Garder la restitution' }).click();
     await expect(confirmUndo).toHaveCount(0);
@@ -175,7 +195,7 @@ test.describe('Répétition générale de la restitution', () => {
     await confirmUndo.getByRole('button', { name: 'Remettre leur capital' }).click();
     await expect(page.getByRole('heading', { name: 'Restitution du capital' })).toBeVisible();
     await undoneToast.last().getByRole('button', { name: 'Rétablir' }).click();
-    await expect(page.getByRole('heading', { name: /^Restitution effectuée le 1er janvier 2027/ })).toBeVisible();
+    await expect(doneTitle).toBeVisible();
     expect(await readAccounts(page, isMobile)).toEqual(after);
     // Puis annulée pour de bon.
     await goTo(page, 'Part parentale', isMobile);
@@ -183,7 +203,7 @@ test.describe('Répétition générale de la restitution', () => {
     await confirmUndo.getByRole('button', { name: 'Remettre leur capital' }).click();
     await expect(undoneToast.last()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Restitution du capital' })).toBeVisible();
-    await expect(page.getByText(/^Rappels prévus : début décembre, puis le 1er janvier 2027/)).toBeVisible();
+    await expect(page.getByText(/^Retrait prévu le 1er janvier 2027/)).toBeVisible();
     expect(await readAccounts(page, isMobile)).toEqual(before);
     await expect(await parentalFieldInUpdate(page, isMobile, 'Livret A')).toBeVisible();
 

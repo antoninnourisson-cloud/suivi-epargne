@@ -1,12 +1,13 @@
 // ================================================
 // FILE: src/components/ParentalShare.tsx
-// Part parentale : votre capital et celui de vos parents, compte par compte, puis la
-// restitution. Couleur des parents : rôle « tertiary », comme au Pilotage et à l'Accueil.
+// Part parentale : la réponse d'abord (votre capital et celui de vos parents, compte par
+// compte), puis la restitution et le plan solo, replié. Couleur des parents : rôle « tertiary », comme au Pilotage et à l'Accueil.
 // ================================================
 import React, { useMemo } from 'react';
 import { SavingsAccount, ParentalRestitution } from '../types';
 import { RestitutionPanel } from './RestitutionPanel';
 import { Users, User, Wallet } from 'lucide-react';
+import { formatEUR } from '../lib/format';
 import { AccountTotal } from './AccountTotal';
 import { Button, Card, EmptyState, MoneyText, PageHeader, StatTile } from './ui';
 
@@ -16,7 +17,7 @@ interface ParentalShareProps {
   monthPlan?: number;
   hasCustomSplit?: boolean;
   onPlanRestitution: (date: string | undefined) => void;
-  onRestitute: (date: string) => void;
+  onRestitute: (date: string) => boolean;
   onUndoRestitution: () => void;
   soloPlanSlot?: React.ReactNode;
   /** État vide : ouvre Mes comptes, où l'on indique la part des parents compte par compte. */
@@ -47,23 +48,14 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitut
   const grand = totalOwned + totalParental;
   // Après restitution il n'y a plus de part parentale : on ne garde que le relevé.
   const noParental = totalParental <= 0;
+  const holding = accounts.filter(a => a.parentalCapital > 0).length;
   const ownedPct = grand > 0 ? (totalOwned / grand) * 100 : 0;
 
   return (
     <div className="space-y-6 animate-fade-in pb-20">
-      <PageHeader title="Part parentale" subtitle="Distinguez votre capital réel de l'argent géré pour vos parents." />
-
-      <RestitutionPanel
-        accounts={accounts}
-        restitution={restitution}
-        monthPlan={monthPlan}
-        hasCustomSplit={hasCustomSplit}
-        onPlan={onPlanRestitution}
-        onRestitute={onRestitute}
-        onUndo={onUndoRestitution}
-      />
-
-      {soloPlanSlot}
+      <PageHeader title="Part parentale" subtitle={noParental
+        ? (restitution?.done ? 'Leur capital est rendu : tout ce qui reste sur vos comptes est à vous.' : 'L\'argent que vous gardez pour eux, séparé du vôtre.')
+        : `${formatEUR(totalParental)} sont à vos parents, sur ${holding > 1 ? `${holding} comptes` : 'un seul compte'}.`} />
 
       {noParental && !restitution?.done && (
         <Card variant="filled" padding="none">
@@ -133,6 +125,18 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitut
           </div>
         </Card>
       </>}
+
+      <RestitutionPanel
+        accounts={accounts}
+        restitution={restitution}
+        monthPlan={monthPlan}
+        hasCustomSplit={hasCustomSplit}
+        onPlan={onPlanRestitution}
+        onRestitute={onRestitute}
+        onUndo={onUndoRestitution}
+      />
+
+      {soloPlanSlot}
     </div>
   );
 };

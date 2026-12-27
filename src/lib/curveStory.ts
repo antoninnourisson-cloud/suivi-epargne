@@ -3,7 +3,7 @@
 // Un point de la courbe vaut la fin de son mois (lib/monthlyPoints). Fonctions pures.
 import { AccountType, type GlobalAppData, type PortfolioSnapshot, type SavingsAccount } from '../types';
 import { formatISODay } from './dates';
-import { isInitialBalance, isWithdrawalFlow, settledMovements } from './finance';
+import { isStartingBalance, isWithdrawalFlow, settledMovements } from './finance';
 import { formatEUR, formatSignedEUR } from './format';
 import { SAVINGS_TIERS } from './motivation';
 
@@ -26,7 +26,7 @@ const eur = (n: number) => formatEUR(n, 0);
 
 /** Solde total d'un compte à la fin d'un mois, reconstruit à partir de ses mouvements. */
 const totalAtEndOf = (a: SavingsAccount, month: string): number =>
-  a.movements.reduce((t, m) => (m.date.slice(0, 7) > month && !isInitialBalance(m) ? t - (m.type === 'IN' ? m.amount : -m.amount) : t), a.totalAmount);
+  a.movements.reduce((t, m) => (m.date.slice(0, 7) > month && !isStartingBalance(m) ? t - (m.type === 'IN' ? m.amount : -m.amount) : t), a.totalAmount);
 
 export const curveMarks = (history: PortfolioSnapshot[], data: StoryData): CurveMark[] => {
   const points = [...history].sort((a, b) => a.date.localeCompare(b.date));

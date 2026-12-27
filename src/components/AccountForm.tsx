@@ -7,6 +7,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { AccountType, SavingsAccount, FiscalConfig } from '../types';
 import { NumberInput } from './NumberInput';
 import { localTodayISO, parseISODate } from '../lib/dates';
+import { bankTotal, ownShare } from '../lib/accountSplit';
 import { parseFrenchNumber } from '../lib/numbers';
 import { tracksDeposits, PEA_DEPOSIT_CEILING, applyRateChange } from '../lib/finance';
 import { PlusCircle, Save, Users, Tag, X, History, Info } from 'lucide-react';
@@ -54,7 +55,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
   const [institution, setInstitution] = useState(initialData?.institution || '');
   const [totalAmount, setTotalAmount] = useState<number>(initialData?.totalAmount || 0);
   const [parentalCapital, setParentalCapital] = useState<number>(initialData?.parentalCapital || 0);
-  const [ownedAmount, setOwnedAmount] = useState<number>(initialData?.ownedAmount || 0);
+  const ownedAmount = ownShare(totalAmount, parentalCapital);
   // Placement : un 0 % enregistré par l'ancienne fiche voulait dire « pas de taux » (vide).
   const [interestRate, setInterestRate] = useState<string>(
     initialData?.interestRate !== undefined && !(tracksDeposits(initialData.type) && initialData.interestRate === 0)
@@ -101,29 +102,9 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
     if (!initialData) setCeiling(defaultCeiling(type, fiscalConfig));
   }, [type, initialData, fiscalConfig]);
 
-  const handleTotalChange = (total: number) => {
-    setTotalAmount(total);
-    setOwnedAmount(Math.round((total - parentalCapital) * 100) / 100);
-  };
-
-  const handleParentalChange = (parents: number) => {
-    setParentalCapital(parents);
-    setOwnedAmount(Math.round((totalAmount - parents) * 100) / 100);
-  };
-
-  const handleOwnedChange = (owned: number) => {
-    setOwnedAmount(owned);
-    const rest = Math.round((totalAmount - owned) * 100) / 100;
-    if (rest >= 0) {
-      setParentalCapital(rest);
-    } else {
-      // Ma part saisie dépasse le total : plutôt que de laisser le formulaire afficher des
-      // nombres incohérents (silencieusement renormalisés à la sauvegarde, en GONFLANT le
-      // total), on maintient l'invariant total = ma part + parents immédiatement.
-      setParentalCapital(0);
-      setTotalAmount(owned);
-    }
-  };
+  // Le total et la part des parents se saisissent ; votre part en découle. La modifier change le
+  // total, jamais la part des parents.
+  const handleOwnedChange = (owned: number) => setTotalAmount(bankTotal({ ownedAmount: owned, parentalCapital }));
 
   const applyPreset = (t: AccountType, label: string) => {
     setType(t);
@@ -243,13 +224,14 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
         </div>
 
         <fieldset className={sectionClass}>
-          <legend className="px-1 text-sm font-medium text-on-surface flex items-center gap-2"><Users className="w-4 h-4 text-primary" aria-hidden="true" /> Répartition du capital</legend>
+          <legend className="px-1 text-sm font-medium text-on-surface flex items-center gap-2"><Users className="w-4 h-4 text-primary" aria-hidden="true" /> {showParental ? 'Répartition du capital' : 'Montant'}</legend>
           <div className={`grid grid-cols-1 ${showParental ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4`}>
-            <TextField label="Solde total" render={p => <NumberInput id={p.id} describedBy={p.describedBy} value={totalAmount} onChange={handleTotalChange} min={0} suffix="€" className={`${p.className} tabular-nums`} />} />
-            {showParental && (
-              <TextField label="Part des parents" render={p => <NumberInput id={p.id} describedBy={p.describedBy} value={parentalCapital} onChange={handleParentalChange} min={0} suffix="€" className={`${p.className} tabular-nums text-parents`} />} />
-            )}
-            <TextField label="Votre part" render={p => <NumberInput id={p.id} describedBy={p.describedBy} invalid={ownedNegative} value={ownedAmount} onChange={handleOwnedChange} min={0} suffix="€" className={`${p.className} tabular-nums`} />} />
+            <TextField label={showParental ? 'Solde total' : 'Solde'} render={p => <NumberInput id={p.id} describedBy={p.describedBy} value={totalAmount} onChange={setTotalAmount} min={0} suffix="€" className={`${p.className} tabular-nums`} />} />
+            {/* En solo, tout est à vous : un seul champ. */}
+            {showParental && <>
+              <TextField label="Part des parents" render={p => <NumberInput id={p.id} describedBy={p.describedBy} value={parentalCapital} onChange={setParentalCapital} min={0} suffix="€" className={`${p.className} tabular-nums text-parents`} />} />
+              <TextField label="Votre part" render={p => <NumberInput id={p.id} describedBy={p.describedBy} invalid={ownedNegative} value={ownedAmount} onChange={handleOwnedChange} min={0} suffix="€" className={`${p.className} tabular-nums`} />} />
+            </>}
           </div>
           {ownedNegative && <p role="alert" className="text-sm font-medium text-error">Le solde total est inférieur à la part des parents : votre part serait négative. Corrigez le total ou la part des parents.</p>}
           {initialData && <p className="text-xs text-on-surface-variant">Un écart de solde saisi ici est enregistré comme une correction, qui ne compte pas comme épargne. Pour un versement ou des intérêts, passez plutôt par « Actualiser ».</p>}

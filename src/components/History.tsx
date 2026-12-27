@@ -10,6 +10,7 @@ import { PortfolioSnapshot, ExpenseSnapshot } from '../types';
 import { parseISODate } from '../lib/dates';
 import { LineChart as LineChartIcon, Wallet, Receipt } from 'lucide-react';
 import { elideDe, formatEUR } from '../lib/format';
+import { round2 } from '../lib/money';
 import { YearInReviewCard } from './year/YearInReviewCard';
 import type { GlobalAppData } from '../types';
 import { useIsDark, chartTheme } from '../lib/chartTheme';
@@ -124,7 +125,9 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
 
   const latest = sorted[sorted.length - 1];
   const first = sorted[0];
-  const totalGrowth = latest && first ? latest.totalAmount - first.totalAmount : 0;
+  // Votre part, jamais le total : l'argent rendu aux parents n'est pas une perte.
+  const ownGrowth = latest && first ? round2(latest.ownedAmount - first.ownedAmount) : 0;
+  const parentsNow = !!latest && latest.totalAmount - latest.ownedAmount > 0.5;
 
   // Clôture et bilan annuel : en tête tant que l'année vient de finir, sous la courbe ensuite.
   const yearFirst = clockDate().getMonth() < 2;
@@ -150,9 +153,9 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
             {latest && (
               <dl className="flex flex-wrap justify-between gap-x-4 gap-y-3 px-1">
                 {/* Sans capital des parents, le total EST votre part : un seul chiffre. */}
-                <Figure label={showParents ? 'Total actuel' : 'Votre patrimoine'}>{fmt(latest.totalAmount)}</Figure>
-                {showParents && <Figure label="Votre part">{fmt(latest.ownedAmount)}</Figure>}
-                <Figure label={`Depuis ${monthLabel(first.date)}`}><MoneyText value={totalGrowth} signed tone="auto" /></Figure>
+                <Figure label={parentsNow ? 'Total actuel' : 'Votre patrimoine'}>{fmt(latest.totalAmount)}</Figure>
+                {parentsNow && <Figure label="Votre part">{fmt(latest.ownedAmount)}</Figure>}
+                <Figure label={`${showParents ? 'Votre part depuis' : 'Depuis'} ${monthLabel(first.date)}`}><MoneyText value={ownGrowth} signed tone="auto" /></Figure>
               </dl>
             )}
             {lastYear && <p className="px-1 text-base text-on-surface">Il y a un an, <MoneyText value={lastYear.then} decimals={0} /> à vous. Aujourd'hui, <b className="font-medium"><MoneyText value={lastYear.now} decimals={0} /></b>.</p>}
@@ -169,7 +172,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                     chartClassName="h-72 sm:h-80"
                     summary={<>
                       {describeEvolution('Votre part', first.ownedAmount, latest.ownedAmount, first.date, latest.date)}
-                      {showParents && ` Avec le capital de vos parents, le total atteint ${fmt(latest.totalAmount)}.`}
+                      {parentsNow && ` Avec le capital de vos parents, le total atteint ${fmt(latest.totalAmount)}.`}
                     </>}
                     legend={showParents ? <ChartLegend label={`Valeurs ${elideDe(monthLong(latest.date))}`} items={[
                       { key: 'owned', label: 'Votre part', color: t.brand, value: fmt(latest.ownedAmount) },

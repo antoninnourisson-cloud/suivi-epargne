@@ -36,7 +36,7 @@
 ### Les cinq risques majeurs
 
 1. ✅ *Réglé le 25 décembre 2026, certificat valable jusqu'au 25 mars 2027.* **Le site peut devenir inaccessible le 31 décembre 2026 à 14 h 49** (AUDIT-RES-01, P0). Le certificat servi par GitHub expire et son renouvellement est bloqué. La surveillance regarde un autre certificat et reste au vert.
-2. ✅ *Réglé le 25 décembre 2026 (lot 1.1) pour la clôture ; la restitution suit au lot 1.2.* **La clôture de l'année, ouverte le 1er janvier 2027, peut fausser les soldes de plusieurs façons** (AUDIT-FIN-01 à 06, AUDIT-DATA-06, P1) : intérêts enregistrés sans avoir été saisis, comptés deux fois, proposés avant impôt ; champ vidé enregistré à 0 €. La restitution datée du 2 janvier ou après perd les intérêts de 2026 dans le relevé (AUDIT-FIN-07).
+2. ✅ *Réglé le 25 décembre 2026 (lot 1.1 pour la clôture, lot 1.2 pour la restitution).* **La clôture de l'année, ouverte le 1er janvier 2027, peut fausser les soldes de plusieurs façons** (AUDIT-FIN-01 à 06, AUDIT-DATA-06, P1) : intérêts enregistrés sans avoir été saisis, comptés deux fois, proposés avant impôt ; champ vidé enregistré à 0 €. La restitution datée du 2 janvier ou après perd les intérêts de 2026 dans le relevé (AUDIT-FIN-07).
 3. **« Annuler » n'est exact que pour la dernière opération** (AUDIT-DATA-01 et 02, P1). Annuler dans le désordre fait revenir un dépôt annulé, ou fait disparaître la moitié d'un virement : 2 000 € de patrimoine en moins dans l'essai, sans message.
 4. **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
@@ -273,7 +273,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-07 · `[P1 - Dette Majeure]` · Restitution datée du 2 janvier 2027 ou après : les intérêts 2026 offerts disparaissent du relevé, et l'écran conseille d'attendre le 1er janvier 2028
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (le relevé compte l'année entière acquise au 31 décembre, puis l'année en cours jusqu'au retrait ; aucune date conseillée au-delà de 100 jours ; protégé par `restitution.properties.test.ts`, `commands/restitution.test.ts`, `RestitutionPanel.test.tsx` et `e2e/restitution.spec.ts` au 2 et au 16 janvier) · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/restitution.ts:45`, `src/lib/finance/restitution.ts:74`, `src/lib/commands/restitution.ts:45`, `src/components/RestitutionPanel.tsx:131`, `src/components/RestitutionPanel.tsx:139`, `src/components/RestitutionPanel.tsx:188`, `src/lib/finance/restitution.ts:33`, `src/components/RestitutionPanel.tsx:118`, `src/components/RestitutionPanel.tsx:136`, `src/components/SoloWelcome.tsx:21`
 - **Preuve** : restitution.ts:45 : l'année des intérêts n'est l'année précédente que si la date est exactement le 1er janvier. Mesure, 10 000 € des parents sur un Livret A à 2,4 % :<br>
@@ -290,7 +290,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-08 · `[P1 - Dette Majeure]` · Évolution : dès la restitution aux parents, le chiffre de tête annonce une grosse perte en rouge alors que votre part augmente
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (la croissance se lit sur votre part, et un seul chiffre reste quand tout est à vous ; protégé par `History.test.tsx` et `e2e/restitution.spec.ts`) · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/History.tsx:91`, `src/components/History.tsx:127`, `src/components/History.tsx:153`
 - **Preuve** : totalGrowth = latest.totalAmount - first.totalAmount ; affiché par &lt;Figure label={`Depuis …`}>&lt;MoneyText value={totalGrowth} signed tone="auto" />.<br>
@@ -307,7 +307,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-09 · `[P1 - Dette Majeure]` · Fiche d'un compte : baisser « Votre part » crée du capital des parents, sans champ visible en mode solo
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (votre part se déduit du total et de la part des parents, jamais l'inverse (`accountSplit.ts`) ; un seul champ « Solde » en solo ; protégé par `AccountForm.test.tsx`, avec un test de propriété) · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/AccountForm.tsx:114`, `src/components/AccountForm.tsx:245`, `src/components/AccountsView.tsx:94`, `src/lib/commands/accounts.ts:24`
 - **Preuve** : handleOwnedChange : const rest = totalAmount - owned; if (rest >= 0) setParentalCapital(rest);<br>
@@ -443,7 +443,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-10 · `[P2 - Craft & Polish Pro]` · Plan solo : les intérêts de l'année écoulée et les versements d'ici la restitution manquent
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (le plan part d'aujourd'hui, avec la restitution à son mois, et n'écrit que de vrais 31 décembre ; protégé par `planning.test.ts` et `simulator.test.ts`) · **Lot** : 1.2 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/planning.ts:131`, `src/lib/planning.ts:138`, `src/lib/planning.ts:166`, `src/components/SoloPlanCard.tsx:47`
 - **Preuve** : Livret A : 20 000 € à lui et 9 500 € des parents, 1,7 %, 500 € par mois, vu le 24/12/2026 :<br>
@@ -460,7 +460,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-11 · `[P2 - Craft & Polish Pro]` · Intérêts d'un compte ajouté en cours d'année : la part des parents compte depuis le 1er janvier, et une date d'ouverture inconnue ampute l'année
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (la part des parents a son propre solde de départ, daté de l'ouverture ; ouverture inconnue : année entière, avec la mention « estimation » ; protégé par `finance.withdrawal.test.ts`, `yearClosingSheet.test.ts` et `Yield.test.tsx`) · **Lot** : 1.2 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/interest.ts:84`, `src/lib/finance/interest.ts:137`, `src/lib/finance/interest.ts:143`, `src/lib/finance/interest.ts:301`, `src/lib/commands/accounts.ts:38`
 - **Preuve** : À la création, seule votre part reçoit un « Solde initial » (accounts.ts:38-39) : la part des parents n'a aucun mouvement, donc passe pour présente depuis toujours. Et le commentaire « depuis toujours si elle est inconnue » (interest.ts:138) contredit le code, qui garde la date de saisie. Mesure, compte ouvert le 1er juillet 2026, 5 000 € à vous et 10 000 € aux parents à 2,4 % : total 295 €, parents 240 € ; attendu 165 € et 110 €. Ouverture inconnue, 5 000 € saisis le 1er juillet : 55 € (année pleine : 120 €).
@@ -1145,7 +1145,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-17 · `[P2 - Craft & Polish Pro]` · Supprimer un ancien mouvement de la part des parents peut effacer leur capital restant, sans refus ni message
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (suppression refusée avec une phrase quand la part des parents deviendrait négative ; protégé par `commands/movements.test.ts` et `commands/invariants.test.ts`) · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/accountOps.ts:77`, `src/lib/commands/movements.ts:31`, `src/lib/commands/movements.ts:51`
 - **Preuve** : `parentalCapital = round2(Math.max(0, parentalCapital + flow))` plafonne à zéro en silence ; negativeAfter ne regarde que votre part. Mesure : part des parents 5 000 € ramenée à 2 000 €, puis suppression du mouvement « +5 000 » -> part parents 0, mouvements restants [OUT 3000].
@@ -1560,7 +1560,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-20 · `[P2 - Craft & Polish Pro]` · Journal : la restitution aux parents apparaît deux fois (19 000 € affichés pour 9 500 € rendus)
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (la ligne du relevé ne s'affiche que si aucun compte ne porte la sortie, et ces montants sont neutres ; protégé par `Journal.test.tsx` et `e2e/restitution.spec.ts`) · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/Journal.tsx:104`, `src/components/Journal.tsx:122`
 - **Preuve** : Mesure après recordRestitution :<br>
@@ -1643,7 +1643,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-25 · `[P2 - Craft & Polish Pro]` · Restitution : une date vide ou future est acceptée par l'écran
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (date vide ou future refusée par l'écran et par la commande, confirmation gardée ouverte en cas de refus ; protégé par `RestitutionPanel.test.tsx`, `commands/restitution.test.ts` et `useAccountActions.test.ts`) · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/RestitutionPanel.tsx:115`, `src/components/RestitutionPanel.tsx:191`, `src/lib/commands/restitution.ts:28`
 - **Preuve** : Mesure :<br>
@@ -2685,7 +2685,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-22 · `[P2 - Craft & Polish Pro]` · Plan solo : montant négatif accepté, champ figé, détail illisible sur téléphone
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (montant négatif refusé avec une phrase, champ qui suit le plan du mois, barres empilées par compte et tableau en second ; protégé par `SoloPlanCard.test.tsx`) · **Lot** : 1.2 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/SoloPlanCard.tsx:29`, `src/components/SoloPlanCard.tsx:46`, `src/components/SoloPlanCard.tsx:69`
 - **Preuve** : Mesure-solo :<br>
@@ -3066,7 +3066,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-18 · `[P2 - Craft & Polish Pro]` · Téléphone : « Confirmer le solde » est proposé à côté d'un montant qui n'est pas celui de la banque
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (« 10 000 € à la banque » et « Confirmer 10 000 € », visibles aussi sur téléphone ; protégé par `AccountsView.test.tsx` et `e2e/accounts.spec.ts`) · **Lot** : 1.2 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/AccountsView.tsx:142`, `src/components/AccountsView.tsx:151`, `src/components/AccountsView.tsx:152`, `src/components/accounts/AccountDetails.tsx:86`
 - **Preuve** : &lt;AccountTotal account={acc} className="max-sm:hidden" /> et colonne Parents « hidden md:table-cell ».<br>
@@ -3139,7 +3139,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-23 · `[P2 - Craft & Polish Pro]` · Écran Parents : le total est au troisième écran, sous deux longues cartes à boutons pleins
 
-**Statut** : `[OUVERT]` · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 25 décembre 2026 (totaux, comptes, restitution, puis plan solo replié ; un seul bouton plein selon la date ; protégé par `ParentalShare.test.tsx` et `RestitutionPanel.test.tsx`) · **Lot** : 1.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/ParentalShare.tsx:56`, `src/components/ParentalShare.tsx:66`, `src/components/RestitutionPanel.tsx:115`, `src/components/RestitutionPanel.tsx:184`
 - **Preuve** : mobile-clair-parental.png (412 px de large) : « Mon capital 26 900 € / Capital parents 9 500 € » commence vers 2 050 px, après « Restitution du capital » puis « Votre plan solo ». Avant planification, « Planifier (rappels) » et « J'ai rendu l'argent » sont tous deux pleins.
@@ -3706,17 +3706,17 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.1 | [AUDIT-FIN-05](#audit-fin-05) | P1 | Clôture : toute correction positive depuis le 31 décembre passe pour « intérêts enregistrés » | `[RÉSOLU]` |
 | 1.1 | [AUDIT-FIN-06](#audit-fin-06) | P1 | Clôture d'un placement : « Versements 2026 » déduit les retraits, d'où de faux versements | `[RÉSOLU]` |
 | 1.1 | [AUDIT-UX-03](#audit-ux-03) | P2 | Clôture de l'année : quitter la feuille perd les montants tapés, sans avertir | `[RÉSOLU]` |
-| 1.2 | [AUDIT-FIN-07](#audit-fin-07) | P1 | Restitution datée du 2 janvier 2027 ou après : les intérêts 2026 offerts disparaissent du relevé, et l'écran conseille d'attendre le 1er janvier 2028 | `[OUVERT]` |
-| 1.2 | [AUDIT-FIN-08](#audit-fin-08) | P1 | Évolution : dès la restitution aux parents, le chiffre de tête annonce une grosse perte en rouge alors que votre part augmente | `[OUVERT]` |
-| 1.2 | [AUDIT-FIN-09](#audit-fin-09) | P1 | Fiche d'un compte : baisser « Votre part » crée du capital des parents, sans champ visible en mode solo | `[OUVERT]` |
-| 1.2 | [AUDIT-BUG-20](#audit-bug-20) | P2 | Journal : la restitution aux parents apparaît deux fois (19 000 € affichés pour 9 500 € rendus) | `[OUVERT]` |
-| 1.2 | [AUDIT-BUG-25](#audit-bug-25) | P2 | Restitution : une date vide ou future est acceptée par l'écran | `[OUVERT]` |
-| 1.2 | [AUDIT-DATA-17](#audit-data-17) | P2 | Supprimer un ancien mouvement de la part des parents peut effacer leur capital restant, sans refus ni message | `[OUVERT]` |
-| 1.2 | [AUDIT-FIN-10](#audit-fin-10) | P2 | Plan solo : les intérêts de l'année écoulée et les versements d'ici la restitution manquent | `[OUVERT]` |
-| 1.2 | [AUDIT-FIN-11](#audit-fin-11) | P2 | Intérêts d'un compte ajouté en cours d'année : la part des parents compte depuis le 1er janvier, et une date d'ouverture inconnue ampute l'année | `[OUVERT]` |
-| 1.2 | [AUDIT-UI-22](#audit-ui-22) | P2 | Plan solo : montant négatif accepté, champ figé, détail illisible sur téléphone | `[OUVERT]` |
-| 1.2 | [AUDIT-UX-18](#audit-ux-18) | P2 | Téléphone : « Confirmer le solde » est proposé à côté d'un montant qui n'est pas celui de la banque | `[OUVERT]` |
-| 1.2 | [AUDIT-UX-23](#audit-ux-23) | P2 | Écran Parents : le total est au troisième écran, sous deux longues cartes à boutons pleins | `[OUVERT]` |
+| 1.2 | [AUDIT-FIN-07](#audit-fin-07) | P1 | Restitution datée du 2 janvier 2027 ou après : les intérêts 2026 offerts disparaissent du relevé, et l'écran conseille d'attendre le 1er janvier 2028 | `[RÉSOLU]` |
+| 1.2 | [AUDIT-FIN-08](#audit-fin-08) | P1 | Évolution : dès la restitution aux parents, le chiffre de tête annonce une grosse perte en rouge alors que votre part augmente | `[RÉSOLU]` |
+| 1.2 | [AUDIT-FIN-09](#audit-fin-09) | P1 | Fiche d'un compte : baisser « Votre part » crée du capital des parents, sans champ visible en mode solo | `[RÉSOLU]` |
+| 1.2 | [AUDIT-BUG-20](#audit-bug-20) | P2 | Journal : la restitution aux parents apparaît deux fois (19 000 € affichés pour 9 500 € rendus) | `[RÉSOLU]` |
+| 1.2 | [AUDIT-BUG-25](#audit-bug-25) | P2 | Restitution : une date vide ou future est acceptée par l'écran | `[RÉSOLU]` |
+| 1.2 | [AUDIT-DATA-17](#audit-data-17) | P2 | Supprimer un ancien mouvement de la part des parents peut effacer leur capital restant, sans refus ni message | `[RÉSOLU]` |
+| 1.2 | [AUDIT-FIN-10](#audit-fin-10) | P2 | Plan solo : les intérêts de l'année écoulée et les versements d'ici la restitution manquent | `[RÉSOLU]` |
+| 1.2 | [AUDIT-FIN-11](#audit-fin-11) | P2 | Intérêts d'un compte ajouté en cours d'année : la part des parents compte depuis le 1er janvier, et une date d'ouverture inconnue ampute l'année | `[RÉSOLU]` |
+| 1.2 | [AUDIT-UI-22](#audit-ui-22) | P2 | Plan solo : montant négatif accepté, champ figé, détail illisible sur téléphone | `[RÉSOLU]` |
+| 1.2 | [AUDIT-UX-18](#audit-ux-18) | P2 | Téléphone : « Confirmer le solde » est proposé à côté d'un montant qui n'est pas celui de la banque | `[RÉSOLU]` |
+| 1.2 | [AUDIT-UX-23](#audit-ux-23) | P2 | Écran Parents : le total est au troisième écran, sous deux longues cartes à boutons pleins | `[RÉSOLU]` |
 | 1.3 | [AUDIT-TEST-01](#audit-test-01) | P2 | Le banc de propriétés des commandes ne vérifie ni la somme des mouvements, ni les versements cumulés après suppression, ni les annulations tardives | `[OUVERT]` |
 | 1.3 | [AUDIT-TEST-02](#audit-test-02) | P2 | Les parcours de bout en bout dépendent du jour réel : une mise en ligne peut être bloquée sans changement de code | `[OUVERT]` |
 | 1.3 | [AUDIT-TYPE-02](#audit-type-02) | P2 | Les tests du serveur et des en-têtes ne sont jamais vérifiés par TypeScript : 18 erreurs cachées | `[OUVERT]` |

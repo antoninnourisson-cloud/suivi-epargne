@@ -31,7 +31,7 @@ const transfer = (a: SavingsAccount, amount: number, date: string): SavingsAccou
   return applyPatch({ accounts: [a, ldds] }, r.next).accounts[0];
 };
 const restituted = (a: SavingsAccount): SavingsAccount => {
-  const r = recordRestitution({ accounts: [a] }, { date: '2027-01-01' });
+  const r = recordRestitution({ accounts: [a] }, { date: '2027-01-01', today: '2027-01-31' });
   if (!r.ok) throw new Error(r.error);
   return applyPatch({ accounts: [a] }, r.next).accounts[0];
 };

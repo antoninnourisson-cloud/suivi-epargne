@@ -31,6 +31,15 @@ describe('Part parentale', () => {
     expect(onOpenAccounts).toHaveBeenCalled();
   });
 
+  it('la réponse d\'abord : totaux, comptes, puis restitution et plan solo', () => {
+    render(<ParentalShare accounts={[account('a', 'Livret A', 3000, 7000), account('b', 'LEP', 1000, 2500)]} soloPlanSlot={<h3>Votre plan solo</h3>}
+      onPlanRestitution={vi.fn()} onRestitute={vi.fn(() => true)} onUndoRestitution={vi.fn()} />);
+    expect(screen.getByText(/^9\s500\s€ sont à vos parents, sur 2 comptes\.$/)).toBeTruthy();
+    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Part parentale', 'Compte par compte', 'Restitution du capital', 'Votre plan solo']);
+    const before = (a: HTMLElement, b: HTMLElement) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(screen.getByText('Capital parents'), screen.getByRole('heading', { name: 'Compte par compte' }))).toBe(true);
+  });
+
   it('avec capital des parents : totaux, répartition écrite et tableau par compte', () => {
     renderShare([account('a', 'Livret A', 3000, 7000), account('b', 'LDDS', 2000, 0)]);
     expect(screen.getByText('Mon capital')).toBeTruthy();

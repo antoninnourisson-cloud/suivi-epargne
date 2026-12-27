@@ -183,6 +183,13 @@ describe('reviewMovements', () => {
     expect(r[0].selected).toBe(false);
     expect(r[1].selected).toBe(true);
     expect(r[2].selected).toBe(false);
+    // Le virement réel de restitution est reconnu comme doublon (contrairement à une part interne des parents).
+    const restituted = account({
+      id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, totalAmount: 3000, ownedAmount: 3000,
+      movements: [{ id: 'restitution-2027-01-04-la', date: '2027-01-04', amount: 7000, label: 'Restitution aux parents', type: 'OUT', kind: 'parental', tag: 'restitution' }],
+    });
+    const afterRestitution = reviewMovements({ movements: [{ date: '2027-01-04', label: 'VIR SEPA PARENTS', amount: 7000, type: 'OUT' }] }, restituted, '2027-02-01');
+    expect(afterRestitution[0]).toMatchObject({ status: 'duplicate', selected: false, matched: { date: '2027-01-04', label: 'Restitution aux parents', amount: 7000 } });
     expect(r[4].interest).toBe(true);
     expect(r[3].interest).toBe(false);
   });

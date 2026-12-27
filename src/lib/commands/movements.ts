@@ -4,7 +4,7 @@
 import type { AccountMovement, SavingsAccount } from '../../types';
 import { applyMovement, CancellingGroup, isRestitutionMovement, restoreBalances, snapshotBalances } from '../accountOps';
 import { readingLines } from '../finance';
-import { EPS, signedAmount } from '../money';
+import { EPS, signedAmount, round2 } from '../money';
 import { formatEUR } from '../format';
 import { CommandResult, CommandState, fail } from './types';
 
@@ -37,8 +37,18 @@ const RESTITUTION_DELETE_ERROR = 'La restitution s\'annule depuis Part parentale
 const negativeAfter = (after: SavingsAccount[], before: SavingsAccount[]) =>
   after.find(a => a.ownedAmount < -EPS && (before.find(b => b.id === a.id)?.ownedAmount ?? 0) >= -EPS);
 
-const negativeError = (label: string, acc: SavingsAccount) =>
-  `Impossible de supprimer « ${label} » : votre part sur ${acc.name} passerait à ${formatEUR(acc.ownedAmount, 2)}. Supprimez d'abord les retraits qui en dépendent.`;
+const negativeError = (label: string, share: string, name: string, amount: number) =>
+  `Impossible de supprimer « ${label} » : ${share} sur ${name} passerait à ${formatEUR(amount, 2)}. Supprimez d'abord les retraits qui en dépendent.`;
+
+/** Ce qu'il resterait aux parents sur un compte sans ces lignes, si c'est moins que rien (applyMovement s'arrête à 0 €). */
+const parentalShortfall = (accounts: SavingsAccount[], legs: MovementLeg[]) => {
+  for (const a of accounts) {
+    const removed = legs.filter(l => l.accountId === a.id && l.movement.kind === 'parental');
+    const left = round2(a.parentalCapital - removed.reduce((s, l) => s + signedAmount(l.movement), 0));
+    if (removed.length > 0 && left < -EPS) return { name: a.name, amount: left };
+  }
+  return null;
+};
 
 // Versements cumulés suivis dans les deux sens : retirer un versement les réduit d'autant.
 const removeLegs = (state: CommandState, legs: MovementLeg[]) => {
@@ -63,7 +73,9 @@ export const planMovementDeletion = (accounts: SavingsAccount[], accountId: stri
   if (legs.some(l => isRestitutionMovement(l.movement))) return { ok: false, code: 'forbidden', error: RESTITUTION_DELETE_ERROR };
   const after = removeLegs({ accounts }, legs).accounts;
   const negative = negativeAfter(after, accounts);
-  if (negative) return { ok: false, code: 'forbidden', error: negativeError(movement.label, negative) };
+  if (negative) return { ok: false, code: 'forbidden', error: negativeError(movement.label, 'votre part', negative.name, negative.ownedAmount) };
+  const parents = parentalShortfall(accounts, legs);
+  if (parents) return { ok: false, code: 'forbidden', error: negativeError(movement.label, 'la part de vos parents', parents.name, parents.amount) };
   const isGroup = legs.length > 1 && !movement.linkId;
   const account = after.find(a => a.id === accountId);
   const changed = isGroup && !!account && Math.abs(legs.reduce((s, l) => s + signedAmount(l.movement), 0)) >= EPS;

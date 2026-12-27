@@ -1,14 +1,16 @@
 // ================================================
 // FILE: src/components/RestitutionPanel.tsx
 // Restitution du capital parental : date conseillée (le 1er janvier garde toute l'année
-// d'intérêts), montants par compte, effet sur le plan de placement, puis enregistrement
+// d'intérêts ; une fois passé, elle est acquise), montants par compte, effet sur le plan de placement, puis enregistrement
 // en un clic avec relevé exportable et annulation (confirmée, puis rétablissable).
 // ================================================
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, ParentalRestitution, AccountType } from '../types';
-import { computeRestitutionPlan, suggestedRestitutionDate } from '../lib/finance';
+import { computeRestitutionPlan, suggestedRestitutionDate, type RestitutionPlan } from '../lib/finance';
+import { isISODay } from '../lib/statementDates';
 import { formatEUR, frenchDay } from '../lib/format';
-import { parseISODate, localTodayISO } from '../lib/dates';
+import { parseISODate } from '../lib/dates';
+import { useToday } from '../hooks/useToday';
 import { HandCoins, CalendarCheck, Lightbulb, CheckCircle2, FileDown, RotateCcw, Info } from 'lucide-react';
 import { Dialog } from './Dialog';
 import { downloadCsv } from '../services/fileDownload';
@@ -21,30 +23,52 @@ interface RestitutionPanelProps {
   monthPlan?: number;          // épargne prévue par mois (rappel de paie / capacité)
   hasCustomSplit?: boolean;
   onPlan: (date: string | undefined) => void;
-  onRestitute: (date: string) => void;
+  /** Vrai si la restitution est enregistrée : la confirmation reste ouverte sinon. */
+  onRestitute: (date: string) => boolean;
   onUndo: () => void;
 }
 
 const fmt = (n: number) => formatEUR(n);
+const approxEUR = (n: number) => formatEUR(n, n > 0 && n < 1 ? 2 : 0);
 const dayLabel = (iso: string) => {
   const d = parseISODate(iso);
   return `${frenchDay(d)} ${d.getFullYear()}`;
 };
 
+/** Ce que la date choisie change aux intérêts, en une ou deux phrases. */
+const adviceOn = (plan: RestitutionPlan, dateISO: string): string => {
+  const year = parseISODate(dateISO).getFullYear();
+  if (plan.bestDate && plan.totalLost >= 1) {
+    return `À cette date, ${fmt(plan.totalLost)} d'intérêts ${year} sont perdus par rapport au ${dayLabel(plan.bestDate)} : les livrets ne rapportent plus rien depuis le dernier 1er ou 16.`;
+  }
+  const amountOf = (y: number) => plan.interests.find(i => i.year === y)?.amount ?? 0;
+  const current = amountOf(year) >= 0.5 ? `environ ${formatEUR(amountOf(year), 0)}` : '';
+  if (amountOf(year - 1) > 0) {
+    return `Toute l'année ${year - 1} d'intérêts est acquise (créditée au 31 décembre).${current ? ` Ceux de ${year} s'y ajoutent jusqu'au retrait : ${current}.` : ''}`;
+  }
+  return current ? `Les intérêts ${year} comptent jusqu'au retrait : ${current}.` : 'Leur capital n\'a pas encore produit d\'intérêts à cette date.';
+};
+
 export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, restitution, monthPlan, hasCustomSplit, onPlan, onRestitute, onUndo }) => {
-  const suggested = suggestedRestitutionDate();
+  const today = useToday();
+  const suggested = suggestedRestitutionDate(parseISODate(today)) ?? today;
   const [date, setDate] = useState(restitution?.plannedDate || suggested);
   const [confirming, setConfirming] = useState(false);
   const [confirmingUndo, setConfirmingUndo] = useState(false);
   // Date du retrait réel : la date prévue si elle est passée (enregistrement après coup),
-  // sinon aujourd'hui.
-  const [withdrawDate, setWithdrawDate] = useState(() => {
-    const today = localTodayISO();
+  // sinon aujourd'hui, recalculée à l'ouverture de la confirmation.
+  const defaultWithdrawDate = () => {
     const planned = restitution?.plannedDate;
     return planned && planned <= today ? planned : today;
-  });
+  };
+  const [withdrawDate, setWithdrawDate] = useState(defaultWithdrawDate);
 
-  const plan = useMemo(() => computeRestitutionPlan(accounts, date || suggested), [accounts, date, suggested]);
+  // Date effacée ou à moitié tapée : le tableau garde la date conseillée, et le bouton dit pourquoi il attend.
+  const dateOk = isISODay(date);
+  const shownDate = dateOk ? date : suggested;
+  const plan = useMemo(() => computeRestitutionPlan(accounts, shownDate), [accounts, shownDate]);
+  const withdrawError = !isISODay(withdrawDate) ? 'Indiquez le jour du retrait.'
+    : withdrawDate > today ? 'Ce jour n\'est pas encore arrivé : enregistrez la restitution une fois l\'argent rendu.' : undefined;
 
   // Place libérée sur les livrets plafonnés : le plan de paie la remplira en priorité.
   const freedRoom = useMemo(() => plan.rows
@@ -115,7 +139,10 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, re
   if (plan.total <= 0) return null;
   const isPlanned = !!restitution?.plannedDate;
   const plannedHere = isPlanned && restitution?.plannedDate === date;
-  const early = plan.totalLost >= 1;
+  const early = !!plan.bestDate && plan.totalLost >= 1;
+  // Un seul bouton plein : planifier avant la date, enregistrer à partir du jour prévu.
+  const due = isPlanned && restitution!.plannedDate! <= today;
+  const interestYears = plan.interests.map(i => i.year);
 
   return (
     <Card title="Restitution du capital" icon={HandCoins}>
@@ -123,21 +150,22 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, re
         <p className="text-sm text-on-surface-variant -mt-2">Votre part ne bouge pas : seul l'argent de vos parents est retiré.</p>
 
         <div className="flex flex-wrap items-end gap-3">
-          <TextField label="Date de retrait prévue" type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full sm:w-56" />
-          <Button variant={plannedHere ? 'tonal' : 'filled'} onClick={() => onPlan(plannedHere ? undefined : date)} className="h-14 max-sm:w-full">
+          <TextField label="Date de retrait prévue" type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full sm:w-56"
+            error={dateOk ? undefined : 'Choisissez une date : les rappels partent de ce jour-là.'} />
+          <Button variant={plannedHere || due || confirming ? 'tonal' : 'filled'} disabled={!dateOk} onClick={() => onPlan(plannedHere ? undefined : date)} className="h-14 max-sm:w-full">
             <CalendarCheck className="w-4 h-4" aria-hidden="true" /> {plannedHere ? 'Retirer les rappels' : isPlanned ? 'Changer la date' : 'Planifier (rappels)'}
           </Button>
-          {date !== plan.bestDate && (
-            <Button variant="text" onClick={() => setDate(plan.bestDate)} className="h-14 max-sm:h-12">Utiliser la date conseillée ({dayLabel(plan.bestDate)})</Button>
+          {plan.bestDate && date !== plan.bestDate && (
+            <Button variant="text" onClick={() => setDate(plan.bestDate!)} className="h-14 max-sm:h-12">Utiliser la date conseillée ({dayLabel(plan.bestDate)})</Button>
           )}
         </div>
-        {isPlanned && <p className="text-xs text-on-surface-variant -mt-2">Rappels prévus : début décembre, puis le {dayLabel(restitution!.plannedDate!)}.</p>}
+        {isPlanned && <p className="text-xs text-on-surface-variant -mt-2">{due
+          ? `Retrait prévu le ${dayLabel(restitution!.plannedDate!)} : enregistrez-le une fois l'argent rendu.`
+          : `Rappels prévus : début décembre, puis le ${dayLabel(restitution!.plannedDate!)}.`}</p>}
 
         <p className={`text-sm rounded-xl p-3 flex items-start gap-2 ${early ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-primary-container text-on-primary-container'}`}>
           <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-          {early
-            ? `À cette date, ${fmt(plan.totalLost)} d'intérêts ${plan.interestYear} sont perdus par rapport au ${dayLabel(plan.bestDate)} : les livrets ne rapportent plus rien depuis le dernier 1er ou 16.`
-            : `Bonne date : toute l'année ${plan.interestYear} d'intérêts est acquise (créditée au 31 décembre).`}
+          {adviceOn(plan, shownDate)}
         </p>
 
         <div className="overflow-x-auto">
@@ -147,7 +175,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, re
               <tr className="border-b border-outline-variant text-xs font-medium text-on-surface-variant">
                 <th scope="col" className="text-left py-2 pr-3">Compte</th>
                 <th scope="col" className="text-right py-2 px-3">À rendre</th>
-                <th scope="col" className="text-right py-2 pl-3">Intérêts {plan.interestYear} offerts</th>
+                <th scope="col" className="text-right py-2 pl-3">Intérêts {interestYears.length === 1 ? `${interestYears[0]} ` : ''}offerts</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant">
@@ -155,18 +183,18 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, re
                 <tr key={r.accountId}>
                   <td className="py-2.5 pr-3 font-medium text-on-surface">{r.name}</td>
                   <td className="py-2.5 px-3 text-right font-medium text-tertiary whitespace-nowrap">{fmt(r.amount)}</td>
-                  <td className="py-2.5 pl-3 text-right text-on-surface-variant whitespace-nowrap">≈ {formatEUR(r.yearInterest, 0)}</td>
+                  <td className="py-2.5 pl-3 text-right text-on-surface-variant whitespace-nowrap">≈ {approxEUR(r.interest)}</td>
                 </tr>
               ))}
               <tr className="font-medium">
                 <td className="py-2.5 pr-3 text-on-surface">Total</td>
                 <td className="py-2.5 px-3 text-right text-tertiary whitespace-nowrap">{fmt(plan.total)}</td>
-                <td className="py-2.5 pl-3 text-right text-on-surface whitespace-nowrap">≈ {formatEUR(plan.totalInterest, 0)}</td>
+                <td className="py-2.5 pl-3 text-right text-on-surface whitespace-nowrap">≈ {approxEUR(plan.totalInterest)}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-on-surface-variant -mt-2">Les intérêts produits par leur capital restent à vous, comme convenu : ils sont crédités sur vos livrets au 31 décembre.</p>
+        <p className="text-xs text-on-surface-variant -mt-2">{interestYears.length > 1 && `${plan.interests.map(i => `${i.year} : ${approxEUR(i.amount)}`).join(' · ')}. `}Les intérêts produits par leur capital restent à vous, comme convenu : ils sont crédités sur vos livrets au 31 décembre.</p>
 
         {freedRoom.length > 0 && (
           <div className="p-4 rounded-xl bg-surface-container text-sm text-on-surface space-y-1.5">
@@ -181,14 +209,14 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, re
         )}
 
         {!confirming ? (
-          <Button onClick={() => setConfirming(true)} className="w-full max-sm:h-12">J'ai rendu l'argent : enregistrer la restitution</Button>
+          <Button variant={due ? 'filled' : 'tonal'} onClick={() => { setWithdrawDate(defaultWithdrawDate()); setConfirming(true); }} className="w-full max-sm:h-12">J'ai rendu l'argent : enregistrer la restitution</Button>
         ) : (
           <div className="p-4 rounded-xl bg-tertiary-container text-on-tertiary-container space-y-4">
             <p className="text-sm font-medium">La part de vos parents ({fmt(plan.total)}) sera retirée de chaque compte. Votre part ne change pas.</p>
-            <TextField label="Date du retrait réel" type="date" value={withdrawDate} onChange={e => setWithdrawDate(e.target.value)} className="w-full sm:w-56 [&_label]:text-on-tertiary-container [&_input]:text-on-tertiary-container [&_input]:border-on-tertiary-container/60" />
+            <TextField label="Date du retrait réel" type="date" max={today} value={withdrawDate} error={withdrawError} onChange={e => setWithdrawDate(e.target.value)} className="w-full sm:w-56 [&_label]:text-on-tertiary-container [&_input]:text-on-tertiary-container [&_input]:border-on-tertiary-container/60" />
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="text" onClick={() => setConfirming(false)} className="text-on-tertiary-container! enabled:hover:bg-on-tertiary-container/8! max-sm:h-12">Annuler</Button>
-              <Button onClick={() => { onRestitute(withdrawDate); setConfirming(false); }} className="max-sm:h-12">Confirmer la restitution</Button>
+              <Button disabled={!!withdrawError} onClick={() => { if (onRestitute(withdrawDate)) setConfirming(false); }} className="max-sm:h-12">Confirmer la restitution</Button>
             </div>
           </div>
         )}

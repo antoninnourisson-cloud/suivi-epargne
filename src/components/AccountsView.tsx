@@ -11,6 +11,7 @@ import { AccountMovementList, type DisplayMovement } from './AccountMovementList
 import { AccountTotal } from './AccountTotal';
 import { elideDe, formatEUR, formatSignedEUR } from '../lib/format';
 import { PlusCircle, Pencil, Trash2, ChevronDown, Tag, CheckCircle2, FileText } from 'lucide-react';
+import { bankTotal } from '../lib/accountSplit';
 import { signedAmount } from '../lib/money';
 import { localTodayISO } from '../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../lib/freshness';
@@ -128,6 +129,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   {filteredAccounts.map(acc => {
                     const open = editingAccount?.id === acc.id && !showForm;
                     const fresh = balanceFreshness(acc);
+                    const toCheck = fresh.limit !== null && offersBalanceCheck(acc.type, fresh);
                     return (
                       <React.Fragment key={acc.id}>
                         <tr className="hover:bg-on-surface/4 transition-colors">
@@ -141,9 +143,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                               {fresh.limit !== null
                                 ? <span className={fresh.stale ? 'font-medium text-tertiary' : undefined}>Solde {describeCheckAge(fresh.days)}</span>
                                 : <span>{ACCOUNT_TYPE_LABELS[acc.type]}</span>}
-                              {fresh.limit !== null && offersBalanceCheck(acc.type, fresh) && (
-                                <Button type="button" variant="text" size="sm" onClick={() => markChecked(acc)} className="-ml-3 -mb-2 max-md:h-12!">
-                                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Confirmer le solde<span className="sr-only"> {elideDe(acc.name)} : il est à jour aujourd'hui</span>
+                              {/* La banque ne connaît pas les deux parts : on confirme SON total, écrit ici aussi sur téléphone. */}
+                              {toCheck && acc.parentalCapital > 0 && <span>{formatEUR(bankTotal(acc))} à la banque</span>}
+                              {toCheck && (
+                                <Button type="button" variant="text" size="sm" onClick={() => markChecked(acc)} className="-ml-3 -mb-2 max-md:h-12! text-left">
+                                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {acc.parentalCapital > 0 ? `Confirmer ${formatEUR(bankTotal(acc))}` : 'Confirmer le solde'}{' '}<span className="sr-only">{elideDe(acc.name)} : il est à jour aujourd'hui</span>
                                 </Button>
                               )}
                             </div>

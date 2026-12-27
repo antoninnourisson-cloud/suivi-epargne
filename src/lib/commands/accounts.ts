@@ -1,5 +1,5 @@
 // Création, modification et suppression d'un compte depuis sa fiche.
-import type { SavingsAccount } from '../../types';
+import type { AccountMovement, SavingsAccount } from '../../types';
 import { balanceChangeMovements, restoreBalances, round2, snapshotBalances } from '../accountOps';
 import { tracksDeposits } from '../finance';
 import { EPS } from '../money';
@@ -12,7 +12,8 @@ export const laterDay = (a: string | undefined, b: string): string => (a && a > 
  * Enregistre la fiche d'un compte :
  * - total recalculé : il vaut TOUJOURS part propre + part des parents (sinon le
  *   formulaire pourrait le rompre, et la première opération suivante ferait bondir le solde) ;
- * - nouveau compte : un mouvement « Solde initial » pour la part propre ;
+ * - nouveau compte : un mouvement « Solde initial » pour la part propre, et un autre pour celle des
+ *   parents (sinon leur capital passerait pour présent depuis toujours, intérêts compris) ;
  * - compte existant : des mouvements qui expliquent l'écart (« Correction de solde » de
  *   nature `adjustment`, hors épargne ; part des parents à part), sinon l'historique ne
  *   totalise plus le solde. Le compte reste à sa place dans la liste ;
@@ -35,9 +36,12 @@ export const saveAccount = (state: CommandState, input: { account: SavingsAccoun
   const existing = state.accounts.find(a => a.id === normalized.id);
   if (!existing) {
     const created: SavingsAccount = { ...normalized, balanceCheckedAt: laterDay(normalized.balanceCheckedAt, today) };
-    const withInitial: SavingsAccount = created.ownedAmount > 0
-      ? { ...created, movements: [{ id: crypto.randomUUID(), date: today, amount: created.ownedAmount, label: 'Solde initial', type: 'IN', tag: 'initial' }] }
-      : created;
+    const initial: AccountMovement[] = [
+      { id: crypto.randomUUID(), date: today, amount: owned, label: 'Solde initial', type: 'IN', tag: 'initial' },
+      { id: crypto.randomUUID(), date: today, amount: parental, label: 'Part des parents à l\'ajout du compte', type: 'IN', kind: 'parental', tag: 'initial' },
+    ];
+    const movements = initial.filter(m => m.amount > 0);
+    const withInitial: SavingsAccount = movements.length > 0 ? { ...created, movements } : created;
     return {
       ok: true, isNew: true,
       next: { accounts: [...state.accounts, withInitial] },

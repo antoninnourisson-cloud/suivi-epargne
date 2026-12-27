@@ -2,9 +2,10 @@
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate } from '../clock';
 import { AccountType, AccountMovement, SavingsAccount } from '../../types';
-import { formatISODay, parseISODate } from '../dates';
+import { daysBetween, formatISODay, parseISODate } from '../dates';
 import { round2 } from '../money';
-import { computeAccruedInterest } from './interest';
+import { existedAt } from './availability';
+import { computeAccruedInterest, parentalInterestView } from './interest';
 import { SavingsSplit } from './placement';
 
 // ---------------------------------------------------------------------------
@@ -16,25 +17,35 @@ export interface RestitutionRow {
   name: string;
   type: AccountType;
   amount: number;          // capital parental à rendre
-  yearInterest: number;    // intérêts produits par ce capital sur l'année, jusqu'au retrait (offerts)
-  lostVsBest: number;      // intérêts perdus par rapport à un retrait le 1er janvier suivant
+  interest: number;        // intérêts produits par ce capital et offerts, années de `interests` réunies
+  lostVsBest: number;      // intérêts perdus par rapport à `bestDate`
 }
 
 export interface RestitutionPlan {
-  interestYear: number;    // année dont les intérêts sont en jeu
-  bestDate: string;        // 1er janvier suivant : toute l'année est acquise
+  /** Intérêts offerts, année par année : la dernière année entière (créditée au 31 décembre), puis celle du retrait jusqu'à sa date. Jamais une année à 0 €. */
+  interests: { year: number; amount: number }[];
+  /** 1er janvier suivant, seulement s'il est proche : l'année en cours sera acquise en entier. */
+  bestDate?: string;
   rows: RestitutionRow[];
   total: number;
   totalInterest: number;
   totalLost: number;
 }
 
-/** Date conseillée : le 1er janvier qui suit (les livrets créditent l'année au 31/12). */
-export const suggestedRestitutionDate = (asOfDate: Date = clockDate()) => formatISODay(new Date(asOfDate.getFullYear() + 1, 0, 1));
+/** Au-delà d'environ trois mois, on ne conseille plus d'attendre le 1er janvier. */
+const WORTH_WAITING_DAYS = 100;
+
+/** Date conseillée : le 1er janvier qui suit (les livrets créditent l'année au 31/12), s'il est proche ; sinon aucune. */
+export const suggestedRestitutionDate = (asOfDate: Date = clockDate()): string | undefined => {
+  const next = new Date(asOfDate.getFullYear() + 1, 0, 1);
+  return daysBetween(asOfDate, next) <= WORTH_WAITING_DAYS ? formatISODay(next) : undefined;
+};
 
 /**
- * Ce que rapporte le capital parental jusqu'à la date de retrait, et ce qu'un retrait
- * avant le 1er janvier ferait perdre. Même calcul que le reste de l'app
+ * Ce que rapporte le capital parental jusqu'à la date de retrait, et ce qu'un retrait juste
+ * avant le 1er janvier ferait perdre. La dernière année entière est acquise dès le 1er janvier,
+ * que l'argent parte le 1er, le 4 ou en mars ; celle du retrait s'y ajoute. Une année où l'app ne
+ * suivait pas encore le compte n'est pas chiffrée. Même calcul que le reste de l'app
  * (computeAccruedInterest) sur la seule part des parents : taux datés (rateHistory),
  * mouvements parentaux à leur date, règle des quinzaines pour les livrets (un retrait ne
  * rapporte plus rien depuis le dernier 1er ou 16), prorata journalier sinon. Ce montant
@@ -42,39 +53,44 @@ export const suggestedRestitutionDate = (asOfDate: Date = clockDate()) => format
  */
 export const computeRestitutionPlan = (accounts: SavingsAccount[], plannedDateISO: string): RestitutionPlan => {
   const planned = parseISODate(plannedDateISO);
-  const interestYear = planned.getMonth() === 0 && planned.getDate() === 1 ? planned.getFullYear() - 1 : planned.getFullYear();
-  const yearEnd = new Date(interestYear + 1, 0, 1);
-  // Intérêts de l'année produits par la part des parents, avec ou sans le retrait prévu.
-  const parentalInterest = (a: SavingsAccount, withdrawal: boolean) => {
+  const year = planned.getFullYear();
+  const bestDate = suggestedRestitutionDate(planned);
+  // Intérêts d'une année produits par la part des parents, avec ou sans le retrait prévu.
+  const parentalInterest = (a: SavingsAccount, of: number, withdrawal: boolean) => {
+    const yearEnd = new Date(of + 1, 0, 1);
     const out: AccountMovement[] = withdrawal
       ? [{ id: 'restitution-prevue', date: plannedDateISO, amount: a.parentalCapital, label: RESTITUTION_LABEL, type: 'OUT' }]
       : [];
+    const view = parentalInterestView(a);
     const parental = computeAccruedInterest({
-      type: a.type, interestRate: a.interestRate, rateHistory: a.rateHistory,
-      totalAmount: withdrawal ? 0 : a.parentalCapital,
-      movements: [...a.movements.filter(m => m.kind === 'parental').map(m => ({ ...m, kind: undefined })), ...out],
-    }, interestYear, yearEnd);
+      ...view, totalAmount: withdrawal ? 0 : view.totalAmount, movements: [...view.movements, ...out],
+    }, of, yearEnd);
     // Garde-fou, comme computeAccruedParentalInterest : jamais plus que le compte entier.
     const whole = computeAccruedInterest({
       ...a,
       totalAmount: withdrawal ? a.totalAmount - a.parentalCapital : a.totalAmount,
       movements: [...a.movements, ...out],
-    }, interestYear, yearEnd);
+    }, of, yearEnd);
     return Math.max(0, Math.min(parental, whole));
   };
-  const rows = accounts
+  const detailed = accounts
     .filter(a => a.parentalCapital > 0)
     .map(a => {
-      const full = parentalInterest(a, false);
-      const atPlanned = parentalInterest(a, true);
-      return { accountId: a.id, name: a.name, type: a.type, amount: a.parentalCapital, yearInterest: atPlanned, lostVsBest: Math.max(0, full - atPlanned) };
+      const before = existedAt(a, `${year - 1}-12-31`) ? parentalInterest(a, year - 1, true) : 0;
+      const current = parentalInterest(a, year, true);
+      const lostVsBest = bestDate ? Math.max(0, parentalInterest(a, year, false) - current) : 0;
+      return { before, current, row: { accountId: a.id, name: a.name, type: a.type, amount: a.parentalCapital, interest: before + current, lostVsBest } };
     });
+  const rows: RestitutionRow[] = detailed.map(d => d.row);
   return {
-    interestYear,
-    bestDate: formatISODay(yearEnd),
+    interests: [
+      { year: year - 1, amount: detailed.reduce((s, d) => s + d.before, 0) },
+      { year, amount: detailed.reduce((s, d) => s + d.current, 0) },
+    ].filter(i => i.amount >= 0.005),
+    ...(bestDate ? { bestDate } : {}),
     rows,
     total: rows.reduce((s, r) => s + r.amount, 0),
-    totalInterest: rows.reduce((s, r) => s + r.yearInterest, 0),
+    totalInterest: rows.reduce((s, r) => s + r.interest, 0),
     totalLost: rows.reduce((s, r) => s + r.lostVsBest, 0),
   };
 };

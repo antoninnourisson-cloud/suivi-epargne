@@ -7,11 +7,11 @@
 
 | | |
 |---|---|
-| **Statut global** | Lots 1.0 et 1.1 faits. 2 lots sur 44, 10 constats fermés sur 201 |
+| **Statut global** | Lots 1.0 à 1.2 faits. 3 lots sur 44, 21 constats fermés sur 201 |
 | **Phase active** | Phase 1 : Fiabilité financière, données et infrastructure de test |
-| **Prochain lot à exécuter** | [Lot 1.2](#lot-1-2) |
-| **Dernier lot validé** | [Lot 1.1](#lot-1-1), 25 décembre 2026 (numéro du commit : `git log --grep "lot 1.1"`). Avant lui : [lot 1.0](#lot-1-0) (`0cc10de`). Point de départ audité : commit `3bc3df1` |
-| **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · **1er janvier 2027** : restitution (1.2) |
+| **Prochain lot à exécuter** | [Lot 1.3](#lot-1-3) |
+| **Dernier lot validé** | [Lot 1.2](#lot-1-2), 27 décembre 2026 (numéro du commit : `git log --grep "lot 1.2"`). Avant lui : [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
+| **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · ✅ ~~1er janvier 2027 : restitution (1.2)~~, à enregistrer par le propriétaire une fois l'argent rendu |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
 
 ### Notes de passage de relais pour la prochaine session
@@ -23,6 +23,7 @@
 - Lot 1.1, seconde contre-lecture : 24 défauts de plus, tous reproduits puis corrigés (même argent compté deux fois, part des parents entamée au 31 décembre, réponse « Oui » appliquée à des comptes périmés, intérêts proposés deux fois par « Lire un relevé »…). Tests : `yearClosingQuestions.test.ts`, avec ses aides dans `closingTestHelpers.ts`. À retenir : une fenêtre de confirmation agit sur l'état du moment (`latest`, `saveRef`), jamais sur celui où elle s'est ouverte.
 - Lot 1.1, troisième contre-lecture : 25 défauts de plus. Cause commune : la feuille essayait de deviner QUEL mouvement de janvier était déjà dans le solde tapé. Elle ne devine plus : elle annonce le solde d'aujourd'hui qui résulte de la saisie, que l'utilisateur compare à sa banque (`accountDoubts`, `src/lib/yearClosingSheet.ts`). Chaque doute est indépendant, aucun n'en cache un autre. Autres règles nées de là : une reprise nomme les lectures qu'elle corrige (`rereadOf`), jamais « tout ce qui est du même jour » ; une correction de versements va dans les deux sens (`depositCorrections`) et se reprend à l'identique ; un relevé demandé à Gemini arrive dans la feuille du moment (`deliverReading`). Tests : `yearClosingToday.test.ts`, dont trois règles essayées sur des saisies au hasard.
 - Lot 1.1, dernière contre-lecture : 14 défauts corrigés (6 nés du lot, 8 plus anciens), tests dans `yearClosingCredit.test.ts` et `statementImport.test.ts`. Règles : un intérêt noté après le 31 décembre ne compte pour l'année que s'il peut être ce crédit (`plausibleInterest`), sinon il reste à sa date ; une correction de versements nomme le versement qu'elle corrige (`correctionOf`) et le suit s'il est supprimé ou change de nature ; une question à trancher montre toujours ses montants (`withClearAmounts`), même masqués ailleurs. Choix gardé : un petit écart relu début janvier, avant l'affichage des intérêts, est pris pour un solde qui les comprend ; la feuille le dit deux fois et renvoie à « Actualiser »
+- Lot 1.2 clos le 27 décembre 2026. La part des parents ne se déduit jamais d'une autre saisie : `src/lib/accountSplit.ts` est la seule arithmétique des deux parts. Un compte ajouté avec une part des parents porte deux soldes de départ, le second marqué `parental` et `initial` : `isInitialBalance` ne parle que de votre part, `isStartingBalance` (`src/lib/finance/savings.ts`) couvre les deux (intérêts, existence à une date, fraîcheur, repères de courbe). `suggestedRestitutionDate()` ne rend rien quand le 1er janvier est à plus de 100 jours. Une restitution future est refusée par la commande : tout essai doit fixer la date (`e2e/restitution.spec.ts`, 2 et 16 janvier 2027). Dans la clôture (`yearClosing.ts`), une restitution enregistrée jusqu'à fin février clôt l'année écoulée (`[AAAA-03-01, (AAAA+1)-03-01)`), et son virement bancaire est reconnu comme doublon à l'import d'un relevé (`statementImport.ts`). Un intérêt calculé sans date d'ouverture s'affiche partout avec `ESTIMATED_NOTE` (clôture, Actualiser, Rendement année en cours et année écoulée), sans jamais mordre sur l'année qui précède l'ajout.
 - Test sensible à la charge : `e2e/production.spec.ts` (service worker actif hors ligne) attend 15 s ; il échoue parfois quand trois parties tournent ensemble sur un ordinateur occupé, passe toujours seul (3 fois sur 3 le 25 décembre 2026). Cause à chercher au premier lot qui touche aux parcours, sans simplement rallonger l'attente.
 - `NumberInput` a un mode « proposition » (`proposal`) : champ vidé = aucune saisie. Le lot 1.5 l'étend aux autres champs (AUDIT-DATA-20 en fait partie).
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
@@ -32,14 +33,14 @@
 
 | Phase | Lots | Constats | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
-| 1. Fiabilité financière, données et infrastructure de test | 2 / 15 | 110 | 1 | 35 | 72 | 2 |
+| 1. Fiabilité financière, données et infrastructure de test | 3 / 15 | 110 | 1 | 35 | 72 | 2 |
 | 2. Architecture, typage, sécurité, performance et dépôt | 0 / 8 | 29 |  |  | 24 | 5 |
 | 3. Direction artistique, design system et cinq états | 0 / 9 | 39 |  |  | 33 | 6 |
 | 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 23 |  |  | 16 | 7 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
-| **Ensemble** | **2 / 44** | **201** | **1** | **35** | **145** | **20** |
+| **Ensemble** | **3 / 44** | **201** | **1** | **35** | **145** | **20** |
 
-Constats fermés : 10 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03).
+Constats fermés : 21 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23).
 
 ---
 
@@ -79,7 +80,7 @@ Constats fermés : 10 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : 
 
 <a id="lot-1-0"></a>
 
-- [x] **Lot 1.0 : Urgences hors code : certificat du site et ancienne clé** · ⏰ avant le **31 décembre 2026, 14 h 49**
+- [x] **Lot 1.0 : Urgences hors code : certificat du site et ancienne clé** · commits `0cc10de`, `bd3a50f` · 25 décembre 2026 · ⏰ avant le **31 décembre 2026, 14 h 49**
   - **But** : Le site reste ouvert le 31 décembre, et la surveillance voit enfin le bon certificat.
   - **Constats** (1 P0, 1 P1) : [AUDIT-RES-01](AUDIT.md#audit-res-01) P0 · [AUDIT-SEC-01](AUDIT.md#audit-sec-01) P1
   - **Fichiers** : `MAINTENANCE.md`, `.github/workflows/deploy.yml`, `.github/workflows/monitor.yml`, `ROADMAP.md`, `scripts/check-origin-certificate.mjs` (nouveau)
@@ -98,7 +99,7 @@ Constats fermés : 10 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : 
 
 <a id="lot-1-1"></a>
 
-- [x] **Lot 1.1 : Clôture de l'année juste** · ⏰ avant le **1er janvier 2027 (ouverture de la clôture)**
+- [x] **Lot 1.1 : Clôture de l'année juste** · commit `c8a339c` · 25 décembre 2026 · ⏰ avant le **1er janvier 2027 (ouverture de la clôture)**
   - **But** : Ce qui n'a pas été saisi ou confirmé n'est jamais enregistré ; un intérêt n'est compté qu'une fois, après impôt.
   - **Constats** (7 P1, 1 P2) : [AUDIT-DATA-06](AUDIT.md#audit-data-06) P1 · [AUDIT-FIN-01](AUDIT.md#audit-fin-01) P1 · [AUDIT-FIN-02](AUDIT.md#audit-fin-02) P1 · [AUDIT-FIN-03](AUDIT.md#audit-fin-03) P1 · [AUDIT-FIN-04](AUDIT.md#audit-fin-04) P1 · [AUDIT-FIN-05](AUDIT.md#audit-fin-05) P1 · [AUDIT-FIN-06](AUDIT.md#audit-fin-06) P1 · [AUDIT-UX-03](AUDIT.md#audit-ux-03) P2
   - **Fichiers** : `src/lib/yearClosingSheet.ts`, `src/components/year/YearClosingSheet.tsx`, `src/lib/yearClosing.ts`, `src/components/NumberInput.tsx`, `src/components/update/draft.ts`, `src/lib/finance/interest.ts`, `src/components/AccountUpdate.tsx`, `src/components/year/YearClosingSheet.test.tsx`, `src/lib/accountTypes.ts`, `src/lib/commands/balances.ts`, `src/services/geminiService.ts`, `src/lib/yearClosingSheet.test.ts`, `src/lib/yearClosing.test.ts`, `src/changelog.ts`
@@ -117,7 +118,7 @@ Constats fermés : 10 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : 
 
 <a id="lot-1-2"></a>
 
-- [ ] **Lot 1.2 : Restitution aux parents et passage en solo** · ⏰ avant le **1er janvier 2027 (restitution prévue)**
+- [x] **Lot 1.2 : Restitution aux parents et passage en solo** · ⏰ avant le **1er janvier 2027 (restitution prévue)**
   - **But** : Quelle que soit la date de la restitution, le relevé, l'Évolution et la fiche d'un compte disent la vérité.
   - **Constats** (3 P1, 8 P2) : [AUDIT-FIN-07](AUDIT.md#audit-fin-07) P1 · [AUDIT-FIN-08](AUDIT.md#audit-fin-08) P1 · [AUDIT-FIN-09](AUDIT.md#audit-fin-09) P1 · [AUDIT-BUG-20](AUDIT.md#audit-bug-20) P2 · [AUDIT-BUG-25](AUDIT.md#audit-bug-25) P2 · [AUDIT-DATA-17](AUDIT.md#audit-data-17) P2 · [AUDIT-FIN-10](AUDIT.md#audit-fin-10) P2 · [AUDIT-FIN-11](AUDIT.md#audit-fin-11) P2 · [AUDIT-UI-22](AUDIT.md#audit-ui-22) P2 · [AUDIT-UX-18](AUDIT.md#audit-ux-18) P2 · [AUDIT-UX-23](AUDIT.md#audit-ux-23) P2
   - **Fichiers** : `src/components/RestitutionPanel.tsx`, `src/components/AccountsView.tsx`, `src/components/SoloPlanCard.tsx`, `src/lib/finance/interest.ts`, `src/components/History.tsx`, `src/lib/finance/restitution.ts`, `src/lib/planning.ts`, `src/components/AccountForm.tsx`, `src/components/Journal.tsx`, `src/components/ParentalShare.tsx`, `src/lib/commands/accounts.ts`, `src/lib/commands/movements.ts`, `src/lib/commands/restitution.ts`, `src/components/accounts/AccountDetails.tsx`, `src/components/SoloWelcome.tsx`, `src/lib/accountOps.ts`, `src/lib/finance/restitution.properties.test.ts`, `src/lib/commands/restitution.test.ts`, `e2e/restitution.spec.ts`, `src/changelog.ts`

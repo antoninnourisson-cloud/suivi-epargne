@@ -138,7 +138,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({ value, onChange, propo
             return;
           }
           setBadInput(null);
-          onChange(clamp(parsed));
+          if (raw !== rawFrench(valueAtFocus.current)) onChange(clamp(parsed));
         }}
         className={`${className ?? ''} ${suffix ? 'pr-8' : ''}`}
       />

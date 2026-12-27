@@ -4,6 +4,7 @@
 // qu'affiche la banque, qui ne fait pas la distinction. Rien si le compte n'a qu'une part.
 // ================================================
 import React from 'react';
+import { bankTotal } from '../lib/accountSplit';
 import { formatEUR } from '../lib/format';
 
 const hasTwoShares = (a: { ownedAmount: number; parentalCapital: number }) =>
@@ -14,6 +15,6 @@ export const AccountTotal: React.FC<{ account: { ownedAmount: number; parentalCa
     // Sur un écran étroit, le montant passe sous « Total banque : » plutôt que d'élargir
     // la colonne ; il n'est jamais coupé.
     <div className={`text-xs text-on-surface-variant ${className ?? ''}`} title="Montant affiché par la banque (votre part + celle de vos parents)">
-      Total banque : <span className="whitespace-nowrap">{formatEUR(account.ownedAmount + account.parentalCapital, 2)}</span>
+      Total banque : <span className="whitespace-nowrap">{formatEUR(bankTotal(account), 2)}</span>
     </div>
   ) : null;

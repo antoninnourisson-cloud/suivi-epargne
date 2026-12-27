@@ -155,7 +155,7 @@ const runSequence = (seed: number, steps: number) => {
     } else if (roll < 0.9) {
       name = 'recordRestitution';
       const wasDone = !!s.parentalRestitution?.done;
-      r = recordRestitution(s, { date: pick(['2026-12-16', '2027-01-01', '2027-01-04']) });
+      r = recordRestitution(s, { date: pick(['2026-12-16', '2027-01-01', '2027-01-04']), today: '2027-01-31' });
       if (wasDone) expect(r.ok, where).toBe(false);
       if (r.ok) {
         const after = applyPatch(s, r.next);

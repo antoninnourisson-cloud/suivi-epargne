@@ -9,7 +9,7 @@
 import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
-import { computeWeightedAnnualRate, computeGainsWithdrawal, computeParentalInterest, computeAccruedInterest, computeCreditedInterest, CapitalTaxRegime, computeWithdrawalTax, tracksDeposits, PEA_DEPOSIT_CEILING, computeExpectedYearInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
+import { computeWeightedAnnualRate, computeGainsWithdrawal, computeParentalInterest, computeAccruedInterest, computeCreditedInterest, ESTIMATED_NOTE, isInterestEstimated, CapitalTaxRegime, computeWithdrawalTax, tracksDeposits, PEA_DEPOSIT_CEILING, computeExpectedYearInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
 import { computeIdleCash, describeIdleDestinations } from '../lib/idleCash';
 import { Coins, TrendingUp, AlertCircle, PiggyBank, FileDown, Landmark, Info, ExternalLink, LineChart, CheckCircle2 } from 'lucide-react';
 import { elideDe, formatEUR, formatRate } from '../lib/format';
@@ -105,6 +105,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
           accrued: computeAccruedInterest(a, currentYear),
           // Année complète si les soldes ne bougent plus d'ici le 31 décembre.
           expected: computeAccruedInterest(a, currentYear, new Date(currentYear + 1, 0, 1)),
+          estimated: isInterestEstimated(a, currentYear),
         };
       })
       .sort((x, y) => y.annual - x.annual),
@@ -125,7 +126,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
   // que la clôture (computeCreditedInterest : après impôt quand la banque le retient).
   const lastYear = currentYear - 1;
   const lastYearRows = useMemo(() => (clockDate().getMonth() < 3
-    ? accounts.map(a => ({ id: a.id, name: a.name, ...computeCreditedInterest(a, lastYear, fiscalConfig) })).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
+    ? accounts.map(a => ({ id: a.id, name: a.name, estimated: isInterestEstimated(a, lastYear), ...computeCreditedInterest(a, lastYear, fiscalConfig) })).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
     : []), [accounts, lastYear, fiscalConfig]);
   /** Un compte au moins est imposé chaque année : la banque créditera moins que le montant brut. */
   const taxedAtCredit = useMemo(() => accounts.some(a => computeCreditedInterest(a, currentYear, fiscalConfig).taxNote !== null), [accounts, currentYear, fiscalConfig]);
@@ -256,10 +257,10 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
       // Téléphone : l'attendu au 31/12 passe sous l'acquis (sa propre colonne est masquée).
       key: 'accrued', header: `Acquis ${currentYear}`, numeric: true, className: 'max-sm:whitespace-normal', cell: r => <>
         <MoneyText value={r.accrued} className="block font-medium text-gain" />
-        <span className="sm:hidden block text-xs text-on-surface-variant">attendu <MoneyText value={r.expected} /></span>
+        <span className="sm:hidden block text-xs text-on-surface-variant">attendu <MoneyText value={r.expected} />{r.estimated && ESTIMATED_NOTE}</span>
       </>,
     },
-    { key: 'expected', header: 'Attendu 31/12', numeric: true, className: 'max-sm:hidden', cell: r => <MoneyText value={r.expected} /> },
+    { key: 'expected', header: 'Attendu 31/12', numeric: true, className: 'max-sm:hidden', cell: r => <><MoneyText value={r.expected} />{r.estimated && <span className="block text-xs text-on-surface-variant">{ESTIMATED_NOTE.trim()}</span>}</> },
     { key: 'annual', header: 'Rythme / an', numeric: true, className: 'max-sm:hidden', cell: r => <MoneyText value={r.annual} className="text-on-surface-variant" /> },
   ];
 
@@ -361,7 +362,9 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
               <li key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span className="min-w-0 text-on-surface">
                   <span className="block truncate">{r.name}</span>
-                  {r.taxNote && <span className="block text-xs text-on-surface-variant">{r.taxNote}</span>}
+                  {(r.taxNote || r.estimated) && (
+                    <span className="block text-xs text-on-surface-variant">{[r.taxNote, r.estimated ? ESTIMATED_NOTE.trim() : null].filter(Boolean).join(' · ')}</span>
+                  )}
                 </span>
                 <MoneyText value={r.amount} className="font-medium" />
               </li>

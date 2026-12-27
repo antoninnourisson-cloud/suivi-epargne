@@ -20,6 +20,11 @@ import {
   computeRestitutionPlan,
   suggestedRestitutionDate,
   accountsAfterRestitution,
+  computeAccruedInterest,
+  computeAccruedParentalInterest,
+  isInitialBalance,
+  isInterestEstimated,
+  suggestCreditedInterest,
   payPeriodOf,
   computePlacementStrategy,
   findAvRateUpdatesDue,
@@ -27,11 +32,12 @@ import {
   applyRateChange,
   activeSavingsSplit,
   missingSplitAccounts,
-  computeAccruedInterest,
+  
 } from './finance';
 import { DEFAULT_FISCAL_CONFIG as CFG, TAX_SCALES, LATEST_TAX_SCALE } from '../constants';
 import { AccountType, SavingsAccount, Subscription } from '../types';
 import { formatISODay } from './dates';
+import { saveAccount } from './commands';
 
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
   id: over.name || 'x', name: 'x', type: AccountType.LIVRET_A, institution: 'B',
@@ -226,7 +232,7 @@ describe('restitution du capital parental', () => {
   it('conseille le 1er janvier : toute l’année est acquise', () => {
     expect(suggestedRestitutionDate(NOW)).toBe('2027-01-01');
     const p = computeRestitutionPlan([lep, av], '2027-01-01');
-    expect(p.interestYear).toBe(2026);
+    expect(p.interests).toEqual([{ year: 2026, amount: p.totalInterest }]);
     expect(p.rows.map(r => r.accountId)).toEqual(['lep']);
     expect(p.total).toBe(8246);
     expect(p.totalInterest).toBeCloseTo(8246 * 0.024);
@@ -391,6 +397,75 @@ describe('CEL et livret bancaire dans le plan automatique', () => {
   it('la répartition personnalisée respecte le plafond légal du CEL', () => {
     const steps = computePlacementStrategy(1000, [cel, av], CFG, [{ accountId: 'cel', pct: 50 }, { accountId: 'av', pct: 50 }]);
     expect(steps.filter(s => s.accountId).map(s => [s.accountId, s.fillAmount])).toEqual([['cel', 300], ['av', 700]]);
+  });
+});
+
+describe('compte ajouté en cours d\'année', () => {
+  const july = '2026-07-01';
+  const add = (over: Partial<SavingsAccount>): SavingsAccount => {
+    const r = saveAccount({ accounts: [] }, { account: acc({ id: 'la', type: AccountType.LIVRET_A, interestRate: 2.4, ...over }), today: july });
+    if (!r.ok) throw new Error(r.error);
+    return r.next.accounts![0];
+  };
+  const yearEnd = new Date(2027, 0, 1);
+  const both = { totalAmount: 15000, ownedAmount: 5000, parentalCapital: 10000 };
+
+  it('ouvert en juillet : la part des parents compte depuis juillet, comme la vôtre', () => {
+    const a = add({ ...both, openingDate: july });
+    expect(a.movements.map(m => [m.kind, m.tag, m.amount])).toEqual([[undefined, 'initial', 5000], ['parental', 'initial', 10000]]);
+    const r = computeAccruedParentalInterest([a], 2026, yearEnd);
+    expect(r.totalAnnual).toBeCloseTo(165, 6);
+    expect(r.totalAnnualParental).toBeCloseTo(110, 6);
+    expect(computeRestitutionPlan([a], '2027-01-02').totalInterest).toBeCloseTo(110, 6);
+    // Compte d'avant cette règle : aucun mouvement pour leur part, même résultat.
+    const old = computeAccruedParentalInterest([{ ...a, movements: a.movements.slice(0, 1) }], 2026, yearEnd);
+    expect([old.totalAnnual, old.totalAnnualParental].map(n => Math.round(n * 100) / 100)).toEqual([165, 110]);
+  });
+
+  it('ancien compte, date d\'ouverture inconnue : l\'année entière, dite estimée', () => {
+    const a = add({ totalAmount: 5000, ownedAmount: 5000 });
+    expect(computeAccruedInterest(a, 2026, yearEnd)).toBeCloseTo(120, 6);
+    expect(computeAccruedInterest(a, 2025, new Date(2026, 0, 1))).toBe(0);
+    expect(isInterestEstimated(a, 2026)).toBe(true);
+    expect(isInterestEstimated(a, 2027)).toBe(false);
+    expect(isInterestEstimated({ ...a, openingDate: '2015-03-01' }, 2026)).toBe(false);
+    expect(suggestCreditedInterest(a, '2027-01-05', CFG)).toMatchObject({ amount: 120 });
+  });
+
+  it('ajouté en janvier sans date d\'ouverture : 0 € sur l\'année précédente, même au prorata journalier', () => {
+    for (const type of [AccountType.LIVRET_A, AccountType.LIVRET_BANCAIRE, AccountType.ASSURANCE_VIE]) {
+      const r = saveAccount({ accounts: [] }, { account: acc({ id: 'n', type, totalAmount: 50000, ownedAmount: 50000, interestRate: 2.5 }), today: '2027-01-05' });
+      if (!r.ok) throw new Error(r.error);
+      const created = r.next.accounts![0];
+      expect(computeAccruedInterest(created, 2026, new Date(2027, 0, 1)), type).toBe(0);
+      expect(computeAccruedInterest(created, 2027, new Date(2028, 0, 1)), type).toBeCloseTo(1250, 6);
+    }
+  });
+
+  it('ancien compte dont un mouvement précède la date d\'ouverture saisie : propre + parents = total', () => {
+    const legacy = acc({
+      type: AccountType.LIVRET_BANCAIRE, ownedAmount: 3880, parentalCapital: 7341, totalAmount: 11221, interestRate: 2.4, openingDate: '2025-08-03',
+      movements: [
+        { id: 'i', date: '2024-01-01', amount: 4627, label: 'Solde initial', type: 'IN', tag: 'initial' },
+        { id: 'm0', date: '2025-03-03', amount: 22, label: 'x', type: 'OUT', kind: 'parental' },
+        { id: 'm1', date: '2025-05-17', amount: 369, label: 'x', type: 'OUT' },
+        { id: 'm2', date: '2025-07-06', amount: 316, label: 'x', type: 'OUT', kind: 'parental' },
+        { id: 'm3', date: '2025-07-20', amount: 224, label: 'x', type: 'IN', kind: 'parental' },
+        { id: 'm4', date: '2026-03-11', amount: 232, label: 'x', type: 'IN', kind: 'parental' },
+        { id: 'm5', date: '2026-09-05', amount: 378, label: 'x', type: 'OUT' },
+      ],
+    });
+    const b = computeAccruedParentalInterest([legacy], 2025, new Date(2026, 0, 1));
+    const ownOnly = computeAccruedInterest({ ...legacy, totalAmount: legacy.ownedAmount, movements: legacy.movements.filter(m => m.kind !== 'parental') }, 2025, new Date(2026, 0, 1));
+    expect(b.totalAnnualOwned).toBeCloseTo(ownOnly, 6);
+    expect(b.totalAnnualOwned + b.totalAnnualParental).toBeCloseTo(b.totalAnnual, 6);
+  });
+
+  it('la part des parents de départ n\'est ni votre épargne, ni votre solde initial', () => {
+    const a = add({ ...both, ownedAmount: 0, totalAmount: 10000, openingDate: july });
+    expect(a.movements).toHaveLength(1);
+    expect(computeMonthSavedAmount([a], new Date(2026, 6, 20))).toBe(0);
+    expect(a.movements.some(isInitialBalance)).toBe(false);
   });
 });
 

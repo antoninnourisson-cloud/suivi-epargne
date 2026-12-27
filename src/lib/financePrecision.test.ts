@@ -418,7 +418,7 @@ describe('argent qui dort : même calcul pour l’Accueil et Rendement', () => {
 
   it('plan solo : l’étape « précaution atteinte » applique le même coussin', () => {
     const accounts = [cc(2000), la(500)];
-    const milestone = (cashBuffer?: number) => buildSoloPlan(accounts, CFG, 500, '2027-01-01', { years: 1, emergencyTarget: 3000, cashBuffer })
+    const milestone = (cashBuffer?: number) => buildSoloPlan(accounts, CFG, 500, '2027-01-01', { years: 1, emergencyTarget: 3000, cashBuffer, now: new Date(2027, 0, 1) })
       .milestones.find(m => m.label === 'Épargne de précaution atteinte')?.date;
     // Sans coussin : 2 500 € + 500 € dès le premier mois. Avec 1 500 € gardés : 1 000 € + 500 € par mois, atteint en avril.
     expect(milestone()).toBe('2027-01-01');
@@ -435,9 +435,10 @@ describe('projections « selon votre plan » : un seul moteur', () => {
   it('Rendement, simulateur et plan solo donnent le même solde au même mois', () => {
     const projected = projectSavings(accounts, CFG, 300, 2, undefined, undefined, new Date(2026, 2, 1)).total;
     const sim = simulate({ accounts, fiscal: CFG, monthlyPlan: 300, horizon: 24, today: '2026-03-01', band: false });
-    const solo = buildSoloPlan(accounts, CFG, 300, '2026-03-01', { years: 2 });
+    const solo = buildSoloPlan(accounts, CFG, 300, '2026-03-01', { years: 2, now: new Date(2026, 2, 1) });
     expect(sim.baselineEnd).toBeCloseTo(projected, 6);
-    expect(solo.years[solo.years.length - 1].total).toBe(Math.round(projected));
+    // Fin 2026 et fin 2027 : dixième et vingt-deuxième mois du simulateur.
+    expect(solo.years.map(y => [y.year, y.total])).toEqual([[2026, Math.round(sim.points[10].baseline)], [2027, Math.round(sim.points[22].baseline)]]);
   });
 
   // Livret A presque plein à cause du capital des parents (12 000 € sur 20 000 €) : la

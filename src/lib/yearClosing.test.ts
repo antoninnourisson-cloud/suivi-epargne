@@ -202,6 +202,10 @@ describe('buildYearClosing', () => {
     const done = buildYearClosing(data({ parentalRestitution: restitution }), 2026, JAN);
     expect(step(done, 'restitution')).toMatchObject({ done: true });
     expect(step(done, 'restitution')!.detail).toMatch(/5\s000\s€ rendus le 1er janvier\. Vous continuez en solo\./);
+    // Faite le 4 janvier (lendemain férié/week-end) : l'étape de la clôture 2026 passe à faite, et ne reparaît pas en 2027.
+    const jan4 = { plannedDate: '2027-01-01', done: { ...restitution.done, date: '2027-01-04' } };
+    expect(step(buildYearClosing(data({ parentalRestitution: jan4 }), 2026, JAN), 'restitution')).toMatchObject({ done: true, detail: expect.stringMatching(/rendus le 4 janvier/) });
+    expect(step(buildYearClosing(data({ parentalRestitution: jan4 }), 2027, new Date(2028, 0, 10)), 'restitution')).toBeUndefined();
     // Intérêts offerts : le montant noté à la restitution.
     expect(step(done, 'interest')!.detail).toMatch(/Dont environ 150\s€/);
     expect(step(buildYearClosing(data(), 2026, JAN), 'restitution')).toBeUndefined();

@@ -7,6 +7,7 @@
 // ================================================
 import { AccountType, type AccountMovement, type SavingsAccount } from '../types';
 import { EPS, round2, signedAmount } from './money';
+import { isRestitutionMovement } from './accountOps';
 import { daysBetween, parseISODate } from './dates';
 import { isCreditedAtYearEnd, resemblesInterest, sumMovements, tracksDeposits, yearEndInterestMovements, YEARLY_TAXED_INTEREST_TYPES } from './finance';
 import type { StatementImportItem } from './commands/statement';
@@ -292,13 +293,14 @@ const matchYearEndInterest = (lines: StatementMovement[], matches: (AccountMovem
 /**
  * Statut de chaque opération du relevé pour le compte choisi. Chaque mouvement existant ne
  * reconnaît qu'une opération (deux virements identiques le même jour, un seul saisi : l'autre
- * reste nouveau). La part des parents, le solde initial et les écritures de la clôture (reprise sur
- * un solde relu, versement corrigé) n'existent pas à la banque : jamais des doublons.
+ * reste nouveau). La part des parents (hors virement de restitution), le solde initial et les
+ * écritures de la clôture (reprise sur un solde relu, versement corrigé) n'existent pas à la
+ * banque : jamais des doublons.
  * Cochées par défaut : les nouvelles, sauf sur les comptes dont seul le solde est repris
  * (`balanceOnlyByDefault`). Avec `today`, une opération datée après aujourd'hui est `future`.
  */
 export const reviewMovements = (stmt: Pick<StatementAccount, 'movements'>, account: SavingsAccount, today?: string): ReviewedMovement[] => {
-  const pool = account.movements.filter(m => m.kind !== 'parental' && m.tag !== 'initial' && m.tag !== 'reread' && m.tag !== 'deposit-correction');
+  const pool = account.movements.filter(m => (m.kind !== 'parental' || isRestitutionMovement(m)) && m.tag !== 'initial' && m.tag !== 'reread' && m.tag !== 'deposit-correction');
   const used = new Set<string>();
   const sameAmount = (m: StatementMovement): AccountMovement | undefined => {
     const day = parseISODate(m.date);

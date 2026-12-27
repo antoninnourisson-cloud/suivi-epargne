@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { computeEmergencyFund, buildSoloPlan, reviewSubscriptions, benefitsFromPayslips, survivalLabel } from './planning';
 import { buildTaxReturnChecklist } from './taxReturn';
 import { DEFAULT_FISCAL_CONFIG as CFG } from '../constants';
-import { AccountType } from '../types';
+import { AccountType, type SavingsAccount } from '../types';
+import { projectSavings } from './projection';
+import { simulate } from './simulator';
 
 const acc = (over: any) => ({ institution: 'B', parentalCapital: 0, interestRate: 0, movements: [], ...over, totalAmount: over.totalAmount ?? (over.ownedAmount + (over.parentalCapital || 0)) });
 
@@ -65,7 +67,7 @@ describe('plan solo', () => {
       acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 10000, parentalCapital: 9000, interestRate: 0 }),
       acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, ownedAmount: 0, interestRate: 0 }),
     ] as any;
-    const plan = buildSoloPlan(accounts, CFG, 1000, '2027-01-01', { years: 2, emergencyTarget: 12000 });
+    const plan = buildSoloPlan(accounts, CFG, 1000, '2027-01-01', { years: 2, emergencyTarget: 12000, now: new Date(2027, 0, 1) });
     expect(plan.startTotal).toBe(10000);
     expect(plan.years[0].year).toBe(2027);
     expect(plan.years[0].total).toBe(22000);
@@ -77,9 +79,31 @@ describe('plan solo', () => {
   it('compte, et signale, ce qui ne trouve aucun compte où aller', () => {
     // Livret A plein (part propre au plafond), ni LDDS, ni AV, ni PEA : tout reste sur le compte courant.
     const accounts = [acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 22950, interestRate: 0 })] as any;
-    const plan = buildSoloPlan(accounts, CFG, 500, '2027-01-01', { years: 1 });
+    const plan = buildSoloPlan(accounts, CFG, 500, '2027-01-01', { years: 1, now: new Date(2027, 0, 1) });
     expect(plan.unplaced).toBe(6000);
     expect(plan.years[0].total).toBe(22950 + 6000);
+  });
+
+  const shared = () => [acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 20000, parentalCapital: 9500, interestRate: 1.7 })] as SavingsAccount[];
+  const christmas = new Date(2026, 11, 24);
+
+  it('vu le 24 décembre : intérêts de l\'année et versements d\'ici la restitution comptés, comme dans « Et si… »', () => {
+    const plan = buildSoloPlan(shared(), CFG, 500, '2027-01-01', { now: christmas });
+    // 29 500 € à 1,7 % = 501,50 € au 31 décembre, plus les 500 € du mois.
+    expect(plan.startTotal).toBe(21002);
+    expect(plan.years.map(y => y.year)).toEqual([2027, 2028, 2029, 2030]);
+    const same = projectSavings(shared(), CFG, 500, 1, undefined, 1, christmas).total;
+    const simulated = simulate({ accounts: shared(), fiscal: CFG, today: '2026-12-24', monthlyPlan: 500, horizon: 24, restitution: { plannedDate: '2027-01-01' } });
+    expect(plan.years[0].total).toBe(Math.round(simulated.points[13].baseline));
+    expect(plan.years[0].total).toBeGreaterThan(same);
+  });
+
+  it('restitution au 1er juillet : quatre fins d\'année entières, aucune ligne arrêtée en cours d\'année', () => {
+    const plan = buildSoloPlan(shared(), CFG, 500, '2027-07-01', { now: christmas });
+    expect(plan.years.map(y => y.year)).toEqual([2027, 2028, 2029, 2030]);
+    expect(new Set(plan.years.map(y => y.total)).size).toBe(4);
+    // Sept mois de versement avant la restitution (décembre à juin).
+    expect(plan.startTotal).toBeGreaterThan(23500);
   });
 });
 

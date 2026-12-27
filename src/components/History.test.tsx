@@ -61,6 +61,16 @@ describe('History', () => {
     expect(screen.getByText("L'historique des charges se construit au fil des mois")).toBeTruthy();
   });
 
+  it('après la restitution : la synthèse suit votre part, sans perte en rouge, et un seul chiffre quand tout est à vous', () => {
+    render(<History history={[snap('2026-10-31', 35000, 25500), snap('2026-12-31', 36400, 26900), snap('2027-01-31', 27500, 27500)]} expensesHistory={[]} />);
+    const figure = (label: string) => screen.getByText(label).nextElementSibling!;
+    expect(figure('Votre patrimoine').textContent!.replace(/\s/g, ' ')).toBe('27 500 €');
+    expect(figure('Votre part depuis oct. 26').textContent!.replace(/\s/g, ' ')).toBe('+2 000 €');
+    expect(figure('Votre part depuis oct. 26').innerHTML).not.toContain('text-loss');
+    expect(screen.queryByText('Total actuel')).toBeNull();
+    expect(screen.queryByText(/Avec le capital de vos parents, le total atteint/)).toBeNull();
+  });
+
   it('mois de la restitution : sur téléphone, la variation de votre part (le total, parents compris, reste sur ordinateur)', () => {
     render(<History history={[snap('2026-12-31', 17700, 8200), snap('2027-01-31', 8400, 8400)]} expensesHistory={[]} />);
     const table = screen.getByRole('table', { name: 'Variation de votre patrimoine mois par mois' });

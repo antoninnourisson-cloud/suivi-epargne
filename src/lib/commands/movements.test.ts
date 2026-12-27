@@ -50,9 +50,17 @@ describe('quickAdd', () => {
 });
 
 describe('deleteMovement', () => {
-  it('rétablit les soldes exactement à l’annulation, même quand la part des parents a été plafonnée à 0', () => {
+  it('refuse de rendre la part des parents négative : leur capital restant n\'est jamais effacé', () => {
+    const s0 = state(); // ajout de 9 000 €, il leur reste 7 000 €
+    const r = deleteMovement(s0, { accountId: 'la', movementId: 'p+' });
+    expect(r).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(r.ok ? '' : r.error).toMatch(/la part de vos parents sur Livret A passerait à -2\s000,00\s€/);
+  });
+
+  it('un ajout des parents encore entier se supprime, et s’annule à l’identique', () => {
     const s0 = state();
-    const r = ok(deleteMovement(s0, { accountId: 'la', movementId: 'p+' })); // 7000 − 9000 → 0
+    s0.accounts = s0.accounts.map(a => (a.id === 'la' ? { ...a, parentalCapital: 9000, totalAmount: a.ownedAmount + 9000 } : a));
+    const r = ok(deleteMovement(s0, { accountId: 'la', movementId: 'p+' }));
     const s1 = applyPatch(s0, r.next);
     expect(acc(s1, 'la')).toMatchObject({ parentalCapital: 0, ownedAmount: 8200, totalAmount: 8200 });
     expect(r.message).toBe('Mouvement supprimé');

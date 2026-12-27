@@ -9,7 +9,7 @@
 import { clockDate } from './clock';
 import { AccountMovement, AccountType, SavingsAccount } from '../types';
 import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
-import { isBalanceReading, isInitialBalance } from './finance';
+import { isBalanceReading, isStartingBalance } from './finance';
 
 /**
  * Délai, en jours, au-delà duquel le solde d'un compte est à revérifier (`null` : jamais).
@@ -42,7 +42,7 @@ export const freshnessLimitDays = (type: AccountType): number | null => {
  * pas un, même marqué « Pas de l'épargne » ; des intérêts notés non plus : on peut les connaître
  * sans avoir lu le solde (quand il l'a été, l'enregistrement date lui-même `balanceCheckedAt`).
  */
-const isObservation = (m: AccountMovement): boolean => isInitialBalance(m) || isBalanceReading(m);
+const isObservation = (m: AccountMovement): boolean => isStartingBalance(m) || isBalanceReading(m);
 
 /** Dernier solde constaté ('YYYY-MM-DD', jamais après `todayISO`), ou `undefined` s'il n'y en a aucun. */
 export const lastBalanceCheck = (account: Pick<SavingsAccount, 'balanceCheckedAt' | 'movements'>, todayISO: string): string | undefined => {

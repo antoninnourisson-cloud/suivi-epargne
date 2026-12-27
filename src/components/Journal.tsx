@@ -31,6 +31,8 @@ interface Entry {
   kind: 'own' | 'parental' | 'valuation' | 'initial' | 'rate' | 'restitution' | 'adjustment';
   title: string;
   amount?: number; // signé
+  /** Ni un gain ni une perte (capital rendu aux parents) : montant sans couleur de sens. */
+  neutral?: boolean;
   movementId?: string;
   rateEntryDate?: string;
   canRevertRate?: boolean;
@@ -106,7 +108,7 @@ export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMoveme
         // Les mouvements de restitution s'annulent depuis Part parentale (sinon le relevé
         // de restitution resterait affiché alors que le capital serait rétabli).
         const isRestitution = isRestitutionMovement(m);
-        out.push({ key: `m-${a.id}-${m.id}`, date: m.date, account: a, kind, title: m.label, amount: signedAmount(m), movementId: isRestitution ? undefined : m.id });
+        out.push({ key: `m-${a.id}-${m.id}`, date: m.date, account: a, kind, title: m.label, amount: signedAmount(m), movementId: isRestitution ? undefined : m.id, neutral: isRestitution });
       }
       // Historique des taux : une entrée { date, rate } = « rate » courait jusqu'à « date ».
       const hist = [...(a.rateHistory || [])].sort((x, y) => x.date.localeCompare(y.date));
@@ -119,9 +121,11 @@ export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMoveme
         });
       });
     }
-    if (restitution?.done) {
+    // Le relevé global décrit les mêmes sorties : une ligne seulement si aucun compte ne les porte
+    // (ancien fichier, ou comptes supprimés depuis).
+    if (restitution?.done && !accounts.some(a => a.movements.some(isRestitutionMovement))) {
       const total = restitution.done.accounts.reduce((s, x) => s + x.amount, 0);
-      out.push({ key: 'restitution', date: restitution.done.date, kind: 'restitution', title: 'Restitution du capital de vos parents', amount: -total });
+      out.push({ key: 'restitution', date: restitution.done.date, kind: 'restitution', title: 'Restitution du capital de vos parents', amount: -total, neutral: true });
     }
     return out.sort((x, y) => y.date.localeCompare(x.date) || x.key.localeCompare(y.key));
   }, [accounts, restitution]);
@@ -231,7 +235,7 @@ export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMoveme
                       {acc && <span>{acc.name}</span>}
                     </span>
                   }
-                  trailing={e.amount !== undefined ? <MoneyText value={e.amount} signed tone="auto" /> : undefined}
+                  trailing={e.amount !== undefined ? <MoneyText value={e.amount} signed tone={e.neutral ? 'neutral' : 'auto'} /> : undefined}
                   actions={(canToggle || canDelete || canRevert) ? <>
                     {canToggle && (
                       <Button variant="text" className="max-sm:h-12 px-3! text-on-surface-variant!" onClick={() => onToggleAdjustment(acc!.id, e.movementId!)}
@@ -249,7 +253,7 @@ export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMoveme
         )}
       </Card>
       {shown.length > limit && (
-        <Button variant="outlined" className="w-full max-sm:h-12" onClick={() => setLimit(l => l + PAGE)}>Afficher plus ({shown.length - limit} restantes)</Button>
+        <Button variant="outlined" className="w-full max-sm:h-12" onClick={() => setLimit(l => l + PAGE)}>Afficher plus ({shown.length - limit} restante{shown.length - limit > 1 ? 's' : ''})</Button>
       )}
     </div>
   );

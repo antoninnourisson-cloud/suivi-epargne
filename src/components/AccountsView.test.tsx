@@ -47,6 +47,14 @@ describe('Mes comptes', () => {
     expect(cc.queryByRole('button', { name: /Confirmer le solde/ })).toBeNull();
   });
 
+  it('compte partagé avec les parents : on confirme le total que la banque affiche, visible aussi sur téléphone', () => {
+    const { handleSaveAccount } = setup([acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, ownedAmount: 7500, parentalCapital: 2500, totalAmount: 10000, balanceCheckedAt: daysAgo(120) })]);
+    const lep = within(rowOf('LEP'));
+    expect(lep.getByText(/10\s000\s€ à la banque/).closest('[class*="max-sm:hidden"]')).toBeNull();
+    fireEvent.click(lep.getByRole('button', { name: /^Confirmer 10\s000\s€ de LEP/ }));
+    expect(handleSaveAccount).toHaveBeenCalledWith(expect.objectContaining({ id: 'lep', totalAmount: 10000 }));
+  });
+
   it('compte courant vérifié il y a 20 jours : « Confirmer le solde » proposé (l’argent qui dort n’est chiffré que sur 15 jours)', () => {
     const { handleSaveAccount } = setup([acc({ id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT, balanceCheckedAt: daysAgo(20) })]);
     const cc = within(rowOf('Compte courant'));

@@ -20,7 +20,7 @@ import { clockDate } from './clock';
 import { AccountType, type AccountMovement, type GlobalAppData, type SavingsAccount, type YearClosingRecord } from '../types';
 import { CLOSING_CHECKS, noInterestCheck, withClosingRecord, type YearClosings } from './closingChecks';
 import {
-  computeAccruedParentalInterest, computeDonationSummary, findFiscalReview, pendingTaxScale, isInitialBalance, isRateReviewedSince,
+  computeAccruedParentalInterest, computeDonationSummary, findFiscalReview, pendingTaxScale, isInitialBalance, isInterestEstimated, isRateReviewedSince,
   existedAt, isBalanceReading, ownedAmountAt, parentalAt, tracksDeposits,
 } from './finance';
 import { computeCreditedInterest, coversInterest, interestCandidates, isCreditedAtYearEnd, sumMovements, yearEndInterestMovements } from './finance/interest';
@@ -163,6 +163,8 @@ export interface ClosingInterestRow {
   taxNote: string | null;
   /** Un impôt sur le revenu est retenu par la banque. */
   taxed: boolean;
+  /** Calcul sur l'année entière, faute de date d'ouverture (isInterestEstimated). */
+  estimated?: boolean;
 }
 
 /**
@@ -193,7 +195,7 @@ export const closingInterestRows = (
       const recorded = Math.max(0, sumMovements(noted));
       const open = recorded === 0 && !none;
       return {
-        account: a, expected, recorded, none, asDeposit: noted.some(m => !m.kind), taxNote: credited.taxNote, taxed: credited.taxed,
+        account: a, expected, recorded, none, asDeposit: noted.some(m => !m.kind), taxNote: credited.taxNote, taxed: credited.taxed, ...(isInterestEstimated(a, year) ? { estimated: true } : {}),
         candidates: open && seen ? [...interestCandidates(a, year, todayISO), ...others.filter(m => m.type === 'IN')] : [],
         pending: open ? { year, amount: round2(expected) } : null,
       };
@@ -388,7 +390,7 @@ export const buildYearClosing = (data: GlobalAppData, year: number, now: Date = 
   //    inchangée : Part parentale.
   const restitution = data.parentalRestitution;
   const restituted = restitution?.done;
-  const ofThisYear = (iso: string) => (iso.startsWith(`${year}-`) && iso !== `${year}-01-01`) || iso === nextYearStart;
+  const ofThisYear = (iso: string) => iso >= `${year}-03-01` && iso < `${year + 1}-03-01`;
   if (restituted && ofThisYear(restituted.date)) {
     const total = restituted.accounts.reduce((s, r) => s + r.amount, 0);
     steps.push({

@@ -26,7 +26,7 @@ import {
   type ClosingSheetModel, type ClosingValueLine,
 } from '../../lib/yearClosingSheet';
 import { yearClosingSummary, type YearClosingInput } from '../../lib/commands';
-import { applyTaxScale, findFiscalReview } from '../../lib/finance';
+import { applyTaxScale, ESTIMATED_NOTE, findFiscalReview } from '../../lib/finance';
 import { formatISODay, parseISODate } from '../../lib/dates';
 import { formatEUR, formatRate, frenchDay, toInputAmount } from '../../lib/format';
 import { parseFrenchNumber } from '../../lib/numbers';
@@ -415,7 +415,7 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
         const likely = noted ?? likelyNoted(model, l, drafts);
         return (
           <Line key={l.accountId} name={l.name} done={false}>
-            <p className="text-sm text-on-surface-variant">Calculé par Pécule{l.taxNote ? `, ${l.taxNote}` : ''} : <span className="font-medium text-on-surface tabular-nums">{eur2(l.computed)}</span></p>
+            <p className="text-sm text-on-surface-variant">Calculé par Pécule{l.taxNote ? `, ${l.taxNote}` : ''} : <span className="font-medium text-on-surface tabular-nums">{eur2(l.computed)}</span>{l.estimated && ESTIMATED_NOTE}</p>
             {/* La case : cochée dès qu'un montant est retenu ; inutile si le solde saisi à l'étape 1 les comprend. */}
             {!noted && (
               <MoneyField label="Crédité par la banque" name={`Crédité par la banque, ${l.name}`} typed={typed}

@@ -70,6 +70,8 @@ export interface ClosingInterestLine {
   taxNote: string | null;
   /** La banque retient un impôt sur le revenu (et pas seulement des prélèvements sociaux). */
   taxed: boolean;
+  /** Calcul sur l'année entière, faute de date d'ouverture : à dire à côté du chiffre. */
+  estimated?: boolean;
   /** Entrées notées depuis le 31 décembre sous un autre nom : l'une d'elles est peut-être ces intérêts. */
   candidates: AccountMovement[];
 }
@@ -141,7 +143,7 @@ const flowsOf = (a: SavingsAccount, year: number): Pick<ClosingValueLine, 'depos
   const noted = sumMovements(ofYear.filter(m => isDepositFlow(m)));
   const opened = !!a.openingDate && a.openingDate >= `${year}-01-01` && a.openingDate <= yearEnd;
   // Solde initial, et ses corrections par une clôture précédente.
-  const opening = a.movements.filter(m => isInitialBalance(m) && m.kind !== 'parental');
+  const opening = a.movements.filter(isInitialBalance);
   if (!opened) {
     const added = opening[0]?.date;
     return { depositsOfYear: Math.max(0, noted), withdrawalsOfYear, ...(added && added >= `${year}-01-01` && added <= yearEnd ? { depositsSince: added } : {}) };
@@ -166,7 +168,7 @@ export const buildClosingSheet = (data: GlobalAppData, year: number, now: Date =
   const interest = rows.map(row => ({
     accountId: row.account.id, name: row.account.name, computed: round2(row.pending ? row.pending.amount : row.expected),
     done: !row.pending || byHand, byHand: byHand && !!row.pending, none: row.none, recorded: row.recorded, status: closingInterestText(row, byHand),
-    taxNote: row.taxNote, taxed: row.taxed, candidates: row.candidates,
+    taxNote: row.taxNote, taxed: row.taxed, ...(row.estimated ? { estimated: true } : {}), candidates: row.candidates,
   }));
   const todayISO = formatISODay(now);
   const balanceOf = (a: SavingsAccount) => {

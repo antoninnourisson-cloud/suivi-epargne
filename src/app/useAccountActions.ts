@@ -273,6 +273,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         const r = saveAccount(commandStateRef.current, { account: acc, today: localTodayISO() });
         if (!r.ok) { showCommandError(r); return false; }
         commit(r.next);
+        toast({ message: r.message, kind: 'success', action: undoAction(r) });
         return true;
       },
 
@@ -345,11 +346,13 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
 
       // --- RESTITUTION DU CAPITAL PARENTAL (lib/commands/restitution) ---
       planRestitution: (date: string | undefined) => s().setParentalRestitution(prev => ({ ...prev, plannedDate: date })),
-      restitute: (date: string) => {
-        const r = recordRestitution(commandStateRef.current, { date });
-        if (!r.ok) { showCommandError(r); return; }
+      /** Vrai si la restitution est enregistrée ; sinon le message dit pourquoi, et l'écran garde la saisie. */
+      restitute: (date: string): boolean => {
+        const r = recordRestitution(commandStateRef.current, { date, today: localTodayISO() });
+        if (!r.ok) { showCommandError(r); return false; }
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
+        return true;
       },
       // Annulation après coup (confirmée dans RestitutionPanel) ; « Rétablir » la rejoue à l'identique.
       undoRestitution: () => {

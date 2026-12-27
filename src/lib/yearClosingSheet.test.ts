@@ -39,6 +39,16 @@ describe('interestGap', () => {
 });
 
 describe('buildClosingSheet', () => {
+  it('compte ajouté dans l\'année sans date d\'ouverture : intérêts comptés sur l\'année entière, et annoncés comme une estimation', () => {
+    const added = { movements: [{ id: 'i', date: '2026-10-07', amount: 10000, label: 'Solde initial', type: 'IN' as const, tag: 'initial' as const }] };
+    const line = (over: Partial<SavingsAccount>) => buildClosingSheet(data([acc({ ...added, ...over })]), 2026, JAN).interest[0];
+    expect(line({ openingDate: undefined })).toMatchObject({ computed: 300, estimated: true });
+    // Date connue : versé le 1er octobre, l'argent rapporte dès le 16, soit cinq quinzaines ; plus d'estimation.
+    const known = line({ openingDate: '2026-10-01' });
+    expect(known.computed).toBe(62.5);
+    expect(known.estimated).toBeUndefined();
+  });
+
   it('calculé par Pécule (la proposition d\'Actualiser), soldes au 31 décembre, objectif prérempli', () => {
     const m = buildClosingSheet(data([acc({})]), 2026, JAN);
     expect(m.interest).toEqual([{ accountId: 'la', name: 'Livret A', computed: 300, done: false, byHand: false, none: false, recorded: 0, taxNote: null, taxed: false, candidates: [], status: expect.stringMatching(/^300,00\s€ attendus : à enregistrer$/) }]);
