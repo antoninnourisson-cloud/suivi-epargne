@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { Env, BACKUP_MAX_BYTES, BACKUP_PUTS_PER_DAY, BACKUP_DELETION_DELAY_MS } from '../src/index';
 import { BACKUP_MAX_COPIES } from '../src/backupRetention';
-import { makeKeys } from './kvFake';
+import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 import { createSession } from '../src/sessions';
 import { b64urlEncode, encryptString } from '../src/crypto';
-import { MemoryKV } from './kvFake';
 
 const APP = 'https://pecule-app.com/';
 const ORIGIN = 'https://pecule-app.com';
@@ -168,7 +167,8 @@ describe('sauvegarde de secours : suppression', () => {
   const withVapid = async () => {
     const vapid = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']) as CryptoKeyPair;
     const pub = new Uint8Array(await crypto.subtle.exportKey('raw', vapid.publicKey) as ArrayBuffer);
-    env = { ...env, VAPID_PUBLIC_KEY: b64urlEncode(pub), VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', vapid.privateKey)).d! };
+    const jwk = await exportJwk(vapid.privateKey);
+    env = { ...env, VAPID_PUBLIC_KEY: b64urlEncode(pub), VAPID_PRIVATE_KEY: jwk.d ?? '' };
   };
 
   it('DELETE /backup programme l’effacement (7 jours), prévient les appareils, et la tâche quotidienne efface ensuite', async () => {

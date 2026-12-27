@@ -11,7 +11,7 @@
     "dev": "wrangler dev --var EXTRA_ORIGINS:http://localhost:5173",
     "deploy": "wrangler deploy",
     "setup-secrets": "node scripts/setup-secrets.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "logs": "wrangler tail"
   },
   "devDependencies": {

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { encryptPushPayload, vapidAuthorization } from '../src/webpush';
 import { b64urlDecode, b64urlEncode, utf8, encryptString, decryptString, sha256b64url } from '../src/crypto';
+import { exportJwk } from './kvFake';
 
 describe('encryptPushPayload — vecteur de test RFC 8291, annexe A', () => {
   // Valeurs publiées dans la RFC : si la sortie est identique octet pour octet, le
@@ -36,12 +37,12 @@ describe('encryptPushPayload — vecteur de test RFC 8291, annexe A', () => {
 describe('vapidAuthorization (RFC 8292)', () => {
   it('produit un JWT ES256 vérifiable avec la clé publique, audience = origine du service', async () => {
     const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
-    const jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+    const jwk = await exportJwk(kp.privateKey);
     const pubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey) as ArrayBuffer);
 
     const header = await vapidAuthorization(
       'https://fcm.googleapis.com/fcm/send/abc123', 'https://example.com/',
-      b64urlEncode(pubRaw), jwk.d!, 1_000_000
+      b64urlEncode(pubRaw), jwk.d ?? '', 1_000_000
     );
     const match = /^vapid t=([^.]+)\.([^.]+)\.([^,]+), k=(.+)$/.exec(header);
     expect(match).not.toBeNull();

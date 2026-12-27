@@ -15,7 +15,7 @@ vi.mock('../src/webpush', async importOriginal => ({
 import worker, { Env } from '../src/index';
 import { createSession, loadSession } from '../src/sessions';
 import { b64urlEncode, decryptString, encryptString } from '../src/crypto';
-import { MemoryKV, makeKeys } from './kvFake';
+import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 import { AccountType } from '../../src/types';
 
 const APP = 'https://owner.github.io/suivi-epargne/';
@@ -69,7 +69,7 @@ beforeEach(async () => {
     STORE: kv.asKV(), GOOGLE_CLIENT_ID: 'client-123.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'secret',
     ENCRYPTION_KEY: b64urlEncode(crypto.getRandomValues(new Uint8Array(32))),
     VAPID_PUBLIC_KEY: b64urlEncode(new Uint8Array(await crypto.subtle.exportKey('raw', vapid.publicKey) as ArrayBuffer)),
-    VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', vapid.privateKey)).d!,
+    VAPID_PRIVATE_KEY: (await exportJwk(vapid.privateKey)).d ?? '',
     VAPID_SUBJECT: APP, APP_URL: APP, ALLOWED_EMAILS: 'me@example.com',
   };
   google = { refreshSeen: [], rotateTo: null, tokenStatus: 200, files: [], listQueries: [] };

@@ -17,7 +17,7 @@ import worker, { Env } from '../src/index';
 import { createSession, loadSession, readSessionIndex, deleteAllSessions } from '../src/sessions';
 import { b64urlEncode, encryptString, decryptString, decryptWithFallback, DecryptError } from '../src/crypto';
 import { CronErrors, appendCronLog, readCronLog } from '../src/cronLog';
-import { MemoryKV, makeKeys } from './kvFake';
+import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 import { AccountType } from '../../src/types';
 
 const APP = 'https://pecule-app.com/';
@@ -60,7 +60,7 @@ beforeEach(async () => {
   env = {
     STORE: kv.asKV(), GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret', ENCRYPTION_KEY: newKey(),
     VAPID_PUBLIC_KEY: b64urlEncode(new Uint8Array(await crypto.subtle.exportKey('raw', vapid.publicKey) as ArrayBuffer)),
-    VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', vapid.privateKey)).d!,
+    VAPID_PRIVATE_KEY: (await exportJwk(vapid.privateKey)).d ?? '',
     VAPID_SUBJECT: APP, APP_URL: APP, ALLOWED_EMAILS: 'me@example.com',
   };
   refreshSeen = []; files = [];

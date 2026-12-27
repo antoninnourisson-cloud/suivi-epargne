@@ -225,3 +225,88 @@ jobs:
           name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
+
+  e2e-autres-dates:
+    # Les parcours ont une date fixe par défaut (e2e/fixtures.ts) pour qu'aucun jour du mois ne
+    # bloque une mise en ligne urgente. En contrepartie, chaque lundi (et à la main), toute la
+    # série de bout en bout est rejouée aux trois dates qui ont déjà piégé la démo : 1er janvier,
+    # 7 du mois et 27 du mois (jour de paie).
+    name: Parcours à une autre date (${{ matrix.nom }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: 1er janvier, date: "$(($(date +%Y) + 1))-01-01", heure: '10:00' }
+          - { nom: 7 du mois, date: "$(date +%Y-%m-07)", heure: '10:00' }
+          - { nom: 27 du mois, date: "$(date +%Y-%m-27)", heure: '10:00' }
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Installation de Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Installation des dépendances (app)
+        run: npm ci
+
+      - name: Parcours de bout en bout à cette date
+        run: |
+          TEST_NOW="$(date -d "${{ matrix.date }}" +%F)T${{ matrix.heure }}"
+          echo "Date simulée : $TEST_NOW" | tee -a "$GITHUB_STEP_SUMMARY"
+          export TEST_NOW
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Rapport des parcours à cette date
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-date-${{ strategy.job-index }}
+          path: playwright-report/
+          retention-days: 7
+
+  alerte-dates:
+    # Un échec du lundi matin (tests unitaires ou parcours à d'autres dates) ouvre ou complète une
+    # issue « panne » pour prévenir par e-mail avant que la date réelle n'arrive.
+    name: Alerte en cas d'échec du lundi
+    needs: [autres-dates, e2e-autres-dates]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Issue « panne »
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          now=$(TZ=Europe/Paris date '+%d/%m/%Y à %H:%M')
+          issue=$(gh issue list --label panne --state open --limit 1 --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          {
+            echo "La vérification hebdomadaire à d'autres dates du $now a détecté un échec sur Pécule."
+            echo
+            echo "- Tests unitaires (\`autres-dates\`) : \`${{ needs.autres-dates.result }}\`"
+            echo "- Parcours de bout en bout (\`e2e-autres-dates\`) : \`${{ needs.e2e-autres-dates.result }}\`"
+            echo
+            echo "Journal complet : $RUN_URL"
+          } > body.md
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body-file body.md
+          else
+            gh label create panne --color B60205 --description "Problème détecté par la surveillance" 2>/dev/null || true
+            gh issue create --title "Tests à d'autres dates en échec le $now" --label panne --body-file body.md
+          fi

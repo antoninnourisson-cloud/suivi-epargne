@@ -11,7 +11,7 @@ import {
 } from '../src/deviceProof';
 import { deviceId } from '../src/subscriptions';
 import { readBodyText, BodyTooLargeError } from '../src/security';
-import { MemoryKV, makeKeys } from './kvFake';
+import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 
 const APP = 'https://pecule-app.com/';
 const ORIGIN = 'https://pecule-app.com';
@@ -22,8 +22,8 @@ let env: Env;
 
 const newDeviceKey = async () => {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']) as CryptoKeyPair;
-  const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
-  return { pair, jwk: { kty: 'EC', crv: 'P-256', x: jwk.x!, y: jwk.y! } };
+  const jwk = await exportJwk(pair.publicKey);
+  return { pair, jwk: { kty: 'EC', crv: 'P-256', x: jwk.x ?? '', y: jwk.y ?? '' } };
 };
 type DeviceKeyPair = Awaited<ReturnType<typeof newDeviceKey>>;
 
@@ -78,7 +78,7 @@ beforeEach(async () => {
   env = {
     STORE: kv.asKV(), GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret',
     ENCRYPTION_KEY: b64urlEncode(crypto.getRandomValues(new Uint8Array(32))),
-    VAPID_PUBLIC_KEY: b64urlEncode(pub), VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', vapid.privateKey)).d!,
+    VAPID_PUBLIC_KEY: b64urlEncode(pub), VAPID_PRIVATE_KEY: (await exportJwk(vapid.privateKey)).d ?? '',
     VAPID_SUBJECT: APP, APP_URL: APP, ALLOWED_EMAILS: 'me@example.com',
   };
 });

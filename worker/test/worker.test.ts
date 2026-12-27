@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { Env } from '../src/index';
 import { createSession } from '../src/sessions';
 import { b64urlEncode, encryptString, utf8 } from '../src/crypto';
-import { MemoryKV, makeKeys } from './kvFake';
+import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 
 const APP = 'https://owner.github.io/suivi-epargne/';
 const ORIGIN = 'https://owner.github.io';
@@ -21,7 +21,7 @@ const makeEnv = async (over: Partial<Env> = {}): Promise<Env> => {
   return {
     STORE: kv.asKV(), GOOGLE_CLIENT_ID: CLIENT, GOOGLE_CLIENT_SECRET: 'secret',
     ENCRYPTION_KEY: b64urlEncode(crypto.getRandomValues(new Uint8Array(32))),
-    VAPID_PUBLIC_KEY: b64urlEncode(pub), VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', vapid.privateKey)).d!,
+    VAPID_PUBLIC_KEY: b64urlEncode(pub), VAPID_PRIVATE_KEY: (await exportJwk(vapid.privateKey)).d ?? '',
     VAPID_SUBJECT: APP, APP_URL: APP, ALLOWED_EMAILS: 'me@example.com, x@example.com',
     ...over,
   };

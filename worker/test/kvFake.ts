@@ -40,9 +40,18 @@ export class MemoryKV {
   asKV(): KVNamespace { return this as unknown as KVNamespace; }
 }
 
+/** Exporte une clé Web Crypto au format JWK (sans conversion forcée : Workers typent un retour union). */
+export const exportJwk = async (key: CryptoKey): Promise<JsonWebKey> => {
+  const out = await crypto.subtle.exportKey('jwk', key);
+  if (out instanceof ArrayBuffer) throw new Error('Clé JWK attendue');
+  return out;
+};
+
 /** Clés d'abonnement push valides (point P-256 réel, secret de 16 octets). */
 export const makeKeys = async () => {
-  const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
-  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey) as ArrayBuffer);
-  return { p256dh: b64urlEncode(raw), auth: b64urlEncode(crypto.getRandomValues(new Uint8Array(16))) };
+  const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  if (!('publicKey' in kp)) throw new Error('Paire ECDH attendue');
+  const raw = await crypto.subtle.exportKey('raw', kp.publicKey);
+  if (!(raw instanceof ArrayBuffer)) throw new Error('Clé brute attendue');
+  return { p256dh: b64urlEncode(new Uint8Array(raw)), auth: b64urlEncode(crypto.getRandomValues(new Uint8Array(16))) };
 };

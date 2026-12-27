@@ -234,7 +234,7 @@ describe('computeReminders', () => {
       const cc = (total: number, checked: string) => ({ id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT, institution: 'B', totalAmount: total, ownedAmount: total, parentalCapital: 0, movements: [], balanceCheckedAt: checked });
       const low = (total: number, checked = '2026-10-04', config: Partial<GlobalAppData['config']> = {}) => computeReminders({
         ...data(config), accounts: [acc, cc(total, checked)],
-        subscriptions: [{ id: 's', name: 'Assurance', amount: 120, frequency: 'monthly', anchorDate: '2026-08-24', active: true }],
+        subscriptions: [{ id: 's', name: 'Assurance', amount: 120, frequency: 'monthly', anchorDate: '2026-08-24', active: true, debitAccount: '' }],
       }, { year: 2026, month: 10, day: 5 }, APP).filter(x => x.key.startsWith('low-point:'));
       expect(low(500)).toEqual([]);
       const [r] = low(100);

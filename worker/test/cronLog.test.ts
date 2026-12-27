@@ -147,7 +147,7 @@ describe('crons → suivi', () => {
     await kv.put('push:g-1', '[]');
     // Lecture KV du compte qui échoue : erreur « autre », le message reste dans health:cron.
     const get = kv.get.bind(kv);
-    vi.spyOn(kv, 'get').mockImplementation(async (key: string, type?: never) => {
+    vi.spyOn(kv, 'get').mockImplementation(async (key: string, type?: Parameters<typeof get>[1]) => {
       if (key === 'push:g-1') throw new Error('KV indisponible pour g-1');
       return get(key, type);
     });

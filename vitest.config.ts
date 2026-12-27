@@ -19,6 +19,9 @@ const SERVER_TESTS = ['worker/test/**/*.test.ts', 'edge/test/**/*.test.ts'];
 export default mergeConfig(viteConfig, defineConfig({
   test: {
     exclude: EXCLUDE,
+    // Nombre fixe de processus : évite d'en lancer un par cœur au démarrage quand la machine est
+    // chargée (« Failed to start forks worker », fichiers sautés ou attentes affamées).
+    maxWorkers: 4,
     // Date du jour décalée par TEST_NOW (voir scripts/test-clock.ts) ; sans elle, aucun effet.
     setupFiles: ['./scripts/test-clock.ts'],
     // Marge pour une machine lente (couverture, sortie de veille) : les tests les plus longs
@@ -42,7 +45,7 @@ export default mergeConfig(viteConfig, defineConfig({
         extends: true,
         test: {
           name: 'écrans', include: ['**/*.test.{ts,tsx}'], exclude: [...EXCLUDE, ...CALC_TESTS, ...SERVER_TESTS],
-          maxWorkers: '50%', sequence: { groupOrder: 1 },
+          maxWorkers: 4, sequence: { groupOrder: 1 },
         },
       },
     ],
@@ -59,19 +62,16 @@ export default mergeConfig(viteConfig, defineConfig({
         '**/*.test.{ts,tsx}', '**/*.d.ts', 'src/theme/**', 'src/dev/**', 'src/index.tsx', 'src/lib/chartTheme.ts',
       ],
       // Seuils plancher : la couverture ne doit pas reculer. À relever au fil des tests.
-      // - Les seuils globaux portent sur TOUTE l'app (écrans compris). Mesuré le 5 novembre
-      //   2026 : 86,9 / 81,8 / 79,7 / 90,1 (le 23 octobre : 81,7 / 75,0 / 73,1 / 85,0). Plancher
-      //   = mesure arrondie à l'unité inférieure, un point de moins quand il resterait moins de
-      //   0,3 point de marge (les tests fast-check tirent des cas au hasard, la mesure bouge un
-      //   peu) : un nouvel écran arrive avec ses tests unitaires (React Testing Library), sinon
-      //   la CI (donc le déploiement) s'arrête.
-      // - Le cœur métier et les filets anti-perte ont leurs seuils propres, stricts, même règle.
-      //   Mesurés le 5 novembre 2026 : cœur 97,1 / 91,6 / 97,8 / 98,6 ; filets 91,9 / 83,7 /
-      //   90,6 / 96,2 (calcul : coverage-summary.json agrégé selon CORE et DATA_SAFETY).
+      // Règle (lot 1.3, AUDIT-TEST-04) : mesure du jour moins 0,3 point (arrondie au dixième
+      // inférieur, pour absorber la légère variance des tirages aléatoires).
+      // - Mesure globale du 27 décembre 2026 : 88,35 / 83,71 / 82,27 / 91,35 %
+      //   (le 5 novembre : 86,9 / 81,8 / 79,7 / 90,1 ; le 23 octobre : 81,7 / 75,0 / 73,1 / 85,0).
+      // - Cœur métier (CORE) mesuré le 27 décembre 2026 : 97,41 / 92,12 / 98,00 / 98,86 %.
+      // - Filets anti-perte (DATA_SAFETY) mesurés le 27 décembre 2026 : 92,10 / 84,19 / 91,11 / 96,43 %.
       thresholds: {
-        statements: 86, branches: 81, functions: 79, lines: 89,
-        [CORE]: { statements: 96, branches: 91, functions: 97, lines: 98 },
-        [DATA_SAFETY]: { statements: 91, branches: 83, functions: 90, lines: 96 },
+        statements: 88, branches: 83.4, functions: 81.9, lines: 91,
+        [CORE]: { statements: 97.1, branches: 91.8, functions: 97.7, lines: 98.5 },
+        [DATA_SAFETY]: { statements: 91.8, branches: 83.8, functions: 90.8, lines: 96.1 },
       },
     },
   },

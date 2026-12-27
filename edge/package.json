@@ -9,7 +9,7 @@
   },
   "scripts": {
     "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "logs": "wrangler tail"
   },
   "devDependencies": {

@@ -126,3 +126,21 @@ describe('règle de lint « palette brute » (eslint.config.js)', () => {
     ].join('\n'))).toEqual([]);
   });
 });
+
+describe('règle de lint « fixtures e2e » (eslint.config.js)', () => {
+  const e2eBlock = eslintConfig.find(c => c.files?.includes('e2e/**/*.spec.ts') && c.rules && 'no-restricted-imports' in c.rules);
+  const lintE2e = (code: string) => new Linter({ configType: 'flat' }).verify(code, [{
+    files: ['e2e/**/*.spec.ts'],
+    languageOptions: { parser: tseslint.parser },
+    rules: { 'no-restricted-imports': e2eBlock!.rules!['no-restricted-imports'] as Linter.RuleEntry },
+  }], 'e2e/exemple.spec.ts').map(m => m.line);
+
+  it("refuse d'importer test depuis @playwright/test (horloge non figée et serveur non coupé)", () => {
+    expect(lintE2e("import { test, expect } from '@playwright/test';\ntest('x', async () => { expect(1).toBe(1); });")).toEqual([1]);
+    expect(lintE2e("import { test as t } from '@playwright/test';\nt('x', async () => {});")).toEqual([1]);
+  });
+
+  it("accepte l'import depuis ./fixtures (et les types seuls depuis @playwright/test)", () => {
+    expect(lintE2e("import { test, expect } from './fixtures';\nimport type { Page } from '@playwright/test';\ntest('x', async ({ page }: { page: Page }) => { void page; expect(1).toBe(1); });")).toEqual([]);
+  });
+});

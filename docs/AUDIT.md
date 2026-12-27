@@ -1866,7 +1866,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-TYPE-02 · `[P2 - Craft & Polish Pro]` · Les tests du serveur et des en-têtes ne sont jamais vérifiés par TypeScript : 18 erreurs cachées
 
-**Statut** : `[OUVERT]` · **Lot** : 1.3 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 27 décembre 2026 (`worker/tsconfig.test.json` et `edge/tsconfig.test.json` ajoutés à `npm run typecheck`, options strictes alignées sur l'app, abonnement fictif complété et aide `exportJwk` sans conversion forcée ; protégé par `npm run typecheck` en CI) · **Lot** : 1.3 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `tsconfig.json:19`, `worker/tsconfig.json:8`, `worker/test/reminders.test.ts:237`, `worker/test/cronLog.test.ts:150`, `edge/test/csp.test.ts:4`
 - **Preuve** : `npx tsc --listFilesOnly` : aucun fichier de worker/test, ni depuis la racine ni avec `-p worker`. Avec un tsconfig temporaire qui les inclut : worker 13 erreurs, edge 5. Exemple : reminders.test.ts:237, « Property 'debitAccount' is missing » dans un abonnement fictif. worker/tsconfig.json n'a pas non plus noUnusedLocals, noUnusedParameters ni noFallthroughCasesInSwitch, présents dans l'app.
@@ -1957,7 +1957,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-TEST-01 · `[P2 - Craft & Polish Pro]` · Le banc de propriétés des commandes ne vérifie ni la somme des mouvements, ni les versements cumulés après suppression, ni les annulations tardives
 
-**Statut** : `[OUVERT]` · **Lot** : 1.3 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 27 décembre 2026 (invariants complets sur 200 graines avec `importStatement`, `recordYearClosing`, `recordNeedWithdrawal` et `removeCancellingMovements`, écarts restants centralisés dans `src/lib/commands/knownGaps.ts` et testés en échec un par un ; protégé par `src/lib/commands/invariants.test.ts`) · **Lot** : 1.3 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/commands/invariants.test.ts:25`, `src/lib/commands/invariants.test.ts:62`, `src/lib/accountOps.test.ts:21`
 - **Preuve** : checkInvariants compare total, parts et centimes, rien d'autre ; une annulation dans le désordre passe la comparaison à « non exacte » (ligne 62) sans aucune autre exigence. `npx vitest run src/lib/commands/invariants.test.ts` : 1 test passé, alors que le banc de l'audit, sur les mêmes commandes, trouve 6 familles d'écarts en 120 000 pas (16 s).
@@ -1970,7 +1970,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-TEST-02 · `[P2 - Craft & Polish Pro]` · Les parcours de bout en bout dépendent du jour réel : une mise en ligne peut être bloquée sans changement de code
 
-**Statut** : `[OUVERT]` · **Lot** : 1.3 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 27 décembre 2026 (`DEFAULT_E2E_NOW` fixé au 5 novembre 2026 dans `e2e/fixtures.ts` avec dérogation `realClock: true`, relecture E2E du lundi au 1er janvier, au 7 et au 27 du mois dans `.github/workflows/ci.yml` avec ouverture d'issue `panne` en cas d'échec ; protégé par `paletteGuard.test.ts` et `ci.yml`) · **Lot** : 1.3 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `.github/workflows/ci.yml:143`, `e2e/fixtures.ts:13`, `e2e/alerts.spec.ts:13`, `e2e/pay-received.spec.ts:157`
 - **Preuve** : CI planifiée : échecs les 16/11 et 23/11 (pay-received.spec.ts:157, « Expected 0, Received 1 »), les 07/12 et 14/12 (alerts.spec.ts:13, élément absent). Déploiement du 26/11 bloqué par un texte « Série : N bons mois ». Seuls 12 fichiers e2e sur 45 figent l'horloge de la page. Le travail « autres-dates » ne lance que `npm test`, alors que fixtures.ts sait déjà lire TEST_NOW.
@@ -2003,7 +2003,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-TEST-04 · `[P3 - Évolution Produit]` · Marge de couverture mince, et fichiers de tests sautés quand la machine est chargée
 
-**Statut** : `[OUVERT]` · **Lot** : 1.3 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 27 décembre 2026 (`maxWorkers: 4` borné dans `vitest.config.ts`, trois séries complètes consécutives à 284 fichiers, seuils relevés à la mesure du 27 décembre 2026 moins 0,3 point ; protégé par `vitest.config.ts` et `npm run test:coverage` en CI) · **Lot** : 1.3 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `vitest.config.ts:27`, `vitest.config.ts:72`, `src/components/QuickAddModal.test.tsx:1`, `src/components/StatementImport.test.tsx:1`
 - **Preuve** : coverage.log : 274 fichiers et 3 191 tests réussis, puis « Failed to start forks worker » pour QuickAddModal.test.tsx et StatementImport.test.tsx (« Errors 2 errors »). vitest.config.ts:27 décrit ce défaut comme réglé. Branches mesurées à 81,26 % pour un seuil de 81 : marge 0,26 point, sous les 0,3 point exigés par le commentaire du fichier (mesure faite sans ces deux fichiers).
@@ -3717,10 +3717,10 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.2 | [AUDIT-UI-22](#audit-ui-22) | P2 | Plan solo : montant négatif accepté, champ figé, détail illisible sur téléphone | `[RÉSOLU]` |
 | 1.2 | [AUDIT-UX-18](#audit-ux-18) | P2 | Téléphone : « Confirmer le solde » est proposé à côté d'un montant qui n'est pas celui de la banque | `[RÉSOLU]` |
 | 1.2 | [AUDIT-UX-23](#audit-ux-23) | P2 | Écran Parents : le total est au troisième écran, sous deux longues cartes à boutons pleins | `[RÉSOLU]` |
-| 1.3 | [AUDIT-TEST-01](#audit-test-01) | P2 | Le banc de propriétés des commandes ne vérifie ni la somme des mouvements, ni les versements cumulés après suppression, ni les annulations tardives | `[OUVERT]` |
-| 1.3 | [AUDIT-TEST-02](#audit-test-02) | P2 | Les parcours de bout en bout dépendent du jour réel : une mise en ligne peut être bloquée sans changement de code | `[OUVERT]` |
-| 1.3 | [AUDIT-TYPE-02](#audit-type-02) | P2 | Les tests du serveur et des en-têtes ne sont jamais vérifiés par TypeScript : 18 erreurs cachées | `[OUVERT]` |
-| 1.3 | [AUDIT-TEST-04](#audit-test-04) | P3 | Marge de couverture mince, et fichiers de tests sautés quand la machine est chargée | `[OUVERT]` |
+| 1.3 | [AUDIT-TEST-01](#audit-test-01) | P2 | Le banc de propriétés des commandes ne vérifie ni la somme des mouvements, ni les versements cumulés après suppression, ni les annulations tardives | `[RÉSOLU]` |
+| 1.3 | [AUDIT-TEST-02](#audit-test-02) | P2 | Les parcours de bout en bout dépendent du jour réel : une mise en ligne peut être bloquée sans changement de code | `[RÉSOLU]` |
+| 1.3 | [AUDIT-TYPE-02](#audit-type-02) | P2 | Les tests du serveur et des en-têtes ne sont jamais vérifiés par TypeScript : 18 erreurs cachées | `[RÉSOLU]` |
+| 1.3 | [AUDIT-TEST-04](#audit-test-04) | P3 | Marge de couverture mince, et fichiers de tests sautés quand la machine est chargée | `[RÉSOLU]` |
 | 1.4 | [AUDIT-DATA-01](#audit-data-01) | P1 | « Annuler » n'est exact que pour la dernière opération : deux annulations à la suite remettent l'opération qu'on vient d'annuler, ou font disparaître de l'argent | `[OUVERT]` |
 | 1.4 | [AUDIT-DATA-02](#audit-data-02) | P1 | Actualiser : « Annuler » efface un mouvement ajouté juste après, sur n'importe quel compte | `[OUVERT]` |
 | 1.4 | [AUDIT-BUG-06](#audit-bug-06) | P2 | « Mouvements qui s'annulent » : le nettoyage rouvre une ligne de paie et laisse des versements cumulés faux | `[OUVERT]` |

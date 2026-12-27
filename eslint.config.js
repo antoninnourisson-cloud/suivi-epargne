@@ -66,13 +66,13 @@ export default tseslint.config(
     },
   },
   { files: ['**/*.{js,mjs,cjs}'], languageOptions: { globals: { ...globals.node } } },
-  // Tests de bout en bout : `test` vient de e2e/fixtures.ts, qui coupe tout appel au vrai serveur.
+  // Tests de bout en bout : `test` vient de e2e/fixtures.ts (serveur coupé et date figée par défaut).
   {
     files: ['e2e/**/*.spec.ts'],
     rules: {
       'no-restricted-imports': ['error', { paths: [{
         name: '@playwright/test', importNames: ['test'],
-        message: "Importer test depuis './fixtures' (garde-fou : aucun appel au vrai serveur).",
+        message: "Importer test depuis './fixtures' (garde-fou : serveur coupé et date figée par défaut).",
       }] }],
     },
   },

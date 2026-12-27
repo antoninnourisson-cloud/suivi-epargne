@@ -2,7 +2,7 @@
 // 2027), en mode démo, par la vraie interface : planifier, enregistrer, vérifier les soldes
 // écran par écran, le passage en mode solo et le relevé, puis annuler (par le toast, puis
 // depuis l'écran, avec confirmation et « Rétablir ») et vérifier que tout est revenu.
-import { test, expect, type Page } from './fixtures';
+import { test, expect, e2eNow, type Page } from './fixtures';
 import { readFile } from 'node:fs/promises';
 import { LATEST_VERSION } from '../src/changelog';
 import { DEMO_DATA } from '../src/dev/demoData';
@@ -212,7 +212,7 @@ test.describe('Répétition générale de la restitution', () => {
 });
 
 test('première ouverture après la restitution : une page à lire, une seule fois', async ({ page }) => {
-  const doneOn = new Date(Date.now() - 86_400_000).toLocaleDateString('sv');
+  const doneOn = new Date(e2eNow().getTime() - 86_400_000).toLocaleDateString('sv');
   const solo = {
     ...DEMO_DATA,
     accounts: DEMO_DATA.accounts.map(a => ({ ...a, totalAmount: a.ownedAmount, parentalCapital: 0 })),

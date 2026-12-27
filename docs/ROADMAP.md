@@ -7,10 +7,10 @@
 
 | | |
 |---|---|
-| **Statut global** | Lots 1.0 à 1.2 faits. 3 lots sur 44, 21 constats fermés sur 201 |
+| **Statut global** | Lots 1.0 à 1.3 faits. 4 lots sur 44, 25 constats fermés sur 201 |
 | **Phase active** | Phase 1 : Fiabilité financière, données et infrastructure de test |
-| **Prochain lot à exécuter** | [Lot 1.3](#lot-1-3) |
-| **Dernier lot validé** | [Lot 1.2](#lot-1-2), 27 décembre 2026 (numéro du commit : `git log --grep "lot 1.2"`). Avant lui : [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
+| **Prochain lot à exécuter** | [Lot 1.4](#lot-1-4) |
+| **Dernier lot validé** | [Lot 1.3](#lot-1-3), 27 décembre 2026 (numéro du commit : `git log --grep "lot 1.3"`). Avant lui : [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
 | **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · ✅ ~~1er janvier 2027 : restitution (1.2)~~, à enregistrer par le propriétaire une fois l'argent rendu |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
 
@@ -24,6 +24,7 @@
 - Lot 1.1, troisième contre-lecture : 25 défauts de plus. Cause commune : la feuille essayait de deviner QUEL mouvement de janvier était déjà dans le solde tapé. Elle ne devine plus : elle annonce le solde d'aujourd'hui qui résulte de la saisie, que l'utilisateur compare à sa banque (`accountDoubts`, `src/lib/yearClosingSheet.ts`). Chaque doute est indépendant, aucun n'en cache un autre. Autres règles nées de là : une reprise nomme les lectures qu'elle corrige (`rereadOf`), jamais « tout ce qui est du même jour » ; une correction de versements va dans les deux sens (`depositCorrections`) et se reprend à l'identique ; un relevé demandé à Gemini arrive dans la feuille du moment (`deliverReading`). Tests : `yearClosingToday.test.ts`, dont trois règles essayées sur des saisies au hasard.
 - Lot 1.1, dernière contre-lecture : 14 défauts corrigés (6 nés du lot, 8 plus anciens), tests dans `yearClosingCredit.test.ts` et `statementImport.test.ts`. Règles : un intérêt noté après le 31 décembre ne compte pour l'année que s'il peut être ce crédit (`plausibleInterest`), sinon il reste à sa date ; une correction de versements nomme le versement qu'elle corrige (`correctionOf`) et le suit s'il est supprimé ou change de nature ; une question à trancher montre toujours ses montants (`withClearAmounts`), même masqués ailleurs. Choix gardé : un petit écart relu début janvier, avant l'affichage des intérêts, est pris pour un solde qui les comprend ; la feuille le dit deux fois et renvoie à « Actualiser »
 - Lot 1.2 clos le 27 décembre 2026. La part des parents ne se déduit jamais d'une autre saisie : `src/lib/accountSplit.ts` est la seule arithmétique des deux parts. Un compte ajouté avec une part des parents porte deux soldes de départ, le second marqué `parental` et `initial` : `isInitialBalance` ne parle que de votre part, `isStartingBalance` (`src/lib/finance/savings.ts`) couvre les deux (intérêts, existence à une date, fraîcheur, repères de courbe). `suggestedRestitutionDate()` ne rend rien quand le 1er janvier est à plus de 100 jours. Une restitution future est refusée par la commande : tout essai doit fixer la date (`e2e/restitution.spec.ts`, 2 et 16 janvier 2027). Dans la clôture (`yearClosing.ts`), une restitution enregistrée jusqu'à fin février clôt l'année écoulée (`[AAAA-03-01, (AAAA+1)-03-01)`), et son virement bancaire est reconnu comme doublon à l'import d'un relevé (`statementImport.ts`). Un intérêt calculé sans date d'ouverture s'affiche partout avec `ESTIMATED_NOTE` (clôture, Actualiser, Rendement année en cours et année écoulée), sans jamais mordre sur l'année qui précède l'ajout.
+- Lot 1.3 clos le 27 décembre 2026. Le banc de propriétés (`src/lib/commands/invariants.test.ts`) vérifie après chaque pas la somme des mouvements (propres et parents), l'appariement des `linkId`, le rattachement des `payId`, la concordance `computeAccountBalanceAtDate` / `ownedAmountAt`, l'aller-retour `totalDeposits` et l'atomicité des annulations refusées, sur toutes les commandes de solde (`importStatement`, `recordYearClosing`, `recordNeedWithdrawal` et `removeCancellingMovements` compris) ; les six écarts restants sont isolés dans `src/lib/commands/knownGaps.ts` et un test échoue dès qu'une dérogation devient caduque (à vider aux lots 1.4, 1.7 et 1.8). Les parcours E2E démarrent par défaut au jeudi 5 novembre 2026 (`DEFAULT_E2E_NOW` dans `e2e/fixtures.ts`, dérogation `realClock: true` pour le service worker réel de `share-target.spec.ts`, `e2eNow()` côté Node), et la CI du lundi les rejoue au 1er janvier, au 7 et au 27 du mois avec issue `panne` en cas d'échec. `npm run typecheck` couvre désormais `worker/tsconfig.test.json` et `edge/tsconfig.test.json` (0 erreur), `maxWorkers` est borné à 4 et les seuils de couverture sont relevés à la mesure du jour moins 0,3 point.
 - Test sensible à la charge : `e2e/production.spec.ts` (service worker actif hors ligne) attend 15 s ; il échoue parfois quand trois parties tournent ensemble sur un ordinateur occupé, passe toujours seul (3 fois sur 3 le 25 décembre 2026). Cause à chercher au premier lot qui touche aux parcours, sans simplement rallonger l'attente.
 - `NumberInput` a un mode « proposition » (`proposal`) : champ vidé = aucune saisie. Le lot 1.5 l'étend aux autres champs (AUDIT-DATA-20 en fait partie).
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
@@ -33,14 +34,14 @@
 
 | Phase | Lots | Constats | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
-| 1. Fiabilité financière, données et infrastructure de test | 3 / 15 | 110 | 1 | 35 | 72 | 2 |
+| 1. Fiabilité financière, données et infrastructure de test | 4 / 15 | 110 | 1 | 35 | 72 | 2 |
 | 2. Architecture, typage, sécurité, performance et dépôt | 0 / 8 | 29 |  |  | 24 | 5 |
 | 3. Direction artistique, design system et cinq états | 0 / 9 | 39 |  |  | 33 | 6 |
 | 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 23 |  |  | 16 | 7 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
-| **Ensemble** | **3 / 44** | **201** | **1** | **35** | **145** | **20** |
+| **Ensemble** | **4 / 44** | **201** | **1** | **35** | **145** | **20** |
 
-Constats fermés : 21 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23).
+Constats fermés : 25 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04).
 
 ---
 
@@ -118,7 +119,7 @@ Constats fermés : 21 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : 
 
 <a id="lot-1-2"></a>
 
-- [x] **Lot 1.2 : Restitution aux parents et passage en solo** · ⏰ avant le **1er janvier 2027 (restitution prévue)**
+- [x] **Lot 1.2 : Restitution aux parents et passage en solo** · commit `6889205` · 27 décembre 2026 · ⏰ avant le **1er janvier 2027 (restitution prévue)**
   - **But** : Quelle que soit la date de la restitution, le relevé, l'Évolution et la fiche d'un compte disent la vérité.
   - **Constats** (3 P1, 8 P2) : [AUDIT-FIN-07](AUDIT.md#audit-fin-07) P1 · [AUDIT-FIN-08](AUDIT.md#audit-fin-08) P1 · [AUDIT-FIN-09](AUDIT.md#audit-fin-09) P1 · [AUDIT-BUG-20](AUDIT.md#audit-bug-20) P2 · [AUDIT-BUG-25](AUDIT.md#audit-bug-25) P2 · [AUDIT-DATA-17](AUDIT.md#audit-data-17) P2 · [AUDIT-FIN-10](AUDIT.md#audit-fin-10) P2 · [AUDIT-FIN-11](AUDIT.md#audit-fin-11) P2 · [AUDIT-UI-22](AUDIT.md#audit-ui-22) P2 · [AUDIT-UX-18](AUDIT.md#audit-ux-18) P2 · [AUDIT-UX-23](AUDIT.md#audit-ux-23) P2
   - **Fichiers** : `src/components/RestitutionPanel.tsx`, `src/components/AccountsView.tsx`, `src/components/SoloPlanCard.tsx`, `src/lib/finance/interest.ts`, `src/components/History.tsx`, `src/lib/finance/restitution.ts`, `src/lib/planning.ts`, `src/components/AccountForm.tsx`, `src/components/Journal.tsx`, `src/components/ParentalShare.tsx`, `src/lib/commands/accounts.ts`, `src/lib/commands/movements.ts`, `src/lib/commands/restitution.ts`, `src/components/accounts/AccountDetails.tsx`, `src/components/SoloWelcome.tsx`, `src/lib/accountOps.ts`, `src/lib/finance/restitution.properties.test.ts`, `src/lib/commands/restitution.test.ts`, `e2e/restitution.spec.ts`, `src/changelog.ts`
@@ -137,7 +138,7 @@ Constats fermés : 21 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : 
 
 <a id="lot-1-3"></a>
 
-- [ ] **Lot 1.3 : Filets de sécurité : banc de propriétés, dates, tests typés**
+- [x] **Lot 1.3 : Filets de sécurité : banc de propriétés, dates, tests typés** · 27 décembre 2026
   - **But** : Les défauts corrigés ensuite ne peuvent plus revenir, et aucune mise en ligne n'est bloquée par le jour de la semaine.
   - **Constats** (3 P2, 1 P3) : [AUDIT-TEST-01](AUDIT.md#audit-test-01) P2 · [AUDIT-TEST-02](AUDIT.md#audit-test-02) P2 · [AUDIT-TYPE-02](AUDIT.md#audit-type-02) P2 · [AUDIT-TEST-04](AUDIT.md#audit-test-04) P3
   - **Fichiers** : `src/lib/commands/invariants.test.ts`, `vitest.config.ts`, `.github/workflows/ci.yml`, `e2e/alerts.spec.ts`, `e2e/fixtures.ts`, `e2e/pay-received.spec.ts`, `edge/test/csp.test.ts`, `src/components/QuickAddModal.test.tsx`, `src/components/StatementImport.test.tsx`, `src/lib/accountOps.test.ts`, `tsconfig.json`, `worker/test/cronLog.test.ts`, `worker/test/reminders.test.ts`, `worker/tsconfig.json`, `worker/tsconfig.test.json` (nouveau), `edge/tsconfig.test.json` (nouveau)
