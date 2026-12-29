@@ -7,7 +7,7 @@
 // - part des parents → `parental`.
 // Saisie illisible = refus (jamais 0), montants arrondis au centime, part propre ≥ 0.
 import type { AccountMovement, SavingsAccount } from '../../types';
-import { restoreBalances, round2, snapshotBalances } from '../accountOps';
+import { livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
 import { depositsAfterCashFlow, isBalanceReading, ownedAmountAt, tracksDeposits } from '../finance';
 import { formatEUR } from '../format';
 import { EPS, signedAmount } from '../money';
@@ -199,30 +199,20 @@ export const updateBalances = (state: CommandState, input: { updates: BalanceUpd
   }
   if (planned.size === 0) return fail('nothing-to-do', 'Aucun solde modifié.');
   const changedIds = [...planned.keys()];
-  const snap = snapshotBalances(state.accounts, changedIds);
-  const checkedBefore = new Map(state.accounts.filter(a => planned.has(a.id)).map(a => [a.id, a.balanceCheckedAt]));
+  const accounts = state.accounts.map(a => planned.get(a.id) ?? a);
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   const only = planned.size === 1 ? [...planned.values()][0] : undefined;
   return {
     ok: true,
     changedIds,
     createdIds,
-    next: { accounts: state.accounts.map(a => planned.get(a.id) ?? a) },
+    next: { accounts },
     message: confirmedIds.size === planned.size
       ? (only ? `${only.name} : solde confirmé` : `${planned.size} soldes confirmés`)
       : only ? `${only.name} actualisé` : `${planned.size} comptes actualisés`,
-    // Soldes exacts d'avant, et la date du dernier constat d'avant.
     undo: current => {
-      const restored = restoreBalances(current.accounts, snap, createdIds);
-      // Annulation refusée (part propre qui deviendrait négative) : rien ne change.
-      if (restored === current.accounts) return { accounts: restored };
-      return {
-        accounts: restored.map(a => {
-          if (!checkedBefore.has(a.id)) return a;
-          const { balanceCheckedAt: _now, ...rest } = a;
-          const before = checkedBefore.get(a.id);
-          return before ? { ...rest, balanceCheckedAt: before } : rest;
-        }),
-      };
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      return r.ok ? { accounts: r.accounts } : r;
     },
   };
 };

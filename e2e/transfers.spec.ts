@@ -72,4 +72,36 @@ test.describe('Virements (démo)', () => {
     await expect(sheet.getByRole('button', { name: 'Virement', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(sheet.getByLabel("Compte d'arrivée")).toBeVisible();
   });
+
+  test('deux dépôts annulés dans l’ordre d’arrivée (le premier puis le second) ramènent le solde au départ', async ({ page, isMobile }) => {
+    await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+    await page.goto('/?demo=1&view=transfers');
+    await expect(page).toHaveTitle('Comptes · Mouvements · Pécule');
+
+    // Ouverture depuis le haut de l'écran (« Faire un virement » puis onglet « Dépôt ») : sur
+    // téléphone, le premier toast recouvre le bouton flottant du bas pendant ses 10 secondes.
+    const addDeposit = async (amount: string) => {
+      await page.locator('main').getByRole('button', { name: 'Faire un virement' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
+      await sheet.getByRole('button', { name: 'Dépôt', exact: true }).click();
+      await sheet.getByLabel('Compte').selectOption({ label: 'LDDS' });
+      await sheet.getByLabel('Montant').fill(amount);
+      await sheet.getByRole('button', { name: 'Ajouter' }).click();
+      await expect(sheet).toHaveCount(0);
+    };
+
+    await addDeposit('100');
+    await addDeposit('50');
+
+    // Les deux toasts sont affichés ensemble : on annule d'abord +100 €, puis +50 € (ordre qui échouait avant le lot 1.4).
+    const toast100 = page.locator('[role="status"] > div').filter({ hasText: /\+100\s€/ });
+    const toast50 = page.locator('[role="status"] > div').filter({ hasText: /\+50\s€/ });
+    await expect(toast100).toBeVisible();
+    await expect(toast50).toBeVisible();
+    await toast100.getByRole('button', { name: 'Annuler' }).click();
+    await toast50.getByRole('button', { name: 'Annuler' }).click();
+
+    await openAccounts(page, isMobile);
+    await expect(accountRow(page, 'LDDS')).toContainText(/3\s000/);
+  });
 });

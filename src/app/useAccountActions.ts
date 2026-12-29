@@ -19,10 +19,10 @@ import { balanceForAmount, payAccountOf, payBalanceBefore, recommendPayDistribut
 import { validRespites } from '../lib/motivation';
 import { savingsMonthOfPay } from '../lib/payCalendar';
 import {
-  type CommandError, type CommandOk, type CommandPatch, type CommandState,
-  saveAccount, deleteAccount, quickAdd, linkedTransfer, planMovementDeletion, deleteMovement, removeCancellingMovements,
+  type BalanceUpdate, type CommandError, type CommandOk, type CommandPatch, type CommandState,
+  isUndoError, saveAccount, deleteAccount, quickAdd, linkedTransfer, planMovementDeletion, deleteMovement, removeCancellingMovements,
   recordRestitution, undoRestitution, revertRateChange, renameMovement, toggleMovementAdjustment,
-  importStatement, type StatementImportItem,
+  importStatement, type StatementImportItem, updateBalances,
   recordPay, uncheckPayLine, updatePay, deletePay, type RecordPayInput, type UpdatePayInput,
   recordNeedWithdrawal, applyRateChanges, type RateChangesInput, recordYearClosing, yearClosingSummary, type YearClosingInput,
 } from '../lib/commands';
@@ -58,7 +58,16 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       if ('parentalRestitution' in patch) s().setParentalRestitution(patch.parentalRestitution);
       if ('pays' in patch) s().setPays(patch.pays ?? []);
     };
-    const undoAction = (r: CommandOk, label = 'Annuler') => ({ label, onClick: () => commit(r.undo(commandStateRef.current)) });
+    const applyUndo = (r: CommandOk): boolean => {
+      const patch = r.undo(commandStateRef.current);
+      if (isUndoError(patch)) {
+        if (patch.code !== 'not-found') toast({ message: patch.error, kind: 'error' });
+        return false;
+      }
+      commit(patch);
+      return true;
+    };
+    const undoAction = (r: CommandOk, label = 'Annuler') => ({ label, onClick: () => { applyUndo(r); } });
     // Compte ou mouvement disparu entre-temps : rien à signaler.
     const showCommandError = (e: CommandError) => { if (e.code !== 'not-found') toast({ message: e.error, kind: 'error' }); };
 
@@ -89,6 +98,14 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
 
     return {
       commit,
+      /** « Actualiser les soldes » : applique la commande sur l'état du moment, avec « Annuler » exact. */
+      updateBalances: (updates: BalanceUpdate[]): string | null => {
+        const r = updateBalances(commandStateRef.current, { updates });
+        if (!r.ok) return r.error;
+        commit(r.next);
+        toast({ message: r.message, kind: 'success', action: undoAction(r) });
+        return null;
+      },
       quickAdd: (accountId: string, amount: number, type: 'IN' | 'OUT', label: string, date: string) =>
         addMovement(accountId, amount, type, label, date),
 
@@ -137,7 +154,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         }
         commit(r.next);
         removePlanned(id);
-        toast({ message: r.message, kind: 'success', action: { label: 'Annuler', onClick: () => { commit(r.undo(commandStateRef.current)); restorePlanned(plan); } } });
+        toast({ message: r.message, kind: 'success', action: { label: 'Annuler', onClick: () => { if (applyUndo(r)) restorePlanned(plan); } } });
       },
       /** Tâche de l'Accueil : « Supprimer » (avec « Annuler »). */
       deletePlannedWithdrawal: (id: string) => {
@@ -421,7 +438,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
           message: [r?.ok ? r.message : null, noneMessage, goalMessage].filter(Boolean).join(' · '), kind: 'success',
           action: !changed ? undefined : {
             label: 'Annuler', onClick: () => {
-              if (r?.ok) commit(r.undo(commandStateRef.current));
+              if (r?.ok && !applyUndo(r)) return;
               if (goal) s().patchConfig({ yearGoals: goalsBefore });
               // Seules ces réponses sont retirées : ce qui a été coché depuis reste.
               if (none) s().patchConfig({ yearClosings: none.accountIds.reduce((all, id) => setClosingCheck(all, none.year, noInterestCheck(id), false), docRef.current.config.yearClosings ?? {}) });
@@ -439,7 +456,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         const r = applyRateChanges(commandStateRef.current, input);
         if (!r.ok) return r.error;
         commit(r.next);
-        toast({ message: r.message, kind: 'success', action: { label: 'Annuler', onClick: () => { commit(r.undo(commandStateRef.current)); onUndo?.(); } } });
+        toast({ message: r.message, kind: 'success', action: { label: 'Annuler', onClick: () => { if (applyUndo(r)) onUndo?.(); } } });
         return null;
       },
 

@@ -71,6 +71,8 @@ export interface AccountMovement {
   // Versement fait au titre d'une paie (PayRecord.id) : il compte dans l'épargne du mois de
   // cette paie, quelle que soit sa date (lib/payCalendar). Absent = rattaché par sa date.
   payId?: string;
+  // Placement suivi : variation exacte de `totalDeposits` produite par un retrait au prorata.
+  depositsDelta?: number;
 }
 
 export interface RateChange {
@@ -286,6 +288,15 @@ export interface PayRecord {
   // sur le compte courant. `advanceIds` : les lignes réglées (lib/advances).
   reimbursed?: number;
   advanceIds?: string[];
+  // Constat posé sur le compte courant par « Tout est fait » : permet d'y remettre (ou d'en
+  // retirer) une ligne décochée ou recochée tant qu'aucun solde plus récent n'a été lu.
+  currentReading?: {
+    accountId: string;
+    date: string;
+    stays: number;
+    movementId?: string;
+    checkedBefore?: string;
+  };
 }
 
 /** Frais pris par la banque, notés à la lecture d'un relevé (lib/statementInsights). */

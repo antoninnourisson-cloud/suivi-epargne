@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.29',
+    date: '2026-12-29',
+    title: '« Annuler » juste, quel que soit l’ordre',
+    items: [
+      "Deux opérations à la suite ? Vous pouvez toucher « Annuler » dans n'importe quel ordre : seule l'opération choisie est défaite, sans jamais effacer ni remettre une autre saisie.",
+      "Actualiser les soldes : « Annuler » ne touche plus un mouvement ajouté juste après sur un autre écran.",
+      "Si un retrait fait entre-temps dépend de l'opération que vous voulez annuler, Pécule refuse en expliquant pourquoi au lieu d'annuler à moitié.",
+      "Ma paie : décocher ou recocher un virement après « Tout est fait » met aussi à jour ce qui reste sur le compte courant (ou vous invite à le vérifier si son solde a été relu depuis).",
+      "Journal : le nettoyage des mouvements du même jour qui s'annulent laisse de côté les virements de paie et rétablit exactement les versements cumulés de vos placements.",
+    ],
+  },
+  {
     version: '2026.12.27',
     date: '2026-12-27',
     title: 'Restitution à vos parents : juste, quel que soit le jour',

@@ -3,6 +3,7 @@
 // commande qu'« Actualiser » (updateBalances) ; le taux servi de l'assurance vie, changé
 // (applyRateChange, daté du jour comme dans la fiche du compte) ou confirmé (« Taux inchangé »,
 // `rateReviewedAt`). Un seul « Annuler » remet tout.
+import { livePayIdsOf, prepareAccountsUndo } from '../accountOps';
 import { applyRateChange, confirmRatesUnchanged } from '../finance';
 import { updateBalances, type BalanceUpdate } from './balances';
 import { CommandResult, CommandState, fail } from './types';
@@ -64,7 +65,6 @@ export const recordYearClosing = (state: CommandState, input: YearClosingInput):
   }
   accounts = confirmRatesUnchanged(accounts, unchanged, input.date);
   const rateIds = new Set(input.rates.map(r => r.accountId));
-  const rateBefore = state.accounts.filter(a => rateIds.has(a.id)).map(a => ({ id: a.id, interestRate: a.interestRate, rateHistory: a.rateHistory, rateReviewedAt: a.rateReviewedAt }));
   const rateChanged = accounts.some((a, i) => rateIds.has(a.id) && a !== afterBalances[i]);
 
   if (!balances?.ok && !rateChanged) {
@@ -74,6 +74,7 @@ export const recordYearClosing = (state: CommandState, input: YearClosingInput):
     return { ok: true, next: {}, accountIds: [], message: same > 1 ? 'Soldes déjà à jour' : 'Solde déjà à jour', undo: () => ({}) };
   }
   const ids = [...new Set([...(balances?.ok ? balances.changedIds : []), ...(rateChanged ? [...rateIds] : [])])];
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,
     next: { accounts },
@@ -83,12 +84,8 @@ export const recordYearClosing = (state: CommandState, input: YearClosingInput):
       rates: input.rates.filter(r => accounts.some(a => a.id === r.accountId)),
     }) ?? (ids.length > 1 ? `${ids.length} comptes enregistrés` : '1 compte enregistré'),
     undo: current => {
-      // Taux d'abord (champs du compte), puis soldes et mouvements (annulation d'« Actualiser »).
-      const restored = current.accounts.map(a => {
-        const b = rateBefore.find(x => x.id === a.id);
-        return b ? { ...a, interestRate: b.interestRate, rateHistory: b.rateHistory, rateReviewedAt: b.rateReviewedAt } : a;
-      });
-      return balances?.ok ? balances.undo({ ...current, accounts: restored }) : { accounts: restored };
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      return r.ok ? { accounts: r.accounts } : r;
     },
   };
 };

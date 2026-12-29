@@ -142,6 +142,8 @@ describe('importStatement', () => {
     const s1 = applyPatch(s0, r.next);
     const spent = ok(quickAdd(s1, { accountId: 'cc', amount: 8000, type: 'OUT', label: 'Achat', date: '2026-10-01' }));
     const s2 = applyPatch(s1, spent.next);
-    expect(r.undo(s2).accounts).toBe(s2.accounts);
+    const undone = r.undo(s2);
+    expect(undone).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(applyPatch(s2, undone).accounts).toBe(s2.accounts);
   });
 });

@@ -3,7 +3,7 @@
 // « restitution » ; la part propre ne bouge pas ; un relevé est gardé ; l'app passe en
 // mode solo (plus aucune part parentale).
 import type { AccountMovement, ParentalRestitution } from '../../types';
-import { applyMovement, isRestitutionMovement, restoreBalances, round2, snapshotBalances } from '../accountOps';
+import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
 import { computeRestitutionPlan, RESTITUTION_LABEL } from '../finance';
 import { isISODay } from '../statementDates';
 import { formatEUR } from '../format';
@@ -32,28 +32,38 @@ export const recordRestitution = (state: CommandState, input: { date: string; to
 
   const previous = state.parentalRestitution;
   const ids = plan.rows.map(r => r.accountId);
-  const snap = snapshotBalances(state.accounts, ids);
-  const created: string[] = [];
   const accounts = state.accounts.map(a => {
     if (!ids.includes(a.id)) return a;
     const m: AccountMovement = {
       id: restitutionMovementId(date, a.id), date, amount: round2(a.parentalCapital),
       label: RESTITUTION_LABEL, type: 'OUT', kind: 'parental', tag: 'restitution',
     };
-    created.push(m.id);
     return applyMovement(a, m, 1);
   });
   const interestsOffered = plan.interests.map(i => ({ year: i.year, amount: round2(i.amount) }));
-  const parentalRestitution: ParentalRestitution = {
-    ...previous,
-    done: { date, accounts: plan.rows.map(r => ({ accountId: r.accountId, name: r.name, amount: r.amount })), interestsOffered },
+  const doneRecord: NonNullable<ParentalRestitution['done']> = {
+    date,
+    accounts: plan.rows.map(r => ({ accountId: r.accountId, name: r.name, amount: r.amount })),
+    interestsOffered,
   };
+  const parentalRestitution: ParentalRestitution = { ...previous, done: doneRecord };
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,
     total: plan.total,
     next: { accounts, parentalRestitution },
     message: `Restitution enregistrée : ${formatEUR(plan.total)}`,
-    undo: current => ({ accounts: restoreBalances(current.accounts, snap, created), parentalRestitution: previous }),
+    undo: current => {
+      if (current.parentalRestitution?.done !== doneRecord) {
+        return fail('forbidden', 'Annulation impossible : la restitution a déjà été modifiée ou annulée depuis.');
+      }
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      if (!r.ok) return r;
+      const nextRestitution = previous === undefined
+        ? (current.parentalRestitution.plannedDate ? { plannedDate: current.parentalRestitution.plannedDate } : undefined)
+        : { ...previous, ...(current.parentalRestitution.plannedDate !== parentalRestitution.plannedDate ? { plannedDate: current.parentalRestitution.plannedDate } : {}) };
+      return { accounts: r.accounts, parentalRestitution: nextRestitution };
+    },
   };
 };
 
@@ -65,16 +75,22 @@ export const recordRestitution = (state: CommandState, input: { date: string; to
 export const undoRestitution = (state: CommandState): CommandResult => {
   const previous = state.parentalRestitution;
   if (!previous?.done) return fail('nothing-to-do', 'Aucune restitution à annuler.');
-  const touched = state.accounts.filter(a => a.movements.some(isRestitutionMovement)).map(a => a.id);
-  const snap = snapshotBalances(state.accounts, touched);
   const accounts = state.accounts.map(a => a.movements
     .filter(isRestitutionMovement)
     .reduce((cur, m) => applyMovement(cur, m, -1), a));
   const { done: _done, ...rest } = previous;
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,
     next: { accounts, parentalRestitution: rest },
     message: 'Restitution annulée : la part de vos parents est rétablie',
-    undo: current => ({ accounts: restoreBalances(current.accounts, snap), parentalRestitution: previous }),
+    undo: current => {
+      if (current.parentalRestitution?.done) {
+        return fail('forbidden', 'Annulation impossible : une restitution a été enregistrée à nouveau depuis.');
+      }
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      if (!r.ok) return r;
+      return { accounts: r.accounts, parentalRestitution: { ...previous, ...(current.parentalRestitution?.plannedDate !== rest.plannedDate ? { plannedDate: current.parentalRestitution?.plannedDate } : {}) } };
+    },
   };
 };

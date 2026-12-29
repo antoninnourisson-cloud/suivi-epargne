@@ -3,7 +3,7 @@
 // ou un simple retrait s'il n'y a pas de compte courant. Votre part seulement (les commandes
 // enchaînées refusent d'entamer la part des parents) ; un seul « Annuler » remet tout.
 import type { PlannedWithdrawalLine } from '../../types';
-import { restoreBalances, snapshotBalances } from '../accountOps';
+import { livePayIdsOf, prepareAccountsUndo } from '../accountOps';
 import { elideLe, formatEUR } from '../format';
 import { linkedTransfer } from './transfer';
 import { quickAdd } from './quickAdd';
@@ -20,8 +20,6 @@ export const recordNeedWithdrawal = (state: CommandState, input: NeedWithdrawalI
   const lines = input.lines.filter(l => l.amount > 0);
   if (lines.length === 0) return fail('nothing-to-do', 'Aucun montant à retirer.');
   if (input.destId && lines.some(l => l.accountId === input.destId)) return fail('invalid', 'Le compte courant ne peut pas être aussi le compte où puiser.');
-  const touched = [...new Set([...lines.map(l => l.accountId), ...(input.destId ? [input.destId] : [])])];
-  const snap = snapshotBalances(state.accounts, touched);
   let accounts = state.accounts;
   const created: string[] = [];
   for (const l of lines) {
@@ -44,11 +42,15 @@ export const recordNeedWithdrawal = (state: CommandState, input: NeedWithdrawalI
   // Le montant figure dans le message : une faute de frappe se voit (et s'annule) tout de suite.
   const message = (one ? `Retrait de ${formatEUR(total)} sur ${elideLe(one.name)}` : `${lines.length} retraits, ${formatEUR(total)} au total`)
     + (dest ? `, viré sur ${dest.name}` : '');
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,
     movementIds: created,
     next: { accounts },
     message,
-    undo: current => ({ accounts: restoreBalances(current.accounts, snap, created) }),
+    undo: current => {
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      return r.ok ? { accounts: r.accounts } : r;
+    },
   };
 };

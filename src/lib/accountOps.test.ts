@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { applyMovement, canWithdrawOwn, balanceChangeMovements, snapshotBalances, restoreBalances, isRestitutionMovement, findCancellingGroups } from './accountOps';
+import { applyMovement, canWithdrawOwn, balanceChangeMovements, snapshotBalances, restoreBalances, isRestitutionMovement, findCancellingGroups, prepareAccountsUndo } from './accountOps';
+import { quickAdd, linkedTransfer, deleteMovement, removeCancellingMovements, renameMovement, toggleMovementAdjustment, isUndoError, type CommandState } from './commands';
+import { applyPatch } from './commands/testHelpers';
 import { AccountType, SavingsAccount, AccountMovement } from '../types';
 
 const acc = (over: Partial<SavingsAccount> = {}): SavingsAccount => ({
@@ -65,17 +67,113 @@ describe('annulation exacte', () => {
 });
 
 describe('findCancellingGroups', () => {
-  it('repère les mouvements du même jour qui s’annulent, pas les autres', () => {
+  it('repère les mouvements du même jour qui s’annulent, pas les autres ni ceux d’une paie', () => {
     const a = acc({ movements: [
       mv({ id: '1', date: '2026-08-26', amount: 2, label: 'Test final A' }),
       mv({ id: '2', date: '2026-08-26', amount: 2, type: 'OUT', label: 'Test final B' }),
       mv({ id: '3', date: '2026-08-26', amount: 1 }), mv({ id: '4', date: '2026-08-26', amount: 1, type: 'OUT' }),
       mv({ id: '5', date: '2026-09-01', amount: 500 }), mv({ id: '6', date: '2026-09-01', amount: 200, type: 'OUT' }),
       mv({ id: '7', date: '2026-09-02', amount: 100, linkId: 'l' }), mv({ id: '8', date: '2026-09-02', amount: 100, type: 'OUT', linkId: 'l' }),
+      mv({ id: '9', date: '2026-09-03', amount: 1000, payId: 'pay-2026-09' }), mv({ id: '10', date: '2026-09-03', amount: 1000, type: 'OUT' }),
     ] });
     const g = findCancellingGroups([a]);
     expect(g.map(x => x.date)).toEqual(['2026-08-26']);
     expect(g[0].movements.map(m => m.id)).toEqual(['1', '2', '3', '4']);
+    expect(removeCancellingMovements({ accounts: [a] }, [{ accountId: 'a', accountName: 'A', date: '2026-09-03', movements: a.movements.slice(-2) }]).ok).toBe(false);
+  });
+
+  it('placement suivi : nettoyer un aller-retour rend exactement les versements cumulés d’avant (AUDIT-BUG-06)', () => {
+    const pea = acc({ id: 'pea', name: 'PEA', type: AccountType.PEA, parentalCapital: 0, ownedAmount: 10000, totalAmount: 10000, totalDeposits: 8000 });
+    const s0: CommandState = { accounts: [pea] };
+    const r1 = quickAdd(s0, { accountId: 'pea', amount: 1000, type: 'IN', label: 'Essai +', date: '2026-10-05', id: 'c1' });
+    if (!r1.ok) throw new Error(r1.error);
+    const s1 = applyPatch(s0, r1.next);
+    const r2 = quickAdd(s1, { accountId: 'pea', amount: 1000, type: 'OUT', label: 'Essai -', date: '2026-10-05', id: 'c2' });
+    if (!r2.ok) throw new Error(r2.error);
+    const s2 = applyPatch(s1, r2.next);
+    expect(s2.accounts[0].totalDeposits).toBe(8181.82);
+
+    const groups = findCancellingGroups(s2.accounts);
+    expect(groups).toHaveLength(1);
+    const cleaned = removeCancellingMovements(s2, groups);
+    if (!cleaned.ok) throw new Error(cleaned.error);
+    const s3 = applyPatch(s2, cleaned.next);
+    expect(s3.accounts[0]).toMatchObject({ ownedAmount: 10000, totalAmount: 10000, totalDeposits: 8000, movements: [] });
+    // Et l'annulation du nettoyage rend exactement l'état intermédiaire.
+    expect(applyPatch(s3, cleaned.undo(s3))).toEqual(s2);
+  });
+});
+
+describe('annulations dans n’importe quel ordre (AUDIT-DATA-01)', () => {
+  it('deux dépôts annulés dans les deux ordres ramènent exactement au solde de départ', () => {
+    const s0: CommandState = { accounts: [acc({ parentalCapital: 0, ownedAmount: 1000, totalAmount: 1000 })] };
+    const add100 = quickAdd(s0, { accountId: 'a', amount: 100, type: 'IN', label: 'A', date: '2026-10-01', id: 'm100' });
+    if (!add100.ok) throw new Error(add100.error);
+    const s1 = applyPatch(s0, add100.next);
+    const add50 = quickAdd(s1, { accountId: 'a', amount: 50, type: 'IN', label: 'B', date: '2026-10-01', id: 'm50' });
+    if (!add50.ok) throw new Error(add50.error);
+    const s2 = applyPatch(s1, add50.next);
+    expect(s2.accounts[0].ownedAmount).toBe(1150);
+
+    // Ordre inverse (LIFO) : 50 puis 100.
+    const lifo1 = applyPatch(s2, add50.undo(s2));
+    expect(lifo1.accounts[0].ownedAmount).toBe(1100);
+    expect(applyPatch(lifo1, add100.undo(lifo1))).toEqual(s0);
+
+    // Ordre d'arrivée (FIFO, celui qui ressuscitait le 100 €) : 100 d'abord, puis 50.
+    const fifo1 = applyPatch(s2, add100.undo(s2));
+    expect(fifo1.accounts[0].ownedAmount).toBe(1050);
+    expect(fifo1.accounts[0].movements.map(m => m.id)).toEqual(['m50']);
+    const fifo2 = applyPatch(fifo1, add50.undo(fifo1));
+    expect(fifo2).toEqual(s0);
+  });
+
+  it('suppression, puis suppression d’un virement, puis annulation de la première : jamais de virement à moitié', () => {
+    let s: CommandState = {
+      accounts: [
+        acc({ id: 'la', name: 'Livret A', parentalCapital: 0, ownedAmount: 5000, totalAmount: 5000 }),
+        acc({ id: 'lep', name: 'LEP', parentalCapital: 0, ownedAmount: 1000, totalAmount: 1000 }),
+      ],
+    };
+    const dep = quickAdd(s, { accountId: 'la', amount: 20, type: 'IN', label: 'Petit', date: '2026-10-01', id: 'm20' });
+    if (!dep.ok) throw new Error(dep.error);
+    s = applyPatch(s, dep.next);
+    const tr = linkedTransfer(s, { sourceId: 'la', destId: 'lep', amount: 2000, date: '2026-10-02', ids: { linkId: 'l1', out: 'tOut', in: 'tIn' } });
+    if (!tr.ok) throw new Error(tr.error);
+    s = applyPatch(s, tr.next); // Livret A = 3020, LEP = 3000, total = 6020
+
+    const del20 = deleteMovement(s, { accountId: 'la', movementId: 'm20' });
+    if (!del20.ok) throw new Error(del20.error);
+    const afterDel20 = applyPatch(s, del20.next);
+    const delTr = deleteMovement(afterDel20, { accountId: 'la', movementId: 'tOut' });
+    if (!delTr.ok) throw new Error(delTr.error);
+    const afterDelTr = applyPatch(afterDel20, delTr.next); // Livret A = 5000, LEP = 1000
+
+    // Annuler la suppression du 20 € : le 20 € revient, le virement reste absent des deux côtés.
+    const undone = del20.undo(afterDelTr);
+    expect(isUndoError(undone)).toBe(false);
+    const final = applyPatch(afterDelTr, undone);
+    expect(final.accounts.map(a => [a.id, a.ownedAmount, a.movements.map(m => m.id)])).toEqual([
+      ['la', 5020, ['m20']],
+      ['lep', 1000, []],
+    ]);
+  });
+
+  it('renommage ou « Pas de l’épargne » fait entre-temps : conservé quand on annule une opération plus ancienne', () => {
+    const s0: CommandState = { accounts: [acc({ parentalCapital: 0, ownedAmount: 1000, totalAmount: 1000 })] };
+    const first = quickAdd(s0, { accountId: 'a', amount: 100, type: 'IN', label: 'Ancien', date: '2026-10-01', id: 'm1' });
+    if (!first.ok) throw new Error(first.error);
+    const s1 = applyPatch(s0, first.next);
+    const second = quickAdd(s1, { accountId: 'a', amount: 40, type: 'IN', label: 'Brut', date: '2026-10-02', id: 'm2' });
+    if (!second.ok) throw new Error(second.error);
+    let s2 = applyPatch(s1, second.next);
+    s2 = { accounts: toggleMovementAdjustment(renameMovement(s2.accounts, 'a', 'm2', 'Renommé'), 'a', 'm2') };
+
+    const s3 = applyPatch(s2, first.undo(s2));
+    expect(s3.accounts[0].ownedAmount).toBe(1040);
+    expect(s3.accounts[0].movements).toEqual([
+      expect.objectContaining({ id: 'm2', label: 'Renommé', kind: 'adjustment', amount: 40 }),
+    ]);
   });
 });
 
@@ -135,5 +233,56 @@ describe('canWithdrawOwn (capital des parents intouchable)', () => {
     expect(canWithdrawOwn(acc, -5)).toBe(false);
     expect(canWithdrawOwn(acc, Number.NaN)).toBe(false);
     expect(canWithdrawOwn(acc, Number.POSITIVE_INFINITY)).toBe(false);
+  });
+});
+
+describe('prepareAccountsUndo : cas limites hors ordre', () => {
+  it('rétablit un renommage ou un basculement `adjustment` hors ordre sans perdre les opérations ultérieures', () => {
+    const a0 = acc({
+      id: 'la', name: 'Livret A', movements: [mv({ id: 'm1', amount: 100, label: 'Dépôt', date: '2026-10-01' })],
+    });
+    const renamed = { ...a0, name: 'Livret A principal', interestRate: 2.5 };
+    const undoRename = prepareAccountsUndo([a0], [renamed]);
+
+    const modified = {
+      ...renamed,
+      movements: [{ ...renamed.movements[0], date: '2026-10-03', kind: 'adjustment' as const, tag: 'interest' as const }],
+    };
+    const undoMod = prepareAccountsUndo([renamed], [modified]);
+
+    const withDeposit = applyMovement(modified, mv({ id: 'm2', amount: 50, date: '2026-10-04' }), 1);
+
+    const afterUndoRename = undoRename([withDeposit]);
+    expect(afterUndoRename.ok).toBe(true);
+    if (!afterUndoRename.ok) return;
+    expect(afterUndoRename.accounts[0]).toMatchObject({ name: 'Livret A', ownedAmount: 1050 });
+    expect('interestRate' in afterUndoRename.accounts[0]).toBe(false);
+
+    const afterUndoMod = undoMod(afterUndoRename.accounts);
+    expect(afterUndoMod.ok).toBe(true);
+    if (!afterUndoMod.ok) return;
+    expect(afterUndoMod.accounts[0].movements[0]).toMatchObject({ id: 'm1', date: '2026-10-01' });
+    expect(afterUndoMod.accounts[0].movements[0].kind).toBeUndefined();
+    expect(afterUndoMod.accounts[0].movements[0].tag).toBeUndefined();
+  });
+
+  it("refuse d'annuler si une clôture ou relecture s'appuie sur le mouvement, ou si le virement lié d'un compte supprimé a changé", () => {
+    const a0 = acc({ id: 'la', name: 'Livret A' });
+    const a1 = applyMovement(a0, mv({ id: 'm1', amount: 200 }), 1);
+    const undoAdd = prepareAccountsUndo([a0], [a1]);
+
+    const withClosing = applyMovement(a1, { ...mv({ id: 'c1', amount: 10 }), correctionOf: 'm1' }, 1);
+    expect(undoAdd([withClosing])).toMatchObject({ ok: false, code: 'forbidden' });
+
+    const withReread = applyMovement(a1, { ...mv({ id: 'r1', amount: 10 }), rereadOf: ['m1'] }, 1);
+    expect(undoAdd([withReread])).toMatchObject({ ok: false, code: 'forbidden' });
+
+    // Compte supprimé ayant un virement lié dont l'autre moitié a été supprimée entre-temps.
+    const src = applyMovement(acc({ id: 'src', name: 'Source' }), { ...mv({ id: 'o1', amount: 100, type: 'OUT' }), linkId: 'lnk' }, 1);
+    const dst = applyMovement(acc({ id: 'dst', name: 'Dest' }), { ...mv({ id: 'i1', amount: 100, type: 'IN' }), linkId: 'lnk' }, 1);
+    const undoDeleteSrc = prepareAccountsUndo([src, dst], [dst]);
+    expect(undoDeleteSrc([src, dst])).toMatchObject({ ok: false, code: 'already-done' });
+    const dstWithoutLeg = { ...dst, movements: [] };
+    expect(undoDeleteSrc([dstWithoutLeg])).toMatchObject({ ok: false, code: 'forbidden' });
   });
 });

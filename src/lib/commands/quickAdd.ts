@@ -1,7 +1,7 @@
 // Ajout rapide d'un versement ou d'un retrait sur la part propre (bouton +, virements de
 // paie, mouvements récurrents).
 import type { AccountMovement } from '../../types';
-import { applyMovement, canWithdrawOwn, restoreBalances, round2, snapshotBalances } from '../accountOps';
+import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
 import { isInterestLabel } from '../finance/interest';
 import { formatEUR, formatSignedEUR } from '../format';
 import { CommandResult, CommandState, fail } from './types';
@@ -41,13 +41,17 @@ export const quickAdd = (state: CommandState, input: QuickAddInput): CommandResu
     id: input.id ?? crypto.randomUUID(), date: input.date, amount, label: input.label, type: input.type,
     ...(interest ? { kind: 'adjustment' as const, tag: 'interest' as const } : {}),
   };
-  const snap = snapshotBalances(state.accounts, [account.id]);
+  const accounts = state.accounts.map(a => (a.id === account.id ? applyMovement(a, movement, 1, { trackDeposits: true }) : a));
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,
     movementId: movement.id,
-    next: { accounts: state.accounts.map(a => (a.id === account.id ? applyMovement(a, movement, 1, { trackDeposits: true }) : a)) },
+    next: { accounts },
     // Le montant figure dans le message : une faute de frappe se voit (et s'annule) tout de suite.
     message: `${input.label} : ${formatSignedEUR(input.type === 'IN' ? amount : -amount)} sur ${account.name}${interest ? ', comptés comme intérêts (hors épargne)' : ''}`,
-    undo: current => ({ accounts: restoreBalances(current.accounts, snap, [movement.id]) }),
+    undo: current => {
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      return r.ok ? { accounts: r.accounts } : r;
+    },
   };
 };

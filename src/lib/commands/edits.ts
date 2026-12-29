@@ -65,11 +65,24 @@ export const revertRateChange = (state: CommandState, req: { accountId: string; 
     next: { accounts },
     count: ids.length,
     message: ids.length > 1 ? `Changement de taux annulé (${ids.length} comptes)` : 'Changement de taux annulé',
-    undo: current => ({
-      accounts: current.accounts.map(a => {
-        const b = before.find(x => x.id === a.id);
-        return b ? { ...a, interestRate: b.interestRate, rateHistory: b.rateHistory, rateReviewedAt: b.rateReviewedAt } : a;
-      }),
-    }),
+    undo: current => {
+      if (ids.some(id => !current.accounts.some(a => a.id === id))) {
+        return fail('forbidden', "Annulation impossible : l'un des comptes concernés a été supprimé depuis.");
+      }
+      const afterById = new Map(accounts.filter(a => ids.includes(a.id)).map(a => [a.id, a]));
+      const conflicted = current.accounts.find(a => {
+        const after = afterById.get(a.id);
+        return after && (a.interestRate !== after.interestRate || a.rateHistory !== after.rateHistory);
+      });
+      if (conflicted) {
+        return fail('forbidden', `Annulation impossible : le taux de ${conflicted.name} a été modifié à nouveau depuis.`);
+      }
+      return {
+        accounts: current.accounts.map(a => {
+          const b = before.find(x => x.id === a.id);
+          return b ? { ...a, interestRate: b.interestRate, rateHistory: b.rateHistory, rateReviewedAt: b.rateReviewedAt } : a;
+        }),
+      };
+    },
   };
 };

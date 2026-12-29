@@ -252,7 +252,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           payCalendar={payCalendar} payRitual={payRitual}
           />}
 
-        {screen === 'update' && <AccountUpdate key={captureSeq} accounts={doc.accounts} fiscalConfig={doc.fiscalConfig} yearClosings={c.yearClosings} onCommit={actions.commit} onAddAccount={openNewAccount}
+        {screen === 'update' && <AccountUpdate key={captureSeq} accounts={doc.accounts} fiscalConfig={doc.fiscalConfig} yearClosings={c.yearClosings} onSave={actions.updateBalances} onAddAccount={openNewAccount}
           onReadStatement={() => setStatementFor({})} onRateChanged={openRates} />}
         {ratesOpen && <Lazy><RateChangesSheet accounts={doc.accounts} proposals={rateChanges} onApply={applyRates}
           onIgnore={rateChanges.length > 0 ? ignoreRates : undefined} onClose={() => setRatesOpen(false)} /></Lazy>}

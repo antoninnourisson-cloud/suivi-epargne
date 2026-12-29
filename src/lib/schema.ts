@@ -302,6 +302,19 @@ const sanitizePays = (v: unknown): PayRecord[] => arr<unknown>(v).flatMap(p => {
     const balance = sanitizePayBalance(out.balance);
     if (balance) out.balance = balance; else delete out.balance;
   }
+  if (out.currentReading !== undefined) {
+    const cr = out.currentReading;
+    const stays = isObj(cr) ? finite(cr.stays) : undefined;
+    if (isObj(cr) && typeof cr.accountId === 'string' && cr.accountId && typeof cr.date === 'string' && ISO_DAY.test(cr.date) && stays !== undefined) {
+      out.currentReading = {
+        accountId: cr.accountId, date: cr.date, stays: round2(stays),
+        ...(typeof cr.movementId === 'string' && cr.movementId ? { movementId: cr.movementId } : {}),
+        ...(typeof cr.checkedBefore === 'string' && ISO_DAY.test(cr.checkedBefore) ? { checkedBefore: cr.checkedBefore } : {}),
+      };
+    } else {
+      delete out.currentReading;
+    }
+  }
   out.lines = sanitizeLines(p.lines);
   out.done = sanitizeDone(p.done);
   return [out as unknown as PayRecord];

@@ -1,6 +1,6 @@
 // Création, modification et suppression d'un compte depuis sa fiche.
 import type { AccountMovement, SavingsAccount } from '../../types';
-import { balanceChangeMovements, restoreBalances, round2, snapshotBalances } from '../accountOps';
+import { balanceChangeMovements, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
 import { tracksDeposits } from '../finance';
 import { EPS } from '../money';
 import { CommandResult, CommandState, fail } from './types';
@@ -24,7 +24,6 @@ export const laterDay = (a: string | undefined, b: string): string => (a && a > 
  */
 export const saveAccount = (state: CommandState, input: { account: SavingsAccount; today: string }): CommandResult<{ isNew: boolean }> => {
   const { account: acc, today } = input;
-  // Saisie illisible : refusée (jamais remplacée par 0, ce serait un solde faux).
   if (!Number.isFinite(acc.ownedAmount) || !Number.isFinite(acc.parentalCapital)) return fail('invalid', 'Montant illisible : vérifiez le solde et la part des parents.');
   const owned = round2(acc.ownedAmount);
   const parental = round2(acc.parentalCapital);
@@ -42,51 +41,51 @@ export const saveAccount = (state: CommandState, input: { account: SavingsAccoun
     ];
     const movements = initial.filter(m => m.amount > 0);
     const withInitial: SavingsAccount = movements.length > 0 ? { ...created, movements } : created;
+    const accounts = [...state.accounts, withInitial];
+    const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
     return {
       ok: true, isNew: true,
-      next: { accounts: [...state.accounts, withInitial] },
+      next: { accounts },
       message: `« ${normalized.name} » ajouté`,
-      undo: current => ({ accounts: current.accounts.filter(a => a.id !== normalized.id) }),
+      undo: current => {
+        const r = undoAccounts(current.accounts, livePayIdsOf(current));
+        return r.ok ? { accounts: r.accounts } : r;
+      },
     };
   }
-  // Une modification de fiche est une CORRECTION (`adjustment`), pas de l'épargne. Seule
-  // exception : un placement dont les versements cumulés étaient connus et ont changé —
-  // cet écart-là est de l'argent versé/retiré, le reste une variation de valeur.
   const depositsMoved = tracksDeposits(existing.type) && existing.totalDeposits !== undefined && normalized.totalDeposits !== undefined
     && Math.abs(normalized.totalDeposits - existing.totalDeposits) > EPS;
   const added = balanceChangeMovements(existing, normalized, today, depositsMoved
     ? { ownLabel: 'Correction de solde', splitValuation: true, cashFlow: round2(normalized.totalDeposits! - existing.totalDeposits!) }
     : { ownLabel: 'Correction de solde', ownKind: 'adjustment' });
-  const snap = snapshotBalances(state.accounts, [existing.id]);
   const saved = added.length > 0 ? { ...normalized, balanceCheckedAt: laterDay(normalized.balanceCheckedAt, today) } : normalized;
+  const accounts = state.accounts.map(a => (a.id === existing.id ? { ...saved, movements: [...a.movements, ...added] } : a));
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true, isNew: false,
-    next: { accounts: state.accounts.map(a => (a.id === existing.id ? { ...saved, movements: [...a.movements, ...added] } : a)) },
+    next: { accounts },
     message: `« ${normalized.name} » enregistré`,
-    // La fiche d'avant (nom, taux…) puis ses soldes exacts ; les mouvements ajoutés depuis sont rejoués.
-    undo: current => ({
-      accounts: restoreBalances(
-        current.accounts.map(a => (a.id === existing.id ? { ...existing, movements: a.movements } : a)),
-        snap, added.map(m => m.id),
-      ),
-    }),
+    undo: current => {
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      return r.ok ? { accounts: r.accounts } : r;
+    },
   };
 };
 
-/** Supprime un compte ; l'annulation le remet à sa place d'origine (pas en fin de liste). */
+/** Supprime un compte ; l'annulation le remet à sa place d'origine (ou refuse si un virement lié a changé depuis). */
 export const deleteAccount = (state: CommandState, input: { accountId: string }): CommandResult => {
   const index = state.accounts.findIndex(a => a.id === input.accountId);
   if (index < 0) return fail('not-found', 'Compte introuvable.');
   const removed = state.accounts[index];
+  const accounts = state.accounts.filter(a => a.id !== removed.id);
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,
-    next: { accounts: state.accounts.filter(a => a.id !== removed.id) },
+    next: { accounts },
     message: `« ${removed.name} » supprimé`,
     undo: current => {
-      if (current.accounts.some(a => a.id === removed.id)) return {};
-      const accounts = [...current.accounts];
-      accounts.splice(Math.min(index, accounts.length), 0, removed);
-      return { accounts };
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      return r.ok ? { accounts: r.accounts } : r;
     },
   };
 };

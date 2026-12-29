@@ -2,7 +2,7 @@
 // sur le compte d'arrivée, appariées par `linkId` (supprimées ensemble, voir movements.ts).
 // Seule la part propre circule : le capital des parents ne sort jamais par ici.
 import type { AccountMovement } from '../../types';
-import { applyMovement, canWithdrawOwn, restoreBalances, round2, snapshotBalances } from '../accountOps';
+import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
 import { elideDe, formatEUR } from '../format';
 import { CommandResult, CommandState, fail } from './types';
 
@@ -19,8 +19,7 @@ export interface LinkedTransferInput {
  * Enregistre le virement (montant arrondi au centime, comme les soldes : une saisie « 10,005 »
  * laisserait sinon des mouvements dont la somme diffère des soldes d'un centime). Les
  * versements cumulés des placements qui les suivent bougent avec (argent réellement déplacé).
- * Annulation exacte : les deux comptes reviennent à leur état d'avant, ce qui a été fait
- * depuis sur ces comptes est gardé.
+ * Annulation exacte : les deux moitiés partent ensemble, ou l'annulation est refusée en entier.
  */
 export const linkedTransfer = (state: CommandState, input: LinkedTransferInput): CommandResult<{ linkId: string; movementIds: [string, string] }> => {
   if (input.sourceId === input.destId) return fail('invalid', 'Source et destination doivent être différentes.');
@@ -35,17 +34,19 @@ export const linkedTransfer = (state: CommandState, input: LinkedTransferInput):
   const ids = input.ids ?? { linkId: crypto.randomUUID(), out: crypto.randomUUID(), in: crypto.randomUUID() };
   const moveOut: AccountMovement = { id: ids.out, date: input.date, amount, label: `Virement vers ${dest.name}`, type: 'OUT', linkId: ids.linkId };
   const moveIn: AccountMovement = { id: ids.in, date: input.date, amount, label: `Virement ${elideDe(source.name)}`, type: 'IN', linkId: ids.linkId };
-  const snap = snapshotBalances(state.accounts, [source.id, dest.id]);
+  const accounts = state.accounts.map(a => (a.id === source.id ? applyMovement(a, moveOut, 1, { trackDeposits: true })
+    : a.id === dest.id ? applyMovement(a, moveIn, 1, { trackDeposits: true }) : a));
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,
     linkId: ids.linkId,
     movementIds: [moveOut.id, moveIn.id],
-    next: {
-      accounts: state.accounts.map(a => (a.id === source.id ? applyMovement(a, moveOut, 1, { trackDeposits: true })
-        : a.id === dest.id ? applyMovement(a, moveIn, 1, { trackDeposits: true }) : a)),
-    },
+    next: { accounts },
     // Le montant figure dans le message : une faute de frappe se voit (et s'annule) tout de suite.
     message: `Virement de ${formatEUR(amount, 2)} : ${source.name} → ${dest.name}`,
-    undo: current => ({ accounts: restoreBalances(current.accounts, snap, [moveOut.id, moveIn.id]) }),
+    undo: current => {
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      return r.ok ? { accounts: r.accounts } : r;
+    },
   };
 };

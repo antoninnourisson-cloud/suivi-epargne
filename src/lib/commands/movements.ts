@@ -1,12 +1,12 @@
 // Suppression et annulation de mouvements : le solde est recalculé par applyMovement et
-// l'annulation rend l'état EXACT d'avant (instantané), y compris quand la part des parents
-// avait été plafonnée à 0 pendant la suppression.
+// l'annulation remet les seuls mouvements retirés par cette commande (sans écraser les
+// suppressions, renommages ou virements faits depuis).
 import type { AccountMovement, SavingsAccount } from '../../types';
-import { applyMovement, CancellingGroup, isRestitutionMovement, restoreBalances, snapshotBalances } from '../accountOps';
+import { applyMovement, CancellingGroup, depositsWithoutCancelled, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo } from '../accountOps';
 import { readingLines } from '../finance';
 import { EPS, signedAmount, round2 } from '../money';
 import { formatEUR } from '../format';
-import { CommandResult, CommandState, fail } from './types';
+import { CommandResult, CommandState, fail, type UndoResult } from './types';
 
 export type MovementLeg = { accountId: string; movement: AccountMovement };
 
@@ -52,12 +52,15 @@ const parentalShortfall = (accounts: SavingsAccount[], legs: MovementLeg[]) => {
 
 // Versements cumulés suivis dans les deux sens : retirer un versement les réduit d'autant.
 const removeLegs = (state: CommandState, legs: MovementLeg[]) => {
-  const ids = [...new Set(legs.map(l => l.accountId))];
-  const snap = snapshotBalances(state.accounts, ids);
   const accounts = state.accounts.map(acc => legs
     .filter(l => l.accountId === acc.id)
     .reduce((cur, l) => applyMovement(cur, l.movement, -1, { trackDeposits: true }), acc));
-  return { accounts, undo: (current: CommandState) => ({ accounts: restoreBalances(current.accounts, snap) }) };
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
+  const undo = (current: CommandState): UndoResult => {
+    const r = undoAccounts(current.accounts, livePayIdsOf(current));
+    return r.ok ? { accounts: r.accounts } : r;
+  };
+  return { accounts, undo };
 };
 
 /**
@@ -103,24 +106,35 @@ export const deleteMovement = (state: CommandState, input: { accountId: string; 
 
 /**
  * Nettoyage des mouvements qui s'annulent (voir findCancellingGroups) : leur somme est
- * nulle, ils sont retirés de l'historique sans toucher aux soldes.
+ * nulle, ils sont retirés de l'historique sans toucher aux soldes, en rétablissant aussi
+ * les versements cumulés des placements suivis et sans jamais toucher aux mouvements de paie.
  */
 export const removeCancellingMovements = (state: CommandState, groups: CancellingGroup[]): CommandResult<{ removed: number }> => {
   const ids = new Set(groups.flatMap(g => g.movements.map(m => m.id)));
   if (ids.size === 0) return fail('nothing-to-do', 'Aucun mouvement à supprimer.');
-  // Garde-fou : on ne retire sans recalcul que ce qui, compte par compte, s'annule vraiment
-  // (et uniquement sur la part propre).
   for (const a of state.accounts) {
     const removed = a.movements.filter(m => ids.has(m.id));
     if (removed.some(m => m.kind === 'parental' || isRestitutionMovement(m))) return fail('forbidden', 'Ces mouvements touchent la part des parents.');
+    if (removed.some(m => m.payId !== undefined)) return fail('forbidden', 'Ces mouvements sont rattachés à une paie.');
     if (Math.abs(removed.reduce((s, m) => s + signedAmount(m), 0)) >= EPS) return fail('invalid', 'Ces mouvements ne s\'annulent pas : les soldes changeraient.');
   }
-  const snap = snapshotBalances(state.accounts, [...new Set(groups.map(g => g.accountId))]);
+  const accounts = state.accounts.map(a => {
+    if (!a.movements.some(m => ids.has(m.id))) return a;
+    return {
+      ...a,
+      totalDeposits: depositsWithoutCancelled(a, ids),
+      movements: a.movements.filter(m => !ids.has(m.id)),
+    };
+  });
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,
     removed: ids.size,
-    next: { accounts: state.accounts.map(a => ({ ...a, movements: a.movements.filter(m => !ids.has(m.id)) })) },
+    next: { accounts },
     message: `${ids.size} mouvements supprimés (soldes inchangés)`,
-    undo: current => ({ accounts: restoreBalances(current.accounts, snap) }),
+    undo: current => {
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      return r.ok ? { accounts: r.accounts } : r;
+    },
   };
 };

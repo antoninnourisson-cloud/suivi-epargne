@@ -1,14 +1,19 @@
 // @vitest-environment jsdom
 // « Actualiser les soldes » : un solde qui n'a pas bougé se confirme tel quel (« Inchangé »),
 // ce qui éteint le rappel « Solde à vérifier » sans créer de mouvement.
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+import { useState } from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { setDiscreetAmounts } from '../lib/format';
 import { AccountUpdate } from './AccountUpdate';
-import { AccountType, type SavingsAccount } from '../types';
+import { ToastContainer, ToastContext, useToasts } from './Toast';
+import { useAccountActions } from '../app/useAccountActions';
+import { AccountType, type AppDoc, type SavingsAccount } from '../types';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { localTodayISO } from '../lib/dates';
-import { type CommandPatch } from '../lib/commands';
+import { updateBalances, type BalanceUpdate, type CommandPatch } from '../lib/commands';
 import { applyPatch } from '../lib/commands/testHelpers';
 
 afterEach(() => { cleanup(); try { sessionStorage.clear(); } catch { /* ignoré */ } });
@@ -23,9 +28,17 @@ const ldds: SavingsAccount = {
   movements: [], balanceCheckedAt: daysAgo(10),
 };
 
+const makeOnSave = (getAccounts: () => SavingsAccount[], onCommit: (p: CommandPatch) => void) =>
+  (updates: BalanceUpdate[]): string | null => {
+    const r = updateBalances({ accounts: getAccounts() }, { updates });
+    if (!r.ok) return r.error;
+    onCommit(r.next);
+    return null;
+  };
+
 const setup = (accounts: SavingsAccount[]) => {
   const onCommit = vi.fn<(p: CommandPatch) => void>();
-  render(<AccountUpdate accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} onCommit={onCommit} />);
+  render(<AccountUpdate accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} onSave={makeOnSave(() => accounts, onCommit)} />);
   return { onCommit };
 };
 const row = (name: RegExp) => screen.getByRole('button', { name }).closest('li')!;
@@ -73,14 +86,17 @@ describe('Actualiser : « Inchangé »', () => {
 });
 
 describe('Actualiser : comptes synchronisés pendant « Vraiment ? »', () => {
-  const props = { fiscalConfig: DEFAULT_FISCAL_CONFIG, onCommit: vi.fn<(p: CommandPatch) => void>() };
+  const onCommit = vi.fn<(p: CommandPatch) => void>();
+  let currentAccounts: SavingsAccount[] = [lep, ldds];
+  const props = { fiscalConfig: DEFAULT_FISCAL_CONFIG, onSave: makeOnSave(() => currentAccounts, onCommit) };
   const withDeposit = (a: SavingsAccount, amount: number): SavingsAccount => ({
     ...a, totalAmount: a.totalAmount + amount, ownedAmount: a.ownedAmount + amount,
     movements: [...a.movements, { id: `s${amount}`, date: daysAgo(1), amount, label: 'Virement', type: 'IN' }],
   });
   const ask = () => {
-    props.onCommit.mockClear();
-    const view = render(<AccountUpdate accounts={[lep, ldds]} {...props} />);
+    onCommit.mockClear();
+    currentAccounts = [lep, ldds];
+    const view = render(<AccountUpdate accounts={currentAccounts} {...props} />);
     fireEvent.click(screen.getByRole('button', { name: /^LEP/ }));
     fireEvent.change(screen.getByLabelText('Ma part sur LEP'), { target: { value: '50000' } });
     fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
@@ -90,18 +106,20 @@ describe('Actualiser : comptes synchronisés pendant « Vraiment ? »', () => {
   it('un versement arrivé sur un autre compte n\'est pas effacé par « Oui »', () => {
     const view = ask();
     const other = withDeposit(ldds, 200);
-    view.rerender(<AccountUpdate accounts={[lep, other]} {...props} />);
+    currentAccounts = [lep, other];
+    view.rerender(<AccountUpdate accounts={currentAccounts} {...props} />);
     fireEvent.click(screen.getByRole('button', { name: "Oui, c'est juste" }));
-    const next = applyPatch({ accounts: [lep, other] }, props.onCommit.mock.calls[0][0]);
+    const next = applyPatch({ accounts: [lep, other] }, onCommit.mock.calls[0][0]);
     expect(next.accounts[0].ownedAmount).toBe(50000);
     expect(next.accounts[1]).toEqual(other);
   });
 
   it('le compte en question a changé : rien ne part, l\'écran demande de relire', () => {
     const view = ask();
-    view.rerender(<AccountUpdate accounts={[withDeposit(lep, 200), ldds]} {...props} />);
+    currentAccounts = [withDeposit(lep, 200), ldds];
+    view.rerender(<AccountUpdate accounts={currentAccounts} {...props} />);
     fireEvent.click(screen.getByRole('button', { name: "Oui, c'est juste" }));
-    expect(props.onCommit).not.toHaveBeenCalled();
+    expect(onCommit).not.toHaveBeenCalled();
     expect(screen.getByText('Vos comptes ont changé pendant la question. Relisez, puis enregistrez de nouveau.')).toBeTruthy();
   });
 });
@@ -174,5 +192,64 @@ describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () 
     fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
     expect(screen.getByRole('dialog', { name: /^Vraiment 0\s€ \?$/ })).toBeTruthy();
     expect(onCommit).not.toHaveBeenCalled();
+  });
+});
+
+describe('Actualiser : « Annuler » après avoir quitté l’écran (AUDIT-DATA-02)', () => {
+  it('annuler une actualisation après un dépôt fait sur un autre écran conserve ce dépôt', () => {
+    let latest: SavingsAccount[] = [lep, ldds];
+    const Harness = () => {
+      const [accounts, setAccounts] = useState<SavingsAccount[]>([lep, ldds]);
+      const [onUpdateScreen, setOnUpdateScreen] = useState(true);
+      const { toasts, addToast, dismiss } = useToasts();
+      latest = accounts;
+      const doc = {
+        accounts, expenses: [], history: [], expensesHistory: [], subscriptions: [], donations: [], payslips: [],
+        fiscalConfig: DEFAULT_FISCAL_CONFIG,
+        config: { grossAnnual: 30000, leisureBudget: 200, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0 },
+      } as unknown as AppDoc;
+      const actions = useAccountActions(doc, {
+        setAccounts: next => setAccounts(prev => (typeof next === 'function' ? next(prev) : next)),
+        setPays: () => {}, setParentalRestitution: () => {}, setActivePayslipId: () => {},
+        setFiscalConfig: () => {}, patchConfig: () => {}, exportData: () => {},
+      }, addToast, { open: () => {}, confirm: () => {} });
+      return (
+        <ToastContext.Provider value={addToast}>
+          {onUpdateScreen ? (
+            <AccountUpdate accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} onSave={actions.updateBalances} />
+          ) : (
+            <button type="button" onClick={() => actions.quickAdd('ldds', 200, 'IN', 'Épargne', localTodayISO())}>Ajouter 200</button>
+          )}
+          <button type="button" onClick={() => setOnUpdateScreen(false)}>Quitter Actualiser</button>
+          <ToastContainer toasts={toasts} onDismiss={dismiss} />
+        </ToastContext.Provider>
+      );
+    };
+
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /^LEP/ }));
+    fireEvent.change(screen.getByLabelText('Ma part sur LEP'), { target: { value: '5100' } });
+    fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
+    expect(latest.find(a => a.id === 'lep')!.ownedAmount).toBe(5100);
+
+    // L'utilisateur quitte Actualiser, ajoute 200 € sur le LDDS, puis annule l'actualisation du LEP.
+    fireEvent.click(screen.getByRole('button', { name: 'Quitter Actualiser' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter 200' }));
+    expect(latest.find(a => a.id === 'ldds')!.ownedAmount).toBe(3200);
+
+    const lepToast = screen.getByText('LEP actualisé').closest('div')!;
+    fireEvent.click(within(lepToast).getByRole('button', { name: 'Annuler' }));
+    expect(latest.find(a => a.id === 'lep')!.ownedAmount).toBe(5000);
+    expect(latest.find(a => a.id === 'ldds')!.ownedAmount).toBe(3200);
+    expect(latest.find(a => a.id === 'ldds')!.movements).toHaveLength(1);
+  });
+
+  it('aucun composant ni service hors de useAccountActions et src/lib/commands n’appelle .undo(', () => {
+    const srcDir = resolve(process.cwd(), 'src') + sep;
+    const offenders = readdirSync(srcDir, { recursive: true })
+      .map(f => String(f).split(sep).join('/'))
+      .filter(f => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.endsWith('TestHelpers.ts') && !f.startsWith('lib/commands/') && f !== 'app/useAccountActions.ts')
+      .filter(f => /\.undo\(/.test(readFileSync(srcDir + f, 'utf8')));
+    expect(offenders).toEqual([]);
   });
 });

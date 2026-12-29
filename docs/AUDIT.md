@@ -473,7 +473,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-20 · `[P2 - Craft & Polish Pro]` · Décocher une ligne ou supprimer la paie après « Tout est fait » fait baisser le patrimoine : l'argent ne revient pas sur le compte courant
 
-**Statut** : `[OUVERT]` · **Lot** : 1.4 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 28 décembre 2026 (`PayRecord.currentReading` garde le constat posé sur le compte courant par « Tout est fait », réajusté au décochage ou au recochage et retiré à la suppression avec versements tant qu'aucun solde plus récent n'a été lu, sinon le message invite à vérifier le compte courant ; protégé par `pay.test.ts` et `invariants.test.ts`) · **Lot** : 1.4 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/commands/pay.ts:249`, `src/lib/commands/pay.ts:294`, `src/lib/commands/pay.ts:384`
 - **Preuve** : « Tout est fait » fixe le compte courant à ce qui reste (pay.ts:237-252), mais uncheckPayLine et deletePay ne retirent que les versements d'épargne. Mesure : paie 2 000 €, 800 € sur Livret A : LivretA=1800 | CC=1200 ; décocher : LivretA=1000 | CC=1200 ; supprimer la paie : LivretA=1000 | CC=1200.
@@ -867,7 +867,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-01 · `[P1 - Dette Majeure]` · « Annuler » n'est exact que pour la dernière opération : deux annulations à la suite remettent l'opération qu'on vient d'annuler, ou font disparaître de l'argent
 
-**Statut** : `[OUVERT]` · **Lot** : 1.4 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 28 décembre 2026 (annulation par opérations inverses via `prepareAccountsUndo` et restauration champ par champ des paies sans écraser `done`, symétrie stricte des `linkId` ; protégé par `accountOps.test.ts`, `pay.test.ts`, `invariants.test.ts` sur 100 000 pas et `e2e/transfers.spec.ts`) · **Lot** : 1.4 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/accountOps.ts:62`, `src/lib/accountOps.ts:108`, `src/lib/accountOps.ts:121`, `src/lib/commands/pay.ts:99`, `src/lib/commands/pay.ts:376`, `src/lib/commands/movements.ts:44`, `src/lib/commands/movements.ts:96`, `src/lib/commands/quickAdd.ts:51`, `src/lib/commands/transfer.ts:49`, `src/app/useAccountActions.ts:60`, `src/components/Toast.tsx:28`, `src/components/Toast.tsx:88`
 - **Preuve** : restoreBalances repart de la liste entière des mouvements de l'instantané et ne rejoue que les AJOUTS faits depuis ; une suppression, un renommage ou une coche faits depuis sont écrasés. Mesure :<br>
@@ -885,7 +885,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-02 · `[P1 - Dette Majeure]` · Actualiser : « Annuler » efface un mouvement ajouté juste après, sur n'importe quel compte
 
-**Statut** : `[OUVERT]` · **Lot** : 1.4 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 28 décembre 2026 (`AccountUpdate` passe par `actions.updateBalances` sur `commandStateRef.current`, suppression de `accountsRef` et garde-fou interdisant `.undo(` hors de `useAccountActions` ; protégé par `AccountUpdate.test.tsx`) · **Lot** : 1.4 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/AccountUpdate.tsx:56`, `src/components/AccountUpdate.tsx:240`, `src/components/Toast.tsx:88`, `src/app/useAccountActions.ts:60`
 - **Preuve** : action: { label: 'Annuler', onClick: () => onCommit(r.undo({ accounts: accountsRef.current })) }<br>
@@ -1052,7 +1052,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-03 · `[P2 - Craft & Polish Pro]` · Une annulation refusée est muette, et la paie (ou la restitution, les taux, le retrait prévu) est remise quand même
 
-**Statut** : `[OUVERT]` · **Lot** : 1.4 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 28 décembre 2026 (`UndoResult = CommandPatch | CommandError` atomique dans toutes les commandes composées, message d'erreur affiché par `applyUndo` sans restaurer retrait prévu, objectif ni clôture ; protégé par `pay.test.ts`, `statement.test.ts` et `invariants.test.ts`) · **Lot** : 1.4 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/accountOps.ts:121`, `src/lib/commands/pay.ts:273`, `src/lib/commands/pay.ts:311`, `src/lib/commands/pay.ts:409`, `src/lib/commands/restitution.ts:55`, `src/lib/commands/yearClosing.ts:72`, `src/app/useAccountActions.ts:60`, `src/app/useAccountActions.ts:139`
 - **Preuve** : restoreBalances rend la même liste quand une part propre deviendrait négative ; les commandes composées remettent malgré tout leur autre moitié. Mesure : paie avec 200 € sur Livret A (solde 0), retrait de 150 €, « Annuler » la paie -> LivretA=50, mouvements restants [IN 200 payId=pay-2027-01, OUT 150], paies 0. Banc : 85 cas « soldes refusés, paie retirée quand même » sur 6 310 annulations tardives.
@@ -1334,7 +1334,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-06 · `[P2 - Craft & Polish Pro]` · « Mouvements qui s'annulent » : le nettoyage rouvre une ligne de paie et laisse des versements cumulés faux
 
-**Statut** : `[OUVERT]` · **Lot** : 1.4 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 28 décembre 2026 (`findCancellingGroups` et `removeCancellingMovements` excluent les mouvements avec `payId`, et `depositsWithoutCancelled` rétablit les `totalDeposits` des placements suivis grâce à `depositsDelta` ; protégé par `accountOps.test.ts` et `invariants.test.ts`) · **Lot** : 1.4 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/accountOps.ts:140`, `src/lib/accountOps.ts:145`, `src/lib/commands/movements.ts:80`, `src/components/Journal.tsx:98`
 - **Preuve** : findCancellingGroups écarte virements internes et natures particulières, mais pas les versements rattachés à une paie (payId) ni les placements suivis. Mesure : versement de paie 1 000 € et retrait 1 000 € le même jour sur un PEA (versements 8 000 €) : 1 groupe proposé ; après nettoyage : solde 10 000, versements 8 181,82 (8 000 avant), ligne de paie faite ? 0.
@@ -3721,11 +3721,11 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.3 | [AUDIT-TEST-02](#audit-test-02) | P2 | Les parcours de bout en bout dépendent du jour réel : une mise en ligne peut être bloquée sans changement de code | `[RÉSOLU]` |
 | 1.3 | [AUDIT-TYPE-02](#audit-type-02) | P2 | Les tests du serveur et des en-têtes ne sont jamais vérifiés par TypeScript : 18 erreurs cachées | `[RÉSOLU]` |
 | 1.3 | [AUDIT-TEST-04](#audit-test-04) | P3 | Marge de couverture mince, et fichiers de tests sautés quand la machine est chargée | `[RÉSOLU]` |
-| 1.4 | [AUDIT-DATA-01](#audit-data-01) | P1 | « Annuler » n'est exact que pour la dernière opération : deux annulations à la suite remettent l'opération qu'on vient d'annuler, ou font disparaître de l'argent | `[OUVERT]` |
-| 1.4 | [AUDIT-DATA-02](#audit-data-02) | P1 | Actualiser : « Annuler » efface un mouvement ajouté juste après, sur n'importe quel compte | `[OUVERT]` |
-| 1.4 | [AUDIT-BUG-06](#audit-bug-06) | P2 | « Mouvements qui s'annulent » : le nettoyage rouvre une ligne de paie et laisse des versements cumulés faux | `[OUVERT]` |
-| 1.4 | [AUDIT-DATA-03](#audit-data-03) | P2 | Une annulation refusée est muette, et la paie (ou la restitution, les taux, le retrait prévu) est remise quand même | `[OUVERT]` |
-| 1.4 | [AUDIT-FIN-20](#audit-fin-20) | P2 | Décocher une ligne ou supprimer la paie après « Tout est fait » fait baisser le patrimoine : l'argent ne revient pas sur le compte courant | `[OUVERT]` |
+| 1.4 | [AUDIT-DATA-01](#audit-data-01) | P1 | « Annuler » n'est exact que pour la dernière opération : deux annulations à la suite remettent l'opération qu'on vient d'annuler, ou font disparaître de l'argent | `[RÉSOLU]` |
+| 1.4 | [AUDIT-DATA-02](#audit-data-02) | P1 | Actualiser : « Annuler » efface un mouvement ajouté juste après, sur n'importe quel compte | `[RÉSOLU]` |
+| 1.4 | [AUDIT-BUG-06](#audit-bug-06) | P2 | « Mouvements qui s'annulent » : le nettoyage rouvre une ligne de paie et laisse des versements cumulés faux | `[RÉSOLU]` |
+| 1.4 | [AUDIT-DATA-03](#audit-data-03) | P2 | Une annulation refusée est muette, et la paie (ou la restitution, les taux, le retrait prévu) est remise quand même | `[RÉSOLU]` |
+| 1.4 | [AUDIT-FIN-20](#audit-fin-20) | P2 | Décocher une ligne ou supprimer la paie après « Tout est fait » fait baisser le patrimoine : l'argent ne revient pas sur le compte courant | `[RÉSOLU]` |
 | 1.5 | [AUDIT-BUG-01](#audit-bug-01) | P1 | Mouvement rapide : toucher un libellé récent remplace en silence le montant déjà tapé | `[OUVERT]` |
 | 1.5 | [AUDIT-BUG-02](#audit-bug-02) | P1 | Montants illisibles avalés en silence dans les champs qui n'utilisent pas NumberInput : charge à 0 €, montant fixe à 1,25 €, frais effacés | `[OUVERT]` |
 | 1.5 | [AUDIT-DATA-04](#audit-data-04) | P1 | « Ajouter un mouvement » accepte une date vide : le montant sort de l'épargne du mois et l'historique du taux d'épargne disparaît | `[OUVERT]` |

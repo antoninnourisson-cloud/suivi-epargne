@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { AccountType, type PayChecklistLine, type PayRecord, type SavingsAccount } from '../../types';
 import { computeMonthSavedAmount } from '../finance';
-import { CommandState, deletePay, deleteMovement, quickAdd, recordPay, uncheckPayLine, updatePay, PAY_DEPOSIT_LABEL } from './index';
+import { CommandState, deletePay, deleteMovement, isUndoError, quickAdd, recordPay, recordRestitution, recordYearClosing, uncheckPayLine, updateBalances, updatePay, PAY_DEPOSIT_LABEL } from './index';
 import { applyPatch } from './testHelpers';
 import { payChecklistOf } from '../payRecords';
 
@@ -489,5 +489,126 @@ describe('compte courant de la paie : solde lu, puis ce qui y reste après « To
     const s0 = withCurrent({}, [old]);
     expect('balance' in applyPatch(s0, ok(updatePay(s0, { payId: 'p', amount: 2400 })).next).pays![0]).toBe(false);
     expect('balance' in applyPatch(s0, ok(recordPay(s0, { pay: { id: 'p' }, lines: [], done: [], transferDate: '2026-10-28' })).next).pays![0]).toBe(false);
+  });
+
+  it('décocher puis recocher après « Tout est fait » garde le même patrimoine, et supprimer la paie rend les soldes d’avant (AUDIT-FIN-20)', () => {
+    const s0 = withCurrent();
+    const r = ok(recordPay(s0, { pay, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc', ids: { movements: ['m1'] } }));
+    const s1 = applyPatch(s0, r.next);
+    const totalOwn = (st: CommandState) => st.accounts.reduce((t, a) => t + a.ownedAmount, 0);
+    // Livret A +500 (8700), CC 630 (était 430) : total = 8700 + 4300 + 1000 + 630 = 14630.
+    expect(totalOwn(s1)).toBe(14630);
+
+    // Décocher Livret A (500 €) : Livret A redescend à 8 200 €, le compte courant remonte à 1 130 €.
+    const unc = ok(uncheckPayLine(s1, { payId: r.payId, key: 's:la' }));
+    const s2 = applyPatch(s1, unc.next);
+    expect(acc(s2, 'la').ownedAmount).toBe(8200);
+    expect(acc(s2, 'cc').ownedAmount).toBe(1130);
+    expect(totalOwn(s2)).toBe(14630);
+
+    // Recocher Livret A (500 €) : retour exact à 8 700 € et 630 €, même total.
+    const rec = ok(recordPay(s2, { pay: { id: r.payId }, lines: planLines, done: [{ key: 's:la', amount: 500 }], transferDate: '2026-10-28', ids: { movements: ['m2'] } }));
+    const s3 = applyPatch(s2, rec.next);
+    expect(acc(s3, 'la').ownedAmount).toBe(8700);
+    expect(acc(s3, 'cc').ownedAmount).toBe(630);
+    expect(totalOwn(s3)).toBe(14630);
+
+    // Supprimer la paie avec ses versements : soldes d'avant la paie sur TOUS les comptes (CC compris).
+    const del = ok(deletePay(s3, { payId: r.payId, withMovements: true }));
+    const s4 = applyPatch(s3, del.next);
+    expect(s4.accounts).toEqual(s0.accounts);
+
+    // Compte courant actualisé entre-temps : aucun recalcul, le message invite à le vérifier (décocher puis recocher).
+    const updated = applyPatch(s1, ok(updateBalances(s1, { updates: [{ accountId: 'cc', date: '2026-10-30', owned: 500, parental: 0 }] })).next);
+    const uncAfterReading = ok(uncheckPayLine(updated, { payId: r.payId, key: 's:la' }));
+    expect(uncAfterReading.message).toContain('Vérifiez le solde du compte courant.');
+    const sAfterUnc = applyPatch(updated, uncAfterReading.next);
+    expect(acc(sAfterUnc, 'cc').ownedAmount).toBe(500);
+    // Recocher sur un état où currentReading était encore présent mais que le CC a été relu entre-temps :
+    const s1WithReadingAndNewCc = applyPatch(s2, ok(updateBalances(s2, { updates: [{ accountId: 'cc', date: '2026-10-30', owned: 700, parental: 0 }] })).next);
+    const recAfterReading = ok(recordPay(s1WithReadingAndNewCc, { pay: { id: r.payId }, lines: planLines, done: [{ key: 's:la', amount: 500 }], transferDate: '2026-10-28' }));
+    expect(recAfterReading.message).toContain('Vérifiez le solde du compte courant.');
+
+    // Relancer « Tout est fait » sur une paie ayant déjà un currentReading, ou quand le solde CC était déjà exact (sans movementId).
+    const rAgain = ok(recordPay(s2, { pay: { id: r.payId }, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc' }));
+    expect(acc(applyPatch(s2, rAgain.next), 'cc').ownedAmount).toBe(630);
+    const sNoMov0 = withCurrent({ totalAmount: 630, ownedAmount: 630 });
+    const rNoMov = ok(recordPay(sNoMov0, { pay, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc' }));
+    const sNoMov1 = applyPatch(sNoMov0, rNoMov.next);
+    const sNoMov2 = applyPatch(sNoMov1, ok(uncheckPayLine(sNoMov1, { payId: rNoMov.payId, key: 's:la' })).next);
+    expect(acc(sNoMov2, 'cc').ownedAmount).toBe(1130);
+    const sNoMovDel = applyPatch(sNoMov1, ok(deletePay(sNoMov1, { payId: rNoMov.payId, withMovements: true })).next);
+    expect(acc(sNoMovDel, 'cc')).toEqual(acc(sNoMov0, 'cc'));
+
+    // Annulation de rec (second recordPay sur paie existante), en LIFO puis hors ordre.
+    expect(applyPatch(s3, rec.undo(s3))).toEqual(s2);
+    const withExtraMove = applyPatch(s3, ok(updateBalances(s3, { updates: [{ accountId: 'av', date: '2026-10-29', owned: 4400, parental: 0 }] })).next);
+    const s3UndoneOutOfOrder = applyPatch(withExtraMove, rec.undo(withExtraMove));
+    expect(acc(s3UndoneOutOfOrder, 'la').ownedAmount).toBe(8200);
+    expect(acc(s3UndoneOutOfOrder, 'cc').ownedAmount).toBe(1130);
+    expect(acc(s3UndoneOutOfOrder, 'av').ownedAmount).toBe(4400);
+
+    // Décocher ramène exactement le compte courant à son solde initial (écart nul → mouvement de constat retiré).
+    const sExact0 = withCurrent({ totalAmount: 1130, ownedAmount: 1130 });
+    const rExact = ok(recordPay(sExact0, { pay, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc', ids: { movements: ['mx'] } }));
+    const sExact1 = applyPatch(sExact0, rExact.next);
+    expect(acc(sExact1, 'cc').movements).toHaveLength(1);
+    const uncExact = ok(uncheckPayLine(sExact1, { payId: rExact.payId, key: 's:la' }));
+    const sExact2 = applyPatch(sExact1, uncExact.next);
+    expect(acc(sExact2, 'cc')).toMatchObject({ ownedAmount: 1130, movements: [] });
+  });
+
+  it('annuler « Modifier la paie » après avoir coché une ligne conserve la coche et son versement (AUDIT-DATA-01)', () => {
+    const s0 = state([]);
+    const created = ok(recordPay(s0, { pay: { receivedOn: '2026-10-27', amount: 2400 }, lines, done: [], transferDate: '2026-10-28' }));
+    const s1 = applyPatch(s0, created.next);
+    const edited = ok(updatePay(s1, { payId: created.payId, amount: 2500 }));
+    const s2 = applyPatch(s1, edited.next);
+    const checked = ok(recordPay(s2, { pay: { id: created.payId }, lines, done: [{ key: 's:la', amount: 200 }], transferDate: '2026-10-28', ids: { movements: ['m1'] } }));
+    const s3 = applyPatch(s2, checked.next);
+
+    const undone = edited.undo(s3);
+    expect(isUndoError(undone)).toBe(false);
+    const s4 = applyPatch(s3, undone);
+    expect(s4.pays![0].amount).toBe(2400);
+    expect(s4.pays![0].done['s:la']).toEqual({ amount: 200, movementId: 'm1' });
+    expect(acc(s4, 'la').ownedAmount).toBe(8400);
+  });
+
+  it('annulation refusée : état strictement intact (ni paie, ni restitution, ni taux modifiés) et raison explicite (AUDIT-DATA-03)', () => {
+    // 1. Paie : Livret A vide, versement de paie 200 €, retrait de 150 € → annulation refusée.
+    const emptyLa: CommandState = {
+      accounts: [{ id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 0, ownedAmount: 0, parentalCapital: 0, movements: [] }],
+      pays: [],
+    };
+    const p = ok(recordPay(emptyLa, { pay: newPay, lines: [lines[2]], done: [{ key: 's:la', amount: 200 }], transferDate: '2026-10-28', ids: { movements: ['m1'] } }));
+    const afterPay = applyPatch(emptyLa, p.next);
+    const afterWithdraw = applyPatch(afterPay, ok(quickAdd(afterPay, { accountId: 'la', amount: 150, type: 'OUT', label: 'Achat', date: '2026-10-29' })).next);
+    const refusedPay = p.undo(afterWithdraw);
+    expect(isUndoError(refusedPay)).toBe(true);
+    if (isUndoError(refusedPay)) expect(refusedPay.error).toMatch(/Annulation impossible/);
+    expect(applyPatch(afterWithdraw, refusedPay)).toEqual(afterWithdraw);
+
+    // 2. Clôture : hausse + taux d'assurance vie changés, puis tout retiré → annulation refusée en bloc (taux compris).
+    const s0 = state([]);
+    const closed = ok(recordYearClosing(s0, {
+      date: '2027-01-04',
+      updates: [{ accountId: 'av', date: '2026-12-31', owned: 4500, parental: 0, deposits: 4000, interest: 200, interestLabel: 'Intérêts 2026' }],
+      rates: [{ accountId: 'av', rate: 3.1 }],
+    }));
+    const afterClose = applyPatch(s0, closed.next);
+    const emptiedAv = applyPatch(afterClose, ok(quickAdd(afterClose, { accountId: 'av', amount: 4450, type: 'OUT', label: 'Rachat', date: '2027-01-06' })).next);
+    const refusedClose = closed.undo(emptiedAv);
+    expect(isUndoError(refusedClose)).toBe(true);
+    expect(applyPatch(emptiedAv, refusedClose)).toEqual(emptiedAv);
+    expect(acc(emptiedAv, 'av').interestRate).toBe(3.1);
+
+    // 3. Restitution : déjà annulée depuis → le premier undo refuse sans toucher à parentalRestitution.
+    const rest = ok(recordRestitution(s0, { date: '2027-01-01', today: '2027-01-02' }));
+    const afterRest = applyPatch(s0, rest.next);
+    const manuallyCleared: CommandState = { ...afterRest, parentalRestitution: { plannedDate: '2027-01-01' } };
+    const refusedRest = rest.undo(manuallyCleared);
+    expect(isUndoError(refusedRest)).toBe(true);
+    expect(applyPatch(manuallyCleared, refusedRest)).toEqual(manuallyCleared);
   });
 });

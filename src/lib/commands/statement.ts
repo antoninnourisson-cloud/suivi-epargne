@@ -10,7 +10,7 @@
 // inférieur à elle, est refusé. Le solde d'un relevé plus ancien que le compte n'est repris
 // que sur choix explicite (`allowOlder`). Tout ou rien, avec annulation exacte.
 import type { AccountMovement, SavingsAccount } from '../../types';
-import { applyMovement, canWithdrawOwn, restoreBalances, round2, snapshotBalances } from '../accountOps';
+import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
 import { formatEUR } from '../format';
 import { EPS } from '../money';
 import { isISODay, olderThanBalance } from '../statementDates';
@@ -122,8 +122,8 @@ export const importStatement = (state: CommandState, input: { items: StatementIm
   }
   if (planned.size === 0) return fail('nothing-to-do', 'Rien à importer.');
   const changedIds = [...planned.keys()];
-  const snap = snapshotBalances(state.accounts, changedIds);
-  const checkedBefore = new Map(state.accounts.filter(a => planned.has(a.id)).map(a => [a.id, a.balanceCheckedAt]));
+  const accounts = state.accounts.map(a => planned.get(a.id) ?? a);
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   const only = planned.size === 1 ? [...planned.values()][0] : undefined;
   const ops = added > 0 ? ` (${added} opération${added > 1 ? 's' : ''} ajoutée${added > 1 ? 's' : ''})` : '';
   return {
@@ -131,21 +131,11 @@ export const importStatement = (state: CommandState, input: { items: StatementIm
     changedIds,
     createdIds,
     added,
-    next: { accounts: state.accounts.map(a => planned.get(a.id) ?? a) },
+    next: { accounts },
     message: `${only ? `${only.name} mis à jour` : `${planned.size} comptes mis à jour`} d'après le relevé${ops}`,
-    // Soldes exacts d'avant, mouvements créés retirés, date du dernier constat d'avant ; ce
-    // qui a été fait depuis sur ces comptes est conservé (voir restoreBalances).
     undo: current => {
-      const restored = restoreBalances(current.accounts, snap, createdIds);
-      if (restored === current.accounts) return { accounts: restored };
-      return {
-        accounts: restored.map(a => {
-          if (!checkedBefore.has(a.id)) return a;
-          const { balanceCheckedAt: _after, ...rest } = a;
-          const before = checkedBefore.get(a.id);
-          return before ? { ...rest, balanceCheckedAt: before } : rest;
-        }),
-      };
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      return r.ok ? { accounts: r.accounts } : r;
     },
   };
 };

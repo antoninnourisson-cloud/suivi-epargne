@@ -1,12 +1,12 @@
-// Test « par propriétés » : des milliers de séquences aléatoires (mais reproductibles,
-// générateur à graine) d'opérations et d'annulations. Après chaque pas, pour chaque compte :
+// Test « par propriétés » : 100 000 pas aléatoires (mais reproductibles, générateur à graine)
+// d'opérations et d'annulations, y compris tardives (dans le désordre). Après chaque pas :
 // - total = part propre + part des parents au centime, parts et versements cumulés jamais négatifs ;
 // - solde = départ + somme des mouvements, pour votre part comme pour celle des parents ;
 // - chaque virement interne (`linkId`) existe en exactement deux moitiés opposées ;
 // - chaque `payId` porté par un mouvement renvoie à une paie existante ;
 // - `computeAccountBalanceAtDate` concorde avec la somme des `ownedAmountAt` ;
-// - ajouter puis supprimer un mouvement sur un placement rend les mêmes versements cumulés ;
-// - une annulation refusée ne change rien du tout ; dans l'ordre inverse, tout revient au départ.
+// - ajouter puis supprimer un mouvement (ou nettoyer un couple qui s'annule) rend les mêmes versements cumulés ;
+// - une annulation tardive ne ressuscite aucun mouvement étranger, et une annulation refusée ne change rien du tout.
 import { describe, it, expect } from 'vitest';
 import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
 import { findCancellingGroups, round2 } from '../accountOps';
@@ -14,10 +14,10 @@ import { computeAccountBalanceAtDate, isInitialBalance, ownedAmountAt, tracksDep
 import { EPS, signedAmount } from '../money';
 import { mulberry32 } from '../simulator';
 import {
-  CommandOk, CommandResult, CommandState,
+  CommandOk, CommandResult, CommandState, isUndoError,
   quickAdd, deleteMovement, removeCancellingMovements, saveAccount, deleteAccount,
   recordRestitution, undoRestitution, updateBalances, linkedTransfer,
-  recordPay, uncheckPayLine, deletePay, importStatement, recordYearClosing, recordNeedWithdrawal,
+  recordPay, uncheckPayLine, deletePay, updatePay, importStatement, recordYearClosing, recordNeedWithdrawal,
 } from './index';
 import { KNOWN_COMMAND_GAPS, type CommandGaps } from './knownGaps';
 import { applyPatch } from './testHelpers';
@@ -66,7 +66,7 @@ const probeDepositRoundTrip = (s: CommandState, where: string, gaps: CommandGaps
         }
       }
     }
-    if (!gaps.cancellingMovementsDeposits && a.ownedAmount >= 40) {
+    if (a.ownedAmount >= 40) {
       const p1 = quickAdd(s, { accountId: a.id, amount: 40, type: 'IN', label: 'aller', date: '2026-11-19', id: '__cancel_in__' });
       if (p1.ok) {
         const s1 = applyPatch(s, p1.next);
@@ -136,17 +136,19 @@ const checkInvariants = (s: CommandState, where: string, gaps: CommandGaps, hadD
   }
 };
 
-/** Une annulation dont les soldes sont refusés (part propre négative) ne doit modifier AUCUN autre champ. */
-const checkUndoAtomicity = (s: CommandState, entry: Entry, where: string) => {
-  const patch = entry.result.undo(s);
-  const after = applyPatch(s, patch);
-  const touchedAccounts = entry.result.next.accounts !== undefined && entry.before.accounts !== entry.afterAccounts;
-  if (touchedAccounts && after.accounts === s.accounts) {
-    expect(after, `${where} : annulation refusée de ${entry.name} a modifié l'état à moitié`).toEqual(s);
-  }
+type Entry = {
+  name: string;
+  result: CommandOk;
+  before: CommandState;
+  removedMovementIds: Set<string>;
+  exact: boolean;
 };
 
-type Entry = { name: string; result: CommandOk; before: CommandState; afterAccounts: SavingsAccount[]; exact: boolean };
+/** Mouvements retirés par une commande (seuls autorisés à réapparaître quand on l'annule plus tard). */
+const collectRemovedIds = (before: SavingsAccount[], after: SavingsAccount[]): Set<string> => {
+  const afterIds = new Set(after.flatMap(a => a.movements.map(m => m.id)));
+  return new Set(before.flatMap(a => a.movements.map(m => m.id)).filter(id => !afterIds.has(id)));
+};
 
 const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMMAND_GAPS) => {
   const rnd = mulberry32(seed);
@@ -167,18 +169,36 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
     let name: string;
     let r: CommandResult;
 
-    if (stack.length > 0 && roll < 0.18) {
-      // Annulation : en sommet de pile tant que outOfOrderUndo est ouvert, sinon aussi dans le désordre.
-      const lifo = gaps.outOfOrderUndo || rnd() < 0.75;
+    if (stack.length > 0 && roll < 0.2) {
+      // Annulation : souvent en sommet de pile (LIFO), et dans 30 % des cas une opération plus ancienne.
+      const lifo = rnd() < 0.7;
       const idx = lifo ? stack.length - 1 : Math.floor(rnd() * stack.length);
-      const [entry] = stack.splice(idx, 1);
-      if (!gaps.partialRefusedUndo) checkUndoAtomicity(s, entry, where);
-      const patch = entry.result.undo(s);
-      const nextState = applyPatch(s, patch);
-      const refused = entry.result.next.accounts !== undefined && entry.before.accounts !== entry.afterAccounts && nextState.accounts === s.accounts;
+      const entry = stack[idx];
+      const beforeUndoIds = new Set(s.accounts.flatMap(a => a.movements.map(m => m.id)));
+      const undoRes = entry.result.undo(s);
+
+      // Une annulation refusée renvoie un CommandError avec raison non vide, et ne modifie pas `s`.
+      if (isUndoError(undoRes)) {
+        expect(undoRes.error.length, `${where} : refus muet de ${entry.name}`).toBeGreaterThan(0);
+        expect(JSON.stringify(s), `${where} : état muté malgré refus de ${entry.name}`).toBe(frozen);
+        continue;
+      }
+
+      stack.splice(idx, 1);
+      const nextState = applyPatch(s, undoRes);
       s = nextState;
-      if (refused && !gaps.partialRefusedUndo) expect(s, `${where} : annulation refusée de ${entry.name}`).toEqual(JSON.parse(frozen));
-      else if (idx === stack.length && entry.exact && !refused) expect(s, `${where} : annulation de ${entry.name}`).toEqual(entry.before);
+
+      // AUDIT-DATA-01 : aucun mouvement présent après annulation qui n'était ni là juste avant,
+      // ni retiré par la commande qu'on vient d'annuler (zéro résurrection parasite).
+      for (const a of s.accounts) {
+        for (const m of a.movements) {
+          if (!beforeUndoIds.has(m.id) && !entry.removedMovementIds.has(m.id)) {
+            expect.fail(`${where} : annulation de ${entry.name} a ressuscité le mouvement étranger ${a.id}/${m.id}`);
+          }
+        }
+      }
+
+      if (idx === stack.length && entry.exact) expect(s, `${where} : annulation LIFO de ${entry.name}`).toEqual(entry.before);
       else stack.forEach(e => { e.exact = false; });
       if (s.accounts.length > accounts.length) hadDeletedAccount = true;
       checkInvariants(s, `${where} après annulation de ${entry.name}`, gaps, hadDeletedAccount);
@@ -188,7 +208,6 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
     if (accounts.length === 0 || roll < 0.36) {
       const acc = accounts.length > 0 && rnd() < 0.9 ? pick(accounts) : undefined;
       const type = rnd() < 0.5 ? 'IN' : 'OUT';
-      // Parfois on vide exactement la part propre : toute annulation d'un dépôt antérieur sera alors refusée.
       const amount = type === 'OUT' && acc && acc.ownedAmount > 0 && rnd() < 0.25 ? acc.ownedAmount : cents(type === 'OUT' ? 12000 : 3000);
       name = `quickAdd ${type} ${amount} ${acc?.id}`;
       r = quickAdd(s, { accountId: acc?.id ?? 'disparu', amount, type, label: 'x', date: '2026-10-01', id: `m${id++}` });
@@ -236,7 +255,6 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
       }] });
       if (owned < 0 || interest > Math.max(0, owned - acc.ownedAmount) + EPS) expect(r.ok, where).toBe(false);
     } else if (roll < 0.66) {
-      // Relevé bancaire : opérations + éventuel nouveau solde total.
       const acc = pick(accounts);
       const withClosing = rnd() < 0.6;
       const total = round2(acc.parentalCapital + cents(11000));
@@ -247,7 +265,6 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
         movements: rnd() < 0.7 ? [{ date: '2027-01-06', label: 'Virement reçu', amount: Math.max(0.01, cents(400)), type: rnd() < 0.7 ? 'IN' : 'OUT', interest: rnd() < 0.2 }] : [],
       }] });
     } else if (roll < 0.71) {
-      // Clôture de l'année : solde et intérêts au 31 décembre + taux éventuel.
       const acc = pick(accounts);
       const interest = rnd() < 0.6 ? cents(180) : 0;
       const owned = round2(acc.ownedAmount + interest + (rnd() < 0.5 ? cents(300) : 0));
@@ -258,7 +275,6 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
         rates: acc.type === AccountType.ASSURANCE_VIE ? [{ accountId: acc.id, rate: round2(rnd() * 5) }] : [],
       });
     } else if (roll < 0.76) {
-      // « J'ai besoin d'argent » : retrait simple ou virement vers le compte courant.
       const src = pick(accounts);
       const cc = accounts.find(a => a.type === AccountType.COMPTE_COURANT && a.id !== src.id);
       const amount = cents(2500);
@@ -281,16 +297,26 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
       name = `deleteAccount ${target.id}`;
       r = deleteAccount(s, { accountId: target.id });
       if (r.ok) hadDeletedAccount = true;
-    } else if (roll < 0.93) {
+    } else if (roll < 0.94) {
       const pays = s.pays ?? [];
-      const op = pays.length === 0 ? 0 : Math.floor(rnd() * 3);
+      const op = pays.length === 0 ? 0 : Math.floor(rnd() * 4);
       if (op === 0) {
         const targets = [...accounts.map(a => a.id), ...(rnd() < 0.15 ? ['disparu'] : [])].filter(() => rnd() < 0.5);
         const lines = targets.map(t => ({ key: `s:${t}`, label: t, amount: Math.max(10, cents(800)), kind: 'saving' as const, accountId: t }));
+        const cc = accounts.find(a => a.type === AccountType.COMPTE_COURANT);
+        const withCurrent = cc && pays.length === 0 && rnd() < 0.5;
         name = `recordPay ${targets.join(',')}`;
         r = recordPay(s, {
-          pay: { receivedOn: '2026-10-27', amount: cents(3000), kind: pays.length > 0 ? 'extra' : undefined }, lines,
-          done: lines.map(l => ({ key: l.key, amount: l.amount, alreadyRecorded: rnd() < 0.2 })), transferDate: '2026-10-28',
+          pay: {
+            receivedOn: '2026-10-27',
+            amount: cents(3000),
+            kind: pays.length > 0 ? 'extra' : undefined,
+            ...(withCurrent ? { balance: { seen: 3100, before: 100, source: 'typed' as const } } : {}),
+          },
+          lines,
+          done: lines.map(l => ({ key: l.key, amount: l.amount, alreadyRecorded: rnd() < 0.2 })),
+          transferDate: '2026-10-28',
+          ...(withCurrent ? { currentAccountId: cc.id } : {}),
           ids: { movements: lines.map(() => `m${id++}`) },
         });
         if (r.ok) {
@@ -304,6 +330,9 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
           if (keys.length === 0) continue;
           name = `uncheckPayLine ${pay.id}`;
           r = uncheckPayLine(s, { payId: pay.id, key: pick(keys) });
+        } else if (op === 2) {
+          name = `updatePay ${pay.id}`;
+          r = updatePay(s, { payId: pay.id, amount: cents(3200) });
         } else {
           const withMovements = rnd() < 0.5;
           name = `deletePay ${pay.id} ${withMovements}`;
@@ -329,18 +358,20 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
       r = undoRestitution(s);
     }
 
-    // Une commande ne modifie jamais l'état qu'on lui passe.
     if (JSON.stringify(s) !== frozen) expect.fail(`${where} ${name} a modifié son entrée`);
     if (r.ok) {
       const before = s;
       s = applyPatch(s, r.next);
-      stack.push({ name, result: r, before, afterAccounts: s.accounts, exact: true });
+      stack.push({
+        name,
+        result: r,
+        before,
+        removedMovementIds: collectRemovedIds(before.accounts, s.accounts),
+        exact: true,
+      });
     }
     checkInvariants(s, `${where} après ${name}`, gaps, hadDeletedAccount);
-    if (step % 10 === 0) probeDepositRoundTrip(s, where, gaps);
-    if (!gaps.partialRefusedUndo && stack.length >= 2) {
-      for (let i = Math.max(0, stack.length - 4); i < stack.length - 1; i++) checkUndoAtomicity(s, stack[i], where);
-    }
+    if (step % 25 === 0) probeDepositRoundTrip(s, where, gaps);
   }
 
   // Tout annuler dans l'ordre inverse : retour à l'état de départ si rien n'a été annulé dans le désordre.
@@ -348,17 +379,18 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
   const start = stack[0]?.before;
   while (stack.length > 0) {
     const entry = stack.pop()!;
-    if (!gaps.partialRefusedUndo) checkUndoAtomicity(s, entry, `graine ${seed}, annulation finale`);
-    s = applyPatch(s, entry.result.undo(s));
+    const undoRes = entry.result.undo(s);
+    if (allExact) expect(isUndoError(undoRes), `graine ${seed}, refus LIFO inattendu sur ${entry.name}`).toBe(false);
+    if (!isUndoError(undoRes)) s = applyPatch(s, undoRes);
     checkInvariants(s, `graine ${seed}, annulation finale de ${entry.name}`, gaps, hadDeletedAccount);
   }
   if (allExact && start) expect(s, `graine ${seed} : annulation complète`).toEqual(start);
 };
 
 describe('invariants des commandes (séquences aléatoires)', () => {
-  it('tient tous les invariants sur 200 graines (10 000 pas), hors écarts connus listés dans knownGaps.ts', () => {
-    for (let seed = 1; seed <= 200; seed++) runSequence(seed, 50);
-  }, 30_000);
+  it('tient tous les invariants sur 100 000 pas (2 000 graines × 50 pas) avec annulations tardives', () => {
+    for (let seed = 1; seed <= 2000; seed++) runSequence(seed, 50);
+  }, 120_000);
 
   const gapNames = Object.keys(KNOWN_COMMAND_GAPS) as (keyof CommandGaps)[];
   it.each(gapNames)('échoue dès qu’on lève la dérogation « %s » (preuve que le banc détecte le défaut)', gap => {

@@ -333,4 +333,23 @@ describe('migrate : envies', () => {
   it("garde l'envie achetée avec sa date et son prix payé", () => {
     expect(migrate({ wishes: [wish('b', { boughtAt: '2026-10-10', boughtPrice: 35 })] }).wishes?.[0]).toMatchObject({ boughtAt: '2026-10-10', boughtPrice: 35 });
   });
+
+  it('nettoie `currentReading` des paies : garde un constat valide, écarte un constat illisible', () => {
+    const d = migrate({
+      pays: [
+        {
+          id: 'p1', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2000, lines: [], done: {},
+          currentReading: { accountId: 'cc', date: '2026-10-28', stays: 630.004, movementId: 'm1', checkedBefore: '2026-10-20' },
+        },
+        {
+          id: 'p2', receivedOn: '2026-11-27', savingsMonth: '2026-12', amount: 2000, lines: [], done: {},
+          currentReading: { accountId: '', date: 'date-cassée', stays: 'NaN' },
+        },
+      ],
+    });
+    expect(d.pays?.[0].currentReading).toEqual({
+      accountId: 'cc', date: '2026-10-28', stays: 630, movementId: 'm1', checkedBefore: '2026-10-20',
+    });
+    expect(d.pays?.[1].currentReading).toBeUndefined();
+  });
 });

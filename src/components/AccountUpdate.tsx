@@ -17,11 +17,10 @@ import {
 } from './update/draft';
 import { CheckCheck, Save, Wallet, CheckCircle, FileText, Percent } from 'lucide-react';
 import { useSaveFeedback } from '../hooks/useSaveFeedback';
-import { useToast } from './Toast';
 import { Dialog, emptyDialog, type DialogState } from './Dialog';
 import { parseFrenchNumber } from '../lib/numbers';
 import { tracksDeposits, depositsAfterWithdrawal } from '../lib/finance';
-import { updateBalances, type CommandPatch } from '../lib/commands';
+import type { BalanceUpdate } from '../lib/commands';
 import { localTodayISO, parseISODate } from '../lib/dates';
 import { balanceFreshness, canConfirmInBulk, describeCheckAge, oldestCheckFirst } from '../lib/freshness';
 import { ownShare } from '../lib/accountSplit';
@@ -35,8 +34,8 @@ interface AccountUpdateProps {
   fiscalConfig: FiscalConfig;
   /** Clôtures d'année : des intérêts déjà réglés là-bas ne sont pas reproposés ici. */
   yearClosings?: YearClosings;
-  /** Applique le résultat d'une commande (`commit` de useAccountActions) : active « Annuler » après l'enregistrement. */
-  onCommit: (patch: CommandPatch) => void;
+  /** Enregistre les nouveaux soldes (`updateBalances` de useAccountActions) ; renvoie le refus ou `null`. */
+  onSave: (updates: BalanceUpdate[]) => string | null;
   onAddAccount?: () => void;
   /** « Lire un relevé » : soldes et opérations proposés d'après le relevé de la banque. */
   onReadStatement?: () => void;
@@ -54,14 +53,10 @@ const mergeDraft = (fresh: Draft, d: Draft | undefined): Draft => {
   return merged;
 };
 
-export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalConfig, yearClosings, onCommit, onAddAccount, onReadStatement, onRateChanged }) => {
+export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalConfig, yearClosings, onSave, onAddAccount, onReadStatement, onRateChanged }) => {
   const today = localTodayISO();
   // Le succès n'est annoncé qu'après une écriture Drive CONFIRMÉE (voir useSaveFeedback).
   const { status: saveStatus, markPending } = useSaveFeedback();
-  const addToast = useToast();
-  // État le plus récent pour l'annulation (le toast survit à ce rendu).
-  const accountsRef = useRef(accounts);
-  accountsRef.current = accounts;
 
   const draftFrom = (account: SavingsAccount): Draft => ({
     owned: toInputAmount(account.ownedAmount),
@@ -246,12 +241,10 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
         return;
       }
     }
-    const r = updateBalances({ accounts }, { updates: rows.map(x => ({ ...draftToUpdate(x.account, x.draft, x.b), ...(confirmed.has(x.account.id) ? { confirm: true } : {}) })) });
-    if (!r.ok) { setSaveError(r.error); return; }
+    const error = onSave(rows.map(x => ({ ...draftToUpdate(x.account, x.draft, x.b), ...(confirmed.has(x.account.id) ? { confirm: true } : {}) })));
+    if (error) { setSaveError(error); return; }
     setSaveError(null);
     markPending();
-    onCommit(r.next);
-    addToast?.({ message: r.message, kind: 'success', action: { label: 'Annuler', onClick: () => onCommit(r.undo({ accounts: accountsRef.current })) } });
     // Brouillons remis à zéro : un second « Enregistrer » ne rejoue pas les versements
     // (le flux d'argent `cashFlow` aurait été compté deux fois).
     setUpdatesRaw(prev => Object.fromEntries(Object.entries(prev).map(([id, d]) => [id, { ...d, cashFlow: 0, interest: undefined, cash: undefined, touched: [] }])));
