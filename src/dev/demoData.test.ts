@@ -29,8 +29,12 @@ describe('démo : historique des douze derniers mois', () => {
     expect(h[11].date).toBe('2026-10-01');
     expect(h[1].ownedAmount).toBeCloseTo(computeAccountBalanceAtDate(DEMO_DATA.accounts, '2025-12-31'), 2);
     expect(h[11].ownedAmount).toBeCloseTo(computeAccountBalanceAtDate(DEMO_DATA.accounts, '2026-10-15'), 2);
-    // La part grandit avec l'épargne de la démo.
-    expect(h[11].ownedAmount).toBeGreaterThan(h[0].ownedAmount);
+    // Année bissextile : fin février tombe bien le 29.
+    const leap = demoHistory(DEMO_DATA.accounts, new Date(2028, 2, 15));
+    expect(leap[10].date).toBe('2028-02-01');
+    expect(leap[10].ownedAmount).toBeCloseTo(computeAccountBalanceAtDate(DEMO_DATA.accounts, '2028-02-29'), 2);
+    // Sur la fenêtre glissante de l'horloge courante, la part grandit avec l'épargne de la démo.
+    expect(DEMO_DATA.history[11].ownedAmount).toBeGreaterThan(DEMO_DATA.history[0].ownedAmount);
   });
 
   it('« Votre année » part du point de décembre, sans écart inexpliqué', () => {

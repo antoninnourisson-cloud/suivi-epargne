@@ -195,20 +195,28 @@ export const useViewFocus = (place: Place, seq: number, isAuthenticated: boolean
     // sur le nouvel écran à la hauteur où l'on avait laissé le précédent.
     document.scrollingElement?.scrollTo?.({ top: 0 });
     if (firstViewRef.current) { firstViewRef.current = false; return; }
-    // Le titre de l'écran (h1 ou h2) ; à défaut, la zone principale elle-même. Les écrans
-    // chargés à la demande peuvent arriver après coup : on réessaie tant que le focus n'est
-    // pas posé dans le nouvel écran (1,5 s au plus).
+    // Le titre de l'écran (h1 ou h2) ; à défaut, la zone principale elle-même. On essaie tout
+    // de suite (écran déjà chargé), puis on réessaie si le chargement à la demande n'est pas
+    // terminé (1,5 s au plus), sans jamais reprendre le focus déjà placé dans le nouvel écran.
+    const tryFocusHeading = (): boolean => {
+      const active = document.activeElement;
+      if (active && active !== main && main.contains(active)) return true;
+      const h = main.querySelector<HTMLElement>('h1, h2');
+      if (!h) return false;
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+      return document.activeElement === h;
+    };
+    if (tryFocusHeading()) return;
     let tries = 0;
     const t = setInterval(() => {
       tries++;
-      const h = main.querySelector<HTMLElement>('h1, h2');
-      if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
-      const settled = h && document.activeElement === h;
-      if (settled || tries >= 15) {
+      const settled = tryFocusHeading();
+      if (settled || tries >= 30) {
         clearInterval(t);
         if (!settled) main.focus({ preventScroll: true });
       }
-    }, 100);
+    }, 50);
     return () => clearInterval(t);
   }, [seq, isAuthenticated, mainRef]);
 };

@@ -276,37 +276,46 @@ jobs:
 
   alerte-dates:
     # Un échec du lundi matin (tests unitaires ou parcours à d'autres dates) ouvre ou complète une
-    # issue « panne » pour prévenir par e-mail avant que la date réelle n'arrive.
+    # issue « tests-dates » (distincte de « panne », réservée à la surveillance quotidienne du site,
+    # pour que Surveillance ne la referme pas dès que la production répond). Le lundi suivant où
+    # tout repasse au vert, l'issue est fermée automatiquement.
     name: Alerte en cas d'échec du lundi
     needs: [autres-dates, e2e-autres-dates]
-    if: failure() && github.event_name == 'schedule'
+    if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       issues: write
     steps:
-      - name: Issue « panne »
+      - name: Issue « tests-dates »
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          UNIT_RESULT: ${{ needs.autres-dates.result }}
+          E2E_RESULT: ${{ needs.e2e-autres-dates.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
         run: |
           set -euo pipefail
           now=$(TZ=Europe/Paris date '+%d/%m/%Y à %H:%M')
-          issue=$(gh issue list --label panne --state open --limit 1 --json number --jq '.[0].number // empty' 2>/dev/null || true)
-          {
-            echo "La vérification hebdomadaire à d'autres dates du $now a détecté un échec sur Pécule."
-            echo
-            echo "- Tests unitaires (\`autres-dates\`) : \`${{ needs.autres-dates.result }}\`"
-            echo "- Parcours de bout en bout (\`e2e-autres-dates\`) : \`${{ needs.e2e-autres-dates.result }}\`"
-            echo
-            echo "Journal complet : $RUN_URL"
-          } > body.md
-          if [ -n "$issue" ]; then
-            gh issue comment "$issue" --body-file body.md
-          else
-            gh label create panne --color B60205 --description "Problème détecté par la surveillance" 2>/dev/null || true
-            gh issue create --title "Tests à d'autres dates en échec le $now" --label panne --body-file body.md
+          issue=$(gh issue list --label tests-dates --state open --limit 1 --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          if [ "$UNIT_RESULT" != "success" ] || [ "$E2E_RESULT" != "success" ]; then
+            {
+              echo "La vérification hebdomadaire à d'autres dates du $now a détecté un échec sur Pécule."
+              echo
+              echo "- Tests unitaires (\`autres-dates\`) : \`$UNIT_RESULT\`"
+              echo "- Parcours de bout en bout (\`e2e-autres-dates\`) : \`$E2E_RESULT\`"
+              echo
+              echo "Journal complet : $RUN_URL"
+            } > body.md
+            if [ -n "$issue" ]; then
+              gh issue comment "$issue" --body-file body.md
+            else
+              gh label create tests-dates --color B60205 --description "Tests hebdomadaires à d'autres dates en échec" 2>/dev/null || true
+              gh issue create --title "Tests à d'autres dates en échec le $now" --label tests-dates --body-file body.md
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "Tous les tests à d'autres dates repassent au vert ($now) : issue fermée automatiquement. Journal : $RUN_URL"
+            gh issue close "$issue" --reason completed
           fi
