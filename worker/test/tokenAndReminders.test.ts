@@ -279,7 +279,8 @@ describe('tournée quotidienne des rappels', () => {
       await runCron();
       const first = push.sent.find(x => x.message.title.startsWith('Paie reçue'))!.message;
       expect(first.snooze).toBeTruthy();
-      expect(first.snooze).not.toContain('u1');
+      expect(first.snooze).not.toContain('sent:u1');
+      expect(first.snooze).not.toContain('payday');
       expect(kv.keysWithPrefix('snooze')).toEqual([]);
       // Les autres notifications n'ont pas de bouton.
       expect(push.sent.filter(x => x.message.snooze)).toHaveLength(1);
