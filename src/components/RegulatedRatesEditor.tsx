@@ -10,6 +10,7 @@ import { SavingsAccount } from '../types';
 import type { RateChangesInput } from '../lib/commands/rates';
 import { REGULATED_RATE_GROUPS, lastRateRevision } from '../lib/finance';
 import { formatRate } from '../lib/format';
+import { groupRatesText } from '../lib/rateChanges';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatISODay } from '../lib/dates';
 import { isISODay } from '../lib/statementDates';
@@ -64,14 +65,17 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
     const d = drafts[key] ?? defaultDraft(g);
     const rate = parseFrenchNumber(d.rate);
     if (rate === null || rate < 0 || rate > MAX_RATE || !isISODay(d.date)) return;
-    const current = g.accounts[0]?.interestRate;
-    if (isUnusualRate(rate, current)) {
+    if (g.accounts.some(a => isUnusualRate(rate, a.interestRate))) {
       const names = g.accounts.map(a => a.name).join(', ');
+      const rates = new Set(g.accounts.map(a => a.interestRate));
+      const current = rates.size === 1 ? g.accounts[0].interestRate : undefined;
       setConfirmDialog({
         open: true,
         kind: 'confirm',
         title: 'Confirmer ce taux inhabituel',
-        message: current !== undefined
+        message: rates.size > 1
+          ? `Passer à ${formatRate(rate)} ? Taux actuels : ${groupRatesText(g.accounts)}.`
+          : current !== undefined
           ? `Passer ${g.label} de ${formatRate(current)} à ${formatRate(rate)} (${names}) ?`
           : `Appliquer un taux de ${formatRate(rate)} à ${g.label} (${names}) ?`,
         confirmLabel: `Appliquer ${formatRate(rate)}`,
@@ -87,7 +91,6 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
     <div className="space-y-3">
       {groups.map(g => {
         const d = drafts[g.key] ?? defaultDraft(g);
-        const current = g.accounts[0]?.interestRate;
         const parsed = parseFrenchNumber(d.rate);
         const error = d.rate.trim() === ''
           ? 'Indiquez le nouveau taux'
@@ -100,7 +103,7 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
           <div key={g.key} className="flex flex-wrap items-start gap-3 p-4 rounded-xl bg-surface-container-low border border-outline-variant">
             <div className="min-w-40 flex-1 basis-full sm:basis-auto">
               <p className="font-medium text-sm text-on-surface flex items-center gap-1.5"><Percent className="w-4 h-4 text-primary" aria-hidden="true" /> {g.label}</p>
-              <p className="text-xs text-on-surface-variant">Actuel : {current !== undefined ? formatRate(current) : '—'} · {g.accounts.map(a => a.name).join(', ')}</p>
+              <p className="text-xs text-on-surface-variant">Actuel : {groupRatesText(g.accounts)}</p>
             </div>
             <TextField className="w-32" label="Nouveau taux" aria-label={`Nouveau taux, ${g.label}`} suffix="%" inputMode="decimal" value={d.rate}
               error={error} onChange={e => edit(g.key, 'rate', e.target.value)} />

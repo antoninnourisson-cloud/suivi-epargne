@@ -180,6 +180,6 @@ describe('libellé de maturité', () => {
     const m = computeMaturityCountdown({ type: AccountType.ASSURANCE_VIE, openingDate: '2021-01-01', totalAmount: 1000 }, CFG, NOW)!;
     const t = describeMaturity({ type: AccountType.ASSURANCE_VIE }, m, CFG);
     expect(t.short).toBe('Impôt réduit dans 27 mois');
-    expect(t.detail).toMatch(/^Impôt sur le revenu réduit à 7,5 % au-delà de 4\s600 € de gains retirés par an ; prélèvements sociaux \(17,2 %\) toujours dus$/);
+    expect(t.detail).toMatch(/^Impôt sur le revenu réduit à 7,5 % au-delà de 4\s600\s€ de gains retirés par an ; prélèvements sociaux \(17,2 %\) toujours dus$/);
   });
 });

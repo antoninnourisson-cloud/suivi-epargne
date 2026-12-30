@@ -38,6 +38,24 @@ describe('interestGap', () => {
   });
 });
 
+describe('placement ouvert dans l’année', () => {
+  it('versement marqué « Pas de l’épargne », puis retrait : total de l’année inconnu, aucun versement inventé', () => {
+    const av = acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, openingDate: '2026-02-01', interestRate: undefined,
+      totalAmount: 5500, ownedAmount: 5500, totalDeposits: 5500, movements: [
+        { id: 'i', date: '2026-02-01', amount: 5000, label: 'Solde initial', type: 'IN', tag: 'initial' },
+        { id: 'v', date: '2026-03-01', amount: 1000, label: 'Versement', type: 'IN', kind: 'adjustment', depositsDelta: 1000 },
+        { id: 'r', date: '2026-04-01', amount: 500, label: 'Retrait', type: 'OUT', depositsDelta: -500 },
+      ] });
+    const d = data([av]);
+    const model = buildClosingSheet(d, 2026, JAN);
+    expect(model.statements[0]).toMatchObject({ depositsUnknown: true, withdrawalsOfYear: 500 });
+    // Le relevé dit 6 000 € : rien à ajouter.
+    const typed = closingSheetInput(model, d.accounts, { ...EMPTY, deposits: { av: '6000' } }, '2027-01-10');
+    if ('error' in typed) throw new Error(typed.error);
+    expect(typed.input.updates).toEqual([]);
+  });
+});
+
 describe('buildClosingSheet', () => {
   it('compte ajouté dans l\'année sans date d\'ouverture : intérêts comptés sur l\'année entière, et annoncés comme une estimation', () => {
     const added = { movements: [{ id: 'i', date: '2026-10-07', amount: 10000, label: 'Solde initial', type: 'IN' as const, tag: 'initial' as const }] };

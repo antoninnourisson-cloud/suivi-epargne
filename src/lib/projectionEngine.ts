@@ -19,6 +19,8 @@
 // ================================================
 import { AccountType, FiscalConfig, SavingsAccount } from '../types';
 import { computePlacementStrategy, computeWithdrawalTax, depositsAfterWithdrawal, SavingsSplit } from './finance';
+import { formatISODay } from './dates';
+import { formatEUR, formatMonth } from './format';
 import type { LoanOutflows } from './loan';
 import { accruedSinceJanuary, applyMonthlyInterest, creditsInterestYearly } from './yearlyInterest';
 
@@ -46,6 +48,10 @@ export interface ProjectionState {
   unplaced: number;
   /** Versé moins retiré pour le prêt étudiant (runProjection) : le reste de l'écart est des intérêts. */
   deposited: number;
+  /** Impôt payé sur les placements vendus en route. */
+  taxes: number;
+  /** PEA fermés par une mensualité du prêt étudiant. */
+  closedPeas: ClosedPea[];
 }
 
 /**
@@ -73,6 +79,8 @@ export const startProjection = (setup: ProjectionSetup): ProjectionState => ({
   setup,
   unplaced: 0,
   deposited: 0,
+  taxes: 0,
+  closedPeas: [],
   accounts: setup.base.map(a => ({ ...a, own: a.ownedAmount, accrued: setup.accrued.get(a.id) ?? 0 })),
 });
 
@@ -129,7 +137,21 @@ export interface SimulatedWithdrawal {
   shortfall: number;
   /** Impôt sur les gains des placements vendus (inclus dans `takenFrom`). */
   tax: number;
+  /** PEA de moins de 5 ans fermés faute d'autre argent, avec l'impôt payé sur tout leur gain (`mustPay` seulement). */
+  closed: { name: string; tax: number }[];
+  /** PEA laissés de côté alors qu'il fallait encore de l'argent : un retrait les fermerait (ou leur date d'ouverture manque pour le savoir). */
+  keptPeas: KeptPea[];
 }
+
+export interface KeptPea { name: string; dateMissing: boolean }
+
+/** PEA fermé pour payer une mensualité : le mois de la mensualité ('YYYY-MM') et l'impôt sur tout son gain. */
+export interface ClosedPea { name: string; month: string; tax: number }
+
+/** Phrase d'une projection qui ferme un PEA ; vide s'il n'y en a pas. */
+export const closedPeaText = (closed: readonly ClosedPea[]): string => closed
+  .map(c => `En ${formatMonth(c.month, true)}, il ne reste que « ${c.name} » pour payer votre prêt : il se ferme${c.tax >= 0.5 ? `, et ${formatEUR(c.tax, 0)} d'impôt sur son gain sont déduits ici` : ''}.`)
+  .join(' ');
 
 /**
  * Versement du mois `m` une fois le prêt étudiant payé (loanOutflows de ./loan) : la paie place d'autant
@@ -154,11 +176,16 @@ export const monthsToPlace = (amount: number, monthly: number, loanOut?: LoanOut
 /**
  * Retire `amount` NET de VOTRE part : compte courant puis livrets (le moins rémunérateur
  * d'abord), puis les placements disponibles. Jamais la part des parents ni un PER/PEE
- * bloqué. Sur un placement imposable (PEA, AV, crypto), l'impôt sur la part de gains
- * (computeWithdrawalTax) s'ajoute : on retire assez pour que `amount` arrive net.
+ * bloqué, ni un PEA qu'un retrait fermerait (comme needMoney). Sur un placement imposable (PEA, AV,
+ * crypto), l'impôt sur la part de gains (computeWithdrawalTax) s'ajoute : on retire assez pour que
+ * `amount` arrive net.
+ * `mustPay` : sortie qu'on ne choisit pas (mensualité du prêt étudiant prise sur la réserve). Un PEA
+ * de moins de 5 ans sert alors en tout dernier : il se ferme, impôt payé sur tout son gain, et le
+ * reste attend sur le compte courant.
  */
 export const withdrawFromProjection = (
   state: ProjectionState, rates: Map<string, number>, amount: number, fiscal: FiscalConfig, at: Date, cryptoSold: Map<number, number>,
+  { mustPay = false }: { mustPay?: boolean } = {},
 ): SimulatedWithdrawal => {
   const rank = (a: ProjectedAccount) => {
     const i = LIQUID_ORDER.indexOf(a.type);
@@ -169,6 +196,8 @@ export const withdrawFromProjection = (
   let left = amount;
   let tax = 0;
   const takenFrom: SimulatedWithdrawal['takenFrom'] = [];
+  const closed: SimulatedWithdrawal['closed'] = [];
+  const kept: { account: ProjectedAccount; cost: number }[] = [];
   for (const a of order) {
     if (left <= 0.005) break;
     const own = Math.max(0, a.own);
@@ -177,6 +206,7 @@ export const withdrawFromProjection = (
     // Crypto : l'exonération des 305 € porte sur le total des ventes de l'année civile.
     const year = at.getFullYear();
     const t = computeWithdrawalTax(a, probe, fiscal, at, { cryptoDisposalsThisYear: cryptoSold.get(year) ?? 0 });
+    if (t.closesPea) { kept.push({ account: a, cost: t.socialCharges + t.incomeTax }); continue; }
     const taxRatio = t.known && probe > 0 ? Math.min(0.99, Math.max(0, 1 - t.net / probe)) : 0;
     const gross = Math.min(own, left / (1 - taxRatio));
     const net = gross * (1 - taxRatio);
@@ -185,7 +215,46 @@ export const withdrawFromProjection = (
     a.own -= gross; a.totalAmount -= gross; left -= net; tax += gross - net;
     takenFrom.push({ accountId: a.id, name: a.name, type: a.type, amount: gross });
   }
-  return { takenFrom, shortfall: Math.max(0, left), tax };
+  while (mustPay && left > 0.005 && kept.length > 0) {
+    const { account: a, cost } = kept.shift()!;
+    const net = Math.max(0, a.own - cost);
+    const used = Math.min(left, net);
+    state.accounts = state.accounts.filter(x => x !== a);
+    const idle = idleAccount(state);
+    idle.own += net - used;
+    idle.parentalCapital += a.parentalCapital;
+    idle.totalAmount += net - used + a.parentalCapital;
+    left -= used; tax += a.own - net;
+    closed.push({ name: a.name, tax: a.own - net });
+    takenFrom.push({ accountId: a.id, name: a.name, type: a.type, amount: used + a.own - net });
+  }
+  const keptPeas = kept.filter(() => left > 0.005).map(k => ({ name: k.account.name, dateMissing: !k.account.openingDate }));
+  return { takenFrom, shortfall: Math.max(0, left), tax, closed, keptPeas };
+};
+
+/**
+ * Argent du mois `m` : le versement (moins le prêt, plus `relief`) est placé ; négatif, il sort de
+ * l'épargne. La mensualité prise sur la réserve passe d'abord, et elle seule peut fermer un PEA de
+ * moins de 5 ans : un mois où l'on puise dans son épargne n'y oblige pas.
+ */
+export const settleMonth = (state: ProjectionState, m: number, deposit: number, ctx: {
+  rates: Map<string, number>; fiscal: FiscalConfig; split?: SavingsSplit; loanOut?: LoanOutflows; cryptoSold: Map<number, number>; relief?: number;
+}): void => {
+  const net = depositAfterLoan(deposit, ctx.loanOut, m) + (ctx.relief ?? 0);
+  if (net >= 0) {
+    placeDeposit(state, net, ctx.fiscal, ctx.split);
+    state.deposited += net;
+    return;
+  }
+  const { start } = state.setup;
+  const at = new Date(start.getFullYear(), start.getMonth() + m, 1);
+  const loan = Math.min(-net, ctx.loanOut?.reserve[m] ?? 0);
+  const paid = withdrawFromProjection(state, ctx.rates, loan, ctx.fiscal, at, ctx.cryptoSold, { mustPay: true });
+  const taken = withdrawFromProjection(state, ctx.rates, -net - loan, ctx.fiscal, at, ctx.cryptoSold);
+  state.deposited += net + paid.shortfall + taken.shortfall;
+  state.taxes += paid.tax + taken.tax;
+  const month = formatISODay(new Date(start.getFullYear(), start.getMonth() + m - 1, 1)).slice(0, 7);
+  state.closedPeas.push(...paid.closed.map(c => ({ ...c, month })));
 };
 
 /** Votre épargne projetée (part propre, intérêts de livrets pas encore versés non compris). */
@@ -214,14 +283,7 @@ export const runProjection = (
   for (let m = 1; m <= opts.months; m++) {
     accrueMonth(state, m);
     if (opts.restitutionMonth === m) restituteParentalCapital(state);
-    const net = depositAfterLoan(opts.deposit(m), opts.loanOut, m);
-    if (net < 0) {
-      const { shortfall } = withdrawFromProjection(state, rates, -net, fiscal, new Date(setup.start.getFullYear(), setup.start.getMonth() + m, 1), cryptoSold);
-      state.deposited += net + shortfall;
-    } else {
-      placeDeposit(state, net, fiscal, opts.split);
-      state.deposited += net;
-    }
+    settleMonth(state, m, opts.deposit(m), { rates, fiscal, split: opts.split, loanOut: opts.loanOut, cryptoSold });
     opts.onMonth?.(state, m);
   }
   return state;

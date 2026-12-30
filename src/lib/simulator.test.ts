@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { simulate, mulberry32, pastMonthlySavings, monthIndex, positionInBand, Scenario } from './simulator';
 import { buildSoloPlan } from './planning';
 import { projectSavings } from './projection';
+import { closedPeaText } from './projectionEngine';
 import { parseISODate } from './dates';
 import { withAssumedRates } from './performance';
 import { DEFAULT_FISCAL_CONFIG as CFG } from '../constants';
@@ -22,6 +23,61 @@ const zeroRates = () => simple().map(a => ({ ...a, interestRate: 0 }));
 
 const run = (scenarios: Scenario[] = [], over: Partial<Parameters<typeof simulate>[0]> = {}) =>
   simulate({ accounts: zeroRates(), fiscal: CFG, monthlyPlan: 500, horizon: 24, today: '2027-01-01', scenarios, ...over });
+
+describe('achat et PEA de moins de 5 ans', () => {
+  // 1 000 € sur un livret, 8 000 € sur un PEA (6 000 € versés), achat de 3 000 € dans 2 mois.
+  const buy = (openingDate?: string) => simulate({
+    accounts: [
+      acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 1000 }),
+      acc({ id: 'pea', name: 'PEA', type: AccountType.PEA, ownedAmount: 8000, totalDeposits: 6000, openingDate }),
+    ],
+    fiscal: CFG, monthlyPlan: 0, horizon: 12, today: '2027-01-01', scenarios: [{ kind: 'purchase', id: 'p', amount: 3000, month: 2 }],
+  });
+  it('un retrait le fermerait : il n’est pas utilisé, il manque 2 000 €, et le résultat le dit', () => {
+    for (const [opening, dateMissing] of [['2024-06-01', false], [undefined, true]] as const) {
+      const [out] = buy(opening).purchases;
+      expect(out.takenFrom.map(t => t.accountId)).toEqual(['la']);
+      expect(out.shortfall).toBeCloseTo(2000, 6);
+      expect(out).toMatchObject({ tax: 0, keptPeas: [{ name: 'PEA', dateMissing }] });
+    }
+    expect(buy('2024-06-01').points[12].scenario).toBeCloseTo(8000, 6);
+  });
+  it('mensualité du prêt prise sur la réserve : elle ne se choisit pas, le PEA se ferme et le reste attend sur le compte courant', () => {
+    const accounts = [acc({ id: 'pea', name: 'PEA', type: AccountType.PEA, ownedAmount: 3000, totalDeposits: 1500, openingDate: '2025-06-01', interestRate: 0 })];
+    const r = simulate({ accounts, fiscal: CFG, monthlyPlan: 0, horizon: 12, today: '2027-01-01', loanOut: { pay: [], reserve: [0, 0, 310, 310], until: '2027-03-05' } });
+    // 3 000 − 471 € d'impôt (1 500 × 31,4 %) − 310 € ; le mois suivant, le compte courant paie sans impôt.
+    expect([1, 2, 3, 12].map(m => Math.round(r.points[m].scenario * 100) / 100)).toEqual([3000, 2219, 1909, 1909]);
+  });
+  it('la fermeture est dite, avec son mois et son impôt ; ses intérêts ne deviennent pas négatifs', () => {
+    const accounts = [acc({ id: 'pea', name: 'PEA', type: AccountType.PEA, ownedAmount: 3000, totalDeposits: 1500, openingDate: '2025-06-01', interestRate: 0 })];
+    const loanOut = { pay: [], reserve: [0, 0, 310, 310], until: '2027-03-05' };
+    const { closedPeas } = simulate({ accounts, fiscal: CFG, monthlyPlan: 0, horizon: 12, today: '2027-01-01', loanOut });
+    expect(closedPeas).toEqual([{ name: 'PEA', month: '2027-02', tax: expect.closeTo(471, 6) }]);
+    expect(closedPeaText(closedPeas).replace(/\s/g, ' ')).toBe("En février 2027, il ne reste que « PEA » pour payer votre prêt : il se ferme, et 471 € d'impôt sur son gain sont déduits ici.");
+    const plan = projectSavings(accounts, CFG, 0, 1, undefined, undefined, new Date(2027, 0, 1), undefined, loanOut);
+    expect(plan.total).toBeCloseTo(1909, 6);
+    expect([plan.deposited, plan.interest, plan.tax].map(n => Math.round(n * 100) / 100 + 0)).toEqual([-620, 0, 471]);
+    expect(plan.closedPeas).toHaveLength(1);
+  });
+  it('fourchette : un ancien mois de retrait ne ferme pas le PEA, avec ou sans prêt', () => {
+    const accounts = [
+      acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 500 }),
+      acc({ id: 'pea', name: 'PEA', type: AccountType.PEA, ownedAmount: 8000, totalDeposits: 4000, openingDate: '2025-06-01', interestRate: 0 }),
+    ];
+    const last = (list: SavingsAccount[], history: number[], monthlyPlan: number) =>
+      simulate({ accounts: list, fiscal: CFG, monthlyPlan, horizon: 12, today: '2027-01-01', history, seed: 1, runs: 300 }).points[12];
+    // PEA seul, plan à 0 €, des mois passés à −100 € : rien n'est vendu, la fourchette reste sur la courbe.
+    expect(last([accounts[1]], [0, 0, 0, -100], 0)).toMatchObject({ scenario: 8000, p10: 8000, p50: 8000, p90: 8000 });
+    expect(last(accounts, [100, 100, -600, 100], 100).p10).toBeGreaterThanOrEqual(8000);
+  });
+  it('après 5 ans, il sert, avec les seuls prélèvements sociaux sur la part de gains', () => {
+    const [out] = buy('2020-06-01').purchases;
+    expect(out).toMatchObject({ shortfall: 0, keptPeas: [] });
+    // 25 % de gains × 18,6 % = 4,65 % du retrait : 2 000 / 0,9535 = 2 097,54 €.
+    expect(out.takenFrom[1].amount).toBeCloseTo(2097.54, 2);
+    expect(out.tax).toBeCloseTo(97.54, 2);
+  });
+});
 
 describe('simulateur « Et si… » : courbe de référence', () => {
   it('suit le plan solo (intérêts nets puis versement réparti)', () => {

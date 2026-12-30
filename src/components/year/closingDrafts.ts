@@ -6,7 +6,7 @@
 import { clockMs } from '../../lib/clock';
 import { storageKey } from '../../lib/storageKeys';
 import type { ClosingDrafts } from '../../lib/yearClosingSheet';
-import { listFr } from '../../lib/taxReturn';
+import { listFr } from '../../lib/format';
 
 /** Champs tapés de la feuille (`unchanged` est une liste de cases). */
 export type TextField = Exclude<keyof ClosingDrafts, 'unchanged'>;

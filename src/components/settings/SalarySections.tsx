@@ -8,8 +8,8 @@ import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import type { FiscalConfig, PayslipRecord, TaxBracket, WorkBenefits } from '../../types';
 import { benefitsFromPayslips } from '../../lib/planning';
 import { formatEUR } from '../../lib/format';
-import { clampPercent, identifyTaxScale, pendingTaxScale, sameTaxBrackets, applyTaxScale, splitTransportRefund, transportExemptShare, transportExemptUntil, TRANSPORT_MANDATORY_SHARE } from '../../lib/finance';
-import { LATEST_TAX_SCALE } from '../../constants';
+import { clampPercent, identifyTaxScale, isUnlimited, pendingTaxScale, sameTaxBrackets, applyTaxScale, splitTransportRefund, transportExemptShare, transportExemptUntil, TRANSPORT_MANDATORY_SHARE } from '../../lib/finance';
+import { LATEST_TAX_SCALE, SOCIAL_CHARGES_LIFE_INSURANCE } from '../../constants';
 import { parseISODate } from '../../lib/dates';
 import { EPS, round2 } from '../../lib/money';
 import { Button, IconButton, MoneyText } from '../ui';
@@ -20,9 +20,6 @@ import { NumberField, SwitchRow } from './fields';
 /** Modification fonctionnelle : ne touche que les champs voulus de l'état le plus récent. */
 type SetState<T> = (update: (prev: T) => T) => void;
 
-/** Limite d'une tranche « sans limite » : Infinity, null une fois passé par le JSON du fichier
- * Drive, ou l'ancien nombre sentinelle (999 999 999) qu'on demandait de saisir. */
-const isUnlimited = (limit: number | null | undefined) => limit === null || limit === undefined || limit === Infinity || limit >= 999_999_999;
 const pctText = (rate: number) => `${fractionToPercent(rate).toLocaleString('fr-FR', { maximumFractionDigits: 4 })} %`;
 type Unit = '%' | '€';
 
@@ -166,7 +163,7 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
   ];
   const social: [NumericFiscalField, string, number, Unit, string?][] = [
     ['socialChargesCapital', 'Prélèvements sociaux', fiscal.socialChargesCapital, '%', 'Revenus du capital'],
-    ['socialChargesLifeInsurance', 'Prélèvements sociaux (assurance vie, PEL et CEL d\'avant 2018)', fiscal.socialChargesLifeInsurance ?? 0.172, '%'],
+    ['socialChargesLifeInsurance', 'Prélèvements sociaux (assurance vie, PEL et CEL d\'avant 2018)', fiscal.socialChargesLifeInsurance ?? SOCIAL_CHARGES_LIFE_INSURANCE, '%'],
   ];
   const field = ([field, label, value, unit, help]: [NumericFiscalField, string, number, Unit, string?]) => (
     <NumberField key={field} label={label} supporting={help} value={value} percent={unit === '%'} suffix={unit === '€' ? '€' : undefined}

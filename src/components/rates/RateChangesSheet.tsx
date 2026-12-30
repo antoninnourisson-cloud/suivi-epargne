@@ -12,7 +12,7 @@ import React, { useState } from 'react';
 import { Check, ExternalLink, Percent, X } from 'lucide-react';
 import type { SavingsAccount } from '../../types';
 import { REGULATED_RATE_GROUPS } from '../../lib/finance';
-import { otherRateAccounts, type RateProposalInfo } from '../../lib/rateChanges';
+import { groupRatesText, otherRateAccounts, type RateProposalInfo } from '../../lib/rateChanges';
 import type { RateChangesInput } from '../../lib/commands';
 import { localTodayISO } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
@@ -59,8 +59,8 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, pr
 
   const groupRows = proposals.map(p => {
     const d = groups[p.group];
-    const names = accounts.filter(a => REGULATED_RATE_GROUPS.find(g => g.key === p.group)?.types.includes(a.type)).map(a => a.name);
-    return { p, d, rate: readRate(d.rate), dateOk: ISO_DAY.test(d.date), names };
+    const current = groupRatesText(accounts.filter(a => REGULATED_RATE_GROUPS.find(g => g.key === p.group)?.types.includes(a.type)));
+    return { p, d, rate: readRate(d.rate), dateOk: ISO_DAY.test(d.date), current };
   });
   const otherRows = otherAccounts.map(a => {
     const text = others[a.id] ?? '';
@@ -101,10 +101,10 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, pr
 
       {groupRows.length > 0 && (
         <ul className="space-y-3" aria-label="Taux réglementés">
-          {groupRows.map(({ p, d, rate, dateOk, names }) => (
+          {groupRows.map(({ p, d, rate, dateOk, current }) => (
             <li key={p.group} className="p-4 rounded-xl bg-surface-container-low border border-outline-variant">
               <p className="font-medium text-sm text-on-surface flex items-center gap-1.5"><Percent className="w-4 h-4 text-primary" aria-hidden="true" /> {p.groupLabel}</p>
-              <p className="text-xs text-on-surface-variant mt-0.5">Actuel : {formatRate(p.current)} · {names.join(', ')}</p>
+              <p className="text-xs text-on-surface-variant mt-0.5">Actuel : {current}</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <TextField label="Nouveau taux" aria-label={`Nouveau taux, ${p.groupLabel}`} suffix="%" inputMode="decimal" value={d.rate}
                   error={rate === null || rate === undefined ? RATE_ERROR : undefined} onChange={e => edit(p.group, 'rate', e.target.value)} />

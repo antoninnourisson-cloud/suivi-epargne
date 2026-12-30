@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { AccountType, type PayChecklistLine, type PayRecord, type SavingsAccount } from '../../types';
 import { computeMonthSavedAmount } from '../finance';
 import { round2 } from '../money';
-import { CommandState, deletePay, deleteMovement, isUndoError, quickAdd, recordPay, recordRestitution, recordYearClosing, uncheckPayLine, updateBalances, updatePay, PAY_DEPOSIT_LABEL } from './index';
+import { toggleMovementAdjustment, CommandState, deletePay, deleteMovement, isUndoError, quickAdd, recordPay, recordRestitution, recordYearClosing, uncheckPayLine, updateBalances, updatePay, PAY_DEPOSIT_LABEL } from './index';
 import { applyPatch } from './testHelpers';
 import { payChecklistOf } from '../payRecords';
 
@@ -358,6 +358,14 @@ describe('deletePay : supprimer la paie', () => {
     expect(acc(s2, 'la')).toMatchObject({ ownedAmount: 8700 });
     expect(acc(s2, 'la').movements[0]).toEqual({ id: 'm1', date: '2026-10-28', amount: 500, label: PAY_DEPOSIT_LABEL, type: 'IN' });
     expect(applyPatch(s2, r.undo(s2))).toEqual(s1);
+  });
+
+  it('versement marqué « Pas de l’épargne » entre-temps : les versements cumulés reviennent quand même (AUDIT-FIN-12)', () => {
+    const s1 = recorded();
+    expect(acc(s1, 'av').totalDeposits).toBe(4400);
+    const marked: CommandState = { ...s1, accounts: toggleMovementAdjustment(s1.accounts, 'av', 'm2') };
+    const s2 = applyPatch(marked, ok(deletePay(marked, { payId: 'pay-2026-11', withMovements: true })).next);
+    expect(acc(s2, 'av')).toMatchObject({ ownedAmount: 4300, totalDeposits: 4000, movements: [] });
   });
 
   it('un versement déjà supprimé à la main est ignoré ; paie sans versement : rien d\'autre ne bouge', () => {

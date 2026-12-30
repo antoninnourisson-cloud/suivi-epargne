@@ -8,11 +8,13 @@
 // ================================================
 import { clockDate } from './clock';
 import { FiscalConfig, SavingsAccount, TaxBracket } from '../types';
-import { REGULATED_RATE_GROUPS, applyRateChange, transportExemptUntil, TRANSPORT_TEMPORARY_LAST_YEAR, DONATION_75_CEILING, DONATION_75_RAISE_DATE } from './finance';
+import { LATEST_TAX_SCALE } from '../constants';
+import { REGULATED_RATE_GROUPS, applyRateChange, identifyTaxScale, isUnlimited, sameTaxBrackets, transportExemptUntil, TRANSPORT_TEMPORARY_LAST_YEAR, DONATION_75_CEILING, DONATION_75_RAISE_DATE } from './finance';
 import { localTodayISO } from './dates';
-import { formatRate, plainEUR, slashDay } from './format';
+import { formatRate, plainEUR, slashDay, withClearAmounts } from './format';
+import { fractionToPercent } from './numbers';
 import { inflationOf } from './inflation';
-import type { RateProposalInfo } from './rateChanges';
+import { lateRates, type RateProposalInfo } from './rateChanges';
 
 export interface WatchedValue<T = number> { value: T; source?: string; effectiveDate?: string }
 
@@ -99,7 +101,48 @@ export const parseFiscalWatch = (text: string): FiscalWatchResult | null => {
   return null;
 };
 
-export const diffFiscalWatch = (r: FiscalWatchResult, fiscal: FiscalConfig, accounts: SavingsAccount[]): FiscalProposal[] => {
+const UNREADABLE_SCALE = { refused: 'barème incomplet ou illisible' };
+/**
+ * Barème relevé par la veille, prêt à être proposé, ou la raison de l'écarter. `null` : aucun barème
+ * relevé, ou exactement le vôtre. Une limite illisible au milieu est un refus : prise pour « sans
+ * limite », elle ferait disparaître l'impôt des tranches suivantes.
+ */
+export const readTaxBrackets = (tb: FiscalWatchResult['taxBrackets'], fiscal: FiscalConfig): { brackets: TaxBracket[]; year: number } | { refused: string } | null => {
+  if (!tb || tb.value === undefined || tb.value === null) return null;
+  const list: readonly (Partial<TaxBracket> | null | undefined)[] = Array.isArray(tb.value) ? tb.value : [];
+  if (list.length < 4 || list.length > 7) return UNREADABLE_SCALE;
+  const brackets: TaxBracket[] = [];
+  for (const [i, b] of list.entries()) {
+    if (!b || !isNum(b.rate)) return UNREADABLE_SCALE;
+    const unlimited = isUnlimited(b.limit);
+    if (unlimited !== (i === list.length - 1) || !(unlimited || isNum(b.limit))) return UNREADABLE_SCALE;
+    // Un taux écrit en pourcentage (30 au lieu de 0,3) est ramené à une fraction.
+    brackets.push({ limit: unlimited ? Infinity : Number(b.limit), rate: b.rate > 1 ? b.rate / 100 : b.rate });
+  }
+  const growing = brackets.every((b, i) => b.rate <= 0.5 && b.limit > (brackets[i - 1]?.limit ?? 0) && (i === 0 ? b.rate === 0 : b.rate > brackets[i - 1].rate));
+  if (!growing) return UNREADABLE_SCALE;
+  if (sameTaxBrackets(brackets, fiscal.taxBrackets)) return null;
+  if (!isOfficialSource(tb.source)) return { refused: 'source non officielle' };
+  const { year } = tb;
+  if (!isNum(year) || !Number.isInteger(year)) return { refused: 'année absente' };
+  const known = Math.max(LATEST_TAX_SCALE.year, identifyTaxScale(fiscal.taxBrackets)?.year ?? fiscal.taxScaleYear ?? 0);
+  if (year < known) return { refused: `barème de ${year}, plus ancien que celui de ${known}` };
+  if (year > clockDate().getFullYear() + 1) return { refused: `année ${year} impossible` };
+  return { brackets, year };
+};
+
+const bracketText = (b: TaxBracket): string => (isUnlimited(b.limit) ? `au-delà : ${formatRate(fractionToPercent(b.rate))}` : `jusqu'à ${eur(b.limit)} : ${formatRate(fractionToPercent(b.rate))}`);
+/** Les tranches de `list` absentes de `other`, chacune avec son taux : une limite ou un taux modifié se voit. */
+const changedBrackets = (list: TaxBracket[], other: TaxBracket[]): string => {
+  const known = new Set(other.map(bracketText));
+  return list.map(bracketText).filter(t => !known.has(t)).join(' ; ') || 'pas de tranche en plus';
+};
+
+/** Écarts entre le relevé et vos paramètres. Valeurs publiques : écrites en clair, même en mode discret. */
+export const diffFiscalWatch = (r: FiscalWatchResult, fiscal: FiscalConfig, accounts: SavingsAccount[]): FiscalProposal[] =>
+  withClearAmounts(() => watchProposals(r, fiscal, accounts));
+
+const watchProposals = (r: FiscalWatchResult, fiscal: FiscalConfig, accounts: SavingsAccount[]): FiscalProposal[] => {
   const out: FiscalProposal[] = [];
   // Plafond légal (`ceiling`) : une baisse exige une source officielle (isOfficialSource).
   const lowersWithoutOfficialSource = (w: WatchedValue, current: number | undefined) =>
@@ -128,15 +171,15 @@ export const diffFiscalWatch = (r: FiscalWatchResult, fiscal: FiscalConfig, acco
   const rate = (groupKey: string, w?: WatchedValue) => {
     const group = REGULATED_RATE_GROUPS.find(g => g.key === groupKey);
     if (!group || !inRange(w, 0.1, 10)) return;
-    const concerned = accounts.filter(a => group.types.includes(a.type));
-    if (concerned.length === 0 || concerned.every(a => Math.abs((a.interestRate || 0) - w.value) < 0.005)) return;
+    const from = lateRates(accounts.filter(a => group.types.includes(a.type)), w.value);
+    if (from === null) return;
     const effective = effectiveOr(w.effectiveDate);
     const source = safeSource(w.source);
     out.push({
       key: `rate.${groupKey}`, label: `Taux ${group.label}`,
-      current: pct(concerned[0].interestRate || 0), proposed: `${pct(w.value)} au ${slashDay(effective)}`,
+      current: from, proposed: `${pct(w.value)} au ${slashDay(effective)}`,
       source,
-      rate: { group: groupKey, groupLabel: group.label, current: concerned[0].interestRate || 0, value: w.value, effectiveDate: effective, ...(source ? { source } : {}) },
+      rate: { group: groupKey, groupLabel: group.label, from, value: w.value, effectiveDate: effective, ...(source ? { source } : {}) },
       apply: s => ({ ...s, accounts: s.accounts.map(a => (group.types.includes(a.type) ? applyRateChange(a, w.value, effective) : a)) }),
     });
   };
@@ -150,8 +193,8 @@ export const diffFiscalWatch = (r: FiscalWatchResult, fiscal: FiscalConfig, acco
   field('lepCeilingPerHalfPart', 'Plafond LEP : ajout par demi-part', r.lepPerHalfPart, 2000, 15000, fiscal.lepCeilingPerHalfPart, eur, 0.5, true);
   field('socialChargesCapital', 'Prélèvements sociaux (placements)', r.socialChargesGeneral, 0.1, 0.3, fiscal.socialChargesCapital, n => pct(n * 100), 0.0005);
   field('socialChargesLifeInsurance', 'Prélèvements sociaux (assurance vie, PEL et CEL d\'avant 2018)', r.socialChargesLifeInsurance, 0.1, 0.3, fiscal.socialChargesLifeInsurance, n => pct(n * 100), 0.0005);
-  field('standardAllowanceCap', 'Plafond de l\'abattement de 10 %', r.allowanceCap, 10000, 25000, fiscal.standardAllowanceCap, eur, 0.5, true);
-  field('standardAllowanceMin', 'Minimum de l\'abattement de 10 %', r.allowanceMin, 300, 1000, fiscal.standardAllowanceMin, eur, 0.5, true);
+  field('standardAllowanceCap', 'Plafond de l\'abattement forfaitaire', r.allowanceCap, 10000, 25000, fiscal.standardAllowanceCap, eur, 0.5, true);
+  field('standardAllowanceMin', 'Minimum de l\'abattement forfaitaire', r.allowanceMin, 300, 1000, fiscal.standardAllowanceMin, eur, 0.5, true);
   // Dons à 75 % : les pages officielles citent encore l'ancien plafond (1 000 € pour les dons
   // d'avant le 14 octobre 2025). Sous le plafond en vigueur, rien n'est proposé sans une date
   // d'effet postérieure à ce relèvement : sinon c'est l'ancienne règle qui a été relevée.
@@ -206,23 +249,16 @@ export const diffFiscalWatch = (r: FiscalWatchResult, fiscal: FiscalConfig, acco
       apply: s => ({ ...s, fiscal: { ...s.fiscal, decote: { ...d, ...s.fiscal.decote, threshold: v } } }) });
   }
 
-  // Barème : 5 tranches croissantes, taux entre 0 et 50 %, sinon ignoré.
-  const tb = r.taxBrackets;
-  if (tb && Array.isArray(tb.value) && tb.value.length >= 4 && tb.value.length <= 7) {
-    const brackets = tb.value.map(b => ({ limit: b.limit === null || b.limit === undefined || !isNum(b.limit) ? Infinity : b.limit, rate: b.rate > 1 ? b.rate / 100 : b.rate }));
-    const ok = brackets.every((b, i) => isNum(b.rate) && b.rate >= 0 && b.rate <= 0.5 && (i === 0 || b.limit > brackets[i - 1].limit));
-    const same = brackets.length === fiscal.taxBrackets.length && brackets.every((b, i) => {
-      const cur = fiscal.taxBrackets[i]; const curLimit = cur.limit ?? Infinity;
-      return Math.abs(b.rate - cur.rate) < 1e-6 && (b.limit === curLimit || Math.abs(b.limit - curLimit) < 0.5);
+  // Barème : complet, officiel et au moins aussi récent que le vôtre (readTaxBrackets), sinon ignoré.
+  const scale = readTaxBrackets(r.taxBrackets, fiscal);
+  if (scale && 'brackets' in scale) {
+    const { brackets, year } = scale;
+    out.push({
+      key: 'taxBrackets', label: `Barème de l'impôt ${year}`, source: safeSource(r.taxBrackets?.source),
+      current: changedBrackets(fiscal.taxBrackets, brackets), proposed: changedBrackets(brackets, fiscal.taxBrackets),
+      apply: s => ({ ...s, fiscal: { ...s.fiscal, taxBrackets: brackets, taxScaleYear: year,
+        taxBracketsHistory: [...(s.fiscal.taxBracketsHistory || []), { year: s.fiscal.taxScaleYear, replacedOn: localTodayISO(), brackets: s.fiscal.taxBrackets }] } }),
     });
-    if (ok && !same) {
-      const fmtB = (bs: TaxBracket[]) => bs.filter(b => (b.limit ?? Infinity) !== Infinity).map(b => eur(b.limit as number)).join(' / ');
-      out.push({
-        key: 'taxBrackets', label: `Barème de l'impôt${tb.year ? ` ${tb.year}` : ''}`, current: fmtB(fiscal.taxBrackets), proposed: fmtB(brackets), source: safeSource(tb.source),
-        apply: s => ({ ...s, fiscal: { ...s.fiscal, taxBrackets: brackets, taxScaleYear: tb.year ?? s.fiscal.taxScaleYear,
-          taxBracketsHistory: [...(s.fiscal.taxBracketsHistory || []), { year: s.fiscal.taxScaleYear, replacedOn: localTodayISO(), brackets: s.fiscal.taxBrackets }] } }),
-      });
-    }
   }
   return out;
 };

@@ -273,7 +273,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
   if (rateChanges.length > 0) out.push({
     key: 'rate-changes', icon: 'percent', tone: 'action', pinned: true,
     due: rateChanges.map(r => r.effectiveDate).sort()[0],
-    text: `Les taux ont changé : ${rateChanges.map(r => `${r.groupLabel} ${formatRate(r.current)} → ${formatRate(r.value)} au ${effectiveDay(r.effectiveDate, year)}`).join(' ; ')}.`,
+    text: `Les taux ont changé : ${rateChanges.map(r => `${r.from} → ${formatRate(r.value)} au ${effectiveDay(r.effectiveDate, year)}`).join(' ; ')}.`,
     detail: 'Vérifiez la source, corrigez si besoin, puis appliquez à tous les comptes concernés en un geste.',
     primary: i.can.rateChanges ? { label: 'Voir et appliquer', action: { type: 'open-rate-changes' } } : undefined,
   });

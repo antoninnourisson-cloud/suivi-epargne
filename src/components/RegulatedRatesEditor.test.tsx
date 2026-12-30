@@ -32,6 +32,17 @@ describe('RegulatedRatesEditor', () => {
     expect(screen.getByRole('button', { name: 'Appliqué' })).toBeTruthy();
   });
 
+  it('taux différents dans le groupe : chacun est écrit, et la confirmation d\'un taux inhabituel les cite', () => {
+    const onApplyRates = vi.fn(() => null);
+    render(<RegulatedRatesEditor accounts={[acc('Livret A', AccountType.LIVRET_A, 3.9), acc('LDDS', AccountType.LDDS, 1.7)]} onApplyRates={onApplyRates} />);
+    expect(screen.getByText(/^Actuel : Livret A 3,9\s%, LDDS 1,7\s%$/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Nouveau taux, Livret A et LDDS'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Appliquer' }));
+    // 4 % est banal pour le premier livret, pas pour le second.
+    expect(onApplyRates).not.toHaveBeenCalled();
+    expect(screen.getByText(/Passer à 4\s% \? Taux actuels : Livret A 3,9\s%, LDDS 1,7\s%\./)).toBeTruthy();
+  });
+
   it('signale un taux illisible et bloque « Appliquer »', () => {
     render(<RegulatedRatesEditor accounts={accounts} onApplyRates={vi.fn(() => null)} />);
     const button = () => screen.getAllByRole('button', { name: 'Appliquer' })[1] as HTMLButtonElement;

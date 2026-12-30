@@ -7,6 +7,7 @@ import { buildSoloPlan, type SoloPlanYear } from '../lib/planning';
 import { withAssumedRates, type ProjectionHypotheses } from '../lib/performance';
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
 import { SavingsSplit } from '../lib/finance';
+import { closedPeaText } from '../lib/projectionEngine';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatEUR } from '../lib/format';
 import { loanOutText, loanReserveAhead, type LoanOutflows } from '../lib/loan';
@@ -111,6 +112,7 @@ export const SoloPlanCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPla
             ))}
           </ul>
         )}
+        {plan.closedPeas.length > 0 && <p className="text-sm rounded-xl p-3 bg-tertiary-container text-on-tertiary-container">{closedPeaText(plan.closedPeas)}</p>}
         {plan.unplaced >= 1 && (
           <p className="text-sm rounded-xl p-3 bg-tertiary-container text-on-tertiary-container">
             {formatEUR(plan.unplaced, 0)} versés ne trouvent pas de place (livrets pleins, ni assurance vie ni PEA) : ils restent sur le compte courant, sans intérêts, et sont comptés dans les totaux.

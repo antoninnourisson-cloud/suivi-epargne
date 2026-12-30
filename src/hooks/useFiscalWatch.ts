@@ -173,6 +173,8 @@ export const useFiscalWatch = (geminiApiKey: string, fiscal: FiscalConfig | unde
     [eng, picked.source, stored.server, fiscal, accounts],
   );
 
+  const refusedScale = useMemo(() => (eng && picked.result && fiscal ? eng.refusedScale(picked.result, fiscal) : undefined), [eng, picked.result, fiscal]);
+
   const dismiss = useCallback((p: FiscalProposal) => setStored(prev => {
     const next = { ...prev, dismissed: [...(prev.dismissed || []), signature(p)] };
     write(next);
@@ -191,10 +193,10 @@ export const useFiscalWatch = (geminiApiKey: string, fiscal: FiscalConfig | unde
   const canRun = !!geminiApiKey || serverAvailable();
   return useMemo(() => ({
     proposals, running, runningVia, run, dismiss, restore,
-    checkedAt: picked.checkedAt, source: picked.source, serverReport,
+    checkedAt: picked.checkedAt, source: picked.source, serverReport, refusedScale,
     lastAttemptAt: stored.lastAttemptAt, lastError: stored.lastError,
     hasKey: !!geminiApiKey, canRun,
-  }), [proposals, running, runningVia, run, dismiss, restore, picked.checkedAt, picked.source, serverReport, stored.lastAttemptAt, stored.lastError, geminiApiKey, canRun]);
+  }), [proposals, running, runningVia, run, dismiss, restore, picked.checkedAt, picked.source, serverReport, refusedScale, stored.lastAttemptAt, stored.lastError, geminiApiKey, canRun]);
 };
 
 export type FiscalWatch = ReturnType<typeof useFiscalWatch>;

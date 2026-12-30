@@ -4,6 +4,7 @@ import {
   isLikelyForeignAccount, TAX_RETURN_CALENDAR_TEXT, TAX_RETURN_CALENDAR, taxReturnDatedStage, describeTaxDeadlines, buildTaxReturnDatedReminder,
 } from './taxReturn';
 import { buildAgenda } from './agenda';
+import { setDiscreetAmounts } from './format';
 import { migrate } from './schema';
 import { AccountMovement, AccountType, GlobalAppData, SavingsAccount } from '../types';
 
@@ -61,6 +62,19 @@ describe('aide à la déclaration : intérêts imposables', () => {
   });
 });
 
+describe('aide à la déclaration : chiffres légaux dans les textes (AUDIT-FIN-32)', () => {
+  const payslips = [{ id: 'p', extracted: { period: '2025-03', netTaxable: 2000, incomeTaxWithheld: 50 } }] as GlobalAppData['payslips'];
+  const notes = (allowanceRate: number) => buildTaxReturnChecklist(data([], { payslips, donations: [{ id: 'd', date: '2025-10-20', amount: 100, organization: 'X', rate: 75, receiptReceived: true }] }), 2025, { allowanceRate, allowanceCap: 14555 })
+    .map(l => l.note ?? '').join(' ').replace(/[\u202f\u00a0]/g, ' ');
+  it('l’abattement suit les paramètres ; les plafonds publics restent lisibles en mode discret', () => {
+    expect(notes(0.1)).toContain("L'abattement automatique de 10 %");
+    expect(notes(0.12)).toContain("L'abattement automatique de 12 %");
+    expect(notes(0.1)).toContain('dans la limite de 1 000 € pour les dons');
+    setDiscreetAmounts(true);
+    try { expect(notes(0.1)).toContain('dans la limite de 1 000 € pour les dons'); } finally { setDiscreetAmounts(false); }
+  });
+});
+
 describe('aide à la déclaration : PER', () => {
   it('somme les versements de l’année (6NS), hors solde initial, valorisation, part des parents et corrections', () => {
     const per = acc({ id: 'per', type: AccountType.PER, ownedAmount: 5000, totalAmount: 5000, movements: [
@@ -82,6 +96,15 @@ describe('aide à la déclaration : PER', () => {
   it('versement noté en trop, corrigé à la clôture : les versements à déclarer baissent d’autant', () => {
     const per = acc({ id: 'per', type: AccountType.PER, ownedAmount: 5000, totalAmount: 5000, movements: [mv('2025-03-01', 1000), mv('2025-03-01', 200, 'OUT', { tag: 'deposit-correction' })] });
     expect(line(buildTaxReturnChecklist(data([per]), 2025), 'per')).toMatchObject({ box: '6NS', amount: 800 });
+  });
+
+  it('transfert d’un PER vers un autre : ni 6NS, ni montant, comme au Rendement', () => {
+    const link = { linkId: 'v', label: 'Virement' };
+    const old = acc({ id: 'ancien', type: AccountType.PER, ownedAmount: 0, totalAmount: 0, movements: [mv('2025-05-04', 8000, 'OUT', link)] });
+    const recent = acc({ id: 'per', type: AccountType.PER, ownedAmount: 8000, totalAmount: 8000, movements: [mv('2025-05-04', 8000, 'IN', link)] });
+    const l = line(buildTaxReturnChecklist(data([old, recent]), 2025), 'per');
+    expect(l?.amount).toBeUndefined();
+    expect(l!.note).toMatch(/rien à déclarer en 6NS/);
   });
 
   it('PER sans versement : rien à déclarer', () => {
@@ -160,7 +183,7 @@ describe('aide à la déclaration : ventes de crypto', () => {
     const l = line(buildTaxReturnChecklist(data([crypto([mv('2025-05-01', 200, 'OUT'), mv('2025-06-01', 50, 'OUT', { kind: 'valuation' })])]), 2025), 'crypto-sales');
     // Rien ne va en 3AN / 3BN sous le seuil : seul le formulaire 2086 est cité.
     expect(l).toMatchObject({ box: '2086', amount: 200, confidence: 'todo' });
-    expect(l!.note).toMatch(/305 €.*exonérées.*2086/);
+    expect(l!.note).toMatch(/305\s€.*exonérées.*2086/);
   });
 
   it('une correction de versement ou un solde relu n’est pas une vente', () => {
@@ -175,7 +198,7 @@ describe('aide à la déclaration : ventes de crypto', () => {
     expect(l!.note).toMatch(/3AN.*3BN/);
     expect(l!.note).toMatch(/valeur totale de votre portefeuille/);
     // Un retrait n'est qu'un indice de vente : rien d'affirmé.
-    expect(l!.note).toMatch(/Si vos ventes de l'année dépassent 305 €.*plus-value éventuelle/);
+    expect(l!.note).toMatch(/Si vos ventes de l'année dépassent 305\s€.*plus-value éventuelle/);
     expect(l!.note).toMatch(/pas forcément une vente/);
     expect(l!.note).not.toMatch(/la plus-value est imposable/);
   });

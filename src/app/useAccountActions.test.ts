@@ -153,6 +153,18 @@ describe('mouvements', () => {
     expect(accountsWritten(0).map(a => [a.totalAmount, a.movements?.length])).toEqual([[100, 0], [100, 0]]);
   });
 
+  it('retrait dont l’effet sur les versements cumulés est introuvable : la confirmation le dit', () => {
+    const emptied = (depositsDelta?: number) => withAccounts(account('PEA', { type: AccountType.PEA, totalAmount: 0, ownedAmount: 0, totalDeposits: 0,
+      movements: [{ id: 'r', date: '2026-10-01', amount: 1000, label: 'Retrait', type: 'OUT', ...(depositsDelta !== undefined ? { depositsDelta } : {}) }] }));
+    const asked = (doc: AppDoc) => {
+      const { result, dialog } = setup(doc);
+      act(() => result.current.deleteMovement('PEA', 'r'));
+      return dialog.open.mock.calls[0][0].message;
+    };
+    expect(asked(emptied())).toBe("« Retrait » sera supprimé. Pécule ne peut pas retrouver les versements cumulés d'avant ce retrait sur PEA : vous les ressaisirez dans sa fiche, d'après votre relevé.");
+    expect(asked(emptied(-800))).toBe('« Retrait » sera supprimé.');
+  });
+
   it('renommer avec un libellé vide : rien d’écrit', () => {
     const doc = withAccounts(account('a', { movements: [{ id: 'm', date: '2026-10-01', amount: 5, label: 'Ancien', type: 'IN' }] }));
     const { result, setters, dialog } = setup(doc);

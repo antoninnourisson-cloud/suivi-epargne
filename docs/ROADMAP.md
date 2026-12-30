@@ -7,10 +7,10 @@
 
 | | |
 |---|---|
-| **Statut global** | Lots 1.0 à 1.6 et 1.15 faits. 8 lots sur 45, 47 constats fermés sur 202 |
+| **Statut global** | Lots 1.0 à 1.6 et 1.15 faits, lot 1.7 commencé (1/3). 8 lots sur 45, 54 constats fermés sur 203 |
 | **Phase active** | Phase 1 : Fiabilité financière, données et infrastructure de test |
-| **Prochain lot à exécuter** | [Lot 1.7](#lot-1-7) |
-| **Dernier lot validé** | [Lot 1.15](#lot-1-15), 30 décembre 2026 (`8aa97dc`, `a024616`, puis les parties 3 et 4). Avant lui : [lot 1.6](#lot-1-6) (`c34aa5f`), [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
+| **Prochain lot à exécuter** | [Lot 1.7](#lot-1-7), parties 2 (plafonds : AUDIT-FIN-14, 21) et 3 (solde à une date : AUDIT-FIN-23, 33) |
+| **Dernier lot validé** | [Lot 1.15](#lot-1-15), 30 décembre 2026 (`8aa97dc`, `a024616`, `0fae857`, `f6043f0`). Avant lui : [lot 1.6](#lot-1-6) (`c34aa5f`), [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
 | **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · ✅ ~~1er janvier 2027 : restitution (1.2)~~, remplacée par l'argent gardé (1.15) : le propriétaire touche « Garder cet argent » dans Comptes › Parents |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
 
@@ -36,6 +36,8 @@
 - Lot 1.15, partie 4, le 30 décembre 2026. `capital` et `rate` du prêt vont toujours ensemble (`loanTerms.ts`) ; `loanFromToday` fait baisser le capital avec les mensualités passées. Ce qui dépasse la mensualité calculée est l'assurance, supposée fixe ; au-delà de 25 %, les chiffres sont refusés. `prepayLoan` garde la mensualité et enlève les dernières. L'écart est mesuré à la fin du prêt, même si l'horizon choisi est plus court, dans le scénario affiché : achats et pauses compris, avec et sans ce remboursement. Du tableau d'amortissement, on ne croit que les lignes : le nombre de mensualités et le capital sont calculés par `readLoanTable`, qui signale une page manquante. `NumberInput` a un troisième comportement à vide, `none` (aucune valeur), pour un champ facultatif où 0 a un sens.
 - Lot 1.15, parties 3 et 4, seconde relecture : douze défauts, tous corrigés et testés. À retenir : l'objectif d'un mois et le retrait de la réserve se rangent dans le même mois d'épargne, celui où l'argent sort vraiment (`loanReserveOut`) ; un repère du serveur se calcule comme celui de l'Accueil (seuil moins ce qui est déjà remboursé) ; une année se compte mois par mois (`loanYearOutflows`), jamais d'un bloc ; ce qu'il reste à mettre de côté part du vrai chiffre du mois, même négatif ; l'alerte et « Vos jalons » reçoivent la même date de restitution, prévue ou conseillée.
 - Test sensible à la charge : `e2e/production.spec.ts` (service worker actif hors ligne) attend 15 s, les contrôles d'accessibilité et de contraste attendent la fin du chargement 5 s ; il échoue parfois quand trois parties tournent ensemble sur un ordinateur occupé, passe toujours seul (3 fois sur 3 le 25 décembre 2026). Cause à chercher au premier lot qui touche aux parcours, sans simplement rallonger l'attente.
+- Lot 1.7, partie 1, le 30 décembre 2026. `depositsDelta` d'un mouvement dit de combien il a changé les versements cumulés ; toute suppression passe par `removeMovements` (`accountOps.ts`), et un mouvement qui change de nature par `keepDepositsEffect` : le lot 1.8 (AUDIT-FIN-16) doit s'en servir. Un mouvement marqué « Pas de l'épargne » avant ce lot n'a pas cette note : son effet reste inconnu. `null` : un effet qu'on sait perdu. Quand une suppression ferait passer les versements cumulés sous 0 €, `settleDeposits` reporte le manque sur la note des retraits restants : c'est ce qui permet de supprimer dans n'importe quel ordre. Dans une projection, seule la mensualité du prêt prise sur la réserve peut fermer un PEA (`settleMonth`), et `closedPeaText` le dit. La relecture séparée a trouvé onze défauts, tous corrigés et testés avant publication. Deux retraits le même jour qu'un versement, nettoyés ensemble, peuvent laisser un écart de quelques euros, parce que chaque retrait se calcule sur le solde du moment (accepté). PEA de moins de 5 ans : règle vérifiée le 30 décembre 2026 (service-public F2385 et F22449, BOFiP BOI-RPPM-RCM-40-50). Reste à vérifier : la place d'un PEA après un retrait partiel. Un montant fixé par la loi s'écrit avec `legalEUR`, un taux avec `formatFraction`.
+- La grande boucle aléatoire de `invariants.test.ts` est coupée en huit parts : une seule dépassait deux minutes sur un ordinateur occupé.
 - `NumberInput` a un mode « proposition » (`proposal`) : champ vidé = aucune saisie. Le lot 1.5 l'étend aux autres champs (AUDIT-DATA-20 en fait partie).
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
 - Ouvert côté propriétaire, sans urgence : supprimer la vieille copie `suivi-epargne.vercel.app`, activer « Always Use HTTPS » chez Cloudflare, essayer sur le téléphone les liens vers Google Agenda.
@@ -44,14 +46,14 @@
 
 | Phase | Lots | Constats | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
-| 1. Fiabilité financière, données et infrastructure de test | 7 / 16 | 111 | 1 | 35 | 72 | 3 |
+| 1. Fiabilité financière, données et infrastructure de test | 8 / 16 | 111 | 1 | 35 | 72 | 3 |
 | 2. Architecture, typage, sécurité, performance et dépôt | 0 / 8 | 29 |  |  | 24 | 5 |
 | 3. Direction artistique, design system et cinq états | 0 / 9 | 39 |  |  | 33 | 6 |
-| 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 23 |  |  | 16 | 7 |
+| 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 24 |  |  | 16 | 8 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
-| **Ensemble** | **7 / 45** | **202** | **1** | **35** | **145** | **21** |
+| **Ensemble** | **8 / 45** | **203** | **1** | **35** | **145** | **22** |
 
-Constats fermés : 47 sur 202 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
+Constats fermés : 54 sur 203 (lot 1.7, partie 1 : AUDIT-FIN-12, 13, 15, 22, 28, 32, AUDIT-UX-30 ; lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
 
 ---
 
@@ -685,7 +687,7 @@ Constats fermés : 47 sur 202 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : 
 
 - [ ] **Lot 4.2 : Mouvements : densité, recherche et filtres**
   - **But** : Trouver et comprendre un mouvement en deux gestes.
-  - **Constats** (4 P2) : [AUDIT-UI-18](AUDIT.md#audit-ui-18) P2 · [AUDIT-UX-08](AUDIT.md#audit-ux-08) P2 · [AUDIT-UX-09](AUDIT.md#audit-ux-09) P2 · [AUDIT-UX-10](AUDIT.md#audit-ux-10) P2
+  - **Constats** (4 P2, 1 P3) : [AUDIT-UI-18](AUDIT.md#audit-ui-18) P2 · [AUDIT-UX-08](AUDIT.md#audit-ux-08) P2 · [AUDIT-UX-09](AUDIT.md#audit-ux-09) P2 · [AUDIT-UX-10](AUDIT.md#audit-ux-10) P2 · [AUDIT-FIN-35](AUDIT.md#audit-fin-35) P3
   - **Fichiers** : `src/components/search/SearchSheet.tsx`, `src/components/Journal.tsx`, `src/app/useAccountActions.ts`, `src/components/Donations.tsx`, `src/components/MovementSearch.tsx`
   - **Critères d'acceptation**
     - Dix lignes au moins par écran à 412 × 915.

@@ -9,6 +9,7 @@ import { AccountType, AppDoc, ExpenseSnapshot, FiscalConfig, GlobalAppData, PayB
 import { DEFAULT_DECOTE, DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
 import { normalizeAccounts, dedupeMonthlySnapshots, migrateFiscalConfig, computeMonthlyPay } from './finance';
 import { round2, sumEuros } from './money';
+import { perTransferIns } from './retirement';
 import { sanitizePayAdjustment } from './payAdjustment';
 import { expectedSavingsMonth, savingsMonthOf, savingsMonthOfPay, usualPayDate } from './payCalendar';
 import { isExtraNature } from './extraNature';
@@ -145,9 +146,22 @@ const sanitizeAccount = (a: Record<string, unknown>, savedDay?: string): Record<
     // Lectures reprises illisibles : la reprise se lit seule.
     if (mv.rereadOf !== undefined && !(Array.isArray(mv.rereadOf) && mv.rereadOf.length > 0 && mv.rereadOf.every(id => typeof id === 'string' && id))) delete mv.rereadOf;
     if (mv.correctionOf !== undefined && !(typeof mv.correctionOf === 'string' && mv.correctionOf)) delete mv.correctionOf;
+    // Effet sur les versements cumulés illisible : la suppression le retrouve comme pour un ancien retrait.
+    if (mv.fromPer !== undefined && mv.fromPer !== true) delete mv.fromPer;
+    if (mv.depositsDelta !== undefined && mv.depositsDelta !== null) {
+      const effect = finite(mv.depositsDelta);
+      if (effect === undefined) delete mv.depositsDelta; else mv.depositsDelta = round2(effect);
+    }
     return [mv];
   });
   return out;
+};
+
+/** Transferts de PER d'avant la marque `fromPer` : notés tant que l'autre moitié est là pour le dire. */
+const markPerTransfers = (accounts: GlobalAppData['accounts']): GlobalAppData['accounts'] => {
+  const ids = new Set(perTransferIns(accounts).filter(m => !m.fromPer).map(m => m.id));
+  return ids.size === 0 ? accounts : accounts.map(a => (a.movements.some(m => ids.has(m.id))
+    ? { ...a, movements: a.movements.map(m => (ids.has(m.id) ? { ...m, fromPer: true as const } : m)) } : a));
 };
 
 /**
@@ -478,7 +492,7 @@ export const migrate = (raw: unknown): AppDoc => {
   const doc = {
     ...rest,
     schemaVersion: APP_SCHEMA_VERSION,
-    accounts: normalizeAccounts(arr<unknown>(r.accounts).filter(isObj).map(a => sanitizeAccount(a, savedDay)) as unknown as GlobalAppData['accounts']),
+    accounts: markPerTransfers(normalizeAccounts(arr<unknown>(r.accounts).filter(isObj).map(a => sanitizeAccount(a, savedDay)) as unknown as GlobalAppData['accounts'])),
     expenses: objects(r.expenses),
     history: dedupeMonthlySnapshots(sanitizeSnapshots<PortfolioSnapshot>(r.history, ['totalAmount', 'ownedAmount'])),
     expensesHistory: dedupeMonthlySnapshots(sanitizeSnapshots<ExpenseSnapshot>(r.expensesHistory, ['total'])),

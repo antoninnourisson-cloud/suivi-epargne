@@ -9,7 +9,7 @@
 // comme conseillé » enregistre aussi ce qui reste vraiment sur ce compte (`currentReading`),
 // ajusté si une ligne est décochée/recochée ensuite tant qu'aucun solde plus récent n'a été lu.
 import type { AccountMovement, ExtraNature, PayBalance, PayChecklist, PayChecklistLine, PayRecord, SavingsAccount } from '../../types';
-import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo, type AccountsUndo } from '../accountOps';
+import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo, removeMovements, type AccountsUndo } from '../accountOps';
 import { isBalanceReading, storedPayLines } from '../finance';
 import { balanceForAmount } from '../payDistribution';
 import { planBalanceUpdate } from './balances';
@@ -106,9 +106,7 @@ const negativeAfter = (after: SavingsAccount[], before: SavingsAccount[]) =>
 const removeDeposits = (state: CommandState, legs: { accountId: string; movement: AccountMovement }[]):
   { ok: true; accounts: SavingsAccount[] } | { ok: false; code: 'forbidden'; error: string } => {
   if (legs.some(l => isRestitutionMovement(l.movement))) return { ok: false, code: 'forbidden', error: 'La restitution s\'annule depuis Part parentale.' };
-  const accounts = state.accounts.map(acc => legs
-    .filter(l => l.accountId === acc.id)
-    .reduce((cur, l) => applyMovement(cur, l.movement, -1, { trackDeposits: true }), acc));
+  const accounts = state.accounts.map(acc => removeMovements(acc, new Set(legs.filter(l => l.accountId === acc.id).map(l => l.movement.id))));
   const negative = negativeAfter(accounts, state.accounts);
   if (negative) {
     return { ok: false, code: 'forbidden', error: `Impossible de retirer ces versements : votre part sur ${negative.name} passerait à ${formatEUR(negative.ownedAmount, 2)}. Supprimez d'abord les retraits qui en dépendent.` };

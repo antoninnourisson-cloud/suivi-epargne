@@ -8,6 +8,7 @@ import { renderHook, waitFor, act, cleanup, configure } from '@testing-library/r
 configure({ asyncUtilTimeout: 5000 });
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { AccountType } from '../types';
+import { setDiscreetAmounts } from '../lib/format';
 
 const backend = vi.hoisted(() => ({
   enabled: true, session: true,
@@ -25,7 +26,7 @@ const gemini = vi.hoisted(() => ({ ask: vi.fn() }));
 vi.mock('../services/geminiService', () => ({ askGeminiWithSearch: gemini.ask }));
 
 import { useFiscalWatch, pickWatchResult, isServerResultFresh, StoredWatch } from './useFiscalWatch';
-import { describeServerWatch } from './fiscalWatchEngine';
+import { describeServerWatch, refusedScale } from './fiscalWatchEngine';
 import type { ServerFiscalWatch } from '../services/backendService';
 
 const NOW = new Date('2026-10-14T10:00:00Z');
@@ -65,6 +66,25 @@ describe('choix de la source (fonctions pures)', () => {
   });
 });
 
+describe('barème de l’impôt relevé par le serveur', () => {
+  const watched = (over: Record<string, unknown>) => describeServerWatch(server(daysAgo(1), {
+    taxBrackets: { year: 2026, source: 'https://www.impots.gouv.fr/x', value: DEFAULT_FISCAL_CONFIG.taxBrackets.map((b, i) => (i === 2 ? { ...b, rate: 0.31 } : b)), ...over },
+  }), DEFAULT_FISCAL_CONFIG, [la]);
+  const row = (over: Record<string, unknown>) => watched(over).rows.find(r => r.key === 'taxBrackets');
+  it('identique, différent, ou écarté avec sa raison (AUDIT-FIN-28)', () => {
+    expect(row({ value: DEFAULT_FISCAL_CONFIG.taxBrackets })?.sameAsApp).toBe(true);
+    expect(row({})?.sameAsApp).toBe(false);
+    expect(row({ year: 2025 })?.sameAsApp).toBe(false);
+    const scale = (year: number) => ({ taxBrackets: { year, source: 'https://www.impots.gouv.fr/x', value: DEFAULT_FISCAL_CONFIG.taxBrackets.map((b, i) => (i === 2 ? { ...b, rate: 0.31 } : b)) } });
+    expect(refusedScale(scale(2025), DEFAULT_FISCAL_CONFIG)).toBe('barème de 2025, plus ancien que celui de 2026');
+    expect(refusedScale(scale(2026), DEFAULT_FISCAL_CONFIG)).toBeUndefined();
+  });
+  it('valeurs publiques en clair, même en mode discret', () => {
+    setDiscreetAmounts(true);
+    try { expect(row({})?.value.replace(/\s/g, ' ')).toMatch(/^11 600 € : 0 %/); } finally { setDiscreetAmounts(false); }
+  });
+});
+
 describe('useFiscalWatch', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -82,6 +102,14 @@ describe('useFiscalWatch', () => {
     expect(result.current.serverReport?.rows).toHaveLength(1);
     expect(backend.runServer).not.toHaveBeenCalled();
     expect(gemini.ask).not.toHaveBeenCalled();
+  });
+
+  it('barème trop ancien relevé par Gemini : aucune proposition, et la raison est donnée', async () => {
+    backend.enabled = false;
+    gemini.ask.mockResolvedValue(JSON.stringify({ taxBrackets: { year: 2025, source: 'https://www.impots.gouv.fr/x', value: DEFAULT_FISCAL_CONFIG.taxBrackets.map((b, i) => ({ limit: Number.isFinite(b.limit) ? b.limit : null, rate: i === 2 ? 0.31 : b.rate })) } }));
+    const { result } = renderHook(() => useFiscalWatch('cle-gemini', DEFAULT_FISCAL_CONFIG, [la], true));
+    await waitFor(() => expect(result.current.refusedScale).toBe('barème de 2025, plus ancien que celui de 2026'));
+    expect(result.current).toMatchObject({ source: 'gemini', proposals: [], serverReport: undefined });
   });
 
   it('relance le serveur si son résultat manque, sans clé Gemini', async () => {

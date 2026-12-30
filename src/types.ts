@@ -73,8 +73,13 @@ export interface AccountMovement {
   // Versement fait au titre d'une paie (PayRecord.id) : il compte dans l'épargne du mois de
   // cette paie, quelle que soit sa date (lib/payCalendar). Absent = rattaché par sa date.
   payId?: string;
-  // Placement suivi : variation exacte de `totalDeposits` produite par un retrait au prorata.
-  depositsDelta?: number;
+  // Placement suivi : effet réel de ce mouvement sur `totalDeposits`. Toujours noté pour un retrait
+  // (il emporte une part des gains) ; pour le reste, seulement si sa nature ne le dit pas (versement
+  // marqué « Pas de l'épargne », correction arrêtée à 0 €). Retrait sans ce champ : enregistré avant cette règle.
+  // `null` : il en a eu un, qu'on ne peut plus retrouver.
+  depositsDelta?: number | null;
+  // Argent venu d'un autre PER : un transfert, jamais un versement déductible, même une fois l'ancien PER supprimé.
+  fromPer?: true;
 }
 
 export interface RateChange {

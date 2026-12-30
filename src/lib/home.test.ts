@@ -638,13 +638,13 @@ describe('liste « À faire »', () => {
 
   it('les taux ont changé (veille fiscale) : une tâche qui remplace le rappel de révision', () => {
     const rateChanges = [
-      { group: 'livretA', groupLabel: 'Livret A et LDDS', current: 1.7, value: 1.5, effectiveDate: '2027-02-01' },
-      { group: 'lep', groupLabel: 'LEP', current: 2.7, value: 2.5, effectiveDate: '2026-11-01' },
+      { group: 'livretA', groupLabel: 'Livret A et LDDS', from: 'LDDS 1,7 %', value: 1.5, effectiveDate: '2027-02-01' },
+      { group: 'lep', groupLabel: 'LEP', from: 'LEP 2,7 %', value: 2.5, effectiveDate: '2026-11-01' },
     ];
     const staleRates = { revision: { key: '2026-08', label: '1er août 2026' }, accounts: [{ name: 'Livret A' }] };
     const todos = buildHomeTodos(base({ rateChanges, staleRates, can: { ...can, rateChanges: true } }));
     const t = todos.find(x => x.key === 'rate-changes')!;
-    expect(t.text).toBe('Les taux ont changé : Livret A et LDDS 1,7 % → 1,5 % au 1er février 2027 ; LEP 2,7 % → 2,5 % au 1er novembre.');
+    expect(t.text).toBe('Les taux ont changé : LDDS 1,7 % → 1,5 % au 1er février 2027 ; LEP 2,7 % → 2,5 % au 1er novembre.');
     expect(t.pinned).toBe(true);
     expect(t.primary).toEqual({ label: 'Voir et appliquer', action: { type: 'open-rate-changes' } });
     expect(todos.some(x => x.key === 'rates')).toBe(false);

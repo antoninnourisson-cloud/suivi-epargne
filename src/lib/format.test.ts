@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from 'vitest';
-import { DISCREET_AMOUNT, elideDe, elideDu, elideLe, formatEUR, formatSignedEUR, isDiscreetAmounts, plainEUR, setDiscreetAmounts, formatMonth } from './format';
+import { DISCREET_AMOUNT, elideDe, elideDu, elideLe, formatEUR, formatFraction, formatSignedEUR, legalEUR, listFr, isDiscreetAmounts, plainEUR, setDiscreetAmounts, formatMonth } from './format';
 
 // Intl insère des espaces insécables : on les normalise pour comparer.
 const norm = (s: string) => s.replace(/[  ]/g, ' ');
@@ -36,7 +36,22 @@ describe('élision (« d’octobre », « l’Assurance vie »)', () => {
   });
 });
 
+describe('taux et listes', () => {
+  it('fraction en pourcentage, au dixième', () => {
+    expect([0.186, 0.128, 0.3, 0.075, 0, 0.314].map(formatFraction)).toEqual(['18,6 %', '12,8 %', '30 %', '7,5 %', '0 %', '31,4 %']);
+  });
+  it('liste en français', () => {
+    expect([[], ['PEA'], ['PEA', 'CTO'], ['PEA', 'CTO', 'PEL']].map(l => listFr(l))).toEqual(['', 'PEA', 'PEA et CTO', 'PEA, CTO et PEL']);
+  });
+});
+
 describe('mode discret', () => {
+  it('un montant fixé par la loi reste lisible', () => {
+    setDiscreetAmounts(true);
+    expect(legalEUR(4600)).toMatch(/^4\s600\s€$/);
+    expect(formatEUR(4600)).toBe(DISCREET_AMOUNT);
+    expect(isDiscreetAmounts()).toBe(true);
+  });
   afterEach(() => { setDiscreetAmounts(false); });
   it('masque tous les montants formatés, signe compris, et revient aux chiffres une fois coupé', () => {
     setDiscreetAmounts(true);

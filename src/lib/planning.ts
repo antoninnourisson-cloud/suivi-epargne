@@ -6,7 +6,7 @@ import { subscriptionMonthlyCost, isMonthlyCharge, SavingsSplit, monthsUntilRest
 import { netMonthlyRateSchedule } from './projection';
 import { parseISODate, formatISODay } from './dates';
 import type { LoanOutflows } from './loan';
-import { prepareProjection, projectedTotal, runProjection } from './projectionEngine';
+import { prepareProjection, projectedTotal, runProjection, type ClosedPea } from './projectionEngine';
 import { currentAccountBuffer } from './idleCash';
 import { growthView } from './performance';
 
@@ -113,6 +113,8 @@ export interface SoloPlan {
   years: SoloPlanYear[]; milestones: SoloMilestone[]; startTotal: number;
   /** Versé sans compte où le placer (livrets pleins, ni AV ni PEA) : resté sur le compte courant. */
   unplaced: number;
+  /** PEA que les mensualités du prêt étudiant obligent à fermer. */
+  closedPeas: ClosedPea[];
 }
 
 /**
@@ -191,7 +193,7 @@ export const buildSoloPlan = (
       }
     },
   });
-  return { years: out, milestones, startTotal: Math.round(startTotal), unplaced: Math.round(state.unplaced) };
+  return { years: out, milestones, startTotal: Math.round(startTotal), unplaced: Math.round(state.unplaced), closedPeas: state.closedPeas };
 };
 
 // ---------------------------------------------------------------------------

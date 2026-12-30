@@ -4,7 +4,7 @@
 // imposable, dans la limite du « plafond épargne retraite » imprimé sur l'avis d'impôt.
 // L'économie d'impôt dépend de votre tranche (taux marginal). Fonctions pures, testées.
 // ================================================
-import { FiscalConfig, SavingsAccount, AccountType, TaxBracket } from '../types';
+import { AccountMovement, FiscalConfig, SavingsAccount, AccountType, TaxBracket } from '../types';
 import { applyDecote, computeIncomeTax, isDepositFlow } from './finance';
 import { round2, signedAmount } from './money';
 
@@ -25,7 +25,7 @@ export const PER_CEILING_RULES: Record<number, { floor: number; cap: number }> =
   2026: { floor: 4710, cap: 37680 },
   2027: { floor: 4806, cap: 38448 },
 };
-const PER_CEILING_RATE = 0.1;
+export const PER_CEILING_RATE = 0.1;
 
 /** Taux de la tranche où tombe le dernier euro de revenu imposable (une part), en fraction. */
 export const marginalTaxRate = (taxableIncome: number, brackets: TaxBracket[]): number => {
@@ -37,12 +37,25 @@ export const marginalTaxRate = (taxableIncome: number, brackets: TaxBracket[]): 
   return sorted.length > 0 ? sorted[sorted.length - 1].rate : 0;
 };
 
-/** Versements volontaires de l'année sur vos PER (hors solde initial, valorisation, part des parents et corrections de solde), moins ceux notés en trop. */
-export const perContributions = (accounts: SavingsAccount[], year: number): number => round2(accounts
-  .filter(a => a.type === AccountType.PER)
-  .reduce((s, a) => s + a.movements
-    .filter(m => isDepositFlow(m) && m.date.startsWith(`${year}-`))
+/** Lignes d'arrivée des transferts d'un PER vers un autre : marquées, ou dont l'autre moitié sort d'un PER. */
+export const perTransferIns = (accounts: readonly Pick<SavingsAccount, 'type' | 'movements'>[]): AccountMovement[] => {
+  const moves = accounts.filter(a => a.type === AccountType.PER).flatMap(a => a.movements);
+  const leftAPer = new Set(moves.filter(m => m.type === 'OUT' && m.linkId).map(m => m.linkId));
+  return moves.filter(m => m.fromPer || (m.type === 'IN' && m.linkId !== undefined && leftAPer.has(m.linkId)));
+};
+
+/**
+ * Versements volontaires de l'année sur vos PER (hors solde initial, valorisation, part des parents et corrections
+ * de solde), moins ceux notés en trop. Un virement venu d'un autre PER est un transfert : il n'ouvre aucune déduction,
+ * et sa correction non plus.
+ */
+export const perContributions = (accounts: SavingsAccount[], year: number): number => {
+  const pers = accounts.filter(a => a.type === AccountType.PER);
+  const transfers = new Set(perTransferIns(pers).map(m => m.id));
+  return round2(pers.reduce((s, a) => s + a.movements
+    .filter(m => isDepositFlow(m) && m.date.startsWith(`${year}-`) && !transfers.has(m.id) && !(m.correctionOf && transfers.has(m.correctionOf)))
     .reduce((t, m) => t + signedAmount(m), 0), 0));
+};
 
 export interface PerAdvantage {
   year: number;

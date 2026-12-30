@@ -4,6 +4,8 @@
 // feuille corrige aussi le taux des autres comptes (livrets bancaires, assurance vie).
 // Module léger, sans dépendance au moteur de la veille (chargé à part).
 import { AccountType, type SavingsAccount } from '../types';
+import { ACCOUNT_TYPE_LABELS } from './accountTypes';
+import { formatRate, listFr } from './format';
 
 /** Taux réglementé relevé par la veille, pour un groupe de livrets (Livret A et LDDS, LEP). */
 export interface RateProposalInfo {
@@ -11,14 +13,35 @@ export interface RateProposalInfo {
   group: string;
   /** « Livret A et LDDS », « LEP ». */
   groupLabel: string;
-  /** Taux actuel du premier compte du groupe, en %. */
-  current: number;
+  /** Livrets pas encore au nouveau taux, avec leur taux actuel : « LDDS 1,7 % », « Livret A et LDDS 1,7 % ». */
+  from: string;
   /** Nouveau taux relevé, en %. */
   value: number;
   /** Date d'effet (AAAA-MM-JJ). */
   effectiveDate: string;
   source?: string;
 }
+
+/** Écart de taux en dessous duquel un livret est déjà à jour. */
+const RATE_TOLERANCE = 0.005;
+
+/** Taux actuels d'un groupe : « 1,7 % · Livret A, LDDS », ou chacun le sien s'ils diffèrent ; « — » si aucun n'est noté. */
+export const groupRatesText = (accounts: readonly Pick<SavingsAccount, 'name' | 'interestRate'>[]): string => {
+  const rates = accounts.map(a => (a.interestRate === undefined ? '—' : formatRate(a.interestRate)));
+  if (new Set(rates).size === 1) return `${rates[0]} · ${accounts.map(a => a.name).join(', ')}`;
+  return accounts.map((a, i) => `${a.name} ${rates[i]}`).join(', ') || '—';
+};
+
+/** Livrets à corriger, avec leur taux, réunis quand il est le même ; `null` s'ils sont tous à jour. */
+export const lateRates = (accounts: readonly Pick<SavingsAccount, 'type' | 'interestRate'>[], value: number): string | null => {
+  const byRate = new Map<string, Set<string>>();
+  for (const a of accounts) {
+    if (a.interestRate !== undefined && Math.abs(a.interestRate - value) < RATE_TOLERANCE) continue;
+    const text = a.interestRate === undefined ? '(taux non noté)' : formatRate(a.interestRate);
+    byRate.set(text, (byRate.get(text) ?? new Set()).add(ACCOUNT_TYPE_LABELS[a.type]));
+  }
+  return byRate.size === 0 ? null : listFr([...byRate].map(([rate, names]) => `${listFr([...names])} ${rate}`));
+};
 
 /** Proposition de taux d'un livret réglementé : elle passe par le rituel. */
 export const isRateProposal = (p: { key: string }): boolean => p.key.startsWith('rate.');

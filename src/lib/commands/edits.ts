@@ -1,7 +1,7 @@
 // Modifications sans effet sur les soldes : libellé d'un mouvement, marque « ajustement »,
 // annulation d'un changement de taux des livrets.
 import type { AccountMovement, SavingsAccount } from '../../types';
-import { isRestitutionMovement } from '../accountOps';
+import { isRestitutionMovement, keepDepositsEffect } from '../accountOps';
 import { correctedDepositLines, readingLines, REGULATED_RATE_GROUPS } from '../finance';
 import { sameContent } from '../sameContent';
 import { CommandResult, CommandState, fail } from './types';
@@ -25,14 +25,15 @@ const asSavings = ({ kind: _kind, tag, ...m }: AccountMovement): AccountMovement
  * Marque (ou démarque) un mouvement comme ajustement : il ne compte plus comme épargne. L'écart
  * d'un solde relu et sa reprise par la clôture (readingLines) changent ensemble : seuls, ils
  * laisseraient un versement ou un retrait qui n'a jamais eu lieu. De même pour un versement et ses
- * corrections (correctedDepositLines).
+ * corrections (correctedDepositLines). Les versements cumulés ne bougent pas ; l'effet que chaque
+ * ligne y a eu reste noté avec elle, pour que sa suppression le rende (keepDepositsEffect).
  */
 export const toggleMovementAdjustment = (accounts: SavingsAccount[], accountId: string, movementId: string): SavingsAccount[] =>
   accounts.map(a => {
     const target = a.id === accountId ? a.movements.find(m => m.id === movementId) : undefined;
     if (!target || isRestitutionMovement(target)) return a;
     const together = [...readingLines(a.movements, target), ...correctedDepositLines(a.movements, target)];
-    return { ...a, movements: a.movements.map(m => (!together.includes(m) ? m : target.kind === 'adjustment' ? asSavings(m) : { ...m, kind: 'adjustment' as const })) };
+    return { ...a, movements: a.movements.map(m => (!together.includes(m) ? m : keepDepositsEffect(a, m, target.kind === 'adjustment' ? asSavings(m) : { ...m, kind: 'adjustment' as const }))) };
   });
 
 /**

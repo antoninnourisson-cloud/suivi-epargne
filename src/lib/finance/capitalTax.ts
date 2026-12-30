@@ -4,6 +4,8 @@ import { clockDate, clockMs } from '../clock';
 import { FiscalConfig, RateChange, AccountType, SavingsAccount, AccountMovement } from '../../types';
 import { MS_PER_DAY, formatISODay, parseISODate } from '../dates';
 import { SOCIAL_CHARGES_LIFE_INSURANCE } from '../../constants';
+import { formatFraction, legalEUR } from '../format';
+import { round2 } from '../money';
 import { isWithdrawalFlow } from './savings';
 import { applyDecote, computeIncomeTax } from './income';
 
@@ -25,7 +27,7 @@ export const PFU_INCOME_TAX_RATE = 0.128;
 // ici sans ces informations. Le net réel après 8 ans est donc, dans la pratique, souvent
 // LÉGÈREMENT MEILLEUR que ce que ce calcul affiche pour de petits montants de gains annuels.
 // Source (vérifiée le 2026-10-14) : https://www.service-public.gouv.fr/particuliers/vosdroits/F22414
-const AV_REDUCED_INCOME_TAX_RATE = 0.075;
+export const AV_REDUCED_INCOME_TAX_RATE = 0.075;
 
 export type CapitalTaxRegime = 'PFU' | 'EXONERE_IR' | 'AV_REDUIT' | 'NON_MODELISE';
 
@@ -264,7 +266,6 @@ export const computeMaturityCountdown = (
   return { maturityDate: formatISODay(maturityDate), monthsRemaining, regimeBefore, regimeAfter, annualTaxSaving };
 };
 
-const percentFr = (fraction: number) => `${(Math.round(fraction * 1000) / 10).toLocaleString('fr-FR')} %`;
 
 /**
  * Ce que change la maturité, en mots simples (badge de « Mes comptes », agenda). Les
@@ -277,7 +278,7 @@ export const describeMaturity = (
   fiscalConfig: FiscalConfig
 ): { short: string; detail: string } => {
   const months = `${maturity.monthsRemaining} mois`;
-  const social = percentFr(socialChargesRateFor(account, fiscalConfig));
+  const social = formatFraction(socialChargesRateFor(account, fiscalConfig));
   if (maturity.regimeAfter === 'EXONERE_IR') {
     return {
       short: `Sans impôt sur le revenu dans ${months}`,
@@ -286,7 +287,7 @@ export const describeMaturity = (
   }
   return {
     short: `Impôt réduit dans ${months}`,
-    detail: `Impôt sur le revenu réduit à ${percentFr(AV_REDUCED_INCOME_TAX_RATE)} au-delà de ${AV_ANNUAL_ALLOWANCE.toLocaleString('fr-FR')} € de gains retirés par an ; prélèvements sociaux (${social}) toujours dus`,
+    detail: `Impôt sur le revenu réduit à ${formatFraction(AV_REDUCED_INCOME_TAX_RATE)} au-delà de ${legalEUR(AV_ANNUAL_ALLOWANCE)} de gains retirés par an ; prélèvements sociaux (${social}) toujours dus`,
   };
 };
 
@@ -366,7 +367,7 @@ export const tracksDeposits = (type: AccountType) => DEPOSIT_TRACKED_TYPES.inclu
 export const PEA_DEPOSIT_CEILING = 150_000;
 /** Abattement annuel sur les gains d'Assurance Vie de plus de 8 ans (personne seule ;
  *  9 200 € pour un couple). https://www.service-public.gouv.fr/particuliers/vosdroits/F22414 */
-const AV_ANNUAL_ALLOWANCE = 4_600;
+export const AV_ANNUAL_ALLOWANCE = 4_600;
 /** Primes (versements) au-delà desquelles les gains d'une AV de plus de 8 ans passent de
  *  7,5 % à 12,8 %. Même source (vérifiée le 2026-10-14). */
 const AV_REDUCED_RATE_PREMIUM_CAP = 150_000;
@@ -379,6 +380,17 @@ const AV_REDUCED_RATE_PREMIUM_CAP = 150_000;
  */
 export const depositsAfterWithdrawal = (totalDeposits: number, value: number, amount: number): number =>
   value <= 0 ? totalDeposits : Math.max(0, totalDeposits * (1 - Math.min(1, amount / value)));
+
+/**
+ * Argent versé (positif) ou retiré (négatif) quand les versements cumulés passent à `after`. Un
+ * retrait n'emporte que sa part de versements : 1 000 € retirés d'un placement qui vaut 10 000 €
+ * pour 8 000 € versés les font baisser de 800 €. Jamais plus que votre part.
+ */
+export const cashFromDeposits = (acc: Pick<SavingsAccount, 'totalAmount' | 'ownedAmount' | 'totalDeposits'>, after: number): number => {
+  const before = acc.totalDeposits ?? 0;
+  if (after >= before) return round2(after - before);
+  return -round2(Math.min(acc.ownedAmount, ((before - after) * acc.totalAmount) / before));
+};
 
 /**
  * Cessions de crypto-actifs exonérées si le TOTAL des prix de cession de l'année du foyer ne
@@ -411,7 +423,8 @@ export type CryptoThreshold = 'already-past' | 'with-this-sale';
 
 export interface WithdrawalTax {
   known: boolean;        // false : versements cumulés inconnus, ou fiscalité non modélisée
-  gainPart: number;      // part de gains contenue dans le montant retiré
+  /** Part de gains contenue dans le montant retiré ; tout le gain du plan quand le retrait le ferme. */
+  gainPart: number;
   /**
    * Part des gains soumise à l'impôt sur le revenu (après l'abattement de l'assurance vie de
    * plus de 8 ans ; 0 si exonérée) : la base qu'imposerait le barème en cas d'option.
@@ -419,7 +432,8 @@ export interface WithdrawalTax {
   taxableGain: number;
   socialCharges: number;
   incomeTax: number;
-  net: number;           // ce qui vous reste du retrait, impôt de l'année réglé
+  /** Ce qui vous reste, impôt de l'année réglé : du montant retiré, ou de tout le plan quand le retrait le ferme. */
+  net: number;
   closesPea: boolean;    // retrait d'un PEA de moins de 5 ans : le plan est clôturé
   /**
    * Crypto, quand des ventes ont déjà eu lieu cette année : 'already-past', elles dépassent
@@ -434,7 +448,11 @@ export interface WithdrawalTax {
 /**
  * Impôt dû sur un retrait de `amount`. Seule la part de gains est imposée :
  * gains retirés = montant × (valeur − versements) / valeur (BOFiP, voir plus haut).
- * - PEA : prélèvements sociaux (18,6 % en 2026), IR exonéré après 5 ans ; PEE : toujours exonéré d'IR ;
+ * - PEA : prélèvements sociaux (18,6 % en 2026), IR exonéré après 5 ans. Avant 5 ans, un retrait même partiel
+ *   ferme le plan : tout l'argent sort et le gain net entier (valeur du plan moins versements) est imposé, quel que
+ *   soit le montant demandé. Vérifié le 2026-12-30 : https://www.service-public.gouv.fr/particuliers/vosdroits/F22449,
+ *   https://www.service-public.gouv.fr/particuliers/vosdroits/F2385 et BOI-RPPM-RCM-40-50 (§ 20) ;
+ * - PEE : toujours exonéré d'IR ;
  * - Assurance Vie (versements faits depuis le 27/09/2017, cas supposé) : avant 8 ans, PFU de
  *   12,8 % ; après 8 ans, abattement annuel de 4 600 € (supposé non entamé cette année), puis
  *   7,5 % sur les gains liés aux 150 000 premiers euros de versements et 12,8 % au-delà,
@@ -464,7 +482,8 @@ export const computeWithdrawalTax = (
   if (!modeled || account.totalDeposits === undefined || account.totalAmount <= 0) return unknown;
 
   const gainRatio = Math.max(0, (account.totalAmount - account.totalDeposits) / account.totalAmount);
-  const gainPart = Math.min(amount, account.totalAmount) * gainRatio;
+  const withdrawn = closesPea && amount > 0 ? account.totalAmount : amount;
+  const gainPart = Math.min(withdrawn, account.totalAmount) * gainRatio;
   // Fonds euros d'une assurance vie : prélèvements sociaux déjà payés chaque année.
   const psShare = socialChargesShareAtWithdrawal(account);
   // Crypto : exonération si le total des ventes de l'année, celle-ci comprise, reste sous 305 €.
@@ -501,7 +520,7 @@ export const computeWithdrawalTax = (
     default:
       incomeTax = gainPart * PFU_INCOME_TAX_RATE;
   }
-  return { known: true, gainPart, taxableGain, socialCharges, incomeTax, net: amount - socialCharges - incomeTax, closesPea, ...threshold };
+  return { known: true, gainPart, taxableGain, socialCharges, incomeTax, net: withdrawn - socialCharges - incomeTax, closesPea, ...threshold };
 };
 
 /** Ce que l'écran Rendement affiche pour « retirer les gains de l'année ». */
@@ -510,6 +529,8 @@ export interface GainsWithdrawal extends CapitalTaxBreakdown {
   taxableGain: number;
   /** true : vrai retrait au prorata (versements cumulés connus) ; false : estimation simplifiée. */
   proRata: boolean;
+  /** Retirer ces gains fermerait un PEA de moins de 5 ans : impôt sur tout son gain, connu si ses versements le sont. */
+  closesPea?: { tax: number | null };
   cryptoThreshold?: CryptoThreshold;
 }
 
@@ -533,6 +554,7 @@ export const computeGainsWithdrawal = (
   const simpleTaxable = simple.incomeTax > 0 ? grossInterest : 0;
   if (grossInterest <= 0 || simple.regime === 'NON_MODELISE') return { ...simple, taxableGain: simpleTaxable, proRata: false };
   const w = computeWithdrawalTax(account, grossInterest, fiscalConfig, asOfDate, opts);
+  if (w.closesPea) return { ...simple, taxableGain: simpleTaxable, proRata: false, closesPea: { tax: w.known ? w.socialCharges + w.incomeTax : null } };
   if (!w.known) return { ...simple, taxableGain: simpleTaxable, proRata: false };
   return {
     grossInterest, socialCharges: w.socialCharges, incomeTax: w.incomeTax, netInterest: w.net,

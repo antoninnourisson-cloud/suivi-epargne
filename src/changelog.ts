@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.30-8',
+    date: '2026-12-30',
+    title: 'Placements : versements cumulés et impôt du PEA plus justes',
+    items: [
+      "Supprimer un retrait ou un virement d'un placement remet exactement les versements cumulés d'avant, dans n'importe quel ordre : l'impôt affiché n'est plus trop bas.",
+      "Vous changez les « Versements cumulés » dans la fiche ? Pécule demande si c'est une correction du chiffre ou un vrai versement, et dit l'effet sur votre épargne avant d'enregistrer.",
+      "PEA de moins de 5 ans : tout retrait, même petit, le ferme et impose tout son gain. Rendement l'écrit, avec l'impôt entier. « Et si… » ne compte plus sur cet argent, et prévient si votre prêt vous oblige à y toucher.",
+      "Un transfert d'un PER vers un autre n'est plus compté comme un versement déductible, ni au Rendement, ni dans l'aide à la déclaration.",
+      "Veille fiscale : un nouveau barème montre chaque tranche qui change, avec son taux. Un barème trop ancien ou incomplet est écarté, et la raison est dite.",
+      "Un taux en retard sur un seul livret ? La tâche nomme ce livret, avec son taux à lui.",
+    ],
+  },
+  {
     version: '2026.12.30-7',
     date: '2026-12-30',
     title: 'Prêt étudiant : rembourser d\'avance ou garder placé, et lecture du tableau',

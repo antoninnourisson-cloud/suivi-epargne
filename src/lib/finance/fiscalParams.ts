@@ -9,8 +9,12 @@ import { formatISODay } from '../dates';
 // Paramètres fiscaux : nouveau barème, vérification annuelle
 // ---------------------------------------------------------------------------
 
-// Infinity devient `null` une fois passé par le JSON du fichier Drive.
-const bracketLimit = (b: TaxBracket) => (b.limit === null || b.limit === undefined ? Infinity : b.limit);
+/**
+ * Tranche « sans limite » : Infinity, `null` une fois passé par le JSON du fichier Drive, ou l'ancien
+ * nombre (999 999 999) qu'on demandait de saisir.
+ */
+export const isUnlimited = (limit: number | null | undefined): boolean => limit === null || limit === undefined || limit >= 999_999_999;
+const bracketLimit = (b: TaxBracket) => (isUnlimited(b.limit) ? Infinity : b.limit);
 export const sameTaxBrackets = (a: TaxBracket[], b: TaxBracket[]) =>
   a.length === b.length && a.every((x, i) => bracketLimit(x) === bracketLimit(b[i]) && Math.abs(x.rate - b[i].rate) < 1e-9);
 

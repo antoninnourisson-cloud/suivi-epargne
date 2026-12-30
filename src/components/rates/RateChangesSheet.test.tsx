@@ -21,7 +21,7 @@ const accounts = [
   account('lb', 'Livret Plus', AccountType.LIVRET_BANCAIRE, 3),
   account('av', 'Assurance vie', AccountType.ASSURANCE_VIE, 2.6),
 ];
-const proposal = { group: 'livretA', groupLabel: 'Livret A et LDDS', current: 1.7, value: 1.5, effectiveDate: '2027-02-01', source: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2365' };
+const proposal = { group: 'livretA', groupLabel: 'Livret A et LDDS', from: 'Livret A et LDDS 1,7 %', value: 1.5, effectiveDate: '2027-02-01', source: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2365' };
 
 const setup = (over: Partial<RateChangesSheetProps> = {}) => {
   const props: RateChangesSheetProps = { accounts, proposals: [proposal], onApply: vi.fn(() => null), onIgnore: vi.fn(), onClose: vi.fn(), ...over };

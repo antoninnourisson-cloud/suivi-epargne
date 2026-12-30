@@ -186,7 +186,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
             <p className="text-sm text-on-surface-variant">
               {sources.length > 0 && loanReserve > 0
                 ? 'Votre épargne disponible est réservée à votre prêt étudiant. Pour en prendre quand même une partie, « Autre compte ».'
-                : 'Aucun livret, assurance vie ou PEA de plus de 5 ans n\'a d\'argent à vous : rien à proposer.'}
+                : `Aucun livret, assurance vie ou PEA de plus de ${fiscalConfig.legalMaturity.pea} ans n'a d'argent à vous : rien à proposer.`}
             </p>
           ) : (
             <ul className="divide-y divide-outline-variant" aria-label="Retraits proposés">

@@ -14,7 +14,7 @@ import { parseISODate } from './dates';
 import { liveDone, openPay } from './payRecords';
 import type { LoanOutflows } from './loan';
 import { computeMonthTarget } from './payAdjustment';
-import { prepareProjection, projectedTotal, runProjection } from './projectionEngine';
+import { prepareProjection, projectedTotal, runProjection, type ClosedPea } from './projectionEngine';
 import { growthView } from './performance';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 
@@ -101,7 +101,12 @@ export const netMonthlyRateSchedule = (
 export interface ProjectionResult {
   total: number;
   deposited: number;
+  /** Intérêts nets, avant l'impôt payé sur les placements vendus en route (`tax`). */
   interest: number;
+  /** Impôt sur les placements vendus pour payer le prêt étudiant. */
+  tax: number;
+  /** PEA que ces mensualités obligent à fermer. */
+  closedPeas: ClosedPea[];
   byAccount: { accountId: string; name: string; amount: number }[];
   /** Versé sans compte où le placer (livrets pleins, ni AV ni PEA) : resté sur le compte courant. */
   unplaced: number;
@@ -149,7 +154,7 @@ export const projectSavings = (
   const state = runProjection(setup, fiscalConfig, { months, deposit: () => monthly, split, restitutionMonth: restitutionInMonths, loanOut });
   const total = projectedTotal(state);
   return {
-    total, deposited: state.deposited, interest: total - start - state.deposited, unplaced: state.unplaced,
+    total, deposited: state.deposited, interest: total - start - state.deposited + state.taxes, tax: state.taxes, closedPeas: state.closedPeas, unplaced: state.unplaced,
     byAccount: state.accounts.filter(a => a.own >= 0.5).map(a => ({ accountId: a.id, name: a.name, amount: a.own })),
   };
 };

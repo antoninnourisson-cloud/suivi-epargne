@@ -8,12 +8,13 @@ import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } 
 import { FlaskConical, Plus, Info, Wallet, Loader2 } from 'lucide-react';
 import type { FiscalConfig, ParentalRestitution, PayRecord, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
 import { REGULATED_TYPES, type SavingsSplit } from '../lib/finance';
+import { closedPeaText, type KeptPea } from '../lib/projectionEngine';
 import { simulate, pastMonthlySavings, monthDate, positionInBand, Scenario, ScenarioKind, SimulatorResult } from '../lib/simulator';
 import { useBackgroundSimulation } from '../hooks/useBackgroundSimulation';
 import { withAssumedRates, type ProjectionHypotheses } from '../lib/performance';
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
 import { localTodayISO, parseISODate } from '../lib/dates';
-import { formatEUR, formatSignedEUR } from '../lib/format';
+import { formatEUR, formatSignedEUR, listFr } from '../lib/format';
 import { loanOutText, loanStatus, type LoanOutflows } from '../lib/loan';
 import { prepayTexts } from '../lib/loanPrepay';
 import { hasLoanTerms, loanMonthlyCosts } from '../lib/loanTerms';
@@ -63,6 +64,16 @@ const useDebounced = <T,>(value: T, ms: number): T => {
   return settled;
 };
 type Horizon = typeof HORIZONS[number];
+
+/** Pourquoi un PEA n'a pas servi alors qu'il fallait encore de l'argent. */
+const keptPeaNote = (kept: KeptPea[], years: number): string => {
+  const names = (dateMissing: boolean) => kept.filter(k => k.dateMissing === dateMissing).map(k => k.name);
+  const young = names(false), undated = names(true);
+  return [
+    ...(young.length > 0 ? [`${listFr(young)} : pas compté, un retrait avant ses ${years} ans le fermerait et tout son gain serait imposé.`] : []),
+    ...(undated.length > 0 ? [`${listFr(undated)} : pas compté, renseignez sa date d'ouverture dans la fiche du compte.`] : []),
+  ].join(' ');
+};
 
 /** Région annoncée (invisible) : une seule phrase de synthèse, après une pause de saisie,
  *  plutôt que tout le bloc de résultat relu à chaque frappe. */
@@ -314,10 +325,12 @@ export const Simulator: React.FC<SimulatorProps> = ({
                   Écart avec votre plan actuel : <MoneyText value={Math.round(result.gap)} decimals={0} signed tone="auto" className="font-medium" />
                 </p>
               )}
+              {result.closedPeas.length > 0 && <p className="text-sm rounded-xl p-3 bg-tertiary-container text-on-tertiary-container">{closedPeaText(result.closedPeas)}</p>}
               {result.purchases.map(p => (
                 <p key={p.id} className="text-sm text-on-surface-variant">
                   Achat de {eur(p.amount)} {inMonths(p.month)} : pris sur {p.takenFrom.map(t => `${t.name} (${eur(t.amount)})`).join(', ') || 'rien'}{p.tax > 0.5 ? `, dont ${eur(p.tax)} d'impôt sur les gains` : ''}.
                   {p.shortfall > 0.5 && <span className="block text-error font-medium">Il manquerait {eur(p.shortfall)} : {hasParental ? "votre part ne suffit pas (celle des parents n'est pas utilisable)" : 'votre épargne disponible ne suffit pas'}.</span>}
+                  {p.keptPeas.length > 0 && <span className="block">{keptPeaNote(p.keptPeas, fiscalConfig.legalMaturity.pea)}</span>}
                 </p>
               ))}
               {repay && repay.amount > 0 && (prepaid
@@ -325,6 +338,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                     <p>{prepaid.effect}</p>
                     {prepaid.gap && <p className="text-on-surface">{prepaid.gap}</p>}
                     {prepaid.notes.map(n => <p key={n}>{n}</p>)}
+                    {!!result.prepay && result.prepay.keptPeas.length > 0 && <p>{keptPeaNote(result.prepay.keptPeas, fiscalConfig.legalMaturity.pea)}</p>}
                     {missing > 0.5 && <p className="text-error font-medium">Il manquerait {eur(missing)} : seul l'argent disponible est remboursé.</p>}
                   </div>
                 : <p className="text-sm text-on-surface-variant">Le prêt sera déjà fini à cette date : rien à rembourser d'avance.</p>)}

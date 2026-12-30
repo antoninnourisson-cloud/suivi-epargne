@@ -74,9 +74,19 @@ describe('impôt sur un retrait : propriétés', () => {
       for (const v of [w.gainPart, w.taxableGain, w.socialCharges, w.incomeTax, w.net]) expect(Number.isFinite(v)).toBe(true);
       expect(w.socialCharges).toBeGreaterThanOrEqual(-EPS);
       expect(w.incomeTax).toBeGreaterThanOrEqual(-EPS);
-      expect(w.gainPart).toBeLessThanOrEqual(amount + EPS);
-      expect(w.net).toBeLessThanOrEqual(amount + EPS);
+      // Un retrait qui ferme un PEA en fait sortir tout l'argent, quel que soit le montant demandé.
+      const out = w.known && w.closesPea && amount > 0 ? account.totalAmount : amount;
+      expect(w.gainPart).toBeLessThanOrEqual(out + EPS);
+      expect(w.net).toBeLessThanOrEqual(out + EPS);
       expect(w.net).toBeGreaterThanOrEqual(-EPS);
+    }), RUNS);
+  });
+
+  it('PEA qu\'un retrait ferme : le même impôt pour tout montant retiré, aucun pour 0 €', () => {
+    fc.assert(fc.property(withdrawal, cents(300_000), ({ account, amount }, other) => {
+      const tax = (n: number) => { const w = computeWithdrawalTax({ ...account, type: AccountType.PEA, openingDate: '2025-06-01' }, n, DEFAULT_FISCAL_CONFIG, ASOF); return w.socialCharges + w.incomeTax; };
+      if (amount > 0 && other > 0) expect(tax(amount)).toBeCloseTo(tax(other), 6);
+      expect(tax(0)).toBe(0);
     }), RUNS);
   });
 

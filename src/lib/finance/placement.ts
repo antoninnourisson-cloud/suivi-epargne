@@ -4,7 +4,7 @@ import { clockDate } from '../clock';
 import { FiscalConfig, AccountType, SavingsAccount, GlobalAppData, PayslipExtractedData } from '../../types';
 import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../../constants';
 import { formatISODay } from '../dates';
-import { formatEUR } from '../format';
+import { formatEUR, listFr } from '../format';
 import { round2 } from '../money';
 import { computeIncome, computeSavingsCapacity } from './income';
 import { totalFixedCharges } from './subscriptions';
@@ -282,8 +282,7 @@ export const computePlacementStrategy = (
   // LDDS seulement conseillé : dire où va l'argent en attendant (comptes remplis après lui).
   if (ldds?.infoOnly) {
     const names = steps.slice(steps.indexOf(ldds) + 1).filter(st => st.accountId).map(st => st.accountName);
-    const where = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`;
-    ldds.hint = `Vos livrets sont pleins : un LDDS (même taux que le Livret A, disponible à tout moment, sans impôt) accueillerait ${formatEUR2(ldds.fillAmount)} sans les bloquer. En attendant, ce surplus va sur ${where}.`;
+    ldds.hint = `Vos livrets sont pleins : un LDDS (même taux que le Livret A, disponible à tout moment, sans impôt) accueillerait ${formatEUR2(ldds.fillAmount)} sans les bloquer. En attendant, ce surplus va sur ${listFr(names)}.`;
   }
   return roundedSteps(steps, totalToInvest);
 };

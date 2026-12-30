@@ -148,6 +148,58 @@ describe('AccountForm : compte détenu à l’étranger', () => {
   });
 });
 
+describe('AccountForm : versements cumulés changés (AUDIT-FIN-22)', () => {
+  const type = (value: string) => {
+    const field = screen.getByLabelText('Versements cumulés');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value } });
+    fireEvent.blur(field);
+  };
+  const question = () => screen.queryByRole('group', { name: 'Ce changement' });
+  const open = (over: Partial<SavingsAccount> = {}) => {
+    const onSave = vi.fn();
+    render(<AccountForm onSave={onSave} initialData={existing({ type: AccountType.PEA, ownedAmount: 10000, totalAmount: 10000, totalDeposits: 8000, ...over })} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    return onSave;
+  };
+
+  it('demande si c\'est une correction ou un vrai versement, et dit l\'effet avant d\'enregistrer', () => {
+    const onSave = open();
+    expect(question()).toBeNull();
+    type('8200');
+    expect(within(question()!).getByRole('button', { name: 'Correction du chiffre' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/Ce chiffre est seulement corrigé : rien n'est ajouté à votre épargne, ni retiré/)).toBeTruthy();
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Vrai versement' }));
+    expect(screen.getByText(/Un versement de 200,00\s€ sera noté aujourd'hui et compté dans votre épargne/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(onSave.mock.calls[0][0].totalDeposits).toBe(8200);
+    expect(onSave.mock.calls[0][1].depositsChange).toBe('cash');
+  });
+
+  it('chiffre en baisse : « Vrai retrait » ; revenu au départ, la question disparaît', () => {
+    const onSave = open();
+    type('7900');
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Vrai retrait' }));
+    // 100 € de versements en moins, sur un PEA qui vaut 10 000 € pour 8 000 € versés : 125 € sont sortis.
+    expect(screen.getByText(/Un retrait de 125,00\s€ sera noté aujourd'hui et déduit de votre épargne : il emporte aussi sa part de gains\. Avec le solde écrit plus haut, le placement aura gagné 125,00\s€\./)).toBeTruthy();
+    type('8000');
+    expect(question()).toBeNull();
+    type('8100');
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Correction du chiffre' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(onSave.mock.calls[0][1].depositsChange).toBe('correction');
+  });
+
+  it('versements inconnus jusque-là, ou champ vidé : aucune question', () => {
+    open({ totalDeposits: undefined });
+    type('8000');
+    expect(question()).toBeNull();
+    cleanup();
+    open();
+    type('');
+    expect(question()).toBeNull();
+  });
+});
+
 describe('AccountForm : montants protégés et bornes (AUDIT-DATA-20, AUDIT-BUG-02)', () => {
   it('« Solde total » vidé puis enregistré : le solde reste inchangé (jamais 0 €)', () => {
     const onSave = vi.fn();

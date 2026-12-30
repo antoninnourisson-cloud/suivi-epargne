@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  computeGainsWithdrawal,
   computeWithdrawalTax,
   depositsAfterWithdrawal,
   computeMonthSavedAmount,
@@ -59,7 +60,36 @@ describe('computeWithdrawalTax', () => {
   it('signale la clôture d’un PEA de moins de 5 ans et applique le PFU', () => {
     const t = computeWithdrawalTax(acc({ type: AccountType.PEA, openingDate: '2024-01-01', totalDeposits: 6000 }), 1000, CFG, NOW);
     expect(t.closesPea).toBe(true);
-    expect(t.incomeTax).toBeCloseTo(400 * 0.128);
+    expect(t.incomeTax).toBeCloseTo(4000 * 0.128); // tout le gain du plan, pas les 400 € contenus dans le retrait
+  });
+
+  // service-public F22449 (vérifié le 30 décembre 2026) : gain net = valeur du plan − versements depuis l'ouverture.
+  it('PEA de moins de 5 ans : 1 €, 1 000 € ou tout, le même impôt de 942 € sur les 3 000 € de gains', () => {
+    const young = acc({ type: AccountType.PEA, openingDate: '2024-11-01', totalDeposits: 7000 });
+    for (const amount of [1, 1000, 10000]) {
+      const t = computeWithdrawalTax(young, amount, CFG, NOW);
+      expect(t.gainPart).toBeCloseTo(3000, 6);
+      expect(t.taxableGain).toBeCloseTo(3000, 6);
+      expect(t.socialCharges).toBeCloseTo(558, 6); // 3 000 × 18,6 %
+      expect(t.incomeTax).toBeCloseTo(384, 6);     // 3 000 × 12,8 %
+      expect(t.net).toBeCloseTo(9058, 6);          // tout le plan sort : 10 000 − 942
+    }
+    const matured = { ...young, openingDate: '2021-09-30' }; // cinq ans jour pour jour : au prorata, sans impôt
+    expect(computeWithdrawalTax(matured, 1000, CFG, NOW)).toMatchObject({ closesPea: false, incomeTax: 0, taxableGain: 0 });
+    expect(computeWithdrawalTax(matured, 1000, CFG, NOW).socialCharges).toBeCloseTo(55.8, 6); // 300 × 18,6 %
+    expect(computeWithdrawalTax({ ...young, openingDate: '2021-10-01' }, 1000, CFG, NOW).closesPea).toBe(true); // la veille
+  });
+  it('PEA de moins de 5 ans en perte : fermé, sans impôt', () => {
+    const t = computeWithdrawalTax(acc({ type: AccountType.PEA, openingDate: '2024-11-01', totalDeposits: 12000 }), 1000, CFG, NOW);
+    expect(t).toMatchObject({ closesPea: true, gainPart: 0, socialCharges: 0, incomeTax: 0, net: 10000 });
+  });
+  it('« retirer les gains de l’année » d’un PEA de moins de 5 ans : impôt de clôture, ou inconnu sans les versements', () => {
+    const young = acc({ type: AccountType.PEA, openingDate: '2024-11-01', totalDeposits: 7000 });
+    const w = computeGainsWithdrawal(young, 500, CFG, NOW);
+    expect(w.proRata).toBe(false);
+    expect(w.closesPea?.tax).toBeCloseTo(942, 6);
+    expect(computeGainsWithdrawal({ ...young, totalDeposits: undefined }, 500, CFG, NOW).closesPea).toEqual({ tax: null });
+    expect(computeGainsWithdrawal({ ...young, openingDate: '2016-01-01' }, 500, CFG, NOW).closesPea).toBeUndefined();
   });
 
   it('Assurance Vie de plus de 8 ans : abattement de 4 600 € avant le taux réduit', () => {

@@ -9,6 +9,7 @@ import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
 import { projectSavings, netAnnualRate } from '../lib/projection';
+import { closedPeaText } from '../lib/projectionEngine';
 import { formatEUR, formatRate } from '../lib/format';
 import { loanOutText, type LoanOutflows } from '../lib/loan';
 import { LineChart } from 'lucide-react';
@@ -112,8 +113,9 @@ export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, m
                 <p className="text-base font-medium tabular-nums whitespace-nowrap">{formatEUR(sc.result.total, 0)}</p>
               </div>
               <p className={`text-xs ${isBest ? '' : 'text-on-surface-variant'}`}>
-                dont {formatEUR(sc.result.interest, 0)} d'intérêts nets · {sc.result.byAccount.map(b => `${b.name} ${formatEUR(b.amount, 0)}`).join(' · ')}
+                dont {formatEUR(sc.result.interest, 0)} d'intérêts nets{sc.result.tax >= 0.5 && <>, moins {formatEUR(sc.result.tax, 0)} d'impôt sur les placements vendus</>} · {sc.result.byAccount.map(b => `${b.name} ${formatEUR(b.amount, 0)}`).join(' · ')}
               </p>
+              {sc.result.closedPeas.length > 0 && <p className="mt-2 text-xs rounded-lg p-2 bg-tertiary-container text-on-tertiary-container">{closedPeaText(sc.result.closedPeas)}</p>}
               {sc.result.unplaced >= 1 && (
                 <p className="mt-2 text-xs rounded-lg p-2 bg-tertiary-container text-on-tertiary-container">
                   {formatEUR(sc.result.unplaced, 0)} versés ne trouvent pas de place (livrets pleins) : ils restent sur le compte courant, sans intérêts.
@@ -125,7 +127,7 @@ export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, m
       </ul>
       )}
       <p className="mt-4 text-xs text-on-surface-variant">
-        Le Livret A est disponible à tout moment et sans impôt. L'Assurance Vie l'est aussi, mais un retrait est imposé sur la part de gains (moins après 8 ans) : la différence de rendement se paie en souplesse.
+        Le Livret A est disponible à tout moment et sans impôt. L'Assurance Vie l'est aussi, mais un retrait est imposé sur la part de gains (moins après {fiscalConfig.legalMaturity.assuranceVie} ans) : la différence de rendement se paie en souplesse.
       </p>
     </Card>
   );

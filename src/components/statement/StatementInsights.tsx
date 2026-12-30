@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
 import type { BankFee, Expense, PayRecord, Subscription } from '../../types';
 import { parseISODate } from '../../lib/dates';
-import { formatEUR, frenchDay } from '../../lib/format';
+import { formatEUR, frenchDay, listFr } from '../../lib/format';
 import { feesOfYear, findBankFees, findPay, findPriceChanges, findUntrackedCharges, newBankFees, type FoundPay } from '../../lib/statementInsights';
 import type { StatementData } from '../../lib/statementImport';
 import { Button } from '../ui';
@@ -67,11 +67,10 @@ export const StatementInsights: React.FC<StatementInsightsProps> = ({
   const feeYears = [...new Set(fees.map(f => Number(f.date.slice(0, 4))))].sort((a, b) => a - b);
   const feesDone = !!added.fees;
   const allFeesAfterAdd = [...known.bankFees, ...freshFees];
-  const joinFr = (parts: string[]) => (parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}`);
   const totalForYear = (y: number) => feesOfYear(feesDone ? allFeesAfterAdd : known.bankFees, y);
   const singleYear = feeYears.length === 1 ? feeYears[0] : null;
-  const feesByYearText = joinFr(feeYears.map(y => `${eur(fees.filter(f => f.date.startsWith(`${y}-`)).reduce((s, f) => s + f.amount, 0))} en ${y}`));
-  const totalsByYearText = joinFr(feeYears.map(y => `${eur(totalForYear(y))} en ${y}`));
+  const feesByYearText = listFr(feeYears.map(y => `${eur(fees.filter(f => f.date.startsWith(`${y}-`)).reduce((s, f) => s + f.amount, 0))} en ${y}`));
+  const totalsByYearText = listFr(feeYears.map(y => `${eur(totalForYear(y))} en ${y}`));
 
   return (
     <section aria-labelledby="statement-insights" className="rounded-2xl bg-surface-container p-4" data-testid="statement-insights">

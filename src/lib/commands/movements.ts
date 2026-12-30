@@ -2,7 +2,7 @@
 // l'annulation remet les seuls mouvements retirés par cette commande (sans écraser les
 // suppressions, renommages ou virements faits depuis).
 import type { AccountMovement, SavingsAccount } from '../../types';
-import { applyMovement, CancellingGroup, depositsWithoutCancelled, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo } from '../accountOps';
+import { CancellingGroup, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo, removeMovements } from '../accountOps';
 import { readingLines } from '../finance';
 import { EPS, signedAmount, round2 } from '../money';
 import { formatEUR } from '../format';
@@ -51,11 +51,9 @@ const parentalShortfall = (accounts: SavingsAccount[], legs: MovementLeg[]) => {
   return null;
 };
 
-// Versements cumulés suivis dans les deux sens : retirer un versement les réduit d'autant.
+// Versements cumulés compris : chaque ligne retirée leur rend exactement l'effet qu'elle avait eu.
 const removeLegs = (state: CommandState, legs: MovementLeg[]) => {
-  const accounts = state.accounts.map(acc => legs
-    .filter(l => l.accountId === acc.id)
-    .reduce((cur, l) => applyMovement(cur, l.movement, -1, { trackDeposits: true }), acc));
+  const accounts = state.accounts.map(acc => removeMovements(acc, new Set(legs.filter(l => l.accountId === acc.id).map(l => l.movement.id))));
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   const undo = (current: CommandState): UndoResult => {
     const r = undoAccounts(current.accounts, livePayIdsOf(current));
@@ -68,9 +66,11 @@ const removeLegs = (state: CommandState, legs: MovementLeg[]) => {
  * Ce que la suppression d'un mouvement retirerait, pour la confirmation : refus si le
  * mouvement a disparu ou si c'est une restitution (elle s'annule depuis Part parentale).
  * `balance` : solde du compte après la suppression d'un groupe de lignes, s'il change.
+ * `depositsLost` : compte dont les versements cumulés deviendraient inconnus (ancien retrait qui
+ * l'avait vidé, sans l'effet noté).
  */
 export const planMovementDeletion = (accounts: SavingsAccount[], accountId: string, movementId: string):
-  { ok: true; movement: AccountMovement; legs: MovementLeg[]; isTransfer: boolean; isGroup: boolean; isCorrected: boolean; balance?: { name: string; amount: number } } | { ok: false; code: 'not-found' | 'forbidden'; error: string } => {
+  { ok: true; movement: AccountMovement; legs: MovementLeg[]; isTransfer: boolean; isGroup: boolean; isCorrected: boolean; balance?: { name: string; amount: number }; depositsLost?: string } | { ok: false; code: 'not-found' | 'forbidden'; error: string } => {
   const movement = accounts.find(a => a.id === accountId)?.movements.find(m => m.id === movementId);
   if (!movement) return { ok: false, code: 'not-found', error: 'Mouvement introuvable.' };
   const legs = collectMovementLegs(accounts, accountId, movementId);
@@ -83,9 +83,11 @@ export const planMovementDeletion = (accounts: SavingsAccount[], accountId: stri
   const isGroup = legs.length > 1 && !movement.linkId;
   const account = after.find(a => a.id === accountId);
   const changed = isGroup && !!account && Math.abs(legs.reduce((s, l) => s + signedAmount(l.movement), 0)) >= EPS;
+  const depositsLost = after.find((a, i) => a.totalDeposits === undefined && accounts[i].totalDeposits !== undefined)?.name;
   return {
     ok: true, movement, legs, isTransfer: legs.length > 1 && !!movement.linkId, isGroup, isCorrected: legs.some(l => l.movement.correctionOf === movementId),
     ...(changed ? { balance: { name: account.name, amount: account.totalAmount } } : {}),
+    ...(depositsLost !== undefined ? { depositsLost } : {}),
   };
 };
 
@@ -121,11 +123,8 @@ export const removeCancellingMovements = (state: CommandState, groups: Cancellin
   }
   const accounts = state.accounts.map(a => {
     if (!a.movements.some(m => ids.has(m.id))) return a;
-    return {
-      ...a,
-      totalDeposits: depositsWithoutCancelled(a, ids),
-      movements: a.movements.filter(m => !ids.has(m.id)),
-    };
+    const cleaned = removeMovements(a, ids);
+    return { ...a, totalDeposits: cleaned.totalDeposits ?? a.totalDeposits, movements: cleaned.movements };
   });
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {

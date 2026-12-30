@@ -32,6 +32,16 @@ describe('projection avec un prêt étudiant', () => {
     expect(cents(reserve.total, reserve.deposited, reserve.interest)).toEqual([9719.6, 4719.6, 0]);
   });
 
+  it('réserve posée sur un PEA de moins de 5 ans : il se ferme, impôt payé sur tout son gain, la mensualité est bien déduite (AUDIT-FIN-13)', () => {
+    const pea: SavingsAccount = { ...livret(3000), id: 'p', name: 'PEA', type: AccountType.PEA, totalDeposits: 1500, openingDate: '2025-06-01' };
+    const r = projectSavings([pea], CFG, 0, 1, undefined, undefined, new Date(2027, 0, 1), undefined, out([], [0, 310]));
+    // Impôt : 1 500 € de gains × 31,4 % = 471 €. Reste 3 000 − 471 − 310, sur le compte courant.
+    expect(cents(r.total)).toEqual([2219]);
+    // Un livret suffit : le PEA n'est pas touché.
+    const both = projectSavings([pea, livret(400)], CFG, 0, 1, undefined, undefined, new Date(2027, 0, 1), undefined, out([], [0, 310]));
+    expect(cents(both.total)).toEqual([3090]);
+  });
+
   it('plus assez d\'argent : jamais sous zéro, et pas de faux intérêts', () => {
     const r = project(100, 0, out([], [0, 310.45]));
     expect(cents(r.total, r.interest)).toEqual([0, 0]);

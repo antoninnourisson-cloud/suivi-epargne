@@ -11,7 +11,7 @@ import { prepareProjection, runProjection } from './projectionEngine';
 import type { LoanOutflows } from './loan';
 import { detectPayslipAnomalies } from './motivation';
 import { describeAnomaly } from '../components/motivation/text';
-import { elideDe, elideDu, elideLe, formatEUR, formatPeriod, formatRate, longDay } from './format';
+import { elideDe, elideDu, elideLe, formatEUR, formatPeriod, formatRate, listFr, longDay } from './format';
 import { formatISODay, parseISODate } from './dates';
 import { computeIdleCash, describeIdleDestinations, idleDestinations } from './idleCash';
 import { growthView, withAssumedRates } from './performance';
@@ -64,7 +64,6 @@ const MIN_GAIN_PER_YEAR = 5;
 const FULL_FORECAST_MONTHS = 24;
 
 const eur = (n: number) => formatEUR(n, 0);
-const listFr = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}`);
 
 const ceilingOf = (a: SavingsAccount, fiscal: FiscalConfig): number => {
   if (a.ceiling && a.ceiling > 0) return a.ceiling;

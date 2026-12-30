@@ -6,6 +6,7 @@
 // ================================================
 import { clockDate } from './clock';
 import { AccountType, FiscalConfig, SavingsAccount } from '../types';
+import { formatFraction } from './format';
 import { round2 } from './money';
 import { PFU_INCOME_TAX_RATE, isHousingSavingsIncomeTaxExempt, socialChargesRateFor, PEL_DEPOSIT_CEILING, CEL_DEPOSIT_CEILING } from './finance';
 
@@ -49,7 +50,6 @@ export const defaultCeiling = (type: AccountType, cfg: Pick<FiscalConfig, 'ceili
 export const hasCeiling = (type: AccountType): boolean =>
   [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP, AccountType.LIVRET_BANCAIRE, AccountType.CEL, AccountType.PEL, AccountType.AUTRE].includes(type);
 
-const pct = (fraction: number) => `${(Math.round(fraction * 1000) / 10).toLocaleString('fr-FR')} %`;
 
 /**
  * Règle fiscale et disponibilité du compte, en une ou deux phrases (taux des paramètres
@@ -60,8 +60,8 @@ export const describeAccountTax = (
   cfg: FiscalConfig,
   asOf: Date = clockDate(),
 ): string => {
-  const ps = pct(socialChargesRateFor(account, cfg, asOf));
-  const ir = pct(PFU_INCOME_TAX_RATE);
+  const ps = formatFraction(socialChargesRateFor(account, cfg, asOf));
+  const ir = formatFraction(PFU_INCOME_TAX_RATE);
   switch (account.type) {
     case AccountType.LIVRET_A:
     case AccountType.LDDS:
@@ -97,13 +97,13 @@ export const describeAccountTax = (
     case AccountType.CRYPTO:
       return `Gains imposés seulement quand vous vendez : ${ir} d'impôt et ${ps} de prélèvements sociaux sur la plus-value. Notez vos versements pour suivre la performance.`;
     case AccountType.PEA:
-      return `Gains sans impôt sur le revenu après 5 ans (avant : ${ir} et clôture du plan) ; ${ps} de prélèvements sociaux au retrait.`;
+      return `Gains sans impôt sur le revenu après ${cfg.legalMaturity.pea} ans (avant : ${ir} et clôture du plan) ; ${ps} de prélèvements sociaux au retrait.`;
     case AccountType.ASSURANCE_VIE:
-      return `Gains imposés au retrait seulement, avec un impôt réduit après 8 ans ; prélèvements sociaux : ${ps}.`;
+      return `Gains imposés au retrait seulement, avec un impôt réduit après ${cfg.legalMaturity.assuranceVie} ans ; prélèvements sociaux : ${ps}.`;
     case AccountType.PER:
       return "Vos versements sont déduits de votre revenu imposable, dans la limite d'un plafond (économie chiffrée dans Rendement). Bloqué jusqu'à la retraite, sauf cas prévus par la loi.";
     case AccountType.PEE:
-      return `Gains sans impôt sur le revenu ; ${ps} de prélèvements sociaux. Chaque versement est bloqué 5 ans.`;
+      return `Gains sans impôt sur le revenu ; ${ps} de prélèvements sociaux. Chaque versement est bloqué ${cfg.legalMaturity.pee} ans.`;
     case AccountType.A_RECUPERER:
       return "Dépôt de garantie ou caution : compté dans votre patrimoine, jamais dans l'argent disponible, sans intérêts.";
     case AccountType.IMMOBILIER:

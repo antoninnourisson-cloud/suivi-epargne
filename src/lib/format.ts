@@ -56,6 +56,9 @@ export const formatSignedEUR = (n: number, decimals: 'auto' | 0 | 2 = 'auto'): s
  */
 export const plainEUR = (n: number): string => (discreetAmounts ? DISCREET_AMOUNT : `${Math.round(n).toLocaleString('fr-FR')} €`);
 
+/** Montant fixé par la loi (plafond, seuil, abattement) : public, donc lisible même en mode discret. */
+export const legalEUR = (n: number): string => withClearAmounts(() => formatEUR(n));
+
 /** Valeur éditable dans un champ texte, à la française : « 410,80 », « 250 ». */
 export const toInputAmount = (n: number): string =>
   Math.round(n * 100) % 100 === 0 ? String(Math.round(n)) : n.toFixed(2).replace('.', ',');
@@ -63,6 +66,9 @@ export const toInputAmount = (n: number): string =>
 /** Taux en pourcentage, à la française : « 2,5 % ». */
 export const formatRate = (pct: number): string =>
   `${pct.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
+
+/** Fraction en pourcentage, au dixième : 0,186 → « 18,6 % ». */
+export const formatFraction = (fraction: number): string => formatRate(Math.round(fraction * 1000) / 10);
 
 /** « 2026-09 » → « septembre 2026 » ; toute autre valeur est rendue telle quelle. */
 export const formatPeriod = (period: string): string => {
@@ -98,6 +104,9 @@ const startsWithVowel = (word: string): boolean => /^[aeiouœæ]/i.test(word.tri
 export const elideDe = (word: string): string => (startsWithVowel(word) ? `d'${word}` : `de ${word}`);
 /** « l'Assurance vie », « le Livret A ». */
 export const elideLe = (word: string): string => (startsWithVowel(word) ? `l'${word}` : `le ${word}`);
+/** « Livret A », « Livret A et LDDS », « Livret A, LDDS et LEP ». */
+export const listFr = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}`);
+
 /** « de l'Assurance vie », « du Livret A ». */
 export const elideDu = (word: string): string => (startsWithVowel(word) ? `de l'${word}` : `du ${word}`);
 

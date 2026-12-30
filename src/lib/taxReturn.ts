@@ -40,11 +40,11 @@
 // ================================================
 import { clockDate } from './clock';
 import { AccountMovement, AccountType, GlobalAppData, SavingsAccount } from '../types';
-import { computeAccruedInterest, computeDonationSummary, cryptoDisposalsOfYear, CRYPTO_EXEMPT_DISPOSALS, hasTaxableYearlyInterest, isDepositFlow, isInitialBalance, isWithdrawalFlow } from './finance';
-import { elideDe, formatEUR, frenchDay, plainEUR } from './format';
+import { computeAccruedInterest, computeDonationSummary, cryptoDisposalsOfYear, CRYPTO_EXEMPT_DISPOSALS, DONATION_75_CEILING_BEFORE_RAISE, hasTaxableYearlyInterest, isInitialBalance, isWithdrawalFlow, PFU_INCOME_TAX_RATE } from './finance';
+import { elideDe, formatEUR, formatFraction, frenchDay, legalEUR, listFr, plainEUR } from './format';
 import { formatISODay, parseISODate } from './dates';
-import { signedAmount } from './money';
 import { countedPayslips } from './payslipChecks';
+import { perContributions } from './retirement';
 
 export type TaxReturnSection = 'income' | 'savings' | 'deductions' | 'abroad' | 'crypto';
 
@@ -89,10 +89,11 @@ export const TAX_LINKS = {
   cryptoSales: { label: 'Ventes de crypto (impots.gouv.fr)', url: 'https://www.impots.gouv.fr/particulier/questions/comment-declarer-les-plus-ou-moins-values-sur-cessions-dactifs-numeriques' },
 } as const;
 
-/** Total annuel des prix de cession de crypto en dessous duquel les ventes sont exonérées. */
-const CRYPTO_EXEMPT_DISPOSALS_TOTAL = CRYPTO_EXEMPT_DISPOSALS;
+/** Total annuel des prix de cession de crypto en dessous duquel les ventes sont exonérées, en texte. */
+const CRYPTO_EXEMPT_TEXT = legalEUR(CRYPTO_EXEMPT_DISPOSALS);
 /** Acompte d'impôt retenu par la banque sur les intérêts imposables (prélèvement non libératoire). */
-const INTEREST_WITHHOLDING_RATE = 0.128;
+const INTEREST_WITHHOLDING_RATE = PFU_INCOME_TAX_RATE;
+const WITHHOLDING_TEXT = formatFraction(INTEREST_WITHHOLDING_RATE);
 
 /** Dates de la campagne, sans chiffre inventé : le calendrier exact sort au printemps. */
 export const TAX_RETURN_CALENDAR_TEXT = 'La déclaration en ligne ouvre en avril ; la date limite tombe fin mai ou début juin selon votre département.';
@@ -111,9 +112,6 @@ const existedIn = (a: SavingsAccount, year: number) => !a.openingDate || a.openi
 const accountLabel = (a: SavingsAccount) => (a.institution && !a.name.toLowerCase().includes(a.institution.toLowerCase()) ? `${a.name} (${a.institution})` : a.name);
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 const eur = (n: number) => formatEUR(n, 0);
-
-/** « a, b et c ». */
-export const listFr = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}`);
 
 /** Comment répondre, dans la fiche du compte (AccountForm), pour une ligne « à vérifier ». */
 const ANSWER_IN_FORM = 'Répondez à « Compte détenu à l\'étranger ? » (Oui ou Non) dans la fiche du compte, puis enregistrez.';
@@ -161,7 +159,7 @@ export const buildTaxReturnChecklist = (
   if (base && opts.allowanceRate) {
     const allowance = Math.min(base * opts.allowanceRate, opts.allowanceCap ?? Infinity);
     lines.push({ id: 'real-expenses', section: 'income', box: '1AK', label: 'Frais réels (facultatif)', confidence: 'info',
-      note: `L'abattement automatique de 10 % vaut environ ${plainEUR(allowance)}. Déclarez vos frais réels (trajets, repas…) seulement s'ils dépassent ce montant.`,
+      note: `L'abattement automatique de ${formatFraction(opts.allowanceRate)} vaut environ ${plainEUR(allowance)}. Déclarez vos frais réels (trajets, repas…) seulement s'ils dépassent ce montant.`,
       link: TAX_LINKS.realExpenses });
   }
 
@@ -184,7 +182,7 @@ export const buildTaxReturnChecklist = (
       link: TAX_LINKS.savingsIncome, topic: 'les intérêts imposables (2TR)',
     });
     lines.push({
-      id: 'interest-credit', section: 'savings', box: '2CK', label: 'Acompte de 12,8 % déjà retenu', amount: Math.round(localTotal * INTEREST_WITHHOLDING_RATE), confidence: 'estimate',
+      id: 'interest-credit', section: 'savings', box: '2CK', label: `Acompte de ${WITHHOLDING_TEXT} déjà retenu`, amount: Math.round(localTotal * INTEREST_WITHHOLDING_RATE), confidence: 'estimate',
       note: 'En principe pré-rempli : la banque retient cet acompte sur les intérêts, il est déduit de votre impôt (l\'excédent vous est remboursé). Rien n\'est retenu si vous avez demandé une dispense : possible si votre revenu fiscal de référence d\'il y a deux ans est sous 25 000 € (personne seule) ou 50 000 € (couple), en le demandant à la banque avant le 30 novembre.',
       link: TAX_LINKS.savingsIncome,
     });
@@ -193,7 +191,7 @@ export const buildTaxReturnChecklist = (
     const total = abroad.reduce((s, r) => s + r.interest, 0);
     lines.push({
       id: 'interest-abroad', section: 'savings', box: '2047 → 2TR', label: "Intérêts d'un compte à l'étranger", amount: Math.round(total), confidence: 'todo',
-      note: `${listFr(abroad.map(r => r.a.name))} : un établissement à l'étranger ne transmet rien aux impôts français, rien n'est pré-rempli. Déclarez ces intérêts sur le formulaire 2047, qui les reporte en case 2TR. L'acompte de 12,8 % se déclare et se paie en principe vous-même (formulaire 2778), puis se reporte en case 2CK.`,
+      note: `${listFr(abroad.map(r => r.a.name))} : un établissement à l'étranger ne transmet rien aux impôts français, rien n'est pré-rempli. Déclarez ces intérêts sur le formulaire 2047, qui les reporte en case 2TR. L'acompte de ${WITHHOLDING_TEXT} se déclare et se paie en principe vous-même (formulaire 2778), puis se reporte en case 2CK.`,
       link: TAX_LINKS.savingsIncome, topic: "les intérêts d'un compte à l'étranger (2047)",
     });
   }
@@ -205,7 +203,7 @@ export const buildTaxReturnChecklist = (
     const names = elideDe(listFr(ctos.map(a => a.name)));
     lines.push({
       id: 'cto-income', section: 'savings', box: '2DC · 2TR · 2CK', label: 'Compte-titres : dividendes et intérêts', confidence: 'check',
-      note: `Au printemps, la banque ${names} envoie un relevé fiscal (IFU). Dividendes (2DC), intérêts (2TR) et acompte de 12,8 % déjà retenu (2CK) sont en principe pré-remplis : comparez-les à l'IFU. Un montant faux se raye et se corrige dans la case blanche.`,
+      note: `Au printemps, la banque ${names} envoie un relevé fiscal (IFU). Dividendes (2DC), intérêts (2TR) et acompte de ${WITHHOLDING_TEXT} déjà retenu (2CK) sont en principe pré-remplis : comparez-les à l'IFU. Un montant faux se raye et se corrige dans la case blanche.`,
       link: TAX_LINKS.ifu, topic: 'les dividendes et intérêts du compte-titres (IFU)',
     });
     lines.push({
@@ -217,7 +215,7 @@ export const buildTaxReturnChecklist = (
   if (interestRows.length > 0 || ctos.length > 0) {
     lines.push({
       id: 'interest-option', section: 'savings', box: '2OP', label: 'Imposition au barème (facultatif)', confidence: 'info',
-      note: 'Par défaut, ces revenus sont imposés à 12,8 %. Si votre tranche d\'imposition est à 0 % (ou à 11 % sans décote), cocher la case 2OP peut coûter moins ; Rendement fait le calcul. Ce choix vaut alors pour tous vos revenus de placement de l\'année.',
+      note: `Par défaut, ces revenus sont imposés à ${formatFraction(PFU_INCOME_TAX_RATE)}. Si votre tranche d'imposition est plus basse, cocher la case 2OP peut coûter moins ; Rendement fait le calcul. Ce choix vaut alors pour tous vos revenus de placement de l'année.`,
       link: TAX_LINKS.savingsIncome,
     });
   }
@@ -235,9 +233,7 @@ export const buildTaxReturnChecklist = (
   // --- Déductions et réductions : PER, dons ---
   const pers = accounts.filter(a => a.type === AccountType.PER);
   if (pers.length > 0) {
-    const deposits = pers.reduce((s, a) => s + a.movements
-      .filter(m => isDepositFlow(m) && inYear(m, incomeYear))
-      .reduce((t, m) => t + signedAmount(m), 0), 0);
+    const deposits = perContributions(accounts, incomeYear);
     // PER ouvert ou ajouté à Pécule pendant l'année : son solde de départ peut contenir des
     // versements de l'année, que l'app ne distingue pas. On ne conclut pas « rien à déclarer ».
     const startedInYear = pers.some(a => a.openingDate?.startsWith(`${incomeYear}-`)
@@ -269,7 +265,7 @@ export const buildTaxReturnChecklist = (
       id: don.boxes75.length > 1 ? `donations-75-${b.box}` : 'donations-75', section: 'deductions', box: b.box,
       label: `Dons aux organismes d'aide aux personnes en difficulté${b.period ? ` ${b.period}` : ''}`, amount: Math.round(b.amount), confidence: 'exact',
       note: don.boxes75.length > 1 || b.period
-        ? `Réduction de 75 %, dans la limite de 1 000 € pour les dons faits jusqu'au 13 octobre ${incomeYear} et de ${formatEUR(don.ceiling75, 0)} au total sur l'année ; l'excédent passe en case 7UF. Gardez les reçus fiscaux.`
+        ? `Réduction de 75 %, dans la limite de ${legalEUR(DONATION_75_CEILING_BEFORE_RAISE)} pour les dons faits jusqu'au 13 octobre ${incomeYear} et de ${legalEUR(don.ceiling75)} au total sur l'année ; l'excédent passe en case 7UF. Gardez les reçus fiscaux.`
         : 'Réduction de 75 %. Gardez les reçus fiscaux.',
       link: TAX_LINKS.donations, topic: `vos dons (${[...boxes75, '7UF'].join(', ')})`,
     });
@@ -310,19 +306,19 @@ export const buildTaxReturnChecklist = (
     const gather = 'Pour chaque vente, rassemblez sa date, son prix et ses frais, la valeur totale de votre portefeuille ce jour-là, et le total de vos achats depuis le début (relevés de la plateforme).';
     if (withdrawals > 0) {
       // Les retraits notés ne sont qu'un indice des ventes : formulation conditionnelle.
-      const exempt = withdrawals <= CRYPTO_EXEMPT_DISPOSALS_TOTAL;
+      const exempt = withdrawals <= CRYPTO_EXEMPT_DISPOSALS;
       const notSale = 'Un retrait n\'est pas forcément une vente (envoi vers un autre portefeuille à vous, par exemple).';
       lines.push({
         id: 'crypto-sales', section: 'crypto', box: exempt ? '2086' : '2086 · 3AN / 3BN', label: 'Ventes de cryptomonnaies (retraits notés)', amount: Math.round(withdrawals), confidence: 'todo',
         note: exempt
-          ? `Pécule voit ${eur(withdrawals)} retirés en ${incomeYear}, mais pas les ventes dont les euros sont restés sur la plateforme. Si le total de vos ventes de l'année ne dépasse pas 305 €, elles sont exonérées : remplissez quand même le formulaire 2086, en indiquant seulement le prix de chaque vente.`
-          : `Pécule voit ${eur(withdrawals)} retirés en ${incomeYear}. ${notSale} Si vos ventes de l'année dépassent 305 € au total, la plus-value éventuelle est imposable : le formulaire 2086 la calcule et la reporte en case 3AN (une perte va en case 3BN). ${gather} Les échanges d'une crypto contre une autre ne comptent pas.`,
+          ? `Pécule voit ${eur(withdrawals)} retirés en ${incomeYear}, mais pas les ventes dont les euros sont restés sur la plateforme. Si le total de vos ventes de l'année ne dépasse pas ${CRYPTO_EXEMPT_TEXT}, elles sont exonérées : remplissez quand même le formulaire 2086, en indiquant seulement le prix de chaque vente.`
+          : `Pécule voit ${eur(withdrawals)} retirés en ${incomeYear}. ${notSale} Si vos ventes de l'année dépassent ${CRYPTO_EXEMPT_TEXT} au total, la plus-value éventuelle est imposable : le formulaire 2086 la calcule et la reporte en case 3AN (une perte va en case 3BN). ${gather} Les échanges d'une crypto contre une autre ne comptent pas.`,
         link: TAX_LINKS.cryptoSales, topic: 'vos ventes de crypto (2086)',
       });
     } else {
       lines.push({
         id: 'crypto-sales', section: 'crypto', box: '2086', label: 'Ventes de cryptomonnaies', confidence: 'check',
-        note: `Aucun retrait noté en ${incomeYear}. Pécule ne voit pas les ventes dont les euros sont restés sur la plateforme : si vous avez vendu contre des euros, remplissez le formulaire 2086 (même sous 305 € de ventes, où elles sont exonérées). ${gather} Les échanges d'une crypto contre une autre ne comptent pas.`,
+        note: `Aucun retrait noté en ${incomeYear}. Pécule ne voit pas les ventes dont les euros sont restés sur la plateforme : si vous avez vendu contre des euros, remplissez le formulaire 2086 (même sous ${CRYPTO_EXEMPT_TEXT} de ventes, où elles sont exonérées). ${gather} Les échanges d'une crypto contre une autre ne comptent pas.`,
         link: TAX_LINKS.cryptoSales,
       });
     }

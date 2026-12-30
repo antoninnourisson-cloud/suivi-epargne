@@ -49,6 +49,13 @@ describe('règle fiscale en mots simples', () => {
     expect(describeAccountTax({ type: AccountType.CRYPTO }, CFG, NOW)).toMatch(/^Gains imposés seulement quand vous vendez/);
   });
 
+  it('durées lues dans les paramètres fiscaux', () => {
+    const cfg = { ...CFG, legalMaturity: { pea: 6, assuranceVie: 9, pee: 4 } };
+    expect(describeAccountTax({ type: AccountType.PEA }, cfg, NOW)).toMatch(/après 6 ans/);
+    expect(describeAccountTax({ type: AccountType.ASSURANCE_VIE }, cfg, NOW)).toMatch(/après 9 ans/);
+    expect(describeAccountTax({ type: AccountType.PEE }, cfg, NOW)).toMatch(/bloqué 4 ans/);
+  });
+
   it('« Autre » : disponible et imposé ; PER : déduction ; immobilier : non calculé', () => {
     expect(describeAccountTax({ type: AccountType.AUTRE }, CFG, NOW)).toMatch(/disponible.*Argent bloqué/);
     expect(describeAccountTax({ type: AccountType.PER }, CFG, NOW)).toMatch(/déduits de votre revenu imposable/);

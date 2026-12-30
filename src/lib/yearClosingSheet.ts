@@ -22,13 +22,12 @@ import {
   type ClosingBalance, type YearClosing,
 } from './yearClosing';
 import { computeYearReview } from './agenda';
-import { listFr } from './taxReturn';
 import { plannedYearSaving } from './yearGoal';
 import { isBalanceReading, isDepositFlow, isInitialBalance, isSavingsFlow, ownedAmountAt, parentalAt, tracksDeposits } from './finance';
 import { couldBeInterest, coversInterest, interestMargin, isInterestMovement, likelyInterest, resemblesInterest, sumMovements } from './finance/interest';
 import { applyMovement } from './accountOps';
 import { formatISODay, parseISODate } from './dates';
-import { formatEUR, formatSignedEUR, frenchDay, withClearAmounts } from './format';
+import { formatEUR, formatSignedEUR, frenchDay, listFr, withClearAmounts } from './format';
 import { parseFrenchNumber } from './numbers';
 import { EPS, round2, signedAmount } from './money';
 import { isUnlikelyBalance, oddAmountsQuestion, type OddAmount } from './unlikelyAmount';
@@ -152,6 +151,8 @@ const flowsOf = (a: SavingsAccount, year: number): Pick<ClosingValueLine, 'depos
   const withStart = deposits(noted + sumMovements(opening));
   if (a.totalDeposits === undefined) return withStart;
   if (flows.every(m => isDepositFlow(m))) return deposits(a.totalDeposits - sumMovements(flows.filter(m => m.date > yearEnd)));
+  // Versement ou retrait marqué « Pas de l'épargne » : dans les versements cumulés, mais pas dans `noted`.
+  if (a.movements.some(m => m.kind === 'adjustment' && m.depositsDelta !== undefined)) return { depositsUnknown: true, withdrawalsOfYear };
   const empty: SavingsAccount = { ...a, ownedAmount: 0, parentalCapital: 0, totalAmount: 0, totalDeposits: opening.find(m => m.type === 'IN')?.amount ?? 0, movements: [] };
   const replayed = [...a.movements].sort((x, y) => x.date.localeCompare(y.date)).reduce((acc, m) => applyMovement(acc, m, 1, { trackDeposits: true }), empty);
   return Math.abs((replayed.totalDeposits ?? 0) - a.totalDeposits) < 0.05 ? withStart : { depositsUnknown: true, withdrawalsOfYear };

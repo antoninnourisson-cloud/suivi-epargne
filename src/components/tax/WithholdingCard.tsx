@@ -4,8 +4,8 @@ import { clockDate } from '../../lib/clock';
 import React, { useMemo } from 'react';
 import { ExternalLink, Percent } from 'lucide-react';
 import type { Donation, FiscalConfig, PayslipRecord } from '../../types';
-import { formatEUR } from '../../lib/format';
-import { isFullCheck, WITHHOLDING_MIN_MONTHS, withholdingCheck, type WithholdingCheck } from '../../lib/withholding';
+import { formatEUR, formatFraction } from '../../lib/format';
+import { isFullCheck, LOWER_RATE_MIN_GAP, WITHHOLDING_MIN_MONTHS, withholdingCheck, type WithholdingCheck } from '../../lib/withholding';
 import { Term } from '../glossary/Term';
 import { Disclosure } from '../pilot/Disclosure';
 import { Button, Card, MoneyText, StatTile } from '../ui';
@@ -31,7 +31,7 @@ const adviceFor = (c: WithholdingCheck, month: number): string => {
   if (c.gap > 0) return late ? `Mettez cette somme de côté. ${nextRate}` : 'Mettez cette somme de côté, ou demandez un taux plus haut sur impots.gouv.fr, menu « Prélèvement à la source ».';
   if (late) return `Trop tard pour corriger ${c.year}. ${nextRate}`;
   return c.canLower ? "Vous pouvez demander un taux plus bas sur impots.gouv.fr, menu « Prélèvement à la source ». Il vaut jusqu'au 31 décembre."
-    : "Un taux plus bas ne se demande qu'à partir de 5 % d'écart : ici, il suffit d'attendre le remboursement.";
+    : `Un taux plus bas ne se demande qu'à partir de ${formatFraction(LOWER_RATE_MIN_GAP)} d'écart : ici, il suffit d'attendre le remboursement.`;
 };
 
 const Result: React.FC<{ c: WithholdingCheck; current: boolean }> = ({ c, current }) => {

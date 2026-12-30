@@ -159,6 +159,20 @@ export const planBalanceUpdate = (acc: SavingsAccount, u: BalanceUpdate): { acco
     if (typed === undefined) totalDeposits = undefined;
     else if (acc.totalDeposits === undefined || Math.abs(typed - acc.totalDeposits) > EPS) totalDeposits = round2(typed);
     else if (cash !== 0) totalDeposits = depositsAfterCashFlow(acc, cash);
+    // Le retrait emporte une part des gains : son effet se note avec lui. Un chiffre relevé en même
+    // temps, plus haut qu'avant, ne vient pas de ce retrait : pas de note.
+    if (acc.totalDeposits !== undefined && totalDeposits !== undefined) {
+      // Une correction s'arrête à 0 € : elle note ce qu'elle a vraiment retiré.
+      let moved = 0;
+      for (const m of created.filter(x => x.tag === 'deposit-correction' || x.tag === 'initial')) {
+        const real = Math.max(signedAmount(m), round2(-acc.totalDeposits - moved));
+        if (real !== signedAmount(m)) m.depositsDelta = real;
+        moved = round2(moved + real);
+      }
+      const withdrawal = created.find(m => m.type === 'OUT' && !m.kind && !m.tag);
+      const effect = round2(totalDeposits - acc.totalDeposits - moved);
+      if (withdrawal && effect < 0) withdrawal.depositsDelta = effect;
+    }
   }
   if (created.length === 0 && redate.size === 0 && totalDeposits === acc.totalDeposits) return null;
   const account: SavingsAccount = {

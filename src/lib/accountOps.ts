@@ -25,18 +25,18 @@ export const balanceChangeMovements = (
   old: SavingsAccount,
   next: SavingsAccount,
   date: string,
-  opts: { ownLabel: string; ownKind?: 'adjustment'; cashFlow?: number; splitValuation?: boolean },
+  opts: { ownLabel: string; ownKind?: 'adjustment'; cashFlow?: number; splitValuation?: boolean; /** Baisse des versements cumulés due au retrait. */ depositsDelta?: number },
 ): AccountMovement[] => {
   const out: AccountMovement[] = [];
-  const push = (amount: number, label: string, kind?: AccountMovement['kind'], tag?: AccountMovement['tag']) => {
+  const push = (amount: number, label: string, kind?: AccountMovement['kind'], tag?: AccountMovement['tag'], depositsDelta?: number) => {
     const a = round2(amount);
     if (Math.abs(a) <= 0.001) return;
-    out.push({ id: crypto.randomUUID(), date, amount: Math.abs(a), label: `${label} (${a > 0 ? '+' : '-'})`, type: a > 0 ? 'IN' : 'OUT', ...(kind ? { kind } : {}), ...(tag ? { tag } : {}) });
+    out.push({ id: crypto.randomUUID(), date, amount: Math.abs(a), label: `${label} (${a > 0 ? '+' : '-'})`, type: a > 0 ? 'IN' : 'OUT', ...(kind ? { kind } : {}), ...(tag ? { tag } : {}), ...(depositsDelta !== undefined ? { depositsDelta } : {}) });
   };
   const ownDiff = next.ownedAmount - old.ownedAmount;
   if (opts.splitValuation) {
     const cash = opts.cashFlow ?? 0;
-    push(cash, cash > 0 ? 'Versement' : 'Retrait');
+    push(cash, cash > 0 ? 'Versement' : 'Retrait', undefined, undefined, cash < 0 ? opts.depositsDelta : undefined);
     push(ownDiff - cash, 'Valorisation', 'valuation', 'reading');
   } else {
     push(ownDiff, opts.ownLabel, opts.ownKind, 'reading');
@@ -62,11 +62,87 @@ const isFirstOpeningIn = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMove
   isInitialBalance(m) && m.type === 'IN' && (acc.movements.find(x => isInitialBalance(x) && x.type === 'IN')?.id ?? m.id) === m.id;
 
 /**
+ * Effet sur les versements cumulés quand la nature du mouvement suffit à le donner ; `null` pour
+ * un retrait, qui emporte aussi une part des gains.
+ */
+const plainDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement): number | null => {
+  if (m.kind || isFirstOpeningIn(acc, m)) return 0;
+  return m.type === 'OUT' && m.tag !== 'deposit-correction' && !isInitialBalance(m) ? null : signedAmount(m);
+};
+
+/** Effet noté, sinon celui que dit la nature du mouvement ; `null` : ni l'un ni l'autre. */
+const knownDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement): number | null =>
+  (m.depositsDelta !== undefined ? m.depositsDelta : plainDepositsEffect(acc, m));
+
+/**
+ * `m` avec son effet réel, noté quand sa nature ne le dit pas : toujours pour un retrait, pour
+ * qu'un retrait sans note soit reconnu comme antérieur à cette règle.
+ */
+const withDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement, effect: number): AccountMovement => {
+  const { depositsDelta: _noted, ...bare } = m;
+  const plain = plainDepositsEffect(acc, m);
+  return plain !== null && Math.abs(plain - effect) < EPS ? bare : { ...bare, depositsDelta: effect };
+};
+
+/**
+ * Effet qu'un mouvement a eu sur les versements cumulés du compte. Retrait d'avant la note : la
+ * valeur et les versements juste après lui se retrouvent en défaisant ce qui a été saisi depuis,
+ * et il en avait emporté sa part. `undefined` : compte vidé par ce retrait, introuvable.
+ */
+export const depositsEffect = (acc: SavingsAccount, m: AccountMovement): number | undefined => {
+  const known = knownDepositsEffect(acc, m);
+  if (known !== null || m.depositsDelta === null) return known ?? undefined;
+  let value = acc.totalAmount;
+  let deposits = acc.totalDeposits ?? 0;
+  const at = acc.movements.findIndex(x => x.id === m.id);
+  for (const x of at < 0 ? [] : acc.movements.slice(at + 1).reverse()) {
+    const flow = signedAmount(x);
+    const effect = knownDepositsEffect(acc, x) ?? (x.depositsDelta !== null && value >= EPS ? (deposits * flow) / value : undefined);
+    if (effect === undefined) return undefined;
+    deposits = Math.max(0, round2(deposits - effect));
+    value = round2(value - flow);
+  }
+  return value >= EPS ? round2((deposits * signedAmount(m)) / value) : undefined;
+};
+
+/** Mouvement dont la nature change : l'effet qu'il a eu sur les versements cumulés le suit, même devenu introuvable (`null`). */
+export const keepDepositsEffect = (acc: SavingsAccount, m: AccountMovement, next: AccountMovement): AccountMovement => {
+  if (acc.totalDeposits === undefined || !tracksDeposits(acc.type)) return next;
+  const effect = depositsEffect(acc, m);
+  if (effect !== undefined) return withDepositsEffect(acc, next, effect);
+  const { depositsDelta: _noted, ...bare } = next;
+  return plainDepositsEffect(acc, bare) === null ? bare : { ...bare, depositsDelta: null };
+};
+
+/**
+ * Versements cumulés arrêtés à 0 € quand `total` passe en dessous, sans rien perdre : les retraits
+ * qui restent, le dernier d'abord, avaient emporté de l'argent qui n'est plus là, et leur effet noté
+ * baisse d'autant. Un versement et le retrait qui l'a suivi se suppriment ainsi dans n'importe quel
+ * ordre. `acc` : le compte d'avant, où se lisent ces effets.
+ */
+const settleDeposits = (acc: SavingsAccount, movements: AccountMovement[], total: number): { totalDeposits: number; movements: AccountMovement[] } => {
+  let short = round2(-total);
+  if (short <= 0) return { totalDeposits: total, movements };
+  const next = [...movements];
+  for (let i = next.length - 1; i >= 0 && short > 0; i--) {
+    const effect = depositsEffect(acc, next[i]) ?? 0;
+    if (effect >= 0) continue;
+    const back = Math.min(short, -effect);
+    next[i] = withDepositsEffect(acc, next[i], round2(effect + back));
+    short = round2(short - back);
+  }
+  return { totalDeposits: 0, movements: next };
+};
+
+/**
  * Applique (`sign` = 1) ou retire (`sign` = -1) un mouvement :
  * - part des parents (`kind: 'parental'`) → capital parental ;
  * - sinon → part propre (versement, retrait, valorisation) ;
  * - argent réellement versé/retiré sur un placement qui suit ses versements cumulés →
- *   versements cumulés mis à jour (`trackDeposits`).
+ *   versements cumulés mis à jour (`trackDeposits`). Un mouvement retiré rend exactement l'effet
+ *   qu'il avait eu (`depositsEffect`), quelle que soit sa nature depuis. Le premier solde initial
+ *   n'en a pas : les versements saisis avec la fiche le comprennent déjà. Sa correction (clôture
+ *   de l'année), si.
  * Le total reste toujours égal à part propre + part des parents, au centime.
  */
 export const applyMovement = (
@@ -79,31 +155,32 @@ export const applyMovement = (
   let ownedAmount = acc.ownedAmount;
   let parentalCapital = acc.parentalCapital;
   let totalDeposits = acc.totalDeposits;
-  let stored: AccountMovement = m;
+  let movements = sign > 0 ? [...acc.movements, m] : acc.movements.filter(x => x.id !== m.id);
+  // `acc` est le compte d'avant l'opération : valeur d'avant un retrait ajouté, ou d'après un retrait supprimé.
+  if (opts.trackDeposits && totalDeposits !== undefined && tracksDeposits(acc.type)) {
+    if (sign > 0) {
+      const effect = knownDepositsEffect(acc, m) ?? round2((depositsAfterCashFlow(acc, flow) ?? totalDeposits) - totalDeposits);
+      const next = Math.max(0, round2(totalDeposits + effect));
+      movements = [...acc.movements, withDepositsEffect(acc, m, round2(next - totalDeposits))];
+      totalDeposits = next;
+    } else {
+      const effect = depositsEffect(acc, m);
+      if (effect === undefined) totalDeposits = undefined;
+      else ({ totalDeposits, movements } = settleDeposits(acc, movements, round2(totalDeposits - effect)));
+    }
+  }
   if (m.kind === 'parental') {
     parentalCapital = round2(Math.max(0, parentalCapital + flow));
   } else {
     ownedAmount = round2(ownedAmount + flow);
-    // Le solde initial n'est pas un versement suivi : les versements cumulés saisis avec la
-    // fiche le comprennent déjà (le supprimer ne doit pas les réduire). Sa correction (clôture de
-    // l'année), elle, les a changés, dans les deux sens.
-    const opening = isInitialBalance(m);
-    const first = isFirstOpeningIn(acc, m);
-    if (opts.trackDeposits && !m.kind && !first && totalDeposits !== undefined && tracksDeposits(acc.type)) {
-      const prevDeposits = totalDeposits;
-      totalDeposits = sign > 0 && m.tag !== 'deposit-correction' && !opening
-        ? depositsAfterCashFlow(acc, flow)
-        // Annulation, ou versement noté en trop : exactement ce montant, sans la part de gains d'un retrait.
-        : Math.max(0, round2(totalDeposits + flow));
-      if (sign > 0 && totalDeposits !== undefined) {
-        const delta = round2(totalDeposits - prevDeposits);
-        if (Math.abs(delta - flow) >= EPS) stored = { ...m, depositsDelta: delta };
-      }
-    }
   }
-  const movements = sign > 0 ? [...acc.movements, stored] : acc.movements.filter(x => x.id !== m.id);
   return { ...acc, ownedAmount, parentalCapital, totalAmount: round2(ownedAmount + parentalCapital), totalDeposits, movements };
 };
+
+/** Retire ces mouvements, le dernier saisi d'abord : un retrait d'avant la note se lit ainsi sur le compte qui l'a suivi. */
+export const removeMovements = (acc: SavingsAccount, ids: ReadonlySet<string>): SavingsAccount =>
+  [...acc.movements].reverse().filter(m => ids.has(m.id))
+    .reduce((cur, m) => applyMovement(cur, m, -1, { trackDeposits: true }), acc);
 
 /** Instantané des champs de solde de quelques comptes, pour une annulation exacte. */
 export type BalanceSnapshot = Record<string, Pick<SavingsAccount, 'ownedAmount' | 'parentalCapital' | 'totalAmount' | 'totalDeposits' | 'movements'>>;
@@ -370,6 +447,13 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
             const { payId: _p, ...base } = nextM;
             nextM = b.payId && (!livePayIds || livePayIds.has(b.payId)) ? { ...base, payId: b.payId } : base;
           }
+          // Effet sur les versements cumulés changé par la commande : le même écart est rendu.
+          if (b.depositsDelta !== a.depositsDelta) {
+            const [now, was, set] = [depositsEffect(cur, curM), depositsEffect(before, b), depositsEffect(after, a)];
+            const { depositsDelta: _set, ...base } = nextM;
+            nextM = now !== undefined && was !== undefined && set !== undefined ? withDepositsEffect(cur, base, round2(now + was - set))
+              : b.depositsDelta === undefined ? base : { ...base, depositsDelta: b.depositsDelta };
+          }
           return nextM;
         }).filter(m => !editedById.has(m.id) || m.amount >= EPS);
       }
@@ -402,18 +486,25 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
           const allCreatedPresent = created.every(c => curById.has(c.id));
           const allRemovedAbsent = removed.every(r => !curById.has(r.m.id));
           if (allCreatedPresent && allRemovedAbsent && after.totalDeposits !== undefined) {
-            const cmdDelta = round2(after.totalDeposits - before.totalDeposits);
-            totalDeposits = Math.max(0, round2(cur.totalDeposits - cmdDelta));
+            // Effet réel de la commande aujourd'hui : la note d'un retrait a pu baisser depuis (settleDeposits).
+            const moved = round2(created.reduce((s, c) => {
+              const [now, then] = [depositsEffect(cur, curById.get(c.id) ?? c), depositsEffect(after, c)];
+              return now !== undefined && then !== undefined ? s + now - then : s;
+            }, 0));
+            const cmdDelta = round2(after.totalDeposits - before.totalDeposits + moved);
+            totalDeposits = round2(cur.totalDeposits - cmdDelta);
           } else {
             let d = cur.totalDeposits;
-            for (const c of created) {
-              if (toRemoveIds.has(c.id) && !c.kind && !isFirstOpeningIn(before, c)) d = Math.max(0, round2(d - signedAmount(c)));
+            for (const c of [...created].reverse()) {
+              const m = toRemoveIds.has(c.id) ? curById.get(c.id) : undefined;
+              if (m) d = round2(d - (depositsEffect({ ...cur, totalDeposits: d }, m) ?? signedAmount(m)));
             }
             for (const { m } of removed) {
-              if (!curById.has(m.id) && !m.kind && !isFirstOpeningIn(before, m)) d = Math.max(0, round2(d + signedAmount(m)));
+              if (!curById.has(m.id)) d = round2(d + (depositsEffect({ ...cur, totalDeposits: d }, m) ?? signedAmount(m)));
             }
             totalDeposits = d;
           }
+          ({ totalDeposits, movements: list } = settleDeposits(cur, list, totalDeposits));
         }
       }
 
@@ -474,48 +565,4 @@ export const findCancellingGroups = (accounts: SavingsAccount[]): CancellingGrou
     }
   }
   return out.sort((x, y) => y.date.localeCompare(x.date));
-};
-
-/**
- * Recalcule `totalDeposits` d'un placement suivi lorsqu'on retire des mouvements qui s'annulent
- * en euros (`removedIds`), en défaisant l'asymétrie du prorata d'un retrait suivi ou précédé d'un
- * versement de même montant.
- */
-export const depositsWithoutCancelled = (acc: SavingsAccount, removedIds: ReadonlySet<string>): number | undefined => {
-  if (!tracksDeposits(acc.type) || acc.totalDeposits === undefined) return acc.totalDeposits;
-  const firstIdx = acc.movements.findIndex(m => removedIds.has(m.id));
-  if (firstIdx < 0) return acc.totalDeposits;
-
-  let v = acc.ownedAmount;
-  let d = acc.totalDeposits;
-  for (let i = acc.movements.length - 1; i >= firstIdx; i--) {
-    const m = acc.movements[i];
-    if (m.kind === 'parental') continue;
-    const flow = signedAmount(m);
-    const vBefore = round2(v - flow);
-    if (!m.kind && !isFirstOpeningIn(acc, m)) {
-      if (m.depositsDelta !== undefined) {
-        d = Math.max(0, round2(d - m.depositsDelta));
-      } else if (m.type === 'OUT' && m.tag !== 'deposit-correction' && !isInitialBalance(m)) {
-        d = v > EPS && vBefore > EPS ? Math.max(0, round2((d * vBefore) / v)) : Math.max(0, round2(d + m.amount));
-      } else {
-        d = Math.max(0, round2(d - flow));
-      }
-    }
-    v = vBefore;
-  }
-
-  let sim: SavingsAccount = {
-    ...acc,
-    ownedAmount: v,
-    totalAmount: round2(v + acc.parentalCapital),
-    totalDeposits: d,
-    movements: acc.movements.slice(0, firstIdx),
-  };
-  for (let i = firstIdx; i < acc.movements.length; i++) {
-    const m = acc.movements[i];
-    if (removedIds.has(m.id)) continue;
-    sim = applyMovement(sim, m, 1, { trackDeposits: true });
-  }
-  return sim.totalDeposits;
 };

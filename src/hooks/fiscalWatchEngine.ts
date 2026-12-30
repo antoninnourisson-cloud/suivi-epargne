@@ -3,9 +3,10 @@
 // kB qui n'ont rien à faire dans le fichier chargé au démarrage (plafond de 500 kB, voir
 // scripts/check-bundle-size.mjs). Il n'est demandé qu'une fois l'app prête.
 import type { FiscalConfig, SavingsAccount, TaxBracket } from '../types';
-import { diffFiscalWatch, type FiscalWatchResult } from '../lib/fiscalWatch';
+import { diffFiscalWatch, readTaxBrackets, type FiscalWatchResult } from '../lib/fiscalWatch';
 import type { ServerFiscalWatch } from '../services/backendService';
-import { formatRate, plainEUR } from '../lib/format';
+import { isUnlimited } from '../lib/finance';
+import { formatRate, plainEUR, withClearAmounts } from '../lib/format';
 
 export { diffFiscalWatch, isWatchDue, parseFiscalWatch } from '../lib/fiscalWatch';
 
@@ -13,7 +14,7 @@ export { diffFiscalWatch, isWatchDue, parseFiscalWatch } from '../lib/fiscalWatc
 
 const pct = formatRate;
 const eur = plainEUR;
-const brackets = (v: unknown) => (Array.isArray(v) ? (v as TaxBracket[]).map(b => `${b.limit === null || b.limit === undefined ? '…' : eur(b.limit as number)} : ${pct(b.rate * 100)}`).join(' · ') : '?');
+const brackets = (v: unknown) => (Array.isArray(v) ? (v as TaxBracket[]).map(b => `${isUnlimited(b?.limit) ? '…' : eur(b.limit)} : ${pct((b?.rate ?? 0) * 100)}`).join(' · ') : '?');
 
 /** Champ du relevé → libellé, mise en forme et clé de la proposition correspondante (diffFiscalWatch). */
 const FIELDS: Record<string, { label: string; fmt: (v: unknown) => string; proposal: string }> = {
@@ -26,8 +27,8 @@ const FIELDS: Record<string, { label: string; fmt: (v: unknown) => string; propo
   lepPerHalfPart: { label: 'Plafond LEP : ajout par demi-part', fmt: v => eur(v as number), proposal: 'lepCeilingPerHalfPart' },
   socialChargesGeneral: { label: 'Prélèvements sociaux (placements)', fmt: v => pct((v as number) * 100), proposal: 'socialChargesCapital' },
   socialChargesLifeInsurance: { label: 'Prélèvements sociaux (assurance vie, PEL et CEL d\'avant 2018)', fmt: v => pct((v as number) * 100), proposal: 'socialChargesLifeInsurance' },
-  allowanceCap: { label: "Plafond de l'abattement de 10 %", fmt: v => eur(v as number), proposal: 'standardAllowanceCap' },
-  allowanceMin: { label: "Minimum de l'abattement de 10 %", fmt: v => eur(v as number), proposal: 'standardAllowanceMin' },
+  allowanceCap: { label: "Plafond de l'abattement forfaitaire", fmt: v => eur(v as number), proposal: 'standardAllowanceCap' },
+  allowanceMin: { label: "Minimum de l'abattement forfaitaire", fmt: v => eur(v as number), proposal: 'standardAllowanceMin' },
   decoteSingle: { label: 'Décote (personne seule)', fmt: v => eur(v as number), proposal: 'decote.single' },
   decoteThreshold: { label: 'Seuil de la décote', fmt: v => eur(v as number), proposal: 'decote.threshold' },
   donation75Ceiling: { label: 'Plafond des dons à 75 %', fmt: v => eur(v as number), proposal: 'donation75Ceiling' },
@@ -44,9 +45,20 @@ const STATUS_LABEL: Record<string, string> = {
 export interface ServerWatchRow { key: string; label: string; value: string; sameAsApp: boolean; quote?: string; source?: string }
 export interface ServerWatchReport { rows: ServerWatchRow[]; issues: string[]; model: string; neurons?: number; checkedAt: string }
 
-/** Chaque valeur relevée par le serveur, comparée aux paramètres de l'app, et les pages en défaut. */
-export const describeServerWatch = (s: ServerFiscalWatch, fiscal: FiscalConfig, accounts: SavingsAccount[]): ServerWatchReport => {
+/** Chaque valeur relevée par le serveur, comparée aux paramètres de l'app, et les pages en défaut. Valeurs publiques : en clair, même en mode discret. */
+export const describeServerWatch = (s: ServerFiscalWatch, fiscal: FiscalConfig, accounts: SavingsAccount[]): ServerWatchReport =>
+  withClearAmounts(() => serverWatchReport(s, fiscal, accounts));
+
+/** Pourquoi le barème relevé, par le serveur ou par Gemini, n'est pas proposé ; rien s'il l'est ou s'il est déjà le vôtre. */
+export const refusedScale = (r: FiscalWatchResult, fiscal: FiscalConfig): string | undefined => {
+  const scale = readTaxBrackets(r.taxBrackets, fiscal);
+  return scale && 'refused' in scale ? scale.refused : undefined;
+};
+
+const serverWatchReport = (s: ServerFiscalWatch, fiscal: FiscalConfig, accounts: SavingsAccount[]): ServerWatchReport => {
   const differing = new Set(diffFiscalWatch(s.values as FiscalWatchResult, fiscal, accounts).map(p => p.key));
+  // Un barème écarté n'est pas « le même que le vôtre » : il est dit différent (raison : refusedScale).
+  if (readTaxBrackets((s.values as FiscalWatchResult).taxBrackets, fiscal)) differing.add('taxBrackets');
   const rows: ServerWatchRow[] = [];
   for (const [key, meta] of Object.entries(FIELDS)) {
     const w = (s.values as Record<string, { value?: unknown; quote?: string; source?: string } | undefined>)[key];

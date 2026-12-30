@@ -34,7 +34,7 @@ import { parseISODate, formatISODay } from './dates';
 import { pendingInterest } from './yearlyInterest';
 import { growthView } from './performance';
 import {
-  ProjectionSetup, accrueMonth, depositAfterLoan, idleAccount, placeDeposit, prepareProjection, projectedTotal, restituteParentalCapital, startProjection, withdrawFromProjection, type SimulatedWithdrawal,
+  ProjectionSetup, accrueMonth, idleAccount, prepareProjection, projectedTotal, restituteParentalCapital, settleMonth, startProjection, withdrawFromProjection, type ClosedPea, type SimulatedWithdrawal,
 } from './projectionEngine';
 
 const MIN_HORIZON = 6;
@@ -204,6 +204,8 @@ export interface SimulatorResult {
   monthly: { baseline: number; scenario: number };
   restitution: { done: boolean; baselineMonth?: number; scenarioMonth?: number; scenarioIgnored: boolean };
   purchases: PurchaseOutcome[];
+  /** PEA que les mensualités du prêt obligent à fermer dans le scénario affiché. */
+  closedPeas: ClosedPea[];
   /** Absent : aucun remboursement demandé, ou le prêt sera déjà fini à cette date. */
   prepay?: PrepayOutcome;
   goal?: { target: number; baselineMonth: number | null; scenarioMonth: number | null; p50Month: number | null };
@@ -253,7 +255,7 @@ interface PathContext {
 }
 
 /** Solde (part propre) au début de chaque mois, et intérêts de livrets pas encore versés à la fin. */
-interface PathResult { series: number[]; pending: number; prepay?: SimulatedWithdrawal & LoanPrepay }
+interface PathResult { series: number[]; pending: number; closedPeas: ClosedPea[]; prepay?: SimulatedWithdrawal & LoanPrepay }
 
 /**
  * Une trajectoire : les étapes du moteur partagé (intérêts du mois, restitution, versement),
@@ -280,9 +282,7 @@ const runPath = (ctx: PathContext, plan: PathPlan, record?: PurchaseOutcome[]): 
     // tous à vous (ceux du capital des parents vous sont offerts).
     accrueMonth(state, m);
     if (plan.restitutionMonth === m) restituteParentalCapital(state);
-    const dep = depositAfterLoan(plan.deposit(m), ctx.loanOut, m) + (relief.get(m) ?? 0);
-    if (dep > 0) placeDeposit(state, dep, ctx.fiscal, ctx.split);
-    else if (dep < 0) withdrawFromProjection(state, ctx.rates, -dep, ctx.fiscal, at(m), cryptoSold);
+    settleMonth(state, m, plan.deposit(m), { rates: ctx.rates, fiscal: ctx.fiscal, split: ctx.split, loanOut: ctx.loanOut, cryptoSold, relief: relief.get(m) });
     for (const p of plan.purchases) {
       if (p.month !== m || !(p.amount > 0)) continue;
       const r = withdrawFromProjection(state, ctx.rates, p.amount, ctx.fiscal, at(m), cryptoSold);
@@ -304,7 +304,7 @@ const runPath = (ctx: PathContext, plan: PathPlan, record?: PurchaseOutcome[]): 
     }
     out.push(projectedTotal(state));
   }
-  return { series: out, pending: pendingInterest(state.accounts), prepay: prepaid };
+  return { series: out, pending: pendingInterest(state.accounts), closedPeas: state.closedPeas, prepay: prepaid };
 };
 
 const quantile = (sorted: number[], q: number) => {
@@ -420,6 +420,7 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
     monthly: { baseline: planMonthly, scenario: scenarioMonthly },
     restitution: { done, baselineMonth: inHorizon(plannedMonth), scenarioMonth: inHorizon(scenarioRestMonth), scenarioIgnored: done && !!restScenario },
     purchases: outcomes,
+    closedPeas: scenarioPath.closedPeas,
     prepay: prepayOutcome(),
     goal: target ? {
       target,

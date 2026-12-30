@@ -18,7 +18,7 @@ import {
   CommandOk, CommandResult, CommandState, isUndoError,
   quickAdd, deleteMovement, removeCancellingMovements, saveAccount, deleteAccount,
   recordRestitution, undoRestitution, updateBalances, linkedTransfer,
-  recordPay, uncheckPayLine, deletePay, updatePay, importStatement, recordYearClosing, recordNeedWithdrawal,
+  recordPay, uncheckPayLine, deletePay, updatePay, importStatement, recordYearClosing, recordNeedWithdrawal, toggleMovementAdjustment,
 } from './index';
 import { KNOWN_COMMAND_GAPS, type CommandGaps } from './knownGaps';
 import { applyPatch } from './testHelpers';
@@ -41,7 +41,7 @@ const initial = (): CommandState => ({
 
 const SAMPLE_DATES = ['2026-01-01', '2026-10-01', '2026-10-15', '2026-12-31', '2027-01-10'] as const;
 
-const probeDepositRoundTrip = (s: CommandState, where: string, gaps: CommandGaps) => {
+const probeDepositRoundTrip = (s: CommandState, where: string) => {
   for (const a of s.accounts) {
     if (!tracksDeposits(a.type) || a.totalDeposits === undefined) continue;
     const before = a.totalDeposits;
@@ -54,8 +54,16 @@ const probeDepositRoundTrip = (s: CommandState, where: string, gaps: CommandGaps
         const after = applyPatch(s1, removed.next).accounts.find(x => x.id === a.id)!;
         expect(after.totalDeposits, `${where} : totalDeposits après ajout+suppression IN sur ${a.id}`).toBe(before);
       }
+      // Marqué « Pas de l'épargne » entre-temps : sa suppression rend le même chiffre.
+      const marked: CommandState = { ...s1, accounts: toggleMovementAdjustment(s1.accounts, a.id, '__probe_in__') };
+      const removedMarked = deleteMovement(marked, { accountId: a.id, movementId: '__probe_in__' });
+      expect(removedMarked.ok, `${where} : suppression sonde marquée sur ${a.id}`).toBe(true);
+      if (removedMarked.ok) {
+        const after = applyPatch(marked, removedMarked.next).accounts.find(x => x.id === a.id)!;
+        expect(after.totalDeposits, `${where} : totalDeposits après ajout+marque+suppression sur ${a.id}`).toBe(before);
+      }
     }
-    if (!gaps.withdrawalDeleteDeposits && a.ownedAmount >= 25) {
+    if (a.ownedAmount >= 25) {
       const addedOut = quickAdd(s, { accountId: a.id, amount: 25, type: 'OUT', label: 'sonde', date: '2026-10-12', id: '__probe_out__' });
       if (addedOut.ok) {
         const s1 = applyPatch(s, addedOut.next);
@@ -295,8 +303,17 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
       // Comme la fiche : seuls les champs touchés comptent (`undefined` : ancienne fiche entière).
       const fields: (AccountTouchedField[] | undefined)[] = [undefined, ['owned'], ['parental'], ['owned', 'parental']];
       const picked = isNew ? undefined : pick(fields);
-      const touched = picked && new Set(picked);
-      r = saveAccount(s, { account: edited, today: '2026-10-07', ...(touched ? { touched } : {}) });
+      // Versements cumulés retouchés sur un placement : simple correction, ou argent vraiment versé ou retiré.
+      const typedDeposits = !isNew && acc.totalDeposits !== undefined && seed % 2 === 0 ? cents(6000) : undefined;
+      if (typedDeposits !== undefined) edited.totalDeposits = typedDeposits;
+      const touched = picked && new Set<AccountTouchedField>([...picked, ...(typedDeposits !== undefined ? ['totalDeposits' as const] : [])]);
+      const depositsChange = typedDeposits === undefined ? undefined : step % 2 === 0 ? 'cash' as const : 'correction' as const;
+      r = saveAccount(s, { account: edited, today: '2026-10-07', ...(touched ? { touched } : {}), ...(depositsChange ? { depositsChange } : {}) });
+      if (r.ok && depositsChange === 'correction') {
+        const saved = applyPatch(s, r.next).accounts.find(a => a.id === acc.id)!;
+        expect(saved.movements.slice(acc.movements.length).filter(m => !m.kind), `${where} ${name} : une correction n'est pas un versement`).toEqual([]);
+        expect(saved.totalDeposits, `${where} ${name}`).toBe(typedDeposits);
+      }
       if (r.ok && touched && !touched.has('owned')) {
         // Part des parents seule : le total de la banque ne bouge pas.
         expect(applyPatch(s, r.next).accounts.find(a => a.id === acc.id)!.totalAmount, `${where} ${name}`).toBe(acc.totalAmount);
@@ -380,7 +397,7 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
       });
     }
     checkInvariants(s, `${where} après ${name}`, gaps, hadDeletedAccount);
-    if (step % 25 === 0) probeDepositRoundTrip(s, where, gaps);
+    if (step % 25 === 0) probeDepositRoundTrip(s, where);
   }
 
   // Tout annuler dans l'ordre inverse : retour à l'état de départ si rien n'a été annulé dans le désordre.

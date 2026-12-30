@@ -200,6 +200,41 @@ describe('Rendement', () => {
     expect(screen.queryByText(/case 2OP/)).toBeNull();
   });
 
+  it('PEA sans date d’ouverture : compté comme jeune, et la ligne dit ce qui manque', () => {
+    const undated = acc({ id: 'p', name: 'PEA', type: AccountType.PEA, isTaxable: true, interestRate: 5, totalAmount: 10000, ownedAmount: 10000, totalDeposits: 7000, openingDate: undefined });
+    render(<Yield accounts={[undated]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(screen.getByText(/ferme le PEA \(date d'ouverture à renseigner\)$/)).toBeTruthy();
+    cleanup();
+    render(<Yield accounts={[{ ...undated, openingDate: `${new Date().getFullYear() - 1}-01-15` }]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(screen.getByText(/ferme le PEA$/)).toBeTruthy();
+  });
+
+  it('PEA de moins de 5 ans : « Ferme le PEA », avec l’impôt sur tout son gain, hors du total net', () => {
+    const recent = new Date(year - 2, 0, 15);
+    const young = acc({ id: 'p', name: 'PEA', type: AccountType.PEA, isTaxable: true, interestRate: 5, totalAmount: 10000, ownedAmount: 10000, totalDeposits: 7000,
+      openingDate: `${recent.getFullYear()}-01-15` });
+    render(<Yield accounts={[young]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(screen.getByText('Ferme le PEA').parentElement?.textContent).toMatch(/impôt 942\s€ sur tout son gain/);
+    expect(screen.getByText(/Avant 5 ans, tout retrait d'un PEA, même petit, le ferme/)).toBeTruthy();
+    expect(screen.getByText('Net si retiré maintenant').parentElement?.textContent).toMatch(/—$/);
+    // Seuls les comptes chiffrés comptent dans le total.
+    cleanup();
+    render(<Yield accounts={[young, { ...young, id: 'q', name: 'Vieux PEA', openingDate: '2016-01-15' }]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(screen.getByText('Net si retiré maintenant').parentElement?.textContent).toMatch(/\d,\d\d\s€/);
+    cleanup();
+    render(<Yield accounts={[{ ...young, totalDeposits: undefined }]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(screen.getByText('Ferme le PEA').parentElement?.textContent).toMatch(/versements à renseigner/);
+  });
+
+  it('les taux écrits suivent les paramètres fiscaux, et la colonne dit « Gain net »', () => {
+    const mine = { ...DEFAULT_FISCAL_CONFIG, socialChargesCapital: 0.2, socialChargesLifeInsurance: 0.19 };
+    render(<Yield accounts={[acc({ id: 'c', name: 'Titres', type: AccountType.CTO, isTaxable: true, interestRate: 3, totalAmount: 5000, ownedAmount: 5000, totalDeposits: 4000 })]} fiscalConfig={mine} />);
+    const note = screen.getByText(/prélèvements sociaux compris/).textContent;
+    expect(note).toMatch(/\(32,8\s% prélèvements sociaux compris, 31,8\s% sur l'assurance vie\)/);
+    expect(note).toMatch(/abattement annuel de 4\s600\s€ après 8 ans/);
+    expect(screen.getByRole('columnheader', { name: /Gain net si tout retiré/ })).toBeTruthy();
+  });
+
   it('crypto : seuil des 305 € de ventes déjà dépassé, ou dépassé avec ce retrait', () => {
     const wallet = (sold: number) => acc({ id: 'w', name: 'Portefeuille', type: AccountType.CRYPTO, totalAmount: 900, ownedAmount: 900, totalDeposits: 300,
       movements: [{ id: 'o', date: `${year}-01-01`, amount: sold, label: 'Vente', type: 'OUT' }] });

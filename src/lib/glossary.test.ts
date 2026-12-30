@@ -34,6 +34,7 @@ describe('les mots de la finance', () => {
     const due = nb(Math.round(estimate.taxDue).toLocaleString('fr-FR'));
     expect(mine('decote')).toContain(`${due} €`);
     expect(mine('tranche')).toMatch(/^Votre tranche la plus haute : 11 %/);
+    expect(mine('abattement')).toMatch(/^Part retirée : 10 %, avec un minimum et un maximum\./);
     expect(mine('abattement')).toContain(`${nb(Math.round(estimate.taxableIncome).toLocaleString('fr-FR'))} €`);
   });
 

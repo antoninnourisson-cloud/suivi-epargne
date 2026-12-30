@@ -30,7 +30,7 @@ import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
 import { currentSavingsMonth, payYearOf, savingsMonthOf } from './payCalendar';
 import { loanChargeOf } from './loan';
-import { formatEUR } from './format';
+import { formatEUR, listFr } from './format';
 import { round2 } from './money';
 
 /** Écart (en euros) en dessous duquel un montant ne mérite pas d'être signalé. */
@@ -363,8 +363,6 @@ export const usualPayDistribution = (data: GlobalAppData, asOf: Date = clockDate
 const eur = (n: number) => formatEUR(n);
 /** Ce qu'on lit sur le compte courant juste après les virements : le plaisir, et la mensualité qui attend son prélèvement. */
 const startsAt = (a: PayAllocation, leisure: number): string => (a.loan ? `${eur(round2(leisure + a.loan))} (dont ${eur(a.loan)} pour le prêt)` : eur(leisure));
-const joinFr = (parts: string[]): string =>
-  parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}`;
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -397,7 +395,7 @@ export const allocationSentence = (a: PayAllocation): string | undefined => {
     const kept = a.cuts.projects > 0 || a.cuts.savings > 0
       ? ' Les virements fixes sont tenus.'
       : a.plannedProjects > 0 ? ' Épargne et projets tenus.' : ' Épargne tenue.';
-    return `${why.join(' et ')} : ${joinFr(effects)}.${kept}`;
+    return `${why.join(' et ')} : ${listFr(effects)}.${kept}`;
   }
   if (a.surplus >= TOLERANCE) {
     const why: string[] = [];

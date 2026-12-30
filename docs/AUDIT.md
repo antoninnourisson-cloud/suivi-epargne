@@ -41,19 +41,19 @@
 4. **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
-### Répartition des 202 constats
+### Répartition des 203 constats
 
 | Pilier | P0 | P1 | P2 | P3 | Total |
 |---|---|---|---|---|---|
-| 1. Argent, bugs, cas limites |  | 33 | 57 | 2 | 92 |
+| 1. Argent, bugs, cas limites |  | 33 | 57 | 3 | 93 |
 | 2. Architecture et volume |  |  | 16 | 2 | 18 |
 | 3. Sécurité et résilience | 1 | 2 | 9 | 1 | 13 |
 | 4. Direction artistique et usage |  |  | 56 | 6 | 62 |
 | 5. Dépôt |  |  | 7 | 3 | 10 |
 | 6. Produit |  |  |  | 7 | 7 |
-| **Ensemble** | **1** | **35** | **145** | **21** | **202** |
+| **Ensemble** | **1** | **35** | **145** | **22** | **203** |
 
-Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15.
+Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15. Un autre le même jour : AUDIT-FIN-35, trouvé pendant le lot 1.7.
 
 ---
 
@@ -204,6 +204,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 | [AUDIT-FIN-32](#audit-fin-32) | P2 | Rendement : taux et plafonds écrits en dur dans les textes, et colonne « Si tout retiré » trompeuse | 1.7 |
 | [AUDIT-FIN-33](#audit-fin-33) | P3 | Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur | 1.7 |
 | [AUDIT-FIN-34](#audit-fin-34) | P3 | Paie déclarée après un prélèvement du mois : il est retiré deux fois de l'argent à répartir | 1.9 |
+| [AUDIT-FIN-35](#audit-fin-35) | P3 | Noter un retrait sur un PEA de moins de 5 ans ne dit pas que le plan se ferme | 4.2 |
 
 <a id="audit-fin-01"></a>
 
@@ -342,7 +343,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-12 · `[P1 - Dette Majeure]` · Supprimer un retrait (ou un virement sortant) d'un placement gonfle ses versements cumulés : l'impôt affiché devient trop bas
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (chaque mouvement note son effet sur les versements cumulés, `depositsDelta` ; un retrait enregistré avant ce lot est recalculé en remontant les mouvements qui le suivent, et la confirmation prévient quand c'est impossible ; suppression, virement, paie, nettoyage et « Annuler » passent par `removeMovements` et `keepDepositsEffect` de `accountOps.ts` ; protégé par `accountOps.deposits.test.ts`, `pay.test.ts` et le banc `invariants.test.ts`, dont l'écart connu correspondant a disparu) · **Lot** : 1.7 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/accountOps.ts:82`, `src/lib/accountOps.ts:83`, `src/lib/commands/movements.ts:38`, `src/lib/commands/pay.ts:117`, `src/lib/commands/edits.ts:21`
 - **Preuve** : accountOps.ts:83 : `sign > 0 ? depositsAfterCashFlow(acc, flow) : Math.max(0, round2(totalDeposits + flow)) // annulation : on retire exactement ce qui avait été ajouté`. Vrai pour un versement, faux pour un retrait, qui avait baissé les versements au prorata.<br>
@@ -359,7 +360,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-13 · `[P1 - Dette Majeure]` · PEA de moins de 5 ans : l'impôt d'un retrait partiel est très sous-estimé, car la clôture rend tout le gain imposable
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`computeWithdrawalTax` impose tout le gain d'un PEA de moins de 5 ans, quel que soit le montant retiré ; Rendement écrit « Ferme le PEA » et l'impôt entier ; les achats simulés n'y touchent plus et le disent, une mensualité prise sur la réserve le ferme en dernier recours ; protégé par `finance.withdrawal.test.ts`, `capitalTax.properties.test.ts`, `Yield.test.tsx`, `projection.test.ts` et `simulator.test.ts`) · **Lot** : 1.7 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/capitalTax.ts:466`, `src/lib/finance/capitalTax.ts:478`, `src/lib/finance/capitalTax.ts:482`, `src/lib/finance/capitalTax.ts:525`, `src/components/Yield.tsx:187`, `src/components/Yield.tsx:317`, `src/lib/simulator.ts:245`
 - **Preuve** : computeWithdrawalTax met `closesPea` à vrai mais n'impose que la part de gains du montant retiré. Mesure : PEA de 2 ans, 10 000 € dont 3 000 € de gains, retrait de 1 000 € : impôt calculé 94,20 €, clôture true ; impôt sur tout le gain 942 €. Écran Rendement, « Net si retiré » pour 500 € de gains : 452,90 €, impôt 47,10 €.
@@ -387,7 +388,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-15 · `[P1 - Dette Majeure]` · Un transfert d'un PER vers un autre est compté comme un versement déductible
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`perContributions` écarte les transferts, marqués `fromPer`, et leurs corrections ; l'aide à la déclaration, case 6NS, lit la même fonction ; protégé par `retirement.test.ts` et `taxReturn.test.ts`) · **Lot** : 1.7 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/retirement.ts:40-45`, `src/lib/yearEndTax.ts:62-69`, `src/components/Yield.tsx:164`, `src/lib/commands/transfer.ts:36-37`
 - **Preuve** : Mesure, virement de 8 000 € par linkedTransfer entre deux PER : avant { contributions: 0, room: 4710, saving: 0 } ; après { contributions: 8000, deductible: 4710, overCeiling: 3290, room: 0, saving: 813.67 }.
@@ -519,7 +520,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-22 · `[P2 - Craft & Polish Pro]` · Corriger les « Versements cumulés » dans la fiche d'un placement crée une épargne fictive, sans le dire
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (la fiche demande « Correction du chiffre » ou « Vrai versement » et annonce l'effet avant l'enregistrement ; une correction, choix par défaut (ARB-06), ne crée aucun mouvement d'épargne ; protégé par `movements.test.ts` et `AccountForm.test.tsx`) · **Lot** : 1.7 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/commands/accounts.ts:51`, `src/lib/commands/accounts.ts:54`, `src/components/AccountForm.tsx:291`
 - **Preuve** : Mesure : PEA 10 000 €, versements corrigés de 8 000 à 8 200 €, valeur inchangée -> mouvements « Versement (+) IN 200 EPARGNE » et « Valorisation (-) OUT 200 valuation ». Le champ explique « Ce que vous avez versé, hors gains (voir votre relevé) », rien sur l'effet.
@@ -607,7 +608,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-28 · `[P2 - Craft & Polish Pro]` · Veille fiscale : un changement de taux du barème est proposé sans être montré, et un barème ancien ou incomplet est accepté
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`readTaxBrackets` n'accepte qu'un barème complet, officiel et au moins aussi récent que le dernier connu, et dit pourquoi il en écarte un ; la proposition montre chaque tranche changée avec son taux ; protégé par `fiscalWatch.test.ts` et `useFiscalWatch.test.ts`) · **Lot** : 1.7 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/fiscalWatch.ts:209-225`, `src/components/FiscalWatchCard.tsx:103-111`
 - **Preuve** : Mesure, tranche à 30 % passée à 31 % : current « 11 600 € / 29 579 € / 84 577 € / 181 917 € », proposed identique, source exemple.com. Barème 2025 proposé pour remplacer 2026, puis « année du barème après application 2025 -> rappel Barème 2026 ». Quatre tranches sans la dernière : proposé et applicable ; impôt sur 300 000 € : 57865 contre 111524.
@@ -673,7 +674,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-32 · `[P2 - Craft & Polish Pro]` · Rendement : taux et plafonds écrits en dur dans les textes, et colonne « Si tout retiré » trompeuse
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (taux, durées et plafonds des textes composés par `formatFraction` et `legalEUR` d'après les paramètres et les constantes ; colonne renommée « Gain net si tout retiré » et total limité aux comptes chiffrés ; protégé par `Yield.test.tsx`, `taxReturn.test.ts`, `accountTypes.test.ts` et `glossary.test.ts`) · **Lot** : 1.7 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Yield.tsx:485`, `src/components/Yield.tsx:487`, `src/components/Yield.tsx:496`, `src/components/Yield.tsx:303`, `src/components/Yield.tsx:35`
 - **Preuve** : « (31,4 % en 2026 prélèvements sociaux compris, 30 % sur l'assurance vie) », « abattement annuel de 4 600 € », « taux forfaitaire de 12,8 % » : texte fixe.<br>
@@ -709,6 +710,18 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Cause racine** : le reste avant la paie se déduit d'un solde lu plus tard, sans savoir ce qui a été prélevé entre les deux.
 - **Remédiation cible** : au calcul du reste, rendre les prélèvements connus (prêt, abonnements du compte courant) dont la date tombe entre la réception de la paie et le solde lu.
 - **Tests attendus** : même plan que la paie soit déclarée la veille ou le lendemain d'un prélèvement, pour le prêt et pour un abonnement.
+
+<a id="audit-fin-35"></a>
+#### AUDIT-FIN-35 · `[P3 - Évolution Produit]` · Noter un retrait sur un PEA de moins de 5 ans ne dit pas que le plan se ferme
+
+**Statut** : `[OUVERT]` · **Lot** : 4.2 · **Effort** : petit · **Vérification** : lu dans le code
+
+- **Emplacements** : `src/components/QuickAddModal.tsx`, `src/lib/commands/movements.ts` (`quickAdd`), `src/lib/commands/transfer.ts`
+- **Preuve** : un retrait de 1 000 € noté sur un PEA ouvert en 2025 s'enregistre comme sur un livret. Rendement, lui, annonce que tout retrait ferme le plan.
+- **Conséquence** : l'app montre encore un PEA ouvert, avec son reste placé, alors que la banque l'a fermé et a versé tout l'argent.
+- **Cause racine** : l'ajout d'un mouvement ne lit pas les règles du compte.
+- **Remédiation cible** : une phrase dans la feuille d'ajout et dans celle du virement, d'après `computeWithdrawalTax(…).closesPea` ; proposer de reporter le solde restant.
+- **Tests attendus** : phrase présente sous 5 ans, absente après et pour un versement.
 
 ### Dates et calendrier
 
@@ -3272,7 +3285,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-30 · `[P2 - Craft & Polish Pro]` · Taux du Livret A et du LDDS : la tâche peut annoncer « 1,5 % → 1,5 % »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (la tâche et l'éditeur nomment chaque compte en retard avec son propre taux, `groupRatesText` ; protégé par `rateChanges.test.ts`, `fiscalWatch.test.ts` et `RegulatedRatesEditor.test.tsx`) · **Lot** : 1.7 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/fiscalWatch.ts:131-139`, `src/lib/homeTodos.ts:276`, `src/lib/rateChanges.ts:16-17`
 - **Preuve** : Mesure, Livret A déjà à 1,5 % et LDDS resté à 1,7 % : { c: '1,5 %', p: '1,5 % au 01/08/2026' }.
@@ -3774,17 +3787,17 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.6 | [AUDIT-BUG-23](#audit-bug-23) | P2 | Dons : une date mal tapée est enregistrée puis le don disparaît, et l'ajout n'est jamais confirmé | `[OUVERT]` |
 | 1.6 | [AUDIT-BUG-28](#audit-bug-28) | P2 | Mes comptes : retirer la dernière étiquette filtrée vide l'écran | `[OUVERT]` |
 | 1.6 | [AUDIT-DATA-18](#audit-data-18) | P2 | Relecture d'une fiche de paie : « Enregistrer » accepte un mois illisible et perd un montant signalé en erreur | `[OUVERT]` |
-| 1.7 | [AUDIT-FIN-12](#audit-fin-12) | P1 | Supprimer un retrait (ou un virement sortant) d'un placement gonfle ses versements cumulés : l'impôt affiché devient trop bas | `[OUVERT]` |
-| 1.7 | [AUDIT-FIN-13](#audit-fin-13) | P1 | PEA de moins de 5 ans : l'impôt d'un retrait partiel est très sous-estimé, car la clôture rend tout le gain imposable | `[OUVERT]` |
+| 1.7 | [AUDIT-FIN-12](#audit-fin-12) | P1 | Supprimer un retrait (ou un virement sortant) d'un placement gonfle ses versements cumulés : l'impôt affiché devient trop bas | `[RÉSOLU]` |
+| 1.7 | [AUDIT-FIN-13](#audit-fin-13) | P1 | PEA de moins de 5 ans : l'impôt d'un retrait partiel est très sous-estimé, car la clôture rend tout le gain imposable | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-14](#audit-fin-14) | P1 | Un nouveau plafond légal accepté dans la veille fiscale n'atteint jamais les comptes existants | `[OUVERT]` |
-| 1.7 | [AUDIT-FIN-15](#audit-fin-15) | P1 | Un transfert d'un PER vers un autre est compté comme un versement déductible | `[OUVERT]` |
+| 1.7 | [AUDIT-FIN-15](#audit-fin-15) | P1 | Un transfert d'un PER vers un autre est compté comme un versement déductible | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-21](#audit-fin-21) | P2 | Plafonds légaux du PEL et du PEA absents de la répartition de la paie | `[OUVERT]` |
-| 1.7 | [AUDIT-FIN-22](#audit-fin-22) | P2 | Corriger les « Versements cumulés » dans la fiche d'un placement crée une épargne fictive, sans le dire | `[OUVERT]` |
+| 1.7 | [AUDIT-FIN-22](#audit-fin-22) | P2 | Corriger les « Versements cumulés » dans la fiche d'un placement crée une épargne fictive, sans le dire | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-23](#audit-fin-23) | P2 | Deux calculs du solde à une date passée : « Votre année » et l'archive annuelle se contredisent | `[OUVERT]` |
-| 1.7 | [AUDIT-FIN-28](#audit-fin-28) | P2 | Veille fiscale : un changement de taux du barème est proposé sans être montré, et un barème ancien ou incomplet est accepté | `[OUVERT]` |
-| 1.7 | [AUDIT-FIN-32](#audit-fin-32) | P2 | Rendement : taux et plafonds écrits en dur dans les textes, et colonne « Si tout retiré » trompeuse | `[OUVERT]` |
+| 1.7 | [AUDIT-FIN-28](#audit-fin-28) | P2 | Veille fiscale : un changement de taux du barème est proposé sans être montré, et un barème ancien ou incomplet est accepté | `[RÉSOLU]` |
+| 1.7 | [AUDIT-FIN-32](#audit-fin-32) | P2 | Rendement : taux et plafonds écrits en dur dans les textes, et colonne « Si tout retiré » trompeuse | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-33](#audit-fin-33) | P3 | Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur | `[OUVERT]` |
-| 1.7 | [AUDIT-UX-30](#audit-ux-30) | P2 | Taux du Livret A et du LDDS : la tâche peut annoncer « 1,5 % → 1,5 % » | `[OUVERT]` |
+| 1.7 | [AUDIT-UX-30](#audit-ux-30) | P2 | Taux du Livret A et du LDDS : la tâche peut annoncer « 1,5 % → 1,5 % » | `[RÉSOLU]` |
 | 1.8 | [AUDIT-FIN-16](#audit-fin-16) | P1 | Supprimer un livret vidé par virement transforme ce virement en épargne nouvelle (« Placé », bon mois, taux d'épargne) | `[OUVERT]` |
 | 1.8 | [AUDIT-FIN-17](#audit-fin-17) | P1 | La trajectoire et « livret plein dans X mois » ignorent « Repartir de zéro » | `[OUVERT]` |
 | 1.8 | [AUDIT-FIN-19](#audit-fin-19) | P1 | Les mois d'avant le premier versement comptent comme des mois à 0 € : taux d'épargne et fourchette du simulateur faux la première année | `[OUVERT]` |
@@ -3915,6 +3928,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 4.2 | [AUDIT-UX-08](#audit-ux-08) | P2 | Recherche : résultats annoncés mais non montrés, et un mouvement trouvé ouvre la fiche du compte | `[OUVERT]` |
 | 4.2 | [AUDIT-UX-09](#audit-ux-09) | P2 | Journal : deux actions sous chaque ligne, dont une qui se lit comme un état | `[OUVERT]` |
 | 4.2 | [AUDIT-UX-10](#audit-ux-10) | P2 | Journal : recherche, filtre par compte et filtre par type sont trois outils séparés | `[OUVERT]` |
+| 4.2 | [AUDIT-FIN-35](#audit-fin-35) | P3 | Noter un retrait sur un PEA de moins de 5 ans ne dit pas que le plan se ferme | `[OUVERT]` |
 | 4.3 | [AUDIT-UX-06](#audit-ux-06) | P2 | Réglages repliés du Pilotage : leur valeur est cachée sur téléphone | `[OUVERT]` |
 | 4.3 | [AUDIT-UX-07](#audit-ux-07) | P2 | Boutons grisés sans explication, contre la règle écrite du kit | `[OUVERT]` |
 | 4.3 | [AUDIT-UX-22](#audit-ux-22) | P2 | Abonnements : « Modifier » semble ne rien faire sur téléphone | `[OUVERT]` |

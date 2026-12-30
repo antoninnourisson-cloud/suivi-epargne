@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { AccountType, SavingsAccount } from '../../types';
 import { findCancellingGroups } from '../accountOps';
+import { computeMonthSavedAmount } from '../finance';
+import { depositsGap } from './accounts';
 import { CommandState, quickAdd, linkedTransfer, recordNeedWithdrawal, deleteMovement, isUndoError, removeCancellingMovements, saveAccount, deleteAccount, planMovementDeletion } from './index';
 import { applyPatch } from './testHelpers';
 
@@ -156,11 +158,66 @@ describe('saveAccount / deleteAccount', () => {
     expect(applyPatch(s1, r.undo(s1))).toEqual(s0);
   });
 
-  it('placement : un changement des versements cumulés est un versement, le reste une valorisation', () => {
-    const s0 = state();
-    const av = acc(s0, 'av');
-    const r = ok(saveAccount(s0, { account: { ...av, ownedAmount: 4600, totalAmount: 4600, totalDeposits: 4200 }, today: '2026-10-07' }));
-    expect(acc(applyPatch(s0, r.next), 'av').movements?.slice(-2).map(m => [m.label, m.amount, m.kind])).toEqual([['Versement (+)', 200, undefined], ['Valorisation (+)', 100, 'valuation']]);
+  // AUDIT-FIN-22, ARB-06 : corriger le chiffre n'est pas épargner.
+  describe('placement : versements cumulés changés dans la fiche', () => {
+    const change = (over: Partial<SavingsAccount>, depositsChange?: 'correction' | 'cash') => {
+      const s0 = state();
+      const r = ok(saveAccount(s0, { account: { ...acc(s0, 'av'), ...over }, today: '2026-10-07', ...(depositsChange ? { depositsChange } : {}) }));
+      const s1 = applyPatch(s0, r.next);
+      return { s0, s1, r, added: acc(s1, 'av').movements.slice(1).map(m => [m.label, m.amount, m.kind]) };
+    };
+    const saved = (s: CommandState) => computeMonthSavedAmount(s.accounts, new Date(2026, 9, 7));
+
+    it('simple correction, par défaut : le chiffre change, aucun mouvement, aucune épargne', () => {
+      for (const deposits of [4200, 3800]) {
+        const { s0, s1, r, added } = change({ totalDeposits: deposits });
+        expect(added).toEqual([]);
+        expect(acc(s1, 'av')).toMatchObject({ totalAmount: 4300, totalDeposits: deposits });
+        expect(acc(s1, 'av').balanceCheckedAt).toBeUndefined();
+        expect(saved(s1)).toBe(saved(s0));
+        expect(r.message).toBe('« Assurance vie » enregistré');
+        expect(applyPatch(s1, r.undo(s1))).toEqual(s0);
+      }
+    });
+
+    it('correction et nouveau solde ensemble : l’écart de solde est une correction, hors épargne', () => {
+      const { s0, s1, added } = change({ ownedAmount: 4600, totalAmount: 4600, totalDeposits: 4200 });
+      expect(added).toEqual([['Correction de solde (+)', 300, 'adjustment']]);
+      expect(saved(s1)).toBe(saved(s0));
+    });
+
+    it('vrai versement ou vrai retrait : le mouvement est noté, compté, et le message le dit', () => {
+      const plus = change({ ownedAmount: 4600, totalAmount: 4600, totalDeposits: 4200 }, 'cash');
+      expect(plus.added).toEqual([['Versement (+)', 200, undefined], ['Valorisation (+)', 100, 'valuation']]);
+      expect(saved(plus.s1)).toBe(saved(plus.s0) + 200);
+      expect(plus.r.message).toMatch(/enregistré, versement de 200,00\s€ compté dans votre épargne$/);
+      const minus = change({ totalDeposits: 3800 }, 'cash');
+      expect(minus.added).toEqual([['Retrait (-)', 215, undefined], ['Valorisation (+)', 215, 'valuation']]);
+      expect(minus.r.message).toMatch(/retrait de 215,00\s€ déduit de votre épargne$/);
+      expect(applyPatch(minus.s1, minus.r.undo(minus.s1))).toEqual(minus.s0);
+    });
+
+    it('première saisie ou champ vidé : aucun mouvement, quel que soit le choix', () => {
+      expect(change({ totalDeposits: undefined }, 'cash').added).toEqual([]);
+      const s0 = state();
+      const unknown: CommandState = { accounts: s0.accounts.map(a => (a.id === 'av' ? { ...a, totalDeposits: undefined } : a)) };
+      const r = ok(saveAccount(unknown, { account: { ...acc(unknown, 'av'), totalDeposits: 8000 }, today: '2026-10-07', depositsChange: 'cash' }));
+      expect(acc(applyPatch(unknown, r.next), 'av').movements).toHaveLength(1);
+    });
+
+    it('annulée après un versement : le versement reste', () => {
+      const { s1, r } = change({ totalDeposits: 4200 });
+      const s2 = applyPatch(s1, ok(quickAdd(s1, { accountId: 'av', amount: 100, type: 'IN', label: 'Versement', date: '2026-10-08' })).next);
+      expect(acc(applyPatch(s2, r.undo(s2)), 'av')).toMatchObject({ totalAmount: 4400, totalDeposits: 4100 });
+    });
+
+    it('écart annoncé : au centime, seulement si les versements étaient connus sur un placement', () => {
+      const pea = { type: AccountType.PEA, totalDeposits: 8000 };
+      expect([8200, 8000.004, 8000.01, 7900].map(v => depositsGap(pea, v))).toEqual([200, 0, 0.01, -100]);
+      expect(depositsGap(pea, undefined)).toBe(0);
+      expect(depositsGap({ type: AccountType.PEA }, 8000)).toBe(0);
+      expect(depositsGap({ type: AccountType.LIVRET_A, totalDeposits: 8000 }, 9000)).toBe(0);
+    });
   });
 
   it('refuse un total inférieur à la part des parents et une saisie illisible', () => {

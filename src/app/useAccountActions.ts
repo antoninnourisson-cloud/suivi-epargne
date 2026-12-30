@@ -19,7 +19,7 @@ import { balanceForAmount, payAccountOf, payBalanceBefore, recommendPayDistribut
 import { validRespites } from '../lib/motivation';
 import { savingsMonthOfPay } from '../lib/payCalendar';
 import {
-  type AccountTouchedField, type BalanceUpdate, type CommandError, type CommandOk, type CommandPatch, type CommandState,
+  type AccountTouchedField, type BalanceUpdate, type CommandError, type CommandOk, type CommandPatch, type CommandState, type DepositsChange,
   isUndoError, saveAccount, deleteAccount, quickAdd, linkedTransfer, planMovementDeletion, deleteMovement, removeCancellingMovements,
   keepParentalMoney, recordRestitution, undoRestitution, revertRateChange, renameMovement, toggleMovementAdjustment,
   importStatement, type StatementImportItem, updateBalances,
@@ -288,11 +288,11 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       recordRecurring: (r: RecurringMovement, date: string) => { addMovement(r.accountId, r.amount, r.type, r.label, date); },
 
       /** Enregistre un compte ; false si la commande le refuse (le formulaire reste ouvert). */
-      saveAccount: (acc: SavingsAccount, meta?: { touched: ReadonlySet<AccountTouchedField>; rateEffectiveDate: string }): boolean => {
+      saveAccount: (acc: SavingsAccount, meta?: { touched: ReadonlySet<AccountTouchedField>; rateEffectiveDate: string; depositsChange: DepositsChange }): boolean => {
         const r = saveAccount(commandStateRef.current, {
           account: acc,
           today: localTodayISO(),
-          ...(meta ? { touched: meta.touched, rateEffectiveDate: meta.rateEffectiveDate } : {}),
+          ...(meta ? { touched: meta.touched, rateEffectiveDate: meta.rateEffectiveDate, depositsChange: meta.depositsChange } : {}),
         });
         if (!r.ok) { showCommandError(r); return false; }
         commit(r.next);
@@ -319,17 +319,18 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       deleteMovement: (accountId: string, movementId: string) => {
         const plan = planMovementDeletion(commandStateRef.current.accounts, accountId, movementId);
         if (!plan.ok) { showCommandError(plan); return; }
-        const { movement, legs, isTransfer, isGroup, isCorrected, balance } = plan;
+        const { movement, legs, isTransfer, isGroup, isCorrected, balance, depositsLost } = plan;
         deps.current.dialog.open({
           kind: 'confirm', danger: true, confirmLabel: 'Supprimer',
           title: isTransfer ? 'Supprimer le virement' : 'Supprimer le mouvement',
-          message: isTransfer
+          message: `${isTransfer
             ? `« ${movement.label} » est un virement interne : les ${legs.length} lignes liées seront supprimées ensemble.`
             : balance
             ? `« ${movement.label} » ${isCorrected ? 'a été corrigé à la clôture' : 'est un solde relu, que la clôture a complété le même jour'} : ${legs.length === 2 ? 'les deux lignes' : `les ${legs.length} lignes`} seront supprimées ensemble. Le solde de ${balance.name} passera à ${formatEUR(balance.amount, 2)}.`
             : isGroup
             ? `« ${movement.label} » a été noté à la clôture avec ${legs.length === 2 ? 'une autre ligne qui le compense' : `${legs.length - 1} autres lignes qui le compensent`} : elles seront supprimées ensemble, et votre solde ne changera pas.`
-            : `« ${movement.label} » sera supprimé.`,
+            : `« ${movement.label} » sera supprimé.`}${depositsLost === undefined ? ''
+            : ` Pécule ne peut pas retrouver les versements cumulés d'avant ce retrait sur ${depositsLost} : vous les ressaisirez dans sa fiche, d'après votre relevé.`}`,
           onConfirm: () => {
             const r = deleteMovement(commandStateRef.current, { accountId, movementId });
             if (!r.ok) { showCommandError(r); return; }

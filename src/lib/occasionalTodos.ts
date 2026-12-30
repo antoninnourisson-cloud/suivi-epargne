@@ -47,12 +47,13 @@ const earlyDatesTodo = (data: Data, now: Date): HomeTodo | null => {
   const booklets = accounts.filter(a => BOOKLETS.includes(a.type));
   const room = booklets.reduce((s, a) => s + (a.ceiling || defaultCeiling(a.type, data.fiscalConfig!)), 0);
   if (!(room > 0) || booklets.reduce((s, a) => s + a.ownedAmount, 0) < room * BOOKLETS_FILLED) return null;
+  const { pea: peaYears, assuranceVie: avYears } = data.fiscalConfig.legalMaturity;
   const pea = !accounts.some(a => a.type === AccountType.PEA), av = !accounts.some(a => a.type === AccountType.ASSURANCE_VIE);
   if (!pea && !av) return null;
   const month = (years: number) => new Date(now.getFullYear() + years, now.getMonth(), 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   const parts = [
-    ...(pea ? [`un PEA ouvert aujourd'hui voit ses gains exonérés d'impôt sur le revenu à partir de ${month(5)}`] : []),
-    ...(av ? [`une assurance vie ouverte aujourd'hui a un abattement sur ses gains à partir de ${month(8)}`] : []),
+    ...(pea ? [`un PEA ouvert aujourd'hui voit ses gains exonérés d'impôt sur le revenu à partir de ${month(peaYears)}`] : []),
+    ...(av ? [`une assurance vie ouverte aujourd'hui a un abattement sur ses gains à partir de ${month(avYears)}`] : []),
   ].join(' ; ');
   return {
     key: 'early-dates', icon: 'clock', tone: 'info', snoozable: true, snoozeUntil: formatISODay(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate())),

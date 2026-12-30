@@ -12,7 +12,7 @@
 import { clockMs } from '../../lib/clock';
 import type { FiscalConfig, SavingsAccount } from '../../types';
 import type { BalanceUpdate } from '../../lib/commands';
-import { suggestCreditedInterest, tracksDeposits } from '../../lib/finance';
+import { cashFromDeposits, suggestCreditedInterest, tracksDeposits } from '../../lib/finance';
 import { coversInterest } from '../../lib/finance/interest';
 import { interestAnswered, type YearClosings } from '../../lib/closingChecks';
 import { parseFrenchNumber, unreadableAmountMessage } from '../../lib/numbers';
@@ -131,10 +131,7 @@ export const breakdownDraft = (
     let auto = d.cashFlow;
     const before = account.totalDeposits;
     if (auto === 0 && typeof deposits === 'number' && before !== undefined && Math.abs(deposits - before) > 0.004) {
-      // Versement : l'écart des versements cumulés. Retrait : un retrait de R emporte
-      // R × versements / valeur des versements cumulés, d'où R = baisse × valeur / versements.
-      auto = deposits > before ? deposits - before
-        : before > 0 ? -Math.min(account.ownedAmount, (before - deposits) * account.totalAmount / before) : 0;
+      auto = cashFromDeposits(account, deposits);
     }
     if (d.cash === undefined) cash = round2(auto);
     else {

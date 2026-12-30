@@ -17,6 +17,23 @@ const loan: StudentLoan = { monthly: 310, nextOn: '2027-02-05', count: 6, parent
 const opts = { fixedSavings: false, calendar: {} };
 const plain = () => document.body.textContent!.replace(/\s/g, ' ');
 
+describe('Simulator, achat et PEA de moins de 5 ans', () => {
+  it('le dit : un retrait le fermerait, ou sa date d\'ouverture manque', () => {
+    const pea = (openingDate?: string): SavingsAccount => ({ ...accounts[0], id: 'p', name: 'PEA', type: AccountType.PEA, totalDeposits: 2500, openingDate });
+    const buy = (openingDate?: string) => {
+      render(<Simulator accounts={[pea(openingDate)]} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={0} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Achat' }));
+      fireEvent.change(screen.getByLabelText(/^Montant/), { target: { value: '1000' } });
+      const text = plain();
+      cleanup();
+      return text;
+    };
+    expect(buy('2025-06-01')).toContain('PEA : pas compté, un retrait avant ses 5 ans le fermerait et tout son gain serait imposé.');
+    expect(buy()).toContain("PEA : pas compté, renseignez sa date d'ouverture dans la fiche du compte.");
+    expect(buy('2020-06-01')).not.toContain('pas compté');
+  });
+});
+
 describe('Simulator, prêt étudiant', () => {
   it('sans prêt, puis avec : cinq mensualités de moins, et la phrase le dit', () => {
     const { rerender } = render(<Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} />);

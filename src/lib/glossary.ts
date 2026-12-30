@@ -4,7 +4,7 @@ import type { GlobalAppData } from '../types';
 import { AccountType } from '../types';
 import { defaultCeiling } from './accountTypes';
 import { computeIncomeTax, PFU_INCOME_TAX_RATE, type SalaryTaxEstimate } from './finance';
-import { elideDe, formatEUR, formatPeriod, formatRate } from './format';
+import { elideDe, formatEUR, formatFraction, formatPeriod, formatRate } from './format';
 import { inflationOf, realRate } from './inflation';
 import type { EmergencyFund } from './planning';
 
@@ -33,7 +33,6 @@ const rateOf = (a: { interestRate?: number }): number => a.interestRate ?? 0;
 const eur0 = (n: number) => formatEUR(n, 0);
 /** Montant d'un exemple (« sur 100 € ») : rien de personnel, lisible même quand l'app masque les montants. */
 const example = (n: number, digits: 0 | 2 = 2): string => `${n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;
-const pct = (rate: number) => formatRate(Math.round(rate * 1000) / 10);
 
 export const GLOSSARY: readonly GlossaryWord[] = [
   {
@@ -54,13 +53,13 @@ export const GLOSSARY: readonly GlossaryWord[] = [
       if (!cfg || !t || !(t.taxableIncome > 0)) return null;
       const sorted = [...cfg.taxBrackets].map(b => ({ limit: b.limit || Infinity, rate: b.rate })).sort((a, b) => a.limit - b.limit);
       const top = sorted.find(b => t.taxableIncome <= b.limit);
-      return top ? `Votre tranche la plus haute : ${pct(top.rate)}. L'impôt réel, lui, fait ${pct(t.taxDue / t.beforeAllowance)} de votre net imposable.` : null;
+      return top ? `Votre tranche la plus haute : ${formatFraction(top.rate)}. L'impôt réel, lui, fait ${formatFraction(t.taxDue / t.beforeAllowance)} de votre net imposable.` : null;
     },
   },
   {
-    id: 'abattement', word: 'Abattement de 10 %', words: 'abattement 10 % frais professionnels forfait',
-    rule: "Avant de calculer l'impôt, l'État retire 10 % de votre salaire imposable pour vos frais de travail (trajets, repas). C'est automatique, sauf si vous choisissez les frais réels.",
-    mine: ({ taxEstimate: t }) => (t && t.beforeAllowance > 0 ? `Chez vous : ${eur0(t.beforeAllowance)} de salaire imposable, dont ${eur0(t.beforeAllowance - t.taxableIncome)} retirés. L'impôt se calcule sur ${eur0(t.taxableIncome)}.` : null),
+    id: 'abattement', word: 'Abattement forfaitaire', words: 'abattement 10 % frais professionnels forfait',
+    rule: "Avant de calculer l'impôt, l'État retire une part fixe de votre salaire imposable pour vos frais de travail (trajets, repas). C'est automatique, sauf si vous choisissez les frais réels.",
+    mine: ({ data: { fiscalConfig: cfg }, taxEstimate: t }) => (cfg ? `Part retirée : ${formatFraction(cfg.standardAllowance)}, avec un minimum et un maximum.` : '') + (t && t.beforeAllowance > 0 ? ` Chez vous : ${eur0(t.beforeAllowance)} de salaire imposable, dont ${eur0(t.beforeAllowance - t.taxableIncome)} retirés. L'impôt se calcule sur ${eur0(t.taxableIncome)}.` : ''),
   },
   {
     id: 'net-imposable', word: 'Net imposable', words: 'net imposable fiscal salaire',
@@ -82,12 +81,12 @@ export const GLOSSARY: readonly GlossaryWord[] = [
   {
     id: 'prelevements-sociaux', word: 'Prélèvements sociaux', words: 'prelevements sociaux csg crds gains',
     rule: "Une part retenue sur les gains d'épargne, en plus de l'impôt. Le Livret A, le LDDS et le LEP n'en paient jamais.",
-    mine: ({ data: { fiscalConfig: cfg } }) => (cfg ? `Aujourd'hui ${pct(cfg.socialChargesCapital)} : sur 100 € de gains d'un PEA, ${example(cfg.socialChargesCapital * 100)}.${cfg.socialChargesLifeInsurance !== undefined ? ` L'assurance vie garde ${pct(cfg.socialChargesLifeInsurance)}.` : ''}` : null),
+    mine: ({ data: { fiscalConfig: cfg } }) => (cfg ? `Aujourd'hui ${formatFraction(cfg.socialChargesCapital)} : sur 100 € de gains d'un PEA, ${example(cfg.socialChargesCapital * 100)}.${cfg.socialChargesLifeInsurance !== undefined ? ` L'assurance vie garde ${formatFraction(cfg.socialChargesLifeInsurance)}.` : ''}` : null),
   },
   {
     id: 'pfu', word: 'Prélèvement forfaitaire (flat tax)', words: 'pfu flat tax forfaitaire unique 30 %',
     rule: "Le taux unique appliqué d'office à la plupart des gains de placement : une part d'impôt et une part de prélèvements sociaux, sans tenir compte de vos revenus.",
-    mine: ({ data: { fiscalConfig: cfg } }) => (cfg ? `${pct(PFU_INCOME_TAX_RATE)} d'impôt + ${pct(cfg.socialChargesCapital)} de prélèvements sociaux = ${pct(PFU_INCOME_TAX_RATE + cfg.socialChargesCapital)}. Sur 100 € de gains, il reste ${example(100 * (1 - PFU_INCOME_TAX_RATE - cfg.socialChargesCapital))}.` : null),
+    mine: ({ data: { fiscalConfig: cfg } }) => (cfg ? `${formatFraction(PFU_INCOME_TAX_RATE)} d'impôt + ${formatFraction(cfg.socialChargesCapital)} de prélèvements sociaux = ${formatFraction(PFU_INCOME_TAX_RATE + cfg.socialChargesCapital)}. Sur 100 € de gains, il reste ${example(100 * (1 - PFU_INCOME_TAX_RATE - cfg.socialChargesCapital))}.` : null),
   },
   {
     id: 'fonds-euros', word: 'Fonds en euros', words: 'fonds euros assurance vie garanti unites de compte',

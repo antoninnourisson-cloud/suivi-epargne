@@ -14,6 +14,14 @@ describe('migrate : nouveaux champs facultatifs', () => {
     expect('blocked' in bad.accounts[0]).toBe(false);
   });
 
+  it('effet d\'un mouvement sur les versements cumulés : nombre au centime, sinon écarté', () => {
+    const read = (depositsDelta: unknown) => migrate({ accounts: [account({ type: 'PEA', movements: [{ id: 'm', date: '2026-10-01', amount: 100, label: 'Retrait', type: 'OUT', depositsDelta }] })] }).accounts[0].movements[0];
+    expect([-800, '-800', -80.004].map(v => read(v).depositsDelta)).toEqual([-800, -800, -80]);
+    // `null` : un effet qu'on sait perdu, à garder.
+    expect(read(null).depositsDelta).toBeNull();
+    for (const bad of ['abc', {}]) expect('depositsDelta' in read(bad)).toBe(false);
+  });
+
   it('nouveaux types de compte gardés tels quels', () => {
     for (const type of ['Livret bancaire', 'Compte à terme', 'Compte-titres', 'PEL', 'CEL']) {
       expect(migrate({ accounts: [account({ type })] }).accounts[0].type).toBe(type);

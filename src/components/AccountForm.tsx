@@ -10,7 +10,7 @@ import { Dialog, emptyDialog, type DialogState } from './Dialog';
 import { localTodayISO, parseISODate } from '../lib/dates';
 import { bankTotal, ownShare } from '../lib/accountSplit';
 import { tracksDeposits, PEA_DEPOSIT_CEILING, applyRateChange } from '../lib/finance';
-import type { AccountTouchedField } from '../lib/commands';
+import { depositsCashPlan, depositsGap, type AccountTouchedField, type DepositsChange } from '../lib/commands';
 import { PlusCircle, Save, Users, Tag, X, History, Info } from 'lucide-react';
 import { formatEUR, formatRate, withClearAmounts } from '../lib/format';
 import { isLikelyForeignAccount } from '../lib/taxReturn';
@@ -22,6 +22,7 @@ import { Button, Card, Chip, SegmentedButton, TextField } from './ui';
 export interface AccountSaveMeta {
   touched: ReadonlySet<AccountTouchedField>;
   rateEffectiveDate: string;
+  depositsChange: DepositsChange;
 }
 
 interface AccountFormProps {
@@ -102,6 +103,15 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
   const [totalDepositsVal, setTotalDepositsVal] = useState<number | null>(initialData?.totalDeposits ?? null);
   const [depositsUnreadable, setDepositsUnreadable] = useState<string | undefined>();
   const showDeposits = market;
+  // Versements cumulés changés : simple correction, sauf si l'on dit que de l'argent a vraiment bougé.
+  const [depositsChange, setDepositsChange] = useState<DepositsChange>('correction');
+  const depositsMoved = initialData && showDeposits && depositsUnreadable === undefined
+    ? depositsGap(initialData, totalDepositsVal ?? undefined) : 0;
+  // Ce que « vrai versement » ou « vrai retrait » enregistrerait : l'argent, et le reste de l'écart de solde.
+  const cashPlan = initialData && depositsMoved !== 0
+    ? depositsCashPlan(initialData, { ownedAmount, totalDeposits: totalDepositsVal ?? undefined }) : null;
+  const cashText = formatEUR(Math.abs(cashPlan?.cash ?? 0), 2);
+  const valueMove = cashPlan && Math.abs(cashPlan.valuation) >= 0.005 ? cashPlan.valuation : 0;
 
   const [heldAbroad, setHeldAbroad] = useState<boolean | undefined>(initialData?.heldAbroad);
   const heldAbroadValue = heldAbroad ?? (!initialData && type === AccountType.CRYPTO ? true : undefined);
@@ -205,7 +215,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
         heldAbroad: toRecover ? undefined : heldAbroadValue,
         blocked: type === AccountType.AUTRE && blocked ? true : undefined,
       },
-      { touched, rateEffectiveDate: effectiveDate },
+      { touched, rateEffectiveDate: effectiveDate, depositsChange },
     );
   };
 
@@ -461,6 +471,27 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
                   />
                 )}
               />
+            )}
+            {depositsMoved !== 0 && (
+              <div className="md:col-span-2 space-y-2">
+                <SegmentedButton
+                  label="Ce changement"
+                  value={depositsChange}
+                  onChange={setDepositsChange}
+                  options={[
+                    { value: 'correction', label: 'Correction du chiffre' },
+                    { value: 'cash', label: depositsMoved > 0 ? 'Vrai versement' : 'Vrai retrait' },
+                  ]}
+                />
+                <p role="status" className="text-sm text-on-surface-variant">
+                  {depositsChange === 'correction'
+                    ? "Ce chiffre est seulement corrigé : rien n'est ajouté à votre épargne, ni retiré."
+                    : depositsMoved > 0
+                      ? `Un versement de ${cashText} sera noté aujourd'hui et compté dans votre épargne.`
+                      : `Un retrait de ${cashText} sera noté aujourd'hui et déduit de votre épargne : il emporte aussi sa part de gains.`}
+                  {depositsChange === 'cash' && valueMove !== 0 && ` Avec le solde écrit plus haut, le placement aura ${valueMove > 0 ? 'gagné' : 'perdu'} ${formatEUR(Math.abs(valueMove), 2)}.`}
+                </p>
+              </div>
             )}
           </div>
         </fieldset>}

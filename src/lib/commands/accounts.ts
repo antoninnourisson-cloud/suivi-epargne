@@ -1,7 +1,8 @@
 // Création, modification et suppression d'un compte depuis sa fiche.
 import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
 import { balanceChangeMovements, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
-import { applyRateChange, tracksDeposits } from '../finance';
+import { applyRateChange, cashFromDeposits, tracksDeposits } from '../finance';
+import { formatEUR } from '../format';
 import { EPS } from '../money';
 import { CommandResult, CommandState, fail } from './types';
 
@@ -18,7 +19,33 @@ export interface SaveAccountInput {
   touched?: ReadonlySet<AccountTouchedField>;
   /** Date d'effet d'un changement de taux servi (aujourd'hui par défaut). */
   rateEffectiveDate?: string;
+  /** Versements cumulés changés : simple correction du chiffre (par défaut), ou argent vraiment versé ou retiré aujourd'hui. */
+  depositsChange?: DepositsChange;
 }
+
+/** Ce que veut dire un changement des versements cumulés dans la fiche (ARB-06). */
+export type DepositsChange = 'correction' | 'cash';
+
+/** Ce que la fiche change aux versements cumulés déjà connus d'un placement ; 0 : rien, ou première saisie. */
+export const depositsGap = (before: Pick<SavingsAccount, 'type' | 'totalDeposits'>, after: number | undefined): number => {
+  if (!tracksDeposits(before.type) || before.totalDeposits === undefined || after === undefined) return 0;
+  const gap = round2(after - before.totalDeposits);
+  return Math.abs(gap) > EPS ? gap : 0;
+};
+
+/**
+ * Ce qu'un vrai versement ou retrait dit dans la fiche enregistre : l'argent (`cash`), et le reste de
+ * l'écart de solde, qui devient un gain ou une perte (`valuation`). `null` : versements cumulés inchangés.
+ */
+export const depositsCashPlan = (
+  before: Pick<SavingsAccount, 'type' | 'totalAmount' | 'ownedAmount' | 'totalDeposits'>,
+  next: Pick<SavingsAccount, 'ownedAmount' | 'totalDeposits'>,
+): { gap: number; cash: number; valuation: number } | null => {
+  const gap = depositsGap(before, next.totalDeposits);
+  if (gap === 0 || next.totalDeposits === undefined) return null;
+  const cash = cashFromDeposits(before, next.totalDeposits);
+  return { gap, cash, valuation: round2(next.ownedAmount - before.ownedAmount - cash) };
+};
 
 const hasServedRate = (t: AccountType) => !tracksDeposits(t) || t === AccountType.ASSURANCE_VIE;
 
@@ -91,6 +118,8 @@ export const laterDay = (a: string | undefined, b: string): string => (a && a > 
  * - compte existant : si `touched` est fourni, seuls les champs modifiés sont appliqués sur le
  *   compte du moment (un dépôt fait pendant l'ouverture de la fiche n'est jamais écrasé) ; des
  *   mouvements expliquent tout écart de solde (« Correction de solde » `adjustment`, hors épargne) ;
+ * - versements cumulés changés : seul le chiffre est corrigé, sans mouvement, sauf si l'utilisateur
+ *   dit que c'est de l'argent vraiment versé ou retiré (`depositsChange: 'cash'`, ARB-06) ;
  * - solde constaté (`balanceCheckedAt`) : daté du jour à la création et quand la fiche change
  *   un solde (le bouton « Confirmer le solde » de « Mes comptes » passe lui-même la date du jour) ;
  * - refus : saisie illisible, part des parents négative, ou total inférieur à la part des
@@ -128,10 +157,10 @@ export const saveAccount = (state: CommandState, input: SaveAccountInput): Comma
       },
     };
   }
-  const depositsMoved = tracksDeposits(existing.type) && existing.totalDeposits !== undefined && normalized.totalDeposits !== undefined
-    && Math.abs(normalized.totalDeposits - existing.totalDeposits) > EPS;
-  const added = balanceChangeMovements(existing, normalized, today, depositsMoved
-    ? { ownLabel: 'Correction de solde', splitValuation: true, cashFlow: round2(normalized.totalDeposits! - existing.totalDeposits!) }
+  const plan = input.depositsChange === 'cash' ? depositsCashPlan(existing, normalized) : null;
+  const cash = plan?.cash ?? 0;
+  const added = balanceChangeMovements(existing, normalized, today, plan
+    ? { ownLabel: 'Correction de solde', splitValuation: true, cashFlow: cash, depositsDelta: plan.gap }
     : { ownLabel: 'Correction de solde', ownKind: 'adjustment' });
   const saved = added.length > 0 ? { ...normalized, balanceCheckedAt: laterDay(normalized.balanceCheckedAt, today) } : normalized;
   const accounts = state.accounts.map(a => (a.id === existing.id ? { ...saved, movements: [...a.movements, ...added] } : a));
@@ -139,7 +168,7 @@ export const saveAccount = (state: CommandState, input: SaveAccountInput): Comma
   return {
     ok: true, isNew: false,
     next: { accounts },
-    message: `« ${normalized.name} » enregistré`,
+    message: `« ${normalized.name} » enregistré${cash > 0 ? `, versement de ${formatEUR(cash, 2)} compté dans votre épargne` : cash < 0 ? `, retrait de ${formatEUR(-cash, 2)} déduit de votre épargne` : ''}`,
     undo: current => {
       const r = undoAccounts(current.accounts, livePayIdsOf(current));
       return r.ok ? { accounts: r.accounts } : r;

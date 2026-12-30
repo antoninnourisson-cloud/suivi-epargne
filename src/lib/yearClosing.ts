@@ -26,10 +26,10 @@ import {
 import { computeCreditedInterest, coversInterest, interestCandidates, isCreditedAtYearEnd, sumMovements, yearEndInterestMovements } from './finance/interest';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { freshnessLimitDays, lastBalanceCheck } from './freshness';
-import { buildTaxReturnChecklist, listFr, taxReturnTopics } from './taxReturn';
+import { buildTaxReturnChecklist, taxReturnTopics } from './taxReturn';
 import { hasParentalCapital } from './parentalMode';
 import { formatISODay, parseISODate } from './dates';
-import { formatEUR, frenchDay } from './format';
+import { formatEUR, frenchDay, listFr } from './format';
 import { csvAmount, type CsvCell } from './csv';
 import { EPS, round2, signedAmount } from './money';
 

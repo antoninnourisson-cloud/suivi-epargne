@@ -23,6 +23,8 @@ interface FiscalWatchView {
   runningVia?: WatchSource;
   /** Détail du relevé du serveur (contrôle de qualité). */
   serverReport?: ServerWatchReport;
+  /** Pourquoi le barème relevé n'est pas proposé. */
+  refusedScale?: string;
   dismiss: (p: FiscalProposal) => void;
   run: () => void;
 }
@@ -55,7 +57,7 @@ const SOURCE_LABEL: Record<WatchSource, string> = {
 };
 
 export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) => {
-  const { proposals, running, checkedAt, lastError, hasKey, canRun = hasKey, source, runningVia, serverReport, dismiss: onDismiss, run: onRun } = watch;
+  const { proposals, running, checkedAt, lastError, hasKey, canRun = hasKey, source, runningVia, serverReport, refusedScale, dismiss: onDismiss, run: onRun } = watch;
   // Dans une carte de Paramètres : ni bordure ni titre (la carte les porte), et un résumé.
   const embedded = useInSettingsCard();
   useCardSummary('watch', proposals.length > 0
@@ -82,6 +84,7 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
           </p>
           {!compact && checkedAt && <p className="text-xs text-on-surface-variant mt-2">Dernière vérification réussie : {new Date(checkedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</p>}
           {!compact && source && <p className="text-xs text-on-surface-variant">Source : {SOURCE_LABEL[source]}</p>}
+          {!compact && refusedScale && <p className="text-xs text-tertiary mt-1">Barème de l'impôt relevé, mais écarté : {refusedScale}. Le vôtre ne change pas.</p>}
           {!compact && canRun && !running && !checkedAt && !lastError && <p className="text-xs text-on-surface-variant mt-2">Pas encore de vérification : cliquez sur « Vérifier maintenant ».</p>}
           {!compact && lastError && !running && (
             <p role="alert" className="text-xs font-medium text-error mt-2 wrap-break-word">
