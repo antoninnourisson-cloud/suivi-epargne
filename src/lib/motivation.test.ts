@@ -5,6 +5,7 @@ import {
   computePayReview, detectPayslipAnomalies, motivationSettings, respitesLeft, validRespites, PAY_WINDOW_DAYS,
 } from './motivation';
 import { AccountMovement, AccountType, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { loanGoalCut } from './loan';
 // Début d'un mois d'épargne sans paie déclarée (ex-payWindowStart de ce module).
 import { expectedPayStart as payWindowStart } from './payCalendar';
@@ -209,7 +210,7 @@ describe('prêt étudiant : le rembourser compte pour le bon mois', () => {
 
   it('jalons : la moitié, puis remboursé ; aucun sans prêt', () => {
     const goodMonths = february([]).goodMonths;
-    const ids = (paid?: number) => computeMilestones({ accounts: [], mySavings: 0, monthlySpending: 0, goodMonths, ...(paid === undefined ? {} : { loan: { paid, total: 5 } }) })
+    const ids = (paid?: number) => computeMilestones({ accounts: [], fiscalConfig: DEFAULT_FISCAL_CONFIG, mySavings: 0, monthlySpending: 0, goodMonths, ...(paid === undefined ? {} : { loan: { paid, total: 5 } }) })
       .filter(m => m.id.startsWith('loan-')).map(m => `${m.id} ${m.achieved} ${Math.round((m.progress ?? 0) * 100)}`);
     expect(ids(2)).toEqual(['loan-half false 67', 'loan-done false 40']);
     expect(ids(3)).toEqual(['loan-half true 100', 'loan-done false 60']);
@@ -220,7 +221,16 @@ describe('prêt étudiant : le rembourser compte pour le bon mois', () => {
 
 describe('jalons', () => {
   const gm = computeGoodMonths({ accounts: [account([mv('2026-01-28', 600), mv('2026-02-28', 600), mv('2026-03-28', 600)])], today: '2026-04-20', paydayDay: 27 });
-  const base = { mySavings: 12_000, monthlySpending: 1000, goodMonths: gm };
+  const base = { fiscalConfig: DEFAULT_FISCAL_CONFIG, mySavings: 12_000, monthlySpending: 1000, goodMonths: gm };
+
+  it('livret au plafond : sans plafond écrit dans le compte, et d’après la loi du moment (AUDIT-FIN-14)', () => {
+    const full = (livretA: number, ceiling?: number) => computeMilestones({ ...base, fiscalConfig: { ceilings: { ...DEFAULT_FISCAL_CONFIG.ceilings, livretA } }, accounts: [account([], { totalAmount: 22_950, ownedAmount: 22_950, ceiling })] }).find(m => m.id === 'livret-full');
+    for (const ceiling of [undefined, 22_950]) {
+      expect(full(22_950, ceiling)?.achieved).toBe(true);
+      expect(full(25_000, ceiling)).toMatchObject({ achieved: false, progress: 0.918 });
+      expect(full(25_000, ceiling)?.detail).toMatch(/22\s950\s€ sur 25\s000\s€\.$/);
+    }
+  });
 
   it('reconnaît premier bon mois, série de 3, palier de 10 000 € et livret au plafond', () => {
     const list = computeMilestones({ ...base, accounts: [account([], { totalAmount: 22_950, ceiling: 22_950, ownedAmount: 22_950 })] });

@@ -2,7 +2,7 @@
 // seule. Chaque chiffre vient des calculs déjà utilisés par les écrans, jamais d'un nouveau.
 import type { GlobalAppData } from '../types';
 import { AccountType } from '../types';
-import { defaultCeiling } from './accountTypes';
+import { accountCeiling } from './finance/ceilings';
 import { computeIncomeTax, PFU_INCOME_TAX_RATE, type SalaryTaxEstimate } from './finance';
 import { elideDe, formatEUR, formatFraction, formatPeriod, formatRate } from './format';
 import { inflationOf, realRate } from './inflation';
@@ -103,7 +103,7 @@ export const GLOSSARY: readonly GlossaryWord[] = [
       const cfg = data.fiscalConfig;
       if (!cfg) return null;
       const rows = (data.accounts ?? []).filter(a => BOOKLETS.includes(a.type)).map(a => {
-        const ceiling = a.ceiling && a.ceiling > 0 ? a.ceiling : defaultCeiling(a.type, cfg), room = ceiling - a.totalAmount;
+        const ceiling = accountCeiling(a, cfg), room = ceiling - a.totalAmount;
         return `${a.name} : ${room >= 1 ? `encore ${eur0(room)} de place` : 'au plafond'} (${eur0(ceiling)})`;
       });
       return rows.length ? `${rows.join('. ')}.` : null;

@@ -3,7 +3,7 @@
 import { AccountType, type FiscalConfig, type SavingsAccount, type StudentLoan } from '../types';
 import { formatISODay } from './dates';
 import { loanMilestoneDates, loanReserveAhead, type LoanOutflows } from './loan';
-import type { SavingsSplit } from './finance';
+import { depositRoom, type SavingsSplit } from './finance';
 import type { Milestone } from './motivation';
 import { growthView } from './performance';
 import { computeEmergencyFund } from './planning';
@@ -44,7 +44,7 @@ export const milestoneDates = (milestones: Milestone[], f: MilestoneForecast, no
     const [kind, n] = id.split('-');
     if (kind === 'savings') return projectedTotal(state) + aside >= Number(n);
     if (kind === 'emergency') return !!computeEmergencyFund(state.accounts.map(a => ({ ...a, ownedAmount: a.own })), f.monthlySpending, Number(n), undefined, reservedAt(m))?.reached;
-    return state.accounts.some(a => LIVRETS.includes(a.type) && (a.ceiling ?? 0) > 0 && a.totalAmount >= (a.ceiling as number) - 0.5);
+    return state.accounts.some(a => LIVRETS.includes(a.type) && depositRoom(a, f.fiscalConfig) <= 0.5);
   };
   const open = milestones.filter(m => !m.achieved && (/^(savings|emergency)-\d+$/.test(m.id) || m.id === 'livret-full'));
   if (open.length === 0) return dates;

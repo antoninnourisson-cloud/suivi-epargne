@@ -7,7 +7,8 @@
 // nombre d'opérations), pas de pression du type « vous allez perdre votre série », pas de
 // classement, et tout se désactive (config.gamification === false).
 // ================================================
-import { AccountMovement, AccountType, PayRecord, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
+import { accountCeiling } from './finance/ceilings';
+import { AccountMovement, AccountType, FiscalConfig, PayRecord, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
 import { isDepositFlow, isSavingsFlow, isWithdrawalFlow, settledMovements } from './finance/savings';
 import { round2, signedAmount, sumEuros } from './money';
 import { allLoanPayments, loanPaidByPay, type LoanProgress, type LoanReserveMove } from './loan';
@@ -315,6 +316,8 @@ const LIVRETS = [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP];
 const eur = plainEUR;
 
 export const computeMilestones = (input: {
+  /** Pour le plafond légal des livrets. */
+  fiscalConfig: Pick<FiscalConfig, 'ceilings'>;
   accounts: SavingsAccount[];
   /** Épargne nette affichée sur l'Accueil (part propre). */
   mySavings: number;
@@ -354,14 +357,14 @@ export const computeMilestones = (input: {
       progress: Math.min(1, fund.pct / 100),
     });
   }
-  const livrets = accounts.filter(a => LIVRETS.includes(a.type) && (a.ceiling ?? 0) > 0);
+  const livrets = accounts.filter(a => LIVRETS.includes(a.type)).map(a => ({ name: a.name, amount: a.totalAmount, ceiling: accountCeiling(a, input.fiscalConfig) }));
   if (livrets.length > 0) {
-    const best = livrets.reduce((b, a) => (a.totalAmount / (a.ceiling as number) > b.totalAmount / (b.ceiling as number) ? a : b));
+    const best = livrets.reduce((b, a) => (a.amount / a.ceiling > b.amount / b.ceiling ? a : b));
     list.push({
       id: 'livret-full', title: 'Un livret au plafond',
-      detail: `${best.name} : ${eur(best.totalAmount)} sur ${eur(best.ceiling as number)}.`,
-      achieved: livrets.some(a => a.totalAmount >= (a.ceiling as number) - 0.5),
-      progress: Math.min(1, best.totalAmount / (best.ceiling as number)),
+      detail: `${best.name} : ${eur(best.amount)} sur ${eur(best.ceiling)}.`,
+      achieved: livrets.some(a => a.amount >= a.ceiling - 0.5),
+      progress: Math.min(1, best.amount / best.ceiling),
     });
   }
   for (const tier of SAVINGS_TIERS) {

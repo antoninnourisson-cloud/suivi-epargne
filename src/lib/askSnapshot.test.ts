@@ -58,6 +58,9 @@ describe('buildAskSnapshot', () => {
     expect(livret).toMatchObject({ solde: 20000.46, partPropre: 15000, capitalParental: 5000.45, plafond: 22950, resteSousPlafond: 2949.54 });
     const pea = s.comptes.find((c: { nom: string }) => c.nom === 'PEA Bourse');
     expect(pea.maturiteFiscale.date).toBe('2028-02-01');
+    // PEA : aucun plafond sur la valeur, donc aucun chiffre donné, surtout pas 0 €.
+    expect(pea).not.toHaveProperty('plafond');
+    expect(pea).not.toHaveProperty('resteSousPlafond');
     // Épargne : octobre 150 − 50, trimestre (oct.) 100, depuis janvier 300 + 200,33 + 100.
     expect(s.epargne).toMatchObject({ ceMois: 100, ceTrimestre: 100, depuisLe1erJanvier: 600.33, prevueChaqueMois: 700.13 });
     expect(s.epargneParMois).toHaveLength(24);

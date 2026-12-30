@@ -3,18 +3,18 @@
 // Fiche d'un compte (création et modification), en Material 3. Les règles (fiscalité,
 // plafonds, performance) viennent de lib/accountTypes, lib/finance et lib/performance.
 // ================================================
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { AccountType, SavingsAccount, FiscalConfig } from '../types';
 import { NumberInput } from './NumberInput';
 import { Dialog, emptyDialog, type DialogState } from './Dialog';
 import { localTodayISO, parseISODate } from '../lib/dates';
 import { bankTotal, ownShare } from '../lib/accountSplit';
-import { tracksDeposits, PEA_DEPOSIT_CEILING, applyRateChange } from '../lib/finance';
+import { tracksDeposits, depositRoom, hasCeiling, legalCeiling, personalCeiling, applyRateChange } from '../lib/finance';
 import { depositsCashPlan, depositsGap, type AccountTouchedField, type DepositsChange } from '../lib/commands';
 import { PlusCircle, Save, Users, Tag, X, History, Info } from 'lucide-react';
-import { formatEUR, formatRate, withClearAmounts } from '../lib/format';
+import { formatEUR, formatRate, legalEUR, withClearAmounts } from '../lib/format';
 import { isLikelyForeignAccount } from '../lib/taxReturn';
-import { ACCOUNT_TYPE_LABELS, defaultCeiling, describeAccountTax, hasCeiling } from '../lib/accountTypes';
+import { ACCOUNT_TYPE_LABELS, describeAccountTax } from '../lib/accountTypes';
 import { OBSERVED_RATE_CAP, OBSERVED_RATE_FLOOR, OBSERVED_RATE_MIN_YEARS, accountPerformance } from '../lib/performance';
 import { isUnlikelyBalance, oddAmountsQuestion } from '../lib/unlikelyAmount';
 import { Button, Card, Chip, SegmentedButton, TextField } from './ui';
@@ -82,7 +82,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
   const [rateUnreadable, setRateUnreadable] = useState<string | undefined>();
   const [openingDate, setOpeningDate] = useState(initialData?.openingDate || '');
   const [contractEndDate, setContractEndDate] = useState(initialData?.contractEndDate || '');
-  const [ceiling, setCeiling] = useState<number>(initialData?.ceiling || 0);
+  // Seulement un plafond à vous ; `null` : le compte suit le plafond légal des Paramètres.
+  const [ceiling, setCeiling] = useState<number | null>(initialData ? personalCeiling(initialData, fiscalConfig) ?? null : null);
   const [tags, setTags] = useState<string[]>(initialData?.tags || []);
   const [tagInput, setTagInput] = useState('');
   const [rateEffectiveDate, setRateEffectiveDate] = useState(localTodayISO());
@@ -122,9 +123,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
   const taxText = describeAccountTax({ type, openingDate: openingDate || undefined }, fiscalConfig);
   const observed = useMemo(() => (initialData && market ? accountPerformance(initialData) : null), [initialData, market]);
 
-  useEffect(() => {
-    if (!initialData) setCeiling(defaultCeiling(type, fiscalConfig));
-  }, [type, initialData, fiscalConfig]);
+  const legal = legalCeiling(type, fiscalConfig);
+  const ceilingAboveLaw = hasCeiling(type) && legal > 0 && ceiling !== null && ceiling > legal + 0.004;
 
   const handleOwnedChange = (owned: number) => {
     setTotalAmount(bankTotal({ ownedAmount: owned, parentalCapital }));
@@ -161,13 +161,13 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
     || (!toRecover && showDeposits && depositsUnreadable !== undefined)
     || Object.values(unreadableFields).some(Boolean),
   );
-  const whyDisabled = hasUnreadable ? 'Corrigez le montant signalé en rouge pour enregistrer.'
+  const whyDisabled = hasUnreadable || ceilingAboveLaw ? 'Corrigez le montant signalé en rouge pour enregistrer.'
     : ownedNegative ? 'Votre part ne peut pas être négative.' : null;
   const previousServedRate = initialData && initialData.interestRate !== undefined && hasServedRate(initialData.type)
     && !(tracksDeposits(initialData.type) && initialData.interestRate === 0) ? initialData.interestRate : undefined;
 
   const commitSave = (confirmedOdd = false) => {
-    if (ownedNegative || hasUnreadable) return;
+    if (ownedNegative || hasUnreadable || ceilingAboveLaw) return;
     if (
       !confirmedOdd
       && initialData
@@ -205,7 +205,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
         interestRate: toRecover ? undefined : newRate,
         openingDate,
         contractEndDate: type === AccountType.PEE || type === AccountType.COMPTE_A_TERME || toRecover ? contractEndDate || undefined : undefined,
-        ceiling: hasCeiling(type) ? ceiling || undefined : undefined,
+        ceiling: hasCeiling(type) ? personalCeiling({ type, ceiling: ceiling ?? undefined }, fiscalConfig) : undefined,
         isTaxable: isTaxableType,
         rateHistory: rateHistory.length > 0 ? rateHistory : undefined,
         tags: tags.length > 0 ? tags : undefined,
@@ -371,14 +371,21 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
               )}
             </div>
             {hasCeiling(type) && (
-              <TextField label="Plafond" supporting={type === AccountType.PEL || type === AccountType.CEL ? 'Plafond des versements ; les intérêts peuvent le dépasser.' : undefined}
+              <TextField label={legal > 0 ? 'Plafond personnel (facultatif)' : 'Plafond (facultatif)'}
+                error={ceilingAboveLaw ? `La loi s'arrête à ${legalEUR(legal)}. Si ce plafond a changé, corrigez-le dans Paramètres.` : undefined}
+                supporting={legal > 0
+                  ? `Vide : plafond légal, ${legalEUR(legal)}, suivi tout seul s'il change.${type === AccountType.PEL || type === AccountType.CEL ? ` Il porte sur les versements ; les intérêts peuvent le dépasser.${type === AccountType.PEL ? ' Pécule ne compte pas ceux que vous avez notés.' : ''}` : ''}`
+                  : undefined}
                 render={p => (
                   <NumberInput
                     id={p.id}
                     describedBy={p.describedBy}
-                    value={ceiling}
+                    invalid={p.invalid}
+                    value={ceiling ?? NaN}
+                    emptyBehavior="none"
+                    placeholder={legal > 0 ? legal.toLocaleString('fr-FR') : undefined}
                     onUnreadableChange={bad => setFieldUnreadable('ceiling', bad)}
-                    onChange={v => { setCeiling(v); touch('ceiling'); }}
+                    onChange={v => { setCeiling(Number.isNaN(v) ? null : v); touch('ceiling'); }}
                     min={0}
                     suffix="€"
                     className={`${p.className} tabular-nums`}
@@ -448,7 +455,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
                 className="md:col-span-2"
                 label="Versements cumulés"
                 supporting={depositsUnreadable === undefined && totalDepositsVal !== null && totalAmount > 0
-                  ? <>Plus-value latente : <b className="font-medium">{formatEUR(totalAmount - totalDepositsVal, 0)}</b>{type === AccountType.PEA && <> · reste {formatEUR(Math.max(0, PEA_DEPOSIT_CEILING - totalDepositsVal))} de versements possibles</>}</>
+                  ? <>Plus-value latente : <b className="font-medium">{formatEUR(totalAmount - totalDepositsVal, 0)}</b>{type === AccountType.PEA && <> · reste {formatEUR(depositRoom({ type, totalAmount, totalDeposits: totalDepositsVal }, fiscalConfig))} de versements possibles</>}</>
                   : "Ce que vous avez versé, hors gains (voir votre relevé). Sert au calcul exact de l'impôt en cas de retrait et du gain."}
                 render={p => (
                   <NumberInput

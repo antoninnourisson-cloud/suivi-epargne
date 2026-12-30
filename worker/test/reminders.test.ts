@@ -93,6 +93,12 @@ describe('computeReminders', () => {
       expect(r[0].message.body).toMatch(/Épargne 650\s€ : 400\s€ sur LEP, 250\s€ sur Livret A/);
     });
 
+    it('livrets pleins : le compte à ouvrir garde son nom, avec ses majuscules', () => {
+      const full = withPayday(28, 650);
+      full.accounts = [{ ...livA, totalAmount: 22950, ownedAmount: 22950 }];
+      expect(computeReminders(full, new Date(2026, 8, 28, 9), APP).find(x => x.key === 'payday:2026-10')!.message.body).toMatch(/Épargne 650\s€ : 650\s€ → ouvrir un LDDS/);
+    });
+
     it('reste valable 3 jours puis se tait', () => {
       const keys = (d: Date) => computeReminders(withPayday(25, 100), d, APP).map(x => x.key);
       expect(keys(new Date(2026, 8, 24, 9))).not.toContain('payday:2026-10');

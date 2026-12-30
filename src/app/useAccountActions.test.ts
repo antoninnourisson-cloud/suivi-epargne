@@ -296,6 +296,23 @@ describe('Pilotage, veille fiscale, relevés', () => {
     expect(lastToast()).toMatchObject({ kind: 'success', message: 'Retour à l\'estimation théorique' });
   });
 
+  it('plafond légal accepté : « Annuler » le remet, ou dit pourquoi c’est impossible', () => {
+    const doc = withAccounts(account('a', {}));
+    const raised = { ...doc.fiscalConfig, ceilings: { ...doc.fiscalConfig.ceilings, livretA: 25000 } };
+    const p: FiscalProposal = { key: 'ceilings.livretA', label: 'Plafond du Livret A', current: '1', proposed: '2', apply: s => ({ ...s, fiscal: raised }) };
+    const first = setup(doc);
+    act(() => first.result.current.applyFiscalProposal(p));
+    first.rerender({ d: { ...doc, fiscalConfig: raised } });
+    act(() => first.lastToast().action?.onClick());
+    expect(first.setters.setFiscalConfig).toHaveBeenLastCalledWith(doc.fiscalConfig);
+    first.rerender({ d: { ...doc, fiscalConfig: { ...raised, ceilings: { ...raised.ceilings, livretA: 26000 } } } });
+    first.setters.setFiscalConfig.mockClear();
+    act(() => first.result.current.applyFiscalProposal(p));
+    act(() => first.lastToast().action?.onClick());
+    expect(first.setters.setFiscalConfig).toHaveBeenCalledTimes(1);
+    expect(first.lastToast()).toMatchObject({ kind: 'error', message: 'Annulation impossible : ce réglage a changé depuis. Corrigez-le dans Paramètres.' });
+  });
+
   it('proposition de la veille fiscale : paramètres écrits, comptes seulement s’ils changent', () => {
     const doc = withAccounts(account('a', { interestRate: 1.7 }));
     const { result, setters, lastToast } = setup(doc);

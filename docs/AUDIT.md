@@ -41,19 +41,19 @@
 4. **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
-### Répartition des 203 constats
+### Répartition des 204 constats
 
 | Pilier | P0 | P1 | P2 | P3 | Total |
 |---|---|---|---|---|---|
-| 1. Argent, bugs, cas limites |  | 33 | 57 | 3 | 93 |
+| 1. Argent, bugs, cas limites |  | 33 | 57 | 4 | 94 |
 | 2. Architecture et volume |  |  | 16 | 2 | 18 |
 | 3. Sécurité et résilience | 1 | 2 | 9 | 1 | 13 |
 | 4. Direction artistique et usage |  |  | 56 | 6 | 62 |
 | 5. Dépôt |  |  | 7 | 3 | 10 |
 | 6. Produit |  |  |  | 7 | 7 |
-| **Ensemble** | **1** | **35** | **145** | **22** | **203** |
+| **Ensemble** | **1** | **35** | **145** | **23** | **204** |
 
-Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15. Un autre le même jour : AUDIT-FIN-35, trouvé pendant le lot 1.7.
+Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15. Deux autres le même jour : AUDIT-FIN-35 et AUDIT-FIN-36, trouvés pendant le lot 1.7.
 
 ---
 
@@ -205,6 +205,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 | [AUDIT-FIN-33](#audit-fin-33) | P3 | Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur | 1.7 |
 | [AUDIT-FIN-34](#audit-fin-34) | P3 | Paie déclarée après un prélèvement du mois : il est retiré deux fois de l'argent à répartir | 1.9 |
 | [AUDIT-FIN-35](#audit-fin-35) | P3 | Noter un retrait sur un PEA de moins de 5 ans ne dit pas que le plan se ferme | 4.2 |
+| [AUDIT-FIN-36](#audit-fin-36) | P3 | Évolution : le repère « Livret A plein » disparaît si la loi relève ensuite le plafond | 3.4 |
 
 <a id="audit-fin-01"></a>
 
@@ -374,7 +375,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-14 · `[P1 - Dette Majeure]` · Un nouveau plafond légal accepté dans la veille fiscale n'atteint jamais les comptes existants
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`src/lib/finance/ceilings.ts`, seul endroit où un plafond se lit : un plafond égal à celui de la loi, d'avant ou d'aujourd'hui, la suit, comme un plafond resté d'un autre type ou au-dessus de la loi ; rien n'est réécrit dans le fichier ; protégé par `ceilings.test.ts`, `home.test.ts`, `Settings.test.tsx` et `AccountForm.types.test.tsx`) · **Lot** : 1.7 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/fiscalWatch.ts:115-125`, `src/components/AccountForm.tsx:100-102`, `src/components/AccountForm.tsx:180`, `src/lib/finance/placement.ts:145`, `src/lib/finance/placement.ts:231`, `src/lib/alerts.ts:66-67`, `src/lib/homeAlerts.ts:41`, `src/components/settings/SalarySections.tsx:135`
 - **Preuve** : Mesure, proposition « Plafond du Livret A 22 950 € → 25 000 € » appliquée : « plafond des paramètres 25000 | plafond du compte 22950 », « plan de 500 € : Ouvrir un LDDS 500, PEA 500 », « sans plafond recopié : Livret A 500 », « veille relancée : 0 proposition ».
@@ -506,7 +507,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-21 · `[P2 - Craft & Polish Pro]` · Plafonds légaux du PEL et du PEA absents de la répartition de la paie
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`depositRoom` ; PEL : 61 200 € moins le solde sans ses intérêts notés ; PEA : 150 000 € moins les versements cumulés, sans limite s'ils sont inconnus. Après un retrait partiel passé 5 ans, la place exacte n'a pas pu être confirmée sur une page officielle ; protégé par `ceilings.test.ts`) · **Lot** : 1.7 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/placement.ts:141`, `src/lib/finance/placement.ts:247`, `src/lib/finance/placement.ts:269`, `src/lib/finance/capitalTax.ts:366`
 - **Preuve** : splitPlacement ne connaît que LEP, Livret A, LDDS et CEL, alors que PEL_DEPOSIT_CEILING est défini dans le même fichier (ligne 68) et PEA_DEPOSIT_CEILING dans capitalTax.ts:366. Mesure : répartition 50/50 de 1 000 € avec un PEL plein (61 200 €) -> PEL 500, LivretA 500 ; PEA avec 150 000 € versés et livrets pleins -> PEA 500.
@@ -722,6 +723,18 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Cause racine** : l'ajout d'un mouvement ne lit pas les règles du compte.
 - **Remédiation cible** : une phrase dans la feuille d'ajout et dans celle du virement, d'après `computeWithdrawalTax(…).closesPea` ; proposer de reporter le solde restant.
 - **Tests attendus** : phrase présente sous 5 ans, absente après et pour un versement.
+
+<a id="audit-fin-36"></a>
+#### AUDIT-FIN-36 · `[P3 - Évolution Produit]` · Évolution : le repère « Livret A plein » disparaît si la loi relève ensuite le plafond
+
+**Statut** : `[OUVERT]` · **Lot** : 3.4 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : `src/lib/curveStory.ts` (repère « plein »), `src/lib/finance/ceilings.ts`
+- **Preuve** : Livret A arrivé à 22 950 € en novembre 2026, puis plafond porté à 25 000 € (exemple inventé). Le repère de novembre 2026 n'est plus sur la courbe.
+- **Conséquence** : l'histoire de la courbe perd un fait vrai. Aucun montant n'est faux, et aucune hausse n'est annoncée aujourd'hui.
+- **Cause racine** : l'app ne garde que le plafond en vigueur, pas celui de chaque époque ; avant le lot 1.7, la copie dans le compte en tenait lieu.
+- **Remédiation cible** : à l'acceptation d'un nouveau plafond, garder l'ancien avec sa date de fin (réglages, `migrate()`, « Annuler »), et comparer chaque mois au plafond de ce mois.
+- **Tests attendus** : repère conservé après une hausse ; pas de repère pour un livret qui n'atteint que l'ancien plafond après la hausse.
 
 ### Dates et calendrier
 
@@ -3789,9 +3802,9 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.6 | [AUDIT-DATA-18](#audit-data-18) | P2 | Relecture d'une fiche de paie : « Enregistrer » accepte un mois illisible et perd un montant signalé en erreur | `[OUVERT]` |
 | 1.7 | [AUDIT-FIN-12](#audit-fin-12) | P1 | Supprimer un retrait (ou un virement sortant) d'un placement gonfle ses versements cumulés : l'impôt affiché devient trop bas | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-13](#audit-fin-13) | P1 | PEA de moins de 5 ans : l'impôt d'un retrait partiel est très sous-estimé, car la clôture rend tout le gain imposable | `[RÉSOLU]` |
-| 1.7 | [AUDIT-FIN-14](#audit-fin-14) | P1 | Un nouveau plafond légal accepté dans la veille fiscale n'atteint jamais les comptes existants | `[OUVERT]` |
+| 1.7 | [AUDIT-FIN-14](#audit-fin-14) | P1 | Un nouveau plafond légal accepté dans la veille fiscale n'atteint jamais les comptes existants | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-15](#audit-fin-15) | P1 | Un transfert d'un PER vers un autre est compté comme un versement déductible | `[RÉSOLU]` |
-| 1.7 | [AUDIT-FIN-21](#audit-fin-21) | P2 | Plafonds légaux du PEL et du PEA absents de la répartition de la paie | `[OUVERT]` |
+| 1.7 | [AUDIT-FIN-21](#audit-fin-21) | P2 | Plafonds légaux du PEL et du PEA absents de la répartition de la paie | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-22](#audit-fin-22) | P2 | Corriger les « Versements cumulés » dans la fiche d'un placement crée une épargne fictive, sans le dire | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-23](#audit-fin-23) | P2 | Deux calculs du solde à une date passée : « Votre année » et l'archive annuelle se contredisent | `[OUVERT]` |
 | 1.7 | [AUDIT-FIN-28](#audit-fin-28) | P2 | Veille fiscale : un changement de taux du barème est proposé sans être montré, et un barème ancien ou incomplet est accepté | `[RÉSOLU]` |
@@ -3896,6 +3909,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.3 | [AUDIT-UI-11](#audit-ui-11) | P2 | Jalons : « 100 % » alors que le jalon n'est pas atteint | `[OUVERT]` |
 | 3.4 | [AUDIT-UI-12](#audit-ui-12) | P2 | Barres du taux d'épargne : cibles qui se recouvrent, retraits dessinés vers le haut, aucun repère d'échelle | `[OUVERT]` |
 | 3.4 | [AUDIT-UI-13](#audit-ui-13) | P2 | Évolution : la courbe or se lit comme « capital des parents » alors qu'elle montre le total, et le tableau s'allonge sans fin | `[OUVERT]` |
+| 3.4 | [AUDIT-FIN-36](#audit-fin-36) | P3 | Évolution : le repère « Livret A plein » disparaît si la loi relève ensuite le plafond | `[OUVERT]` |
 | 3.5 | [AUDIT-UI-14](#audit-ui-14) | P2 | 320 px de vide à la fin de chaque écran du téléphone | `[OUVERT]` |
 | 3.5 | [AUDIT-UX-01](#audit-ux-01) | P2 | Accueil : près de quatre écrans de haut, et la même information y revient jusqu'à quatre fois | `[OUVERT]` |
 | 3.5 | [AUDIT-UX-11](#audit-ux-11) | P2 | Libellés coupés sans moyen de les lire en entier | `[OUVERT]` |

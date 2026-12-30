@@ -28,6 +28,12 @@ describe('dates estimées des jalons', () => {
     expect(full(0)! > full()!).toBe(true);
   });
 
+  it('livret plein : suit le plafond légal des paramètres, sans plafond écrit dans le compte (AUDIT-FIN-14)', () => {
+    const full = (livretA: number) => milestoneDates([ms('livret-full')], f({ accounts: [acc({ totalAmount: 20000, ownedAmount: 20000, ceiling: undefined })], fiscalConfig: { ...DEFAULT_FISCAL_CONFIG, ceilings: { ...DEFAULT_FISCAL_CONFIG.ceilings, livretA } } }), NOW)['livret-full'];
+    // Il manque 2 950 € puis 5 000 € : six versements de 500 €, puis dix.
+    expect([full(22950), full(25000)]).toEqual(['2027-06', '2027-10']);
+  });
+
   it('ni les jalons atteints, ni ceux sans montant, ni au-delà de dix ans, ni sans épargne prévue', () => {
     expect(milestoneDates([ms('savings-10000', true), ms('streak-3'), ms('tax-notice'), ms('savings-100000')], f(), NOW)).toEqual({});
     expect(milestoneDates([ms('savings-10000')], f({ monthPlan: 0 }), NOW)).toEqual({});

@@ -220,8 +220,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
   );
   const monthlySpending = emergency?.monthlySpending ?? 0;
   const milestones = useMemo(
-    () => (goodMonths ? computeMilestones({ accounts, mySavings, monthlySpending, goodMonths, rfrByYear, restitutionDoneOn, reserved: emergency?.reserved, loan: loan && loanProgress(loan, today) }) : []),
-    [goodMonths, accounts, mySavings, monthlySpending, rfrByYear, restitutionDoneOn, emergency?.reserved, loan, today]
+    () => (goodMonths ? computeMilestones({ accounts, fiscalConfig, mySavings, monthlySpending, goodMonths, rfrByYear, restitutionDoneOn, reserved: emergency?.reserved, loan: loan && loanProgress(loan, today) }) : []),
+    [goodMonths, accounts, fiscalConfig, mySavings, monthlySpending, rfrByYear, restitutionDoneOn, emergency?.reserved, loan, today]
   );
   // Restitution : date prévue, sinon conseillée (le 1er janvier, quand il approche). La même date
   // sert aux jalons, aux alertes et aux tâches.

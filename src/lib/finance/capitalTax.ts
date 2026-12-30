@@ -363,8 +363,6 @@ export const computeWeightedAnnualRate = (
 const DEPOSIT_TRACKED_TYPES = [AccountType.PEA, AccountType.CTO, AccountType.ASSURANCE_VIE, AccountType.PEE, AccountType.PER, AccountType.CRYPTO];
 export const tracksDeposits = (type: AccountType) => DEPOSIT_TRACKED_TYPES.includes(type);
 
-/** Plafond légal des VERSEMENTS sur un PEA (la valorisation peut le dépasser). */
-export const PEA_DEPOSIT_CEILING = 150_000;
 /** Abattement annuel sur les gains d'Assurance Vie de plus de 8 ans (personne seule ;
  *  9 200 € pour un couple). https://www.service-public.gouv.fr/particuliers/vosdroits/F22414 */
 export const AV_ANNUAL_ALLOWANCE = 4_600;

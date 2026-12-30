@@ -2,7 +2,7 @@
 // autres calculs datés (app/seasonal) ; chacune se met de côté d'un « Plus tard » qui dure
 // jusqu'à sa prochaine saison, pas sept jours.
 import { AccountType, type GlobalAppData } from '../types';
-import { defaultCeiling } from './accountTypes';
+import { accountCeiling } from './finance/ceilings';
 import { formatISODay } from './dates';
 import { formatEUR } from './format';
 import type { HomeTodo } from './homeTodos';
@@ -43,11 +43,12 @@ const withholdingTodo = (data: Data, now: Date): HomeTodo | null => {
 const earlyDatesTodo = (data: Data, now: Date): HomeTodo | null => {
   const accounts = data.accounts ?? [];
   // Tant que les parents ont une part, l'argent des livrets n'est pas tout à fait le vôtre.
-  if (!data.fiscalConfig || accounts.some(a => a.parentalCapital > 0)) return null;
+  const fiscal = data.fiscalConfig;
+  if (!fiscal || accounts.some(a => a.parentalCapital > 0)) return null;
   const booklets = accounts.filter(a => BOOKLETS.includes(a.type));
-  const room = booklets.reduce((s, a) => s + (a.ceiling || defaultCeiling(a.type, data.fiscalConfig!)), 0);
+  const room = booklets.reduce((s, a) => s + accountCeiling(a, fiscal), 0);
   if (!(room > 0) || booklets.reduce((s, a) => s + a.ownedAmount, 0) < room * BOOKLETS_FILLED) return null;
-  const { pea: peaYears, assuranceVie: avYears } = data.fiscalConfig.legalMaturity;
+  const { pea: peaYears, assuranceVie: avYears } = fiscal.legalMaturity;
   const pea = !accounts.some(a => a.type === AccountType.PEA), av = !accounts.some(a => a.type === AccountType.ASSURANCE_VIE);
   if (!pea && !av) return null;
   const month = (years: number) => new Date(now.getFullYear() + years, now.getMonth(), 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });

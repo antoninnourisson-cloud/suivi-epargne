@@ -2,11 +2,11 @@
 // parents, aide à la déclaration de revenus, revue des abonnements. Fonctions pures, testées.
 import { clockDate } from './clock';
 import { AccountType, FiscalConfig, PayslipRecord, SavingsAccount, Subscription, WorkBenefits } from '../types';
-import { subscriptionMonthlyCost, isMonthlyCharge, SavingsSplit, monthsUntilRestitution } from './finance';
+import { accountCeiling, depositRoom, subscriptionMonthlyCost, isMonthlyCharge, SavingsSplit, monthsUntilRestitution } from './finance';
 import { netMonthlyRateSchedule } from './projection';
 import { parseISODate, formatISODay } from './dates';
 import type { LoanOutflows } from './loan';
-import { prepareProjection, projectedTotal, runProjection, type ClosedPea } from './projectionEngine';
+import { prepareProjection, projectedTotal, runProjection, underCeiling, type ClosedPea } from './projectionEngine';
 import { currentAccountBuffer } from './idleCash';
 import { growthView } from './performance';
 
@@ -159,7 +159,6 @@ export const buildSoloPlan = (
   let emergencyNoted = false;
   let startTotal = setup.base.reduce((s, a) => s + a.ownedAmount, 0);
   const out: SoloPlanYear[] = [];
-  const ceilingOf = (a: SavingsAccount) => a.ceiling ?? (a.type === AccountType.LIVRET_A ? fiscal.ceilings.livretA : a.type === AccountType.LDDS ? fiscal.ceilings.ldds : a.type === AccountType.LEP ? fiscal.ceilings.lep : undefined);
 
   const state = runProjection(setup, fiscal, {
     months,
@@ -172,8 +171,7 @@ export const buildSoloPlan = (
       if (m < restitutionMonth) return;
       const date = new Date(now.getFullYear(), now.getMonth() + m - 1, 1);
       for (const a of s.accounts) {
-        const c = ceilingOf(a);
-        if (c && !fullNoted.has(a.id) && a.totalAmount >= c - 1) {
+        if (!fullNoted.has(a.id) && accountCeiling(a, fiscal) > 0 && depositRoom(underCeiling(a), fiscal) <= 1) {
           fullNoted.add(a.id);
           milestones.push({ date: formatISODay(date), label: `${a.name} plein` });
         }

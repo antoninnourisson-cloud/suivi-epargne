@@ -1,17 +1,14 @@
 // ================================================
 // FILE: src/lib/accountTypes.ts
-// Catalogue des types de compte : nom affiché, plafond par défaut et règle fiscale en mots
-// simples (fiche du compte, Mes comptes). Les règles elles-mêmes vivent dans lib/finance
-// (capitalTax, availability) : ce fichier ne fait que les dire. Fonctions pures, testées.
+// Catalogue des types de compte : nom affiché et règle fiscale en mots simples (fiche du compte,
+// Mes comptes). Les règles elles-mêmes vivent dans lib/finance (capitalTax, availability,
+// ceilings) : ce fichier ne fait que les dire. Fonctions pures, testées.
 // ================================================
 import { clockDate } from './clock';
 import { AccountType, FiscalConfig, SavingsAccount } from '../types';
 import { formatFraction } from './format';
 import { round2 } from './money';
-import { PFU_INCOME_TAX_RATE, isHousingSavingsIncomeTaxExempt, socialChargesRateFor, PEL_DEPOSIT_CEILING, CEL_DEPOSIT_CEILING } from './finance';
-
-// Plafonds légaux de l'épargne logement : définis avec le plan de placement, qui s'en sert.
-export { PEL_DEPOSIT_CEILING, CEL_DEPOSIT_CEILING };
+import { PFU_INCOME_TAX_RATE, isHousingSavingsIncomeTaxExempt, socialChargesRateFor } from './finance';
 
 /** Nom affiché dans la liste « Type » (la valeur enregistrée reste celle de l'enum). */
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
@@ -33,23 +30,6 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   [AccountType.A_RECUPERER]: 'Argent à récupérer (dépôt, caution)',
   [AccountType.AUTRE]: 'Autre',
 };
-
-/** Plafond proposé à la création d'un compte (0 : pas de plafond). */
-export const defaultCeiling = (type: AccountType, cfg: Pick<FiscalConfig, 'ceilings'>): number => {
-  switch (type) {
-    case AccountType.LIVRET_A: return cfg.ceilings.livretA;
-    case AccountType.LDDS: return cfg.ceilings.ldds;
-    case AccountType.LEP: return cfg.ceilings.lep;
-    case AccountType.PEL: return PEL_DEPOSIT_CEILING;
-    case AccountType.CEL: return CEL_DEPOSIT_CEILING;
-    default: return 0;
-  }
-};
-
-/** Le plafond a un sens pour ce type (livrets, épargne logement, compte « Autre »). */
-export const hasCeiling = (type: AccountType): boolean =>
-  [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP, AccountType.LIVRET_BANCAIRE, AccountType.CEL, AccountType.PEL, AccountType.AUTRE].includes(type);
-
 
 /**
  * Règle fiscale et disponibilité du compte, en une ou deux phrases (taux des paramètres

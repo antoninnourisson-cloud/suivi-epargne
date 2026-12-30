@@ -48,6 +48,18 @@ describe('Paramètres : enregistrement champ par champ', () => {
     expect(latest.fiscal.lepIncomeCeiling).toBe(99999);
   });
 
+  it('plafonds : ceux du Livret A, du LDDS et du LEP ; vidé ou à 0 €, l\'ancien est gardé', async () => {
+    render(<Harness />);
+    const field = (name: string) => screen.getByLabelText(`Plafond du ${name}`);
+    expect(['Livret A', 'LDDS', 'LEP'].map(n => (field(n) as HTMLInputElement).value.replace(/\s/g, ''))).toEqual(['22950', '12000', '10000']);
+    const type = (name: string, value: string) => { fireEvent.focus(field(name)); fireEvent.change(field(name), { target: { value } }); fireEvent.blur(field(name)); };
+    type('LDDS', '12500');
+    type('Livret A', '');
+    type('LEP', '0');
+    await waitDebounce();
+    expect(latest.fiscal.ceilings).toEqual({ ...DEFAULT_FISCAL_CONFIG.ceilings, ldds: 12500 });
+  });
+
   it("les parts de l'avis d'imposition survivent à la saisie d'une clé", async () => {
     render(<Harness />);
     fireEvent.click(screen.getByText('avis-parts-2'));

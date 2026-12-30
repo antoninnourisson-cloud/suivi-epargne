@@ -9,14 +9,15 @@
 // Déterministe (même document et même date → même texte), montants arrondis au centime, et
 // taille plafonnée : au-delà, les listes les plus longues sont raccourcies.
 // ================================================
-import { AccountType, type FiscalConfig, type GlobalAppData, type SavingsAccount } from '../types';
+import type { GlobalAppData } from '../types';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
+import { accountCeiling } from './finance/ceilings';
 import { loanStatus, reservableOf } from './loan';
 import { round2 } from './money';
 import { formatISODay, localMonthKey } from './dates';
 import {
   computeAccruedInterest, computeAccruedParentalInterest, computeMaturityCountdown,
-  computeMonthlyPay, isSubscriptionRunning, remainingPayments, subscriptionMonthlyCost, subscriptionShare, type SalaryTaxEstimate,
+  computeMonthlyPay, depositRoom, isSubscriptionRunning, remainingPayments, subscriptionMonthlyCost, subscriptionShare, type SalaryTaxEstimate,
 } from './finance';
 import { buildAgenda } from './agenda';
 import { savingsByMonth } from './motivation';
@@ -43,15 +44,6 @@ export interface AskSnapshotResult {
 const eur = (n: number | undefined): number | undefined => (typeof n === 'number' && Number.isFinite(n) ? round2(n) : undefined);
 const monthKey = localMonthKey;
 const sum = (xs: number[]) => round2(xs.reduce((s, x) => s + x, 0));
-
-/** Plafond d'un compte : celui saisi sur le compte, sinon le plafond légal des livrets réglementés. */
-const ceilingOf = (a: SavingsAccount, ceilings: FiscalConfig['ceilings']): number | undefined => {
-  if (a.ceiling && a.ceiling > 0) return a.ceiling;
-  if (a.type === AccountType.LIVRET_A) return ceilings.livretA;
-  if (a.type === AccountType.LDDS) return ceilings.ldds;
-  if (a.type === AccountType.LEP) return ceilings.lep;
-  return undefined;
-};
 
 // Listes raccourcies, dans cet ordre, tant que le résumé dépasse la taille maximale.
 type Snapshot = Record<string, unknown> & {
@@ -88,7 +80,8 @@ export const buildAskSnapshot = (
   // Comptes : le plus gros solde d'abord (ordre stable : puis le nom).
   const sorted = [...accounts].sort((a, b) => b.totalAmount - a.totalAmount || a.name.localeCompare(b.name, 'fr'));
   const comptes = sorted.map(a => {
-    const ceiling = ceilingOf(a, fiscal.ceilings);
+    // Sans plafond : rien d'écrit, jamais « 0 € ».
+    const ceiling = accountCeiling(a, fiscal) || undefined;
     const maturity = computeMaturityCountdown(a, fiscal, today);
     return {
       nom: a.name,
@@ -99,7 +92,7 @@ export const buildAskSnapshot = (
       capitalParental: a.parentalCapital > 0 ? eur(a.parentalCapital) : undefined,
       tauxPct: typeof a.interestRate === 'number' ? a.interestRate : undefined,
       plafond: eur(ceiling),
-      resteSousPlafond: ceiling ? eur(Math.max(0, ceiling - a.totalAmount)) : undefined,
+      resteSousPlafond: ceiling ? eur(depositRoom(a, fiscal)) : undefined,
       ouverture: a.openingDate || undefined,
       finDeContrat: a.contractEndDate || undefined,
       maturiteFiscale: maturity ? { date: maturity.maturityDate, moisRestants: maturity.monthsRemaining } : undefined,

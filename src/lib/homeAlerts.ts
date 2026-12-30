@@ -1,7 +1,7 @@
 // Signaux de l'Accueil : épargne à ce jour, livrets presque pleins, comptes vides, dernier mouvement.
 // (Extrait de home.ts, code déplacé tel quel ; home.ts le ré-exporte.)
 import { AccountType, type FiscalConfig, type PortfolioSnapshot, type SavingsAccount } from '../types';
-import { computeAccruedParentalInterest, ownedAmountAt } from './finance';
+import { accountCeiling, depositRoom, computeAccruedParentalInterest, ownedAmountAt } from './finance';
 import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
 
 // ---------------------------------------------------------------------------
@@ -29,20 +29,15 @@ export const monthDelta = (history: PortfolioSnapshot[], current: number, today:
 export interface CeilingAlert { id: string; name: string; pct: number; remaining: number }
 
 /**
- * Livrets réglementés presque pleins (90 à 100 % du plafond), le plus rempli d'abord. Le
- * plafond saisi sur le compte prime sur celui des paramètres. Un livret déjà plein n'appelle
- * aucune action (le plan de placement l'ignore déjà) : il n'est pas rappelé.
+ * Livrets et épargne logement presque pleins (90 à 100 % du plafond), le plus rempli d'abord.
+ * Un livret déjà plein n'appelle aucune action (le plan de placement l'ignore) : il n'est pas rappelé.
  */
 export const findCeilingAlerts = (accounts: SavingsAccount[], fiscalConfig: Pick<FiscalConfig, 'ceilings'>): CeilingAlert[] => {
-  const defaults: Partial<Record<AccountType, number>> = {
-    [AccountType.LIVRET_A]: fiscalConfig.ceilings.livretA,
-    [AccountType.LDDS]: fiscalConfig.ceilings.ldds,
-    [AccountType.LEP]: fiscalConfig.ceilings.lep,
-  };
   return accounts
-    .map(a => ({ a, ceiling: a.ceiling && a.ceiling > 0 ? a.ceiling : (defaults[a.type] || 0) }))
+    .map(a => ({ a, ceiling: accountCeiling(a, fiscalConfig) }))
     .filter(({ ceiling }) => ceiling > 0)
-    .map(({ a, ceiling }) => ({ id: a.id, name: a.name, pct: (a.totalAmount / ceiling) * 100, remaining: ceiling - a.totalAmount }))
+    .map(({ a, ceiling }) => ({ a, ceiling, remaining: depositRoom(a, fiscalConfig) }))
+    .map(({ a, ceiling, remaining }) => ({ id: a.id, name: a.name, pct: ((ceiling - remaining) / ceiling) * 100, remaining }))
     .filter(x => x.pct >= 90 && x.pct < 100)
     .sort((x, y) => y.pct - x.pct);
 };

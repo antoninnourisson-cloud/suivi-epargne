@@ -2,12 +2,13 @@
 // - les parts d'un versement font le total au centime près (plan automatique ET répartition
 //   personnalisée), sans part négative ni NaN ;
 // - un versement de 0 € ne place rien ;
-// - un livret réglementé ne reçoit jamais plus que la place qui lui reste sous son plafond
-//   (plan automatique).
+// - aucun compte ne reçoit plus que la place qui lui reste, au centime près (plan automatique ET
+//   répartition personnalisée).
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { AccountType, SavingsAccount } from '../../types';
 import { DEFAULT_FISCAL_CONFIG } from '../../constants';
+import { depositRoom, legalCeiling, PEA_DEPOSIT_CEILING } from './ceilings';
 import { computePlacementStrategy, PlacementStep } from './placement';
 
 const RUNS = { numRuns: 150 };
@@ -59,17 +60,27 @@ describe('plan de placement : propriétés', () => {
     }), RUNS);
   });
 
-  it('un livret réglementé ne dépasse jamais son plafond', () => {
-    fc.assert(fc.property(total, accounts, (amount, accs) => {
-      const ceilingOf = (a: SavingsAccount) => (a.ceiling && a.ceiling > 0 ? a.ceiling
-        : a.type === AccountType.LEP ? DEFAULT_FISCAL_CONFIG.ceilings.lep
-          : a.type === AccountType.LIVRET_A ? DEFAULT_FISCAL_CONFIG.ceilings.livretA : DEFAULT_FISCAL_CONFIG.ceilings.ldds);
-      for (const s of computePlacementStrategy(amount, accs, DEFAULT_FISCAL_CONFIG)) {
-        const a = accs.find(x => x.id === s.accountId);
-        if (!a || ![AccountType.LEP, AccountType.LIVRET_A, AccountType.LDDS].includes(a.type)) continue;
-        // 2 centimes de marge : l'écart d'arrondi du total peut ajouter un centime à la plus grosse part.
-        expect(a.totalAmount + s.fillAmount).toBeLessThanOrEqual(Math.max(ceilingOf(a), a.totalAmount) + 0.02);
+  it('aucun compte ne reçoit un centime de plus que sa place, plan automatique et répartition', () => {
+    // Comptes tirés près de leur plafond : c'est là que l'écart d'arrondi débordait.
+    const nearLimit = fc.array(fc.record({
+      type: fc.constantFrom(AccountType.LEP, AccountType.LIVRET_A, AccountType.LDDS, AccountType.CEL, AccountType.PEL, AccountType.PEA, AccountType.ASSURANCE_VIE),
+      left: fc.integer({ min: -5_000, max: 60_000 }), pct: fc.integer({ min: 1, max: 100 }), rate: fc.integer({ min: 0, max: 60 }).map(n => n / 20),
+    }), { minLength: 1, maxLength: 6 });
+    fc.assert(fc.property(total, nearLimit, (amount, rows) => {
+      const accs = rows.map((r, i): SavingsAccount => {
+        const limit = r.type === AccountType.PEA ? PEA_DEPOSIT_CEILING : legalCeiling(r.type, DEFAULT_FISCAL_CONFIG) || 50_000;
+        const totalAmount = Math.round(limit * 100 - r.left) / 100;
+        return { id: `a${i}`, name: `Compte ${i}`, institution: 'Banque', type: r.type, totalAmount, ownedAmount: totalAmount, parentalCapital: 0, interestRate: r.rate, movements: [],
+          totalDeposits: r.type === AccountType.PEA ? totalAmount : undefined };
+      });
+      const split = accs.map((a, i) => ({ accountId: a.id, pct: rows[i].pct }));
+      for (const steps of [computePlacementStrategy(amount, accs, DEFAULT_FISCAL_CONFIG), computePlacementStrategy(amount, accs, DEFAULT_FISCAL_CONFIG, split)]) {
+        expect(placed(steps)).toBe(Math.round(amount * 100));
+        for (const s of steps.filter(x => !x.infoOnly && x.accountId)) {
+          const room = depositRoom(accs.find(a => a.id === s.accountId)!, DEFAULT_FISCAL_CONFIG);
+          if (Number.isFinite(room)) expect(Math.round(s.fillAmount * 100)).toBeLessThanOrEqual(Math.round(room * 100));
+        }
       }
-    }), RUNS);
+    }), { numRuns: 3000 });
   });
 });

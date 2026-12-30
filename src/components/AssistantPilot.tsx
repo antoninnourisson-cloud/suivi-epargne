@@ -3,7 +3,7 @@ import React, { useState, useMemo, useEffect, useId, useRef } from 'react';
 import { SavingsAccount, Expense, AccountType, FiscalConfig, WorkBenefits, PayslipRecord, Subscription, PayChecklist as PayChecklistData, PayChecklistLine, AppDoc } from '../types';
 import { PayChecklist } from './PayChecklist';
 import { SavingsSplitEditor } from './SavingsSplitEditor';
-import { computeIncome, computePlacementStrategy, payslipSuperNet, pendingTaxScale, subscriptionsAsExpenses, computePayTransfers, computeRecentSavingsRate, activeSavingsSplit } from '../lib/finance';
+import { accountCeiling, computeIncome, computePlacementStrategy, payslipSuperNet, pendingTaxScale, subscriptionsAsExpenses, computePayTransfers, computeRecentSavingsRate, activeSavingsSplit } from '../lib/finance';
 import { openPay } from '../lib/payRecords';
 import { allocatePay, leisureFloorOf, payBalanceBefore, recommendPayDistribution } from '../lib/payDistribution';
 import type { PayRitualProps } from './pilot/PayReceivedSheet';
@@ -268,17 +268,11 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
   );
 
   const bookletStats = useMemo(() => {
-    const defaults: Partial<Record<AccountType, number>> = {
-      [AccountType.LEP]: fiscalConfig.ceilings.lep,
-      [AccountType.LIVRET_A]: fiscalConfig.ceilings.livretA,
-      [AccountType.LDDS]: fiscalConfig.ceilings.ldds,
-    };
     // TOUS les comptes de chaque type réglementé, pas seulement le premier trouvé : un
-    // second Livret A compte aussi dans l'espace restant. Le plafond saisi sur le compte
-    // prime sur celui des paramètres fiscaux.
+    // second Livret A compte aussi dans l'espace restant.
     return [AccountType.LEP, AccountType.LIVRET_A, AccountType.LDDS].flatMap(type =>
       accounts.filter(a => a.type === type).map(acc => {
-        const ceiling = (acc.ceiling && acc.ceiling > 0) ? acc.ceiling : (defaults[type] || 10000);
+        const ceiling = accountCeiling(acc, fiscalConfig);
         const parentPct = Math.min(100, (acc.parentalCapital / ceiling) * 100);
         const ownedPct = Math.min(100 - parentPct, (acc.ownedAmount / ceiling) * 100);
         return {

@@ -32,15 +32,49 @@ describe('AccountForm : catalogue des comptes', () => {
     expect(screen.getByText(/Intérêts imposés chaque année : 12,8\s%/)).toBeTruthy();
   });
 
-  it('CEL : plafond de 15 300 € proposé ; PEL ancien : sans impôt sur le revenu', () => {
+  it('plafond : celui de la loi, dit et suivi ; seul un plafond à vous est enregistré (AUDIT-FIN-14)', () => {
     const f = setup();
     f.type(AccountType.CEL);
-    expect((screen.getByLabelText('Plafond') as HTMLInputElement).value).toMatch(/15\s?300/);
+    const field = () => screen.getByLabelText('Plafond personnel (facultatif)') as HTMLInputElement;
+    expect(field().value).toBe('');
+    expect(field().placeholder).toMatch(/^15\s300$/);
+    expect(screen.getByText(/^Vide : plafond légal, 15\s300\s€, suivi tout seul s'il change\. Il porte sur les versements/)).toBeTruthy();
     f.type(AccountType.PEL);
     fireEvent.change(screen.getByLabelText("Date d'ouverture"), { target: { value: '2016-04-01' } });
     expect(screen.getByText(/Ouvert avant 2018 : intérêts sans impôt sur le revenu pendant 12 ans/)).toBeTruthy();
     f.save();
-    expect(f.saved()).toMatchObject({ type: AccountType.PEL, ceiling: 61200, openingDate: '2016-04-01' });
+    expect(f.saved()).toMatchObject({ type: AccountType.PEL, ceiling: undefined, openingDate: '2016-04-01' });
+  });
+
+  it('plafond au-dessus de la loi : refusé avec une phrase, rien n\'est enregistré', () => {
+    const f = setup();
+    f.type(AccountType.LDDS);
+    const field = screen.getByLabelText('Plafond personnel (facultatif)');
+    const type = (value: string) => { fireEvent.focus(field); fireEvent.change(field, { target: { value } }); fireEvent.blur(field); };
+    type('22950');
+    expect(screen.getByText(/^La loi s'arrête à 12\s000\s€\. Si ce plafond a changé, corrigez-le dans Paramètres\.$/)).toBeTruthy();
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect((screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true);
+    f.save();
+    expect(f.onSave).not.toHaveBeenCalled();
+    type('9000');
+    expect(field.getAttribute('aria-invalid')).not.toBe('true');
+    f.save();
+    expect(f.saved().ceiling).toBe(9000);
+  });
+
+  it('plafond personnel : gardé s\'il diffère de la loi, retiré s\'il est vidé ou égal à elle', () => {
+    for (const [typed, saved] of [['20000', 20000], ['22950', undefined], ['', undefined]] as const) {
+      const f = setup();
+      f.type(AccountType.LIVRET_A);
+      const field = screen.getByLabelText('Plafond personnel (facultatif)');
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value: typed } });
+      fireEvent.blur(field);
+      f.save();
+      expect(f.saved().ceiling).toBe(saved);
+      cleanup();
+    }
   });
 
   it("compte à terme : l'échéance est enregistrée", () => {
@@ -144,7 +178,7 @@ describe('AccountForm : argent à récupérer', () => {
     const f = setup();
     f.type(AccountType.A_RECUPERER);
     expect(screen.queryByLabelText('Taux actuel')).toBeNull();
-    expect(screen.queryByLabelText('Plafond')).toBeNull();
+    expect(screen.queryByLabelText(/^Plafond/)).toBeNull();
     fireEvent.change(screen.getByLabelText("Qui garde l'argent *"), { target: { value: 'Agence' } });
     fireEvent.change(screen.getByLabelText('À réclamer le (facultatif)'), { target: { value: '2027-06-30' } });
     f.save();
@@ -164,8 +198,8 @@ describe('AccountForm : montant illisible', () => {
   it('« Enregistrer » inactif dit pourquoi ; changer de type retire le plafond et son erreur', () => {
     const f = setup();
     f.type(AccountType.LIVRET_A);
-    typeIn('Plafond', '22.950');
-    expect((screen.getByLabelText('Plafond') as HTMLInputElement).value).toBe('22.950');
+    typeIn('Plafond personnel (facultatif)', '22.950');
+    expect((screen.getByLabelText('Plafond personnel (facultatif)') as HTMLInputElement).value).toBe('22.950');
     expect(button().disabled).toBe(true);
     expect(screen.getByText('Corrigez le montant signalé en rouge pour enregistrer.')).toBeTruthy();
     f.type(AccountType.COMPTE_COURANT);

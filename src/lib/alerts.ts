@@ -5,7 +5,7 @@
 // contrôle des fiches) : rien n'est recalculé ici à part.
 import { AccountType, FiscalConfig, PayslipRecord, SavingsAccount } from '../types';
 import type { View } from '../navigation';
-import { REGULATED_TYPES, computePlacementStrategy, monthsUntilRestitution, type SavingsSplit } from './finance';
+import { REGULATED_TYPES, accountCeiling, computePlacementStrategy, depositRoom, monthsUntilRestitution, type SavingsSplit } from './finance';
 import { netAnnualRate, netMonthlyRateSchedule } from './projection';
 import { prepareProjection, runProjection } from './projectionEngine';
 import type { LoanOutflows } from './loan';
@@ -65,14 +65,6 @@ const FULL_FORECAST_MONTHS = 24;
 
 const eur = (n: number) => formatEUR(n, 0);
 
-const ceilingOf = (a: SavingsAccount, fiscal: FiscalConfig): number => {
-  if (a.ceiling && a.ceiling > 0) return a.ceiling;
-  if (a.type === AccountType.LIVRET_A) return fiscal.ceilings.livretA;
-  if (a.type === AccountType.LDDS) return fiscal.ceilings.ldds;
-  if (a.type === AccountType.LEP) return fiscal.ceilings.lep;
-  return 0;
-};
-
 /** Valeur annuelle d'un gain, pour classer les alertes entre elles. */
 export const yearlyValue = (g?: AlertGain): number => (!g ? 0 : g.per === 'mois' ? g.amount * 12 : g.amount);
 
@@ -95,7 +87,7 @@ const usableAccounts = (input: AlertsInput) => idleDestinations(input.accounts, 
 
 /** Place restante sous le plafond de chaque livret réglementé. */
 const roomByAccount = (accounts: SavingsAccount[], fiscal: FiscalConfig) =>
-  new Map(accounts.filter(a => REGULATED_TYPES.includes(a.type)).map(a => [a.id, Math.max(0, ceilingOf(a, fiscal) - a.totalAmount)]));
+  new Map(accounts.filter(a => REGULATED_TYPES.includes(a.type)).map(a => [a.id, depositRoom(a, fiscal)]));
 
 // ---------------------------------------------------------------------------
 // Règle 1 : argent qui dort sur le compte courant
@@ -171,7 +163,7 @@ const livretFullForecast = (input: AlertsInput): Alert | null => {
   // intérêts du mois (versés au 31 décembre pour les livrets réglementés, ce qui les
   // rapproche du plafond), restitution éventuelle, puis versement réparti par le plan.
   const setup = prepareProjection(usableAccounts(input), input.today, a => netMonthlyRateSchedule(growthView(a, input.assumedRates), fiscal, input.today));
-  const watched = setup.base.filter(a => REGULATED_TYPES.includes(a.type) && ceilingOf(a, fiscal) - a.totalAmount > 1).map(a => a.id);
+  const watched = setup.base.filter(a => REGULATED_TYPES.includes(a.type) && depositRoom(a, fiscal) > 1).map(a => a.id);
   if (watched.length === 0) return null;
   const restitutionMonth = monthsUntilRestitution(input.restitution, input.today);
   let found: Alert | null = null;
@@ -179,7 +171,7 @@ const livretFullForecast = (input: AlertsInput): Alert | null => {
     months: FULL_FORECAST_MONTHS, deposit: () => monthly, split: input.split, restitutionMonth, loanOut: input.loanOut,
     onMonth: ({ accounts: sim }, m) => {
       if (found) return;
-      const full = sim.find(a => watched.includes(a.id) && a.totalAmount >= ceilingOf(a, fiscal) - 1);
+      const full = sim.find(a => watched.includes(a.id) && depositRoom(a, fiscal) <= 1);
       if (!full) return;
       // Même mois que la feuille « Vos jalons » : la m-ième étape est le mois qui commence `m − 1` mois après aujourd'hui.
       const month = new Date(input.today.getFullYear(), input.today.getMonth() + m - 1, 1);
@@ -189,6 +181,7 @@ const livretFullForecast = (input: AlertsInput): Alert | null => {
       const nextRate = nextAccount ? netAnnualRate(growthView(nextAccount, input.assumedRates), fiscal, month) : next?.type === AccountType.LDDS ? next.rate || 0 : 0;
       const nextText = nextAccount ? `prévoyez la suite sur ${nextAccount.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${nextAccount.name}`
         : next?.type === AccountType.LDDS ? 'prévoyez d\'ouvrir un LDDS pour la suite'
+        : sim.some(a => a.type === AccountType.PEA) ? "prévoyez d'ouvrir une assurance vie pour la suite"
         : 'prévoyez la suite (PEA ou assurance vie)';
       // Laissée sur le compte courant, l'épargne de l'année suivante ne rapporterait rien :
       // versée chaque mois, elle produit en moyenne 6,5 mois d'intérêts la première année.
@@ -226,7 +219,7 @@ const fallbackDestination = (input: AlertsInput, asOf: Date): { label: string; r
   const fiscal = input.fiscalConfig;
   const full = usableAccounts(input)
     .filter(a => a.type !== AccountType.IMMOBILIER && a.type !== AccountType.A_RECUPERER)
-    .map(a => (REGULATED_TYPES.includes(a.type) ? { ...a, totalAmount: Math.max(a.totalAmount, ceilingOf(a, fiscal)) } : a));
+    .map(a => (REGULATED_TYPES.includes(a.type) ? { ...a, totalAmount: Math.max(a.totalAmount, accountCeiling(a, fiscal)) } : a));
   const step = computePlacementStrategy(1000, full, fiscal).find(st => !st.infoOnly && st.fillAmount > 0);
   const account = step?.accountId ? full.find(a => a.id === step.accountId) : undefined;
   if (account) return { label: `${account.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${account.name}`, rate: netAnnualRate(growthView(account, input.assumedRates), fiscal, asOf) };

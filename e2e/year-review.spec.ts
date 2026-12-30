@@ -54,6 +54,8 @@ test.describe('Votre année (démo)', () => {
 
   test('le lien de la notification ouvre directement la feuille', async ({ page }) => {
     await openDemo(page, `&view=history&year=${YEAR}`);
+    // Démarrage de l'app, puis écran chargé à la demande : deux attentes, pas une seule pour les deux.
+    await expect(page.getByRole('heading', { name: 'Analyses', level: 2 })).toBeAttached();
     await expect(page.getByRole('dialog', { name: `Votre année ${YEAR}` })).toBeVisible();
     await expect(page).not.toHaveURL(/year=/);
   });

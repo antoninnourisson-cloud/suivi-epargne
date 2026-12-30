@@ -27,8 +27,13 @@ import { accruedSinceJanuary, applyMonthlyInterest, creditsInterestYearly } from
 /** Identifiant du compte courant « virtuel » qui garde l'argent sans destination. */
 export const IDLE_ACCOUNT_ID = '__current';
 
-/** Compte projeté : `own` = votre part ; `accrued` = intérêts de livret acquis, pas encore versés. */
-export type ProjectedAccount = SavingsAccount & { own: number; accrued: number };
+/**
+ * Compte projeté : `own` = votre part ; `accrued` = intérêts de livret acquis, pas encore versés ;
+ * `netGains` = gains projetés d'un placement, déjà nets de l'impôt de sortie. Un retrait simulé les
+ * compte avec les versements pour ne pas les imposer deux fois ; ils ne prennent pas la place des
+ * versements sous le plafond du PEA.
+ */
+export type ProjectedAccount = SavingsAccount & { own: number; accrued: number; netGains: number };
 
 /** Ce qui ne change pas d'une projection à l'autre (calculé une fois, réutilisé par le simulateur). */
 export interface ProjectionSetup {
@@ -81,14 +86,14 @@ export const startProjection = (setup: ProjectionSetup): ProjectionState => ({
   deposited: 0,
   taxes: 0,
   closedPeas: [],
-  accounts: setup.base.map(a => ({ ...a, own: a.ownedAmount, accrued: setup.accrued.get(a.id) ?? 0 })),
+  accounts: setup.base.map(a => ({ ...a, own: a.ownedAmount, accrued: setup.accrued.get(a.id) ?? 0, netGains: 0 })),
 });
 
 /** Le compte courant qui garde l'argent sans destination (créé, vide, s'il n'y en a pas). */
 export const idleAccount = (state: ProjectionState): ProjectedAccount => {
   let cc = state.accounts.find(a => a.type === AccountType.COMPTE_COURANT);
   if (!cc) {
-    cc = { id: IDLE_ACCOUNT_ID, name: 'Compte courant', type: AccountType.COMPTE_COURANT, institution: '', totalAmount: 0, ownedAmount: 0, parentalCapital: 0, movements: [], own: 0, accrued: 0 };
+    cc = { id: IDLE_ACCOUNT_ID, name: 'Compte courant', type: AccountType.COMPTE_COURANT, institution: '', totalAmount: 0, ownedAmount: 0, parentalCapital: 0, movements: [], own: 0, accrued: 0, netGains: 0 };
     state.accounts.push(cc);
   }
   return cc;
@@ -101,9 +106,8 @@ export const accrueMonth = (state: ProjectionState, m: number): void => {
     if (a.type === AccountType.COMPTE_COURANT) continue;
     const credited = applyMonthlyInterest(a, state.setup.rateAt.get(a.id)?.(m - 1) ?? 0, december);
     a.own += credited;
-    // Intérêts déjà NETS de l'impôt de sortie (netAnnualRate) : comptés avec les versements
-    // pour qu'un retrait simulé ne les impose pas une seconde fois.
-    if (!creditsInterestYearly(a.type) && a.totalDeposits !== undefined) a.totalDeposits += credited;
+    // Déjà NETS de l'impôt de sortie (netAnnualRate) : voir `netGains`.
+    if (!creditsInterestYearly(a.type)) a.netGains += credited;
   }
 };
 
@@ -112,10 +116,13 @@ export const restituteParentalCapital = (state: ProjectionState): void => {
   for (const a of state.accounts) a.totalAmount = a.own;
 };
 
+/** Le compte tel que ses plafonds le voient : les intérêts projetés d'un PEL n'y comptent pas (ceilings.ts). */
+export const underCeiling = (a: ProjectedAccount): SavingsAccount => (a.type === AccountType.PEL ? { ...a, totalAmount: a.totalAmount - a.netGains } : a);
+
 /** Étape 3 : versement de `amount` réparti par le plan de placement (ou votre répartition). */
 export const placeDeposit = (state: ProjectionState, amount: number, fiscal: FiscalConfig, split?: SavingsSplit): void => {
   if (!(amount > 0)) return;
-  for (const st of computePlacementStrategy(amount, state.accounts, fiscal, split)) {
+  for (const st of computePlacementStrategy(amount, state.accounts.map(underCeiling), fiscal, split)) {
     if (st.infoOnly) continue;
     const target = st.accountId ? state.accounts.find(x => x.id === st.accountId) : undefined;
     const a = target || idleAccount(state);
@@ -205,13 +212,15 @@ export const withdrawFromProjection = (
     const probe = Math.min(left, own);
     // Crypto : l'exonération des 305 € porte sur le total des ventes de l'année civile.
     const year = at.getFullYear();
-    const t = computeWithdrawalTax(a, probe, fiscal, at, { cryptoDisposalsThisYear: cryptoSold.get(year) ?? 0 });
+    const known = a.totalDeposits === undefined ? a : { ...a, totalDeposits: a.totalDeposits + a.netGains };
+    const t = computeWithdrawalTax(known, probe, fiscal, at, { cryptoDisposalsThisYear: cryptoSold.get(year) ?? 0 });
     if (t.closesPea) { kept.push({ account: a, cost: t.socialCharges + t.incomeTax }); continue; }
     const taxRatio = t.known && probe > 0 ? Math.min(0.99, Math.max(0, 1 - t.net / probe)) : 0;
     const gross = Math.min(own, left / (1 - taxRatio));
     const net = gross * (1 - taxRatio);
     if (a.type === AccountType.CRYPTO) cryptoSold.set(year, (cryptoSold.get(year) ?? 0) + gross);
     if (a.totalDeposits !== undefined) a.totalDeposits = depositsAfterWithdrawal(a.totalDeposits, a.totalAmount, gross);
+    a.netGains = depositsAfterWithdrawal(a.netGains, a.totalAmount, gross);
     a.own -= gross; a.totalAmount -= gross; left -= net; tax += gross - net;
     takenFrom.push({ accountId: a.id, name: a.name, type: a.type, amount: gross });
   }

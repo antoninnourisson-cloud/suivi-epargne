@@ -84,6 +84,13 @@ describe('plan solo', () => {
     expect(plan.unplaced).toBe(0);
   });
 
+  it('plafond de 0 € dans le fichier : le livret suit la loi, il n’est pas « plein »', () => {
+    const accounts = [acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 1000, interestRate: 0, ceiling: 0 })] as SavingsAccount[];
+    const plan = buildSoloPlan(accounts, CFG, 500, '2027-01-01', { years: 1, now: new Date(2027, 0, 1) });
+    expect(plan.milestones).toEqual([]);
+    expect(plan.unplaced).toBe(0);
+  });
+
   it('compte, et signale, ce qui ne trouve aucun compte où aller', () => {
     // Livret A plein (part propre au plafond), ni LDDS, ni AV, ni PEA : tout reste sur le compte courant.
     const accounts = [acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 22950, interestRate: 0 })] as any;

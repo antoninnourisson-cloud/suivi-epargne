@@ -48,6 +48,16 @@ describe('signaux de l\'Accueil', () => {
     expect(alerts[1].remaining).toBe(1950);
   });
 
+  it('plafond relevé par la loi : le compte ouvert avant le suit, l’épargne logement est regardée aussi, pas le PEA', () => {
+    const raised = { ceilings: { ...fiscal.ceilings, livretA: 25000 } };
+    const accounts = [
+      acc('la', AccountType.LIVRET_A, 22900, { ceiling: 22950 }),
+      acc('pel', AccountType.PEL, 60000),
+      acc('pea', AccountType.PEA, 149000, { ceiling: 150000 }),
+    ];
+    expect(findCeilingAlerts(accounts, raised).map(a => [a.id, a.remaining])).toEqual([['pel', 1200], ['la', 2100]]);
+  });
+
   it('lists empty accounts idle for 60 days or never funded', () => {
     const now = new Date(2026, 9, 20);
     const accounts = [

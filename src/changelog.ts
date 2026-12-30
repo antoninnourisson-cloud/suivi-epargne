@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.30-9',
+    date: '2026-12-30',
+    title: 'Plafonds : vos comptes suivent la loi tout seuls',
+    items: [
+      "Le plafond du Livret A change ? Une fois accepté dans la veille fiscale, il vaut aussitôt pour vos comptes. Avant, un livret déjà plein le restait à tort.",
+      "Fiche d'un compte : « Plafond personnel » est facultatif. Laissé vide, le compte suit le plafond légal, écrit dessous.",
+      "Répartition de la paie : un PEA s'arrête à 150 000 € de versements, un PEL à son plafond, et le reste va là où il y a de la place.",
+      "Une valeur de la veille fiscale appliquée par erreur ? « Annuler » remet l'ancienne.",
+      "Paramètres : le plafond du LDDS se change aussi, et un champ vidé garde l'ancien plafond.",
+    ],
+  },
+  {
     version: '2026.12.30-8',
     date: '2026-12-30',
     title: 'Placements : versements cumulés et impôt du PEA plus justes',

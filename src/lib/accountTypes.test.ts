@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { ACCOUNT_TYPE_LABELS, defaultCeiling, hasCeiling, describeAccountTax, totalsForTag, PEL_DEPOSIT_CEILING, CEL_DEPOSIT_CEILING } from './accountTypes';
+import { ACCOUNT_TYPE_LABELS, describeAccountTax, totalsForTag } from './accountTypes';
+import { hasCeiling } from './finance';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { AccountType } from '../types';
 
@@ -15,14 +16,7 @@ describe('catalogue des types de compte', () => {
     expect(AccountType.COMPTE_COURANT).toBe('Compte Courant');
   });
 
-  it('plafonds proposés : livrets réglementés, PEL 61 200 €, CEL 15 300 €', () => {
-    expect(defaultCeiling(AccountType.LIVRET_A, CFG)).toBe(CFG.ceilings.livretA);
-    expect(defaultCeiling(AccountType.LEP, CFG)).toBe(CFG.ceilings.lep);
-    expect(defaultCeiling(AccountType.PEL, CFG)).toBe(PEL_DEPOSIT_CEILING);
-    expect(PEL_DEPOSIT_CEILING).toBe(61200);
-    expect(defaultCeiling(AccountType.CEL, CFG)).toBe(CEL_DEPOSIT_CEILING);
-    expect(CEL_DEPOSIT_CEILING).toBe(15300);
-    expect(defaultCeiling(AccountType.CTO, CFG)).toBe(0);
+  it('le plafond n’a de sens que pour certains types', () => {
     expect(hasCeiling(AccountType.LIVRET_BANCAIRE)).toBe(true);
     expect(hasCeiling(AccountType.PEA)).toBe(false);
     expect(hasCeiling(AccountType.COMPTE_COURANT)).toBe(false);

@@ -12,6 +12,7 @@
 // pages de chiffres restent (ni bons mois ni jalons).
 // ================================================
 import { clockDate } from './clock';
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import type { GlobalAppData } from '../types';
 import { computeYearReview, type YearReview } from './agenda';
 import { computeGoodMonths, computeMilestones, motivationSettings, type GoodMonthsSummary, type MonthResult } from './motivation';
@@ -223,7 +224,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
       };
       // Prêt étudiant : son échéancier donne l'avancement au 1er du mois, ou aujourd'hui s'il est à venir.
       const on = [`${beforeKey}-01`, formatISODay(today)].sort()[0];
-      return computeMilestones({ accounts, mySavings, monthlySpending: 0, goodMonths: summary, loan: data.loan && loanProgress(data.loan, on) })
+      return computeMilestones({ accounts, fiscalConfig: data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG, mySavings, monthlySpending: 0, goodMonths: summary, loan: data.loan && loanProgress(data.loan, on) })
         .filter(m => m.achieved && /^(savings-|streak-|good-month-|loan-)/.test(m.id));
     };
     const before = new Set(at(`${Y}-01`, netStart).map(m => m.id));

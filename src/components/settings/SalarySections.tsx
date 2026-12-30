@@ -133,6 +133,8 @@ export const BenefitsFields: React.FC<{ payslips: PayslipRecord[]; benefits: Wor
   );
 };
 
+const CEILING_FIELDS = [['livretA', 'Livret A'], ['ldds', 'LDDS'], ['lep', 'LEP']] as const;
+
 export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<FiscalConfig> }> = ({ fiscal, setFiscal }) => {
   const change = <K extends keyof FiscalConfig>(field: K, value: FiscalConfig[K]) => setFiscal(prev => ({ ...prev, [field]: value }));
   const changeCeiling = (key: keyof FiscalConfig['ceilings'], value: number) => setFiscal(prev => ({ ...prev, ceilings: { ...prev.ceilings, [key]: value } }));
@@ -189,8 +191,10 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
       <div className="pt-5 border-t border-outline-variant">
         <CardSubheading>Livrets réglementés</CardSubheading>
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <NumberField label="Plafond du Livret A" suffix="€" value={fiscal.ceilings.livretA} onChange={v => changeCeiling('livretA', v)} />
-          <NumberField label="Plafond du LEP" suffix="€" value={fiscal.ceilings.lep} onChange={v => changeCeiling('lep', v)} />
+          {CEILING_FIELDS.map(([key, name]) => (
+            <NumberField key={key} label={`Plafond du ${name}`} suffix="€" value={fiscal.ceilings[key]} onChange={v => changeCeiling(key, v)}
+              emptyBehavior="keep" min={1} rangeMessage="Le plafond doit dépasser 0 € : l'ancien est gardé." />
+          ))}
           <NumberField label="Plafond RFR LEP (1 part)" suffix="€" value={fiscal.lepIncomeCeiling ?? 0} onChange={v => change('lepIncomeCeiling', v)} />
           <NumberField label="Plafond LEP : ajout par demi-part" suffix="€" value={fiscal.lepCeilingPerHalfPart ?? 0} onChange={v => change('lepCeilingPerHalfPart', v)} />
           <NumberField label="Parts fiscales" value={fiscal.lepHouseholdParts ?? 1} onChange={v => change('lepHouseholdParts', v)} />

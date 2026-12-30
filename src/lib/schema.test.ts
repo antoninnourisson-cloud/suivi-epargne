@@ -189,6 +189,8 @@ describe('migrate : fichier abîmé', () => {
     }).fiscalConfig!;
     expect(f.salaryChargesRate).toBe(DEFAULT_FISCAL_CONFIG.salaryChargesRate);
     expect(f.ceilings).toEqual({ ...DEFAULT_FISCAL_CONFIG.ceilings, livretA: 30000 });
+    // Un plafond à 0 € (champ vidé avant décembre 2026) s'affichait « 0 € » alors que les calculs prenaient la vraie valeur.
+    expect(migrate({ accounts: [], fiscalConfig: { ceilings: { livretA: 0, ldds: -5, lep: 9000 } } }).fiscalConfig!.ceilings).toEqual({ ...DEFAULT_FISCAL_CONFIG.ceilings, lep: 9000 });
     expect(f.legalMaturity).toEqual(DEFAULT_FISCAL_CONFIG.legalMaturity);
     expect(f.taxBrackets).toEqual(DEFAULT_FISCAL_CONFIG.taxBrackets);
     expect(f.decote).toEqual(DEFAULT_FISCAL_CONFIG.decote);

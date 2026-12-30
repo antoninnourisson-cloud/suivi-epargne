@@ -3,7 +3,8 @@
 // Un point de la courbe vaut la fin de son mois (lib/monthlyPoints). Fonctions pures.
 import { AccountType, type GlobalAppData, type PortfolioSnapshot, type SavingsAccount } from '../types';
 import { formatISODay } from './dates';
-import { isStartingBalance, isWithdrawalFlow, settledMovements } from './finance';
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
+import { accountCeiling, isStartingBalance, isWithdrawalFlow, settledMovements } from './finance';
 import { formatEUR, formatSignedEUR } from './format';
 import { SAVINGS_TIERS } from './motivation';
 
@@ -14,7 +15,7 @@ export interface CurveMark {
   n: number;
   texts: string[];
 }
-type StoryData = Pick<GlobalAppData, 'accounts' | 'pays' | 'parentalRestitution'>;
+type StoryData = Pick<GlobalAppData, 'accounts' | 'pays' | 'parentalRestitution' | 'fiscalConfig'>;
 
 /** Au-delà, les numéros se chevauchent sur un téléphone. */
 const MAX_MARKS = 6;
@@ -50,8 +51,8 @@ export const curveMarks = (history: PortfolioSnapshot[], data: StoryData): Curve
       if (m.kind === 'valuation') market.set(month, (market.get(month) ?? 0) + (m.type === 'IN' ? m.amount : -m.amount));
       else if (isWithdrawalFlow(m) && !m.linkId && m.amount >= BIG_WITHDRAWAL) add(month, 1, m.amount, `Retrait de ${eur(m.amount)} : ${m.label} (${a.name}).`);
     }
-    const ceiling = a.ceiling ?? 0;
-    if (LIVRETS.includes(a.type) && ceiling > 0) {
+    if (LIVRETS.includes(a.type)) {
+      const ceiling = accountCeiling(a, data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG);
       const full = months.map(month => totalAtEndOf(a, month) >= ceiling - 0.5);
       const at = full.findIndex((f, i) => i > 0 && f && !full[i - 1]);
       if (at > 0) add(months[at], 2, ceiling, `${a.name} plein (${eur(ceiling)}).`);

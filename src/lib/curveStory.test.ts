@@ -23,6 +23,8 @@ describe('repères de la courbe', () => {
   it('livret plein : le premier mois où son solde total touche le plafond', () => {
     const a = acc({ totalAmount: 22950, ceiling: 22950, movements: [mv('2026-10-28', 500), mv('2026-11-28', 450)] });
     expect(texts(curveMarks([point('2026-09', 1000), point('2026-10', 1000), point('2026-11', 1000), point('2026-12', 1000)], data({ accounts: [a] })))).toEqual([[1, '2026-11', 'Livret A plein (22 950 €).']]);
+    // Sans plafond écrit dans le compte : celui de la loi.
+    expect(texts(curveMarks([point('2026-10', 1000), point('2026-11', 1000)], data({ accounts: [{ ...a, ceiling: undefined }] })))).toEqual([[1, '2026-11', 'Livret A plein (22 950 €).']]);
     // Déjà plein au premier point : pas de repère.
     expect(curveMarks([point('2026-11', 1000), point('2026-12', 1000)], data({ accounts: [a] }))).toEqual([]);
     // Compte déjà plein ajouté avec une part des parents : aucun faux repère « plein » le mois d'ajout.

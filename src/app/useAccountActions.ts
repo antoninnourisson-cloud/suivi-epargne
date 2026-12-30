@@ -8,6 +8,7 @@
 import { useMemo, useRef } from 'react';
 import type { AppDoc, PayChecklistLine, PayslipRecord, PlannedWithdrawal, PlannedWithdrawalLine, RecurringMovement, SavingsAccount } from '../types';
 import type { PortfolioData } from '../hooks/usePortfolioData';
+import { revertFiscal } from '../lib/fiscalUndo';
 import type { FiscalProposal } from '../lib/fiscalWatch';
 import type { CancellingGroup } from '../lib/accountOps';
 import { isRestitutionMovement } from '../lib/accountOps';
@@ -481,7 +482,15 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         const next = p.apply({ fiscal: fiscalConfig, accounts });
         s().setFiscalConfig(next.fiscal);
         if (next.accounts !== accounts) s().setAccounts(next.accounts);
-        toast({ message: `${p.label} mis à jour`, kind: 'success' });
+        toast({
+          message: `${p.label} mis à jour`, kind: 'success',
+          // Une proposition ne touche que les réglages : les comptes suivent d'eux-mêmes, à l'aller comme au retour.
+          ...(next.accounts === accounts ? { action: { label: 'Annuler', onClick: () => {
+            const back = revertFiscal(docRef.current.fiscalConfig, fiscalConfig, next.fiscal);
+            if (back) s().setFiscalConfig(back);
+            else toast({ message: 'Annulation impossible : ce réglage a changé depuis. Corrigez-le dans Paramètres.', kind: 'error' });
+          } } } : {}),
+        });
       },
 
       /**

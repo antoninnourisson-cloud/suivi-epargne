@@ -9,7 +9,7 @@
 import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
-import { computeWeightedAnnualRate, computeGainsWithdrawal, computeParentalInterest, computeAccruedInterest, computeCreditedInterest, ESTIMATED_NOTE, isInterestEstimated, CapitalTaxRegime, computeWithdrawalTax, AV_ANNUAL_ALLOWANCE, AV_REDUCED_INCOME_TAX_RATE, PFU_INCOME_TAX_RATE, socialChargesRateFor, tracksDeposits, PEA_DEPOSIT_CEILING, computeExpectedYearInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
+import { depositRoom, computeWeightedAnnualRate, computeGainsWithdrawal, computeParentalInterest, computeAccruedInterest, computeCreditedInterest, ESTIMATED_NOTE, isInterestEstimated, CapitalTaxRegime, computeWithdrawalTax, AV_ANNUAL_ALLOWANCE, AV_REDUCED_INCOME_TAX_RATE, PFU_INCOME_TAX_RATE, socialChargesRateFor, tracksDeposits, PEA_DEPOSIT_CEILING, computeExpectedYearInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
 import { computeIdleCash, describeIdleDestinations } from '../lib/idleCash';
 import { Coins, TrendingUp, AlertCircle, PiggyBank, FileDown, Landmark, Info, ExternalLink, LineChart, CheckCircle2 } from 'lucide-react';
 import { elideDe, formatEUR, formatFraction, formatRate, legalEUR } from '../lib/format';
@@ -302,9 +302,9 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
         <>
           <span className="block">{a.name}</span>
           <span className="block text-xs font-normal text-on-surface-variant">{ACCOUNT_TYPE_LABELS[a.type]} · valeur {fmt(a.totalAmount)}</span>
-          {a.type === AccountType.PEA && (
-            <span className={`block text-xs ${(a.totalDeposits || 0) >= PEA_DEPOSIT_CEILING * 0.9 ? 'font-medium text-tertiary' : 'font-normal text-on-surface-variant'}`}>
-              Plafond de versements : {fmt(Math.max(0, PEA_DEPOSIT_CEILING - (a.totalDeposits || 0)))} restants
+          {a.type === AccountType.PEA && a.totalDeposits !== undefined && (
+            <span className={`block text-xs ${depositRoom(a, fiscalConfig) <= PEA_DEPOSIT_CEILING * 0.1 ? 'font-medium text-tertiary' : 'font-normal text-on-surface-variant'}`}>
+              Plafond de versements : {fmt(depositRoom(a, fiscalConfig))} restants
             </span>
           )}
         </>

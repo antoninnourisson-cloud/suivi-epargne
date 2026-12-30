@@ -7,9 +7,9 @@
 
 | | |
 |---|---|
-| **Statut global** | Lots 1.0 à 1.6 et 1.15 faits, lot 1.7 commencé (1/3). 8 lots sur 45, 54 constats fermés sur 203 |
+| **Statut global** | Lots 1.0 à 1.6 et 1.15 faits, lot 1.7 commencé (2/3). 8 lots sur 45, 56 constats fermés sur 204 |
 | **Phase active** | Phase 1 : Fiabilité financière, données et infrastructure de test |
-| **Prochain lot à exécuter** | [Lot 1.7](#lot-1-7), parties 2 (plafonds : AUDIT-FIN-14, 21) et 3 (solde à une date : AUDIT-FIN-23, 33) |
+| **Prochain lot à exécuter** | [Lot 1.7](#lot-1-7), partie 3 (solde à une date : AUDIT-FIN-23, 33) |
 | **Dernier lot validé** | [Lot 1.15](#lot-1-15), 30 décembre 2026 (`8aa97dc`, `a024616`, `0fae857`, `f6043f0`). Avant lui : [lot 1.6](#lot-1-6) (`c34aa5f`), [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
 | **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · ✅ ~~1er janvier 2027 : restitution (1.2)~~, remplacée par l'argent gardé (1.15) : le propriétaire touche « Garder cet argent » dans Comptes › Parents |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
@@ -37,6 +37,7 @@
 - Lot 1.15, parties 3 et 4, seconde relecture : douze défauts, tous corrigés et testés. À retenir : l'objectif d'un mois et le retrait de la réserve se rangent dans le même mois d'épargne, celui où l'argent sort vraiment (`loanReserveOut`) ; un repère du serveur se calcule comme celui de l'Accueil (seuil moins ce qui est déjà remboursé) ; une année se compte mois par mois (`loanYearOutflows`), jamais d'un bloc ; ce qu'il reste à mettre de côté part du vrai chiffre du mois, même négatif ; l'alerte et « Vos jalons » reçoivent la même date de restitution, prévue ou conseillée.
 - Test sensible à la charge : `e2e/production.spec.ts` (service worker actif hors ligne) attend 15 s, les contrôles d'accessibilité et de contraste attendent la fin du chargement 5 s ; il échoue parfois quand trois parties tournent ensemble sur un ordinateur occupé, passe toujours seul (3 fois sur 3 le 25 décembre 2026). Cause à chercher au premier lot qui touche aux parcours, sans simplement rallonger l'attente.
 - Lot 1.7, partie 1, le 30 décembre 2026. `depositsDelta` d'un mouvement dit de combien il a changé les versements cumulés ; toute suppression passe par `removeMovements` (`accountOps.ts`), et un mouvement qui change de nature par `keepDepositsEffect` : le lot 1.8 (AUDIT-FIN-16) doit s'en servir. Un mouvement marqué « Pas de l'épargne » avant ce lot n'a pas cette note : son effet reste inconnu. `null` : un effet qu'on sait perdu. Quand une suppression ferait passer les versements cumulés sous 0 €, `settleDeposits` reporte le manque sur la note des retraits restants : c'est ce qui permet de supprimer dans n'importe quel ordre. Dans une projection, seule la mensualité du prêt prise sur la réserve peut fermer un PEA (`settleMonth`), et `closedPeaText` le dit. La relecture séparée a trouvé onze défauts, tous corrigés et testés avant publication. Deux retraits le même jour qu'un versement, nettoyés ensemble, peuvent laisser un écart de quelques euros, parce que chaque retrait se calcule sur le solde du moment (accepté). PEA de moins de 5 ans : règle vérifiée le 30 décembre 2026 (service-public F2385 et F22449, BOFiP BOI-RPPM-RCM-40-50). Reste à vérifier : la place d'un PEA après un retrait partiel. Un montant fixé par la loi s'écrit avec `legalEUR`, un taux avec `formatFraction`.
+- Lot 1.7, partie 2, le 30 décembre 2026. Un plafond ne se lit que par `src/lib/finance/ceilings.ts` : `accountCeiling` (comparé au solde) et `depositRoom` (ce qu'on peut encore verser). Le plafond d'un compte n'est gardé que s'il est personnel ; une copie de l'ancien plafond légal suit la loi, sans réécrire le fichier. Limite acceptée : 22 950 € tout rond ne pourra pas être un plafond personnel le jour où la loi changera. Quand un plafond légal change, la liste `COPIED_LEGAL_CEILINGS` ne change pas : plus aucun compte ne recopie la loi. Seuls les types de `hasCeiling` ont un plafond, jamais au-dessus de la loi : changer le type d'un compte laissait l'ancien, invisible. Un Livret A à 12 000 € reste un plafond personnel (choix possible, visible et modifiable dans la fiche). PEL : les intérêts notés, et ceux de la projection (`underCeiling`), ne prennent pas de place.
 - La grande boucle aléatoire de `invariants.test.ts` est coupée en huit parts : une seule dépassait deux minutes sur un ordinateur occupé.
 - `NumberInput` a un mode « proposition » (`proposal`) : champ vidé = aucune saisie. Le lot 1.5 l'étend aux autres champs (AUDIT-DATA-20 en fait partie).
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
@@ -48,12 +49,12 @@
 |---|---|---|---|---|---|---|
 | 1. Fiabilité financière, données et infrastructure de test | 8 / 16 | 111 | 1 | 35 | 72 | 3 |
 | 2. Architecture, typage, sécurité, performance et dépôt | 0 / 8 | 29 |  |  | 24 | 5 |
-| 3. Direction artistique, design system et cinq états | 0 / 9 | 39 |  |  | 33 | 6 |
+| 3. Direction artistique, design system et cinq états | 0 / 9 | 40 |  |  | 33 | 7 |
 | 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 24 |  |  | 16 | 8 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
-| **Ensemble** | **8 / 45** | **203** | **1** | **35** | **145** | **22** |
+| **Ensemble** | **8 / 45** | **204** | **1** | **35** | **145** | **23** |
 
-Constats fermés : 54 sur 203 (lot 1.7, partie 1 : AUDIT-FIN-12, 13, 15, 22, 28, 32, AUDIT-UX-30 ; lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
+Constats fermés : 56 sur 204 (lot 1.7, parties 1 et 2 : AUDIT-FIN-12 à 15, 21, 22, 28, 32, AUDIT-UX-30 ; lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
 
 ---
 
@@ -573,7 +574,7 @@ Constats fermés : 54 sur 203 (lot 1.7, partie 1 : AUDIT-FIN-12, 13, 15, 22, 28,
 
 - [ ] **Lot 3.4 : Graphiques qui apprennent quelque chose**
   - **But** : On lit la réponse avant l'axe.
-  - **Constats** (2 P2) : [AUDIT-UI-12](AUDIT.md#audit-ui-12) P2 · [AUDIT-UI-13](AUDIT.md#audit-ui-13) P2
+  - **Constats** (2 P2, 1 P3) : [AUDIT-UI-12](AUDIT.md#audit-ui-12) P2 · [AUDIT-UI-13](AUDIT.md#audit-ui-13) P2 · [AUDIT-FIN-36](AUDIT.md#audit-fin-36) P3
   - **Fichiers** : `src/components/dashboard/SavingsCard.tsx`, `src/components/History.tsx`, `e2e/display.spec.ts`, `src/index.css`, `src/components/charts/ChartParts.tsx`
   - **Critères d'acceptation**
     - Barres du taux d'épargne : zéro visible, retraits sous zéro, ligne d'objectif, étiquette sur la dernière barre.

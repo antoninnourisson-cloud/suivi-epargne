@@ -3,6 +3,7 @@
 export * from './finance/income';
 export * from './finance/capitalTax';
 export * from './finance/availability';
+export * from './finance/ceilings';
 export * from './finance/interest';
 export * from './finance/savings';
 export * from './finance/placement';

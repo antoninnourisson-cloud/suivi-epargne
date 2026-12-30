@@ -246,11 +246,15 @@ const sanitizeFiscalConfig = (raw: unknown): FiscalConfig => {
     salaryChargesRate: m.salaryChargesRate ?? DEFAULT_FISCAL_CONFIG.salaryChargesRate,
     socialChargesCapital: m.socialChargesCapital ?? DEFAULT_FISCAL_CONFIG.socialChargesCapital,
     standardAllowance: m.standardAllowance ?? DEFAULT_FISCAL_CONFIG.standardAllowance,
-    ceilings: withDefaults(m.ceilings, DEFAULT_FISCAL_CONFIG.ceilings),
+    ceilings: positiveOr(withDefaults(m.ceilings, DEFAULT_FISCAL_CONFIG.ceilings), DEFAULT_FISCAL_CONFIG.ceilings),
     legalMaturity: withDefaults(m.legalMaturity, DEFAULT_FISCAL_CONFIG.legalMaturity),
     taxBrackets: sanitizeBrackets(m.taxBrackets) ?? DEFAULT_FISCAL_CONFIG.taxBrackets,
   };
 };
+
+/** Un plafond à 0 € (champ vidé dans une ancienne version) n'est pas un plafond : la valeur livrée avec l'app. */
+const positiveOr = <T extends Record<keyof T, number>>(values: T, defaults: T): T =>
+  Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === 'number' && v > 0 ? v : defaults[k as keyof T]])) as T;
 
 /** Objectifs annuels : « AAAA » → montant positif et fini ; `undefined` s'il n'en reste rien. */
 const sanitizeYearGoals = (raw: unknown): Record<string, number> | undefined => {

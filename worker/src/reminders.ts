@@ -241,7 +241,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         // compte, projets, puis le compte courant (plaisir), qui démarre le mois à ce qui reste.
         const plan = usual().allocation;
         const saving = steps.filter(s => !s.infoOnly);
-        const where = (s: typeof saving[number]) => `${eur(s.fillAmount)} ${s.alert ? `→ ${s.accountName.toLowerCase()}` : `sur ${s.accountName}`}`;
+        const where = (s: typeof saving[number]) => `${eur(s.fillAmount)} ${s.alert ? `→ ${s.accountName.charAt(0).toLowerCase()}${s.accountName.slice(1)}` : `sur ${s.accountName}`}`;
         out.push({
           key: `payday:${savingsMonth}`,
           ...legacy('payday'),
