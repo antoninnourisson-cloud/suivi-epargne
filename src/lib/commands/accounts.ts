@@ -1,9 +1,81 @@
 // Création, modification et suppression d'un compte depuis sa fiche.
-import type { AccountMovement, SavingsAccount } from '../../types';
+import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
 import { balanceChangeMovements, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
-import { tracksDeposits } from '../finance';
+import { applyRateChange, tracksDeposits } from '../finance';
 import { EPS } from '../money';
 import { CommandResult, CommandState, fail } from './types';
+
+/** Champs modifiables dans la fiche d'un compte (`touched` permet de ne pas écraser ce qui a bougé ailleurs). */
+export type AccountTouchedField =
+  | 'name' | 'type' | 'institution' | 'owned' | 'total' | 'parental'
+  | 'interestRate' | 'openingDate' | 'contractEndDate' | 'ceiling'
+  | 'tags' | 'euroFundPct' | 'managementFee' | 'totalDeposits' | 'heldAbroad' | 'blocked';
+
+export interface SaveAccountInput {
+  account: SavingsAccount;
+  today: string;
+  /** Champs réellement modifiés dans la fiche : les autres sont repris du compte du moment. */
+  touched?: ReadonlySet<AccountTouchedField>;
+  /** Date d'effet d'un changement de taux servi (aujourd'hui par défaut). */
+  rateEffectiveDate?: string;
+}
+
+const hasServedRate = (t: AccountType) => !tracksDeposits(t) || t === AccountType.ASSURANCE_VIE;
+
+/** Fusionne les seuls champs modifiés (`touched`) de la fiche sur le compte le plus récent (`existing`). */
+const mergeTouchedOnExisting = (
+  existing: SavingsAccount,
+  acc: SavingsAccount,
+  touched: ReadonlySet<AccountTouchedField>,
+  rateEffectiveDate: string,
+): SavingsAccount => {
+  const typeChanged = touched.has('type') && acc.type !== existing.type;
+  const type = touched.has('type') ? acc.type : existing.type;
+  const parental = touched.has('parental') ? acc.parentalCapital : existing.parentalCapital;
+  const owned = touched.has('owned')
+    ? acc.ownedAmount
+    : touched.has('total')
+      ? round2(acc.totalAmount - parental)
+      : existing.ownedAmount;
+
+  let interestRate = existing.interestRate;
+  let rateHistory = existing.rateHistory;
+  if (touched.has('interestRate') || typeChanged) {
+    interestRate = acc.interestRate;
+    const prevServed = existing.interestRate !== undefined && hasServedRate(existing.type)
+      && !(tracksDeposits(existing.type) && existing.interestRate === 0) ? existing.interestRate : undefined;
+    if (hasServedRate(type) && prevServed !== undefined && interestRate !== undefined && prevServed !== interestRate) {
+      rateHistory = applyRateChange(existing, interestRate, rateEffectiveDate).rateHistory;
+    } else if (!hasServedRate(type)) {
+      rateHistory = undefined;
+    }
+  }
+
+  const pick = <K extends keyof SavingsAccount>(field: AccountTouchedField, key: K, dependOnType = false): SavingsAccount[K] =>
+    touched.has(field) || (dependOnType && typeChanged) ? acc[key] : existing[key];
+
+  return {
+    ...existing,
+    name: pick('name', 'name'),
+    type,
+    institution: pick('institution', 'institution'),
+    ownedAmount: owned,
+    parentalCapital: parental,
+    totalAmount: round2(owned + parental),
+    interestRate,
+    rateHistory: rateHistory && rateHistory.length > 0 ? rateHistory : undefined,
+    openingDate: pick('openingDate', 'openingDate'),
+    contractEndDate: pick('contractEndDate', 'contractEndDate', true),
+    ceiling: pick('ceiling', 'ceiling', true),
+    isTaxable: typeChanged ? acc.isTaxable : existing.isTaxable,
+    tags: pick('tags', 'tags'),
+    euroFundPct: pick('euroFundPct', 'euroFundPct', true),
+    managementFee: pick('managementFee', 'managementFee', true),
+    totalDeposits: !tracksDeposits(type) ? undefined : pick('totalDeposits', 'totalDeposits', true),
+    heldAbroad: pick('heldAbroad', 'heldAbroad', true),
+    blocked: pick('blocked', 'blocked', true),
+  };
+};
 
 /** La plus récente de deux dates 'YYYY-MM-DD' (la première peut manquer). */
 export const laterDay = (a: string | undefined, b: string): string => (a && a > b ? a : b);
@@ -14,16 +86,18 @@ export const laterDay = (a: string | undefined, b: string): string => (a && a > 
  *   formulaire pourrait le rompre, et la première opération suivante ferait bondir le solde) ;
  * - nouveau compte : un mouvement « Solde initial » pour la part propre, et un autre pour celle des
  *   parents (sinon leur capital passerait pour présent depuis toujours, intérêts compris) ;
- * - compte existant : des mouvements qui expliquent l'écart (« Correction de solde » de
- *   nature `adjustment`, hors épargne ; part des parents à part), sinon l'historique ne
- *   totalise plus le solde. Le compte reste à sa place dans la liste ;
+ * - compte existant : si `touched` est fourni, seuls les champs modifiés sont appliqués sur le
+ *   compte du moment (un dépôt fait pendant l'ouverture de la fiche n'est jamais écrasé) ; des
+ *   mouvements expliquent tout écart de solde (« Correction de solde » `adjustment`, hors épargne) ;
  * - solde constaté (`balanceCheckedAt`) : daté du jour à la création et quand la fiche change
  *   un solde (le bouton « Confirmer le solde » de « Mes comptes » passe lui-même la date du jour) ;
  * - refus : saisie illisible, part des parents négative, ou total inférieur à la part des
  *   parents (votre part deviendrait négative).
  */
-export const saveAccount = (state: CommandState, input: { account: SavingsAccount; today: string }): CommandResult<{ isNew: boolean }> => {
-  const { account: acc, today } = input;
+export const saveAccount = (state: CommandState, input: SaveAccountInput): CommandResult<{ isNew: boolean }> => {
+  const { account: rawAcc, today, touched, rateEffectiveDate } = input;
+  const existing = state.accounts.find(a => a.id === rawAcc.id);
+  const acc = existing && touched ? mergeTouchedOnExisting(existing, rawAcc, touched, rateEffectiveDate || today) : rawAcc;
   if (!Number.isFinite(acc.ownedAmount) || !Number.isFinite(acc.parentalCapital)) return fail('invalid', 'Montant illisible : vérifiez le solde et la part des parents.');
   const owned = round2(acc.ownedAmount);
   const parental = round2(acc.parentalCapital);
@@ -32,7 +106,6 @@ export const saveAccount = (state: CommandState, input: { account: SavingsAccoun
   if (acc.totalDeposits !== undefined && !(Number.isFinite(acc.totalDeposits) && acc.totalDeposits >= 0)) return fail('invalid', 'Versements cumulés invalides.');
   const normalized: SavingsAccount = { ...acc, ownedAmount: owned, parentalCapital: parental, totalAmount: round2(owned + parental) };
 
-  const existing = state.accounts.find(a => a.id === normalized.id);
   if (!existing) {
     const created: SavingsAccount = { ...normalized, balanceCheckedAt: laterDay(normalized.balanceCheckedAt, today) };
     const initial: AccountMovement[] = [

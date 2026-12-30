@@ -4,6 +4,7 @@ import type { AccountMovement } from '../../types';
 import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
 import { isInterestLabel } from '../finance/interest';
 import { formatEUR, formatSignedEUR } from '../format';
+import { isISODay } from '../statementDates';
 import { CommandResult, CommandState, fail } from './types';
 
 export interface QuickAddInput {
@@ -29,6 +30,7 @@ export const isQuickAddInterest = (input: Pick<QuickAddInput, 'type' | 'label'>)
  * supérieur à la part propre : le capital des parents ne sort jamais par ici.
  */
 export const quickAdd = (state: CommandState, input: QuickAddInput): CommandResult<{ movementId: string }> => {
+  if (!isISODay(input.date)) return fail('invalid', 'Date invalide.');
   const account = state.accounts.find(a => a.id === input.accountId);
   if (!account) return fail('not-found', 'Compte introuvable.');
   const amount = round2(input.amount);

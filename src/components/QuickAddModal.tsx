@@ -14,6 +14,7 @@ import { formatEUR, frenchDay } from '../lib/format';
 import { Modal } from './Modal';
 import { canWithdrawOwn } from '../lib/accountOps';
 import { isQuickAddInterest } from '../lib/commands/quickAdd';
+import { isISODay } from '../lib/statementDates';
 import { normalizeWishUrl } from '../lib/wishes';
 import { Button, Chip, IconButton, SegmentedButton, SheetFooter, TextField } from './ui';
 
@@ -94,6 +95,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
   const [accountId, setAccountId] = useState('');
   const [destId, setDestId] = useState('');
   const [amount, setAmount] = useState(0);
+  const [amountSource, setAmountSource] = useState<'empty' | 'chip' | 'typed'>('empty');
+  const [amountUnreadable, setAmountUnreadable] = useState(false);
   // Ouverte sur « Envie » : le choix est là dès le premier affichage (le focus va sur le nom).
   const [type, setType] = useState<QuickAddKind>(initialKind === 'WISH' && onAddWish ? 'WISH' : 'IN');
   // Envie : nom, prix (vide = à compléter), lien, catégorie.
@@ -108,6 +111,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
   // Virement refusé par la commande : la raison reste écrite dans la feuille.
   const [transferError, setTransferError] = useState<string | null>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+  const wasOpenRef = useRef(false);
   // Un virement demande deux comptes.
   const canTransfer = !!onTransfer && accounts.length >= 2;
   const canWish = !!onAddWish;
@@ -117,14 +121,21 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
   // Sens d'un dépôt ou d'un retrait (libellés proposés) ; sans objet pour un virement ou une envie.
   const dir: Direction = type === 'OUT' ? 'OUT' : 'IN';
 
-  // Chaque ouverture repart d'un formulaire propre, sur le dernier compte utilisé (les
-  // comptes ont pu être créés depuis le montage).
+  // Chaque ouverture (passage de `open` à vrai) repart d'un formulaire propre ; une mise à jour
+  // de `accounts` reçue de Drive pendant la saisie ne vide jamais les champs en cours.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
     const last = lsGet(LAST_ACCOUNT_KEY) || '';
     setAccountId(accounts.some(a => a.id === last) ? last : accounts[0]?.id || '');
     setDestId('');
     setAmount(0);
+    setAmountSource('empty');
+    setAmountUnreadable(false);
     setType((initialKind === 'TRANSFER' && !canTransfer) || (initialKind === 'WISH' && !canWish) ? 'IN' : initialKind);
     setWishName('');
     setWishPrice(Number.NaN);
@@ -134,9 +145,20 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
     setLabel('');
     setDate(localTodayISO());
     setTransferError(null);
-    // Les catégories ne sont lues qu'à l'ouverture : une mise à jour en cours de saisie ne l'efface pas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, accounts, initialKind, canTransfer, canWish]);
+  }, [open, initialKind]);
+
+  // Si les comptes changent pendant l'ouverture (synchronisation), on ne corrige que les comptes disparus.
+  useEffect(() => {
+    if (!open) return;
+    setAccountId(prev => {
+      if (prev && accounts.some(a => a.id === prev)) return prev;
+      const last = lsGet(LAST_ACCOUNT_KEY) || '';
+      return accounts.some(a => a.id === last) ? last : accounts[0]?.id || '';
+    });
+    setDestId(prev => (prev && accounts.some(a => a.id === prev) ? prev : ''));
+    setType(prev => (prev === 'TRANSFER' && !canTransfer ? 'IN' : prev));
+  }, [open, accounts, canTransfer]);
 
   // Choisir « Envie » : le clavier s'ouvre tout de suite sur le nom.
   useEffect(() => { if (open && type === 'WISH') nameRef.current?.focus(); }, [open, type]);
@@ -148,25 +170,32 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
     const taken = new Set(recents.map(r => r.label.toLocaleLowerCase('fr')));
     return [...recents, ...SUGGESTIONS[dir].filter(l => !taken.has(l.toLocaleLowerCase('fr'))).map(l => ({ label: l, amount: 0 }))];
   }, [recents, dir]);
-  const tip = open && type === 'OUT' && account ? quinzaineWithdrawalTip(account, amount, parseISODate(date)) : null;
-  const since = parseISODate(date).getDate() < 16 ? '1er' : '16';
+  const validDate = isISODay(date);
+  const tip = open && type === 'OUT' && account && validDate ? quinzaineWithdrawalTip(account, amount, parseISODate(date)) : null;
+  const since = validDate && parseISODate(date).getDate() < 16 ? '1er' : '16';
   // Montant repris d'un libellé récent. Le champ, s'il a le focus, garde sa saisie brute : on le
   // quitte d'abord (sa validation passe avant), puis la nouvelle valeur s'affiche.
   const prefillAmount = (value: number) => {
     if (amountRef.current && document.activeElement === amountRef.current) amountRef.current.blur();
     setAmount(value);
+    setAmountUnreadable(false);
+    setAmountSource('chip');
   };
+  const selectedRecent = recents.find(r => r.label === label);
+  const offerRecentAmount = !!selectedRecent && amount > 0 && amountSource === 'typed' && Math.abs(selectedRecent.amount - amount) > 0.004;
   // Un retrait, comme un virement, ne prend que sur votre part du compte (de départ).
   const tooMuch = (type === 'OUT' || transfer) && !!account && amount > 0 && !canWithdrawOwn(account, amount);
   const canSubmit = wish ? wishName.trim() !== ''
-    : !!accountId && amount > 0 && !tooMuch && (!transfer || (!!destId && destId !== accountId));
+    : !!accountId && amount > 0 && !amountUnreadable && !tooMuch && validDate && (!transfer || (!!destId && destId !== accountId));
   // Bouton grisé : la raison est écrite sous le bouton et lui est reliée (un montant trop
   // élevé est déjà expliqué sous le champ « Montant »).
   const verb = transfer ? 'enregistrer' : 'ajouter';
   const whyDisabled = wish ? (wishName.trim() === '' ? "Donnez un nom à l'envie pour pouvoir l'ajouter." : null)
     : !accountId ? `Choisissez un compte pour pouvoir ${verb}.`
     : transfer && !destId ? "Choisissez le compte d'arrivée pour pouvoir enregistrer."
-      : !(amount > 0) ? `Indiquez un montant pour pouvoir ${verb}.` : null;
+      : amountUnreadable ? `Corrigez le montant pour pouvoir ${verb}.`
+      : !(amount > 0) ? `Indiquez un montant pour pouvoir ${verb}.`
+      : !validDate ? `Choisissez une date pour pouvoir ${verb}.` : null;
   // Saisie commencée : un toucher sur le voile ne doit pas l'effacer.
   const dirty = wish ? wishName.trim() !== '' || wishUrl.trim() !== '' || wishPrice > 0
     : amount > 0 || label.trim() !== '' || (transfer && destId !== '');
@@ -273,7 +302,10 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
                 ? `Votre part sur ce compte est de ${formatEUR(account!.ownedAmount)} : la part de vos parents ne peut pas être retirée.`
                 : `Le solde de ce compte est de ${formatEUR(account!.ownedAmount)} : impossible de retirer davantage.`}
               render={p => (
-                <NumberInput id={p.id} inputRef={amountRef} value={amount} onChange={setAmount} suffix="€" min={0}
+                <NumberInput id={p.id} inputRef={amountRef} value={amount}
+                  onChange={v => { setAmount(v); setAmountSource(v > 0 ? 'typed' : 'empty'); }}
+                  onUnreadableChange={setAmountUnreadable}
+                  suffix="€" min={0}
                   describedBy={p.describedBy} invalid={p.invalid} className={`${p.className} text-2xl tabular-nums`} />
               )}
             />
@@ -290,16 +322,27 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
             <div role="group" aria-label="Libellés proposés" className="flex flex-wrap gap-x-2 gap-y-4 mt-3 py-1">
               {chips.map(sug => (
                 <Chip key={sug.label} selected={label === sug.label} className={CHIP_TARGET}
-                  // Un libellé récent reprend aussi son dernier montant (modifiable).
-                  onClick={() => { if (label === sug.label) { setLabel(''); return; } setLabel(sug.label); if (sug.amount > 0) { prefillAmount(sug.amount); } }}>{sug.label}</Chip>
+                  // Un libellé récent ne reprend son dernier montant que si aucun montant n'a été tapé à la main.
+                  onClick={() => {
+                    if (label === sug.label) { setLabel(''); return; }
+                    setLabel(sug.label);
+                    if (sug.amount > 0 && (amount === 0 || amountSource !== 'typed')) prefillAmount(sug.amount);
+                  }}>
+                  {sug.amount > 0 ? `${sug.label} · ${formatEUR(sug.amount)}` : sug.label}
+                </Chip>
               ))}
             </div>
+            {offerRecentAmount && selectedRecent && (
+              <button type="button" onClick={() => prefillAmount(selectedRecent.amount)} className={`${GUIDED_LINK} mt-1`}>
+                Reprendre {formatEUR(selectedRecent.amount)}
+              </button>
+            )}
             {isQuickAddInterest({ type: dir, label }) && (
               <p className="mt-2 text-sm text-on-surface-variant">Compté comme intérêts : hors épargne (ni « Placé », ni taux d'épargne).</p>
             )}
           </div>}
 
-          {!wish && <TextField label="Date" type="date" value={date} onChange={e => setDate(e.target.value)} />}
+          {!wish && <TextField label="Date" type="date" value={date} onChange={e => setDate(e.target.value)} error={!validDate ? 'Choisissez une date.' : undefined} />}
         </div>
 
         {transferError && (

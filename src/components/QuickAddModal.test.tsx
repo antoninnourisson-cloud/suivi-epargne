@@ -74,6 +74,31 @@ describe('QuickAddModal', () => {
     expect(add.disabled).toBe(false);
     expect(add.getAttribute('aria-describedby')).toBeNull();
     expect(screen.queryByText(/pour pouvoir ajouter/)).toBeNull();
+
+    // Date vidée (AUDIT-DATA-04) : bouton grisé et raison explicite « Choisissez une date… ».
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '' } });
+    expect(add.disabled).toBe(true);
+    expect(why()).toBe('Choisissez une date pour pouvoir ajouter.');
+    expect(screen.getByRole('alert').textContent).toBe('Choisissez une date.');
+  });
+
+  it('une mise à jour des comptes reçue pendant la saisie ne vide ni le montant, ni le libellé, ni la date (AUDIT-BUG-19)', () => {
+    const onSubmit = vi.fn();
+    const { rerender } = render(<QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '300' } });
+    fireEvent.change(screen.getByLabelText('Libellé (facultatif)'), { target: { value: 'Cadeau' } });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-10-12' } });
+
+    const syncedAccounts = accounts.map(a => ({ ...a, ownedAmount: a.ownedAmount + 50, totalAmount: a.totalAmount + 50 }));
+    rerender(<QuickAddModal open accounts={syncedAccounts} onClose={vi.fn()} onSubmit={onSubmit} />);
+
+    expect((screen.getByLabelText('Montant') as HTMLInputElement).value.replace(/\s/g, ' ')).toBe('300');
+    expect((screen.getByLabelText('Libellé (facultatif)') as HTMLInputElement).value).toBe('Cadeau');
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-10-12');
+    const add = screen.getByRole('button', { name: 'Ajouter' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(false);
+    fireEvent.click(add);
+    expect(onSubmit).toHaveBeenCalledWith('la', 300, 'IN', 'Cadeau', '2026-10-12');
   });
 
   it('un retrait ne peut pas entamer la part des parents', () => {

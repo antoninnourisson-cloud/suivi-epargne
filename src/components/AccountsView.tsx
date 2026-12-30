@@ -4,7 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { AccountMovement, AccountType, FiscalConfig, SavingsAccount } from '../types';
 import type { View } from '../navigation';
-import { AccountForm } from './AccountForm';
+import { AccountForm, type AccountSaveMeta } from './AccountForm';
 import { AccountDetails } from './accounts/AccountDetails';
 import { RegulatedRatesEditor } from './RegulatedRatesEditor';
 import { AccountMovementList, type DisplayMovement } from './AccountMovementList';
@@ -28,7 +28,7 @@ interface AccountsViewProps {
   setEditingAccount: (a: SavingsAccount | undefined) => void;
   showForm: boolean;
   setShowForm: (v: boolean) => void;
-  handleSaveAccount: (acc: SavingsAccount) => void;
+  handleSaveAccount: (acc: SavingsAccount, meta?: AccountSaveMeta) => void;
   handleDeleteAccount: (acc: SavingsAccount) => void;
   handleDeleteMovement: (accountId: string, movementId: string) => void;
   handleRenameMovement: (accountId: string, movementId: string, currentLabel: string) => void;

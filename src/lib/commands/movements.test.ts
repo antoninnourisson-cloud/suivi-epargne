@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { AccountType, SavingsAccount } from '../../types';
 import { findCancellingGroups } from '../accountOps';
-import { CommandState, quickAdd, deleteMovement, removeCancellingMovements, saveAccount, deleteAccount, planMovementDeletion } from './index';
+import { CommandState, quickAdd, linkedTransfer, recordNeedWithdrawal, deleteMovement, removeCancellingMovements, saveAccount, deleteAccount, planMovementDeletion } from './index';
 import { applyPatch } from './testHelpers';
 
 const state = (): CommandState => ({
@@ -192,5 +192,42 @@ describe('saveAccount / deleteAccount', () => {
     expect(s1.accounts.map(a => a.id)).toEqual(['la', 'cc']);
     expect(r.message).toBe('« Assurance vie » supprimé');
     expect(applyPatch(s1, r.undo(s1))).toEqual(s0);
+  });
+
+  it('n’écrit que les champs touchés sur le compte du moment : un dépôt fait pendant l’ouverture de la fiche reste intact (AUDIT-DATA-05)', () => {
+    const s0 = state();
+    const staleFormAccount = { ...acc(s0, 'la'), name: 'Livret A renommé' };
+    const s1 = applyPatch(s0, ok(quickAdd(s0, { accountId: 'la', amount: 50, type: 'IN', label: 'Épargne du mois', date: '2026-10-06', id: 'dep-50' })).next);
+    expect(acc(s1, 'la').ownedAmount).toBe(8250);
+    const beforeCount = acc(s1, 'la').movements.length;
+
+    const r = ok(saveAccount(s1, { account: staleFormAccount, today: '2026-10-07', touched: new Set(['name']) }));
+    const s2 = applyPatch(s1, r.next);
+    expect(acc(s2, 'la')).toMatchObject({ name: 'Livret A renommé', ownedAmount: 8250, parentalCapital: 7000, totalAmount: 15250 });
+    expect(acc(s2, 'la').movements).toHaveLength(beforeCount);
+
+    const rPar = ok(saveAccount(s1, { account: { ...staleFormAccount, parentalCapital: 6500, totalAmount: 14700 }, today: '2026-10-07', touched: new Set(['parental']) }));
+    const s3 = applyPatch(s1, rPar.next);
+    expect(acc(s3, 'la')).toMatchObject({ ownedAmount: 8250, parentalCapital: 6500, totalAmount: 14750 });
+
+    // `touched` avec total, owned, changement de taux (rateHistory) et changement de type (PEA sans taux servi)
+    const withRate: CommandState = { accounts: s1.accounts.map(a => (a.id === 'la' ? { ...a, interestRate: 2.4 } : a)) };
+    const rRate = ok(saveAccount(withRate, { account: { ...acc(withRate, 'la'), interestRate: 1.7, totalAmount: 15500 }, today: '2026-10-07', rateEffectiveDate: '2026-08-01', touched: new Set(['interestRate', 'total']) }));
+    const s4 = applyPatch(withRate, rRate.next);
+    expect(acc(s4, 'la')).toMatchObject({ ownedAmount: 8500, totalAmount: 15500, interestRate: 1.7 });
+    expect(acc(s4, 'la').rateHistory?.length).toBeGreaterThan(0);
+
+    const rType = ok(saveAccount(s4, { account: { ...acc(s4, 'la'), type: AccountType.PEA, ownedAmount: 9000, interestRate: undefined, isTaxable: true, totalDeposits: 8000 }, today: '2026-10-08', touched: new Set(['type', 'owned', 'totalDeposits']) }));
+    const s5 = applyPatch(s4, rType.next);
+    expect(acc(s5, 'la')).toMatchObject({ type: AccountType.PEA, ownedAmount: 9000, isTaxable: true, totalDeposits: 8000, rateHistory: undefined });
+
+    expect(saveAccount(s0, { account: { ...acc(s0, 'av'), totalDeposits: -10 }, today: '2026-10-07' })).toMatchObject({ ok: false, code: 'invalid' });
+  });
+
+  it.each(['', '2026-02-31', '2026-13-01', 'hier'])('refuse la date invalide « %s » dans quickAdd, linkedTransfer et recordNeedWithdrawal (AUDIT-DATA-04)', badDate => {
+    const s0 = state();
+    expect(quickAdd(s0, { accountId: 'la', amount: 100, type: 'IN', label: 'Dépôt', date: badDate })).toMatchObject({ ok: false, code: 'invalid' });
+    expect(linkedTransfer(s0, { sourceId: 'la', destId: 'cc', amount: 100, date: badDate })).toMatchObject({ ok: false, code: 'invalid' });
+    expect(recordNeedWithdrawal(s0, { lines: [{ accountId: 'la', amount: 100 }], destId: 'cc', date: badDate })).toMatchObject({ ok: false, code: 'invalid' });
   });
 });

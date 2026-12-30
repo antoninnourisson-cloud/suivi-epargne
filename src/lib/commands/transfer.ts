@@ -4,6 +4,7 @@
 import type { AccountMovement } from '../../types';
 import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
 import { elideDe, formatEUR } from '../format';
+import { isISODay } from '../statementDates';
 import { CommandResult, CommandState, fail } from './types';
 
 export interface LinkedTransferInput {
@@ -22,6 +23,7 @@ export interface LinkedTransferInput {
  * Annulation exacte : les deux moitiés partent ensemble, ou l'annulation est refusée en entier.
  */
 export const linkedTransfer = (state: CommandState, input: LinkedTransferInput): CommandResult<{ linkId: string; movementIds: [string, string] }> => {
+  if (!isISODay(input.date)) return fail('invalid', 'Date invalide.');
   if (input.sourceId === input.destId) return fail('invalid', 'Source et destination doivent être différentes.');
   const source = state.accounts.find(a => a.id === input.sourceId);
   const dest = state.accounts.find(a => a.id === input.destId);

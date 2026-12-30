@@ -172,8 +172,8 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
 
   const openNewAccount = () => { setView('accounts'); setEditingAccount(undefined); setShowForm(true); };
   const openSettings = (section: Parameters<typeof openSettingsSection>[0]) => { openSettingsSection(section); setView('settings'); };
-  const saveAccount = (acc: SavingsAccount) => {
-    if (!actions.saveAccount(acc)) return;
+  const saveAccount = (acc: SavingsAccount, meta?: Parameters<typeof actions.saveAccount>[1]) => {
+    if (!actions.saveAccount(acc, meta)) return;
     setShowForm(false);
     setEditingAccount(undefined);
   };

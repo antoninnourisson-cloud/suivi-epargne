@@ -19,7 +19,7 @@ import { balanceForAmount, payAccountOf, payBalanceBefore, recommendPayDistribut
 import { validRespites } from '../lib/motivation';
 import { savingsMonthOfPay } from '../lib/payCalendar';
 import {
-  type BalanceUpdate, type CommandError, type CommandOk, type CommandPatch, type CommandState,
+  type AccountTouchedField, type BalanceUpdate, type CommandError, type CommandOk, type CommandPatch, type CommandState,
   isUndoError, saveAccount, deleteAccount, quickAdd, linkedTransfer, planMovementDeletion, deleteMovement, removeCancellingMovements,
   recordRestitution, undoRestitution, revertRateChange, renameMovement, toggleMovementAdjustment,
   importStatement, type StatementImportItem, updateBalances,
@@ -286,8 +286,12 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       recordRecurring: (r: RecurringMovement, date: string) => { addMovement(r.accountId, r.amount, r.type, r.label, date); },
 
       /** Enregistre un compte ; false si la commande le refuse (le formulaire reste ouvert). */
-      saveAccount: (acc: SavingsAccount): boolean => {
-        const r = saveAccount(commandStateRef.current, { account: acc, today: localTodayISO() });
+      saveAccount: (acc: SavingsAccount, meta?: { touched: ReadonlySet<AccountTouchedField>; rateEffectiveDate: string }): boolean => {
+        const r = saveAccount(commandStateRef.current, {
+          account: acc,
+          today: localTodayISO(),
+          ...(meta ? { touched: meta.touched, rateEffectiveDate: meta.rateEffectiveDate } : {}),
+        });
         if (!r.ok) { showCommandError(r); return false; }
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });

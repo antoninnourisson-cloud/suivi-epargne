@@ -7,7 +7,6 @@ import { ChevronDown, Lightbulb, Users, User, Pencil } from 'lucide-react';
 import { SavingsAccount } from '../../types';
 import { Button } from '../Button';
 import { Chip, DeltaBadge, MoneyText, SegmentedButton, TextField } from '../ui';
-import { parseFrenchNumber } from '../../lib/numbers';
 import { ESTIMATED_NOTE, quinzaineWithdrawalTip } from '../../lib/finance';
 import { parseISODate } from '../../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../../lib/freshness';
@@ -97,8 +96,6 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
   // (rappel « Solde à vérifier » de l'Accueil), et sur la ligne dépliée pour les autres.
   const fresh = balanceFreshness(account, parseISODate(today));
   const offerConfirm = !!onToggleConfirmed && !isChanged && fresh.days !== 0 && (confirmed || expanded || offersBalanceCheck(account.type, fresh));
-
-  const bankTooLow = u.bankTotal !== undefined && (parseFrenchNumber(u.bankTotal) ?? Infinity) < parental;
 
   return (
     <li className={`transition-colors ${expanded ? 'bg-surface-container-low dark:bg-surface-container' : ''}`}>
@@ -204,7 +201,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
             aria-label={`Total affiché par la banque pour ${account.name}`}
             onChange={e => onBankTotalChange(e.target.value)}
             className="sm:max-w-sm"
-            error={bankTooLow ? `Ce total est inférieur à la part de vos parents (${formatEUR(parental)}) : vérifiez la saisie.` : undefined}
+            error={b.errors.bankTotal}
             supporting="Saisissez le solde de l'app bancaire : votre part est recalculée, celle de vos parents ne change pas."
           />
         )}

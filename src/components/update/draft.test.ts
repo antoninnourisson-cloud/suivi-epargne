@@ -92,4 +92,16 @@ describe('soldes lus sur une capture', () => {
     expect(storeCapturedBalances([la], [{ accountId: 'la', total: 300 }], '2026-12-24')).toEqual([]);
     expect(loadStoredDrafts()).toEqual({});
   });
+
+  it('« Total banque » inférieur à la part des parents ou ambigu (« 12.500 ») : erreur dans breakdownDraft (AUDIT-BUG-24)', () => {
+    const shared: SavingsAccount = { id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 10000, ownedAmount: 7000, parentalCapital: 3000, movements: [] };
+    // L'utilisateur avait tapé 10 500 (owned = 7 500) puis se corrige en 2 000 (< 3 000 part des parents).
+    const tooLow = breakdownDraft(shared, d({ owned: '7500', parental: '3000', bankTotal: '2000', touched: ['owned', 'bankTotal'] }), DEFAULT_FISCAL_CONFIG);
+    expect(tooLow.changed).toBe(true);
+    expect(tooLow.errors.bankTotal).toMatch(/inférieur à la part de vos parents/);
+
+    const amb = breakdownDraft(shared, d({ owned: '7000', parental: '3000', bankTotal: '12.500', touched: ['bankTotal'] }), DEFAULT_FISCAL_CONFIG);
+    expect(amb.changed).toBe(true);
+    expect(amb.errors.bankTotal).toMatch(/« 12\.500 » est ambigu/);
+  });
 });

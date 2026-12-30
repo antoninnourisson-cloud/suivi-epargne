@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { isAmbiguousThousands, parseFrenchNumber } from '../lib/numbers';
+import { ambiguousThousandsMessage, isAmbiguousThousands, parseFrenchNumber } from '../lib/numbers';
 
 interface NumberInputProps {
   value: number;
@@ -9,78 +9,104 @@ interface NumberInputProps {
    * a été tapé :
    * - vidé, il ne contient AUCUNE saisie (`onEmpty`) et la proposition revient (sinon, un champ
    *   vidé vaut 0) ;
-   * - illisible, ou sous `min`, le texte est rendu tel quel (`onUnreadable`) ; l'appelant le garde
-   *   et le repasse dans `unreadable` : il reste affiché, avec son message, et l'appelant refuse
-   *   d'enregistrer ;
+   * - illisible, sous `min` ou au-dessus de `max`, le texte est rendu tel quel (`onUnreadable`) ;
+   *   l'appelant le garde et le repasse dans `unreadable` : il reste affiché, avec son message,
+   *   et l'appelant refuse d'enregistrer ;
    * - `typed` : `value` vient de l'utilisateur. Un 0 tapé reste écrit quand on revient dans le champ
    *   (on peut donc l'effacer), alors qu'un 0 proposé laisse le champ vide.
    */
   proposal?: { typed?: boolean; unreadable?: string; onEmpty: () => void; onUnreadable: (text: string) => void };
+  /** Comportement hors `proposal` quand le champ est vidé : `zero` (défaut) ou `keep` (garde la valeur précédente). */
+  emptyBehavior?: 'zero' | 'keep';
+  /** Prévenu dès que la saisie courante est illisible ou hors bornes (pour bloquer un bouton d'envoi). */
+  onUnreadableChange?: (unreadable: boolean) => void;
   /** À droite du champ, à sa hauteur même quand un message d'erreur s'affiche dessous (« C'est juste »). */
   aside?: React.ReactNode;
   className?: string;
   placeholder?: string;
   suffix?: string; // ex: '€'
   min?: number;    // borne basse appliquée à la validation (ex: 0 pour un montant)
+  max?: number;    // borne haute appliquée à la validation (ex: 20 pour un taux)
+  maxMessage?: string;
+  /** Exemple affiché dans l'erreur `proposal` quand le texte est illisible (ex: « 2,5 »). */
+  unreadableExample?: string;
+  /** Message complet affiché quand le texte est illisible (remplace « Montant non reconnu… »). */
+  unreadableMessage?: string;
+  /** Raison personnalisée quand un texte pourtant numérique est refusé (ex: « Saisissez un montant supérieur à 0. »). */
+  customError?: string;
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   id?: string;
   inputRef?: React.Ref<HTMLInputElement>;
   describedBy?: string;
   invalid?: boolean;
-  /** Décimales affichées hors saisie (2 par défaut ; 4 pour un taux comme 18,6 % ou 22,32 %). */
+  /** Décimales affichées et retenues (2 par défaut ; 4 pour un taux comme 18,6 % ou 22,32 %). */
   decimals?: number;
 }
 
 const fmt = (n: number, decimals: number) => (isNaN(n) ? '' : n.toLocaleString('fr-FR', { maximumFractionDigits: decimals }));
 /** Valeur brute à la française pour la saisie : « 0,186 », jamais « 0.186 ». */
 const rawFrench = (n: number | undefined | null): string => (n === undefined || n === null || isNaN(n) ? '' : String(n).replace('.', ','));
+const roundDecimals = (n: number, decimals: number): number => {
+  if (!Number.isFinite(n)) return n;
+  const factor = 10 ** decimals;
+  return Math.round(n * factor) / factor;
+};
 const UNREADABLE_KEPT = 'Montant non reconnu : la valeur précédente est conservée.';
 const UNREADABLE_PENDING = 'Montant non reconnu : corrigez-le, ou videz le champ.';
 const NEGATIVE = 'Un montant négatif n\'est pas possible ici.';
-/** « 12.500 » : milliers ou décimales ? Les deux lectures sont proposées, aucune n'est devinée. */
-const ambiguousMessage = (text: string) => {
-  const t = text.replace(/\s/g, '').replace(/€/g, '');
-  return `« ${t} » est ambigu : écrivez ${t.replace('.', ' ')} ou ${String(Number(t)).replace('.', ',')}.`;
-};
 
 /**
  * Champ numérique au format français : séparateurs de milliers hors saisie, valeur brute
  * pendant la saisie. Reste en `type="text"` : c'est `parseFrenchNumber` qui interprète la
  * saisie (la virgule décimale enregistrait 0 avec un champ « number »).
  *
- * La valeur est transmise à chaque frappe reconnue (« Entrée » valide donc tout de suite).
- * Une saisie non reconnue est signalée sous le champ, et la valeur précédente est gardée (ou,
- * pour une proposition, voir `proposal`).
+ * La valeur est transmise à chaque frappe reconnue (arrondie à `decimals`). Si la suite de la
+ * frappe rend le texte illisible (« 1,234.56 », « 12..5 », « 12.500 »), la valeur à l'entrée
+ * dans le champ (`valueAtFocus`) est immédiatement rétablie et la touche Entrée est bloquée.
  */
-export const NumberInput: React.FC<NumberInputProps> = ({ value, onChange, proposal, aside, className, placeholder, suffix, min, id, inputRef, describedBy, invalid, decimals = 2 }) => {
+export const NumberInput: React.FC<NumberInputProps> = ({
+  value, onChange, proposal, emptyBehavior = 'zero', onUnreadableChange, aside, className, placeholder,
+  suffix, min, max, maxMessage, unreadableExample, unreadableMessage, customError, onKeyDown, id, inputRef, describedBy, invalid, decimals = 2,
+}) => {
   const [focused, setFocused] = useState(false);
   const [raw, setRaw] = useState(rawFrench(value));
   /** Message d'erreur affiché sous le champ (`null` : saisie reconnue). */
   const [badInput, setBadInput] = useState<string | null>(null);
-  // Valeur à l'entrée dans le champ : rendue si la saisie devient ambiguë (« 12.50 » avait
-  // déjà transmis 12,5 avant que le dernier « 0 » ne rende « 12.500 » ambigu).
+  const [showProposalErrorNow, setShowProposalErrorNow] = useState(false);
+  // Valeur à l'entrée dans le champ : rendue dès que la saisie devient illisible ou ambiguë.
   const valueAtFocus = useRef(value);
+  const emittedSinceFocus = useRef(false);
   /** Proposition : valeur connue du champ (`null` : une frappe vient d'être transmise, celle qui revient est la sienne). */
   const known = useRef<string | null>(null);
   const errorId = useId();
+
+  const outOfBoundsMsg = (n: number): string | null => {
+    if (min !== undefined && n < min) return NEGATIVE;
+    if (max !== undefined && n > max) return maxMessage ?? `Maximum : ${fmt(max, decimals)}${suffix ? ` ${suffix}` : ''}.`;
+    return null;
+  };
+
   /** Pourquoi un texte est refusé dans un champ prérempli (`null` : il se lit). */
   const refusal = (text: string): string | null => {
     const n = parseFrenchNumber(text);
-    if (n !== null) return min !== undefined && n < min ? NEGATIVE : null;
-    return isAmbiguousThousands(text) ? ambiguousMessage(text) : UNREADABLE_PENDING;
+    if (n !== null) return outOfBoundsMsg(n);
+    if (isAmbiguousThousands(text)) return ambiguousThousandsMessage(text);
+    if (unreadableMessage) return unreadableMessage;
+    return unreadableExample ? `Montant non reconnu : écrivez par exemple ${unreadableExample}.` : UNREADABLE_PENDING;
   };
-  // Proposition : l'erreur vient du texte gardé par l'appelant (elle disparaît avec lui, par
-  // exemple quand un relevé remplit le champ). Pendant la frappe, « 12, » n'est pas une erreur.
+
   const pending = proposal?.unreadable;
   const pendingError = pending === undefined ? null : refusal(pending);
-  const error = proposal ? (focused && pendingError === UNREADABLE_PENDING ? null : pendingError) : badInput;
+  const proposalError = focused && !showProposalErrorNow && pendingError === UNREADABLE_PENDING ? null : pendingError;
+  const error = (proposal ? proposalError : badInput) ?? customError ?? null;
 
   useEffect(() => {
-    if (!focused) setRaw(rawFrench(value));
+    if (!focused) {
+      setRaw(rawFrench(value));
+      valueAtFocus.current = value;
+    }
   }, [value, focused]);
 
-  // Proposition : une valeur venue d'ailleurs (relevé lu, synchronisation) pendant que le champ a le
-  // focus remplace le texte, sinon on verrait un montant et un autre serait enregistré. Ce qui est tapé
-  // n'est jamais réécrit.
   const shown = `${value}|${pending ?? ''}`;
   useEffect(() => {
     if (!focused || !proposal) return;
@@ -89,16 +115,27 @@ export const NumberInput: React.FC<NumberInputProps> = ({ value, onChange, propo
     if (before !== null && before !== shown) setRaw(pending ?? (value || proposal.typed ? rawFrench(value) : ''));
   }, [focused, proposal, shown, pending, value, raw]);
 
-  const clamp = (n: number) => (min !== undefined && n < min ? min : n);
+  const clamp = (n: number) => {
+    let out = n;
+    if (min !== undefined && out < min) out = min;
+    if (max !== undefined && out > max) out = max;
+    return roundDecimals(out, decimals);
+  };
 
   /** Champ prérempli : transmet ce qui vient d'être tapé (voir `proposal`). */
   const takeProposal = (text: string) => {
     if (!proposal) return;
     known.current = null;
     const parsed = parseFrenchNumber(text);
-    if (text.trim() === '') proposal.onEmpty();
-    else if (parsed === null || refusal(text)) proposal.onUnreadable(text);
-    else onChange(parsed);
+    if (text.trim() === '') {
+      setShowProposalErrorNow(false);
+      proposal.onEmpty();
+    } else if (parsed === null || refusal(text)) {
+      proposal.onUnreadable(text);
+    } else {
+      setShowProposalErrorNow(false);
+      onChange(roundDecimals(parsed, decimals));
+    }
   };
 
   const field = (
@@ -110,9 +147,16 @@ export const NumberInput: React.FC<NumberInputProps> = ({ value, onChange, propo
         inputMode="decimal"
         aria-invalid={invalid || !!error || undefined}
         aria-describedby={[describedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined}
-        value={focused ? raw : pending ?? (value || value === 0 ? fmt(value, decimals) : '')}
+        value={focused ? raw : pending ?? (value || (value === 0 && (!proposal || proposal.typed)) ? fmt(value, decimals) : '')}
         placeholder={placeholder}
-        onFocus={() => { setFocused(true); valueAtFocus.current = value; known.current = shown; setRaw(pending ?? (value || proposal?.typed ? rawFrench(value) : '')); }}
+        onFocus={() => {
+          setFocused(true);
+          setShowProposalErrorNow(false);
+          valueAtFocus.current = value;
+          emittedSinceFocus.current = false;
+          known.current = shown;
+          setRaw(pending ?? (value || proposal?.typed ? rawFrench(value) : ''));
+        }}
         // Coller le montant déjà proposé ne change pas le texte (React ne le signale pas) : c'est une saisie.
         onInput={e => { if (e.currentTarget.value === raw) takeProposal(raw); }}
         onChange={e => {
@@ -120,25 +164,93 @@ export const NumberInput: React.FC<NumberInputProps> = ({ value, onChange, propo
           setRaw(next);
           if (proposal) { takeProposal(next); return; }
           const parsed = parseFrenchNumber(next);
-          if (parsed !== null) { setBadInput(null); onChange(clamp(parsed)); }
-          else if (next.trim() === '') { setBadInput(null); onChange(0); }
-          // « 12.500 » : dit tout de suite, sans attendre la sortie du champ, et rien n'est retenu.
-          else if (isAmbiguousThousands(next)) { setBadInput(ambiguousMessage(next)); onChange(valueAtFocus.current); }
+          const boundsErr = parsed !== null ? outOfBoundsMsg(parsed) : null;
+          if (parsed !== null && !boundsErr) {
+            setBadInput(null);
+            onUnreadableChange?.(false);
+            emittedSinceFocus.current = true;
+            onChange(clamp(parsed));
+          } else if (next.trim() === '') {
+            setBadInput(null);
+            onUnreadableChange?.(false);
+            if (emptyBehavior === 'keep') {
+              if (emittedSinceFocus.current) {
+                onChange(valueAtFocus.current);
+                emittedSinceFocus.current = false;
+              }
+            } else {
+              emittedSinceFocus.current = true;
+              onChange(0);
+            }
+          } else {
+            onUnreadableChange?.(true);
+            if (boundsErr) setBadInput(boundsErr);
+            else if (isAmbiguousThousands(next)) setBadInput(ambiguousThousandsMessage(next));
+            // Si un préfixe lisible (« 1,23 » avant « 1,234.56 », « 12 » avant « 12..5 ») avait déjà
+            // été transmis, on rétablit aussitôt la valeur d'avant la saisie.
+            if (emittedSinceFocus.current || isAmbiguousThousands(next) || boundsErr) {
+              onChange(valueAtFocus.current);
+              emittedSinceFocus.current = false;
+            }
+          }
+        }}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && raw.trim() !== '') {
+            const parsed = parseFrenchNumber(raw);
+            const err = parsed === null
+              ? (isAmbiguousThousands(raw) ? ambiguousThousandsMessage(raw) : UNREADABLE_KEPT)
+              : outOfBoundsMsg(parsed);
+            if (err) {
+              e.preventDefault();
+              e.stopPropagation();
+              if (proposal) {
+                setShowProposalErrorNow(true);
+                takeProposal(raw);
+              } else {
+                setBadInput(err);
+                onUnreadableChange?.(true);
+                onChange(valueAtFocus.current);
+                emittedSinceFocus.current = false;
+              }
+              return;
+            }
+          }
+          onKeyDown?.(e);
         }}
         onBlur={() => {
           setFocused(false);
+          setShowProposalErrorNow(false);
           // Proposition : chaque frappe a déjà été transmise, sortir du champ n'est pas une saisie.
           if (proposal) return;
+          // Passer sur un champ sans rien modifier n'enregistre rien et n'ajoute pas d'erreur.
+          if (!emittedSinceFocus.current && raw === rawFrench(valueAtFocus.current)) return;
+          if (raw.trim() === '') {
+            setBadInput(null);
+            onUnreadableChange?.(false);
+            if (emptyBehavior === 'keep') {
+              if (emittedSinceFocus.current) {
+                onChange(valueAtFocus.current);
+                emittedSinceFocus.current = false;
+              }
+              setRaw(rawFrench(valueAtFocus.current));
+            } else if (emittedSinceFocus.current || valueAtFocus.current !== 0) {
+              onChange(0);
+            }
+            return;
+          }
           const parsed = parseFrenchNumber(raw);
-          if (parsed === null) {
-            // Champ vidé => 0 ; saisie non interprétable => la valeur précédente est gardée
-            // (écraser un solde réel par 0 à cause d'une faute de frappe serait pire).
-            setBadInput(raw.trim() === '' ? null : isAmbiguousThousands(raw) ? ambiguousMessage(raw) : UNREADABLE_KEPT);
-            onChange(raw.trim() === '' ? 0 : value);
+          const boundsErr = parsed !== null ? outOfBoundsMsg(parsed) : null;
+          if (parsed === null || boundsErr) {
+            setBadInput(boundsErr ?? (isAmbiguousThousands(raw) ? ambiguousThousandsMessage(raw) : UNREADABLE_KEPT));
+            onUnreadableChange?.(true);
+            onChange(valueAtFocus.current);
+            emittedSinceFocus.current = false;
             return;
           }
           setBadInput(null);
-          if (raw !== rawFrench(valueAtFocus.current)) onChange(clamp(parsed));
+          onUnreadableChange?.(false);
+          const clean = clamp(parsed);
+          if (clean !== roundDecimals(valueAtFocus.current, decimals)) onChange(clean);
         }}
         className={`${className ?? ''} ${suffix ? 'pr-8' : ''}`}
       />

@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.30',
+    date: '2026-12-30',
+    title: 'Saisies protégées : montants, dates et fiche d’un compte',
+    items: [
+      "Mouvement rapide : toucher un libellé récent (« Épargne du mois · 200 € ») ne remplace plus un montant déjà tapé (un lien « Reprendre 200 € » reste proposé), une date effacée est signalée, et une synchronisation reçue pendant la saisie ne vide plus vos champs.",
+      "Un seul champ de montant partout (charges fixes désormais modifiables, montant fixe par paie, mouvements réguliers, projection, fiche d'un compte) : une saisie ambiguë (« 1.250 ») ou illisible est refusée avec un exemple, jamais transformée en 0 €.",
+      "Champ montant : si une faute de frappe rend le nombre illisible en cours de saisie (« 1,234.56 »), la valeur de départ est vraiment rétablie et la touche Entrée n'envoie rien.",
+      "Fiche d'un compte : seuls les champs que vous modifiez sont enregistrés sur le compte du moment (un dépôt fait entre-temps n'est jamais écrasé) ; vider le solde ne change rien, et le ramener à 0 € ou le multiplier par dix demande confirmation.",
+      "Pilotage et Actualiser : passer sur « Brut mensuel » sans rien taper ou vider « Net avant impôt » ne dérègle plus le salaire ; dans Actualiser, une erreur sur « Total banque » bloque bien l'enregistrement.",
+    ],
+  },
+  {
     version: '2026.12.29',
     date: '2026-12-29',
     title: '« Annuler » juste, quel que soit l’ordre',

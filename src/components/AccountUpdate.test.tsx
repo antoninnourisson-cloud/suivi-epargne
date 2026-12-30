@@ -252,4 +252,23 @@ describe('Actualiser : « Annuler » après avoir quitté l’écran (AUDIT-DATA
       .filter(f => /\.undo\(/.test(readFileSync(srcDir + f, 'utf8')));
     expect(offenders).toEqual([]);
   });
+
+  it('« Total banque » : taper 10 500 puis 2 000 bloque l’enregistrement en nommant le compte, et « 12.500 » affiche l’ambiguïté (AUDIT-BUG-24)', () => {
+    const onSave = vi.fn(() => null);
+    const shared: SavingsAccount = {
+      id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A,
+      totalAmount: 10000, ownedAmount: 7000, parentalCapital: 3000, movements: [], balanceCheckedAt: '2026-10-10',
+    };
+    render(<AccountUpdate accounts={[shared]} fiscalConfig={DEFAULT_FISCAL_CONFIG} onSave={onSave} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Total banque' }));
+    const bankInput = screen.getByLabelText('Total affiché par la banque pour Livret A');
+    fireEvent.change(bankInput, { target: { value: '12.500' } });
+    expect(screen.getByRole('alert').textContent).toMatch(/« 12\.500 » est ambigu/);
+
+    fireEvent.change(bankInput, { target: { value: '10500' } });
+    fireEvent.change(bankInput, { target: { value: '2000' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /Tout enregistrer|Enregistrer/ })[0]);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('alert').some(a => /Livret A.*inférieur à la part de vos parents/.test(a.textContent ?? ''))).toBe(true);
+  });
 });

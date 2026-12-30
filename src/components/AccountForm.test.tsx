@@ -35,7 +35,13 @@ describe('AccountForm : la part des parents ne sert jamais de variable d\'ajuste
     const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
     return {
       field, type: (label: string, value: string) => fireEvent.change(field(label), { target: { value } }),
-      saved: (): SavingsAccount => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })); return onSave.mock.calls.at(-1)![0]; },
+      saved: (): SavingsAccount => {
+        fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+        const confirm = screen.queryByRole('button', { name: "Oui, c'est juste" });
+        if (confirm) fireEvent.click(confirm);
+        return onSave.mock.calls.at(-1)![0];
+      },
+      onSave,
     };
   };
   const livret = (owned: number, parental: number) => existing({ type: AccountType.LIVRET_A, ownedAmount: owned, parentalCapital: parental, totalAmount: owned + parental });
@@ -139,5 +145,105 @@ describe('AccountForm : compte détenu à l’étranger', () => {
     const { onSave, save } = submit(existing({ rateReviewedAt: '2026-08-02', ...({ futureField: 'x' } as object) }));
     save();
     expect(onSave.mock.calls[0][0]).toMatchObject({ rateReviewedAt: '2026-08-02', futureField: 'x', id: 'a1' });
+  });
+});
+
+describe('AccountForm : montants protégés et bornes (AUDIT-DATA-20, AUDIT-BUG-02)', () => {
+  it('« Solde total » vidé puis enregistré : le solde reste inchangé (jamais 0 €)', () => {
+    const onSave = vi.fn();
+    render(
+      <AccountForm
+        onSave={onSave}
+        initialData={existing({ type: AccountType.LIVRET_A, ownedAmount: 10000, totalAmount: 10000 })}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      />,
+    );
+    const total = screen.getByLabelText('Solde total') as HTMLInputElement;
+    fireEvent.focus(total);
+    fireEvent.change(total, { target: { value: '' } });
+    fireEvent.blur(total);
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ ownedAmount: 10000, totalAmount: 10000 });
+    expect(onSave.mock.calls[0][1].touched.has('total')).toBe(false);
+  });
+
+  it.each([
+    ['0', /Vraiment 0\s€/],
+    ['100000', /Vraiment 100\s000\s€/],
+  ])('solde ramené à %s € : demande confirmation avant d’enregistrer', (typed, titleRe) => {
+    const onSave = vi.fn();
+    render(
+      <AccountForm
+        onSave={onSave}
+        initialData={existing({ type: AccountType.LIVRET_A, ownedAmount: 10000, totalAmount: 10000 })}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      />,
+    );
+    const total = screen.getByLabelText('Solde total');
+    fireEvent.focus(total);
+    fireEvent.change(total, { target: { value: typed } });
+    fireEvent.blur(total);
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(onSave).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: titleRe });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Corriger' }));
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    fireEvent.click(screen.getByRole('button', { name: "Oui, c'est juste" }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuse les frais, taux et versements illisibles ou hors bornes sans jamais les effacer en silence', () => {
+    const onSave = vi.fn();
+    render(
+      <AccountForm
+        onSave={onSave}
+        initialData={existing({
+          type: AccountType.ASSURANCE_VIE,
+          ownedAmount: 5000,
+          totalAmount: 5000,
+          interestRate: 2.5,
+          managementFee: 0.75,
+          totalDeposits: 4000,
+        })}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      />,
+    );
+    const saveBtn = () => screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement;
+
+    const fee = screen.getByLabelText('Frais de gestion annuels');
+    for (const bad of ['0,85.', '85', '-1']) {
+      fireEvent.focus(fee);
+      fireEvent.change(fee, { target: { value: bad } });
+      fireEvent.blur(fee);
+      expect(saveBtn().disabled).toBe(true);
+      expect(screen.getByRole('alert')).toBeTruthy();
+    }
+    fireEvent.change(fee, { target: { value: '0,6' } });
+    expect(saveBtn().disabled).toBe(false);
+
+    const rate = screen.getByLabelText('Taux servi (fonds euros)');
+    for (const bad of ['-3', '250', '1.250']) {
+      fireEvent.focus(rate);
+      fireEvent.change(rate, { target: { value: bad } });
+      fireEvent.blur(rate);
+      expect(saveBtn().disabled).toBe(true);
+    }
+    fireEvent.change(rate, { target: { value: '2,5' } });
+    expect(saveBtn().disabled).toBe(false);
+
+    const dep = screen.getByLabelText('Versements cumulés');
+    for (const bad of ['-1000', '1.250', 'abc']) {
+      fireEvent.focus(dep);
+      fireEvent.change(dep, { target: { value: bad } });
+      fireEvent.blur(dep);
+      expect(saveBtn().disabled).toBe(true);
+    }
+    fireEvent.change(dep, { target: { value: '4 000' } });
+    expect(saveBtn().disabled).toBe(false);
+    fireEvent.click(saveBtn());
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ managementFee: 0.6, interestRate: 2.5, totalDeposits: 4000 });
   });
 });

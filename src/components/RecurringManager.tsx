@@ -7,7 +7,7 @@
 import React, { useRef, useState } from 'react';
 import { SavingsAccount, RecurringMovement } from '../types';
 import { Repeat, Plus, Trash2, AlertCircle, Pause, Play } from 'lucide-react';
-import { safeNumber } from '../lib/numbers';
+import { NumberInput } from './NumberInput';
 import { useUndoableRemove } from './Toast';
 import { focusAfterRemoval } from './focusAfterRemoval';
 import { Button, IconButton, ListItem, MoneyText, SegmentedButton, TextField } from './ui';
@@ -20,7 +20,8 @@ interface RecurringManagerProps {
 
 export const RecurringManager: React.FC<RecurringManagerProps> = ({ accounts, recurringMovements, onUpdate }) => {
   const [accountId, setAccountId] = useState('');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState<number | null>(null);
+  const [amountUnreadable, setAmountUnreadable] = useState<string | undefined>();
   const [type, setType] = useState<'IN' | 'OUT'>('IN');
   const [label, setLabel] = useState('');
   const [day, setDay] = useState('5');
@@ -30,17 +31,18 @@ export const RecurringManager: React.FC<RecurringManagerProps> = ({ accounts, re
     e.preventDefault();
     setError(null);
     if (!accountId) { setError('Choisissez un compte.'); return; }
-    const value = safeNumber(amount, 0);
-    if (value <= 0) { setError('Saisissez un montant supérieur à 0.'); return; }
-    const dayOfMonth = Math.round(safeNumber(day, 0));
-    if (dayOfMonth < 1 || dayOfMonth > 31) { setError('Le jour doit être compris entre 1 et 31.'); return; }
+    if (amountUnreadable !== undefined) { setError('Corrigez le montant saisi.'); return; }
+    if (amount === null || amount <= 0) { setError('Saisissez un montant supérieur à 0.'); return; }
+    const trimmedDay = day.trim();
+    const dayOfMonth = /^\d+$/.test(trimmedDay) ? Number(trimmedDay) : Number.NaN;
+    if (!Number.isInteger(dayOfMonth) || dayOfMonth < 1 || dayOfMonth > 31) { setError('Le jour doit être compris entre 1 et 31.'); return; }
     const next: RecurringMovement = {
       id: crypto.randomUUID(),
-      accountId, amount: value, type, dayOfMonth, active: true,
+      accountId, amount, type, dayOfMonth, active: true,
       label: label.trim() || (type === 'IN' ? 'Versement mensuel' : 'Retrait mensuel'),
     };
     onUpdate([...recurringMovements, next]);
-    setAmount(''); setLabel('');
+    setAmount(null); setAmountUnreadable(undefined); setLabel('');
   };
 
   const toggle = (id: string) => onUpdate(recurringMovements.map(r => r.id === id ? { ...r, active: !r.active } : r));
@@ -103,7 +105,29 @@ export const RecurringManager: React.FC<RecurringManagerProps> = ({ accounts, re
           options={[{ value: 'IN', label: 'Versement' }, { value: 'OUT', label: 'Retrait' }]}
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <TextField label="Montant" suffix="€" inputMode="decimal" placeholder="0,00" value={amount} onChange={e => setAmount(e.target.value)} />
+          <TextField
+            label="Montant"
+            render={p => (
+              <NumberInput
+                id={p.id}
+                describedBy={p.describedBy}
+                invalid={p.invalid}
+                value={amount ?? 0}
+                min={0}
+                suffix="€"
+                placeholder="0,00"
+                unreadableExample="150"
+                onChange={v => { setAmountUnreadable(undefined); setError(null); setAmount(v); }}
+                proposal={{
+                  typed: amount !== null,
+                  unreadable: amountUnreadable,
+                  onEmpty: () => { setAmountUnreadable(undefined); setAmount(null); },
+                  onUnreadable: text => { setAmountUnreadable(text); },
+                }}
+                className={`${p.className} tabular-nums`}
+              />
+            )}
+          />
           <TextField label="Jour du mois" supporting="De 1 à 31" inputMode="numeric" value={day} onChange={e => setDay(e.target.value)} />
         </div>
         <TextField label="Libellé (facultatif)" placeholder={type === 'IN' ? 'Versement mensuel' : 'Retrait mensuel'} value={label} onChange={e => setLabel(e.target.value)} />

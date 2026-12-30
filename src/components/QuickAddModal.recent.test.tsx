@@ -30,7 +30,8 @@ const open = () => {
   render(<QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={vi.fn()} />);
   return screen.getByRole('group', { name: 'Libellés proposés' });
 };
-const chipNames = (group: HTMLElement) => Array.from(group.querySelectorAll('button')).map(b => b.textContent);
+const nb = (s: string | null | undefined) => (s ?? '').replace(/\s/g, ' ');
+const chipNames = (group: HTMLElement) => Array.from(group.querySelectorAll('button')).map(b => nb(b.textContent));
 
 describe('recentLabels', () => {
   it('distincts sans tenir compte des majuscules, du plus récent au plus ancien, avec le dernier montant', () => {
@@ -43,20 +44,39 @@ describe('recentLabels', () => {
 });
 
 describe('Puces du mouvement rapide', () => {
-  it('récents en tête, puis les fixes sans doublon', () => {
+  it('récents en tête avec leur montant, puis les fixes sans doublon', () => {
     const names = chipNames(open());
-    expect(names.slice(0, 3)).toEqual(['Courses', 'Cadeau', 'Épargne du mois']);
+    expect(names.slice(0, 3)).toEqual(['Courses · 40 €', 'Cadeau · 20 €', 'Épargne du mois · 200 €']);
     expect(names.slice(3)).toEqual(['Virement de paie', 'Intérêts']);
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it('au toucher : le libellé et le dernier montant, modifiable', () => {
+  it('champ vide : au toucher, reprend le libellé et le dernier montant ; puce A puis puce B reprend le montant de B', () => {
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'Cadeau' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Cadeau · 20/ }));
     expect((screen.getByLabelText('Libellé (facultatif)') as HTMLInputElement).value).toBe('Cadeau');
     expect((screen.getByLabelText('Montant') as HTMLInputElement).value).toMatch(/^20/);
+    // Puce B touchée sans saisie manuelle : le montant suit B.
+    fireEvent.click(screen.getByRole('button', { name: /^Épargne du mois · 200/ }));
+    expect((screen.getByLabelText('Libellé (facultatif)') as HTMLInputElement).value).toBe('Épargne du mois');
+    expect((screen.getByLabelText('Montant') as HTMLInputElement).value).toMatch(/^200/);
     fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '35' } });
     expect((screen.getByLabelText('Montant') as HTMLInputElement).value).toMatch(/^35/);
+  });
+
+  it('300 € déjà tapé puis puce récente : 300 € reste, et « Reprendre 200 € » est proposé à part (AUDIT-BUG-01)', () => {
+    open();
+    const amountInput = screen.getByLabelText('Montant') as HTMLInputElement;
+    fireEvent.focus(amountInput);
+    fireEvent.change(amountInput, { target: { value: '300' } });
+    fireEvent.blur(amountInput);
+    fireEvent.click(screen.getByRole('button', { name: /^Épargne du mois · 200/ }));
+    expect((screen.getByLabelText('Libellé (facultatif)') as HTMLInputElement).value).toBe('Épargne du mois');
+    expect(nb(amountInput.value)).toBe('300');
+    const take = screen.getByRole('button', { name: /^Reprendre 200/ });
+    fireEvent.click(take);
+    expect(nb(amountInput.value)).toBe('200');
+    expect(screen.queryByRole('button', { name: /^Reprendre 200/ })).toBeNull();
   });
 
   it('une puce fixe ne touche pas au montant', () => {
@@ -69,9 +89,9 @@ describe('Puces du mouvement rapide', () => {
   it('suit le sens et le compte choisis', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Retrait', pressed: false }));
-    expect(screen.getByRole('button', { name: 'Retrait loyer' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Retrait loyer · 600/ })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Compte'), { target: { value: 'ldds' } });
-    expect(screen.queryByRole('button', { name: 'Retrait loyer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Retrait loyer/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Projet' })).toBeTruthy();
   });
 });

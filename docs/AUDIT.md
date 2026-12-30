@@ -37,7 +37,7 @@
 
 1. ✅ *Réglé le 25 décembre 2026, certificat valable jusqu'au 25 mars 2027.* **Le site peut devenir inaccessible le 31 décembre 2026 à 14 h 49** (AUDIT-RES-01, P0). Le certificat servi par GitHub expire et son renouvellement est bloqué. La surveillance regarde un autre certificat et reste au vert.
 2. ✅ *Réglé le 25 décembre 2026 (lot 1.1 pour la clôture, lot 1.2 pour la restitution).* **La clôture de l'année, ouverte le 1er janvier 2027, peut fausser les soldes de plusieurs façons** (AUDIT-FIN-01 à 06, AUDIT-DATA-06, P1) : intérêts enregistrés sans avoir été saisis, comptés deux fois, proposés avant impôt ; champ vidé enregistré à 0 €. La restitution datée du 2 janvier ou après perd les intérêts de 2026 dans le relevé (AUDIT-FIN-07).
-3. **« Annuler » n'est exact que pour la dernière opération** (AUDIT-DATA-01 et 02, P1). Annuler dans le désordre fait revenir un dépôt annulé, ou fait disparaître la moitié d'un virement : 2 000 € de patrimoine en moins dans l'essai, sans message.
+3. ✅ *Réglé le 28 décembre 2026 (`6b03bd7`, lot 1.4).* **« Annuler » n'est exact que pour la dernière opération** (AUDIT-DATA-01 et 02, P1). Annuler dans le désordre fait revenir un dépôt annulé, ou fait disparaître la moitié d'un virement : 2 000 € de patrimoine en moins dans l'essai, sans message.
 4. **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
@@ -618,7 +618,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-30 · `[P2 - Craft & Polish Pro]` · Pilotage : passer sur « Brut mensuel » change le salaire, et vider le net enregistre un brut négatif
 
-**Statut** : `[OUVERT]` · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 29 décembre 2026 (aucun appel quand on quitte un champ inchangé dans `NumberInput`, `emptyBehavior="keep"` sur les trois champs de salaire et plancher à 0 € sur le brut calculé ; protégé par `NumberInput.test.tsx` et `AssistantPilot.test.tsx`) · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/AssistantPilot.tsx:176`, `src/components/AssistantPilot.tsx:177`, `src/components/AssistantPilot.tsx:377`
 - **Preuve** : Mesure :<br>
@@ -903,7 +903,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-04 · `[P1 - Dette Majeure]` · « Ajouter un mouvement » accepte une date vide : le montant sort de l'épargne du mois et l'historique du taux d'épargne disparaît
 
-**Statut** : `[OUVERT]` · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 29 décembre 2026 (`isISODay` vérifié dans `quickAdd`, `linkedTransfer`, `recordNeedWithdrawal` et `QuickAddModal` avec bouton grisé « Choisissez une date… », réparation des dates illisibles à la migration ; protégé par `movements.test.ts`, `QuickAddModal.test.tsx`, `schema.test.ts` et `e2e/accounts.spec.ts`) · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/QuickAddModal.tsx:161`, `src/components/QuickAddModal.tsx:193`, `src/components/QuickAddModal.tsx:302`, `src/lib/commands/quickAdd.ts:31`, `src/lib/commands/transfer.ts:25`, `src/lib/schema.ts:111`, `src/lib/commands/transfer.ts:36`, `src/lib/schema.ts:109`, `src/lib/dates.ts:24`
 - **Preuve** : quickAdd, linkedTransfer et recordNeedWithdrawal ne vérifient pas la date, contrairement à updateBalances (balances.ts:60), recordPay et recordRestitution. Mesure : quickAdd avec date '' : accepté true. Une date vide lue par parseISODate('') donne le 1er janvier 1900.
@@ -928,7 +928,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-05 · `[P1 - Dette Majeure]` · La fiche d'un compte réécrit un solde périmé : un dépôt fait pendant qu'elle est ouverte est annulé
 
-**Statut** : `[OUVERT]` · **Lot** : 1.5 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 29 décembre 2026 (`AccountForm` suit les champs `touched` et `saveAccount` ne fusionne qu'eux sur le compte du moment dans `commandStateRef`, avec toast et « Annuler » ; protégé par `movements.test.ts` et `e2e/drive-sync.spec.ts`) · **Lot** : 1.5 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/AccountForm.tsx:55-57`, `src/components/AccountForm.tsx:164-192`, `src/lib/commands/accounts.ts:54-66`, `src/app/useAccountActions.ts:271-276`, `src/components/QuickAddFab.tsx:18-20`, `src/app/ScreenRouter.tsx:175-179`
 - **Preuve** : La fiche garde les montants lus à l'ouverture et les renvoie tous ; saveAccount prend l'écart pour une correction voulue.<br>
@@ -1191,7 +1191,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-20 · `[P2 - Craft & Polish Pro]` · Fiche d'un compte : « Solde total » vidé enregistre 0 €, sans question ni « Annuler »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 29 décembre 2026 (`emptyBehavior="keep"` sur les soldes de `AccountForm`, confirmation `isUnlikelyBalance` / `oddAmountsQuestion` pour 0 € ou ×10 et toast « Annuler » ; protégé par `AccountForm.test.tsx`) · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/AccountForm.tsx:104`, `src/components/AccountForm.tsx:248`, `src/components/NumberInput.tsx`, `src/app/useAccountActions.ts` (saveAccount)
 - **Preuve** : Trouvé par la contre-lecture du lot 1.1, essai sur la vraie fiche. « Solde total » d'un Livret A de 10 000 € vidé puis quitté : le champ affiche 0, « Votre part » aussi, sans alerte. « Enregistrer » écrit « Correction de solde (-) » de 10 000 €.
@@ -1237,7 +1237,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-01 · `[P1 - Dette Majeure]` · Mouvement rapide : toucher un libellé récent remplace en silence le montant déjà tapé
 
-**Statut** : `[OUVERT]` · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 29 décembre 2026 (montant affiché dans la puce récente, conservé si l'utilisateur a déjà tapé un montant avec bouton « Reprendre … € » dédié ; protégé par `QuickAddModal.recent.test.tsx` et `e2e/accounts.spec.ts`) · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/QuickAddModal.tsx:155`, `src/components/QuickAddModal.tsx:293`
 - **Preuve** : onClick={() => { … setLabel(sug.label); if (sug.amount > 0) { prefillAmount(sug.amount); } }}<br>
@@ -1255,7 +1255,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-02 · `[P1 - Dette Majeure]` · Montants illisibles avalés en silence dans les champs qui n'utilisent pas NumberInput : charge à 0 €, montant fixe à 1,25 €, frais effacés
 
-**Statut** : `[OUVERT]` · **Lot** : 1.5 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 29 décembre 2026 (`NumberInput` généralisé à `AssistantPilot`, `RecurringManager`, `SplitProjectionCard` et `AccountForm` avec bornes et édition des charges fixes, messages d'exemple dans `Actualiser`, règle ESLint interdisant `safeNumber` dans `src/` ; protégé par `AssistantPilot.test.tsx`, `AccountForm.test.tsx`, `amountInputs.test.tsx` et `paletteGuard.test.ts`) · **Lot** : 1.5 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/AssistantPilot.tsx:186`, `src/components/AssistantPilot.tsx:570`, `src/components/AccountForm.tsx:184`, `src/components/AccountUpdate.tsx:189`, `src/components/update/AccountUpdateRow.tsx:101`, `src/components/SplitProjectionCard.tsx:40`, `src/components/AssistantPilot.tsx:186-193`, `src/components/AssistantPilot.tsx:500`, `src/lib/numbers.ts:49-52`, `src/components/RecurringManager.tsx:33`, `src/components/RecurringManager.tsx:34`, `src/components/RecurringManager.tsx:71`
 - **Preuve** : amount: safeNumber(newExpenseAmount, 0)<br>
@@ -1527,7 +1527,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-18 · `[P2 - Craft & Polish Pro]` · Champ montant : une saisie illisible garde le début du nombre tout en annonçant « la valeur précédente est conservée »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 29 décembre 2026 (`NumberInput` rétablit `valueAtFocus` dès qu'une frappe devient illisible, arrondit aux décimales attendues et bloque `Entrée` ; protégé par `NumberInput.test.tsx`) · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/NumberInput.tsx:65`, `src/components/NumberInput.tsx:86`
 - **Preuve** : Sortie, valeur de départ 500 €, frappe caractère par caractère :<br>
@@ -1544,7 +1544,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-19 · `[P2 - Craft & Polish Pro]` · Mouvement rapide : une mise à jour Drive reçue pendant la saisie vide le formulaire
 
-**Statut** : `[OUVERT]` · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 29 décembre 2026 (`QuickAddModal` ne réinitialise ses champs qu'à l'ouverture `false → true` et ne corrige que les comptes disparus ; protégé par `QuickAddModal.test.tsx`) · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/QuickAddModal.tsx:122`, `src/components/QuickAddModal.tsx:139`, `src/hooks/portfolio/useDriveSync.ts:253`
 - **Preuve** : useEffect(…, [open, accounts, initialKind, canTransfer, canWish]) remet tout à zéro. Sortie après un nouveau tableau de comptes au contenu identique :<br>
@@ -1629,7 +1629,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-24 · `[P2 - Craft & Polish Pro]` · Actualiser, « Total banque » : l'erreur affichée n'empêche pas d'enregistrer l'ancienne valeur tapée
 
-**Statut** : `[OUVERT]` · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 29 décembre 2026 (`bankTotal` validé dans `breakdownDraft` avec blocage de l'enregistrement et dépliage de la ligne ; protégé par `draft.test.ts` et `AccountUpdate.test.tsx`) · **Lot** : 1.5 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/AccountUpdate.tsx:189`, `src/components/AccountUpdate.tsx:214`, `src/components/update/AccountUpdateRow.tsx:101`
 - **Preuve** : Mesure, compte à 10 000 € dont 3 000 € aux parents, frappes 10500 puis 2000 : message « Ce total est inférieur à la part de vos parents (3 000 €) » | bouton actif | enregistré : ma part 7500, total 10500
@@ -3726,15 +3726,15 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.4 | [AUDIT-BUG-06](#audit-bug-06) | P2 | « Mouvements qui s'annulent » : le nettoyage rouvre une ligne de paie et laisse des versements cumulés faux | `[RÉSOLU]` |
 | 1.4 | [AUDIT-DATA-03](#audit-data-03) | P2 | Une annulation refusée est muette, et la paie (ou la restitution, les taux, le retrait prévu) est remise quand même | `[RÉSOLU]` |
 | 1.4 | [AUDIT-FIN-20](#audit-fin-20) | P2 | Décocher une ligne ou supprimer la paie après « Tout est fait » fait baisser le patrimoine : l'argent ne revient pas sur le compte courant | `[RÉSOLU]` |
-| 1.5 | [AUDIT-BUG-01](#audit-bug-01) | P1 | Mouvement rapide : toucher un libellé récent remplace en silence le montant déjà tapé | `[OUVERT]` |
-| 1.5 | [AUDIT-BUG-02](#audit-bug-02) | P1 | Montants illisibles avalés en silence dans les champs qui n'utilisent pas NumberInput : charge à 0 €, montant fixe à 1,25 €, frais effacés | `[OUVERT]` |
-| 1.5 | [AUDIT-DATA-04](#audit-data-04) | P1 | « Ajouter un mouvement » accepte une date vide : le montant sort de l'épargne du mois et l'historique du taux d'épargne disparaît | `[OUVERT]` |
-| 1.5 | [AUDIT-DATA-05](#audit-data-05) | P1 | La fiche d'un compte réécrit un solde périmé : un dépôt fait pendant qu'elle est ouverte est annulé | `[OUVERT]` |
-| 1.5 | [AUDIT-BUG-18](#audit-bug-18) | P2 | Champ montant : une saisie illisible garde le début du nombre tout en annonçant « la valeur précédente est conservée » | `[OUVERT]` |
-| 1.5 | [AUDIT-BUG-19](#audit-bug-19) | P2 | Mouvement rapide : une mise à jour Drive reçue pendant la saisie vide le formulaire | `[OUVERT]` |
-| 1.5 | [AUDIT-BUG-24](#audit-bug-24) | P2 | Actualiser, « Total banque » : l'erreur affichée n'empêche pas d'enregistrer l'ancienne valeur tapée | `[OUVERT]` |
-| 1.5 | [AUDIT-DATA-20](#audit-data-20) | P2 | Fiche d'un compte : « Solde total » vidé enregistre 0 €, sans question ni « Annuler » | `[OUVERT]` |
-| 1.5 | [AUDIT-FIN-30](#audit-fin-30) | P2 | Pilotage : passer sur « Brut mensuel » change le salaire, et vider le net enregistre un brut négatif | `[OUVERT]` |
+| 1.5 | [AUDIT-BUG-01](#audit-bug-01) | P1 | Mouvement rapide : toucher un libellé récent remplace en silence le montant déjà tapé | `[RÉSOLU]` |
+| 1.5 | [AUDIT-BUG-02](#audit-bug-02) | P1 | Montants illisibles avalés en silence dans les champs qui n'utilisent pas NumberInput : charge à 0 €, montant fixe à 1,25 €, frais effacés | `[RÉSOLU]` |
+| 1.5 | [AUDIT-DATA-04](#audit-data-04) | P1 | « Ajouter un mouvement » accepte une date vide : le montant sort de l'épargne du mois et l'historique du taux d'épargne disparaît | `[RÉSOLU]` |
+| 1.5 | [AUDIT-DATA-05](#audit-data-05) | P1 | La fiche d'un compte réécrit un solde périmé : un dépôt fait pendant qu'elle est ouverte est annulé | `[RÉSOLU]` |
+| 1.5 | [AUDIT-BUG-18](#audit-bug-18) | P2 | Champ montant : une saisie illisible garde le début du nombre tout en annonçant « la valeur précédente est conservée » | `[RÉSOLU]` |
+| 1.5 | [AUDIT-BUG-19](#audit-bug-19) | P2 | Mouvement rapide : une mise à jour Drive reçue pendant la saisie vide le formulaire | `[RÉSOLU]` |
+| 1.5 | [AUDIT-BUG-24](#audit-bug-24) | P2 | Actualiser, « Total banque » : l'erreur affichée n'empêche pas d'enregistrer l'ancienne valeur tapée | `[RÉSOLU]` |
+| 1.5 | [AUDIT-DATA-20](#audit-data-20) | P2 | Fiche d'un compte : « Solde total » vidé enregistre 0 €, sans question ni « Annuler » | `[RÉSOLU]` |
+| 1.5 | [AUDIT-FIN-30](#audit-fin-30) | P2 | Pilotage : passer sur « Brut mensuel » change le salaire, et vider le net enregistre un brut négatif | `[RÉSOLU]` |
 | 1.6 | [AUDIT-BUG-07](#audit-bug-07) | P2 | Relevé CSV : un crédit négatif devient une entrée, et le solde peut être pris sur la mauvaise ligne quand toutes les opérations sont du même jour | `[OUVERT]` |
 | 1.6 | [AUDIT-BUG-16](#audit-bug-16) | P2 | « J'ai besoin d'argent » : deux lignes sur le même compte dépassent le solde, l'écran affiche −500 € et accepte le retrait prévu | `[OUVERT]` |
 | 1.6 | [AUDIT-BUG-17](#audit-bug-17) | P2 | Mise à jour des taux des livrets : « 17 » au lieu de « 1,7 » s'applique à tous les livrets, sans garde-fou ni « Annuler » ; plantage si un livret arrive après l'ouverture | `[OUVERT]` |

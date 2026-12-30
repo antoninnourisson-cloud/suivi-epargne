@@ -352,4 +352,21 @@ describe('migrate : envies', () => {
     });
     expect(d.pays?.[1].currentReading).toBeUndefined();
   });
+
+  it('répare une date de mouvement vide ou inexistante au calendrier par le jour de la dernière sauvegarde (AUDIT-DATA-04)', () => {
+    const raw = {
+      lastWrite: { savedAt: '2026-12-24T18:30:00.000Z', deviceId: 'd1' },
+      accounts: [{
+        id: 'la', name: 'Livret A', institution: 'B', type: 'Livret A',
+        ownedAmount: 300, parentalCapital: 0, totalAmount: 300,
+        movements: [
+          { id: 'm1', date: '', amount: 200, label: 'Dépôt', type: 'IN' },
+          { id: 'm2', date: '2026-02-31', amount: 100, label: 'Dépôt', type: 'IN' },
+        ],
+      }],
+    };
+    const once = migrate(raw);
+    expect(once.accounts[0].movements.map(m => m.date)).toEqual(['2026-12-24', '2026-12-24']);
+    expect(migrate(once)).toEqual(once);
+  });
 });

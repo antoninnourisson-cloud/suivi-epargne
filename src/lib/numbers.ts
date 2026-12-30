@@ -42,6 +42,16 @@ const PLAIN_NUMBER = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
 export const isAmbiguousThousands = (input: string): boolean =>
   /^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(input.replace(/\s/g, '').replace(/€/g, ''));
 
+/** « 12.500 » : milliers ou décimales ? Les deux lectures sont proposées, aucune n'est devinée. */
+export const ambiguousThousandsMessage = (text: string): string => {
+  const t = text.replace(/\s/g, '').replace(/€/g, '');
+  return `« ${t} » est ambigu : écrivez ${t.replace('.', ' ')} ou ${String(Number(t)).replace('.', ',')}.`;
+};
+
+/** Message explicite avec exemple pour tout montant illisible ou ambigu. */
+export const unreadableAmountMessage = (text: string, example = '1 250'): string =>
+  isAmbiguousThousands(text) ? ambiguousThousandsMessage(text) : `Montant non reconnu : écrivez par exemple ${example}.`;
+
 /**
  * Variante avec valeur de repli : un champ vidé ou invalide ne propage JAMAIS `NaN` dans les
  * données enregistrées. `fallback` est la valeur retenue dans ce cas.

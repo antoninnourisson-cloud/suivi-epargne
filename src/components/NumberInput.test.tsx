@@ -41,6 +41,51 @@ describe('NumberInput : saisie ambiguë', () => {
     fireEvent.blur(input);
     expect(screen.getByRole('alert').textContent).toBe('Montant non reconnu : la valeur précédente est conservée.');
   });
+
+  it.each(['1,234.56', '12..5', '1.5.3'])(
+    'frappe progressive de « %s » depuis 500 € : rétablit vraiment 500 € et bloque Entrée (AUDIT-BUG-18)',
+    typed => {
+      let current = 500;
+      const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+      const Harness = () => {
+        const [v, setV] = useState(500);
+        current = v;
+        return (
+          <form onSubmit={onSubmit}>
+            <NumberInput value={v} onChange={setV} min={0} />
+          </form>
+        );
+      };
+      render(<Harness />);
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+      fireEvent.focus(input);
+      for (let i = 1; i <= typed.length; i++) {
+        fireEvent.change(input, { target: { value: typed.slice(0, i) } });
+      }
+      expect(current).toBe(500);
+      const enterNotCancelled = fireEvent.keyDown(input, { key: 'Enter' });
+      expect(enterNotCancelled).toBe(false);
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert').textContent).toBe('Montant non reconnu : la valeur précédente est conservée.');
+      fireEvent.blur(input);
+      expect(current).toBe(500);
+    },
+  );
+
+  it('emptyBehavior="keep" : vider le champ ou simplement y passer sans taper ne change pas la valeur', () => {
+    const onChange = vi.fn();
+    render(<NumberInput value={2917} onChange={onChange} emptyBehavior="keep" min={0} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input.value.replace(/\s/g, ' ')).toBe('2 917');
+  });
 });
 
 describe('NumberInput : champ prérempli avec une proposition', () => {

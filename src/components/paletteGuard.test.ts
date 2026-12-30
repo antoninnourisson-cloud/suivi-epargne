@@ -125,6 +125,10 @@ describe('règle de lint « palette brute » (eslint.config.js)', () => {
       "export const b = 'toast-slate-50 bg-slate-5000 text-white/85 bg-sapin drop-shadow-md inset-shadow-sm';",
     ].join('\n'))).toEqual([]);
   });
+
+  it('refuse safeNumber sur une saisie dans src/ (AUDIT-BUG-02)', () => {
+    expect(lint("import { safeNumber } from '../lib/numbers';\nexport const x = (s: string) => safeNumber(s, 0);")).toEqual([2]);
+  });
 });
 
 describe('règle de lint « fixtures e2e » (eslint.config.js)', () => {

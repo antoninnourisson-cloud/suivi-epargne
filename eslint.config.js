@@ -86,7 +86,10 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.ts', '**/*.test.tsx'],
     rules: {
-      'no-restricted-syntax': ['error', ...CLOCK_RULES, ...[['Literal', 'value'], ['TemplateElement', 'value.raw']].map(([node, attr]) => ({
+      'no-restricted-syntax': ['error', ...CLOCK_RULES, {
+        selector: 'CallExpression[callee.name="safeNumber"]',
+        message: 'Ne pas utiliser safeNumber sur une saisie : utiliser NumberInput (ou parseFrenchNumber avec refus explicite).',
+      }, ...[['Literal', 'value'], ['TemplateElement', 'value.raw']].map(([node, attr]) => ({
         selector: `${node}[${attr}=${LEGACY_PALETTE}]`,
         message: 'Classe de palette brute : utiliser un rôle de couleur du thème (bg-surface-container, text-on-surface-variant, text-primary, text-gain, bg-error-container…) ou un composant de src/components/ui.',
       }))],

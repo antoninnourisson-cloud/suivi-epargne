@@ -142,7 +142,7 @@ describe('updateBalances : garde-fous et annulation', () => {
     expect(updateBalances(s, { updates: [{ accountId: 'av', date: '2027-01-05', owned: 4300, parental: 0, deposits: null }] })).toMatchObject({ ok: false, code: 'invalid' });
     expect(updateBalances(s, { updates: [{ accountId: 'av', date: '2027-01-05', owned: 4300, parental: 0, deposits: 4000, cashFlow: -5000 }] })).toMatchObject({ ok: false, code: 'invalid' });
     expect(updateBalances(s, { updates: [{ accountId: 'la', date: '2027-01-05', owned: 10000, parental: 0 }] })).toMatchObject({ ok: false, code: 'nothing-to-do' });
-    expect(breakdown(livretA(), draft({ owned: '1.234,56' })).errors.owned).toBe('Montant non reconnu.');
+    expect(breakdown(livretA(), draft({ owned: '1.234,56' })).errors.owned).toBe('Montant non reconnu : écrivez par exemple 1 250.');
   });
 
   it('solde relu depuis : votre part à la date du relevé ne passe jamais sous zéro, même si celle du jour ne bouge pas', () => {

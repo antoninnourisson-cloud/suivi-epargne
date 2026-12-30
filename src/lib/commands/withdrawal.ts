@@ -5,6 +5,7 @@
 import type { PlannedWithdrawalLine } from '../../types';
 import { livePayIdsOf, prepareAccountsUndo } from '../accountOps';
 import { elideLe, formatEUR } from '../format';
+import { isISODay } from '../statementDates';
 import { linkedTransfer } from './transfer';
 import { quickAdd } from './quickAdd';
 import { CommandResult, CommandState, fail } from './types';
@@ -17,6 +18,7 @@ export interface NeedWithdrawalInput {
 }
 
 export const recordNeedWithdrawal = (state: CommandState, input: NeedWithdrawalInput): CommandResult<{ movementIds: string[] }> => {
+  if (!isISODay(input.date)) return fail('invalid', 'Date invalide.');
   const lines = input.lines.filter(l => l.amount > 0);
   if (lines.length === 0) return fail('nothing-to-do', 'Aucun montant à retirer.');
   if (input.destId && lines.some(l => l.accountId === input.destId)) return fail('invalid', 'Le compte courant ne peut pas être aussi le compte où puiser.');

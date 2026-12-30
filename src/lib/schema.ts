@@ -12,7 +12,9 @@ import { round2 } from './money';
 import { sanitizePayAdjustment } from './payAdjustment';
 import { expectedSavingsMonth, savingsMonthOf, savingsMonthOfPay, usualPayDate } from './payCalendar';
 import { isExtraNature } from './extraNature';
+import { localTodayISO } from './dates';
 import { sanitizePlannedWithdrawals } from './plannedWithdrawals';
+import { isISODay } from './statementDates';
 import { sanitizeAdvances } from './advances';
 import { sanitizeBankFees } from './statementInsights';
 import { sanitizeWishCategories, sanitizeWishes } from './wishes';
@@ -81,7 +83,7 @@ const datedFigure = (v: unknown, key: 'rate' | 'amount'): boolean =>
  * mouvements illisibles écartés (les soldes, eux, sont stockés à part et ne bougent pas).
  * Un fichier abîmé ne propage donc jamais de NaN dans les calculs.
  */
-const sanitizeAccount = (a: Record<string, unknown>): Record<string, unknown> => {
+const sanitizeAccount = (a: Record<string, unknown>, savedDay?: string): Record<string, unknown> => {
   const parental = Math.max(0, finite(a.parentalCapital) ?? 0);
   const total = finite(a.totalAmount);
   const owned = finite(a.ownedAmount) ?? (total !== undefined ? total - parental : 0);
@@ -103,13 +105,24 @@ const sanitizeAccount = (a: Record<string, unknown>): Record<string, unknown> =>
   // demande alors de vérifier plutôt que de supposer).
   if (a.heldAbroad !== undefined && typeof a.heldAbroad !== 'boolean') delete out.heldAbroad;
   // Date du dernier solde constaté et « argent bloqué » : illisibles = absents.
-  if (a.balanceCheckedAt !== undefined && !(typeof a.balanceCheckedAt === 'string' && ISO_DAY.test(a.balanceCheckedAt))) delete out.balanceCheckedAt;
+  if (a.balanceCheckedAt !== undefined && !isISODay(a.balanceCheckedAt)) delete out.balanceCheckedAt;
   if (a.blocked !== undefined && typeof a.blocked !== 'boolean') delete out.blocked;
-  out.movements = arr<unknown>(a.movements).flatMap(m => {
+  const rawMoves = arr<unknown>(a.movements);
+  const latestValidMoveDay = rawMoves.reduce<string | undefined>((best, m) => {
+    if (!isObj(m) || !isISODay(m.date)) return best;
+    return !best || m.date > best ? m.date : best;
+  }, undefined);
+  const fallbackDay = savedDay
+    ?? (isISODay(out.balanceCheckedAt) ? out.balanceCheckedAt : undefined)
+    ?? latestValidMoveDay
+    ?? (isISODay(a.openingDate) ? a.openingDate : undefined)
+    ?? localTodayISO();
+  out.movements = rawMoves.flatMap(m => {
     if (!isObj(m) || (m.type !== 'IN' && m.type !== 'OUT') || typeof m.date !== 'string') return [];
     const amount = finite(m.amount);
     if (amount === undefined || amount < 0) return [];
-    const mv: Record<string, unknown> = { ...m, amount };
+    const date = isISODay(m.date) ? m.date : fallbackDay;
+    const mv: Record<string, unknown> = { ...m, date, amount };
     // Paie de rattachement illisible : le versement est rattaché par sa date.
     if (mv.payId !== undefined && !(typeof mv.payId === 'string' && mv.payId)) delete mv.payId;
     // Groupe illisible : la ligne se supprime seule, comme une ligne ordinaire.
@@ -442,13 +455,15 @@ export const migrate = (raw: unknown): AppDoc => {
     : { ...DEFAULT_WORK_BENEFITS, navigo: { active: true, basePrice: Number(cfgRaw.navigoBase) || 90.80, refundRate: Number(cfgRaw.navigoRate) || 67.24 } };
   // `lastWrite` : signature de la dernière écriture (date, appareil, voir lib/writeStamp),
   // reposée à chaque enregistrement ; comme `lastView`, ce n'est pas une donnée.
+  const savedAtRaw = isObj(r.lastWrite) && typeof r.lastWrite.savedAt === 'string' ? r.lastWrite.savedAt.slice(0, 10) : undefined;
+  const savedDay = isISODay(savedAtRaw) ? savedAtRaw : undefined;
   const { lastView: _lastView, lastWrite: _lastWrite, ...rest } = r;
   // Listes d'objets : une entrée qui n'est pas un objet (null, texte…) ferait planter les écrans.
   const objects = <T,>(v: unknown) => arr<unknown>(v).filter(isObj) as unknown as T[];
   const doc = {
     ...rest,
     schemaVersion: APP_SCHEMA_VERSION,
-    accounts: normalizeAccounts(arr<unknown>(r.accounts).filter(isObj).map(sanitizeAccount) as unknown as GlobalAppData['accounts']),
+    accounts: normalizeAccounts(arr<unknown>(r.accounts).filter(isObj).map(a => sanitizeAccount(a, savedDay)) as unknown as GlobalAppData['accounts']),
     expenses: objects(r.expenses),
     history: dedupeMonthlySnapshots(sanitizeSnapshots<PortfolioSnapshot>(r.history, ['totalAmount', 'ownedAmount'])),
     expensesHistory: dedupeMonthlySnapshots(sanitizeSnapshots<ExpenseSnapshot>(r.expensesHistory, ['total'])),

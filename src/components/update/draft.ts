@@ -15,8 +15,8 @@ import type { BalanceUpdate } from '../../lib/commands';
 import { suggestCreditedInterest, tracksDeposits } from '../../lib/finance';
 import { coversInterest } from '../../lib/finance/interest';
 import { interestAnswered, type YearClosings } from '../../lib/closingChecks';
-import { parseFrenchNumber } from '../../lib/numbers';
-import { toInputAmount } from '../../lib/format';
+import { parseFrenchNumber, unreadableAmountMessage } from '../../lib/numbers';
+import { formatEUR, toInputAmount } from '../../lib/format';
 import { round2 } from '../../lib/money';
 import { storageKey } from '../../lib/storageKeys';
 
@@ -56,11 +56,9 @@ export interface DraftBreakdown {
   cash: number;
   /** Reste de l'écart : versement/retrait (livret) ou valorisation (placement). */
   rest: number;
-  errors: Partial<Record<'owned' | 'parental' | 'deposits' | 'interest' | 'cash', string>>;
+  errors: Partial<Record<'owned' | 'parental' | 'deposits' | 'interest' | 'cash' | 'bankTotal', string>>;
   changed: boolean;
 }
-
-const UNREADABLE = 'Montant non reconnu.';
 
 /**
  * Ventilation proposée par défaut :
@@ -78,13 +76,23 @@ export const breakdownDraft = (
   const errors: DraftBreakdown['errors'] = {};
   const owned = parseFrenchNumber(d.owned);
   const parental = parseFrenchNumber(d.parental);
-  if (owned === null) errors.owned = UNREADABLE;
+  if (owned === null) errors.owned = unreadableAmountMessage(d.owned);
   else if (owned < 0) errors.owned = 'Votre part ne peut pas être négative.';
-  if (parental === null) errors.parental = UNREADABLE;
+  if (parental === null) errors.parental = unreadableAmountMessage(d.parental);
   else if (parental < 0) errors.parental = 'La part des parents ne peut pas être négative.';
+  if (d.bankTotal !== undefined) {
+    const bank = parseFrenchNumber(d.bankTotal);
+    if (bank === null) {
+      errors.bankTotal = d.bankTotal.trim() === ''
+        ? 'Indiquez le total affiché par votre banque.'
+        : unreadableAmountMessage(d.bankTotal, '12 500');
+    } else if (parental !== null && bank < parental) {
+      errors.bankTotal = `Ce total est inférieur à la part de vos parents (${formatEUR(parental)}) : vérifiez la saisie.`;
+    }
+  }
   const tracked = tracksDeposits(account.type);
   const deposits = parseDeposits(d.deposits);
-  if (tracked && deposits === null) errors.deposits = UNREADABLE;
+  if (tracked && deposits === null) errors.deposits = unreadableAmountMessage(d.deposits);
   else if (tracked && typeof deposits === 'number' && deposits < 0) errors.deposits = 'Les versements ne peuvent pas être négatifs.';
   const ownDiff = owned === null ? 0 : round2(owned - account.ownedAmount);
   const parentalDiff = parental === null ? 0 : round2(parental - account.parentalCapital);
@@ -98,7 +106,7 @@ export const breakdownDraft = (
     if (d.interest === undefined) interest = auto;
     else {
       const typed = d.interest.trim() === '' ? 0 : parseFrenchNumber(d.interest);
-      if (typed === null) errors.interest = UNREADABLE;
+      if (typed === null) errors.interest = unreadableAmountMessage(d.interest, '120');
       else if (typed < 0) errors.interest = 'Les intérêts ne peuvent pas être négatifs.';
       else if (typed > Math.max(0, ownDiff) + 0.004) errors.interest = 'Plus que la hausse de votre part.';
       else interest = round2(typed);
@@ -115,12 +123,12 @@ export const breakdownDraft = (
     if (d.cash === undefined) cash = round2(auto);
     else {
       const typed = d.cash.trim() === '' ? 0 : parseFrenchNumber(d.cash);
-      if (typed === null) errors.cash = UNREADABLE;
+      if (typed === null) errors.cash = unreadableAmountMessage(d.cash, '200');
       else if (typed < 0 && -typed > account.ownedAmount + 0.004) errors.cash = 'Retrait supérieur à votre part.';
       else cash = round2(typed);
     }
   }
-  const changed = owned === null || parental === null || (tracked && deposits === null)
+  const changed = owned === null || parental === null || errors.bankTotal !== undefined || (tracked && deposits === null)
     || Math.abs(ownDiff) > 0.004 || Math.abs(parentalDiff) > 0.004
     || (tracked && deposits !== account.totalDeposits);
   return {

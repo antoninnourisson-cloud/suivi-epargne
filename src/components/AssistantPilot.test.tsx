@@ -158,7 +158,7 @@ describe('Réglages de la paie', () => {
     const start = patch.mock.lastCall![0].paydayAmount;
     expect(Number.isInteger(start)).toBe(true);
     const field = within(group).getByRole('textbox', { name: 'Montant fixe par paie' }) as HTMLInputElement;
-    expect(field.value).toBe(String(start));
+    expect(nb(field.value).replace(/\s/g, '')).toBe(String(start));
     rerender(<AssistantPilot
       accounts={[]} expenses={[]} onUpdateExpenses={() => {}} config={{ ...config, paydayAmount: start + 50 }} onPatchConfig={patch}
       fiscalConfig={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS}
@@ -171,5 +171,82 @@ describe('Réglages de la paie', () => {
     // Répartition entre les comptes et remplissage des livrets, dans le même groupe.
     expect(within(group).getByText('Répartition entre les comptes')).toBeTruthy();
     expect(within(group).getByRole('heading', { name: 'Remplissage des livrets' })).toBeTruthy();
+  });
+
+  it('passer sur les champs du salaire sans taper n’appelle rien, et vider « Net avant impôt » ne crée jamais un brut négatif (AUDIT-FIN-30)', () => {
+    const patch = renderPilot(vi.fn(), { ...config, grossAnnual: 35000 });
+    open(/^Paie habituelle/);
+    for (const label of ['Brut annuel', 'Brut mensuel', 'Net avant impôt']) {
+      const input = screen.getByRole('textbox', { name: label });
+      fireEvent.focus(input);
+      fireEvent.blur(input);
+    }
+    expect(patch).not.toHaveBeenCalled();
+
+    const net = screen.getByRole('textbox', { name: 'Net avant impôt' });
+    fireEvent.focus(net);
+    fireEvent.change(net, { target: { value: '' } });
+    fireEvent.blur(net);
+    expect(patch).not.toHaveBeenCalled();
+
+    // Même en tapant explicitement 0 €, le brut calculé est borné à 0 €.
+    fireEvent.focus(net);
+    fireEvent.change(net, { target: { value: '0' } });
+    fireEvent.blur(net);
+    expect(patch).toHaveBeenLastCalledWith({ grossAnnual: 0 });
+  });
+
+  it('charges fixes et montant fixe par paie : refuse « 1.250 », « -5 », « abc » et vide, accepte « 1 250,50 » et permet la modification (AUDIT-BUG-02)', () => {
+    let list = [{ id: 'e1', name: 'Loyer', amount: 750 }];
+    const onUpdateExpenses = vi.fn(next => { list = typeof next === 'function' ? next(list) : next; });
+    const patch = vi.fn();
+    const { rerender } = render(<AssistantPilot
+      accounts={[]} expenses={list} onUpdateExpenses={onUpdateExpenses}
+      config={{ ...config, paydayAmount: 600 }} onPatchConfig={patch}
+      fiscalConfig={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS}
+      onClearActivePayslip={() => {}} subscriptions={[]} onOpenSubscriptions={() => {}}
+      onPayLineCheck={() => true} onPayLineUncheck={() => {}} onPayPlanReset={() => {}} />);
+
+    open(/^Virements fixes/);
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une charge fixe' }));
+    fireEvent.change(screen.getByLabelText('Nom de la charge'), { target: { value: 'Assurance' } });
+    const amountField = screen.getByLabelText('Montant mensuel');
+    for (const bad of ['1.250', '-5', 'abc', '', '0']) {
+      fireEvent.focus(amountField);
+      fireEvent.change(amountField, { target: { value: bad } });
+      fireEvent.blur(amountField);
+      fireEvent.click(screen.getByRole('button', { name: 'Ajouter la charge' }));
+      expect(onUpdateExpenses).not.toHaveBeenCalled();
+      expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    }
+    fireEvent.focus(amountField);
+    fireEvent.change(amountField, { target: { value: '1 250,50' } });
+    fireEvent.blur(amountField);
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter la charge' }));
+    expect(onUpdateExpenses).toHaveBeenCalledTimes(1);
+    expect(list[1]).toMatchObject({ name: 'Assurance', amount: 1250.5 });
+
+    // Modification d'une charge existante.
+    rerender(<AssistantPilot
+      accounts={[]} expenses={list} onUpdateExpenses={onUpdateExpenses}
+      config={{ ...config, paydayAmount: 600 }} onPatchConfig={patch}
+      fiscalConfig={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS}
+      onClearActivePayslip={() => {}} subscriptions={[]} onOpenSubscriptions={() => {}}
+      onPayLineCheck={() => true} onPayLineUncheck={() => {}} onPayPlanReset={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier la charge Loyer' }));
+    const editAmount = screen.getByLabelText('Montant mensuel');
+    fireEvent.focus(editAmount);
+    fireEvent.change(editAmount, { target: { value: '780' } });
+    fireEvent.blur(editAmount);
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la charge' }));
+    expect(list[0]).toMatchObject({ name: 'Loyer', amount: 780 });
+
+    // Montant fixe par paie : frappe progressive de « 1.250 » depuis 600 € rétablit 600 €, jamais 1,25 €.
+    open(/^Épargne(?! projets)/);
+    const fixedInput = screen.getByRole('textbox', { name: 'Montant fixe par paie' });
+    fireEvent.focus(fixedInput);
+    for (const s of ['1', '1.', '1.2', '1.25', '1.250']) fireEvent.change(fixedInput, { target: { value: s } });
+    expect(patch).toHaveBeenLastCalledWith({ paydayAmount: 600 });
+    expect(screen.getByRole('alert').textContent).toMatch(/1\.250.*ambigu/);
   });
 });

@@ -10,8 +10,8 @@ import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
 import { projectSavings, netAnnualRate } from '../lib/projection';
 import { formatEUR, formatRate } from '../lib/format';
-import { parseFrenchNumber } from '../lib/numbers';
 import { LineChart } from 'lucide-react';
+import { NumberInput } from './NumberInput';
 import { Card, SegmentedButton, TextField } from './ui';
 
 interface Props {
@@ -34,10 +34,12 @@ const DURATIONS: { value: Years; label: string }[] = [
 export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, assumedRates }) => {
   const la = accounts.find(a => a.type === AccountType.LIVRET_A);
   const av = accounts.find(a => a.type === AccountType.ASSURANCE_VIE);
-  const [monthlyRaw, setMonthlyRaw] = useState(String(Math.round(monthPlan && monthPlan > 0 ? monthPlan : 1000)));
+  const [monthlyValue, setMonthlyValue] = useState(() => Math.round(monthPlan && monthPlan > 0 ? monthPlan : 1000));
+  const [monthlyEmpty, setMonthlyEmpty] = useState(false);
+  const [monthlyUnreadable, setMonthlyUnreadable] = useState<string | undefined>();
   const [duration, setDuration] = useState<Years>('10');
   const years = Number(duration);
-  const monthly = parseFrenchNumber(monthlyRaw) ?? 0;
+  const monthly = monthlyEmpty || monthlyUnreadable !== undefined ? 0 : monthlyValue;
 
   const scenarios = useMemo(() => {
     if (!la || !av || monthly <= 0) return [];
@@ -60,13 +62,40 @@ export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, m
         Taux nets : {la.name} {formatRate(netAnnualRate(la, fiscalConfig))} · {av.name} {formatRate(Math.round(netAnnualRate(assumedRates?.[av.id] !== undefined ? { ...av, interestRate: assumedRates[av.id], managementFee: undefined } : av, fiscalConfig) * 100) / 100)} (après impôt et prélèvements sociaux d'un retrait, selon l'ancienneté du contrat).
         Taux supposés constants, à partir de votre part actuelle{restitutionInMonths !== undefined ? ' ; la restitution du capital de vos parents est prise en compte' : ''}.
       </p>
-      <div className="mt-4 flex flex-wrap items-end gap-4">
-        <TextField label="Épargne par mois" suffix="€" inputMode="decimal" value={monthlyRaw} onChange={e => setMonthlyRaw(e.target.value)} className="w-full sm:w-44" />
+      <div className="mt-4 flex flex-wrap items-start gap-4">
+        <TextField
+          label="Épargne par mois"
+          className="w-full sm:w-52"
+          render={p => (
+            <NumberInput
+              id={p.id}
+              describedBy={p.describedBy}
+              invalid={p.invalid}
+              value={monthlyValue}
+              min={0}
+              suffix="€"
+              unreadableExample="500"
+              onChange={v => { setMonthlyUnreadable(undefined); setMonthlyEmpty(false); setMonthlyValue(v); }}
+              proposal={{
+                typed: !monthlyEmpty,
+                unreadable: monthlyUnreadable,
+                onEmpty: () => { setMonthlyUnreadable(undefined); setMonthlyEmpty(true); },
+                onUnreadable: text => { setMonthlyUnreadable(text); },
+              }}
+              className={`${p.className} tabular-nums`}
+            />
+          )}
+        />
         <SegmentedButton
           label="Durée" options={DURATIONS} value={duration} onChange={setDuration}
-          className="max-sm:w-full [&>button]:whitespace-nowrap max-sm:[&>button]:flex-1 max-sm:[&>button]:h-12 max-sm:[&>button]:px-1 max-sm:[&>button]:gap-1"
+          className="max-sm:w-full [&>button]:whitespace-nowrap max-sm:[&>button]:flex-1 max-sm:[&>button]:h-12 max-sm:[&>button]:px-1 max-sm:[&>button]:gap-1 sm:mt-[26px]"
         />
       </div>
+      {!monthlyUnreadable && (monthlyEmpty || monthlyValue <= 0) ? (
+        <p role="status" className="mt-4 text-sm text-on-surface-variant">
+          Indiquez une épargne par mois supérieure à 0 € pour comparer les trois répartitions.
+        </p>
+      ) : (
       <ul className="mt-4 space-y-2" aria-label={`Trois répartitions sur ${years} ans`}>
         {scenarios.map(sc => {
           const isBest = sc.result.total === best;
@@ -91,6 +120,7 @@ export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, m
           );
         })}
       </ul>
+      )}
       <p className="mt-4 text-xs text-on-surface-variant">
         Le Livret A est disponible à tout moment et sans impôt. L'Assurance Vie l'est aussi, mais un retrait est imposé sur la part de gains (moins après 8 ans) : la différence de rendement se paie en souplesse.
       </p>

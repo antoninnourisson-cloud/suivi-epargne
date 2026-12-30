@@ -110,4 +110,22 @@ test.describe('Comptes (démo)', () => {
       await expect(first.getByRole('button', { name: /^Actions pour «/ })).toBeHidden();
     }
   });
+
+  test('mouvement rapide : un montant déjà tapé n’est pas remplacé par une puce récente, et effacer la date bloque l’ajout (lot 1.5)', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Ajouter un mouvement' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
+    await dialog.getByLabel('Montant').fill('500');
+    await dialog.getByRole('button', { name: /^Épargne du mois · 320/ }).click();
+    await expect(dialog.getByLabel('Montant')).toHaveValue('500');
+    await expect(dialog.getByRole('button', { name: /^Reprendre 320/ })).toBeVisible();
+
+    await dialog.getByLabel('Date').fill('');
+    await expect(dialog.getByRole('button', { name: 'Ajouter', exact: true })).toBeDisabled();
+    await expect(dialog.getByText('Choisissez une date pour pouvoir ajouter.')).toBeVisible();
+
+    await dialog.getByLabel('Date').fill('2026-11-05');
+    await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(page.getByText(/Épargne du mois : \+500\s€ sur Livret A/)).toBeVisible();
+  });
 });

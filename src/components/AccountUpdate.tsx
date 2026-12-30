@@ -18,7 +18,7 @@ import {
 import { CheckCheck, Save, Wallet, CheckCircle, FileText, Percent } from 'lucide-react';
 import { useSaveFeedback } from '../hooks/useSaveFeedback';
 import { Dialog, emptyDialog, type DialogState } from './Dialog';
-import { parseFrenchNumber } from '../lib/numbers';
+import { parseFrenchNumber, unreadableAmountMessage } from '../lib/numbers';
 import { tracksDeposits, depositsAfterWithdrawal } from '../lib/finance';
 import type { BalanceUpdate } from '../lib/commands';
 import { localTodayISO, parseISODate } from '../lib/dates';
@@ -149,7 +149,10 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
   const applyAdjust = (id: string) => {
     const a = adjustFor(id);
     const amount = parseFrenchNumber(a.amount);
-    if (amount === null || amount <= 0) { setAdjustErrors(prev => ({ ...prev, [id]: 'Saisissez un montant supérieur à 0.' })); return; }
+    if (amount === null || amount <= 0) {
+      setAdjustErrors(prev => ({ ...prev, [id]: a.amount.trim() === '' || amount !== null ? 'Saisissez un montant supérieur à 0.' : unreadableAmountMessage(a.amount, '250') }));
+      return;
+    }
     const current = parseFrenchNumber(updates[id][a.target]);
     if (current === null) { setAdjustErrors(prev => ({ ...prev, [id]: 'Corrigez d\'abord le montant saisi plus haut.' })); return; }
     const next = Math.round((current + a.sign * amount) * 100) / 100;

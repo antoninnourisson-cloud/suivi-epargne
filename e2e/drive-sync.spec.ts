@@ -220,4 +220,40 @@ test.describe('Synchronisation avec Drive (faux Drive)', () => {
     expect(drive.created).toHaveLength(1);
     expect((drive.created[0] as { accounts: unknown[] }).accounts).toHaveLength(0);
   });
+
+  test("fiche d'un compte ouverte pendant un dépôt fait sur un autre onglet : enregistrer le renommage conserve le dépôt (lot 1.5)", async ({ page, isMobile }) => {
+    const drive = await installFakeDrive(page);
+    await page.goto('/');
+    await expect(home(page)).toBeAttached({ timeout: 20_000 });
+    await page.waitForTimeout(SAVE_WAIT_MS);
+
+    if (isMobile) await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Comptes', exact: true }).click();
+    else await page.locator('aside').getByRole('button', { name: 'Comptes', exact: true }).click();
+    await page.getByRole('button', { name: 'Actions pour LDDS', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Modifier' }).click();
+    await page.getByLabel('Nom du compte').fill('LDDS renommé');
+
+    // Un autre onglet enregistre un dépôt de 50 € sur le LDDS (3 000 € → 3 050 €) pendant que la fiche est ouverte.
+    const offlineBefore = await page.evaluate(() => localStorage.getItem('pecule_offline_copy'));
+    const nextDoc = withLdds(3050);
+    const ldds = nextDoc.accounts.find(a => a.id === 'demo-ldds')!;
+    ldds.movements.push({ id: 'dep-autre-onglet', date: '2026-11-05', amount: 50, label: 'Dépôt autre onglet', type: 'IN' });
+    drive.remoteWrite(nextDoc);
+
+    // Retour au premier plan après la pause de vérification : l'onglet recharge Drive en silence.
+    await page.evaluate(() => {
+      const orig = Date.now;
+      Date.now = () => orig() + 65_000;
+      window.dispatchEvent(new Event('focus'));
+    });
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('pecule_offline_copy')), { timeout: 10_000 }).not.toBe(offlineBefore);
+
+    // Enregistrer la fiche (seul le nom a changé) conserve les 3 050 € et le dépôt.
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect.poll(() => {
+      const acc = (drive.content as { accounts?: { id: string; name: string; totalAmount: number; movements: { label: string }[] }[] })
+        ?.accounts?.find(a => a.id === 'demo-ldds');
+      return acc ? { name: acc.name, total: acc.totalAmount, hasCorrection: acc.movements.some(m => m.label.startsWith('Correction de solde')) } : null;
+    }, { timeout: 15_000 }).toEqual({ name: 'LDDS renommé', total: 3050, hasCorrection: false });
+  });
 });

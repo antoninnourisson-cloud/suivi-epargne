@@ -8,10 +8,9 @@ import { openPay } from '../lib/payRecords';
 import { allocatePay, leisureFloorOf, payBalanceBefore, recommendPayDistribution } from '../lib/payDistribution';
 import type { PayRitualProps } from './pilot/PayReceivedSheet';
 import { validPayday, type PayCalendarData } from '../lib/payCalendar';
-import { parseFrenchNumber, safeNumber } from '../lib/numbers';
 import { NumberInput } from './NumberInput';
 import { isBackendEnabled } from '../services/backendService';
-import { Calculator, Receipt, Info, Plus, Trash2, Coins, FileCheck2, Wand2, BellRing, PieChart, PiggyBank, SlidersHorizontal, Target } from 'lucide-react';
+import { Calculator, Receipt, Info, Plus, Pencil, Trash2, Coins, FileCheck2, Wand2, BellRing, PieChart, PiggyBank, SlidersHorizontal, Target } from 'lucide-react';
 import { elideDe, formatEUR, formatPeriod, formatRate } from '../lib/format';
 import { useUndoableRemove } from './Toast';
 import { focusAfterRemoval } from './focusAfterRemoval';
@@ -92,17 +91,25 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
     focusAfterRemoval(() => expenseListRef.current, index, () => document.getElementById(expensesTitleId));
   };
   
-  // UX State pour ajout dépense
+  // UX State pour ajout ou modification d'une charge fixe
   const [isAddingExpense, setIsAddingExpense] = useState(false);
+  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [newExpenseName, setNewExpenseName] = useState('');
-  const [newExpenseAmount, setNewExpenseAmount] = useState('');
-  // Brouillon du montant fixe d'épargne : on ne persiste qu'une saisie interprétable
-  // (vide = épargne calculée), sans réécrire le champ pendant la frappe.
-  const [paydayAmountDraft, setPaydayAmountDraft] = useState(paydayAmount !== undefined ? String(paydayAmount) : '');
-  // Le Pilotage peut s'afficher avant la fin du chargement Drive : le champ resterait alors
-  // vide alors qu'un montant est enregistré. On le resynchronise quand la valeur arrive.
+  const [newExpenseAmount, setNewExpenseAmount] = useState<number | null>(null);
+  const [expenseUnreadable, setExpenseUnreadable] = useState<string | undefined>();
+  const [expenseError, setExpenseError] = useState<string | null>(null);
+
+  // Montant fixe d'épargne : NumberInput (vide = retour au calcul, illisible = valeur précédente conservée et signalée).
+  const [paydayLocal, setPaydayLocal] = useState<number | undefined>(paydayAmount);
+  const [paydayUnreadable, setPaydayUnreadable] = useState<string | undefined>();
+  const paydayBeforeFocusRef = useRef<number | undefined>(paydayAmount);
+  const paydayFocusedRef = useRef(false);
   useEffect(() => {
-    setPaydayAmountDraft(prev => (parseFrenchNumber(prev) ?? undefined) === paydayAmount ? prev : (paydayAmount !== undefined ? String(paydayAmount).replace('.', ',') : ''));
+    setPaydayLocal(paydayAmount);
+    if (!paydayFocusedRef.current) {
+      paydayBeforeFocusRef.current = paydayAmount;
+      setPaydayUnreadable(undefined);
+    }
   }, [paydayAmount]);
 
   const autoValues = useMemo(
@@ -172,24 +179,52 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
   // fonctionner même si la fiche active est incomplète sur ce point précis.
   const effectiveSuperNetForCalc = effectiveSuperNet ?? autoValues.superNet;
 
-  const updateFromGrossAnnual = (val: number) => setGrossAnnual(val);
-  const updateFromGrossMonth = (val: number) => setGrossAnnual(val * 12);
+  const updateFromGrossAnnual = (val: number) => setGrossAnnual(Math.max(0, val));
+  const updateFromGrossMonth = (val: number) => setGrossAnnual(Math.max(0, val * 12));
   const updateFromNet = (val: number) => {
     // Un taux de charges >= 100 % (saisie erronée dans les Paramètres) donnerait une
     // division par zéro → grossAnnual = Infinity persisté sur Drive. On ignore la saisie.
     const denominator = 1 - fiscalConfig.salaryChargesRate;
     if (denominator <= 0) return;
     const targetGrossMonth = (val - autoValues.navigoGain - extraMonthlyIncome) / denominator;
-    setGrossAnnual(targetGrossMonth * 12);
+    setGrossAnnual(Math.max(0, Math.round(targetGrossMonth * 12 * 100) / 100));
   };
 
-  const handleAddExpense = () => {
-      if(newExpenseName && newExpenseAmount) {
-          onUpdateExpenses([...expenses, {id: crypto.randomUUID(), name: newExpenseName, amount: safeNumber(newExpenseAmount, 0)}]);
-          setNewExpenseName('');
-          setNewExpenseAmount('');
-          setIsAddingExpense(false);
-      }
+  const resetExpenseForm = () => {
+    setNewExpenseName('');
+    setNewExpenseAmount(null);
+    setExpenseUnreadable(undefined);
+    setExpenseError(null);
+    setEditingExpenseId(null);
+    setIsAddingExpense(false);
+  };
+
+  const startEditExpense = (e: Expense) => {
+    setEditingExpenseId(e.id);
+    setNewExpenseName(e.name);
+    setNewExpenseAmount(e.amount);
+    setExpenseUnreadable(undefined);
+    setExpenseError(null);
+    setIsAddingExpense(true);
+  };
+
+  const handleSaveExpense = () => {
+    const trimmed = newExpenseName.trim();
+    if (!trimmed) {
+      setExpenseError('Donnez un nom à la charge.');
+      return;
+    }
+    if (expenseUnreadable !== undefined) return;
+    if (newExpenseAmount === null || newExpenseAmount <= 0) {
+      setExpenseError('Saisissez un montant supérieur à 0.');
+      return;
+    }
+    if (editingExpenseId) {
+      onUpdateExpenses(expenses.map(ex => (ex.id === editingExpenseId ? { ...ex, name: trimmed, amount: newExpenseAmount } : ex)));
+    } else {
+      onUpdateExpenses([...expenses, { id: crypto.randomUUID(), name: trimmed, amount: newExpenseAmount }]);
+    }
+    resetExpenseForm();
   };
 
 
@@ -285,15 +320,17 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
   const chooseSavingsMode = (mode: 'computed' | 'fixed') => {
     if (mode === 'computed') {
       setFixedMode(false);
+      setPaydayLocal(undefined);
       setPaydayAmount(undefined);
-      setPaydayAmountDraft('');
+      setPaydayUnreadable(undefined);
       return;
     }
     setFixedMode(true);
-    if (paydayAmount === undefined) {
+    if (paydayLocal === undefined) {
       const start = Math.round(computedTarget);
+      setPaydayLocal(start);
       setPaydayAmount(start);
-      setPaydayAmountDraft(String(start));
+      setPaydayUnreadable(undefined);
     }
   };
   const fixedNote = fixedSavingsNote(allocation);
@@ -374,13 +411,13 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <TextField label="Brut annuel" render={p => <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={Math.round(grossAnnual)} onChange={updateFromGrossAnnual} min={0} suffix="€" className={`${p.className} tabular-nums`} />} />
+              <TextField label="Brut annuel" render={p => <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={Math.round(grossAnnual)} onChange={updateFromGrossAnnual} emptyBehavior="keep" min={0} suffix="€" className={`${p.className} tabular-nums`} />} />
               {activePayslip
                 ? readOnlyValue('Brut mensuel', showEUR(display.grossMonth))
-                : <TextField label="Brut mensuel" render={p => <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={Math.round(autoValues.grossMonth)} onChange={updateFromGrossMonth} min={0} suffix="€" className={`${p.className} tabular-nums`} />} />}
+                : <TextField label="Brut mensuel" render={p => <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={Math.round(autoValues.grossMonth)} onChange={updateFromGrossMonth} emptyBehavior="keep" min={0} suffix="€" className={`${p.className} tabular-nums`} />} />}
               {activePayslip
                 ? readOnlyValue('Net avant impôt', showEUR(display.netBeforeTax))
-                : <TextField label="Net avant impôt" render={p => <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={Math.round(autoValues.netBeforeTax * 100) / 100} onChange={updateFromNet} min={0} suffix="€" className={`${p.className} tabular-nums`} />} />}
+                : <TextField label="Net avant impôt" render={p => <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={Math.round(autoValues.netBeforeTax * 100) / 100} onChange={updateFromNet} emptyBehavior="keep" min={0} suffix="€" className={`${p.className} tabular-nums`} />} />}
               {readOnlyValue(activePayslip ? 'Net réel perçu' : 'Paie nette après impôt', showEUR(effectiveSuperNet))}
             </div>
 
@@ -490,17 +527,41 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
               <h5 id={expensesTitleId} tabIndex={-1} className="text-sm font-medium text-on-surface outline-none">Charges saisies</h5>
               {!isAddingExpense && (
-                <Button variant="tonal" onClick={() => setIsAddingExpense(true)} className="h-9 px-4"><Plus className="w-4 h-4" aria-hidden="true" /> Ajouter une charge fixe</Button>
+                <Button variant="tonal" onClick={() => { resetExpenseForm(); setIsAddingExpense(true); }} className="h-9 px-4"><Plus className="w-4 h-4" aria-hidden="true" /> Ajouter une charge fixe</Button>
               )}
             </div>
 
             {isAddingExpense && (
               <div className="rounded-xl bg-surface-container p-4 mb-3 grid grid-cols-1 sm:grid-cols-[1fr_10rem] gap-3">
-                <TextField label="Nom de la charge" placeholder="Loyer" value={newExpenseName} onChange={e => setNewExpenseName(e.target.value)} autoFocus />
-                <TextField label="Montant mensuel" inputMode="decimal" placeholder="750" suffix="€" value={newExpenseAmount} onChange={e => setNewExpenseAmount(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') handleAddExpense(); }} />
+                <TextField label="Nom de la charge" placeholder="Loyer" value={newExpenseName} onChange={e => { setNewExpenseName(e.target.value); setExpenseError(null); }} autoFocus />
+                <TextField
+                  label="Montant mensuel"
+                  render={p => (
+                    <NumberInput
+                      id={p.id}
+                      describedBy={p.describedBy}
+                      invalid={p.invalid}
+                      value={newExpenseAmount ?? 0}
+                      min={0}
+                      suffix="€"
+                      placeholder="750"
+                      unreadableExample="750"
+                      onChange={v => { setExpenseUnreadable(undefined); setExpenseError(null); setNewExpenseAmount(v); }}
+                      proposal={{
+                        typed: newExpenseAmount !== null,
+                        unreadable: expenseUnreadable,
+                        onEmpty: () => { setExpenseUnreadable(undefined); setExpenseError(null); setNewExpenseAmount(null); },
+                        onUnreadable: text => { setExpenseError(null); setExpenseUnreadable(text); },
+                      }}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleSaveExpense(); } }}
+                      className={`${p.className} tabular-nums`}
+                    />
+                  )}
+                />
+                {expenseError && <p role="alert" className="sm:col-span-2 text-xs font-medium text-error">{expenseError}</p>}
                 <div className="sm:col-span-2 flex justify-end gap-2">
-                  <Button variant="text" onClick={() => setIsAddingExpense(false)}>Annuler</Button>
-                  <Button onClick={handleAddExpense}>Ajouter la charge</Button>
+                  <Button variant="text" onClick={resetExpenseForm}>Annuler</Button>
+                  <Button onClick={handleSaveExpense}>{editingExpenseId ? 'Enregistrer la charge' : 'Ajouter la charge'}</Button>
                 </div>
               </div>
             )}
@@ -514,6 +575,12 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
                       {e.paymentMethod && <span className="ml-2 text-xs text-on-surface-variant">{e.paymentMethod}</span>}
                     </span>
                     <MoneyText value={e.amount} className="text-on-surface" />
+                    <IconButton
+                      label={`Modifier la charge ${e.name}`}
+                      icon={Pencil}
+                      onClick={() => startEditExpense(e)}
+                      className="-my-1"
+                    />
                     <IconButton
                       label={`Supprimer la charge ${e.name}`}
                       icon={Trash2}
@@ -566,20 +633,40 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
                 : 'Paie habituelle, moins les virements fixes, l\'épargne projets et le solde de départ du mois. Une prime et ce qui reste du mois dernier s\'y ajoutent.'}
             </p>
             {fixedMode && (
-              <TextField
-                label="Montant fixe par paie"
-                inputMode="decimal"
-                suffix="€"
-                className="tabular-nums mt-3 max-w-56"
-                value={paydayAmountDraft}
-                placeholder={formatEUR(computedTarget, 0)}
-                onChange={(e) => {
-                  setPaydayAmountDraft(e.target.value);
-                  const v = e.target.value.trim() === '' ? undefined : parseFrenchNumber(e.target.value);
-                  if (v === undefined) setPaydayAmount(undefined);
-                  else if (v !== null && v >= 0) setPaydayAmount(v);
+              <div
+                className="mt-3 max-w-56"
+                onFocusCapture={() => {
+                  if (!paydayFocusedRef.current) {
+                    paydayFocusedRef.current = true;
+                    paydayBeforeFocusRef.current = paydayLocal;
+                  }
                 }}
-              />
+                onBlurCapture={() => { paydayFocusedRef.current = false; }}
+              >
+                <TextField
+                  label="Montant fixe par paie"
+                  render={p => (
+                    <NumberInput
+                      id={p.id}
+                      describedBy={p.describedBy}
+                      invalid={p.invalid}
+                      value={paydayLocal ?? 0}
+                      min={0}
+                      suffix="€"
+                      placeholder={formatEUR(computedTarget, 0)}
+                      unreadableExample="600"
+                      onChange={v => { setPaydayUnreadable(undefined); setPaydayLocal(v); setPaydayAmount(v); }}
+                      proposal={{
+                        typed: paydayLocal !== undefined,
+                        unreadable: paydayUnreadable,
+                        onEmpty: () => { setPaydayUnreadable(undefined); setPaydayLocal(undefined); setPaydayAmount(undefined); paydayBeforeFocusRef.current = undefined; },
+                        onUnreadable: text => { setPaydayUnreadable(text); setPaydayLocal(paydayBeforeFocusRef.current); setPaydayAmount(paydayBeforeFocusRef.current); },
+                      }}
+                      className={`${p.className} tabular-nums`}
+                    />
+                  )}
+                />
+              </div>
             )}
             {fixedNote && (
               <p className="mt-3 text-sm text-on-tertiary-container bg-tertiary-container rounded-xl p-3 flex items-start gap-2 max-w-xl"><Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {fixedNote}</p>
