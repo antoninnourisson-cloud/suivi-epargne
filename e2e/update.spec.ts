@@ -82,10 +82,12 @@ test.describe('Actualiser les soldes (démo)', () => {
   });
 
   test('en janvier, les intérêts de l’année écoulée sont proposés à part (hors épargne)', async ({ page, isMobile }) => {
+    // Un vrai mois de janvier : un relevé plus ancien que le dernier solde vérifié serait refusé.
+    await page.clock.setFixedTime(new Date('2027-01-05T10:00:00'));
     await openUpdate(page, isMobile);
     await page.getByRole('button', { name: /^LEP/ }).click();
-    // Démo : LEP de 10 000 € à 2,5 %, sans mouvement ⇒ 250 € d'intérêts 2025, crédités au 31/12.
-    await page.getByLabel('Date du relevé de LEP').fill('2026-01-05');
+    // Démo : LEP de 10 000 € à 2,5 %, sans mouvement ⇒ 250 € d'intérêts 2026, crédités au 31/12.
+    await page.getByLabel('Date du relevé de LEP').fill('2027-01-04');
     await page.getByLabel('Ma part sur LEP').fill('7800');
     const interest = page.getByLabel('Dont intérêts sur LEP');
     await expect(interest).toHaveValue('250');
