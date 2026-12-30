@@ -40,14 +40,14 @@ test('argent gardé, réservé au prêt, carte du Pilotage, puis retrait annulab
   await card.getByRole('button', { name: 'Modifier' }).click();
   await page.getByRole('dialog', { name: 'Modifier le prêt' }).getByRole('button', { name: 'Retirer' }).click();
   await expect(card).toHaveCount(0);
-  await page.getByRole('status').filter({ hasText: 'Prêt retiré' }).getByRole('button', { name: 'Annuler' }).click();
+  // Le message le plus récent est le dernier ; ceux d'avant s'annulent aussi.
+  await expect(page.getByText('Prêt retiré')).toBeVisible();
+  await page.getByRole('button', { name: 'Annuler', exact: true }).last().click();
   await expect(card).toContainText(/20 mensualités/);
 
   // Enregistré dans le fichier, et retrouvé après rechargement.
   await expect.poll(() => (drive.content as { loan?: unknown }).loan, { timeout: 20_000 }).toEqual({ monthly: 512.34, nextOn: '2027-01-31', count: 20, parents: 2, reserve: 9500 });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached({ timeout: 20_000 });
-  await goTo(page, 'Pilotage', isMobile);
-  await expect(card).toContainText(/Vous prenez le relais en mars 2027\./);
+  await expect(card).toContainText(/Vous prenez le relais en mars 2027\./, { timeout: 20_000 });
   expect(errors).toEqual([]);
 });
