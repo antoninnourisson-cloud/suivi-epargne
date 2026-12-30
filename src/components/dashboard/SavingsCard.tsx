@@ -39,12 +39,12 @@ const gaugeSentences = (g: SavingsGauge, saved: number): string[] => {
   const out: string[] = [];
   if (saved < 0) out.push(`Vous avez plus retiré que versé (${formatSignedEUR(saved, 0)}).`);
   if (g.hasPlan) {
-    out.push(g.done ? 'Objectif atteint.' : `Reste ${fmtEUR(g.plan - Math.max(0, saved))} pour l'objectif de ${fmtEUR(g.plan)}, ${left}.`);
+    out.push(g.done ? 'Objectif atteint.' : `Reste ${fmtEUR(g.plan - saved)} pour l'objectif de ${fmtEUR(g.plan)}, ${left}.`);
   }
-  if (g.threshold > 0) {
-    out.push(g.good
-      ? `Bon mois acquis : ${fmtEUR(g.threshold)} dépassés.`
-      : `Bon mois dès ${fmtEUR(g.threshold)} : encore ${fmtEUR(g.threshold - Math.max(0, saved))}${g.hasPlan ? '' : `, ${left}`}.`);
+  const loan = g.loan > 0 ? `, avec ${fmtEUR(g.loan)} de prêt remboursés` : '';
+  if (g.good) out.push(loan ? `Bon mois acquis${loan}.` : `Bon mois acquis : ${fmtEUR(g.threshold)} dépassés.`);
+  else if (g.threshold > 0) {
+    out.push(`Bon mois dès ${fmtEUR(g.threshold)}${loan} : encore ${fmtEUR(g.threshold - saved)}${g.hasPlan ? '' : `, ${left}`}.`);
   }
   return out;
 };

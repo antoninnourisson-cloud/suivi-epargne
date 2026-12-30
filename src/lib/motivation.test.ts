@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+  loanReserveMoves,
   recentPayWindows, savedBetween, computeGoodMonths, computeMilestones, nextMilestone,
   computePayReview, detectPayslipAnomalies, motivationSettings, respitesLeft, validRespites, PAY_WINDOW_DAYS,
 } from './motivation';
-import { AccountMovement, AccountType, PayslipRecord, SavingsAccount } from '../types';
+import { AccountMovement, AccountType, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
+import { loanGoalCut } from './loan';
 // Début d'un mois d'épargne sans paie déclarée (ex-payWindowStart de ce module).
 import { expectedPayStart as payWindowStart } from './payCalendar';
 
@@ -115,6 +117,104 @@ describe('bons mois et séries', () => {
   it('respecte un seuil personnalisé', () => {
     const r = computeGoodMonths({ accounts: [monthly([600])], today: '2026-02-20', paydayDay: 27, threshold: 800 });
     expect(r.months[0].good).toBe(false);
+  });
+});
+
+describe('prêt étudiant : le rembourser compte pour le bon mois', () => {
+  // Épargne de février : du 27 janvier au 26 février. Prélèvement le 5.
+  const loan = { monthly: 310, nextOn: '2027-02-05', count: 6, reserve: 2000 };
+  const february = (movements: AccountMovement[], over: Partial<StudentLoan> = {}, today = '2027-02-28', extra: SavingsAccount[] = []) => {
+    const accounts = [account([mv('2026-12-28', 600), ...movements]), ...extra];
+    const goodMonths = computeGoodMonths({ accounts, today, paydayDay: 27, loan: { ...loan, ...over } });
+    return { month: goodMonths.months.find(m => m.key === '2027-02')!, review: computePayReview({ accounts, goodMonths, today, plan: 500 }), goodMonths };
+  };
+  const plain = (s?: string) => (s ?? '').replace(/\s/g, ' ');
+
+  it('avec la paie ou avec la réserve : même effort, même réponse', () => {
+    const pay = february([mv('2027-01-28', 215)]);
+    expect(pay.month).toMatchObject({ saved: 215, loan: 310, good: true });
+    expect(plain(pay.review!.insight)).toBe('Bon mois : 215 € mis de côté et 310 € de prêt remboursés.');
+    // La réserve paie : 525 € placés avec la paie, 310 € repris.
+    const reserve = february([mv('2027-01-28', 525), mv('2027-02-04', 310, 'OUT')], { fromReserve: ['2027-02'] });
+    expect(reserve.month).toMatchObject({ saved: 215, loan: 310, good: true });
+    expect(february([mv('2027-01-28', 189.99)]).month.good).toBe(false);
+    expect(february([mv('2027-01-28', 190)]).month.good).toBe(true);
+  });
+
+  it('paie ou réserve, le mois seul : phrases justes sans rien de plus à côté', () => {
+    expect(plain(february([], { monthly: 700 }).review!.insight)).toBe('Bon mois : 700 € de prêt remboursés.');
+    expect(plain(february([mv('2027-01-28', 600), mv('2027-02-04', 700, 'OUT')], { monthly: 700, fromReserve: ['2027-02'] }).review!.insight)).toBe('Bon mois : 600 € mis de côté, avant la mensualité du prêt.');
+    expect(plain(february([mv('2027-01-28', 100)]).review!.insight)).toBe('Il a manqué 90 € pour un bon mois.');
+  });
+
+  it('réserve : un virement pas encore noté, ou entre deux livrets, ne fait pas un bon mois', () => {
+    const from = { fromReserve: ['2027-02'] };
+    expect(february([mv('2027-01-28', 215)], from).month).toMatchObject({ saved: 215, good: false });
+    const other = account([mv('2027-02-04', 310, 'IN', { linkId: 'v' })], { id: 'ldds', type: AccountType.LDDS });
+    expect(february([mv('2027-01-28', 215), mv('2027-02-04', 310, 'OUT', { linkId: 'v' })], from, '2027-02-28', [other]).month.loan).toBeUndefined();
+    // Vers le compte courant : l'argent sort bien de l'épargne.
+    const current = account([mv('2027-02-04', 310, 'IN', { linkId: 'v' })], { id: 'cc', type: AccountType.COMPTE_COURANT });
+    expect(february([mv('2027-01-28', 525), mv('2027-02-04', 310, 'OUT', { linkId: 'v' })], from, '2027-02-28', [current]).month).toMatchObject({ saved: 215, loan: 310, good: true });
+  });
+
+  it('réserve virée avant le prélèvement, le mois d\'épargne d\'avant : elle compte dans le mois où l\'argent est sorti', () => {
+    // Prélèvement le 28, lendemain de la paie : le rappel demande le virement le 25, encore dans l'épargne de janvier.
+    const loan = { monthly: 310, nextOn: '2027-01-28', count: 6, reserve: 2000, fromReserve: ['2027-01'] };
+    const accounts = [account([mv('2026-12-28', 600), mv('2027-01-25', 310, 'OUT'), mv('2027-01-28', 600)])];
+    const { months } = computeGoodMonths({ accounts, today: '2027-02-10', paydayDay: 27, loan });
+    expect(months.slice(-2)).toMatchObject([{ key: '2027-01', saved: 290, loan: 310, good: true }, { key: '2027-02', saved: 600, good: true }]);
+    expect(months.at(-1)?.loan).toBeUndefined();
+    const moves = loanReserveMoves(loan, accounts, '2027-02-10');
+    expect(moves).toEqual([{ date: '2027-01-25', amount: 310, dueOn: '2027-01-28' }]);
+    // L'objectif baisse dans ce même mois, pas dans celui du prélèvement : 600 € placés, 310 € repris, objectif tenu.
+    const cut = (month: string) => loanGoalCut(loan, month, { paydayDay: 27 }, { fixedSavings: false, moves });
+    expect([cut('2027-01'), cut('2027-02')]).toEqual([310, 0]);
+    const goodMonths = computeGoodMonths({ accounts, today: '2027-01-27', paydayDay: 27, loan });
+    expect(computePayReview({ accounts, goodMonths, today: '2027-01-27', plan: 600, loanCut: cut })).toMatchObject({ key: '2027-01', saved: 290, plan: 290, loan: 310 });
+  });
+
+  it('retraits de la réserve : une mensualité chacun, dans la limite de son montant, sans rien prendre aux autres', () => {
+    const loan = { monthly: 310.45, nextOn: '2027-02-05', count: 3, reserve: 2000, fromReserve: ['2027-02', '2027-03'] };
+    const moves = (movements: AccountMovement[], today = '2027-06-01') => loanReserveMoves(loan, [account(movements)], today).map(m => `${m.date} ${m.amount} ${m.dueOn}`);
+    // En deux fois, avec un retrait trop grand : seul ce qui manque est compté.
+    expect(moves([mv('2027-01-28', 100, 'OUT'), mv('2027-02-06', 500, 'OUT')])).toEqual(['2027-01-28 100 2027-02-05', '2027-02-06 210.45 2027-02-05']);
+    // Trop tôt (11 jours avant), puis dès dix jours avant ; au-delà, c'est la mensualité suivante.
+    expect(moves([mv('2027-01-25', 310.45, 'OUT')])).toEqual([]);
+    expect(moves([mv('2027-01-26', 310.45, 'OUT'), mv('2027-02-23', 310.45, 'OUT')])).toEqual(['2027-01-26 310.45 2027-02-05', '2027-02-23 310.45 2027-03-05']);
+    // Avril est payé par la paie : un retrait à ce moment n'est pas celui du prêt. Ni un retrait daté d'après aujourd'hui.
+    expect(moves([mv('2027-04-02', 310.45, 'OUT')])).toEqual([]);
+    expect(moves([mv('2027-02-04', 310.45, 'OUT')], '2027-02-03')).toEqual([]);
+    expect(loanReserveMoves(undefined, [], '2027-02-10')).toEqual([]);
+  });
+
+  it('bilan : l\'objectif est celui du mois, mensualité déduite', () => {
+    const accounts = [account([mv('2026-12-28', 600), mv('2027-01-28', 190)])];
+    const today = '2027-02-28';
+    const goodMonths = computeGoodMonths({ accounts, today, paydayDay: 27, loan });
+    const loanCut = (month: string) => loanGoalCut(loan, month, { paydayDay: 27 }, { fixedSavings: false, moves: [] });
+    expect(computePayReview({ accounts, goodMonths, today, plan: 500, loanCut })).toMatchObject({ saved: 190, loan: 310, plan: 190 });
+    // Montant fixe d'épargne par paie : la paie paie le prêt sans que l'objectif bouge ; la réserve, elle, le baisse.
+    const fixed = { fixedSavings: true, moves: [] };
+    expect([loanGoalCut(loan, '2027-02', { paydayDay: 27 }, fixed), loanGoalCut({ ...loan, fromReserve: ['2027-02'] }, '2027-02', { paydayDay: 27 }, fixed)]).toEqual([0, 310]);
+    // Mensualité au-dessus de l'épargne prévue : plus d'objectif, jamais un objectif négatif.
+    expect(computePayReview({ accounts, goodMonths, today, plan: 300, loanCut })?.plan).toBeUndefined();
+  });
+
+  it('payée par vos parents, ou pas encore prélevée : elle ne compte pas', () => {
+    expect(february([mv('2027-01-28', 215)], { parents: 2 }).month).toMatchObject({ good: false });
+    const before = february([mv('2027-01-28', 215)], {}, '2027-02-04').goodMonths;
+    expect(before.current).toMatchObject({ saved: 215, good: false });
+    expect(before.current?.loan).toBeUndefined();
+  });
+
+  it('jalons : la moitié, puis remboursé ; aucun sans prêt', () => {
+    const goodMonths = february([]).goodMonths;
+    const ids = (paid?: number) => computeMilestones({ accounts: [], mySavings: 0, monthlySpending: 0, goodMonths, ...(paid === undefined ? {} : { loan: { paid, total: 5 } }) })
+      .filter(m => m.id.startsWith('loan-')).map(m => `${m.id} ${m.achieved} ${Math.round((m.progress ?? 0) * 100)}`);
+    expect(ids(2)).toEqual(['loan-half false 67', 'loan-done false 40']);
+    expect(ids(3)).toEqual(['loan-half true 100', 'loan-done false 60']);
+    expect(ids(5)).toEqual(['loan-half true 100', 'loan-done true 100']);
+    expect(ids()).toEqual([]);
   });
 });
 

@@ -6,7 +6,9 @@
 // ================================================
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, ParentalRestitution, AccountType } from '../types';
-import { computeRestitutionPlan, suggestedRestitutionDate, type RestitutionPlan } from '../lib/finance';
+import { computeRestitutionPlan, monthsUntilRestitution, suggestedRestitutionDate, type RestitutionPlan } from '../lib/finance';
+import type { LoanOutflows } from '../lib/loan';
+import { monthsToPlace } from '../lib/projectionEngine';
 import { isISODay } from '../lib/statementDates';
 import { formatEUR, longDay as dayLabel } from '../lib/format';
 import { parseISODate } from '../lib/dates';
@@ -22,6 +24,8 @@ interface RestitutionPanelProps {
   accounts: SavingsAccount[];
   restitution?: ParentalRestitution;
   monthPlan?: number;          // épargne prévue par mois (rappel de paie / capacité)
+  /** Vos mensualités de prêt étudiant à venir (lib/loan, loanOutflows) : autant de moins à placer. */
+  loanOut?: LoanOutflows;
   hasCustomSplit?: boolean;
   onPlan: (date: string | undefined) => void;
   /** Vrai si la restitution est enregistrée : la confirmation reste ouverte sinon. */
@@ -47,7 +51,7 @@ const adviceOn = (plan: RestitutionPlan, dateISO: string): string => {
   return current ? `Les intérêts ${year} comptent jusqu'au retrait : ${current}.` : 'Leur capital n\'a pas encore produit d\'intérêts à cette date.';
 };
 
-export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, restitution, monthPlan, hasCustomSplit, onPlan, onRestitute, onUndo, onOpenLoan }) => {
+export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, restitution, monthPlan, loanOut, hasCustomSplit, onPlan, onRestitute, onUndo, onOpenLoan }) => {
   const today = useToday();
   const suggested = suggestedRestitutionDate(parseISODate(today)) ?? today;
   const [date, setDate] = useState(restitution?.plannedDate || suggested);
@@ -71,7 +75,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, re
   // Place libérée sur les livrets plafonnés : le plan de paie la remplira en priorité.
   const freedRoom = useMemo(() => plan.rows
     .filter(r => [AccountType.LEP, AccountType.LIVRET_A, AccountType.LDDS].includes(r.type))
-    .map(r => ({ ...r, months: monthPlan && monthPlan > 0 ? Math.ceil(r.amount / monthPlan) : null })), [plan, monthPlan]);
+    .map(r => ({ ...r, months: monthPlan && monthPlan > 0 ? monthsToPlace(r.amount, monthPlan, loanOut, monthsUntilRestitution({ plannedDate: shownDate }, parseISODate(today))) : null })), [plan, monthPlan, loanOut, today, shownDate]);
 
   const done = restitution?.done;
   if (done?.kept) return <KeptParentalMoney done={done} onUndo={onUndo} onOpenLoan={onOpenLoan} />;
@@ -200,7 +204,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, re
             <p className="font-medium">Après la restitution</p>
             {freedRoom.map(r => (
               <p key={r.accountId} className="text-sm text-on-surface-variant">
-                {r.name} retrouve {fmt(r.amount)} de place.{hasCustomSplit ? ' Votre répartition personnalisée s\'appliquera : ce livret ne sera rempli que s\'il en fait partie.' : r.months !== null && ` Le plan du jour de paie le remplira en priorité : environ ${r.months} mois à ${fmt(monthPlan!)} par mois.`}
+                {r.name} retrouve {fmt(r.amount)} de place.{hasCustomSplit ? ' Votre répartition personnalisée s\'appliquera : ce livret ne sera rempli que s\'il en fait partie.' : r.months !== null && ` Le plan du jour de paie le remplira en priorité : environ ${r.months} mois à ${fmt(monthPlan!)} par mois${loanOut ? ', mensualités de prêt déduites' : ''}.`}
               </p>
             ))}
             <p className="text-xs text-on-surface-variant flex items-start gap-1.5 pt-1"><Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /> Votre épargne nette ne change pas : c'était leur argent. Leur rendre leur capital n'est pas un don, il n'y a rien à déclarer.</p>

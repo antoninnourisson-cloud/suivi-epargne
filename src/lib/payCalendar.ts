@@ -64,7 +64,7 @@ export const shiftMonth = (key: string, delta: number) => {
   return monthKeyOf(y, m - 1 + delta);
 };
 
-const addDays = (iso: string, days: number) => formatISODay(new Date(parseISODate(iso).getTime() + days * MS_PER_DAY + MS_PER_DAY / 2));
+export const addDays = (iso: string, days: number) => formatISODay(new Date(parseISODate(iso).getTime() + days * MS_PER_DAY + MS_PER_DAY / 2));
 const dayDiff = (a: string, b: string) => Math.round((parseISODate(a).getTime() - parseISODate(b).getTime()) / MS_PER_DAY);
 
 /** Jour de paie effectif d'un mois (le 31 devient le 30 ou le 28). */

@@ -10,6 +10,7 @@ import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
 import { projectSavings, netAnnualRate } from '../lib/projection';
 import { formatEUR, formatRate } from '../lib/format';
+import { loanOutText, type LoanOutflows } from '../lib/loan';
 import { LineChart } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { Card, SegmentedButton, TextField } from './ui';
@@ -20,6 +21,8 @@ interface Props {
   monthPlan?: number;
   savingsSplit?: { accountId: string; pct: number }[];
   restitutionInMonths?: number;
+  /** Vos mensualités de prêt à venir (lib/loan, loanOutflows). */
+  loanOut?: LoanOutflows;
   /** Rendement supposé des placements sans taux saisi (identifiant → % par an) : intérêts seulement. */
   assumedRates?: Readonly<Record<string, number>>;
 }
@@ -31,7 +34,7 @@ const DURATIONS: { value: Years; label: string }[] = [
   { value: '20', label: '20 ans' },
 ];
 
-export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, assumedRates }) => {
+export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, assumedRates, loanOut }) => {
   const la = accounts.find(a => a.type === AccountType.LIVRET_A);
   const av = accounts.find(a => a.type === AccountType.ASSURANCE_VIE);
   const [monthlyValue, setMonthlyValue] = useState(() => Math.round(monthPlan && monthPlan > 0 ? monthPlan : 1000));
@@ -50,8 +53,8 @@ export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, m
       { label: custom ? 'Votre répartition' : `50 % ${la.name} · 50 % ${av.name}`, split: custom ? savingsSplit! : [{ accountId: la.id, pct: 50 }, { accountId: av.id, pct: 50 }] },
       { label: `100 % ${av.name}`, split: [{ accountId: av.id, pct: 100 }] },
     ];
-    return list.map(sc => ({ ...sc, result: projectSavings(accounts, fiscalConfig, monthly, years, sc.split, restitutionInMonths, clockDate(), assumedRates) }));
-  }, [accounts, fiscalConfig, la, av, monthly, years, savingsSplit, restitutionInMonths, assumedRates]);
+    return list.map(sc => ({ ...sc, result: projectSavings(accounts, fiscalConfig, monthly, years, sc.split, restitutionInMonths, clockDate(), assumedRates, loanOut) }));
+  }, [accounts, fiscalConfig, la, av, monthly, years, savingsSplit, restitutionInMonths, assumedRates, loanOut]);
 
   if (!la || !av) return null;
   const best = Math.max(...scenarios.map(s => s.result.total), 0);
@@ -60,7 +63,7 @@ export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, m
     <Card title="Projection selon la répartition" icon={LineChart}>
       <p className="-mt-2 text-sm text-on-surface-variant">
         Taux nets : {la.name} {formatRate(netAnnualRate(la, fiscalConfig))} · {av.name} {formatRate(Math.round(netAnnualRate(assumedRates?.[av.id] !== undefined ? { ...av, interestRate: assumedRates[av.id], managementFee: undefined } : av, fiscalConfig) * 100) / 100)} (après impôt et prélèvements sociaux d'un retrait, selon l'ancienneté du contrat).
-        Taux supposés constants, à partir de votre part actuelle{restitutionInMonths !== undefined ? ' ; la restitution du capital de vos parents est prise en compte' : ''}.
+        Taux supposés constants, à partir de votre part actuelle{restitutionInMonths !== undefined ? ' ; la restitution du capital de vos parents est prise en compte' : ''}{loanOut ? ` ; ${loanOutText(loanOut)}` : ''}.
       </p>
       <div className="mt-4 flex flex-wrap items-start gap-4">
         <TextField

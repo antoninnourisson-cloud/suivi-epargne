@@ -7,8 +7,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { AccountType, type GlobalAppData, type StudentLoan } from '../../types';
 import { emptyData } from '../../lib/schema';
 import { ToastContext } from '../Toast';
+import { readLoanDocument } from '../../services/captureReader';
 import { LoanCard } from './LoanCard';
 import { requestLoanSheet } from './loanSheetRequest';
+
+vi.mock('../../services/captureReader', async original => ({ ...(await original<typeof import('../../services/captureReader')>()), readLoanDocument: vi.fn() }));
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 30, 12)); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -160,6 +163,82 @@ describe('prêt étudiant', () => {
     click('Modifier');
     click('Retirer');
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Suivre un prêt étudiant' })));
+  });
+
+  it('capital et taux : facultatifs, jamais l\'un sans l\'autre, et ils doivent expliquer la mensualité', () => {
+    const { onUpdate, type, click, field } = show({ monthly: 256.14, nextOn: '2027-01-05', count: 24 });
+    click('Modifier');
+    type('Capital restant dû (€)', '6000');
+    click('Enregistrer');
+    expect(screen.getByText('Indiquez aussi le taux, ou videz le capital.')).toBeTruthy();
+    expect(onUpdate).not.toHaveBeenCalled();
+    type('Taux du prêt (%)', '1,2');
+    expect(screen.getByText(/^Assurance et frais : environ 3\s€ par mois\.$/)).toBeTruthy();
+    type('Capital restant dû (€)', '60000');
+    click('Enregistrer');
+    expect(screen.getByText(/^Avec ce capital et ce taux, une mensualité ferait 2\s531,37\s€, pas 256,14\s€/)).toBeTruthy();
+    type('Capital restant dû (€)', '6000');
+    click('Enregistrer');
+    expect(onUpdate).toHaveBeenCalledWith({ monthly: 256.14, nextOn: '2027-01-05', count: 24, capital: 6000, rate: 1.2 });
+    expect(field).toBeTruthy();
+  });
+
+  it('vider le capital et le taux les retire du prêt', () => {
+    const { onUpdate, type, click } = show({ monthly: 256.14, nextOn: '2027-01-05', count: 24, capital: 6000, rate: 1.2 });
+    click('Modifier');
+    type('Capital restant dû (€)', '');
+    type('Taux du prêt (%)', '');
+    click('Enregistrer');
+    expect(onUpdate).toHaveBeenCalledWith({ monthly: 256.14, nextOn: '2027-01-05', count: 24 });
+  });
+
+  it('des mois plus tard : les chiffres recalculés par Pécule ne se refusent pas eux-mêmes', () => {
+    // 10 000 € à 1,4 % en 48 fois ; trois ans après, le capital recalculé s'écarte un peu de celui de la banque.
+    const { onUpdate, click, type } = show({ monthly: 213.49, nextOn: '2024-01-05', count: 48, capital: 10000, rate: 1.4 });
+    click('Modifier');
+    type('Réservé au prêt (€)', '1000');
+    click('Enregistrer');
+    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ monthly: 213.49, rate: 1.4, reserve: 1000 }));
+    cleanup();
+    // Un chiffre changé à la main reste contrôlé.
+    const again = show({ monthly: 213.49, nextOn: '2024-01-05', count: 48, capital: 10000, rate: 1.4 });
+    again.click('Modifier');
+    again.type('Taux du prêt (%)', '9');
+    again.click('Enregistrer');
+    expect(again.onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('taux de 0 : il reste lisible dans le champ, et se retire du premier coup', () => {
+    const { onUpdate, click, type, field } = show({ monthly: 250, nextOn: '2027-01-05', count: 24, capital: 6000, rate: 0 });
+    click('Modifier');
+    fireEvent.focus(field('Taux du prêt (%)'));
+    expect(field('Taux du prêt (%)').value).toBe('0');
+    type('Taux du prêt (%)', '');
+    type('Capital restant dû (€)', '');
+    click('Enregistrer');
+    expect(onUpdate).toHaveBeenCalledWith({ monthly: 250, nextOn: '2027-01-05', count: 24 });
+  });
+
+  it('tableau d\'amortissement lu : la fiche se remplit, garde vos parents et la réserve, et dit quoi vérifier', async () => {
+    vi.mocked(readLoanDocument).mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({
+      borrowed: 6000, rate: 1.2,
+      rows: Array.from({ length: 24 }, (_, i) => ({ date: `${2027 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-05`, amount: 256.14, left: i === 23 ? 0 : 6000 - 250 * (i + 1) })).filter((_, i) => i !== 6),
+    });
+    const onUpdate = vi.fn();
+    render(<LoanCard loan={loan} owned={5000} onUpdate={onUpdate} current={() => loan} geminiApiKey="cle-de-test" />);
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    click('Modifier');
+    click("Lire le tableau d'amortissement");
+    fireEvent.change(screen.getByTestId('capture-file'), { target: { files: [new File(['%PDF'], 'tableau.pdf', { type: 'application/pdf' })] } });
+    click('Lire le document');
+    // Rien de lisible : la raison, et la fiche n'est pas touchée.
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Aucune échéance lisible/);
+    click('Lire le document');
+    const status = await screen.findByText(/Fiche remplie d'après le document/);
+    expect(status.parentElement!.textContent).toMatch(/Des échéances semblent manquer/);
+    const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+    expect([value('Mensualité (€)'), value('Mensualités restantes'), value('Prochain prélèvement'), value('Dont payées par vos parents'), value('Réservé au prêt (€)').replace(/\s/g, '')]).toEqual(['256,14', '23', '2027-01-05', '4', '2000']);
+    expect(onUpdate).not.toHaveBeenCalled();
   });
 
   it('prêt fini : dit quand, sans rien réclamer', () => {

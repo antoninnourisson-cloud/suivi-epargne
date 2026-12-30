@@ -22,15 +22,19 @@
 // La fourchette ne tire au sort que vos montants mis de côté : elle ne reflète PAS les
 // variations des marchés (PEA, crypto, unités de compte gardent leur taux net fixe).
 // ================================================
-import { AccountType, FiscalConfig, PayRecord, PayslipRecord, SavingsAccount, AccountMovement } from '../types';
-import { computeWithdrawalTax, cryptoDisposalsOfYear, depositsAfterWithdrawal, SavingsSplit } from './finance';
+import { AccountType, FiscalConfig, PayRecord, PayslipRecord, SavingsAccount, AccountMovement, StudentLoan } from '../types';
+import { cryptoDisposalsOfYear, SavingsSplit } from './finance';
 import { netAnnualRate, netMonthlyRateSchedule } from './projection';
-import { payAttribution, recentPayWindows, savedBetween } from './motivation';
+import { loanPayments, type LoanOutflows } from './loan';
+import { prepayLoan, type LoanPrepay } from './loanPrepay';
+import { hasLoanTerms, type LoanWithTerms } from './loanTerms';
+import { loanRepaid, loanReserveMoves, payAttribution, recentPayWindows, savedBetween } from './motivation';
+import { round2 } from './money';
 import { parseISODate, formatISODay } from './dates';
 import { pendingInterest } from './yearlyInterest';
 import { growthView } from './performance';
 import {
-  ProjectionSetup, accrueMonth, idleAccount, placeDeposit, prepareProjection, projectedTotal, restituteParentalCapital, startProjection,
+  ProjectionSetup, accrueMonth, depositAfterLoan, idleAccount, placeDeposit, prepareProjection, projectedTotal, restituteParentalCapital, startProjection, withdrawFromProjection, type SimulatedWithdrawal,
 } from './projectionEngine';
 
 const MIN_HORIZON = 6;
@@ -67,7 +71,10 @@ export interface MonthlyScenario { kind: 'monthly'; id: string; amount: number }
 /** Autre date de restitution du capital des parents (sans effet une fois la restitution faite). */
 export interface RestitutionScenario { kind: 'restitution'; id: string; date: string }
 
-export type Scenario = PurchaseScenario | PauseScenario | MonthlyScenario | RestitutionScenario;
+/** Rembourser d'avance `amount` € du prêt étudiant au mois `month` : les dernières mensualités disparaissent. */
+export interface PrepayScenario { kind: 'prepay'; id: string; amount: number; month: number }
+
+export type Scenario = PurchaseScenario | PauseScenario | MonthlyScenario | RestitutionScenario | PrepayScenario;
 export type ScenarioKind = Scenario['kind'];
 
 // ---------------------------------------------------------------------------
@@ -94,15 +101,21 @@ export const pastMonthlySavings = (input: {
   /** Paies déclarées : début des mois d'épargne et versements rattachés (payId). */
   pays?: Pick<PayRecord, 'id' | 'receivedOn' | 'savingsMonth' | 'kind'>[];
   trackingStartDate?: string;
+  /** Mensualités déjà remboursées : rajoutées, la simulation retire celles à venir à part (`loanOut`). */
+  loan?: StudentLoan;
+  /** Montant fixe d'épargne par paie : la paie n'a rien placé de moins, seule la réserve est rajoutée. */
+  fixedSavings?: boolean;
   count?: number;
 }): PastSavings => {
-  const { accounts, today, paydayDay, payslips = [], pays, trackingStartDate, count = 12 } = input;
+  const { accounts, today, paydayDay, payslips = [], pays, trackingStartDate, loan, fixedSavings, count = 12 } = input;
+  const moves = loanReserveMoves(loan, accounts, today, trackingStartDate);
+  const repaid = (w: { start: string; end: string }) => { const r = loanRepaid(loan, moves, w, today); return r.reserve + (fixedSavings ? 0 : r.pay); };
   const windows = recentPayWindows(today, paydayDay, payslips, count + 1, pays)
     .filter(w => w.end <= today)
     .filter(w => !trackingStartDate || w.start >= trackingStartDate)
     .slice(-count);
   return {
-    amounts: windows.map(w => savedBetween(accounts, w.start, w.end, today, trackingStartDate, payAttribution(w.key, pays))),
+    amounts: windows.map(w => round2(savedBetween(accounts, w.start, w.end, today, trackingStartDate, payAttribution(w.key, pays)) + repaid(w))),
     source: paydayDay ? 'payday' : 'calendar',
   };
 };
@@ -121,6 +134,10 @@ export interface SimulatorInput {
   /** Aujourd'hui, 'YYYY-MM-DD' : le mois 0. */
   today: string;
   restitution?: { plannedDate?: string; done?: boolean };
+  /** Mensualités de votre prêt étudiant, par mois (loanOutflows de ./loan) : retirées de chaque trajectoire. */
+  loanOut?: LoanOutflows;
+  /** Le prêt lui-même, avec son capital et son taux : seulement pour un remboursement d'avance. */
+  loan?: StudentLoan;
   split?: SavingsSplit;
   scenarios?: Scenario[];
   /** Objectif facultatif : mois où chaque courbe l'atteint. */
@@ -164,16 +181,15 @@ export const positionInBand = (value: number, point: Pick<SimPoint, 'p10' | 'p90
   return 'inside';
 };
 
-export interface PurchaseOutcome {
-  id: string;
+export interface PurchaseOutcome extends SimulatedWithdrawal { id: string; month: number; amount: number }
+
+/** Rembourser d'avance, comparé à garder l'argent placé (lib/loanPrepay). Un écart, pas un conseil. */
+export interface PrepayOutcome extends SimulatedWithdrawal, LoanPrepay {
   month: number;
-  amount: number;
-  /** Comptes d'où l'argent sort (votre part seulement). */
-  takenFrom: { accountId: string; name: string; type: AccountType; amount: number }[];
-  /** Ce qui manquait : votre part disponible ne suffisait pas (PER/PEE bloqués exclus). */
-  shortfall: number;
-  /** Impôt sur les gains des placements vendus pour payer l'achat (inclus dans `takenFrom`). */
-  tax: number;
+  /** Une fois le prêt fini : votre épargne avec ce remboursement moins votre épargne sans, les mensualités évitées mises de côté. */
+  gapAtEnd: number;
+  /** Mois où le prêt se serait terminé : le moment de la comparaison. */
+  endMonth: number;
 }
 
 export interface SimulatorResult {
@@ -188,6 +204,8 @@ export interface SimulatorResult {
   monthly: { baseline: number; scenario: number };
   restitution: { done: boolean; baselineMonth?: number; scenarioMonth?: number; scenarioIgnored: boolean };
   purchases: PurchaseOutcome[];
+  /** Absent : aucun remboursement demandé, ou le prêt sera déjà fini à cette date. */
+  prepay?: PrepayOutcome;
   goal?: { target: number; baselineMonth: number | null; scenarioMonth: number | null; p50Month: number | null };
   band: { runs: number; historyMonths: number } | null;
   /** Pourquoi il n'y a pas de fourchette. */
@@ -196,11 +214,6 @@ export interface SimulatorResult {
    *  seulement au 31 décembre suivant : PAS comptés dans les courbes ni dans l'objectif. */
   pendingInterest: { baseline: number; scenario: number };
 }
-
-/** `accrued` : intérêts d'un livret réglementé acquis mais pas encore crédités (31/12). */
-type SimAccount = SavingsAccount & { own: number; accrued: number };
-
-const LIQUID_ORDER: AccountType[] = [AccountType.COMPTE_COURANT, AccountType.LDDS, AccountType.LIVRET_A, AccountType.LEP];
 
 /** Mois entre aujourd'hui et `iso` (même mois = 0). */
 export const monthIndex = (todayISO: string, iso: string): number => {
@@ -216,49 +229,12 @@ export const monthDate = (todayISO: string, m: number): string => {
 
 const clampHorizon = (h: number) => Math.min(MAX_HORIZON, Math.max(MIN_HORIZON, Math.round(Number.isFinite(h) ? h : 24)));
 
-/** Épargne bloquée (retraite, salariale) : jamais mobilisée pour un achat simulé. */
-const BLOCKED_TYPES: readonly AccountType[] = [AccountType.PER, AccountType.PEE];
-
-/**
- * Retire `amount` NET de VOTRE part : compte courant puis livrets (le moins rémunérateur
- * d'abord), puis les placements disponibles. Jamais la part des parents ni un PER/PEE
- * bloqué. Sur un placement imposable (PEA, AV, crypto), l'impôt sur la part de gains
- * (computeWithdrawalTax) s'ajoute : on retire assez pour que `amount` arrive net.
- */
-const withdraw = (sim: SimAccount[], rates: Map<string, number>, amount: number, fiscal: FiscalConfig, at: Date, cryptoSold: Map<number, number>) => {
-  const rank = (a: SimAccount) => {
-    const i = LIQUID_ORDER.indexOf(a.type);
-    return i >= 0 ? i : LIQUID_ORDER.length;
-  };
-  const order = sim.filter(a => !BLOCKED_TYPES.includes(a.type))
-    .sort((x, y) => rank(x) - rank(y) || (rates.get(x.id) || 0) - (rates.get(y.id) || 0));
-  let left = amount;
-  let tax = 0;
-  const takenFrom: PurchaseOutcome['takenFrom'] = [];
-  for (const a of order) {
-    if (left <= 0.005) break;
-    const own = Math.max(0, a.own);
-    if (own <= 0.005) continue;
-    const probe = Math.min(left, own);
-    // Crypto : l'exonération des 305 € porte sur le total des ventes de l'année civile.
-    const year = at.getFullYear();
-    const t = computeWithdrawalTax(a, probe, fiscal, at, { cryptoDisposalsThisYear: cryptoSold.get(year) ?? 0 });
-    const taxRatio = t.known && probe > 0 ? Math.min(0.99, Math.max(0, 1 - t.net / probe)) : 0;
-    const gross = Math.min(own, left / (1 - taxRatio));
-    const net = gross * (1 - taxRatio);
-    if (a.type === AccountType.CRYPTO) cryptoSold.set(year, (cryptoSold.get(year) ?? 0) + gross);
-    if (a.totalDeposits !== undefined) a.totalDeposits = depositsAfterWithdrawal(a.totalDeposits, a.totalAmount, gross);
-    a.own -= gross; a.totalAmount -= gross; left -= net; tax += gross - net;
-    takenFrom.push({ accountId: a.id, name: a.name, type: a.type, amount: gross });
-  }
-  return { takenFrom, shortfall: Math.max(0, left), tax };
-};
-
 interface PathPlan {
   /** Versement du mois m (1…horizon). Négatif = retrait. */
   deposit: (m: number) => number;
   restitutionMonth?: number;
   purchases: PurchaseScenario[];
+  prepay?: PrepayScenario;
 }
 
 interface PathContext {
@@ -272,10 +248,12 @@ interface PathContext {
   today: string;
   /** Crypto vendue depuis le 1er janvier (retraits notés) : seuil annuel des 305 €. */
   cryptoSoldThisYear: number;
+  loanOut?: LoanOutflows;
+  loan?: LoanWithTerms;
 }
 
 /** Solde (part propre) au début de chaque mois, et intérêts de livrets pas encore versés à la fin. */
-interface PathResult { series: number[]; pending: number }
+interface PathResult { series: number[]; pending: number; prepay?: SimulatedWithdrawal & LoanPrepay }
 
 /**
  * Une trajectoire : les étapes du moteur partagé (intérêts du mois, restitution, versement),
@@ -290,27 +268,43 @@ const runPath = (ctx: PathContext, plan: PathPlan, record?: PurchaseOutcome[]): 
   // Ce que le plan ne peut placer nulle part (livrets pleins, ni AV ni PEA) reste sur le
   // compte courant : sans compte courant saisi, un compte courant virtuel le garde.
   idleAccount(state);
-  const sim: SimAccount[] = state.accounts;
   const cryptoSold = new Map<number, number>([[parseISODate(ctx.today).getFullYear(), ctx.cryptoSoldThisYear]]);
   const at = (m: number) => parseISODate(monthDate(ctx.today, m));
   const out = [projectedTotal(state)];
+  let prepaid: PathResult['prepay'];
+  /** Case m : mensualités que le prêt ne prélève plus, rendues à l'épargne. */
+  const relief = new Map<number, number>();
   if (plan.restitutionMonth !== undefined && plan.restitutionMonth <= 0) restituteParentalCapital(state);
   for (let m = 1; m <= ctx.horizon; m++) {
     // L'étape qui finit le 31 décembre crédite les intérêts de l'année des livrets réglementés,
     // tous à vous (ceux du capital des parents vous sont offerts).
     accrueMonth(state, m);
     if (plan.restitutionMonth === m) restituteParentalCapital(state);
-    const dep = plan.deposit(m);
+    const dep = depositAfterLoan(plan.deposit(m), ctx.loanOut, m) + (relief.get(m) ?? 0);
     if (dep > 0) placeDeposit(state, dep, ctx.fiscal, ctx.split);
-    else if (dep < 0) withdraw(sim, ctx.rates, -dep, ctx.fiscal, at(m), cryptoSold);
+    else if (dep < 0) withdrawFromProjection(state, ctx.rates, -dep, ctx.fiscal, at(m), cryptoSold);
     for (const p of plan.purchases) {
       if (p.month !== m || !(p.amount > 0)) continue;
-      const r = withdraw(sim, ctx.rates, p.amount, ctx.fiscal, at(m), cryptoSold);
+      const r = withdrawFromProjection(state, ctx.rates, p.amount, ctx.fiscal, at(m), cryptoSold);
       record?.push({ id: p.id, month: m, amount: p.amount, ...r });
+    }
+    if (ctx.loan && plan.prepay?.month === m && plan.prepay.amount > 0) {
+      const day = monthDate(ctx.today, m);
+      const asked = prepayLoan(ctx.loan, day, plan.prepay.amount);
+      if (asked) {
+        const r = withdrawFromProjection(state, ctx.rates, asked.repaid, ctx.fiscal, at(m), cryptoSold);
+        // On ne rembourse que l'argent qu'on a.
+        const done = r.shortfall >= 0.005 ? prepayLoan(ctx.loan, day, asked.repaid - r.shortfall) ?? asked : asked;
+        for (const p of done.relief) {
+          const index = monthIndex(ctx.today, p.date) + 1;
+          relief.set(index, (relief.get(index) ?? 0) + p.amount);
+        }
+        prepaid = { ...r, ...done };
+      }
     }
     out.push(projectedTotal(state));
   }
-  return { series: out, pending: pendingInterest(sim) };
+  return { series: out, pending: pendingInterest(state.accounts), prepay: prepaid };
 };
 
 const quantile = (sorted: number[], q: number) => {
@@ -335,7 +329,8 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
   const ctx: PathContext = {
     setup, fiscal: input.fiscal, split: input.split, horizon, today: input.today,
     rates: new Map(base.map(a => [a.id, netAnnualRate(grow(a), input.fiscal, start) / 100 / 12])),
-    cryptoSoldThisYear: cryptoDisposalsOfYear(base, start.getFullYear(), input.today),
+    cryptoSoldThisYear: cryptoDisposalsOfYear(base, start.getFullYear(), input.today), loanOut: input.loanOut,
+    ...(hasLoanTerms(input.loan) ? { loan: input.loan } : {}),
   };
 
   // Restitution : rien à simuler si elle est faite ou s'il n'y a plus de part parentale.
@@ -351,6 +346,7 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
   const pauses = scenarios.filter((s): s is PauseScenario => s.kind === 'pause');
   const paused = (m: number) => pauses.some(p => p.months > 0 && m >= p.month && m < p.month + p.months);
   const purchases = scenarios.filter((s): s is PurchaseScenario => s.kind === 'purchase');
+  const prepay = [...scenarios].reverse().find((s): s is PrepayScenario => s.kind === 'prepay');
 
   const baselinePath = runPath(ctx, { deposit: () => planMonthly, restitutionMonth: plannedMonth, purchases: [] });
   const baseline = baselinePath.series;
@@ -359,9 +355,25 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
     deposit: m => (paused(m) ? 0 : scenarioMonthly),
     restitutionMonth: scenarioRestMonth,
     purchases,
+    prepay,
   };
   const scenarioPath = runPath(ctx, scenarioPlan, outcomes);
   const scenario = scenarioPath.series;
+
+  // Rembourser ou garder placé : le même scénario (achats et pauses compris) avec et sans ce remboursement,
+  // jusqu'à la fin du prêt même au-delà de l'horizon choisi, intérêts de livrets pas encore versés compris.
+  const prepayOutcome = (): PrepayOutcome | undefined => {
+    if (!prepay || !(prepay.amount > 0) || !ctx.loan) return undefined;
+    const lastOn = loanPayments(ctx.loan).at(-1)?.date;
+    if (!lastOn) return undefined;
+    const endMonth = Math.max(prepay.month, monthIndex(input.today, lastOn) + 1);
+    const long: PathContext = { ...ctx, horizon: endMonth };
+    const repay = runPath(long, scenarioPlan);
+    if (!repay.prepay) return undefined;
+    const keep = runPath(long, { ...scenarioPlan, prepay: undefined });
+    const endOf = (p: PathResult) => p.series[endMonth] + p.pending;
+    return { ...repay.prepay, month: prepay.month, endMonth, gapAtEnd: endOf(repay) - endOf(keep) };
+  };
 
   // Fourchette : vos mois passés tirés au sort (avec remise), décalés de l'écart entre le
   // montant du scénario et le plan actuel ; les mois en pause restent à 0.
@@ -408,6 +420,7 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
     monthly: { baseline: planMonthly, scenario: scenarioMonthly },
     restitution: { done, baselineMonth: inHorizon(plannedMonth), scenarioMonth: inHorizon(scenarioRestMonth), scenarioIgnored: done && !!restScenario },
     purchases: outcomes,
+    prepay: prepayOutcome(),
     goal: target ? {
       target,
       baselineMonth: firstReach(baseline, target),

@@ -514,13 +514,13 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
   );
 
   const goalBody = () => {
-    const { current, saved, monthly, suggested } = model.goal;
+    const { current, saved, monthly, loan, suggested } = model.goal;
     return (
       <div className="mt-3">
         <MoneyField label={`Objectif ${model.goal.year}`} name={`Objectif ${model.goal.year}`} typed={entry.goal !== null} text={goalText} onText={editGoal} onClear={() => editGoal(null)}
           supporting={current === undefined
             ? `${monthly !== undefined
-              ? `Proposé d'après le rythme prévu par votre plan : ${eur0(monthly)} par mois, soit ${eur0(suggested)} sur l'année. `
+              ? `Proposé d'après le rythme prévu par votre plan : ${eur0(monthly)} par mois,${loan ? ` moins ${eur0(loan)} de prêt étudiant,` : ''} soit ${eur0(suggested)} sur l'année. `
               : 'Proposé d\'après ce que vous avez mis de côté. '}En ${year} : ${eur0(saved)} mis de côté. Une fois enregistré, il s'affiche sur l'Accueil.`
             : `En ${year} : ${eur0(saved)} mis de côté. Saisissez 0 pour retirer l'objectif.`} />
         {current === undefined && suggested >= 1 && (

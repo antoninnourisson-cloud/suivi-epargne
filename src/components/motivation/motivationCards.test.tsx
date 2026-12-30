@@ -4,8 +4,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { GoodMonthsCard } from './GoodMonthsCard';
+import { FoldedPayReview } from './FoldedPayReview';
+import { MilestonesSheet } from './MilestonesSheet';
 import { PayReviewCard } from './PayReviewCard';
-import type { GoodMonthsSummary, MonthResult, PayReview } from '../../lib/motivation';
+import type { GoodMonthsSummary, Milestone, MonthResult, PayReview } from '../../lib/motivation';
 
 afterEach(cleanup);
 
@@ -65,6 +67,33 @@ describe('PayReviewCard', () => {
     expect(screen.getByLabelText('En bref').textContent).toBe('Plus gros retrait : aucun.À venir : Révision des taux, le 1er février.');
     rerender(<PayReviewCard review={review} onValidate={() => undefined} />);
     expect(screen.queryByLabelText('En bref')).toBeNull();
+  });
+
+  it('prêt étudiant : ce qui a été remboursé se lit à côté de ce qui est mis de côté', () => {
+    const plain = () => document.body.textContent!.replace(/\s/g, ' ');
+    render(<PayReviewCard review={{ ...review, saved: 215, loan: 310 }} onValidate={() => undefined} />);
+    expect(plain()).toContain('215 € mis de côté · 310 € de prêt remboursés · seuil 500 €');
+    cleanup();
+    render(<FoldedPayReview review={{ ...review, saved: 215, loan: 310 }} open={false} onOpen={() => undefined} onValidate={() => undefined} />);
+    expect(plain()).toContain('215 € mis de côté · 310 € de prêt · bon mois');
+    cleanup();
+    const m = month('2027-01', '2026-12', '2026-12-27', '2027-01-27', { saved: 215, loan: 310 });
+    render(<GoodMonthsCard summary={{ threshold: 500, months: [m], streak: 1, bestStreak: 1, goodCount: 1, jokersUsed: [] }} today="2027-02-02" milestones={[]} fresh={[]} />);
+    expect(screen.getByRole('list', { name: "Derniers mois d'épargne" }).textContent!.replace(/\s/g, ' ')).toMatch(/Janvier : bon mois, 215 € et 310 € de prêt/);
+  });
+
+  it('« Vos jalons » : les dates disent ce qu\'elles déduisent ; celles du prêt seul ne parlent pas d\'épargne', () => {
+    const plain = () => document.body.textContent!.replace(/\s/g, ' ');
+    const ms = (id: string): Milestone => ({ id, title: id, detail: '', achieved: false, progress: 0.5 });
+    const sheet = (dates: Record<string, string>, monthPlan: number) => (
+      <MilestonesSheet open onClose={() => undefined} milestones={[ms('savings-10000'), ms('loan-done')]}
+        forecast={{ dates, monthPlan, loanText: "vos mensualités de prêt étudiant sont déduites jusqu'en août 2028" }} />
+    );
+    const { rerender } = render(sheet({ 'savings-10000': '2028-05', 'loan-done': '2028-08' }, 500));
+    expect(plain()).toContain("Dates estimées en gardant 500 € d'épargne par mois et les taux d'aujourd'hui ; vos mensualités de prêt étudiant sont déduites jusqu'en août 2028. Elles peuvent avancer ou reculer.");
+    rerender(sheet({ 'loan-done': '2028-08' }, 0));
+    expect(plain()).toContain('Vers août 2028');
+    expect(plain()).not.toContain('Dates estimées');
   });
 
   it("s'intitule « Bilan d'octobre » (mois d'épargne), ou le titre donné par le rituel", () => {

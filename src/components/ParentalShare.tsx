@@ -10,12 +10,15 @@ import { Users, User, Wallet } from 'lucide-react';
 import { formatEUR } from '../lib/format';
 import { AccountTotal } from './AccountTotal';
 import { KeepParentalCard } from './KeptParentalMoney';
+import type { LoanOutflows } from '../lib/loan';
 import { Button, Card, EmptyState, MoneyText, PageHeader, StatTile } from './ui';
 
 interface ParentalShareProps {
   accounts: SavingsAccount[];
   restitution?: ParentalRestitution;
   monthPlan?: number;
+  /** Vos mensualités de prêt étudiant à venir (lib/loan, loanOutflows). */
+  loanOut?: LoanOutflows;
   hasCustomSplit?: boolean;
   onPlanRestitution: (date: string | undefined) => void;
   onRestitute: (date: string) => boolean;
@@ -37,7 +40,7 @@ const SplitBar: React.FC<{ ownedPct: number; className?: string }> = ({ ownedPct
   </div>
 );
 
-export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitution, monthPlan, hasCustomSplit, onPlanRestitution, onRestitute, onUndoRestitution, onKeepMoney, onOpenLoan, soloPlanSlot, onOpenAccounts }) => {
+export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitution, monthPlan, loanOut, hasCustomSplit, onPlanRestitution, onRestitute, onUndoRestitution, onKeepMoney, onOpenLoan, soloPlanSlot, onOpenAccounts }) => {
   const { totalOwned, totalParental, rows } = useMemo(() => {
     const rows = accounts
       .filter(a => a.parentalCapital > 0 || a.ownedAmount > 0)
@@ -136,6 +139,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitut
         accounts={accounts}
         restitution={restitution}
         monthPlan={monthPlan}
+        loanOut={loanOut}
         hasCustomSplit={hasCustomSplit}
         onPlan={onPlanRestitution}
         onRestitute={onRestitute}

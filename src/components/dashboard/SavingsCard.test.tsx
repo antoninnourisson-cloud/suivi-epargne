@@ -38,6 +38,22 @@ describe('SavingsCard', () => {
     expect(screen.queryByRole('button', { name: "J'ai reçu ma paie" })).toBeNull();
   });
 
+  it('prêt étudiant : le bon mois compte ce qui a été remboursé, et la phrase le dit', () => {
+    const p = period({ saved: 100 });
+    const plain = () => document.body.textContent!.replace(/\s/g, ' ');
+    const card = (saved: number) => <SavingsCard gauge={savingsGauge({ saved, goal: 400, threshold: 500, loan: 310, period: p, today: '2026-10-08' })} period={{ ...p, saved }} monthlyPay={2000} />;
+    const { rerender } = render(card(100));
+    expect(plain()).toContain('Bon mois dès 190 €, avec 310 € de prêt remboursés : encore 90 €.');
+    rerender(card(215));
+    expect(plain()).toContain('Bon mois acquis, avec 310 € de prêt remboursés.');
+    // Payé avec la réserve, retrait avant les versements : ce qui manque baisse à chaque versement.
+    for (const [saved, left] of [[-310, 500], [-120, 310], [-10, 200]]) {
+      rerender(card(saved));
+      expect(plain()).toContain(`Bon mois dès 190 €, avec 310 € de prêt remboursés : encore ${left} €.`);
+      expect(plain()).toContain(`Reste ${400 - saved} € pour`);
+    }
+  });
+
   it("propose « J'ai reçu ma paie » tant que la paie attendue n'est pas déclarée", () => {
     const onPayReceived = vi.fn();
     const p = period({ declared: false });
@@ -68,7 +84,8 @@ describe('SavingsCard', () => {
     render(<SavingsCard gauge={savingsGauge({ saved: -50, threshold: 500, period: neg, today: '2026-10-20' })} period={neg} monthlyPay={2000} />);
     expect(screen.getByRole('heading', { name: 'Placé depuis le 1er octobre' })).toBeTruthy();
     expect(screen.getByText(/plus retiré que versé/)).toBeTruthy();
-    expect(screen.getByText(/Bon mois dès 500 € : encore 500 €, 12 jours avant la fin du mois/)).toBeTruthy();
+    // Les 50 € retirés sont à remettre aussi : 500 € ne suffiraient pas.
+    expect(screen.getByText(/Bon mois dès 500 € : encore 550 €, 12 jours avant la fin du mois/)).toBeTruthy();
     expect(screen.getByText(/Ce mois-ci/)).toBeTruthy();
     cleanup();
     const many = period({ avgCount: 8 });

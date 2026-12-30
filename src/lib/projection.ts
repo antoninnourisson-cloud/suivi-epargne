@@ -12,6 +12,7 @@ import {
 } from './finance';
 import { parseISODate } from './dates';
 import { liveDone, openPay } from './payRecords';
+import type { LoanOutflows } from './loan';
 import { computeMonthTarget } from './payAdjustment';
 import { prepareProjection, projectedTotal, runProjection } from './projectionEngine';
 import { growthView } from './performance';
@@ -133,7 +134,9 @@ export const projectSavings = (
   // retrouvent de la place sous leurs plafonds et ce capital cesse de produire des intérêts.
   restitutionInMonths?: number,
   asOfDate: Date = clockDate(),
-  assumedRates?: Readonly<Record<string, number>>
+  assumedRates?: Readonly<Record<string, number>>,
+  /** Mensualités de votre prêt étudiant, par mois (loanOutflows de ./loan). */
+  loanOut?: LoanOutflows
 ): ProjectionResult => {
   // Les plafonds se vérifient sur le solde RÉEL (part des parents comprise) ; le résultat
   // ne compte que votre part. Les intérêts du capital parental vous reviennent (accord
@@ -143,11 +146,10 @@ export const projectSavings = (
   const start = setup.base.reduce((s, a) => s + a.ownedAmount, 0);
   const months = years * 12;
   // Restitution au mois R (0 : ce mois-ci, avant tout intérêt), comme dans le simulateur.
-  const state = runProjection(setup, fiscalConfig, { months, deposit: () => monthly, split, restitutionMonth: restitutionInMonths });
+  const state = runProjection(setup, fiscalConfig, { months, deposit: () => monthly, split, restitutionMonth: restitutionInMonths, loanOut });
   const total = projectedTotal(state);
-  const deposited = Math.max(0, monthly) * months;
   return {
-    total, deposited, interest: total - start - deposited, unplaced: state.unplaced,
+    total, deposited: state.deposited, interest: total - start - state.deposited, unplaced: state.unplaced,
     byAccount: state.accounts.filter(a => a.own >= 0.5).map(a => ({ accountId: a.id, name: a.name, amount: a.own })),
   };
 };

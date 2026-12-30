@@ -2,13 +2,15 @@
 // du capital de vos parents, avec les étapes (précaution atteinte, livrets pleins).
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, Sprout, Flag, Info } from 'lucide-react';
-import { FiscalConfig, SavingsAccount } from '../types';
+import { FiscalConfig, SavingsAccount, StudentLoan } from '../types';
 import { buildSoloPlan, type SoloPlanYear } from '../lib/planning';
 import { withAssumedRates, type ProjectionHypotheses } from '../lib/performance';
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
 import { SavingsSplit } from '../lib/finance';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatEUR } from '../lib/format';
+import { loanOutText, loanReserveAhead, type LoanOutflows } from '../lib/loan';
+import { clockDate } from '../lib/clock';
 import { parseISODate } from '../lib/dates';
 import { accountColor, themedSeriesColor, useIsDark } from '../lib/chartTheme';
 import { ChartFrame } from './charts/ChartFrame';
@@ -26,9 +28,14 @@ interface Props {
   cashBuffer?: number;
   /** Rendement supposé des placements sans taux saisi (useDerivedData) ; calculé ici s'il manque. */
   hypotheses?: ProjectionHypotheses;
+  /** Vos mensualités de prêt à venir (lib/loan, loanOutflows). */
+  loanOut?: LoanOutflows;
+  /** Prêt étudiant et somme qui lui est réservée aujourd'hui : hors épargne de précaution. */
+  loan?: StudentLoan;
+  loanReserve?: number;
 }
 
-export const SoloPlanCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPlan, restitutionISO, split, emergencyTarget, cashBuffer, hypotheses }) => {
+export const SoloPlanCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPlan, restitutionISO, split, emergencyTarget, cashBuffer, hypotheses, loanOut, loan, loanReserve = 0 }) => {
   // Tant que le champ n'a pas été touché, il suit votre plan du mois.
   const [typed, setTyped] = useState<string | null>(null);
   const raw = typed ?? String(Math.round(monthPlan && monthPlan > 0 ? monthPlan : 500));
@@ -39,8 +46,8 @@ export const SoloPlanCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPla
   // Même hypothèse de rendement qu'au Rendement et dans « Et si… » pour un placement sans taux saisi.
   const projection = useMemo(() => hypotheses ?? withAssumedRates(accounts), [hypotheses, accounts]);
   const plan = useMemo(
-    () => buildSoloPlan(accounts, fiscalConfig, monthly, restitutionISO, { years: 4, split, emergencyTarget, cashBuffer, assumedRates: projection.rates }),
-    [accounts, fiscalConfig, monthly, restitutionISO, split, emergencyTarget, cashBuffer, projection.rates],
+    () => buildSoloPlan(accounts, fiscalConfig, monthly, restitutionISO, { years: 4, split, emergencyTarget, cashBuffer, assumedRates: projection.rates, loanOut, reservedAt: loanReserveAhead(loan, clockDate(), loanReserve) }),
+    [accounts, fiscalConfig, monthly, restitutionISO, split, emergencyTarget, cashBuffer, projection.rates, loanOut, loan, loanReserve],
   );
   const dark = useIsDark();
   const [first, last] = [plan.years[0], plan.years[plan.years.length - 1]];
@@ -112,7 +119,7 @@ export const SoloPlanCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPla
         <ProjectionAssumptionsNote assumptions={projection.assumptions} />
         <p className="text-xs text-on-surface-variant flex items-start gap-1.5">
           <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
-          <span>Taux d'aujourd'hui supposés constants, intérêts nets d'impôt et de prélèvements sociaux en cas de retrait. Votre répartition personnalisée est utilisée si vous en avez une, sinon le plan « meilleur taux d'abord ».</span>
+          <span>Taux d'aujourd'hui supposés constants, intérêts nets d'impôt et de prélèvements sociaux en cas de retrait. Votre répartition personnalisée est utilisée si vous en avez une, sinon le plan « meilleur taux d'abord ».{loanOut && <> Dans ces chiffres, {loanOutText(loanOut)}.</>}</span>
         </p>
       </div>
     </details>

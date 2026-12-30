@@ -5,6 +5,7 @@ import { AccountType, FiscalConfig, PayslipRecord, SavingsAccount, Subscription,
 import { subscriptionMonthlyCost, isMonthlyCharge, SavingsSplit, monthsUntilRestitution } from './finance';
 import { netMonthlyRateSchedule } from './projection';
 import { parseISODate, formatISODay } from './dates';
+import type { LoanOutflows } from './loan';
 import { prepareProjection, projectedTotal, runProjection } from './projectionEngine';
 import { currentAccountBuffer } from './idleCash';
 import { growthView } from './performance';
@@ -132,6 +133,10 @@ export const buildSoloPlan = (
     years?: number; split?: SavingsSplit; emergencyTarget?: number; cashBuffer?: number;
     /** Rendement supposé des placements sans taux saisi (withAssumedRates), comme au Rendement. */
     assumedRates?: Readonly<Record<string, number>>;
+    /** Mensualités de votre prêt étudiant, par mois (loanOutflows de ./loan). */
+    loanOut?: LoanOutflows;
+    /** Ce qui reste réservé au prêt à la fin du mois `m` (loanReserveAhead de ./loan) : hors de la précaution. */
+    reservedAt?: (m: number) => number;
     now?: Date;
   } = {}
 ): SoloPlan => {
@@ -159,6 +164,7 @@ export const buildSoloPlan = (
     deposit: () => monthly,
     split: opts.split,
     restitutionMonth,
+    loanOut: opts.loanOut,
     onMonth: (s, m) => {
       if (m === restitutionMonth) startTotal = projectedTotal(s);
       if (m < restitutionMonth) return;
@@ -171,8 +177,8 @@ export const buildSoloPlan = (
         }
       }
       if (opts.emergencyTarget && !emergencyNoted) {
-        // Même règle que computeEmergencyFund : le coussin du compte courant n'en fait pas partie.
-        if (emergencySavingsOf(s.accounts.map(a => ({ ...a, ownedAmount: a.own })), opts.cashBuffer ?? 0) >= opts.emergencyTarget) {
+        // Même règle que computeEmergencyFund : ni le coussin du compte courant, ni la réserve du prêt.
+        if (emergencySavingsOf(s.accounts.map(a => ({ ...a, ownedAmount: a.own })), opts.cashBuffer ?? 0) - (opts.reservedAt?.(m) ?? 0) >= opts.emergencyTarget) {
           emergencyNoted = true; milestones.push({ date: formatISODay(date), label: 'Épargne de précaution atteinte' });
         }
       }

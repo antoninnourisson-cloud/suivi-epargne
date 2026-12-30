@@ -5,6 +5,7 @@
 // - livret jeune : aucun compte correspondant dans la démo (« Ne pas importer »).
 import { clockDate } from '../lib/clock';
 import type { BillData } from '../lib/captures';
+import type { LoanTable } from '../lib/loanTable';
 import type { StatementData, StatementMovement } from '../lib/statementImport';
 import { DEMO_DATA } from './demoData';
 
@@ -18,6 +19,19 @@ export const demoBalances = (): StatementData => {
 };
 /** Facture fictive d'internet. */
 export const demoBill = (): BillData => ({ name: 'Internet Démo', amount: 29.99, frequency: 'monthly', date: daysAgo(3) });
+
+/** Tableau d'amortissement fictif : 6 000 € à 1,2 % en 24 fois, 256,14 € par mois dont 3 € d'assurance ; 4 mensualités déjà passées. */
+export const demoLoanTable = (): LoanTable => {
+  const now = clockDate();
+  let left = 600_000;
+  const rows = Array.from({ length: 24 }, (_, i) => {
+    const interest = Math.round((left * 1.2) / 1200);
+    const paid = i === 23 ? left + interest : 25_314;
+    left -= paid - interest;
+    return { date: iso(new Date(now.getFullYear(), now.getMonth() - 3 + i, 5)), amount: (paid + 300) / 100, left: left / 100 };
+  });
+  return { rows, borrowed: 6000, rate: 1.2 };
+};
 
 export const demoStatement = (): StatementData => {
   const la = DEMO_DATA.accounts.find(a => a.id === 'demo-la')!;

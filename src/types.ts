@@ -382,6 +382,9 @@ export interface StudentLoan {
   reserve?: number;
   /** Mois du prélèvement ('AAAA-MM') que vous payez avec la réserve ; les autres passent par la paie. */
   fromReserve?: string[];
+  /** Capital restant dû juste avant `nextOn`, et taux annuel en % : facultatifs, pour simuler un remboursement d'avance. */
+  capital?: number;
+  rate?: number;
   /** Mensualités déjà prélevées quand la fiche a été modifiée : l'échéancier, lui, repart de `nextOn`. */
   past?: LoanPayment[];
 }

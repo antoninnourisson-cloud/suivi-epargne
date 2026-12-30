@@ -13,6 +13,7 @@ import { computeWeightedAnnualRate, computeGainsWithdrawal, computeParentalInter
 import { computeIdleCash, describeIdleDestinations } from '../lib/idleCash';
 import { Coins, TrendingUp, AlertCircle, PiggyBank, FileDown, Landmark, Info, ExternalLink, LineChart, CheckCircle2 } from 'lucide-react';
 import { elideDe, formatEUR, formatRate } from '../lib/format';
+import type { LoanOutflows } from '../lib/loan';
 import { netAnnualRate } from '../lib/projection';
 import { SplitProjectionCard } from './SplitProjectionCard';
 import { round2 } from '../lib/money';
@@ -42,6 +43,7 @@ interface YieldProps {
   monthPlan?: number;
   savingsSplit?: { accountId: string; pct: number }[];
   restitutionInMonths?: number;
+  loanOut?: LoanOutflows;
   /** Revenu imposable estimé (salaires après l'abattement de 10 %), pour l'économie d'impôt du PER. */
   taxableIncome?: number;
   /** « Plafond épargne retraite » lu sur l'avis d'impôt. */
@@ -82,7 +84,7 @@ const CeilingInput: React.FC<{ year: number; current?: number; onSave: (amount: 
   );
 };
 
-export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, taxableIncome, retirementCeiling, onSaveRetirementCeiling, monthlySpending, lepEligible, onConfirmBalance, hypotheses }) => {
+export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, loanOut, taxableIncome, retirementCeiling, onSaveRetirementCeiling, monthlySpending, lepEligible, onConfirmBalance, hypotheses }) => {
   const currentYear = clockDate().getFullYear();
   const inflation = inflationOf(fiscalConfig);
 
@@ -460,7 +462,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
       )}
 
       <ProjectionAssumptionsNote assumptions={projection.assumptions} />
-      <SplitProjectionCard accounts={accounts} assumedRates={projection.rates} fiscalConfig={fiscalConfig} monthPlan={monthPlan} savingsSplit={savingsSplit} restitutionInMonths={restitutionInMonths} />
+      <SplitProjectionCard loanOut={loanOut} accounts={accounts} assumedRates={projection.rates} fiscalConfig={fiscalConfig} monthPlan={monthPlan} savingsSplit={savingsSplit} restitutionInMonths={restitutionInMonths} />
 
       {(latentRows.length > 0 || missingDeposits.length > 0) && (
         <Card title="Plus-values latentes" icon={TrendingUp} padding="none">

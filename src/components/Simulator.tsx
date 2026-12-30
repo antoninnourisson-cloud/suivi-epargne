@@ -6,7 +6,7 @@
 // pour que la saisie reste fluide.
 import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FlaskConical, Plus, Info, Wallet, Loader2 } from 'lucide-react';
-import type { FiscalConfig, ParentalRestitution, PayslipRecord, SavingsAccount } from '../types';
+import type { FiscalConfig, ParentalRestitution, PayRecord, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
 import { REGULATED_TYPES, type SavingsSplit } from '../lib/finance';
 import { simulate, pastMonthlySavings, monthDate, positionInBand, Scenario, ScenarioKind, SimulatorResult } from '../lib/simulator';
 import { useBackgroundSimulation } from '../hooks/useBackgroundSimulation';
@@ -14,6 +14,9 @@ import { withAssumedRates, type ProjectionHypotheses } from '../lib/performance'
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
 import { localTodayISO, parseISODate } from '../lib/dates';
 import { formatEUR, formatSignedEUR } from '../lib/format';
+import { loanOutText, loanStatus, type LoanOutflows } from '../lib/loan';
+import { prepayTexts } from '../lib/loanPrepay';
+import { hasLoanTerms, loanMonthlyCosts } from '../lib/loanTerms';
 import { Card, Chip, DataTable, type Column, DeltaBadge, EmptyState, MoneyText, PageHeader, SegmentedButton, StatTile, TextField } from './ui';
 import { NumberInput } from './NumberInput';
 import { ChartFrame } from './charts/ChartFrame';
@@ -33,6 +36,12 @@ interface SimulatorProps {
   parentalRestitution?: ParentalRestitution;
   /** Rendement supposé des placements sans taux saisi (useDerivedData) ; calculé ici s'il manque. */
   hypotheses?: ProjectionHypotheses;
+  /** Prêt étudiant, et vos mensualités à venir (lib/loan, loanOutflows). */
+  loan?: StudentLoan;
+  loanOut?: LoanOutflows;
+  /** Paies déclarées, et montant fixe d'épargne par paie : vos mois passés, pour la fourchette. */
+  pays?: PayRecord[];
+  fixedSavings?: boolean;
 }
 
 const HORIZONS = ['12', '24', '36', '60'] as const;
@@ -75,7 +84,7 @@ const eur = (n: number) => formatEUR(n, 0);
 const tableRows = (r: SimulatorResult) => r.points.filter(p => r.horizon <= 24 || p.month % 3 === 0 || p.month === r.horizon);
 
 export const Simulator: React.FC<SimulatorProps> = ({
-  accounts, fiscalConfig, monthPlan, savingsSplit, paydayDay, payslips = NO_PAYSLIPS, trackingStartDate, parentalRestitution, hypotheses,
+  accounts, fiscalConfig, monthPlan, savingsSplit, paydayDay, payslips = NO_PAYSLIPS, trackingStartDate, parentalRestitution, hypotheses, loan, loanOut, pays, fixedSavings,
 }) => {
   const today = useMemo(() => localTodayISO(), []);
   const [horizon, setHorizon] = useState<Horizon>('24');
@@ -88,11 +97,13 @@ export const Simulator: React.FC<SimulatorProps> = ({
   const plan = Math.max(0, Math.round(monthPlan || 0));
   const hasParental = accounts.some(a => a.parentalCapital > 0);
   const restitutionOpen = hasParental && !parentalRestitution?.done;
+  const loanOpen = !!loan && loanStatus(loan, today).ahead.length > 0;
+  const loanTerms = hasLoanTerms(loan) && loanMonthlyCosts(loan).ok;
   const h = Number(horizon);
 
   const history = useMemo(
-    () => pastMonthlySavings({ accounts, today, paydayDay, payslips, trackingStartDate }),
-    [accounts, today, paydayDay, payslips, trackingStartDate],
+    () => pastMonthlySavings({ accounts, today, paydayDay, payslips, pays, trackingStartDate, loan, fixedSavings }),
+    [accounts, today, paydayDay, payslips, pays, trackingStartDate, loan, fixedSavings],
   );
 
   // Courbes : recalculées à chaque frappe (deux trajectoires, instantané). Fourchette
@@ -102,9 +113,9 @@ export const Simulator: React.FC<SimulatorProps> = ({
   // Même hypothèse de rendement qu'au Rendement et dans le plan solo pour un placement sans taux saisi.
   const projection = useMemo(() => hypotheses ?? withAssumedRates(accounts), [hypotheses, accounts]);
   const common = useMemo(() => ({
-    accounts, assumedRates: projection.rates, fiscal: fiscalConfig, monthlyPlan: plan, today, split: savingsSplit, history: history.amounts,
+    accounts, assumedRates: projection.rates, fiscal: fiscalConfig, monthlyPlan: plan, today, split: savingsSplit, history: history.amounts, loanOut, loan,
     restitution: parentalRestitution ? { plannedDate: parentalRestitution.plannedDate, done: !!parentalRestitution.done } : undefined,
-  }), [accounts, projection.rates, fiscalConfig, plan, today, savingsSplit, history.amounts, parentalRestitution]);
+  }), [accounts, projection.rates, fiscalConfig, plan, today, savingsSplit, history.amounts, parentalRestitution, loanOut, loan]);
   const lines = useMemo(
     () => simulate({ ...common, horizon: inputs.h, scenarios: inputs.scenarios, target: inputs.target, band: false }),
     [common, inputs],
@@ -145,7 +156,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
 
   const add = (kind: ScenarioKind) => {
     const id = `s${nextId.current++}`;
-    const s: Scenario = kind === 'purchase' ? { kind, id, amount: 0, month: Math.min(6, h) }
+    const s: Scenario = kind === 'purchase' || kind === 'prepay' ? { kind, id, amount: 0, month: kind === 'prepay' ? 1 : Math.min(6, h) }
       : kind === 'pause' ? { kind, id, month: 1, months: 3 }
         : kind === 'monthly' ? { kind, id, amount: plan }
           : { kind, id, date: monthDate(parentalRestitution?.plannedDate ?? today, 6) };
@@ -210,11 +221,16 @@ export const Simulator: React.FC<SimulatorProps> = ({
   const unavailable = [
     ...(has('monthly') ? [SCENARIO_META.monthly.label] : []),
     ...(restitutionOpen && has('restitution') ? [SCENARIO_META.restitution.label] : []),
+    ...(loanOpen && has('prepay') ? [SCENARIO_META.prepay.label] : []),
   ];
   const goalMonth = goal ? (withScenario ? goal.scenarioMonth : goal.baselineMonth) : null;
   const goalSentence = !goal ? ''
     : ` Objectif de ${eur(goal.target)} : ${goalMonth !== null ? `atteint ${inMonths(goalMonth)}` : `pas atteint en ${result.horizon} mois`}.`;
   const shortfall = result.purchases.some(p => p.shortfall > 0.5) ? ' Attention : votre part ne suffit pas pour un achat.' : '';
+
+  const repay = scenarios.find(s => s.kind === 'prepay');
+  const prepaid = result.prepay && prepayTexts(result.prepay, result.horizon);
+  const missing = result.prepay?.shortfall ?? 0;
 
   const rank = (s: Scenario) => scenarios.filter(x => x.kind === s.kind).findIndex(x => x.id === s.id) + 1;
 
@@ -235,7 +251,13 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 {restitutionOpen && (
                   <Chip kind="suggestion" icon={Plus} onClick={() => add('restitution')} disabled={has('restitution')} aria-describedby={has('restitution') ? `${resultId}-why` : undefined} className="disabled:opacity-40 disabled:pointer-events-none">{SCENARIO_META.restitution.label}</Chip>
                 )}
+                {loanOpen && (
+                  <Chip kind="suggestion" icon={Plus} onClick={() => add('prepay')} disabled={!loanTerms || has('prepay')} aria-describedby={!loanTerms ? `${resultId}-loan` : has('prepay') ? `${resultId}-why` : undefined} className="disabled:opacity-40 disabled:pointer-events-none">{SCENARIO_META.prepay.label}</Chip>
+                )}
               </div>
+              {loanOpen && !loanTerms && (
+                <p id={`${resultId}-loan`} className="mt-2 text-xs text-on-surface-variant">{SCENARIO_META.prepay.label} : notez d'abord le capital restant et le taux dans la fiche du prêt (Pilotage).</p>
+              )}
               {unavailable.length > 0 && (
                 <p id={`${resultId}-why`} className="mt-2 text-xs text-on-surface-variant">
                   {unavailable.join(' et ')} : déjà dans vos scénarios (un seul possible, modifiez-le ci-dessous).
@@ -253,6 +275,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
             ) : (
               <p className="text-sm text-on-surface-variant">Aucun scénario : la courbe montre votre plan actuel, {eur(plan)} mis de côté chaque mois.</p>
             )}
+            {loanOut && <p className="text-sm text-on-surface-variant">Dans ces courbes, {loanOutText(loanOut)}.</p>}
 
             <div className="space-y-2">
               {/* Sur téléphone, « mois » passe dans le titre : quatre « 12 mois » ne tiennent pas
@@ -297,6 +320,14 @@ export const Simulator: React.FC<SimulatorProps> = ({
                   {p.shortfall > 0.5 && <span className="block text-error font-medium">Il manquerait {eur(p.shortfall)} : {hasParental ? "votre part ne suffit pas (celle des parents n'est pas utilisable)" : 'votre épargne disponible ne suffit pas'}.</span>}
                 </p>
               ))}
+              {repay && repay.amount > 0 && (prepaid
+                ? <div className="space-y-1 text-sm text-on-surface-variant">
+                    <p>{prepaid.effect}</p>
+                    {prepaid.gap && <p className="text-on-surface">{prepaid.gap}</p>}
+                    {prepaid.notes.map(n => <p key={n}>{n}</p>)}
+                    {missing > 0.5 && <p className="text-error font-medium">Il manquerait {eur(missing)} : seul l'argent disponible est remboursé.</p>}
+                  </div>
+                : <p className="text-sm text-on-surface-variant">Le prêt sera déjà fini à cette date : rien à rembourser d'avance.</p>)}
               {result.restitution.scenarioIgnored && (
                 <p className="text-sm text-on-surface-variant">La restitution est déjà faite : changer sa date ne change rien.</p>
               )}

@@ -69,6 +69,18 @@ describe('plan de paie', () => {
     expect(computeMonthTarget(doc({ loan: { ...loan, fromReserve: ['2027-05'] } }), at).goal).toBe(paid);
   });
 
+  it('réserve virée avant la paie, prélèvement juste après : l\'objectif baisse dans le mois du virement', () => {
+    // Prélèvement le 29 avril ; la paie du 27 ouvre mai. Viré le 26, l'argent sort de l'épargne d'avril.
+    const own: StudentLoan = { monthly: 310, nextOn: '2027-04-29', count: 1, reserve: 2000, fromReserve: ['2027-04'] };
+    const livret = { ...acc('Livret A', AccountType.LIVRET_A, 5000), movements: [{ id: 'm', date: '2027-04-26', amount: 310, label: 'Prêt', type: 'OUT' as const }] };
+    const goals = (accounts: SavingsAccount[]) => [new Date(2027, 3, 26), new Date(2027, 4, 2)].map(at => {
+      const { total, goal } = computeMonthTarget(doc({ loan: own, accounts, pays: [] }), at);
+      return Math.round((total - goal) * 100) / 100;
+    });
+    expect(goals([livret])).toEqual([310, 0]);
+    expect(goals([{ ...livret, movements: [] }])).toEqual([0, 310]);
+  });
+
   it('prélèvement après la paie : « Ma paie » et le solde le plus bas comptent le même, une fois', () => {
     const d = doc({ loan: { ...loan, nextOn: '2027-01-31' }, pays: [{ id: 'p', receivedOn: '2027-10-27', savingsMonth: '2027-11', amount: 2000, lines: [], done: {} }] });
     // Le 31 octobre, dernière mensualité : gardée par la paie du 27 octobre, qui ouvre novembre.

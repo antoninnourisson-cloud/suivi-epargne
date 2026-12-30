@@ -5,7 +5,7 @@ import { AccountType, type GlobalAppData, type SavingsAccount } from '../types';
 import { buildClosingSheet, closingSheetInput, creditedText, interestGap, readGoal, stepFilledOnScreen, INTEREST_GAP_CAUSES, type ClosingDrafts } from './yearClosingSheet';
 import { recordYearClosing, yearClosingSummary } from './commands';
 import { applyPatch } from './commands/testHelpers';
-import { yearGoalProgress } from './yearGoal';
+import { plannedYearSaving, yearGoalProgress } from './yearGoal';
 import { yearGoalLine } from '../components/dashboard/SavingsCard';
 import { computeAccruedParentalInterest } from './finance';
 
@@ -80,6 +80,30 @@ describe("objectif proposé : le plan de l'app, sinon le mis de côté", () => {
     expect(m.goal).toEqual({ year: 2027, suggested: 9252, saved: 4820, monthly: 771 });
     // Un objectif déjà enregistré reste l'objectif ; le repère est toujours là.
     expect(buildClosingSheet(data(accounts, { paydayAmount: 771, yearGoals: { 2027: 8000 } }), 2026, JAN).goal).toEqual({ year: 2027, current: 8000, suggested: 9252, saved: 4820, monthly: 771 });
+  });
+
+  it('avec un prêt étudiant : vos mensualités de l\'année sont déduites, sauf avec un montant fixe d\'épargne par paie', () => {
+    const accounts = [acc({ movements: [...acc({}).movements, { id: 'v', date: '2026-05-05', amount: 4820, label: 'Versement', type: 'IN' }] })];
+    // Quatre mensualités à prélever, vos parents paient la première : trois à votre charge.
+    const loan = { monthly: 310.45, nextOn: '2027-01-31', count: 4, parents: 1, reserve: 2000, fromReserve: ['2027-03'] };
+    // Montant fixe (771 € par paie) : seule la mensualité prise sur la réserve réduit l'épargne.
+    expect(buildClosingSheet({ ...data(accounts, { paydayAmount: 771 }), loan }, 2026, JAN).goal).toEqual({ year: 2027, suggested: 8942, saved: 4820, monthly: 771, loan: 310.45 });
+    expect(plannedYearSaving({ ...data(accounts, { paydayAmount: 20 }), loan }, 2027)).toEqual({ monthly: 20, loan: 240, total: 0 });
+    const free = data(accounts, { grossAnnual: 24000 });
+    const { monthly } = plannedYearSaving(free, 2027);
+    expect(monthly).toBeGreaterThan(310.45);
+    expect(plannedYearSaving({ ...free, loan }, 2027)).toEqual({ monthly, loan: 931.35, total: Math.round((monthly * 12 - 931.35) * 100) / 100 });
+  });
+
+  it('mensualité plus grande que l\'épargne du mois : ce mois ne place rien, il n\'enlève rien aux autres', () => {
+    // Vos parents paient de janvier à juin, puis vous : six mois à votre rythme, six mois à zéro.
+    const free = data([acc({})], { grossAnnual: 24000 });
+    const { monthly } = plannedYearSaving(free, 2027);
+    expect(monthly).toBeGreaterThan(0);
+    const loan = { monthly: Math.ceil(monthly) + 110, nextOn: '2027-01-05', count: 24, parents: 6 };
+    const year = plannedYearSaving({ ...free, loan }, 2027);
+    expect(Math.abs(year.total - monthly * 6)).toBeLessThan(0.01);
+    expect(year.total + year.loan).toBeCloseTo(monthly * 12, 2);
   });
 
   it("sans plan : le mis de côté de l'année écoulée, comme avant", () => {

@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { RestitutionPanel } from './RestitutionPanel';
+import type { LoanOutflows } from '../lib/loan';
 import { AccountType, type ParentalRestitution, type SavingsAccount } from '../types';
 
 vi.mock('../services/fileDownload', () => ({ downloadCsv: vi.fn() }));
@@ -98,6 +99,19 @@ describe('Restitution du capital', () => {
     expect(table.textContent).toMatch(/9\s500\s€/);
     fireEvent.click(screen.getByRole('button', { name: 'Planifier (rappels)' }));
     expect(onPlan).toHaveBeenCalledWith(date.value);
+  });
+
+  it('prêt étudiant : la place libérée met plus de temps à se remplir, et la phrase dit pourquoi', () => {
+    const show = (loanOut?: LoanOutflows) => {
+      render(<RestitutionPanel accounts={[account('a', 'Livret A', 14950, 8000)]} restitution={{ plannedDate: '2027-01-01' }} monthPlan={600} loanOut={loanOut} onPlan={vi.fn()} onRestitute={vi.fn()} onUndo={vi.fn()} />);
+      const text = document.body.textContent!.replace(/\s/g, ' ');
+      cleanup();
+      return text;
+    };
+    expect(show()).toContain('environ 14 mois à 600 € par mois.');
+    // Vingt mensualités de 310 € : 290 € par mois ensuite placés, puis 600 €.
+    const pay = [0, ...Array.from({ length: 20 }, () => 310)];
+    expect(show({ pay, reserve: [], until: '2028-08-05' })).toContain('environ 24 mois à 600 € par mois, mensualités de prêt déduites.');
   });
 
   const plannedFor = (value: string) => fireEvent.change(screen.getByLabelText('Date de retrait prévue'), { target: { value } });

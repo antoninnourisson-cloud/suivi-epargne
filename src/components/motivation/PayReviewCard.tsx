@@ -40,7 +40,7 @@ export const PayReviewCard: React.FC<PayReviewCardProps> = ({ review, onValidate
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-sm text-on-surface-variant">
           <span className="text-[28px] leading-9 font-normal text-on-surface tabular-nums">{formatEUR(review.saved, 0)}</span>
-          {' '}mis de côté · seuil <span className="tabular-nums">{formatEUR(review.threshold, 0)}</span>
+          {' '}mis de côté{review.loan ? <> · <span className="tabular-nums">{formatEUR(review.loan, 0)}</span> de prêt remboursés</> : null} · seuil <span className="tabular-nums">{formatEUR(review.threshold, 0)}</span>
           {review.plan !== undefined && <> · objectif <span className="tabular-nums">{formatEUR(review.plan, 0)}</span></>}
         </p>
         <span className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-sm text-sm font-medium ${status.cls}`}>

@@ -42,7 +42,7 @@ export const MonthsSprout: React.FC<{ months: MonthResult[]; year: number }> = (
       <ol aria-label="Derniers mois d'épargne" className="grid grid-cols-12">
         {shown.map(m => {
           const name = payMonthName(m.key, year);
-          const text = `${name.charAt(0).toUpperCase()}${name.slice(1)} : ${LABEL[statusOf(m)]}, ${formatEUR(m.saved, 0)}`;
+          const text = `${name.charAt(0).toUpperCase()}${name.slice(1)} : ${LABEL[statusOf(m)]}, ${formatEUR(m.saved, 0)}${m.loan ? ` et ${formatEUR(m.loan, 0)} de prêt` : ''}`;
           return (
             <li key={m.key} title={text} className="text-center text-xs text-on-surface-variant">
               <span aria-hidden="true">{parseISODate(`${m.key}-01`).toLocaleDateString('fr-FR', { month: 'narrow' })}</span>

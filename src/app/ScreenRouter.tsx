@@ -235,18 +235,19 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           payslips={doc.payslips} gamification={c.gamification} goodMonthThreshold={c.goodMonthThreshold} respiteMonths={c.respiteMonths} onSetRespite={actions.setRespite}
           milestonesSeen={c.milestonesSeen} payReviewsDone={c.payReviewsDone} rfrByYear={c.rfrByYear}
           taxReturnFiledYear={c.taxReturnFiledYear} onMarkTaxReturnFiled={y => data.patchConfig({ taxReturnFiledYear: y })}
+          loan={doc.loan} loanOut={derived.loanOut} loanCut={derived.loanCut}
           restitutionDoneOn={doc.parentalRestitution?.done?.date} restitutionPlannedDate={doc.parentalRestitution?.plannedDate}
           yearClosing={derived.yearClosing} occasionalTodos={derived.occasionalTodos} pays={doc.pays}
           rateChanges={rateChanges} onOpenRateChanges={openRates} advances={doc.advances}
           onOpenYearClosing={openClosing} yearGoal={derived.yearGoal} donations={doc.donations} taxEstimate={derived.taxEstimate} retirementCeiling={c.retirementCeiling} wishesToComplete={wishesToComplete(doc.wishes ?? NO_WISHES)}
           plannedWithdrawals={c.plannedWithdrawals} onRecordPlannedWithdrawal={actions.recordPlannedWithdrawal} onDeletePlannedWithdrawal={actions.deletePlannedWithdrawal}
           askSlot={<Lazy><AskPeculeEntry data={derived.fullData} geminiApiKey={data.geminiApiKey} taxEstimate={derived.taxEstimate} monthPlan={derived.monthPlan} onOpenSettings={openSettings} /></Lazy>}
-          savingsSplit={c.savingsSplit} restitutionInMonths={derived.restitutionInMonths} assumedRates={derived.projectionHypotheses.rates}
+          savingsSplit={c.savingsSplit} assumedRates={derived.projectionHypotheses.rates}
           onMarkMilestonesSeen={actions.markMilestonesSeen} onValidatePayReview={actions.validatePayReview} />}
 
         {tab === 'month' && <AssistantPilot
           lowPoint={<Lazy><LowPointCard doc={derived.fullData} onFloor={floor => data.patchConfig({ lowPointFloor: floor > 0 ? floor : undefined })} onUpdateBalance={() => setView('update')} /></Lazy>}
-          hasLoan={!!doc.loan} loanSlot={<Lazy><LoanCard loan={doc.loan} suggestedReserve={keptParentalTotal(doc.parentalRestitution)} owned={reservableOf(doc.accounts)} onUpdate={data.setLoan} current={() => data.currentData().loan} data={derived.fullData} /></Lazy>} loanCharge={derived.loanCharge}
+          hasLoan={!!doc.loan} loanSlot={<Lazy><LoanCard loan={doc.loan} suggestedReserve={keptParentalTotal(doc.parentalRestitution)} owned={reservableOf(doc.accounts)} onUpdate={data.setLoan} current={() => data.currentData().loan} data={derived.fullData} geminiApiKey={data.geminiApiKey} onOpenKeys={() => openSettings('keys')} /></Lazy>} loanCharge={derived.loanCharge}
           accounts={doc.accounts} expenses={doc.expenses} onUpdateExpenses={data.setExpenses}
           config={c} onPatchConfig={data.patchConfig}
           fiscalConfig={doc.fiscalConfig} workBenefits={doc.workBenefits}
@@ -267,12 +268,12 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
         {statementFor && <Lazy><StatementImport accounts={doc.accounts} geminiApiKey={data.geminiApiKey} preferredAccountId={statementFor.accountId}
           onClose={() => setStatementFor(null)} onImport={actions.importStatement} onOpenKeys={() => openSettings('keys')} insights={statementInsights} /></Lazy>}
 
-        {tab === 'yield' && <Yield accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} restitutionInMonths={derived.restitutionInMonths}
+        {tab === 'yield' && <Yield loanOut={derived.loanOut} accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} restitutionInMonths={derived.restitutionInMonths}
           taxableIncome={derived.taxEstimate?.taxableIncome} retirementCeiling={c.retirementCeiling}
           monthlySpending={derived.emergency?.monthlySpending} lepEligible={lepStillEligible(derived.lepTimeline)}
           onSaveRetirementCeiling={retirementCeiling => data.patchConfig({ retirementCeiling })}
           onConfirmBalance={acc => actions.saveAccount({ ...acc, balanceCheckedAt: localTodayISO() })} />}
-        {tab === 'simulator' && <><Simulator accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} paydayDay={c.paydayDay} payslips={doc.payslips} trackingStartDate={c.trackingStartDate} parentalRestitution={doc.parentalRestitution} />
+        {tab === 'simulator' && <><Simulator loan={doc.loan} loanOut={derived.loanOut} pays={doc.pays} fixedSavings={derived.fixedSavings} accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} paydayDay={c.paydayDay} payslips={doc.payslips} trackingStartDate={c.trackingStartDate} parentalRestitution={doc.parentalRestitution} />
           <div className="mt-6"><Lazy><JobOffersCard grossAnnual={c.grossAnnual} workBenefits={doc.workBenefits} fiscalConfig={doc.fiscalConfig} /></Lazy></div></>}
         {tab === 'evolution' && <History history={doc.history} expensesHistory={doc.expensesHistory} reviewData={derived.fullData}
           closingSlot={doc.accounts.length > 0 ? <Lazy><YearClosingCard data={derived.fullData} onOpen={openClosing} /></Lazy> : undefined} />}
@@ -284,12 +285,12 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
         {tab === 'calendar' && <FiscalCalendar accounts={doc.accounts} fiscalConfig={doc.fiscalConfig} />}
         {tab === 'agenda' && <Agenda data={derived.fullData} onOpen={v => { if (!isView(v)) return; if (v === 'settings') openSettingsSection('fiscal'); setView(v); }} />}
         {tab === 'parents' && <ParentalShare
-          accounts={doc.accounts} restitution={doc.parentalRestitution} monthPlan={derived.monthPlan} hasCustomSplit={!!c.savingsSplit?.length}
+          accounts={doc.accounts} restitution={doc.parentalRestitution} monthPlan={derived.monthPlan} loanOut={derived.loanOut} hasCustomSplit={!!c.savingsSplit?.length}
           onPlanRestitution={actions.planRestitution} onRestitute={actions.restitute} onUndoRestitution={actions.undoRestitution} onKeepMoney={actions.keepParentalMoney}
           onOpenLoan={doc.loan ? undefined : () => { requestLoanSheet(); setView('pilot'); }}
           onOpenAccounts={() => setView('accounts')}
           soloPlanSlot={doc.parentalRestitution?.plannedDate && !doc.parentalRestitution.done
-            ? <Lazy><SoloPlanCard accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} restitutionISO={doc.parentalRestitution.plannedDate} split={c.savingsSplit} emergencyTarget={derived.emergency?.target} cashBuffer={derived.emergency?.cashBuffer} /></Lazy>
+            ? <Lazy><SoloPlanCard loan={doc.loan} loanReserve={derived.loanReserve} loanOut={derived.loanOut} accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} restitutionISO={doc.parentalRestitution.plannedDate} split={c.savingsSplit} emergencyTarget={derived.emergency?.target} cashBuffer={derived.emergency?.cashBuffer} /></Lazy>
             : undefined} />}
         {tab === 'donations' && <Donations donations={doc.donations} onUpdate={data.setDonations} pickerApiKey={c.pickerApiKey ?? ''} taxEstimates={derived.taxEstimates} ceiling75={doc.fiscalConfig.donation75Ceiling}
           withholdingSlot={<Lazy><WithholdingCard payslips={doc.payslips} donations={doc.donations} fiscalConfig={doc.fiscalConfig} onOpenPayslips={() => setView('payslips')} /></Lazy>}

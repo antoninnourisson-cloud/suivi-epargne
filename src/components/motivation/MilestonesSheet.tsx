@@ -7,16 +7,25 @@ import { formatEUR, formatPeriod } from '../../lib/format';
 import { Modal } from '../Modal';
 import { Button, IconButton } from '../ui';
 
+export interface MilestoneForecastView {
+  dates: Record<string, string>;
+  monthPlan: number;
+  /** Vos mensualités de prêt déduites de ces dates (loanOutText de lib/loan). */
+  loanText?: string;
+}
+
 interface MilestonesSheetProps {
   open: boolean;
   onClose: () => void;
   milestones: Milestone[];
   /** Mois estimé de chaque jalon en euros ('AAAA-MM') et épargne mensuelle qui le donne. */
-  forecast?: { dates: Record<string, string>; monthPlan: number };
+  forecast?: MilestoneForecastView;
 }
 
 export const MilestonesSheet: React.FC<MilestonesSheetProps> = ({ open, onClose, milestones, forecast }) => {
   const achieved = milestones.filter(m => m.achieved).length;
+  // Celles du prêt viennent de son échéancier : elles ne dépendent d'aucune estimation.
+  const estimated = Object.keys(forecast?.dates ?? {}).some(id => !id.startsWith('loan-'));
   return (
     <Modal open={open} onClose={onClose} label="Vos jalons" variant="sheet" className="max-w-lg p-6">
       <div className="flex items-start justify-between gap-3">
@@ -57,8 +66,8 @@ export const MilestonesSheet: React.FC<MilestonesSheetProps> = ({ open, onClose,
           );
         })}
       </ul>
-      {forecast && Object.keys(forecast.dates).length > 0 && (
-        <p className="mt-4 text-xs text-on-surface-variant">Dates estimées en gardant {formatEUR(forecast.monthPlan, 0)} d'épargne par mois et les taux d'aujourd'hui : elles peuvent avancer ou reculer.</p>
+      {forecast && estimated && (
+        <p className="mt-4 text-xs text-on-surface-variant">Dates estimées en gardant {formatEUR(forecast.monthPlan, 0)} d'épargne par mois et les taux d'aujourd'hui{forecast.loanText ? ` ; ${forecast.loanText}` : ''}. Elles peuvent avancer ou reculer.</p>
       )}
       <div className="mt-5 flex justify-end">
         <Button variant="tonal" onClick={onClose}>Fermer</Button>

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { netAnnualRate, netMonthlyRateSchedule, projectSavings, detectPayRaise, computeBadgeCount, IDLE_ACCOUNT_ID } from './projection';
 import { DEFAULT_FISCAL_CONFIG as CFG } from '../constants';
 import { AccountType, GlobalAppData, SavingsAccount, PayslipRecord } from '../types';
+import type { LoanOutflows } from './loan';
 import { migrate } from './schema';
 
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
@@ -14,6 +15,29 @@ const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
 // https://www.service-public.gouv.fr/particuliers/vosdroits/F2329
 // https://www.impots.gouv.fr/particulier/questions/jai-realise-une-plus-value-mobiliere-comment-est-elle-imposee
 // https://www.impots.gouv.fr/particulier/questions/comment-declarer-les-plus-ou-moins-values-sur-cessions-dactifs-numeriques
+describe('projection avec un prêt étudiant', () => {
+  const livret = (own: number): SavingsAccount => ({ id: 'l', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: own, ownedAmount: own, parentalCapital: 0, interestRate: 0, movements: [] });
+  const project = (own: number, monthly: number, loanOut?: LoanOutflows) => projectSavings([livret(own)], CFG, monthly, 1, undefined, undefined, new Date(2027, 0, 1), undefined, loanOut);
+  const out = (pay: number[], reserve: number[] = []): LoanOutflows => ({ pay, reserve, until: '2027-06-05' });
+  const cents = (...values: number[]) => values.map(v => Math.round(v * 100) / 100 + 0);
+
+  it('la paie place d\'autant moins, jamais moins que rien ; la réserve sort de l\'épargne ; rien n\'est compté comme intérêts', () => {
+    expect(project(5000, 500).total).toBeCloseTo(11000, 6);
+    const small = project(5000, 500, out([0, 0, 310.45, 310.45]));
+    expect(cents(small.total, small.deposited, small.interest)).toEqual([10379.1, 5379.1, 0]);
+    // 640,20 € avec la paie : deux mois sans rien placer. Avec la réserve : 500 € placés, 640,20 € repris.
+    const pay = project(5000, 500, out([0, 640.2, 640.2]));
+    expect(cents(pay.total, pay.deposited, pay.interest)).toEqual([10000, 5000, 0]);
+    const reserve = project(5000, 500, out([], [0, 640.2, 640.2]));
+    expect(cents(reserve.total, reserve.deposited, reserve.interest)).toEqual([9719.6, 4719.6, 0]);
+  });
+
+  it('plus assez d\'argent : jamais sous zéro, et pas de faux intérêts', () => {
+    const r = project(100, 0, out([], [0, 310.45]));
+    expect(cents(r.total, r.interest)).toEqual([0, 0]);
+  });
+});
+
 describe('netAnnualRate', () => {
   const AT = new Date(2026, 9, 1); // 1er octobre 2026
 

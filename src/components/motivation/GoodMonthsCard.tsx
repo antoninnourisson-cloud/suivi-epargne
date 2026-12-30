@@ -8,7 +8,7 @@ import { CalendarCheck, Coffee, Flag, ShieldCheck, Sparkles } from 'lucide-react
 import type { GoodMonthsSummary, Milestone } from '../../lib/motivation';
 import { haptic } from '../../lib/haptics';
 import { Button, Card } from '../ui';
-import { MilestonesSheet } from './MilestonesSheet';
+import { MilestonesSheet, type MilestoneForecastView } from './MilestonesSheet';
 import { MonthsSprout } from './MonthsSprout';
 import { deMonth, payMonthName } from './text';
 
@@ -24,7 +24,7 @@ interface GoodMonthsCardProps {
   respiteLeft?: number;
   onSetRespite?: (key: string, on: boolean) => void;
   /** Dates estimées des jalons, calculées seulement quand la feuille s'ouvre. */
-  forecastMilestones?: () => { dates: Record<string, string>; monthPlan: number };
+  forecastMilestones?: () => MilestoneForecastView;
 }
 
 export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({ summary, today, milestones, next, fresh, onAcknowledge, respiteLeft = 0, onSetRespite, forecastMilestones }) => {

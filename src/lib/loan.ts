@@ -3,8 +3,9 @@
 // part de votre épargne peut être réservée aux vôtres : elle reste votre argent, sur vos comptes, et
 // rien ici ne change un solde. Calculs en centimes entiers.
 import { AccountType, type LoanPayer, type LoanPayment, type SavingsAccount, type StudentLoan } from '../types';
-import { parseISODate } from './dates';
+import { formatISODay, parseISODate } from './dates';
 import { formatEUR, formatMonth } from './format';
+import { hasLoanTerms, loanCapitalBefore, MAX_LOAN_RATE } from './loanTerms';
 import { round2, sumEuros } from './money';
 import { currentSavingsMonth, shiftMonth, type PayCalendarData } from './payCalendar';
 import { sameContent } from './sameContent';
@@ -35,7 +36,7 @@ const sanitizePast = (raw: unknown, before: string): LoanPayment[] => {
 /** Prêt lu dans un fichier : `undefined` s'il est absent ou illisible ; un champ facultatif abîmé est écarté seul. */
 export const sanitizeLoan = (raw: unknown): StudentLoan | undefined => {
   if (!isObj(raw)) return undefined;
-  const { monthly, nextOn, day, count, parents, reserve, fromReserve, past, ...rest } = raw;
+  const { monthly, nextOn, day, count, parents, reserve, fromReserve, past, capital, rate, ...rest } = raw;
   if (!isMoney(monthly) || cents(monthly) <= 0 || !isISODay(nextOn) || !isCount(count, 1, MAX_PAYMENTS)) return undefined;
   const months = Array.isArray(fromReserve) ? [...new Set(fromReserve.filter((m): m is string => typeof m === 'string' && MONTH.test(m)))].sort() : [];
   const paid = sanitizePast(past, nextOn);
@@ -46,6 +47,8 @@ export const sanitizeLoan = (raw: unknown): StudentLoan | undefined => {
     ...(isMoney(reserve) && cents(reserve) > 0 ? { reserve: round2(reserve) } : {}),
     ...(months.length > 0 ? { fromReserve: months } : {}),
     ...(paid.length > 0 ? { past: paid } : {}),
+    // L'un sans l'autre ne sert à rien.
+    ...(isMoney(capital) && cents(capital) > 0 && isMoney(rate) && rate >= 0 && rate <= MAX_LOAN_RATE ? { capital: round2(capital), rate } : {}),
   };
 };
 
@@ -102,6 +105,102 @@ export const loanMonthOf = (loan: StudentLoan | undefined, month: string, calend
 /** Ce que la paie du mois d'épargne `month` laisse sur le compte courant pour le prêt. */
 export const loanChargeOf = (loan: StudentLoan | undefined, month: string, calendar: PayCalendarData): number => loanMonthOf(loan, month, calendar).pay;
 
+/** Argent déjà sorti de l'épargne pour une mensualité payée par la réserve (loanReserveMoves de ./motivation). */
+export interface LoanReserveMove { date: string; amount: number; dueOn: string }
+
+/**
+ * Ce que la réserve retire de l'épargne pendant le mois d'épargne `month` : le jour où l'argent est
+ * vraiment sorti (`moves`), sinon le jour du prélèvement. Viré le 26 pour un prélèvement du 29, avec une
+ * paie le 27, il compte dans le mois du 26, comme le retrait lui-même.
+ */
+export const loanReserveOut = (loan: StudentLoan | undefined, month: string, calendar: PayCalendarData, moves: readonly LoanReserveMove[]): number => {
+  const inMonth = (date: string) => date.slice(0, 7) >= shiftMonth(month, -1) && date.slice(0, 7) <= shiftMonth(month, 1) && loanPayMonth(date, calendar) === month;
+  const sum = (list: readonly { amount: number }[]) => list.reduce((total, x) => total + cents(x.amount), 0);
+  const moved = sum(moves.filter(m => inMonth(m.date)));
+  const waiting = (loan ? allLoanPayments(loan) : []).filter(p => p.by === 'reserve' && inMonth(p.date))
+    .reduce((total, p) => total + Math.max(0, cents(p.amount) - sum(moves.filter(m => m.dueOn === p.date))), 0);
+  return (moved + waiting) / 100;
+};
+
+/**
+ * Ce que le prêt enlève à l'épargne attendue du mois d'épargne `month` : ce que la paie garde, sauf
+ * avec un montant fixe d'épargne par paie (`fixedSavings`), et ce qui sort de la réserve.
+ */
+export const loanGoalCut = (
+  loan: StudentLoan | undefined, month: string, calendar: PayCalendarData, opts: { fixedSavings: boolean; moves: readonly LoanReserveMove[] },
+): number => round2((opts.fixedSavings ? 0 : loanChargeOf(loan, month, calendar)) + loanReserveOut(loan, month, calendar, opts.moves));
+
+/** Vos mensualités payées avec la paie, du jour `start` inclus au jour `end` exclu, sans dépasser `today`. */
+export const loanPaidByPay = (loan: StudentLoan, start: string, end: string, today: string): number =>
+  sumEuros(allLoanPayments(loan).filter(p => p.by === 'pay' && p.date >= start && p.date < end && p.date <= today).map(p => p.amount));
+
+/** « jusqu'en août 2028 » : la phrase des projections, la même partout. */
+export const loanOutText = (out: LoanOutflows): string => `vos mensualités de prêt étudiant sont déduites jusqu'en ${formatMonth(out.until.slice(0, 7), true)}`;
+
+export interface LoanOutflows {
+  /** Case m : ce que la m-ième paie à venir garde pour le prêt. Elle place d'autant moins, jamais moins que rien. */
+  pay: number[];
+  /** Case m : ce qui sort de la réserve, donc de l'épargne, au m-ième mois projeté (1 = le mois en cours). */
+  reserve: number[];
+  /** Dernière mensualité retirée. */
+  until: string;
+}
+
+/**
+ * Vos mensualités à venir, pour les projections (lib/projectionEngine). La réserve sort de l'épargne,
+ * sauf ce qui en est déjà sorti (`moves`). La paie donne d'autant moins à placer, sauf avec un montant
+ * fixe d'épargne par paie (`fixedSavings`) : c'est alors le plaisir qui baisse. La paie du mois
+ * d'épargne en cours a déjà gardé sa mensualité : seules les paies suivantes comptent.
+ * `undefined` : rien à retirer.
+ */
+export const loanOutflows = (
+  loan: StudentLoan | undefined, today: string, opts: { fixedSavings: boolean; calendar: PayCalendarData; moves?: readonly LoanReserveMove[] },
+): LoanOutflows | undefined => {
+  const index = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7));
+  const openMonth = index(loanPayMonth(today, opts.calendar));
+  const payments = loan ? loanPayments(loan).filter(p => p.date >= today) : [];
+  const size = payments.length > 0 ? index(payments[payments.length - 1].date) - index(today) + 3 : 0;
+  const sums = { pay: Array.from({ length: size }, () => 0), reserve: Array.from({ length: size }, () => 0) };
+  let until: string | undefined;
+  for (const { by, date, amount } of payments) {
+    if (by === 'parents' || (by === 'pay' && opts.fixedSavings)) continue;
+    const m = by === 'pay' ? index(loanPayMonth(date, opts.calendar)) - openMonth : index(date) - index(today) + 1;
+    const moved = by === 'reserve' ? (opts.moves ?? []).filter(x => x.dueOn === date).reduce((sum, x) => sum + cents(x.amount), 0) : 0;
+    const left = cents(amount) - moved;
+    if (m <= 0 || left <= 0) continue;
+    sums[by][m] += left;
+    until = date;
+  }
+  return until ? { pay: sums.pay.map(c => c / 100), reserve: sums.reserve.map(c => c / 100), until } : undefined;
+};
+
+/** Vos mensualités d'une année civile qui réduisent l'épargne : case m, le m-ième mois (même règle que loanOutflows). */
+export const loanYearOutflows = (loan: StudentLoan | undefined, year: number, fixedSavings: boolean): Pick<LoanOutflows, 'pay' | 'reserve'> => {
+  const out = { pay: Array.from({ length: 13 }, () => 0), reserve: Array.from({ length: 13 }, () => 0) };
+  for (const p of loan ? allLoanPayments(loan) : []) {
+    if (!p.date.startsWith(`${year}-`) || p.by === 'parents' || (p.by === 'pay' && fixedSavings)) continue;
+    const m = Number(p.date.slice(5, 7));
+    out[p.by][m] = round2(out[p.by][m] + p.amount);
+  }
+  return out;
+};
+
+/** Avancement du prêt depuis que Pécule le suit, mensualités de vos parents comprises. */
+export interface LoanProgress { paid: number; total: number }
+export const loanProgress = (loan: StudentLoan, today: string): LoanProgress => {
+  const all = allLoanPayments(loan);
+  return { paid: all.filter(p => p.date < today).length, total: all.length };
+};
+
+/** Mois ('AAAA-MM') de la moitié et de la dernière mensualité : les jalons du prêt (lib/motivation). */
+export const loanMilestoneDates = (loan: StudentLoan): Record<string, string> => {
+  const all = allLoanPayments(loan);
+  const at = (n: number) => all[n - 1]?.date.slice(0, 7);
+  const half = at(Math.ceil(all.length / 2));
+  const done = at(all.length);
+  return { ...(half ? { 'loan-half': half } : {}), ...(done ? { 'loan-done': done } : {}) };
+};
+
 /** Le relais avec vos parents : votre première mensualité après la dernière des leurs, si elle est à venir. */
 export const loanHandover = (loan: StudentLoan, today: string): LoanPayment | undefined => {
   const all = allLoanPayments(loan);
@@ -121,6 +220,13 @@ export const loanReserveOf = (loan: StudentLoan | undefined, today: string, savi
   const s = loanStatus(loan, today, savings);
   return Math.min(s.reserved, s.minePay);
 };
+
+/**
+ * Ce qui reste réservé à la fin du m-ième mois projeté (1 = le mois en cours) : chaque mensualité
+ * payée en libère ou en consomme une part. Jamais plus que ce qui l'est aujourd'hui (`reserved`).
+ */
+export const loanReserveAhead = (loan: StudentLoan | undefined, now: Date, reserved: number) => (m: number): number =>
+  loan && reserved > 0 ? Math.min(reserved, loanReserveOf(loan, formatISODay(new Date(now.getFullYear(), now.getMonth() + m, 1)), Infinity)) : reserved;
 
 /** Payer la mensualité du mois `month` avec la réserve, ou avec la paie. */
 export const withLoanPayer = (loan: StudentLoan, month: string, payer: 'pay' | 'reserve'): StudentLoan => {
@@ -183,7 +289,9 @@ export const loanFromToday = (loan: StudentLoan, today: string): StudentLoan => 
   const nextOn = s.ahead[0].date;
   const chosen = fromReserve.filter(m => m >= nextOn.slice(0, 7));
   return {
-    ...rest, nextOn, count: s.ahead.length, ...past, ...(chosen.length > 0 ? { fromReserve: chosen } : {}),
+    ...rest, nextOn, count: s.ahead.length, ...past,
+    // Le capital restant a baissé avec les mensualités prélevées depuis.
+    ...(hasLoanTerms(loan) ? { capital: loanCapitalBefore(loan, loan.count - s.ahead.length) } : {}), ...(chosen.length > 0 ? { fromReserve: chosen } : {}),
     ...(dayOf(loan) !== parseISODate(nextOn).getDate() ? { day: dayOf(loan) } : {}),
     ...(s.parentsLeft > 0 ? { parents: s.parentsLeft } : {}), ...(s.noted > 0 ? { reserve: s.noted } : {}),
   };

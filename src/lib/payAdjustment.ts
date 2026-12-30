@@ -13,9 +13,11 @@
 import { clockDate } from './clock';
 import type { GlobalAppData, PayAdjustment } from '../types';
 import { openPay, payCalendarOf } from './payRecords';
-import { loanMonthOf } from './loan';
+import { loanReserveOut } from './loan';
+import { loanReserveMoves } from './motivation';
 import { payBalanceBefore, recommendPayDistribution, usualPayDistribution } from './payDistribution';
 import { savingsMonthOfPay } from './payCalendar';
+import { formatISODay } from './dates';
 import { round2 } from './money';
 
 /** D'où vient l'épargne visée : saisie pour cette paie (ancien « À placer »), montant fixe, ou calcul. */
@@ -63,7 +65,8 @@ export const computeMonthTarget = (data: GlobalAppData, asOf: Date = clockDate()
     capacity: d.capacity,
     extra: round2(a.bonusPlaced + extras),
     total,
-    goal: Math.max(0, round2(total - loanMonthOf(data.loan, window.key, payCalendarOf(data)).reserve)),
+    goal: Math.max(0, round2(total - loanReserveOut(data.loan, window.key, payCalendarOf(data),
+      loanReserveMoves(data.loan, data.accounts, formatISODay(asOf), data.config?.trackingStartDate)))),
     source: finiteOrUndefined(pay?.toSave) !== undefined ? 'manual' : finiteOrUndefined(data.config?.paydayAmount) !== undefined ? 'payday' : 'calc',
   };
 };

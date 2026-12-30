@@ -218,6 +218,15 @@ describe('computeReminders', () => {
       expect(saved(plan - 311, mine)).toBeDefined();
     });
 
+    it('épargne en retard avant le prélèvement : même repère que l’Accueil, rien n’est encore remboursé', () => {
+      // Objectif 990 € avec le prêt, bon mois dès 500 €. Prélèvement le 25 : le 18, il manque toujours 400 €.
+      const on = (nextOn: string) => run(withLoan({
+        loan: { monthly: 310, nextOn, count: 6 }, accounts: [{ ...livret, totalAmount: 5000, ownedAmount: 5000, movements: [{ id: 'm', date: '2026-10-02', amount: 100, label: 'x', type: 'IN' as const }] }, cc],
+      }), 10, 18).find(x => x.key === 'behind:2026-10')?.message.body;
+      expect(on('2026-10-25')).toMatch(/^100\s€ mis de côté sur 500\s€/);
+      expect(on('2026-10-05')).toMatch(/^100\s€ mis de côté sur 190\s€/);
+    });
+
     it('bilan du mois : l’argent des parents gardé n’est pas une hausse', () => {
       const keptMoves = [
         { id: 'k1', date: '2026-09-10', amount: 500, label: 'x', type: 'OUT' as const, kind: 'parental' as const, tag: 'kept' as const },
@@ -257,8 +266,8 @@ describe('computeReminders', () => {
 
     it('le mois décroche : un seul message, dix jours avant la paie suivante ; rien si tout va bien', () => {
       // Épargne d'octobre jusqu'au 26 octobre : dix jours avant le 27, c'est le 17.
-      const behind = (saved: number, day: number, config: Partial<GlobalAppData['config']> = {}, missed = 0) => computeReminders(
-        { ...data(config), accounts: [{ ...acc, movements: [acc.movements[0], { ...acc.movements[1], amount: saved }] }] }, { year: 2026, month: 10, day }, APP, missed,
+      const behind = (saved: number, day: number, config: Partial<GlobalAppData['config']> = {}, missed = 0, loan?: GlobalAppData['loan']) => computeReminders(
+        { ...data(config), loan, accounts: [{ ...acc, movements: [acc.movements[0], { ...acc.movements[1], amount: saved }] }] }, { year: 2026, month: 10, day }, APP, missed,
       ).filter(x => x.key.startsWith('behind:'));
       expect(behind(140, 16)).toEqual([]);
       const [r] = behind(140, 17);
@@ -273,6 +282,10 @@ describe('computeReminders', () => {
       expect(behind(520, 17)).toEqual([]);
       expect(behind(320, 17, { paydayAmount: 300 })).toEqual([]);
       expect(behind(0.2, 17)[0].message.body).toMatch(/^Rien de mis de côté pour l'instant, sur 500\s€/);
+      // Prêt étudiant remboursé le 5 : il compte. 200 € et 310 € font un bon mois ; avec 140 €, il manque 50 €.
+      const loan = { monthly: 310, nextOn: '2026-10-05', count: 6 };
+      expect(behind(200, 17, { paydayAmount: 800 }, 0, loan)).toEqual([]);
+      expect(behind(140, 17, { paydayAmount: 800 }, 0, loan)[0].message.body).toMatch(/^140\s€ mis de côté sur 190\s€\./);
       // Mois de répit : plus un mot sur l'épargne. Un autre mois, ou la motivation coupée : sans effet.
       expect(behind(140, 17, { respiteMonths: ['2026-10'] })).toEqual([]);
       expect(behind(140, 17, { respiteMonths: ['2026-09'] })).toHaveLength(1);
@@ -319,6 +332,16 @@ describe('computeReminders', () => {
       expect(keys(1)).toEqual([]); // 1er octobre : l'épargne de septembre s'est terminée le 27 septembre
     });
 
+    it('prêt étudiant : la mensualité remboursée se dit et compte pour le bon mois', () => {
+      const light = { ...acc, movements: [acc.movements[0], { ...acc.movements[1], amount: 220 }] };
+      const d = { ...data({ notificationPrefs: { payday: false } }), accounts: [light], loan: { monthly: 310, nextOn: '2026-10-05', count: 6 } };
+      expect(at(d, 27).find(x => x.key === 'recap:2026-10')?.message.body).toMatch(/^\+220\s€ mis de côté et 310\s€ de prêt remboursés \(objectif 650\s€, bon mois ✓\)/);
+      expect(at({ ...d, loan: undefined }, 27).find(x => x.key === 'recap:2026-10')?.message.body).toMatch(/^\+220\s€ mis de côté \(objectif 650\s€\)/);
+      // 650 € fixes par paie. La réserve paie octobre : l'épargne n'est attendue que de 340 €, comme l'Accueil l'a dit tout le mois.
+      const own = { ...d.loan, reserve: 2000, fromReserve: ['2026-10'] };
+      expect(at({ ...d, loan: own }, 27).find(x => x.key === 'recap:2026-10')?.message.body).toMatch(/^\+220\s€ mis de côté \(objectif 340\s€\)/);
+    });
+
     it('sans gamification : ni « bon mois » ni « série », les chiffres restent', () => {
       const r = at(data({ gamification: false, notificationPrefs: { payday: false } }), 27).find(x => x.key === 'recap:2026-10');
       expect(r?.message.body).toMatch(/^\+620\s€ mis de côté \(objectif 650\s€\) · épargne/);
@@ -360,6 +383,14 @@ describe('computeReminders', () => {
       expect(r?.legacyKeys).toBeUndefined();
       expect(r?.message.title).toBe('Bilan de septembre');
       expect(at(d, 27).some(x => x.key.startsWith('recap:'))).toBe(false);
+      // Prêt étudiant : l'objectif est celui que l'app annonce, et le prêt remboursé se dit.
+      const body = (loan?: GlobalAppData['loan']) => at({ ...data({ paydayDay: undefined, paydayAmount: undefined, grossAnnual: 45000 }), loan }, 1).find(x => x.key === 'recap:2026-09')!.message.body;
+      const goal = (text: string) => Number(text.match(/objectif ([\d\s]+)\s€/)![1].replace(/\s/g, ''));
+      const without = body();
+      const withLoan = body({ monthly: 310, nextOn: '2026-10-05', count: 6, past: [{ date: '2026-09-05', amount: 310, by: 'pay' }] });
+      expect(without).not.toContain('prêt');
+      expect(withLoan).toMatch(/placés et 310\s€ de prêt remboursés \(objectif/);
+      expect(goal(without) - goal(withLoan)).toBe(310);
     });
 
     it('en mode discret, aucun montant', () => {

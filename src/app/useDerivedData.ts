@@ -4,14 +4,15 @@
 // fonctions pures de src/lib.
 // Ce qui dépend de la date du jour la reçoit de useToday : tout est recalculé au passage de
 // minuit ou au retour sur l'app un autre jour, même sans changement des données.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AppDoc } from '../types';
 import { computeMonthlyPay, computeMonthlySavingsCapacity, monthsUntilRestitution, salaryTaxEstimate, subscriptionsAsExpenses, totalFixedCharges, type SalaryTaxEstimate } from '../lib/finance';
 import { computeMonthTarget } from '../lib/payAdjustment';
 import type { AgendaEvent } from '../lib/agenda';
 import { lepTimelineFromData } from '../lib/lep';
 import { openPay, payCalendarOf } from '../lib/payRecords';
-import { loanChargeOf, loanReserveOf, reservableOf } from '../lib/loan';
+import { loanChargeOf, loanGoalCut, loanOutflows, loanReserveOf, reservableOf } from '../lib/loan';
+import { loanReserveMoves } from '../lib/motivation';
 import { computeEmergencyFund, DEFAULT_EMERGENCY_MONTHS } from '../lib/planning';
 import { withAssumedRates } from '../lib/performance';
 import { formatISODay } from '../lib/dates';
@@ -76,6 +77,12 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   const taxReturnAlert = useMemo(() => (seasonalMod ? seasonalMod.buildTaxReturnAlert(fullData, today) : null), [seasonalMod, fullData, today, discreet]);
   // Somme réservée au prêt étudiant : ni précaution, ni proposée pour un autre besoin.
   const loanReserve = useMemo(() => loanReserveOf(doc.loan, formatISODay(today), reservableOf(doc.accounts)), [doc.loan, doc.accounts, today]);
+  // Vos mensualités à venir : ce que les projections retirent de l'épargne prévue.
+  const fixedSavings = c.paydayAmount !== undefined;
+  const loanMoves = useMemo(() => loanReserveMoves(doc.loan, doc.accounts, formatISODay(today), c.trackingStartDate), [doc.loan, doc.accounts, today, c.trackingStartDate]);
+  const loanOut = useMemo(() => loanOutflows(doc.loan, formatISODay(today), { fixedSavings, calendar: payCalendarOf(fullData), moves: loanMoves }), [doc.loan, fullData, today, fixedSavings, loanMoves]);
+  // Objectif d'un mois passé : l'épargne prévue moins le prêt, comme pendant ce mois.
+  const loanCut = useCallback((month: string) => loanGoalCut(doc.loan, month, payCalendarOf(fullData), { fixedSavings, moves: loanMoves }), [doc.loan, fullData, fixedSavings, loanMoves]);
   // Mensualité que paie la paie du mois d'épargne en cours (Pilotage, « Virements fixes »).
   const loanCharge = useMemo(() => loanChargeOf(doc.loan, openPay(fullData, today).window.key, payCalendarOf(fullData)), [doc.loan, fullData, today]);
   // Épargne de précaution : charges fixes + argent plaisir, multipliés par le nombre de mois choisi.
@@ -127,9 +134,9 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   const projectionHypotheses = useMemo(() => withAssumedRates(doc.accounts), [doc.accounts]);
 
   return useMemo(() => ({
-    fullData, allCharges, monthPlan, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge,
+    fullData, allCharges, monthPlan, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge, loanOut, loanCut, fixedSavings,
     emergency, taxEstimate, taxEstimates, restitutionInMonths, activePayslip, hasParental, showParentalScreen, yearClosing, yearGoal, occasionalTodos, projectionHypotheses,
-  }), [fullData, allCharges, monthPlan, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge,
+  }), [fullData, allCharges, monthPlan, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge, loanOut, loanCut, fixedSavings,
     emergency, taxEstimate, taxEstimates, restitutionInMonths, activePayslip, hasParental, showParentalScreen, yearClosing, yearGoal, occasionalTodos, projectionHypotheses]);
 };
 

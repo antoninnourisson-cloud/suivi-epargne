@@ -77,3 +77,37 @@ test('mensualité à votre charge : avec la paie ou avec la réserve, partout la
   await expect(card).toContainText(/Avant le 5 janvier, virez 310,45\s€/, { timeout: 20_000 });
   expect(errors).toEqual([]);
 });
+
+test('tableau d’amortissement lu (démo), puis « Et si… » : rembourser d’avance ou garder placé', async ({ page, isMobile }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.setFixedTime(new Date('2026-12-30T10:00:00'));
+  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.goto('/?demo=1');
+  await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached({ timeout: 20_000 });
+
+  await goTo(page, 'Pilotage', isMobile);
+  await page.getByRole('button', { name: 'Suivre un prêt étudiant' }).click();
+  await page.getByRole('button', { name: "Lire le tableau d'amortissement" }).click();
+  const reader = page.getByRole('dialog', { name: "Lire le tableau d'amortissement" });
+  await reader.getByTestId('capture-file').setInputFiles({ name: 'tableau.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await reader.getByRole('button', { name: 'Lire le document' }).click();
+
+  // La fiche est remplie, relue, puis enregistrée : 4 des 24 mensualités sont passées.
+  const sheet = page.getByRole('dialog', { name: 'Votre prêt étudiant' });
+  await expect(sheet.getByText(/Fiche remplie d'après le document/)).toBeVisible();
+  await expect(sheet.getByLabel('Mensualité (€)')).toHaveValue('256,14');
+  await expect(sheet.getByLabel('Prochain prélèvement')).toHaveValue('2027-01-05');
+  await expect(sheet.getByLabel('Mensualités restantes')).toHaveValue('20');
+  await expect(sheet.getByText(/^Assurance et frais : environ 3\s€ par mois\.$/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Ajouter le prêt' }).click();
+  await expect(page.getByTestId('loan')).toContainText(/20 mensualités, la dernière le 5 août 2028/);
+
+  await goTo(page, 'Et si…', isMobile);
+  await page.getByRole('button', { name: 'Rembourser le prêt', exact: true }).click();
+  await page.getByLabel("Montant remboursé d'avance").fill('1000');
+  await expect(page.getByText(/^1\s000\s€ remboursés dans un mois : dernière mensualité en avril 2028 au lieu d'août 2028\.$/)).toBeVisible();
+  await expect(page.getByText(/^Une fois le prêt fini, vous auriez .* qu'en gardant cet argent placé/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});

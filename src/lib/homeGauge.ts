@@ -5,6 +5,7 @@ import { payAttribution, savedBetween, savingsTrackingFrom } from './motivation'
 import { expectedPayDate, payWindows, shiftMonth, type PayCalendarData } from './payCalendar';
 import { type MonthSavingsRate } from './finance';
 import { daysBetween, parseISODate } from './dates';
+import { round2 } from './money';
 import { elideDe, formatMonth, frenchDay } from './format';
 
 /** Moyenne du taux d'épargne des mois COMPLETS où quelque chose a bougé (le mois en cours n'est pas fini). */
@@ -99,8 +100,10 @@ export interface SavingsGauge {
   since: string | null;
   hasPlan: boolean;
   plan: number;
-  /** Seuil « bon mois » (0 : motivation coupée). */
+  /** Seuil « bon mois », prêt étudiant déjà remboursé déduit (0 : motivation coupée, ou le prêt suffit). */
   threshold: number;
+  /** Prêt étudiant remboursé depuis le début de la fenêtre (loanRepaid) : il compte pour le « bon mois ». */
+  loan: number;
   /** Bout de la jauge : le plus grand des deux repères. */
   max: number;
   /** Remplissage de la jauge, 0 à 100. */
@@ -126,13 +129,17 @@ export const savingsGauge = (opts: {
   goal?: number;
   /** Seuil « bon mois » ; absent ou 0 quand la motivation est coupée. */
   threshold?: number;
+  /** Prêt étudiant remboursé depuis le début de la fenêtre (computeGoodMonths). */
+  loan?: number;
   period: Pick<PayPeriodSavings, 'end' | 'byPay' | 'since'> & Partial<Pick<PayPeriodSavings, 'key'>>;
   today: string;
 }): SavingsGauge => {
   const { saved, goal, period, today } = opts;
   const hasPlan = goal !== undefined && goal > 0;
   const plan = hasPlan ? goal : 0;
-  const threshold = opts.threshold && opts.threshold > 0 ? opts.threshold : 0;
+  const fullThreshold = opts.threshold && opts.threshold > 0 ? opts.threshold : 0;
+  const loan = opts.loan ?? 0;
+  const threshold = Math.max(0, round2(fullThreshold - loan));
   const max = Math.max(plan, threshold);
   const pctOf = (n: number) => (max > 0 ? Math.max(0, Math.min(100, (n / max) * 100)) : 0);
   const smaller = plan > 0 && threshold > 0 && Math.abs(plan - threshold) >= 0.5
@@ -144,11 +151,12 @@ export const savingsGauge = (opts: {
     hasPlan,
     plan,
     threshold,
+    loan,
     max,
     pct: pctOf(saved),
     tick: smaller ? { ...smaller, pct: pctOf(smaller.amount) } : null,
     done: hasPlan && saved >= plan - 0.004,
-    good: threshold > 0 && saved >= threshold - 0.004,
+    good: fullThreshold > 0 && saved + loan >= fullThreshold - 0.004,
     daysLeft: Math.max(0, daysBetween(parseISODate(today), parseISODate(period.end))),
     until: period.byPay ? 'la prochaine paie' : 'la fin du mois',
   };

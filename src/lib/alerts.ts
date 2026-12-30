@@ -5,9 +5,10 @@
 // contrôle des fiches) : rien n'est recalculé ici à part.
 import { AccountType, FiscalConfig, PayslipRecord, SavingsAccount } from '../types';
 import type { View } from '../navigation';
-import { REGULATED_TYPES, computePlacementStrategy } from './finance';
+import { REGULATED_TYPES, computePlacementStrategy, monthsUntilRestitution, type SavingsSplit } from './finance';
 import { netAnnualRate, netMonthlyRateSchedule } from './projection';
-import { accrueMonth, placeDeposit, prepareProjection, restituteParentalCapital, startProjection } from './projectionEngine';
+import { prepareProjection, runProjection } from './projectionEngine';
+import type { LoanOutflows } from './loan';
 import { detectPayslipAnomalies } from './motivation';
 import { describeAnomaly } from '../components/motivation/text';
 import { elideDe, elideDu, elideLe, formatEUR, formatPeriod, formatRate, longDay } from './format';
@@ -45,6 +46,9 @@ export interface AlertsInput {
   monthlySpending?: number;
   /** Épargne mensuelle prévue (rappel de paie, sinon capacité du Pilotage). */
   monthlyPlan?: number;
+  /** Votre répartition, si vous en avez une, et vos mensualités de prêt à venir : mêmes dates que les jalons. */
+  split?: SavingsSplit;
+  loanOut?: LoanOutflows;
   /** false : le LEP va fermer (revenus trop élevés), il n'est plus proposé comme destination. */
   lepEligible?: boolean;
   /** Restitution du capital des parents : date prévue, et si elle est déjà faite. */
@@ -168,46 +172,46 @@ const livretFullForecast = (input: AlertsInput): Alert | null => {
   // intérêts du mois (versés au 31 décembre pour les livrets réglementés, ce qui les
   // rapproche du plafond), restitution éventuelle, puis versement réparti par le plan.
   const setup = prepareProjection(usableAccounts(input), input.today, a => netMonthlyRateSchedule(growthView(a, input.assumedRates), fiscal, input.today));
-  const state = startProjection(setup);
-  const sim = state.accounts;
-  const watched = sim.filter(a => REGULATED_TYPES.includes(a.type) && ceilingOf(a, fiscal) - a.totalAmount > 1).map(a => a.id);
+  const watched = setup.base.filter(a => REGULATED_TYPES.includes(a.type) && ceilingOf(a, fiscal) - a.totalAmount > 1).map(a => a.id);
   if (watched.length === 0) return null;
-  const restitutionAt = input.restitution?.plannedDate && !input.restitution.done ? input.restitution.plannedDate : undefined;
-  let restituted = false;
-
-  for (let m = 1; m <= FULL_FORECAST_MONTHS; m++) {
-    const month = new Date(input.today.getFullYear(), input.today.getMonth() + m, 1);
-    accrueMonth(state, m);
-    if (restitutionAt && !restituted && restitutionAt <= formatISODay(month)) { restituteParentalCapital(state); restituted = true; }
-    // Une étape sans compte (livrets pleins, ni AV ni PEA) laisse l'argent sur le compte
-    // courant : elle ne remplit aucun livret, c'est tout ce qui compte ici.
-    placeDeposit(state, monthly, fiscal);
-    const full = sim.find(a => watched.includes(a.id) && a.totalAmount >= ceilingOf(a, fiscal) - 1);
-    if (!full) continue;
-
-    // La suite : où le plan enverra l'argent le mois d'après.
-    const next = computePlacementStrategy(monthly, sim, fiscal).find(st => st.accountId !== full.id && st.fillAmount > 0);
-    const nextAccount = next?.accountId ? sim.find(a => a.id === next.accountId) : undefined;
-    const nextRate = nextAccount ? netAnnualRate(growthView(nextAccount, input.assumedRates), fiscal, month) : next?.type === AccountType.LDDS ? next.rate || 0 : 0;
-    const nextText = nextAccount ? `prévoyez la suite sur ${nextAccount.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${nextAccount.name}`
-      : next?.type === AccountType.LDDS ? 'prévoyez d\'ouvrir un LDDS pour la suite'
-      : 'prévoyez la suite (PEA ou assurance vie)';
-    // Laissée sur le compte courant, l'épargne de l'année suivante ne rapporterait rien :
-    // versée chaque mois, elle produit en moyenne 6,5 mois d'intérêts la première année.
-    const gain = monthly * nextRate / 100 * 6.5;
-    const key = formatISODay(month).slice(0, 7);
-    return {
-      id: `livret-full-${full.id}-${key}`,
-      kind: 'livret-full',
-      tone: m <= 3 ? 'action' : 'info',
-      title: `Votre ${full.name} sera plein vers ${formatPeriod(key)} : ${nextText}.`,
-      detail: `Au rythme de ${eur(monthly)} par mois${restituted ? ', restitution du capital de vos parents comprise' : ''}.${gain >= MIN_GAIN_PER_YEAR ? ` Laissée sur le compte courant, la suite perdrait environ ${eur(gain)} d'intérêts la première année.` : ''}`,
-      gain: gain >= MIN_GAIN_PER_YEAR ? { amount: gain, per: 'an', label: "d'intérêts la première année" } : undefined,
-      action: { label: 'Voir le plan', view: 'pilot' },
-      accountId: full.id,
-    };
-  }
-  return null;
+  const restitutionMonth = monthsUntilRestitution(input.restitution, input.today);
+  let found: Alert | null = null;
+  runProjection(setup, fiscal, {
+    months: FULL_FORECAST_MONTHS, deposit: () => monthly, split: input.split, restitutionMonth, loanOut: input.loanOut,
+    onMonth: ({ accounts: sim }, m) => {
+      if (found) return;
+      const full = sim.find(a => watched.includes(a.id) && a.totalAmount >= ceilingOf(a, fiscal) - 1);
+      if (!full) return;
+      // Même mois que la feuille « Vos jalons » : la m-ième étape est le mois qui commence `m − 1` mois après aujourd'hui.
+      const month = new Date(input.today.getFullYear(), input.today.getMonth() + m - 1, 1);
+      // La suite : où le plan enverra l'argent le mois d'après.
+      const next = computePlacementStrategy(monthly, sim, fiscal, input.split).find(st => st.accountId !== full.id && st.fillAmount > 0);
+      const nextAccount = next?.accountId ? sim.find(a => a.id === next.accountId) : undefined;
+      const nextRate = nextAccount ? netAnnualRate(growthView(nextAccount, input.assumedRates), fiscal, month) : next?.type === AccountType.LDDS ? next.rate || 0 : 0;
+      const nextText = nextAccount ? `prévoyez la suite sur ${nextAccount.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${nextAccount.name}`
+        : next?.type === AccountType.LDDS ? 'prévoyez d\'ouvrir un LDDS pour la suite'
+        : 'prévoyez la suite (PEA ou assurance vie)';
+      // Laissée sur le compte courant, l'épargne de l'année suivante ne rapporterait rien :
+      // versée chaque mois, elle produit en moyenne 6,5 mois d'intérêts la première année.
+      const gain = monthly * nextRate / 100 * 6.5;
+      const key = formatISODay(month).slice(0, 7);
+      const counted = [
+        ...(restitutionMonth !== undefined && m >= restitutionMonth ? [', restitution du capital de vos parents comprise'] : []),
+        ...(input.loanOut ? [', vos mensualités de prêt étudiant déduites'] : []),
+      ].join('');
+      found = {
+        id: `livret-full-${full.id}-${key}`,
+        kind: 'livret-full',
+        tone: m <= 3 ? 'action' : 'info',
+        title: `Votre ${full.name} sera plein vers ${formatPeriod(key)} : ${nextText}.`,
+        detail: `Au rythme de ${eur(monthly)} par mois${counted}.${gain >= MIN_GAIN_PER_YEAR ? ` Laissée sur le compte courant, la suite perdrait environ ${eur(gain)} d'intérêts la première année.` : ''}`,
+        gain: gain >= MIN_GAIN_PER_YEAR ? { amount: gain, per: 'an', label: "d'intérêts la première année" } : undefined,
+        action: { label: 'Voir le plan', view: 'pilot' },
+        accountId: full.id,
+      };
+    },
+  });
+  return found;
 };
 
 // ---------------------------------------------------------------------------

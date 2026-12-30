@@ -16,9 +16,10 @@ import type { GlobalAppData } from '../types';
 import { computeYearReview, type YearReview } from './agenda';
 import { computeGoodMonths, computeMilestones, motivationSettings, type GoodMonthsSummary, type MonthResult } from './motivation';
 import { computeAccountBalanceAtDate, isSavingsFlow } from './finance';
-import { plannedMonthlySaving } from './yearGoal';
+import { plannedYearSaving } from './yearGoal';
 import { formatEUR, formatSignedEUR, longDay } from './format';
 import { formatISODay, parseISODate } from './dates';
+import { loanProgress } from './loan';
 
 export type YearPageId =
   | 'saved' | 'rate' | 'net' | 'interest' | 'good-months' | 'best-month'
@@ -183,7 +184,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
     const count = Math.min(360, Math.max(1, monthsBetween(from, today) + 2));
     goodMonths = computeGoodMonths({
       accounts, today: formatISODay(today), paydayDay: config.paydayDay, payslips: data.payslips, pays: data.pays,
-      threshold: motivation.threshold, trackingStartISO: trackingStart, respite: config.respiteMonths, count,
+      threshold: motivation.threshold, trackingStartISO: trackingStart, respite: config.respiteMonths, loan: data.loan, count,
     });
     const inYear = goodMonths.months.filter(m => m.key.startsWith(`${Y}-`));
     const counted = inYear.filter(m => !m.inProgress || m.good);
@@ -194,6 +195,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
       const respites = counted.filter(m => m.respite).length;
       Object.assign(facts, { good, counted: counted.length, bestStreak: best });
       const parts = [`Mois d'épargne où vous avez mis au moins ${eur(goodMonths.threshold)} de côté.`];
+      if (counted.some(m => m.good && m.loan)) parts.push('Le prêt étudiant remboursé compte aussi.');
       if (best >= 2) parts.push(`Plus belle série : ${best} bons mois d'affilée.`);
       if (joker) parts.push('Le joker de l\'année a couvert un mois plus serré.');
       if (respites > 0) parts.push(`${plural(respites, 'mois')} de répit.`);
@@ -211,7 +213,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   }
 
   // 7. Jalons franchis dans l'année : ceux dont on sait reconstituer l'état au 1er janvier
-  // (montant d'épargne, bons mois, séries) ; les autres dépendent de l'état actuel.
+  // (montant d'épargne, bons mois, séries, prêt étudiant) ; les autres dépendent de l'état actuel.
   if (goodMonths) {
     const at = (beforeKey: string, mySavings: number) => {
       const s = streakStats(goodMonths!.months, beforeKey);
@@ -219,8 +221,10 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
         ...goodMonths!, months: goodMonths!.months.filter(m => m.key < beforeKey),
         goodCount: s.good, bestStreak: s.best, streak: 0, current: undefined,
       };
-      return computeMilestones({ accounts, mySavings, monthlySpending: 0, goodMonths: summary })
-        .filter(m => m.achieved && /^(savings-|streak-|good-month-)/.test(m.id));
+      // Prêt étudiant : son échéancier donne l'avancement au 1er du mois, ou aujourd'hui s'il est à venir.
+      const on = [`${beforeKey}-01`, formatISODay(today)].sort()[0];
+      return computeMilestones({ accounts, mySavings, monthlySpending: 0, goodMonths: summary, loan: data.loan && loanProgress(data.loan, on) })
+        .filter(m => m.achieved && /^(savings-|streak-|good-month-|loan-)/.test(m.id));
     };
     const before = new Set(at(`${Y}-01`, netStart).map(m => m.id));
     const reached = at(`${year + 1}-01`, review.netEnd).filter(m => !before.has(m.id));
@@ -254,14 +258,14 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
 
   // 10. Un mot pour l'année suivante (seulement si elle n'est pas déjà passée).
   if (year + 1 >= today.getFullYear()) {
-    const plan = plannedMonthlySaving(data);
     const next = year + 1;
+    const { monthly: plan, loan, total } = plannedYearSaving(data, next);
     const planned = data.parentalRestitution?.plannedDate;
     const soloNext = !data.parentalRestitution?.done && planned?.startsWith(`${next}-`);
     if (plan > 0) {
       pages.push({
         id: 'next-year', label: `Cap sur ${next}`, value: `${eur(plan)} par mois`,
-        text: `Au rythme prévu dans votre pilotage, ${next} pourrait ajouter environ ${eur(plan * 12)} à votre épargne.${soloNext ? (planned as string) < formatISODay(today)
+        text: `Au rythme prévu dans votre pilotage, ${next} pourrait ajouter environ ${eur(total)} à votre épargne${loan > 0 ? `, une fois ${eur(loan)} retirés pour votre prêt étudiant` : ''}.${soloNext ? (planned as string) < formatISODay(today)
           // Date passée, restitution pas encore enregistrée : au passé, jamais « le 1er janvier » au futur.
           ? ` Le capital de vos parents devait leur revenir le ${longDay(planned as string)} : une fois rendu et enregistré, vous continuerez en solo.`
           : ` Le ${longDay(planned as string)}, le capital de vos parents leur revient : vous continuerez en solo.` : ''}`,

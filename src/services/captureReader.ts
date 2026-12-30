@@ -1,7 +1,8 @@
-// Capture des soldes et facture d'abonnement : l'image choisie part de l'appareil vers Google
+// Capture des soldes, facture d'abonnement et tableau d'amortissement : l'image choisie part de l'appareil vers Google
 // Gemini, avec la clé de l'utilisateur (jamais au serveur de Pécule, jamais sur Drive). En mode
 // démo, une lecture fictive remplace Gemini.
 import { sanitizeBalances, sanitizeBill, type BillData } from '../lib/captures';
+import { sanitizeLoanTable, type LoanTable } from '../lib/loanTable';
 import type { StatementData } from '../lib/statementImport';
 import { describeKeyError, fileToBase64, GeminiError, readDocument, type ExtractOptions } from './geminiService';
 import { isDemoSession, statementMimeType, STATEMENT_MAX_BYTES } from './statementReader';
@@ -38,6 +39,28 @@ const BILL_SCHEMA = {
 };
 const BILL_PROMPT = `Ce document est une facture ou un échéancier français pour un abonnement (internet, téléphone, énergie, assurance, salle de sport…). Relève le nom du service, le montant TTC d'un prélèvement, sa régularité et la date d'un prélèvement. N'invente rien : omets un champ absent ou illisible. Ne recopie ni nom de personne, ni adresse, ni numéro de client.`;
 
+const LOAN_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    borrowed: { type: 'NUMBER', description: 'Montant emprunté, en euros' },
+    rate: { type: 'NUMBER', description: 'Taux débiteur annuel fixe HORS assurance, en pourcentage (1,2 pour 1,2 %). Pas le TAEG, sauf si aucun autre taux n\'est écrit' },
+    rows: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          date: { type: 'STRING', description: "Date de l'échéance, au format AAAA-MM-JJ" },
+          amount: { type: 'NUMBER', description: 'Montant total prélevé à cette échéance, assurance comprise, en euros' },
+          left: { type: 'NUMBER', description: 'Capital restant dû APRÈS cette échéance, en euros' },
+        },
+        required: ['date', 'amount'],
+      },
+    },
+  },
+  required: ['rows'],
+};
+const LOAN_PROMPT = `Ce document est le tableau d'amortissement (ou l'échéancier) d'un prêt français. Relève TOUTES les lignes du tableau, sans en sauter ni en inventer, sur toutes les pages : date, montant total prélevé assurance comprise, capital restant dû après l'échéance. Relève aussi le montant emprunté et le taux hors assurance s'ils sont écrits. Ne calcule rien et n'arrondis rien. Ignore les totaux, et ne recopie ni nom, ni adresse, ni numéro de compte ou de contrat. Si une valeur est absente ou illisible, omets-la.`;
+
 /** Message en clair, pour l'écran ; `key` : c'est la clé Gemini qui manque ou ne marche plus. */
 export class CaptureError extends Error {
   constructor(message: string, readonly key = false) { super(message); }
@@ -69,4 +92,8 @@ export const readBalances = async (file: File, apiKey: string, options?: Extract
 export const readBill = async (file: File, apiKey: string, options?: ExtractOptions): Promise<BillData> => {
   if ((import.meta.env.DEV || __E2E_DEMO__) && isDemoSession()) return (await import('../dev/demoStatement')).demoBill();
   return sanitizeBill(await send(file, apiKey, BILL_PROMPT, BILL_SCHEMA, options));
+};
+export const readLoanDocument = async (file: File, apiKey: string, options?: ExtractOptions): Promise<LoanTable> => {
+  if ((import.meta.env.DEV || __E2E_DEMO__) && isDemoSession()) return (await import('../dev/demoStatement')).demoLoanTable();
+  return sanitizeLoanTable(await send(file, apiKey, LOAN_PROMPT, LOAN_SCHEMA, options));
 };

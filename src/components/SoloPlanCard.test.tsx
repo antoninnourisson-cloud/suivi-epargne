@@ -45,6 +45,14 @@ describe('SoloPlanCard', () => {
     expect(firstYear.textContent).not.toMatch(/10\s000\s€/);
   });
 
+  it('prêt étudiant : vos mensualités sont déduites, et la carte le dit', () => {
+    render(<SoloPlanCard accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={1000} restitutionISO="2027-01-01" loanOut={{ pay: [0, 310, 310], reserve: [], until: '2027-02-05' }} />);
+    openData();
+    // Sans prêt : 22 000 € fin 2027.
+    expect(within(screen.getByRole('table')).getAllByRole('row')[1].textContent).toMatch(/21\s380\s€/);
+    expect(screen.getByText(/Dans ces chiffres, vos mensualités de prêt étudiant sont déduites jusqu'en février 2027\./)).toBeTruthy();
+  });
+
   it('montant illisible : signalé sous le champ', () => {
     render(<SoloPlanCard accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} restitutionISO="2027-01-01" />);
     const field = screen.getByLabelText('Épargne par mois');

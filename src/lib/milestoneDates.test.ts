@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
-import { AccountType, type SavingsAccount } from '../types';
+import { AccountType, type SavingsAccount, type StudentLoan } from '../types';
+import { loanOutflows, loanReserveAhead } from './loan';
 import { milestoneDates, type MilestoneForecast } from './milestoneDates';
 import type { Milestone } from './motivation';
+import { buildSoloPlan } from './planning';
 
 const acc = (over: Partial<SavingsAccount>) => ({ id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 5000, ownedAmount: 5000, parentalCapital: 0, interestRate: 0, ceiling: 22950, movements: [], ...over }) as unknown as SavingsAccount;
 const ms = (id: string, achieved = false): Milestone => ({ id, title: id, detail: '', achieved, progress: 0.5 });
@@ -29,6 +31,25 @@ describe('dates estimées des jalons', () => {
   it('ni les jalons atteints, ni ceux sans montant, ni au-delà de dix ans, ni sans épargne prévue', () => {
     expect(milestoneDates([ms('savings-10000', true), ms('streak-3'), ms('tax-notice'), ms('savings-100000')], f(), NOW)).toEqual({});
     expect(milestoneDates([ms('savings-10000')], f({ monthPlan: 0 }), NOW)).toEqual({});
+  });
+
+  it('prêt étudiant : l\'épargne arrive plus tard, et ses propres jalons ont leur mois, même sans épargne prévue', () => {
+    // Dix fois 310 €, gardés par les paies du 27 janvier au 27 octobre : 190 € placés par mois, puis 500 €.
+    const loan: StudentLoan = { monthly: 310, nextOn: '2027-02-05', count: 10 };
+    const over = { loan, loanOut: loanOutflows(loan, '2027-01-10', { fixedSavings: false, calendar: { paydayDay: 27 } }) };
+    // 5 000 + 10 × 190 = 6 900 €, puis sept versements de 500 € : le dix-septième mois, mai 2028.
+    expect(milestoneDates([ms('savings-10000'), ms('loan-half', true), ms('loan-done')], f(over), NOW)).toEqual({ 'savings-10000': '2028-05', 'loan-done': '2027-11' });
+    expect(milestoneDates([ms('loan-done')], f({ ...over, monthPlan: 0 }), NOW)).toEqual({ 'loan-done': '2027-11' });
+  });
+
+  it('épargne de précaution avec un prêt : la réserve se vide au fil des mensualités, elle n\'est pas déduite deux fois', () => {
+    const loan: StudentLoan = { monthly: 310, nextOn: '2027-02-05', count: 10, reserve: 3100 };
+    const over = { loan, reserved: 3100, monthlySpending: 2000, loanOut: loanOutflows(loan, '2027-01-10', { fixedSavings: false, calendar: { paydayDay: 27 } }) };
+    // 1 900 € au départ (5 000 − 3 100). Ensuite chaque mois ajoute 190 € et libère 310 € : 6 000 € le neuvième mois.
+    expect(milestoneDates([ms('emergency-3')], f(over), NOW)).toEqual({ 'emergency-3': '2027-09' });
+    // Le plan solo répond pareil.
+    const solo = buildSoloPlan([acc({})], DEFAULT_FISCAL_CONFIG, 500, '2027-01-01', { emergencyTarget: 6000, now: NOW, loanOut: over.loanOut, reservedAt: loanReserveAhead(loan, NOW, 3100) });
+    expect(solo.milestones.filter(m => m.label.startsWith('Épargne de précaution')).map(m => m.date)).toEqual(['2027-09-01']);
   });
 
   it('épargne de précaution : une date, avant celle d’un objectif deux fois plus grand', () => {

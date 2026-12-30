@@ -24,11 +24,14 @@ interface LoanCardProps {
   current: () => StudentLoan | undefined;
   /** Le document : paie, charges et abonnements, pour le conseil du mois. */
   data?: GlobalAppData;
+  /** Lecture du tableau d'amortissement. */
+  geminiApiKey?: string;
+  onOpenKeys?: () => void;
 }
 
 const CARD_ID = 'student-loan';
 
-export const LoanCard: React.FC<LoanCardProps> = ({ loan, suggestedReserve, owned, onUpdate, current, data }) => {
+export const LoanCard: React.FC<LoanCardProps> = ({ loan, suggestedReserve, owned, onUpdate, current, data, geminiApiKey, onOpenKeys }) => {
   const today = useToday();
   const addToast = useToast();
   const [editing, setEditing] = useState(isLoanSheetRequested);
@@ -101,7 +104,7 @@ export const LoanCard: React.FC<LoanCardProps> = ({ loan, suggestedReserve, owne
       )}
       {editing && (
         <LoanSheet
-          loan={loan && loanFromToday(loan, today)} suggestedReserve={suggestedReserve} owned={owned} today={today}
+          loan={loan && loanFromToday(loan, today)} suggestedReserve={suggestedReserve} owned={owned} today={today} geminiApiKey={geminiApiKey} onOpenKeys={onOpenKeys}
           onSave={saved => change(saved, loan ? 'Prêt modifié' : 'Prêt ajouté')}
           onRemove={loan && (() => change(undefined, 'Prêt retiré'))}
           onClose={() => setEditing(false)}

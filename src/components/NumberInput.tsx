@@ -17,8 +17,8 @@ interface NumberInputProps {
    *   (on peut donc l'effacer), alors qu'un 0 proposé laisse le champ vide.
    */
   proposal?: { typed?: boolean; unreadable?: string; onEmpty: () => void; onUnreadable: (text: string) => void };
-  /** Comportement hors `proposal` quand le champ est vidé : `zero` (défaut) ou `keep` (garde la valeur précédente). */
-  emptyBehavior?: 'zero' | 'keep';
+  /** Comportement hors `proposal` quand le champ est vidé : `zero` (défaut), `keep` (garde la valeur précédente) ou `none` (aucune valeur, `NaN` : un vrai 0 a un autre sens). */
+  emptyBehavior?: 'zero' | 'keep' | 'none';
   /**
    * Hors `proposal` : prévenu dès que la saisie courante est illisible ou hors bornes, puis dès qu'elle ne
    * l'est plus (corrigée, vidée, remplacée par une autre valeur, champ retiré de l'écran). Un formulaire
@@ -76,6 +76,8 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   suffix, min, minMessage, max, maxMessage, unreadableExample, unreadableMessage, customError, onKeyDown, id, inputRef, describedBy, invalid, decimals = 2,
 }) => {
   const [focused, setFocused] = useState(false);
+  /** Ce que vaut un champ vidé. */
+  const emptyValue = emptyBehavior === 'none' ? Number.NaN : 0;
   const [raw, setRaw] = useState(rawFrench(value));
   /** Message d'erreur affiché sous le champ (`null` : saisie reconnue). */
   const [badInput, setBadInput] = useState<string | null>(null);
@@ -180,7 +182,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
           valueAtFocus.current = value;
           emittedSinceFocus.current = false;
           known.current = shown;
-          if (badInput === null) setRaw(pending ?? (value || proposal?.typed ? rawFrench(value) : ''));
+          if (badInput === null) setRaw(pending ?? (value || emptyBehavior === 'none' || proposal?.typed ? rawFrench(value) : ''));
         }}
         // Coller le montant déjà proposé ne change pas le texte (React ne le signale pas) : c'est une saisie.
         onInput={e => { if (e.currentTarget.value === raw) takeProposal(raw); }}
@@ -205,7 +207,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
               }
             } else {
               emittedSinceFocus.current = true;
-              onChange(0);
+              onChange(emptyValue);
             }
           } else {
             reportUnreadable(true);
@@ -259,7 +261,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
               }
               setRaw(rawFrench(valueAtFocus.current));
             } else if (emittedSinceFocus.current || valueAtFocus.current !== 0) {
-              onChange(0);
+              onChange(emptyValue);
             }
             return;
           }

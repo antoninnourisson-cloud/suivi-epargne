@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import { AccountType, type StudentLoan } from '../types';
 import {
   loanAlreadyCounted, loanChargeOf, loanFromToday, loanHandover, loanMonthOf, loanPayments, loanReserveOf, loanStatus, MAX_PAYMENTS, payOrReserveText,
-  relayText, reservableOf, reserveGapText, reserveText, sanitizeLoan, undoLoanChange, withLoanPayer,
+  loanMilestoneDates, loanOutflows, loanOutText, loanProgress, loanPaidByPay, loanReserveAhead, loanReserveOut, loanYearOutflows, relayText, reservableOf, reserveGapText, reserveText, sanitizeLoan, undoLoanChange, withLoanPayer,
 } from './loan';
 import { emptyData, migrate } from './schema';
 
@@ -220,5 +220,96 @@ describe('lecture du fichier', () => {
   it('migrate : gardé, absent d\'un fichier qui n\'en a pas', () => {
     expect(migrate({ ...emptyData(), loan }).loan).toEqual(loan);
     expect('loan' in migrate(emptyData())).toBe(false);
+  });
+});
+
+describe('projections, bons mois et jalons', () => {
+  const mine: StudentLoan = { monthly: 310.45, nextOn: '2027-01-31', count: 4, parents: 1, reserve: 2000, fromReserve: ['2027-03'] };
+
+  /** Les cases non vides, « case : montant » ; sans jour de paie, le mois d'épargne est le mois civil. */
+  const outflows = (l: StudentLoan | undefined, today: string, opts: Partial<Parameters<typeof loanOutflows>[2]> = {}) => {
+    const out = loanOutflows(l, today, { fixedSavings: false, calendar: {}, ...opts });
+    const filled = (xs: number[]) => xs.flatMap((amount, m) => (amount ? [`${m} : ${amount}`] : []));
+    return out && { pay: filled(out.pay), reserve: filled(out.reserve), until: out.until };
+  };
+
+  it('ce que l\'épargne ne recevra pas, mois par mois ; ni vos parents, ni ce qui est passé', () => {
+    // Le 30 décembre. Vos parents paient janvier ; à vous février et avril (paie), mars (réserve, case 4 : décembre est la case 1).
+    expect(outflows(mine, '2026-12-30')).toEqual({ pay: ['2 : 310.45', '4 : 310.45'], reserve: ['4 : 310.45'], until: '2027-04-30' });
+    expect(outflows(mine, '2027-03-01')).toEqual({ pay: ['1 : 310.45'], reserve: ['1 : 310.45'], until: '2027-04-30' });
+    expect(loanOutText(loanOutflows(mine, '2026-12-30', { fixedSavings: false, calendar: {} })!)).toBe("vos mensualités de prêt étudiant sont déduites jusqu'en avril 2027");
+  });
+
+  it('la paie déjà reçue a gardé sa mensualité : seules les paies suivantes comptent, avant comme après le prélèvement', () => {
+    const five: StudentLoan = { monthly: 310, nextOn: '2027-01-05', count: 5 };
+    const calendar = { paydayDay: 27 };
+    const next = { pay: ['1 : 310', '2 : 310', '3 : 310', '4 : 310'], reserve: [], until: '2027-05-05' };
+    // Paie du 27 décembre : elle garde le 5 janvier. Celle du 27 janvier gardera le 5 février.
+    for (const today of ['2026-12-28', '2027-01-02', '2027-01-05', '2027-01-06', '2027-01-26']) expect(outflows(five, today, { calendar })).toEqual(next);
+    expect(outflows(five, '2027-01-27', { calendar })?.pay).toHaveLength(3);
+    // Prélèvement le 28, le lendemain de la paie : la paie du 27 janvier le garde.
+    expect(outflows({ ...five, nextOn: '2027-01-28', count: 1 }, '2027-01-26', { calendar })?.pay).toEqual(['1 : 310']);
+  });
+
+  it('réserve : ce qui est déjà sorti de l\'épargne avant le prélèvement n\'est pas retiré deux fois', () => {
+    const own: StudentLoan = { monthly: 310, nextOn: '2027-02-05', count: 2, reserve: 620, fromReserve: ['2027-02', '2027-03'] };
+    const moves = [{ date: '2027-02-03', amount: 310, dueOn: '2027-02-05' }];
+    expect(outflows(own, '2027-02-04')?.reserve).toEqual(['1 : 310', '2 : 310']);
+    expect(outflows(own, '2027-02-04', { moves })?.reserve).toEqual(['2 : 310']);
+    expect(outflows(own, '2027-02-04', { moves: [{ ...moves[0], amount: 100.01 }] })?.reserve).toEqual(['1 : 209.99', '2 : 310']);
+  });
+
+  it('réserve à venir : une part de moins après chaque mensualité, jamais plus qu\'aujourd\'hui', () => {
+    const own: StudentLoan = { monthly: 310, nextOn: '2027-02-05', count: 3, reserve: 930 };
+    const ahead = (reserved: number) => [1, 2, 3, 4, 5].map(loanReserveAhead(own, new Date(2027, 0, 10), reserved));
+    expect(ahead(930)).toEqual([930, 620, 310, 0, 0]);
+    expect(ahead(500)).toEqual([500, 500, 310, 0, 0]);
+    expect(loanReserveAhead(undefined, new Date(2027, 0, 10), 0)(3)).toBe(0);
+  });
+
+  it('montant fixe d\'épargne par paie : seule la réserve sort de l\'épargne ; rien à retirer : rien', () => {
+    const fixedSavings = true;
+    expect(outflows(mine, '2026-12-30', { fixedSavings })).toEqual({ pay: [], reserve: ['4 : 310.45'], until: '2027-03-31' });
+    expect(outflows({ ...mine, fromReserve: undefined }, '2026-12-30', { fixedSavings })).toBeUndefined();
+    expect(outflows({ ...mine, parents: 4 }, '2026-12-30')).toBeUndefined();
+    expect(outflows(mine, '2027-05-01')).toBeUndefined();
+    expect(outflows(undefined, '2026-12-30')).toBeUndefined();
+  });
+
+  it('année civile : vos mensualités, passées comprises', () => {
+    const year = (l: StudentLoan | undefined, y: number, fixed = false) => {
+      const out = loanYearOutflows(l, y, fixed);
+      const cases = (list: number[]) => list.flatMap((n, m) => (n ? [`${m} : ${n}`] : []));
+      return { pay: cases(out.pay), reserve: cases(out.reserve) };
+    };
+    expect(year(mine, 2027)).toEqual({ pay: ['2 : 310.45', '4 : 310.45'], reserve: ['3 : 310.45'] });
+    expect(year(mine, 2027, true)).toEqual({ pay: [], reserve: ['3 : 310.45'] });
+    expect([year(mine, 2026), year(undefined, 2027)]).toEqual([{ pay: [], reserve: [] }, { pay: [], reserve: [] }]);
+    // Deux prélèvements le même mois s'ajoutent ; celui de vos parents n'y est pas.
+    expect(year({ ...mine, past: [{ date: '2027-02-02', amount: 100, by: 'pay' }, { date: '2027-01-03', amount: 50, by: 'parents' }] }, 2027).pay).toEqual(['2 : 410.45', '4 : 310.45']);
+  });
+
+  it('réserve : elle compte dans le mois d\'épargne où l\'argent sort, sinon dans celui du prélèvement', () => {
+    // Paie le 27 : le prélèvement du 29 janvier est dans l'épargne de février, un virement fait le 26 dans celle de janvier.
+    const jan: StudentLoan = { monthly: 310.45, nextOn: '2027-01-29', count: 2, reserve: 1000, fromReserve: ['2027-01'] };
+    const months = (moves: { date: string; amount: number; dueOn: string }[]) => ['2026-12', '2027-01', '2027-02', '2027-03'].map(m => loanReserveOut(jan, m, cal, moves));
+    expect(months([])).toEqual([0, 0, 310.45, 0]);
+    expect(months([{ date: '2027-01-26', amount: 310.45, dueOn: '2027-01-29' }])).toEqual([0, 310.45, 0, 0]);
+    expect(months([{ date: '2027-01-26', amount: 100, dueOn: '2027-01-29' }])).toEqual([0, 100, 210.45, 0]);
+    expect(loanReserveOut(undefined, '2027-01', cal, [])).toBe(0);
+  });
+
+  it('payé avec la paie entre deux jours : début compris, fin exclue, jamais une date à venir, ni la réserve', () => {
+    expect(loanPaidByPay(mine, '2027-02-28', '2027-04-30', '2027-12-31')).toBe(310.45);
+    expect(loanPaidByPay(mine, '2027-01-01', '2027-05-01', '2027-12-31')).toBe(620.9);
+    expect(loanPaidByPay(mine, '2027-01-01', '2027-05-01', '2027-02-27')).toBe(0);
+  });
+
+  it('avancement et mois des jalons : ils ne bougent pas quand la fiche est modifiée', () => {
+    expect(loanProgress(mine, '2027-03-01')).toEqual({ paid: 2, total: 4 });
+    expect(loanMilestoneDates(mine)).toEqual({ 'loan-half': '2027-02', 'loan-done': '2027-04' });
+    const edited = loanFromToday(mine, '2027-03-01');
+    expect(loanProgress(edited, '2027-03-01')).toEqual({ paid: 2, total: 4 });
+    expect(loanMilestoneDates(edited)).toEqual({ 'loan-half': '2027-02', 'loan-done': '2027-04' });
   });
 });

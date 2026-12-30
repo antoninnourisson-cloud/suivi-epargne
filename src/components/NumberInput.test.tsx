@@ -72,6 +72,20 @@ describe('NumberInput : saisie ambiguë', () => {
     },
   );
 
+  it('emptyBehavior="none" : vidé, le champ n\'a aucune valeur ; un vrai 0 reste 0', () => {
+    const onChange = vi.fn();
+    render(<NumberInput value={1.2} onChange={onChange} emptyBehavior="none" min={0} />);
+    const input = screen.getByRole('textbox');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(onChange.mock.calls.length).toBeGreaterThan(0);
+    expect(onChange.mock.calls.every(([v]) => Number.isNaN(v))).toBe(true);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '0' } });
+    expect(onChange).toHaveBeenLastCalledWith(0);
+  });
+
   it('emptyBehavior="keep" : vider le champ ou simplement y passer sans taper ne change pas la valeur', () => {
     const onChange = vi.fn();
     render(<NumberInput value={2917} onChange={onChange} emptyBehavior="keep" min={0} />);

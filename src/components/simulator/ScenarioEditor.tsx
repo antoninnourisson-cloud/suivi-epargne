@@ -2,7 +2,7 @@
 // durée, date) et bouton pour la retirer. Libellés reliés, saisie des montants à la
 // française (NumberInput).
 import React, { useState } from 'react';
-import { ShoppingBag, PauseCircle, PiggyBank, CalendarClock, X } from 'lucide-react';
+import { ShoppingBag, PauseCircle, PiggyBank, CalendarClock, GraduationCap, X } from 'lucide-react';
 import type { Scenario } from '../../lib/simulator';
 import { TextField } from '../ui/TextField';
 import { IconButton } from '../ui/IconButton';
@@ -14,6 +14,7 @@ export const SCENARIO_META: Record<Scenario['kind'], { label: string; icon: Reac
   pause: { label: 'Pause', icon: PauseCircle },
   monthly: { label: 'Épargne mensuelle', icon: PiggyBank },
   restitution: { label: 'Restitution', icon: CalendarClock },
+  prepay: { label: 'Rembourser le prêt', icon: GraduationCap },
 };
 
 interface ScenarioEditorProps {
@@ -74,6 +75,11 @@ export const ScenarioEditor: React.FC<ScenarioEditorProps> = ({ scenario: s, hor
           <MonthField label="À partir de" value={s.month} max={horizon} onChange={month => onChange({ ...s, month })} />
           <MonthField label="Durée" value={s.months} max={horizon} onChange={months => onChange({ ...s, months })} />
           <p className="sm:col-span-2 text-xs text-on-surface-variant">Aucun versement pendant la pause (1 = le mois prochain).</p>
+        </>}
+        {s.kind === 'prepay' && <>
+          <MoneyField label="Montant remboursé d'avance" value={s.amount} onChange={amount => onChange({ ...s, amount })} />
+          <MonthField label="Dans" value={s.month} max={horizon} onChange={month => onChange({ ...s, month })} />
+          <p className="sm:col-span-2 text-xs text-on-surface-variant">Pris sur votre épargne. La mensualité ne change pas : les dernières disparaissent.</p>
         </>}
         {s.kind === 'monthly' && (
           <MoneyField label="Mis de côté chaque mois" value={s.amount} onChange={amount => onChange({ ...s, amount })} />

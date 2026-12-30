@@ -7,10 +7,11 @@
 // nombre d'opérations), pas de pression du type « vous allez perdre votre série », pas de
 // classement, et tout se désactive (config.gamification === false).
 // ================================================
-import { AccountMovement, AccountType, PayRecord, PayslipRecord, SavingsAccount } from '../types';
-import { isDepositFlow, isSavingsFlow, settledMovements } from './finance/savings';
-import { signedAmount } from './money';
-import { payWindows, paySavingsMonths, savingsMonthOf, PayCalendarData, PayWindow } from './payCalendar';
+import { AccountMovement, AccountType, PayRecord, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
+import { isDepositFlow, isSavingsFlow, isWithdrawalFlow, settledMovements } from './finance/savings';
+import { round2, signedAmount, sumEuros } from './money';
+import { allLoanPayments, loanPaidByPay, type LoanProgress, type LoanReserveMove } from './loan';
+import { addDays, payWindows, paySavingsMonths, savingsMonthOf, PayCalendarData, PayWindow } from './payCalendar';
 import { computeEmergencyFund } from './planning';
 import { plainEUR } from './format';
 import { hasParentalCapital } from './parentalMode';
@@ -124,6 +125,51 @@ export const savedBetween = (
   return Math.round(total * 100) / 100;
 };
 
+/** Dès dix jours avant le prélèvement, un retrait de l'épargne est celui de la réserve (le rappel part trois jours avant). */
+const RESERVE_LEAD_DAYS = 10;
+
+/**
+ * Argent réellement sorti de l'épargne pour chaque mensualité payée par la réserve, daté du jour où il
+ * est sorti : souvent quelques jours avant le prélèvement, donc parfois le mois d'épargne d'avant.
+ * Jamais plus que la mensualité ; un virement pas encore noté ne compte pas.
+ */
+export const loanReserveMoves = (
+  loan: StudentLoan | undefined, accounts: { type: AccountType; movements: AccountMovement[] }[], today: string, trackingStartISO?: string,
+): LoanReserveMove[] => {
+  // Chaque retrait n'a qu'une mensualité : la période de l'une finit où commence celle de la suivante.
+  const due = (loan ? allLoanPayments(loan) : []).map((p, i, all) => ({
+    p, from: addDays(p.date, -RESERVE_LEAD_DAYS), to: addDays(all[i + 1]?.date ?? addDays(p.date, 31), -RESERVE_LEAD_DAYS),
+  })).filter(d => d.p.by === 'reserve' && d.from <= today);
+  if (due.length === 0) return [];
+  // Un virement entre deux comptes d'épargne ne sort pas : ses deux moitiés s'annulent.
+  const flows = new Map<string, { date: string; out: number }>();
+  for (const a of accounts) {
+    if (SAVINGS_EXCLUDED.has(a.type)) continue;
+    for (const m of a.movements) {
+      if (!isSavingsFlow(m, trackingStartISO) || m.date > today || (!m.linkId && !isWithdrawalFlow(m, trackingStartISO))) continue;
+      const key = m.linkId ?? m.id;
+      flows.set(key, { date: m.date, out: round2((flows.get(key)?.out ?? 0) - signedAmount(m)) });
+    }
+  }
+  const withdrawals = [...flows.values()].filter(f => f.out > 0).sort((x, y) => x.date.localeCompare(y.date));
+  return due.flatMap(({ p, from, to }) => {
+    let left = p.amount;
+    return withdrawals.filter(w => w.date >= from && w.date < to).flatMap(w => {
+      const amount = Math.min(left, w.out);
+      left = round2(left - amount);
+      return amount > 0 ? [{ date: w.date, amount, dueOn: p.date }] : [];
+    });
+  });
+};
+
+/** Prêt étudiant remboursé par vous pendant une fenêtre : pris sur la paie, ou sorti de la réserve (`moves`). */
+export const loanRepaid = (
+  loan: StudentLoan | undefined, moves: readonly LoanReserveMove[], w: { start: string; end: string }, today: string,
+): { pay: number; reserve: number } => ({
+  pay: loan ? loanPaidByPay(loan, w.start, w.end, today) : 0,
+  reserve: sumEuros(moves.filter(m => m.date >= w.start && m.date < w.end).map(m => m.amount)),
+});
+
 /**
  * Épargne de chaque mois d'épargne de `fromKey` à `toKey` ('YYYY-MM', inclus), déjà ouvert à
  * `today`, le plus ancien d'abord : « Votre année » (mois par mois, meilleur mois) et « Demander
@@ -155,6 +201,8 @@ export const savingsByMonth = (input: {
 
 export interface MonthResult extends PayWindow {
   saved: number;
+  /** Prêt étudiant remboursé pendant cette fenêtre (loanRepaid) : compte pour le bon mois. */
+  loan?: number;
   good: boolean;
   /** Fenêtre en cours (pas encore terminée). */
   inProgress: boolean;
@@ -208,6 +256,8 @@ export const computeGoodMonths = (input: {
   trackingStartISO?: string;
   /** Mois de répit (config.respiteMonths). */
   respite?: string[];
+  /** Prêt étudiant : le rembourser compte comme mettre de côté. */
+  loan?: StudentLoan;
   count?: number;
 }): GoodMonthsSummary => {
   const threshold = input.threshold ?? DEFAULT_GOOD_MONTH_THRESHOLD;
@@ -216,10 +266,13 @@ export const computeGoodMonths = (input: {
     .filter(w => trackingFrom !== undefined && w.end > trackingFrom);
 
   const respites = new Set(validRespites(input.respite));
+  const moves = loanReserveMoves(input.loan, input.accounts, input.today, input.trackingStartISO);
   const months: MonthResult[] = windows.map(w => {
     const saved = savedBetween(input.accounts, w.start, w.end, input.today, input.trackingStartISO, payAttribution(w.key, input.pays));
-    const good = saved >= threshold - 0.004;
-    return { ...w, saved, good, inProgress: input.today < w.end, ...(!good && respites.has(w.key) ? { respite: true } : {}) };
+    const repaid = loanRepaid(input.loan, moves, w, input.today);
+    const loan = round2(repaid.pay + repaid.reserve);
+    const good = saved + loan >= threshold - 0.004;
+    return { ...w, saved, good, inProgress: input.today < w.end, ...(loan > 0 ? { loan } : {}), ...(!good && respites.has(w.key) ? { respite: true } : {}) };
   });
 
   let streak = 0, bestStreak = 0;
@@ -269,6 +322,8 @@ export const computeMilestones = (input: {
   goodMonths: GoodMonthsSummary;
   rfrByYear?: Record<string, number>;
   restitutionDoneOn?: string;
+  /** Avancement du prêt étudiant (lib/loan, loanProgress). */
+  loan?: LoanProgress;
   /** Somme réservée au prêt étudiant : hors de l'épargne de précaution, comme sur sa jauge. */
   reserved?: number;
 }): Milestone[] => {
@@ -279,7 +334,7 @@ export const computeMilestones = (input: {
     id: 'good-month-1', title: 'Premier bon mois',
     detail: `Au moins ${eur(goodMonths.threshold)} mis de côté sur une paie.`,
     achieved: goodMonths.goodCount > 0,
-    progress: Math.min(1, Math.max(0, (goodMonths.current?.saved ?? 0) / goodMonths.threshold)),
+    progress: Math.min(1, Math.max(0, monthEffort(goodMonths.current) / goodMonths.threshold)),
   });
   for (const n of STREAK_TIERS) {
     list.push({
@@ -318,6 +373,13 @@ export const computeMilestones = (input: {
       progress: Math.min(1, Math.max(0, mySavings / tier)),
     });
   }
+  if (input.loan && input.loan.total > 1) {
+    const { paid, total } = input.loan;
+    const half = Math.ceil(total / 2);
+    const detail = `${paid} mensualité${paid > 1 ? 's' : ''} sur ${total} depuis que Pécule suit votre prêt.`;
+    list.push({ id: 'loan-half', title: 'Prêt étudiant : la moitié', detail, achieved: paid >= half, progress: Math.min(1, paid / half) });
+    list.push({ id: 'loan-done', title: 'Prêt étudiant remboursé', detail, achieved: paid >= total, progress: paid / total });
+  }
   list.push({
     id: 'tax-notice', title: "Avis d'imposition importé",
     detail: "Pécule vérifie votre droit au LEP d'après votre revenu fiscal de référence.",
@@ -345,6 +407,9 @@ export const nextMilestone = (milestones: Milestone[]): Milestone | undefined =>
 // Point de paie : bilan du mois d'épargne précédent (« Bilan d'octobre »)
 // ---------------------------------------------------------------------------
 
+/** Mis de côté et prêt remboursé : ce que le seuil d'un bon mois regarde. */
+export const monthEffort = (m: Pick<MonthResult, 'saved' | 'loan'> | undefined): number => round2((m?.saved ?? 0) + (m?.loan ?? 0));
+
 export interface PayReview {
   /** Mois d'épargne ('YYYY-MM') : clé des points de paie validés (config.payReviewsDone). */
   key: string;
@@ -353,6 +418,8 @@ export interface PayReview {
   start: string;
   end: string;
   saved: number;
+  /** Prêt étudiant remboursé ce mois-là, compté pour le bon mois. */
+  loan?: number;
   threshold: number;
   good: boolean;
   joker: boolean;
@@ -378,6 +445,8 @@ export const computePayReview = (input: {
   goodMonths: GoodMonthsSummary;
   today: string;
   plan?: number;
+  /** Ce que le prêt enlève à l'épargne attendue d'un mois (loanGoalCut) : l'objectif annoncé pendant ce mois. */
+  loanCut?: (month: string) => number;
   trackingStartISO?: string;
   /** Paies déclarées : leurs versements (payId) comptent dans leur mois d'épargne. */
   pays?: Pick<PayRecord, 'id' | 'receivedOn' | 'savingsMonth'>[];
@@ -410,17 +479,21 @@ export const computePayReview = (input: {
   const before = done.slice(0, -1).slice(-6);
   const usual = before.length >= 3 ? { average: before.reduce((s, m) => s + m.saved, 0) / before.length, months: before.length } : undefined;
   const threshold = input.goodMonths.threshold;
-  const plan = input.plan && input.plan > 0 ? input.plan : undefined;
+  const goal = round2((input.plan ?? 0) - (input.loanCut?.(last.key) ?? 0));
+  const plan = goal > 0 ? goal : undefined;
   let insight: string;
   let action: PayReview['action'];
   if (last.respite) insight = `Mois de répit${last.saved >= 1 ? ` : ${eur(last.saved)} mis de côté quand même` : ''}. La série continue.`;
+  else if (last.good && last.loan) insight = last.saved >= 1 ? `Bon mois : ${eur(last.saved)} mis de côté et ${eur(last.loan)} de prêt remboursés.`
+    : last.saved > -1 ? `Bon mois : ${eur(last.loan)} de prêt remboursés.`
+    : `Bon mois : ${eur(monthEffort(last))} mis de côté, avant la mensualité du prêt.`;
   else if (last.good && plan && last.saved >= plan) insight = `Objectif tenu : ${eur(last.saved - plan)} de plus que prévu.`;
   else if (last.good) insight = `Bon mois : ${eur(last.saved)} mis de côté.`;
   else if (withdrawals > 0 && deposits >= threshold) insight = `Les retraits (${eur(withdrawals)}) ont fait passer ce mois sous ${eur(threshold)}.`;
-  else insight = `Il a manqué ${eur(Math.max(0, threshold - last.saved))} pour un bon mois.`;
+  else insight = `Il a manqué ${eur(Math.max(0, threshold - monthEffort(last)))} pour un bon mois.`;
   if (!last.good && !last.respite) action = { label: 'Voir quoi placer', view: 'pilot' };
   return {
-    key: last.key, payMonth: last.payMonth, start: last.start, end: last.end, saved: last.saved, threshold, good: last.good, joker: !!last.joker, ...(last.respite ? { respite: true } : {}), plan,
+    key: last.key, payMonth: last.payMonth, start: last.start, end: last.end, saved: last.saved, ...(last.loan ? { loan: last.loan } : {}), threshold, good: last.good, joker: !!last.joker, ...(last.respite ? { respite: true } : {}), plan,
     deposits: Math.round(deposits * 100) / 100, withdrawals: Math.round(withdrawals * 100) / 100,
     valuation: Math.round(valuation * 100) / 100, byAccount, ...(usual ? { usual } : {}), insight, action,
   };

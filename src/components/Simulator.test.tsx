@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+// Écran « Et si… » : ce que le prêt étudiant retire de l'épargne, dit et compté.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { Simulator } from './Simulator';
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
+import { loanOutflows } from '../lib/loan';
+import { AccountType, type SavingsAccount, type StudentLoan } from '../types';
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 10, 10) }); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+const accounts: SavingsAccount[] = [
+  { id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'B', ownedAmount: 5000, parentalCapital: 0, totalAmount: 5000, interestRate: 0, movements: [] },
+];
+const loan: StudentLoan = { monthly: 310, nextOn: '2027-02-05', count: 6, parents: 1 };
+const opts = { fixedSavings: false, calendar: {} };
+const plain = () => document.body.textContent!.replace(/\s/g, ' ');
+
+describe('Simulator, prêt étudiant', () => {
+  it('sans prêt, puis avec : cinq mensualités de moins, et la phrase le dit', () => {
+    const { rerender } = render(<Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} />);
+    expect(screen.getByText('Dans 24 mois').parentElement!.textContent!.replace(/\s/g, ' ')).toContain('17 000 €');
+    expect(plain()).not.toContain('prêt étudiant');
+    rerender(<Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={loan} loanOut={loanOutflows(loan, '2027-01-10', opts)} />);
+    expect(screen.getByText('Dans 24 mois').parentElement!.textContent!.replace(/\s/g, ' ')).toContain('15 450 €');
+    expect(plain()).toContain("Dans ces courbes, vos mensualités de prêt étudiant sont déduites jusqu'en juillet 2027.");
+    // Toujours dit une fois un scénario ajouté.
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(plain()).toContain('Dans ces courbes, vos mensualités de prêt étudiant');
+  });
+
+  it('rembourser d\'avance : bouton inactif avec sa raison, puis effet et écart, sans conseil', () => {
+    const terms: StudentLoan = { monthly: 256.14, nextOn: '2027-02-05', count: 24, capital: 6000, rate: 1.2 };
+    const show = (l: StudentLoan) => <Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={l} loanOut={loanOutflows(l, '2027-01-10', opts)} />;
+    const { rerender } = render(show(loan));
+    const chip = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Rembourser le prêt' });
+    expect(chip().disabled).toBe(true);
+    expect(document.getElementById(chip().getAttribute('aria-describedby')!)?.textContent).toMatch(/notez d'abord le capital restant et le taux/);
+    rerender(show(terms));
+    expect(chip().disabled).toBe(false);
+    fireEvent.click(chip());
+    // Un seul remboursement à la fois, et la raison est dite.
+    expect(chip().disabled).toBe(true);
+    expect(plain()).toContain('Rembourser le prêt : déjà dans vos scénarios');
+    fireEvent.change(screen.getByLabelText("Montant remboursé d'avance"), { target: { value: '1000' } });
+    expect(plain()).toContain('1 000 € remboursés dans un mois : dernière mensualité en septembre 2028 au lieu de janvier 2029.');
+    expect(plain()).toMatch(/Une fois le prêt fini, vous auriez 3\d € de plus qu'en gardant cet argent placé/);
+    expect(plain()).toContain('Les conditions sont à demander à votre banque.');
+    fireEvent.change(screen.getByLabelText("Montant remboursé d'avance"), { target: { value: '5800' } });
+    // 5 000 € + 500 € − 256,14 € de mensualité : il y a 5 243,86 € dans un mois.
+    expect(plain()).toMatch(/Il manquerait 556 € : seul l'argent disponible est remboursé/);
+  });
+
+  it('horizon plus court que le remboursement : le prêt n\'est pas dit fini', () => {
+    const terms: StudentLoan = { monthly: 256.14, nextOn: '2027-02-05', count: 24, capital: 6000, rate: 1.2 };
+    render(<Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={terms} loanOut={loanOutflows(terms, '2027-01-10', opts)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Rembourser le prêt' }));
+    fireEvent.change(screen.getByLabelText("Montant remboursé d'avance"), { target: { value: '1000' } });
+    fireEvent.change(screen.getByLabelText('Dans'), { target: { value: '18' } });
+    expect(plain()).toContain('1 000 € remboursés dans 18 mois');
+    fireEvent.click(screen.getByRole('button', { name: /^12\s*mois/ }));
+    expect(plain()).not.toContain('Le prêt sera déjà fini');
+    expect(plain()).toContain('1 000 € remboursés dans 18 mois');
+  });
+
+  it('prêt fini : plus de bouton', () => {
+    render(<Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={{ monthly: 256.14, nextOn: '2026-12-05', count: 1 }} />);
+    expect(screen.queryByRole('button', { name: 'Rembourser le prêt' })).toBeNull();
+  });
+});

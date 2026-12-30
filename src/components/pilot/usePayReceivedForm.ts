@@ -13,7 +13,8 @@ import { computeMonthlyPay, computeMonthlySavingsCapacity, PAY_LOAN_LINE, stored
 import { allocationSentence, balanceIncludesPay, currentAccountPrefill, recommendPayDistribution } from '../../lib/payDistribution';
 import { currentSavingsMonth, payYearOf, savingsMonthOf } from '../../lib/payCalendar';
 import { isPayReviewDone, liveDone, payslipForMonth, payslipPeriodOf, suggestedPayKind } from '../../lib/payRecords';
-import { computeGoodMonths, computePayReview, motivationSettings, type PayReview } from '../../lib/motivation';
+import { loanGoalCut } from '../../lib/loan';
+import { computeGoodMonths, computePayReview, loanReserveMoves, motivationSettings, type PayReview } from '../../lib/motivation';
 import { localTodayISO, parseISODate } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { round2 } from '../../lib/money';
@@ -111,9 +112,11 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     const motivation = motivationSettings(c);
     if (!motivation.enabled) return undefined;
     const withThisPay = [...pays, { id: 'paie-en-cours', receivedOn: on, savingsMonth: savingsMonthOf(on, doc.config.paydayDay) }];
-    const goodMonths = computeGoodMonths({ accounts: doc.accounts, today, paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay, threshold: motivation.threshold, trackingStartISO: c.trackingStartDate, respite: c.respiteMonths });
+    const goodMonths = computeGoodMonths({ accounts: doc.accounts, today, paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay, threshold: motivation.threshold, trackingStartISO: c.trackingStartDate, respite: c.respiteMonths, loan: doc.loan });
     const plan = c.paydayAmount ?? computeMonthlySavingsCapacity(doc, payYearOf(c.paydayDay, on));
-    const r = computePayReview({ accounts: doc.accounts, goodMonths, today, plan, trackingStartISO: c.trackingStartDate, pays: withThisPay });
+    const moves = loanReserveMoves(doc.loan, doc.accounts, today, c.trackingStartDate);
+    const r = computePayReview({ accounts: doc.accounts, goodMonths, today, plan, trackingStartISO: c.trackingStartDate, pays: withThisPay,
+      loanCut: month => loanGoalCut(doc.loan, month, { paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay }, { fixedSavings: c.paydayAmount !== undefined, moves }) });
     return r && !isPayReviewDone(r.key, c.payReviewsDone, pays) ? r : undefined;
   };
   const [step, setStep] = useState<Step>(() => (reviewAt(receivedOn) ? 0 : 1));

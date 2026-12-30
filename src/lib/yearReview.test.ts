@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildYearInReview, defaultReviewYear, yearsWithData } from './yearReview';
 import { computeYearReview } from './agenda';
-import { AccountMovement, AccountType, GlobalAppData, SavingsAccount } from '../types';
+import { AccountMovement, AccountType, GlobalAppData, SavingsAccount, StudentLoan } from '../types';
 
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
   id: 'x', name: 'x', type: AccountType.LIVRET_A, institution: 'B',
@@ -58,6 +58,21 @@ describe('buildYearInReview', () => {
     expect(page('milestones').items).not.toContain('12 bons mois d\'affilée');
     expect(page('next-year').label).toBe('Cap sur 2026');
     expect(plain(page('next-year').text)).toContain('8 400 €');
+  });
+
+  it('prêt étudiant : il rattrape un mois serré, a ses jalons, et sa réserve est déduite de « Cap sur »', () => {
+    // 450 € par mois depuis janvier 2025, 24 fois : la moitié en décembre 2025. Janvier et février 2026 avec la réserve.
+    const loan: StudentLoan = { monthly: 450, nextOn: '2025-01-05', count: 24, reserve: 7000, fromReserve: ['2026-01', '2026-02'] };
+    const page = (l: StudentLoan, id: string) => buildYearInReview(base({ loan: l }), 2025, NOW).pages.find(p => p.id === id)!;
+    // Juin : 100 € placés et 450 € de prêt.
+    expect(plain(page(loan, 'good-months').value)).toBe('12 sur 12');
+    expect(plain(page(loan, 'good-months').text)).toContain('Le prêt étudiant remboursé compte aussi.');
+    expect(page(loan, 'milestones').items).toContain('Prêt étudiant : la moitié');
+    expect(page(loan, 'milestones').items).not.toContain('Prêt étudiant remboursé');
+    expect(page({ ...loan, count: 12 }, 'milestones').items).toEqual(expect.arrayContaining(['Prêt étudiant : la moitié', 'Prêt étudiant remboursé']));
+    // 12 × 700 € prévus, moins 900 € de réserve.
+    expect(plain(page(loan, 'next-year').text)).toContain('7 500 €');
+    expect(plain(page(loan, 'next-year').text)).toContain('une fois 900 € retirés pour votre prêt étudiant');
   });
 
   it('sans gamification : ni bons mois ni jalons, les chiffres restent', () => {

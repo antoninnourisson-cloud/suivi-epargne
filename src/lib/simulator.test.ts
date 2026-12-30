@@ -296,6 +296,57 @@ describe('fourchette (bootstrap de vos mois passés)', () => {
   });
 });
 
+describe('rembourser le prêt d\'avance ou garder placé', () => {
+  // 6 000 € à 1,2 % en 24 fois, 256,14 € assurance comprise ; aujourd'hui, le 1er janvier 2027.
+  const loan = { monthly: 256.14, nextOn: '2027-01-05', count: 24, capital: 6000, rate: 1.2 };
+  const loanOut = { pay: [0, ...Array.from({ length: 24 }, () => 256.14)], reserve: [], until: '2028-12-05' };
+  const prepay = (amount: number, month = 2): Scenario[] => [{ kind: 'prepay', id: 'r', amount, month }];
+
+  it('épargne sans intérêts : l\'écart est exactement ce que le prêt ne coûte plus', () => {
+    const r = run(prepay(1000), { loan, loanOut });
+    expect(r.prepay).toMatchObject({ repaid: 1000, endsOn: '2028-08-05', previousEndsOn: '2028-12-05', removed: 4, endMonth: 24, shortfall: 0 });
+    expect(r.prepay!.gapAtEnd).toBeCloseTo(r.prepay!.costSaved, 6);
+    // Horizon de 24 mois : la courbe va jusqu'à la fin du prêt et dit le même écart.
+    expect(r.gap).toBeCloseTo(r.prepay!.gapAtEnd, 6);
+    expect(r.points[2].scenario - r.points[2].baseline).toBeCloseTo(-1000, 6);
+  });
+
+  it('même écart quel que soit l\'horizon, même plus court que le mois du remboursement', () => {
+    const at = (horizon: number, more: Scenario[] = []) => run([...prepay(1000), ...more], { loan, loanOut, horizon }).prepay!.gapAtEnd;
+    expect(at(12)).toBeCloseTo(at(24), 6);
+    expect(at(60, [{ kind: 'purchase', id: 'a', amount: 500, month: 3 }])).toBeCloseTo(at(24), 6);
+    // Horizon de 12 mois, remboursement dans 18 : le prêt n'est pas fini pour autant.
+    expect(run(prepay(1000, 18), { loan, loanOut, horizon: 12 }).prepay).toMatchObject({ repaid: 1000, previousEndsOn: '2028-12-05', endMonth: 24 });
+  });
+
+  it('un achat avant : ce qui est annoncé est ce que la courbe rembourse vraiment', () => {
+    const accounts = [acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 5000 })];
+    const r = run([{ kind: 'purchase', id: 'a', amount: 5000, month: 1 }, ...prepay(3000)], { accounts, loan, loanOut });
+    // 5 000 € + 243,86 € par mois, moins l'achat : 487,72 € dans deux mois.
+    expect(r.prepay).toMatchObject({ endsOn: '2028-11-05', endMonth: 24 });
+    expect([r.prepay!.repaid, r.prepay!.shortfall].map(v => Math.round(v * 100) / 100)).toEqual([487.72, 2512.28]);
+    // Face au même achat sans remboursement, la courbe dit le même écart.
+    const without = run([{ kind: 'purchase', id: 'a', amount: 5000, month: 1 }], { accounts, loan, loanOut });
+    expect(r.gap - without.gap).toBeCloseTo(r.prepay!.gapAtEnd, 6);
+  });
+
+  it('livret mieux rémunéré que le prêt : garder placé rapporte plus ; intérêts pas encore versés compris', () => {
+    const accounts = [acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 9000, interestRate: 3 })];
+    const p = simulate({ accounts, fiscal: CFG, monthlyPlan: 500, horizon: 24, today: '2027-01-01', scenarios: prepay(1000), loan: { ...loan, monthly: 253.14 }, loanOut, band: false }).prepay!;
+    expect(p.gapAtEnd).toBeLessThan(-20);
+    expect(p.gapAtEnd).toBeGreaterThan(-60);
+  });
+
+  it('pas assez d\'argent : seul le disponible est remboursé ; prêt déjà fini, ou sans capital noté : rien', () => {
+    const poor = [acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 300 })];
+    const p = run(prepay(1000, 1), { accounts: poor, loan, loanOut: undefined, monthlyPlan: 0 }).prepay!;
+    expect([p.repaid, p.shortfall].map(v => Math.round(v * 100) / 100)).toEqual([300, 700]);
+    expect(run(prepay(1000, 25), { loan, loanOut, horizon: 36 }).prepay).toBeUndefined();
+    expect(run(prepay(1000), { loan: { ...loan, capital: undefined }, loanOut }).prepay).toBeUndefined();
+    expect(run([], { loan, loanOut }).prepay).toBeUndefined();
+  });
+});
+
 describe('mois passés', () => {
   const mv = (id: string, date: string, amount: number, type: 'IN' | 'OUT' = 'IN'): AccountMovement => ({ id, date, amount, type, label: 'x' });
   it('mois civils terminés, sans le mois en cours ni le compte courant', () => {
@@ -306,6 +357,22 @@ describe('mois passés', () => {
     const p = pastMonthlySavings({ accounts, today: '2026-10-07', trackingStartDate: '2026-07-01' });
     expect(p.source).toBe('calendar');
     expect(p.amounts).toEqual([300, 400, 450]);
+  });
+  it('prêt étudiant : déjà remboursé, il est rajouté aux mois passés ; à venir, retiré de chaque trajectoire', () => {
+    const accounts = [acc({ id: 'la', name: 'LA', type: AccountType.LIVRET_A, ownedAmount: 0, movements: [mv('1', '2026-07-03', 300), mv('2', '2026-08-10', 90)] })];
+    const past = pastMonthlySavings({ accounts, today: '2026-09-07', trackingStartDate: '2026-07-01', loan: { monthly: 310, nextOn: '2026-08-05', count: 3 } });
+    expect(past.amounts).toEqual([300, 400]);
+    // Montant fixe d'épargne par paie : la paie a payé le prêt sans rien placer de moins, rien n'est rajouté.
+    expect(pastMonthlySavings({ accounts, today: '2026-09-07', trackingStartDate: '2026-07-01', loan: { monthly: 310, nextOn: '2026-08-05', count: 3 }, fixedSavings: true }).amounts).toEqual([300, 90]);
+    const loanOut = { pay: [0, 0, 310, 310], reserve: [], until: '2027-03-05' };
+    const pause: Scenario[] = [{ kind: 'pause', id: 'p', month: 3, months: 1 }];
+    const without = run(pause), withLoan = run(pause, { loanOut });
+    expect(withLoan.baselineEnd).toBeCloseTo(without.baselineEnd - 620, 6);
+    // Mois en pause : rien n'est placé, et la paie paie la mensualité sans toucher à l'épargne. La réserve, elle, en sort.
+    expect(withLoan.scenarioEnd).toBeCloseTo(without.scenarioEnd - 310, 6);
+    expect(run(pause, { loanOut: { ...loanOut, pay: [], reserve: loanOut.pay } }).scenarioEnd).toBeCloseTo(without.scenarioEnd - 620, 6);
+    const band = run([], { loanOut, history: [500, 500, 500], runs: 5 });
+    expect(band.points[24].p50).toBeCloseTo(withLoan.baselineEnd, 6);
   });
 });
 

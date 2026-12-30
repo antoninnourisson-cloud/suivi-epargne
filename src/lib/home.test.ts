@@ -209,6 +209,17 @@ describe('rythme et projection', () => {
     expect(savingsGauge({ saved: 0, period, today: '2026-10-01' }).hasPlan).toBe(false);
   });
 
+  it('prêt étudiant remboursé : il compte pour le « bon mois », comme sur la carte « Bons mois »', () => {
+    const period = { key: '2027-01', end: '2027-01-27', byPay: true, since: 'depuis la paie du 27 décembre' };
+    const at = (saved: number, loan?: number) => savingsGauge({ saved, goal: 190, threshold: 500, loan, period, today: '2027-01-10' });
+    expect(at(215, 310)).toMatchObject({ good: true, done: true, threshold: 190, loan: 310, max: 190, pct: 100 });
+    expect(at(215)).toMatchObject({ good: false, threshold: 500, loan: 0, max: 500 });
+    expect(at(189.99, 310).good).toBe(false);
+    // Une mensualité plus grande que le seuil suffit à elle seule ; motivation coupée : pas de « bon mois ».
+    expect(at(0, 640.2)).toMatchObject({ good: true, threshold: 0, max: 190 });
+    expect(savingsGauge({ saved: 0, goal: 190, threshold: 0, loan: 640.2, period, today: '2027-01-10' }).good).toBe(false);
+  });
+
   it('puts the goal and the good-month threshold on one gauge', () => {
     const period = { end: '2026-10-27', byPay: true, since: 'depuis la paie du 27 septembre' };
     // Objectif 773 €, seuil 500 € : la barre va jusqu'à l'objectif, un trait marque le seuil.

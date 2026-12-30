@@ -32,10 +32,11 @@ import { depositsDue } from '../../src/lib/deposits';
 import { computeLowPoint, lowPointFloor } from '../../src/lib/lowPoint';
 import { describeStaleBalances, findStaleBalances } from '../../src/lib/freshness';
 import { elideDe, formatEUR, formatMonth, frenchDay } from '../../src/lib/format';
+import { round2 } from '../../src/lib/money';
 import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
 import { lepTimelineFromData, describeLepTimeline } from '../../src/lib/lep';
-import { computeGoodMonths, computePayReview, motivationSettings, quietInRespite } from '../../src/lib/motivation';
-import { loanMonthOf } from '../../src/lib/loan';
+import { computeGoodMonths, computePayReview, loanRepaid, loanReserveMoves, motivationSettings, quietInRespite } from '../../src/lib/motivation';
+import { loanGoalCut } from '../../src/lib/loan';
 import { loanReminders } from '../../src/lib/loanAdvice';
 import { isReminderEnabled } from '../../src/lib/notificationPrefs';
 import { computeMonthTarget } from '../../src/lib/payAdjustment';
@@ -349,8 +350,12 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     threshold: motivation.threshold,
     trackingStartISO: data.config?.trackingStartDate,
     respite: data.config?.respiteMonths,
+    loan: data.loan,
   });
-  const review = computePayReview({ accounts, goodMonths, today: todayKey, plan, trackingStartISO: data.config?.trackingStartDate, pays: data.pays });
+  const calendar = { paydayDay: payday, payslips: data.payslips, pays: data.pays };
+  const loanMoves = loanReserveMoves(data.loan, accounts, todayKey, data.config?.trackingStartDate);
+  const loanCut = (month: string) => loanGoalCut(data.loan, month, calendar, { fixedSavings: data.config?.paydayAmount !== undefined, moves: loanMoves });
+  const review = computePayReview({ accounts, goodMonths, today: todayKey, plan, loanCut, trackingStartISO: data.config?.trackingStartDate, pays: data.pays });
   const reviewWindow = review && goodMonths.months.find(m => m.key === review.key && m.start === review.start);
   if (review && reviewWindow && reviewWindow.source !== 'calendar') {
     const [ey, em, ed] = review.end.split('-').map(Number);
@@ -364,7 +369,8 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       const pct = ownedGrowthPct(accounts, formatISODay(beforeStart), formatISODay(lastDay));
       const interest = interestBetween(accounts, beforeStart, lastDay);
       const bilan = `Bilan ${elideDe(formatMonth(review.key))}`;
-      const saved = `${review.saved >= 0 ? '+' : ''}${eur(review.saved)}`;
+      // Le prêt remboursé compte pour le bon mois : il se dit à côté de ce qui est mis de côté.
+      const saved = `${review.saved >= 0 ? '+' : ''}${eur(review.saved)} mis de côté${review.loan ? ` et ${eur(review.loan)} de prêt remboursés` : ''}`;
       // Gamification désactivée : ni « bon mois » ni « série ». Pas de mention d'un mois
       // raté non plus (pas de pression), seulement les chiffres.
       const good = motivation.enabled && review.good;
@@ -374,11 +380,11 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       if (paydayReminder && sameDayAsPayday && isReminderEnabled(paydayReminder.key, prefs) && isReminderEnabled(`recap:${review.key}`, prefs)) {
         paydayReminder.message = {
           ...paydayReminder.message,
-          body: `${paydayReminder.message.body} ${bilan} : ${saved} mis de côté${good ? ', bon mois ✓' : ''}${streak ? `, série de ${streak}` : ''}.`,
+          body: `${paydayReminder.message.body} ${bilan} : ${saved}${good ? ', bon mois ✓' : ''}${streak ? `, série de ${streak}` : ''}.`,
         };
       } else {
         const parts = [
-          `${saved} mis de côté${good || review.plan ? ` (${[
+          `${saved}${good || review.plan ? ` (${[
             ...(review.plan ? [`objectif ${eur(review.plan)}`] : []),
             ...(good ? ['bon mois ✓'] : []),
           ].join(', ')})` : ''}`,
@@ -411,8 +417,11 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     const pct = ownedGrowthPct(accounts, formatISODay(beforeStart), formatISODay(prevEnd));
     const month = MONTH_NAMES[prevEnd.getMonth()];
     const pay = computeMonthlyPay(data);
+    const goal = Math.max(0, plan - loanCut(formatISODay(prevEnd).slice(0, 7)));
+    const { pay: byPay, reserve: byReserve } = loanRepaid(data.loan, loanMoves, { start: formatISODay(prevStart), end: formatISODay(new Date(Y, M, 1)) }, todayKey);
+    const repaid = round2(byPay + byReserve);
     const parts = [
-      `${saved >= 0 ? '+' : ''}${eur(saved)} placés${plan > 0 ? ` (objectif ${eur(plan)})` : ''}${pay > 0 ? `, soit ${Math.round((saved / pay) * 100)} % de votre paie` : ''}`,
+      `${saved >= 0 ? '+' : ''}${eur(saved)} placés${repaid > 0 ? ` et ${eur(repaid)} de prêt remboursés` : ''}${goal > 0 ? ` (objectif ${eur(goal)})` : ''}${pay > 0 ? `, soit ${Math.round((saved / pay) * 100)} % de votre paie` : ''}`,
       `épargne ${eur(ownedEnd)} (${pct >= 0 ? '+' : ''}${pct.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %)`,
       ...(interest >= 1 ? [`≈ ${eur(interest)} d'intérêts acquis`] : []),
     ];
@@ -435,11 +444,11 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   if (current && current.source !== 'calendar') {
     const [cy, cm, cd] = current.end.split('-').map(Number);
     const daysLeft = dayNumber(cy, cm, cd) - todayN;
-    // La mensualité du prêt ne peut pas être épargnée aussi : la paie la garde (un montant fixe, lui, ne
-    // bouge pas), ou la réserve la sort de l'épargne.
-    const loan = loanMonthOf(data.loan, current.key, { paydayDay: data.config?.paydayDay, payslips: data.payslips, pays: data.pays });
-    const monthPlan = Math.max(0, plan - (data.config?.paydayAmount === undefined ? loan.pay : 0) - loan.reserve);
-    const target = !motivation.enabled ? monthPlan : plan > 0 ? Math.min(monthPlan, motivation.threshold) : motivation.threshold;
+    // La mensualité du prêt ne peut pas être épargnée aussi (loanGoalCut) ; remboursée, elle compte pour le bon mois.
+    // Mêmes repères que la jauge de l'Accueil (savingsGauge).
+    const monthPlan = Math.max(0, plan - loanCut(current.key));
+    const threshold = Math.max(0, motivation.threshold - (current.loan ?? 0));
+    const target = !motivation.enabled ? monthPlan : plan > 0 ? Math.min(monthPlan, threshold) : threshold;
     if (daysLeft <= BEHIND_DAYS && daysLeft > BEHIND_DAYS - PAYDAY_WINDOW_DAYS - catchUp && daysLeft > 1 && target > 0 && Math.round(current.saved) < Math.round(target)) {
       out.push({
         key: `behind:${current.key}`,

@@ -23,7 +23,7 @@ import {
 } from './yearClosing';
 import { computeYearReview } from './agenda';
 import { listFr } from './taxReturn';
-import { plannedMonthlySaving } from './yearGoal';
+import { plannedYearSaving } from './yearGoal';
 import { isBalanceReading, isDepositFlow, isInitialBalance, isSavingsFlow, ownedAmountAt, parentalAt, tracksDeposits } from './finance';
 import { couldBeInterest, coversInterest, interestMargin, isInterestMovement, likelyInterest, resemblesInterest, sumMovements } from './finance/interest';
 import { applyMovement } from './accountOps';
@@ -123,7 +123,7 @@ export interface ClosingSheetModel {
    * rythme prévu par le plan × 12 quand il existe (`monthly`), sinon le mis de côté de l'année
    * clôturée. `saved` : ce qui a été mis de côté l'année clôturée, en repère sous le champ.
    */
-  goal: { year: number; current?: number; suggested: number; saved: number; monthly?: number };
+  goal: { year: number; current?: number; suggested: number; saved: number; monthly?: number; /** Mensualités du prêt déduites. */ loan?: number };
 }
 
 /**
@@ -194,12 +194,12 @@ export const buildClosingSheet = (data: GlobalAppData, year: number, now: Date =
 
   const saved = Math.max(0, Math.round(computeYearReview(data, year, now).saved));
   const current = data.config?.yearGoals?.[String(year + 1)];
-  const monthly = plannedMonthlySaving(data);
+  const { monthly, loan, total: planned } = plannedYearSaving(data, year + 1);
   return {
     year, closing, interest, balances, statements, restitution,
     goal: {
       year: year + 1, ...(current !== undefined ? { current } : {}),
-      suggested: monthly > 0 ? Math.round(monthly * 12) : saved, saved, ...(monthly > 0 ? { monthly } : {}),
+      suggested: monthly > 0 ? Math.round(planned) : saved, saved, ...(monthly > 0 ? { monthly, ...(loan > 0 ? { loan } : {}) } : {}),
     },
   };
 };

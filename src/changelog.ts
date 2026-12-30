@@ -15,6 +15,30 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.30-7',
+    date: '2026-12-30',
+    title: 'Prêt étudiant : rembourser d\'avance ou garder placé, et lecture du tableau',
+    items: [
+      "« Et si… » a un nouveau scénario, « Rembourser le prêt ». Exemple : 1 000 € d'avance sur un prêt de 6 000 €, il finit 4 mois plus tôt.",
+      "Il donne l'écart en euros, une fois le prêt fini, avec le même argent resté placé. C'est un calcul, pas un conseil : les conditions se demandent à la banque.",
+      "Fiche du prêt : le capital restant et le taux, facultatifs, servent à ce calcul. Pécule en déduit l'assurance comprise dans la mensualité.",
+      "« Lire le tableau d'amortissement » remplit la fiche à votre place, avec votre clé Gemini. Pécule prévient si une page semble manquer.",
+    ],
+  },
+  {
+    version: '2026.12.30-6',
+    date: '2026-12-30',
+    title: 'Prêt étudiant : bons mois, prévisions et jalons',
+    items: [
+      "Un mois où vous remboursez le prêt peut être un bon mois. Exemple : 215 € mis de côté et 310 € de prêt font 525 €, au-dessus du seuil de 500 €. Avec la paie ou avec la réserve, la réponse est la même.",
+      "Rendement, « Et si… », « Votre plan solo » et les dates des jalons déduisent vos mensualités à venir, et le disent.",
+      "L'alerte « Votre livret sera plein vers… » les déduit aussi, et donne le même mois que « Vos jalons ». Elle annonçait un mois trop tard.",
+      "Évolution : ce qui reste à prélever s'affiche à côté de votre patrimoine.",
+      "L'objectif proposé à la clôture et « Cap sur 2027 » tiennent compte du prêt.",
+      "Deux nouveaux jalons : la moitié du prêt, puis le prêt remboursé.",
+    ],
+  },
+  {
     version: '2026.12.30-5',
     date: '2026-12-30',
     title: 'Prêt étudiant, chaque mois : avec la paie ou avec la réserve',

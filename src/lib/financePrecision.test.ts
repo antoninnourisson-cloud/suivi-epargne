@@ -441,6 +441,17 @@ describe('projections « selon votre plan » : un seul moteur', () => {
     expect(solo.years.map(y => [y.year, y.total])).toEqual([[2026, Math.round(sim.points[10].baseline)], [2027, Math.round(sim.points[22].baseline)]]);
   });
 
+  it('avec un prêt étudiant : les trois retirent les mêmes mensualités, même quand elles dépassent l\'épargne du mois', () => {
+    const until = '2026-08-05';
+    for (const loanOut of [{ pay: [0, 0, 250, 250, 250], reserve: [], until }, { pay: [0, 0, 0, 640.2, 640.2], reserve: [0, 0, 0, 0, 0, 640.2], until }]) {
+      const projected = projectSavings(accounts, CFG, 300, 2, undefined, undefined, new Date(2026, 2, 1), undefined, loanOut).total;
+      const sim = simulate({ accounts, fiscal: CFG, monthlyPlan: 300, horizon: 24, today: '2026-03-01', band: false, loanOut });
+      const solo = buildSoloPlan(accounts, CFG, 300, '2026-03-01', { years: 2, now: new Date(2026, 2, 1), loanOut });
+      expect(sim.baselineEnd).toBeCloseTo(projected, 6);
+      expect(solo.years.map(y => [y.year, y.total])).toEqual([[2026, Math.round(sim.points[10].baseline)], [2027, Math.round(sim.points[22].baseline)]]);
+    }
+  });
+
   // Livret A presque plein à cause du capital des parents (12 000 € sur 20 000 €) : la
   // restitution libère de la place sous le plafond de 22 950 €, le reste va à l'assurance vie.
   const withParents = [

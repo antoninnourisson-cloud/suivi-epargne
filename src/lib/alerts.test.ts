@@ -3,6 +3,8 @@ import { computeAlerts, sortAlerts, yearlyValue, AlertsInput, Alert } from './al
 import { AccountType, PayslipRecord, SavingsAccount } from '../types';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { withAssumedRates } from './performance';
+import { loanOutflows } from './loan';
+import { milestoneDates } from './milestoneDates';
 
 const fiscal = { ...DEFAULT_FISCAL_CONFIG, ceilings: { livretA: 22950, ldds: 12000, lep: 10000 } };
 const TODAY = new Date(2026, 9, 7); // 7 octobre 2026
@@ -87,11 +89,11 @@ describe('taux sous-optimal', () => {
 
 describe('livret plein prévu', () => {
   it('annonce le mois où le livret sera plein et la suite du plan', () => {
-    // 1 000 € de place sur le LEP à 500 €/mois : plein en décembre 2026 (2e mois).
+    // 1 000 € de place sur le LEP à 500 €/mois : plein en novembre 2026 (2e versement).
     const [a] = byKind(run({ accounts: [lep(9000), ldds(0)], monthlyPlan: 500 }), 'livret-full');
-    expect(a.title).toBe('Votre LEP sera plein vers décembre 2026 : prévoyez la suite sur le LDDS.');
+    expect(a.title).toBe('Votre LEP sera plein vers novembre 2026 : prévoyez la suite sur le LDDS.');
     expect(a.tone).toBe('action'); // dans les trois mois
-    expect(a.id).toBe('livret-full-lep-2026-12');
+    expect(a.id).toBe('livret-full-lep-2026-11');
     expect(a.accountId).toBe('lep');
     // Suite laissée sur le compte courant : 500 × 1,7 % × 6,5 mois.
     expect(a.gain?.amount).toBeCloseTo(500 * 0.017 * 6.5, 6);
@@ -99,7 +101,7 @@ describe('livret plein prévu', () => {
 
   it('information seulement quand c’est loin, et suggestion d’un LDDS à ouvrir', () => {
     const [a] = byKind(run({ accounts: [la(20000)], monthlyPlan: 500 }), 'livret-full');
-    expect(a.title).toBe("Votre Livret A sera plein vers avril 2027 : prévoyez d'ouvrir un LDDS pour la suite.");
+    expect(a.title).toBe("Votre Livret A sera plein vers mars 2027 : prévoyez d'ouvrir un LDDS pour la suite.");
     expect(a.tone).toBe('info');
   });
 
@@ -107,11 +109,24 @@ describe('livret plein prévu', () => {
     const accounts = [la(20000, { ownedAmount: 15000, parentalCapital: 5000 }), ldds(0)];
     const without = byKind(run({ accounts, monthlyPlan: 500 }), 'livret-full')[0];
     const withR = byKind(run({ accounts, monthlyPlan: 500, restitution: { plannedDate: '2027-01-01' } }), 'livret-full')[0];
-    expect(without.title).toContain('avril 2027');
+    expect(without.title).toContain('mars 2027');
     // Même moteur que les projections (lib/projectionEngine) : les intérêts de 2027 (≈ 330 €),
-    // versés au 31 décembre, remplissent le livret dès le 1er janvier 2028.
-    expect(withR.title).toContain('janvier 2028');
+    // versés au 31 décembre, remplissent le livret.
+    expect(withR.title).toContain('décembre 2027');
     expect(withR.detail).toContain('restitution');
+  });
+
+  it('prêt étudiant : le même mois que la feuille « Vos jalons », mensualités déduites, et l\'alerte le dit', () => {
+    // 2 000 € de place, 500 € par mois dont 310 € gardés pour le prêt : 190 € placés, onze versements.
+    const loan = { monthly: 310, nextOn: '2027-01-05', count: 24 };
+    const loanOut = loanOutflows(loan, '2027-01-02', { fixedSavings: false, calendar: { paydayDay: 27 } });
+    const accounts = [la(20950, { interestRate: 0, ceiling: 22950 })];
+    const today = new Date(2027, 0, 2);
+    const alert = (over: Partial<AlertsInput> = {}) => byKind(run({ accounts, today, monthlyPlan: 500, ...over }), 'livret-full')[0];
+    const milestone = (over: { loanOut?: typeof loanOut } = {}) => milestoneDates([{ id: 'livret-full', title: '', detail: '', achieved: false }], { accounts, fiscalConfig: fiscal, monthPlan: 500, mySavings: 20950, monthlySpending: 0, ...over }, today)['livret-full'];
+    expect([alert().title, milestone()]).toEqual([expect.stringContaining('avril 2027'), '2027-04']);
+    expect([alert({ loanOut }).title, milestone({ loanOut })]).toEqual([expect.stringContaining('novembre 2027'), '2027-11']);
+    expect(alert({ loanOut }).detail).toMatch(/^Au rythme de 500\s€ par mois, vos mensualités de prêt étudiant déduites\./);
   });
 
   it('aucune alerte sans plan mensuel, livret déjà plein, ou au-delà de deux ans', () => {

@@ -33,6 +33,17 @@ describe('History', () => {
     expect(screen.queryByText('Votre part')).toBeNull();
   });
 
+  it('prêt étudiant : ce qui reste à prélever, à côté du patrimoine ; plus rien une fois remboursé', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T12:00:00') });
+    try {
+      const data = { ...emptyData(), loan: { monthly: 310.45, nextOn: '2027-01-05', count: 4 } };
+      const { rerender } = render(<History history={[snap('2026-12-31', 8000, 8000)]} expensesHistory={[]} reviewData={data} />);
+      expect(document.body.textContent!.replace(/\s/g, ' ')).toContain("Prêt étudiant : encore 931,35 € à prélever, jusqu'en avril 2027.");
+      rerender(<History history={[snap('2026-12-31', 8000, 8000)]} expensesHistory={[]} reviewData={{ ...data, loan: { ...data.loan, count: 1 } }} />);
+      expect(screen.queryByText(/Prêt étudiant/)).toBeNull();
+    } finally { cleanup(); vi.useRealTimers(); }
+  });
+
   it('bilan annuel et clôture : devant en janvier-février, sous la courbe ensuite', () => {
     const order = (now: string) => {
       vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
@@ -101,6 +112,18 @@ describe('SplitProjectionCard', () => {
     expect(screen.getByRole('button', { name: '20 ans' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('list', { name: 'Trois répartitions sur 20 ans' })).toBeTruthy();
     expect((screen.getByLabelText('Épargne par mois') as HTMLInputElement).value).toBe('500');
+  });
+
+  it('prêt étudiant : vos mensualités sont déduites, et la carte le dit', () => {
+    // Taux à 0 : 1 000 € + 1 000 € + 120 versements de 500 € = 62 000 € dans les trois répartitions.
+    const flat = accounts.map(a => ({ ...a, interestRate: 0 }));
+    const list = () => screen.getByRole('list', { name: 'Trois répartitions sur 10 ans' }).textContent!.replace(/\s/g, ' ');
+    const { rerender } = render(<SplitProjectionCard accounts={flat} fiscalConfig={emptyData().fiscalConfig} monthPlan={500} />);
+    expect(list().match(/62 000 €/g)).toHaveLength(3);
+    expect(screen.queryByText(/prêt étudiant/)).toBeNull();
+    rerender(<SplitProjectionCard accounts={flat} fiscalConfig={emptyData().fiscalConfig} monthPlan={500} loanOut={{ pay: [0, 310, 310, 310], reserve: [], until: '2027-04-05' }} />);
+    expect(list().match(/61 070 €/g)).toHaveLength(3);
+    expect(screen.getByText(/vos mensualités de prêt étudiant sont déduites jusqu'en avril 2027/)).toBeTruthy();
   });
 
   it('rien sans Livret A et Assurance vie', () => {
