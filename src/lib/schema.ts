@@ -8,7 +8,7 @@
 import { AccountType, AppDoc, ExpenseSnapshot, FiscalConfig, GlobalAppData, PayBalance, PayBalanceSource, PayChecklist, PayRecord, PayslipRecord, PortfolioSnapshot, TaxBracket, TaxNoticeBalance, YearClosingRecord } from '../types';
 import { DEFAULT_DECOTE, DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
 import { normalizeAccounts, dedupeMonthlySnapshots, migrateFiscalConfig, computeMonthlyPay } from './finance';
-import { round2 } from './money';
+import { round2, sumEuros } from './money';
 import { sanitizePayAdjustment } from './payAdjustment';
 import { expectedSavingsMonth, savingsMonthOf, savingsMonthOfPay, usualPayDate } from './payCalendar';
 import { isExtraNature } from './extraNature';
@@ -108,7 +108,8 @@ const sanitizeAccount = (a: Record<string, unknown>, savedDay?: string): Record<
     ...(typeof a.type === 'string' && Object.hasOwn(LEGACY_ACCOUNT_TYPES, a.type) ? { type: LEGACY_ACCOUNT_TYPES[a.type] } : {}),
     ownedAmount: round2(owned),
     parentalCapital: round2(parental),
-    totalAmount: round2(owned + parental),
+    // Somme des parts déjà arrondies : arrondir le total à part pouvait l'écarter d'un centime.
+    totalAmount: sumEuros([owned, parental]),
   };
   for (const k of OPTIONAL_ACCOUNT_NUMBERS) {
     if (a[k] === undefined) continue;

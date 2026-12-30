@@ -125,6 +125,13 @@ describe('migrate : fichier abîmé', () => {
     expect(a.totalAmount).toBe(1000);
   });
 
+  it('parts à plus de deux décimales : le total est la somme des parts arrondies, et une relecture ne change rien', () => {
+    // 10,004 + 10,004 : deux parts de 10,00 €, donc 20,00 € (et non 20,01 €).
+    const once = migrate({ accounts: [acc({ ownedAmount: 10.004, parentalCapital: 10.004 }), acc({ id: 'b', ownedAmount: -25657.394999999953, parentalCapital: 1.8e-12 })] });
+    expect(once.accounts.map(a => [a.ownedAmount, a.parentalCapital, a.totalAmount])).toEqual([[10, 10, 20], [-25657.4, 0, -25657.4]]);
+    expect(migrate(once)).toEqual(once);
+  });
+
   it('accepte un montant écrit en texte et recalcule un total incohérent', () => {
     const [a] = migrate({ accounts: [acc({ totalAmount: 5, ownedAmount: '12.5', parentalCapital: 0 })] }).accounts;
     expect(a.ownedAmount).toBe(12.5);
