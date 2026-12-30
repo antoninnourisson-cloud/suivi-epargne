@@ -400,7 +400,7 @@ const planOf = (model: ClosingSheetModel, id: string, drafts: ClosingDrafts): Ac
   const bankCredit = credited === undefined && !!interestLine && couldBeInterest(round2(delta + late), interestLine.computed);
   const name = line?.name ?? interestLine?.name ?? '';
   const error = credited === null ? 'intérêts non reconnus (exemple : 168,40).'
-    : value === null ? 'montant non reconnu (exemple : 4 460,25).'
+    : value === null ? 'montant non reconnu (exemple : 4 200,25).'
     : deposits === null ? 'versements non reconnus (exemple : 1 200).' : refusal;
   return {
     interest, entered, noted, flow, confirm, delta, start, gap, proposed, known,

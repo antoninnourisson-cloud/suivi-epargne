@@ -221,13 +221,13 @@ describe('YearClosingSheet', () => {
   it('restitution à faire : capital des parents compte par compte, total et intérêts qui vous restent', () => {
     const spies = makeSpies();
     const accounts: SavingsAccount[] = [
-      livretA({ totalAmount: 9460, ownedAmount: 5000, parentalCapital: 4460, movements: [{ id: 'i', date: '2020-01-01', amount: 5000, label: 'Solde initial', type: 'IN', tag: 'initial' }, { id: 'p', date: '2020-01-01', amount: 4460, label: 'Part des parents', type: 'IN', kind: 'parental' }] }),
+      livretA({ totalAmount: 9200, ownedAmount: 5000, parentalCapital: 4200, movements: [{ id: 'i', date: '2020-01-01', amount: 5000, label: 'Solde initial', type: 'IN', tag: 'initial' }, { id: 'p', date: '2020-01-01', amount: 4200, label: 'Part des parents', type: 'IN', kind: 'parental' }] }),
       { ...livretA(), id: 'lep', name: 'LEP', type: AccountType.LEP, totalAmount: 5000, ownedAmount: 0, parentalCapital: 5000, movements: [{ id: 'p2', date: '2020-01-01', amount: 5000, label: 'Part des parents', type: 'IN', kind: 'parental' }] },
     ];
     render(<Harness initial={base({}, accounts)} spies={spies} />);
     const step = stepEl('restitution');
-    expect(step.textContent).toMatch(/Livret A : 4\s460\s€ · LEP : 5\s000\s€/);
-    expect(step.textContent).toMatch(/Total à rendre : 9\s460\s€/);
+    expect(step.textContent).toMatch(/Livret A : 4\s200\s€ · LEP : 5\s000\s€/);
+    expect(step.textContent).toMatch(/Total à rendre : 9\s200\s€/);
     expect(step.textContent).toMatch(/Les intérêts 2026 vous restent, y compris les \d+\s€ produits par le capital de vos parents\./);
     fireEvent.click(within(step).getByRole('button', { name: 'Préparer la restitution' }));
     expect(spies.navigate).toHaveBeenCalledWith('parental');

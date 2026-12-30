@@ -78,16 +78,16 @@ describe('buildClosingSheet', () => {
 
   it('restitution : capital des parents par compte, total, intérêts produits par leur capital (calcul de décembre)', () => {
     const accounts = [
-      acc({ totalAmount: 9460, ownedAmount: 5000, parentalCapital: 4460 }),
+      acc({ totalAmount: 9200, ownedAmount: 5000, parentalCapital: 4200 }),
       acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, totalAmount: 5000, ownedAmount: 0, parentalCapital: 5000, movements: [] }),
     ];
     const r = buildClosingSheet(data(accounts), 2026, JAN).restitution!;
-    expect(r.accounts).toEqual([{ name: 'Livret A', amount: 4460 }, { name: 'LEP', amount: 5000 }]);
-    expect(r.total).toBe(9460);
+    expect(r.accounts).toEqual([{ name: 'Livret A', amount: 4200 }, { name: 'LEP', amount: 5000 }]);
+    expect(r.total).toBe(9200);
     expect(r.parentalInterest).toBeCloseTo(computeCreditedParentalInterest(accounts, 2026, DEFAULT_FISCAL_CONFIG).parental, 6);
     expect(r.parentalInterest).toBeGreaterThan(1);
     // Restitution faite : plus de récapitulatif.
-    const done = { ...data(accounts), parentalRestitution: { done: { date: '2027-01-01', accounts: [{ accountId: 'la', amount: 4460 }], interestsOffered: [] } } } as unknown as GlobalAppData;
+    const done = { ...data(accounts), parentalRestitution: { done: { date: '2027-01-01', accounts: [{ accountId: 'la', amount: 4200 }], interestsOffered: [] } } } as unknown as GlobalAppData;
     expect(buildClosingSheet(done, 2026, JAN).restitution).toBeNull();
   });
 });
