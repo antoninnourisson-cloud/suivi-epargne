@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { AccountType, type PayChecklistLine, type PayRecord, type SavingsAccount } from '../../types';
 import { computeMonthSavedAmount } from '../finance';
+import { round2 } from '../money';
 import { CommandState, deletePay, deleteMovement, isUndoError, quickAdd, recordPay, recordRestitution, recordYearClosing, uncheckPayLine, updateBalances, updatePay, PAY_DEPOSIT_LABEL } from './index';
 import { applyPatch } from './testHelpers';
 import { payChecklistOf } from '../payRecords';
@@ -556,6 +557,86 @@ describe('compte courant de la paie : solde lu, puis ce qui y reste après « To
     const uncExact = ok(uncheckPayLine(sExact1, { payId: rExact.payId, key: 's:la' }));
     const sExact2 = applyPatch(sExact1, uncExact.next);
     expect(acc(sExact2, 'cc')).toMatchObject({ ownedAmount: 1130, movements: [] });
+  });
+
+  it('annuler « Tout est fait » après avoir décoché des lignes rend tous les soldes, compte courant compris', () => {
+    const s0 = withCurrent();
+    const r = ok(recordPay(s0, { pay, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc', ids: { movements: ['m1'] } }));
+    const s1 = applyPatch(s0, r.next);
+
+    // Une ligne d'épargne décochée, puis une charge : le constat du compte courant s'est déplacé deux fois.
+    const s2 = applyPatch(s1, ok(uncheckPayLine(s1, { payId: r.payId, key: 's:la' })).next);
+    const s3 = applyPatch(s2, ok(uncheckPayLine(s2, { payId: r.payId, key: 't:e:loyer' })).next);
+    for (const st of [s2, s3]) {
+      const undone = r.undo(st);
+      expect(isUndoError(undone)).toBe(false);
+      const back = applyPatch(st, undone);
+      expect(back.accounts).toEqual(s0.accounts);
+      expect(back.pays).toEqual([]);
+    }
+
+    // Décocher puis annuler ce décochage, dans le désordre : la ligne revient, l'argent aussi.
+    const unc = ok(uncheckPayLine(s1, { payId: r.payId, key: 's:la' }));
+    const u1 = applyPatch(s1, unc.next);
+    const u2 = applyPatch(u1, ok(uncheckPayLine(u1, { payId: r.payId, key: 't:e:loyer' })).next);
+    const u3 = applyPatch(u2, unc.undo(u2));
+    expect(acc(u3, 'la').ownedAmount).toBe(8700);
+    expect(acc(u3, 'cc').ownedAmount).toBe(round2(acc(u2, 'cc').ownedAmount - 500));
+    expect(u3.pays![0].done['s:la']).toBeDefined();
+    expect(u3.pays![0].done['t:e:loyer']).toBeUndefined();
+    // Et la paie entière s'annule encore après cela.
+    expect(applyPatch(u3, r.undo(u3)).accounts).toEqual(s0.accounts);
+  });
+
+  it('compte courant relu à la banque depuis : annuler la paie est refusé, rien ne bouge', () => {
+    const s0 = withCurrent();
+    const r = ok(recordPay(s0, { pay, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc' }));
+    const s1 = applyPatch(s0, r.next);
+    const s2 = applyPatch(s1, ok(uncheckPayLine(s1, { payId: r.payId, key: 's:la' })).next);
+    const read = applyPatch(s2, ok(updateBalances(s2, { updates: [{ accountId: 'cc', date: '2026-10-30', owned: 700, parental: 0 }] })).next);
+    const undone = r.undo(read);
+    expect(undone).toMatchObject({ ok: false, code: 'forbidden', error: expect.stringContaining('Compte courant') });
+    expect(applyPatch(read, undone)).toBe(read);
+  });
+
+  it('paie supprimée puis ressaisie le même mois : l’annulation de la première ne touche pas la seconde', () => {
+    const s0 = withCurrent();
+    const input = { pay, lines: planLines, done: [], transferDate: '2026-10-28', currentAccountId: 'cc' };
+    const first = ok(recordPay(s0, input));
+    const s1 = applyPatch(s0, first.next);
+    const s2 = applyPatch(s1, ok(deletePay(s1, { payId: first.payId, withMovements: true })).next);
+    const second = ok(recordPay(s2, input));
+    const s3 = applyPatch(s2, second.next);
+    expect(second.payId).toBe(first.payId);
+    expect(first.undo(s3)).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(applyPatch(s3, second.undo(s3)).accounts).toEqual(s0.accounts);
+  });
+
+  it('décocher une ligne ne déplace que son montant : un virement marqué « Déjà enregistré » n’est pas compté deux fois', () => {
+    const s0 = withCurrent();
+    const r = ok(recordPay(s0, { pay, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc' }));
+    const s1 = applyPatch(s0, r.next);
+    const s2 = applyPatch(s1, ok(uncheckPayLine(s1, { payId: r.payId, key: 's:la' })).next);
+    const before = acc(s2, 'cc').ownedAmount;
+    // Recochée « Déjà enregistré » : le virement a sa propre écriture, le compte courant ne bouge pas.
+    const already = ok(recordPay(s2, { pay: { id: r.payId }, lines: planLines, done: [{ key: 's:la', amount: 500, alreadyRecorded: true }], transferDate: '2026-10-28' }));
+    const s3 = applyPatch(s2, already.next);
+    expect(acc(s3, 'cc').ownedAmount).toBe(before);
+    // Une autre ligne décochée ensuite : seul son montant revient.
+    const s4 = applyPatch(s3, ok(uncheckPayLine(s3, { payId: r.payId, key: 't:e:loyer' })).next);
+    const rent = planLines.find(l => l.key === 't:e:loyer')!.amount;
+    expect(acc(s4, 'cc').ownedAmount).toBe(round2(before + rent));
+    // La ligne « Déjà enregistré » décochée : rien n'est sorti par elle, rien ne revient.
+    const s5 = applyPatch(s4, ok(uncheckPayLine(s4, { payId: r.payId, key: 's:la' })).next);
+    expect(acc(s5, 'cc').ownedAmount).toBe(acc(s4, 'cc').ownedAmount);
+  });
+
+  it('modifier le montant d’une paie déjà constatée invite à vérifier le compte courant', () => {
+    const s0 = withCurrent();
+    const r = ok(recordPay(s0, { pay, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc' }));
+    const s1 = applyPatch(s0, r.next);
+    expect(ok(updatePay(s1, { payId: r.payId, balance: { seen: 2130, before: 130, source: 'typed' } })).message).toContain('Vérifiez le solde du compte courant.');
+    expect(ok(updatePay(s1, { payId: r.payId, receivedOn: '2026-10-26' })).message).toBe('Paie modifiée');
   });
 
   it('annuler « Modifier la paie » après avoir coché une ligne conserve la coche et son versement (AUDIT-DATA-01)', () => {

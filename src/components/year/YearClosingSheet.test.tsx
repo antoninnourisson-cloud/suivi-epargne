@@ -371,6 +371,12 @@ describe('YearClosingSheet : rien ne part sans une saisie (lot 1.1)', () => {
     expect(amount('Crédité par la banque, Livret bancaire')).toBe(137.2);
   });
 
+  it('aucun versement noté dans l\'année : « 0 » est écrit, jamais un champ vide', () => {
+    const av = livretA({ id: 'av', name: 'Assurance vie', type: AccountType.ASSURANCE_VIE, interestRate: 0, totalAmount: 5000, ownedAmount: 5000, totalDeposits: 5000 });
+    render(<Harness initial={base({}, [av])} spies={makeSpies()} />);
+    expect((screen.getByLabelText('Versements 2026, Assurance vie') as HTMLInputElement).value).toBe('0');
+  });
+
   it('retraits de l\'année affichés à part des versements', () => {
     const av = livretA({ id: 'av', name: 'Assurance vie', type: AccountType.ASSURANCE_VIE, interestRate: 0, totalAmount: 10700, ownedAmount: 10700, totalDeposits: 10700,
       movements: [...livretA().movements, { id: 'v', date: '2026-03-01', amount: 1200, label: 'Versement', type: 'IN' }, { id: 'r', date: '2026-08-01', amount: 500, label: 'Retrait', type: 'OUT' }] });

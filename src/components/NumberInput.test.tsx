@@ -221,3 +221,66 @@ describe('NumberInput : champ prérempli avec une proposition', () => {
     expect(onEmpty).not.toHaveBeenCalled();
   });
 });
+
+describe('NumberInput : texte fautif gardé à l’écran', () => {
+  const Field = ({ onBad }: { onBad: (bad: boolean) => void }) => {
+    const [amount, setAmount] = useState(1000);
+    const [shown, setShown] = useState(true);
+    return (<>
+      {shown && <NumberInput value={amount} onChange={setAmount} onUnreadableChange={onBad} />}
+      <button onClick={() => setAmount(40)}>40 €</button>
+      <button onClick={() => setShown(false)}>Retirer</button>
+      <output>{amount}</output>
+    </>);
+  };
+  const open = () => {
+    const onBad = vi.fn();
+    render(<Field onBad={onBad} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '1000..' } });
+    fireEvent.blur(input);
+    return { onBad, input };
+  };
+
+  it('« 1000.. » reste visible après la sortie ; corrigé, le formulaire est débloqué', () => {
+    const { onBad, input } = open();
+    expect(input.value).toBe('1000..');
+    expect(screen.getByRole('alert').textContent).toMatch(/Montant non reconnu/);
+    expect(screen.getByRole('status').textContent).toBe('1000');
+    expect(onBad).toHaveBeenLastCalledWith(true);
+    // Rentrer dans le champ garde le texte à corriger ; en ressortir sans rien changer, l'erreur aussi.
+    fireEvent.focus(input);
+    expect(input.value).toBe('1000..');
+    fireEvent.blur(input);
+    expect(onBad).toHaveBeenLastCalledWith(true);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '1000' } });
+    fireEvent.blur(input);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onBad).toHaveBeenLastCalledWith(false);
+  });
+
+  it('une valeur choisie ailleurs (montant récent) remplace le texte fautif et son message', () => {
+    const { onBad, input } = open();
+    fireEvent.click(screen.getByRole('button', { name: '40 €' }));
+    expect(input.value).toBe('40');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onBad).toHaveBeenLastCalledWith(false);
+  });
+
+  it('champ retiré de l’écran : son erreur ne bloque plus rien', () => {
+    const { onBad } = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer' }));
+    expect(onBad).toHaveBeenLastCalledWith(false);
+  });
+
+  it('un vrai 0 s’affiche « 0 », même proposé ; sans valeur, le champ est vide', () => {
+    const proposal = { onEmpty: () => {}, onUnreadable: () => {} };
+    const { rerender } = render(<NumberInput value={0} onChange={() => {}} proposal={proposal} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(input.value).toBe('0');
+    rerender(<NumberInput value={Number.NaN} onChange={() => {}} proposal={proposal} />);
+    expect(input.value).toBe('');
+  });
+});

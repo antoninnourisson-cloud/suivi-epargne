@@ -10,7 +10,7 @@ import { clockDate } from './clock';
 import { FiscalConfig, SavingsAccount, TaxBracket } from '../types';
 import { REGULATED_RATE_GROUPS, applyRateChange, transportExemptUntil, TRANSPORT_TEMPORARY_LAST_YEAR, DONATION_75_CEILING, DONATION_75_RAISE_DATE } from './finance';
 import { localTodayISO } from './dates';
-import { formatRate, plainEUR } from './format';
+import { formatRate, plainEUR, slashDay } from './format';
 import { inflationOf } from './inflation';
 import type { RateProposalInfo } from './rateChanges';
 
@@ -134,7 +134,7 @@ export const diffFiscalWatch = (r: FiscalWatchResult, fiscal: FiscalConfig, acco
     const source = safeSource(w.source);
     out.push({
       key: `rate.${groupKey}`, label: `Taux ${group.label}`,
-      current: pct(concerned[0].interestRate || 0), proposed: `${pct(w.value)} au ${effective.split('-').reverse().join('/')}`,
+      current: pct(concerned[0].interestRate || 0), proposed: `${pct(w.value)} au ${slashDay(effective)}`,
       source,
       rate: { group: groupKey, groupLabel: group.label, current: concerned[0].interestRate || 0, value: w.value, effectiveDate: effective, ...(source ? { source } : {}) },
       apply: s => ({ ...s, accounts: s.accounts.map(a => (group.types.includes(a.type) ? applyRateChange(a, w.value, effective) : a)) }),

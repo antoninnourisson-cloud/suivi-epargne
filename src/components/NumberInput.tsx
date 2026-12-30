@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { ambiguousThousandsMessage, isAmbiguousThousands, parseFrenchNumber } from '../lib/numbers';
 
 interface NumberInputProps {
+  /** `NaN` : aucune valeur, le champ est vide. Un vrai 0 s'affiche « 0 », même proposé. */
   value: number;
   onChange: (value: number) => void;
   /**
@@ -18,7 +19,11 @@ interface NumberInputProps {
   proposal?: { typed?: boolean; unreadable?: string; onEmpty: () => void; onUnreadable: (text: string) => void };
   /** Comportement hors `proposal` quand le champ est vidé : `zero` (défaut) ou `keep` (garde la valeur précédente). */
   emptyBehavior?: 'zero' | 'keep';
-  /** Prévenu dès que la saisie courante est illisible ou hors bornes (pour bloquer un bouton d'envoi). */
+  /**
+   * Hors `proposal` : prévenu dès que la saisie courante est illisible ou hors bornes, puis dès qu'elle ne
+   * l'est plus (corrigée, vidée, remplacée par une autre valeur, champ retiré de l'écran). Un formulaire
+   * avec un bouton d'envoi doit s'en servir : le texte fautif reste affiché, la valeur est celle d'avant.
+   */
   onUnreadableChange?: (unreadable: boolean) => void;
   /** À droite du champ, à sa hauteur même quand un message d'erreur s'affiche dessous (« C'est juste »). */
   aside?: React.ReactNode;
@@ -63,7 +68,8 @@ const NEGATIVE = 'Un montant négatif n\'est pas possible ici.';
  *
  * La valeur est transmise à chaque frappe reconnue (arrondie à `decimals`). Si la suite de la
  * frappe rend le texte illisible (« 1,234.56 », « 12..5 », « 12.500 »), la valeur à l'entrée
- * dans le champ (`valueAtFocus`) est immédiatement rétablie et la touche Entrée est bloquée.
+ * dans le champ (`valueAtFocus`) est immédiatement rétablie et la touche Entrée est bloquée. Le texte
+ * fautif reste à l'écran avec son message : on voit ce qu'on a tapé, et on le corrige.
  */
 export const NumberInput: React.FC<NumberInputProps> = ({
   value, onChange, proposal, emptyBehavior = 'zero', onUnreadableChange, aside, className, placeholder,
@@ -80,6 +86,19 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   /** Proposition : valeur connue du champ (`null` : une frappe vient d'être transmise, celle qui revient est la sienne). */
   const known = useRef<string | null>(null);
   const errorId = useId();
+  const reported = useRef(false);
+  const notify = useRef(onUnreadableChange);
+  useEffect(() => { notify.current = onUnreadableChange; });
+  const reportUnreadable = (bad: boolean) => {
+    reported.current = bad;
+    notify.current?.(bad);
+  };
+  // Champ retiré de l'écran (type de compte changé) : son erreur ne bloque plus rien.
+  useEffect(() => () => {
+    if (!reported.current) return;
+    reported.current = false;
+    notify.current?.(false);
+  }, []);
 
   const outOfBoundsMsg = (n: number): string | null => {
     if (min !== undefined && n < min) return minMessage ?? NEGATIVE;
@@ -102,11 +121,16 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   const error = (proposal ? proposalError : badInput) ?? customError ?? null;
 
   useEffect(() => {
-    if (!focused) {
-      setRaw(rawFrench(value));
-      valueAtFocus.current = value;
+    if (focused) return;
+    // Texte fautif gardé à l'écran, tant que la valeur ne change pas d'ailleurs (puce, autre champ).
+    if (badInput !== null) {
+      if (Object.is(value, valueAtFocus.current)) return;
+      setBadInput(null);
+      reportUnreadable(false);
     }
-  }, [value, focused]);
+    setRaw(rawFrench(value));
+    valueAtFocus.current = value;
+  }, [value, focused, badInput]);
 
   const shown = `${value}|${pending ?? ''}`;
   useEffect(() => {
@@ -148,7 +172,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         inputMode="decimal"
         aria-invalid={invalid || !!error || undefined}
         aria-describedby={[describedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined}
-        value={focused ? raw : pending ?? (value || (value === 0 && (!proposal || proposal.typed)) ? fmt(value, decimals) : '')}
+        value={focused || badInput !== null ? raw : pending ?? fmt(value, decimals)}
         placeholder={placeholder}
         onFocus={() => {
           setFocused(true);
@@ -156,7 +180,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
           valueAtFocus.current = value;
           emittedSinceFocus.current = false;
           known.current = shown;
-          setRaw(pending ?? (value || proposal?.typed ? rawFrench(value) : ''));
+          if (badInput === null) setRaw(pending ?? (value || proposal?.typed ? rawFrench(value) : ''));
         }}
         // Coller le montant déjà proposé ne change pas le texte (React ne le signale pas) : c'est une saisie.
         onInput={e => { if (e.currentTarget.value === raw) takeProposal(raw); }}
@@ -168,12 +192,12 @@ export const NumberInput: React.FC<NumberInputProps> = ({
           const boundsErr = parsed !== null ? outOfBoundsMsg(parsed) : null;
           if (parsed !== null && !boundsErr) {
             setBadInput(null);
-            onUnreadableChange?.(false);
+            reportUnreadable(false);
             emittedSinceFocus.current = true;
             onChange(clamp(parsed));
           } else if (next.trim() === '') {
             setBadInput(null);
-            onUnreadableChange?.(false);
+            reportUnreadable(false);
             if (emptyBehavior === 'keep') {
               if (emittedSinceFocus.current) {
                 onChange(valueAtFocus.current);
@@ -184,7 +208,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
               onChange(0);
             }
           } else {
-            onUnreadableChange?.(true);
+            reportUnreadable(true);
             if (boundsErr) setBadInput(boundsErr);
             else if (isAmbiguousThousands(next)) setBadInput(ambiguousThousandsMessage(next));
             // Si un préfixe lisible (« 1,23 » avant « 1,234.56 », « 12 » avant « 12..5 ») avait déjà
@@ -209,7 +233,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
                 takeProposal(raw);
               } else {
                 setBadInput(err);
-                onUnreadableChange?.(true);
+                reportUnreadable(true);
                 onChange(valueAtFocus.current);
                 emittedSinceFocus.current = false;
               }
@@ -227,7 +251,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
           if (!emittedSinceFocus.current && raw === rawFrench(valueAtFocus.current)) return;
           if (raw.trim() === '') {
             setBadInput(null);
-            onUnreadableChange?.(false);
+            reportUnreadable(false);
             if (emptyBehavior === 'keep') {
               if (emittedSinceFocus.current) {
                 onChange(valueAtFocus.current);
@@ -243,13 +267,13 @@ export const NumberInput: React.FC<NumberInputProps> = ({
           const boundsErr = parsed !== null ? outOfBoundsMsg(parsed) : null;
           if (parsed === null || boundsErr) {
             setBadInput(boundsErr ?? (isAmbiguousThousands(raw) ? ambiguousThousandsMessage(raw) : UNREADABLE_KEPT));
-            onUnreadableChange?.(true);
+            reportUnreadable(true);
             onChange(valueAtFocus.current);
             emittedSinceFocus.current = false;
             return;
           }
           setBadInput(null);
-          onUnreadableChange?.(false);
+          reportUnreadable(false);
           const clean = clamp(parsed);
           if (clean !== roundDecimals(valueAtFocus.current, decimals)) onChange(clean);
         }}

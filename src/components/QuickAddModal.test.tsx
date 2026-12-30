@@ -271,6 +271,24 @@ describe('QuickAddModal : choix Envie', () => {
     expect(screen.queryByRole('button', { name: /besoin d'argent/ })).toBeNull();
   });
 
+  it('prix « 1.049 » : « Ajouter » est inactif et dit pourquoi, l’envie ne part pas sans son prix', () => {
+    const { onAddWish } = setupWish();
+    chooseWish();
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Aspirateur' } });
+    const price = screen.getByLabelText('Prix (facultatif)');
+    fireEvent.focus(price);
+    fireEvent.change(price, { target: { value: '1.049' } });
+    fireEvent.blur(price);
+    const add = screen.getByRole('button', { name: 'Ajouter' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    expect(screen.getByText("Corrigez le prix pour pouvoir l'ajouter.")).toBeTruthy();
+    fireEvent.focus(price);
+    fireEvent.change(price, { target: { value: '1 049' } });
+    fireEvent.blur(price);
+    fireEvent.click(add);
+    expect(onAddWish).toHaveBeenCalledWith(expect.objectContaining({ name: 'Aspirateur', price: 1049 }));
+  });
+
   it('ouverte sur Envie (?action=wish) : le focus est sur le nom', () => {
     setupWish({ initialKind: 'WISH' });
     expect(screen.getByRole('button', { name: 'Envie' }).getAttribute('aria-pressed')).toBe('true');

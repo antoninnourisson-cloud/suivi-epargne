@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { applyMovement, canWithdrawOwn, balanceChangeMovements, snapshotBalances, restoreBalances, isRestitutionMovement, findCancellingGroups, prepareAccountsUndo } from './accountOps';
-import { quickAdd, linkedTransfer, deleteMovement, removeCancellingMovements, renameMovement, toggleMovementAdjustment, isUndoError, type CommandState } from './commands';
+import { quickAdd, linkedTransfer, deleteMovement, removeCancellingMovements, renameMovement, toggleMovementAdjustment, updateBalances, isUndoError, type CommandState } from './commands';
 import { applyPatch } from './commands/testHelpers';
 import { AccountType, SavingsAccount, AccountMovement } from '../types';
 
@@ -284,5 +284,45 @@ describe('prepareAccountsUndo : cas limites hors ordre', () => {
     expect(undoDeleteSrc([src, dst])).toMatchObject({ ok: false, code: 'already-done' });
     const dstWithoutLeg = { ...dst, movements: [] };
     expect(undoDeleteSrc([dstWithoutLeg])).toMatchObject({ ok: false, code: 'forbidden' });
+  });
+});
+
+describe('prepareAccountsUndo : ce qui a bougé depuis fait foi', () => {
+  const state = (a: SavingsAccount): CommandState => ({ accounts: [a] });
+  const la = acc({ movements: [mv({ id: 'i', date: '2026-01-01', amount: 1000, tag: 'initial' })] });
+
+  it('solde relu à la banque depuis : annuler un versement est refusé, le solde lu ne bouge pas', () => {
+    const add = quickAdd(state(la), { accountId: 'a', amount: 200, type: 'IN', label: 'Virement', date: '2026-10-01', id: 'v' });
+    if (!add.ok) throw new Error(add.error);
+    const s1 = applyPatch(state(la), add.next);
+    const read = updateBalances(s1, { updates: [{ accountId: 'a', date: '2026-10-05', owned: 1150, parental: 500 }] });
+    if (!read.ok) throw new Error(read.error);
+    const s2 = applyPatch(s1, read.next);
+    expect(add.undo(s2)).toMatchObject({ ok: false, error: expect.stringContaining('a été relu depuis') });
+    // Le relevé annulé d'abord, le versement s'annule de nouveau.
+    const s3 = applyPatch(s2, read.undo(s2));
+    expect(applyPatch(s3, add.undo(s3)).accounts[0]).toMatchObject({ ownedAmount: 1000, totalAmount: 1500 });
+  });
+
+  it('champs de la fiche : étiquettes, frais et compte à l’étranger rendus, même relus entre-temps depuis le fichier', () => {
+    const before = acc({ type: AccountType.ASSURANCE_VIE, parentalCapital: 0, totalAmount: 1000, totalDeposits: 900, tags: ['Voyage'], managementFee: 0.6 });
+    const after: SavingsAccount = { ...before, tags: ['Voyage', 'Apport'], managementFee: 0.8, heldAbroad: true, euroFundPct: 40 };
+    const undo = prepareAccountsUndo([before], [after]);
+    // Copie relue (mêmes valeurs, autres objets) puis un versement fait depuis.
+    const reread = applyMovement(structuredClone(after), mv({ id: 'v', amount: 50 }), 1, { trackDeposits: true });
+    const r = undo([reread]);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.accounts[0]).toMatchObject({ tags: ['Voyage'], managementFee: 0.6, ownedAmount: 1050, totalDeposits: 950 });
+    expect(r.accounts[0].heldAbroad).toBeUndefined();
+    expect(r.accounts[0].euroFundPct).toBeUndefined();
+  });
+
+  it('type changé par erreur : les versements cumulés d’avant reviennent, avec le versement fait depuis', () => {
+    const before = acc({ type: AccountType.PEA, parentalCapital: 0, totalAmount: 1000, totalDeposits: 800 });
+    const { totalDeposits: _d, ...bare } = before;
+    const after: SavingsAccount = { ...bare, type: AccountType.LIVRET_A };
+    const r = prepareAccountsUndo([before], [after])([applyMovement(after, mv({ id: 'v', amount: 100 }), 1, { trackDeposits: true })]);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.accounts[0]).toMatchObject({ type: AccountType.PEA, ownedAmount: 1100, totalDeposits: 900 });
   });
 });

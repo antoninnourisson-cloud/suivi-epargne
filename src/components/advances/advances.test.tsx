@@ -30,6 +30,24 @@ describe('AdvanceSheet', () => {
     expect(onSave).toHaveBeenCalledWith({ id: expect.any(String), kind: 'work', amount: 87, label: 'Train', date: '2026-12-24' });
   });
 
+  it('« 1.250 » sur une avance de 100 € : refusé, l’ancien montant n’est pas réenregistré', () => {
+    const onSave = vi.fn();
+    render(<AdvanceSheet advance={{ ...lea, amount: 100 }} people={[]} onSave={onSave} onClose={() => {}} />);
+    const amount = screen.getByLabelText('Montant dû (sa part)') as HTMLInputElement;
+    fireEvent.focus(amount);
+    fireEvent.change(amount, { target: { value: '1.250' } });
+    fireEvent.blur(amount);
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(amount.value).toBe('1.250');
+    expect(screen.getByText('Corrigez ce montant pour enregistrer.')).toBeTruthy();
+    fireEvent.focus(amount);
+    fireEvent.change(amount, { target: { value: '1 250' } });
+    fireEvent.blur(amount);
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(onSave).toHaveBeenCalledWith({ ...lea, amount: 1250 });
+  });
+
   it("pour quelqu'un : prénom proposé en puce, « Je dois »", () => {
     const onSave = vi.fn();
     render(<AdvanceSheet people={['Léa']} onSave={onSave} onClose={() => {}} />);

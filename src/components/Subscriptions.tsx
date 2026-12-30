@@ -15,7 +15,7 @@ import {
   subscriptionLeadDays, subscriptionMonthlyCost, subscriptionShare, subscriptionYearCost,
 } from '../lib/finance';
 import { isBackendEnabled } from '../services/backendService';
-import { formatEUR, frenchDay } from '../lib/format';
+import { formatEUR, frenchDay, slashDay } from '../lib/format';
 import { useUndoableRemove } from './Toast';
 import { focusAfterRemoval } from './focusAfterRemoval';
 import { reviewSubscriptions } from '../lib/planning';
@@ -41,7 +41,6 @@ interface SubscriptionsProps {
 
 const NO_FEES: BankFee[] = [];
 const fmt = (n: number) => formatEUR(n);
-const frDate = (iso: string) => iso.split('-').reverse().join('/');
 const NAME_FIELD_ID = 'subscription-name';
 
 const FREQUENCY_LABEL: Record<SubscriptionFrequency, string> = {
@@ -190,7 +189,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                   {FREQUENCY_LABEL[s.frequency]}
                   {s.debitAccount && <> · {s.debitAccount}</>}
                   {subscriptionShare(s) < s.amount && <> · ma part : {fmt(subscriptionShare(s))}</>}
-                  {s.payments && <> · {s.payments} fois{running ? <>, encore {remainingPayments(s, today)}, fini le <span className="whitespace-nowrap">{frDate(formatISODay(lastPaymentDate(s)!))}</span></> : <>, fini le <span className="whitespace-nowrap">{frDate(formatISODay(lastPaymentDate(s)!))}</span></>}</>}
+                  {s.payments && <> · {s.payments} fois{running ? <>, encore {remainingPayments(s, today)}, fini le <span className="whitespace-nowrap">{slashDay(formatISODay(lastPaymentDate(s)!))}</span></> : <>, fini le <span className="whitespace-nowrap">{slashDay(formatISODay(lastPaymentDate(s)!))}</span></>}</>}
                   {running && <> · prochain le <span className="whitespace-nowrap">{frenchDay(next)}</span> ({when(inDays)}) · rappel {subscriptionLeadDays(s.amount) === 1 ? 'la veille' : '7 jours avant'}</>}
                 </>}
                 trailing={<MoneyText value={-s.amount} signed tone={running ? 'auto' : 'neutral'} className={running ? '' : 'text-on-surface-variant'} />}
@@ -214,8 +213,8 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                 key={r.sub.id}
                 headline={<>{r.sub.name} · <span className="whitespace-nowrap">{fmt(r.yearly)} par an</span>{r.shareOfPay !== undefined && <span className="font-normal text-on-surface-variant"> ({r.shareOfPay.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}{' '}% de la paie)</span>}</>}
                 supporting={(r.priceIncrease || r.cancelBy) ? <>
-                  {r.priceIncrease && <span className="block font-medium text-error">Hausse : {fmt(r.priceIncrease.from)} → {fmt(r.priceIncrease.to)} depuis le {frDate(r.priceIncrease.date)}</span>}
-                  {r.cancelBy && <span className="block">Pour ne pas renouveler : résiliez avant le <b className="font-medium text-on-surface">{frDate(r.cancelBy)}</b>.</span>}
+                  {r.priceIncrease && <span className="block font-medium text-error">Hausse : {fmt(r.priceIncrease.from)} → {fmt(r.priceIncrease.to)} depuis le {slashDay(r.priceIncrease.date)}</span>}
+                  {r.cancelBy && <span className="block">Pour ne pas renouveler : résiliez avant le <b className="font-medium text-on-surface">{slashDay(r.cancelBy)}</b>.</span>}
                 </> : undefined}
                 trailing={r.reviewDue ? undefined : <span className="inline-flex items-center gap-1 text-xs font-medium text-primary"><Check className="w-4 h-4" aria-hidden="true" /> Vérifié</span>}
                 actions={r.reviewDue ? (
@@ -236,8 +235,8 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
             </summary>
             <ul className="divide-y divide-outline-variant">
               {yearFees.map(f => (
-                <ListItem key={f.id} headline={f.label} supporting={frDate(f.date)} trailing={<MoneyText value={-f.amount} signed tone="auto" />}
-                  actions={onUpdateBankFees && <IconButton icon={Trash2} tone="danger" label={`Supprimer ${f.label} du ${frDate(f.date)}`}
+                <ListItem key={f.id} headline={f.label} supporting={slashDay(f.date)} trailing={<MoneyText value={-f.amount} signed tone="auto" />}
+                  actions={onUpdateBankFees && <IconButton icon={Trash2} tone="danger" label={`Supprimer ${f.label} du ${slashDay(f.date)}`}
                     onClick={() => removeWithUndo(bankFees, f, onUpdateBankFees, 'Frais supprimé')} />} />
               ))}
             </ul>
@@ -272,7 +271,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
             <TextField
               label={form.payments.trim() ? 'Date du premier prélèvement' : "Date d'un prélèvement"} type="date" value={form.anchorDate} onChange={e => set({ anchorDate: e.target.value })}
               supporting={form.anchorDate && parsedAmount !== null
-                ? `Prochain prélèvement : ${frDate(formatISODay(nextSubscriptionDate({ frequency: form.frequency, anchorDate: form.anchorDate }, today)))}`
+                ? `Prochain prélèvement : ${slashDay(formatISODay(nextSubscriptionDate({ frequency: form.frequency, anchorDate: form.anchorDate }, today)))}`
                 : undefined}
             />
             <TextField label="Compte prélevé" list="subscription-accounts" value={form.debitAccount} onChange={e => set({ debitAccount: e.target.value })} placeholder="Ex : compte courant BP" />

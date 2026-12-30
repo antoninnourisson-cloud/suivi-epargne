@@ -76,6 +76,34 @@ describe('intérêts proposés dans « Actualiser » et clôture de l\'année', 
   });
 });
 
+describe('date du relevé plus ancienne que le compte', () => {
+  // Livret A à 10 000 € au 31 décembre ; 300 € versés le 4 janvier, déjà notés.
+  const la: SavingsAccount = {
+    id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 10300, ownedAmount: 10300, parentalCapital: 0, interestRate: 1.5,
+    movements: [{ id: 'i', date: '2020-01-01', amount: 10000, label: 'Solde initial', type: 'IN', tag: 'initial' }, { id: 'v', date: '2027-01-04', amount: 300, label: 'Virement', type: 'IN' }],
+  };
+  const at = (date: string, owned = '10150', account = la) =>
+    breakdownDraft(account, d({ owned, parental: '0', date, touched: ['owned', 'date'] }), DEFAULT_FISCAL_CONFIG, { today: '2027-01-05' });
+
+  it('un solde du 31 décembre n\'efface pas le versement noté en janvier : refusé, avec le bon chemin', () => {
+    const b = at('2026-12-31');
+    expect(b.changed).toBe(true);
+    expect(b.errors.date).toMatch(/Un mouvement est déjà noté le 04\/01\/2027.*Clôture de l'année/);
+  });
+
+  it('à la date du jour, ou après le dernier mouvement : accepté', () => {
+    expect(at('2027-01-05').errors.date).toBeUndefined();
+    expect(at('2027-01-04').errors.date).toBeUndefined();
+  });
+
+  it('solde déjà vérifié après cette date, jour à venir, date vide : une phrase chacun', () => {
+    const checked: SavingsAccount = { ...la, balanceCheckedAt: '2027-01-05', movements: [la.movements[0]] };
+    expect(at('2027-01-03', '10150', checked).errors.date).toContain('Ce solde a déjà été vérifié le 05/01/2027');
+    expect(at('2027-01-06').errors.date).toContain('n\'est pas encore passé');
+    expect(at('').errors.date).toBe('Indiquez la date du relevé.');
+  });
+});
+
 describe('soldes lus sur une capture', () => {
   const la: SavingsAccount = { id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 15200, ownedAmount: 8200, parentalCapital: 7000, movements: [] };
   it('le total de la banque moins la part des parents, qui ne bouge pas ; la saisie en cours des autres comptes reste', () => {

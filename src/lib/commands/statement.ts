@@ -11,7 +11,7 @@
 // que sur choix explicite (`allowOlder`). Tout ou rien, avec annulation exacte.
 import type { AccountMovement, SavingsAccount } from '../../types';
 import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
-import { formatEUR } from '../format';
+import { formatEUR, slashDay } from '../format';
 import { EPS } from '../money';
 import { isISODay, olderThanBalance } from '../statementDates';
 import { laterDay } from './accounts';
@@ -43,7 +43,6 @@ export interface StatementImportItem {
   movements: StatementImportMovement[];
 }
 
-const frDay = (iso: string) => iso.split('-').reverse().join('/');
 
 /** Compte après l'import, mouvements créés ; ou message d'erreur ; `null` si rien ne change. */
 const planItem = (acc: SavingsAccount, item: StatementImportItem): { account: SavingsAccount; created: string[] } | { error: string; code: 'invalid' | 'forbidden' } | null => {
@@ -57,7 +56,7 @@ const planItem = (acc: SavingsAccount, item: StatementImportItem): { account: Sa
     const amount = round2(m.amount);
     if (!isISODay(m.date) || !Number.isFinite(amount) || amount <= 0) return { code: 'invalid', error: `${name} : opération illisible (« ${m.label} »).` };
     if (m.type === 'OUT' && !canWithdrawOwn(current, amount)) {
-      return { code: 'forbidden', error: `${name} : le retrait « ${m.label} » du ${frDay(m.date)} (${formatEUR(amount, 2)}) dépasserait votre part. La part de vos parents ne peut pas être retirée : vérifiez le compte choisi.` };
+      return { code: 'forbidden', error: `${name} : le retrait « ${m.label} » du ${slashDay(m.date)} (${formatEUR(amount, 2)}) dépasserait votre part. La part de vos parents ne peut pas être retirée : vérifiez le compte choisi.` };
     }
     const movement: AccountMovement = {
       id: crypto.randomUUID(), date: m.date, amount, label: m.label.trim() || 'Opération', type: m.type,
@@ -76,8 +75,8 @@ const planItem = (acc: SavingsAccount, item: StatementImportItem): { account: Sa
       return {
         code: 'invalid',
         error: older.reason === 'checked'
-          ? `${name} : ce relevé (${frDay(item.date)}) est plus ancien que votre dernier solde vérifié (${frDay(older.since)}) : son solde n'est pas repris.`
-          : `${name} : ce relevé (${frDay(item.date)}) est plus ancien qu'un mouvement déjà enregistré (${frDay(older.since)}) : son solde n'est pas repris.`,
+          ? `${name} : ce relevé (${slashDay(item.date)}) est plus ancien que votre dernier solde vérifié (${slashDay(older.since)}) : son solde n'est pas repris.`
+          : `${name} : ce relevé (${slashDay(item.date)}) est plus ancien qu'un mouvement déjà enregistré (${slashDay(older.since)}) : son solde n'est pas repris.`,
       };
     }
     if (total < current.parentalCapital - EPS) {

@@ -151,3 +151,25 @@ describe('AccountForm : argent à récupérer', () => {
     expect(f.saved()).toMatchObject({ type: AccountType.A_RECUPERER, institution: 'Agence', contractEndDate: '2027-06-30', ceiling: undefined, heldAbroad: undefined });
   });
 });
+
+describe('AccountForm : montant illisible', () => {
+  const typeIn = (label: string, value: string) => {
+    const field = screen.getByLabelText(label);
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value } });
+    fireEvent.blur(field);
+  };
+  const button = () => screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement;
+
+  it('« Enregistrer » inactif dit pourquoi ; changer de type retire le plafond et son erreur', () => {
+    const f = setup();
+    f.type(AccountType.LIVRET_A);
+    typeIn('Plafond', '22.950');
+    expect((screen.getByLabelText('Plafond') as HTMLInputElement).value).toBe('22.950');
+    expect(button().disabled).toBe(true);
+    expect(screen.getByText('Corrigez le montant signalé en rouge pour enregistrer.')).toBeTruthy();
+    f.type(AccountType.COMPTE_COURANT);
+    expect(button().disabled).toBe(false);
+    expect(screen.queryByText('Corrigez le montant signalé en rouge pour enregistrer.')).toBeNull();
+  });
+});

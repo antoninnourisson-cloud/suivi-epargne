@@ -9,7 +9,7 @@
 // comme conseillé » enregistre aussi ce qui reste vraiment sur ce compte (`currentReading`),
 // ajusté si une ligne est décochée/recochée ensuite tant qu'aucun solde plus récent n'a été lu.
 import type { AccountMovement, ExtraNature, PayBalance, PayChecklist, PayChecklistLine, PayRecord, SavingsAccount } from '../../types';
-import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo } from '../accountOps';
+import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo, type AccountsUndo } from '../accountOps';
 import { isBalanceReading } from '../finance';
 import { balanceForAmount } from '../payDistribution';
 import { planBalanceUpdate } from './balances';
@@ -19,7 +19,8 @@ import { formatEUR, formatSignedEUR } from '../format';
 import { savingsMonthOf, savingsMonthOfPay } from '../payCalendar';
 import { liveDone, newPayId, payMovements } from '../payRecords';
 import { EXTRA_NATURE_TITLE, isExtraNature } from '../extraNature';
-import { CommandResult, CommandState, fail } from './types';
+import { revertFields, sameContent } from '../sameContent';
+import { CommandError, CommandResult, CommandState, fail } from './types';
 
 /** Libellé des versements créés par la paie (le même qu'avant, cherchable dans le Journal). */
 export const PAY_DEPOSIT_LABEL = 'Virement de paie';
@@ -41,6 +42,9 @@ const cleanBalance = (b: PayBalance): PayBalance => (b.source === 'unknown'
 const STAYS_ON_CURRENT = new Set(['t:subscriptions', 't:leisure']);
 
 type Done = PayChecklist['done'];
+/** Argent que cocher cette ligne fait sortir du compte courant (« Déjà enregistré » : déjà sorti, 0). */
+const leavesCurrent = (key: string, entry: Done[string] | undefined): number =>
+  (!entry || STAYS_ON_CURRENT.has(key) || entry.alreadyRecorded ? 0 : entry.amount);
 type CurrentReading = NonNullable<PayRecord['currentReading']>;
 const paysOf = (s: { pays?: PayRecord[] }): PayRecord[] => s.pays ?? [];
 
@@ -146,23 +150,29 @@ const stripCurrentReading = (acc: SavingsAccount, cr: CurrentReading): SavingsAc
   return cr.checkedBefore ? { ...rest, balanceCheckedAt: cr.checkedBefore } : rest;
 };
 
-/** Ajuste un constat existant sur le compte courant quand `stays` évolue de `cr.stays` à `newStays`. */
+/**
+ * Déplace de `delta` un constat du compte courant : une ligne décochée y laisse son montant, une
+ * ligne cochée l'en retire. Rien d'autre n'est recalculé : ce qui a été viré à la main ou marqué
+ * « Déjà enregistré » entre-temps est déjà dans le solde. Le constat garde son identifiant.
+ * `null` : le compte passerait sous zéro.
+ */
 const shiftCurrentReading = (
   acc: SavingsAccount,
   cr: CurrentReading,
-  newStays: number,
+  delta: number,
 ): { account: SavingsAccount; reading: CurrentReading } | null => {
   const oldMov = cr.movementId ? acc.movements.find(m => m.id === cr.movementId) : undefined;
   const oldSigned = oldMov ? signedAmount(oldMov) : 0;
   const base = oldMov ? applyMovement(acc, oldMov, -1) : acc;
-  const newSigned = round2(oldSigned + (newStays - cr.stays));
+  const newSigned = round2(oldSigned + delta);
+  const newStays = round2(cr.stays + delta);
   if (base.ownedAmount + newSigned < -EPS) return null;
   if (Math.abs(newSigned) < EPS) {
     const { movementId: _m, ...restReading } = cr;
     return { account: base, reading: { ...restReading, stays: newStays } };
   }
   const newMov: AccountMovement = {
-    id: crypto.randomUUID(),
+    id: cr.movementId ?? crypto.randomUUID(),
     date: cr.date,
     amount: Math.abs(newSigned),
     type: newSigned > 0 ? 'IN' : 'OUT',
@@ -175,38 +185,59 @@ const shiftCurrentReading = (
   };
 };
 
-const REQUIRED_PAY_KEYS = ['receivedOn', 'savingsMonth', 'amount'] as const;
-const OPTIONAL_PAY_KEYS = [
-  'bonus', 'kind', 'nature', 'toSave', 'payslipId', 'balance', 'reimbursed', 'advanceIds', 'currentReading',
-] as const;
-type RequiredPayKey = (typeof REQUIRED_PAY_KEYS)[number];
-type OptionalPayKey = (typeof OPTIONAL_PAY_KEYS)[number];
-
-const setRequiredPay = <K extends RequiredPayKey>(target: PayRecord, key: K, value: PayRecord[K]) => {
-  target[key] = value;
+/**
+ * Annule la part « comptes » d'une commande de paie, constat du compte courant compris. Des lignes
+ * cochées ou décochées depuis ont pu le déplacer (`now`) : il est remis où la commande l'avait posé
+ * (`posed`), la commande est annulée, puis le constat d'avant (`before`) reprend le déplacement que
+ * ces lignes lui doivent (`owed`). Relu à la banque entre-temps, un solde fait foi : refus.
+ */
+const undoWithReading = (
+  current: { accounts: SavingsAccount[]; livePayIds?: ReadonlySet<string> },
+  undoAccounts: AccountsUndo,
+  after: SavingsAccount[],
+  readings: { now?: CurrentReading; posed?: CurrentReading; before?: CurrentReading; owed: number },
+): { ok: true; accounts: SavingsAccount[]; reading?: CurrentReading } | CommandError => {
+  const { now, posed, before, owed } = readings;
+  if (sameContent(now, posed)) {
+    const r = undoAccounts(current.accounts, current.livePayIds);
+    return r.ok ? { ...r, reading: before } : r;
+  }
+  const name = current.accounts.find(a => a.id === (now ?? posed)!.accountId)?.name ?? 'compte courant';
+  // Un constat déplacé garde son mouvement : un autre identifiant, c'est une autre paie du même mois
+  // (supprimée puis ressaisie), que cette annulation ne doit pas toucher.
+  const otherPay = !!posed?.movementId && (now?.movementId ? now.movementId !== posed.movementId
+    : current.accounts.some(a => a.movements.some(m => m.id === posed.movementId)));
+  if (!posed || !now || otherPay || now.accountId !== posed.accountId || !isCurrentReadingLive(current.accounts, now)) {
+    return fail('forbidden', `Annulation impossible : le solde de « ${name} » a changé avec cette paie depuis. Modifiez ou supprimez la paie à la place.`);
+  }
+  const posedMov = after.find(a => a.id === posed.accountId)?.movements.find(m => m.id === posed.movementId);
+  const rewound = current.accounts.map(a => {
+    if (a.id !== posed.accountId) return a;
+    const nowMov = now.movementId ? a.movements.find(m => m.id === now.movementId) : undefined;
+    const bare = nowMov ? applyMovement(a, nowMov, -1) : a;
+    return posedMov ? applyMovement(bare, posedMov, 1) : bare;
+  });
+  const r = undoAccounts(rewound, current.livePayIds);
+  if (!r.ok || !before || Math.abs(owed) < EPS) return r.ok ? { ...r, reading: before } : r;
+  const cc = r.accounts.find(a => a.id === before.accountId);
+  const shifted = cc ? shiftCurrentReading(cc, before, owed) : null;
+  if (!shifted) return fail('forbidden', `Annulation impossible : « ${name} » passerait sous zéro.`);
+  return { ok: true, accounts: r.accounts.map(a => (a.id === before.accountId ? shifted.account : a)), reading: shifted.reading };
 };
 
-const setOptionalPay = <K extends OptionalPayKey>(target: PayRecord, key: K, value: PayRecord[K]) => {
-  if (value === undefined) delete target[key];
-  else target[key] = value;
-};
-
-const revertPayScalars = (cur: PayRecord, before: PayRecord, after: PayRecord): PayRecord => {
-  const next = { ...cur };
-  for (const k of REQUIRED_PAY_KEYS) {
-    if (before[k] !== after[k] && cur[k] === after[k]) setRequiredPay(next, k, before[k]);
-  }
-  for (const k of OPTIONAL_PAY_KEYS) {
-    if (before[k] !== after[k] && cur[k] === after[k]) setOptionalPay(next, k, before[k]);
-  }
-  return next;
+/** Champs d'une paie rendus par une annulation (les lignes et leurs coches ont leurs propres règles). */
+const PAY_FIELDS = ['receivedOn', 'savingsMonth', 'amount', 'bonus', 'kind', 'nature', 'toSave', 'payslipId', 'balance', 'reimbursed', 'advanceIds'] as const;
+const revertPayFields = (cur: PayRecord, before: PayRecord, after: PayRecord): PayRecord => revertFields(cur, before, after, PAY_FIELDS);
+const withReading = (pay: PayRecord, reading: CurrentReading | undefined): PayRecord => {
+  const { currentReading: _cr, ...rest } = pay;
+  return reading ? { ...rest, currentReading: reading } : rest;
 };
 
 // ---------------------------------------------------------------------------
 // Enregistrer la paie et ce qui a été fait
 // ---------------------------------------------------------------------------
 
-export const recordPay = (state: CommandState, input: RecordPayInput): CommandResult<{ payId: string; movementIds: string[] }> => {
+export const recordPay = (state: CommandState, input: RecordPayInput): CommandResult<{ payId: string; movementIds: string[]; verifyCurrent: boolean }> => {
   const pays = paysOf(state);
   const existing = input.pay.id ? pays.find(p => p.id === input.pay.id) : undefined;
   if (input.pay.id && !existing) return fail('not-found', 'Paie introuvable.');
@@ -313,11 +344,10 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
         accounts = accounts.map(a => (a.id === rawCurrent.id ? nextCc : a));
       }
     }
-  } else if (prevReading && balance && balance.source !== 'unknown' && todo.some(d => !STAYS_ON_CURRENT.has(d.key) && !d.alreadyRecorded && round2(d.amount) > 0)) {
+  } else if (prevReading && todo.some(d => leavesCurrent(d.key, done[d.key]) > 0)) {
     if (isCurrentReadingLive(accounts, prevReading)) {
       const cc = accounts.find(a => a.id === prevReading.accountId)!;
-      const newStays = computeStays(balance, amount, reimbursed, lines, done);
-      const shifted = shiftCurrentReading(cc, prevReading, newStays);
+      const shifted = shiftCurrentReading(cc, prevReading, -todo.reduce((s, d) => s + leavesCurrent(d.key, done[d.key]), 0));
       if (shifted) {
         currentReading = shifted.reading;
         accounts = accounts.map(a => (a.id === cc.id ? shifted.account : a));
@@ -364,6 +394,7 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
     ok: true,
     payId,
     movementIds,
+    verifyCurrent: verifyCurrentNote,
     next: { pays: nextPays, ...(accountsChanged ? { accounts } : {}) },
     message,
     undo: cur => {
@@ -374,7 +405,8 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
         }
         const nextPaysOnUndo = cur.pays === nextPays ? state.pays : paysOf(cur).filter(p => p.id !== payId);
         if (!accountsChanged) return { pays: nextPaysOnUndo };
-        const accRes = undoAccounts(cur.accounts, livePayIdsOf({ pays: nextPaysOnUndo }));
+        const accRes = undoWithReading({ accounts: cur.accounts, livePayIds: livePayIdsOf({ pays: nextPaysOnUndo }) }, undoAccounts, accounts,
+          { now: paysOf(cur).find(p => p.id === payId)?.currentReading, posed: currentReading, owed: 0 });
         if (!accRes.ok) return accRes;
         return { pays: nextPaysOnUndo, accounts: accRes.accounts };
       }
@@ -388,19 +420,24 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
 
       const curPay = paysOf(cur).find(p => p.id === payId);
       if (!curPay) return fail('forbidden', 'Annulation impossible : cette paie a été supprimée depuis.');
-      const accRes = accountsChanged ? undoAccounts(cur.accounts, livePayIdsOf(cur)) : { ok: true as const, accounts: cur.accounts };
+      // Lignes de cette commande décochées depuis : leur argent est déjà revenu, le constat d'avant n'en doit rien.
+      const comeBack = todo.reduce((s, d) => s + (curPay.done[d.key] ? 0 : leavesCurrent(d.key, pay.done[d.key])), 0);
+      const accRes = undoWithReading({ accounts: cur.accounts, livePayIds: livePayIdsOf(cur) }, undoAccounts, accounts, {
+        now: curPay.currentReading, posed: currentReading, before: prevReading,
+        owed: round2((curPay.currentReading?.stays ?? 0) - (currentReading?.stays ?? 0) - comeBack),
+      });
       if (!accRes.ok) return accRes;
 
       const nextDone = Object.fromEntries(
         Object.entries(curPay.done).filter(([k, v]) => !todoKeys.has(k) || v.movementId !== pay.done[k]?.movementId),
       );
-      let reverted = revertPayScalars({ ...curPay, done: nextDone }, existing, pay);
-      if (existing.lines !== pay.lines && curPay.lines === pay.lines && Object.keys(liveDone(nextDone, accRes.accounts)).length === 0) {
+      let reverted = withReading(revertPayFields({ ...curPay, done: nextDone }, existing, pay), accRes.reading);
+      if (!sameContent(existing.lines, pay.lines) && sameContent(curPay.lines, pay.lines) && Object.keys(liveDone(nextDone, accRes.accounts)).length === 0) {
         reverted = { ...reverted, lines: existing.lines };
       }
       return {
         pays: paysOf(cur).map(p => (p.id === payId ? reverted : p)),
-        ...(accountsChanged ? { accounts: accRes.accounts } : {}),
+        ...(accRes.accounts !== cur.accounts ? { accounts: accRes.accounts } : {}),
       };
     },
   };
@@ -411,7 +448,7 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
 // ---------------------------------------------------------------------------
 
 /** Décoche une ligne : son versement est retiré et le compte courant (après « Tout est fait ») est réajusté s'il n'a pas été relu depuis. */
-export const uncheckPayLine = (state: CommandState, input: { payId: string; key: string }): CommandResult => {
+export const uncheckPayLine = (state: CommandState, input: { payId: string; key: string }): CommandResult<{ verifyCurrent: boolean }> => {
   const pays = paysOf(state);
   const pay = pays.find(p => p.id === input.payId);
   const entry = pay?.done[input.key];
@@ -428,12 +465,11 @@ export const uncheckPayLine = (state: CommandState, input: { payId: string; key:
 
   let nextReading = pay.currentReading;
   let verifyCurrentNote = false;
-  const movedFromCurrent = !STAYS_ON_CURRENT.has(input.key) && !entry.alreadyRecorded && entry.amount > 0;
-  if (pay.currentReading && movedFromCurrent && pay.balance && pay.balance.source !== 'unknown') {
+  const back = leavesCurrent(input.key, entry);
+  if (pay.currentReading && back > 0) {
     if (isCurrentReadingLive(accounts, pay.currentReading)) {
       const cc = accounts.find(a => a.id === pay.currentReading!.accountId)!;
-      const newStays = computeStays(pay.balance, pay.amount, pay.reimbursed ?? 0, pay.lines, done);
-      const shifted = shiftCurrentReading(cc, pay.currentReading, newStays);
+      const shifted = shiftCurrentReading(cc, pay.currentReading, back);
       if (shifted) {
         nextReading = shifted.reading;
         accounts = accounts.map(a => (a.id === cc.id ? shifted.account : a));
@@ -447,8 +483,7 @@ export const uncheckPayLine = (state: CommandState, input: { payId: string; key:
     }
   }
 
-  const { currentReading: _oldCr, ...payRest } = pay;
-  const updatedPay: PayRecord = { ...payRest, ...(nextReading ? { currentReading: nextReading } : {}), done };
+  const updatedPay: PayRecord = withReading({ ...pay, done }, nextReading);
   const nextPays = pays.map(p => (p.id === pay.id ? updatedPay : p));
   const accountsChanged = accounts !== state.accounts;
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
@@ -457,6 +492,7 @@ export const uncheckPayLine = (state: CommandState, input: { payId: string; key:
   return {
     ok: true,
     next: { pays: nextPays, ...(accountsChanged ? { accounts } : {}) },
+    verifyCurrent: verifyCurrentNote,
     message: baseMsg + (verifyCurrentNote ? CHECK_CURRENT_NOTE : ''),
     undo: current => {
       if (current.pays === nextPays) {
@@ -470,12 +506,15 @@ export const uncheckPayLine = (state: CommandState, input: { payId: string; key:
       if (curPay.done[input.key] !== undefined) {
         return fail('forbidden', 'Annulation impossible : cette ligne a déjà été recochée depuis.');
       }
-      const accRes = accountsChanged ? undoAccounts(current.accounts, livePayIdsOf(current)) : { ok: true as const, accounts: current.accounts };
+      const accRes = undoWithReading({ accounts: current.accounts, livePayIds: livePayIdsOf(current) }, undoAccounts, accounts, {
+        now: curPay.currentReading, posed: nextReading, before: pay.currentReading,
+        owed: round2((curPay.currentReading?.stays ?? 0) - (nextReading?.stays ?? 0)),
+      });
       if (!accRes.ok) return accRes;
-      const reverted = revertPayScalars({ ...curPay, done: { ...curPay.done, [input.key]: entry } }, pay, updatedPay);
+      const reverted = withReading({ ...curPay, done: { ...curPay.done, [input.key]: entry } }, accRes.reading);
       return {
         pays: paysOf(current).map(p => (p.id === pay.id ? reverted : p)),
-        ...(accountsChanged ? { accounts: accRes.accounts } : {}),
+        ...(accRes.accounts !== current.accounts ? { accounts: accRes.accounts } : {}),
       };
     },
   };
@@ -536,17 +575,21 @@ export const updatePay = (state: CommandState, input: UpdatePayInput): CommandRe
     ...(input.lines && nothingDone ? { lines: input.lines, done: {} } : {}),
   };
   const nextPays = pays.map(p => (p.id === pay.id ? updated : p));
+  // « Tout est fait » a déjà posé le compte courant sur l'ancien montant : il est peut-être à relire.
+  const reimbursed = pay.reimbursed ?? 0;
+  const verifyCurrent = !!pay.currentReading && !!pay.balance && !!balance && balance.source !== 'unknown'
+    && Math.abs(computeStays(balance, amount, reimbursed, pay.lines, pay.done) - computeStays(pay.balance, pay.amount, reimbursed, pay.lines, pay.done)) >= EPS;
   return {
     ok: true,
     next: { pays: nextPays },
-    message: 'Paie modifiée',
+    message: 'Paie modifiée' + (verifyCurrent ? CHECK_CURRENT_NOTE : ''),
     undo: current => {
       if (current.pays === nextPays) return { pays: state.pays };
       const curPay = paysOf(current).find(p => p.id === pay.id);
       if (!curPay) return fail('forbidden', 'Annulation impossible : cette paie a été supprimée depuis.');
       // On ne touche JAMAIS à `curPay.done` (les coches faites après la modification restent).
-      let reverted = revertPayScalars(curPay, pay, updated);
-      if (pay.lines !== updated.lines && curPay.lines === updated.lines && Object.keys(liveDone(curPay.done, current.accounts)).length === 0) {
+      let reverted = revertPayFields(curPay, pay, updated);
+      if (!sameContent(pay.lines, updated.lines) && sameContent(curPay.lines, updated.lines) && Object.keys(liveDone(curPay.done, current.accounts)).length === 0) {
         reverted = { ...reverted, lines: pay.lines };
       }
       return { pays: paysOf(current).map(p => (p.id === pay.id ? reverted : p)) };

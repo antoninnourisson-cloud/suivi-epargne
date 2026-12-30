@@ -331,6 +331,23 @@ describe('paie reçue (commandes de la paie)', () => {
     expect(paysWritten(setters, 2)[0]).toMatchObject({ lines: [], done: {} });
   });
 
+  it('décocher après avoir relu le compte courant : il n’est pas ajusté, et c’est dit', () => {
+    // Paie « tout est fait » le 28 octobre, compte courant relu à la banque le 30.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 2, 10) });
+    const cc: SavingsAccount = { ...account('cc'), type: AccountType.COMPTE_COURANT, balanceCheckedAt: '2026-10-30' };
+    const loyer = { key: 't:loyer', label: 'Loyer', amount: 800, kind: 'transfer' as const };
+    const doc: AppDoc = { ...withAccounts(cc), pays: [{
+      id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [loyer], done: { 't:loyer': { amount: 800 } },
+      currentReading: { accountId: 'cc', date: '2026-10-28', stays: 1700 },
+    }] };
+    const { result, setters, lastToast } = setup(doc);
+    act(() => result.current.uncheckPayLine(loyer));
+    expect(setters.setAccounts).not.toHaveBeenCalled();
+    expect(paysWritten(setters, 0)[0].done).toEqual({});
+    expect(lastToast().message).toContain('Vérifiez le solde du compte courant.');
+    vi.useRealTimers();
+  });
+
   it('enregistrer la paie : toast avec « Annuler » qui remet paies et soldes ; refus renvoyé à la feuille', () => {
     const doc = withAccounts(account('a'));
     const { result, setters, lastToast, accountsWritten } = setup(doc);

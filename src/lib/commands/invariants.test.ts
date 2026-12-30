@@ -7,6 +7,7 @@
 // - `computeAccountBalanceAtDate` concorde avec la somme des `ownedAmountAt` ;
 // - ajouter puis supprimer un mouvement (ou nettoyer un couple qui s'annule) rend les mêmes versements cumulés ;
 // - une annulation tardive ne ressuscite aucun mouvement étranger, et une annulation refusée ne change rien du tout.
+import type { AccountTouchedField } from './accounts';
 import { describe, it, expect } from 'vitest';
 import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
 import { findCancellingGroups, round2 } from '../accountOps';
@@ -291,7 +292,15 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
         ? { id: `n${id++}`, name: 'Nouveau', institution: 'X', type: AccountType.LDDS, totalAmount: 0, ownedAmount: cents(2000), parentalCapital: 0, movements: [] }
         : { ...acc, ownedAmount: cents(10000), parentalCapital: rnd() < 0.5 ? acc.parentalCapital : cents(5000), totalAmount: -1 };
       name = `saveAccount ${edited.id}`;
-      r = saveAccount(s, { account: edited, today: '2026-10-07' });
+      // Comme la fiche : seuls les champs touchés comptent (`undefined` : ancienne fiche entière).
+      const fields: (AccountTouchedField[] | undefined)[] = [undefined, ['owned'], ['parental'], ['owned', 'parental']];
+      const picked = isNew ? undefined : pick(fields);
+      const touched = picked && new Set(picked);
+      r = saveAccount(s, { account: edited, today: '2026-10-07', ...(touched ? { touched } : {}) });
+      if (r.ok && touched && !touched.has('owned')) {
+        // Part des parents seule : le total de la banque ne bouge pas.
+        expect(applyPatch(s, r.next).accounts.find(a => a.id === acc.id)!.totalAmount, `${where} ${name}`).toBe(acc.totalAmount);
+      }
     } else if (roll < 0.85) {
       const target = pick(accounts);
       name = `deleteAccount ${target.id}`;

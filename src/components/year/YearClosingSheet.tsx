@@ -107,7 +107,7 @@ const MoneyField: React.FC<{
 }> = ({ label, name, text, typed, onText, onClear, supporting, aside }) => {
   const parsed = parseFrenchNumber(text);
   const readable = parsed !== null && (parsed >= 0 || !typed);
-  const current = readable ? parsed : 0;
+  const current = readable ? parsed : Number.NaN;
   return (
     <TextField label={label} supporting={supporting} render={p => (
       <NumberInput

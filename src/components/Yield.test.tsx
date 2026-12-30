@@ -146,6 +146,13 @@ describe('Rendement', () => {
     fireEvent.blur(input);
     fireEvent.click(within(card).getByRole('button', { name: 'Enregistrer' }));
     expect(onSave).toHaveBeenCalledWith({ year, amount: 6200 });
+    // « 6.500 » : ambigu, le bouton dit pourquoi il est inactif.
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '6.500' } });
+    fireEvent.blur(input);
+    expect((within(card).getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(card).getByText("Corrigez ce montant pour l'enregistrer.")).toBeTruthy();
+    expect(onSave).toHaveBeenCalledTimes(1);
   });
 
   it("manque à gagner seulement sur un solde de compte courant récent", () => {

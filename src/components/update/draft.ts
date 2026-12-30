@@ -16,8 +16,9 @@ import { suggestCreditedInterest, tracksDeposits } from '../../lib/finance';
 import { coversInterest } from '../../lib/finance/interest';
 import { interestAnswered, type YearClosings } from '../../lib/closingChecks';
 import { parseFrenchNumber, unreadableAmountMessage } from '../../lib/numbers';
-import { formatEUR, toInputAmount } from '../../lib/format';
+import { formatEUR, slashDay, toInputAmount } from '../../lib/format';
 import { round2 } from '../../lib/money';
+import { isISODay, olderThanBalance } from '../../lib/statementDates';
 import { storageKey } from '../../lib/storageKeys';
 
 export type DraftField = 'owned' | 'parental' | 'date' | 'deposits' | 'cashFlow' | 'bankTotal' | 'interest' | 'cash';
@@ -56,9 +57,24 @@ export interface DraftBreakdown {
   cash: number;
   /** Reste de l'écart : versement/retrait (livret) ou valorisation (placement). */
   rest: number;
-  errors: Partial<Record<'owned' | 'parental' | 'deposits' | 'interest' | 'cash' | 'bankTotal', string>>;
+  errors: Partial<Record<'owned' | 'parental' | 'deposits' | 'interest' | 'cash' | 'bankTotal' | 'date', string>>;
   changed: boolean;
 }
+
+/**
+ * Date de relevé refusée. Un solde plus ancien que ce que le compte sait déjà n'est pas comparable à
+ * celui du jour : le versement noté depuis deviendrait un faux retrait (même règle qu'un relevé
+ * importé, `olderThanBalance`). La clôture, elle, sait lire un solde au 31 décembre.
+ */
+const statementDateError = (account: SavingsAccount, date: string, today: string | undefined): string | undefined => {
+  if (!isISODay(date)) return 'Indiquez la date du relevé.';
+  if (today === undefined || date === today) return undefined;
+  if (date > today) return `Le ${slashDay(date)} n'est pas encore passé : indiquez la date à laquelle vous avez lu ce solde.`;
+  const older = olderThanBalance(account, date);
+  if (!older) return undefined;
+  const known = older.reason === 'checked' ? `Ce solde a déjà été vérifié le ${slashDay(older.since)}` : `Un mouvement est déjà noté le ${slashDay(older.since)}`;
+  return `${known}, après cette date : l'enregistrer effacerait ce qui a bougé depuis. Indiquez le solde d'aujourd'hui, avec la date du jour${date.endsWith('-12-31') ? ', ou passez par « Clôture de l\'année » (Historique) pour un solde du 31 décembre' : ''}.`;
+};
 
 /**
  * Ventilation proposée par défaut :
@@ -128,6 +144,8 @@ export const breakdownDraft = (
       else cash = round2(typed);
     }
   }
+  const dateError = statementDateError(account, d.date, today);
+  if (dateError) errors.date = dateError;
   const changed = owned === null || parental === null || errors.bankTotal !== undefined || (tracked && deposits === null)
     || Math.abs(ownDiff) > 0.004 || Math.abs(parentalDiff) > 0.004
     || (tracked && deposits !== account.totalDeposits);

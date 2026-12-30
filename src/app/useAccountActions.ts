@@ -180,7 +180,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         });
         if (!r.ok) { showCommandError(r); return false; }
         commit(r.next);
-        if (r.movementIds.length > 0) toast({ message: r.message, kind: 'success' });
+        if (r.movementIds.length > 0 || r.verifyCurrent) toast({ message: r.message, kind: 'success' });
         return true;
       },
       /** Décoche une ligne de la paie ouverte : son versement est annulé. */
@@ -190,6 +190,8 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         const r = uncheckPayLine(commandStateRef.current, { payId: pay.id, key: line.key });
         if (!r.ok) { showCommandError(r); return; }
         commit(r.next);
+        // Compte courant relu depuis : il n'a pas été ajusté, il faut le dire.
+        if (r.verifyCurrent) toast({ message: r.message, kind: 'success' });
       },
       /** « Recalculer le plan » : défige la liste de la paie ouverte (seulement si rien n'est fait). */
       resetPayPlan: () => {

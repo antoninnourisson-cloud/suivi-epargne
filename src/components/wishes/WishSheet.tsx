@@ -26,7 +26,10 @@ export const WishSheet: React.FC<WishSheetProps> = ({ wish, categories, defaultC
   const [url, setUrl] = useState(wish?.url ?? '');
   // Nouvelle envie : champ vide (NaN s'affiche vide, la validation exige un prix supérieur à 0).
   const [price, setPrice] = useState(wish?.price ?? Number.NaN);
-  const [priceDate, setPriceDate] = useState(wish?.priceDate ?? localTodayISO());
+  const [priceUnreadable, setPriceUnreadable] = useState(false);
+  // Date choisie à la main ; sinon elle suit le prix : aujourd'hui s'il a changé, celle d'avant s'il revient.
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const priceDate = chosenDate ?? (wish?.priceDate && Object.is(price, wish.price) ? wish.priceDate : localTodayISO());
   const [category, setCategory] = useState(wish?.category ?? defaultCategory ?? categories[0] ?? '');
   const [note, setNote] = useState(wish?.note ?? '');
   const [errors, setErrors] = useState<{ name?: string; url?: string; price?: string; priceDate?: string }>({});
@@ -34,10 +37,7 @@ export const WishSheet: React.FC<WishSheetProps> = ({ wish, categories, defaultC
   const options = category && !categories.includes(category) ? [...categories, category] : categories;
 
   const changePrice = (next: number) => {
-    // NumberInput rappelle onChange à la sortie du champ, même sans changement : la date ne bouge que si le prix change.
-    if (next === price) return;
     setPrice(next);
-    setPriceDate(localTodayISO());
     setErrors(e => ({ ...e, price: undefined, priceDate: undefined }));
   };
 
@@ -48,7 +48,8 @@ export const WishSheet: React.FC<WishSheetProps> = ({ wish, categories, defaultC
     if (!cleanName) found.name = "Donnez un nom à l'envie.";
     const cleanUrl = url.trim() ? normalizeWishUrl(url) : undefined;
     if (url.trim() && !cleanUrl) found.url = 'Le lien doit commencer par http:// ou https://.';
-    if (!(price > 0)) found.price = 'Saisissez un prix supérieur à 0.';
+    if (priceUnreadable) found.price = 'Corrigez ce prix pour enregistrer.';
+    else if (!(price > 0)) found.price = 'Saisissez un prix supérieur à 0.';
     if (!isValidDay(priceDate)) found.priceDate = 'Indiquez le jour où ce prix a été relevé.';
     if (Object.keys(found).length > 0) { setErrors(found); return; }
     const saved: Wish = { ...wish, id: wish?.id ?? crypto.randomUUID(), name: cleanName, price, priceDate, category: category || categories[0] || '' };
@@ -69,9 +70,9 @@ export const WishSheet: React.FC<WishSheetProps> = ({ wish, categories, defaultC
         <TextField label="Nom" value={name} onChange={e => { setName(e.target.value); setErrors(x => ({ ...x, name: undefined })); }}
           placeholder="Aspirateur robot, un roman…" autoComplete="off" error={errors.name} />
         <TextField label="Prix" error={errors.price} render={p => (
-          <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={price} onChange={changePrice} min={0} suffix="€" placeholder="0,00" className={`${p.className} tabular-nums`} />
+          <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={price} onChange={changePrice} onUnreadableChange={bad => { setPriceUnreadable(bad); if (!bad) setErrors(x => ({ ...x, price: undefined })); }} min={0} suffix="€" placeholder="0,00" className={`${p.className} tabular-nums`} />
         )} />
-        <TextField label="Prix relevé le" type="date" value={priceDate} onChange={e => { setPriceDate(e.target.value); setErrors(x => ({ ...x, priceDate: undefined })); }}
+        <TextField label="Prix relevé le" type="date" value={priceDate} onChange={e => { setChosenDate(e.target.value); setErrors(x => ({ ...x, priceDate: undefined })); }}
           error={errors.priceDate} supporting="Aujourd'hui quand vous changez le prix." />
         <TextField label="Catégorie" render={p => (
           <select id={p.id} className={p.className} value={category} onChange={e => setCategory(e.target.value)}>

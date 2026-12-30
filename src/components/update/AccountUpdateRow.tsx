@@ -331,6 +331,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
             value={u.date}
             aria-label={`Date du relevé ${elideDe(account.name)}`}
             onChange={e => onDateChange(e.target.value)}
+            error={b.changed ? b.errors.date : undefined}
           />
         </div>
       </div>

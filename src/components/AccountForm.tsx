@@ -151,6 +151,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
     || (!toRecover && showDeposits && depositsUnreadable !== undefined)
     || Object.values(unreadableFields).some(Boolean),
   );
+  const whyDisabled = hasUnreadable ? 'Corrigez le montant signalé en rouge pour enregistrer.'
+    : ownedNegative ? 'Votre part ne peut pas être négative.' : null;
   const previousServedRate = initialData && initialData.interestRate !== undefined && hasServedRate(initialData.type)
     && !(tracksDeposits(initialData.type) && initialData.interestRate === 0) ? initialData.interestRate : undefined;
 
@@ -335,7 +337,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
                     id={p.id}
                     describedBy={p.describedBy}
                     invalid={p.invalid}
-                    value={interestRateVal ?? 0}
+                    value={interestRateVal ?? Number.NaN}
                     min={0}
                     max={20}
                     maxMessage="Le taux doit être compris entre 0 et 20 %."
@@ -382,7 +384,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
                     id={p.id}
                     describedBy={p.describedBy}
                     invalid={p.invalid}
-                    value={managementFeeVal ?? 0}
+                    value={managementFeeVal ?? Number.NaN}
                     min={0}
                     max={10}
                     maxMessage="Les frais de gestion doivent être compris entre 0 et 10 %."
@@ -412,7 +414,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
                     id={p.id}
                     describedBy={p.describedBy}
                     invalid={p.invalid}
-                    value={euroFundPctVal ?? 0}
+                    value={euroFundPctVal ?? Number.NaN}
                     min={0}
                     max={100}
                     maxMessage="La part en fonds euros doit être comprise entre 0 et 100 %."
@@ -443,7 +445,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
                     id={p.id}
                     describedBy={p.describedBy}
                     invalid={p.invalid}
-                    value={totalDepositsVal ?? 0}
+                    value={totalDepositsVal ?? Number.NaN}
                     min={0}
                     unreadableExample="4 000"
                     suffix="€"
@@ -523,8 +525,9 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
         </div>
 
         <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:static flex justify-end items-center gap-3 bg-surface-container-lowest/95 dark:bg-surface-container-low/95 py-3 -mx-2 px-2 rounded-xl">
+          {whyDisabled && <p id="acc-why" className="flex-1 min-w-0 text-sm text-on-surface-variant">{whyDisabled}</p>}
           {onCancel && <Button type="button" variant="text" onClick={onCancel}>Annuler</Button>}
-          <Button type="submit" className="px-10" disabled={ownedNegative || hasUnreadable}>Enregistrer</Button>
+          <Button type="submit" className="px-10" disabled={whyDisabled !== null} aria-describedby={whyDisabled ? 'acc-why' : undefined}>Enregistrer</Button>
         </div>
       </form>
     </Card>

@@ -70,6 +70,9 @@ export const formatPeriod = (period: string): string => {
   return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 };
 
+/** Jour civil « AAAA-MM-JJ » écrit « 31/12/2026 » (relevés, abonnements, taux). */
+export const slashDay = (iso: string): string => iso.split('-').reverse().join('/');
+
 /** « 1er octobre », « 4 octobre » : l'ordinal du premier du mois, comme en français courant. */
 export const frenchDay = (d: Date, withWeekday = false): string => {
   const month = d.toLocaleDateString('fr-FR', { month: 'long' });

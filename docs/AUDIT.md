@@ -57,6 +57,23 @@ Au départ, 197 constats : 211 observations relues une à une, dont les doublons
 
 ---
 
+### Relecture du 30 décembre 2026 : lots 1.2, 1.4 et 1.5, déjà en ligne
+
+Relecture contradictoire du code publié. Défauts nés des lots ou oubliés par eux, reproduits puis corrigés le jour même (« relecture des lots 1.2 à 1.5 » dans l'historique Git) :
+
+| Défaut | Gravité | Correction | Protégé par |
+|---|---|---|---|
+| Annuler « Tout est fait » après avoir décoché une ligne laissait le compte courant faux | élevée | `undoWithReading` (`commands/pay.ts`) remet le constat à sa place avant d'annuler, ou refuse | `pay.test.ts` |
+| Paie supprimée puis ressaisie le même mois : annuler la première touchait la seconde | élevée | même mouvement de constat exigé | `pay.test.ts`, `invariants.test.ts` (graine 1933) |
+| Fiche d'un compte : changer seulement la part des parents changeait le total | élevée | `mergeTouchedOnExisting` garde le total de la banque | `movements.test.ts`, `invariants.test.ts` |
+| Décocher une ligne recalculait tout le constat : un virement « Déjà enregistré » était compté deux fois | moyenne | seul le montant de la ligne est déplacé | `pay.test.ts` |
+| Annuler changeait un solde relu à la banque depuis, oubliait étiquettes, frais et versements cumulés d'un type changé | moyenne | refus avec la raison ; liste des champs contrôlée par le compilateur (`ACCOUNT_FIELDS`) | `accountOps.test.ts` |
+| « Actualiser » avec un relevé plus ancien qu'un mouvement déjà noté créait un faux retrait | moyenne | même règle que l'import (`olderThanBalance`), renvoi vers la clôture | `draft.test.ts` |
+| Montant ambigu (« 1.250 ») effacé de l'écran, puis ancien montant enregistré (avance, envie, plafond) ; bouton gris sans raison (fiche d'un compte) | moyenne | `NumberInput` garde le texte fautif, prévient quand l'erreur cesse ; chaque formulaire refuse et dit pourquoi | `NumberInput.test.tsx`, `WishSheet.test.tsx`, `advances.test.tsx`, `QuickAddModal.test.tsx`, `Yield.test.tsx`, `AccountForm.types.test.tsx` |
+| Clôture : « Versements 2026 » à 0 € s'affichait vide | moyenne | un vrai 0 s'écrit, « pas de valeur » vaut `NaN` | `YearClosingSheet.test.tsx` |
+
+Restent, rattachés à leur lot : le solde de départ de « Votre année » 2027 compte les intérêts de 2026 une seconde fois quand ils sont saisis en janvier (avec AUDIT-FIN-23, lot 1.7) ; le plan solo compte un dépôt de trop une fois la paie du mois enregistrée (lot 1.9). La fenêtre de ±31 jours qui reconnaît une restitution dans un relevé n'a plus d'objet si la part des parents est conservée (accord du 30 décembre 2026).
+
 ## 2. Méthode et mesures
 
 **Lecture.** Tous les fichiers de `src/`, `worker/` et `edge/` ont été lus en entier, par neuf lectures parallèles (argent, règles de dates et de paie, règles fiscales et de clôture, synchronisation, serveur, trois lots d'écrans, dépôt). Lus en partie seulement : les feuilles de style générées par `npm run theme`, certains parcours e2e et les déclarations de types des scripts.

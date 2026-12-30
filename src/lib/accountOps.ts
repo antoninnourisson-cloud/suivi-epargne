@@ -6,8 +6,9 @@
 // il dériverait d'un écran à l'autre.
 // ================================================
 import { AccountMovement, SavingsAccount } from '../types';
-import { depositsAfterCashFlow, isInitialBalance, tracksDeposits } from './finance';
+import { depositsAfterCashFlow, isBalanceReading, isInitialBalance, tracksDeposits } from './finance';
 import { EPS, round2, signedAmount } from './money';
+import { revertFields, sameContent } from './sameContent';
 import type { CommandError } from './commands/types';
 
 export { round2 };
@@ -154,44 +155,34 @@ const withLivePayIdsOn = (acc: SavingsAccount, onlyIds: ReadonlySet<string>, liv
   return { ...acc, movements: acc.movements.map(m => (onlyIds.has(m.id) ? stripDeadPayId(m, livePayIds) : m)) };
 };
 
-const REQUIRED_META_KEYS = ['name', 'institution', 'type'] as const;
-const OPTIONAL_META_KEYS = [
-  'interestRate', 'rateHistory', 'rateReviewedAt',
-  'balanceCheckedAt', 'openingDate', 'ceiling', 'contractEndDate', 'blocked',
-] as const;
-type RequiredMetaKey = (typeof REQUIRED_META_KEYS)[number];
-type OptionalMetaKey = (typeof OPTIONAL_META_KEYS)[number];
+/**
+ * Champs de la fiche d'un compte, rendus par une annulation. Le compilateur refuse la liste si un
+ * champ de SavingsAccount y manque (soldes, mouvements et versements cumulés ont leurs propres règles).
+ */
+const ACCOUNT_FIELDS = {
+  name: true, institution: true, type: true, interestRate: true, rateHistory: true, rateReviewedAt: true,
+  balanceCheckedAt: true, openingDate: true, contractEndDate: true, ceiling: true, blocked: true, tags: true,
+  isTaxable: true, euroFundPct: true, managementFee: true, heldAbroad: true,
+} satisfies Record<Exclude<keyof SavingsAccount, 'id' | 'ownedAmount' | 'parentalCapital' | 'totalAmount' | 'totalDeposits' | 'movements'>, true>;
+const ACCOUNT_FIELD_KEYS = Object.keys(ACCOUNT_FIELDS) as (keyof typeof ACCOUNT_FIELDS)[];
 
-const setRequiredMeta = <K extends RequiredMetaKey>(target: SavingsAccount, key: K, value: SavingsAccount[K]) => {
-  target[key] = value;
+/** Compte d'avant, sans les champs présents mais vides : comme il se relit depuis le fichier. */
+const withoutEmptyFields = (acc: SavingsAccount): SavingsAccount => {
+  const empty = ACCOUNT_FIELD_KEYS.filter(k => k in acc && acc[k] === undefined);
+  if (empty.length === 0) return acc;
+  const out: Partial<SavingsAccount> = { ...acc };
+  for (const k of empty) delete out[k];
+  return out as SavingsAccount;
 };
 
-const setOptionalMeta = <K extends OptionalMetaKey>(target: SavingsAccount, key: K, value: SavingsAccount[K]) => {
-  if (value === undefined) delete target[key];
-  else target[key] = value;
+/** Versements cumulés de `base` une fois rejoués les mouvements ajoutés sur `cur` depuis `known`. */
+const depositsReplayed = (base: SavingsAccount, cur: SavingsAccount, known: readonly AccountMovement[]): number | undefined => {
+  const ids = new Set(known.map(m => m.id));
+  return cur.movements.filter(m => !ids.has(m.id)).reduce((acc, m) => applyMovement(acc, m, 1, { trackDeposits: true }), base).totalDeposits;
 };
 
-const cleanUndefinedChangedMeta = (acc: SavingsAccount, before: SavingsAccount, after: SavingsAccount): SavingsAccount => {
-  let out: SavingsAccount | undefined;
-  for (const k of OPTIONAL_META_KEYS) {
-    if (before[k] === undefined && after[k] !== undefined && k in (out ?? acc)) {
-      out = out ?? { ...acc };
-      delete out[k];
-    }
-  }
-  return out ?? acc;
-};
-
-const revertMeta = (cur: SavingsAccount, before: SavingsAccount, after: SavingsAccount): SavingsAccount => {
-  const out = { ...cur };
-  for (const k of REQUIRED_META_KEYS) {
-    if (before[k] !== after[k] && cur[k] === after[k]) setRequiredMeta(out, k, before[k]);
-  }
-  for (const k of OPTIONAL_META_KEYS) {
-    if (before[k] !== after[k] && cur[k] === after[k]) setOptionalMeta(out, k, before[k]);
-  }
-  return out;
-};
+/** Annulation prête : comptes du moment → comptes sans l'opération, ou refus sans rien changer. */
+export type AccountsUndo = (currentAccounts: SavingsAccount[], livePayIds?: ReadonlySet<string>) => { ok: true; accounts: SavingsAccount[] } | CommandError;
 
 const undoFailure = (error: string): CommandError => ({ ok: false, code: 'forbidden', error });
 
@@ -202,10 +193,11 @@ const undoFailure = (error: string): CommandError => ({ ok: false, code: 'forbid
  * - sinon, retire les seuls mouvements créés par la commande, remet les seuls mouvements qu'elle
  *   avait retirés (les deux moitiés d'un virement interne ensemble) et rétablit les champs
  *   modifiés s'ils n'ont pas été réécrits depuis ;
- * - si l'annulation rendrait un solde négatif, ressusciterait une moitié de virement orpheline ou
- *   casserait une opération plus récente, renvoie un `CommandError` sans rien modifier.
+ * - si l'annulation rendrait un solde négatif, ressusciterait une moitié de virement orpheline,
+ *   casserait une opération plus récente ou changerait un solde relu à la banque depuis (il fait
+ *   foi, il ne bouge pas), renvoie un `CommandError` sans rien modifier.
  */
-export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccounts: SavingsAccount[]) => {
+export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccounts: SavingsAccount[]): AccountsUndo => {
   const beforeMap = new Map(beforeAccounts.map(a => [a.id, a]));
   const afterMap = new Map(afterAccounts.map(a => [a.id, a]));
   const addedAccounts = afterAccounts.filter(a => !beforeMap.has(a.id));
@@ -220,10 +212,10 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
     })
     .filter((x): x is { before: SavingsAccount; after: SavingsAccount; removedIds: Set<string> } => x !== null);
 
-  return (currentAccounts: SavingsAccount[], livePayIds?: ReadonlySet<string>): { ok: true; accounts: SavingsAccount[] } | CommandError => {
+  return (currentAccounts, livePayIds) => {
     const curMap = new Map(currentAccounts.map(a => [a.id, a]));
     const restoreSnapshot = (c: { before: SavingsAccount; after: SavingsAccount; removedIds: Set<string> }) =>
-      cleanUndefinedChangedMeta(withLivePayIdsOn(c.before, c.removedIds, livePayIds), c.before, c.after);
+      withoutEmptyFields(withLivePayIdsOn(c.before, c.removedIds, livePayIds));
 
     // Chemin rapide : la liste entière des comptes est exactement celle laissée par la commande (annulation LIFO pure),
     // ou seuls des comptes existants ont changé et aucun d'eux n'a été retouché depuis.
@@ -361,6 +353,14 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
           if (!b) return curM;
           const a = afterById.get(b.id)!;
           let nextM: AccountMovement = { ...curM };
+          // Montant déplacé (constat du compte courant d'une paie) : seul l'écart de la commande est rendu.
+          const back = round2(signedAmount(b) - signedAmount(a));
+          if (Math.abs(back) >= EPS) {
+            const signed = round2(signedAmount(curM) + back);
+            nextM = { ...nextM, amount: Math.abs(signed), type: signed < 0 ? 'OUT' : 'IN' };
+            if (curM.kind === 'parental') parental = round2(parental + back);
+            else owned = round2(owned + back);
+          }
           if (b.date !== a.date && curM.date === a.date) nextM = { ...nextM, date: b.date };
           if ((b.kind !== a.kind || b.tag !== a.tag) && curM.kind === a.kind && curM.tag === a.tag) {
             const { kind: _k, tag: _t, ...base } = nextM;
@@ -371,7 +371,13 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
             nextM = b.payId && (!livePayIds || livePayIds.has(b.payId)) ? { ...base, payId: b.payId } : base;
           }
           return nextM;
-        });
+        }).filter(m => !editedById.has(m.id) || m.amount >= EPS);
+      }
+
+      const checkedSince = cur.balanceCheckedAt !== undefined && cur.balanceCheckedAt > (after.balanceCheckedAt ?? '')
+        || cur.movements.some(m => !afterById.has(m.id) && !beforeById.has(m.id) && isBalanceReading(m));
+      if (checkedSince && (Math.abs(owned - cur.ownedAmount) >= EPS || Math.abs(parental - cur.parentalCapital) >= EPS)) {
+        return undoFailure(`Annulation impossible : le solde de ${cur.name} a été relu depuis, c'est lui qui fait foi.`);
       }
 
       if (owned < -EPS && cur.ownedAmount >= -EPS) {
@@ -381,10 +387,17 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
         return undoFailure(`Annulation impossible : la part de vos parents sur ${cur.name} deviendrait négative.`);
       }
 
+      const withMeta = revertFields(cur, before, after, ACCOUNT_FIELD_KEYS);
       let totalDeposits = cur.totalDeposits;
-      if (tracksDeposits(cur.type)) {
+      if (!tracksDeposits(withMeta.type)) {
+        totalDeposits = tracksDeposits(before.type) ? cur.totalDeposits : before.totalDeposits;
+      } else {
         if (before.totalDeposits === undefined) {
-          totalDeposits = cur.totalDeposits === after.totalDeposits ? undefined : cur.totalDeposits;
+          // Inconnus avant la commande : ils le redeviennent, sauf s'ils ont été saisis depuis.
+          totalDeposits = sameContent(cur.totalDeposits, depositsReplayed(after, cur, after.movements)) ? undefined : cur.totalDeposits;
+        } else if (after.totalDeposits === undefined && cur.totalDeposits === undefined) {
+          // Perdus par la commande (type changé) : ceux d'avant, plus les versements faits depuis.
+          totalDeposits = depositsReplayed(before, cur, [...before.movements, ...after.movements]);
         } else if (cur.totalDeposits !== undefined) {
           const allCreatedPresent = created.every(c => curById.has(c.id));
           const allRemovedAbsent = removed.every(r => !curById.has(r.m.id));
@@ -404,7 +417,6 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
         }
       }
 
-      const withMeta = revertMeta(cur, before, after);
       replacements.set(before.id, {
         ...withMeta,
         ownedAmount: owned,

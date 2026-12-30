@@ -23,6 +23,8 @@ export const AdvanceSheet: React.FC<AdvanceSheetProps> = ({ advance, people, onS
   const [who, setWho] = useState(advance?.who ?? '');
   const [side, setSide] = useState<'they' | 'me'>(advance?.iOwe ? 'me' : 'they');
   const [amount, setAmount] = useState(advance?.amount ?? Number.NaN);
+  // Texte illisible ou ambigu (« 1.250 ») : le champ le garde avec son message, rien n'est enregistré.
+  const [amountUnreadable, setAmountUnreadable] = useState(false);
   const [label, setLabel] = useState(advance?.label ?? '');
   const [date, setDate] = useState(advance?.date ?? localTodayISO());
   const [errors, setErrors] = useState<{ who?: string; amount?: string; date?: string }>({});
@@ -31,7 +33,8 @@ export const AdvanceSheet: React.FC<AdvanceSheetProps> = ({ advance, people, onS
     e.preventDefault();
     const found: typeof errors = {};
     if (kind === 'person' && !who.trim()) found.who = 'Indiquez un prénom.';
-    if (!(amount > 0)) found.amount = 'Saisissez un montant supérieur à 0.';
+    if (amountUnreadable) found.amount = 'Corrigez ce montant pour enregistrer.';
+    else if (!(amount > 0)) found.amount = 'Saisissez un montant supérieur à 0.';
     if (!isValidDay(date)) found.date = 'Date non reconnue.';
     if (Object.keys(found).length > 0) { setErrors(found); return; }
     const { who: _who, iOwe: _iOwe, label: _label, ...rest } = advance ?? {};
@@ -68,7 +71,7 @@ export const AdvanceSheet: React.FC<AdvanceSheetProps> = ({ advance, people, onS
             </>
           )}
         <TextField label={kind === 'person' && side === 'they' ? 'Montant dû (sa part)' : 'Montant'} error={errors.amount} render={p => (
-          <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={amount} onChange={v => { setAmount(v > 0 ? v : Number.NaN); setErrors(x => ({ ...x, amount: undefined })); }} min={0} suffix="€" placeholder="0,00" className={`${p.className} tabular-nums`} />
+          <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={amount} onChange={v => { setAmount(v > 0 ? v : Number.NaN); setErrors(x => ({ ...x, amount: undefined })); }} onUnreadableChange={bad => { setAmountUnreadable(bad); if (!bad) setErrors(x => ({ ...x, amount: undefined })); }} min={0} suffix="€" placeholder="0,00" className={`${p.className} tabular-nums`} />
         )} />
         <TextField label="Pour quoi (facultatif)" value={label} onChange={e => setLabel(e.target.value)} placeholder={kind === 'work' ? 'Train, hôtel…' : 'Courses, cadeau commun…'} autoComplete="off" />
         <TextField label="Date" type="date" value={date} onChange={e => { setDate(e.target.value); setErrors(x => ({ ...x, date: undefined })); }} error={errors.date} />

@@ -32,10 +32,12 @@ const mergeTouchedOnExisting = (
   const typeChanged = touched.has('type') && acc.type !== existing.type;
   const type = touched.has('type') ? acc.type : existing.type;
   const parental = touched.has('parental') ? acc.parentalCapital : existing.parentalCapital;
+  // Part des parents changée seule : le total de la banque ne bouge pas, seule la répartition change
+  // (ce que la fiche affiche : 1 000 € dont 300 € aux parents, ramenés à 0 €, restent 1 000 €).
   const owned = touched.has('owned')
     ? acc.ownedAmount
-    : touched.has('total')
-      ? round2(acc.totalAmount - parental)
+    : touched.has('total') || touched.has('parental')
+      ? round2((touched.has('total') ? acc.totalAmount : existing.totalAmount) - parental)
       : existing.ownedAmount;
 
   let interestRate = existing.interestRate;

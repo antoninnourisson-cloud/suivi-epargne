@@ -18,7 +18,7 @@ import type { FoundPay } from '../lib/statementInsights';
 import type { OlderBalance } from '../lib/statementDates';
 import { importStatement, type StatementImportItem } from '../lib/commands';
 import { tracksDeposits } from '../lib/finance';
-import { formatEUR, formatSignedEUR } from '../lib/format';
+import { formatEUR, formatSignedEUR, slashDay } from '../lib/format';
 import { localTodayISO } from '../lib/dates';
 import { EPS } from '../lib/money';
 import { describeStatementError, isDemoSession, isLocalStatementFile, readStatementFile, StatementReadError, STATEMENT_FILES_ACCEPT, STATEMENT_MAX_BYTES } from '../services/statementReader';
@@ -47,14 +47,13 @@ export interface StatementImportProps {
   initialFile?: File;
 }
 
-const frDay = (iso: string) => iso.split('-').reverse().join('/');
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
 const movementNote = (m: ReviewedMovement): string | null => {
   if (m.status === 'duplicate' && m.matched) {
     // Intérêts notés à la clôture : le montant de la banque peut différer de quelques centimes.
     const amount = Math.abs(m.matched.amount - m.amount) >= EPS ? `, ${formatEUR(m.matched.amount, 2)}` : '';
-    return `Déjà enregistrée (« ${m.matched.label} » du ${frDay(m.matched.date)}${amount})`;
+    return `Déjà enregistrée (« ${m.matched.label} » du ${slashDay(m.matched.date)}${amount})`;
   }
   if (m.status === 'already-counted') return 'Antérieure au dernier solde vérifié : probablement déjà comprise';
   if (m.status === 'future') return "Datée après aujourd'hui : date mal lue, ou opération à venir";
@@ -64,8 +63,8 @@ const movementNote = (m: ReviewedMovement): string | null => {
 
 const olderNote = (closing: string, older: OlderBalance): string =>
   (older.reason === 'checked'
-    ? `Ce relevé s'arrête le ${frDay(closing)}, avant votre dernier solde vérifié (${frDay(older.since)}) : reprendre son solde ramènerait le compte en arrière.`
-    : `Ce relevé s'arrête le ${frDay(closing)}, avant un mouvement déjà enregistré le ${frDay(older.since)} : reprendre son solde effacerait ce qui a bougé depuis.`)
+    ? `Ce relevé s'arrête le ${slashDay(closing)}, avant votre dernier solde vérifié (${slashDay(older.since)}) : reprendre son solde ramènerait le compte en arrière.`
+    : `Ce relevé s'arrête le ${slashDay(closing)}, avant un mouvement déjà enregistré le ${slashDay(older.since)} : reprendre son solde effacerait ce qui a bougé depuis.`)
   + ' Laissez décoché, sauf si vous êtes sûr que ce solde est le bon.';
 
 export const StatementImport: React.FC<StatementImportProps> = ({ accounts, geminiApiKey, preferredAccountId, onClose, onImport, onOpenKeys, read, initialFile, insights }) => {
@@ -242,7 +241,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
   const review = data && (
     <div className="space-y-4">
       <p className="text-sm text-on-surface-variant">
-        {[data.bank, data.periodStart && data.periodEnd ? `du ${frDay(data.periodStart)} au ${frDay(data.periodEnd)}` : null].filter(Boolean).join(', ') || 'Relevé lu'}
+        {[data.bank, data.periodStart && data.periodEnd ? `du ${slashDay(data.periodStart)} au ${slashDay(data.periodEnd)}` : null].filter(Boolean).join(', ') || 'Relevé lu'}
         {' · '}{plural(data.accounts.length, 'compte', 'comptes')}. Vérifiez chaque ligne avec votre relevé avant d'importer.
       </p>
       {insights?.(data, { after, setAfter, onApplied: setApplied })}
@@ -262,7 +261,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
               </h3>
               <p className="text-sm text-on-surface-variant">
                 {s.closingBalance !== undefined
-                  ? <>Nouveau solde : <MoneyText value={s.closingBalance} decimals={2} className="font-medium text-on-surface" /> au {frDay(statementClosingDate(s, data, today))}</>
+                  ? <>Nouveau solde : <MoneyText value={s.closingBalance} decimals={2} className="font-medium text-on-surface" /> au {slashDay(statementClosingDate(s, data, today))}</>
                   : s.balanceUncertain
                     ? 'Solde à vérifier : les soldes du fichier ne s\'additionnent pas avec les opérations'
                     : 'Nouveau solde non lu : seules les opérations sont proposées'}
@@ -331,13 +330,13 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
                           <li key={k}>
                             <label className="flex items-start gap-3 min-h-12 py-2 cursor-pointer">
                               <input type="checkbox" checked={!!c.selected[k]} onChange={() => toggleMovement(i, k)} className="mt-0.5 w-5 h-5 accent-primary shrink-0"
-                                aria-label={`${frDay(m.date)}, ${m.label}, ${m.type === 'IN' ? '+' : '−'}${formatEUR(m.amount, 2)}${note ? `. ${note}` : ''}`} />
+                                aria-label={`${slashDay(m.date)}, ${m.label}, ${m.type === 'IN' ? '+' : '−'}${formatEUR(m.amount, 2)}${note ? `. ${note}` : ''}`} />
                               <span className="flex-1 min-w-0 text-sm" aria-hidden="true">
                                 <span className="flex justify-between gap-2">
                                   <span className="text-on-surface break-words">{m.label}</span>
                                   <span className={`tabular-nums whitespace-nowrap font-medium ${m.type === 'IN' ? 'text-gain' : 'text-loss'}`}>{m.type === 'IN' ? '+' : '−'}{formatEUR(m.amount, 2)}</span>
                                 </span>
-                                <span className="block text-xs text-on-surface-variant">{frDay(m.date)}{note ? ` · ${note}` : ''}</span>
+                                <span className="block text-xs text-on-surface-variant">{slashDay(m.date)}{note ? ` · ${note}` : ''}</span>
                               </span>
                             </label>
                           </li>

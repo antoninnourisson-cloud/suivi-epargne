@@ -102,6 +102,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
   // Envie : nom, prix (vide = à compléter), lien, catégorie.
   const [wishName, setWishName] = useState('');
   const [wishPrice, setWishPrice] = useState(Number.NaN);
+  const [wishPriceUnreadable, setWishPriceUnreadable] = useState(false);
   const [wishUrl, setWishUrl] = useState('');
   const [wishCategory, setWishCategory] = useState('');
   const [wishUrlError, setWishUrlError] = useState<string | null>(null);
@@ -185,12 +186,13 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
   const offerRecentAmount = !!selectedRecent && amount > 0 && amountSource === 'typed' && Math.abs(selectedRecent.amount - amount) > 0.004;
   // Un retrait, comme un virement, ne prend que sur votre part du compte (de départ).
   const tooMuch = (type === 'OUT' || transfer) && !!account && amount > 0 && !canWithdrawOwn(account, amount);
-  const canSubmit = wish ? wishName.trim() !== ''
+  const canSubmit = wish ? wishName.trim() !== '' && !wishPriceUnreadable
     : !!accountId && amount > 0 && !amountUnreadable && !tooMuch && validDate && (!transfer || (!!destId && destId !== accountId));
   // Bouton grisé : la raison est écrite sous le bouton et lui est reliée (un montant trop
   // élevé est déjà expliqué sous le champ « Montant »).
   const verb = transfer ? 'enregistrer' : 'ajouter';
-  const whyDisabled = wish ? (wishName.trim() === '' ? "Donnez un nom à l'envie pour pouvoir l'ajouter." : null)
+  const whyDisabled = wish ? (wishName.trim() === '' ? "Donnez un nom à l'envie pour pouvoir l'ajouter."
+      : wishPriceUnreadable ? "Corrigez le prix pour pouvoir l'ajouter." : null)
     : !accountId ? `Choisissez un compte pour pouvoir ${verb}.`
     : transfer && !destId ? "Choisissez le compte d'arrivée pour pouvoir enregistrer."
       : amountUnreadable ? `Corrigez le montant pour pouvoir ${verb}.`
@@ -276,7 +278,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
               )}
             />
             <TextField label="Prix (facultatif)" supporting="Sans prix, l'envie reste à compléter plus tard." render={p => (
-              <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={wishPrice} onChange={setWishPrice} min={0} suffix="€" placeholder="0,00" className={`${p.className} tabular-nums`} />
+              <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={wishPrice} onChange={setWishPrice} onUnreadableChange={setWishPriceUnreadable} min={0} suffix="€" placeholder="0,00" className={`${p.className} tabular-nums`} />
             )} />
             <TextField label="Lien (facultatif)" type="url" inputMode="url" value={wishUrl} onChange={e => { setWishUrl(e.target.value); setWishUrlError(null); }}
               placeholder="https://…" autoComplete="off" error={wishUrlError ?? undefined} />

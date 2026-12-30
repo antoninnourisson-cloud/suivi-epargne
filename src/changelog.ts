@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.30-3',
+    date: '2026-12-30',
+    title: 'Avant la clôture de janvier : paies, part des parents et montants illisibles',
+    items: [
+      "Annuler une paie après avoir décoché une ligne rend tous les soldes, compte courant compris. Si ce compte a été relu à la banque depuis, l'annulation est refusée avec la raison.",
+      "Fiche d'un compte : baisser seulement la part des parents ne change plus le total. Exemple : 1 000 € dont 300 € aux parents, ramenés à 0 €, restent bien 1 000 €, tous à vous.",
+      "Actualiser : un solde daté du 31 décembre n'efface plus le versement déjà noté en janvier. Pécule le refuse et vous envoie vers la clôture de l'année.",
+      "Montant mal tapé (« 1.250 ») : il reste à l'écran avec son explication, et l'avance, l'envie ou le plafond n'est plus enregistré avec l'ancien montant.",
+      "Clôture de l'année : quand aucun versement n'est noté, « 0 » est écrit au lieu d'un champ vide.",
+      "Annuler ne touche jamais un solde que vous avez relu à la banque entre-temps, et rend aussi les étiquettes et les frais d'un compte.",
+    ],
+  },
+  {
     version: '2026.12.30-2',
     date: '2026-12-30',
     title: 'Relevés, taux, dons, fiches de paie et besoin d’argent : mêmes garde-fous',

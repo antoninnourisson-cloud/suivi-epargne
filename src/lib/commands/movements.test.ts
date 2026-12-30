@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { AccountType, SavingsAccount } from '../../types';
 import { findCancellingGroups } from '../accountOps';
-import { CommandState, quickAdd, linkedTransfer, recordNeedWithdrawal, deleteMovement, removeCancellingMovements, saveAccount, deleteAccount, planMovementDeletion } from './index';
+import { CommandState, quickAdd, linkedTransfer, recordNeedWithdrawal, deleteMovement, isUndoError, removeCancellingMovements, saveAccount, deleteAccount, planMovementDeletion } from './index';
 import { applyPatch } from './testHelpers';
 
 const state = (): CommandState => ({
@@ -206,9 +206,13 @@ describe('saveAccount / deleteAccount', () => {
     expect(acc(s2, 'la')).toMatchObject({ name: 'Livret A renommé', ownedAmount: 8250, parentalCapital: 7000, totalAmount: 15250 });
     expect(acc(s2, 'la').movements).toHaveLength(beforeCount);
 
-    const rPar = ok(saveAccount(s1, { account: { ...staleFormAccount, parentalCapital: 6500, totalAmount: 14700 }, today: '2026-10-07', touched: new Set(['parental']) }));
+    const rPar = ok(saveAccount(s1, { account: { ...staleFormAccount, parentalCapital: 6500 }, today: '2026-10-07', touched: new Set(['parental']) }));
     const s3 = applyPatch(s1, rPar.next);
-    expect(acc(s3, 'la')).toMatchObject({ ownedAmount: 8250, parentalCapital: 6500, totalAmount: 14750 });
+    // La part des parents baisse, le total de la banque non : la différence vous revient.
+    expect(acc(s3, 'la')).toMatchObject({ ownedAmount: 8750, parentalCapital: 6500, totalAmount: 15250 });
+    const undone = rPar.undo(s3);
+    expect(isUndoError(undone)).toBe(false);
+    if (!isUndoError(undone)) expect(acc(applyPatch(s3, undone), 'la')).toMatchObject({ ownedAmount: 8250, parentalCapital: 7000, totalAmount: 15250 });
 
     // `touched` avec total, owned, changement de taux (rateHistory) et changement de type (PEA sans taux servi)
     const withRate: CommandState = { accounts: s1.accounts.map(a => (a.id === 'la' ? { ...a, interestRate: 2.4 } : a)) };
