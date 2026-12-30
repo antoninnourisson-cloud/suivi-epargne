@@ -211,6 +211,36 @@ test.describe('Répétition générale de la restitution', () => {
   });
 });
 
+test('argent gardé : la part des parents devient la vôtre, sans bouger à la banque ; annulable tout de suite et plus tard', async ({ page, isMobile }) => {
+  await openDemo(page, '2026-12-30');
+  const before = await readAccounts(page, isMobile);
+  const keep = async () => {
+    await goTo(page, 'Part parentale', isMobile);
+    await page.getByRole('button', { name: 'Garder cet argent' }).click();
+    const dialog = page.getByRole('dialog', { name: /Garder les 9\s500\s€ de vos parents/ });
+    await dialog.getByRole('button', { name: 'Garder cet argent' }).click();
+    await expect(page.getByRole('heading', { name: 'À vous depuis le 30 décembre 2026' })).toBeVisible();
+  };
+  await keep();
+  await page.getByRole('status').filter({ hasText: 'sont maintenant à vous' }).getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.getByRole('button', { name: 'Garder cet argent' })).toBeVisible();
+  expect(await readAccounts(page, isMobile)).toEqual(before);
+
+  await keep();
+  const after = await readAccounts(page, isMobile);
+  for (const name of ALL) expect(after[name], name).toEqual({ owned: Math.round((before[name].owned + before[name].parental) * 100) / 100, parental: 0 });
+  await goTo(page, 'Agenda', isMobile);
+  await expect(page.getByText('Restitution du capital de vos parents')).toHaveCount(0);
+  await goTo(page, 'Journal', isMobile);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Argent de vos parents, gardé' })).toHaveCount(WITH_PARENTS.length);
+
+  await goTo(page, 'Part parentale', isMobile);
+  await page.getByRole('button', { name: 'Remettre la part de vos parents' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remettre leur part' }).click();
+  await expect(page.getByRole('button', { name: 'Garder cet argent' })).toBeVisible();
+  expect(await readAccounts(page, isMobile)).toEqual(before);
+});
+
 test('première ouverture après la restitution : une page à lire, une seule fois', async ({ page }) => {
   const doneOn = new Date(e2eNow().getTime() - 86_400_000).toLocaleDateString('sv');
   const solo = {

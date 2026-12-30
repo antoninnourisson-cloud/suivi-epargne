@@ -32,6 +32,7 @@ const collectMovementLegs = (accounts: SavingsAccount[], accountId: string, move
 };
 
 const RESTITUTION_DELETE_ERROR = 'La restitution s\'annule depuis Part parentale.';
+const KEPT_DELETE_ERROR = 'L\'argent gardé s\'annule depuis Part parentale.';
 
 /** Premier compte dont la part propre deviendrait négative (et ne l'était pas déjà). */
 const negativeAfter = (after: SavingsAccount[], before: SavingsAccount[]) =>
@@ -73,7 +74,7 @@ export const planMovementDeletion = (accounts: SavingsAccount[], accountId: stri
   const movement = accounts.find(a => a.id === accountId)?.movements.find(m => m.id === movementId);
   if (!movement) return { ok: false, code: 'not-found', error: 'Mouvement introuvable.' };
   const legs = collectMovementLegs(accounts, accountId, movementId);
-  if (legs.some(l => isRestitutionMovement(l.movement))) return { ok: false, code: 'forbidden', error: RESTITUTION_DELETE_ERROR };
+  if (legs.some(l => isRestitutionMovement(l.movement))) return { ok: false, code: 'forbidden', error: legs.some(l => l.movement.tag === 'kept') ? KEPT_DELETE_ERROR : RESTITUTION_DELETE_ERROR };
   const after = removeLegs({ accounts }, legs).accounts;
   const negative = negativeAfter(after, accounts);
   if (negative) return { ok: false, code: 'forbidden', error: negativeError(movement.label, 'votre part', negative.name, negative.ownedAmount) };

@@ -3,6 +3,7 @@
 // l'ordre de la barre). Les réglages arrivent en un objet (config) et repartent par une seule
 // fonction (onPatchConfig). Le plaisir ne descend jamais sous les 2/3 du solde de départ :
 // une règle dite, pas un réglage.
+import { lazy, Suspense } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { AssistantPilot, type PilotConfig } from './AssistantPilot';
@@ -21,13 +22,16 @@ const current = (id: string, name: string): SavingsAccount => ({
   id, name, institution: 'B', type: AccountType.COMPTE_COURANT, totalAmount: 500, ownedAmount: 500, parentalCapital: 0, interestRate: 0, movements: [],
 } as SavingsAccount);
 
-const renderPilot = (patch = vi.fn(), cfg: PilotConfig = config, extra: Partial<React.ComponentProps<typeof AssistantPilot>> = {}) => {
-  render(<AssistantPilot
+const pilot = (patch: (p: Partial<PilotConfig>) => void = () => {}, cfg: PilotConfig = config, extra: Partial<React.ComponentProps<typeof AssistantPilot>> = {}) => (
+  <AssistantPilot
     accounts={[]} expenses={[]} onUpdateExpenses={() => {}}
     config={cfg} onPatchConfig={patch}
     fiscalConfig={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS}
     onClearActivePayslip={() => {}} subscriptions={[]} onOpenSubscriptions={() => {}}
-    onPayLineCheck={() => true} onPayLineUncheck={() => {}} onPayPlanReset={() => {}} {...extra} />);
+    onPayLineCheck={() => true} onPayLineUncheck={() => {}} onPayPlanReset={() => {}} {...extra} />
+);
+const renderPilot = (patch = vi.fn(), cfg: PilotConfig = config, extra: Partial<React.ComponentProps<typeof AssistantPilot>> = {}) => {
+  render(pilot(patch, cfg, extra));
   return patch;
 };
 
@@ -113,6 +117,15 @@ describe('Réglages de la paie', () => {
     expect(select.value).toBe('cc1');
     fireEvent.change(select, { target: { value: 'cc2' } });
     expect(patch).toHaveBeenLastCalledWith({ payAccountId: 'cc2' });
+  });
+
+  it('demande faite avant l\'écran : gardée si React recommence l\'affichage, un voisin étant encore en chargement', async () => {
+    let load: () => void = () => {};
+    const Neighbour = lazy(() => new Promise<{ default: React.FC }>(resolve => { load = () => resolve({ default: () => null }); }));
+    requestPaySettings();
+    render(<Suspense fallback="Attente">{pilot()}<Neighbour /></Suspense>);
+    await act(async () => load());
+    expect(screen.getByRole('button', { name: /^Paie habituelle/ }).getAttribute('aria-expanded')).toBe('true');
   });
 
   it('« Modifier : Pilotage › Paie habituelle » (Notifications) : Paie habituelle s’ouvre, à son ancre stable', () => {

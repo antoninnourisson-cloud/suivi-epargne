@@ -2,6 +2,7 @@
 // FILE: src/lib/format.ts
 // Formatage des montants, identique sur tous les écrans : « 13,50 € », « 1 250 € ».
 // ================================================
+import { parseISODate } from './dates';
 
 const EUR_CENTS = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const EUR_ROUND = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
@@ -79,6 +80,12 @@ export const frenchDay = (d: Date, withWeekday = false): string => {
   const day = d.getDate() === 1 ? '1er' : String(d.getDate());
   const weekday = withWeekday ? `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} ` : '';
   return `${weekday}${day} ${month}`;
+};
+
+/** Jour civil en toutes lettres : « 30 décembre 2026 », « 1er janvier 2027 ». */
+export const longDay = (iso: string): string => {
+  const d = parseISODate(iso);
+  return `${frenchDay(d)} ${d.getFullYear()}`;
 };
 
 /**

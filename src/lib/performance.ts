@@ -70,8 +70,8 @@ export interface AccountPerformance {
   annualized: number | null;
 }
 
-/** Variation de valeur (cours, intérêts crédités, correction) : fait partie du rendement, ce n'est pas de l'argent versé. */
-const isReturnMovement = (m: AccountMovement) => m.kind === 'valuation' || m.kind === 'adjustment';
+/** Variation de valeur (cours, intérêts crédités, correction) : fait partie du rendement, ce n'est pas de l'argent versé, ni celui de vos parents que vous gardez. */
+const isReturnMovement = (m: AccountMovement) => m.kind === 'valuation' || (m.kind === 'adjustment' && m.tag !== 'kept');
 
 /**
  * Performance d'un compte à `asOf` d'après ses mouvements :

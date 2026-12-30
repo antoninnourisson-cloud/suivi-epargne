@@ -18,6 +18,7 @@ import { isISODay } from './statementDates';
 import { isValidPayslipPeriod, normalizePayslipPeriod } from './payslipPeriod';
 import { stableStringify } from './sameContent';
 import { sanitizeAdvances } from './advances';
+import { sanitizeLoan } from './loan';
 import { sanitizeBankFees } from './statementInsights';
 import { sanitizeWishCategories, sanitizeWishes } from './wishes';
 
@@ -499,6 +500,8 @@ export const migrate = (raw: unknown): AppDoc => {
   if (wishes) doc.wishes = wishes; else delete doc.wishes;
   const advances = sanitizeAdvances(r.advances);
   if (advances) doc.advances = advances; else delete doc.advances;
+  const loan = sanitizeLoan(r.loan);
+  if (loan) doc.loan = loan; else delete doc.loan;
   const bankFees = sanitizeBankFees(r.bankFees);
   if (bankFees) doc.bankFees = bankFees; else delete doc.bankFees;
   return doc;

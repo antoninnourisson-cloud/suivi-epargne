@@ -18,7 +18,7 @@ import { PAY_SETTINGS_INCOME_ID, requestPaySettings } from '../components/pilot/
 import { revealElementById } from '../components/revealElement';
 import {
   AccountUpdate, AccountsView, AdvancesCard, Agenda, AskPeculeEntry, AssistantPilot, CloudBackupPanel, Dashboard, Donations, DriveBackupsPanel,
-  FiscalCalendar, FiscalWatchCard, History, Journal, Lazy, LowPointCard, MotivationSettings, ParentalShare, Payslips, RateChangesSheet, ServerSecurityPanel,
+  FiscalCalendar, FiscalWatchCard, History, Journal, Lazy, LoanCard, LowPointCard, MotivationSettings, ParentalShare, Payslips, RateChangesSheet, ServerSecurityPanel,
   SetAsideVersionsPanel, Settings, ShareTargetHost, Simulator, SoloPlanCard, StatementImport, Subscriptions, SalaryPowerCard, JobOffersCard, TaxNoticePanel, TaxReturnHelper, TrustedPagePanel, WithholdingCard,
   TransferManager, ViewLoader, Wishes, Yield, YearClosingCard, YearClosingSheet,
 } from './screens';
@@ -33,6 +33,9 @@ import { StatementInsights } from '../components/statement/StatementInsights';
 import type { StatementImportProps } from '../components/StatementImport';
 import { storeCapturedBalances } from '../components/update/draft';
 import { wishesToComplete } from '../lib/wishes';
+import { keptParentalTotal } from '../lib/parentalMode';
+import { sumEuros } from '../lib/money';
+import { requestLoanSheet } from '../components/loan/loanSheetRequest';
 import { withTaxNoticeBalance } from '../lib/taxNoticeBalance';
 import { splitFiscalProposals, type RateProposalInfo } from '../lib/rateChanges';
 import type { AccountActions } from './useAccountActions';
@@ -49,17 +52,17 @@ const NO_FEES: BankFee[] = [];
 export const useScreenData = (data: PortfolioData) => {
   const {
     doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
-    setDonations, setAdvances, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
+    setDonations, setAdvances, setLoan, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
     restoreDriveBackup, listSetAsideVersions, currentData,
   } = data;
   return useMemo(() => ({
     doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
-    setDonations, setAdvances, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
+    setDonations, setAdvances, setLoan, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
     restoreDriveBackup, listSetAsideVersions, currentData,
   }), [doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
-    setDonations, setAdvances, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
+    setDonations, setAdvances, setLoan, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
     restoreDriveBackup, listSetAsideVersions, currentData]);
 };
@@ -243,6 +246,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
 
         {tab === 'month' && <AssistantPilot
           lowPoint={<Lazy><LowPointCard doc={derived.fullData} onFloor={floor => data.patchConfig({ lowPointFloor: floor > 0 ? floor : undefined })} onUpdateBalance={() => setView('update')} /></Lazy>}
+          hasLoan={!!doc.loan} loanSlot={<Lazy><LoanCard loan={doc.loan} suggestedReserve={keptParentalTotal(doc.parentalRestitution)} owned={sumEuros(doc.accounts.map(a => a.ownedAmount))} onUpdate={data.setLoan} /></Lazy>}
           accounts={doc.accounts} expenses={doc.expenses} onUpdateExpenses={data.setExpenses}
           config={c} onPatchConfig={data.patchConfig}
           fiscalConfig={doc.fiscalConfig} workBenefits={doc.workBenefits}
@@ -281,7 +285,8 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
         {tab === 'agenda' && <Agenda data={derived.fullData} onOpen={v => { if (!isView(v)) return; if (v === 'settings') openSettingsSection('fiscal'); setView(v); }} />}
         {tab === 'parents' && <ParentalShare
           accounts={doc.accounts} restitution={doc.parentalRestitution} monthPlan={derived.monthPlan} hasCustomSplit={!!c.savingsSplit?.length}
-          onPlanRestitution={actions.planRestitution} onRestitute={actions.restitute} onUndoRestitution={actions.undoRestitution}
+          onPlanRestitution={actions.planRestitution} onRestitute={actions.restitute} onUndoRestitution={actions.undoRestitution} onKeepMoney={actions.keepParentalMoney}
+          onOpenLoan={doc.loan ? undefined : () => { requestLoanSheet(); setView('pilot'); }}
           onOpenAccounts={() => setView('accounts')}
           soloPlanSlot={doc.parentalRestitution?.plannedDate && !doc.parentalRestitution.done
             ? <Lazy><SoloPlanCard accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} restitutionISO={doc.parentalRestitution.plannedDate} split={c.savingsSplit} emergencyTarget={derived.emergency?.target} cashBuffer={derived.emergency?.cashBuffer} /></Lazy>

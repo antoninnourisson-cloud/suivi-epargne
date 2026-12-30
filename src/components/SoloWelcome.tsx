@@ -27,9 +27,11 @@ export const SoloWelcome: React.FC<Props> = ({ done, accounts, onClose }) => {
         <StatTile size="hero" label="Votre épargne aujourd'hui" value={<MoneyText value={total} decimals={0} />} />
       </div>
       <div className="mt-5 space-y-3 text-sm text-on-surface-variant">
-        <p>Le {frenchDay(parseISODate(done.date))}, vous avez rendu <MoneyText value={returned} className="font-medium text-on-surface" /> à vos parents.
+        <p>Le {frenchDay(parseISODate(done.date))}, {done.kept
+          ? <>vos parents vous ont laissé <MoneyText value={returned} className="font-medium text-on-surface" />.</>
+          : <>vous avez rendu <MoneyText value={returned} className="font-medium text-on-surface" /> à vos parents.</>}
           {offered.length > 0 && <> Les intérêts de leur capital en {offered.map(i => i.year).join(' et ')}, <MoneyText value={round2(offered.reduce((s, i) => s + i.amount, 0))} className="font-medium text-on-surface" />, vous restent.</>}</p>
-        <p>À partir de maintenant, chaque montant affiché dans Pécule est à vous : plus de part à mettre de côté pour eux, et leur place sur vos livrets est libre.</p>
+        <p>À partir de maintenant, chaque montant affiché dans Pécule est à vous : plus de part à mettre de côté pour eux{done.kept ? '' : ', et leur place sur vos livrets est libre'}.</p>
       </div>
       <Button className="mt-6 w-full max-sm:h-12" onClick={onClose}>C'est parti</Button>
     </Modal>

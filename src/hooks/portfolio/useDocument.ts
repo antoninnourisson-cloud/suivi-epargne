@@ -71,6 +71,7 @@ export const useDocument = () => {
       setBankFees: (u: Updater<BankFee[]>) => setDoc(d => ({ ...d, bankFees: resolve(u, d.bankFees ?? []) })),
       setAdvances: (u: Updater<Advance[]>) => setDoc(d => ({ ...d, advances: resolve(u, d.advances ?? []) })),
       setWishes: (u: Updater<Wish[]>) => setDoc(d => ({ ...d, wishes: resolve(u, d.wishes ?? []) })),
+      setLoan: top('loan'),
       setPays: top('pays'),
       setParentalRestitution: top('parentalRestitution'),
       setActivePayslipId: top('activePayslipId'),

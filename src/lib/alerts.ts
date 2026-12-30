@@ -10,7 +10,7 @@ import { netAnnualRate, netMonthlyRateSchedule } from './projection';
 import { accrueMonth, placeDeposit, prepareProjection, restituteParentalCapital, startProjection } from './projectionEngine';
 import { detectPayslipAnomalies } from './motivation';
 import { describeAnomaly } from '../components/motivation/text';
-import { elideDe, elideDu, elideLe, formatEUR, formatPeriod, formatRate, frenchDay } from './format';
+import { elideDe, elideDu, elideLe, formatEUR, formatPeriod, formatRate, longDay } from './format';
 import { formatISODay, parseISODate } from './dates';
 import { computeIdleCash, describeIdleDestinations, idleDestinations } from './idleCash';
 import { growthView, withAssumedRates } from './performance';
@@ -60,7 +60,6 @@ const MIN_GAIN_PER_YEAR = 5;
 const FULL_FORECAST_MONTHS = 24;
 
 const eur = (n: number) => formatEUR(n, 0);
-const fullDate = (iso: string) => `${frenchDay(parseISODate(iso))} ${parseISODate(iso).getFullYear()}`;
 const listFr = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}`);
 
 const ceilingOf = (a: SavingsAccount, fiscal: FiscalConfig): number => {
@@ -255,7 +254,7 @@ const restitutionRoom = (input: AlertsInput): Alert | null => {
     id: `restitution-room-${r.plannedDate}`,
     kind: 'restitution-room',
     tone: 'info',
-    title: `${late ? 'Une fois la restitution enregistrée' : `Après la restitution (${fullDate(r.plannedDate)})`}, ${listFr(parts)}.`,
+    title: `${late ? 'Une fois la restitution enregistrée' : `Après la restitution (${longDay(r.plannedDate)})`}, ${listFr(parts)}.`,
     detail: `Votre plan de placement remplira cette place en priorité : ${worth}`
       + (offered >= 1 ? ` Les intérêts du capital de vos parents, qu'ils vous offrent (environ ${eur(offered)} par an), s'arrêtent à la restitution.` : ''),
     gain: gain >= MIN_GAIN_PER_YEAR ? { amount: gain, per: 'an', label: "d'intérêts par an en plus une fois remplie" } : undefined,

@@ -97,6 +97,9 @@ export const computeRestitutionPlan = (accounts: SavingsAccount[], plannedDateIS
 
 /** Libellé des mouvements de restitution (reconnus pour l'annulation). */
 export const RESTITUTION_LABEL = 'Restitution aux parents';
+/** Libellés des deux lignes d'un argent des parents gardé : leur part qui finit, la vôtre qui monte. */
+export const KEPT_LABEL = 'Argent de vos parents, gardé';
+export const KEPT_END_LABEL = 'Fin de la part de vos parents';
 
 /**
  * Comptes tels qu'ils seront après la restitution : part parentale retirée, avec un

@@ -58,7 +58,9 @@ export interface AccountMovement {
   // 'reread' : reprise, à la date d'un solde relu en janvier, de ce que la clôture apprend sur le
   // 31 décembre (ce solde le comprenait déjà). Elle se lit avec l'écart de cette relecture
   // (lib/finance : settledMovements), jamais comme un versement ou un retrait à part.
-  tag?: 'initial' | 'restitution' | 'interest' | 'reading' | 'deposit-correction' | 'reread';
+  // 'kept' : argent des parents gardé (leur part sort, la vôtre monte d'autant, le même jour et sur le
+  // même compte) : rien n'a bougé à la banque, et ce n'est pas de l'épargne.
+  tag?: 'initial' | 'restitution' | 'kept' | 'interest' | 'reading' | 'deposit-correction' | 'reread';
   // Lignes d'une même saisie qui se compensent (clôture : intérêts au 31 décembre et leur reprise
   // sur le solde relu) : supprimées ensemble, sinon le solde du jour deviendrait faux.
   groupId?: string;
@@ -352,10 +354,28 @@ export interface PayAdjustment {
 export interface ParentalRestitution {
   plannedDate?: string; // 'YYYY-MM-DD' : date prévue du retrait (rappels)
   done?: {
-    date: string;                                                     // date du retrait réel
+    /** Vos parents vous laissent leur capital : rien n'a été rendu, tout est devenu votre part. */
+    kept?: true;
+    date: string;                                                     // date du retrait réel, ou du jour où il devient le vôtre
     accounts: { accountId: string; name: string; amount: number }[];  // capital rendu par compte
     interestsOffered: { year: number; amount: number }[];             // intérêts de leur capital, offerts
   };
+}
+
+/** Prêt étudiant (lib/loan) : l'échéancier part du prochain prélèvement connu, puis suit le calendrier. */
+export interface StudentLoan {
+  /** Mensualité prélevée, assurance comprise. */
+  monthly: number;
+  /** Jour civil du premier prélèvement compté dans `count`. */
+  nextOn: string;
+  /** Jour du mois voulu, quand `nextOn` tombe dans un mois trop court (le 31, noté le 28 février). */
+  day?: number;
+  /** Mensualités à partir de `nextOn`, comprise. */
+  count: number;
+  /** Dont les premières, payées par vos parents. */
+  parents?: number;
+  /** Part de votre épargne réservée à vos mensualités : elle reste sur vos comptes. */
+  reserve?: number;
 }
 
 // Clôture d'une année (voir lib/yearClosing). Les étapes que l'app constate d'après les
@@ -561,6 +581,8 @@ export interface GlobalAppData {
   wishes?: Wish[];
   // Argent avancé (lib/advances) : frais pour le travail, carnet « qui me doit quoi ».
   advances?: Advance[];
+  // Prêt étudiant suivi au Pilotage (lib/loan). Absent = aucun.
+  loan?: StudentLoan;
   // Frais de la banque relevés dans les relevés lus : total de l'année.
   bankFees?: BankFee[];
   // Paies reçues (lib/payRecords) : une par mois d'épargne, plus les versements en plus.

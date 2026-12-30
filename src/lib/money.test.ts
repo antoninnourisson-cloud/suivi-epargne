@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { round2, signedAmount } from './money';
+import { round2, signedAmount, sumEuros } from './money';
+
+describe('sumEuros', () => {
+  it('somme exacte en centimes, même là où l\'addition directe dérive', () => {
+    expect(0.1 + 0.2).not.toBe(0.3);
+    expect(sumEuros([0.1, 0.2])).toBe(0.3);
+    expect(sumEuros(Array.from({ length: 10_000 }, () => 0.01))).toBe(100);
+    expect(sumEuros([1234567.89, -0.01, 0, 0.02])).toBe(1234567.9);
+    expect(sumEuros([])).toBe(0);
+  });
+});
 
 describe('round2', () => {
   it('rounds half-cents away from zero, symmetrically', () => {

@@ -30,7 +30,7 @@ const asSavings = ({ kind: _kind, tag, ...m }: AccountMovement): AccountMovement
 export const toggleMovementAdjustment = (accounts: SavingsAccount[], accountId: string, movementId: string): SavingsAccount[] =>
   accounts.map(a => {
     const target = a.id === accountId ? a.movements.find(m => m.id === movementId) : undefined;
-    if (!target) return a;
+    if (!target || isRestitutionMovement(target)) return a;
     const together = [...readingLines(a.movements, target), ...correctedDepositLines(a.movements, target)];
     return { ...a, movements: a.movements.map(m => (!together.includes(m) ? m : target.kind === 'adjustment' ? asSavings(m) : { ...m, kind: 'adjustment' as const })) };
   });

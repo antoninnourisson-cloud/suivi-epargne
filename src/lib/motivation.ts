@@ -328,7 +328,7 @@ export const computeMilestones = (input: {
     const soloFrom = savingsMonthOf(input.restitutionDoneOn);
     list.push({
       id: 'solo-month', title: 'Premier bon mois en solo',
-      detail: 'Un bon mois après la restitution du capital de vos parents.',
+      detail: 'Un bon mois depuis que toute l\'épargne de l\'app est à vous.',
       achieved: goodMonths.months.some(m => m.good && m.key >= soloFrom),
     });
   }

@@ -17,7 +17,7 @@ import { downloadCsv } from '../services/fileDownload';
 import { MovementSearch } from './MovementSearch';
 import { useToast } from './Toast';
 import { isRestitutionMovement, findCancellingGroups, CancellingGroup } from '../lib/accountOps';
-import { isInitialBalance } from '../lib/finance';
+import { isInitialBalance, KEPT_LABEL } from '../lib/finance';
 import { signedAmount } from '../lib/money';
 import { hasParentalHistory } from '../lib/parentalMode';
 import { Button, Card, Chip, EmptyState, IconButton, ListItem, MoneyText, PageHeader, TextField } from './ui';
@@ -125,7 +125,7 @@ export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMoveme
     // (ancien fichier, ou comptes supprimés depuis).
     if (restitution?.done && !accounts.some(a => a.movements.some(isRestitutionMovement))) {
       const total = restitution.done.accounts.reduce((s, x) => s + x.amount, 0);
-      out.push({ key: 'restitution', date: restitution.done.date, kind: 'restitution', title: 'Restitution du capital de vos parents', amount: -total, neutral: true });
+      out.push({ key: 'restitution', date: restitution.done.date, kind: 'restitution', title: restitution.done.kept ? KEPT_LABEL : 'Restitution du capital de vos parents', amount: restitution.done.kept ? total : -total, neutral: true });
     }
     return out.sort((x, y) => y.date.localeCompare(x.date) || x.key.localeCompare(y.key));
   }, [accounts, restitution]);

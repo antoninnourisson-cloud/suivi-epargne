@@ -68,8 +68,9 @@ const SECTION_LABELS: [keyof GlobalAppData, string][] = [
   ['donations', 'Dons'],
   ['wishes', 'Envies'],
   ['advances', 'Argent avancé'],
+  ['loan', 'Prêt étudiant'],
   ['bankFees', 'Frais de la banque'],
-  ['parentalRestitution', 'Restitution aux parents'],
+  ['parentalRestitution', 'Argent de vos parents, rendu ou gardé'],
   ['fiscalConfig', 'Paramètres fiscaux'],
   ['workBenefits', 'Avantages salariés'],
 ];

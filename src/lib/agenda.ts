@@ -17,7 +17,7 @@ import { currentSavingsMonth, expectedPayDate, expectedSavingsMonth, savingsMont
 import { elideDe, formatMonth } from './format';
 import { computeMonthTarget } from './payAdjustment';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
-import { signedAmount } from './money';
+import { signedAmount, sumEuros } from './money';
 import { lepTimelineFromData } from './lep';
 import { buildTaxReturnChecklist, taxReturnTopics } from './taxReturn';
 import { closingApplies, isYearClosed } from './yearClosing';
@@ -204,7 +204,8 @@ export interface YearReview {
   unexplainedGap?: number;
   donations: number;
   subscriptionsYearly: number;     // coût annuel des abonnements actifs (aujourd'hui)
-  restitution?: { date: string; amount: number };
+  /** Fin de la part des parents dans l'année : rendue, ou gardée (`kept`). */
+  restitution?: { date: string; amount: number; kept?: true };
 }
 
 export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: Date = clockDate()): YearReview => {
@@ -236,11 +237,11 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
     ? formatISODay(new Date(Number(startSnap.date.slice(0, 4)), Number(startSnap.date.slice(5, 7)), 0))
     : `${year - 1}-12-31`;
   const flowsSinceStart = accounts.reduce((sum, a) => sum + a.movements
-    .filter(m => m.kind !== 'valuation' && m.kind !== 'parental' && m.kind !== 'adjustment' && !isInitialBalance(m) && m.date > flowsFrom && m.date <= endISO)
+    .filter(m => m.kind !== 'valuation' && m.kind !== 'parental' && (m.kind !== 'adjustment' || m.tag === 'kept') && !isInitialBalance(m) && m.date > flowsFrom && m.date <= endISO)
     .reduce((t, m) => t + (signedAmount(m)), 0), 0);
   const gap = (netEnd - netStart) - flowsSinceStart;
   const restitutionThisYear = done && (done.date.startsWith(`${year}-`) || done.date === `${year + 1}-01-01`)
-    ? { date: done.date, amount: done.accounts.reduce((s, a) => s + a.amount, 0) } : undefined;
+    ? { date: done.date, amount: sumEuros(done.accounts.map(a => a.amount)), ...(done.kept ? { kept: done.kept } : {}) } : undefined;
   return {
     year, complete, saved, monthly,
     best: sorted[0], worst: sorted[sorted.length - 1],

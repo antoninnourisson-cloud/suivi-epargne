@@ -304,7 +304,7 @@ const matchYearEndInterest = (lines: StatementMovement[], matches: (AccountMovem
  * (`balanceOnlyByDefault`). Avec `today`, une opération datée après aujourd'hui est `future`.
  */
 export const reviewMovements = (stmt: Pick<StatementAccount, 'movements'>, account: SavingsAccount, today?: string): ReviewedMovement[] => {
-  const pool = account.movements.filter(m => (m.kind !== 'parental' || isRestitutionMovement(m)) && m.tag !== 'initial' && m.tag !== 'reread' && m.tag !== 'deposit-correction');
+  const pool = account.movements.filter(m => (m.kind !== 'parental' || isRestitutionMovement(m)) && m.tag !== 'initial' && m.tag !== 'kept' && m.tag !== 'reread' && m.tag !== 'deposit-correction');
   const used = new Set<string>();
   const sameAmount = (m: StatementMovement): AccountMovement | undefined => {
     const day = parseISODate(m.date);

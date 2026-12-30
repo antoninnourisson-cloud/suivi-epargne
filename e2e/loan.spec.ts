@@ -1,0 +1,53 @@
+// Prêt étudiant, de bout en bout : garder l'argent des parents, le réserver au prêt, noter les
+// mensualités, retrouver la carte après rechargement (faux Drive), puis retirer et annuler.
+// Montants inventés.
+import { test, expect } from './fixtures';
+import { LATEST_VERSION } from '../src/changelog';
+import { DEMO_DATA } from '../src/dev/demoData';
+import { installFakeDrive } from './fakeDrive';
+import { goTo } from './nav';
+
+test('argent gardé, réservé au prêt, carte du Pilotage, puis retrait annulable', async ({ page, isMobile }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.setFixedTime(new Date('2026-12-30T10:00:00'));
+  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  const drive = await installFakeDrive(page, DEMO_DATA);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached({ timeout: 20_000 });
+
+  await goTo(page, 'Part parentale', isMobile);
+  await page.getByRole('button', { name: 'Garder cet argent' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Garder cet argent' }).click();
+  await page.getByRole('button', { name: 'Le réserver à mon prêt étudiant' }).click();
+
+  const sheet = page.getByRole('dialog', { name: 'Votre prêt étudiant' });
+  await expect(sheet.getByLabel('Réservé au prêt (€)')).toHaveValue(/^9\s?500$/);
+  await sheet.getByLabel('Mensualité (€)').fill('512,34');
+  await sheet.getByLabel('Prochain prélèvement').fill('2027-01-31');
+  await sheet.getByLabel('Mensualités restantes').fill('20');
+  await sheet.getByLabel('Dont payées par vos parents').fill('2');
+  await expect(sheet.getByText(/^10\s246,80\s€ à prélever, jusqu'au 31 août 2028\.$/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Ajouter le prêt' }).click();
+
+  const card = page.getByTestId('loan');
+  await expect(card).toContainText(/20 mensualités, la dernière le 31 août 2028/);
+  await expect(card).toContainText(/Vous prenez le relais en mars 2027\./);
+  await expect(card).toContainText(/Vos 18 mensualités font 9\s222,12\s€ : la réserve couvre tout, et il restera 277,88\s€\./);
+  // Rien ne déborde sur le téléphone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  await card.getByRole('button', { name: 'Modifier' }).click();
+  await page.getByRole('dialog', { name: 'Modifier le prêt' }).getByRole('button', { name: 'Retirer' }).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole('status').filter({ hasText: 'Prêt retiré' }).getByRole('button', { name: 'Annuler' }).click();
+  await expect(card).toContainText(/20 mensualités/);
+
+  // Enregistré dans le fichier, et retrouvé après rechargement.
+  await expect.poll(() => (drive.content as { loan?: unknown }).loan, { timeout: 20_000 }).toEqual({ monthly: 512.34, nextOn: '2027-01-31', count: 20, parents: 2, reserve: 9500 });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached({ timeout: 20_000 });
+  await goTo(page, 'Pilotage', isMobile);
+  await expect(card).toContainText(/Vous prenez le relais en mars 2027\./);
+  expect(errors).toEqual([]);
+});

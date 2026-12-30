@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.30-4',
+    date: '2026-12-30',
+    title: 'Prêt étudiant, et l\'argent de vos parents si vous le gardez',
+    items: [
+      "Comptes › Parents : « Garder cet argent » fait de leur part la vôtre, compte par compte. Rien ne bouge à la banque, et les rappels de restitution s'arrêtent, sur le téléphone comme dans les notifications.",
+      "Cette somme n'est comptée ni comme épargnée ce mois-ci, ni comme un gain, et aucun intérêt n'est perdu. Votre bilan de l'année la montre à part.",
+      "C'est annulable, tout de suite ou plus tard, tant que l'argent est encore là.",
+      "Pilotage : « Prêt étudiant » suit les mensualités qui restent, la date de fin, et celles que vos parents paient avant que vous preniez le relais.",
+      "Vous pouvez réserver au prêt une part de votre épargne : la carte dit si elle couvre vos mensualités, et combien il restera ou manquera. Exemple : 2 000 € réservés pour 6 mensualités de 300 €, il restera 200 €.",
+    ],
+  },
+  {
     version: '2026.12.30-3',
     date: '2026-12-30',
     title: 'Avant la clôture de janvier : paies, part des parents et montants illisibles',

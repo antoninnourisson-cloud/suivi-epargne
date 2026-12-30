@@ -391,7 +391,9 @@ export const buildYearClosing = (data: GlobalAppData, year: number, now: Date = 
   const restitution = data.parentalRestitution;
   const restituted = restitution?.done;
   const ofThisYear = (iso: string) => iso >= `${year}-03-01` && iso < `${year + 1}-03-01`;
-  if (restituted && ofThisYear(restituted.date)) {
+  if (restituted?.kept) {
+    // Argent gardé : rien à rendre, donc aucune étape.
+  } else if (restituted && ofThisYear(restituted.date)) {
     const total = restituted.accounts.reduce((s, r) => s + r.amount, 0);
     steps.push({
       id: 'restitution', title: 'Restitution du capital de vos parents', done: true, items: [],
@@ -523,6 +525,7 @@ export const yearClosingStatus = (data: GlobalAppData, now: Date = clockDate()):
 const natureOf = (m: AccountMovement): string =>
   isInitialBalance(m) ? 'Solde initial'
     : m.kind === 'valuation' ? 'Variation de valeur'
+    : m.tag === 'kept' ? 'Argent des parents gardé (hors épargne)'
     : m.kind === 'parental' ? 'Part des parents'
     : m.tag === 'reread' ? 'Reprise sur un solde relu'
     : m.tag === 'deposit-correction' ? 'Versement corrigé'

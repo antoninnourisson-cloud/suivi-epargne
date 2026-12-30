@@ -94,11 +94,12 @@ Une série complète est lourde : la lancer seule, et découper les parcours en 
 | Intérêts, correction, « Pas de l'épargne » | `adjustment` | non |
 | Cours, plus-value, fonds euros | `valuation` | non |
 | Part des parents | `parental` | non |
+| Argent des parents gardé | deux lignes marquées `kept`, une par part | non : leur part devient la vôtre, le total du compte ne bouge pas |
 | Solde d'ouverture | marqué initial | non |
 | **Remboursement de frais dans une paie** | `reimbursed` sur la paie | non : retiré du net avant toute répartition, conseil ou comparaison de salaire |
 | Argent avancé à quelqu'un | carnet à part | non : ne touche aucun solde |
 
-**Capital des parents** : intouchable, jamais proposé pour un retrait, jamais compté dans l'épargne. Ses intérêts appartiennent à l'utilisateur. La restitution est faite à la main ; tout doit rester juste quand cette part vaut zéro partout.
+**Capital des parents** : intouchable, jamais proposé pour un retrait, jamais compté dans l'épargne. Ses intérêts appartiennent à l'utilisateur. Il finit de deux façons, toujours à la main et toujours annulables : **rendu** (il quitte les comptes) ou **gardé** (il devient la part de l'utilisateur, accord du 30 décembre 2026). Tout doit rester juste quand cette part vaut zéro partout.
 
 ### Dates
 

@@ -163,6 +163,11 @@ export const computeAccruedInterest = (
   // la saisie. Ouverture inconnue : depuis le 1er janvier de l'année de saisie, une estimation
   // dite comme telle (isInterestEstimated). Sur un compte d'avant ces mouvements de départ, ce
   // que l'historique n'explique pas compte aussi depuis l'ouverture, si elle est connue.
+  // Argent des parents gardé : il a changé de propriétaire sans quitter la banque. Lues comme un
+  // retrait puis un dépôt, ses deux lignes feraient perdre une quinzaine. (La vue « part des
+  // parents », elle, n'a que la première : leur capital s'arrête bien là.)
+  const changedHands = accountIn.movements.some(m => m.tag === 'kept' && m.type === 'IN');
+  if (changedHands) accountIn = { ...accountIn, movements: accountIn.movements.filter(m => m.tag !== 'kept') };
   const opened = accountIn.openingDate;
   const untraced = opened ? accountIn.totalAmount - sumMovements(accountIn.movements) : 0;
   const hasParental = accountIn.movements.some(m => m.kind === 'parental');

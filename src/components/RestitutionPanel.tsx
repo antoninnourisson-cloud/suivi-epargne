@@ -8,11 +8,12 @@ import React, { useMemo, useState } from 'react';
 import { SavingsAccount, ParentalRestitution, AccountType } from '../types';
 import { computeRestitutionPlan, suggestedRestitutionDate, type RestitutionPlan } from '../lib/finance';
 import { isISODay } from '../lib/statementDates';
-import { formatEUR, frenchDay } from '../lib/format';
+import { formatEUR, longDay as dayLabel } from '../lib/format';
 import { parseISODate } from '../lib/dates';
 import { useToday } from '../hooks/useToday';
 import { HandCoins, CalendarCheck, Lightbulb, CheckCircle2, FileDown, RotateCcw, Info } from 'lucide-react';
 import { Dialog } from './Dialog';
+import { KeptParentalMoney } from './KeptParentalMoney';
 import { downloadCsv } from '../services/fileDownload';
 import { csvAmount } from '../lib/csv';
 import { Button, Card, TextField } from './ui';
@@ -26,14 +27,11 @@ interface RestitutionPanelProps {
   /** Vrai si la restitution est enregistrée : la confirmation reste ouverte sinon. */
   onRestitute: (date: string) => boolean;
   onUndo: () => void;
+  onOpenLoan?: () => void;
 }
 
 const fmt = (n: number) => formatEUR(n);
 const approxEUR = (n: number) => formatEUR(n, n > 0 && n < 1 ? 2 : 0);
-const dayLabel = (iso: string) => {
-  const d = parseISODate(iso);
-  return `${frenchDay(d)} ${d.getFullYear()}`;
-};
 
 /** Ce que la date choisie change aux intérêts, en une ou deux phrases. */
 const adviceOn = (plan: RestitutionPlan, dateISO: string): string => {
@@ -49,7 +47,7 @@ const adviceOn = (plan: RestitutionPlan, dateISO: string): string => {
   return current ? `Les intérêts ${year} comptent jusqu'au retrait : ${current}.` : 'Leur capital n\'a pas encore produit d\'intérêts à cette date.';
 };
 
-export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, restitution, monthPlan, hasCustomSplit, onPlan, onRestitute, onUndo }) => {
+export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, restitution, monthPlan, hasCustomSplit, onPlan, onRestitute, onUndo, onOpenLoan }) => {
   const today = useToday();
   const suggested = suggestedRestitutionDate(parseISODate(today)) ?? today;
   const [date, setDate] = useState(restitution?.plannedDate || suggested);
@@ -76,6 +74,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, re
     .map(r => ({ ...r, months: monthPlan && monthPlan > 0 ? Math.ceil(r.amount / monthPlan) : null })), [plan, monthPlan]);
 
   const done = restitution?.done;
+  if (done?.kept) return <KeptParentalMoney done={done} onUndo={onUndo} onOpenLoan={onOpenLoan} />;
   if (done) {
     const total = done.accounts.reduce((s, a) => s + a.amount, 0);
     const restored = done.accounts.filter(a => a.amount > 0);

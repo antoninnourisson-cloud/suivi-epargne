@@ -17,6 +17,9 @@ export const round2 = (n: number): number => {
   return cents === 0 ? 0 : (Math.sign(n) * cents) / 100;
 };
 
+/** Somme de montants en euros, faite en centimes entiers : exacte, quel que soit leur nombre. */
+export const sumEuros = (amounts: readonly number[]): number => amounts.reduce((cents, n) => cents + Math.round(round2(n) * 100), 0) / 100;
+
 /** Écart sous lequel deux montants sont considérés égaux (un demi-centime). */
 export const EPS = 0.005;
 

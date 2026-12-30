@@ -21,7 +21,7 @@ import { savingsMonthOfPay } from '../lib/payCalendar';
 import {
   type AccountTouchedField, type BalanceUpdate, type CommandError, type CommandOk, type CommandPatch, type CommandState,
   isUndoError, saveAccount, deleteAccount, quickAdd, linkedTransfer, planMovementDeletion, deleteMovement, removeCancellingMovements,
-  recordRestitution, undoRestitution, revertRateChange, renameMovement, toggleMovementAdjustment,
+  keepParentalMoney, recordRestitution, undoRestitution, revertRateChange, renameMovement, toggleMovementAdjustment,
   importStatement, type StatementImportItem, updateBalances,
   recordPay, uncheckPayLine, updatePay, deletePay, type RecordPayInput, type UpdatePayInput,
   recordNeedWithdrawal, applyRateChanges, type RateChangesInput, recordYearClosing, yearClosingSummary, type YearClosingInput,
@@ -377,10 +377,17 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
         return true;
       },
+      /** Vos parents vous laissent leur part (confirmé dans KeepParentalCard). */
+      keepParentalMoney: () => {
+        const r = keepParentalMoney(commandStateRef.current, { today: localTodayISO() });
+        if (!r.ok) return showCommandError(r);
+        commit(r.next);
+        toast({ message: r.message, kind: 'success', action: undoAction(r) });
+      },
       // Annulation après coup (confirmée dans RestitutionPanel) ; « Rétablir » la rejoue à l'identique.
       undoRestitution: () => {
         const r = undoRestitution(commandStateRef.current);
-        if (!r.ok) return;
+        if (!r.ok) return showCommandError(r);
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r, 'Rétablir') });
       },

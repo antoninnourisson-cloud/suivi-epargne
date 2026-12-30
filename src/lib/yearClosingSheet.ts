@@ -174,7 +174,7 @@ export const buildClosingSheet = (data: GlobalAppData, year: number, now: Date =
   const balanceOf = (a: SavingsAccount) => {
     const balance = closingBalance(a, year, now, rows.find(r => r.account.id === a.id)?.expected);
     const later = a.movements.filter(m => m.date > `${year}-12-31` && m.date <= todayISO
-      && !isBalanceReading(m) && !isInitialBalance(m) && !balance.lateInterest.includes(m)).sort((x, y) => x.date.localeCompare(y.date));
+      && !isBalanceReading(m) && !isInitialBalance(m) && m.tag !== 'kept' && !balance.lateInterest.includes(m)).sort((x, y) => x.date.localeCompare(y.date));
     return { ...balance, later, today: round2(ownedAmountAt(a, todayISO) + parentalAt(a, todayISO)) };
   };
   const balances = balanceAccounts.map(a => ({ accountId: a.id, name: a.name, ...balanceOf(a), done: itemDone('balances', a.id) }));

@@ -51,6 +51,10 @@ interface AssistantPilotProps {
   payChecklist?: PayChecklistData;
   /** « Avant la paie » : le solde le plus bas du compte courant (components/pilot/LowPointCard). */
   lowPoint?: React.ReactNode;
+  /** Prêt étudiant (components/loan/LoanCard). */
+  loanSlot?: React.ReactNode;
+  /** Un prêt est noté : sa carte suit le compte courant. Sinon, le bouton pour l'ajouter vient en dernier. */
+  hasLoan?: boolean;
   /** Cocher, décocher une ligne, recalculer le plan (commandes de la paie, useAccountActions). */
   onPayLineCheck: (lines: PayChecklistLine[], line: PayChecklistLine, amount: number, alreadyRecorded: boolean) => boolean;
   onPayLineUncheck: (line: PayChecklistLine) => void;
@@ -67,7 +71,7 @@ interface AssistantPilotProps {
 export const AssistantPilot: React.FC<AssistantPilotProps> = ({
   accounts, expenses, onUpdateExpenses, config, onPatchConfig,
   fiscalConfig, workBenefits, activePayslip, onClearActivePayslip,
-  subscriptions, onOpenSubscriptions, onOpenNotifications, payChecklist, lowPoint, onPayLineCheck, onPayLineUncheck, onPayPlanReset,
+  subscriptions, onOpenSubscriptions, onOpenNotifications, payChecklist, lowPoint, loanSlot, hasLoan, onPayLineCheck, onPayLineUncheck, onPayPlanReset,
   payCalendar, payRitual,
 }) => {
   const { grossAnnual, leisureBudget, projectSavings, taxRateManual, extraMonthlyIncome, paydayDay, paydayAmount, payAccountId, savingsSplit, savingsSplitFrom } = config;
@@ -306,9 +310,11 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
 
   // « Modifier : Pilotage › Paie habituelle » (Paramètres › Notifications) : le groupe Paie habituelle
   // s'ouvre, que le Pilotage vienne d'être monté ou soit déjà affiché.
-  const [incomeOpen, setIncomeOpen] = useState(() => takePaySettingsRequest());
+  // La demande n'est retirée qu'une fois l'écran en place : React peut recommencer un affichage.
+  const [incomeOpen, setIncomeOpen] = useState(false);
   useEffect(() => {
     const open = () => { if (takePaySettingsRequest()) setIncomeOpen(true); };
+    open();
     window.addEventListener(OPEN_PAY_SETTINGS_EVENT, open);
     return () => window.removeEventListener(OPEN_PAY_SETTINGS_EVENT, open);
   }, []);
@@ -385,6 +391,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
         ritual={payRitual}
       />
       {lowPoint}
+      {hasLoan && loanSlot}
 
       {/* Réglages de la paie : un seul endroit, dans l'ordre de la barre. */}
       <section id="pay-settings" aria-labelledby="pay-settings-title">
@@ -698,6 +705,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
           </Disclosure>
         </div>
       </section>
+      {!hasLoan && loanSlot}
     </div>
   );
 

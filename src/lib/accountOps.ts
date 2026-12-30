@@ -45,9 +45,9 @@ export const balanceChangeMovements = (
   return out;
 };
 
-/** Mouvement de restitution aux parents : ne se supprime ni ne se renomme à la main. */
+/** Fin de la part des parents, rendue ou gardée : ne se supprime ni ne se renomme à la main. */
 export const isRestitutionMovement = (m: AccountMovement) =>
-  m.tag === 'restitution' || (m.kind === 'parental' && m.label === 'Restitution aux parents');
+  m.tag === 'restitution' || m.tag === 'kept' || (m.kind === 'parental' && m.label === 'Restitution aux parents');
 
 /**
  * Règle du capital des parents : un retrait ne peut porter que sur la part propre. Seule

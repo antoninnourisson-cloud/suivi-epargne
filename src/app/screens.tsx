@@ -48,6 +48,7 @@ export const JobOffersCard = lazyWithRetry(() => import('../components/simulator
 export const TrustedPagePanel = lazyWithRetry(() => import('../components/settings/TrustedPageSheet').then(m => ({ default: m.TrustedPagePanel })));
 export const SearchSheet = lazyWithRetry(() => import('../components/search/SearchSheet').then(m => ({ default: m.SearchSheet })));
 export const AdvanceSheet = lazyWithRetry(() => import('../components/advances/AdvanceSheet').then(m => ({ default: m.AdvanceSheet })));
+export const LoanCard = lazyWithRetry(() => import('../components/loan/LoanCard').then(m => ({ default: m.LoanCard })));
 export const AdvancesCard = lazyWithRetry(() => import('../components/advances/AdvancesCard').then(m => ({ default: m.AdvancesCard })));
 export const LowPointCard = lazyWithRetry(() => import('../components/pilot/LowPointCard').then(m => ({ default: m.LowPointCard })));
 export const NeedMoneySheet = lazyWithRetry(() => import('../components/need/NeedMoneySheet').then(m => ({ default: m.NeedMoneySheet })));

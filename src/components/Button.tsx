@@ -44,8 +44,10 @@ const sizeClass = (variant: ButtonVariant, size: ButtonSize) =>
 export const buttonClass = (variant: ButtonVariant = 'filled', className = '', size: ButtonSize = 'md') =>
   `${sizeClass(variant, size)} rounded-full text-sm font-medium inline-flex items-center justify-center transition-all disabled:cursor-not-allowed ${BUTTON_VARIANTS[variant]} ${className}`;
 
-export const Button: React.FC<ButtonProps> = ({ children, variant = 'filled', size = 'md', isLoading, loadingLabel = 'Enregistrement…', className = '', disabled, ...props }) => (
+/** `type="button"` par défaut : dans un formulaire, « Annuler » n'envoie pas ; seul `type="submit"` le fait. */
+export const Button: React.FC<ButtonProps> = ({ type = 'button', children, variant = 'filled', size = 'md', isLoading, loadingLabel = 'Enregistrement…', className = '', disabled, ...props }) => (
   <button
+    type={type}
     className={buttonClass(variant, className, size)}
     disabled={disabled || isLoading}
     aria-busy={isLoading || undefined}

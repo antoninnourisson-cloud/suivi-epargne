@@ -7,11 +7,11 @@
 
 | | |
 |---|---|
-| **Statut global** | Lots 1.0 à 1.6 faits. 7 lots sur 44, 47 constats fermés sur 201 |
+| **Statut global** | Lots 1.0 à 1.6 faits. 7 lots sur 45, 47 constats fermés sur 201 |
 | **Phase active** | Phase 1 : Fiabilité financière, données et infrastructure de test |
-| **Prochain lot à exécuter** | [Lot 1.7](#lot-1-7) |
+| **Prochain lot à exécuter** | [Lot 1.15](#lot-1-15), partie 2/3 (demande du 30 décembre 2026), puis [lot 1.7](#lot-1-7) |
 | **Dernier lot validé** | [Lot 1.6](#lot-1-6), 30 décembre 2026 (`c34aa5f`). Avant lui : [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
-| **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · ✅ ~~1er janvier 2027 : restitution (1.2)~~, à enregistrer par le propriétaire une fois l'argent rendu |
+| **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · ✅ ~~1er janvier 2027 : restitution (1.2)~~, remplacée par l'argent gardé (1.15) : le propriétaire touche « Garder cet argent » dans Comptes › Parents |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
 
 ### Notes de passage de relais pour la prochaine session
@@ -29,6 +29,7 @@
 - Lot 1.5 clos le 30 décembre 2026 (`8568b4d`). `isISODay` valide les dates dans `quickAdd`, `linkedTransfer`, `recordNeedWithdrawal` et `QuickAddModal` (et `migrate()` répare les dates de mouvements vides ou inexistantes au calendrier à partir de `lastWrite.savedAt` ou des dates du compte). `NumberInput` rétablit `valueAtFocus` dès qu'une frappe progressive devient illisible (« 1,234.56 », « 12..5 »), bloque `Entrée`, n'émet rien quand on quitte le champ sans le modifier, supporte `emptyBehavior="keep"` et des bornes `max` ; tous les champs de montant/taux de `AssistantPilot` (charges fixes désormais éditables, montant fixe par paie, salaires bornés ≥ 0), `RecurringManager`, `SplitProjectionCard` et `AccountForm` (frais 0..10 %, taux 0..20 %, fonds euros 0..100 %, versements ≥ 0, confirmation `isUnlikelyBalance` à 0 € ou ×10) passent par `NumberInput`, et ESLint interdit `safeNumber` dans `src/`. `AccountForm` transmet `touched` à `saveAccount`, qui ne réécrit que les champs modifiés sur le compte du moment. Dans `QuickAddModal`, une puce récente affiche son montant et ne remplace jamais un montant tapé à la main (bouton « Reprendre … € » à part), et une mise à jour Drive de `accounts` ne réinitialise plus la feuille ouverte. Dans `AccountUpdate`, `breakdownDraft` valide `bankTotal` (illisible ou sous la part parentale) et bloque l'enregistrement.
 - Lot 1.6 clos le 30 décembre 2026. Dans `csv.ts`, un crédit négatif conserve son signe négatif (sortie), et `resolveClosingBalance` déduit l'ordre chronologique ou antéchronologique en vérifiant `solde précédent + opération = solde` (même sur une seule journée), ou marque `balanceUncertain` sans cocher le solde d'office. `StatementInsights` ventile par année les frais bancaires d'un relevé à cheval sur deux exercices. `RegulatedRatesEditor` passe par `applyRateChanges` (toast + « Annuler »), demande confirmation au-delà de 6 % ou de ±2 points et lit `drafts[g.key] ?? defaultDraft(g)`. `NeedMoneySheet` exclut d'une ligne les comptes déjà choisis ailleurs et contrôle la somme demandée par compte. `NumberField` et `computeIncome` bornent les pourcentages d'avantages salariaux à `0..100 %` (« Rien à votre charge » à 100 %). `Donations` borne la date (`[année - 10, aujourd'hui]`), arrondit au centime et annonce l'ajout avec « Annuler ». `normalizePayslipPeriod` convertit « 08/2026 » et « août 2026 » en `'YYYY-MM'`, `usePayslipImport` bloque l'enregistrement tant que le mois ou un montant est en erreur, et `Payslips` signale les fiches anciennes au mois illisible (« Non comptée : corrigez le mois »). `AccountsView` utilise `effectiveTagFilter` pour réafficher toute la liste quand la dernière étiquette filtrée disparaît. **Relecture du même jour, avant publication** : trois tests du lot échouaient encore et huit défauts ont été reproduits puis corrigés. `csv.ts` lit le solde écrit une fois par jour, au début et à la fin, ou répété sur toutes les lignes ; le mois d'une fiche a son module (`src/lib/payslipPeriod.ts`, de 2000 à l'an prochain) et `migrate()` le range en AAAA-MM pour tous les calculs ; « Corriger le mois » garde la fiche, sa date d'ajout et la référence du Pilotage ; les dons à une date impossible ou ancienne restent visibles et « Annuler » ne rend que ce que la correction a changé ; `RegulatedRatesEditor` n'a plus qu'un chemin, la commande de l'app, et affiche son refus. Nouvel outil commun : `src/lib/sameContent.ts` (`sameContent`, `revertFields`), à utiliser dans toute annulation au lieu de comparer des références.
 - Relecture des lots 1.2 à 1.5, le 30 décembre 2026 : huit défauts déjà en ligne corrigés (tableau dans `docs/AUDIT.md`, partie 1). À retenir : un constat du compte courant garde l'identifiant de son mouvement quand il se déplace ; un solde relu à la banque ne bouge jamais par une annulation ; hors `proposal`, `NumberInput` garde le texte fautif à l'écran et tout formulaire avec un bouton d'envoi branche `onUnreadableChange` ; « pas de valeur » s'écrit `NaN`, un vrai 0 s'affiche.
+- Lot 1.15, partie 1, le 30 décembre 2026. L'argent gardé s'écrit en deux lignes du même jour marquées `kept` (part des parents qui sort, vôtre qui entre). `computeAccruedInterest` les ignore ensemble : lues comme un retrait puis un dépôt, elles feraient perdre une quinzaine. `isRestitutionMovement` couvre les deux issues, rendue ou gardée. Le prêt (`loan`, `src/lib/loan.ts`) n'enregistre rien chaque mois : l'échéancier part du prochain prélèvement connu et avance avec le calendrier ; la réserve baisse d'une mensualité à chaque prélèvement à la charge de l'utilisateur, qu'il l'ait payé avec sa paie ou avec elle. `Button` vaut `type="button"` par défaut : un formulaire ne part que par `type="submit"`.
 - Test sensible à la charge : `e2e/production.spec.ts` (service worker actif hors ligne) attend 15 s, les contrôles d'accessibilité et de contraste attendent la fin du chargement 5 s ; il échoue parfois quand trois parties tournent ensemble sur un ordinateur occupé, passe toujours seul (3 fois sur 3 le 25 décembre 2026). Cause à chercher au premier lot qui touche aux parcours, sans simplement rallonger l'attente.
 - `NumberInput` a un mode « proposition » (`proposal`) : champ vidé = aucune saisie. Le lot 1.5 l'étend aux autres champs (AUDIT-DATA-20 en fait partie).
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
@@ -38,12 +39,12 @@
 
 | Phase | Lots | Constats | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
-| 1. Fiabilité financière, données et infrastructure de test | 7 / 15 | 110 | 1 | 35 | 72 | 2 |
+| 1. Fiabilité financière, données et infrastructure de test | 7 / 16 | 110 | 1 | 35 | 72 | 2 |
 | 2. Architecture, typage, sécurité, performance et dépôt | 0 / 8 | 29 |  |  | 24 | 5 |
 | 3. Direction artistique, design system et cinq états | 0 / 9 | 39 |  |  | 33 | 6 |
 | 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 23 |  |  | 16 | 7 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
-| **Ensemble** | **7 / 44** | **201** | **1** | **35** | **145** | **20** |
+| **Ensemble** | **7 / 45** | **201** | **1** | **35** | **145** | **20** |
 
 Constats fermés : 47 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
 
@@ -74,6 +75,8 @@ Constats fermés : 47 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : 
 | ARB-17 | Écran Parents | **Corriger ce qui est faux, rien de plus** : il perd son objet après la restitution | Le refaire | 1.2 | confirmé le 24 déc. 2026 |
 | ARB-18 | Rythme des mises en ligne | **Un lot terminé et vert est mis en ligne**, avec une nouveauté dans l'app s'il change quelque chose de visible | Une mise en ligne par phase · seulement sur votre demande | tous | confirmé le 24 déc. 2026 |
 | ARB-19 | Nom de la version | **`1.0.0` dans `package.json` et une étiquette `v1.0.0`** à la recette ; l'app garde ses versions datées | Abandonner les versions datées | 2.2, 5.6 | confirmé le 24 déc. 2026 |
+| ARB-20 | Argent des parents | **Gardé** : il devient l'argent de l'utilisateur, sans compter comme épargne ni comme gain ; plus de restitution | Le rendre (l'app sait toujours l'enregistrer) | 1.15 | décidé par le propriétaire le 30 déc. 2026 |
+| ARB-21 | Payer le prêt étudiant | **Avec la paie, et la réserve pour les mois serrés.** Chaque mensualité payée avec la paie libère le même montant de la réserve | Tout payer avec la réserve d'abord | 1.15 | proposé le 30 déc. 2026 |
 
 **Déjà tranché, à ne pas reproposer** : pas de connexion bancaire, pas de nouvelle entrée de menu ni de carte permanente sur l'Accueil, téléphone d'abord, restitution faite à la main, « acheter un logement » et les autres idées refusées de l'ancien `ROADMAP.md`.
 
@@ -208,6 +211,24 @@ Constats fermés : 47 sur 201 (lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : 
     - Mes comptes : retirer la dernière étiquette filtrée montre toute la liste.
   - **Tests attendus**
     - Un test par critère ; CSV : trois ordres d'opérations du même jour.
+
+<a id="lot-1-15"></a>
+
+- [ ] **Lot 1.15 : Argent des parents gardé et prêt étudiant** · demandé le 30 décembre 2026, passe avant le lot 1.7
+  - **But** : Plus de restitution : l'argent des parents devient celui de l'utilisateur, et l'app aide à rembourser son prêt étudiant avec.
+  - **Constats** : aucun, c'est une demande du propriétaire (ARB-20 et ARB-21).
+  - **En trois parties**
+    - 1/3, **argent gardé et fiche du prêt** (faite le 30 décembre 2026) : commande `keepParentalMoney`, écran Parents, rappels arrêtés (téléphone et serveur), clôture, bilan, courbe et exports ; au Pilotage, ce qui reste à prélever, la date de fin, le relais avec les parents, la somme réservée au prêt et ce qu'elle couvre.
+    - 2/3, **chaque mois** : mensualité payée par les parents, avec la paie ou avec la réserve ; conseil du mois (la paie d'abord, la réserve les mois serrés) ; plan de paie, point bas du compte courant, « Besoin d'argent », agenda et rappels.
+    - 3/3, **le reste des idées** : « Et si… », avance ou argent gardé placé (jamais présentée comme un conseil, la banque peut refuser), courbe de l'Évolution, jalons, lecture du tableau d'amortissement.
+  - **Critères d'acceptation**
+    - Garder l'argent ne change ni le total d'un compte, ni ses intérêts, ni l'épargne du mois, ni un gain ; l'annulation remet tout ou dit pourquoi elle refuse.
+    - Une mensualité payée par les parents ne compte ni comme une dépense, ni comme une épargne.
+    - La somme réservée n'est jamais proposée pour un autre besoin, ni comptée deux fois.
+    - Aucun montant réel dans le dépôt : les exemples et les tests sont inventés.
+  - **Tests attendus**
+    - Intérêts identiques avant et après, à toute date ; totaux exacts pour des montants tirés au hasard ; refus quand l'argent est dépensé ou le compte supprimé.
+    - Échéancier : dernière mensualité plus petite, taux nul, février, week-end, prêt fini.
 
 <a id="lot-1-7"></a>
 

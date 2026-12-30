@@ -29,6 +29,14 @@ describe('SoloWelcomeHost', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('argent gardé : la même page, sans parler d\'argent rendu ni de place libérée', async () => {
+    const kept: ParentalRestitution = { done: { ...restitution.done!, kept: true } };
+    render(<SoloWelcomeHost restitution={kept} accounts={[livret()]} />);
+    const page = await screen.findByRole('dialog', { name: 'Cette épargne est entièrement la vôtre' });
+    expect(page.textContent).toMatch(/Le 2 janvier, vos parents vous ont laissé 7\s000\s€\./);
+    expect(page.textContent).not.toMatch(/rendu|place sur vos livrets/);
+  });
+
   it('retrait en cours d\'année : les intérêts de toutes les années du relevé', async () => {
     const both = { ...restitution, done: { ...restitution.done!, interestsOffered: [{ year: 2026, amount: 121.5 }, { year: 2027, amount: 5 }] } };
     render(<SoloWelcomeHost restitution={both} accounts={[livret()]} />);

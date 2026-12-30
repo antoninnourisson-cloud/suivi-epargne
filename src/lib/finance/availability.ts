@@ -96,7 +96,7 @@ export const computePeeAvailability = (
   const isBackdated = (m: AccountMovement) => isInitialBalance(m) && (!account.openingDate || account.openingDate < m.date);
   const lots: { date: string; amount: number; uncertain: boolean }[] = [];
   for (const m of own) {
-    if (m.kind === 'valuation') continue;
+    if (m.kind === 'valuation' || m.tag === 'kept') continue;
     if (m.type === 'IN') {
       lots.push({ date: m.date, amount: m.amount, uncertain: isBackdated(m) && releaseOf(m.date) > asOfDate });
       continue;

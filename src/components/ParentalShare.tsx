@@ -9,6 +9,7 @@ import { RestitutionPanel } from './RestitutionPanel';
 import { Users, User, Wallet } from 'lucide-react';
 import { formatEUR } from '../lib/format';
 import { AccountTotal } from './AccountTotal';
+import { KeepParentalCard } from './KeptParentalMoney';
 import { Button, Card, EmptyState, MoneyText, PageHeader, StatTile } from './ui';
 
 interface ParentalShareProps {
@@ -19,6 +20,10 @@ interface ParentalShareProps {
   onPlanRestitution: (date: string | undefined) => void;
   onRestitute: (date: string) => boolean;
   onUndoRestitution: () => void;
+  /** Vos parents vous laissent leur part (KeepParentalCard). */
+  onKeepMoney?: () => void;
+  /** Argent gardé et aucun prêt noté : ouvrir la fiche du prêt (Pilotage). */
+  onOpenLoan?: () => void;
   soloPlanSlot?: React.ReactNode;
   /** État vide : ouvre Mes comptes, où l'on indique la part des parents compte par compte. */
   onOpenAccounts?: () => void;
@@ -32,7 +37,7 @@ const SplitBar: React.FC<{ ownedPct: number; className?: string }> = ({ ownedPct
   </div>
 );
 
-export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitution, monthPlan, hasCustomSplit, onPlanRestitution, onRestitute, onUndoRestitution, soloPlanSlot, onOpenAccounts }) => {
+export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitution, monthPlan, hasCustomSplit, onPlanRestitution, onRestitute, onUndoRestitution, onKeepMoney, onOpenLoan, soloPlanSlot, onOpenAccounts }) => {
   const { totalOwned, totalParental, rows } = useMemo(() => {
     const rows = accounts
       .filter(a => a.parentalCapital > 0 || a.ownedAmount > 0)
@@ -54,7 +59,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitut
   return (
     <div className="space-y-6 animate-fade-in pb-20">
       <PageHeader title="Part parentale" subtitle={noParental
-        ? (restitution?.done ? 'Leur capital est rendu : tout ce qui reste sur vos comptes est à vous.' : 'L\'argent que vous gardez pour eux, séparé du vôtre.')
+        ? (restitution?.done ? (restitution.done.kept ? 'Vos parents vous ont laissé leur capital : tout ce qui est sur vos comptes est à vous.' : 'Leur capital est rendu : tout ce qui reste sur vos comptes est à vous.') : 'L\'argent que vous gardez pour eux, séparé du vôtre.')
         : `${formatEUR(totalParental)} sont à vos parents, sur ${holding > 1 ? `${holding} comptes` : 'un seul compte'}.`} />
 
       {noParental && !restitution?.done && (
@@ -124,6 +129,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitut
             </table>
           </div>
         </Card>
+        {onKeepMoney && !restitution?.done && <KeepParentalCard accounts={accounts} onKeep={onKeepMoney} />}
       </>}
 
       <RestitutionPanel
@@ -134,6 +140,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitut
         onPlan={onPlanRestitution}
         onRestitute={onRestitute}
         onUndo={onUndoRestitution}
+        onOpenLoan={onOpenLoan}
       />
 
       {soloPlanSlot}

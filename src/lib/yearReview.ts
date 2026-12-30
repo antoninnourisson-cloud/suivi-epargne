@@ -17,7 +17,7 @@ import { computeYearReview, type YearReview } from './agenda';
 import { computeGoodMonths, computeMilestones, motivationSettings, type GoodMonthsSummary, type MonthResult } from './motivation';
 import { computeAccountBalanceAtDate, isSavingsFlow } from './finance';
 import { plannedMonthlySaving } from './yearGoal';
-import { formatEUR, formatSignedEUR } from './format';
+import { formatEUR, formatSignedEUR, longDay } from './format';
 import { formatISODay, parseISODate } from './dates';
 
 export type YearPageId =
@@ -58,10 +58,6 @@ export interface YearInReview {
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const eur = (n: number) => formatEUR(n, 0);
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const dayLong = (iso: string) => {
-  const d = parseISODate(iso);
-  return `${d.getDate() === 1 ? '1er' : d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-};
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 /** Années pour lesquelles un récapitulatif a du sens (mouvements ou relevés), la plus récente d'abord. */
@@ -162,10 +158,11 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   const lateSnapshot = !!review.netStartDate && review.netStartDate >= `${Y}-02-01`;
   const netStart = lateSnapshot ? computeAccountBalanceAtDate(accounts, `${year - 1}-12-31`) : review.netStart;
   const delta = review.netEnd - netStart;
+  const keptInYear = review.restitution?.kept && review.restitution.date <= `${year}-12-31` ? review.restitution.amount : 0;
   const pct = netStart > 0 ? Math.round((delta / netStart) * 100) : null;
   pages.push({
     id: 'net', label: 'Épargne nette', value: eur(review.netEnd),
-    text: `${eur(netStart)} en début d'année, ${eur(review.netEnd)} ${complete ? 'au 31 décembre' : 'aujourd\'hui'} : ${formatSignedEUR(delta, 0)}${pct !== null ? ` (${pct >= 0 ? '+' : '−'}${Math.abs(pct)} %)` : ''}.`,
+    text: `${eur(netStart)} en début d'année, ${eur(review.netEnd)} ${complete ? 'au 31 décembre' : 'aujourd\'hui'} : ${formatSignedEUR(delta, 0)}${pct !== null ? ` (${pct >= 0 ? '+' : '−'}${Math.abs(pct)} %)` : ''}${keptInYear > 0 ? `, dont ${eur(keptInYear)} de vos parents, que vous gardez` : ''}.`,
   });
 
   // 4. Intérêts.
@@ -238,10 +235,15 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   }
 
   // 8. Restitution du capital des parents.
-  if (review.restitution) {
+  if (review.restitution?.kept) {
+    pages.push({
+      id: 'restitution', label: 'Argent gardé', value: eur(review.restitution.amount),
+      text: `Vos parents vous ont laissé leur capital le ${longDay(review.restitution.date)}. La suite s'écrit en solo.`,
+    });
+  } else if (review.restitution) {
     pages.push({
       id: 'restitution', label: 'Restitution', value: eur(review.restitution.amount),
-      text: `Vous avez rendu ${eur(review.restitution.amount)} à vos parents le ${dayLong(review.restitution.date)}. La suite s'écrit en solo.`,
+      text: `Vous avez rendu ${eur(review.restitution.amount)} à vos parents le ${longDay(review.restitution.date)}. La suite s'écrit en solo.`,
     });
   }
 
@@ -261,8 +263,8 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
         id: 'next-year', label: `Cap sur ${next}`, value: `${eur(plan)} par mois`,
         text: `Au rythme prévu dans votre pilotage, ${next} pourrait ajouter environ ${eur(plan * 12)} à votre épargne.${soloNext ? (planned as string) < formatISODay(today)
           // Date passée, restitution pas encore enregistrée : au passé, jamais « le 1er janvier » au futur.
-          ? ` Le capital de vos parents devait leur revenir le ${dayLong(planned as string)} : une fois rendu et enregistré, vous continuerez en solo.`
-          : ` Le ${dayLong(planned as string)}, le capital de vos parents leur revient : vous continuerez en solo.` : ''}`,
+          ? ` Le capital de vos parents devait leur revenir le ${longDay(planned as string)} : une fois rendu et enregistré, vous continuerez en solo.`
+          : ` Le ${longDay(planned as string)}, le capital de vos parents leur revient : vous continuerez en solo.` : ''}`,
       });
     }
   }

@@ -195,7 +195,9 @@ export const buildAskSnapshot = (
     revenuFiscalDeReference: Object.keys(rfr).length > 0
       ? Object.keys(rfr).sort().map(y => ({ anneeDesRevenus: Number(y), rfr: eur(rfr[y]) }))
       : undefined,
-    restitutionParentale: restitution?.done
+    restitutionParentale: restitution?.done?.kept
+      ? { faite: false, gardeParUtilisateur: true, date: restitution.done.date, montantGarde: sum(restitution.done.accounts.map(a => a.amount)) }
+      : restitution?.done
       ? { faite: true, date: restitution.done.date, montantRendu: sum(restitution.done.accounts.map(a => a.amount)) }
       : restitution?.plannedDate
         ? { faite: false, datePrevue: restitution.plannedDate, capitalParentalARendre: round2(parentalCapital) }

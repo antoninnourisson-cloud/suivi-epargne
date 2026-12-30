@@ -39,7 +39,9 @@ export const curveMarks = (history: PortfolioSnapshot[], data: StoryData): Curve
   const done = data.parentalRestitution?.done;
   if (done) {
     const given = done.accounts.reduce((s, a) => s + a.amount, 0);
-    add(done.date.slice(0, 7), 0, given, `Capital rendu à vos parents${given > 0 ? ` (${eur(given)})` : ''}. Votre part, elle, n'a pas baissé.`);
+    add(done.date.slice(0, 7), 0, given, done.kept
+      ? `Vos parents vous laissent leur capital${given > 0 ? ` (${eur(given)})` : ''} : votre part monte d'autant, sans compter comme de l'épargne.`
+      : `Capital rendu à vos parents${given > 0 ? ` (${eur(given)})` : ''}. Votre part, elle, n'a pas baissé.`);
   }
   const market = new Map<string, number>();
   for (const a of data.accounts ?? []) {
