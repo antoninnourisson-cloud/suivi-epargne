@@ -137,7 +137,7 @@ test.describe('Actualiser les soldes (démo)', () => {
     await openUpdate(page, isMobile);
     await page.getByRole('button', { name: /^LDDS/ }).click();
     await page.getByLabel('Ma part sur LDDS').fill('1.234,56');
-    await expect(page.getByText('Montant non reconnu.')).toBeVisible();
+    await expect(page.getByText('Montant non reconnu : écrivez par exemple 1 250.')).toBeVisible();
     await page.getByRole('button', { name: 'Tout enregistrer' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'LDDS :' })).toContainText('Montant non reconnu');
     await expect(page.getByRole('button', { name: /^LDDS/ })).toContainText('3 000,00');
