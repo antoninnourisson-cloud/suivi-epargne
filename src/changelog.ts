@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.30-5',
+    date: '2026-12-30',
+    title: 'Prêt étudiant, chaque mois : avec la paie ou avec la réserve',
+    items: [
+      "Quand la mensualité est à votre charge, « Prêt étudiant » conseille : votre paie si elle suffit, la réserve si le mois est serré. Vous choisissez, mois par mois. Exemple : il manquerait 210 € à votre plan, la réserve paie.",
+      "« Ma paie » compte la mensualité dans les virements fixes, sans case à cocher : la banque la prélève. Payée par vos parents ou avec la réserve, elle n'y est pas.",
+      "« Solde le plus bas avant la paie » compte aussi ce prélèvement.",
+      "La somme réservée n'est plus proposée par « J'ai besoin d'argent », et ne compte plus dans l'épargne de précaution.",
+      "Agenda et notifications : le moment où vous prenez le relais, le virement à faire depuis la réserve, et la dernière mensualité.",
+    ],
+  },
+  {
     version: '2026.12.30-4',
     date: '2026-12-30',
     title: 'Prêt étudiant, et l\'argent de vos parents si vous le gardez',

@@ -35,5 +35,7 @@ describe('dates estimées des jalons', () => {
     const d = milestoneDates([ms('emergency-3'), ms('emergency-6')], f({ accounts: [acc({ totalAmount: 1000, ownedAmount: 1000 })], mySavings: 1000 }), NOW);
     expect(d['emergency-3']).toMatch(/^2027-/);
     expect(d['emergency-6'] > d['emergency-3']).toBe(true);
+    const reserved = milestoneDates([ms('emergency-3')], f({ accounts: [acc({ totalAmount: 1000, ownedAmount: 1000 })], mySavings: 1000, reserved: 1000 }), NOW);
+    expect(reserved['emergency-3'] > d['emergency-3']).toBe(true);
   });
 });

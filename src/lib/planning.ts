@@ -27,6 +27,8 @@ export interface EmergencyFund {
   current: number;         // votre part seulement (le capital des parents n'est pas à vous)
   /** Gardé sur le compte courant pour les dépenses du quotidien : pas compté dans `current` (toujours renseigné par computeEmergencyFund). */
   cashBuffer?: number;
+  /** Réservé au prêt étudiant (lib/loan, loanReserveOf) : pas compté dans `current` non plus. */
+  reserved?: number;
   missing: number;
   pct: number;
   reached: boolean;
@@ -65,17 +67,20 @@ export const computeEmergencyFund = (
   monthlySpending: number,
   months: number = DEFAULT_EMERGENCY_MONTHS,
   /** Charges fixes seules (sans le plaisir) : base de la durée de survie. */
-  fixedCharges?: number
+  fixedCharges?: number,
+  /** Somme réservée au prêt étudiant : elle a déjà un usage. */
+  reserved: number = 0
 ): EmergencyFund | null => {
   if (!(monthlySpending > 0) || !(months > 0)) return null;
   const target = Math.round(monthlySpending * months);
   const cashBuffer = currentAccountBuffer(monthlySpending);
-  const current = emergencySavingsOf(accounts, cashBuffer);
+  const current = Math.max(0, emergencySavingsOf(accounts, cashBuffer) - reserved);
   const missing = Math.max(0, target - current);
-  const savings = fixedCharges !== undefined && fixedCharges > 0 ? availableSavingsOf(accounts) : 0;
+  const savings = fixedCharges !== undefined && fixedCharges > 0 ? Math.max(0, availableSavingsOf(accounts) - reserved) : 0;
   const survival = fixedCharges !== undefined && fixedCharges > 0 ? { fixedCharges, savings, months: savings / fixedCharges } : undefined;
   return {
     months, monthlySpending, target, current, cashBuffer, missing, pct: Math.min(100, (current / target) * 100), reached: missing <= 0,
+    ...(reserved > 0 ? { reserved } : {}),
     ...(survival ? { survival } : {}),
   };
 };

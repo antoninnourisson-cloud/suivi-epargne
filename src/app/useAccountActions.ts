@@ -275,7 +275,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
             if (!current) return;
             // Plan pas encore figé : il suit le nouveau montant (updatePay ne le remplace que si rien n'est fait).
             const lines = current.lines.length > 0
-              ? recommendPayDistribution(docRef.current, { amount: net, bonus: current.bonus, toSave: current.toSave, kind: current.kind, before: payBalanceBefore({ kind: current.kind, balance: balanceForAmount(current.balance, current.amount, net) }), receivedOn: current.receivedOn }).lines
+              ? recommendPayDistribution(docRef.current, { amount: net, bonus: current.bonus, toSave: current.toSave, kind: current.kind, before: payBalanceBefore({ kind: current.kind, balance: balanceForAmount(current.balance, current.amount, net) }), savingsMonth: savingsMonthOfPay(current), receivedOn: current.receivedOn }).lines
               : undefined;
             const r = updatePay(commandStateRef.current, { payId: pay.id, amount: net, ...(lines ? { lines } : {}) });
             if (!r.ok) { showCommandError(r); return; }

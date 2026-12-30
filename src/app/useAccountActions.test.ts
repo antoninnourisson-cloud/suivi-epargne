@@ -429,6 +429,21 @@ describe('paie reçue (commandes de la paie)', () => {
     expect(setters.setPays).toHaveBeenCalledTimes(calls);
   });
 
+  it('paie ajustée après coup : la mensualité du prêt retirée est celle de son mois, pas du mois en cours', () => {
+    const pay = { id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [line('a', 2500)], done: {} };
+    const adjusted = (nextOn: string) => {
+      const doc = { ...withAccounts(account('a')), pays: [pay], loan: { monthly: 310.45, nextOn, count: 1 } };
+      const { result, setters, dialog } = setup({ ...doc, config: { ...doc.config, paydayDay: 27 } });
+      act(() => result.current.attachPayslip({ id: 's', fileId: '', fileName: 'fiche.pdf', addedAt: '2026-10-28', reviewed: true, extracted: { period: '2026-10', netPaid: 2400 } }));
+      act(() => dialog.open.mock.calls[0][0].onConfirm!());
+      const { lines } = paysWritten(setters, setters.setPays.mock.calls.length - 1)![0];
+      expect(lines.some(l => l.key === 't:loan')).toBe(false);
+      return Math.round(lines.reduce((s, l) => s + l.amount * 100, 0)) / 100;
+    };
+    expect(adjusted('2026-11-05')).toBe(2089.55);
+    expect(adjusted('2027-01-05')).toBe(2400);
+  });
+
   it('supprimer une paie sans versement : simple confirmation', () => {
     const pay = { id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} };
     const { result, setters, dialog, lastToast } = setup({ ...withAccounts(account('a')), pays: [pay] });

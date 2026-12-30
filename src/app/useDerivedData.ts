@@ -10,6 +10,8 @@ import { computeMonthlyPay, computeMonthlySavingsCapacity, monthsUntilRestitutio
 import { computeMonthTarget } from '../lib/payAdjustment';
 import type { AgendaEvent } from '../lib/agenda';
 import { lepTimelineFromData } from '../lib/lep';
+import { openPay, payCalendarOf } from '../lib/payRecords';
+import { loanChargeOf, loanReserveOf, reservableOf } from '../lib/loan';
 import { computeEmergencyFund, DEFAULT_EMERGENCY_MONTHS } from '../lib/planning';
 import { withAssumedRates } from '../lib/performance';
 import { formatISODay } from '../lib/dates';
@@ -63,7 +65,7 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   const monthPlan = useMemo(() => c.paydayAmount ?? computeMonthlySavingsCapacity(fullData, payYear), [c.paydayAmount, fullData, payYear]);
   // Objectif de la paie en cours pour la jauge de l'Accueil : comme le Pilotage, il compte la
   // capacité et la somme en plus saisies pour cette paie (lib/payAdjustment).
-  const monthGoal = useMemo(() => computeMonthTarget(fullData, today).total, [fullData, today]);
+  const monthGoal = useMemo(() => computeMonthTarget(fullData, today).goal, [fullData, today]);
   const monthlyPay = useMemo(() => computeMonthlyPay(fullData, payYear), [fullData, payYear]);
   // Événements à venir ; l'Accueil n'en montre que les premiers (homeAgenda, lib/home).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
@@ -72,14 +74,18 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   // Saison de la déclaration de revenus (avril à début juin) : rappel dans « À faire ».
   // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
   const taxReturnAlert = useMemo(() => (seasonalMod ? seasonalMod.buildTaxReturnAlert(fullData, today) : null), [seasonalMod, fullData, today, discreet]);
+  // Somme réservée au prêt étudiant : ni précaution, ni proposée pour un autre besoin.
+  const loanReserve = useMemo(() => loanReserveOf(doc.loan, formatISODay(today), reservableOf(doc.accounts)), [doc.loan, doc.accounts, today]);
+  // Mensualité que paie la paie du mois d'épargne en cours (Pilotage, « Virements fixes »).
+  const loanCharge = useMemo(() => loanChargeOf(doc.loan, openPay(fullData, today).window.key, payCalendarOf(fullData)), [doc.loan, fullData, today]);
   // Épargne de précaution : charges fixes + argent plaisir, multipliés par le nombre de mois choisi.
   // Durée de survie (ex-Pilotage, même chiffre) : l'épargne disponible, placements compris, en
   // mois de charges fixes seules.
   const emergency = useMemo(() => {
     const fixed = totalFixedCharges(doc.expenses, doc.subscriptions);
-    return computeEmergencyFund(doc.accounts, fixed + (c.leisureBudget || 0), c.emergencyMonths ?? DEFAULT_EMERGENCY_MONTHS, fixed);
+    return computeEmergencyFund(doc.accounts, fixed + (c.leisureBudget || 0), c.emergencyMonths ?? DEFAULT_EMERGENCY_MONTHS, fixed, loanReserve);
   },
-    [doc.accounts, doc.expenses, doc.subscriptions, c.leisureBudget, c.emergencyMonths],
+    [doc.accounts, doc.expenses, doc.subscriptions, c.leisureBudget, c.emergencyMonths, loanReserve],
   );
   // Impôt annuel estimé (après décote) et revenu imposable des salaires (le principal et
   // l'autre salaire du Pilotage) : plafonnent la réduction des dons et préremplissent la case
@@ -121,9 +127,9 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   const projectionHypotheses = useMemo(() => withAssumedRates(doc.accounts), [doc.accounts]);
 
   return useMemo(() => ({
-    fullData, allCharges, monthPlan, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert,
+    fullData, allCharges, monthPlan, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge,
     emergency, taxEstimate, taxEstimates, restitutionInMonths, activePayslip, hasParental, showParentalScreen, yearClosing, yearGoal, occasionalTodos, projectionHypotheses,
-  }), [fullData, allCharges, monthPlan, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert,
+  }), [fullData, allCharges, monthPlan, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge,
     emergency, taxEstimate, taxEstimates, restitutionInMonths, activePayslip, hasParental, showParentalScreen, yearClosing, yearGoal, occasionalTodos, projectionHypotheses]);
 };
 

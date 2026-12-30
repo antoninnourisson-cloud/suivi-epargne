@@ -119,6 +119,18 @@ export const computeAccountBalanceAtDate = (
   }, 0);
 
 /**
+ * Hausse de votre épargne en %, entre deux dates : `start` exclue, `end` incluse. L'argent de vos
+ * parents que vous gardez (`kept`) devient le vôtre, sans que ce soit une hausse. 0 si vous partiez de rien.
+ */
+export const ownedGrowthPct = (accounts: { ownedAmount: number; movements: AccountMovement[] }[], start: string, end: string): number => {
+  const before = computeAccountBalanceAtDate(accounts, start);
+  if (!(before > 0)) return 0;
+  const kept = accounts.flatMap(a => a.movements).filter(m => m.tag === 'kept' && !isParentalMovement(m) && m.date > start && m.date <= end)
+    .reduce((s, m) => s + signedAmount(m), 0);
+  return ((computeAccountBalanceAtDate(accounts, end) - kept - before) / before) * 100;
+};
+
+/**
  * Rythme d'épargne mensuel réellement observé sur `windowDays` jours se terminant à
  * `asOfDate` (paramétrable : passer une date passée donne le rythme de la fenêtre
  * PRÉCÉDENTE, ce que la détection de dérive du Dashboard exploite en rappelant cette
@@ -196,7 +208,7 @@ export const findDueRecurring = (
       if (asOfDate.getDate() < day) return [];
       const account = accounts.find(a => a.id === r.accountId);
       if (!account) return []; // compte supprimé depuis
-      const alreadyDone = account.movements.filter(mv => !isParentalMovement(mv)).some(mv =>
+      const alreadyDone = account.movements.filter(mv => !isParentalMovement(mv) && mv.tag !== 'kept').some(mv =>
         mv.date.startsWith(monthKey) && mv.type === r.type && Math.abs(mv.amount - r.amount) < 0.005
       );
       if (alreadyDone) return [];

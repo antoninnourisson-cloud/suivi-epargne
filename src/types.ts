@@ -363,6 +363,10 @@ export interface ParentalRestitution {
 }
 
 /** Prêt étudiant (lib/loan) : l'échéancier part du prochain prélèvement connu, puis suit le calendrier. */
+/** Qui paie une mensualité : vos parents, votre paie, ou la somme réservée. */
+export type LoanPayer = 'parents' | 'pay' | 'reserve';
+export interface LoanPayment { date: string; amount: number; by: LoanPayer }
+
 export interface StudentLoan {
   /** Mensualité prélevée, assurance comprise. */
   monthly: number;
@@ -376,6 +380,10 @@ export interface StudentLoan {
   parents?: number;
   /** Part de votre épargne réservée à vos mensualités : elle reste sur vos comptes. */
   reserve?: number;
+  /** Mois du prélèvement ('AAAA-MM') que vous payez avec la réserve ; les autres passent par la paie. */
+  fromReserve?: string[];
+  /** Mensualités déjà prélevées quand la fiche a été modifiée : l'échéancier, lui, repart de `nextOn`. */
+  past?: LoanPayment[];
 }
 
 // Clôture d'une année (voir lib/yearClosing). Les étapes que l'app constate d'après les

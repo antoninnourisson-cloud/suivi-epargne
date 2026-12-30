@@ -221,7 +221,7 @@ const AppRoot: React.FC = () => {
             {quickAddKind && <Lazy><QuickAddModal open accounts={data.accounts} initialKind={quickAddKind} onClose={closeQuickAdd} onSubmit={actions.quickAdd} onTransfer={actions.transfer} onOpenNeed={openNeed}
               onOpenAdvance={openAdvance} onAddWish={addWish} wishCategories={wishCategoriesOf(data.doc.config.wishCategories)} /></Lazy>}
             {advanceOpen && <Lazy><AdvanceSheet people={knownPeople(data.doc.advances)} onSave={addAdvance} onClose={() => setAdvanceOpen(false)} /></Lazy>}
-            {needOpen && <Lazy><NeedMoneySheet accounts={data.accounts} config={data.doc.config} fiscalConfig={data.fiscalConfig} emergency={derived.emergency}
+            {needOpen && <Lazy><NeedMoneySheet accounts={data.accounts} config={data.doc.config} fiscalConfig={data.fiscalConfig} emergency={derived.emergency} loanReserve={derived.loanReserve}
               onClose={closeNeed} onRecord={actions.recordNeed} onPlan={actions.planNeed} prefill={needPrefill ?? undefined} /></Lazy>}
             <StableBottomNav place={place} onOpenScreen={openScreen} moreOpen={moreNavOpen} setMoreOpen={setMoreNavOpen} onAsk={openAsk} />
             {searchOpen && <Lazy><SearchSheet accounts={data.accounts} hasParental={!hiddenTabs.includes('parents')} onClose={() => setSearchOpen(false)} onGo={goTo}

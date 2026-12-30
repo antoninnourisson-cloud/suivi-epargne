@@ -214,13 +214,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
   );
   const monthlySpending = emergency?.monthlySpending ?? 0;
   const milestones = useMemo(
-    () => (goodMonths ? computeMilestones({ accounts, mySavings, monthlySpending, goodMonths, rfrByYear, restitutionDoneOn }) : []),
-    [goodMonths, accounts, mySavings, monthlySpending, rfrByYear, restitutionDoneOn]
+    () => (goodMonths ? computeMilestones({ accounts, mySavings, monthlySpending, goodMonths, rfrByYear, restitutionDoneOn, reserved: emergency?.reserved }) : []),
+    [goodMonths, accounts, mySavings, monthlySpending, rfrByYear, restitutionDoneOn, emergency?.reserved]
   );
   const forecastMilestones = useCallback(() => ({
-    dates: milestoneDates(milestones, { accounts, fiscalConfig, monthPlan: monthPlan ?? 0, mySavings, monthlySpending, split: savingsSplit, restitutionInMonths, rates: assumedRates }, parseISODate(today)),
+    dates: milestoneDates(milestones, { accounts, fiscalConfig, monthPlan: monthPlan ?? 0, mySavings, monthlySpending, split: savingsSplit, restitutionInMonths, rates: assumedRates, reserved: emergency?.reserved }, parseISODate(today)),
     monthPlan: monthPlan ?? 0,
-  }), [milestones, accounts, fiscalConfig, monthPlan, mySavings, monthlySpending, savingsSplit, restitutionInMonths, assumedRates, today]);
+  }), [milestones, accounts, fiscalConfig, monthPlan, mySavings, monthlySpending, savingsSplit, restitutionInMonths, assumedRates, today, emergency?.reserved]);
   const upcomingMilestone = useMemo(() => nextMilestone(milestones), [milestones]);
   // Jalons atteints jamais montrés : célébrés une fois, jusqu'au « Merci ».
   const freshMilestones = useMemo(() => (milestonesSeen ? milestones.filter(m => m.achieved && !milestonesSeen.includes(m.id)) : []), [milestones, milestonesSeen]);

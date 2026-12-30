@@ -2,11 +2,16 @@
 // couvre vos mensualités. Montants inventés.
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import type { StudentLoan } from '../types';
-import { loanFromToday, loanPayments, loanStatus, MAX_PAYMENTS, payOrReserveText, relayText, reserveText, sanitizeLoan } from './loan';
+import { AccountType, type StudentLoan } from '../types';
+import {
+  loanAlreadyCounted, loanChargeOf, loanFromToday, loanHandover, loanMonthOf, loanPayments, loanReserveOf, loanStatus, MAX_PAYMENTS, payOrReserveText,
+  relayText, reservableOf, reserveGapText, reserveText, sanitizeLoan, undoLoanChange, withLoanPayer,
+} from './loan';
 import { emptyData, migrate } from './schema';
 
 const loan: StudentLoan = { monthly: 310.45, nextOn: '2027-01-05', count: 10, parents: 4, reserve: 2000 };
+/** Paie le 27, sans paie déclarée. */
+const cal = { paydayDay: 27 };
 const at = (today: string, l = loan) => loanStatus(l, today);
 
 describe('échéancier', () => {
@@ -52,7 +57,7 @@ describe('échéancier', () => {
     expect(end).toEqual(['2027-12-31', '2028-01-31', '2028-02-29', '2028-03-31', '2028-04-30']);
     // Modifié en février : le jour voulu reste le 31.
     const edited = loanFromToday({ monthly: 1, nextOn: '2027-12-31', count: 5 }, '2028-02-10');
-    expect(edited).toEqual({ monthly: 1, nextOn: '2028-02-29', day: 31, count: 3 });
+    expect(edited).toEqual({ monthly: 1, nextOn: '2028-02-29', day: 31, count: 3, past: ['2027-12-31', '2028-01-31'].map(date => ({ date, amount: 1, by: 'pay' })) });
     expect(loanPayments(edited).map(p => p.date)).toEqual(['2028-02-29', '2028-03-31', '2028-04-30']);
   });
 
@@ -73,9 +78,139 @@ describe('échéancier', () => {
   });
 });
 
+describe('avec la paie ou avec la réserve', () => {
+  it('choisir, changer d\'avis : seul le mois visé change, et la réserve baisse pareil', () => {
+    const june = withLoanPayer(loan, '2027-06', 'reserve');
+    expect(june.fromReserve).toEqual(['2027-06']);
+    expect(loanPayments(june).filter(p => p.by === 'reserve').map(p => p.date)).toEqual(['2027-06-05']);
+    expect(withLoanPayer(withLoanPayer(june, '2027-05', 'reserve'), '2027-05', 'reserve').fromReserve).toEqual(['2027-05', '2027-06']);
+    expect(withLoanPayer(june, '2027-06', 'pay')).toEqual(loan);
+    expect(at('2027-07-01', june)).toMatchObject({ reserved: at('2027-07-01').reserved, spare: 137.3 });
+    // Un mois de vos parents n'est jamais pris sur votre réserve.
+    expect(loanPayments(withLoanPayer(loan, '2027-02', 'reserve'))[1].by).toBe('parents');
+    // Redit à partir d'aujourd'hui, le choix reste.
+    expect(loanFromToday(june, '2027-05-10').fromReserve).toEqual(['2027-06']);
+  });
+
+  it('ce que la paie laisse sur le compte courant, mois par mois', () => {
+    expect(['2027-04', '2027-05', '2027-10', '2027-11'].map(m => loanChargeOf(loan, m, cal))).toEqual([0, 310.45, 310.45, 0]);
+    expect(loanChargeOf(withLoanPayer(loan, '2027-05', 'reserve'), '2027-05', cal)).toBe(0);
+    expect(loanChargeOf(undefined, '2027-05', cal)).toBe(0);
+  });
+
+  it('prélèvement après le jour de paie : la paie qui le précède le garde, la dernière comprise', () => {
+    // Paie le 27, prélèvement le 31 (le 30 ou le 28 les mois plus courts) : la paie du 27 mai ouvre juin et garde le 31 mai.
+    const late: StudentLoan = { ...loan, nextOn: '2027-01-31' };
+    const months = ['2027-05', '2027-06', '2027-10', '2027-11', '2027-12'];
+    expect(months.map(m => loanChargeOf(late, m, cal))).toEqual([0, 310.45, 310.45, 310.45, 0]);
+    // Sans jour de paie : le mois civil.
+    expect(['2027-05', '2027-10', '2027-11'].map(m => loanChargeOf(late, m, {}))).toEqual([310.45, 310.45, 0]);
+  });
+
+  it('paie avancée par un week-end : deux prélèvements avant la suivante, tous les deux gardés', () => {
+    // Le dimanche 27 juin 2027, la paie arrive le vendredi 25, avant le prélèvement du 26.
+    const june: StudentLoan = { ...loan, nextOn: '2027-01-26' };
+    expect(['2027-05', '2027-06', '2027-07', '2027-08'].map(m => loanChargeOf(june, m, cal))).toEqual([310.45, 0, 620.9, 310.45]);
+  });
+
+  it('propriété : chaque mensualité à votre charge est gardée une fois, et une seule', () => {
+    const day = fc.integer({ min: 1, max: 31 });
+    fc.assert(fc.property(day, fc.option(day, { nil: undefined }), fc.integer({ min: 0, max: 14 }), fc.integer({ min: 1, max: 14 }), (debit, paydayDay, parents, count) => {
+      const l: StudentLoan = { monthly: 310.45, nextOn: `2027-01-${String(debit).padStart(2, '0')}`, count, parents: Math.min(parents, count), reserve: 2000, fromReserve: ['2027-06', '2027-07'] };
+      const own = loanPayments(l).filter(p => p.by !== 'parents');
+      let total = 0;
+      for (let k = -2; k < count + 3; k++) {
+        const d = new Date(2027, k, 1);
+        const m = loanMonthOf(l, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, { paydayDay });
+        total += Math.round(m.pay * 100) + Math.round(m.reserve * 100);
+      }
+      expect(total).toBe(own.length * 31_045);
+    }), { numRuns: 60 });
+  });
+
+  it('modifier la fiche après un prélèvement : la paie du mois en cours le compte toujours', () => {
+    const edited = loanFromToday(loan, '2027-05-10');
+    expect(edited).toMatchObject({ nextOn: '2027-06-05', count: 5 });
+    expect(loanChargeOf(edited, '2027-05', cal)).toBe(310.45);
+    expect(loanStatus(edited, '2027-05-10')).toMatchObject({ mineLeft: 5, reserved: 1689.55 });
+    // Deux modifications de suite : l'historique ne se répète pas.
+    expect(loanFromToday(edited, '2027-05-10')).toEqual(edited);
+    expect(migrate({ ...emptyData(), loan: edited }).loan).toEqual(edited);
+    // Un prêt fini garde aussi les siennes.
+    expect(loanFromToday(loan, '2027-10-06').past).toHaveLength(10);
+  });
+
+  it('relais avec vos parents : toujours annoncé si la fiche est modifiée entre-temps, plus rien une fois passé', () => {
+    expect(loanHandover(loan, '2026-12-30')?.date).toBe('2027-05-05');
+    expect(loanHandover(loanFromToday(loan, '2027-04-10'), '2027-04-28')?.date).toBe('2027-05-05');
+    expect(loanHandover(loan, '2027-05-06')).toBeUndefined();
+    expect(loanHandover({ ...loan, parents: undefined }, '2026-12-30')).toBeUndefined();
+    expect(loanHandover({ ...loan, parents: 10 }, '2026-12-30')).toBeUndefined();
+  });
+
+  it('réserve vidée ou baissée : les mois choisis qu\'elle ne couvre plus reviennent à la paie', () => {
+    const chosen: StudentLoan = { ...loan, parents: undefined, fromReserve: ['2027-01', '2027-02', '2027-03'] };
+    const by = (l: StudentLoan) => loanPayments(l).slice(0, 4).map(p => p.by);
+    expect(by(chosen)).toEqual(['reserve', 'reserve', 'reserve', 'pay']);
+    expect(by({ ...chosen, reserve: 700 })).toEqual(['reserve', 'reserve', 'pay', 'pay']);
+    expect(by({ ...chosen, reserve: 620.9 })).toEqual(['reserve', 'reserve', 'pay', 'pay']);
+    expect(by({ ...chosen, reserve: undefined })).toEqual(['pay', 'pay', 'pay', 'pay']);
+  });
+
+  it('épargne passée sous la somme réservée : seul l\'argent encore là compte, et c\'est dit', () => {
+    const s = loanStatus(loan, '2026-12-30', 200);
+    expect(s).toMatchObject({ reserved: 200, noted: 2000, spare: -1662.7 });
+    expect(reserveText(s)).toMatch(/il manquera 1\s662,70\s€/);
+    expect(reserveGapText(s)).toMatch(/^Vous aviez réservé 2\s000\s€, mais votre épargne disponible est de 200\s€\./);
+    expect(reserveGapText(at('2026-12-30'))).toBeUndefined();
+    expect(loanReserveOf(loan, '2026-12-30', 200)).toBe(200);
+    expect(loanReserveOf(loan, '2026-12-30', -50)).toBe(0);
+    // La fiche à modifier garde la somme notée : c'est elle qu'il faut corriger.
+    expect(loanFromToday(loan, '2026-12-30').reserve).toBe(2000);
+  });
+
+  it('argent qu\'on peut réserver : votre part, sans l\'immobilier, l\'épargne bloquée ni un découvert', () => {
+    const a = (type: AccountType, ownedAmount: number) => ({ type, ownedAmount });
+    expect(reservableOf([a(AccountType.LIVRET_A, 100.1), a(AccountType.PEA, 200.2), a(AccountType.COMPTE_COURANT, -40), a(AccountType.PER, 900), a(AccountType.PEE, 900), a(AccountType.IMMOBILIER, 9000), a(AccountType.A_RECUPERER, 500)])).toBe(300.3);
+    expect(reservableOf([])).toBe(0);
+  });
+
+  it('annuler : la fiche d\'avant, le choix paie ou réserve fait depuis gardé ; refus si autre chose a changé', () => {
+    const after: StudentLoan = { ...loan, reserve: 1500 };
+    expect(undoLoanChange(after, loan, after)).toEqual({ ok: true, loan });
+    expect(undoLoanChange({ ...after, fromReserve: ['2027-05'] }, loan, after)).toEqual({ ok: true, loan: { ...loan, fromReserve: ['2027-05'] } });
+    const chosen = { ...loan, fromReserve: ['2027-06'] };
+    expect(undoLoanChange(after, chosen, { ...after, fromReserve: ['2027-06'] })).toEqual({ ok: true, loan });
+    expect(undoLoanChange({ ...after, monthly: 300 }, loan, after).ok).toBe(false);
+    // Ajout puis retrait : l'ajout s'annule même après un choix ; un prêt ressaisi depuis le retrait n'est pas écrasé.
+    expect(undoLoanChange({ ...loan, fromReserve: ['2027-05'] }, undefined, loan)).toEqual({ ok: true, loan: undefined });
+    expect(undoLoanChange(undefined, loan, undefined)).toEqual({ ok: true, loan });
+    expect(undoLoanChange(after, loan, undefined).ok).toBe(false);
+  });
+
+  it('réserve protégée : jamais plus que vos mensualités ; nulle sans prêt ou quand vos parents paient tout', () => {
+    expect(loanReserveOf(loan, '2026-12-30', 5000)).toBe(1862.7);
+    expect(loanReserveOf({ ...loan, reserve: 500 }, '2026-12-30', 5000)).toBe(500);
+    expect(loanReserveOf({ ...loan, parents: 10 }, '2026-12-30', 5000)).toBe(0);
+    expect(loanReserveOf(loan, '2027-10-06', 5000)).toBe(0);
+    expect(loanReserveOf(undefined, '2026-12-30', 5000)).toBe(0);
+  });
+
+  it('même montant dans une charge ou un abonnement : signalé, au centime', () => {
+    expect(loanAlreadyCounted(loan, [{ name: 'Loyer', amount: 700 }, { name: 'Banque', amount: 310.45 }])).toBe('Banque');
+    expect(loanAlreadyCounted(loan, [{ name: 'Banque', amount: 310.44 }])).toBeUndefined();
+  });
+});
+
 describe('lecture du fichier', () => {
   it('champs contrôlés un par un ; inconnus conservés ; facultatif abîmé écarté seul', () => {
     expect(sanitizeLoan({ ...loan, note: 'plus tard' })).toEqual({ ...loan, note: 'plus tard' });
+    expect(sanitizeLoan({ ...loan, fromReserve: ['2027-06', '2027-13', 3, '2027-05', '2027-06'] })).toEqual({ ...loan, fromReserve: ['2027-05', '2027-06'] });
+    expect(sanitizeLoan({ ...loan, fromReserve: 'juin' })).toEqual(loan);
+    const paid = { date: '2026-12-05', amount: 310.45, by: 'parents' };
+    expect(sanitizeLoan({ ...loan, past: [paid, { ...paid, by: 'banque' }, { ...paid, date: '2027-01-05' }, { ...paid, date: '2026-11-05', amount: '310' }, { ...paid, date: '2026-10-05' }, null] }))
+      .toEqual({ ...loan, past: [{ ...paid, date: '2026-10-05' }, paid] });
+    expect(sanitizeLoan({ ...loan, past: 'rien' })).toEqual(loan);
     expect(sanitizeLoan({ ...loan, parents: 11, reserve: -3, day: 40 })).toEqual({ monthly: 310.45, nextOn: '2027-01-05', count: 10 });
     for (const bad of [undefined, null, [], { ...loan, monthly: 0 }, { ...loan, monthly: '310' }, { ...loan, monthly: Number.NaN }, { ...loan, nextOn: '2027-02-30' }, { ...loan, count: 1.5 }, { ...loan, count: 0 }, { ...loan, count: MAX_PAYMENTS + 1 }]) {
       expect(sanitizeLoan(bad)).toBeUndefined();

@@ -59,6 +59,22 @@ const nbsp = (s: string | null | undefined) => (s ?? '').replace(/[\u00a0\u202f]
 const toPlan = () => fireEvent.click(screen.getByRole('button', { name: 'Voir la répartition' }));
 const toSaveValue = () => Number((screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }) as HTMLInputElement).value.replace(/\s/g, '').replace(',', '.'));
 
+describe('Rituel « J’ai reçu ma paie » : prêt étudiant', () => {
+  it('mensualité comptée dans les virements fixes, sans case ni montant à corriger ; « Tout marquer fait » ne laisse rien à faire', () => {
+    const doc = makeDoc({ loan: { monthly: 310.45, nextOn: '2026-11-05', count: 3 } });
+    const { onRecordPay } = setup(doc);
+    toPlan();
+    expect(screen.getByRole('checkbox', { name: 'Loyer' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /Prêt/ })).toBeNull();
+    expect(nbsp(screen.getByText(/de prêt étudiant : rien à virer/).textContent)).toBe('Dont 310,45 € de prêt étudiant : rien à virer, la banque les prélève sur le compte courant.');
+    expect(nbsp(screen.getByRole('heading', { name: /Virements fixes/ }).textContent)).toMatch(/1 110,45 €$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
+    const input = onRecordPay.mock.lastCall![0];
+    expect([...input.lines, ...input.done].some(l => l.key === 't:loan')).toBe(false);
+    expect(screen.queryByText(/reste(nt)? à faire/)).toBeNull();
+  });
+});
+
 describe('Rituel « J’ai reçu ma paie » : votre paie', () => {
   it('fenêtre nommée, montant prérempli avec la paie estimée, reçue le jour de paie, épargne de novembre', () => {
     const doc = makeDoc();

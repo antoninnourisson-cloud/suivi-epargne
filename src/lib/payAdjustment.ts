@@ -12,7 +12,8 @@
 // ================================================
 import { clockDate } from './clock';
 import type { GlobalAppData, PayAdjustment } from '../types';
-import { openPay } from './payRecords';
+import { openPay, payCalendarOf } from './payRecords';
+import { loanMonthOf } from './loan';
 import { payBalanceBefore, recommendPayDistribution, usualPayDistribution } from './payDistribution';
 import { savingsMonthOfPay } from './payCalendar';
 import { round2 } from './money';
@@ -29,6 +30,11 @@ export interface MonthTarget {
   extra: number;
   /** À placer sur ce mois d'épargne : épargne de la paie + versements en plus, jamais négatif. */
   total: number;
+  /**
+   * Ce que l'épargne doit avoir gagné à la fin du mois : `total`, moins la mensualité du prêt prise
+   * dans la réserve (ce retrait sort de l'épargne). Le même, que la paie ou la réserve paie.
+   */
+  goal: number;
   source: MonthTargetSource;
 }
 
@@ -48,14 +54,16 @@ export const computeMonthTarget = (data: GlobalAppData, asOf: Date = clockDate()
     .filter(p => p.kind === 'extra' && savingsMonthOfPay(p) === window.key)
     .reduce((sum, p) => sum + recommendPayDistribution(data, { amount: p.amount, toSave: p.toSave, kind: 'extra', nature: p.nature, receivedOn: p.receivedOn }).toSave, 0));
   const d = pay
-    ? recommendPayDistribution(data, { amount: pay.amount, bonus: pay.bonus, toSave: pay.toSave, before: payBalanceBefore(pay), receivedOn: pay.receivedOn })
+    ? recommendPayDistribution(data, { amount: pay.amount, bonus: pay.bonus, toSave: pay.toSave, before: payBalanceBefore(pay), receivedOn: pay.receivedOn, savingsMonth: savingsMonthOfPay(pay) })
     : usualPayDistribution(data, asOf);
   const a = d.allocation;
+  const total = round2(d.toSave + extras);
   return {
     computed: a.computedTarget,
     capacity: d.capacity,
     extra: round2(a.bonusPlaced + extras),
-    total: round2(d.toSave + extras),
+    total,
+    goal: Math.max(0, round2(total - loanMonthOf(data.loan, window.key, payCalendarOf(data)).reserve)),
     source: finiteOrUndefined(pay?.toSave) !== undefined ? 'manual' : finiteOrUndefined(data.config?.paydayAmount) !== undefined ? 'payday' : 'calc',
   };
 };

@@ -10,7 +10,7 @@
 // ajusté si une ligne est décochée/recochée ensuite tant qu'aucun solde plus récent n'a été lu.
 import type { AccountMovement, ExtraNature, PayBalance, PayChecklist, PayChecklistLine, PayRecord, SavingsAccount } from '../../types';
 import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo, type AccountsUndo } from '../accountOps';
-import { isBalanceReading } from '../finance';
+import { isBalanceReading, storedPayLines } from '../finance';
 import { balanceForAmount } from '../payDistribution';
 import { planBalanceUpdate } from './balances';
 import { laterDay } from './accounts';
@@ -261,9 +261,10 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
 
   const doneBefore: Done = existing ? liveDone(existing.done, state.accounts) : {};
   const frozen = !!existing && existing.lines.length > 0 && Object.keys(doneBefore).length > 0;
+  const given = storedPayLines(input.lines);
   const lines = frozen
-    ? [...existing!.lines, ...input.lines.filter(l => !existing!.lines.some(x => x.key === l.key))]
-    : input.lines;
+    ? [...existing!.lines, ...given.filter(l => !existing!.lines.some(x => x.key === l.key))]
+    : given;
   if (new Set(lines.map(l => l.key)).size !== lines.length) return fail('invalid', 'Deux lignes de la paie ont la même clé.');
 
   const todo = input.done.filter(d => !doneBefore[d.key]);
@@ -572,7 +573,7 @@ export const updatePay = (state: CommandState, input: UpdatePayInput): CommandRe
     ...(toSave !== undefined ? { toSave: round2(toSave) } : {}),
     ...(payslipId ? { payslipId } : {}),
     ...(balance ? { balance } : {}),
-    ...(input.lines && nothingDone ? { lines: input.lines, done: {} } : {}),
+    ...(input.lines && nothingDone ? { lines: storedPayLines(input.lines), done: {} } : {}),
   };
   const nextPays = pays.map(p => (p.id === pay.id ? updated : p));
   // « Tout est fait » a déjà posé le compte courant sur l'ancien montant : il est peut-être à relire.

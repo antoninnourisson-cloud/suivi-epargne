@@ -209,6 +209,17 @@ describe('Réglages de la paie', () => {
     expect(patch).toHaveBeenLastCalledWith({ grossAnnual: 0 });
   });
 
+  it('mensualité du prêt payée avec la paie : dite et comptée dans les virements fixes ; absente sinon', () => {
+    const { rerender } = render(pilot(undefined, config, { loanCharge: 310 }));
+    const fixed = () => nb(screen.getByRole('button', { name: /^Virements fixes/ }).textContent);
+    expect(fixed()).toMatch(/310 €/);
+    open(/^Virements fixes/);
+    expect(nb(screen.getByText(/de prêt étudiant ce mois-ci/).textContent)).toBe('310 € de prêt étudiant ce mois-ci, prélevés sur le compte courant');
+    rerender(pilot());
+    expect(fixed()).not.toMatch(/310/);
+    expect(screen.queryByText(/prêt étudiant/)).toBeNull();
+  });
+
   it('charges fixes et montant fixe par paie : refuse « 1.250 », « -5 », « abc » et vide, accepte « 1 250,50 » et permet la modification (AUDIT-BUG-02)', () => {
     let list = [{ id: 'e1', name: 'Loyer', amount: 750 }];
     const onUpdateExpenses = vi.fn(next => { list = typeof next === 'function' ? next(list) : next; });

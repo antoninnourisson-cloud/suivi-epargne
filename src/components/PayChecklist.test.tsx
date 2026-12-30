@@ -143,6 +143,25 @@ describe('Carte « Ma paie » : paie déclarée', () => {
     expect(screen.queryByRole('button', { name: "J'ai reçu ma paie" })).toBeNull();
   });
 
+  it('prêt étudiant : dit et compté, jamais à cocher, et il suit le choix paie ou réserve même plan figé', () => {
+    const loanLine = { key: 't:loan', label: 'Prêt étudiant (prélevé sur le compte courant)', amount: 310 };
+    const withLoan = { ...received, transfers: [transfers[0], loanLine, { ...transfers[1], amount: 590 }], allocation: { ...declaredAllocation, fixed: 1110, loan: 310, leisure: 590, plannedLeisure: 590 } } as PayDistribution;
+    const saving = { key: 's:la', label: 'Livret A', amount: 330, kind: 'saving' as const, accountId: 'la' };
+    const frozenLines = [{ ...transfers[0], kind: 'transfer' as const }, saving, { ...transfers[1], kind: 'transfer' as const }];
+    const checklist = { month: MONTH, lines: frozenLines, done: { 't:loyer': { amount: 800 }, 's:la': { amount: 330, alreadyRecorded: true } } };
+    const bar = () => nb(screen.getByRole('img').getAttribute('aria-label'));
+    // Avec la paie : 310 € attendent leur prélèvement sur le compte courant.
+    const { rerender } = render(<PayChecklist {...base} pay={pay} received={withLoan} checklist={checklist} />);
+    expect(bar()).toBe('Répartition de 2 030 € : virements fixes 1 110 €, épargne 330 €, plaisir 590 €.');
+    expect(nb(screen.getByText(/^Tout est fait ·/).textContent)).toBe('Tout est fait · 330 € placés · le compte courant démarre à 900 €, dont 310 € pour le prêt');
+    expect(nb(screen.getByText(/^Virements fixes : dont/).textContent)).toBe('Virements fixes : dont 310 € de prêt étudiant, à laisser sur le compte courant. La banque les prélève.');
+    expect(screen.queryByRole('checkbox', { name: /Prêt/ })).toBeNull();
+    // Avec la réserve, sur le même plan figé : la mensualité quitte la paie.
+    rerender(<PayChecklist {...base} pay={pay} received={received} checklist={checklist} />);
+    expect(bar()).toBe('Répartition de 2 030 € : virements fixes 800 €, épargne 330 €, plaisir 900 €.');
+    expect(screen.queryByText(/prêt/i)).toBeNull();
+  });
+
   it('découvert avant la paie, et élision du mois d’épargne', () => {
     vi.setSystemTime(new Date(2026, 2, 30, 12));
     const overdraft = allocatePay({ received: 2000, before: -50, expectedPay: 2000, fixed: 800, projects: 0, startBalance: 900 });

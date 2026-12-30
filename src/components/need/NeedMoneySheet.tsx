@@ -12,7 +12,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CalendarClock, Info, Lightbulb, Plus, Trash2, Wallet, X } from 'lucide-react';
 import type { FiscalConfig, GlobalAppData, PlannedWithdrawal, PlannedWithdrawalLine, SavingsAccount } from '../../types';
 import type { EmergencyFund } from '../../lib/planning';
-import { bestWithdrawalDay, needSources, planNeed, plannedDay, precautionAfter, precautionState, withdrawalCost, type WithdrawalCost } from '../../lib/needMoney';
+import { bestWithdrawalDay, needSources, planNeed, reserveTouched, plannedDay, precautionAfter, precautionState, withdrawalCost, type WithdrawalCost } from '../../lib/needMoney';
 import { hasParentalCapital } from '../../lib/parentalMode';
 import { payAccountOf } from '../../lib/payDistribution';
 import { localTodayISO, parseISODate } from '../../lib/dates';
@@ -38,6 +38,8 @@ export interface NeedMoneySheetProps {
   fiscalConfig: FiscalConfig;
   /** Jauge de précaution de l'Accueil (useDerivedData) : absente sans dépenses connues. */
   emergency: EmergencyFund | null;
+  /** Somme réservée au prêt étudiant (lib/loan) : jamais proposée ici. */
+  loanReserve?: number;
   onClose: () => void;
   /** Besoin d'aujourd'hui : les retraits enregistrés en une fois ; refus renvoyé, sinon `null`. */
   onRecord: (lines: PlannedWithdrawalLine[], date: string) => string | null;
@@ -67,7 +69,7 @@ const costText = (c: WithdrawalCost): string => {
   return parts.length > 0 ? `Coût : ${parts.join(', ')}.` : 'Coût : rien.';
 };
 
-export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config, fiscalConfig, emergency, onClose, onRecord, onPlan, prefill }) => {
+export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config, fiscalConfig, emergency, loanReserve = 0, onClose, onRecord, onPlan, prefill }) => {
   const today = localTodayISO();
   const [step, setStep] = useState<1 | 2>(1);
   const [amountText, setAmountText] = useState(prefill ? toInputAmount(prefill.amount) : '');
@@ -88,7 +90,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
 
   const propose = () => {
     if (!step1Ok) return;
-    const plan = planNeed(accounts, fiscalConfig, amount!, today, needDate);
+    const plan = planNeed(accounts, fiscalConfig, amount!, today, needDate, loanReserve);
     setRows(plan.lines.map((l, i) => ({ id: `r${i}`, accountId: l.accountId, amount: toInputAmount(l.amount) })));
     setMissing(plan.missing);
     setError(null);
@@ -110,6 +112,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
   const day = plannedDay(lines, accounts, today, needDate);
   const total = lines.reduce((s, l) => s + l.amount, 0);
   const rowsOk = parsed.every(p => p.value !== null && (!p.account || (p.value <= p.account.ownedAmount + EPS && (takenByAccount.get(p.account.id) ?? 0) <= p.account.ownedAmount + EPS))) && lines.length > 0;
+  const fromLoan = reserveTouched(accounts, fiscalConfig, lines, loanReserve, today);
   const precaution = precautionAfter(accounts, lines, emergency);
   const precautionKept = (() => { const p = precautionState(accounts, lines, emergency); return !!p && p.after >= p.target - EPS; })();
   // Ce qui restera à vous, compte par compte (deux lignes sur le même compte s'additionnent, jamais négatif).
@@ -180,7 +183,11 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
         <>
           {heading(`Où prendre ${formatEUR(amount ?? 0)}`)}
           {rows.length === 0 ? (
-            <p className="text-sm text-on-surface-variant">Aucun livret, assurance vie ou PEA de plus de 5 ans n'a d'argent à vous : rien à proposer.</p>
+            <p className="text-sm text-on-surface-variant">
+              {sources.length > 0 && loanReserve > 0
+                ? 'Votre épargne disponible est réservée à votre prêt étudiant. Pour en prendre quand même une partie, « Autre compte ».'
+                : 'Aucun livret, assurance vie ou PEA de plus de 5 ans n\'a d\'argent à vous : rien à proposer.'}
+            </p>
           ) : (
             <ul className="divide-y divide-outline-variant" aria-label="Retraits proposés">
               {parsed.map(({ row, account, value }, i) => {
@@ -244,6 +251,13 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
               <p role="status" className="text-on-surface">
                 Il vous restera {left.map((x, i) => `${i === 0 ? '' : i === left.length - 1 ? ' et ' : ', '}${formatEUR(x.amount)} sur ${elideLe(x.name)}`).join('')}.
                 {precautionKept && ' Votre épargne de précaution reste atteinte.'}
+              </p>
+            )}
+            {missing > EPS && loanReserve > 0 && fromLoan === 0 && <p className="text-on-surface-variant">Les {formatEUR(loanReserve)} réservés à votre prêt étudiant ne sont pas proposés.</p>}
+            {fromLoan > 0 && (
+              <p role="status" className="rounded-xl p-3 flex items-start gap-2 bg-tertiary-container text-on-tertiary-container">
+                <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Ces lignes prennent {formatEUR(fromLoan)} sur la somme réservée à votre prêt étudiant.</span>
               </p>
             )}
             {precaution && (

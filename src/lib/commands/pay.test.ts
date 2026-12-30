@@ -29,6 +29,18 @@ const lines: PayChecklistLine[] = [
 const newPay = { receivedOn: '2026-10-27', amount: 2512.345 };
 const allDone = lines.map(l => ({ key: l.key, amount: l.amount }));
 
+describe('mensualité du prêt étudiant', () => {
+  it('jamais enregistrée dans les lignes d\'une paie : elle suit le choix du moment, pas celui du jour de paie', () => {
+    const loanLine: PayChecklistLine = { key: 't:loan', label: 'Prêt étudiant', amount: 310.45, kind: 'transfer' };
+    const s0 = state([]);
+    const r = ok(recordPay(s0, { pay: newPay, lines: [loanLine, ...lines], done: allDone, transferDate: '2026-10-28' }));
+    const s1 = applyPatch(s0, r.next);
+    expect(s1.pays![0].lines).toEqual(lines);
+    const undone = { ...s1, pays: s1.pays!.map(p => ({ ...p, done: {} })) };
+    expect(ok(updatePay(undone, { payId: r.payId, lines: [...lines, loanLine] })).next.pays![0].lines).toEqual(lines);
+  });
+});
+
 describe('recordPay : enregistrer la paie et ce qui a été fait', () => {
   it('« Tout est fait comme conseillé » : la paie, les coches et un versement par ligne d\'épargne, rattachés à la paie', () => {
     const s0 = state([]);

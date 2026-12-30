@@ -127,6 +127,10 @@ describe('jalons', () => {
     const done = list.filter(m => m.achieved).map(m => m.id);
     expect(done).toEqual(expect.arrayContaining(['good-month-1', 'streak-3', 'savings-10000', 'livret-full', 'emergency-3', 'emergency-6']));
     expect(done).not.toContain('savings-25000');
+    // Réservé au prêt étudiant : hors de la précaution, comme sur sa jauge. L'épargne, elle, ne change pas.
+    const reserved = computeMilestones({ ...base, reserved: 18_000, accounts: [account([], { totalAmount: 22_950, ceiling: 22_950, ownedAmount: 22_950 })] }).filter(m => m.achieved).map(m => m.id);
+    expect(reserved).toEqual(expect.arrayContaining(['savings-10000', 'emergency-3']));
+    expect(reserved).not.toContain('emergency-6');
   });
   it('ne parle des parents que tant que leur capital est sur les comptes (mode solo ensuite)', () => {
     const tier = (accounts: Parameters<typeof computeMilestones>[0]['accounts']) => computeMilestones({ ...base, accounts }).find(m => m.id === 'savings-10000')?.detail;

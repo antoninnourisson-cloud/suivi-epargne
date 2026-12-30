@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { AccountType, type SavingsAccount } from '../types';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { computeWithdrawalTax } from './finance';
-import { bestWithdrawalDay, needSources, planNeed, plannedDay, precautionAfter, spendableBeyondPrecaution, withdrawalCost } from './needMoney';
+import { bestWithdrawalDay, needSources, planNeed, plannedDay, precautionAfter, reserveTouched, spendableBeyondPrecaution, withdrawalCost } from './needMoney';
 
 const CFG = DEFAULT_FISCAL_CONFIG;
 const TODAY = '2026-11-04';
@@ -34,6 +34,19 @@ describe('planNeed : le moins cher d’abord', () => {
     expect(p.missing).toBe(0);
     // Petit besoin : un seul livret, aucun placement.
     expect(planNeed(all, CFG, 300, TODAY, TODAY).lines).toEqual([{ accountId: 'cel', amount: 300 }]);
+  });
+
+  it('somme réservée au prêt : jamais proposée, gardée d\'abord sur les livrets ; dépassée à la main, c\'est dit', () => {
+    const all = [livretA, lep, av];
+    // 2 000 € de livrets dont 1 500 € réservés : 500 € libres, puis l'assurance vie.
+    expect(planNeed(all, CFG, 700, TODAY, TODAY, 1500)).toEqual({ lines: [{ accountId: 'livretA', amount: 500 }, { accountId: 'av', amount: 200 }], missing: 0 });
+    expect(planNeed(all, CFG, 3000, TODAY, TODAY, 1500)).toEqual({ lines: [{ accountId: 'livretA', amount: 500 }, { accountId: 'av', amount: 1000 }], missing: 1500 });
+    // Livrets trop courts : le reste de la réserve est gardé ailleurs.
+    expect(planNeed(all, CFG, 3000, TODAY, TODAY, 2400.01)).toEqual({ lines: [{ accountId: 'av', amount: 599.99 }], missing: 2400.01 });
+    expect(planNeed(all, CFG, 100, TODAY, TODAY, 9000)).toEqual({ lines: [], missing: 100 });
+    expect(reserveTouched(all, CFG, [{ accountId: 'livretA', amount: 500 }, { accountId: 'av', amount: 1000 }], 1500, TODAY)).toBe(0);
+    expect(reserveTouched(all, CFG, [{ accountId: 'livretA', amount: 1000 }, { accountId: 'av', amount: 1000 }], 1500, TODAY)).toBe(500);
+    expect(reserveTouched(all, CFG, [], 9000, TODAY)).toBe(0);
   });
 
   it('ne propose jamais PER, PEE, PEL, compte à terme, immobilier, ni un PEA de moins de 5 ans', () => {

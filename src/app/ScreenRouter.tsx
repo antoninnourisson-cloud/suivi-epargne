@@ -34,7 +34,7 @@ import type { StatementImportProps } from '../components/StatementImport';
 import { storeCapturedBalances } from '../components/update/draft';
 import { wishesToComplete } from '../lib/wishes';
 import { keptParentalTotal } from '../lib/parentalMode';
-import { sumEuros } from '../lib/money';
+import { reservableOf } from '../lib/loan';
 import { requestLoanSheet } from '../components/loan/loanSheetRequest';
 import { withTaxNoticeBalance } from '../lib/taxNoticeBalance';
 import { splitFiscalProposals, type RateProposalInfo } from '../lib/rateChanges';
@@ -246,7 +246,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
 
         {tab === 'month' && <AssistantPilot
           lowPoint={<Lazy><LowPointCard doc={derived.fullData} onFloor={floor => data.patchConfig({ lowPointFloor: floor > 0 ? floor : undefined })} onUpdateBalance={() => setView('update')} /></Lazy>}
-          hasLoan={!!doc.loan} loanSlot={<Lazy><LoanCard loan={doc.loan} suggestedReserve={keptParentalTotal(doc.parentalRestitution)} owned={sumEuros(doc.accounts.map(a => a.ownedAmount))} onUpdate={data.setLoan} /></Lazy>}
+          hasLoan={!!doc.loan} loanSlot={<Lazy><LoanCard loan={doc.loan} suggestedReserve={keptParentalTotal(doc.parentalRestitution)} owned={reservableOf(doc.accounts)} onUpdate={data.setLoan} current={() => data.currentData().loan} data={derived.fullData} /></Lazy>} loanCharge={derived.loanCharge}
           accounts={doc.accounts} expenses={doc.expenses} onUpdateExpenses={data.setExpenses}
           config={c} onPatchConfig={data.patchConfig}
           fiscalConfig={doc.fiscalConfig} workBenefits={doc.workBenefits}

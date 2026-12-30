@@ -14,6 +14,7 @@ interface LoanSheetProps {
   /** Prêt à modifier, dit à partir d'aujourd'hui (`loanFromToday`) ; absent : nouveau prêt. */
   loan?: StudentLoan;
   suggestedReserve?: number;
+  /** Votre épargne qu'on peut réserver (lib/loan, reservableOf). */
   owned: number;
   today: string;
   onSave: (loan: StudentLoan) => void;

@@ -19,6 +19,14 @@ describe('épargne de précaution', () => {
     expect(f.missing).toBe(1000);
     expect(f.reached).toBe(false);
   });
+  it('la somme réservée au prêt étudiant n\'est ni une précaution, ni des mois de survie ; jamais sous zéro', () => {
+    const accounts = [acc({ id: 'la', name: 'LA', type: AccountType.LIVRET_A, ownedAmount: 4000 })] as any;
+    const f = computeEmergencyFund(accounts, 1000, 3, 500, 1500)!;
+    expect(f).toMatchObject({ current: 2500, missing: 500, reached: false, reserved: 1500 });
+    expect(f.survival).toEqual({ fixedCharges: 500, savings: 2500, months: 5 });
+    expect(computeEmergencyFund(accounts, 1000, 3, 500, 9000)).toMatchObject({ current: 0, missing: 3000 });
+    expect(computeEmergencyFund(accounts, 1000, 3, 500, 0)).not.toHaveProperty('reserved');
+  });
   it('rien sans dépenses connues', () => {
     expect(computeEmergencyFund([], 0)).toBeNull();
   });

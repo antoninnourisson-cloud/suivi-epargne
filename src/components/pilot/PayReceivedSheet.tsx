@@ -66,7 +66,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
     setBonusText, amount, bonusRaw, bonusTooHigh, expected, balanceShown, setBalanceText, includesPay, setIncludesPay, seen,
     balanceInvalid, balance, before, balanceHelp, step1Ok, imp, slipNet, slipGap, dist, doneBefore, frozen, lines, rowOf,
     patchRow, setAdded, added, transferDate, setTransferDate, error, savingAccounts, suggestions, allocation, gapSentence,
-    fixedLines, savingLines, projectLine, fixedSum, savingSum, projectsSum, available, leisureLive, bar, modified,
+    fixedLines, loanAmount, savingLines, projectLine, fixedSum, savingSum, projectsSum, available, leisureLive, bar, modified,
     resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, prefill, summary,
     typed, workAdvances, advanceIds, setAdvanceIds, refund, refundTooHigh, refundGuess,
   } = usePayReceivedForm(props);
@@ -452,10 +452,11 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
             )}
           </div>
 
-          {fixedLines.length > 0 && (
+          {(fixedLines.length > 0 || loanAmount > 0) && (
             <section aria-labelledby={`${ids}-g-fixed`}>
               {groupHeading('fixed', 'Virements fixes', fixedSum)}
-              <ul className="divide-y divide-outline-variant">{fixedLines.map(renderLine)}</ul>
+              {fixedLines.length > 0 && <ul className="divide-y divide-outline-variant">{fixedLines.map(renderLine)}</ul>}
+              {loanAmount > 0 && <p className="mt-3 text-sm text-on-surface-variant">Dont <MoneyText value={loanAmount} /> de prêt étudiant : rien à virer, la banque les prélève sur le compte courant.</p>}
             </section>
           )}
 

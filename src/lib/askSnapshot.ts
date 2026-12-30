@@ -11,6 +11,7 @@
 // ================================================
 import { AccountType, type FiscalConfig, type GlobalAppData, type SavingsAccount } from '../types';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
+import { loanStatus, reservableOf } from './loan';
 import { round2 } from './money';
 import { formatISODay, localMonthKey } from './dates';
 import {
@@ -142,6 +143,7 @@ export const buildAskSnapshot = (
     .map(r => ({ compte: accountName.get(r.accountId) ?? 'compte supprimé', sens: r.type === 'IN' ? 'versement' : 'retrait', montant: eur(r.amount), jourDuMois: r.dayOfMonth }))
     .sort((a, b) => a.jourDuMois - b.jourDuMois || a.compte.localeCompare(b.compte, 'fr'));
 
+  const loan = data.loan && loanStatus(data.loan, formatISODay(today), reservableOf(data.accounts ?? []));
   const activeSubs = (data.subscriptions ?? []).filter(s => isSubscriptionRunning(s, today));
   const abonnements = activeSubs
     .map(s => ({ nom: s.name, montant: eur(s.amount), maPart: subscriptionShare(s) < s.amount ? eur(subscriptionShare(s)) : undefined, prelevementsRestants: s.payments ? remainingPayments(s, today) : undefined, frequence: s.frequency, coutMensuel: eur(subscriptionMonthlyCost(s)), compteDebite: s.debitAccount || undefined }))
@@ -202,6 +204,10 @@ export const buildAskSnapshot = (
       : restitution?.plannedDate
         ? { faite: false, datePrevue: restitution.plannedDate, capitalParentalARendre: round2(parentalCapital) }
         : parentalCapital > 0 ? { faite: false, capitalParentalARendre: round2(parentalCapital) } : undefined,
+    pretEtudiant: loan && loan.ahead.length > 0 ? {
+      resteAPrelever: loan.toPay, mensualite: loan.monthly, mensualitesRestantes: loan.ahead.length, dontPayeesParLesParents: loan.parentsLeft,
+      prochainPrelevement: loan.ahead[0].date, dernierPrelevement: loan.endsOn, reserveSurMonEpargne: loan.reserved || undefined,
+    } : undefined,
     comptes,
     epargneParMois,
     soldesParMois,

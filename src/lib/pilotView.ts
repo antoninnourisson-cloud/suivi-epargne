@@ -162,7 +162,7 @@ export const howItsComputed = (a: PayAllocation, payLabel = 'Paie habituelle'): 
   }
   const rows: WaterfallRow[] = [
     { key: 'pay', label: payLabel, amount: a.expectedPay, kind: 'start' },
-    { key: 'fixed', label: 'Virements fixes', amount: a.fixed, kind: 'minus', note: 'Charges, commun et abonnements.' },
+    { key: 'fixed', label: 'Virements fixes', amount: a.fixed, kind: 'minus', note: a.loan ? 'Charges, commun, abonnements et prêt étudiant.' : 'Charges, commun et abonnements.' },
   ];
   if (a.plannedProjects !== 0) rows.push({ key: 'projects', label: 'Épargne projets', amount: a.plannedProjects, kind: 'minus' });
   if (a.startBalance !== 0) rows.push({ key: 'start', label: 'Solde de départ du mois', amount: a.startBalance, kind: 'minus' });

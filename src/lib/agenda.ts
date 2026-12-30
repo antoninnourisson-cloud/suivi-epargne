@@ -17,13 +17,14 @@ import { currentSavingsMonth, expectedPayDate, expectedSavingsMonth, savingsMont
 import { elideDe, formatMonth } from './format';
 import { computeMonthTarget } from './payAdjustment';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
-import { signedAmount, sumEuros } from './money';
+import { loanChargeOf, loanHandover, loanStatus } from './loan';
+import { round2, signedAmount, sumEuros } from './money';
 import { lepTimelineFromData } from './lep';
 import { buildTaxReturnChecklist, taxReturnTopics } from './taxReturn';
 import { closingApplies, isYearClosed } from './yearClosing';
 import { savingsByMonth } from './motivation';
 
-export type AgendaKind = 'payday' | 'subscription' | 'recurring' | 'rates' | 'restitution' | 'fiscal' | 'statement' | 'donations' | 'review' | 'maturity' | 'lep';
+export type AgendaKind = 'payday' | 'subscription' | 'recurring' | 'rates' | 'restitution' | 'fiscal' | 'statement' | 'donations' | 'review' | 'maturity' | 'lep' | 'loan';
 
 export interface AgendaEvent {
   date: string;      // 'YYYY-MM-DD'
@@ -73,7 +74,8 @@ export const buildAgenda = (data: GlobalAppData, asOfDate: Date = clockDate(), m
       if (d < today) continue;
       const savingsMonth = expectedSavingsMonth(payday, payMonth);
       if (declared.has(savingsMonth)) continue;
-      const amount = savingsMonth === current ? computeMonthTarget(data, asOfDate).total : recurring;
+      const loan = data.config.paydayAmount === undefined ? loanChargeOf(data.loan, savingsMonth, calendar) : 0;
+      const amount = savingsMonth === current ? computeMonthTarget(data, asOfDate).total : Math.max(0, round2(recurring - loan));
       // Le montant est ce qu'il faut PLACER, pas la paie reçue : le détail le dit (un seul nom
       // par montant, comme « l'objectif » du Pilotage et de l'Accueil).
       push(d, {
@@ -96,6 +98,21 @@ export const buildAgenda = (data: GlobalAppData, asOfDate: Date = clockDate(), m
       push(d, { kind: 'subscription', title: s.name, detail: s.debitAccount || undefined, amount: s.amount, view: 'subscriptions' });
       d = nextSubscriptionDate(s, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
     }
+  }
+
+  // Prêt étudiant : les deux prochains mois, puis le relais avec vos parents et la dernière mensualité.
+  if (data.loan) {
+    const ahead = loanStatus(data.loan, formatISODay(today)).ahead;
+    const relay = loanHandover(data.loan, formatISODay(today));
+    ahead.forEach((p, i) => {
+      const last = i === ahead.length - 1;
+      const handover = p.date === relay?.date;
+      if (parseISODate(p.date) > shortHorizon && !last && !handover) return;
+      push(parseISODate(p.date), {
+        kind: 'loan', title: last ? 'Prêt étudiant : dernière mensualité' : handover ? 'Prêt étudiant : vous prenez le relais' : 'Prêt étudiant',
+        detail: p.by === 'parents' ? 'Payé par vos parents' : p.by === 'reserve' ? 'Avec la réserve : à virer sur le compte courant avant' : 'Avec votre paie', amount: p.amount, view: 'pilot',
+      });
+    });
   }
 
   // Échéances récurrentes (versements/retraits mensuels).

@@ -7,7 +7,7 @@ import { clockMs } from '../lib/clock';
 import { prefersReducedMotion } from '../lib/reducedMotion';
 
 
-/** Fait défiler jusqu'à l'élément `id` et place le focus sur son titre (lecteurs d'écran). */
+/** Fait défiler jusqu'à l'élément `id` et place le focus sur son titre, ou sur lui-même si c'est un bouton (lecteurs d'écran). */
 export const revealElementById = (id: string, { delayMs = 300, timeoutMs = 3000 }: { delayMs?: number; timeoutMs?: number } = {}): void => {
   const started = clockMs();
   const tick = () => {
@@ -21,7 +21,7 @@ export const revealElementById = (id: string, { delayMs = 300, timeoutMs = 3000 
     if (heading) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
-    }
+    } else if (el instanceof HTMLButtonElement) el.focus({ preventScroll: true });
   };
   setTimeout(tick, delayMs);
 };

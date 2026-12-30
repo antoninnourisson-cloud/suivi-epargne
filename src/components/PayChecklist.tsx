@@ -18,7 +18,7 @@
 import { clockDate } from '../lib/clock';
 import React, { Suspense, useCallback, useEffect, useId, useState } from 'react';
 import { PayChecklist as PayChecklistData, PayChecklistLine, PayRecord, SavingsAccount } from '../types';
-import { PAY_LEISURE_LINE, PlacementStep, buildPayLines, isPayTodoLine, payPeriodOf } from '../lib/finance';
+import { PAY_LEISURE_LINE, PlacementStep, buildPayLines, isPayTodoLine, payPeriodOf, withLoanLine } from '../lib/finance';
 import { currentSavingsMonth, isPayOverdue, savingsMonthOfPay, validPayday, type PayCalendarData } from '../lib/payCalendar';
 import { formatISODay, parseISODate } from '../lib/dates';
 import { elideDe, formatEUR, formatMonth, frenchDay, toInputAmount } from '../lib/format';
@@ -106,7 +106,8 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
 
   const declared = !!pay && !!received;
   const frozen = declared && checklist && checklist.month === month ? checklist : undefined;
-  const lines = !declared ? [] : frozen ? frozen.lines : buildPayLines(received!.transfers, received!.steps);
+  const advisedLines = declared ? buildPayLines(received!.transfers, received!.steps) : [];
+  const lines = frozen ? withLoanLine(frozen.lines, advisedLines) : advisedLines;
   const done = frozen?.done ?? {};
   // La ligne Plaisir n'est pas une case : seules les autres comptent dans « 3/7 faits ».
   const checkable = lines.filter(isPayTodoLine)
@@ -260,7 +261,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
   const headline = !declared ? (
     <>{!expectedOn ? 'Paie pas encore déclarée' : isPayOverdue(expectedOn, today) ? `Paie du ${dayLabel(expectedOn, today)} pas encore notée` : `Paie attendue vers le ${dayLabel(expectedOn, today)}`} · environ <MoneyText value={plan.expectedPay} decimals={0} /></>
   ) : allDone ? (
-    <>Tout est fait · <MoneyText value={savingsPart} decimals={decimals} /> placés · le compte courant démarre à <MoneyText value={leisureLeft} decimals={decimals} /></>
+    <>Tout est fait · <MoneyText value={savingsPart} decimals={decimals} /> placés · le compte courant démarre à <MoneyText value={round2(leisureLeft + (allocation.loan ?? 0))} decimals={decimals} />{allocation.loan ? <>, dont <MoneyText value={allocation.loan} decimals={decimals} /> pour le prêt</> : null}</>
   ) : (
     <>
       Paie reçue le {dayLabel(pay!.receivedOn, today)} : <MoneyText value={pay!.amount} />
@@ -275,6 +276,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
       <p className="text-sm text-on-surface -mt-1">{headline}</p>
       <PayBar bar={bar} decimals={decimals} notes={{ savings: savingsNote }} className="mt-4" />
       {cutSentence && <p className="mt-3 text-sm text-on-surface-variant max-w-2xl">{cutSentence}</p>}
+      {!!allocation.loan && <p className="mt-3 text-sm text-on-surface-variant max-w-2xl">Virements fixes : dont <MoneyText value={allocation.loan} /> de prêt étudiant, à laisser sur le compte courant. La banque les prélève.</p>}
       {suggestions.length > 0 && (
         <div className="mt-3 space-y-2">
           {suggestions.map(st => (

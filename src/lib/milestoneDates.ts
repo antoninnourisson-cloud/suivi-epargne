@@ -19,6 +19,8 @@ export interface MilestoneForecast {
   monthlySpending: number;
   split?: SavingsSplit;
   restitutionInMonths?: number;
+  /** Somme réservée au prêt étudiant, hors de l'épargne de précaution. */
+  reserved?: number;
   /** Rendement supposé des placements sans taux saisi (%). */
   rates?: Readonly<Record<string, number>>;
 }
@@ -35,7 +37,7 @@ export const milestoneDates = (milestones: Milestone[], f: MilestoneForecast, no
   const reached = (id: string, state: ProjectionState): boolean => {
     const [kind, n] = id.split('-');
     if (kind === 'savings') return projectedTotal(state) + aside >= Number(n);
-    if (kind === 'emergency') return !!computeEmergencyFund(state.accounts.map(a => ({ ...a, ownedAmount: a.own })), f.monthlySpending, Number(n))?.reached;
+    if (kind === 'emergency') return !!computeEmergencyFund(state.accounts.map(a => ({ ...a, ownedAmount: a.own })), f.monthlySpending, Number(n), undefined, f.reserved)?.reached;
     return state.accounts.some(a => LIVRETS.includes(a.type) && (a.ceiling ?? 0) > 0 && a.totalAmount >= (a.ceiling as number) - 0.5);
   };
   const open = milestones.filter(m => !m.achieved && (/^(savings|emergency)-\d+$/.test(m.id) || m.id === 'livret-full'));

@@ -269,6 +269,8 @@ export const computeMilestones = (input: {
   goodMonths: GoodMonthsSummary;
   rfrByYear?: Record<string, number>;
   restitutionDoneOn?: string;
+  /** Somme réservée au prêt étudiant : hors de l'épargne de précaution, comme sur sa jauge. */
+  reserved?: number;
 }): Milestone[] => {
   const { accounts, mySavings, goodMonths } = input;
   const list: Milestone[] = [];
@@ -288,7 +290,7 @@ export const computeMilestones = (input: {
     });
   }
   for (const months of [3, 6]) {
-    const fund = computeEmergencyFund(accounts, input.monthlySpending, months);
+    const fund = computeEmergencyFund(accounts, input.monthlySpending, months, undefined, input.reserved);
     if (!fund) continue;
     list.push({
       id: `emergency-${months}`, title: `Épargne de précaution : ${months} mois`,

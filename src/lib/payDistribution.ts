@@ -28,7 +28,8 @@ import {
 } from './finance';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
-import { payYearOf } from './payCalendar';
+import { currentSavingsMonth, payYearOf, savingsMonthOf } from './payCalendar';
+import { loanChargeOf } from './loan';
 import { formatEUR } from './format';
 import { round2 } from './money';
 
@@ -59,6 +60,8 @@ export interface AllocatePayInput {
   expectedPay: number;
   /** Virements fixes : charges saisies (commun compris) et abonnements mensuels. */
   fixed: number;
+  /** Dont mensualité du prêt étudiant : prélevée sur le compte courant, rien à virer. */
+  loan?: number;
   /** Épargne projets prévue. */
   projects: number;
   /** Solde de départ du mois (config.leisureBudget). */
@@ -95,6 +98,8 @@ export interface PayAllocation {
   /** Plaisir prévu : le solde de départ, ou plus si un montant fixe laisse davantage sur la paie habituelle. */
   plannedLeisure: number;
   fixed: number;
+  /** Dont mensualité du prêt étudiant : elle attend son prélèvement sur le compte courant. Absente : aucune. */
+  loan?: number;
   plannedProjects: number;
   /** Épargne projets versée. */
   projects: number;
@@ -178,7 +183,7 @@ export const allocatePay = (input: AllocatePayInput): PayAllocation => {
     kind: 'pay', received: v(P), bonus: v(B), before: v(x), available: v(A), expectedPay: v(E), gap: v(P - B - E),
     startBalance: v(y), floor: v(m), computedTarget: v(computed), target: v(S0),
     ...(forced !== undefined ? { fixedSavings: v(S0) } : {}),
-    plannedLeisure: v(T), fixed: v(F), plannedProjects: v(Pr), projects: v(projects), savings: v(S), bonusPlaced: v(bonus),
+    plannedLeisure: v(T), fixed: v(F), ...(toCents(input.loan) > 0 ? { loan: v(toCents(input.loan)) } : {}), plannedProjects: v(Pr), projects: v(projects), savings: v(S), bonusPlaced: v(bonus),
     leisure: v(L), surplus: v(surplus),
     cuts: {
       leisure: v(Math.max(0, T - Math.max(0, L))),
@@ -209,6 +214,8 @@ export interface PayDistributionInput {
   before?: number;
   /** Date de réception ('YYYY-MM-DD') : date d'effet de la répartition personnalisée. */
   receivedOn?: string;
+  /** Mois d'épargne ouvert par cette paie ('AAAA-MM') ; absent : la règle du 15 sur `receivedOn`. */
+  savingsMonth?: string;
 }
 
 export interface PayDistribution {
@@ -299,9 +306,9 @@ export const currentAccountPrefill = (
   return { ...base, seen: round2(known + (finite(input.amount) ?? 0)), source: 'estimated' };
 };
 
-/** Virements fixes de la paie (charges saisies puis abonnements), dans l'ordre des virements. */
-const fixedTransfersOf = (data: GlobalAppData): PayTransfer[] => computePayTransfers({
-  expenses: data.expenses || [], subscriptions: data.subscriptions || [], leisureBudget: 0, projectSavings: 0,
+/** Virements fixes de la paie (charges saisies, abonnements, prêt étudiant), dans l'ordre des virements. */
+const fixedTransfersOf = (data: GlobalAppData, loan: number): PayTransfer[] => computePayTransfers({
+  expenses: data.expenses || [], subscriptions: data.subscriptions || [], leisureBudget: 0, projectSavings: 0, loan,
 });
 
 export const recommendPayDistribution = (data: GlobalAppData, input: PayDistributionInput): PayDistribution => {
@@ -312,17 +319,18 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
   const estimated = computeMonthlyPay(data, payYearOf(c.paydayDay, formatISODay(asOf)));
   const expectedPay = Number.isFinite(estimated) ? round2(Math.max(0, estimated)) : 0;
   const extra = input.kind === 'extra';
-  const fixedTransfers = extra ? [] : fixedTransfersOf(data);
+  const loan = loanChargeOf(data.loan, input.savingsMonth ?? savingsMonthOf(formatISODay(asOf), c.paydayDay), { paydayDay: c.paydayDay, payslips: data.payslips, pays: data.pays });
+  const fixedTransfers = extra ? [] : fixedTransfersOf(data, loan);
   const fixed = round2(fixedTransfers.reduce((s, t) => s + t.amount, 0));
   const allocation = allocatePay({
     received: input.amount, bonus: input.bonus, before: input.before, expectedPay,
-    fixed, projects: c.projectSavings ?? 0, startBalance: c.leisureBudget ?? 0,
+    fixed, ...(extra ? {} : { loan }), projects: c.projectSavings ?? 0, startBalance: c.leisureBudget ?? 0,
     fixedSavings: finite(input.toSave) ?? (extra ? undefined : finite(c.paydayAmount)),
     kind: input.kind, ...(extra && input.nature ? { nature: input.nature } : {}),
   });
   const transfers = extra ? [] : computePayTransfers({
     expenses: data.expenses || [], subscriptions: data.subscriptions || [],
-    leisureBudget: Math.max(0, allocation.leisure), projectSavings: allocation.projects,
+    leisureBudget: Math.max(0, allocation.leisure), projectSavings: allocation.projects, loan,
   });
   const steps = computePlacementStrategy(allocation.savings, data.accounts || [], data.fiscalConfig || DEFAULT_FISCAL_CONFIG, split);
   return {
@@ -345,6 +353,7 @@ export const usualPayDistribution = (data: GlobalAppData, asOf: Date = clockDate
   recommendPayDistribution(data, {
     amount: Math.max(0, finite(computeMonthlyPay(data, payYearOf(data.config?.paydayDay, formatISODay(asOf)))) ?? 0),
     receivedOn: formatISODay(asOf),
+    savingsMonth: currentSavingsMonth({ paydayDay: data.config?.paydayDay, payslips: data.payslips, pays: data.pays }, formatISODay(asOf)).key,
   });
 
 // ---------------------------------------------------------------------------
@@ -352,6 +361,8 @@ export const usualPayDistribution = (data: GlobalAppData, asOf: Date = clockDate
 // ---------------------------------------------------------------------------
 
 const eur = (n: number) => formatEUR(n);
+/** Ce qu'on lit sur le compte courant juste après les virements : le plaisir, et la mensualité qui attend son prélèvement. */
+const startsAt = (a: PayAllocation, leisure: number): string => (a.loan ? `${eur(round2(leisure + a.loan))} (dont ${eur(a.loan)} pour le prêt)` : eur(leisure));
 const joinFr = (parts: string[]): string =>
   parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}`;
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -395,11 +406,11 @@ export const allocationSentence = (a: PayAllocation): string | undefined => {
     if (lower) why.push(`paie inférieure de ${eur(-a.gap)}`);
     if (overdraft) why.push(`découvert de ${eur(-a.before)} avant la paie`);
     if (a.fixedSavings !== undefined && a.plannedLeisure > a.startBalance && why.length === 0) why.push('montant fixe plus bas que le calcul');
-    return `Le compte courant démarre à ${eur(a.plannedLeisure)} : ${eur(a.surplus)} de plus vont à l'épargne${why.length ? ` (${why.join(', ')})` : ''}.`;
+    return `Le compte courant démarre à ${startsAt(a, a.plannedLeisure)} : ${eur(a.surplus)} de plus vont à l'épargne${why.length ? ` (${why.join(', ')})` : ''}.`;
   }
   if (leftover || overdraft || Math.abs(a.gap) >= TOLERANCE) {
     // Écarts qui se compensent : rien ne bouge.
-    return capitalize(`le compte courant démarre à ${eur(Math.max(0, a.leisure))} : épargne et projets tenus.`);
+    return capitalize(`le compte courant démarre à ${startsAt(a, Math.max(0, a.leisure))} : épargne et projets tenus.`);
   }
   return undefined;
 };

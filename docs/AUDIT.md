@@ -41,19 +41,19 @@
 4. **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
-### Répartition des 201 constats
+### Répartition des 202 constats
 
 | Pilier | P0 | P1 | P2 | P3 | Total |
 |---|---|---|---|---|---|
-| 1. Argent, bugs, cas limites |  | 33 | 57 | 1 | 91 |
+| 1. Argent, bugs, cas limites |  | 33 | 57 | 2 | 92 |
 | 2. Architecture et volume |  |  | 16 | 2 | 18 |
 | 3. Sécurité et résilience | 1 | 2 | 9 | 1 | 13 |
 | 4. Direction artistique et usage |  |  | 56 | 6 | 62 |
 | 5. Dépôt |  |  | 7 | 3 | 10 |
 | 6. Produit |  |  |  | 7 | 7 |
-| **Ensemble** | **1** | **35** | **145** | **20** | **201** |
+| **Ensemble** | **1** | **35** | **145** | **21** | **202** |
 
-Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1.
+Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15.
 
 ---
 
@@ -203,6 +203,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 | [AUDIT-FIN-31](#audit-fin-31) | P2 | Deux fiches de paie d'un même mois ne sont jamais additionnées : courbe fausse, fausse hausse de salaire, paie sous-estimée | 1.9 |
 | [AUDIT-FIN-32](#audit-fin-32) | P2 | Rendement : taux et plafonds écrits en dur dans les textes, et colonne « Si tout retiré » trompeuse | 1.7 |
 | [AUDIT-FIN-33](#audit-fin-33) | P3 | Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur | 1.7 |
+| [AUDIT-FIN-34](#audit-fin-34) | P3 | Paie déclarée après un prélèvement du mois : il est retiré deux fois de l'argent à répartir | 1.9 |
 
 <a id="audit-fin-01"></a>
 
@@ -695,6 +696,19 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Cause racine** : Un seul calcul servait à deux questions : « combien le compte a-t-il produit ? » et « combien la banque verse-t-elle ? ».
 - **Remédiation cible** : `computeCreditedInterest` partout où l'on parle d'argent reçu ; le montant avant impôt reste réservé à l'aide à la déclaration, où il est attendu.
 - **Tests attendus** : concordance entre la clôture, « Votre année », le résumé Gemini et le bilan envoyé par le serveur, avec un livret bancaire et un Livret A.
+
+<a id="audit-fin-34"></a>
+
+#### AUDIT-FIN-34 · `[P3 - Évolution Produit]` · Paie déclarée après un prélèvement du mois : il est retiré deux fois de l'argent à répartir
+
+**Statut** : `[OUVERT]` · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : `src/components/pilot/usePayReceivedForm.ts` (reste avant la paie), `src/lib/payDistribution.ts` (`recommendPayDistribution`), `src/lib/loan.ts` (`loanMonthOf`)
+- **Preuve** : paie de 2 000 € reçue le 27 avril et déclarée le 6 mai, après un prélèvement de 310,45 € le 5 mai. Solde lu : 1 789,55 €. Reste avant la paie = 1 789,55 − 2 000 = −210,45 €, alors qu'il restait 100 €. La mensualité est aussi comptée dans les virements fixes.
+- **Conséquence** : l'épargne conseillée baisse de 310,45 € de trop et la feuille parle d'un découvert qui n'existait pas. L'argent reste sur le compte courant et la paie suivante le reprend : l'erreur va vers la prudence. Un abonnement payé par carte a le même effet, depuis avant le prêt.
+- **Cause racine** : le reste avant la paie se déduit d'un solde lu plus tard, sans savoir ce qui a été prélevé entre les deux.
+- **Remédiation cible** : au calcul du reste, rendre les prélèvements connus (prêt, abonnements du compte courant) dont la date tombe entre la réception de la paie et le solde lu.
+- **Tests attendus** : même plan que la paie soit déclarée la veille ou le lendemain d'un prélèvement, pour le prêt et pour un abonnement.
 
 ### Dates et calendrier
 
@@ -3785,6 +3799,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.9 | [AUDIT-FIN-26](#audit-fin-26) | P2 | Simulateur : un achat est payé avec de l'argent bloqué (compte à terme, PEL de moins de 4 ans, compte marqué « bloqué ») | `[OUVERT]` |
 | 1.9 | [AUDIT-FIN-29](#audit-fin-29) | P2 | Rituel de paie : si l'épargne saisie est trop haute, Pécule dit qu'il manque de l'argent « pour les virements fixes » | `[OUVERT]` |
 | 1.9 | [AUDIT-FIN-31](#audit-fin-31) | P2 | Deux fiches de paie d'un même mois ne sont jamais additionnées : courbe fausse, fausse hausse de salaire, paie sous-estimée | `[OUVERT]` |
+| 1.9 | [AUDIT-FIN-34](#audit-fin-34) | P3 | Paie déclarée après un prélèvement du mois : il est retiré deux fois de l'argent à répartir | `[OUVERT]` |
 | 1.10 | [AUDIT-TIME-01](#audit-time-01) | P1 | « Résiliez avant le… » : date trop tardive de un à trois jours quand le prélèvement tombe en fin de mois | `[OUVERT]` |
 | 1.10 | [AUDIT-TIME-02](#audit-time-02) | P1 | « Demander à Pécule » : du jour de paie de décembre au 31, le total « depuis le 1er janvier » repart presque de zéro | `[OUVERT]` |
 | 1.10 | [AUDIT-TIME-03](#audit-time-03) | P2 | Un taux annoncé pour plus tard s'affiche et sert tout de suite | `[OUVERT]` |

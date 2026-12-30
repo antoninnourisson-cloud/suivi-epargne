@@ -30,6 +30,8 @@ export const computePayTransfers = (input: {
   subscriptions?: Subscription[];
   leisureBudget: number;
   projectSavings: number;
+  /** Mensualité du prêt étudiant payée avec cette paie (lib/loan, loanChargeOf). */
+  loan?: number;
 }): PayTransfer[] => {
   const out: PayTransfer[] = input.expenses
     .filter(e => e.amount > 0)
@@ -41,6 +43,7 @@ export const computePayTransfers = (input: {
     const only = accounts.size === 1 ? [...accounts][0] : '';
     out.push({ key: 't:subscriptions', label: only ? `Abonnements (${only})` : 'Abonnements mensuels', amount: subsTotal });
   }
+  if (input.loan && input.loan > 0) out.push({ key: PAY_LOAN_LINE, label: 'Prêt étudiant (prélevé sur le compte courant)', amount: input.loan });
   if (input.projectSavings > 0) out.push({ key: 't:projects', label: 'Épargne projets', amount: input.projectSavings });
   if (input.leisureBudget > 0) out.push({ key: PAY_LEISURE_LINE, label: 'Argent plaisir (reste sur le compte courant)', amount: input.leisureBudget });
   return out;
@@ -52,12 +55,19 @@ export const computePayTransfers = (input: {
 
 /** Ligne du plaisir : ce qui reste sur le compte courant, rien à virer ni à cocher. */
 export const PAY_LEISURE_LINE = 't:leisure';
+/** Mensualité du prêt étudiant : la banque la prélève seule, rien à virer ni à cocher. */
+export const PAY_LOAN_LINE = 't:loan';
+/** Lignes qu'une paie enregistre : toutes sauf le prêt, qui suit votre choix du moment (paie ou réserve). */
+export const storedPayLines = <T extends { key: string }>(lines: readonly T[]): T[] => lines.filter(l => l.key !== PAY_LOAN_LINE);
+/** Lignes d'une paie figée, avec la mensualité du prêt de `current` (le plan recalculé). */
+export const withLoanLine = <T extends { key: string }>(frozen: readonly T[], current: readonly T[]): T[] =>
+  [...current.filter(l => l.key === PAY_LOAN_LINE), ...storedPayLines(frozen)];
 
 /**
- * Ligne à faire (et à cocher) : toutes sauf le plaisir. Seules ces lignes comptent dans
+ * Ligne à faire (et à cocher) : toutes sauf le plaisir et le prêt. Seules ces lignes comptent dans
  * « 3/7 faits », la pastille de l'icône, la routine du mois et la relance du serveur.
  */
-export const isPayTodoLine = (l: { key: string }): boolean => l.key !== PAY_LEISURE_LINE;
+export const isPayTodoLine = (l: { key: string }): boolean => l.key !== PAY_LEISURE_LINE && l.key !== PAY_LOAN_LINE;
 
 const isFixedTransfer = (t: PayTransfer) => t.key !== 't:projects' && t.key !== PAY_LEISURE_LINE;
 const transferLine = (t: PayTransfer): PayChecklistLine => ({ key: t.key, label: t.label, amount: round2(t.amount), kind: 'transfer' });

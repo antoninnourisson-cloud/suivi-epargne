@@ -51,3 +51,29 @@ test('argent gardé, réservé au prêt, carte du Pilotage, puis retrait annulab
   await expect(card).toContainText(/Vous prenez le relais en mars 2027\./, { timeout: 20_000 });
   expect(errors).toEqual([]);
 });
+
+test('mensualité à votre charge : avec la paie ou avec la réserve, partout la même réponse', async ({ page, isMobile }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.setFixedTime(new Date('2026-12-30T10:00:00'));
+  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  const drive = await installFakeDrive(page, { ...DEMO_DATA, loan: { monthly: 310.45, nextOn: '2027-01-05', count: 6, reserve: 2000 } });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached({ timeout: 20_000 });
+
+  await goTo(page, 'Pilotage', isMobile);
+  const card = page.getByTestId('loan');
+  const fixed = page.getByRole('button', { name: /^Virements fixes/ });
+  await fixed.click();
+  const inPlan = page.getByText(/310,45\s€ de prêt étudiant ce mois-ci, prélevés sur le compte courant/);
+  await expect(inPlan).toBeVisible();
+  await card.getByRole('button', { name: 'Avec la réserve' }).click();
+  await expect(card).toContainText(/Avant le 5 janvier, virez 310,45\s€ de votre réserve vers votre compte courant\./);
+  await expect(inPlan).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  await expect.poll(() => (drive.content as { loan?: { fromReserve?: string[] } }).loan?.fromReserve, { timeout: 20_000 }).toEqual(['2027-01']);
+  await page.reload();
+  await expect(card).toContainText(/Avant le 5 janvier, virez 310,45\s€/, { timeout: 20_000 });
+  expect(errors).toEqual([]);
+});

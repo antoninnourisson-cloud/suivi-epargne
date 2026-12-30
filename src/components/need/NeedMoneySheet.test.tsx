@@ -36,6 +36,19 @@ const setup = (over: Partial<NeedMoneySheetProps> = {}) => {
   render(<NeedMoneySheet {...props} />);
   return { props, dialog: screen.getByRole('dialog', { name: "J'ai besoin d'argent" }) };
 };
+const LOAN_TEXT = /réservée à votre prêt étudiant/;
+describe('épargne réservée au prêt étudiant', () => {
+  it('toute l’épargne disponible est réservée : c’est dit, au lieu de « aucun livret »', () => {
+    const { dialog } = setup({ loanReserve: 20000 });
+    ask(dialog, '500');
+    expect(within(dialog).getByText(LOAN_TEXT)).toBeTruthy();
+    expect(within(dialog).queryByText(/^Aucun livret/)).toBeNull();
+    cleanup();
+    const none = setup({ accounts: [], loanReserve: 20000 }).dialog;
+    ask(none, '500');
+    expect(within(none).getByText(/^Aucun livret/)).toBeTruthy();
+  });
+});
 const ask = (dialog: HTMLElement, amount: string, date?: string) => {
   fireEvent.change(within(dialog).getByLabelText("Montant dont j'ai besoin"), { target: { value: amount } });
   if (date) fireEvent.change(within(dialog).getByLabelText('Pour le'), { target: { value: date } });

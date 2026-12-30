@@ -175,6 +175,60 @@ describe('computeReminders', () => {
     });
   });
 
+  describe('prêt étudiant', () => {
+    const cc = { ...livret, id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT };
+    const withLoan = (over: Partial<GlobalAppData> = {}, config: Partial<GlobalAppData['config']> = {}) => base({
+      ...salary(3000), accounts: [{ ...livret, totalAmount: 5000, ownedAmount: 5000 }, cc],
+      expenses: [{ id: 'e', name: 'Loyer', amount: 1000 }],
+      loan: { monthly: 310, nextOn: '2026-08-05', count: 6, parents: 2, reserve: 2000 },
+      config: { ...base().config, leisureBudget: 400, paydayDay: 28, ...config }, ...over,
+    });
+    const run = (d: GlobalAppData, month: number, day: number) => computeReminders(d, { year: 2026, month, day }, APP);
+
+    it('rappel de paie : la mensualité n’est pas un virement, elle attend sur le compte courant', () => {
+      const body = run(withLoan(), 9, 28).find(x => x.key === 'payday:2026-10')!.message.body;
+      expect(body).toMatch(/^Virements fixes 1\s000\s€ · /);
+      expect(body).toMatch(/Plaisir : le compte courant démarre à 710\s€, dont 310\s€ pour le prêt\./);
+      expect(run(withLoan({ loan: undefined }), 9, 28).find(x => x.key === 'payday:2026-10')!.message.body).toMatch(/démarre à 400\s€\./);
+    });
+
+    it('relais, virement de la réserve et fin : dans le Pilotage, sans montant en mode discret, coupés avec leur réglage', () => {
+      const relay = run(withLoan(), 9, 28).find(x => x.key === 'loan-relay:2026-10-05')!;
+      expect(relay.message.url).toBe(`${APP}?view=pilot`);
+      const reserve = run(withLoan({ loan: { monthly: 310, nextOn: '2026-10-05', count: 6, reserve: 2000, fromReserve: ['2026-10'] } }), 10, 2).find(x => x.key === 'loan-reserve:2026-10-05')!;
+      const end = run(withLoan({ loan: { monthly: 310, nextOn: '2026-10-05', count: 1 } }), 10, 5).find(x => x.key === 'loan-end:2026-10-05')!;
+      for (const r of [relay, reserve, end]) {
+        expect(r.message.body).toMatch(/310\s€/);
+        const [quiet] = applyDiscreetMode([r]);
+        expect(quiet.message.body).not.toMatch(/€|\d/);
+        expect(isReminderEnabled(r.key, { loan: false })).toBe(false);
+      }
+    });
+
+    it('épargne en retard : le repère baisse de la mensualité, payée par la paie ou prise dans la réserve', () => {
+      // Épargne d'octobre jusqu'au 27 ; 1 300 € prévus sans prêt, 990 € avec.
+      const saved = (amount: number, loan: GlobalAppData['loan']) => run(withLoan({
+        loan, accounts: [{ ...livret, totalAmount: 5000, ownedAmount: 5000, movements: [{ id: 'm', date: '2026-10-02', amount, label: 'x', type: 'IN' as const }] }, cc],
+      }, { gamification: false }), 10, 18).find(x => x.key === 'behind:2026-10');
+      const mine = { monthly: 310, nextOn: '2026-10-05', count: 6, reserve: 2000 };
+      const plan = Number(saved(1, undefined)!.message.body.match(/sur ([\d\s]+)\s€/)![1].replace(/\s/g, ''));
+      expect(saved(plan - 310, undefined)).toBeDefined();
+      expect(saved(plan - 310, mine)).toBeUndefined();
+      expect(saved(plan - 310, { ...mine, fromReserve: ['2026-10'] })).toBeUndefined();
+      expect(saved(plan - 311, mine)).toBeDefined();
+    });
+
+    it('bilan du mois : l’argent des parents gardé n’est pas une hausse', () => {
+      const keptMoves = [
+        { id: 'k1', date: '2026-09-10', amount: 500, label: 'x', type: 'OUT' as const, kind: 'parental' as const, tag: 'kept' as const },
+        { id: 'k2', date: '2026-09-10', amount: 500, label: 'x', type: 'IN' as const, kind: 'adjustment' as const, tag: 'kept' as const },
+        { id: 'b', date: '2026-09-15', amount: 50, label: 'x', type: 'IN' as const },
+      ];
+      const calendar = computeReminders(base({ accounts: [{ ...livret, totalAmount: 1550, ownedAmount: 1550, movements: keptMoves }] }), new Date(2026, 9, 1, 9), APP).find(x => x.key === 'recap:2026-09');
+      expect(calendar?.message.body).toMatch(/\(\+5 %\)/);
+    });
+  });
+
   describe('bilan du mois d’épargne', () => {
     // Paie le 27 : l'épargne d'octobre va du 27 sept. au 26 oct. inclus (paie de septembre).
     const acc = {

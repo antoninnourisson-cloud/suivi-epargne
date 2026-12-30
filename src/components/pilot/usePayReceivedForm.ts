@@ -9,7 +9,7 @@ import { AccountType, type ExtraNature, type GlobalAppData, type PayBalance, typ
 import { advancesMatching, total as totalOf, workAdvancesFor } from '../../lib/advances';
 import { extraNatureOf } from '../../lib/extraNature';
 import type { RecordPayInput } from '../../lib/commands';
-import { computeMonthlyPay, computeMonthlySavingsCapacity } from '../../lib/finance';
+import { computeMonthlyPay, computeMonthlySavingsCapacity, PAY_LOAN_LINE, storedPayLines } from '../../lib/finance';
 import { allocationSentence, balanceIncludesPay, currentAccountPrefill, recommendPayDistribution } from '../../lib/payDistribution';
 import { currentSavingsMonth, payYearOf, savingsMonthOf } from '../../lib/payCalendar';
 import { isPayReviewDone, liveDone, payslipForMonth, payslipPeriodOf, suggestedPayKind } from '../../lib/payRecords';
@@ -82,7 +82,7 @@ export const monthLabel = (key: string, today: string) => formatMonth(key, key.s
 const parseBalance = (text: string): number | null => parseFrenchNumber(text.replace(/[−–]/g, '-'));
 const ageLabel = (days: number) => (days <= 0 ? "aujourd'hui" : days === 1 ? 'hier' : `il y a ${days} jours`);
 
-const isFixedLine = (l: PayChecklistLine) => l.kind === 'transfer' && l.key !== 't:projects' && l.key !== 't:leisure';
+const isFixedLine = (l: PayChecklistLine) => l.kind === 'transfer' && l.key !== 't:projects' && l.key !== 't:leisure' && l.key !== PAY_LOAN_LINE;
 const LEISURE_LINE = 't:leisure';
 const LEISURE_LABEL = 'Argent plaisir (reste sur le compte courant)';
 
@@ -233,12 +233,15 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   // --- Étape 2 : la répartition ---
   const bonus = bonusRaw ?? 0;
   // L'ancien « À placer » d'une paie déjà déclarée est toujours lu (le rituel ne l'écrit plus).
+  // La paie déclarée ici ouvre déjà son mois : la mensualité du prêt suit sa vraie date de réception.
   const dist = useMemo(
-    () => recommendPayDistribution(doc, { amount: amount ?? 0, bonus, toSave: existing?.toSave, kind, nature, before, receivedOn: dateOk ? receivedOn : today }),
-    [doc, amount, bonus, existing?.toSave, kind, nature, before, receivedOn, dateOk, today]);
+    () => recommendPayDistribution(kind === 'extra' || !dateOk ? doc : { ...doc, pays: [...pays.filter(p => p.id !== existing?.id), { id: existing?.id ?? 'en-cours', receivedOn, savingsMonth: month, amount: amount ?? 0, lines: [], done: {} }] }, { amount: amount ?? 0, bonus, toSave: existing?.toSave, kind, nature, before, receivedOn: dateOk ? receivedOn : today, savingsMonth: month }),
+    [doc, pays, existing?.id, amount, bonus, existing?.toSave, kind, nature, before, receivedOn, dateOk, today, month]);
   const doneBefore = useMemo(() => (existing ? liveDone(existing.done, doc.accounts) : {}), [existing, doc.accounts]);
   const frozen = !!existing && existing.lines.length > 0 && Object.keys(doneBefore).length > 0;
-  const lines: PayChecklistLine[] = frozen ? existing!.lines : dist.lines;
+  // La mensualité du prêt : prélevée par la banque, jamais une case ni un montant à corriger.
+  const loanAmount = dist.allocation.loan ?? 0;
+  const lines: PayChecklistLine[] = storedPayLines(frozen ? existing!.lines : dist.lines);
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const [added, setAdded] = useState<AddedRow[]>([]);
   const [transferDate, setTransferDate] = useState(today);
@@ -257,7 +260,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const leisureLine = lines.find(l => l.key === LEISURE_LINE);
   const valueOf = (l: PayChecklistLine) => doneBefore[l.key]?.amount ?? parseAmount(rowOf(l).amount) ?? 0;
   const sum = (ls: PayChecklistLine[]) => round2(ls.reduce((s, l) => s + valueOf(l), 0));
-  const fixedSum = sum(fixedLines);
+  const fixedSum = round2(sum(fixedLines) + loanAmount);
   const savingSum = round2(sum(savingLines) + added.reduce((s, a) => s + (parseAmount(a.amount) ?? 0), 0));
   const projectsSum = projectLine ? valueOf(projectLine) : 0;
   const available = round2((amount ?? 0) + before);
@@ -353,7 +356,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     const isTodo = (l: PayChecklistLine) => l.key !== LEISURE_LINE && l.amount > 0 && !done.some(d => d.key === l.key);
     const placed = sumOf(l => l.kind === 'saving' || l.key === 't:projects');
     // Le plan place aussi l'argent qui dormait sur le compte courant : il ne se répète pas chaque mois.
-    const fixed = sentLines.filter(isFixedLine).reduce((s, l) => s + l.amount, 0);
+    const fixed = sentLines.filter(isFixedLine).reduce((s, l) => s + l.amount, loanAmount);
     const payShare = round2(Math.max(0, (amount ?? 0) - fixed - leisureAmount));
     setSummary({
       placed, transfers: sumOf(isFixedLine), leisure: leisureAmount, left: [...sentLines, ...extraLines].filter(isTodo).length,
@@ -376,7 +379,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     setBonusText, amount, bonusRaw, bonusTooHigh, prefill, balanceShown, setBalanceText, includesPay, setIncludesPay, seen,
     balanceInvalid, balance, before, balanceHelp, step1Ok, imp, slipNet, slipGap, dist, doneBefore, frozen, lines, rowOf,
     patchRow, setAdded, added, transferDate, setTransferDate, error, savingAccounts, suggestions, allocation, gapSentence,
-    fixedLines, savingLines, projectLine, fixedSum, savingSum, projectsSum, available, leisureLive, bar, modified,
+    fixedLines, loanAmount, savingLines, projectLine, fixedSum, savingSum, projectsSum, available, leisureLive, bar, modified,
     resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, summary,
     typed, workAdvances, advanceIds, setAdvanceIds, refund, refundTooHigh, refundGuess,
   };

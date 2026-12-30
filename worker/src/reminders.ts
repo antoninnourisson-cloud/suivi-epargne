@@ -16,6 +16,7 @@ import {
   activeSavingsSplit,
   computeMonthSavedAmount,
   computeAccountBalanceAtDate,
+  ownedGrowthPct,
   computeAccruedInterest,
   computeMonthlyPay,
   findAccountsAwaitingAnnualStatement,
@@ -34,6 +35,8 @@ import { elideDe, formatEUR, formatMonth, frenchDay } from '../../src/lib/format
 import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
 import { lepTimelineFromData, describeLepTimeline } from '../../src/lib/lep';
 import { computeGoodMonths, computePayReview, motivationSettings, quietInRespite } from '../../src/lib/motivation';
+import { loanMonthOf } from '../../src/lib/loan';
+import { loanReminders } from '../../src/lib/loanAdvice';
 import { isReminderEnabled } from '../../src/lib/notificationPrefs';
 import { computeMonthTarget } from '../../src/lib/payAdjustment';
 import { isPayReviewDone, liveDone } from '../../src/lib/payRecords';
@@ -244,10 +247,10 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
           message: {
             title: `Paie reçue ? Environ ${eur(amount)} à placer`,
             body: [
-              plan.fixed > 0 && `Virements fixes ${eur(plan.fixed)}`,
+              plan.fixed - (plan.loan ?? 0) > 0 && `Virements fixes ${eur(plan.fixed - (plan.loan ?? 0))}`,
               saving.length === 1 && !saving[0].alert ? `Épargne ${where(saving[0])}` : `Épargne ${eur(amount)} : ${saving.map(where).join(', ')}`,
               plan.projects > 0 && `Projets ${eur(plan.projects)}`,
-              plan.leisure > 0 && `Plaisir : le compte courant démarre à ${eur(plan.leisure)}`,
+              plan.leisure > 0 && `Plaisir : le compte courant démarre à ${eur(plan.leisure + (plan.loan ?? 0))}${plan.loan ? `, dont ${eur(plan.loan)} pour le prêt` : ''}`,
             ].filter(Boolean).join(' · ') + '. Gardez le solde de votre compte courant sous la main.',
             url: payLink,
             tag: 'payday',
@@ -278,7 +281,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         // Plan figé de la paie, sinon celui que la carte « Ma paie » affiche pour le montant reçu.
         const lines = pay.lines.length > 0
           ? pay.lines
-          : recommendPayDistribution(data, { amount: pay.amount, bonus: pay.bonus, toSave: pay.toSave, before: payBalanceBefore(pay), receivedOn: pay.receivedOn }).lines;
+          : recommendPayDistribution(data, { amount: pay.amount, bonus: pay.bonus, toSave: pay.toSave, before: payBalanceBefore(pay), receivedOn: pay.receivedOn, savingsMonth: savingsMonthOfPay(pay) }).lines;
         const done = liveDone(pay.done, accounts);
         // Le plaisir reste sur le compte courant : rien à virer, jamais compté.
         const pending = lines.filter(l => isPayTodoLine(l) && !done[l.key]);
@@ -358,8 +361,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       const lastDay = new Date(ey, em - 1, ed - 1);   // dernier jour de la fenêtre (fin exclue)
       const beforeStart = new Date(sy, sm - 1, sd - 1); // veille de la fenêtre
       const ownedEnd = computeAccountBalanceAtDate(accounts, formatISODay(lastDay));
-      const ownedStart = computeAccountBalanceAtDate(accounts, formatISODay(beforeStart));
-      const pct = ownedStart > 0 ? ((ownedEnd - ownedStart) / ownedStart) * 100 : 0;
+      const pct = ownedGrowthPct(accounts, formatISODay(beforeStart), formatISODay(lastDay));
       const interest = interestBetween(accounts, beforeStart, lastDay);
       const bilan = `Bilan ${elideDe(formatMonth(review.key))}`;
       const saved = `${review.saved >= 0 ? '+' : ''}${eur(review.saved)}`;
@@ -402,12 +404,11 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     const beforeStart = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 0); // veille du mois écoulé
     const saved = computeMonthSavedAmount(accounts, prevEnd, data.config?.trackingStartDate);
     const ownedEnd = computeAccountBalanceAtDate(accounts, formatISODay(prevEnd));
-    const ownedStart = computeAccountBalanceAtDate(accounts, formatISODay(beforeStart));
     const year = prevEnd.getFullYear();
     const interest = accounts.reduce((sum, a) =>
       sum + computeAccruedInterest(a, year, prevEnd)
           - (prevStart.getMonth() === 0 ? 0 : computeAccruedInterest(a, year, beforeStart)), 0);
-    const pct = ownedStart > 0 ? ((ownedEnd - ownedStart) / ownedStart) * 100 : 0;
+    const pct = ownedGrowthPct(accounts, formatISODay(beforeStart), formatISODay(prevEnd));
     const month = MONTH_NAMES[prevEnd.getMonth()];
     const pay = computeMonthlyPay(data);
     const parts = [
@@ -434,7 +435,11 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   if (current && current.source !== 'calendar') {
     const [cy, cm, cd] = current.end.split('-').map(Number);
     const daysLeft = dayNumber(cy, cm, cd) - todayN;
-    const target = !motivation.enabled ? plan : plan > 0 ? Math.min(plan, motivation.threshold) : motivation.threshold;
+    // La mensualité du prêt ne peut pas être épargnée aussi : la paie la garde (un montant fixe, lui, ne
+    // bouge pas), ou la réserve la sort de l'épargne.
+    const loan = loanMonthOf(data.loan, current.key, { paydayDay: data.config?.paydayDay, payslips: data.payslips, pays: data.pays });
+    const monthPlan = Math.max(0, plan - (data.config?.paydayAmount === undefined ? loan.pay : 0) - loan.reserve);
+    const target = !motivation.enabled ? monthPlan : plan > 0 ? Math.min(monthPlan, motivation.threshold) : motivation.threshold;
     if (daysLeft <= BEHIND_DAYS && daysLeft > BEHIND_DAYS - PAYDAY_WINDOW_DAYS - catchUp && daysLeft > 1 && target > 0 && Math.round(current.saved) < Math.round(target)) {
       out.push({
         key: `behind:${current.key}`,
@@ -465,6 +470,9 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       },
     });
   }
+
+  // 7 ter bis. Prêt étudiant (src/lib/loanAdvice) : relais avec les parents, virement de la réserve, fin.
+  for (const r of loanReminders(data, todayKey, catchUp)) out.push({ key: r.key, message: { title: r.title, body: r.body, url: link('pilot'), tag: 'loan' } });
 
   // 7 quater. Argent à récupérer (dépôt de garantie, caution) : le jour prévu.
   for (const a of depositsDue(accounts, todayKey, 0)) {
@@ -655,6 +663,9 @@ const DISCREET_BODIES: Record<string, string> = {
   recap: 'Le bilan du mois est prêt.',
   behind: 'L’épargne du mois est en retard : le détail est dans l’app.',
   'low-point': 'Votre compte courant risque d’être bas avant la paie : le détail est dans l’app.',
+  'loan-relay': 'La prochaine mensualité est à votre charge : le détail est dans l’app.',
+  'loan-reserve': 'Un virement est à faire avant le prochain prélèvement : le détail est dans l’app.',
+  'loan-end': 'Votre dernière mensualité est prélevée aujourd’hui.',
   'money-back': 'De l’argent est à récupérer : le détail est dans l’app.',
   'tax-return': 'Votre aide à la déclaration de revenus est prête dans l’app.',
   'tax-notice': 'Votre avis d’impôt est peut-être arrivé : importez-le dans l’app.',

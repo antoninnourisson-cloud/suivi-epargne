@@ -15,7 +15,7 @@ import { AccountType, type AccountMovement, type FiscalConfig, type PlannedWithd
 import { computeAccruedInterest, computeWithdrawalTax, quinzaineWithdrawalTip } from './finance';
 import { emergencySavingsOf } from './planning';
 import { formatISODay, parseISODate } from './dates';
-import { EPS, round2 } from './money';
+import { EPS, round2, sumEuros } from './money';
 
 /** Livrets où l'on puise d'abord (retraits libres, sans impôt au retrait). */
 const LIVRET_TYPES: readonly AccountType[] = [AccountType.LIVRET_BANCAIRE, AccountType.LIVRET_A, AccountType.LDDS, AccountType.CEL, AccountType.LEP];
@@ -74,28 +74,37 @@ export interface NeedPlan {
  * Lignes proposées pour un besoin de `amount` le jour `needISO` : à chaque pas, le compte le
  * moins cher (rang, puis taux pour un livret, coût par euro pour un placement) ; à coût égal,
  * celui qui couvre tout le reste, sinon le plus garni (un seul compte plutôt que plusieurs).
+ * `reserved` (prêt étudiant) n'est jamais proposé : il reste d'abord sur les livrets, d'où il
+ * sortira sans délai ni impôt, puis sur le reste s'ils n'y suffisent pas.
  */
-export const planNeed = (accounts: SavingsAccount[], fiscal: FiscalConfig, amount: number, todayISO: string, needISO: string): NeedPlan => {
+export const planNeed = (accounts: SavingsAccount[], fiscal: FiscalConfig, amount: number, todayISO: string, needISO: string, reserved = 0): NeedPlan => {
   const asOf = parseISODate(todayISO);
   const day = needISO > todayISO ? needISO : todayISO;
   let left = round2(Math.max(0, amount));
   const pool = needSources(accounts, fiscal, asOf);
   const lines: PlannedWithdrawalLine[] = [];
-  while (left > EPS && pool.length > 0) {
-    const scored = pool.map(a => {
+  const isLivret = (a: SavingsAccount) => LIVRET_TYPES.includes(a.type);
+  const onLivrets = sumEuros(pool.filter(isLivret).map(a => a.ownedAmount));
+  const elsewhere = sumEuros(pool.filter(a => !isLivret(a)).map(a => a.ownedAmount));
+  // Ce qu'on peut encore prendre de chaque côté sans toucher à la somme réservée.
+  const free = { livrets: Math.max(0, round2(onLivrets - reserved)), others: Math.max(0, round2(elsewhere - Math.max(0, reserved - onLivrets))) };
+  const side = (a: SavingsAccount) => (isLivret(a) ? 'livrets' : 'others');
+  while (left > EPS && pool.some(a => free[side(a)] > EPS)) {
+    const scored = pool.filter(a => free[side(a)] > EPS).map(a => {
       const rank = needRank(a, fiscal, asOf)!;
-      const take = Math.min(left, a.ownedAmount);
+      const take = Math.min(left, a.ownedAmount, free[side(a)]);
       const key = rank <= 1 ? (a.interestRate ?? 0) : withdrawalCost(a, take, fiscal, day).total / take;
-      return { a, rank, key, covers: a.ownedAmount + EPS >= left };
+      return { a, rank, key, covers: take + EPS >= left };
     });
     scored.sort((x, y) => x.rank - y.rank || x.key - y.key || Number(y.covers) - Number(x.covers) || y.a.ownedAmount - x.a.ownedAmount);
     // Même rang et même coût : un compte qui couvre tout passe devant.
     const first = scored[0];
     const tie = scored.filter(s => s.rank === first.rank && Math.abs(s.key - first.key) < 1e-9);
     const pick = tie.find(s => s.covers) ?? first;
-    const take = round2(Math.min(left, pick.a.ownedAmount));
+    const take = round2(Math.min(left, pick.a.ownedAmount, free[side(pick.a)]));
     lines.push({ accountId: pick.a.id, amount: take });
     left = round2(left - take);
+    free[side(pick.a)] = round2(free[side(pick.a)] - take);
     pool.splice(pool.indexOf(pick.a), 1);
   }
   return { lines, missing: Math.max(0, left) };
@@ -131,6 +140,14 @@ export const plannedDay = (lines: PlannedWithdrawalLine[], accounts: SavingsAcco
     return d < min ? d : min;
   }, needISO > todayISO ? needISO : todayISO);
 
+/** Ce que ces retraits prennent sur la somme réservée au prêt : vos comptes n'en gardent plus assez. */
+export const reserveTouched = (accounts: SavingsAccount[], fiscal: FiscalConfig, lines: PlannedWithdrawalLine[], reserved: number, todayISO: string): number => {
+  const sources = needSources(accounts, fiscal, parseISODate(todayISO));
+  const before = sumEuros(sources.map(a => a.ownedAmount));
+  const after = round2(before - sumEuros(lines.filter(l => sources.some(a => a.id === l.accountId)).map(l => l.amount)));
+  return Math.max(0, round2(Math.min(reserved, before) - after));
+};
+
 /**
  * Épargne de précaution après le retrait (même calcul que la jauge de l'Accueil,
  * emergencySavingsOf) : renvoyée seulement si le retrait la fait baisser sous son objectif.
@@ -139,7 +156,7 @@ export const plannedDay = (lines: PlannedWithdrawalLine[], accounts: SavingsAcco
 export const precautionAfter = (
   accounts: SavingsAccount[],
   lines: PlannedWithdrawalLine[],
-  emergency: { target: number; cashBuffer?: number } | null | undefined,
+  emergency: { target: number; cashBuffer?: number; reserved?: number } | null | undefined,
 ): { after: number; target: number } | null => {
   const p = precautionState(accounts, lines, emergency);
   return p && p.after < p.target - EPS && p.after < p.before - EPS ? { after: p.after, target: p.target } : null;
@@ -149,13 +166,14 @@ export const precautionAfter = (
 export const precautionState = (
   accounts: SavingsAccount[],
   lines: PlannedWithdrawalLine[],
-  emergency: { target: number; cashBuffer?: number } | null | undefined,
+  emergency: { target: number; cashBuffer?: number; reserved?: number } | null | undefined,
 ): { before: number; after: number; target: number } | null => {
   if (!emergency || !(emergency.target > 0)) return null;
   const buffer = emergency.cashBuffer ?? 0;
-  const before = emergencySavingsOf(accounts, buffer);
+  const gauge = (list: SavingsAccount[]) => Math.max(0, emergencySavingsOf(list, buffer) - (emergency.reserved ?? 0));
+  const before = gauge(accounts);
   const taken = (id: string) => lines.filter(l => l.accountId === id).reduce((s, l) => s + l.amount, 0);
-  const after = emergencySavingsOf(accounts.map(a => ({ ...a, ownedAmount: a.ownedAmount - taken(a.id) })), buffer);
+  const after = gauge(accounts.map(a => ({ ...a, ownedAmount: a.ownedAmount - taken(a.id) })));
   return { before, after, target: emergency.target };
 };
 

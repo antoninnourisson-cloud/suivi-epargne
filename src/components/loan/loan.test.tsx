@@ -2,9 +2,10 @@
 // Carte et fiche du prêt étudiant : vide, saisie contrôlée avec sa raison, aperçu, modification à
 // partir d'aujourd'hui, retrait annulable. Montants inventés.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lazy, Suspense } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { StudentLoan } from '../../types';
+import { lazy, Suspense, useState } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { AccountType, type GlobalAppData, type StudentLoan } from '../../types';
+import { emptyData } from '../../lib/schema';
 import { ToastContext } from '../Toast';
 import { LoanCard } from './LoanCard';
 import { requestLoanSheet } from './loanSheetRequest';
@@ -13,14 +14,45 @@ beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const loan: StudentLoan = { monthly: 310.45, nextOn: '2027-01-05', count: 10, parents: 4, reserve: 2000 };
-const show = (l?: StudentLoan, suggestedReserve?: number) => {
+const show = (l?: StudentLoan, suggestedReserve?: number, current: () => StudentLoan | undefined = () => l, owned = 5000) => {
   const onUpdate = vi.fn();
   const addToast = vi.fn();
-  render(<ToastContext.Provider value={addToast}><LoanCard loan={l} suggestedReserve={suggestedReserve} owned={5000} onUpdate={onUpdate} /></ToastContext.Provider>);
+  render(<ToastContext.Provider value={addToast}><LoanCard loan={l} suggestedReserve={suggestedReserve} owned={owned} onUpdate={onUpdate} current={current} /></ToastContext.Provider>);
   const field = (label: string | RegExp) => screen.getByLabelText(label) as HTMLInputElement;
   const type = (label: string | RegExp, value: string) => { fireEvent.focus(field(label)); fireEvent.change(field(label), { target: { value } }); fireEvent.blur(field(label)); };
   return { onUpdate, addToast, field, type, click: (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name })) };
 };
+
+describe('mensualité à votre charge', () => {
+  const data = (over: Partial<GlobalAppData> = {}): GlobalAppData => {
+    const d = emptyData();
+    const livret = { id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'B', totalAmount: 5000, ownedAmount: 5000, parentalCapital: 0, movements: [] };
+    return { ...d, accounts: [livret], config: { ...d.config, paydayDay: 27, leisureBudget: 400 }, pays: [{ id: 'p', receivedOn: '2026-12-24', savingsMonth: '2027-01', amount: 2000, lines: [], done: {} }], ...over };
+  };
+  const mine: StudentLoan = { ...loan, parents: undefined };
+  it('choix de la paie ou de la réserve, avec le conseil et le virement à faire', () => {
+    const onUpdate = vi.fn();
+    const { rerender } = render(<LoanCard loan={mine} owned={5000} onUpdate={onUpdate} current={() => undefined} data={data()} />);
+    const group = screen.getByRole('group', { name: 'Payer la mensualité de janvier 2027' });
+    expect(within(group).getByRole('button', { name: 'Avec ma paie' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/^Votre paie peut la payer/)).toBeTruthy();
+    fireEvent.click(within(group).getByRole('button', { name: 'Avec la réserve' }));
+    const next = onUpdate.mock.lastCall![0] as StudentLoan;
+    expect(next.fromReserve).toEqual(['2027-01']);
+    rerender(<LoanCard loan={next} owned={5000} onUpdate={onUpdate} current={() => undefined} data={data()} />);
+    expect(screen.getByText(/^Avant le 5 janvier, virez 310,45\s€ de votre réserve/)).toBeTruthy();
+  });
+
+  it('réserve plus petite qu\'une mensualité : aucun choix à faire', () => {
+    render(<LoanCard loan={{ ...mine, reserve: 100 }} owned={5000} onUpdate={vi.fn()} current={() => undefined} data={data()} />);
+    expect(screen.queryByRole('group')).toBeNull();
+  });
+
+  it('charge du même montant : prévient que le prêt serait compté deux fois', () => {
+    render(<LoanCard loan={mine} owned={5000} onUpdate={vi.fn()} current={() => undefined} data={data({ expenses: [{ id: 'e', name: 'Banque', amount: 310.45 }] })} />);
+    expect(screen.getByText(/« Banque » a le même montant/)).toBeTruthy();
+  });
+});
 
 describe('prêt étudiant', () => {
   it('aucun prêt : un bouton, puis une fiche qui dit ce qui manque', () => {
@@ -74,15 +106,60 @@ describe('prêt étudiant', () => {
   it('des mois plus tard : la fiche part d\'aujourd\'hui ; retirer s\'annule', () => {
     vi.setSystemTime(new Date(2027, 5, 1, 12));
     const { onUpdate, addToast, click, field } = show(loan);
-    expect(screen.getByTestId('loan').textContent).toMatch(/Le 5 juin 2027 : 310,45\s€, à votre charge\./);
+    expect(screen.getByTestId('loan').textContent).toMatch(/Le 5 juin 2027 : 310,45\s€, prélevés sur votre compte courant\./);
     click('Modifier');
     expect([field('Prochain prélèvement').value, field('Mensualités restantes').value, field('Réservé au prêt (€)').value.replace(/\s/g, '')]).toEqual(['2027-06-05', '5', '1689,55']);
     click('Retirer');
     expect(onUpdate).toHaveBeenLastCalledWith(undefined);
-    const toast = addToast.mock.calls[0][0] as { message: string; action: { onClick: () => void } };
-    expect(toast.message).toBe('Prêt retiré');
-    toast.action.onClick();
-    expect(onUpdate).toHaveBeenLastCalledWith(loan);
+    expect(addToast.mock.calls[0][0]).toMatchObject({ message: 'Prêt retiré', action: { label: 'Annuler' } });
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('« Annuler » garde le choix fait depuis, et refuse d\'effacer une autre modification', () => {
+    let now: StudentLoan | undefined = loan;
+    const { onUpdate, addToast, click, type } = show(loan, undefined, () => now);
+    click('Modifier');
+    type('Réservé au prêt (€)', '1500');
+    click('Enregistrer');
+    const saved = onUpdate.mock.lastCall![0] as StudentLoan;
+    expect(saved.reserve).toBe(1500);
+    const undo = (addToast.mock.calls[0][0] as { action: { onClick: () => void } }).action.onClick;
+    // Entre-temps, une mensualité passée « avec la réserve » : elle reste après l'annulation.
+    now = { ...saved, fromReserve: ['2027-05'] };
+    undo();
+    expect(onUpdate).toHaveBeenLastCalledWith({ ...loan, fromReserve: ['2027-05'] });
+    now = { ...saved, monthly: 320 };
+    const calls = onUpdate.mock.calls.length;
+    undo();
+    expect(onUpdate).toHaveBeenCalledTimes(calls);
+    expect(addToast).toHaveBeenLastCalledWith({ message: 'Le prêt a changé depuis : modifiez-le à la main.', kind: 'error' });
+  });
+
+  it('épargne passée sous la somme réservée : la carte le dit, avec quoi faire', () => {
+    show(loan, undefined, undefined, 200);
+    const card = screen.getByTestId('loan');
+    expect(card.textContent).toMatch(/Vous aviez réservé 2\s000\s€, mais votre épargne disponible est de 200\s€\. Corrigez la somme avec « Modifier »\./);
+    expect(card.textContent).toMatch(/Réservé au prêt : 200\s€/);
+  });
+
+  it('ajouter puis retirer : la carte change de place, elle revient à l\'écran avec le focus', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    // Comme au Pilotage : en bas sans prêt, plus haut avec un prêt.
+    const Screen: React.FC = () => {
+      const [l, setL] = useState<StudentLoan | undefined>();
+      const slot = <LoanCard loan={l} owned={5000} onUpdate={setL} current={() => l} />;
+      return <>{l && <div>{slot}</div>}<p>Réglages</p>{!l && slot}</>;
+    };
+    render(<Screen />);
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    click('Suivre un prêt étudiant');
+    type('Mensualité (€)', '310,45'); type('Prochain prélèvement', '2027-01-05'); type('Mensualités restantes', '10');
+    click('Ajouter le prêt');
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Prêt étudiant'));
+    click('Modifier');
+    click('Retirer');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Suivre un prêt étudiant' })));
   });
 
   it('prêt fini : dit quand, sans rien réclamer', () => {
@@ -96,7 +173,7 @@ describe('prêt étudiant', () => {
     let load: () => void = () => {};
     const Neighbour = lazy(() => new Promise<{ default: React.FC }>(resolve => { load = () => resolve({ default: () => null }); }));
     requestLoanSheet();
-    render(<Suspense fallback="Attente"><LoanCard suggestedReserve={950.3} owned={5000} onUpdate={vi.fn()} /><Neighbour /></Suspense>);
+    render(<Suspense fallback="Attente"><LoanCard suggestedReserve={950.3} owned={5000} onUpdate={vi.fn()} current={() => undefined} /><Neighbour /></Suspense>);
     expect(screen.queryByRole('dialog')).toBeNull();
     await act(async () => load());
     expect(screen.getByRole('dialog', { name: 'Votre prêt étudiant' })).toBeTruthy();

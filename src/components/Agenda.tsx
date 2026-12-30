@@ -10,7 +10,7 @@ import { buildAgenda, AgendaEvent, AgendaKind } from '../lib/agenda';
 import { frenchDay } from '../lib/format';
 import { parseISODate, daysBetween } from '../lib/dates';
 import { useTodayDate } from '../hooks/useToday';
-import { CalendarDays, CalendarPlus, Wallet, CalendarClock, Repeat, Percent, HandCoins, Landmark, FileText, HandHeart, Sparkles, Hourglass, ChevronRight, ShieldAlert } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Wallet, CalendarClock, Repeat, Percent, HandCoins, Landmark, FileText, HandHeart, Sparkles, Hourglass, ChevronRight, ShieldAlert, GraduationCap } from 'lucide-react';
 import { Button, Card, EmptyState, MoneyText, PageHeader } from './ui';
 import { CalendarSheet } from './agenda/CalendarSheet';
 
@@ -21,7 +21,7 @@ interface AgendaProps {
 
 const ICONS: Record<AgendaKind, React.ComponentType<{ className?: string }>> = {
   lep: ShieldAlert, payday: Wallet, subscription: CalendarClock, recurring: Repeat, rates: Percent, restitution: HandCoins,
-  fiscal: Landmark, statement: FileText, donations: HandHeart, review: Sparkles, maturity: Hourglass,
+  fiscal: Landmark, statement: FileText, donations: HandHeart, review: Sparkles, maturity: Hourglass, loan: GraduationCap,
 };
 
 // Quatre familles de couleur (rôles Material 3) au lieu d'une teinte par sorte d'événement :
@@ -34,7 +34,7 @@ const TONE = {
 };
 const TONES: Record<AgendaKind, string> = {
   payday: TONE.money, recurring: TONE.money, maturity: TONE.money, review: TONE.money,
-  subscription: TONE.admin, rates: TONE.admin, fiscal: TONE.admin, statement: TONE.admin, donations: TONE.admin,
+  subscription: TONE.admin, rates: TONE.admin, fiscal: TONE.admin, statement: TONE.admin, donations: TONE.admin, loan: TONE.admin,
   restitution: TONE.parents,
   lep: TONE.alert,
 };

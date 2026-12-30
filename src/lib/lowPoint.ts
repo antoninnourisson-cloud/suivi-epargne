@@ -10,6 +10,7 @@ import { round2 } from './money';
 import { currentSavingsMonth } from './payCalendar';
 import { payAccountOf } from './payDistribution';
 import { liveDone } from './payRecords';
+import { allLoanPayments } from './loan';
 
 export interface LowPointLine { date: string; label: string; amount: number }
 export interface LowPoint {
@@ -42,7 +43,7 @@ export const debitsAccount = (text: string, account: Pick<SavingsAccount, 'name'
 
 const nextDay = (iso: string) => formatISODay(new Date(parseISODate(iso).getTime() + MS_PER_DAY * 1.5));
 
-type LowPointData = Pick<GlobalAppData, 'accounts' | 'config' | 'subscriptions' | 'recurringMovements' | 'pays' | 'payslips'>;
+type LowPointData = Pick<GlobalAppData, 'accounts' | 'config' | 'subscriptions' | 'recurringMovements' | 'pays' | 'payslips' | 'loan'>;
 
 /** `null` : pas de compte courant, pas de solde noté, ou jour de paie inconnu. */
 export const computeLowPoint = (data: LowPointData, today: string): LowPoint | null => {
@@ -80,6 +81,10 @@ export const computeLowPoint = (data: LowPointData, today: string): LowPoint | n
       add(formatISODay(new Date(y, m, day)), r.label, own && r.type === 'IN' ? r.amount : -r.amount);
     }
   }
+
+  // Prêt étudiant : prélevé ici. Vos parents virent leur mensualité sur ce même compte : elle n'y change
+  // rien. Avec la réserve, le virement reste à faire : le compte est montré sans lui.
+  for (const p of data.loan ? allLoanPayments(data.loan) : []) if (p.by !== 'parents') add(p.date, 'Prêt étudiant', -p.amount);
 
   // Virements de la paie déclarée pas encore faits. La ligne des abonnements est déjà comptée ci-dessus.
   const pay = period.payId ? (data.pays ?? []).find(p => p.id === period.payId) : undefined;

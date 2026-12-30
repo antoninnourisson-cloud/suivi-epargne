@@ -19,6 +19,7 @@ import { Button, IconButton, MoneyText, PageHeader, SegmentedButton, TextField, 
 import { Disclosure } from './pilot/Disclosure';
 import { Term } from './glossary/Term';
 import { BookletFill } from './pilot/BookletFill';
+import { savingsMonthOfPay } from '../lib/payCalendar';
 import { OPEN_PAY_SETTINGS_EVENT, PAY_SETTINGS_INCOME_ID, takePaySettingsRequest } from './pilot/paySettingsRequest';
 
 /**
@@ -55,6 +56,8 @@ interface AssistantPilotProps {
   loanSlot?: React.ReactNode;
   /** Un prêt est noté : sa carte suit le compte courant. Sinon, le bouton pour l'ajouter vient en dernier. */
   hasLoan?: boolean;
+  /** Mensualité du prêt payée avec la paie du mois en cours (lib/loan, loanChargeOf). */
+  loanCharge?: number;
   /** Cocher, décocher une ligne, recalculer le plan (commandes de la paie, useAccountActions). */
   onPayLineCheck: (lines: PayChecklistLine[], line: PayChecklistLine, amount: number, alreadyRecorded: boolean) => boolean;
   onPayLineUncheck: (line: PayChecklistLine) => void;
@@ -71,7 +74,7 @@ interface AssistantPilotProps {
 export const AssistantPilot: React.FC<AssistantPilotProps> = ({
   accounts, expenses, onUpdateExpenses, config, onPatchConfig,
   fiscalConfig, workBenefits, activePayslip, onClearActivePayslip,
-  subscriptions, onOpenSubscriptions, onOpenNotifications, payChecklist, lowPoint, loanSlot, hasLoan, onPayLineCheck, onPayLineUncheck, onPayPlanReset,
+  subscriptions, onOpenSubscriptions, onOpenNotifications, payChecklist, lowPoint, loanSlot, hasLoan, loanCharge, onPayLineCheck, onPayLineUncheck, onPayPlanReset,
   payCalendar, payRitual,
 }) => {
   const { grossAnnual, leisureBudget, projectSavings, taxRateManual, extraMonthlyIncome, paydayDay, paydayAmount, payAccountId, savingsSplit, savingsSplitFrom } = config;
@@ -247,14 +250,14 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
     // paie habituelle, sans reste du mois dernier ; montant fixe d'épargne compris. Même règle
     // que la jauge de l'Accueil et la relance de paie (lib/payAdjustment) ; une fois la paie
     // déclarée, la carte « Ma paie » suit le montant reçu.
-    const fixedTransfers = computePayTransfers({ expenses, subscriptions, leisureBudget: 0, projectSavings: 0 });
+    const fixedTransfers = computePayTransfers({ expenses, subscriptions, leisureBudget: 0, projectSavings: 0, loan: loanCharge });
     const totalFixed = fixedTransfers.reduce((sum, t) => sum + t.amount, 0);
     const allocation = allocatePay({
       received: effectiveSuperNetForCalc, expectedPay: effectiveSuperNetForCalc,
       fixed: totalFixed, projects: projectSavings, startBalance: leisureBudget, fixedSavings: paydayAmount,
     });
     return { totalFixed, subscriptionsFixed, allocation };
-  }, [effectiveSuperNetForCalc, expenses, subscriptions, subscriptionCharges, leisureBudget, projectSavings, paydayAmount]);
+  }, [effectiveSuperNetForCalc, expenses, subscriptions, subscriptionCharges, leisureBudget, projectSavings, paydayAmount, loanCharge]);
   const { allocation } = budgetData;
 
   const split = activeSavingsSplit({ savingsSplit, savingsSplitFrom });
@@ -304,7 +307,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
   const declaredPay = payRitual ? openPay(payRitual.doc).pay : undefined;
   const received = useMemo(
     () => (declaredPay && payRitual ? recommendPayDistribution(payRitual.doc, {
-      amount: declaredPay.amount, bonus: declaredPay.bonus, toSave: declaredPay.toSave, kind: declaredPay.kind, before: payBalanceBefore(declaredPay), receivedOn: declaredPay.receivedOn,
+      amount: declaredPay.amount, bonus: declaredPay.bonus, toSave: declaredPay.toSave, kind: declaredPay.kind, before: payBalanceBefore(declaredPay), receivedOn: declaredPay.receivedOn, savingsMonth: savingsMonthOfPay(declaredPay),
     }) : undefined),
     [declaredPay, payRitual]);
 
@@ -616,6 +619,8 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
               <Button variant="text" size="sm" onClick={onOpenSubscriptions} aria-label="Gérer les abonnements">Gérer</Button>
             </div>
             <p className="text-xs text-on-surface-variant mt-1">Seuls les abonnements mensuels (et hebdomadaires) comptent ici. Les annuels, semestriels et trimestriels ne font que déclencher un rappel avant le prélèvement.</p>
+
+            {!!loanCharge && <p className="mt-3 text-sm text-on-surface"><MoneyText value={loanCharge} /> de prêt étudiant ce mois-ci, prélevés sur le compte courant</p>}
 
             <div className="mt-4 pt-3 border-t border-outline-variant flex justify-between gap-3 text-sm font-medium text-on-surface">
               <span>Total des virements fixes</span>
