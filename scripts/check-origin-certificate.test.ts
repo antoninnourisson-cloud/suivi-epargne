@@ -1,10 +1,12 @@
 // Contrôle des deux certificats du site (scripts/check-origin-certificate.mjs), sans réseau.
+import { EventEmitter } from 'node:events';
 import net from 'node:net';
+import type { ConnectionOptions, TLSSocket } from 'node:tls';
 import { describe, expect, it, vi } from 'vitest';
 import { GITHUB_PAGES_IPS, certificateVerdict, checkBoth, checkCertificate, readCertificate, type Reader } from './check-origin-certificate.mjs';
 
 const NOW = new Date('2026-12-21T12:00:00Z');
-const cert = (validTo: string, problem: string | null = null) => ({ validTo, problem });
+const cert = (validTo: string | null, problem: string | null = null) => ({ validTo, problem });
 
 describe('check-origin-certificate', () => {
   it('valide, 10 jours, expiré : les trois dates', () => {
@@ -47,6 +49,22 @@ describe('check-origin-certificate', () => {
   it('à 18 jours, celui de GitHub (renouvelé à la main) échoue déjà ; celui de Cloudflare, pas encore', async () => {
     const read: Reader = async () => cert(new Date(NOW.getTime() + 18 * 86400000 + 60000).toUTCString());
     expect((await checkBoth('exemple.test', { read, now: NOW })).map(v => v.ok)).toEqual([true, false]);
+  });
+
+  it('le contrôle du certificat reste actif ; un refus est une réponse, une panne n\'en est pas une', async () => {
+    const seen: ConnectionOptions[] = [];
+    const failing = (authorizationError: string | null, code: string) => (options: ConnectionOptions) => {
+      seen.push(options);
+      const socket = Object.assign(new EventEmitter(), { authorizationError });
+      queueMicrotask(() => socket.emit('error', Object.assign(new Error(code), { code })));
+      return socket as unknown as TLSSocket;
+    };
+    const refused = await readCertificate({ host: 'exemple.test', connect: failing('CERT_HAS_EXPIRED', 'CERT_HAS_EXPIRED') });
+    expect(refused).toEqual({ validTo: null, problem: 'CERT_HAS_EXPIRED' });
+    expect(certificateVerdict('GitHub', refused, { now: NOW })).toEqual({ ok: false, message: 'Certificat GitHub : expiré. Marche à suivre : MAINTENANCE.md § 8.' });
+    expect(certificateVerdict('GitHub', cert(null, 'ERR_TLS_CERT_ALTNAME_INVALID'), { now: NOW }).message).toMatch(/refusé \(ERR_TLS_CERT_ALTNAME_INVALID\)/);
+    await expect(readCertificate({ host: 'exemple.test', connect: failing(null, 'ECONNRESET') })).rejects.toThrow('ECONNRESET');
+    expect(seen.every(o => o.servername === 'exemple.test' && !('rejectUnauthorized' in o))).toBe(true);
   });
 
   it('connexion réelle impossible (port fermé, serveur qui coupe) : la lecture échoue, elle n\'attend pas sans fin', async () => {

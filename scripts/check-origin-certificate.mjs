@@ -20,8 +20,9 @@ export const MIN_DAYS = 14;
 export const ORIGIN_MIN_DAYS = 21;
 const DAY_MS = 86400000;
 
-/** Verdict sur un certificat lu : `validTo` (date de fin) et `problem` (refus du certificat, ou null). */
+/** Verdict sur un certificat lu : `validTo` (date de fin, `null` s'il est refusé) et `problem` (raison du refus, ou `null`). */
 export const certificateVerdict = (name, { validTo, problem }, { now = new Date(), minDays = MIN_DAYS } = {}) => {
+  if (validTo === null) return { ok: false, message: `Certificat ${name} : ${problem === 'CERT_HAS_EXPIRED' ? 'expiré' : `refusé (${problem})`}. Marche à suivre : MAINTENANCE.md § 8.` };
   const end = new Date(validTo);
   if (Number.isNaN(end.getTime())) return { ok: false, message: `Certificat ${name} : date de fin illisible.` };
   const day = end.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
@@ -33,18 +34,22 @@ export const certificateVerdict = (name, { validTo, problem }, { now = new Date(
 };
 
 /**
- * Certificat présenté par `address` pour le nom `host`. Il est lu même expiré ou au mauvais nom
- * (`rejectUnauthorized: false`, aucune donnée n'est échangée) : c'est `problem` qui le dit.
+ * Certificat présenté par `address` pour le nom `host`, contrôlé comme par un navigateur. Refusé
+ * (expiré, mauvais nom…) : Node coupe la connexion et note pourquoi dans `authorizationError`, c'est
+ * une réponse (`problem`). Toute autre erreur est une panne de connexion : la lecture échoue.
  */
-export const readCertificate = ({ host, address = host, port = 443, timeoutMs = 20000, ca }) => new Promise((resolve, reject) => {
-  const socket = tls.connect({ host: address, port, servername: host, rejectUnauthorized: false, ca, timeout: timeoutMs }, () => {
+export const readCertificate = ({ host, address = host, port = 443, timeoutMs = 20000, connect = tls.connect }) => new Promise((resolve, reject) => {
+  const socket = connect({ host: address, port, servername: host, timeout: timeoutMs }, () => {
     const { valid_to: validTo } = socket.getPeerCertificate();
-    const error = socket.authorizationError;
     socket.end();
-    resolve({ validTo, problem: socket.authorized ? null : String(error?.code || error?.message || error) });
+    resolve({ validTo, problem: null });
   });
   socket.on('timeout', () => socket.destroy(new Error('délai dépassé')));
-  socket.on('error', reject);
+  socket.on('error', error => {
+    const refusal = socket.authorizationError;
+    if (!refusal) { reject(error); return; }
+    resolve({ validTo: null, problem: String(refusal.code || refusal.message || refusal) });
+  });
 });
 
 /** Premier certificat lu parmi plusieurs adresses ; échec si aucune ne répond. Ne lève pas. */

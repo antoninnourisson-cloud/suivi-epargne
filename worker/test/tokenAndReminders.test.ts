@@ -279,8 +279,11 @@ describe('tournée quotidienne des rappels', () => {
       await runCron();
       const first = push.sent.find(x => x.message.title.startsWith('Paie reçue'))!.message;
       expect(first.snooze).toBeTruthy();
-      expect(first.snooze).not.toContain('sent:u1');
-      expect(first.snooze).not.toContain('payday');
+      // Le jeton est chiffré : ni lui, ni ses octets décodés ne disent à qui ni pour quoi il est (des
+      // mots assez longs pour ne pas sortir d'un tirage au hasard) ; le serveur, lui, sait le relire.
+      const snoozeBytes = Buffer.from(first.snooze!, 'base64url').toString('latin1');
+      for (const text of [first.snooze!, snoozeBytes]) expect(text).not.toMatch(/sent:u1|payday/);
+      expect(await decryptString(first.snooze!, env.ENCRYPTION_KEY)).toContain('payday');
       expect(kv.keysWithPrefix('snooze')).toEqual([]);
       // Les autres notifications n'ont pas de bouton.
       expect(push.sent.filter(x => x.message.snooze)).toHaveLength(1);
