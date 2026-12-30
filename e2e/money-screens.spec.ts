@@ -46,7 +46,8 @@ test.describe('Dons et impôts (démo)', () => {
     await expect(remove).toHaveCount(0);
     await expect.poll(() => focusIsInMain(page)).toBe(true);
 
-    await toast.getByRole('button', { name: 'Annuler' }).click();
+    // L'ajout s'annule aussi : on prend le bouton du message de suppression, pas celui de l'ajout.
+    await page.getByText('Don à Restos du cœur supprimé').locator('xpath=..').getByRole('button', { name: 'Annuler' }).click();
     await expect(remove).toBeVisible();
   });
 
