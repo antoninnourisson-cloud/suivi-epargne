@@ -12,7 +12,7 @@
 // - la phrase de précaution (precautionAfter), avec le calcul de la jauge de l'Accueil.
 // Les retraits prévus (config.plannedWithdrawals) sont dans lib/plannedWithdrawals.
 import { AccountType, type AccountMovement, type FiscalConfig, type PlannedWithdrawalLine, type SavingsAccount } from '../types';
-import { computeAccruedInterest, computeWithdrawalTax, quinzaineWithdrawalTip } from './finance';
+import { afterBankTax, computeAccruedInterest, computeWithdrawalTax, quinzaineWithdrawalTip } from './finance';
 import { emergencySavingsOf } from './planning';
 import { formatISODay, parseISODate } from './dates';
 import { EPS, round2, sumEuros } from './money';
@@ -49,7 +49,7 @@ export const withdrawalCost = (account: SavingsAccount, amount: number, fiscal: 
   const out: AccountMovement = { id: 'besoin-prevu', date: dateISO, amount, label: 'Retrait', type: 'OUT' };
   const kept = computeAccruedInterest(account, year, yearEnd);
   const after = computeAccruedInterest({ ...account, totalAmount: account.totalAmount - amount, movements: [...account.movements, out] }, year, yearEnd);
-  const lostInterest = Math.max(0, kept - after);
+  const lostInterest = afterBankTax(account, Math.max(0, kept - after), year, fiscal).amount;
   let tax = 0;
   let taxKnown = true;
   if (account.type === AccountType.ASSURANCE_VIE || account.type === AccountType.PEA) {

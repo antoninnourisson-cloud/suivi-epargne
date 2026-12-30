@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // « Garder cet argent » : proposé tant qu'une part des parents existe, confirmé avec le montant et ce
 // qui ne change pas ; ensuite, le relevé dit ce qui est devenu à vous, et s'annule.
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ParentalShare } from './ParentalShare';
@@ -18,7 +19,7 @@ const kept: ParentalRestitution = {
 };
 const show = (accounts: SavingsAccount[], restitution?: ParentalRestitution) => {
   const onKeepMoney = vi.fn(); const onUndo = vi.fn();
-  render(<ParentalShare accounts={accounts} restitution={restitution} onPlanRestitution={vi.fn()} onRestitute={vi.fn(() => true)} onUndoRestitution={onUndo} onKeepMoney={onKeepMoney} />);
+  render(<ParentalShare fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={accounts} restitution={restitution} onPlanRestitution={vi.fn()} onRestitute={vi.fn(() => true)} onUndoRestitution={onUndo} onKeepMoney={onKeepMoney} />);
   return { onKeepMoney, onUndo };
 };
 

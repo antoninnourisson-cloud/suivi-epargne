@@ -6,8 +6,6 @@
 // (Les trois écarts du lot 1.4 — outOfOrderUndo, partialRefusedUndo et cancellingMovementsDeposits — sont fermés et retirés.)
 
 export const KNOWN_COMMAND_GAPS = {
-  /** Lot 1.7 (AUDIT-FIN-15, AUDIT-FIN-23) : avant un « Solde initial » créé en cours de route (ou sans arrondi final), `computeAccountBalanceAtDate` diverge de `ownedAmountAt`. */
-  balanceAtBeforeInitial: true,
   /** Lot 1.8 (AUDIT-FIN-16) : supprimer un compte laisse sur l'autre compte la moitié orpheline (`linkId`) de leurs virements internes. */
   orphanLinkOnDeleteAccount: true,
 } as const;

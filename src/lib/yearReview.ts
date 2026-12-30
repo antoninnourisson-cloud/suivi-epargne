@@ -16,11 +16,12 @@ import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import type { GlobalAppData } from '../types';
 import { computeYearReview, type YearReview } from './agenda';
 import { computeGoodMonths, computeMilestones, motivationSettings, type GoodMonthsSummary, type MonthResult } from './motivation';
-import { computeAccountBalanceAtDate, isSavingsFlow } from './finance';
+import { isSavingsFlow } from './finance';
 import { plannedYearSaving } from './yearGoal';
 import { formatEUR, formatSignedEUR, longDay } from './format';
 import { formatISODay, parseISODate } from './dates';
 import { loanProgress } from './loan';
+import { round2 } from './money';
 
 export type YearPageId =
   | 'saved' | 'rate' | 'net' | 'interest' | 'good-months' | 'best-month'
@@ -154,17 +155,18 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   }
 
   // 3. Épargne nette : début et fin d'année.
-  // Point de départ : le relevé mensuel retenu par computeYearReview, sauf s'il date du
-  // milieu de l'année (suivi commencé en cours d'année) : on reconstitue alors le solde du
-  // 31 décembre précédent à partir des mouvements, comme computeYearReview sans relevé.
-  const lateSnapshot = !!review.netStartDate && review.netStartDate >= `${Y}-02-01`;
-  const netStart = lateSnapshot ? computeAccountBalanceAtDate(accounts, `${year - 1}-12-31`) : review.netStart;
-  const delta = review.netEnd - netStart;
+  const { netStart, addedInYear: added } = review;
+  const delta = round2(review.netEnd - netStart);
   const keptInYear = review.restitution?.kept && review.restitution.date <= `${year}-12-31` ? review.restitution.amount : 0;
-  const pct = netStart > 0 ? Math.round((delta / netStart) * 100) : null;
+  // Un compte ajouté n'est pas une hausse : pas de pourcentage, et l'argent ajouté est dit.
+  const pct = netStart > 0 && Math.abs(added) < 1 ? Math.round((delta / netStart) * 100) : null;
+  const end = `${eur(review.netEnd)} ${complete ? 'au 31 décembre' : 'aujourd\'hui'}`;
+  const kept = keptInYear > 0 ? `, dont ${eur(keptInYear)} de vos parents, que vous gardez` : '';
   pages.push({
     id: 'net', label: 'Épargne nette', value: eur(review.netEnd),
-    text: `${eur(netStart)} en début d'année, ${eur(review.netEnd)} ${complete ? 'au 31 décembre' : 'aujourd\'hui'} : ${formatSignedEUR(delta, 0)}${pct !== null ? ` (${pct >= 0 ? '+' : '−'}${Math.abs(pct)} %)` : ''}${keptInYear > 0 ? `, dont ${eur(keptInYear)} de vos parents, que vous gardez` : ''}.`,
+    text: netStart < 1 && added >= 1
+      ? `Suivi commencé dans l'année : ${eur(added)} sur les comptes ajoutés à Pécule, ${end}${kept}.`
+      : `${eur(netStart)} en début d'année, ${end} : ${formatSignedEUR(delta, 0)}${pct !== null ? ` (${pct >= 0 ? '+' : '−'}${Math.abs(pct)} %)` : ''}${kept}.${added >= 1 ? ` Les comptes ajoutés à Pécule dans l'année en apportent ${eur(added)}.` : ''}`,
   });
 
   // 4. Intérêts.
@@ -227,7 +229,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
       return computeMilestones({ accounts, fiscalConfig: data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG, mySavings, monthlySpending: 0, goodMonths: summary, loan: data.loan && loanProgress(data.loan, on) })
         .filter(m => m.achieved && /^(savings-|streak-|good-month-|loan-)/.test(m.id));
     };
-    const before = new Set(at(`${Y}-01`, netStart).map(m => m.id));
+    const before = new Set(at(`${Y}-01`, round2(netStart + added)).map(m => m.id));
     const reached = at(`${year + 1}-01`, review.netEnd).filter(m => !before.has(m.id));
     if (reached.length > 0) {
       facts.milestones = reached.map(m => m.id);

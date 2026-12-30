@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Part parentale : chiffres clés (votre capital, celui des parents), tableau compte par compte
 // avec le total banque, état vide qui dit quoi faire.
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ParentalShare } from './ParentalShare';
@@ -13,7 +14,7 @@ const account = (id: string, name: string, owned: number, parental: number): Sav
 });
 
 const renderShare = (accounts: SavingsAccount[]) => render(
-  <ParentalShare accounts={accounts} onPlanRestitution={vi.fn()} onRestitute={vi.fn()} onUndoRestitution={vi.fn()} />
+  <ParentalShare fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={accounts} onPlanRestitution={vi.fn()} onRestitute={vi.fn()} onUndoRestitution={vi.fn()} />
 );
 
 describe('Part parentale', () => {
@@ -26,13 +27,13 @@ describe('Part parentale', () => {
 
   it("l'état vide propose d'ouvrir Mes comptes", () => {
     const onOpenAccounts = vi.fn();
-    render(<ParentalShare accounts={[account('a', 'Livret A', 5000, 0)]} onPlanRestitution={vi.fn()} onRestitute={vi.fn()} onUndoRestitution={vi.fn()} onOpenAccounts={onOpenAccounts} />);
+    render(<ParentalShare fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={[account('a', 'Livret A', 5000, 0)]} onPlanRestitution={vi.fn()} onRestitute={vi.fn()} onUndoRestitution={vi.fn()} onOpenAccounts={onOpenAccounts} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Mes comptes' }));
     expect(onOpenAccounts).toHaveBeenCalled();
   });
 
   it('la réponse d\'abord : totaux, comptes, puis restitution et plan solo', () => {
-    render(<ParentalShare accounts={[account('a', 'Livret A', 3000, 7000), account('b', 'LEP', 1000, 2500)]} soloPlanSlot={<h3>Votre plan solo</h3>}
+    render(<ParentalShare fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={[account('a', 'Livret A', 3000, 7000), account('b', 'LEP', 1000, 2500)]} soloPlanSlot={<h3>Votre plan solo</h3>}
       onPlanRestitution={vi.fn()} onRestitute={vi.fn(() => true)} onUndoRestitution={vi.fn()} />);
     expect(screen.getByText(/^9\s500\s€ sont à vos parents, sur 2 comptes\.$/)).toBeTruthy();
     expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Part parentale', 'Compte par compte', 'Restitution du capital', 'Votre plan solo']);

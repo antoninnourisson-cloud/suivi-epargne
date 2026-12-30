@@ -9,7 +9,7 @@
 import { clockDate } from './clock';
 import { AccountMovement, AccountType, RateChange, SavingsAccount } from '../types';
 import { MS_PER_DAY, formatISODay } from './dates';
-import { averageRateBetween, tracksDeposits } from './finance';
+import { averageRateBetween, balanceAt, tracksDeposits } from './finance';
 import { round2, signedAmount } from './money';
 
 /** Flux du point de vue de l'épargnant : argent versé négatif, argent retiré ou valeur finale positifs. */
@@ -88,7 +88,7 @@ export const accountPerformance = (account: SavingsAccount, asOf: Date = clockDa
   const all = account.movements;
   const past = all.filter(m => m.date <= asOfISO).sort((a, b) => a.date.localeCompare(b.date));
   if (past.length === 0) return null;
-  const value = round2(account.totalAmount - all.filter(m => m.date > asOfISO).reduce((s, m) => s + signedAmount(m), 0));
+  const value = balanceAt(account, asOfISO, 'total');
   const startValue = round2(value - past.reduce((s, m) => s + signedAmount(m), 0));
   if (startValue < -0.01) return null;
   const since = past[0].date;

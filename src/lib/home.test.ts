@@ -104,8 +104,8 @@ describe('signaux de l\'Accueil', () => {
 
   it('reminds the parents\' interest in December only', () => {
     const accounts = [acc('la', AccountType.LIVRET_A, 0, { parentalCapital: 10000, interestRate: 3, openingDate: '2020-01-01' })];
-    expect(parentalYearEndInterest(accounts, new Date(2026, 10, 20))).toBeNull();
-    expect(parentalYearEndInterest(accounts, new Date(2026, 11, 20))).toBeGreaterThan(200);
+    expect(parentalYearEndInterest(accounts, DEFAULT_FISCAL_CONFIG, new Date(2026, 10, 20))).toBeNull();
+    expect(parentalYearEndInterest(accounts, DEFAULT_FISCAL_CONFIG, new Date(2026, 11, 20))).toBeGreaterThan(200);
   });
 
   it('knows which accounts are not available right away', () => {
@@ -481,10 +481,10 @@ describe('liste « À faire »', () => {
     }));
 
     it('donne les deux chiffres des intérêts : à ce jour et au 31 décembre (celui du tableau « À rendre »)', () => {
-      const today = parentalYearEndInterest(parents, new Date(2026, 11, 1))!;
+      const today = parentalYearEndInterest(parents, DEFAULT_FISCAL_CONFIG, new Date(2026, 11, 1))!;
       const todos = dec(1, { parentalYearEnd: today });
       const interest = todos.find(t => t.key === 'parental-ye-2026')!;
-      const projected = computeRestitutionPlan(parents, '2027-01-01').totalInterest;
+      const projected = computeRestitutionPlan(parents, '2027-01-01', DEFAULT_FISCAL_CONFIG).totalInterest;
       expect(projected).toBeGreaterThan(today);
       expect(interest.text).toContain(`environ ${formatEUR(today, 0)} à ce jour, ${formatEUR(projected, 0)} au 31 décembre`);
       expect(interest.text).toContain('Ils vous reviennent ; le capital, lui, reste à eux.');

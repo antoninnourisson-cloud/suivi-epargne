@@ -16,13 +16,13 @@ import {
   applyTaxScale,
   normalizeAccounts,
   dedupeMonthlySnapshots,
-  computeExpectedYearInterest,
   quinzaineWithdrawalTip,
   computeRestitutionPlan,
   suggestedRestitutionDate,
   accountsAfterRestitution,
   computeAccruedInterest,
-  computeAccruedParentalInterest,
+  computeCreditedInterest,
+  computeCreditedParentalInterest,
   isInitialBalance,
   isInterestEstimated,
   suggestCreditedInterest,
@@ -244,7 +244,7 @@ describe('intérêts attendus et conseil de retrait', () => {
   it("compte l'année entière aux soldes actuels, part parentale à part", () => {
     // 10 000 € toute l'année à 3 %, dont 4 000 € aux parents.
     const a = acc({ interestRate: 3, totalAmount: 10000, ownedAmount: 6000, parentalCapital: 4000, movements: [{ id: 'm', date: '2025-06-01', amount: 6000, label: 'x', type: 'IN' }] });
-    const e = computeExpectedYearInterest([a], 2026);
+    const e = computeCreditedParentalInterest([a], 2026, CFG);
     expect(e.total).toBeCloseTo(300);
     expect(e.parental).toBeCloseTo(120);
   });
@@ -261,7 +261,7 @@ describe('restitution du capital parental', () => {
 
   it('conseille le 1er janvier : toute l’année est acquise', () => {
     expect(suggestedRestitutionDate(NOW)).toBe('2027-01-01');
-    const p = computeRestitutionPlan([lep, av], '2027-01-01');
+    const p = computeRestitutionPlan([lep, av], '2027-01-01', CFG);
     expect(p.interests).toEqual([{ year: 2026, amount: p.totalInterest }]);
     expect(p.rows.map(r => r.accountId)).toEqual(['lep']);
     expect(p.total).toBe(8246);
@@ -270,14 +270,14 @@ describe('restitution du capital parental', () => {
   });
 
   it('chiffre la perte d’un retrait mi-décembre (dernière quinzaine)', () => {
-    const p = computeRestitutionPlan([lep], '2026-12-20');
+    const p = computeRestitutionPlan([lep], '2026-12-20', CFG);
     expect(p.totalLost).toBeCloseTo(8246 * 0.024 / 24);
   });
 
   it('applique les taux datés de l’année, pas le seul taux du jour', () => {
     // 2,4 % jusqu'au 31 juillet, 1,7 % depuis le 1er août : 14 quinzaines puis 10.
     const la = acc({ id: 'la', type: AccountType.LIVRET_A, interestRate: 1.7, rateHistory: [{ date: '2026-08-01', rate: 2.4 }], totalAmount: 15000, ownedAmount: 5000, parentalCapital: 10000 });
-    const p = computeRestitutionPlan([la], '2027-01-01');
+    const p = computeRestitutionPlan([la], '2027-01-01', CFG);
     expect(p.totalInterest).toBeCloseTo(10000 * (0.024 * 14 + 0.017 * 10) / 24);
     expect(p.totalInterest).not.toBeCloseTo(10000 * 0.017);
   });
@@ -287,14 +287,14 @@ describe('restitution du capital parental', () => {
     // partir de la quinzaine suivante (16 juillet), soit 11 quinzaines.
     const la = acc({ id: 'la', type: AccountType.LIVRET_A, interestRate: 2.4, totalAmount: 10000, ownedAmount: 0, parentalCapital: 10000,
       movements: [{ id: 'p', date: '2026-07-01', amount: 5000, label: 'Versement des parents', type: 'IN', kind: 'parental' }] });
-    const p = computeRestitutionPlan([la], '2027-01-01');
+    const p = computeRestitutionPlan([la], '2027-01-01', CFG);
     expect(p.totalInterest).toBeCloseTo(5000 * 0.024 + 5000 * 0.024 * 11 / 24);
   });
 
   it('prorata journalier hors livrets, avec un taux daté', () => {
     // 3 % jusqu'au 1er juillet (181 jours), 2 % ensuite (184 jours).
     const cat = acc({ id: 'cat', type: AccountType.ASSURANCE_VIE, interestRate: 2, rateHistory: [{ date: '2026-07-01', rate: 3 }], totalAmount: 1000, ownedAmount: 0, parentalCapital: 1000 });
-    const p = computeRestitutionPlan([cat], '2027-01-01');
+    const p = computeRestitutionPlan([cat], '2027-01-01', CFG);
     expect(p.totalInterest).toBeCloseTo(1000 * (0.03 * 181 + 0.02 * 184) / 365);
   });
 
@@ -443,13 +443,13 @@ describe('compte ajouté en cours d\'année', () => {
   it('ouvert en juillet : la part des parents compte depuis juillet, comme la vôtre', () => {
     const a = add({ ...both, openingDate: july });
     expect(a.movements.map(m => [m.kind, m.tag, m.amount])).toEqual([[undefined, 'initial', 5000], ['parental', 'initial', 10000]]);
-    const r = computeAccruedParentalInterest([a], 2026, yearEnd);
-    expect(r.totalAnnual).toBeCloseTo(165, 6);
-    expect(r.totalAnnualParental).toBeCloseTo(110, 6);
-    expect(computeRestitutionPlan([a], '2027-01-02').totalInterest).toBeCloseTo(110, 6);
+    const r = computeCreditedParentalInterest([a], 2026, CFG, yearEnd);
+    expect(r.total).toBeCloseTo(165, 6);
+    expect(r.parental).toBeCloseTo(110, 6);
+    expect(computeRestitutionPlan([a], '2027-01-02', CFG).totalInterest).toBeCloseTo(110, 6);
     // Compte d'avant cette règle : aucun mouvement pour leur part, même résultat.
-    const old = computeAccruedParentalInterest([{ ...a, movements: a.movements.slice(0, 1) }], 2026, yearEnd);
-    expect([old.totalAnnual, old.totalAnnualParental].map(n => Math.round(n * 100) / 100)).toEqual([165, 110]);
+    const old = computeCreditedParentalInterest([{ ...a, movements: a.movements.slice(0, 1) }], 2026, CFG, yearEnd);
+    expect([old.total, old.parental].map(n => Math.round(n * 100) / 100)).toEqual([165, 110]);
   });
 
   it('ancien compte, date d\'ouverture inconnue : l\'année entière, dite estimée', () => {
@@ -485,10 +485,10 @@ describe('compte ajouté en cours d\'année', () => {
         { id: 'm5', date: '2026-09-05', amount: 378, label: 'x', type: 'OUT' },
       ],
     });
-    const b = computeAccruedParentalInterest([legacy], 2025, new Date(2026, 0, 1));
-    const ownOnly = computeAccruedInterest({ ...legacy, totalAmount: legacy.ownedAmount, movements: legacy.movements.filter(m => m.kind !== 'parental') }, 2025, new Date(2026, 0, 1));
-    expect(b.totalAnnualOwned).toBeCloseTo(ownOnly, 6);
-    expect(b.totalAnnualOwned + b.totalAnnualParental).toBeCloseTo(b.totalAnnual, 6);
+    const b = computeCreditedParentalInterest([legacy], 2025, CFG, new Date(2026, 0, 1));
+    const ownOnly = computeCreditedInterest({ ...legacy, totalAmount: legacy.ownedAmount, movements: legacy.movements.filter(m => m.kind !== 'parental') }, 2025, CFG).amount;
+    expect(b.own).toBeCloseTo(ownOnly, 6);
+    expect(b.own + b.parental).toBeCloseTo(b.total, 6);
   });
 
   it('la part des parents de départ n\'est ni votre épargne, ni votre solde initial', () => {

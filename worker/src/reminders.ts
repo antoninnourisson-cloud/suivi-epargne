@@ -8,16 +8,15 @@ import type { GlobalAppData } from '../../src/types';
 import {
   findDueRecurring,
   findStaleRegulatedRates,
-  computeAccruedParentalInterest,
+  computeCreditedParentalInterest,
   computeMonthlySavingsCapacity,
   computePlacementStrategy,
   findDueSubscriptions,
   payPeriodOf,
   activeSavingsSplit,
   computeMonthSavedAmount,
-  computeAccountBalanceAtDate,
   ownedGrowthPct,
-  computeAccruedInterest,
+  ownedTotalAt,
   computeMonthlyPay,
   findAccountsAwaitingAnnualStatement,
   computeDonationSummary,
@@ -26,6 +25,7 @@ import {
 } from '../../src/lib/finance';
 import { LATEST_TAX_SCALE } from '../../src/constants';
 import { computeYearReview } from '../../src/lib/agenda';
+import { bookletInterestBetween } from '../../src/lib/monthSummary';
 import { closingApplies, isYearClosed } from '../../src/lib/yearClosing';
 import { daysBetween, formatISODay, parseISODate } from '../../src/lib/dates';
 import { depositsDue } from '../../src/lib/deposits';
@@ -103,20 +103,6 @@ const dayNumber = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 8
 const dayNumberOfLocal = (d: Date) => dayNumber(d.getFullYear(), d.getMonth() + 1, d.getDate());
 
 /**
- * Intérêts acquis entre le lendemain de `from` et `to` inclus, même à cheval sur deux années
- * (computeAccruedInterest compte depuis le 1er janvier ; une année passée compte en entier).
- */
-const interestBetween = (accounts: GlobalAppData['accounts'], from: Date, to: Date): number => {
-  let total = 0;
-  for (const a of accounts) {
-    for (let y = from.getFullYear(); y <= to.getFullYear(); y++) {
-      total += computeAccruedInterest(a, y, to) - (y === from.getFullYear() ? computeAccruedInterest(a, y, from) : 0);
-    }
-  }
-  return total;
-};
-
-/**
  * Rappels du jour. `today` est la date civile à Paris ; un `Date` est accepté comme instant
  * et converti (la tâche quotidienne passe `new Date()`, les tests une date choisie).
  *
@@ -133,6 +119,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   const now = new Date(Y, M, D, 12);
   const todayN = dayNumber(Y, M + 1, D);
   const accounts = data.accounts || [];
+  const fiscal = data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG;
   const link = (view: string) => viewUrl(appUrl, view);
   // Ouvre le rituel « J'ai reçu ma paie » (useDeepLinks, ?action=pay).
   const payLink = `${link('pilot')}&action=pay`;
@@ -169,13 +156,13 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
 
   // 3. Décembre : intérêts de la part parentale (accord familial, voir l'app).
   if (M === 11) {
-    const { totalAnnualParental } = computeAccruedParentalInterest(accounts, Y, now);
-    if (totalAnnualParental > 1) {
+    const { parental } = computeCreditedParentalInterest(accounts, Y, fiscal, now);
+    if (parental > 1) {
       out.push({
         key: `parental:${Y}`,
         message: {
           title: 'Intérêts de fin d’année',
-          body: `Les intérêts acquis cette année sur la part de vos parents représentent environ ${eur(totalAnnualParental)}.`,
+          body: `Les intérêts acquis cette année sur la part de vos parents représentent environ ${eur(parental)}.`,
           url: link('parental'),
           tag: 'parental-interest',
         },
@@ -230,7 +217,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     const estimate = () => {
       const amount = computeMonthTarget(data, now).total;
       const steps = amount > 0
-        ? computePlacementStrategy(amount, accounts, data.fiscalConfig || DEFAULT_FISCAL_CONFIG, activeSavingsSplit(data.config, now))
+        ? computePlacementStrategy(amount, accounts, fiscal, activeSavingsSplit(data.config, now))
         : [];
       return { amount, steps };
     };
@@ -365,9 +352,9 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       const [sy, sm, sd] = review.start.split('-').map(Number);
       const lastDay = new Date(ey, em - 1, ed - 1);   // dernier jour de la fenêtre (fin exclue)
       const beforeStart = new Date(sy, sm - 1, sd - 1); // veille de la fenêtre
-      const ownedEnd = computeAccountBalanceAtDate(accounts, formatISODay(lastDay));
+      const ownedEnd = ownedTotalAt(accounts, formatISODay(lastDay));
       const pct = ownedGrowthPct(accounts, formatISODay(beforeStart), formatISODay(lastDay));
-      const interest = interestBetween(accounts, beforeStart, lastDay);
+      const interest = bookletInterestBetween(accounts, review.start, review.end, fiscal);
       const bilan = `Bilan ${elideDe(formatMonth(review.key))}`;
       // Le prêt remboursé compte pour le bon mois : il se dit à côté de ce qui est mis de côté.
       const saved = `${review.saved >= 0 ? '+' : ''}${eur(review.saved)} mis de côté${review.loan ? ` et ${eur(review.loan)} de prêt remboursés` : ''}`;
@@ -390,7 +377,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
           ].join(', ')})` : ''}`,
           ...(streak ? [`série de ${streak}`] : []),
           `épargne ${eur(ownedEnd)} (${pct >= 0 ? '+' : ''}${pct.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %)`,
-          ...(interest >= 1 ? [`≈ ${eur(interest)} d'intérêts`] : []),
+          ...(interest >= 1 ? [`≈ ${eur(interest)} d'intérêts sur vos livrets`] : []),
         ];
         out.push({
           key: `recap:${review.key}`,
@@ -406,24 +393,22 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     }
   } else if (D <= 3 && accounts.length > 0) {
     const prevEnd = new Date(Y, M, 0);          // dernier jour du mois écoulé
-    const prevStart = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 1);
+    const month1st = { start: formatISODay(new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 1)), end: formatISODay(new Date(Y, M, 1)) };
     const beforeStart = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 0); // veille du mois écoulé
     const saved = computeMonthSavedAmount(accounts, prevEnd, data.config?.trackingStartDate);
-    const ownedEnd = computeAccountBalanceAtDate(accounts, formatISODay(prevEnd));
+    const ownedEnd = ownedTotalAt(accounts, formatISODay(prevEnd));
     const year = prevEnd.getFullYear();
-    const interest = accounts.reduce((sum, a) =>
-      sum + computeAccruedInterest(a, year, prevEnd)
-          - (prevStart.getMonth() === 0 ? 0 : computeAccruedInterest(a, year, beforeStart)), 0);
+    const interest = bookletInterestBetween(accounts, month1st.start, month1st.end, fiscal);
     const pct = ownedGrowthPct(accounts, formatISODay(beforeStart), formatISODay(prevEnd));
     const month = MONTH_NAMES[prevEnd.getMonth()];
     const pay = computeMonthlyPay(data);
     const goal = Math.max(0, plan - loanCut(formatISODay(prevEnd).slice(0, 7)));
-    const { pay: byPay, reserve: byReserve } = loanRepaid(data.loan, loanMoves, { start: formatISODay(prevStart), end: formatISODay(new Date(Y, M, 1)) }, todayKey);
+    const { pay: byPay, reserve: byReserve } = loanRepaid(data.loan, loanMoves, month1st, todayKey);
     const repaid = round2(byPay + byReserve);
     const parts = [
       `${saved >= 0 ? '+' : ''}${eur(saved)} placés${repaid > 0 ? ` et ${eur(repaid)} de prêt remboursés` : ''}${goal > 0 ? ` (objectif ${eur(goal)})` : ''}${pay > 0 ? `, soit ${Math.round((saved / pay) * 100)} % de votre paie` : ''}`,
       `épargne ${eur(ownedEnd)} (${pct >= 0 ? '+' : ''}${pct.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %)`,
-      ...(interest >= 1 ? [`≈ ${eur(interest)} d'intérêts acquis`] : []),
+      ...(interest >= 1 ? [`≈ ${eur(interest)} d'intérêts acquis sur vos livrets`] : []),
     ];
     out.push({
       key: `recap:${year}-${String(prevEnd.getMonth() + 1).padStart(2, '0')}`,
@@ -558,7 +543,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   // 9 quater. Anniversaire fiscal : le jour où un PEA atteint 5 ans ou une assurance vie 8 ans
   //     (mêmes dates que le calendrier fiscal). Fenêtre de 3 jours pour un cron manqué ; une
   //     seule fois par compte (la clé ne contient pas la date).
-  for (const a of findFiscalAnniversaries(accounts, data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG, now, 3)) {
+  for (const a of findFiscalAnniversaries(accounts, fiscal, now, 3)) {
     const text = describeFiscalAnniversary(a);
     out.push({
       key: `fiscal-anniversary:${a.accountId}`,
@@ -599,7 +584,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   // 11. Restitution du capital parental : préparation début décembre, puis le jour J.
   const restitution = data.parentalRestitution;
   if (restitution?.plannedDate && !restitution.done) {
-    const plan = computeRestitutionPlan(accounts, restitution.plannedDate);
+    const plan = computeRestitutionPlan(accounts, restitution.plannedDate, fiscal);
     if (plan.total > 0) {
       const [py, pm, pd] = restitution.plannedDate.split('-').map(Number);
       const planned = new Date(py, pm - 1, pd);

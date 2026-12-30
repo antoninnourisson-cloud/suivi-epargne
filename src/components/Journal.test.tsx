@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Journal (Material 3) : chaque ligne nomme ce qu'elle modifie, filtres, point de départ du
 // suivi repris quand il change ailleurs.
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { AccountType, type SavingsAccount } from '../types';
@@ -45,7 +46,7 @@ describe('Journal', () => {
       { ...accounts[0], ownedAmount: 800, parentalCapital: 7000, totalAmount: 7800, movements: [] },
       { ...accounts[1], id: 'lep', name: 'LEP', ownedAmount: 0, parentalCapital: 2500, totalAmount: 2500 },
     ];
-    const r = recordRestitution({ accounts: shared }, { date: '2027-01-02', today: '2027-01-02' });
+    const r = recordRestitution({ accounts: shared }, { date: '2027-01-02', today: '2027-01-02', fiscal: DEFAULT_FISCAL_CONFIG });
     if (!r.ok) throw new Error(r.error);
     const props = { onDeleteMovement: vi.fn(), onRevertRate: vi.fn(), onRemoveCancelling: vi.fn(), onSetTrackingStart: vi.fn(), onToggleAdjustment: vi.fn() };
     const out = (from: SavingsAccount[]) => {

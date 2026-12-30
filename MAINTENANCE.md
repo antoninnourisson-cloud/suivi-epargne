@@ -47,7 +47,7 @@ Cherchez le symptôme, ouvrez la section indiquée. Les mentions **navigateur** 
 
 ### Capital des parents
 - **Le capital des parents est intouchable** : il n'est jamais proposé comme source d'un retrait ni compté dans l'épargne de l'utilisateur.
-- **Ses intérêts appartiennent à l'utilisateur** : les parents les lui offrent en fin d'année. Les calculs d'intérêts (`computeParentalInterest`, `computeAccruedParentalInterest`) distinguent la part produite par ce capital, mais elle revient à l'utilisateur.
+- **Ses intérêts appartiennent à l'utilisateur** : les parents les lui offrent en fin d'année. Le calcul des intérêts (`computeCreditedParentalInterest`, après ce que la banque retient) distingue la part produite par ce capital, mais elle revient à l'utilisateur.
 - **Restitution prévue vers le 1er janvier 2027** (le 1er janvier garde toute l'année d'intérêts). Une fois enregistrée, l'app passe en **mode solo** : plus de part parentale. Le code lié aux parents doit continuer à fonctionner sans erreur quand le capital parental vaut zéro partout. Les textes qui parlent des parents dépendent des données (`hasParentalCapital`, `hasParentalHistory` dans [`src/lib/parentalMode.ts`](src/lib/parentalMode.ts)) : après la restitution, l'app passe d'elle-même aux formulations en solo, sans nouvelle version ; un nouveau texte sur les parents suit la même règle.
 
 ### Fichier de données

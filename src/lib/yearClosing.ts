@@ -20,8 +20,8 @@ import { clockDate } from './clock';
 import { AccountType, type AccountMovement, type GlobalAppData, type SavingsAccount, type YearClosingRecord } from '../types';
 import { CLOSING_CHECKS, noInterestCheck, withClosingRecord, type YearClosings } from './closingChecks';
 import {
-  computeAccruedParentalInterest, computeDonationSummary, findFiscalReview, pendingTaxScale, isInitialBalance, isInterestEstimated, isRateReviewedSince,
-  existedAt, isBalanceReading, ownedAmountAt, parentalAt, tracksDeposits,
+  computeCreditedParentalInterest, computeDonationSummary, findFiscalReview, pendingTaxScale, isInitialBalance, isInterestEstimated, isRateReviewedSince,
+  balanceAt, countsFrom, existedAt, isBalanceReading, isStartingBalance, tracksDeposits,
 } from './finance';
 import { computeCreditedInterest, coversInterest, interestCandidates, isCreditedAtYearEnd, sumMovements, yearEndInterestMovements } from './finance/interest';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
@@ -29,7 +29,7 @@ import { freshnessLimitDays, lastBalanceCheck } from './freshness';
 import { buildTaxReturnChecklist, taxReturnTopics } from './taxReturn';
 import { hasParentalCapital } from './parentalMode';
 import { formatISODay, parseISODate } from './dates';
-import { formatEUR, frenchDay, listFr } from './format';
+import { formatEUR, frenchDay, listFr, longDay } from './format';
 import { csvAmount, type CsvCell } from './csv';
 import { EPS, round2, signedAmount } from './money';
 
@@ -282,22 +282,61 @@ export const closingBalance = (a: SavingsAccount, year: number, now: Date, expec
   const noted = credited || a.type === AccountType.ASSURANCE_VIE
     ? yearEndInterestMovements(a, year, todayISO, expected).interest.filter(m => credited || m.kind) : [];
   const lateInterest = noted.filter(m => m.date > yearEnd);
-  const parental = round2(Math.max(0, parentalAt(a, yearEnd)));
+  const parental = Math.max(0, balanceAt(a, yearEnd, 'parental'));
   return {
-    atYearEnd: round2(ownedAmountAt(a, yearEnd) + parental + sumMovements(lateInterest)), parental,
+    atYearEnd: round2(balanceAt(a, yearEnd) + parental + sumMovements(lateInterest)), parental,
     reread: laterReading(a, yearEnd, todayISO, expected), lateInterest, interestToFile: noted.filter(m => m.date > yearEnd || !m.kind),
     checked: a.balanceCheckedAt === yearEnd || a.movements.some(m => m.date === yearEnd && isBalanceReading(m)),
   };
 };
 
+export interface AccountYearInterest {
+  account: SavingsAccount;
+  /** Intérêts de l'année : le montant noté quand il existe, 0 € si la banque n'a rien crédité, sinon le calcul. */
+  amount: number;
+  /** Ceux que le capital des parents a produits. */
+  parental: number;
+  /** Montant noté par vous, ou « rien crédité » : plus une estimation. */
+  noted: boolean;
+}
+
 /**
- * Intérêts de l'année produits par le capital des parents (offerts) : ceux notés à la
- * restitution, sinon le même calcul que le rappel de décembre (home : parentalYearEndInterest),
- * sur le solde total, part des parents comprise.
+ * Intérêts de l'année, compte par compte, tels que la banque les verse. SEULE lecture : « Votre
+ * année », clôture et carte « Intérêts de 2026 » du Rendement. Un montant noté compte même quand
+ * Pécule ne sait pas calculer les intérêts du compte (pas de taux).
  */
-export const parentalInterestOffered = (data: Pick<GlobalAppData, 'accounts' | 'parentalRestitution'>, year: number): number =>
-  data.parentalRestitution?.done?.interestsOffered.find(i => i.year === year)?.amount
-    ?? computeAccruedParentalInterest(data.accounts || [], year, new Date(year + 1, 0, 1)).totalAnnualParental;
+export const yearInterestByAccount = (
+  data: Pick<GlobalAppData, 'accounts' | 'fiscalConfig'> & { config?: Pick<Config, 'yearClosings'> }, year: number, now: Date = clockDate(),
+): AccountYearInterest[] => {
+  const fiscal = data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG;
+  const todayISO = formatISODay(now);
+  const rows = new Map(closingInterestRows(data, year, now).map(r => [r.account.id, r]));
+  return (data.accounts || []).map(account => {
+    const expected = computeCreditedParentalInterest([account], year, fiscal);
+    const row = rows.get(account.id);
+    const recorded = row ? row.recorded
+      : todayISO > `${year}-12-31` && isCreditedAtYearEnd(account, year) ? Math.max(0, sumMovements(yearEndInterestMovements(account, year, todayISO).interest)) : 0;
+    const amount = recorded > 0 ? recorded : row?.none ? 0 : expected.total;
+    return { account, amount, parental: expected.total > 0 ? amount * (expected.parental / expected.total) : 0, noted: recorded > 0 || !!row?.none };
+  });
+};
+
+/**
+ * Le total de ces intérêts (yearInterestByAccount). `parental` : ceux que le capital des parents a
+ * produits, et qu'ils offrent ; le montant noté à la restitution fait foi. Jamais plus que le total :
+ * ils en font partie.
+ */
+export const yearInterest = (
+  data: Pick<GlobalAppData, 'accounts' | 'fiscalConfig' | 'parentalRestitution'> & { config?: Pick<Config, 'yearClosings'> }, year: number, now: Date = clockDate(),
+): { total: number; parental: number } => {
+  let total = 0, parental = 0;
+  for (const r of yearInterestByAccount(data, year, now)) {
+    total += r.amount;
+    parental += r.parental;
+  }
+  const offered = data.parentalRestitution?.done?.interestsOffered.find(i => i.year === year)?.amount;
+  return { total, parental: Math.min(total, offered ?? parental) };
+};
 
 /**
  * Liste de clôture de `year`, à la date `now` (l'année suivante en principe). Les étapes sans
@@ -338,7 +377,7 @@ export const buildYearClosing = (data: GlobalAppData, year: number, now: Date = 
     const items = interestRows.map(row => ({
       key: row.account.id, label: row.account.name, done: !row.pending || byHand, detail: closingInterestText(row, byHand),
     }));
-    const offered = parentalInterestOffered(data, year);
+    const offered = yearInterest(data, year, now).parental;
     const parents = offered >= 1 ? ` Dont environ ${eur0(offered)} produits par le capital de vos parents : ils vous sont offerts.` : '';
     const done = byHand || items.every(i => i.done);
     steps.push({
@@ -542,8 +581,10 @@ export const movementsCsvRows = (accounts: SavingsAccount[]): CsvCell[][] =>
 
 /**
  * Mouvements de l'année (tous les comptes, dans l'ordre des dates), puis les soldes au
- * 31 décembre compte par compte. La colonne des parents n'apparaît que s'ils avaient du capital
- * ce jour-là. Format d'Excel en français (lib/csv).
+ * 31 décembre compte par compte, les mêmes que « Votre année ». La colonne des parents n'apparaît
+ * que s'ils avaient du capital ce jour-là ; la remarque, que si un compte a été ajouté à Pécule
+ * après : son solde d'alors est repris de l'ajout (ouverture connue), ou inconnu, donc laissé vide
+ * et jamais écrit « 0,00 ». Format d'Excel en français (lib/csv).
  */
 export const yearArchiveCsv = (data: Pick<GlobalAppData, 'accounts'>, year: number): { fileName: string; rows: CsvCell[][] } => {
   const accounts = data.accounts || [];
@@ -552,9 +593,16 @@ export const yearArchiveCsv = (data: Pick<GlobalAppData, 'accounts'>, year: numb
     .flatMap(a => a.movements.filter(m => m.date >= from && m.date <= to).map(m => ({ a, m })))
     .sort(movesByDate);
   const balances = accounts
-    .filter(a => !(a.openingDate && a.openingDate > to))
-    .map(a => ({ a, owned: round2(ownedAmountAt(a, to)), parental: round2(Math.max(0, parentalAt(a, to))) }));
+    .filter(a => !(a.openingDate && a.openingDate > to) || a.movements.some(m => m.date <= to))
+    .map(a => {
+      const owned = balanceAt(a, to), parental = Math.max(0, balanceAt(a, to, 'parental'));
+      const start = a.movements.filter(isStartingBalance).sort((x, y) => x.date.localeCompare(y.date))[0];
+      const late = start && start.date > to ? start : undefined;
+      const unknown = !!late && countsFrom(a, late) > to && Math.abs(owned) + parental < EPS && !existedAt(a, to);
+      return { a, owned, parental, unknown, note: late ? `${unknown ? 'suivi depuis le' : 'ajouté à Pécule le'} ${longDay(late.date)}` : '' };
+    });
   const withParents = balances.some(b => b.parental > 0.005);
+  const withNotes = balances.some(b => b.note);
   return {
     fileName: `pecule-${year}-mouvements-et-soldes.csv`,
     rows: [
@@ -563,9 +611,11 @@ export const yearArchiveCsv = (data: Pick<GlobalAppData, 'accounts'>, year: numb
       ...moves.map(movementRow),
       [],
       [`Soldes au 31/12/${year}`],
-      ['Compte', 'Type', 'Établissement', withParents ? 'Votre part (€)' : 'Solde (€)', ...(withParents ? ['Part des parents (€)', 'Total (€)'] : [])],
-      ...balances.map(({ a, owned, parental }) => [
-        a.name, a.type, a.institution, csvAmount(owned), ...(withParents ? [csvAmount(parental), csvAmount(round2(owned + parental))] : []),
+      ['Compte', 'Type', 'Établissement', withParents ? 'Votre part (€)' : 'Solde (€)', ...(withParents ? ['Part des parents (€)', 'Total (€)'] : []), ...(withNotes ? ['Remarque'] : [])],
+      ...balances.map(({ a, owned, parental, unknown, note }) => [
+        a.name, a.type, a.institution,
+        ...[owned, ...(withParents ? [parental, round2(owned + parental)] : [])].map(n => (unknown ? '' : csvAmount(n))),
+        ...(withNotes ? [note] : []),
       ]),
     ],
   };

@@ -3,7 +3,7 @@
 //
 // La courbe préfère le point mensuel de l'historique (valeur réellement constatée, votre
 // part) ; tant que l'historique compte moins de trois mois, elle est reconstituée à partir
-// des mouvements (`balanceAt`, même convention que le graphique d'évolution), sinon un
+// des mouvements (`savingsAt`, même convention que le graphique d'évolution), sinon un
 // nouvel utilisateur ne verrait aucune tendance pendant des mois.
 import type { PortfolioSnapshot } from '../types';
 import { parseISODate, formatISODay, localMonthKey } from './dates';
@@ -50,19 +50,19 @@ export const monthEndDates = (today: string, months = 12): string[] => {
 
 /**
  * Points de la courbe de l'accueil : l'historique s'il couvre au moins trois mois, sinon
- * la reconstitution par les mouvements (`balanceAt(dateISO)` = votre part à cette date).
+ * la reconstitution par les mouvements (`savingsAt(dateISO)` : voir savingsBefore).
  */
 export const homeSparkline = (opts: {
   history: PortfolioSnapshot[];
   current: number;
   today: string;
-  balanceAt: (iso: string) => number;
+  savingsAt: (iso: string) => number;
   months?: number;
 }): number[] => {
-  const { history, current, today, balanceAt, months = 12 } = opts;
+  const { history, current, today, savingsAt, months = 12 } = opts;
   const fromHistory = historySeries(history, current, today, months);
   if (fromHistory.length >= 3) return fromHistory;
-  return [...monthEndDates(today, months).slice(0, -1).map(balanceAt), current];
+  return [...monthEndDates(today, months).slice(0, -1).map(savingsAt), current];
 };
 
 /** Date ISO `days` jours avant `today` (calendrier local). */
@@ -72,8 +72,8 @@ export const isoDaysBefore = (today: string, days: number): string => {
 };
 
 /** Variation de votre part sur `days` jours (30 par défaut), arrondie au centime. */
-export const deltaOverDays = (current: number, balanceAt: (iso: string) => number, today: string, days = 30): number =>
-  round2(current - balanceAt(isoDaysBefore(today, days)));
+export const deltaOverDays = (current: number, savingsAt: (iso: string) => number, today: string, days = 30): number =>
+  round2(current - savingsAt(isoDaysBefore(today, days)));
 
 /**
  * Parts de la barre de disponibilité, en pourcentage (montants négatifs comptés pour 0).

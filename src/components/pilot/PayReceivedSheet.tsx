@@ -39,6 +39,7 @@ import { placementReason, type PayBarKey } from '../../lib/pilotView';
 import { Modal } from '../Modal';
 import { Button, fieldClass, IconButton, MoneyText, SheetFooter, TextField } from '../ui';
 import { PartSwatch, PayBar } from './PayBar';
+import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 import { PayDone } from './PayDone';
 import { PayReviewCard } from '../motivation/PayReviewCard';
 import { PayslipDraftCard, PayslipPickButtons } from '../payslips/PayslipImportParts';
@@ -177,7 +178,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
             <TextField label="Paie reçue le" type="date" value={receivedOn} onChange={e => setReceivedOn(e.target.value)} error={!dateOk ? 'Date non reconnue.' : undefined} />
           </div>
           {review
-            ? <PayReviewCard review={review} lines={monthSummary({ review, accounts: doc.accounts, events, trackingStartISO: doc.config.trackingStartDate })} onValidate={confirmReview} validateLabel="Continuer" title="Résultat du mois" />
+            ? <PayReviewCard review={review} lines={monthSummary({ review, accounts: doc.accounts, fiscal: doc.fiscalConfig ?? DEFAULT_FISCAL_CONFIG, events, trackingStartISO: doc.config.trackingStartDate })} onValidate={confirmReview} validateLabel="Continuer" title="Résultat du mois" />
             : dateOk && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p role="status" className="text-sm text-on-surface">À cette date, aucun bilan n'est à valider.</p>

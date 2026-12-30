@@ -1,3 +1,4 @@
+import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 import { describe, it, expect } from 'vitest';
 import { AccountType, type PayChecklistLine, type PayRecord, type SavingsAccount } from '../../types';
 import { computeMonthSavedAmount } from '../finance';
@@ -705,7 +706,7 @@ describe('compte courant de la paie : solde lu, puis ce qui y reste après « To
     expect(acc(emptiedAv, 'av').interestRate).toBe(3.1);
 
     // 3. Restitution : déjà annulée depuis → le premier undo refuse sans toucher à parentalRestitution.
-    const rest = ok(recordRestitution(s0, { date: '2027-01-01', today: '2027-01-02' }));
+    const rest = ok(recordRestitution(s0, { date: '2027-01-01', today: '2027-01-02', fiscal: DEFAULT_FISCAL_CONFIG }));
     const afterRest = applyPatch(s0, rest.next);
     const manuallyCleared: CommandState = { ...afterRest, parentalRestitution: { plannedDate: '2027-01-01' } };
     const refusedRest = rest.undo(manuallyCleared);

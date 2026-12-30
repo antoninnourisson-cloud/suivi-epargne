@@ -5,7 +5,7 @@
 // en un clic avec relevé exportable et annulation (confirmée, puis rétablissable).
 // ================================================
 import React, { useMemo, useState } from 'react';
-import { SavingsAccount, ParentalRestitution, AccountType } from '../types';
+import { SavingsAccount, ParentalRestitution, AccountType, type FiscalConfig } from '../types';
 import { computeRestitutionPlan, monthsUntilRestitution, suggestedRestitutionDate, type RestitutionPlan } from '../lib/finance';
 import type { LoanOutflows } from '../lib/loan';
 import { monthsToPlace } from '../lib/projectionEngine';
@@ -22,6 +22,7 @@ import { Button, Card, TextField } from './ui';
 
 interface RestitutionPanelProps {
   accounts: SavingsAccount[];
+  fiscalConfig: FiscalConfig;
   restitution?: ParentalRestitution;
   monthPlan?: number;          // épargne prévue par mois (rappel de paie / capacité)
   /** Vos mensualités de prêt étudiant à venir (lib/loan, loanOutflows) : autant de moins à placer. */
@@ -51,7 +52,7 @@ const adviceOn = (plan: RestitutionPlan, dateISO: string): string => {
   return current ? `Les intérêts ${year} comptent jusqu'au retrait : ${current}.` : 'Leur capital n\'a pas encore produit d\'intérêts à cette date.';
 };
 
-export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, restitution, monthPlan, loanOut, hasCustomSplit, onPlan, onRestitute, onUndo, onOpenLoan }) => {
+export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, fiscalConfig, restitution, monthPlan, loanOut, hasCustomSplit, onPlan, onRestitute, onUndo, onOpenLoan }) => {
   const today = useToday();
   const suggested = suggestedRestitutionDate(parseISODate(today)) ?? today;
   const [date, setDate] = useState(restitution?.plannedDate || suggested);
@@ -68,7 +69,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, re
   // Date effacée ou à moitié tapée : le tableau garde la date conseillée, et le bouton dit pourquoi il attend.
   const dateOk = isISODay(date);
   const shownDate = dateOk ? date : suggested;
-  const plan = useMemo(() => computeRestitutionPlan(accounts, shownDate), [accounts, shownDate]);
+  const plan = useMemo(() => computeRestitutionPlan(accounts, shownDate, fiscalConfig), [accounts, shownDate, fiscalConfig]);
   const withdrawError = !isISODay(withdrawDate) ? 'Indiquez le jour du retrait.'
     : withdrawDate > today ? 'Ce jour n\'est pas encore arrivé : enregistrez la restitution une fois l\'argent rendu.' : undefined;
 

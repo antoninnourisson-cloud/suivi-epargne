@@ -1,8 +1,9 @@
 // Signaux de l'Accueil : épargne à ce jour, livrets presque pleins, comptes vides, dernier mouvement.
 // (Extrait de home.ts, code déplacé tel quel ; home.ts le ré-exporte.)
 import { AccountType, type FiscalConfig, type PortfolioSnapshot, type SavingsAccount } from '../types';
-import { accountCeiling, depositRoom, computeAccruedParentalInterest, ownedAmountAt } from './finance';
+import { accountCeiling, computeCreditedParentalInterest, currentBalance, depositRoom, ownedChange } from './finance';
 import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
+import { round2, sumEuros } from './money';
 
 // ---------------------------------------------------------------------------
 // Votre épargne à ce jour
@@ -13,7 +14,14 @@ import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
  * neutralisés, comme sur la courbe (sinon la carte et le dernier point divergeaient).
  */
 export const savingsOn = (accounts: SavingsAccount[], today: string): number =>
-  accounts.reduce((s, a) => s + ownedAmountAt(a, today), 0);
+  sumEuros(accounts.map(a => currentBalance(a, today)));
+
+/**
+ * Votre part un jour passé, pour DIRE UNE VARIATION (tendance, « + 200 € en 30 jours ») : celle
+ * d'aujourd'hui moins ce qui a bougé depuis. Un compte ajouté hier y est déjà : ce n'est pas une hausse.
+ */
+export const savingsBefore = (accounts: SavingsAccount[], today: string) => (iso: string): number =>
+  round2(savingsOn(accounts, today) - ownedChange(accounts, iso, today));
 
 /** Évolution de votre part depuis le point mensuel du mois précédent (null sans point). */
 export const monthDelta = (history: PortfolioSnapshot[], current: number, today: string): number | null => {
@@ -67,12 +75,13 @@ export const daysSinceLastMovement = (accounts: SavingsAccount[], now: Date): nu
 
 /**
  * Intérêts produits cette année par le capital des parents, rappelés en décembre seulement
- * (ils vous reviennent, le capital reste à eux). Intérêts réellement acquis, pas extrapolés.
+ * (ils vous reviennent, le capital reste à eux). Intérêts réellement acquis, pas extrapolés, après
+ * ce que la banque retient.
  */
-export const parentalYearEndInterest = (accounts: SavingsAccount[], now: Date): number | null => {
+export const parentalYearEndInterest = (accounts: SavingsAccount[], fiscal: FiscalConfig, now: Date): number | null => {
   if (now.getMonth() !== 11) return null;
-  const { totalAnnualParental } = computeAccruedParentalInterest(accounts, now.getFullYear(), now);
-  return totalAnnualParental > 1 ? totalAnnualParental : null;
+  const { parental } = computeCreditedParentalInterest(accounts, now.getFullYear(), fiscal, now);
+  return parental > 1 ? parental : null;
 };
 
 /** Placements dont l'argent n'est pas disponible tout de suite (zones hachurées de la courbe). */

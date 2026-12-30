@@ -373,7 +373,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       planRestitution: (date: string | undefined) => s().setParentalRestitution(prev => ({ ...prev, plannedDate: date })),
       /** Vrai si la restitution est enregistrée ; sinon le message dit pourquoi, et l'écran garde la saisie. */
       restitute: (date: string): boolean => {
-        const r = recordRestitution(commandStateRef.current, { date, today: localTodayISO() });
+        const r = recordRestitution(commandStateRef.current, { date, today: localTodayISO(), fiscal: docRef.current.fiscalConfig });
         if (!r.ok) { showCommandError(r); return false; }
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
@@ -381,7 +381,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       },
       /** Vos parents vous laissent leur part (confirmé dans KeepParentalCard). */
       keepParentalMoney: () => {
-        const r = keepParentalMoney(commandStateRef.current, { today: localTodayISO() });
+        const r = keepParentalMoney(commandStateRef.current, { today: localTodayISO(), fiscal: docRef.current.fiscalConfig });
         if (!r.ok) return showCommandError(r);
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });

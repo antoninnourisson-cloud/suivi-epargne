@@ -2,7 +2,7 @@
 // part parentale) et gardent un relevé :
 // - rendue : la part des parents sort de chaque compte (« restitution »), la vôtre ne bouge pas ;
 // - gardée : elle devient la vôtre (« kept »), le total de chaque compte ne bouge pas.
-import type { AccountMovement, ParentalRestitution, SavingsAccount } from '../../types';
+import type { AccountMovement, FiscalConfig, ParentalRestitution, SavingsAccount } from '../../types';
 import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
 import { computeRestitutionPlan, KEPT_END_LABEL, KEPT_LABEL, RESTITUTION_LABEL, type RestitutionPlan } from '../finance';
 import { isISODay } from '../statementDates';
@@ -71,12 +71,12 @@ const alreadySpent = (accounts: SavingsAccount[], done: NonNullable<ParentalRest
  * Refusée si elle est déjà enregistrée, s'il n'y a rien à rendre, ou si le retrait n'a pas encore eu
  * lieu : l'argent est toujours sur les comptes.
  */
-export const recordRestitution = (state: CommandState, input: { date: string; today: string }): CommandResult<{ total: number }> => {
-  const { date, today } = input;
+export const recordRestitution = (state: CommandState, input: { date: string; today: string; fiscal: FiscalConfig }): CommandResult<{ total: number }> => {
+  const { date, today, fiscal } = input;
   if (state.parentalRestitution?.done) return alreadyDone(state.parentalRestitution.done);
   if (!isISODay(date)) return fail('invalid', 'Date de retrait invalide.');
   if (date > today) return fail('invalid', 'La date du retrait est dans le futur : enregistrez la restitution une fois l\'argent rendu.');
-  const plan = computeRestitutionPlan(state.accounts, date);
+  const plan = computeRestitutionPlan(state.accounts, date, fiscal);
   if (plan.total <= 0) return fail('nothing-to-do', 'Aucune part parentale à rendre.');
 
   return finish(state, plan, date, false, a => [{
@@ -91,11 +91,11 @@ export const recordRestitution = (state: CommandState, input: { date: string; to
  * n'est ni un versement ni un gain (deux lignes « kept », hors épargne). La restitution prévue et ses
  * rappels s'arrêtent d'eux-mêmes, sur le téléphone comme sur le serveur.
  */
-export const keepParentalMoney = (state: CommandState, input: { today: string }): CommandResult<{ total: number }> => {
-  const { today } = input;
+export const keepParentalMoney = (state: CommandState, input: { today: string; fiscal: FiscalConfig }): CommandResult<{ total: number }> => {
+  const { today, fiscal } = input;
   if (state.parentalRestitution?.done) return alreadyDone(state.parentalRestitution.done);
   if (!isISODay(today)) return fail('invalid', 'Date invalide.');
-  const plan = computeRestitutionPlan(state.accounts, today);
+  const plan = computeRestitutionPlan(state.accounts, today, fiscal);
   if (plan.total <= 0) return fail('nothing-to-do', 'Aucun argent de vos parents sur vos comptes.');
   return finish(state, plan, today, true, a => {
     const line = { date: today, amount: round2(a.parentalCapital), tag: 'kept' as const };

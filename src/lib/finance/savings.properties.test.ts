@@ -8,7 +8,8 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { AccountMovement, AccountType } from '../../types';
 import { signedAmount } from '../money';
-import { computeAccountBalanceAtDate, computeMonthSavedAmount, settledMovements } from './savings';
+import { computeMonthSavedAmount, settledMovements } from './savings';
+import { ownedTotalAt } from './balanceAt';
 
 const RUNS = { numRuns: 150 };
 const ASOF = new Date(2026, 10, 20); // novembre 2026
@@ -69,7 +70,7 @@ describe('épargne du mois et soldes passés : propriétés', () => {
     fc.assert(fc.property(accountList, accs => {
       const flipped = reversed(accs.map(a => ({ ...a, movements: reversed(a.movements) })));
       expect(computeMonthSavedAmount(flipped, ASOF)).toBeCloseTo(computeMonthSavedAmount(accs, ASOF), 6);
-      expect(computeAccountBalanceAtDate(flipped, iso(30))).toBeCloseTo(computeAccountBalanceAtDate(accs, iso(30)), 6);
+      expect(ownedTotalAt(flipped, iso(30))).toBeCloseTo(ownedTotalAt(accs, iso(30)), 6);
     }), RUNS);
   });
 
@@ -78,7 +79,7 @@ describe('épargne du mois et soldes passés : propriétés', () => {
       const zero: AccountMovement = { id: 'zero', date: iso(day), amount: 0, label: 'Rien', type: kind };
       const withZero = accs.map((a, i) => (i === 0 ? { ...a, movements: [...a.movements, zero] } : a));
       expect(computeMonthSavedAmount(withZero, ASOF)).toBeCloseTo(computeMonthSavedAmount(accs, ASOF), 6);
-      expect(computeAccountBalanceAtDate(withZero, iso(30))).toBeCloseTo(computeAccountBalanceAtDate(accs, iso(30)), 6);
+      expect(ownedTotalAt(withZero, iso(30))).toBeCloseTo(ownedTotalAt(accs, iso(30)), 6);
     }), RUNS);
   });
 

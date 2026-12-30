@@ -16,7 +16,7 @@ import { loanStatus, reservableOf } from './loan';
 import { round2 } from './money';
 import { formatISODay, localMonthKey } from './dates';
 import {
-  computeAccruedInterest, computeAccruedParentalInterest, computeMaturityCountdown,
+  computeCreditedInterest, computeCreditedParentalInterest, computeMaturityCountdown,
   computeMonthlyPay, depositRoom, isSubscriptionRunning, remainingPayments, subscriptionMonthlyCost, subscriptionShare, type SalaryTaxEstimate,
 } from './finance';
 import { buildAgenda } from './agenda';
@@ -98,7 +98,7 @@ export const buildAskSnapshot = (
       maturiteFiscale: maturity ? { date: maturity.maturityDate, moisRestants: maturity.monthsRemaining } : undefined,
       bloque: a.blocked || undefined,
       soldeVerifieLe: a.balanceCheckedAt || undefined,
-      interetsAcquisCetteAnnee: eur(Math.max(0, computeAccruedInterest(a, year, today))),
+      interetsAcquisCetteAnnee: eur(Math.max(0, computeCreditedInterest(a, year, fiscal, today).amount)),
     };
   });
 
@@ -152,8 +152,8 @@ export const buildAskSnapshot = (
   }
   const paieNetteParMois = [...pay.values()].sort((a, b) => a.mois.localeCompare(b.mois));
 
-  const parental = computeAccruedParentalInterest(accounts, year, today);
-  const parentalYear = computeAccruedParentalInterest(accounts, year, new Date(year + 1, 0, 1));
+  const interestToDate = computeCreditedParentalInterest(accounts, year, fiscal, today);
+  const interestOfYear = computeCreditedParentalInterest(accounts, year, fiscal);
   const restitution = data.parentalRestitution;
   const parentalCapital = accounts.reduce((s, a) => s + (a.parentalCapital > 0 ? a.parentalCapital : 0), 0);
   const tax = extras.taxEstimate;
@@ -180,10 +180,10 @@ export const buildAskSnapshot = (
     interets: {
       annee: year,
       acquisADate: sum(comptes.map(c => c.interetsAcquisCetteAnnee ?? 0)),
-      estimationAnneeComplete: sum(accounts.map(a => Math.max(0, computeAccruedInterest(a, year, new Date(year + 1, 0, 1))))),
-      dontCapitalParentalADate: eur(parental.totalAnnualParental),
-      dontCapitalParentalAnneeComplete: eur(parentalYear.totalAnnualParental),
-      note: 'Livrets réglementés : intérêts versés au 31 décembre (règle des quinzaines).',
+      estimationAnneeComplete: eur(interestOfYear.total),
+      dontCapitalParentalADate: eur(interestToDate.parental),
+      dontCapitalParentalAnneeComplete: eur(interestOfYear.parental),
+      note: "Livrets réglementés : intérêts versés au 31 décembre (règle des quinzaines). Montants après l'impôt et les prélèvements sociaux que la banque retient sur les comptes imposés chaque année.",
     },
     paieMensuelleEstimee: eur(computeMonthlyPay(data)) || undefined,
     impot: tax ? { annee: year, impotEstime: eur(tax.taxDue), revenuImposableSalaires: eur(tax.taxableIncome) } : undefined,

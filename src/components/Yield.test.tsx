@@ -5,6 +5,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { Yield } from './Yield';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
+import { noInterestCheck } from '../lib/closingChecks';
 import { AccountType, type SavingsAccount } from '../types';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -55,6 +56,18 @@ describe('Rendement', () => {
     expect(screen.queryByRole('list', { name: /^Intérêts de/ })).toBeNull();
   });
 
+  it("intérêts de l'année passée : le montant noté à la clôture, comme « Votre année » ; rien si la banque n'a rien crédité", () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 20, 9) });
+    const base = { interestRate: 2, openingDate: '2020-01-01' };
+    const initial = { id: 'i', date: '2024-01-01', amount: 1000, label: 'Solde initial', type: 'IN' as const, tag: 'initial' as const };
+    const noted = acc({ ...base, totalAmount: 1019.2, ownedAmount: 1019.2, movements: [initial, { id: 'n', date: '2026-12-31', amount: 19.2, label: 'Intérêts 2026', type: 'IN', kind: 'adjustment', tag: 'interest' }] });
+    const ldds = acc({ ...base, id: 'b', name: 'LDDS', type: AccountType.LDDS, movements: [initial] });
+    const lep = acc({ ...base, id: 'c', name: 'LEP', type: AccountType.LEP, movements: [initial] });
+    render(<Yield accounts={[noted, ldds, lep]} yearClosings={{ 2026: { checked: [noInterestCheck('b')] } }} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    const list = screen.getByRole('list', { name: 'Intérêts de 2026 par compte' });
+    expect(within(list).getAllByRole('listitem').map(li => li.textContent?.replace(/\s/g, ' '))).toEqual(['LEP20 €', 'Livret Anoté à la clôture19,20 €', 'Total39,20 €']);
+  });
+
   it('compte ajouté dans l\'année sans date d\'ouverture : l\'intérêt attendu est annoncé comme une estimation', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 25, 10) });
     const added = (openingDate?: string) => acc({ interestRate: 2, openingDate, movements: [{ id: 'i', date: '2026-10-07', amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' }] });
@@ -70,17 +83,17 @@ describe('Rendement', () => {
     expect(within(screen.getByRole('list', { name: 'Intérêts de 2026 par compte' })).getByText(/estimation : date d'ouverture inconnue/)).toBeTruthy();
   });
 
-  it('livret bancaire : intérêts de l\'année passée après impôt, comme dans la clôture, et attendus dits « avant impôt »', () => {
+  it('livret bancaire : intérêts de l\'année passée après impôt, comme dans la clôture, et attendus aussi', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2027, 0, 10, 9));
     const bank = (type: AccountType) => acc({ type, name: 'Livret bancaire', totalAmount: 10000, ownedAmount: 10000, interestRate: 2, openingDate: '2020-01-01', movements: [{ id: 'i', date: '2024-01-01', amount: 10000, label: 'Solde initial', type: 'IN', tag: 'initial' }] });
     const { unmount } = render(<Yield accounts={[bank(AccountType.LIVRET_BANCAIRE)]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
     // 200 € bruts, 137,20 € crédités.
     expect(screen.getByRole('list', { name: 'Intérêts de 2026 par compte' }).textContent).toMatch(/après impôt et prélèvements sociaux137,20\s€Total137,20\s€/);
-    expect(screen.getByText(/ce qui sera crédité au 31 décembre .*, avant l'impôt et les prélèvements sociaux/)).toBeTruthy();
+    expect(screen.getByText(/ce qui sera crédité au 31 décembre .*, après l'impôt et les prélèvements sociaux/)).toBeTruthy();
     unmount();
     render(<Yield accounts={[bank(AccountType.LIVRET_A)]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
-    expect(screen.queryByText(/avant l'impôt et les prélèvements sociaux/)).toBeNull();
+    expect(screen.queryByText(/après l'impôt et les prélèvements sociaux/)).toBeNull();
   });
 
   it('performance des placements : gain et rendement annuel ; placement sans taux signalé dans la projection', () => {

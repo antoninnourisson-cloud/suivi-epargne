@@ -2,7 +2,7 @@
 // http://localhost:5173/?demo=1). Rien n'est lu ni écrit sur Google Drive en mode démo.
 import { clockDate } from '../lib/clock';
 import { AccountMovement, AccountType, GlobalAppData, PayslipRecord, PortfolioSnapshot, SavingsAccount } from '../types';
-import { computeAccountBalanceAtDate } from '../lib/finance';
+import { ownedTotalAt } from '../lib/finance';
 import { localMonthKey, parseISODate } from '../lib/dates';
 import { round2 } from '../lib/money';
 import { expectedPayDate, shiftMonth } from '../lib/payCalendar';
@@ -93,7 +93,7 @@ export const demoHistory = (accounts: SavingsAccount[], today: Date = clockDate(
     const back = 11 - i;
     const first = new Date(today.getFullYear(), today.getMonth() - back, 1);
     const end = back === 0 ? today : new Date(today.getFullYear(), today.getMonth() - back + 1, 0);
-    const owned = round2(computeAccountBalanceAtDate(accounts, iso(end)));
+    const owned = ownedTotalAt(accounts, iso(end));
     return { date: iso(first), ownedAmount: owned, totalAmount: round2(owned + parental) };
   });
 };

@@ -2,7 +2,7 @@
 // variation de l'Accueil et « Votre année » cohérentes entre elles).
 import { describe, it, expect } from 'vitest';
 import { DEMO_DATA, demoHistory } from './demoData';
-import { computeAccountBalanceAtDate } from '../lib/finance';
+import { ownedTotalAt } from '../lib/finance';
 import { computeYearReview } from '../lib/agenda';
 import { portfolioTotals } from '../lib/monthlyPoints';
 
@@ -27,22 +27,22 @@ describe('démo : historique des douze derniers mois', () => {
     const h = demoHistory(DEMO_DATA.accounts, at);
     expect(h[0].date).toBe('2025-11-01');
     expect(h[11].date).toBe('2026-10-01');
-    expect(h[1].ownedAmount).toBeCloseTo(computeAccountBalanceAtDate(DEMO_DATA.accounts, '2025-12-31'), 2);
-    expect(h[11].ownedAmount).toBeCloseTo(computeAccountBalanceAtDate(DEMO_DATA.accounts, '2026-10-15'), 2);
+    expect(h[1].ownedAmount).toBeCloseTo(ownedTotalAt(DEMO_DATA.accounts, '2025-12-31'), 2);
+    expect(h[11].ownedAmount).toBeCloseTo(ownedTotalAt(DEMO_DATA.accounts, '2026-10-15'), 2);
     // Année bissextile : fin février tombe bien le 29.
     const leap = demoHistory(DEMO_DATA.accounts, new Date(2028, 2, 15));
     expect(leap[10].date).toBe('2028-02-01');
-    expect(leap[10].ownedAmount).toBeCloseTo(computeAccountBalanceAtDate(DEMO_DATA.accounts, '2028-02-29'), 2);
+    expect(leap[10].ownedAmount).toBeCloseTo(ownedTotalAt(DEMO_DATA.accounts, '2028-02-29'), 2);
     // Sur la fenêtre glissante de l'horloge courante, la part grandit avec l'épargne de la démo.
     expect(DEMO_DATA.history[11].ownedAmount).toBeGreaterThan(DEMO_DATA.history[0].ownedAmount);
   });
 
-  it('« Votre année » part du point de décembre, sans écart inexpliqué', () => {
+  it('« Votre année » part du solde de décembre, sans écart inexpliqué', () => {
     const year = new Date().getFullYear();
     const review = computeYearReview(DEMO_DATA, year);
     // Décembre dernier est dans la fenêtre de douze mois, sauf en décembre.
     if (new Date().getMonth() <= 10) {
-      expect(review.netStartDate?.slice(0, 7)).toBe(`${year - 1}-12`);
+      expect(review.netStart).toBe(DEMO_DATA.history.find(h => h.date.startsWith(`${year - 1}-12`))?.ownedAmount);
     }
     expect(review.unexplainedGap).toBeUndefined();
   });

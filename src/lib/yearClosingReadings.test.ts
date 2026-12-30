@@ -11,7 +11,7 @@ import {
 import { buildYearClosing, setClosingCheck, yearArchiveCsv } from './yearClosing';
 import { deleteMovement, importStatement, recordYearClosing, toggleMovementAdjustment } from './commands';
 import { applyPatch } from './commands/testHelpers';
-import { ownedAmountAt, suggestCreditedInterest } from './finance';
+import { balanceAt, suggestCreditedInterest } from './finance';
 import { lastBalanceCheck } from './freshness';
 import { apply, av, balanced, closingAt, corrected, data, deposit, drafts, initial, interestIn, livret, NOTED, reread, savedIn } from './closingTestHelpers';
 
@@ -52,7 +52,7 @@ describe('correction de janvier un peu inférieure au calcul', () => {
     const after = save(a, drafts({ values: { la: '10 148,20' } }));
     expect(after.totalAmount).toBe(10148.2);
     expect(interestIn(after)).toBe(148.2);
-    expect(ownedAmountAt(after, '2026-12-31')).toBe(10148.2);
+    expect(balanceAt(after, '2026-12-31')).toBe(10148.2);
     balanced(after);
     // « Actualiser » non plus n'invente pas les 1,80 € d'écart.
     expect(suggestCreditedInterest(a, TODAY(), DEFAULT_FISCAL_CONFIG)).toBeNull();
@@ -62,7 +62,7 @@ describe('correction de janvier un peu inférieure au calcul', () => {
     const after = save(corrected(livret(), 100, '2027-01-05'), drafts({ credited: { la: '150' } }));
     expect(after.totalAmount).toBe(10100);
     expect(interestIn(after)).toBe(150);
-    expect(ownedAmountAt(after, '2026-12-31')).toBe(10150);
+    expect(balanceAt(after, '2026-12-31')).toBe(10150);
     balanced(after);
   });
 });
@@ -75,7 +75,7 @@ describe('solde déjà relu en janvier : il ne bouge plus', () => {
     const a = reread(livret(), 9650, '2027-01-05');
     const after = save(a, d);
     expect(after.totalAmount).toBe(9650);
-    expect(ownedAmountAt(after, '2026-12-31')).toBe(10150);
+    expect(balanceAt(after, '2026-12-31')).toBe(10150);
     expect(interestIn(after)).toBe(150);
     // Le retrait retrouve son vrai montant : 500 €.
     expect(savedIn(after, '2027-01-01')).toBe(-500);
@@ -96,7 +96,7 @@ describe('solde déjà relu en janvier : il ne bouge plus', () => {
     const pea = (): SavingsAccount => av(6500, [], { id: 'pea', name: 'PEA', type: AccountType.PEA });
     const once = save(reread(pea(), 6700, '2027-01-15'), drafts({ values: { pea: '6 600' } }));
     expect(once.totalAmount).toBe(6700);
-    expect(ownedAmountAt(once, '2026-12-31')).toBe(6600);
+    expect(balanceAt(once, '2026-12-31')).toBe(6600);
     const twice = save(reread(reread(pea(), 6600, '2027-01-02'), 6700, '2027-01-15'), drafts({ values: { pea: '6 600' } }));
     expect(twice.totalAmount).toBe(6700);
     expect(twice.totalDeposits).toBe(6500);
@@ -106,7 +106,7 @@ describe('solde déjà relu en janvier : il ne bouge plus', () => {
   it('PEA confirmé tel quel le 15 janvier : la valeur du 31 décembre ne change pas celle du jour', () => {
     const after = save(av(6500, [], { id: 'pea', type: AccountType.PEA, balanceCheckedAt: '2027-01-15' }), drafts({ values: { pea: '6 400' } }));
     expect(after.totalAmount).toBe(6500);
-    expect(ownedAmountAt(after, '2026-12-31')).toBe(6400);
+    expect(balanceAt(after, '2026-12-31')).toBe(6400);
   });
 
   it('livret confirmé le 2 janvier, avant le crédit de la banque : les intérêts s\'ajoutent', () => {
@@ -368,7 +368,7 @@ describe('intérêts et solde du 31 décembre qui ne s\'accordent pas', () => {
     expect(closingQuestion(sheet(a), [a], d)).toMatchObject({ title: expect.stringMatching(/^Un retrait de 500,00\s€ \?$/), message: expect.stringMatching(/Pécule attendait 10\s150,00\s€ au 31 décembre/) });
     const after = save(a, d);
     expect(after.totalAmount).toBe(9650);
-    expect(ownedAmountAt(after, '2026-12-31')).toBe(9650);
+    expect(balanceAt(after, '2026-12-31')).toBe(9650);
     expect(interestIn(after)).toBe(150);
     // Le retrait est en décembre ; en janvier, il ne s'est rien passé.
     expect(savedIn(after, '2026-12-01')).toBe(-500);
@@ -394,7 +394,7 @@ describe('une seule réponse : feuille, archive CSV et « Votre année »', () =
     const after = save(a, d);
     expect(after.movements.map(m => m.date)).toEqual(['2020-01-01', '2026-12-31']);
     expect(yearEndInCsv(after)).toBe('10150,00');
-    expect(ownedAmountAt(after, '2026-12-31')).toBe(sheet(after).balances[0].atYearEnd);
+    expect(balanceAt(after, '2026-12-31')).toBe(sheet(after).balances[0].atYearEnd);
     expect(after.totalAmount).toBe(10150);
   });
 

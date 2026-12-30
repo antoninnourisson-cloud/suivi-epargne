@@ -6,9 +6,9 @@ import { applyDecote, migrateFiscalConfig, computeDonationSummary as _cds,
   computeSavingsCapacity,
   computeWeightedAnnualRate,
   computeCapitalGainsTax,
-  computeParentalInterest,
+  computeCreditedParentalInterest,
   computeMaturityCountdown,
-  computeAccountBalanceAtDate,
+  ownedTotalAt,
   computeRecentSavingsRate,
   payslipSuperNet,
   computeAccruedInterest,
@@ -500,49 +500,32 @@ describe('computeCapitalGainsTax (PFU / prélèvements sociaux)', () => {
   });
 });
 
-describe('computeParentalInterest', () => {
+describe('computeCreditedParentalInterest', () => {
+  const acc = (interestRate: number, totalAmount: number, ownedAmount: number) =>
+    ({ type: AccountType.LIVRET_A, openingDate: '2020-01-01', interestRate, totalAmount, ownedAmount, movements: [] });
+  const split = (accounts: ReturnType<typeof acc>[]) => computeCreditedParentalInterest(accounts, 2025, LEGACY_CFG);
+
   it('répartit les intérêts entre part propre et part parentale au prorata du capital', () => {
-    const r = computeParentalInterest(
-      [{ interestRate: 4, totalAmount: 1000, ownedAmount: 600 }],
-      2025
-    );
-    expect(r.totalAnnual).toBeCloseTo(40, 5);
-    expect(r.totalAnnualOwned).toBeCloseTo(24, 5);
-    expect(r.totalAnnualParental).toBeCloseTo(16, 5);
+    const r = split([acc(4, 1000, 600)]);
+    expect(r.total).toBeCloseTo(40, 5);
+    expect(r.own).toBeCloseTo(24, 5);
+    expect(r.parental).toBeCloseTo(16, 5);
   });
 
   it('ignore les comptes sans taux ou à solde nul', () => {
-    const r = computeParentalInterest(
-      [
-        { interestRate: 0, totalAmount: 1000, ownedAmount: 1000 },
-        { interestRate: 3, totalAmount: 0, ownedAmount: 0 },
-      ],
-      2025
-    );
-    expect(r).toEqual({ totalAnnual: 0, totalAnnualOwned: 0, totalAnnualParental: 0 });
+    expect(split([acc(0, 1000, 1000), acc(3, 0, 0)])).toEqual({ total: 0, parental: 0, own: 0 });
   });
 
   it('cumule plusieurs comptes', () => {
-    const r = computeParentalInterest(
-      [
-        { interestRate: 4, totalAmount: 1000, ownedAmount: 1000 }, // 100% à moi
-        { interestRate: 2, totalAmount: 2000, ownedAmount: 0 },    // 100% aux parents
-      ],
-      2025
-    );
-    expect(r.totalAnnual).toBeCloseTo(80, 5);
-    expect(r.totalAnnualOwned).toBeCloseTo(40, 5);
-    expect(r.totalAnnualParental).toBeCloseTo(40, 5);
+    const r = split([acc(4, 1000, 1000), acc(2, 2000, 0)]); // le premier tout à vous, le second tout aux parents
+    expect(r.total).toBeCloseTo(80, 5);
+    expect(r.own).toBeCloseTo(40, 5);
+    expect(r.parental).toBeCloseTo(40, 5);
   });
 
   it('ne renvoie jamais une part parentale négative', () => {
-    // Garde-fou : ownedAmount ne devrait jamais dépasser totalAmount, mais si une
-    // incohérence de données passait au travers, le résultat reste borné à 0.
-    const r = computeParentalInterest(
-      [{ interestRate: 4, totalAmount: 1000, ownedAmount: 1500 }],
-      2025
-    );
-    expect(r.totalAnnualParental).toBe(0);
+    // Garde-fou : ownedAmount ne devrait jamais dépasser totalAmount.
+    expect(split([acc(4, 1000, 1500)]).parental).toBe(0);
   });
 });
 
@@ -595,7 +578,7 @@ describe('computeMaturityCountdown', () => {
   });
 });
 
-describe('computeAccountBalanceAtDate', () => {
+describe('ownedTotalAt', () => {
   it('retire les mouvements postérieurs à la date pour reconstruire le solde passé', () => {
     const accounts = [{
       ownedAmount: 1000,
@@ -605,16 +588,16 @@ describe('computeAccountBalanceAtDate', () => {
       ],
     }];
     // Avant le 10/01 : on retire le dépôt de 200 ET on annule le retrait de 50 (on l'ajoute).
-    expect(computeAccountBalanceAtDate(accounts, '2026-01-05')).toBe(1000 - 200 + 50);
+    expect(ownedTotalAt(accounts, '2026-01-05')).toBe(1000 - 200 + 50);
     // Entre les deux mouvements : seul le retrait du 20/01 est encore "futur".
-    expect(computeAccountBalanceAtDate(accounts, '2026-01-15')).toBe(1000 + 50);
+    expect(ownedTotalAt(accounts, '2026-01-15')).toBe(1000 + 50);
     // Après les deux : solde actuel intact.
-    expect(computeAccountBalanceAtDate(accounts, '2026-01-25')).toBe(1000);
+    expect(ownedTotalAt(accounts, '2026-01-25')).toBe(1000);
   });
 
   it('cumule plusieurs comptes', () => {
     const accounts = [{ ownedAmount: 500, movements: [] }, { ownedAmount: 300, movements: [] }];
-    expect(computeAccountBalanceAtDate(accounts, '2026-01-01')).toBe(800);
+    expect(ownedTotalAt(accounts, '2026-01-01')).toBe(800);
   });
 });
 

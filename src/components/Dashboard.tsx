@@ -22,7 +22,7 @@ import type { YearGoalProgress } from '../lib/yearGoal';
 import { duePlannedWithdrawals } from '../lib/plannedWithdrawals';
 import {
   computeUnlockCost, findFiscalReview, applyTaxScale, findAvRateUpdatesDue, confirmRatesUnchanged, findDueRecurring,
-  findStaleRegulatedRates, computeAccountBalanceAtDate, suggestedRestitutionDate, monthsUntilRestitution, computeAvailabilityBreakdown, ownedAmountAt,
+  findStaleRegulatedRates, currentBalance, suggestedRestitutionDate, monthsUntilRestitution, computeAvailabilityBreakdown,
 } from '../lib/finance';
 import { parseISODate } from '../lib/dates';
 import { useToday } from '../hooks/useToday';
@@ -52,7 +52,7 @@ import { lepStillEligible } from '../lib/idleCash';
 import { findStaleBalances } from '../lib/freshness';
 import {
   availabilitySlices, buildHomeTodos, daysSinceLastMovement, findCeilingAlerts, findInactiveEmptyAccounts, homeAgenda,
-  monthDelta as computeMonthDelta, parentalYearEndInterest, payPeriodSavings, savingsGauge, savingsOn, savingsProjection, upcomingDebits as findUpcomingDebits,
+  monthDelta as computeMonthDelta, parentalYearEndInterest, payPeriodSavings, savingsBefore, savingsGauge, savingsOn, savingsProjection, upcomingDebits as findUpcomingDebits,
   type HomeAction, type HomeTodo, type HomeTodoIcon,
 } from '../lib/home';
 import type { YearClosingStatus } from '../lib/yearClosing';
@@ -187,14 +187,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
 
   // --- Où j'en suis ---
   const mySavings = useMemo(() => savingsOn(accounts, today), [accounts, today]);
-  const ownedToday = useCallback((a: SavingsAccount) => ownedAmountAt(a, today), [today]);
+  const ownedToday = useCallback((a: SavingsAccount) => currentBalance(a, today), [today]);
   const availability = useMemo(() => computeAvailabilityBreakdown(accounts, fiscalConfig, ownedToday), [accounts, fiscalConfig, ownedToday]);
   const unlockCost = useMemo(() => computeUnlockCost(accounts, fiscalConfig), [accounts, fiscalConfig]);
-  const balanceAt = useCallback((iso: string) => computeAccountBalanceAtDate(accounts, iso), [accounts]);
-  const spark = useMemo(() => homeSparkline({ history, current: mySavings, today, balanceAt }), [history, mySavings, today, balanceAt]);
+  const savingsAt = useMemo(() => savingsBefore(accounts, today), [accounts, today]);
+  const spark = useMemo(() => homeSparkline({ history, current: mySavings, today, savingsAt }), [history, mySavings, today, savingsAt]);
   const shownSavings = useCountUp(mySavings);
-  const weekDelta = useMemo(() => deltaOverDays(mySavings, balanceAt, today, 7), [mySavings, balanceAt, today]);
-  const delta30 = useMemo(() => deltaOverDays(mySavings, balanceAt, today), [mySavings, balanceAt, today]);
+  const weekDelta = useMemo(() => deltaOverDays(mySavings, savingsAt, today, 7), [mySavings, savingsAt, today]);
+  const delta30 = useMemo(() => deltaOverDays(mySavings, savingsAt, today), [mySavings, savingsAt, today]);
   const monthDelta = useMemo(() => computeMonthDelta(history, mySavings, today), [history, mySavings, today]);
 
   // --- Le mois en cours ---
@@ -310,7 +310,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     staleRates: findStaleRegulatedRates(accounts, now),
     dismissedRateRevision: choices.dismissedRateRevision,
     ratesEditorOpen,
-    parentalYearEnd: parentalYearEndInterest(accounts, now),
+    parentalYearEnd: parentalYearEndInterest(accounts, fiscalConfig, now),
     restitution,
     inactiveEmpty: findInactiveEmptyAccounts(accounts, now),
     fiscalReview: findFiscalReview(fiscalConfig, now),
@@ -419,7 +419,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     // Bilan du mois d'épargne précédent, s'il n'a pas été vu dans le rituel de paie.
     review: showPayReview && payReview && (
       <FoldedPayReview review={payReview} open={reviewOpen}
-        lines={reviewOpen ? monthSummary({ review: payReview, accounts, events: agendaNext, trackingStartISO: trackingStartDate }) : undefined}
+        lines={reviewOpen ? monthSummary({ review: payReview, accounts, fiscal: fiscalConfig, events: agendaNext, trackingStartISO: trackingStartDate }) : undefined}
         onOpen={() => setReviewOpen(true)} onAction={onNavigate} onValidate={() => onValidatePayReview?.(payReview.key)} />
     ),
     todo: <TodoList items={todos} snooze={snooze} />,

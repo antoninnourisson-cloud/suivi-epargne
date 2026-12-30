@@ -1,9 +1,9 @@
 // Courbe d'épargne de « Plus de détails », projection et dérive du rythme.
 // (Extrait de home.ts, code déplacé tel quel ; home.ts le ré-exporte.)
 import { type SavingsAccount } from '../types';
-import { computeAccountBalanceAtDate, computeRecentSavingsRate } from './finance';
+import { accountStart, computeRecentSavingsRate, countsFrom, currentBalance } from './finance';
 import { MS_PER_DAY, daysBetween, formatISODay, parseISODate } from './dates';
-import { round2, signedAmount } from './money';
+import { round2, signedAmount, sumEuros } from './money';
 
 // ---------------------------------------------------------------------------
 // Courbe d'épargne (section « Plus de détails »)
@@ -48,7 +48,8 @@ const DAY_LABEL = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'sho
  * de 4 mois, toutes les deux semaines au-delà de 2 ans ; le dernier jour est toujours gardé ;
  * `thin: false` garde tous les jours, pour l'export).
  * On part des soldes actuels corrigés des mouvements postérieurs à la fin, puis on remonte le
- * temps en retirant les mouvements de chaque jour. Dates en minuit LOCAL (parseISODate) :
+ * temps en retirant les mouvements de chaque jour : chaque point vaut `balanceAt` (mêmes règles,
+ * `countsFrom` et `accountStart`), sans refaire toute la somme chaque jour. Dates en minuit LOCAL (parseISODate) :
  * le mélange UTC/local sautait le jour du passage à l'heure d'hiver.
  */
 export const buildStackedSeries = (accounts: SavingsAccount[], range: DateRange, opts: { thin?: boolean } = {}): StackedPoint[] => {
@@ -62,17 +63,19 @@ export const buildStackedSeries = (accounts: SavingsAccount[], range: DateRange,
   // Départ : soldes à la date de fin, et flux par compte et par jour (index, pas de re-filtrage).
   const balances = new Map<string, number>();
   const flows = new Map<string, Map<string, number>>();
+  const starts = new Map(accounts.map(acc => [acc.id, accountStart(acc)]));
   for (const acc of accounts) {
     let atEnd = acc.ownedAmount;
     const byDate = new Map<string, number>();
     for (const m of acc.movements) {
       if (m.kind === 'parental') continue; // part des parents : hors de « mon épargne »
       const flow = signedAmount(m);
-      if (m.date > range.end) atEnd -= flow;
-      else byDate.set(m.date, (byDate.get(m.date) || 0) + flow);
+      const day = countsFrom(acc, m);
+      if (day > range.end) atEnd -= flow;
+      else byDate.set(day, (byDate.get(day) || 0) + flow);
     }
     flows.set(acc.id, byDate);
-    balances.set(acc.id, atEnd);
+    balances.set(acc.id, (starts.get(acc.id) ?? '') > range.end ? 0 : atEnd);
   }
 
   const data: StackedPoint[] = [];
@@ -85,7 +88,9 @@ export const buildStackedSeries = (accounts: SavingsAccount[], range: DateRange,
     data.push(point);
     for (const acc of accounts) {
       const flow = flows.get(acc.id)?.get(date);
-      if (flow) balances.set(acc.id, (balances.get(acc.id) || 0) - flow);
+      // Veille du premier jour du compte : 0 €, même si l'historique n'explique pas tout le solde.
+      if (date === starts.get(acc.id)) balances.set(acc.id, 0);
+      else if (flow) balances.set(acc.id, (balances.get(acc.id) || 0) - flow);
     }
   }
   data.reverse();
@@ -118,7 +123,8 @@ export interface SavingsProjection {
 export const savingsProjection = (accounts: SavingsAccount[], now: Date): SavingsProjection | null => {
   const monthlyRate = computeRecentSavingsRate(accounts, 90, now);
   if (monthlyRate === null || Math.abs(monthlyRate) < 1) return null;
-  const totalNow = computeAccountBalanceAtDate(accounts, formatISODay(now));
+  const today = formatISODay(now);
+  const totalNow = sumEuros(accounts.map(a => currentBalance(a, today)));
   const previousMonthlyRate = computeRecentSavingsRate(accounts, 90, new Date(now.getTime() - 90 * MS_PER_DAY));
   let drift: SavingsProjection['drift'] = null;
   if (previousMonthlyRate !== null && Math.abs(previousMonthlyRate) >= 20) {

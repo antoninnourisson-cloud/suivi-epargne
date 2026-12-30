@@ -1,11 +1,11 @@
 // Restitution du capital des parents.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate } from '../clock';
-import { AccountType, AccountMovement, SavingsAccount } from '../../types';
+import { AccountType, AccountMovement, FiscalConfig, SavingsAccount } from '../../types';
 import { daysBetween, formatISODay, parseISODate } from '../dates';
 import { round2 } from '../money';
 import { existedAt } from './availability';
-import { computeAccruedInterest, parentalInterestView } from './interest';
+import { afterBankTax, computeAccruedInterest, parentalInterestView } from './interest';
 import { SavingsSplit } from './placement';
 
 // ---------------------------------------------------------------------------
@@ -48,10 +48,11 @@ export const suggestedRestitutionDate = (asOfDate: Date = clockDate()): string |
  * suivait pas encore le compte n'est pas chiffrée. Même calcul que le reste de l'app
  * (computeAccruedInterest) sur la seule part des parents : taux datés (rateHistory),
  * mouvements parentaux à leur date, règle des quinzaines pour les livrets (un retrait ne
- * rapporte plus rien depuis le dernier 1er ou 16), prorata journalier sinon. Ce montant
- * est figé dans le relevé de restitution : il ne doit pas dépendre du seul taux du jour.
+ * rapporte plus rien depuis le dernier 1er ou 16), prorata journalier sinon, après ce que la
+ * banque retient sur un compte imposé chaque année (afterBankTax). Ce montant est figé dans le
+ * relevé de restitution : il ne doit pas dépendre du seul taux du jour.
  */
-export const computeRestitutionPlan = (accounts: SavingsAccount[], plannedDateISO: string): RestitutionPlan => {
+export const computeRestitutionPlan = (accounts: SavingsAccount[], plannedDateISO: string, fiscalConfig: FiscalConfig): RestitutionPlan => {
   const planned = parseISODate(plannedDateISO);
   const year = planned.getFullYear();
   const bestDate = suggestedRestitutionDate(planned);
@@ -65,13 +66,13 @@ export const computeRestitutionPlan = (accounts: SavingsAccount[], plannedDateIS
     const parental = computeAccruedInterest({
       ...view, totalAmount: withdrawal ? 0 : view.totalAmount, movements: [...view.movements, ...out],
     }, of, yearEnd);
-    // Garde-fou, comme computeAccruedParentalInterest : jamais plus que le compte entier.
+    // Garde-fou, comme computeCreditedParentalInterest : jamais plus que le compte entier.
     const whole = computeAccruedInterest({
       ...a,
       totalAmount: withdrawal ? a.totalAmount - a.parentalCapital : a.totalAmount,
       movements: [...a.movements, ...out],
     }, of, yearEnd);
-    return Math.max(0, Math.min(parental, whole));
+    return afterBankTax(a, Math.max(0, Math.min(parental, whole)), of, fiscalConfig).amount;
   };
   const detailed = accounts
     .filter(a => a.parentalCapital > 0)

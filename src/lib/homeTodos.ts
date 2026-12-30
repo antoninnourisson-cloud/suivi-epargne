@@ -343,7 +343,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
   // en décembre, puis après la date prévue tant que rien n'est enregistré. Épinglée en tête.
   const restitution = i.restitution;
   const plannedDate = restitution && !restitution.done ? restitution.plannedDate : undefined;
-  const plan = plannedDate ? computeRestitutionPlan(i.accounts, plannedDate) : null;
+  const plan = plannedDate ? computeRestitutionPlan(i.accounts, plannedDate, i.fiscalConfig) : null;
   if (plannedDate && plan && plan.total > 0) {
     const today = formatISODay(i.now);
     const detail = `${formatEUR(plan.total)} à rendre à vos parents, compte par compte.${plan.interests.length > 0 ? ` Leurs intérêts ${plan.interests.map(x => x.year).join(' et ')} vous restent.` : ''}`;

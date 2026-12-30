@@ -3,6 +3,7 @@
 // enregistrement en deux temps (date du retrait réel), relevé exportable ; « Annuler la
 // restitution » passe toujours par une confirmation qui dit ce qui va se passer (capital
 // remis, relevé effacé), avec le focus sur « Garder la restitution ».
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { RestitutionPanel } from './RestitutionPanel';
@@ -28,7 +29,7 @@ const restitution: ParentalRestitution = {
 
 const renderDone = () => {
   const onUndo = vi.fn();
-  render(<RestitutionPanel accounts={[]} restitution={restitution} onPlan={vi.fn()} onRestitute={vi.fn()} onUndo={onUndo} />);
+  render(<RestitutionPanel fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={[]} restitution={restitution} onPlan={vi.fn()} onRestitute={vi.fn()} onUndo={onUndo} />);
   return { onUndo, open: () => fireEvent.click(screen.getByRole('button', { name: 'Annuler la restitution' })) };
 };
 
@@ -59,7 +60,7 @@ describe('RestitutionPanel : annulation de la restitution', () => {
         interestsOffered: [],
       },
     };
-    render(<RestitutionPanel accounts={[]} restitution={one} onPlan={vi.fn()} onRestitute={vi.fn()} onUndo={vi.fn()} />);
+    render(<RestitutionPanel fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={[]} restitution={one} onPlan={vi.fn()} onRestitute={vi.fn()} onUndo={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Annuler la restitution' }));
     const dialog = screen.getByRole('dialog', { name: 'Annuler la restitution ?' });
     expect(dialog.textContent).toMatch(/7\s000\s€ de capital de vos parents seront remis sur le compte « Livret A », et le relevé/);
@@ -79,7 +80,7 @@ const account = (id: string, name: string, owned: number, parental: number): Sav
 
 const setup = (accounts: SavingsAccount[], restitution?: ParentalRestitution) => {
   const handlers = { onPlan: vi.fn(), onRestitute: vi.fn(() => true), onUndo: vi.fn() };
-  render(<RestitutionPanel accounts={accounts} restitution={restitution} monthPlan={773} {...handlers} />);
+  render(<RestitutionPanel fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={accounts} restitution={restitution} monthPlan={773} {...handlers} />);
   return handlers;
 };
 
@@ -103,7 +104,7 @@ describe('Restitution du capital', () => {
 
   it('prêt étudiant : la place libérée met plus de temps à se remplir, et la phrase dit pourquoi', () => {
     const show = (loanOut?: LoanOutflows) => {
-      render(<RestitutionPanel accounts={[account('a', 'Livret A', 14950, 8000)]} restitution={{ plannedDate: '2027-01-01' }} monthPlan={600} loanOut={loanOut} onPlan={vi.fn()} onRestitute={vi.fn()} onUndo={vi.fn()} />);
+      render(<RestitutionPanel fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={[account('a', 'Livret A', 14950, 8000)]} restitution={{ plannedDate: '2027-01-01' }} monthPlan={600} loanOut={loanOut} onPlan={vi.fn()} onRestitute={vi.fn()} onUndo={vi.fn()} />);
       const text = document.body.textContent!.replace(/\s/g, ' ');
       cleanup();
       return text;
@@ -201,16 +202,17 @@ describe('Restitution du capital', () => {
   it('app restée ouverte du 31 décembre au 2 janvier : la date du retrait réel prend le 1er janvier prévu ; un petit intérêt non nul n\'affiche jamais « 0 € »', () => {
     at('2026-12-31');
     const shared = [account('a', 'Livret A', 3000, 7000)];
-    const { rerender } = render(<RestitutionPanel accounts={shared} restitution={{ plannedDate: '2027-01-01' }} onPlan={vi.fn()} onRestitute={() => true} onUndo={vi.fn()} />);
+    const { rerender } = render(<RestitutionPanel fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={shared} restitution={{ plannedDate: '2027-01-01' }} onPlan={vi.fn()} onRestitute={() => true} onUndo={vi.fn()} />);
     vi.setSystemTime(new Date('2027-01-02T10:00:00'));
-    rerender(<RestitutionPanel accounts={shared} restitution={{ plannedDate: '2027-01-01' }} onPlan={vi.fn()} onRestitute={() => true} onUndo={vi.fn()} />);
+    rerender(<RestitutionPanel fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={shared} restitution={{ plannedDate: '2027-01-01' }} onPlan={vi.fn()} onRestitute={() => true} onUndo={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: "J'ai rendu l'argent : enregistrer la restitution" }));
     expect((screen.getByLabelText('Date du retrait réel') as HTMLInputElement).value).toBe('2027-01-01');
     cleanup();
     at('2027-01-05');
-    render(<RestitutionPanel accounts={[{ id: 'lb', name: 'Livret bancaire', institution: 'B', type: AccountType.LIVRET_BANCAIRE, ownedAmount: 3000, parentalCapital: 5000, totalAmount: 8000, interestRate: 1, movements: [] }]} restitution={{ plannedDate: '2027-01-02' }} onPlan={vi.fn()} onRestitute={() => true} onUndo={vi.fn()} />);
+    render(<RestitutionPanel fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={[{ id: 'lb', name: 'Livret bancaire', institution: 'B', type: AccountType.LIVRET_BANCAIRE, ownedAmount: 3000, parentalCapital: 5000, totalAmount: 8000, interestRate: 1, movements: [] }]} restitution={{ plannedDate: '2027-01-02' }} onPlan={vi.fn()} onRestitute={() => true} onUndo={vi.fn()} />);
     const note = screen.getByText(/comme convenu/).textContent!.replace(/\s/g, ' ');
-    expect(note).toContain('2027 : 0,14 €');
+    // 0,14 € avant impôt.
+    expect(note).toContain('2027 : 0,09 €');
     expect(note).not.toContain('2027 : 0 €');
   });
 

@@ -329,7 +329,7 @@ describe('yearArchiveCsv', () => {
         totalAmount: 10450, ownedAmount: 10450,
       }),
       av({ movements: [{ id: 'v', date: '2026-12-31', amount: 120, label: 'Valorisation', type: 'IN', kind: 'valuation' }] }),
-      livret({ id: 'new', name: 'Nouveau', openingDate: '2027-01-02' }),
+      livret({ id: 'new', name: 'Nouveau', openingDate: '2027-01-02', movements: [{ id: 'i2', date: '2027-01-02', amount: 10000, label: 'Solde initial', type: 'IN', tag: 'initial' }] }),
     ];
     const { fileName, rows } = yearArchiveCsv({ accounts }, 2026);
     expect(fileName).toBe('pecule-2026-mouvements-et-soldes.csv');
@@ -344,6 +344,20 @@ describe('yearArchiveCsv', () => {
     // Les intérêts crédités en janvier 2027 ne sont pas dans le solde au 31/12/2026.
     expect(rows[8]).toEqual(['Livret A', 'Livret A', 'Banque', '10150,00']);
     expect(rows).toHaveLength(10);
+  });
+
+  it('compte ajouté après : solde repris si l\'ouverture est connue, sinon inconnu et jamais « 0,00 » (AUDIT-FIN-23)', () => {
+    const added = (over: Partial<SavingsAccount>) => livret({ id: 'n', name: 'Ajouté', totalAmount: 5000, ownedAmount: 5000,
+      movements: [{ id: 'n0', date: '2027-01-08', amount: 5000, label: 'Solde initial', type: 'IN', tag: 'initial' }], ...over });
+    const lines = (a: SavingsAccount) => yearArchiveCsv({ accounts: [a] }, 2026).rows.slice(-2);
+    expect(lines(added({ openingDate: '2015-03-01' }))).toEqual([
+      ['Compte', 'Type', 'Établissement', 'Solde (€)', 'Remarque'], ['Ajouté', 'Livret A', 'Banque', '5000,00', 'ajouté à Pécule le 8 janvier 2027']]);
+    expect(lines(added({ openingDate: undefined }))[1]).toEqual(['Ajouté', 'Livret A', 'Banque', '', 'suivi depuis le 8 janvier 2027']);
+    // Un versement daté d'avant l'ajout : le compte existait déjà, avec son solde de départ.
+    const dated = added({ openingDate: undefined, totalAmount: 5300, ownedAmount: 5300 });
+    expect(lines({ ...dated, movements: [...dated.movements, { id: 'v', date: '2026-12-20', amount: 300, label: 'Versement', type: 'IN' }] })[1][3]).toBe('5300,00');
+    // Aucun compte ajouté après : pas de colonne en plus.
+    expect(lines(livret())[0]).toEqual(['Compte', 'Type', 'Établissement', 'Solde (€)']);
   });
 
   it('colonnes des parents seulement s\'ils avaient du capital ce jour-là', () => {

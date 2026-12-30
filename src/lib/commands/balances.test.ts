@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { AccountType, SavingsAccount } from '../../types';
 import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 import { computeGoodMonths, computePayReview } from '../motivation';
-import { computeAccountBalanceAtDate, computeMonthSavedAmount, suggestCreditedInterest } from '../finance';
+import { ownedTotalAt, computeMonthSavedAmount, suggestCreditedInterest } from '../finance';
 import { breakdownDraft, draftToUpdate, type Draft } from '../../components/update/draft';
 import { CommandState, quickAdd, updateBalances } from './index';
 import { applyPatch } from './testHelpers';
@@ -78,7 +78,7 @@ describe('intérêts crédités proposés à part', () => {
     const created = acc(s, 'la').movements!.slice(1).map(m => [m.label, m.amount, m.date, m.kind]);
     expect(created).toEqual([['Intérêts 2026', 240, '2026-12-31', 'adjustment'], ['Actualisation (+)', 300, '2027-01-05', undefined]]);
     // Patrimoine au 31 décembre : intérêts compris ; pas le versement de janvier.
-    expect(computeAccountBalanceAtDate(s.accounts, '2026-12-31')).toBe(10240);
+    expect(ownedTotalAt(s.accounts, '2026-12-31')).toBe(10240);
     // Déjà enregistrés : plus rien à proposer.
     expect(suggest(acc(s, 'la'), '2027-01-20')).toBeNull();
     // Sans proposition (intérêts saisis en cours d'année) ou date incohérente : date du relevé.

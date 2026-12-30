@@ -5,6 +5,7 @@ import { quietInRespite } from '../../src/lib/motivation';
 import { AccountType, GlobalAppData } from '../../src/types';
 import { migrate } from '../../src/lib/schema';
 import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
+import { monthSummary } from '../../src/lib/monthSummary';
 
 const base = (over: Partial<GlobalAppData> = {}): GlobalAppData => ({
   accounts: [], expenses: [], history: [],
@@ -264,10 +265,29 @@ describe('computeReminders', () => {
     it('part le premier jour du nouveau mois d’épargne avec les chiffres du mois écoulé', () => {
       const r = at(data({ notificationPrefs: { payday: false } }), 27).find(x => x.key === 'recap:2026-10');
       expect(r?.message.title).toBe('Bilan d\'octobre');
-      expect(r?.message.body).toMatch(/^\+620\s€ mis de côté \(objectif 650\s€, bon mois ✓\) · série de 2 · épargne 1\s620\s€ \(\+62 %\) · ≈ \d+\s€ d'intérêts\.$/);
+      expect(r?.message.body).toMatch(/^\+620\s€ mis de côté \(objectif 650\s€, bon mois ✓\) · série de 2 · épargne 1\s620\s€ \(\+62 %\) · ≈ \d+\s€ d'intérêts sur vos livrets\.$/);
       expect(r?.message.url).toBe(APP);
       // Ancienne clé (mois de versement de la paie) : pas de doublon le jour de la mise en service.
       expect(r?.legacyKeys).toEqual(['recap:2026-09']);
+    });
+
+    it("intérêts : le montant de l'écran, impôt retiré, même quand la paie tombe le 1er ou le 16", () => {
+      const from = (eve: string) => {
+        const one = (id: string, type: AccountType, interestRate: number, amount: number) => ({
+          id, name: id, type, institution: 'B', totalAmount: amount, ownedAmount: amount, parentalCapital: 0, interestRate, totalDeposits: amount,
+          movements: [{ id: `m-${id}`, date: eve, amount, label: 'x', type: 'IN' as const }],
+        });
+        return [one('Livret A', AccountType.LIVRET_A, 2.4, 12000), one('Livret bancaire', AccountType.LIVRET_BANCAIRE, 2, 10000), one('PEA', AccountType.PEA, 5, 10000)];
+      };
+      // Deux quinzaines à 12 €, un mois de livret bancaire à 16,44 € avant impôt, 11,28 € versés. Le PEA ne verse rien le 31 décembre.
+      // Argent posé la veille : il rapporte dès le premier jour. S'arrêter la veille de la paie perdait une quinzaine.
+      for (const [paydayDay, eve, start, end, month, day] of [[1, '2026-08-31', '2026-09-01', '2026-10-01', 10, 1], [16, '2026-09-15', '2026-09-16', '2026-10-16', 10, 16]] as const) {
+        const accounts = from(eve);
+        const sent = at({ ...data({ paydayDay, notificationPrefs: { payday: false } }), accounts }, day, month).find(x => x.key.startsWith('recap:'));
+        expect(sent?.message.body).toMatch(/≈ 35\s€ d'intérêts sur vos livrets\.$/);
+        const screen = monthSummary({ review: { start, end, saved: 0 }, accounts, fiscal: DEFAULT_FISCAL_CONFIG }).find(l => l.id === 'interest');
+        expect(screen?.text).toMatch(/^environ 35\s€ gagnés/);
+      }
     });
 
     it('le mois décroche : un seul message, dix jours avant la paie suivante ; rien si tout va bien', () => {

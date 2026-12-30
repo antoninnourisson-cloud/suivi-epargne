@@ -4,6 +4,7 @@ import { clockDate } from '../clock';
 import { AccountType, AccountMovement, FiscalConfig, SavingsAccount } from '../../types';
 import { MS_PER_DAY, formatISODay, parseISODate } from '../dates';
 import { signedAmount } from '../money';
+import { balanceAt, currentBalance } from './balanceAt';
 import { accountAgeYears } from './capitalTax';
 import { isBalanceReading, isInitialBalance, isStartingBalance, settledMovements } from './savings';
 
@@ -42,17 +43,6 @@ const ownMovementsUntil = (movements: AccountMovement[], todayISO: string) =>
   movements.filter(m => m.kind !== 'parental' && m.date <= todayISO);
 
 /**
- * Votre part d'un compte à une date : `ownedAmount` moins vos mouvements datés après elle
- * (même convention que la carte « Mon épargne nette » de l'Accueil).
- */
-export const ownedAmountAt = (account: Pick<SavingsAccount, 'movements' | 'ownedAmount'>, iso: string): number =>
-  account.movements.reduce((s, m) => (m.date > iso && m.kind !== 'parental' ? s - signedAmount(m) : s), account.ownedAmount);
-
-/** Part des parents à une date : leur capital d'aujourd'hui, moins leurs mouvements d'après. */
-export const parentalAt = (a: Pick<SavingsAccount, 'movements' | 'parentalCapital'>, iso: string): number =>
-  a.movements.reduce((s, m) => (m.date > iso && m.kind === 'parental' ? s - signedAmount(m) : s), a.parentalCapital);
-
-/**
  * Le compte était suivi par l'app ce jour-là (le 31 décembre, pour la clôture et pour les intérêts
  * proposés) : un mouvement date de ce jour ou d'avant, ou, pour un ancien compte sans mouvement
  * jusque-là, il contenait de l'argent (le vôtre ou celui des parents, même rendu depuis). Un compte
@@ -61,7 +51,7 @@ export const parentalAt = (a: Pick<SavingsAccount, 'movements' | 'parentalCapita
 export const existedAt = (a: Pick<SavingsAccount, 'movements' | 'ownedAmount' | 'parentalCapital' | 'openingDate'>, iso: string): boolean => {
   if (a.openingDate && a.openingDate > iso) return false;
   if (a.movements.some(m => m.date <= iso)) return true;
-  return !a.movements.some(isStartingBalance) && ownedAmountAt(a, iso) + Math.max(0, parentalAt(a, iso)) > 0.005;
+  return !a.movements.some(isStartingBalance) && balanceAt(a, iso) + Math.max(0, balanceAt(a, iso, 'parental')) > 0.005;
 };
 
 /**
@@ -80,7 +70,7 @@ export const computePeeAvailability = (
   account: Pick<SavingsAccount, 'movements' | 'contractEndDate' | 'ownedAmount' | 'openingDate'>,
   fiscalConfig: Pick<FiscalConfig, 'legalMaturity'>,
   asOfDate: Date = clockDate(),
-  owned: number = ownedAmountAt(account, formatISODay(asOfDate))
+  owned: number = currentBalance(account, formatISODay(asOfDate))
 ): PeeAvailability => {
   const value = Math.max(0, owned);
   const end = account.contractEndDate ? parseISODate(account.contractEndDate) : undefined;
@@ -197,7 +187,7 @@ export const computeAvailabilityBreakdown = (
   const asOfISO = formatISODay(asOfDate);
   const out: AvailabilityBreakdown = { available: 0, taxLocked: 0, hardLocked: 0, peeUndated: false };
   for (const a of accounts) {
-    const owned = ownedOf ? ownedOf(a) : ownedAmountAt(a, asOfISO);
+    const owned = ownedOf ? ownedOf(a) : currentBalance(a, asOfISO);
     if (a.type === AccountType.PEE) {
       const pee = computePeeAvailability(a, fiscalConfig, asOfDate, owned);
       out.available += pee.available;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildAgenda, computeYearReview } from './agenda';
-import { AccountType, GlobalAppData, SavingsAccount } from '../types';
+import { AccountMovement, AccountType, GlobalAppData, SavingsAccount } from '../types';
 import { migrate } from './schema';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 
@@ -155,22 +155,46 @@ describe('computeYearReview', () => {
 
   it("reprend la restitution et les intérêts offerts de l'année", () => {
     const data = base({
-      accounts: [acc({ id: 'lep', type: AccountType.LEP })],
+      // 1 000 € à vous, 8 246 € aux parents jusqu'au 1er janvier : 231,15 € d'intérêts en 2026.
+      accounts: [acc({ id: 'lep', type: AccountType.LEP, interestRate: 2.5, openingDate: '2020-01-01', totalAmount: 1000, ownedAmount: 1000,
+        movements: [{ id: 'out', date: '2027-01-01', amount: 8246, label: 'Restitution aux parents', type: 'OUT', kind: 'parental' }] })],
       parentalRestitution: { done: { date: '2027-01-01', accounts: [{ accountId: 'lep', name: 'LEP', amount: 8246 }], interestsOffered: [{ year: 2026, amount: 206 }] } },
     });
     const r = computeYearReview(data, 2026, new Date(2027, 0, 5));
     expect(r.restitution).toEqual({ date: '2027-01-01', amount: 8246 });
     expect(r.parentalInterest).toBe(206);
+    expect(r.interest).toBeCloseTo(231.15, 6);
   });
 });
 
 describe('bilan : relevés mensuels et écart', () => {
-  it("part du relevé mensuel et signale l'écart avec les mouvements", () => {
+  it("signale l'écart entre un relevé mensuel et les mouvements", () => {
     const la = acc({ id: 'la', totalAmount: 5000, ownedAmount: 5000, movements: [{ id: '1', date: '2026-03-01', amount: 4000, label: 'x', type: 'IN' }] });
     const data = base({ accounts: [la], history: [{ date: '2026-01-28', totalAmount: 3000, ownedAmount: 3000 }] });
     const r = computeYearReview(data, 2026, new Date(2026, 9, 1));
-    expect(r.netStart).toBe(3000);
-    expect(r.netStartDate).toBe('2026-01-28');
+    // Départ : ce que disent les mouvements (5 000 − 4 000), jamais le relevé ; l'écart, lui, est signalé.
+    expect(r.netStart).toBe(1000);
     expect(r.unexplainedGap).toBe(-2000); // +2 000 réels contre +4 000 de mouvements
+  });
+});
+
+describe('relevé de décembre, puis saisies de janvier datées de décembre', () => {
+  // Relevé de décembre à 10 000 €. En janvier, une ligne datée de fin décembre : elle est notée, donc expliquée.
+  const review = (movement: Partial<AccountMovement>, owned: number, history = [{ date: '2026-12-02', totalAmount: 10000, ownedAmount: 10000 }]) => computeYearReview(base({
+    accounts: [acc({ id: 'la', totalAmount: owned, ownedAmount: owned, movements: [{ id: 'v', date: '2026-01-05', amount: 10000, label: 'Virement', type: 'IN' }, { id: 'j', date: '2026-12-31', amount: 0, label: 'x', type: 'IN', ...movement }] })], history,
+  }), 2027, new Date(2027, 0, 20)).unexplainedGap;
+
+  it.each([
+    ['solde du 31 décembre relu', { amount: 250, label: 'Actualisation' }, 10250],
+    ['versement du 30 décembre', { date: '2026-12-30', amount: 300, label: 'Virement' }, 10300],
+    ['retrait du 12 décembre', { date: '2026-12-12', amount: 400, type: 'OUT' as const, label: 'Retrait' }, 9600],
+    ['intérêts datés du 30 décembre', { date: '2026-12-30', amount: 150, label: 'Intérêts 2026', kind: 'adjustment' as const, tag: 'interest' as const }, 10150],
+  ])('%s : pas de fausse note', (_, movement, owned) => {
+    expect(review(movement, owned)).toBeUndefined();
+  });
+
+  it("un écart plus grand que ces mouvements reste signalé, au plus juste ; un virement interne n'en cache pas", () => {
+    expect(review({ amount: 300, label: 'Virement' }, 10300, [{ date: '2026-12-02', totalAmount: 9000, ownedAmount: 9000 }])).toBe(1000);
+    expect(review({ amount: 5000, label: 'Virement interne', linkId: 'l' }, 10000, [{ date: '2026-12-02', totalAmount: 9000, ownedAmount: 9000 }])).toBe(1000);
   });
 });

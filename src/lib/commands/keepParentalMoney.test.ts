@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { AccountType, type AccountMovement, type GlobalAppData, type SavingsAccount } from '../../types';
 import { emptyData } from '../schema';
-import { computeAccruedInterest, computeAccruedParentalInterest, computePeeAvailability, isSavingsFlow } from '../finance';
+import { computeAccruedInterest, computeCreditedParentalInterest, computePeeAvailability, isSavingsFlow } from '../finance';
 import { buildAgenda, computeYearReview } from '../agenda';
 import { accountPerformance } from '../performance';
 import { buildYearClosing, movementsCsvRows } from '../yearClosing';
@@ -34,7 +34,7 @@ const accounts = (): SavingsAccount[] => [
   { id: 'lep', name: 'LEP', institution: 'B', type: AccountType.LEP, totalAmount: 7500, ownedAmount: 7500, parentalCapital: 0, interestRate: 3.5, movements: [] },
 ];
 const initial = (): CommandState => ({ accounts: accounts(), parentalRestitution: { plannedDate: '2027-01-01' } });
-const keep = (s: CommandState, today = TODAY) => { const r = ok(keepParentalMoney(s, { today })); return { r, s: applyPatch(s, r.next) }; };
+const keep = (s: CommandState, today = TODAY) => { const r = ok(keepParentalMoney(s, { today, fiscal: DEFAULT_FISCAL_CONFIG })); return { r, s: applyPatch(s, r.next) }; };
 const doc = (s: CommandState): GlobalAppData => ({ ...emptyData(), accounts: s.accounts, parentalRestitution: s.parentalRestitution });
 
 describe('garder l\'argent des parents', () => {
@@ -62,7 +62,7 @@ describe('garder l\'argent des parents', () => {
         expect(computeAccruedInterest(s.accounts[i], 2026, at), `${today} ${s.accounts[i].name}`).toBeCloseTo(computeAccruedInterest(s0.accounts[i], 2026, at), 8);
       }
       expect(computeAccruedInterest(s.accounts[0], 2027, new Date(2028, 0, 1))).toBeCloseTo(5000.33 * 0.024, 6);
-      expect(computeAccruedParentalInterest(s.accounts, 2027, new Date(2028, 0, 1)).totalAnnualParental).toBe(0);
+      expect(computeCreditedParentalInterest(s.accounts, 2027, DEFAULT_FISCAL_CONFIG).parental).toBe(0);
     }
   });
 
@@ -131,12 +131,12 @@ describe('garder l\'argent des parents', () => {
 
   it('refus : rien à garder, déjà fait, déjà rendu', () => {
     const { s } = keep(initial());
-    expect(keepParentalMoney(s, { today: TODAY })).toMatchObject({ ok: false, code: 'already-done', error: 'Cet argent est déjà le vôtre (depuis le 30/12/2026).' });
-    expect(recordRestitution(s, { date: TODAY, today: TODAY })).toMatchObject({ ok: false, code: 'already-done' });
-    const given = applyPatch(initial(), ok(recordRestitution(initial(), { date: TODAY, today: TODAY })).next);
-    expect(keepParentalMoney(given, { today: TODAY })).toMatchObject({ ok: false, code: 'already-done', error: 'La restitution est déjà enregistrée (le 30/12/2026).' });
-    expect(keepParentalMoney({ accounts: [accounts()[2]], pays: undefined, parentalRestitution: undefined }, { today: TODAY })).toMatchObject({ ok: false, code: 'nothing-to-do' });
-    expect(keepParentalMoney(initial(), { today: '' })).toMatchObject({ ok: false, code: 'invalid' });
+    expect(keepParentalMoney(s, { today: TODAY, fiscal: DEFAULT_FISCAL_CONFIG })).toMatchObject({ ok: false, code: 'already-done', error: 'Cet argent est déjà le vôtre (depuis le 30/12/2026).' });
+    expect(recordRestitution(s, { date: TODAY, today: TODAY, fiscal: DEFAULT_FISCAL_CONFIG })).toMatchObject({ ok: false, code: 'already-done' });
+    const given = applyPatch(initial(), ok(recordRestitution(initial(), { date: TODAY, today: TODAY, fiscal: DEFAULT_FISCAL_CONFIG })).next);
+    expect(keepParentalMoney(given, { today: TODAY, fiscal: DEFAULT_FISCAL_CONFIG })).toMatchObject({ ok: false, code: 'already-done', error: 'La restitution est déjà enregistrée (le 30/12/2026).' });
+    expect(keepParentalMoney({ accounts: [accounts()[2]], pays: undefined, parentalRestitution: undefined }, { today: TODAY, fiscal: DEFAULT_FISCAL_CONFIG })).toMatchObject({ ok: false, code: 'nothing-to-do' });
+    expect(keepParentalMoney(initial(), { today: '', fiscal: DEFAULT_FISCAL_CONFIG })).toMatchObject({ ok: false, code: 'invalid' });
   });
 });
 
@@ -161,7 +161,7 @@ describe('annuler « garder cet argent »', () => {
   });
 
   it('compte supprimé depuis : jamais à moitié, que l\'argent ait été gardé ou rendu', () => {
-    const given = applyPatch(initial(), ok(recordRestitution(initial(), { date: TODAY, today: TODAY })).next);
+    const given = applyPatch(initial(), ok(recordRestitution(initial(), { date: TODAY, today: TODAY, fiscal: DEFAULT_FISCAL_CONFIG })).next);
     for (const s of [keep(initial()).s, given]) {
       const without = { ...s, accounts: s.accounts.filter(a => a.id !== 'av') };
       expect(undoRestitution(without)).toMatchObject({ ok: false, code: 'forbidden', error: expect.stringMatching(/Assurance vie, ou sa ligne du 30\/12\/2026, n'est plus dans l'app/) });
@@ -174,7 +174,7 @@ describe('annuler « garder cet argent »', () => {
       const s0: CommandState = { pays: undefined, parentalRestitution: undefined, accounts: rows.map(([mine, theirs], i) => ({
         id: `a${i}`, name: `Compte ${i}`, institution: 'B', type: AccountType.LIVRET_A, ownedAmount: mine / 100, parentalCapital: theirs / 100, totalAmount: (mine + theirs) / 100, movements: [],
       })) };
-      const r = keepParentalMoney(s0, { today: TODAY });
+      const r = keepParentalMoney(s0, { today: TODAY, fiscal: DEFAULT_FISCAL_CONFIG });
       if (!r.ok) return rows.every(([, theirs]) => theirs === 0);
       const s1 = applyPatch(s0, r.next);
       expect(s1.accounts.map(a => Math.round(a.ownedAmount * 100))).toEqual(rows.map(([mine, theirs]) => mine + theirs));

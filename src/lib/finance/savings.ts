@@ -13,12 +13,6 @@ const NOT_SAVINGS = new Set<AccountType>([AccountType.COMPTE_COURANT, AccountTyp
 // sans dupliquer la reconstruction ni risquer que deux écrans divergent.
 
 /**
- * Reconstruit le total possédé (hors part parentale) à une date passée, en retirant les
- * mouvements postérieurs à cette date. Suppose que les mouvements enregistrés reflètent
- * bien tout le flux depuis l'ouverture du compte (même limite que `stackedData` du
- * Dashboard, dont c'est la méthode d'origine).
- */
-/**
  * « Solde initial » : montant saisi à la création d'un compte dans l'app. C'est de
  * l'argent qui existait déjà, pas une épargne nouvelle : il ne doit compter ni dans le
  * « mis de côté », ni dans les rythmes et trajectoires (il gonflait le mois de création).
@@ -104,30 +98,6 @@ export const settledMovements = (movements: AccountMovement[]): AccountMovement[
     if (Math.abs(amount) < EPS) return [];
     return [{ ...reading, amount: Math.abs(amount), type: amount < 0 ? 'OUT' : 'IN', label: reading.label.replace(/\([+-]\)$/, amount < 0 ? '(-)' : '(+)') }];
   });
-};
-
-export const computeAccountBalanceAtDate = (
-  accounts: { ownedAmount: number; movements: AccountMovement[] }[],
-  dateStr: string
-): number =>
-  accounts.reduce((total, acc) => {
-    let balance = acc.ownedAmount;
-    acc.movements.filter(m => m.date > dateStr && !isInitialBalance(m) && !isParentalMovement(m)).forEach(m => {
-      balance += m.type === 'IN' ? -m.amount : m.amount;
-    });
-    return total + balance;
-  }, 0);
-
-/**
- * Hausse de votre épargne en %, entre deux dates : `start` exclue, `end` incluse. L'argent de vos
- * parents que vous gardez (`kept`) devient le vôtre, sans que ce soit une hausse. 0 si vous partiez de rien.
- */
-export const ownedGrowthPct = (accounts: { ownedAmount: number; movements: AccountMovement[] }[], start: string, end: string): number => {
-  const before = computeAccountBalanceAtDate(accounts, start);
-  if (!(before > 0)) return 0;
-  const kept = accounts.flatMap(a => a.movements).filter(m => m.tag === 'kept' && !isParentalMovement(m) && m.date > start && m.date <= end)
-    .reduce((s, m) => s + signedAmount(m), 0);
-  return ((computeAccountBalanceAtDate(accounts, end) - kept - before) / before) * 100;
 };
 
 /**

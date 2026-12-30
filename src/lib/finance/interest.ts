@@ -4,8 +4,9 @@ import { clockDate } from '../clock';
 import { FiscalConfig, RateChange, AccountType, AccountMovement, SavingsAccount } from '../../types';
 import { formatISODay, parseISODate, daysBetween } from '../dates';
 import { round2, signedAmount } from '../money';
-import { computeCapitalGainsTax, computeWeightedAnnualRate, tracksDeposits, YEARLY_TAXED_INTEREST_TYPES } from './capitalTax';
+import { computeCapitalGainsTax, tracksDeposits, YEARLY_TAXED_INTEREST_TYPES } from './capitalTax';
 import { existedAt } from './availability';
+import { balanceAt } from './balanceAt';
 import { isBalanceReading, isInitialBalance, isStartingBalance, settledMovements } from './savings';
 
 // --- INTÉRÊTS RÉELLEMENT ACQUIS SUR UNE ANNÉE ---
@@ -79,19 +80,6 @@ export const averageRateBetween = (
     weighted += rateAtDate(current, account.rateHistory, points[i]) * daysBetween(points[i], points[i + 1]);
   }
   return weighted / daysBetween(from, to);
-};
-
-/** Solde du compte juste AVANT `date` (on retire les mouvements postérieurs ou égaux). */
-const accountBalanceBefore = (
-  account: { totalAmount: number; movements: AccountMovement[] },
-  date: Date
-): number => {
-  const key = formatISODay(date);
-  let balance = account.totalAmount;
-  account.movements.forEach(m => {
-    if (m.date >= key) balance -= signedAmount(m);
-  });
-  return balance;
 };
 
 /** Bornes de quinzaine de l'année : les 1er et 16 de chaque mois (24 au total). */
@@ -194,7 +182,8 @@ export const computeAccruedInterest = (
 
   // Solde au 31/12 de l'année précédente : point de départ, les mouvements de l'année
   // viennent ensuite s'y appliquer à leur date d'effet.
-  const startBalance = accountBalanceBefore(account, yearStart);
+  // Les départs portent déjà leur vraie date (plus haut) : l'ouverture n'a plus rien à dire ici.
+  const startBalance = balanceAt({ ...account, openingDate: undefined }, `${year - 1}-12-31`, 'total');
   const yearMovements = settledMovements(account.movements).filter(m => {
     const d = parseISODate(m.date);
     return d >= yearStart && d < yearEnd;
@@ -301,60 +290,6 @@ export const findStaleRegulatedRates = (
   return stale.length > 0 ? { revision, accounts: stale } : null;
 };
 
-export interface ParentalInterestBreakdown {
-  totalAnnual: number;
-  totalAnnualOwned: number;
-  // Intérêts produits par le capital des parents : ils reviennent à l'utilisateur en fin
-  // d'année (le capital, lui, reste intouchable) — voir Yield.tsx pour le raisonnement complet.
-  totalAnnualParental: number;
-}
-
-/**
- * Centralise le calcul "intérêts annuels, dont part parentale" déjà utilisé par Rendement,
- * pour que le rappel de fin d'année (Dashboard) ne puisse pas en dériver avec une formule
- * légèrement différente.
- */
-export const computeParentalInterest = (
-  accounts: { interestRate?: number; rateHistory?: RateChange[]; totalAmount: number; ownedAmount: number }[],
-  year: number
-): ParentalInterestBreakdown => {
-  let totalAnnual = 0;
-  let totalAnnualOwned = 0;
-  accounts.forEach(a => {
-    if (!((a.interestRate || 0) > 0) || a.totalAmount <= 0) return;
-    const weightedRate = computeWeightedAnnualRate(a.interestRate || 0, a.rateHistory, year);
-    totalAnnual += a.totalAmount * (weightedRate / 100);
-    totalAnnualOwned += a.ownedAmount * (weightedRate / 100);
-  });
-  return { totalAnnual, totalAnnualOwned, totalAnnualParental: Math.max(0, totalAnnual - totalAnnualOwned) };
-};
-
-/**
- * Variante de `computeParentalInterest` basée sur les intérêts RÉELLEMENT ACQUIS
- * (computeAccruedInterest) et non sur le rythme annualisé. À utiliser partout où l'on
- * annonce « cette année » : rappel de fin d'année, gains nets si retrait.
- *
- * La part des parents est reconstituée par ses propres mouvements (`kind: 'parental'` :
- * ajouts, corrections, restitution), datés : une restitution ou une correction en cours
- * d'année ne s'applique qu'à partir de sa date. Sans mouvement parental, leur capital est
- * supposé constant sur l'année.
- */
-export const computeAccruedParentalInterest = (
-  accounts: { type: AccountType; interestRate?: number; rateHistory?: RateChange[]; totalAmount: number; ownedAmount: number; parentalCapital?: number; movements: AccountMovement[]; openingDate?: string }[],
-  year: number,
-  asOfDate: Date = clockDate()
-): ParentalInterestBreakdown => {
-  let totalAnnual = 0;
-  let totalAnnualParental = 0;
-  accounts.forEach(a => {
-    const accrued = computeAccruedInterest(a, year, asOfDate);
-    if (accrued <= 0) return;
-    totalAnnual += accrued;
-    totalAnnualParental += Math.min(accrued, computeAccruedInterest(parentalInterestView(a), year, asOfDate));
-  });
-  return { totalAnnual, totalAnnualOwned: Math.max(0, totalAnnual - totalAnnualParental), totalAnnualParental };
-};
-
 // ---------------------------------------------------------------------------
 // Relevés annuels des placements
 // ---------------------------------------------------------------------------
@@ -377,18 +312,6 @@ export const findAccountsAwaitingAnnualStatement = (
 // ---------------------------------------------------------------------------
 // Intérêts attendus sur l'année, conseil de retrait
 // ---------------------------------------------------------------------------
-
-/**
- * Intérêts de l'année entière si les soldes ne bougent plus d'ici le 31 décembre :
- * acquis à ce jour + quinzaines (ou jours) restantes au solde actuel.
- */
-export const computeExpectedYearInterest = (
-  accounts: Parameters<typeof computeAccruedParentalInterest>[0],
-  year: number
-): { total: number; parental: number; own: number } => {
-  const r = computeAccruedParentalInterest(accounts, year, new Date(year + 1, 0, 1));
-  return { total: r.totalAnnual, parental: r.totalAnnualParental, own: r.totalAnnualOwned };
-};
 
 /** Libellé qui désigne des intérêts (« Intérêts », « intérêts 2026 », « Interets »…). */
 export const isInterestLabel = (label: string | undefined) => /(^|[^\p{L}])int[ée]r[êe]ts?($|[^\p{L}])/iu.test(label || '');
@@ -510,20 +433,53 @@ export const likelyInterest = (candidates: AccountMovement[], year: number, amou
 export const sumMovements = (movements: AccountMovement[]): number => round2(movements.reduce((s, m) => s + signedAmount(m), 0));
 
 /**
- * Intérêts de l'année que la banque crédite au 31 décembre : ceux des livrets exonérés tels
- * quels ; ceux des comptes imposés chaque année (livret bancaire, PEL, CEL…) après ce que la
- * banque retient, prélèvements sociaux et impôt (même fiscalité que le taux net des
- * projections : date d'ouverture et ancienneté comprises, au 31 décembre). `taxNote` le dit ;
- * `taxed` : un impôt sur le revenu est retenu (pas seulement les prélèvements sociaux).
+ * Ce qui reste de `gross` € d'intérêts de l'année une fois que la banque a retenu sa part : tout
+ * sur un livret exonéré ; moins les prélèvements sociaux et l'impôt sur un compte imposé chaque
+ * année (livret bancaire, PEL, CEL…). Même fiscalité que le taux net des projections, toujours
+ * jugée au 31 décembre : un PEL ne change pas de régime selon le jour où l'on regarde. `taxNote`
+ * le dit ; `taxed` : un impôt sur le revenu est retenu (pas seulement les prélèvements sociaux).
+ * Compte tenu à l'étranger : la banque verse tout, l'impôt se déclare à part (voir taxReturn).
  */
-export const computeCreditedInterest = (
-  account: Parameters<typeof computeAccruedInterest>[0], year: number, fiscalConfig: FiscalConfig,
+export const afterBankTax = (
+  account: Parameters<typeof computeCapitalGainsTax>[0] & { heldAbroad?: boolean }, gross: number, year: number, fiscalConfig: FiscalConfig,
 ): { amount: number; taxNote: string | null; taxed: boolean } => {
-  const gross = computeAccruedInterest(account, year, new Date(year + 1, 0, 1));
   if (!(gross > 0) || !YEARLY_TAXED_INTEREST_TYPES.includes(account.type)) return { amount: gross, taxNote: null, taxed: false };
+  if (account.heldAbroad) return { amount: gross, taxNote: 'avant impôt, à déclarer vous-même', taxed: false };
   const tax = computeCapitalGainsTax(account, gross, fiscalConfig, new Date(year, 11, 31));
   const taxed = tax.incomeTax > 0;
   return { amount: tax.netInterest, taxNote: taxed ? 'après impôt et prélèvements sociaux' : 'après prélèvements sociaux', taxed };
+};
+
+/**
+ * Intérêts de l'année que la banque crédite (afterBankTax), acquis à la date `asOfDate` : l'année
+ * entière par défaut. C'est le montant à afficher partout ; le montant avant impôt
+ * (computeAccruedInterest) ne sert qu'à la déclaration et aux calculs intermédiaires.
+ */
+export const computeCreditedInterest = (
+  account: Parameters<typeof computeAccruedInterest>[0] & { heldAbroad?: boolean }, year: number, fiscalConfig: FiscalConfig, asOfDate: Date = new Date(year + 1, 0, 1),
+) => afterBankTax(account, computeAccruedInterest(account, year, asOfDate), year, fiscalConfig);
+
+/**
+ * Les mêmes intérêts pour plusieurs comptes, et ce que le capital des parents y a produit.
+ *
+ * La part des parents est reconstituée par ses propres mouvements (`kind: 'parental'` : ajouts,
+ * corrections, restitution), datés : une restitution en cours d'année ne s'applique qu'à partir de
+ * sa date. Sans mouvement parental, leur capital est supposé constant. Elle porte sa part de
+ * l'impôt retenu : jamais plus que les intérêts du compte.
+ */
+export const computeCreditedParentalInterest = (
+  accounts: (Parameters<typeof computeAccruedInterest>[0] & { ownedAmount: number; parentalCapital?: number; heldAbroad?: boolean })[],
+  year: number, fiscalConfig: FiscalConfig, asOfDate: Date = new Date(year + 1, 0, 1),
+): { total: number; parental: number; own: number } => {
+  let total = 0, parental = 0;
+  for (const a of accounts) {
+    const gross = computeAccruedInterest(a, year, asOfDate);
+    if (!(gross > 0)) continue;
+    const credited = afterBankTax(a, gross, year, fiscalConfig).amount;
+    total += credited;
+    parental += credited * (Math.min(gross, computeAccruedInterest(parentalInterestView(a), year, asOfDate)) / gross);
+  }
+  return { total, parental, own: Math.max(0, total - parental) };
 };
 
 /**

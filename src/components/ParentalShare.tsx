@@ -4,7 +4,7 @@
 // compte), puis la restitution et le plan solo, replié. Couleur des parents : rôle « tertiary », comme au Pilotage et à l'Accueil.
 // ================================================
 import React, { useMemo } from 'react';
-import { SavingsAccount, ParentalRestitution } from '../types';
+import { SavingsAccount, ParentalRestitution, type FiscalConfig } from '../types';
 import { RestitutionPanel } from './RestitutionPanel';
 import { Users, User, Wallet } from 'lucide-react';
 import { formatEUR } from '../lib/format';
@@ -15,6 +15,7 @@ import { Button, Card, EmptyState, MoneyText, PageHeader, StatTile } from './ui'
 
 interface ParentalShareProps {
   accounts: SavingsAccount[];
+  fiscalConfig: FiscalConfig;
   restitution?: ParentalRestitution;
   monthPlan?: number;
   /** Vos mensualités de prêt étudiant à venir (lib/loan, loanOutflows). */
@@ -40,7 +41,7 @@ const SplitBar: React.FC<{ ownedPct: number; className?: string }> = ({ ownedPct
   </div>
 );
 
-export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitution, monthPlan, loanOut, hasCustomSplit, onPlanRestitution, onRestitute, onUndoRestitution, onKeepMoney, onOpenLoan, soloPlanSlot, onOpenAccounts }) => {
+export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, fiscalConfig, restitution, monthPlan, loanOut, hasCustomSplit, onPlanRestitution, onRestitute, onUndoRestitution, onKeepMoney, onOpenLoan, soloPlanSlot, onOpenAccounts }) => {
   const { totalOwned, totalParental, rows } = useMemo(() => {
     const rows = accounts
       .filter(a => a.parentalCapital > 0 || a.ownedAmount > 0)
@@ -137,6 +138,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({ accounts, restitut
 
       <RestitutionPanel
         accounts={accounts}
+        fiscalConfig={fiscalConfig}
         restitution={restitution}
         monthPlan={monthPlan}
         loanOut={loanOut}

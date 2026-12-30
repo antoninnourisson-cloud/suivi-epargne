@@ -1,5 +1,6 @@
 // Feuille « Clôture de l'année » : calculé et crédité, écart et sa phrase au-delà de 5 €,
 // saisies → une seule demande, récapitulatif de restitution, objectif ; ligne de l'Accueil.
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { AccountType, type GlobalAppData, type SavingsAccount } from '../types';
 import { buildClosingSheet, closingSheetInput, creditedText, interestGap, readGoal, stepFilledOnScreen, INTEREST_GAP_CAUSES, type ClosingDrafts } from './yearClosingSheet';
@@ -7,7 +8,7 @@ import { recordYearClosing, yearClosingSummary } from './commands';
 import { applyPatch } from './commands/testHelpers';
 import { plannedYearSaving, yearGoalProgress } from './yearGoal';
 import { yearGoalLine } from '../components/dashboard/SavingsCard';
-import { computeAccruedParentalInterest } from './finance';
+import { computeCreditedParentalInterest } from './finance';
 
 const JAN = new Date(2027, 0, 10, 12);
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(JAN); });
@@ -83,7 +84,7 @@ describe('buildClosingSheet', () => {
     const r = buildClosingSheet(data(accounts), 2026, JAN).restitution!;
     expect(r.accounts).toEqual([{ name: 'Livret A', amount: 4460 }, { name: 'LEP', amount: 5000 }]);
     expect(r.total).toBe(9460);
-    expect(r.parentalInterest).toBeCloseTo(computeAccruedParentalInterest(accounts, 2026, new Date(2027, 0, 1)).totalAnnualParental, 6);
+    expect(r.parentalInterest).toBeCloseTo(computeCreditedParentalInterest(accounts, 2026, DEFAULT_FISCAL_CONFIG).parental, 6);
     expect(r.parentalInterest).toBeGreaterThan(1);
     // Restitution faite : plus de récapitulatif.
     const done = { ...data(accounts), parentalRestitution: { done: { date: '2027-01-01', accounts: [{ accountId: 'la', amount: 4460 }], interestsOffered: [] } } } as unknown as GlobalAppData;

@@ -6,6 +6,7 @@ export * from './finance/availability';
 export * from './finance/ceilings';
 export * from './finance/interest';
 export * from './finance/savings';
+export * from './finance/balanceAt';
 export * from './finance/placement';
 export * from './finance/subscriptions';
 export * from './finance/payPlan';

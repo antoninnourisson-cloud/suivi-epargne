@@ -41,19 +41,19 @@
 4. **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
-### Répartition des 204 constats
+### Répartition des 206 constats
 
 | Pilier | P0 | P1 | P2 | P3 | Total |
 |---|---|---|---|---|---|
-| 1. Argent, bugs, cas limites |  | 33 | 57 | 4 | 94 |
+| 1. Argent, bugs, cas limites |  | 33 | 57 | 6 | 96 |
 | 2. Architecture et volume |  |  | 16 | 2 | 18 |
 | 3. Sécurité et résilience | 1 | 2 | 9 | 1 | 13 |
 | 4. Direction artistique et usage |  |  | 56 | 6 | 62 |
 | 5. Dépôt |  |  | 7 | 3 | 10 |
 | 6. Produit |  |  |  | 7 | 7 |
-| **Ensemble** | **1** | **35** | **145** | **23** | **204** |
+| **Ensemble** | **1** | **35** | **145** | **25** | **206** |
 
-Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15. Deux autres le même jour : AUDIT-FIN-35 et AUDIT-FIN-36, trouvés pendant le lot 1.7.
+Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15. Quatre autres le même jour : AUDIT-FIN-35 à AUDIT-FIN-38, trouvés pendant le lot 1.7.
 
 ---
 
@@ -72,7 +72,7 @@ Relecture contradictoire du code publié. Défauts nés des lots ou oubliés par
 | Montant ambigu (« 1.250 ») effacé de l'écran, puis ancien montant enregistré (avance, envie, plafond) ; bouton gris sans raison (fiche d'un compte) | moyenne | `NumberInput` garde le texte fautif, prévient quand l'erreur cesse ; chaque formulaire refuse et dit pourquoi | `NumberInput.test.tsx`, `WishSheet.test.tsx`, `advances.test.tsx`, `QuickAddModal.test.tsx`, `Yield.test.tsx`, `AccountForm.types.test.tsx` |
 | Clôture : « Versements 2026 » à 0 € s'affichait vide | moyenne | un vrai 0 s'écrit, « pas de valeur » vaut `NaN` | `YearClosingSheet.test.tsx` |
 
-Restent, rattachés à leur lot : le solde de départ de « Votre année » 2027 compte les intérêts de 2026 une seconde fois quand ils sont saisis en janvier (avec AUDIT-FIN-23, lot 1.7) ; le plan solo compte un dépôt de trop une fois la paie du mois enregistrée (lot 1.9). La fenêtre de ±31 jours qui reconnaît une restitution dans un relevé n'a plus d'objet si la part des parents est conservée (accord du 30 décembre 2026).
+Corrigé par le lot 1.7 : le solde de départ de « Votre année » 2027 comptait les intérêts de 2026 une seconde fois quand ils sont saisis en janvier. Reste, rattaché à son lot : le plan solo compte un dépôt de trop une fois la paie du mois enregistrée (lot 1.9). La fenêtre de ±31 jours qui reconnaît une restitution dans un relevé n'a plus d'objet si la part des parents est conservée (accord du 30 décembre 2026).
 
 ## 2. Méthode et mesures
 
@@ -206,6 +206,8 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 | [AUDIT-FIN-34](#audit-fin-34) | P3 | Paie déclarée après un prélèvement du mois : il est retiré deux fois de l'argent à répartir | 1.9 |
 | [AUDIT-FIN-35](#audit-fin-35) | P3 | Noter un retrait sur un PEA de moins de 5 ans ne dit pas que le plan se ferme | 4.2 |
 | [AUDIT-FIN-36](#audit-fin-36) | P3 | Évolution : le repère « Livret A plein » disparaît si la loi relève ensuite le plafond | 3.4 |
+| [AUDIT-FIN-37](#audit-fin-37) | P3 | Assurance vie en fonds euros : les prélèvements sociaux retenus chaque année par l'assureur ne sont pas retirés des intérêts affichés | 1.10 |
+| [AUDIT-FIN-38](#audit-fin-38) | P3 | « Votre année 2025 » : les intérêts d'avant 2026 sont calculés avec les prélèvements sociaux de 2026 | 1.10 |
 
 <a id="audit-fin-01"></a>
 
@@ -535,7 +537,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-23 · `[P2 - Craft & Polish Pro]` · Deux calculs du solde à une date passée : « Votre année » et l'archive annuelle se contredisent
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`balanceAt`, `src/lib/finance/balanceAt.ts`, seule reconstruction d'un solde passé : « Votre année », archive, clôture, courbe et ses repères, rendement, intérêts, rappels du serveur ; le départ d'une année est la fin de la précédente, jamais le relevé de décembre ; un mouvement plus ancien que le « Solde initial » prouve que le compte existait ; protégé par `balanceAt.test.ts`, dont 10 000 tirages comparés à une addition faite à part) · **Lot** : 1.7 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/savings.ts:39`, `src/lib/finance/availability.ts:48`, `src/lib/yearClosing.ts:490`, `src/lib/agenda.ts:231`, `src/lib/agenda.ts:232`, `src/lib/finance/interest.ts:84`, `src/lib/finance/savings.ts:39-49`, `src/lib/finance/availability.ts:48-49`, `src/lib/homeChart.ts:65-76`, `src/lib/agenda.ts:231-232`, `src/lib/yearReview.ts:163`, `src/components/Dashboard.tsx:183-190`, `worker/src/reminders.ts:360-405`
 - **Preuve** : computeAccountBalanceAtDate ignore les « Solde initial » postérieurs à la date, ownedAmountAt les retire. Mesure, LDDS ouvert en 2015 et ajouté à l'app le 10 janvier 2027 avec 5 000 € : « bilan 2026 : net fin 5000 | archive 2026 : LDDS | LDDS | B | 0,00 ».
@@ -565,7 +567,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-25 · `[P2 - Craft & Polish Pro]` · « Votre année » : la note « vos mouvements n'expliquent pas… » s'affiche à cause des intérêts et des cours pourtant enregistrés
 
-**Statut** : `[OUVERT]` · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026, avec AUDIT-FIN-23 (l'écart compare un relevé mensuel au solde reconstruit du même jour : un mouvement noté est expliqué par nature, même daté du mois du relevé et saisi après coup ; protégé par `balanceAt.test.ts` et `agenda.test.ts`) · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/agenda.ts:239`, `src/lib/agenda.ts:241`, `src/lib/yearReview.ts:270`
 - **Preuve** : Livret A : 10 000 € au départ, 1 200 € versés, 390 € d'intérêts crédités le 31/12 :<br>
@@ -690,7 +692,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-33 · `[P3 - Évolution Produit]` · Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur
 
-**Statut** : `[OUVERT]` · **Lot** : 1.7 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`computeCreditedInterest`, `computeCreditedParentalInterest` et `yearInterest` : « Votre année », Rendement, bilan du mois, retrait, restitution, résumé pour Gemini et serveur ; le montant noté à la clôture passe avant le calcul, Rendement compris ; rien n'est retenu sur un compte tenu à l'étranger ; protégé par `creditedInterest.test.ts`, `Yield.test.tsx` et `reminders.test.ts`) · **Lot** : 1.7 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/lib/agenda.ts:221`, `src/lib/askSnapshot.ts:107`, `src/lib/askSnapshot.ts:188`, `src/lib/monthSummary.ts:25`, `worker/src/reminders.ts:109`, `worker/src/reminders.ts:408`
 - **Preuve** : ces endroits additionnent `computeAccruedInterest`, donc le montant avant impôt, pour tous les comptes. Depuis le lot 1.1, la clôture, Actualiser et la carte de janvier du Rendement passent par `computeCreditedInterest`, qui retire ce que la banque retient.
@@ -735,6 +737,32 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Cause racine** : l'app ne garde que le plafond en vigueur, pas celui de chaque époque ; avant le lot 1.7, la copie dans le compte en tenait lieu.
 - **Remédiation cible** : à l'acceptation d'un nouveau plafond, garder l'ancien avec sa date de fin (réglages, `migrate()`, « Annuler »), et comparer chaque mois au plafond de ce mois.
 - **Tests attendus** : repère conservé après une hausse ; pas de repère pour un livret qui n'atteint que l'ancien plafond après la hausse.
+
+<a id="audit-fin-37"></a>
+
+#### AUDIT-FIN-37 · `[P3 - Évolution Produit]` · Assurance vie en fonds euros : les prélèvements sociaux retenus chaque année par l'assureur ne sont pas retirés des intérêts affichés
+
+**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : `src/lib/finance/interest.ts` (`afterBankTax`), `src/components/Yield.tsx` (texte des gains en cas de retrait)
+- **Preuve** : 10 000 € à 2,5 %, 100 % en fonds euros (exemple inventé). Rendement et « Votre année » annoncent 250 € versés, alors que Rendement écrit plus bas que ces prélèvements « sont déjà retenus chaque année par l'assureur » : environ 207 €.
+- **Conséquence** : intérêts d'assurance vie annoncés environ un sixième trop haut. Le solde, lui, reste celui que vous relevez.
+- **Cause racine** : `YEARLY_TAXED_INTEREST_TYPES` ne connaît que les comptes entièrement imposés chaque année ; la part en fonds euros (`euroFundPct`) n'y est pas prise en compte.
+- **Remédiation cible** : retirer les prélèvements sociaux de l'assurance vie sur la part en fonds euros quand elle est connue ; sinon, dire que le montant est avant prélèvements. Dire aussi si le taux saisi est celui annoncé par l'assureur, avant prélèvements.
+- **Tests attendus** : 100 %, 60 % et part inconnue ; aucun double retrait avec « Si vous retiriez vos gains ».
+
+<a id="audit-fin-38"></a>
+
+#### AUDIT-FIN-38 · `[P3 - Évolution Produit]` · « Votre année 2025 » : les intérêts d'avant 2026 sont calculés avec les prélèvements sociaux de 2026
+
+**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : `src/lib/finance/interest.ts` (`afterBankTax`), `src/lib/finance/capitalTax.ts` (`socialChargesRateFor`)
+- **Preuve** : livret bancaire de 10 000 € à 2 % ; « Votre année 2025 » annonce 137,20 €, soit 31,4 % retirés, alors que 18,6 % de prélèvements sociaux ne valent que depuis 2026 (loi de financement de la Sécurité sociale pour 2026) : environ 140 € avec 17,2 %.
+- **Conséquence** : moins de 3 € d'écart sur cet exemple, pour une année passée seulement ; aucun pour un livret exonéré.
+- **Cause racine** : les paramètres fiscaux n'existent qu'à leur valeur du moment, sans date d'effet.
+- **Remédiation cible** : taux de prélèvements sociaux choisi par l'année des intérêts, avec sa source officielle, au moment où les taux futurs reçoivent leur date d'effet.
+- **Tests attendus** : 31 décembre 2025 et 2026, livret bancaire et épargne logement ; montant figé d'une année passée inchangé.
 
 ### Dates et calendrier
 
@@ -3806,17 +3834,17 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.7 | [AUDIT-FIN-15](#audit-fin-15) | P1 | Un transfert d'un PER vers un autre est compté comme un versement déductible | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-21](#audit-fin-21) | P2 | Plafonds légaux du PEL et du PEA absents de la répartition de la paie | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-22](#audit-fin-22) | P2 | Corriger les « Versements cumulés » dans la fiche d'un placement crée une épargne fictive, sans le dire | `[RÉSOLU]` |
-| 1.7 | [AUDIT-FIN-23](#audit-fin-23) | P2 | Deux calculs du solde à une date passée : « Votre année » et l'archive annuelle se contredisent | `[OUVERT]` |
+| 1.7 | [AUDIT-FIN-23](#audit-fin-23) | P2 | Deux calculs du solde à une date passée : « Votre année » et l'archive annuelle se contredisent | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-28](#audit-fin-28) | P2 | Veille fiscale : un changement de taux du barème est proposé sans être montré, et un barème ancien ou incomplet est accepté | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-32](#audit-fin-32) | P2 | Rendement : taux et plafonds écrits en dur dans les textes, et colonne « Si tout retiré » trompeuse | `[RÉSOLU]` |
-| 1.7 | [AUDIT-FIN-33](#audit-fin-33) | P3 | Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur | `[OUVERT]` |
+| 1.7 | [AUDIT-FIN-33](#audit-fin-33) | P3 | Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur | `[RÉSOLU]` |
 | 1.7 | [AUDIT-UX-30](#audit-ux-30) | P2 | Taux du Livret A et du LDDS : la tâche peut annoncer « 1,5 % → 1,5 % » | `[RÉSOLU]` |
 | 1.8 | [AUDIT-FIN-16](#audit-fin-16) | P1 | Supprimer un livret vidé par virement transforme ce virement en épargne nouvelle (« Placé », bon mois, taux d'épargne) | `[OUVERT]` |
 | 1.8 | [AUDIT-FIN-17](#audit-fin-17) | P1 | La trajectoire et « livret plein dans X mois » ignorent « Repartir de zéro » | `[OUVERT]` |
 | 1.8 | [AUDIT-FIN-19](#audit-fin-19) | P1 | Les mois d'avant le premier versement comptent comme des mois à 0 € : taux d'épargne et fourchette du simulateur faux la première année | `[OUVERT]` |
 | 1.8 | [AUDIT-BUG-05](#audit-bug-05) | P2 | Mouvements réguliers : deux versements de même montant sur le même compte s'éteignent ensemble, et des intérêts du même montant suffisent | `[OUVERT]` |
 | 1.8 | [AUDIT-BUG-08](#audit-bug-08) | P2 | Bons mois : série, record et joker sont recalculés sur 12 mois seulement et contredisent « Votre année » | `[OUVERT]` |
-| 1.8 | [AUDIT-FIN-25](#audit-fin-25) | P2 | « Votre année » : la note « vos mouvements n'expliquent pas… » s'affiche à cause des intérêts et des cours pourtant enregistrés | `[OUVERT]` |
+| 1.8 | [AUDIT-FIN-25](#audit-fin-25) | P2 | « Votre année » : la note « vos mouvements n'expliquent pas… » s'affiche à cause des intérêts et des cours pourtant enregistrés | `[RÉSOLU]` |
 | 1.8 | [AUDIT-FIN-27](#audit-fin-27) | P2 | Bilan du mois et repères de la courbe : le compte courant passe pour un retrait d'épargne | `[OUVERT]` |
 | 1.9 | [AUDIT-FIN-18](#audit-fin-18) | P1 | « Avant la paie » : un virement coché après le solde noté disparaît du calcul, le plus bas annoncé est trop haut | `[OUVERT]` |
 | 1.9 | [AUDIT-BUG-15](#audit-bug-15) | P2 | « Recalculer le plan » garde l'ancien montant de la ligne qu'on vient de décocher, et c'est lui qui est enregistré | `[OUVERT]` |
@@ -3836,6 +3864,8 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.10 | [AUDIT-TIME-08](#audit-time-08) | P2 | Conflit entre appareils : fichier exporté daté de la veille après minuit, et zone de confirmation mal décrite | `[OUVERT]` |
 | 1.10 | [AUDIT-TIME-09](#audit-time-09) | P2 | Bilan de paie : le mois passé est jugé avec le plan d'épargne d'aujourd'hui | `[OUVERT]` |
 | 1.10 | [AUDIT-TIME-10](#audit-time-10) | P2 | Simulateur : les paies déclarées ne sont pas transmises, un versement fait le jour d'une paie en avance compte dans le mauvais mois | `[OUVERT]` |
+| 1.10 | [AUDIT-FIN-37](#audit-fin-37) | P3 | Assurance vie en fonds euros : les prélèvements sociaux retenus chaque année par l'assureur ne sont pas retirés des intérêts affichés | `[OUVERT]` |
+| 1.10 | [AUDIT-FIN-38](#audit-fin-38) | P3 | « Votre année 2025 » : les intérêts d'avant 2026 sont calculés avec les prélèvements sociaux de 2026 | `[OUVERT]` |
 | 1.11 | [AUDIT-DATA-11](#audit-data-11) | P1 | Un fichier à la date ou à la fréquence illisible fige l'app, et peut arrêter la tournée de rappels du serveur | `[OUVERT]` |
 | 1.11 | [AUDIT-DATA-12](#audit-data-12) | P2 | Aucun contrôle ne vérifie que l'historique des mouvements explique bien les soldes | `[OUVERT]` |
 | 1.11 | [AUDIT-DATA-19](#audit-data-19) | P2 | Réponse de l'IA gardée sans contrôle de forme : une tranche vide fait échouer l'app à chaque ouverture | `[OUVERT]` |

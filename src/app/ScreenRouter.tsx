@@ -268,7 +268,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
         {statementFor && <Lazy><StatementImport accounts={doc.accounts} geminiApiKey={data.geminiApiKey} preferredAccountId={statementFor.accountId}
           onClose={() => setStatementFor(null)} onImport={actions.importStatement} onOpenKeys={() => openSettings('keys')} insights={statementInsights} /></Lazy>}
 
-        {tab === 'yield' && <Yield loanOut={derived.loanOut} accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} restitutionInMonths={derived.restitutionInMonths}
+        {tab === 'yield' && <Yield yearClosings={c.yearClosings} loanOut={derived.loanOut} accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} restitutionInMonths={derived.restitutionInMonths}
           taxableIncome={derived.taxEstimate?.taxableIncome} retirementCeiling={c.retirementCeiling}
           monthlySpending={derived.emergency?.monthlySpending} lepEligible={lepStillEligible(derived.lepTimeline)}
           onSaveRetirementCeiling={retirementCeiling => data.patchConfig({ retirementCeiling })}
@@ -285,7 +285,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
         {tab === 'calendar' && <FiscalCalendar accounts={doc.accounts} fiscalConfig={doc.fiscalConfig} />}
         {tab === 'agenda' && <Agenda data={derived.fullData} onOpen={v => { if (!isView(v)) return; if (v === 'settings') openSettingsSection('fiscal'); setView(v); }} />}
         {tab === 'parents' && <ParentalShare
-          accounts={doc.accounts} restitution={doc.parentalRestitution} monthPlan={derived.monthPlan} loanOut={derived.loanOut} hasCustomSplit={!!c.savingsSplit?.length}
+          accounts={doc.accounts} fiscalConfig={doc.fiscalConfig} restitution={doc.parentalRestitution} monthPlan={derived.monthPlan} loanOut={derived.loanOut} hasCustomSplit={!!c.savingsSplit?.length}
           onPlanRestitution={actions.planRestitution} onRestitute={actions.restitute} onUndoRestitution={actions.undoRestitution} onKeepMoney={actions.keepParentalMoney}
           onOpenLoan={doc.loan ? undefined : () => { requestLoanSheet(); setView('pilot'); }}
           onOpenAccounts={() => setView('accounts')}

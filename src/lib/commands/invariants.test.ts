@@ -4,14 +4,15 @@
 // - solde = départ + somme des mouvements, pour votre part comme pour celle des parents ;
 // - chaque virement interne (`linkId`) existe en exactement deux moitiés opposées ;
 // - chaque `payId` porté par un mouvement renvoie à une paie existante ;
-// - `computeAccountBalanceAtDate` concorde avec la somme des `ownedAmountAt` ;
+// - `balanceAt`, qui remonte le temps, concorde avec les mouvements additionnés depuis le début ;
 // - ajouter puis supprimer un mouvement (ou nettoyer un couple qui s'annule) rend les mêmes versements cumulés ;
 // - une annulation tardive ne ressuscite aucun mouvement étranger, et une annulation refusée ne change rien du tout.
+import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 import type { AccountTouchedField } from './accounts';
 import { describe, it, expect } from 'vitest';
 import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
 import { findCancellingGroups, round2 } from '../accountOps';
-import { computeAccountBalanceAtDate, isInitialBalance, ownedAmountAt, tracksDeposits } from '../finance';
+import { isInitialBalance, ownedTotalAt, tracksDeposits } from '../finance';
 import { EPS, signedAmount } from '../money';
 import { mulberry32 } from '../simulator';
 import {
@@ -135,13 +136,15 @@ const checkInvariants = (s: CommandState, where: string, gaps: CommandGaps, hadD
     expect(second.m.kind, `${where} — linkId ${linkId} : nature 2`).toBeUndefined();
   }
 
-  // 4. Concordance du solde passé entre computeAccountBalanceAtDate et ownedAmountAt.
-  const latestInitial = s.accounts.flatMap(a => a.movements.filter(isInitialBalance).map(m => m.date)).sort().at(-1) ?? '';
+  // 4. Solde passé : ce que l'historique n'explique pas, plus les mouvements additionnés EN AVANT.
   for (const d of SAMPLE_DATES) {
-    if (gaps.balanceAtBeforeInitial && d < latestInitial) continue;
-    const fromHistory = gaps.balanceAtBeforeInitial ? round2(computeAccountBalanceAtDate(s.accounts, d)) : computeAccountBalanceAtDate(s.accounts, d);
-    const fromOwnedAt = round2(s.accounts.reduce((t, a) => t + ownedAmountAt(a, d), 0));
-    expect(fromHistory, `${where} — solde au ${d}`).toBe(fromOwnedAt);
+    const forward = round2(s.accounts.reduce((t, a) => {
+      const own = a.movements.filter(m => m.kind !== 'parental');
+      if (a.openingDate && a.openingDate > d && !a.movements.some(m => m.date <= d)) return t;
+      const untraced = a.ownedAmount - own.reduce((n, m) => n + signedAmount(m), 0);
+      return t + untraced + own.filter(m => (isInitialBalance(m) ? [a.openingDate || m.date, ...a.movements.map(x => x.date)].sort()[0] : m.date) <= d).reduce((n, m) => n + signedAmount(m), 0);
+    }, 0));
+    expect(ownedTotalAt(s.accounts, d), `${where} — solde au ${d}`).toBe(forward);
   }
 };
 
@@ -368,7 +371,7 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
     } else if (roll < 0.97) {
       name = 'recordRestitution';
       const wasDone = !!s.parentalRestitution?.done;
-      r = recordRestitution(s, { date: pick(['2026-12-16', '2027-01-01', '2027-01-04']), today: '2027-01-31' });
+      r = recordRestitution(s, { date: pick(['2026-12-16', '2027-01-01', '2027-01-04']), today: '2027-01-31', fiscal: DEFAULT_FISCAL_CONFIG });
       if (wasDone) expect(r.ok, where).toBe(false);
       if (r.ok) {
         const after = applyPatch(s, r.next);

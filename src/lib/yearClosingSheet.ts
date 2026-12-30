@@ -18,12 +18,12 @@
 import { clockDate } from './clock';
 import { AccountType, type AccountMovement, type GlobalAppData, type SavingsAccount } from '../types';
 import {
-  buildYearClosing, closingBalance, closingInterestRows, closingInterestText, closingScope, parentalInterestOffered, CLOSING_CHECKS,
+  buildYearClosing, closingBalance, closingInterestRows, closingInterestText, closingScope, yearInterest, CLOSING_CHECKS,
   type ClosingBalance, type YearClosing,
 } from './yearClosing';
 import { computeYearReview } from './agenda';
 import { plannedYearSaving } from './yearGoal';
-import { isBalanceReading, isDepositFlow, isInitialBalance, isSavingsFlow, ownedAmountAt, parentalAt, tracksDeposits } from './finance';
+import { isBalanceReading, isDepositFlow, isInitialBalance, isSavingsFlow, currentBalance, tracksDeposits } from './finance';
 import { couldBeInterest, coversInterest, interestMargin, isInterestMovement, likelyInterest, resemblesInterest, sumMovements } from './finance/interest';
 import { applyMovement } from './accountOps';
 import { formatISODay, parseISODate } from './dates';
@@ -176,7 +176,7 @@ export const buildClosingSheet = (data: GlobalAppData, year: number, now: Date =
     const balance = closingBalance(a, year, now, rows.find(r => r.account.id === a.id)?.expected);
     const later = a.movements.filter(m => m.date > `${year}-12-31` && m.date <= todayISO
       && !isBalanceReading(m) && !isInitialBalance(m) && m.tag !== 'kept' && !balance.lateInterest.includes(m)).sort((x, y) => x.date.localeCompare(y.date));
-    return { ...balance, later, today: round2(ownedAmountAt(a, todayISO) + parentalAt(a, todayISO)) };
+    return { ...balance, later, today: currentBalance(a, todayISO, 'total') };
   };
   const balances = balanceAccounts.map(a => ({ accountId: a.id, name: a.name, ...balanceOf(a), done: itemDone('balances', a.id) }));
   const statements = placements.map(a => ({
@@ -190,7 +190,7 @@ export const buildClosingSheet = (data: GlobalAppData, year: number, now: Date =
   const restitution = step && !step.done && withParents.length > 0 ? {
     accounts: withParents.map(a => ({ name: a.name, amount: a.parentalCapital })),
     total: round2(withParents.reduce((s, a) => s + a.parentalCapital, 0)),
-    parentalInterest: parentalInterestOffered(data, year),
+    parentalInterest: yearInterest(data, year, now).parental,
   } : null;
 
   const saved = Math.max(0, Math.round(computeYearReview(data, year, now).saved));

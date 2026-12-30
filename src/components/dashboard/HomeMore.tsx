@@ -14,7 +14,7 @@ import { formatEUR } from '../../lib/format';
 import { localTodayISO } from '../../lib/dates';
 import { lsGetJSON, lsSetJSON } from '../../lib/storage';
 import { storageKey } from '../../lib/storageKeys';
-import { ownedAmountAt } from '../../lib/finance';
+import { currentBalance } from '../../lib/finance';
 import { hasParentalCapital } from '../../lib/parentalMode';
 import {
   buildStackedSeries, dateRangeProblem, defaultDateRange, isConstrainedAccount, isDateRange, periodCsvExport, type DateRange, type SavingsProjection,
@@ -46,7 +46,7 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, projection, emerge
   // Par établissement, avec la même convention « à ce jour » que les cartes.
   const byInstitution = useMemo(() => {
     const today = localTodayISO();
-    return groupByInstitution(accounts, a => ownedAmountAt(a, today));
+    return groupByInstitution(accounts, a => currentBalance(a, today));
   }, [accounts]);
   // Couleur par compte : rang de son identifiant (trié), stable quand l'ordre d'affichage change.
   const sortedIds = useMemo(() => accounts.map(a => a.id).sort(), [accounts]);

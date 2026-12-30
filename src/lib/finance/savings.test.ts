@@ -1,7 +1,8 @@
 // Argent des parents gardé : il devient le vôtre sans être une hausse d'épargne, ni un versement prévu.
 import { describe, expect, it } from 'vitest';
 import type { AccountMovement, RecurringMovement } from '../../types';
-import { findDueRecurring, ownedGrowthPct } from './savings';
+import { findDueRecurring } from './savings';
+import { ownedGrowthPct } from './balanceAt';
 
 const move = (over: Partial<AccountMovement>): AccountMovement => ({ id: `m${over.date}${over.kind ?? ''}`, date: '2027-01-10', amount: 100, label: 'x', type: 'IN', ...over });
 /** Leur part sort, la vôtre monte d'autant (lib/commands/restitution). */

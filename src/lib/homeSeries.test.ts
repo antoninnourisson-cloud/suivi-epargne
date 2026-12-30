@@ -29,8 +29,8 @@ describe('homeSeries', () => {
   });
 
   it('reconstitue la courbe par les mouvements quand l\'historique est trop court', () => {
-    const balanceAt = (iso: string) => (iso < '2026-02-01' ? 100 : 200);
-    expect(homeSparkline({ history: [], current: 250, today: '2026-03-10', balanceAt, months: 4 })).toEqual([100, 100, 200, 250]);
+    const savingsAt = (iso: string) => (iso < '2026-02-01' ? 100 : 200);
+    expect(homeSparkline({ history: [], current: 250, today: '2026-03-10', savingsAt, months: 4 })).toEqual([100, 100, 200, 250]);
   });
 
   it('préfère l\'historique dès trois points', () => {
@@ -38,13 +38,13 @@ describe('homeSeries', () => {
       { date: '2026-01-05', totalAmount: 0, ownedAmount: 10 },
       { date: '2026-02-05', totalAmount: 0, ownedAmount: 20 },
     ];
-    expect(homeSparkline({ history, current: 30, today: '2026-03-10', balanceAt: () => 999, months: 4 })).toEqual([10, 20, 30]);
+    expect(homeSparkline({ history, current: 30, today: '2026-03-10', savingsAt: () => 999, months: 4 })).toEqual([10, 20, 30]);
   });
 
   it('calcule la variation sur 30 jours', () => {
     expect(isoDaysBefore('2026-03-10', 30)).toBe('2026-02-08');
-    const balanceAt = (iso: string) => (iso === '2026-02-08' ? 1000.004 : 0);
-    expect(deltaOverDays(1250, balanceAt, '2026-03-10')).toBe(250);
+    const savingsAt = (iso: string) => (iso === '2026-02-08' ? 1000.004 : 0);
+    expect(deltaOverDays(1250, savingsAt, '2026-03-10')).toBe(250);
   });
 
   it('répartit la barre de disponibilité', () => {

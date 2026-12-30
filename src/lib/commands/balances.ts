@@ -8,7 +8,7 @@
 // Saisie illisible = refus (jamais 0), montants arrondis au centime, part propre ≥ 0.
 import type { AccountMovement, SavingsAccount } from '../../types';
 import { livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
-import { depositsAfterCashFlow, isBalanceReading, ownedAmountAt, tracksDeposits } from '../finance';
+import { balanceAt, depositsAfterCashFlow, isBalanceReading, tracksDeposits } from '../finance';
 import { formatEUR } from '../format';
 import { EPS, signedAmount } from '../money';
 import { CommandResult, CommandState, fail } from './types';
@@ -182,7 +182,7 @@ export const planBalanceUpdate = (acc: SavingsAccount, u: BalanceUpdate): { acco
     movements: [...movements, ...created],
   };
   // Le solde du jour ne bouge pas, celui de la date du relevé, si : votre part y reste positive.
-  if (reread && ownDiff < 0 && ownedAmountAt(account, u.date) < -EPS) return { error: `${name} : votre part ne peut pas être négative.` };
+  if (reread && ownDiff < 0 && balanceAt(account, u.date) < -EPS) return { error: `${name} : votre part ne peut pas être négative.` };
   return { account, created };
 };
 

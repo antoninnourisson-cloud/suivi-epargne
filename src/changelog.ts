@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.30-10',
+    date: '2026-12-30',
+    title: 'Votre solde au 31 décembre : un seul chiffre partout',
+    items: [
+      "« Votre année », l'archive et la clôture donnent le même solde au 31 décembre pour chaque compte, au centime près. Un compte ajouté en janvier figure dans l'archive, avec la date de son ajout.",
+      "« Votre année 2027 » partira du bon montant : les intérêts de 2026 que vous noterez en janvier ne seront comptés qu'une fois.",
+      "Ajouter à Pécule un compte que vous aviez déjà n'est plus présenté comme une hausse de votre épargne.",
+      "Intérêts : Pécule annonce ce que la banque vous verse. Un livret bancaire de 10 000 € à 2 % rapporte 137,20 €, une fois l'impôt et les prélèvements sociaux retirés, et non 200 €.",
+      "« Vos mouvements n'expliquent pas toute l'évolution » ne s'affiche plus à cause d'un mouvement de décembre que vous avez noté en janvier.",
+    ],
+  },
+  {
     version: '2026.12.30-9',
     date: '2026-12-30',
     title: 'Plafonds : vos comptes suivent la loi tout seuls',

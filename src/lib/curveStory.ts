@@ -1,10 +1,10 @@
 // Ce que raconte la courbe d'Évolution : des repères datés sur les mois où quelque chose l'a fait
 // bouger (capital rendu, gros retrait, livret plein, palier, prime, cours), et « il y a un an ».
 // Un point de la courbe vaut la fin de son mois (lib/monthlyPoints). Fonctions pures.
-import { AccountType, type GlobalAppData, type PortfolioSnapshot, type SavingsAccount } from '../types';
+import { AccountType, type GlobalAppData, type PortfolioSnapshot } from '../types';
 import { formatISODay } from './dates';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
-import { accountCeiling, isStartingBalance, isWithdrawalFlow, settledMovements } from './finance';
+import { accountCeiling, balanceAt, existedAt, isWithdrawalFlow, settledMovements } from './finance';
 import { formatEUR, formatSignedEUR } from './format';
 import { SAVINGS_TIERS } from './motivation';
 
@@ -25,9 +25,8 @@ const BIG_BONUS = 300;
 const LIVRETS = [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP];
 const eur = (n: number) => formatEUR(n, 0);
 
-/** Solde total d'un compte à la fin d'un mois, reconstruit à partir de ses mouvements. */
-const totalAtEndOf = (a: SavingsAccount, month: string): number =>
-  a.movements.reduce((t, m) => (m.date.slice(0, 7) > month && !isStartingBalance(m) ? t - (m.type === 'IN' ? m.amount : -m.amount) : t), a.totalAmount);
+/** Dernier jour d'un mois, pour comparer des textes AAAA-MM-JJ : « 31 » les couvre tous. */
+const endOf = (month: string) => `${month}-31`;
 
 export const curveMarks = (history: PortfolioSnapshot[], data: StoryData): CurveMark[] => {
   const points = [...history].sort((a, b) => a.date.localeCompare(b.date));
@@ -53,8 +52,9 @@ export const curveMarks = (history: PortfolioSnapshot[], data: StoryData): Curve
     }
     if (LIVRETS.includes(a.type)) {
       const ceiling = accountCeiling(a, data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG);
-      const full = months.map(month => totalAtEndOf(a, month) >= ceiling - 0.5);
-      const at = full.findIndex((f, i) => i > 0 && f && !full[i - 1]);
+      const full = months.map(month => balanceAt(a, endOf(month), 'total') >= ceiling - 0.5);
+      // Ajouté à Pécule déjà plein : il ne s'est pas rempli ce mois-là.
+      const at = full.findIndex((f, i) => i > 0 && f && !full[i - 1] && existedAt(a, endOf(months[i - 1])));
       if (at > 0) add(months[at], 2, ceiling, `${a.name} plein (${eur(ceiling)}).`);
     }
   }

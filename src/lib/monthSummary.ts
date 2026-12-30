@@ -1,8 +1,8 @@
 // « En bref », sous le bilan du mois : quatre lignes écrites par Pécule, sans IA. La cinquième
 // est le total mis de côté, déjà en grand sur la carte. Fonction pure.
-import type { SavingsAccount } from '../types';
+import type { FiscalConfig, SavingsAccount } from '../types';
 import type { AgendaEvent, AgendaKind } from './agenda';
-import { INTEREST_CREDITED_DEC31_TYPES, computeAccruedInterest, isWithdrawalFlow, settledMovements } from './finance';
+import { INTEREST_CREDITED_DEC31_TYPES, computeCreditedInterest, isWithdrawalFlow, settledMovements } from './finance';
 import { parseISODate } from './dates';
 import { plainEUR } from './format';
 import type { PayReview } from './motivation';
@@ -17,19 +17,24 @@ const day = (iso: string): string => {
   return `${d.getDate() === 1 ? '1er' : d.getDate()} ${d.toLocaleDateString('fr-FR', { month: 'long' })}`;
 };
 
-/** Intérêts gagnés entre deux dates (livrets : quinzaines terminées), à cheval sur deux années s'il le faut. */
-export const interestBetween = (account: SavingsAccount, startISO: string, endISO: string): number => {
+/** Intérêts gagnés entre deux dates (livrets : quinzaines terminées), après ce que la banque retient, à cheval sur deux années s'il le faut. */
+export const interestBetween = (account: SavingsAccount, startISO: string, endISO: string, fiscal: FiscalConfig): number => {
   const start = parseISODate(startISO), end = parseISODate(endISO);
   let sum = 0;
   for (let year = start.getFullYear(); year <= end.getFullYear(); year++) {
-    sum += computeAccruedInterest(account, year, end) - (year === start.getFullYear() ? computeAccruedInterest(account, year, start) : 0);
+    sum += computeCreditedInterest(account, year, fiscal, end).amount - (year === start.getFullYear() ? computeCreditedInterest(account, year, fiscal, start).amount : 0);
   }
   return Math.max(0, sum);
 };
 
-export const monthSummary = ({ review, accounts, events = [], trackingStartISO }: {
+/** Ceux de tous les comptes que la banque crédite le 31 décembre : l'écran et la notification disent le même montant. */
+export const bookletInterestBetween = (accounts: readonly SavingsAccount[], startISO: string, endISO: string, fiscal: FiscalConfig): number =>
+  accounts.filter(a => INTEREST_CREDITED_DEC31_TYPES.includes(a.type)).reduce((s, a) => s + interestBetween(a, startISO, endISO, fiscal), 0);
+
+export const monthSummary = ({ review, accounts, fiscal, events = [], trackingStartISO }: {
   review: Pick<PayReview, 'start' | 'end' | 'saved' | 'usual'>;
   accounts: SavingsAccount[];
+  fiscal: FiscalConfig;
   events?: AgendaEvent[];
   trackingStartISO?: string;
 }): MonthLine[] => {
@@ -38,7 +43,7 @@ export const monthSummary = ({ review, accounts, events = [], trackingStartISO }
     const gap = Math.round(review.saved - review.usual.average);
     lines.push({ id: 'usual', label: "D'habitude", text: `${plainEUR(review.usual.average)} par mois sur les ${review.usual.months} mois d'avant${Math.abs(gap) < 1 ? '' : gap > 0 ? `, soit ${plainEUR(gap)} de plus cette fois` : `, soit ${plainEUR(-gap)} de moins cette fois`}.` });
   }
-  const interest = accounts.filter(a => INTEREST_CREDITED_DEC31_TYPES.includes(a.type)).reduce((s, a) => s + interestBetween(a, review.start, review.end), 0);
+  const interest = bookletInterestBetween(accounts, review.start, review.end, fiscal);
   if (interest >= 1) lines.push({ id: 'interest', label: 'Intérêts', text: `environ ${plainEUR(interest)} gagnés par vos livrets, versés le 31 décembre.` });
   // Un virement entre deux de vos comptes n'est pas un retrait, ni une écriture de la clôture.
   const out = accounts.flatMap(a => settledMovements(a.movements)

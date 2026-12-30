@@ -8,8 +8,9 @@
 // ================================================
 import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
-import { SavingsAccount, AccountType, FiscalConfig } from '../types';
-import { depositRoom, computeWeightedAnnualRate, computeGainsWithdrawal, computeParentalInterest, computeAccruedInterest, computeCreditedInterest, ESTIMATED_NOTE, isInterestEstimated, CapitalTaxRegime, computeWithdrawalTax, AV_ANNUAL_ALLOWANCE, AV_REDUCED_INCOME_TAX_RATE, PFU_INCOME_TAX_RATE, socialChargesRateFor, tracksDeposits, PEA_DEPOSIT_CEILING, computeExpectedYearInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
+import { SavingsAccount, AccountType, FiscalConfig, GlobalAppData } from '../types';
+import { yearInterestByAccount } from '../lib/yearClosing';
+import { depositRoom, afterBankTax, computeWeightedAnnualRate, computeGainsWithdrawal, computeAccruedInterest, computeCreditedInterest, ESTIMATED_NOTE, isInterestEstimated, CapitalTaxRegime, computeWithdrawalTax, AV_ANNUAL_ALLOWANCE, AV_REDUCED_INCOME_TAX_RATE, PFU_INCOME_TAX_RATE, socialChargesRateFor, tracksDeposits, PEA_DEPOSIT_CEILING, computeCreditedParentalInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
 import { computeIdleCash, describeIdleDestinations } from '../lib/idleCash';
 import { Coins, TrendingUp, AlertCircle, PiggyBank, FileDown, Landmark, Info, ExternalLink, LineChart, CheckCircle2 } from 'lucide-react';
 import { elideDe, formatEUR, formatFraction, formatRate, legalEUR } from '../lib/format';
@@ -59,6 +60,8 @@ interface YieldProps {
   onConfirmBalance?: (account: SavingsAccount) => void;
   /** Hypothèses de rendement (useDerivedData) ; calculées ici si absentes. */
   hypotheses?: ProjectionHypotheses;
+  /** Clôtures d'année : intérêts notés, ou « rien crédité ». */
+  yearClosings?: GlobalAppData['config']['yearClosings'];
 }
 
 const fmt = (n: number) => formatEUR(n);
@@ -85,7 +88,7 @@ const CeilingInput: React.FC<{ year: number; current?: number; onSave: (amount: 
   );
 };
 
-export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, loanOut, taxableIncome, retirementCeiling, onSaveRetirementCeiling, monthlySpending, lepEligible, onConfirmBalance, hypotheses }) => {
+export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, loanOut, taxableIncome, retirementCeiling, onSaveRetirementCeiling, monthlySpending, lepEligible, onConfirmBalance, hypotheses, yearClosings }) => {
   const currentYear = clockDate().getFullYear();
   const inflation = inflationOf(fiscalConfig);
 
@@ -102,14 +105,15 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
           weightedRate,
           hasRateHistory: !!(a.rateHistory && a.rateHistory.length > 0),
           base: a.totalAmount,
+          // Tous ces montants sont ceux que la banque verse, impôt déjà retiré quand elle le retient.
           // `annual` = rythme annualisé sur le solde actuel (projection).
-          annual: a.totalAmount * (weightedRate / 100),
+          annual: afterBankTax(a, a.totalAmount * (weightedRate / 100), currentYear, fiscalConfig).amount,
           // `accrued` = ce qui est VRAIMENT acquis depuis le 1er janvier, en tenant compte
           // de la date d'arrivée de chaque euro. Les deux cohabitent volontairement : le
           // premier répond à « combien ça rapporte », le second à « combien j'ai gagné ».
-          accrued: computeAccruedInterest(a, currentYear),
+          accrued: computeCreditedInterest(a, currentYear, fiscalConfig, clockDate()).amount,
           // Année complète si les soldes ne bougent plus d'ici le 31 décembre.
-          expected: computeAccruedInterest(a, currentYear, new Date(currentYear + 1, 0, 1)),
+          expected: computeCreditedInterest(a, currentYear, fiscalConfig).amount,
           estimated: isInterestEstimated(a, currentYear),
         };
       })
@@ -117,28 +121,29 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
     [accounts, currentYear, fiscalConfig, inflation.rate]);
   type Row = (typeof rows)[number];
 
-  // Totaux via computeParentalInterest (partagé avec le rappel de fin d'année du Dashboard)
-  // plutôt que recalculés ici : les deux écrans ne doivent jamais pouvoir diverger.
+  // Totaux via computeCreditedParentalInterest (partagé avec le rappel de fin d'année du
+  // Dashboard) plutôt que recalculés ici : les deux écrans ne doivent jamais pouvoir diverger.
   // Intérêts produits par le capital de mes parents : ils me les offrent en fin d'année,
   // donc le TOTAL est bien ce qui me revient (je ne touche pas à leur capital, mais
   // j'encaisse 100 % des intérêts).
   // Intérêts de l'année complète (acquis + reste de l'année aux soldes actuels) : ce qui
   // sera réellement crédité au 31 décembre si rien ne bouge d'ici là.
-  const expected = useMemo(() => computeExpectedYearInterest(accounts, currentYear), [accounts, currentYear]);
-  const accruedTotal = useMemo(() => accounts.reduce((sum, a) => sum + computeAccruedInterest(a, currentYear), 0), [accounts, currentYear]);
+  const expected = useMemo(() => computeCreditedParentalInterest(accounts, currentYear, fiscalConfig), [accounts, currentYear, fiscalConfig]);
+  const accruedTotal = useMemo(() => computeCreditedParentalInterest(accounts, currentYear, fiscalConfig, clockDate()).total, [accounts, currentYear, fiscalConfig]);
   // Au premier trimestre, l'année en cours repart de zéro alors que la clôture demande les
   // intérêts de l'année passée : ils restent affichés, compte par compte, avec le même montant
-  // que la clôture (computeCreditedInterest : après impôt quand la banque le retient).
+  // que la clôture et « Votre année » (yearInterestByAccount : le montant noté, sinon le calcul).
   const lastYear = currentYear - 1;
   const lastYearRows = useMemo(() => (clockDate().getMonth() < 3
-    ? accounts.map(a => ({ id: a.id, name: a.name, estimated: isInterestEstimated(a, lastYear), ...computeCreditedInterest(a, lastYear, fiscalConfig) })).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
-    : []), [accounts, lastYear, fiscalConfig]);
-  /** Un compte au moins est imposé chaque année : la banque créditera moins que le montant brut. */
-  const taxedAtCredit = useMemo(() => accounts.some(a => computeCreditedInterest(a, currentYear, fiscalConfig).taxNote !== null), [accounts, currentYear, fiscalConfig]);
-  const { totalAnnual } = useMemo(
-    () => computeParentalInterest(accounts, currentYear),
-    [accounts, currentYear]
-  );
+    ? yearInterestByAccount({ accounts, fiscalConfig, config: { yearClosings } }, lastYear, clockDate()).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
+      .map(({ account: a, amount, noted }) => ({
+        id: a.id, name: a.name, amount,
+        note: noted ? 'noté à la clôture' : [computeCreditedInterest(a, lastYear, fiscalConfig).taxNote, isInterestEstimated(a, lastYear) ? ESTIMATED_NOTE.trim() : null].filter(Boolean).join(' · '),
+      }))
+    : []), [accounts, lastYear, fiscalConfig, yearClosings]);
+  /** Un compte au moins est imposé à la source chaque année : les montants sont ceux d'après l'impôt. */
+  const taxedAtCredit = useMemo(() => accounts.some(a => !a.heldAbroad && computeCreditedInterest(a, currentYear, fiscalConfig).taxNote !== null), [accounts, currentYear, fiscalConfig]);
+  const totalAnnual = rows.reduce((s, r) => s + r.annual, 0);
 
   // Manque à gagner : argent qui dort sur le compte courant. Même calcul que l'alerte de
   // l'Accueil (lib/idleCash) : coussin d'un mois et demi de dépenses gardé, livrets dans
@@ -355,7 +360,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
             size="hero"
             label={<span className="inline-flex items-center gap-2"><TrendingUp className="w-4 h-4" aria-hidden="true" /> Intérêts attendus sur {currentYear}</span>}
             value={<MoneyText value={expected.total} className="text-gain" />}
-            hint={<>Dont {fmt(accruedTotal)} déjà acquis. Si vos soldes ne bougent plus, c'est ce qui sera crédité au 31 décembre (versé début janvier pour les livrets){taxedAtCredit ? ', avant l\'impôt et les prélèvements sociaux que la banque retient sur certains comptes' : ''}{expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0) ? ', capital parental inclus' : ''}. Rythme actuel : ≈ {fmt(totalAnnual)}/an.</>}
+            hint={<>Dont {fmt(accruedTotal)} déjà acquis. Si vos soldes ne bougent plus, c'est ce qui sera crédité au 31 décembre (versé début janvier pour les livrets){taxedAtCredit ? ', après l\'impôt et les prélèvements sociaux que la banque retient sur certains comptes' : ''}{expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0) ? ', capital parental inclus' : ''}. Rythme actuel : ≈ {fmt(totalAnnual)}/an.</>}
           />
         </Card>
         {(expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0)) && (
@@ -376,9 +381,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
               <li key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span className="min-w-0 text-on-surface">
                   <span className="block truncate">{r.name}</span>
-                  {(r.taxNote || r.estimated) && (
-                    <span className="block text-xs text-on-surface-variant">{[r.taxNote, r.estimated ? ESTIMATED_NOTE.trim() : null].filter(Boolean).join(' · ')}</span>
-                  )}
+                  {r.note && <span className="block text-xs text-on-surface-variant">{r.note}</span>}
                 </span>
                 <MoneyText value={r.amount} className="font-medium" />
               </li>
@@ -387,7 +390,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
               <span>Total</span><MoneyText value={lastYearRows.reduce((s, r) => s + r.amount, 0)} className="text-gain" />
             </li>
           </ul>
-          <p className="mt-3 text-xs text-on-surface-variant">Calculés d'après vos soldes et les taux de {lastYear}. Le montant versé par votre banque se note dans la clôture de l'année (Analyses › Évolution).</p>
+          <p className="mt-3 text-xs text-on-surface-variant">Le montant que vous notez à la clôture de l'année (Analyses › Évolution) ; sinon, un calcul d'après vos soldes et les taux de {lastYear}.</p>
         </Card>
       )}
 

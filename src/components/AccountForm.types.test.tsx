@@ -46,6 +46,19 @@ describe('AccountForm : catalogue des comptes', () => {
     expect(f.saved()).toMatchObject({ type: AccountType.PEL, ceiling: undefined, openingDate: '2016-04-01' });
   });
 
+  it("date d'ouverture dans le futur : refusée avec une phrase, rien n'est enregistré", () => {
+    const f = setup();
+    f.type(AccountType.LIVRET_A);
+    const day = screen.getByLabelText("Date d'ouverture");
+    fireEvent.change(day, { target: { value: `${new Date().getFullYear() + 10}-03-01` } });
+    expect(screen.getByText("Cette date n'est pas encore passée.")).toBeTruthy();
+    f.save();
+    expect(f.onSave).not.toHaveBeenCalled();
+    fireEvent.change(day, { target: { value: '2016-03-01' } });
+    f.save();
+    expect(f.saved().openingDate).toBe('2016-03-01');
+  });
+
   it('plafond au-dessus de la loi : refusé avec une phrase, rien n\'est enregistré', () => {
     const f = setup();
     f.type(AccountType.LDDS);

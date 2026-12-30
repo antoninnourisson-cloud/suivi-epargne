@@ -2,13 +2,14 @@
 // même argent n'est jamais compté deux fois sans une question, un intérêt déjà noté n'est jamais
 // retiré en silence, la part des parents n'est jamais entamée. Un test par défaut trouvé à la
 // seconde contre-lecture du lot.
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { AccountType, type SavingsAccount } from '../types';
 import { interestEntry, likelyNoted } from './yearClosingSheet';
 import { buildYearClosing, yearArchiveCsv } from './yearClosing';
 import { deleteMovement, linkedTransfer, recordRestitution, renameMovement, saveAccount, toggleMovementAdjustment } from './commands';
 import { applyPatch } from './commands/testHelpers';
-import { ownedAmountAt } from './finance';
+import { balanceAt } from './finance';
 import { formatISODay } from './dates';
 import { accountPerformance } from './performance';
 import { computeYearReview } from './agenda';
@@ -248,7 +249,7 @@ describe('versements corrigés à la baisse', () => {
 describe('comptes suivis au 31 décembre', () => {
   it('compte entièrement aux parents, rendu le 1er janvier : il reste dans la clôture, avec ses intérêts', () => {
     const a = livret({ name: 'Livret parents', ownedAmount: 0, parentalCapital: 5000, totalAmount: 5000, movements: [] });
-    const r = recordRestitution({ accounts: [a] }, { date: '2027-01-01', today: '2027-01-31' });
+    const r = recordRestitution({ accounts: [a] }, { date: '2027-01-01', today: '2027-01-31', fiscal: DEFAULT_FISCAL_CONFIG });
     if (!r.ok) throw new Error(r.error);
     const after = applyPatch({ accounts: [a] }, r.next).accounts[0];
     expect(after.parentalCapital).toBe(0);
@@ -282,6 +283,6 @@ describe('dates limites', () => {
     const gift = deposit(livret(), 200, 'Cadeau', '2027-01-08');
     expect(sheet(toggleMovementAdjustment([gift], 'la', gift.movements[1].id)[0]).balances[0].reread).toBeNull();
     expect(sheet(corrected(livret(), 200, '2027-01-08')).balances[0].reread).toMatchObject({ withInterest: true, kind: 'adjustment' });
-    expect(ownedAmountAt(corrected(livret(), 200, '2027-01-08'), '2026-12-31')).toBe(10000);
+    expect(balanceAt(corrected(livret(), 200, '2027-01-08'), '2026-12-31')).toBe(10000);
   });
 });

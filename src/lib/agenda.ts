@@ -5,13 +5,13 @@
 // Fonctions pures, testées.
 // ================================================
 import { clockDate } from './clock';
-import { GlobalAppData, AccountType } from '../types';
+import { AccountType, type GlobalAppData, type PortfolioSnapshot, type SavingsAccount } from '../types';
 import { formatISODay, localMonthKey, parseISODate } from './dates';
 import {
   nextSubscriptionDate, isMonthlyCharge, isSubscriptionRunning, lastPaymentDate, computeMaturityCountdown, describeMaturity, computePeeAvailability, tracksDeposits,
-  computeMonthlySavingsCapacity, computeAccruedInterest, isInitialBalance,
-  computeAccountBalanceAtDate, computeMonthlyPay, computeDonationSummary,
-  computeAccruedParentalInterest, subscriptionMonthlyCost,
+  computeMonthlySavingsCapacity, isInitialBalance,
+  ownedChange, ownedTotalAt, computeMonthlyPay, computeDonationSummary,
+  subscriptionMonthlyCost,
 } from './finance';
 import { currentSavingsMonth, expectedPayDate, expectedSavingsMonth, savingsMonthOfPay, shiftMonth } from './payCalendar';
 import { elideDe, formatMonth } from './format';
@@ -21,7 +21,7 @@ import { loanChargeOf, loanHandover, loanStatus } from './loan';
 import { round2, signedAmount, sumEuros } from './money';
 import { lepTimelineFromData } from './lep';
 import { buildTaxReturnChecklist, taxReturnTopics } from './taxReturn';
-import { closingApplies, isYearClosed } from './yearClosing';
+import { closingApplies, isYearClosed, yearInterest } from './yearClosing';
 import { savingsByMonth } from './motivation';
 
 export type AgendaKind = 'payday' | 'subscription' | 'recurring' | 'rates' | 'restitution' | 'fiscal' | 'statement' | 'donations' | 'review' | 'maturity' | 'lep' | 'loan';
@@ -210,20 +210,46 @@ export interface YearReview {
   best?: { month: number; saved: number };
   worst?: { month: number; saved: number };
   savingsRate: number | null;      // part de la paie actuelle × 12 (approximation)
-  interest: number;                // intérêts de l'année (attendus si année en cours)
+  interest: number;                // intérêts versés par la banque, notés ou calculés (attendus si année en cours)
   parentalInterest: number;        // dont produits par le capital parental
-  netStart: number;                // épargne nette (part propre) en début d'année
-  netStartDate?: string;           // date du relevé mensuel utilisé comme point de départ
+  netStart: number;                // votre part au 31/12 d'avant : la même que netEnd de l'année d'avant
   netEnd: number;                  // … au 31/12 (ou aujourd'hui)
-  // Écart entre l'évolution réelle de l'épargne (relevés mensuels) et la somme des
-  // mouvements : des soldes ont été modifiés sans mouvement (ancienne version, part des
-  // parents corrigée…). Valeur absolue ≥ 100 € seulement.
+  /** Comptes ajoutés à Pécule dans l'année : dans netEnd, pas dans netStart, et ce n'est pas une hausse. */
+  addedInYear: number;
+  // Écart entre un relevé mensuel et ce que les mouvements disent du même jour : des soldes ont
+  // été modifiés sans mouvement (ancienne version…). Valeur absolue ≥ 100 € seulement.
   unexplainedGap?: number;
   donations: number;
   subscriptionsYearly: number;     // coût annuel des abonnements actifs (aujourd'hui)
   /** Fin de la part des parents dans l'année : rendue, ou gardée (`kept`). */
   restitution?: { date: string; amount: number; kept?: true };
 }
+
+/**
+ * Ce que les mouvements n'expliquent pas : votre part reconstruite à la fin du mois d'un relevé
+ * (le dernier d'avant l'année, sinon son premier), moins ce relevé. Un mouvement noté est expliqué
+ * par nature (AUDIT-FIN-25). Un relevé garde les soldes de FIN de mois, sans les comptes ajoutés
+ * depuis. Un mouvement daté de ce mois-là a pu être noté à temps (il est dans le relevé) ou après
+ * coup (il n'y est pas) : l'écart retenu est le plus petit possible. Un virement interne ne change
+ * pas le total : il n'explique rien.
+ */
+const snapshotGap = (accounts: SavingsAccount[], history: PortfolioSnapshot[], year: number, endISO: string): number => {
+  const snaps = [...history].sort((a, b) => a.date.localeCompare(b.date));
+  const snap = snaps.filter(x => x.date < `${year}-01-01`).pop() ?? snaps.find(x => x.date.startsWith(`${year}-`));
+  if (!snap) return 0;
+  const monthEnd = formatISODay(new Date(Number(snap.date.slice(0, 4)), Number(snap.date.slice(5, 7)), 0));
+  const day = monthEnd < endISO ? monthEnd : endISO;
+  const tracked = accounts.filter(a => {
+    const added = a.movements.filter(isInitialBalance).map(m => m.date).sort()[0];
+    return !added || added <= day;
+  });
+  const gap = round2(ownedTotalAt(tracked, day) - snap.ownedAmount);
+  const sameMonth = tracked.flatMap(a => a.movements)
+    .filter(m => m.date.startsWith(snap.date.slice(0, 7)) && m.date <= day && m.kind !== 'parental' && !m.linkId && !isInitialBalance(m) && m.tag !== 'kept').map(signedAmount);
+  const low = round2(gap - sumEuros(sameMonth.filter(n => n > 0)));
+  const high = round2(gap - sumEuros(sameMonth.filter(n => n < 0)));
+  return low > 0 ? low : high < 0 ? high : 0;
+};
 
 export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: Date = clockDate()): YearReview => {
   const accounts = data.accounts || [];
@@ -236,27 +262,15 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
   const saved = monthly.reduce((s, x) => s + x.saved, 0);
   const sorted = [...monthly].sort((a, b) => b.saved - a.saved);
   const pay = computeMonthlyPay(data, year);
-  const interest = accounts.reduce((s, a) => s + computeAccruedInterest(a, year, new Date(year + 1, 0, 1)), 0);
+  const { total: interest, parental: parentalInterest } = yearInterest(data, year, asOfDate);
   const done = data.parentalRestitution?.done;
-  const offered = done?.interestsOffered.find(i => i.year === year)?.amount;
-  const parentalInterest = offered ?? computeAccruedParentalInterest(accounts, year, new Date(year + 1, 0, 1)).totalAnnualParental;
   const endISO = complete ? `${year}-12-31` : formatISODay(asOfDate);
-  // Point de départ : le relevé mensuel le plus proche du 1er janvier (dernier de l'année
-  // précédente, sinon premier de l'année). Plus fiable que la reconstitution par les
-  // mouvements, qui peut être incomplète.
-  const snaps = [...(data.history || [])].sort((a, b) => a.date.localeCompare(b.date));
-  const startSnap = snaps.filter(x => x.date < `${year}-01-01`).pop() ?? snaps.find(x => x.date.startsWith(`${year}-`));
-  const netStart = startSnap ? startSnap.ownedAmount : computeAccountBalanceAtDate(accounts, `${year - 1}-12-31`);
-  const netEnd = computeAccountBalanceAtDate(accounts, endISO);
-  // Un relevé mensuel garde la date de son premier enregistrement mais les soldes de FIN de
-  // mois : les mouvements comptent donc à partir du dernier jour de ce mois-là.
-  const flowsFrom = startSnap
-    ? formatISODay(new Date(Number(startSnap.date.slice(0, 4)), Number(startSnap.date.slice(5, 7)), 0))
-    : `${year - 1}-12-31`;
-  const flowsSinceStart = accounts.reduce((sum, a) => sum + a.movements
-    .filter(m => m.kind !== 'valuation' && m.kind !== 'parental' && (m.kind !== 'adjustment' || m.tag === 'kept') && !isInitialBalance(m) && m.date > flowsFrom && m.date <= endISO)
-    .reduce((t, m) => t + (signedAmount(m)), 0), 0);
-  const gap = (netEnd - netStart) - flowsSinceStart;
+  // Toujours la reconstruction, jamais le relevé de décembre : il ignore les intérêts du 31 décembre
+  // saisis en janvier, qui comptaient alors deux fois (AUDIT-FIN-23).
+  const startISO = `${year - 1}-12-31`;
+  const netStart = ownedTotalAt(accounts, startISO);
+  const netEnd = ownedTotalAt(accounts, endISO);
+  const gap = snapshotGap(accounts, data.history ?? [], year, endISO);
   const restitutionThisYear = done && (done.date.startsWith(`${year}-`) || done.date === `${year + 1}-01-01`)
     ? { date: done.date, amount: sumEuros(done.accounts.map(a => a.amount)), ...(done.kept ? { kept: done.kept } : {}) } : undefined;
   return {
@@ -264,7 +278,7 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
     best: sorted[0], worst: sorted[sorted.length - 1],
     savingsRate: pay > 0 && monthly.length > 0 ? (saved / (pay * monthly.length)) * 100 : null,
     interest, parentalInterest,
-    netStart, netStartDate: startSnap?.date, netEnd,
+    netStart, netEnd, addedInYear: round2(netEnd - netStart - ownedChange(accounts, startISO, endISO)),
     unexplainedGap: Math.abs(gap) >= 100 ? gap : undefined,
     donations: computeDonationSummary(data.donations || [], year).total,
     subscriptionsYearly: (data.subscriptions || []).filter(s => s.active).reduce((s, x) => s + subscriptionMonthlyCost(x) * 12, 0),

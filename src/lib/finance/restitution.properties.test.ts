@@ -6,6 +6,7 @@
 // - après la restitution, il ne reste plus rien aux parents, votre part ne bouge pas, et le
 //   mouvement de restitution vaut exactement le capital rendu ;
 // - les comptes d'origine ne sont jamais modifiés.
+import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { AccountType, SavingsAccount } from '../../types';
@@ -34,7 +35,7 @@ describe('retrait en janvier ou plus tard : les intérêts de l\'année écoulé
   const livret = (over: Partial<SavingsAccount> = {}): SavingsAccount => ({
     id: 'la', name: 'Livret A', institution: 'Banque', type: AccountType.LIVRET_A, ownedAmount: 5000, parentalCapital: 10000, totalAmount: 15000, interestRate: 2.4, movements: [], ...over,
   });
-  const offered = (date: string, a = livret()) => computeRestitutionPlan([a], date).interests.map(i => ({ year: i.year, amount: Math.round(i.amount * 100) / 100 }));
+  const offered = (date: string, a = livret()) => computeRestitutionPlan([a], date, DEFAULT_FISCAL_CONFIG).interests.map(i => ({ year: i.year, amount: Math.round(i.amount * 100) / 100 }));
 
   it('1er, 2, 4, 16 janvier et 3 mars 2027 : toute l\'année 2026, plus 2027 jusqu\'au retrait', () => {
     for (const date of ['2027-01-01', '2027-01-02', '2027-01-04', '2027-01-15']) expect(offered(date)).toEqual([{ year: 2026, amount: 240 }]);
@@ -44,11 +45,11 @@ describe('retrait en janvier ou plus tard : les intérêts de l\'année écoulé
 
   it('aucun conseil d\'attendre un 1er janvier lointain ; le prochain, tout proche, reste conseillé', () => {
     for (const date of ['2027-01-01', '2027-01-02', '2027-01-16', '2027-03-03', '2027-07-01']) {
-      const plan = computeRestitutionPlan([livret()], date);
+      const plan = computeRestitutionPlan([livret()], date, DEFAULT_FISCAL_CONFIG);
       expect(plan.bestDate).toBeUndefined();
       expect(plan.totalLost).toBe(0);
     }
-    const early = computeRestitutionPlan([livret()], '2026-12-31');
+    const early = computeRestitutionPlan([livret()], '2026-12-31', DEFAULT_FISCAL_CONFIG);
     expect(early.bestDate).toBe('2027-01-01');
     expect(early.totalLost).toBeCloseTo(10, 6);
     expect(suggestedRestitutionDate(new Date(2026, 11, 24))).toBe('2027-01-01');
@@ -62,7 +63,7 @@ describe('retrait en janvier ou plus tard : les intérêts de l\'année écoulé
 
   it('au hasard : les intérêts de 2026 sont les mêmes quelle que soit la date de 2027', () => {
     fc.assert(fc.property(accounts, fc.integer({ min: 366, max: 700 }), (accs, d) => {
-      const y2026 = (date: string) => computeRestitutionPlan(accs, date).interests.find(i => i.year === 2026)?.amount ?? 0;
+      const y2026 = (date: string) => computeRestitutionPlan(accs, date, DEFAULT_FISCAL_CONFIG).interests.find(i => i.year === 2026)?.amount ?? 0;
       expect(y2026(iso(d))).toBeCloseTo(y2026('2027-01-01'), 6);
     }), RUNS);
   });
@@ -71,7 +72,7 @@ describe('retrait en janvier ou plus tard : les intérêts de l\'année écoulé
 describe('restitution aux parents : propriétés', () => {
   it('rien de négatif ni de NaN, total = somme exacte des capitaux parentaux', () => {
     fc.assert(fc.property(accounts, day, (accs, d) => {
-      const plan = computeRestitutionPlan(accs, iso(d));
+      const plan = computeRestitutionPlan(accs, iso(d), DEFAULT_FISCAL_CONFIG);
       for (const r of plan.rows) {
         for (const v of [r.amount, r.interest, r.lostVsBest]) {
           expect(Number.isFinite(v)).toBe(true);
@@ -87,8 +88,8 @@ describe('restitution aux parents : propriétés', () => {
   it('attendre ne fait jamais gagner moins d\'intérêts ni en perdre davantage', () => {
     fc.assert(fc.property(accounts, day, day, (accs, a, b) => {
       const [early, late] = a <= b ? [a, b] : [b, a];
-      const first = computeRestitutionPlan(accs, iso(early));
-      const second = computeRestitutionPlan(accs, iso(late));
+      const first = computeRestitutionPlan(accs, iso(early), DEFAULT_FISCAL_CONFIG);
+      const second = computeRestitutionPlan(accs, iso(late), DEFAULT_FISCAL_CONFIG);
       expect(second.totalInterest).toBeGreaterThanOrEqual(first.totalInterest - 1e-9);
       // Comptés seulement quand le 1er janvier est proche (bestDate) : loin de lui, rien n'est « perdu ».
       if (first.bestDate) expect(second.totalLost).toBeLessThanOrEqual(first.totalLost + 1e-9);
