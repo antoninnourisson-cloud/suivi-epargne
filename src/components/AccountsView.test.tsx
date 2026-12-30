@@ -2,6 +2,7 @@
 // « Mes comptes » : fraîcheur du solde de chaque compte (« Confirmer le solde »), total d'une
 // étiquette (projet), performance d'un placement.
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { useState } from 'react';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { AccountsView } from './AccountsView';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
@@ -19,7 +20,7 @@ const setup = (accounts: SavingsAccount[], opened?: string) => {
   const handleSaveAccount = vi.fn();
   render(
     <AccountsView
-      accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} onUpdateAccounts={vi.fn()} setView={vi.fn()}
+      accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} onApplyRates={vi.fn(() => null)} setView={vi.fn()}
       editingAccount={accounts.find(a => a.id === opened)} setEditingAccount={vi.fn()} showForm={false} setShowForm={vi.fn()}
       handleSaveAccount={handleSaveAccount} handleDeleteAccount={vi.fn()} handleDeleteMovement={vi.fn()} handleRenameMovement={vi.fn()}
       hasParental={false}
@@ -63,15 +64,45 @@ describe('Mes comptes', () => {
     expect(handleSaveAccount).toHaveBeenCalledWith(expect.objectContaining({ id: 'cc', balanceCheckedAt: localTodayISO() }));
   });
 
-  it('étiquette choisie : total du projet', () => {
-    setup([
-      acc({ id: '1', name: 'Livret A', tags: ['Voyage'], ownedAmount: 800, totalAmount: 800 }),
-      acc({ id: '2', name: 'LDDS', type: AccountType.LDDS, tags: ['Voyage'], ownedAmount: 1000, totalAmount: 1000 }),
-      acc({ id: '3', name: 'LEP', type: AccountType.LEP, tags: ['Précaution'] }),
-    ]);
+  it('étiquette choisie : total du projet, et retirer ou supprimer la dernière étiquette filtrée réaffiche toute la liste (AUDIT-BUG-28)', () => {
+    const Host = () => {
+      const [list, setList] = useState<SavingsAccount[]>([
+        acc({ id: '1', name: 'Livret A', tags: ['Voyage'], ownedAmount: 800, totalAmount: 800 }),
+        acc({ id: '2', name: 'LDDS', type: AccountType.LDDS, ownedAmount: 1000, totalAmount: 1000 }),
+      ]);
+      const [editing, setEditing] = useState<SavingsAccount | undefined>(undefined);
+      const [showForm, setShowForm] = useState(false);
+      return (
+        <AccountsView
+          accounts={list} fiscalConfig={DEFAULT_FISCAL_CONFIG} onApplyRates={vi.fn(() => null)} setView={vi.fn()}
+          editingAccount={editing} setEditingAccount={setEditing} showForm={showForm} setShowForm={setShowForm}
+          handleSaveAccount={saved => { setList(prev => prev.map(a => (a.id === saved.id ? saved : a))); setShowForm(false); setEditing(undefined); }}
+          handleDeleteAccount={removed => setList(prev => prev.filter(a => a.id !== removed.id))}
+          handleDeleteMovement={vi.fn()} handleRenameMovement={vi.fn()} hasParental={false}
+        />
+      );
+    };
+
+    // 1. Retirer l'étiquette via le formulaire réaffiche tous les comptes.
+    render(<Host />);
     fireEvent.click(within(screen.getByRole('group', { name: 'Filtrer par étiquette' })).getByRole('button', { name: 'Voyage' }));
-    expect(screen.getByText(/Total « Voyage »/).textContent).toMatch(/Total « Voyage » : 1\s800\s€ de votre part, sur 2 comptes\./);
-    expect(screen.queryByRole('button', { name: 'LEP : voir les mouvements' })).toBeNull();
+    expect(screen.getByText(/Total « Voyage »/).textContent).toMatch(/Total « Voyage » : 800\s€ de votre part, sur 1 compte\./);
+    expect(screen.queryByRole('button', { name: 'LDDS : voir les mouvements' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Actions pour Livret A' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Modifier' }));
+    fireEvent.click(screen.getByRole('button', { name: "Retirer l'étiquette Voyage" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(screen.getByRole('button', { name: 'Livret A : voir les mouvements' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'LDDS : voir les mouvements' })).toBeTruthy();
+    cleanup();
+
+    // 2. Supprimer le seul compte portant l'étiquette filtrée réaffiche le reste.
+    render(<Host />);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Filtrer par étiquette' })).getByRole('button', { name: 'Voyage' }));
+    expect(screen.queryByRole('button', { name: 'LDDS : voir les mouvements' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Actions pour Livret A' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Supprimer' }));
+    expect(screen.getByRole('button', { name: 'LDDS : voir les mouvements' })).toBeTruthy();
   });
 
   it('placement : gain et rendement annuel, ou invitation à actualiser la valeur', () => {
@@ -115,7 +146,7 @@ describe('Mes comptes : mouvements d’un compte', () => {
     const setEditingAccount = vi.fn();
     render(
       <AccountsView
-        accounts={[many]} fiscalConfig={DEFAULT_FISCAL_CONFIG} onUpdateAccounts={vi.fn()} setView={vi.fn()}
+        accounts={[many]} fiscalConfig={DEFAULT_FISCAL_CONFIG} onApplyRates={vi.fn(() => null)} setView={vi.fn()}
         editingAccount={many} setEditingAccount={setEditingAccount} showForm={false} setShowForm={vi.fn()}
         handleSaveAccount={vi.fn()} handleDeleteAccount={vi.fn()} handleDeleteMovement={onDelete} handleRenameMovement={onRename}
         hasParental={false}

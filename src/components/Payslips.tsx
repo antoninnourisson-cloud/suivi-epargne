@@ -18,7 +18,8 @@ import { ChartFrame } from './charts/ChartFrame';
 import { Button, Card, DataTable, EmptyState, IconButton, ListItem, MoneyText, PageHeader, type Column } from './ui';
 import { detectPayslipAnomalies } from '../lib/motivation';
 import { describeAnomaly } from './motivation/text';
-import { usePayslipImport, withSavedPayslip } from './payslips/usePayslipImport';
+import { isValidPayslipPeriod } from '../lib/payslipPeriod';
+import { PAYSLIP_PERIOD_INPUT_ID, usePayslipImport, withSavedPayslip } from './payslips/usePayslipImport';
 import { PayslipDraftCard, PayslipPickButtons } from './payslips/PayslipImportParts';
 import { useUndoableRemove } from './Toast';
 import { focusAfterRemoval } from './focusAfterRemoval';
@@ -64,7 +65,11 @@ const driveUrl = (id: string) => `https://drive.google.com/file/d/${encodeURICom
 // Lien fait d'une seule icône, à l'image de ui/IconButton : 48 px de côté, libellé dans aria-label.
 const iconLink = 'w-12 h-12 shrink-0 rounded-full inline-flex items-center justify-center text-on-surface-variant transition-colors hover:text-on-surface hover:bg-on-surface/8';
 
-const periodName = (p: PayslipRecord) => (p.extracted.period ? formatPeriod(p.extracted.period) : p.fileName || 'sans date');
+const periodName = (p: PayslipRecord) => {
+  const { period } = p.extracted;
+  // Mois impossible (« 0026-08 ») : tel qu'il est écrit, jamais « août 1926 ».
+  return isValidPayslipPeriod(period) ? formatPeriod(period) : period || p.fileName || 'sans date';
+};
 
 const monthLabel = (period: string) => {
   // period attendu au format "AAAA-MM" ; si l'IA a renvoyé autre chose, on l'affiche tel quel
@@ -110,7 +115,7 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
   // été renseignés (extraction partielle ou saisie manuelle incomplète exclues du tracé).
   const chartData = useMemo(() =>
     payslips
-      .filter(p => p.extracted.period && (p.extracted.netPaid !== undefined || p.extracted.netAmount !== undefined))
+      .filter(p => isValidPayslipPeriod(p.extracted.period) && (p.extracted.netPaid !== undefined || p.extracted.netAmount !== undefined))
       .map(p => ({ period: p.extracted.period as string, net: (p.extracted.netPaid ?? p.extracted.netAmount) as number, brut: p.extracted.grossAmount }))
       .sort((a, b) => a.period.localeCompare(b.period))
       .map(p => ({ ...p, label: monthLabel(p.period) })),
@@ -125,7 +130,7 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
   ];
 
   const sorted = useMemo(
-    () => [...payslips].sort((a, b) => (b.extracted.period || '').localeCompare(a.extracted.period || '')),
+    () => [...payslips].sort((a, b) => (b.extracted.period ?? '').localeCompare(a.extracted.period ?? '')),
     [payslips]
   );
   // Retrait annulable (le fichier reste sur le Drive, s'il y était) ; le focus va sur la fiche
@@ -191,6 +196,7 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
               const anomaly = anomalies.get(p.id);
               const name = periodName(p);
               const net = p.extracted.netPaid ?? p.extracted.netAmount;
+              const uncounted = !isValidPayslipPeriod(p.extracted.period);
               return (
                 <ListItem
                   key={p.id}
@@ -198,6 +204,7 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
                   headline={<>
                     {name}
                     {isActive && <span className="ml-2 inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium bg-secondary-container text-on-secondary-container align-middle">Référence du Pilotage</span>}
+                    {uncounted && <span className="ml-2 inline-flex items-center gap-1 h-6 px-2 rounded-sm text-xs font-medium bg-error-container text-on-error-container align-middle whitespace-nowrap"><AlertTriangle className="w-3 h-3" aria-hidden="true" /> Non comptée : corrigez le mois</span>}
                     {anomaly && <span className="ml-2 inline-flex items-center gap-1 h-6 px-2 rounded-sm text-xs font-medium bg-tertiary-container text-on-tertiary-container align-middle whitespace-nowrap"><AlertTriangle className="w-3 h-3" aria-hidden="true" /> À vérifier</span>}
                   </>}
                   supporting={<>
@@ -209,6 +216,11 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
                     ? <><MoneyText value={net} className="text-on-surface" /><span className="block text-xs font-normal text-on-surface-variant">net payé</span></>
                     : <span className="text-on-surface-variant">—<span className="sr-only">net payé inconnu</span></span>}
                   actions={<>
+                    {uncounted && (
+                      <Button variant="tonal" onClick={() => { imp.editExisting(p); setTimeout(() => document.getElementById(PAYSLIP_PERIOD_INPUT_ID)?.focus(), 0); }} className="max-sm:h-12">
+                        Corriger le mois
+                      </Button>
+                    )}
                     {isActive ? (
                       <Button variant="tonal" onClick={onClearActivePayslip} className="max-sm:h-12">
                         <Wand2 className="w-4 h-4" aria-hidden="true" /> Revenir à l'estimation

@@ -96,19 +96,27 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
     requestAnimationFrame(() => headingRef.current?.focus());
   };
 
-  // Lignes saisies : montant lu, compte, coût au jour conseillé.
+  // Lignes saisies : montant lu, compte, coût au jour conseillé, somme demandée par compte.
   const parsed = rows.map(r => ({ row: r, account: accounts.find(a => a.id === r.accountId), value: parseAmount(r.amount) }));
+  const takenByAccount = new Map<string, number>();
+  const rowsPerAccount = new Map<string, number>();
+  for (const p of parsed) {
+    if (p.account && p.value !== null && p.value > 0) {
+      takenByAccount.set(p.account.id, round2((takenByAccount.get(p.account.id) ?? 0) + p.value));
+      rowsPerAccount.set(p.account.id, (rowsPerAccount.get(p.account.id) ?? 0) + 1);
+    }
+  }
   const lines: PlannedWithdrawalLine[] = parsed.filter(p => p.account && p.value !== null && p.value > 0).map(p => ({ accountId: p.row.accountId, amount: p.value! }));
   const day = plannedDay(lines, accounts, today, needDate);
   const total = lines.reduce((s, l) => s + l.amount, 0);
-  const rowsOk = parsed.every(p => p.value !== null && (!p.account || p.value <= p.account.ownedAmount + EPS)) && lines.length > 0;
+  const rowsOk = parsed.every(p => p.value !== null && (!p.account || (p.value <= p.account.ownedAmount + EPS && (takenByAccount.get(p.account.id) ?? 0) <= p.account.ownedAmount + EPS))) && lines.length > 0;
   const precaution = precautionAfter(accounts, lines, emergency);
   const precautionKept = (() => { const p = precautionState(accounts, lines, emergency); return !!p && p.after >= p.target - EPS; })();
-  // Ce qui restera à vous, compte par compte (deux lignes sur le même compte s'additionnent).
+  // Ce qui restera à vous, compte par compte (deux lignes sur le même compte s'additionnent, jamais négatif).
   const left = accounts
-    .map(a => ({ name: a.name, taken: lines.filter(l => l.accountId === a.id).reduce((s, l) => s + l.amount, 0), owned: a.ownedAmount }))
+    .map(a => ({ name: a.name, taken: takenByAccount.get(a.id) ?? 0, owned: a.ownedAmount }))
     .filter(x => x.taken > 0)
-    .map(x => ({ name: x.name, amount: round2(x.owned - x.taken) }));
+    .map(x => ({ name: x.name, amount: Math.max(0, round2(x.owned - x.taken)) }));
   // Conseil des quinzaines : ce que le jour conseillé fait garder, face à un retrait aujourd'hui.
   const quinzaineGain = future && day < needDate
     ? lines.reduce((s, l) => {
@@ -176,8 +184,12 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
           ) : (
             <ul className="divide-y divide-outline-variant" aria-label="Retraits proposés">
               {parsed.map(({ row, account, value }, i) => {
-                const tooMuch = !!account && value !== null && value > account.ownedAmount + EPS;
+                const accountTaken = account ? (takenByAccount.get(account.id) ?? 0) : 0;
+                const multiRowOverflow = !!account && (rowsPerAccount.get(account.id) ?? 0) > 1 && accountTaken > account.ownedAmount + EPS;
+                const tooMuch = !!account && ((value !== null && value > account.ownedAmount + EPS) || multiRowOverflow);
                 const cost = account && value !== null && value > 0 && !tooMuch ? withdrawalCost(account, value, fiscalConfig, future ? day : today) : null;
+                const takenElsewhere = new Set(rows.filter(r => r.id !== row.id).map(r => r.accountId));
+                const rowSources = sources.filter(a => a.id === row.accountId || !takenElsewhere.has(a.id));
                 return (
                   <li key={row.id} className="py-3">
                     <p className="text-sm font-medium text-on-surface">
@@ -185,7 +197,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
                     </p>
                     <div className="mt-2 grid grid-cols-[1fr_auto] gap-2 items-start">
                       <select aria-label={`Compte de la ligne ${i + 1}`} value={row.accountId} onChange={e => patchRow(row.id, { accountId: e.target.value })} className={`${fieldClass} h-12!`}>
-                        {sources.map(a => <option key={a.id} value={a.id}>{a.name} ({formatEUR(a.ownedAmount, 0)} à vous)</option>)}
+                        {rowSources.map(a => <option key={a.id} value={a.id}>{a.name} ({formatEUR(a.ownedAmount, 0)} à vous)</option>)}
                       </select>
                       <div className="relative w-32">
                         <input aria-label={`Montant de la ligne ${i + 1}`} inputMode="decimal" value={row.amount} onChange={e => patchRow(row.id, { amount: e.target.value })}
@@ -195,8 +207,9 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
                     </div>
                     <p className={`mt-1 text-xs ${tooMuch || value === null ? 'text-error' : 'text-on-surface-variant'}`}>
                       {value === null ? 'Montant non reconnu (exemple : 1 234,56)'
-                        : tooMuch ? `Votre part sur ce compte est de ${formatEUR(account!.ownedAmount)}.`
-                          : cost ? costText(cost) : ''}
+                        : multiRowOverflow ? `${account!.name} : ${formatEUR(accountTaken)} demandés, ${formatEUR(account!.ownedAmount)} à vous.`
+                          : tooMuch ? `Votre part sur ce compte est de ${formatEUR(account!.ownedAmount)}.`
+                            : cost ? costText(cost) : ''}
                     </p>
                     {rows.length > 1 && (
                       <Button variant="text" size="sm" onClick={() => setRows(list => list.filter(r => r.id !== row.id))} className="-ml-3 mt-1">

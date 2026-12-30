@@ -5,7 +5,7 @@
 // entre dans l'app : chargement Drive, import, restauration locale, synchronisation entre
 // onglets, et lecture par le serveur de notifications.
 // ================================================
-import { AccountType, AppDoc, ExpenseSnapshot, FiscalConfig, GlobalAppData, PayBalance, PayBalanceSource, PayChecklist, PayRecord, PortfolioSnapshot, TaxBracket, TaxNoticeBalance, YearClosingRecord } from '../types';
+import { AccountType, AppDoc, ExpenseSnapshot, FiscalConfig, GlobalAppData, PayBalance, PayBalanceSource, PayChecklist, PayRecord, PayslipRecord, PortfolioSnapshot, TaxBracket, TaxNoticeBalance, YearClosingRecord } from '../types';
 import { DEFAULT_DECOTE, DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
 import { normalizeAccounts, dedupeMonthlySnapshots, migrateFiscalConfig, computeMonthlyPay } from './finance';
 import { round2 } from './money';
@@ -15,6 +15,8 @@ import { isExtraNature } from './extraNature';
 import { localTodayISO } from './dates';
 import { sanitizePlannedWithdrawals } from './plannedWithdrawals';
 import { isISODay } from './statementDates';
+import { isValidPayslipPeriod, normalizePayslipPeriod } from './payslipPeriod';
+import { stableStringify } from './sameContent';
 import { sanitizeAdvances } from './advances';
 import { sanitizeBankFees } from './statementInsights';
 import { sanitizeWishCategories, sanitizeWishes } from './wishes';
@@ -72,6 +74,17 @@ const LEGACY_ACCOUNT_TYPES: Readonly<Record<string, AccountType>> = {
   'Compte à Terme': AccountType.COMPTE_A_TERME,
 };
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * Fiche de paie au mois écrit autrement (« 01/2026 », « août 2026 », accepté autrefois) : ramené à
+ * 'YYYY-MM', le seul format que lisent les calculs. Mois illisible ou impossible : laissé tel quel,
+ * la liste des fiches le signale et propose de le corriger.
+ */
+const withPayslipPeriod = (p: PayslipRecord): PayslipRecord => {
+  const raw = isObj(p.extracted) ? p.extracted.period : undefined;
+  if (typeof raw !== 'string') return p;
+  const period = normalizePayslipPeriod(raw);
+  return period !== raw && isValidPayslipPeriod(period) ? { ...p, extracted: { ...p.extracted, period } } : p;
+};
 /** `{ year, ... }` lisible : année entière plausible et nombre fini positif sous `key`. */
 const datedFigure = (v: unknown, key: 'rate' | 'amount'): boolean =>
   isObj(v) && Number.isInteger(v.year) && (v.year as number) >= 2000 && (v.year as number) <= 2200
@@ -467,7 +480,7 @@ export const migrate = (raw: unknown): AppDoc => {
     expenses: objects(r.expenses),
     history: dedupeMonthlySnapshots(sanitizeSnapshots<PortfolioSnapshot>(r.history, ['totalAmount', 'ownedAmount'])),
     expensesHistory: dedupeMonthlySnapshots(sanitizeSnapshots<ExpenseSnapshot>(r.expensesHistory, ['total'])),
-    payslips: objects(r.payslips),
+    payslips: objects<PayslipRecord>(r.payslips).map(withPayslipPeriod),
     pays: sanitizePays(r.pays),
     recurringMovements: objects(r.recurringMovements),
     subscriptions: objects(r.subscriptions),
@@ -489,15 +502,6 @@ export const migrate = (raw: unknown): AppDoc => {
   const bankFees = sanitizeBankFees(r.bankFees);
   if (bankFees) doc.bankFees = bankFees; else delete doc.bankFees;
   return doc;
-};
-
-/** JSON à clés triées : deux contenus identiques donnent la même chaîne, quel que soit l'ordre. */
-export const stableStringify = (v: unknown): string => {
-  if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
-  if (isObj(v)) {
-    return `{${Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => `${JSON.stringify(k)}:${stableStringify(v[k])}`).join(',')}}`;
-  }
-  return JSON.stringify(v ?? null);
 };
 
 /**

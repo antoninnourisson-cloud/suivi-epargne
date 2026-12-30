@@ -3,13 +3,14 @@
 // action, suppression qui garde le focus dans la liste (WCAG 2.4.3), aide à la déclaration.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { useState } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Donation } from '../types';
 
 vi.mock('../services/googleDriveService', () => ({ openDrivePicker: vi.fn() }));
 
 import { Donations } from './Donations';
 import { focusAfterRemoval, FOCUS_AFTER_REMOVAL } from './focusAfterRemoval';
+import { ToastContext, type ToastItem } from './Toast';
 
 afterEach(cleanup);
 
@@ -17,10 +18,20 @@ const year = new Date().getFullYear();
 const don = (id: string, organization: string, day: string, amount = 100): Donation =>
   ({ id, date: `${year}-${day}`, amount, organization, rate: 66, receiptReceived: true });
 
-const Harness: React.FC<{ initial: Donation[]; taxHelper?: React.ReactNode }> = ({ initial, taxHelper }) => {
+const Harness: React.FC<{ initial: Donation[]; taxHelper?: React.ReactNode; spy?: (list: Donation[]) => void }> = ({ initial, taxHelper, spy }) => {
   const [list, setList] = useState(initial);
-  return <Donations donations={list} onUpdate={setList} taxHelper={taxHelper} />;
+  spy?.(list);
+  return (
+    <ToastContext.Provider value={addToast}>
+      <Donations donations={list} onUpdate={setList} taxHelper={taxHelper} />
+    </ToastContext.Provider>
+  );
 };
+const toasts: Omit<ToastItem, 'id'>[] = [];
+const addToast = (t: Omit<ToastItem, 'id'>) => { toasts.push(t); return 't'; };
+const undo = (t = toasts.at(-1)) => act(() => t!.action!.onClick());
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('Dons et impôts', () => {
   it('état vide : une action mène au formulaire, dont les champs sont reliés', () => {
@@ -41,6 +52,81 @@ describe('Dons et impôts', () => {
     fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '50,5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter le don' }));
     expect(screen.getByRole('button', { name: 'Supprimer le don à Restos du cœur' })).toBeTruthy();
+  });
+
+  it('refuse une date hors bornes (« 0024 », « 2062 »), arrondit le montant au centime et annonce l’ajout avec « Annuler » (AUDIT-BUG-23)', () => {
+    let saved: Donation[] = [];
+    render(<Harness initial={[]} spy={l => { saved = l; }} />);
+    fireEvent.change(screen.getByLabelText('Association'), { target: { value: 'Croix-Rouge' } });
+    fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '20,555' } });
+
+    fireEvent.change(screen.getByLabelText('Date du don'), { target: { value: '0024-12-10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter le don' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/plus de 10 ans/);
+    expect(saved).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText('Date du don'), { target: { value: '2062-05-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter le don' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/futur/);
+    expect(saved).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText('Date du don'), { target: { value: `${year}-03-10` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter le don' }));
+    expect(saved).toHaveLength(1);
+    expect(saved[0].amount).toBe(20.56);
+    expect(toasts.at(-1)!.message.replace(/\s/g, ' ')).toBe('Don de 20,56 € à Croix-Rouge noté');
+    undo();
+    expect(saved).toHaveLength(0);
+  });
+
+  it('don déjà enregistré à une date impossible ou ancienne : visible, corrigeable, supprimable (relecture du lot 1.6)', () => {
+    const at = (id: string, date: string): Donation => ({ ...don(id, id, '01-01'), date });
+    let saved: Donation[] = [];
+    render(<Harness initial={[at('Futur', '2062-12-10'), at('Faute', '0024-12-10'), at('Ancien', `${year - 11}-02-01`)]} spy={l => { saved = l; }} />);
+    const select = screen.getByLabelText('Année') as HTMLSelectElement;
+    expect([...select.options].map(o => o.text)).toEqual(['2062', String(year), String(year - 11), '0024']);
+    for (const [y, name] of [['2062', 'Futur'], ['24', 'Faute']]) {
+      fireEvent.change(select, { target: { value: y } });
+      expect(screen.getByText(/Date à corriger/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: `Supprimer le don à ${name}` })).toBeTruthy();
+    }
+    // Un don ancien, juste, se corrige sans qu'on lui réclame une autre date.
+    fireEvent.change(select, { target: { value: String(year - 11) } });
+    expect(screen.queryByText(/Date à corriger/)).toBeNull();
+    click('Modifier le don à Ancien');
+    type('Montant', '45');
+    click('Enregistrer');
+    expect(saved.find(d => d.id === 'Ancien')).toMatchObject({ amount: 45, date: `${year - 11}-02-01` });
+  });
+
+  it('« Annuler » une correction garde le reçu coché entre-temps, et une correction plus récente', () => {
+    let saved: Donation[] = [];
+    render(<Harness initial={[{ ...don('a', 'Croix-Rouge', '01-01', 30), receiptReceived: false }]} spy={l => { saved = l; }} />);
+    const correct = (amount: string) => { click('Modifier le don à Croix-Rouge'); type('Montant', amount); click('Enregistrer'); return toasts.at(-1); };
+    const first = correct('50');
+    click('reçu à recevoir');
+    undo(first);
+    expect(saved[0]).toMatchObject({ amount: 30, receiptReceived: true });
+    const second = correct('60');
+    correct('70');
+    undo(second);
+    expect(saved[0].amount).toBe(70);
+  });
+
+  it('ajout annulé pendant qu’on le modifie : la saisie devient un nouveau don, elle n’est pas perdue', () => {
+    let saved: Donation[] = [];
+    render(<Harness initial={[]} spy={l => { saved = l; }} />);
+    type('Association', 'Restos'); type('Montant', '30'); click('Ajouter le don');
+    const added = toasts.at(-1);
+    click('Modifier le don à Restos');
+    undo(added);
+    expect(saved).toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'Nouveau don' })).toBeTruthy();
+    type('Montant', '80');
+    click('Ajouter le don');
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ amount: 80, organization: 'Restos' });
+    expect(toasts.at(-1)!.message).toMatch(/noté/);
   });
 
   it('suppression : le focus va sur le don voisin, puis sur le formulaire quand la liste est vide', async () => {

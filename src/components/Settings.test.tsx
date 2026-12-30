@@ -9,6 +9,7 @@ import { Settings } from './Settings';
 import { ToastContext } from './Toast';
 import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
 import type { FiscalConfig, WorkBenefits } from '../types';
+import { computeIncome } from '../lib/finance';
 import { fractionToPercent } from '../lib/numbers';
 
 let latest: { fiscal: FiscalConfig; benefits: WorkBenefits; picker: string };
@@ -174,5 +175,34 @@ describe('Paramètres : déconnexion', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
     expect(onRequestLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it('avantages salariaux : 100 % affiche « Rien à votre charge », 120 % est refusé et computeIncome borne le taux (AUDIT-BUG-22)', async () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /^Avantages salariaux/ }));
+    const mutuelleSwitch = screen.getByRole('switch', { name: /Mutuelle santé/ });
+    if (mutuelleSwitch.getAttribute('aria-checked') === 'false') fireEvent.click(mutuelleSwitch);
+    fireEvent.change(screen.getByLabelText('Coût total du contrat'), { target: { value: '50' } });
+    // Le premier : celui de la mutuelle (les titres-restaurant ont le même champ).
+    const rateInput = screen.getAllByLabelText('Prise en charge employeur')[0] as HTMLInputElement;
+    fireEvent.focus(rateInput);
+    fireEvent.change(rateInput, { target: { value: '100' } });
+    fireEvent.blur(rateInput);
+    expect(screen.getByText('Rien à votre charge')).toBeTruthy();
+
+    fireEvent.focus(rateInput);
+    fireEvent.change(rateInput, { target: { value: '120' } });
+    expect(screen.getByRole('alert').textContent).toBe('Entre 0 et 100 %');
+    await waitDebounce();
+    expect(latest.benefits.mutuelle.employerRate).toBe(100);
+
+    // Filet côté calcul : même un fichier corrompu à 120 % ne produit pas de coût négatif.
+    const broken = computeIncome(
+      { grossAnnual: 36000, extraMonthlyIncome: 0, taxRateManual: 0 },
+      DEFAULT_FISCAL_CONFIG,
+      { ...DEFAULT_WORK_BENEFITS, mutuelle: { active: true, totalCost: 50, employerRate: 120 } },
+      2026,
+    );
+    expect(broken.mutuelleCost).toBe(0);
   });
 });

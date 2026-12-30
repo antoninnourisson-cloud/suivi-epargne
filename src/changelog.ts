@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.30-2',
+    date: '2026-12-30',
+    title: 'Relevés, taux, dons, fiches de paie et besoin d’argent : mêmes garde-fous',
+    items: [
+      "Relevé CSV : une remise annulée (crédit négatif) reste bien une sortie, et le solde retenu est celui qui s'additionne avec les opérations, même s'il n'est écrit qu'une fois par jour (sinon, il est signalé à vérifier).",
+      "Relevé à cheval sur deux années : les frais bancaires détectés sont détaillés année par année (« 7,50 € en 2026 et 2 € en 2027 ») avec le total de chacune.",
+      "Taux des livrets : un taux inhabituel (« 17 % » au lieu de « 1,7 % ») demande confirmation, chaque changement s'annule d'un toucher, et l'arrivée d'un nouveau livret synchronisé ne provoque aucun blocage.",
+      "Besoin d'argent et avantages salariaux : un compte déjà pris n'est plus reproposé sur une autre ligne (et la somme par compte ne dépasse jamais votre part) ; les pourcentages des avantages sont bornés entre 0 et 100 %.",
+      "Dons : la date est contrôlée, le montant gardé au centime, et chaque ajout ou correction s'annule. Un don ancien ou à une date impossible reste visible, pour pouvoir être corrigé.",
+      "Fiches de paie : « 08/2026 » ou « août 2026 » sont reconnus et comptés partout, un mois ou un montant en erreur bloque l'enregistrement avec sa raison, et une fiche au mois illisible se corrige sans la ressaisir.",
+    ],
+  },
+  {
     version: '2026.12.30',
     date: '2026-12-30',
     title: 'Saisies protégées : montants, dates et fiche d’un compte',

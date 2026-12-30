@@ -11,6 +11,7 @@ import { clockDate } from './clock';
 import type { AccountMovement, GlobalAppData, PayChecklist, PayRecord, PayslipRecord, SavingsAccount } from '../types';
 import { currentSavingsMonth, PayCalendarData, PayWindow, savingsMonthOfPay, shiftMonth } from './payCalendar';
 import { formatISODay } from './dates';
+import { isValidPayslipPeriod } from './payslipPeriod';
 
 export type PayData = Pick<GlobalAppData, 'pays' | 'payslips'> & {
   config?: Pick<GlobalAppData['config'], 'paydayDay'>;
@@ -104,7 +105,7 @@ export const payslipPeriodOf = (savingsMonth: string): string => shiftMonth(savi
 
 /** Paie déclarée (hors versement en plus) qu'une fiche de la période `period` concerne. */
 export const payForPayslipPeriod = (pays: PayRecord[] = [], period: string | undefined): PayRecord | undefined => {
-  if (!period || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return undefined;
+  if (!isValidPayslipPeriod(period)) return undefined;
   const month = shiftMonth(period, 1);
   return pays.find(p => p.kind !== 'extra' && savingsMonthOfPay(p) === month);
 };

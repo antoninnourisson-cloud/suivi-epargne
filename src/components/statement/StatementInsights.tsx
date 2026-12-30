@@ -64,9 +64,14 @@ export const StatementInsights: React.FC<StatementInsightsProps> = ({
 
   const { charges, prices, fees, freshFees, pay } = found;
   if (charges.length + prices.length + fees.length === 0 && !pay) return null;
-  const year = Number((fees.at(-1)?.date ?? today).slice(0, 4));
+  const feeYears = [...new Set(fees.map(f => Number(f.date.slice(0, 4))))].sort((a, b) => a - b);
   const feesDone = !!added.fees;
-  const yearTotal = feesOfYear([...known.bankFees, ...freshFees], year);
+  const allFeesAfterAdd = [...known.bankFees, ...freshFees];
+  const joinFr = (parts: string[]) => (parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}`);
+  const totalForYear = (y: number) => feesOfYear(feesDone ? allFeesAfterAdd : known.bankFees, y);
+  const singleYear = feeYears.length === 1 ? feeYears[0] : null;
+  const feesByYearText = joinFr(feeYears.map(y => `${eur(fees.filter(f => f.date.startsWith(`${y}-`)).reduce((s, f) => s + f.amount, 0))} en ${y}`));
+  const totalsByYearText = joinFr(feeYears.map(y => `${eur(totalForYear(y))} en ${y}`));
 
   return (
     <section aria-labelledby="statement-insights" className="rounded-2xl bg-surface-container p-4" data-testid="statement-insights">
@@ -101,16 +106,20 @@ export const StatementInsights: React.FC<StatementInsightsProps> = ({
         ))}
         {fees.length > 0 && (
           freshFees.length > 0
-            ? <Row name="frais de la banque" label={`Ajouter au total de ${year}`} done={feesDone} doneLabel="Ajoutés"
-                text={<>Frais de la banque sur ce relevé : {eur(fees.reduce((s, f) => s + f.amount, 0))}.</>}
-                detail={`Total noté en ${year} : ${eur(feesDone ? yearTotal : feesOfYear(known.bankFees, year))}. À retrouver dans Pilotage › Abonnements.`}
+            ? <Row name="frais de la banque" label={singleYear !== null ? `Ajouter au total de ${singleYear}` : 'Ajouter ces frais'} done={feesDone} doneLabel="Ajoutés"
+                text={<>Frais de la banque sur ce relevé : {singleYear !== null ? eur(fees.reduce((s, f) => s + f.amount, 0)) : feesByYearText}.</>}
+                detail={`${singleYear !== null ? `Total noté en ${singleYear} : ${eur(totalForYear(singleYear))}` : `Total noté : ${totalsByYearText}`}. À retrouver dans Pilotage › Abonnements.`}
                 onToggle={() => {
                   if (feesDone) { const ids = new Set(added.fees.split(' ')); onUpdateBankFees(prev => prev.filter(f => !ids.has(f.id))); mark('fees', null); return; }
                   const next = freshFees.map(f => ({ ...f, id: crypto.randomUUID() }));
                   onUpdateBankFees(prev => [...prev, ...next]);
                   mark('fees', next.map(f => f.id).join(' '));
                 }} />
-            : <li className="py-3 text-sm text-on-surface">Frais de la banque sur ce relevé : déjà notés. Total de {year} : {eur(yearTotal)}.</li>
+            : <li className="py-3 text-sm text-on-surface">
+                {singleYear !== null
+                  ? <>Frais de la banque sur ce relevé : déjà notés. Total de {singleYear} : {eur(totalForYear(singleYear))}.</>
+                  : <>Frais de la banque sur ce relevé : déjà notés ({totalsByYearText}).</>}
+              </li>
         )}
       </ul>
     </section>

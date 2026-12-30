@@ -5,14 +5,14 @@
 // contrôles, enregistrement). Les mêmes dans l'écran Fiches de paie et dans le rituel
 // « J'ai reçu ma paie ».
 // ================================================
-import React, { useRef } from 'react';
-import { AlertTriangle, Check, FileText, Loader2, PenLine, Smartphone, Sparkles, Upload, X } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
+import { AlertTriangle, Calendar, Check, FileText, Loader2, PenLine, Smartphone, Sparkles, Upload, X } from 'lucide-react';
 import { formatPeriod, toInputAmount } from '../../lib/format';
 import { STATEMENT_ACCEPT } from '../../services/statementReader';
 import { deMonth } from '../motivation/text';
 import { Button, Card, IconButton, TextField } from '../ui';
 import { GeminiKeyLink } from '../GeminiKeyLink';
-import { AMOUNT_FIELDS, type PayslipImport } from './usePayslipImport';
+import { AMOUNT_FIELDS, PAYSLIP_PERIOD_INPUT_ID, payslipAmountInputId, type PayslipImport } from './usePayslipImport';
 
 interface PickButtonsProps {
   imp: PayslipImport;
@@ -50,10 +50,27 @@ interface DraftCardProps {
 
 /** L'import en cours : analyse par l'IA, relecture obligatoire, puis enregistrement. */
 export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, variant }) => {
-  const { draft, badFields, samePeriod, warnings, suspect } = imp;
+  const { draft, badFields, normalizedPeriod, periodValid, periodError, blockingReason, canSave, samePeriod, warnings, suspect } = imp;
+  const monthPickerRef = useRef<HTMLInputElement>(null);
+  const [periodTouched, setPeriodTouched] = useState(false);
+  const reasonId = useId();
   if (!draft) return null;
-  const periodLabel = formatPeriod(draft.fields.period ?? '');
+  const periodLabel = formatPeriod(periodValid ? normalizedPeriod : (draft.fields.period ?? ''));
   const title = draft.fileName || (draft.status === 'error' ? 'Import impossible' : 'Fiche saisie à la main');
+  const rawPeriod = (draft.fields.period ?? '').trim();
+  const shownPeriodError = (periodTouched || rawPeriod !== '') && periodError ? periodError : undefined;
+
+  const openMonthPicker = () => {
+    const el = monthPickerRef.current;
+    if (!el) return;
+    const withPicker = el as HTMLInputElement & { showPicker?: () => void };
+    if (typeof withPicker.showPicker === 'function') {
+      try { withPicker.showPicker(); return; } catch { /* repli focus/click */ }
+    }
+    el.focus();
+    el.click();
+  };
+
   return (
     <Card
       variant={variant}
@@ -116,21 +133,50 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
               </div>
             )}
             <p className="text-sm text-on-surface-variant">Vérifiez et corrigez les montants avant d'enregistrer : la lecture automatique peut se tromper.</p>
-            {/* key={status} : les montants sont non contrôlés (defaultValue, lus en quittant le
-                champ pour accepter la virgule) ; le remontage à l'arrivée des données
-                extraites recharge leurs valeurs initiales. */}
-            <div key={draft.status} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* key={status:editingId} : les montants sont non contrôlés (defaultValue, lus à
+                chaque frappe et à la sortie pour accepter la virgule) ; le remontage à
+                l'arrivée des données extraites recharge leurs valeurs initiales. */}
+            <div key={`${draft.status}:${imp.editingId ?? ''}`} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <TextField label="Employeur" value={draft.fields.employer ?? ''} onChange={e => imp.patchDraftField('employer', e.target.value)} />
-              <TextField label="Mois de la paie (AAAA-MM)" value={draft.fields.period ?? ''} onChange={e => imp.patchDraftField('period', e.target.value)} placeholder="ex. 2026-08" />
+              <div className="relative">
+                <TextField
+                  id={PAYSLIP_PERIOD_INPUT_ID}
+                  label="Mois de la paie (AAAA-MM)"
+                  value={draft.fields.period ?? ''}
+                  onChange={e => imp.patchDraftField('period', e.target.value)}
+                  onBlur={() => { setPeriodTouched(true); imp.normalizeDraftPeriod(); }}
+                  placeholder="ex. 2026-08"
+                  error={shownPeriodError}
+                  className="[&_input]:pr-12"
+                />
+                {/* Sélecteur natif type="month" (Chrome Android / bureau) accolé au champ texte de repli. */}
+                <input
+                  ref={monthPickerRef}
+                  type="month"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  value={periodValid ? normalizedPeriod : ''}
+                  onChange={e => { setPeriodTouched(true); imp.patchDraftField('period', e.target.value); }}
+                  className="sr-only"
+                />
+                <IconButton
+                  icon={Calendar}
+                  label="Choisir le mois dans le calendrier"
+                  onClick={openMonthPicker}
+                  className="absolute right-1 top-[29px]"
+                />
+              </div>
               {AMOUNT_FIELDS.map(f => {
                 const v = draft.fields[f.key];
                 return (
                   <TextField
                     key={f.key}
+                    id={payslipAmountInputId(f.key)}
                     label={f.label}
                     suffix="€"
                     inputMode="decimal"
                     defaultValue={v === undefined ? '' : toInputAmount(v)}
+                    onChange={e => imp.patchAmount(f.key, e.target.value)}
                     onBlur={e => imp.patchAmount(f.key, e.target.value)}
                     supporting={suspect.has(f.key) ? 'À relire : voir l\'avertissement ci-dessous.' : f.supporting}
                     error={badFields[f.key] ? 'Montant non reconnu (exemple : 1 234,56) : la valeur précédente est gardée.' : undefined}
@@ -157,17 +203,22 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
                 </span>
               </p>
             )}
+            {blockingReason && (
+              <p id={reasonId} role="status" className="text-xs font-medium text-on-surface-variant flex items-center justify-end gap-1.5">
+                {blockingReason}
+              </p>
+            )}
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <Button variant="text" onClick={imp.closeDraft} className="max-sm:h-12">Annuler</Button>
               {samePeriod.length > 0 ? (
                 <>
-                  <Button variant="tonal" onClick={() => imp.saveDraft('add')} className="max-sm:h-12">Ajouter (deux fiches ce mois-ci)</Button>
-                  <Button onClick={() => imp.saveDraft('replace')} className="max-sm:h-12">
+                  <Button variant="tonal" disabled={!canSave} aria-describedby={!canSave ? reasonId : undefined} onClick={() => imp.saveDraft('add')} className="max-sm:h-12">Ajouter (deux fiches ce mois-ci)</Button>
+                  <Button disabled={!canSave} aria-describedby={!canSave ? reasonId : undefined} onClick={() => imp.saveDraft('replace')} className="max-sm:h-12">
                     <Check className="w-4 h-4" aria-hidden="true" /> Remplacer {samePeriod.length > 1 ? `les ${samePeriod.length} fiches` : 'la fiche'} {deMonth(periodLabel)}
                   </Button>
                 </>
               ) : (
-                <Button onClick={() => imp.saveDraft('new')} className="max-sm:h-12"><Check className="w-4 h-4" aria-hidden="true" /> Enregistrer la fiche</Button>
+                <Button disabled={!canSave} aria-describedby={!canSave ? reasonId : undefined} onClick={() => imp.saveDraft('new')} className="max-sm:h-12"><Check className="w-4 h-4" aria-hidden="true" /> Enregistrer la fiche</Button>
               )}
             </div>
           </>

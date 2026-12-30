@@ -126,6 +126,7 @@ describe('Fiches de paie', () => {
     render(<Harness initial={[]} picker="pk" spy={l => { latest = l; }} />);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' })); });
     fireEvent.click(screen.getByRole('button', { name: 'Saisir à la main' }));
+    fireEvent.change(screen.getByLabelText('Mois de la paie (AAAA-MM)'), { target: { value: '2026-08' } });
     fireEvent.blur(screen.getByLabelText('Net à payer avant impôt'), { target: { value: '2 400' } });
     fireEvent.blur(screen.getByLabelText('Impôt prélevé à la source'), { target: { value: '100' } });
     expect(screen.queryByText(/ne se recoupent pas/)).toBeNull();
@@ -251,5 +252,62 @@ describe('Fiches de paie', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" })); });
     expect(await screen.findByText('La lecture du fichier a échoué.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Réessayer l'analyse/ })).toBeTruthy();
+  });
+
+  it('normalise « 08/2026 » et « août 2026 », détecte les doublons, bloque mois vide ou montant illisible et signale les fiches au mois illisible (AUDIT-DATA-18)', async () => {
+    let latest: PayslipRecord[] = [];
+    render(<Harness initial={[slip('a', '2026-08', 1700), slip('bad', 'inconnu', 1500)]} picker="pk" spy={l => { latest = l; }} />);
+    // Une fiche existante au mois illisible est signalée avec possibilité de la corriger.
+    expect(screen.getByText('Non comptée : corrigez le mois')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Corriger le mois' })).toBeTruthy();
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' })); });
+    fireEvent.click(screen.getByRole('button', { name: 'Saisir à la main' }));
+
+    // Mois vide : bouton bloqué avec raison écrite.
+    expect((screen.getByRole('button', { name: 'Enregistrer la fiche' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Indiquez le mois de la paie/)).toBeTruthy();
+
+    // Mois « 08/2026 » : doublon détecté malgré le format différent.
+    const periodInput = screen.getByLabelText('Mois de la paie (AAAA-MM)') as HTMLInputElement;
+    fireEvent.change(periodInput, { target: { value: '08/2026' } });
+    expect(screen.getByText(/Une fiche existe déjà pour août 2026/)).toBeTruthy();
+    fireEvent.blur(periodInput);
+    expect(periodInput.value).toBe('2026-08');
+
+    // Mois « septembre 2026 » + montant illisible tapé sans quitter le champ : enregistrement bloqué.
+    fireEvent.change(periodInput, { target: { value: 'septembre 2026' } });
+    const netTaxable = screen.getByLabelText('Net imposable');
+    fireEvent.change(netTaxable, { target: { value: '2.150' } });
+    const saveBtn = screen.getByRole('button', { name: 'Enregistrer la fiche' }) as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+    expect(screen.getByText(/Corrigez le montant en erreur avant d'enregistrer \(Net imposable\)/)).toBeTruthy();
+
+    // Correction du montant : enregistrement normalisé en '2026-09'.
+    fireEvent.change(netTaxable, { target: { value: '2 150' } });
+    expect(saveBtn.disabled).toBe(false);
+    fireEvent.click(saveBtn);
+    expect(latest[0]).toMatchObject({ extracted: { period: '2026-09', netTaxable: 2150 } });
+  });
+
+  it('« Corriger le mois » : la même fiche, toujours référence du Pilotage, à sa place, avec sa date d’ajout (relecture du lot 1.6)', () => {
+    let latest: PayslipRecord[] = [];
+    const onClear = vi.fn();
+    const ref: PayslipRecord = { ...slip('ref', '0026-10', 1900, 2600), addedAt: '2026-10-27T18:00:00.000Z', addsToPeriod: true };
+    render(<Harness initial={[slip('a', '2026-08', 1700), ref]} activeId="ref" onClear={onClear} spy={l => { latest = l; }} />);
+    // Année impossible : signalée, et jamais lue « octobre 1926 ».
+    expect(screen.getByText('Non comptée : corrigez le mois')).toBeTruthy();
+    expect(screen.queryByText(/1926/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Corriger le mois' }));
+    const save = () => screen.getByRole('button', { name: 'Enregistrer la fiche' }) as HTMLButtonElement;
+    expect(save().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Mois de la paie (AAAA-MM)'), { target: { value: '2062-10' } });
+    expect(save().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Mois de la paie (AAAA-MM)'), { target: { value: '10/2026' } });
+    fireEvent.click(save());
+    expect(latest.map(p => p.id)).toEqual(['a', 'ref']);
+    expect(latest[1]).toMatchObject({ addedAt: '2026-10-27T18:00:00.000Z', addsToPeriod: true, extracted: { period: '2026-10', netPaid: 1900 } });
+    expect(onClear).not.toHaveBeenCalled();
+    expect(screen.getByText('Référence du Pilotage')).toBeTruthy();
   });
 });

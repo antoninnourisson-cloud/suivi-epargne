@@ -7,51 +7,95 @@
 // ================================================
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount } from '../types';
-import { REGULATED_RATE_GROUPS, applyRateChange, lastRateRevision } from '../lib/finance';
+import type { RateChangesInput } from '../lib/commands/rates';
+import { REGULATED_RATE_GROUPS, lastRateRevision } from '../lib/finance';
 import { formatRate } from '../lib/format';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatISODay } from '../lib/dates';
+import { isISODay } from '../lib/statementDates';
 import { Percent, Check } from 'lucide-react';
+import { Dialog, emptyDialog, type DialogState } from './Dialog';
 import { Button, TextField } from './ui';
 
 interface Props {
   accounts: SavingsAccount[];
-  onApply: (update: (prev: SavingsAccount[]) => SavingsAccount[]) => void;
+  /** Applique les taux (message et « Annuler » compris) ; renvoie la phrase du refus, sinon `null`. */
+  onApplyRates: (input: RateChangesInput, onUndo?: () => void) => string | null;
 }
 
-export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApply }) => {
+const MAX_RATE = 20;
+const isUnusualRate = (rate: number, current: number | undefined): boolean =>
+  rate > 6 || (current !== undefined && Math.abs(rate - current) > 2);
+
+export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }) => {
   const groups = useMemo(() => REGULATED_RATE_GROUPS
     .map(g => ({ ...g, accounts: accounts.filter(a => g.types.includes(a.type)) }))
     .filter(g => g.accounts.length > 0), [accounts]);
   const defaultDate = formatISODay(lastRateRevision().date);
+  const defaultDraft = (g: { accounts: SavingsAccount[] }) => ({
+    rate: String(g.accounts[0]?.interestRate ?? '').replace('.', ','),
+    date: defaultDate,
+  });
   const [drafts, setDrafts] = useState<Record<string, { rate: string; date: string }>>(() =>
-    Object.fromEntries(groups.map(g => [g.key, { rate: String(g.accounts[0].interestRate ?? '').replace('.', ','), date: defaultDate }])));
+    Object.fromEntries(groups.map(g => [g.key, defaultDraft(g)])));
   const [saved, setSaved] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<{ key: string; message: string } | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<DialogState>(emptyDialog);
 
   if (groups.length === 0) return null;
 
   const edit = (key: string, field: 'rate' | 'date', value: string) => {
-    setDrafts(p => ({ ...p, [key]: { ...p[key], [field]: value } }));
+    const g = groups.find(x => x.key === key);
+    if (!g) return;
+    setDrafts(p => ({ ...p, [key]: { ...(p[key] ?? defaultDraft(g)), [field]: value } }));
     setSaved(null);
+    setRefusal(null);
+  };
+
+  const commitApply = (key: string, rate: number, date: string) => {
+    const message = onApplyRates({ groups: [{ key, rate, date }], accounts: [] }, () => setSaved(null));
+    setSaved(message ? null : key);
+    setRefusal(message ? { key, message } : null);
   };
 
   const apply = (key: string) => {
-    const g = groups.find(x => x.key === key)!;
-    const d = drafts[key];
+    const g = groups.find(x => x.key === key);
+    if (!g) return;
+    const d = drafts[key] ?? defaultDraft(g);
     const rate = parseFrenchNumber(d.rate);
-    if (rate === null || rate < 0 || !d.date) return;
-    const ids = new Set(g.accounts.map(a => a.id));
-    onApply(prev => prev.map(a => (ids.has(a.id) ? applyRateChange(a, rate, d.date) : a)));
-    setSaved(key);
+    if (rate === null || rate < 0 || rate > MAX_RATE || !isISODay(d.date)) return;
+    const current = g.accounts[0]?.interestRate;
+    if (isUnusualRate(rate, current)) {
+      const names = g.accounts.map(a => a.name).join(', ');
+      setConfirmDialog({
+        open: true,
+        kind: 'confirm',
+        title: 'Confirmer ce taux inhabituel',
+        message: current !== undefined
+          ? `Passer ${g.label} de ${formatRate(current)} à ${formatRate(rate)} (${names}) ?`
+          : `Appliquer un taux de ${formatRate(rate)} à ${g.label} (${names}) ?`,
+        confirmLabel: `Appliquer ${formatRate(rate)}`,
+        cancelLabel: 'Corriger',
+        onConfirm: () => commitApply(key, rate, d.date),
+      });
+      return;
+    }
+    commitApply(key, rate, d.date);
   };
 
   return (
     <div className="space-y-3">
       {groups.map(g => {
-        const d = drafts[g.key];
-        const current = g.accounts[0].interestRate;
+        const d = drafts[g.key] ?? defaultDraft(g);
+        const current = g.accounts[0]?.interestRate;
         const parsed = parseFrenchNumber(d.rate);
-        const invalid = d.rate.trim() !== '' && (parsed === null || parsed < 0);
+        const error = d.rate.trim() === ''
+          ? 'Indiquez le nouveau taux'
+          : parsed === null || parsed < 0
+            ? 'Taux illisible'
+            : parsed > MAX_RATE
+              ? `Entre 0 et ${MAX_RATE} %`
+              : undefined;
         return (
           <div key={g.key} className="flex flex-wrap items-start gap-3 p-4 rounded-xl bg-surface-container-low border border-outline-variant">
             <div className="min-w-40 flex-1 basis-full sm:basis-auto">
@@ -59,16 +103,18 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApply }) => 
               <p className="text-xs text-on-surface-variant">Actuel : {current !== undefined ? formatRate(current) : '—'} · {g.accounts.map(a => a.name).join(', ')}</p>
             </div>
             <TextField className="w-32" label="Nouveau taux" aria-label={`Nouveau taux, ${g.label}`} suffix="%" inputMode="decimal" value={d.rate}
-              error={invalid ? 'Taux illisible' : undefined} onChange={e => edit(g.key, 'rate', e.target.value)} />
+              error={error} onChange={e => edit(g.key, 'rate', e.target.value)} />
             <TextField className="w-44" label="À partir du" aria-label={`À partir du, ${g.label}`} type="date" value={d.date}
-              onChange={e => edit(g.key, 'date', e.target.value)} />
-            <Button className="sm:mt-[30px]" onClick={() => apply(g.key)} disabled={parsed === null || parsed < 0 || !d.date}>
+              error={isISODay(d.date) ? undefined : 'Indiquez la date'} onChange={e => edit(g.key, 'date', e.target.value)} />
+            <Button className="sm:mt-[30px]" onClick={() => apply(g.key)} disabled={parsed === null || parsed < 0 || parsed > MAX_RATE || !isISODay(d.date)}>
               {saved === g.key ? <><Check className="w-4 h-4" aria-hidden="true" /> Appliqué</> : 'Appliquer'}
             </Button>
+            {refusal?.key === g.key && <p role="alert" className="basis-full text-sm font-medium text-error">{refusal.message}</p>}
           </div>
         );
       })}
       <p className="text-xs text-on-surface-variant">Les intérêts sont recalculés avec l'ancien taux avant la date d'effet et le nouveau après. Les taux réglementés changent en général le 1er février ou le 1er août.</p>
+      <Dialog state={confirmDialog} onClose={() => setConfirmDialog(emptyDialog)} />
     </div>
   );
 };

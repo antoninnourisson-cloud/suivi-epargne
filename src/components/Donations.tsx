@@ -8,14 +8,17 @@ import { clockDate } from '../lib/clock';
 import React, { useMemo, useRef, useState } from 'react';
 import { Donation } from '../types';
 import { HandHeart, Plus, Trash2, AlertCircle, Pencil, FileDown, Paperclip, CheckCircle2, Info, ExternalLink, X, ClipboardCheck } from 'lucide-react';
-import { parseFrenchNumber } from '../lib/numbers';
+import { parseFrenchNumber, unreadableAmountMessage } from '../lib/numbers';
 import { localTodayISO, parseISODate } from '../lib/dates';
+import { isISODay } from '../lib/statementDates';
+import { round2 } from '../lib/money';
+import { revertFields, sameContent } from '../lib/sameContent';
 import { computeDonationSummary, DONATION_75_CEILING_BEFORE_RAISE, DONATION_75_RAISE_DATE } from '../lib/finance';
 import { openDrivePicker } from '../services/googleDriveService';
 import { formatEUR, toInputAmount } from '../lib/format';
 import { csvAmount } from '../lib/csv';
 import { downloadCsv } from '../services/fileDownload';
-import { useUndoableRemove } from './Toast';
+import { UNDO_TOAST_MS, useToast, useUndoableRemove } from './Toast';
 import { revealElementById } from './revealElement';
 import { Button, Card, EmptyState, IconButton, MoneyText, PageHeader, StatTile, TextField } from './ui';
 import { focusAfterRemoval } from './focusAfterRemoval';
@@ -36,67 +39,123 @@ interface DonationsProps {
 const fmt = (n: number) => formatEUR(n);
 const driveUrl = (id: string) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 const ORG_FIELD_ID = 'donation-org';
+const DATE_FIELD_ID = 'donation-date';
 const focusOrgField = () => document.getElementById(ORG_FIELD_ID)?.focus();
 
 const checkboxRow = 'flex items-start gap-3 min-h-12 py-2 text-sm text-on-surface cursor-pointer';
+
+const DONATION_FIELDS = ['date', 'amount', 'organization', 'rate', 'note'] as const;
+// Le reçu se coche ou se joint d'un bloc : « Annuler » le rend d'un bloc aussi.
+const RECEIPT_FIELDS = ['receiptReceived', 'receiptFileId', 'receiptFileName'] as const;
+/** Annule la correction `before` → `after`, sans toucher à ce qui a changé depuis (reçu coché, autre correction). */
+const undoCorrection = (current: Donation, before: Donation, after: Donation): Donation =>
+  revertFields(current, before, after, RECEIPT_FIELDS.every(k => sameContent(current[k], after[k]))
+    ? [...DONATION_FIELDS, ...RECEIPT_FIELDS] : DONATION_FIELDS);
+
+/** Année d'un don, telle qu'elle est écrite dans sa date (« 0024 » pour une faute de frappe ancienne). */
+const yearText = (y: number) => String(y).padStart(4, '0');
 
 type Draft = { date: string; amount: string; organization: string; rate: 66 | 75; receiptReceived: boolean; receiptFileId?: string; receiptFileName?: string; note: string };
 const emptyDraft = (): Draft => ({ date: localTodayISO(), amount: '', organization: '', rate: 66, receiptReceived: false, note: '' });
 
 export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, pickerApiKey, taxEstimates, ceiling75, taxHelper, withholdingSlot }) => {
+  const addToast = useToast();
+  const today = localTodayISO();
   const thisYear = clockDate().getFullYear();
+  const minDate = `${thisYear - 10}-01-01`;
   // Jusqu'en juin, c'est l'année écoulée qu'on déclare : on l'affiche par défaut.
   const [year, setYear] = useState(() => clockDate().getMonth() < 6 && donations.some(d => d.date.startsWith(`${thisYear - 1}-`)) ? thisYear - 1 : thisYear);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const [pickerBusy, setPickerBusy] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
 
   const years = useMemo(() => {
-    const set = new Set<number>([thisYear, ...donations.map(d => Number(d.date.slice(0, 4)))]);
-    return [...set].filter(y => y > 2000).sort((a, b) => b - a);
+    // Toute année qui porte un don, même impossible : un don invisible ne pourrait plus être corrigé.
+    const set = new Set<number>([thisYear, ...donations.map(d => Number(d.date.slice(0, 4))).filter(Number.isFinite)]);
+    return [...set].sort((a, b) => b - a);
   }, [donations, thisYear]);
   // Estimation de l'année affichée ; plus ancienne : celle de l'année en cours, à défaut de mieux.
   const taxEstimate = taxEstimates?.[year] ?? taxEstimates?.[thisYear];
   const summary = useMemo(() => computeDonationSummary(donations, year, { ...taxEstimate, ceiling75 }), [donations, year, taxEstimate, ceiling75]);
   const rows = useMemo(
-    () => donations.filter(d => d.date.startsWith(`${year}-`)).sort((a, b) => b.date.localeCompare(a.date)),
+    () => donations.filter(d => d.date.startsWith(`${yearText(year)}-`)).sort((a, b) => b.date.localeCompare(a.date)),
     [donations, year]
   );
   const knownOrgs = Array.from(new Set(donations.map(d => d.organization).filter(Boolean)));
 
-  const set = (patch: Partial<Draft>) => { setDraft(d => ({ ...d, ...patch })); setError(null); };
+  const set = (patch: Partial<Draft>) => {
+    setDraft(d => ({ ...d, ...patch }));
+    setError(null);
+    if ('date' in patch) setDateError(null);
+  };
+
+  // Don en cours de correction ; annulé ou supprimé entre-temps, la saisie devient un nouveau don.
+  const editing = editingId ? donations.find(d => d.id === editingId) : undefined;
+  const isImpossibleDate = (d: string) => !isISODay(d) || d > today;
+
+  const validateDate = (d: string): string | null => {
+    if (!d) return 'Indiquez la date du don.';
+    if (editing?.date === d && !isImpossibleDate(d)) return null; // don ancien corrigé sans toucher à sa date
+    if (d > today) return 'La date du don ne peut pas être dans le futur.';
+    if (d < minDate) return `La date du don ne peut pas remonter à plus de 10 ans (depuis ${thisYear - 10}).`;
+    if (!isISODay(d)) return 'Date invalide.';
+    return null;
+  };
+
+  const notifyWithUndo = (message: string, onUndo: () => void) =>
+    addToast?.({ message, kind: 'success', durationMs: UNDO_TOAST_MS, action: { label: 'Annuler', onClick: onUndo } });
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const organization = draft.organization.trim();
     if (!organization) { setError("Indiquez l'association."); return; }
-    const amount = parseFrenchNumber(draft.amount);
-    if (amount === null || amount <= 0) { setError('Saisissez un montant supérieur à 0.'); return; }
-    if (!draft.date) { setError('Indiquez la date du don.'); return; }
+    const rawAmount = parseFrenchNumber(draft.amount);
+    if (draft.amount.trim() !== '' && rawAmount === null) { setError(unreadableAmountMessage(draft.amount, '50')); return; }
+    const amount = rawAmount === null ? 0 : round2(rawAmount);
+    if (amount <= 0) { setError('Saisissez un montant supérieur à 0.'); return; }
+    const badDate = validateDate(draft.date);
+    if (badDate) {
+      setDateError(badDate);
+      document.getElementById(DATE_FIELD_ID)?.focus();
+      return;
+    }
     const entry: Omit<Donation, 'id'> = {
       date: draft.date, amount, organization, rate: draft.rate,
       receiptReceived: draft.receiptReceived || !!draft.receiptFileId,
       receiptFileId: draft.receiptFileId, receiptFileName: draft.receiptFileName,
       note: draft.note.trim() || undefined,
     };
-    onUpdate(editingId
-      ? donations.map(d => d.id === editingId ? { ...entry, id: d.id } : d)
-      : [...donations, { ...entry, id: crypto.randomUUID() }]);
+    if (editing) {
+      const corrected: Donation = { ...entry, id: editing.id };
+      onUpdate(prev => prev.map(d => (d.id === editing.id ? corrected : d)));
+      notifyWithUndo(`Don de ${fmt(amount)} à ${organization} enregistré`, () => {
+        onUpdate(prev => prev.map(d => (d.id === editing.id ? undoCorrection(d, editing, corrected) : d)));
+      });
+    } else {
+      const created: Donation = { ...entry, id: crypto.randomUUID() };
+      onUpdate(prev => [...prev, created]);
+      notifyWithUndo(`Don de ${fmt(amount)} à ${organization} noté`, () => {
+        onUpdate(prev => prev.filter(d => d.id !== created.id));
+      });
+    }
     setYear(Number(draft.date.slice(0, 4)));
     setDraft(emptyDraft());
     setEditingId(null);
+    setDateError(null);
   };
 
   const edit = (d: Donation) => {
     setEditingId(d.id);
     setDraft({ date: d.date, amount: toInputAmount(d.amount), organization: d.organization, rate: d.rate, receiptReceived: d.receiptReceived, receiptFileId: d.receiptFileId, receiptFileName: d.receiptFileName, note: d.note || '' });
     setError(null);
+    setDateError(null);
     // Le formulaire est en bas de l'écran : on y emmène le focus (et la vue).
     setTimeout(focusOrgField, 0);
   };
-  const cancelEdit = () => { setEditingId(null); setDraft(emptyDraft()); setError(null); };
+  const cancelEdit = () => { setEditingId(null); setDraft(emptyDraft()); setError(null); setDateError(null); };
   const removeWithUndo = useUndoableRemove();
   const remove = (id: string) => {
     const don = donations.find(d => d.id === id);
@@ -133,11 +192,18 @@ export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, picke
         title="Dons et impôts"
         subtitle="Notez vos dons au fil de l'année : au printemps, tout est prêt pour la déclaration. Rappel début avril."
         actions={
-          <TextField label="Année" className="w-32" render={p => (
-            <select id={p.id} value={year} onChange={e => setYear(Number(e.target.value))} className={p.className}>
-              {years.map(y => <option key={y} value={y}>{y}</option>)}
-            </select>
-          )} />
+          <div className="flex flex-wrap items-end gap-3">
+            {rows.length > 0 && (
+              <Button variant="tonal" onClick={() => { revealElementById('donation-form', { delayMs: 0 }); focusOrgField(); }} className="h-14 max-sm:h-12">
+                <Plus className="w-4 h-4" aria-hidden="true" /> Noter un don
+              </Button>
+            )}
+            <TextField label="Année" className="w-32" render={p => (
+              <select id={p.id} value={year} onChange={e => setYear(Number(e.target.value))} className={p.className}>
+                {years.map(y => <option key={y} value={y}>{yearText(y)}</option>)}
+              </select>
+            )} />
+          </div>
         }
       />
 
@@ -187,7 +253,9 @@ export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, picke
                     {d.organization} · <MoneyText value={d.amount} /> <span className="ml-1 text-xs font-normal text-on-surface-variant">{d.rate} %</span>
                   </p>
                   <div className="text-xs text-on-surface-variant flex flex-wrap items-center gap-x-3">
-                    <span>{parseISODate(d.date).toLocaleDateString('fr-FR')}</span>
+                    {isImpossibleDate(d.date)
+                      ? <span className="inline-flex items-center gap-1 font-medium text-error"><AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> Date à corriger : {d.date}</span>
+                      : <span>{parseISODate(d.date).toLocaleDateString('fr-FR')}</span>}
                     {d.receiptFileId
                       ? (
                         <a href={driveUrl(d.receiptFileId)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 min-h-12 sm:min-h-8 font-medium text-primary underline underline-offset-2 hover:no-underline">
@@ -222,9 +290,10 @@ export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, picke
       )}
 
       <Card
-        title={editingId ? 'Modifier le don' : 'Nouveau don'}
-        icon={editingId ? Pencil : Plus}
-        action={editingId ? <Button variant="text" onClick={cancelEdit}><X className="w-4 h-4" aria-hidden="true" /> Annuler</Button> : undefined}
+        id="donation-form"
+        title={editing ? 'Modifier le don' : 'Nouveau don'}
+        icon={editing ? Pencil : Plus}
+        action={editing ? <Button variant="text" onClick={cancelEdit}><X className="w-4 h-4" aria-hidden="true" /> Annuler</Button> : undefined}
       >
         <form onSubmit={submit} noValidate className="space-y-4">
           <TextField
@@ -239,7 +308,7 @@ export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, picke
           <datalist id="donation-orgs">{knownOrgs.map(o => <option key={o} value={o} />)}</datalist>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <TextField label="Montant" suffix="€" inputMode="decimal" value={draft.amount} onChange={e => set({ amount: e.target.value })} placeholder="ex. 50" />
-            <TextField label="Date du don" type="date" value={draft.date} onChange={e => set({ date: e.target.value })} />
+            <TextField id={DATE_FIELD_ID} label="Date du don" type="date" min={minDate} max={today} value={draft.date} error={dateError ?? undefined} onChange={e => set({ date: e.target.value })} />
           </div>
           <label className={checkboxRow}>
             <input type="checkbox" className="mt-0.5 w-5 h-5 shrink-0 accent-primary" checked={draft.rate === 75} onChange={e => set({ rate: e.target.checked ? 75 : 66 })} />
@@ -266,7 +335,7 @@ export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, picke
             <p role="alert" className="text-sm font-medium text-error flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" /> {error}</p>
           )}
           <Button type="submit" className="w-full max-sm:h-12">
-            <Plus className="w-4 h-4" aria-hidden="true" /> {editingId ? 'Enregistrer' : 'Ajouter le don'}
+            <Plus className="w-4 h-4" aria-hidden="true" /> {editing ? 'Enregistrer' : 'Ajouter le don'}
           </Button>
         </form>
       </Card>

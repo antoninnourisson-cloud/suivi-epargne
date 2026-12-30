@@ -88,6 +88,7 @@ interface DashboardProps {
   /** Ouvre les Paramètres (carte des réglages fiscaux, ou la carte demandée). */
   onOpenSettings?: (section?: SettingsSection) => void;
   onUpdateAccounts?: (update: (prev: SavingsAccount[]) => SavingsAccount[]) => void;
+  onApplyRates?: (input: import('../lib/commands/rates').RateChangesInput, onUndo?: () => void) => string | null;
   payRaise?: { delta: number; period: string; hasFixedAmount: boolean } | null;
   onAcceptPayRaise?: () => void;
   onDismissPayRaise?: () => void;
@@ -168,7 +169,7 @@ const SLICE_STYLE: Record<'available' | 'tax' | 'locked', Pick<AvailabilitySegme
   locked: { color: 'bg-outline', hatch: 'dense' },
 };
 
-export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, respiteMonths, onSetRespite, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, restitutionInMonths, assumedRates }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, onApplyRates, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, respiteMonths, onSetRespite, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, restitutionInMonths, assumedRates }) => {
   // Date du jour partagée (useToday) : l'Accueil resté ouvert passe au lendemain à minuit.
   const today = useToday();
   const choices = useHomeChoices(today);
@@ -364,7 +365,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     key: t.key, icon: TODO_ICONS[t.icon], tone: t.tone, text: t.text, detail: t.detail, gain: t.gain, snoozable: t.snoozable, snoozeUntil: t.snoozeUntil, pinned: t.pinned, due: t.due,
     primary: t.primary && { label: t.primary.label, onClick: () => run(t.primary!.action) },
     secondary: t.secondary && { label: t.secondary.label, onClick: () => run(t.secondary!.action) },
-    extra: t.key === 'rates' && ratesEditorOpen && onUpdateAccounts ? <RegulatedRatesEditor accounts={accounts} onApply={onUpdateAccounts} /> : undefined,
+    extra: t.key === 'rates' && ratesEditorOpen && onApplyRates ? <RegulatedRatesEditor accounts={accounts} onApplyRates={onApplyRates} /> : undefined,
   }));
 
   const segments: AvailabilitySegment[] = availabilitySlices(availability).map(s => ({ ...s, ...SLICE_STYLE[s.key] }));

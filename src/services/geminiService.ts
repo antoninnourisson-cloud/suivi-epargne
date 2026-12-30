@@ -16,6 +16,7 @@
 import { clockDate, clockMs } from '../lib/clock';
 import { PayslipExtractedData, TaxNoticeBalance } from '../types';
 import { round2 } from '../lib/money';
+import { isValidPayslipPeriod, normalizePayslipPeriod } from '../lib/payslipPeriod';
 import { DEFAULT_GEMINI_MODEL, getGeminiModelOverride } from './geminiModel';
 import { sanitizeStatement, type StatementData } from '../lib/statementImport';
 import type { AnnualStatementData } from '../lib/annualStatement';
@@ -261,19 +262,16 @@ const payAmount = (v: unknown): number | undefined => {
   return n === undefined ? undefined : round2(n);
 };
 
-/** Période « AAAA-MM » plausible (mois 01 à 12, année 2000 à l'an prochain), sinon `undefined`. */
-export const validPayPeriod = (v: unknown, now = clockDate()): string | undefined => {
-  const s = text(v, 7);
-  const m = s ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(s) : null;
-  if (!m) return undefined;
-  const year = Number(m[1]);
-  return year >= 2000 && year <= now.getFullYear() + 1 ? s : undefined;
+/** Mois de la fiche tel que Gemini l'écrit (« 2026-08 », « 08/2026 », « août 2026 »), en 'YYYY-MM' ; non reconnu ou impossible : `undefined`. */
+const payPeriod = (v: unknown, now: Date): string | undefined => {
+  const period = normalizePayslipPeriod(text(v, 40));
+  return isValidPayslipPeriod(period, now) ? period : undefined;
 };
 
 /** Champs d'une fiche de paie relus par Gemini, filtrés (voir l'en-tête du fichier). */
 export const sanitizePayslip = (parsed: Record<string, unknown>, now = clockDate()): PayslipExtractedData => ({
   employer: text(parsed.employer),
-  period: validPayPeriod(parsed.period, now),
+  period: payPeriod(parsed.period, now),
   grossAmount: payAmount(parsed.grossAmount),
   socialCharges: payAmount(parsed.socialCharges),
   netAmount: payAmount(parsed.netAmount),

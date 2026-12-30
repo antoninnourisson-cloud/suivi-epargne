@@ -4,6 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { AccountMovement, AccountType, FiscalConfig, SavingsAccount } from '../types';
 import type { View } from '../navigation';
+import type { RateChangesInput } from '../lib/commands/rates';
 import { AccountForm, type AccountSaveMeta } from './AccountForm';
 import { AccountDetails } from './accounts/AccountDetails';
 import { RegulatedRatesEditor } from './RegulatedRatesEditor';
@@ -22,7 +23,8 @@ interface AccountsViewProps {
   accounts: SavingsAccount[];
   fiscalConfig: FiscalConfig;
   /** Mise à jour des taux des livrets (à partir de l'état le plus récent). */
-  onUpdateAccounts: (update: (prev: SavingsAccount[]) => SavingsAccount[]) => void;
+  /** Commande officielle pour mettre à jour les taux avec toast et « Annuler ». */
+  onApplyRates: (input: RateChangesInput, onUndo?: () => void) => string | null;
   setView: (v: View) => void;
   editingAccount: SavingsAccount | undefined;
   setEditingAccount: (a: SavingsAccount | undefined) => void;
@@ -38,7 +40,7 @@ interface AccountsViewProps {
 }
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
-  accounts, fiscalConfig, onUpdateAccounts, setView, editingAccount, setEditingAccount, showForm, setShowForm,
+  accounts, fiscalConfig, onApplyRates, setView, editingAccount, setEditingAccount, showForm, setShowForm,
   handleSaveAccount, handleDeleteAccount, handleDeleteMovement, handleRenameMovement, hasParental, onReadStatement,
 }) => {
   const [groupSmallMovements, setGroupSmallMovements] = useState(true);
@@ -69,11 +71,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     return Array.from(set).sort();
   }, [accounts]);
 
+  const effectiveTagFilter = activeTagFilter && allTags.includes(activeTagFilter) ? activeTagFilter : null;
+
   const filteredAccounts = useMemo(() => {
-    if (!activeTagFilter) return accounts;
-    return accounts.filter(a => (a.tags || []).includes(activeTagFilter));
-  }, [accounts, activeTagFilter]);
-  const tagTotal = activeTagFilter ? totalsForTag(accounts, activeTagFilter) : null;
+    if (!effectiveTagFilter) return accounts;
+    return accounts.filter(a => (a.tags || []).includes(effectiveTagFilter));
+  }, [accounts, effectiveTagFilter]);
+  const tagTotal = effectiveTagFilter ? totalsForTag(accounts, effectiveTagFilter) : null;
 
   const openForm = (acc?: SavingsAccount) => { setEditingAccount(acc); setShowForm(true); };
   // « Confirmer le solde » : le solde affiché est bien celui de la banque, aujourd'hui.
@@ -100,14 +104,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <div className="space-y-2">
               <div role="group" aria-label="Filtrer par étiquette" className="flex flex-wrap items-center gap-2">
                 <Tag className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
-                <Chip selected={!activeTagFilter} onClick={() => setActiveTagFilter(null)} className="max-sm:h-12">Tous</Chip>
+                <Chip selected={!effectiveTagFilter} onClick={() => setActiveTagFilter(null)} className="max-sm:h-12">Tous</Chip>
                 {allTags.map(t => (
-                  <Chip key={t} selected={activeTagFilter === t} onClick={() => setActiveTagFilter(t === activeTagFilter ? null : t)} className="max-sm:h-12">{t}</Chip>
+                  <Chip key={t} selected={effectiveTagFilter === t} onClick={() => setActiveTagFilter(t === effectiveTagFilter ? null : t)} className="max-sm:h-12">{t}</Chip>
                 ))}
               </div>
               <p aria-live="polite" className="text-sm text-on-surface">
-                {tagTotal && activeTagFilter && (
-                  <>Total « {activeTagFilter} » : <MoneyText value={tagTotal.owned} className="font-medium" /> de votre part{tagTotal.parental > 0.005 && <> (et <MoneyText value={tagTotal.parental} /> de vos parents)</>}, sur {tagTotal.count} compte{tagTotal.count > 1 ? 's' : ''}.</>
+                {tagTotal && effectiveTagFilter && (
+                  <>Total « {effectiveTagFilter} » : <MoneyText value={tagTotal.owned} className="font-medium" /> de votre part{tagTotal.parental > 0.005 && <> (et <MoneyText value={tagTotal.parental} /> de vos parents)</>}, sur {tagTotal.count} compte{tagTotal.count > 1 ? 's' : ''}.</>
                 )}
               </p>
             </div>
@@ -203,7 +207,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             Mettre à jour les taux des livrets
             <ChevronDown className="w-4 h-4 text-on-surface-variant transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
-          <div className="px-5 pb-5"><RegulatedRatesEditor accounts={accounts} onApply={onUpdateAccounts} /></div>
+          <div className="px-5 pb-5"><RegulatedRatesEditor accounts={accounts} onApplyRates={onApplyRates} /></div>
         </details>
       )}
     </div>

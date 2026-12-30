@@ -12,8 +12,12 @@ import type { PayslipExtractedData, PayslipRecord } from '../../types';
 import { openDrivePicker, downloadFileAsBase64 } from '../../services/googleDriveService';
 import { describeKeyError, extractPayslipData, fileToBase64, GeminiError } from '../../services/geminiService';
 import { parseFrenchNumber } from '../../lib/numbers';
+import { isValidPayslipPeriod, normalizePayslipPeriod } from '../../lib/payslipPeriod';
 import { payslipConsistency } from '../../lib/payslipChecks';
 import { STATEMENT_MAX_BYTES, statementMimeType } from '../../services/statementReader';
+
+export const PAYSLIP_PERIOD_INPUT_ID = 'payslip-field-period';
+export const payslipAmountInputId = (field: string) => `payslip-field-${field}`;
 
 // Fiche en cours d'import, avant d'être définitivement enregistrée dans `payslips`.
 interface DraftPayslip {
@@ -84,10 +88,13 @@ const describeError = (e: unknown, blocked: string[]): string => {
 /**
  * Fiches après l'enregistrement de `record` : « Remplacer » retire les fiches du même mois,
  * « Ajouter » marque la nouvelle comme s'ajoutant au mois (deuxième employeur, rappel). La
- * plus récente en tête, comme l'écran Fiches de paie l'a toujours fait.
+ * plus récente en tête, comme l'écran Fiches de paie l'a toujours fait ; une fiche corrigée
+ * garde sa place.
  */
-export const withSavedPayslip = (prev: PayslipRecord[], record: PayslipRecord, replaced: ReadonlySet<string>): PayslipRecord[] =>
-  [record, ...prev.filter(p => !replaced.has(p.id))];
+export const withSavedPayslip = (prev: PayslipRecord[], record: PayslipRecord, replaced: ReadonlySet<string>): PayslipRecord[] => {
+  const kept = prev.filter(p => !replaced.has(p.id));
+  return kept.some(p => p.id === record.id) ? kept.map(p => (p.id === record.id ? record : p)) : [record, ...kept];
+};
 
 interface PayslipImportOptions {
   payslips: PayslipRecord[];
@@ -101,6 +108,7 @@ interface PayslipImportOptions {
 
 export const usePayslipImport = ({ payslips, geminiApiKey, pickerApiKey, onSave, defaultPeriod }: PayslipImportOptions) => {
   const [draft, setDraft] = useState<DraftPayslip | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [pickerBusy, setPickerBusy] = useState(false);
   // Montants saisis mais illisibles (« 12a ») : signalés sous le champ, valeur précédente gardée.
   const [badFields, setBadFields] = useState<Partial<Record<AmountField, boolean>>>({});
@@ -108,6 +116,7 @@ export const usePayslipImport = ({ payslips, geminiApiKey, pickerApiKey, onSave,
 
   /** Fichier déjà sur l'appareil (partagé vers Pécule) : il devient l'import en cours. */
   const openFile = (file: File) => {
+    setEditingId(null);
     setDraft({ fileId: '', fileName: file.name, mimeType: file.type || 'application/pdf', status: 'picked', fields: emptyFields(), localFile: file });
     setBadFields({});
   };
@@ -121,7 +130,9 @@ export const usePayslipImport = ({ payslips, geminiApiKey, pickerApiKey, onSave,
     try {
       const picked = await openDrivePicker(pickerApiKey);
       if (picked) {
+        setEditingId(null);
         setDraft({ fileId: picked.id, fileName: picked.name, mimeType: picked.mimeType, status: 'picked', fields: emptyFields() });
+        setBadFields({});
       }
     } catch (e) {
       console.error('Ouverture du sélecteur Drive échouée', e);
@@ -146,13 +157,28 @@ export const usePayslipImport = ({ payslips, geminiApiKey, pickerApiKey, onSave,
       setDraft({ fileId: '', fileName: file.name, mimeType: '', status: 'error', error: refused ?? undefined, fields: emptyFields() });
       return;
     }
+    setEditingId(null);
     setDraft({ fileId: '', fileName: file.name, mimeType, status: 'picked', fields: emptyFields(), localFile: file });
   };
 
   /** Saisie de la fiche à la main, sans fichier (rituel de paie, sans clé Gemini). */
   const startManual = () => {
+    setEditingId(null);
     setBadFields({});
     setDraft({ fileId: '', fileName: '', mimeType: '', status: 'reviewing', fields: emptyFields() });
+  };
+
+  /** Ouvre une fiche déjà enregistrée (ex. mois manquant ou illisible) pour la corriger. */
+  const editExisting = (record: PayslipRecord) => {
+    setEditingId(record.id);
+    setBadFields({});
+    setDraft({
+      fileId: record.fileId,
+      fileName: record.fileName,
+      mimeType: 'application/pdf',
+      status: 'reviewing',
+      fields: { ...record.extracted, period: record.extracted.period ?? '' },
+    });
   };
 
   const handleExtract = async () => {
@@ -182,12 +208,22 @@ export const usePayslipImport = ({ payslips, geminiApiKey, pickerApiKey, onSave,
       setDraft(d => d && ({ ...d, status: 'reviewing', error, errorDetail: describeError(analysis.error, analysis.blocked), retryable: !keyError, keyProblem: !!keyError }));
       return;
     }
-    // Mois illisible pour l'IA : celui proposé par l'appelant reste.
-    setDraft(d => d && ({ ...d, status: 'reviewing', fields: { ...(defaultPeriod ? { period: defaultPeriod } : {}), ...analysis.result! } }));
+    // Mois lu, déjà ramené à AAAA-MM (sanitizePayslip) ; non lu : celui proposé par l'appelant.
+    const read = analysis.result!;
+    setDraft(d => d && ({ ...d, status: 'reviewing', fields: { ...read, period: read.period ?? defaultPeriod } }));
   };
 
   const patchDraftField = (field: 'employer' | 'period', value: string) => {
     setDraft(d => d && ({ ...d, fields: { ...d.fields, [field]: value } }));
+  };
+  const normalizeDraftPeriod = () => {
+    setDraft(d => {
+      if (!d) return d;
+      const norm = normalizePayslipPeriod(d.fields.period);
+      return isValidPayslipPeriod(norm) && norm !== d.fields.period
+        ? { ...d, fields: { ...d.fields, period: norm } }
+        : d;
+    });
   };
   // parseFrenchNumber : parseFloat stockerait NaN dans le record (propagé jusqu'à « NaN € »
   // dans le Pilotage) et perdrait les virgules décimales. Champ vidé : montant retiré.
@@ -198,41 +234,64 @@ export const usePayslipImport = ({ payslips, geminiApiKey, pickerApiKey, onSave,
     setBadFields(b => ({ ...b, [field]: false }));
     setDraft(d => d && ({ ...d, fields: { ...d.fields, [field]: parsed } }));
   };
-  const closeDraft = () => { setDraft(null); setBadFields({}); };
+  const closeDraft = () => { setDraft(null); setEditingId(null); setBadFields({}); };
   const toReviewing = () => setDraft(d => d && ({ ...d, status: 'reviewing' }));
+
+  const rawPeriod = (draft?.fields.period ?? '').trim();
+  const normalizedPeriod = normalizePayslipPeriod(rawPeriod);
+  const periodValid = isValidPayslipPeriod(normalizedPeriod);
+  const periodError = !draft || draft.status !== 'reviewing'
+    ? null
+    : !rawPeriod
+      ? 'Indiquez le mois de la paie (exemple : 2026-08).'
+      : !periodValid
+        ? 'Mois non reconnu : écrivez AAAA-MM (exemple : 2026-08).'
+        : null;
+  const badAmountKeys = AMOUNT_FIELDS.map(f => f.key).filter(k => !!badFields[k]);
+  const blockingReason = !draft || draft.status !== 'reviewing'
+    ? null
+    : periodError
+      ?? (badAmountKeys.length > 0
+        ? `Corrigez ${badAmountKeys.length > 1 ? 'les montants en erreur' : 'le montant en erreur'} avant d'enregistrer (${AMOUNT_FIELDS.filter(f => badFields[f.key]).map(f => f.label).join(', ')}).`
+        : null);
+  const canSave = blockingReason === null;
 
   // Doublon de période : la fiche rectificative (ou la même fiche importée deux fois)
   // remplace l'ancienne ; un deuxième employeur ou un rappel de salaire s'ajoute. Le choix
   // est demandé à l'enregistrement : sans lui, la déclaration (1AJ, 8HV) et le revenu estimé
   // pour le LEP compteraient le mois deux fois (lib/payslipChecks, countedPayslips).
-  const draftPeriod = draft?.fields.period;
   const samePeriod = useMemo(
-    () => (draftPeriod ? payslips.filter(p => p.extracted.period === draftPeriod) : []),
-    [payslips, draftPeriod]);
+    () => (periodValid ? payslips.filter(p => p.id !== editingId && p.extracted.period === normalizedPeriod) : []),
+    [payslips, periodValid, normalizedPeriod, editingId]);
   // Montants qui ne se recoupent pas (net avant impôt − impôt ≠ net payé…) : avertissement,
   // l'enregistrement reste possible.
   const reviewFields = draft?.status === 'reviewing' ? draft.fields : null;
   const warnings = useMemo(() => (reviewFields ? payslipConsistency(reviewFields) : []), [reviewFields]);
   const suspect = new Set(warnings.flatMap(w => w.fields));
 
-  const saveDraft = (mode: PayslipSaveMode) => {
-    if (!draft) return;
+  const saveDraft = (mode: PayslipSaveMode): boolean => {
+    if (!draft || !canSave) return false;
+    // Fiche corrigée : la même (identifiant, jour d'ajout, « s'ajoute au mois »), avec ses champs relus.
+    const original = editingId ? payslips.find(p => p.id === editingId) : undefined;
+    const addsToPeriod = mode === 'add' || (mode === 'new' && !!original?.addsToPeriod);
     const record: PayslipRecord = {
-      id: crypto.randomUUID(),
+      id: original?.id ?? crypto.randomUUID(),
       fileId: draft.fileId,
       fileName: draft.fileName,
-      addedAt: clockDate().toISOString(),
-      extracted: draft.fields,
+      addedAt: original?.addedAt ?? clockDate().toISOString(),
+      extracted: { ...draft.fields, period: normalizedPeriod },
       reviewed: true, // l'utilisateur vient de relire/valider l'écran de relecture
-      ...(mode === 'add' ? { addsToPeriod: true } : {}),
+      ...(addsToPeriod ? { addsToPeriod: true } : {}),
     };
-    onSave(record, new Set(mode === 'replace' ? samePeriod.map(p => p.id) : []));
+    const replaced = new Set<string>(mode === 'replace' ? samePeriod.map(p => p.id) : []);
+    onSave(record, replaced);
     closeDraft();
+    return true;
   };
 
   return {
-    draft, pickerBusy, badFields, samePeriod, warnings, suspect,
-    openFile, handlePick, onDeviceFile, startManual, handleExtract, patchDraftField, patchAmount, closeDraft, toReviewing, saveDraft,
+    draft, editingId, pickerBusy, badFields, normalizedPeriod, periodValid, periodError, blockingReason, canSave, samePeriod, warnings, suspect,
+    openFile, handlePick, onDeviceFile, startManual, editExisting, handleExtract, patchDraftField, normalizeDraftPeriod, patchAmount, closeDraft, toReviewing, saveDraft,
     hasGemini: !!geminiApiKey, hasPicker: !!pickerApiKey,
   };
 };

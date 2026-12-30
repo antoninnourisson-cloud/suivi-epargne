@@ -5,7 +5,8 @@
 // comparés par identifiant : comptes (solde total et part propre), mouvements de chaque
 // compte, et les autres parties du fichier (réglages, charges, abonnements…). Les points
 // mensuels de l'historique sont ignorés : ils se recalculent à partir des soldes.
-import { migrate, stableStringify, withoutDeviceOnlyFields } from './schema';
+import { migrate, withoutDeviceOnlyFields } from './schema';
+import { stableStringify } from './sameContent';
 import { round2, EPS } from './money';
 import { formatEUR } from './format';
 import { parseISODate } from './dates';

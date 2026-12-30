@@ -8,10 +8,11 @@ import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import type { FiscalConfig, PayslipRecord, TaxBracket, WorkBenefits } from '../../types';
 import { benefitsFromPayslips } from '../../lib/planning';
 import { formatEUR } from '../../lib/format';
-import { identifyTaxScale, pendingTaxScale, sameTaxBrackets, applyTaxScale, splitTransportRefund, transportExemptShare, transportExemptUntil, TRANSPORT_MANDATORY_SHARE } from '../../lib/finance';
+import { clampPercent, identifyTaxScale, pendingTaxScale, sameTaxBrackets, applyTaxScale, splitTransportRefund, transportExemptShare, transportExemptUntil, TRANSPORT_MANDATORY_SHARE } from '../../lib/finance';
 import { LATEST_TAX_SCALE } from '../../constants';
 import { parseISODate } from '../../lib/dates';
-import { Button, IconButton } from '../ui';
+import { EPS, round2 } from '../../lib/money';
+import { Button, IconButton, MoneyText } from '../ui';
 import { fractionToPercent } from '../../lib/numbers';
 import { CardSubheading, Hint, Notice } from './SettingsCard';
 import { NumberField, SwitchRow } from './fields';
@@ -62,12 +63,17 @@ const TransportTaxHint: React.FC<{ navigo: WorkBenefits['navigo']; fiscal?: Pick
   );
 };
 
+const PCT_RANGE_MSG = 'Entre 0 et 100 %';
+
 export const BenefitsFields: React.FC<{ payslips: PayslipRecord[]; benefits: WorkBenefits; setBenefits: SetState<WorkBenefits>; fiscal?: Pick<FiscalConfig, 'transportExemptUntil'> }> = ({ payslips, benefits, setBenefits, fiscal }) => {
   const [msg, setMsg] = useState<string | null>(null);
   const update = <C extends keyof WorkBenefits, F extends keyof WorkBenefits[C]>(category: C, field: F, value: WorkBenefits[C][F]) => {
     setBenefits(prev => ({ ...prev, [category]: { ...prev[category], [field]: value } }));
   };
   const { navigo, mutuelle, mealVouchers } = benefits;
+  const navigoGain = round2(Math.max(0, navigo.basePrice) * clampPercent(navigo.refundRate) / 100);
+  const mutuelleCost = round2(Math.max(0, mutuelle.totalCost) * (1 - clampPercent(mutuelle.employerRate) / 100));
+  const mealCost = round2(Math.max(0, mealVouchers.faceValue) * Math.max(0, mealVouchers.daysPerMonth) * (1 - clampPercent(mealVouchers.employerRate) / 100));
 
   return (
     <div className="space-y-5">
@@ -94,9 +100,9 @@ export const BenefitsFields: React.FC<{ payslips: PayslipRecord[]; benefits: Wor
       <SwitchRow label="Transport (Navigo)" hint="Abonnement remboursé en partie par l'employeur." checked={navigo.active} onChange={v => update('navigo', 'active', v)}>
         {navigo.active && (
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <NumberField label="Prix de base mensuel" suffix="€" value={navigo.basePrice} onChange={v => update('navigo', 'basePrice', v)} />
-            <NumberField label="Remboursement" suffix="%" value={navigo.refundRate} onChange={v => update('navigo', 'refundRate', v)} />
-            <Gain tone="gain">+{formatEUR(navigo.basePrice * navigo.refundRate / 100, 2)} par mois remboursés</Gain>
+            <NumberField label="Prix de base mensuel" suffix="€" min={0} value={navigo.basePrice} onChange={v => update('navigo', 'basePrice', v)} />
+            <NumberField label="Remboursement" suffix="%" min={0} max={100} rangeMessage={PCT_RANGE_MSG} value={navigo.refundRate} onChange={v => update('navigo', 'refundRate', v)} />
+            <Gain tone="gain">{navigoGain < EPS ? 'Aucun remboursement' : <><MoneyText value={navigoGain} decimals={2} signed /> par mois remboursés</>}</Gain>
             <TransportTaxHint navigo={navigo} fiscal={fiscal} />
           </div>
         )}
@@ -106,9 +112,9 @@ export const BenefitsFields: React.FC<{ payslips: PayslipRecord[]; benefits: Wor
         <SwitchRow label="Mutuelle santé" hint="Part du contrat retenue sur votre paie." checked={mutuelle.active} onChange={v => update('mutuelle', 'active', v)}>
           {mutuelle.active && (
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <NumberField label="Coût total du contrat" suffix="€" value={mutuelle.totalCost} onChange={v => update('mutuelle', 'totalCost', v)} />
-              <NumberField label="Prise en charge employeur" suffix="%" value={mutuelle.employerRate} onChange={v => update('mutuelle', 'employerRate', v)} />
-              <Gain tone="cost">−{formatEUR(mutuelle.totalCost * (1 - mutuelle.employerRate / 100), 2)} par mois à votre charge</Gain>
+              <NumberField label="Coût total du contrat" suffix="€" min={0} value={mutuelle.totalCost} onChange={v => update('mutuelle', 'totalCost', v)} />
+              <NumberField label="Prise en charge employeur" suffix="%" min={0} max={100} rangeMessage={PCT_RANGE_MSG} value={mutuelle.employerRate} onChange={v => update('mutuelle', 'employerRate', v)} />
+              <Gain tone="cost">{mutuelleCost < EPS ? 'Rien à votre charge' : <><MoneyText value={-mutuelleCost} decimals={2} signed /> par mois à votre charge</>}</Gain>
             </div>
           )}
         </SwitchRow>
@@ -118,10 +124,10 @@ export const BenefitsFields: React.FC<{ payslips: PayslipRecord[]; benefits: Wor
         <SwitchRow label="Titres-restaurant" hint="Part salariale retenue sur votre paie." checked={mealVouchers.active} onChange={v => update('mealVouchers', 'active', v)}>
           {mealVouchers.active && (
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <NumberField label="Valeur d'un titre" suffix="€" value={mealVouchers.faceValue} onChange={v => update('mealVouchers', 'faceValue', v)} />
-              <NumberField label="Jours par mois" value={mealVouchers.daysPerMonth} onChange={v => update('mealVouchers', 'daysPerMonth', v)} />
-              <NumberField label="Prise en charge employeur" suffix="%" value={mealVouchers.employerRate} onChange={v => update('mealVouchers', 'employerRate', v)} />
-              <Gain tone="cost">−{formatEUR(mealVouchers.faceValue * mealVouchers.daysPerMonth * (1 - mealVouchers.employerRate / 100), 2)} par mois à votre charge</Gain>
+              <NumberField label="Valeur d'un titre" suffix="€" min={0} value={mealVouchers.faceValue} onChange={v => update('mealVouchers', 'faceValue', v)} />
+              <NumberField label="Jours par mois" min={0} value={mealVouchers.daysPerMonth} onChange={v => update('mealVouchers', 'daysPerMonth', v)} />
+              <NumberField label="Prise en charge employeur" suffix="%" min={0} max={100} rangeMessage={PCT_RANGE_MSG} value={mealVouchers.employerRate} onChange={v => update('mealVouchers', 'employerRate', v)} />
+              <Gain tone="cost">{mealCost < EPS ? 'Rien à votre charge' : <><MoneyText value={-mealCost} decimals={2} signed /> par mois à votre charge</>}</Gain>
             </div>
           )}
         </SwitchRow>

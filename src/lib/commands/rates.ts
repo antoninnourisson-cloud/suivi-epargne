@@ -6,6 +6,7 @@
 import type { SavingsAccount } from '../../types';
 import { REGULATED_RATE_GROUPS, applyRateChange } from '../finance';
 import { elideDu, formatRate } from '../format';
+import { sameContent } from '../sameContent';
 import { CommandResult, CommandState, fail } from './types';
 
 export interface RateChangesInput {
@@ -63,7 +64,7 @@ export const applyRateChanges = (state: CommandState, input: RateChangesInput): 
       const afterById = new Map(accounts.filter(a => changes.has(a.id)).map(a => [a.id, a]));
       const conflicted = current.accounts.find(a => {
         const after = afterById.get(a.id);
-        return after && (a.interestRate !== after.interestRate || a.rateHistory !== after.rateHistory);
+        return after && (a.interestRate !== after.interestRate || !sameContent(a.rateHistory, after.rateHistory));
       });
       if (conflicted) {
         return fail('forbidden', `Annulation impossible : le taux de ${conflicted.name} a été modifié à nouveau depuis.`);

@@ -212,11 +212,66 @@ describe('CSV : détection', () => {
     expect(buildCsvStatement(r.table, m, 'x.csv').accounts[0].movements).toEqual([{ date: '2026-10-01', label: 'A', amount: 5, type: 'IN' }]);
   });
 
-  it('un débit sans signe est négatif ; un crédit reste positif ; lignes illisibles comptées', () => {
-    const g = guessCsv('Date;Libellé;Débit;Crédit\n01/10/2026;A;10,00;\n02/10/2026;B;;20,00\n03/10/2026;C;;\nnon;D;1,00;\n');
+  it('un débit sans signe est négatif ; un crédit positif reste une entrée, un crédit négatif reste une sortie (AUDIT-BUG-07)', () => {
+    const g = guessCsv('Date;Libellé;Débit;Crédit\n01/10/2026;A;10,00;\n02/10/2026;B;;20,00\n03/10/2026;C;;\nnon;D;1,00;\n04/10/2026;Remise annulée;;-12,50\n05/10/2026;Débit signé;-8,00;\n');
     const a = buildCsvStatement(g.table, g.mapping, 'x.csv').accounts[0];
-    expect(a.movements.map(m => [m.label, m.type])).toEqual([['A', 'OUT'], ['B', 'IN']]);
+    expect(a.movements.map(m => [m.label, m.type, m.amount])).toEqual([
+      ['A', 'OUT', 10],
+      ['B', 'IN', 20],
+      ['Remise annulée', 'OUT', 12.5],
+      ['Débit signé', 'OUT', 8],
+    ]);
     expect(a.ignored).toBe(2);
+  });
+
+  it('trois ordres d’opérations du même jour : croissant, décroissant et incohérent marqué à vérifier (AUDIT-BUG-07)', () => {
+    // 1. Chronologique (du plus ancien au plus récent) : 590 -> -10 (580) -> -20 (560)
+    const sameDayAsc = guessCsv('Date;Libellé;Montant;Solde\n05/12/2026;Café;-10,00;580,00\n05/12/2026;Courses;-20,00;560,00\n');
+    const accAsc = buildCsvStatement(sameDayAsc.table, sameDayAsc.mapping, 'x.csv').accounts[0];
+    expect(accAsc.closingBalance).toBe(560);
+    expect(accAsc.balanceUncertain).toBeUndefined();
+
+    // 2. Antéchronologique (du plus récent au plus ancien) : 560 en haut, 580 en bas -> 560 retenu
+    const sameDayDesc = guessCsv('Date;Libellé;Montant;Solde\n05/12/2026;Courses;-20,00;560,00\n05/12/2026;Café;-10,00;580,00\n');
+    const accDesc = buildCsvStatement(sameDayDesc.table, sameDayDesc.mapping, 'x.csv').accounts[0];
+    expect(accDesc.closingBalance).toBe(560);
+    expect(accDesc.balanceUncertain).toBeUndefined();
+
+    // 3. Ordre mélangé / soldes incohérents le même jour : ni croissant ni décroissant ne s'additionne
+    const sameDayShuffled = guessCsv('Date;Libellé;Montant;Solde\n05/12/2026;A;-10,00;580,00\n05/12/2026;B;-30,00;530,00\n05/12/2026;C;-20,00;560,00\n');
+    const accShuffled = buildCsvStatement(sameDayShuffled.table, sameDayShuffled.mapping, 'x.csv').accounts[0];
+    expect(accShuffled.closingBalance).toBeUndefined();
+    expect(accShuffled.balanceUncertain).toBe(true);
+
+    // Soldes incohérents sur plusieurs jours : dernier jour unique gardé mais marqué à vérifier
+    const multiDayBroken = guessCsv('Date;Libellé;Montant;Solde\n01/12/2026;A;-10,00;580,00\n05/12/2026;B;-20,00;500,00\n');
+    const accBroken = buildCsvStatement(multiDayBroken.table, multiDayBroken.mapping, 'x.csv').accounts[0];
+    expect(accBroken.closingBalance).toBe(500);
+    expect(accBroken.balanceUncertain).toBe(true);
+  });
+
+  it('solde écrit une fois par jour, au début et à la fin, ou répété : lu juste, sans fausse alerte (relecture du lot 1.6)', () => {
+    const closing = (rows: string[]) => {
+      const g = guessCsv(`Date;Libellé;Montant;Solde\n${rows.join('\n')}\n`);
+      const a = buildCsvStatement(g.table, g.mapping, 'x.csv').accounts[0];
+      return [a.closingBalance, a.closingDate, a.balanceUncertain];
+    };
+    const perDay = ['01/12/2026;A;-10,00;', '01/12/2026;B;-20,00;970,00', '05/12/2026;C;-5,00;', '05/12/2026;D;-15,00;950,00'];
+    expect(closing(perDay)).toEqual([950, '2026-12-05', undefined]);
+    expect(closing([...perDay].reverse())).toEqual([950, '2026-12-05', undefined]);
+    // Solde de départ et solde final sur leurs propres lignes, sans montant.
+    expect(closing(['01/12/2026;SOLDE AU 01/12;;1000,00', '03/12/2026;A;-30,00;', '05/12/2026;B;-20,00;', '05/12/2026;SOLDE AU 05/12;;950,00'])).toEqual([950, '2026-12-05', undefined]);
+    // Le même solde, celui du compte, sur toutes les lignes.
+    expect(closing(['01/12/2026;A;-10,00;950,00', '05/12/2026;B;-20,00;950,00', '05/12/2026;C;-5,00;950,00'])).toEqual([950, '2026-12-05', undefined]);
+    // Dates d'opération dans le désordre, soldes qui s'additionnent quand même.
+    expect(closing(['03/12/2026;A;-10,00;990,00', '01/12/2026;B;-20,00;970,00', '05/12/2026;C;-20,00;950,00'])).toEqual([950, '2026-12-05', undefined]);
+    // Opérations après le dernier solde écrit : elles comptent.
+    expect(closing(['01/12/2026;A;-10,00;990,00', '02/12/2026;B;-20,00;970,00', '05/12/2026;C;-20,00;'])).toEqual([950, '2026-12-05', undefined]);
+    // Un montant illisible au milieu casse la chaîne : à vérifier.
+    expect(closing(['01/12/2026;A;-10,00;990,00', '02/12/2026;B;??;970,00', '05/12/2026;C;-20,00;950,00'])).toEqual([950, '2026-12-05', true]);
+    // Deux sens possibles, soldes de fin différents : les dates départagent.
+    expect(closing(['01/12/2026;A;10,00;1010,00', '05/12/2026;B;-10,00;1000,00'])).toEqual([1000, '2026-12-05', undefined]);
+    expect(closing(['05/12/2026;A;10,00;1010,00', '01/12/2026;B;-10,00;1000,00'])).toEqual([1010, '2026-12-05', undefined]);
   });
 
   it('numéros longs masqués dans les libellés', () => {

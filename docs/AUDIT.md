@@ -1159,7 +1159,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-18 · `[P2 - Craft & Polish Pro]` · Relecture d'une fiche de paie : « Enregistrer » accepte un mois illisible et perd un montant signalé en erreur
 
-**Statut** : `[OUVERT]` · **Lot** : 1.6 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`normalizePayslipPeriod` normalise « 08/2026 » et « août 2026 », `usePayslipImport` bloque l'enregistrement tant que le mois ou un montant est en erreur, et `Payslips` signale les fiches non comptées avec « Corriger le mois » ; `migrate()` range le mois des anciennes fiches et une année impossible est refusée ; protégé par `Payslips.test.tsx`, `payslipPeriod.test.ts` et `schema.test.ts`) · **Lot** : 1.6 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/payslips/PayslipImportParts.tsx:124`, `src/components/payslips/usePayslipImport.ts:189`, `src/components/payslips/usePayslipImport.ts:194`, `src/components/payslips/usePayslipImport.ts:209`, `src/components/payslips/usePayslipImport.ts:218`, `src/lib/taxReturn.ts:142`, `src/lib/lep.ts:60`, `src/lib/payRecords.ts:107`
 - **Preuve** : saveDraft ne lit ni badFields ni le format du mois. Sortie (Payslips, saisie à la main, mois « 08/2026 », net imposable « 2.150 », une fiche d'août existe déjà) :<br>
@@ -1348,7 +1348,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-07 · `[P2 - Craft & Polish Pro]` · Relevé CSV : un crédit négatif devient une entrée, et le solde peut être pris sur la mauvaise ligne quand toutes les opérations sont du même jour
 
-**Statut** : `[OUVERT]` · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (le signe négatif d'un crédit est conservé, et `resolveClosingBalance` retrouve l'ordre par réconciliation ligne à ligne ou marque `balanceUncertain` ; protégé par `statementFiles.test.ts`) · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/statementFiles/csv.ts:173`, `src/lib/statementFiles/csv.ts:188`
 - **Preuve** : Mesure : colonne Crédit « -12,50 » (remise annulée) -> « IN 12.5 », ambigu false. Fichier du plus récent au plus ancien, deux lignes le 05/12 (soldes 560 puis 580) -> solde retenu 580 au lieu de 560, ambigu false.
@@ -1494,7 +1494,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-16 · `[P2 - Craft & Polish Pro]` · « J'ai besoin d'argent » : deux lignes sur le même compte dépassent le solde, l'écran affiche −500 € et accepte le retrait prévu
 
-**Statut** : `[OUVERT]` · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`NeedMoneySheet` exclut d'une ligne les comptes déjà choisis ailleurs et contrôle la somme demandée par compte ; protégé par `NeedMoneySheet.test.tsx`) · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/need/NeedMoneySheet.tsx:104`, `src/components/need/NeedMoneySheet.tsx:108`, `src/components/need/NeedMoneySheet.tsx:133`, `src/components/need/NeedMoneySheet.tsx:187`
 - **Preuve** : rowsOk compare chaque ligne seule à ownedAmount. Sortie (Livret A 1 000 €, LDDS 1 000 €, besoin 1 500 € dans 40 jours, 2e ligne passée sur le Livret A) :<br>
@@ -1511,7 +1511,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-17 · `[P2 - Craft & Polish Pro]` · Mise à jour des taux des livrets : « 17 » au lieu de « 1,7 » s'applique à tous les livrets, sans garde-fou ni « Annuler » ; plantage si un livret arrive après l'ouverture
 
-**Statut** : `[OUVERT]` · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`RegulatedRatesEditor` passe par la commande `applyRates` de l'app, avec « Annuler », demande confirmation au-dessus de 6 % ou ±2 points, et lit `drafts[g.key] ?? defaultDraft(g)` ; protégé par `RegulatedRatesEditor.test.tsx`) · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/RegulatedRatesEditor.tsx:27`, `src/components/RegulatedRatesEditor.tsx:43`, `src/components/RegulatedRatesEditor.tsx:52`, `src/components/AccountsView.tsx:202`, `src/components/Dashboard.tsx:368`
 - **Preuve** : Sortie : [taux] 17 appliqué : 17<br>
@@ -1577,7 +1577,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-21 · `[P2 - Craft & Polish Pro]` · Relevé à cheval sur deux années : le bouton promet 9,50 € de frais en 2027, seuls 2 € y vont
 
-**Statut** : `[OUVERT]` · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`StatementInsights` groupe les frais détectés et les totaux par année ; protégé par `StatementInsights.test.tsx`) · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/statement/StatementInsights.tsx:67`, `src/components/statement/StatementInsights.tsx:102`
 - **Preuve** : Mesure :<br>
@@ -1594,7 +1594,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-22 · `[P2 - Craft & Polish Pro]` · Avantages salariaux : aucun contrôle sur les pourcentages, « −-10,00 € à votre charge »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`NumberField` et `computeIncome` bornent les pourcentages entre 0 et 100 %, affichage via `MoneyText` ou « Rien à votre charge » ; protégé par `Settings.test.tsx`) · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/settings/SalarySections.tsx:98`, `src/components/settings/SalarySections.tsx:110`, `src/components/settings/SalarySections.tsx:123`, `src/components/settings/fields.tsx:76`
 - **Preuve** : Mesure (mutuelle à 50 €) :<br>
@@ -1611,7 +1611,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-23 · `[P2 - Craft & Polish Pro]` · Dons : une date mal tapée est enregistrée puis le don disparaît, et l'ajout n'est jamais confirmé
 
-**Statut** : `[OUVERT]` · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`Donations` contrôle la date saisie entre `année - 10` et aujourd'hui, garde visibles les dons déjà enregistrés hors de ces bornes (« Date à corriger »), arrondit au centime et annonce l'ajout avec « Annuler » ; protégé par `Donations.test.tsx`) · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/Donations.tsx:58`, `src/components/Donations.tsx:75`, `src/components/Donations.tsx:84`
 - **Preuve** : Mesure-dons :<br>
@@ -1686,7 +1686,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-28 · `[P2 - Craft & Polish Pro]` · Mes comptes : retirer la dernière étiquette filtrée vide l'écran
 
-**Statut** : `[OUVERT]` · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`AccountsView` utilise `effectiveTagFilter` vérifié dans `allTags` ; protégé par `AccountsView.test.tsx`) · **Lot** : 1.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/AccountsView.tsx:44`, `src/components/AccountsView.tsx:71`, `src/components/AccountsView.tsx:98`
 - **Preuve** : Mesure-tag (vrai formulaire) :<br>

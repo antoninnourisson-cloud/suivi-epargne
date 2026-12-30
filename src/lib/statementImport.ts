@@ -31,6 +31,8 @@ export interface StatementAccount {
   openingBalance?: number;
   closingBalance?: number;
   closingDate?: string;
+  /** Ordre ou soldes du fichier incohérents : solde non garanti, à vérifier par l'utilisateur. */
+  balanceUncertain?: boolean;
   /** Opérations lisibles, par date. */
   movements: StatementMovement[];
   /** Lignes illisibles écartées (date, montant ou sens manquant). */
@@ -95,6 +97,7 @@ export const sanitizeStatement = (raw: unknown): StatementData => {
     }
     movements.sort((x, y) => x.date.localeCompare(y.date));
     const closingBalance = money(a.closingBalance, STATEMENT_LIMITS.balance);
+    const balanceUncertain = a.balanceUncertain === true ? true : undefined;
     if (movements.length === 0 && closingBalance === undefined) return;
     const digits = typeof a.numberEnd === 'string' || typeof a.numberEnd === 'number' ? String(a.numberEnd).replace(/\D/g, '').slice(-4) : '';
     const name = cleanText(a.name, 120);
@@ -104,6 +107,7 @@ export const sanitizeStatement = (raw: unknown): StatementData => {
       openingBalance: money(a.openingBalance, STATEMENT_LIMITS.balance),
       closingBalance,
       closingDate: isISODay(a.closingDate) ? a.closingDate : undefined,
+      ...(balanceUncertain ? { balanceUncertain: true } : {}),
       movements,
       ignored,
     });
@@ -401,12 +405,12 @@ export interface StatementAccountChoice {
 export const initialChoice = (
   s: StatementAccount, data: Pick<StatementData, 'periodEnd'>, account: SavingsAccount | undefined, today: string,
 ): StatementAccountChoice => {
-  if (!account) return { updateBalance: s.closingBalance !== undefined, selected: [], movements: [] };
+  if (!account) return { updateBalance: s.closingBalance !== undefined && !s.balanceUncertain, selected: [], movements: [] };
   const movements = reviewMovements(s, account, today);
   const older = s.closingBalance !== undefined ? olderThanBalance(account, statementClosingDate(s, data, today)) : null;
   return {
     accountId: account.id,
-    updateBalance: s.closingBalance !== undefined && !older,
+    updateBalance: s.closingBalance !== undefined && !s.balanceUncertain && !older,
     selected: movements.map(m => m.selected),
     movements,
     ...(older ? { older } : {}),

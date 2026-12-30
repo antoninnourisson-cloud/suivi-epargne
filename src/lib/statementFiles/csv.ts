@@ -1,6 +1,7 @@
 // Lecteur CSV « générique » → relevé de Pécule : séparateur, ligne d'en-tête et colonnes sont
 // devinés ; quand la détection n'est pas sûre, l'écran demande de choisir les colonnes
 // (`CsvMapping`). Fonctions pures, le fichier ne quitte pas l'appareil.
+import { EPS, round2 } from '../money';
 import { normalizeLabel, sanitizeStatement, type StatementData } from '../statementImport';
 import { isAmbiguousAmount, parseAmount, parseDate, StatementFileError } from './common';
 
@@ -151,9 +152,65 @@ export const guessCsv = (text: string): CsvGuess => {
 export const mappingIsComplete = (m: CsvMapping): boolean =>
   m.date >= 0 && m.label >= 0 && (m.amount >= 0 || m.debit >= 0 || m.credit >= 0);
 
+/** Ligne datée du fichier : `balance` absent, ou `amount` illisible, valent `null` ; une case de montant vide vaut 0. */
+interface DatedRow { date: string; balance: number | null; amount: number | null }
+type ClosingBalance = { date: string; balance: number };
+
+/**
+ * Solde après la dernière ligne de `rows`, lues de la plus ancienne à la plus récente, si chaque
+ * solde écrit vaut le précédent plus les opérations écrites entre les deux (le solde peut n'être
+ * écrit qu'une fois par jour) ; `null` si la suite ne s'additionne pas dans cet ordre.
+ */
+const closingInOrder = (rows: DatedRow[]): ClosingBalance | null => {
+  let running: number | null = null;
+  for (const { balance, amount } of rows) {
+    if (running === null) { running = balance; continue; }
+    if (amount === null) return null;
+    running = round2(running + amount);
+    if (balance !== null) {
+      if (Math.abs(balance - running) >= EPS) return null;
+      running = balance;
+    }
+  }
+  return running === null ? null : { date: rows[rows.length - 1].date, balance: running };
+};
+
+/**
+ * Solde de clôture du fichier :
+ * - un seul solde écrit : retenu tel quel, à sa date ;
+ * - sinon, celui de l'ordre des lignes (du haut vers le bas, ou l'inverse) qui s'additionne ; si les
+ *   deux s'additionnent, les dates départagent ;
+ * - le même solde répété partout : c'est celui du compte, à la date la plus récente ;
+ * - rien ne s'additionne : `uncertain`. Le solde du dernier jour est proposé s'il est seul ce jour-là,
+ *   à vérifier ; à plusieurs, aucun n'est deviné.
+ */
+const resolveClosingBalance = (rows: DatedRow[]): { closing?: ClosingBalance; uncertain: boolean } => {
+  const written = rows.flatMap(r => (r.balance === null ? [] : [{ date: r.date, balance: r.balance }]));
+  if (written.length === 0) return { uncertain: false };
+  if (written.length === 1) return { closing: written[0], uncertain: false };
+
+  const down = closingInOrder(rows);
+  const up = closingInOrder([...rows].reverse());
+  if (down && up && Math.abs(down.balance - up.balance) >= EPS) {
+    const oldestFirst = rows.every((r, i) => i === 0 || rows[i - 1].date <= r.date);
+    const newestFirst = rows.every((r, i) => i === 0 || rows[i - 1].date >= r.date);
+    if (oldestFirst !== newestFirst) return { closing: oldestFirst ? down : up, uncertain: false };
+  } else if (down || up) {
+    // Même solde dans les deux sens : la date la plus récente.
+    const fit = down && up ? (down.date >= up.date ? down : up) : (down ?? up)!;
+    return { closing: fit, uncertain: false };
+  }
+
+  const latest = written.reduce((best, w) => (w.date > best ? w.date : best), written[0].date);
+  const onLatestDay = written.filter(w => w.date === latest);
+  if (written.every(w => Math.abs(w.balance - written[0].balance) < EPS)) return { closing: onLatestDay[0], uncertain: false };
+  return { closing: onLatestDay.length === 1 ? onLatestDay[0] : undefined, uncertain: true };
+};
+
 /**
  * Relevé tiré des lignes d'après les colonnes choisies. Un débit est toujours négatif, même
- * écrit sans signe ; le solde est celui de la ligne la plus récente (sans colonne Solde, pas
+ * écrit sans signe ; un crédit négatif (remise annulée, extourne) garde son signe négatif et
+ * reste une sortie. Le solde est celui de l'ordre qui s'additionne (sans colonne Solde, pas
  * de solde : la relecture ne propose alors que les opérations). Le compte porte le nom du
  * fichier ; un seul compte par CSV.
  */
@@ -162,7 +219,7 @@ export const buildCsvStatement = (table: CsvTable, m: CsvMapping, fileName: stri
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '');
   let ignored = 0;
   const movements: { date: string; label: string; amount: number; direction: 'CREDIT' | 'DEBIT' }[] = [];
-  const dated: { date: string; balance: number }[] = [];
+  const dated: DatedRow[] = [];
   for (const r of table.rows) {
     const date = parseDate(cell(r, m.date));
     let amount: number | null = null;
@@ -170,30 +227,28 @@ export const buildCsvStatement = (table: CsvTable, m: CsvMapping, fileName: stri
     else {
       const debit = parseAmount(cell(r, m.debit)), credit = parseAmount(cell(r, m.credit));
       if (debit !== null && debit !== 0) amount = -Math.abs(debit);
-      else if (credit !== null && credit !== 0) amount = Math.abs(credit);
+      else if (credit !== null && credit !== 0) amount = credit;
     }
     if (date && m.balance >= 0) {
-      const balance = parseAmount(cell(r, m.balance));
-      if (balance !== null) dated.push({ date, balance });
+      const empty = (m.amount >= 0 ? [m.amount] : [m.debit, m.credit]).every(i => !cell(r, i));
+      dated.push({ date, balance: parseAmount(cell(r, m.balance)), amount: empty ? 0 : amount });
     }
     if (!date && !cell(r, m.label) && amount === null) continue; // ligne vide ou de total sans rien de lisible
     if (!date || amount === null || amount === 0) { ignored++; continue; }
     movements.push({ date, label: cell(r, m.label), amount: Math.abs(amount), direction: amount < 0 ? 'DEBIT' : 'CREDIT' });
   }
-  if (movements.length === 0 && dated.length === 0) throw new StatementFileError('Aucune opération lisible avec ces colonnes : vérifiez la date et le montant.');
+  if (movements.length === 0 && dated.every(d => d.balance === null)) throw new StatementFileError('Aucune opération lisible avec ces colonnes : vérifiez la date et le montant.');
 
-  // Ligne la plus récente ; à date égale, la dernière du fichier si les dates montent, la première si elles descendent.
-  let closing: { date: string; balance: number } | undefined;
-  if (dated.length > 0) {
-    const descending = dated[0].date > dated[dated.length - 1].date;
-    closing = dated.reduce((best, cur) => (cur.date > best.date || (cur.date === best.date && !descending) ? cur : best));
-  }
+  const { closing, uncertain } = resolveClosingBalance(dated);
   const dates = movements.map(x => x.date).sort();
   const base = fileName.replace(/\.[^.]*$/, '').replace(/[_-]+/g, ' ').trim();
   const data = sanitizeStatement({
     periodStart: dates[0], periodEnd: dates[dates.length - 1],
     accounts: [{
-      name: base || 'Compte du fichier', closingBalance: closing?.balance, closingDate: closing?.date,
+      name: base || 'Compte du fichier',
+      closingBalance: closing?.balance,
+      closingDate: closing?.date,
+      balanceUncertain: uncertain || undefined,
       movements,
     }],
   });

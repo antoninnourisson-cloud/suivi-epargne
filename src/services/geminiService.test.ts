@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   askGeminiWithSearch, describeKeyError, extractAnnualStatement, extractBankStatement, extractPayslipData, extractTaxNotice, GeminiError, PAYSLIP_MAX_AMOUNT,
-  sanitizeAnnualStatement, sanitizePayslip, sanitizeTaxNotice, validPayPeriod, validTaxParts,
+  sanitizeAnnualStatement, sanitizePayslip, sanitizeTaxNotice, validTaxParts,
 } from './geminiService';
 
 // Réponse Gemini réussie minimale (sortie structurée JSON dans le premier « part »).
@@ -113,11 +113,11 @@ describe('extractPayslipData — valeurs relues', () => {
 
   it("borne la période : de 2000 à l'an prochain", () => {
     const now = new Date(2026, 9, 22);
-    expect(validPayPeriod('2027-01', now)).toBe('2027-01');
-    expect(validPayPeriod('2028-01', now)).toBeUndefined();
-    expect(validPayPeriod('1999-12', now)).toBeUndefined();
-    expect(validPayPeriod('2026-9', now)).toBeUndefined();
-    expect(validPayPeriod(202609, now)).toBeUndefined();
+    const period = (v: unknown) => sanitizePayslip({ period: v }, now).period;
+    expect(period('2027-01')).toBe('2027-01');
+    for (const bad of ['2028-01', '1999-12', '0026-08', '2026-13', 'inconnu', 202609]) expect(period(bad)).toBeUndefined();
+    // Mois écrit autrement par l'IA : ramené à AAAA-MM au lieu d'être perdu (relecture du lot 1.6).
+    for (const other of ['2026-9', '09/2026', '30/09/2026', 'septembre 2026', 'Paie de sept. 2026']) expect(period(other)).toBe('2026-09');
     expect(sanitizePayslip({ grossAmount: PAYSLIP_MAX_AMOUNT + 1, netPaid: Number.NaN }, now)).toMatchObject({ grossAmount: undefined, netPaid: undefined });
   });
 

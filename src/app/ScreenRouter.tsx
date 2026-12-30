@@ -221,7 +221,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           accounts={doc.accounts} history={doc.history} fiscalConfig={doc.fiscalConfig} onDeleteAccount={actions.deleteAccount}
           monthPlan={derived.monthPlan} monthGoal={derived.monthGoal} monthlyPay={derived.monthlyPay} paydayDay={c.paydayDay} trackingStartDate={c.trackingStartDate}
           payRaise={raise.payRaise} onAcceptPayRaise={raise.accept} onDismissPayRaise={raise.dismiss}
-          subscriptions={doc.subscriptions} onUpdateFiscalConfig={data.setFiscalConfig} onUpdateAccounts={data.setAccounts}
+          subscriptions={doc.subscriptions} onUpdateFiscalConfig={data.setFiscalConfig} onUpdateAccounts={data.setAccounts} onApplyRates={actions.applyRates}
           onOpenSettings={section => openSettings(section ?? 'fiscal')} recurringMovements={doc.recurringMovements} onRecordRecurring={actions.recordRecurring}
           // Depuis l'Accueil, le seul lien vers les Paramètres est « Importer mon avis » (LEP) :
           // il ouvre directement la carte de l'avis d'imposition.
@@ -340,7 +340,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           onRequestLogout={() => onRequestLogout(true)} />}
 
         {tab === 'balances' && <AccountsView
-          accounts={doc.accounts} fiscalConfig={doc.fiscalConfig} onUpdateAccounts={data.setAccounts}
+          accounts={doc.accounts} fiscalConfig={doc.fiscalConfig} onApplyRates={actions.applyRates}
           setView={setView} editingAccount={editingAccount} setEditingAccount={setEditingAccount}
           showForm={showForm} setShowForm={setShowForm}
           handleSaveAccount={saveAccount} handleDeleteAccount={actions.deleteAccount}

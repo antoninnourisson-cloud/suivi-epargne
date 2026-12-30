@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { migrate, canonicalize, isFromNewerApp, validateImport, withoutDeviceOnlyFields, APP_SCHEMA_VERSION, stableStringify } from './schema';
+import { migrate, canonicalize, isFromNewerApp, validateImport, withoutDeviceOnlyFields, APP_SCHEMA_VERSION } from './schema';
 import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
+import { buildTaxReturnChecklist } from './taxReturn';
+import { withholdingCheck } from './withholding';
 
 describe('migrate', () => {
   it('donne un document complet à partir de rien', () => {
@@ -94,8 +96,23 @@ describe('garde-fous', () => {
     expect((d.config as any).geminiApiKey).toBeUndefined();
     expect(d.config.pickerApiKey).toBe('p');
   });
-  it('stableStringify omet les undefined', () => {
-    expect(stableStringify({ b: 1, a: undefined })).toBe('{"b":1}');
+});
+
+describe('mois des fiches de paie (relecture du lot 1.6)', () => {
+  const slip = (id: string, period: unknown, netTaxable = 2000) => ({ id, fileId: '', fileName: 'f.pdf', addedAt: '2026-02-01', reviewed: true, extracted: { period, netTaxable, incomeTaxWithheld: 100 } });
+
+  it('« 01/2026 » devient « 2026-01 » ; un mois illisible ou impossible reste tel quel, à corriger', () => {
+    const doc = migrate({ payslips: [slip('a', '01/2026'), slip('b', 'août 2026'), slip('c', 'inconnu'), slip('d', '08/2062'), slip('e', '2026-03'), slip('f', undefined)] });
+    expect(doc.payslips.map(p => p.extracted.period)).toEqual(['2026-01', '2026-08', 'inconnu', '08/2062', '2026-03', undefined]);
+    expect(doc.payslips[0]).toMatchObject({ id: 'a', reviewed: true, extracted: { netTaxable: 2000, incomeTaxWithheld: 100 } });
+    // Rejouée, la migration ne change plus rien.
+    expect(migrate(doc).payslips).toEqual(doc.payslips);
+  });
+
+  it('une seule réponse : la déclaration et le prélèvement à la source comptent les mêmes mois', () => {
+    const doc = migrate({ payslips: [1, 2, 3, 4].map(m => slip(String(m), `0${m}/2026`)) });
+    expect(withholdingCheck(doc.payslips, [], DEFAULT_FISCAL_CONFIG, 2026)).toMatchObject({ months: 4 });
+    expect(buildTaxReturnChecklist(doc, 2026).find(l => l.id === 'salary')).toMatchObject({ amount: 8000 });
   });
 });
 

@@ -26,6 +26,7 @@ interface NumberInputProps {
   placeholder?: string;
   suffix?: string; // ex: '€'
   min?: number;    // borne basse appliquée à la validation (ex: 0 pour un montant)
+  minMessage?: string;
   max?: number;    // borne haute appliquée à la validation (ex: 20 pour un taux)
   maxMessage?: string;
   /** Exemple affiché dans l'erreur `proposal` quand le texte est illisible (ex: « 2,5 »). */
@@ -66,7 +67,7 @@ const NEGATIVE = 'Un montant négatif n\'est pas possible ici.';
  */
 export const NumberInput: React.FC<NumberInputProps> = ({
   value, onChange, proposal, emptyBehavior = 'zero', onUnreadableChange, aside, className, placeholder,
-  suffix, min, max, maxMessage, unreadableExample, unreadableMessage, customError, onKeyDown, id, inputRef, describedBy, invalid, decimals = 2,
+  suffix, min, minMessage, max, maxMessage, unreadableExample, unreadableMessage, customError, onKeyDown, id, inputRef, describedBy, invalid, decimals = 2,
 }) => {
   const [focused, setFocused] = useState(false);
   const [raw, setRaw] = useState(rawFrench(value));
@@ -81,7 +82,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   const errorId = useId();
 
   const outOfBoundsMsg = (n: number): string | null => {
-    if (min !== undefined && n < min) return NEGATIVE;
+    if (min !== undefined && n < min) return minMessage ?? NEGATIVE;
     if (max !== undefined && n > max) return maxMessage ?? `Maximum : ${fmt(max, decimals)}${suffix ? ` ${suffix}` : ''}.`;
     return null;
   };

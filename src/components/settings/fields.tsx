@@ -61,6 +61,9 @@ interface NumberFieldProps {
   supporting?: React.ReactNode;
   suffix?: string;
   min?: number;
+  max?: number;
+  /** Message affiché quand la valeur sort de `[min, max]` (la valeur précédente est gardée). */
+  rangeMessage?: string;
   className?: string;
   /**
    * Taux stocké en fraction (0,186) : affiché et saisi en % (18,6 %), jusqu'à 4 décimales,
@@ -70,9 +73,11 @@ interface NumberFieldProps {
 }
 
 /** Champ numérique Material 3 : libellé relié, aide annoncée, saisie « 22,32 » ou « 1 250 ». */
-export const NumberField: React.FC<NumberFieldProps> = ({ label, value, onChange, supporting, suffix, min, className, percent }) => (
+export const NumberField: React.FC<NumberFieldProps> = ({ label, value, onChange, supporting, suffix, min, max, rangeMessage, className, percent }) => (
   <TextField label={label} supporting={supporting} className={className}
     render={p => <NumberInput id={p.id} value={percent ? fractionToPercent(value) : value} onChange={v => onChange(percent ? percentToFraction(v) : v)}
-      suffix={percent ? '%' : suffix} decimals={percent ? 4 : undefined} min={min} describedBy={p.describedBy} invalid={p.invalid}
+      suffix={percent ? '%' : suffix} decimals={percent ? 4 : undefined} min={min} max={max}
+      minMessage={rangeMessage} maxMessage={rangeMessage}
+      describedBy={p.describedBy} invalid={p.invalid}
       className={`${p.className} tabular-nums`} />} />
 );

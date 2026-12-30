@@ -136,13 +136,17 @@ export const transportExemptShare = (year: number, cfg: Pick<FiscalConfig, 'tran
  * Remboursement transport mensuel, découpé en part exonérée et part imposable (celle qui
  * dépasse le plafond d'exonération de l'année). Avantage inactif : 0 et 0.
  */
+/** Pourcentage saisi, ramené entre 0 et 100 (illisible : 0). */
+export const clampPercent = (v: number): number => Math.min(100, Math.max(0, Number.isFinite(v) ? v : 0));
+
 export const splitTransportRefund = (
   navigo: WorkBenefits['navigo'], year: number, cfg: Pick<FiscalConfig, 'transportExemptUntil'> = {},
 ): { refund: number; taxable: number } => {
   if (!navigo.active) return { refund: 0, taxable: 0 };
-  const rate = Math.max(0, navigo.refundRate);
-  const refund = navigo.basePrice * (rate / 100);
-  const taxable = navigo.basePrice * (Math.max(0, rate - transportExemptShare(year, cfg)) / 100);
+  const rate = clampPercent(navigo.refundRate);
+  const base = Math.max(0, Number.isFinite(navigo.basePrice) ? navigo.basePrice : 0);
+  const refund = base * (rate / 100);
+  const taxable = base * (Math.max(0, rate - transportExemptShare(year, cfg)) / 100);
   return { refund, taxable: Math.max(0, taxable) };
 };
 
@@ -212,14 +216,17 @@ export const computeIncome = (
   const transport = splitTransportRefund(workBenefits.navigo, year, fiscalConfig);
   const navigoGain = transport.refund;
 
+  const mutuelleEmployerPct = clampPercent(workBenefits.mutuelle.employerRate);
+  const mutuelleTotal = Math.max(0, Number.isFinite(workBenefits.mutuelle.totalCost) ? workBenefits.mutuelle.totalCost : 0);
   const mutuelleCost = workBenefits.mutuelle.active
-    ? workBenefits.mutuelle.totalCost * (1 - workBenefits.mutuelle.employerRate / 100)
+    ? mutuelleTotal * (1 - mutuelleEmployerPct / 100)
     : 0;
 
+  const mealEmployerPct = clampPercent(workBenefits.mealVouchers.employerRate);
+  const mealFace = Math.max(0, Number.isFinite(workBenefits.mealVouchers.faceValue) ? workBenefits.mealVouchers.faceValue : 0);
+  const mealDays = Math.max(0, Number.isFinite(workBenefits.mealVouchers.daysPerMonth) ? workBenefits.mealVouchers.daysPerMonth : 0);
   const swileCost = workBenefits.mealVouchers.active
-    ? workBenefits.mealVouchers.faceValue *
-      workBenefits.mealVouchers.daysPerMonth *
-      (1 - workBenefits.mealVouchers.employerRate / 100)
+    ? mealFace * mealDays * (1 - mealEmployerPct / 100)
     : 0;
 
   const netBeforeTax = netSalaryOnly + navigoGain + input.extraMonthlyIncome;
@@ -232,7 +239,7 @@ export const computeIncome = (
   const nonDeductibleCsg = grossMonth * NON_DEDUCTIBLE_CSG_RATE
     + nonDeductibleCsgFromNet(input.extraMonthlyIncome, fiscalConfig.salaryChargesRate);
   const mutuelleEmployerPart = workBenefits.mutuelle.active
-    ? workBenefits.mutuelle.totalCost * (workBenefits.mutuelle.employerRate / 100)
+    ? mutuelleTotal * (mutuelleEmployerPct / 100)
     : 0;
   const netAnnualBeforeAllowance = (netSalaryOnly + nonDeductibleCsg + mutuelleEmployerPart + transport.taxable + input.extraMonthlyIncome) * 12;
   const { tax: taxAmount, taxableIncome: netTaxableYear } = incomeTaxOnSalaries(netAnnualBeforeAllowance, fiscalConfig);

@@ -263,9 +263,16 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
               <p className="text-sm text-on-surface-variant">
                 {s.closingBalance !== undefined
                   ? <>Nouveau solde : <MoneyText value={s.closingBalance} decimals={2} className="font-medium text-on-surface" /> au {frDay(statementClosingDate(s, data, today))}</>
-                  : 'Nouveau solde non lu : seules les opérations sont proposées'}
+                  : s.balanceUncertain
+                    ? 'Solde à vérifier : les soldes du fichier ne s\'additionnent pas avec les opérations'
+                    : 'Nouveau solde non lu : seules les opérations sont proposées'}
                 {' · '}{plural(s.movements.length, 'opération', 'opérations')}
               </p>
+              {s.balanceUncertain && s.closingBalance !== undefined && (
+                <p className="mt-1 text-xs font-medium text-tertiary flex items-start gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" /> Solde à vérifier : les soldes du fichier ne s'additionnent pas avec les opérations.
+                </p>
+              )}
             </div>
 
             <div>

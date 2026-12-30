@@ -3,6 +3,7 @@
 import type { AccountMovement, SavingsAccount } from '../../types';
 import { isRestitutionMovement } from '../accountOps';
 import { correctedDepositLines, readingLines, REGULATED_RATE_GROUPS } from '../finance';
+import { sameContent } from '../sameContent';
 import { CommandResult, CommandState, fail } from './types';
 
 /**
@@ -72,7 +73,7 @@ export const revertRateChange = (state: CommandState, req: { accountId: string; 
       const afterById = new Map(accounts.filter(a => ids.includes(a.id)).map(a => [a.id, a]));
       const conflicted = current.accounts.find(a => {
         const after = afterById.get(a.id);
-        return after && (a.interestRate !== after.interestRate || a.rateHistory !== after.rateHistory);
+        return after && (a.interestRate !== after.interestRate || !sameContent(a.rateHistory, after.rateHistory));
       });
       if (conflicted) {
         return fail('forbidden', `Annulation impossible : le taux de ${conflicted.name} a été modifié à nouveau depuis.`);

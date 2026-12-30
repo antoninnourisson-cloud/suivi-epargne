@@ -55,4 +55,21 @@ describe('Ce que Pécule a remarqué', () => {
     const { container } = render(<Host read={{ accounts: [{ name: 'Livret A', ignored: 0, movements: [] }] }} />);
     expect(container.innerHTML).toBe('');
   });
+
+  it('relevé à cheval sur deux années : groupe les frais et affiche le total de chaque année (AUDIT-BUG-21)', () => {
+    const crossYear: StatementData = {
+      accounts: [{
+        name: 'Compte courant', ignored: 0, movements: [
+          { date: '2026-12-20', label: 'COTISATION CARTE VISA', amount: 7.5, type: 'OUT' },
+          { date: '2027-01-05', label: 'FRAIS TENUE DE COMPTE', amount: 2, type: 'OUT' },
+        ],
+      }],
+    };
+    render(<Host read={crossYear} />);
+    expect(screen.getByText(/7,50\s€ en 2026 et 2\s€ en 2027/)).toBeTruthy();
+    expect(screen.getByText(/Total noté : 16\s€ en 2026 et 0\s€ en 2027/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter ces frais/ }));
+    expect(seen.fees).toHaveLength(3);
+    expect(screen.getByText(/Total noté : 23,50\s€ en 2026 et 2\s€ en 2027/)).toBeTruthy();
+  });
 });

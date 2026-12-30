@@ -107,6 +107,25 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
     expect(onImport).toHaveBeenCalledWith([{ accountId: 'cc', date: today, movements: [{ date: today, label: 'VIR RECU PRIME', amount: 150, type: 'IN' }] }]);
   });
 
+  it('solde qui ne s’additionne pas : dit une fois, case décochée ; solde juste : rien à vérifier, case cochée', async () => {
+    const open = async (rows: string[]) => {
+      setup({ geminiApiKey: '' });
+      const csv = `Date;Libellé;Montant;Solde\n${rows.join('\n')}\n`;
+      fireEvent.change(screen.getByTestId('statement-file'), { target: { files: [new File([csv], 'livret A.csv', { type: 'text/csv' })] } });
+      await screen.findByLabelText('Compte dans Pécule');
+      fireEvent.change(screen.getByLabelText('Compte dans Pécule'), { target: { value: 'la' } });
+    };
+    const day = (n: number) => `0${n}/12/2019`;
+    const balanceBox = () => screen.getByRole('checkbox', { name: /Mettre le solde à jour/ }) as HTMLInputElement;
+    await open([`${day(1)};A;-10,00;580,00`, `${day(5)};B;-20,00;500,00`]);
+    expect(screen.getAllByText(/ne s'additionnent pas avec les opérations/)).toHaveLength(1);
+    expect(balanceBox().checked).toBe(false);
+    cleanup();
+    await open([`${day(1)};A;-10,00;`, `${day(1)};B;-20,00;970,00`, `${day(5)};C;-20,00;950,00`]);
+    expect(screen.queryByText(/ne s'additionnent pas/)).toBeNull();
+    expect(balanceBox().parentElement!.textContent!.replace(/\s/g, ' ')).toContain('950,00 €');
+  });
+
   it('fichier illisible : message en clair, sans quitter le choix', async () => {
     setup({ geminiApiKey: '' });
     fireEvent.change(screen.getByTestId('statement-file'), { target: { files: [new File(['bonjour'], 'releve.ofx')] } });

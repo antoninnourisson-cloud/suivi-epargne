@@ -141,6 +141,30 @@ describe('NeedMoneySheet', () => {
     cleanup();
     expect(setup().dialog.textContent).toMatch(/La part de vos parents n'est jamais touchée/);
   });
+
+  it('deux lignes sur le même compte (immédiat et prévu) : compte déjà pris exclu de la liste, dépassement cumulé bloqué sans montant négatif (AUDIT-BUG-16)', () => {
+    const twoAccounts = [
+      account('la', 'Livret A', AccountType.LIVRET_A, 1000, { interestRate: 1.7 }),
+      account('ldds', 'LDDS', AccountType.LDDS, 1000, { interestRate: 1.7 }),
+    ];
+    for (const date of [undefined, '2026-12-15']) {
+      const { props, dialog } = setup({ accounts: twoAccounts });
+      ask(dialog, '1500', date);
+      const select2 = within(dialog).getByLabelText('Compte de la ligne 2') as HTMLSelectElement;
+      // Le compte déjà choisi sur la ligne 1 est exclu des options de la ligne 2.
+      expect(within(select2).queryByRole('option', { name: /Livret A/ })).toBeNull();
+      // Même si deux lignes ciblent le même compte, la somme par compte est contrôlée.
+      select2.appendChild(new Option('Livret A', 'la'));
+      fireEvent.change(select2, { target: { value: 'la' } });
+      expect(dialog.textContent).toMatch(/Livret A : 1\s500\s€ demandés, 1\s000\s€ à vous\./);
+      expect(dialog.textContent).not.toMatch(/-500|−500/);
+      const submitBtn = within(dialog).getByRole('button', { name: date ? 'Prévoir le retrait' : 'Enregistrer' }) as HTMLButtonElement;
+      expect(submitBtn.disabled).toBe(true);
+      expect(props.onRecord).not.toHaveBeenCalled();
+      expect(props.onPlan).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
 });
 
 describe('NeedMoneySheet : préremplissage pour une envie (« Je l’achète »)', () => {
