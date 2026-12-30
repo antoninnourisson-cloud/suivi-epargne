@@ -79,6 +79,9 @@ const recordRestitution = async (page: Page, date: string) => {
 test.describe('Répétition générale de la restitution', () => {
   // Le lendemain du 1er janvier, puis quinze jours plus tard : 2027 a alors commencé à rapporter.
   for (const [day, dayText, years] of [['2027-01-02', '2 janvier 2027', '2026'], ['2027-01-16', '16 janvier 2027', '2026 : .*2027']] as const) test(`le ${dayText} : planifier, enregistrer, vérifier le mode solo et le relevé, puis annuler`, async ({ page, isMobile }) => {
+    // Parcours d'une quarantaine de secondes à lui seul : la limite commune d'une minute ne laisse
+    // pas de marge sur un ordinateur occupé.
+    test.setTimeout(120_000);
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await openDemo(page, day);

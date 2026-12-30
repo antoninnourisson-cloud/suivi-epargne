@@ -397,8 +397,11 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
 };
 
 describe('invariants des commandes (séquences aléatoires)', () => {
-  it('tient tous les invariants sur 100 000 pas (2 000 graines × 50 pas) avec annulations tardives', () => {
-    for (let seed = 1; seed <= 2000; seed++) runSequence(seed, 50);
+  // 100 000 pas en huit parts : chacune a sa propre limite de temps, qu'une seule grande boucle
+  // dépassait sur un ordinateur occupé (133 s le 30 décembre 2026) sans qu'aucun invariant ne tombe.
+  const SEEDS_PER_PART = 250;
+  it.each(Array.from({ length: 8 }, (_, part) => part * SEEDS_PER_PART + 1))('tient tous les invariants sur 100 000 pas (2 000 graines × 50 pas) avec annulations tardives : 250 graines dès la n° %i', first => {
+    for (let seed = first; seed < first + SEEDS_PER_PART; seed++) runSequence(seed, 50);
   }, 120_000);
 
   const gapNames = Object.keys(KNOWN_COMMAND_GAPS) as (keyof CommandGaps)[];
