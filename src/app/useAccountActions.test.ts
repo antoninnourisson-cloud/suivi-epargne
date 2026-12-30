@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { emptyData } from '../lib/schema';
-import { AccountType, type AppDoc, type SavingsAccount } from '../types';
+import { AccountType, type AppDoc, type PayslipRecord, type SavingsAccount } from '../types';
 import type { FiscalProposal } from '../lib/fiscalWatch';
 import { useAccountActions } from './useAccountActions';
 import type { AddToast, DialogApi } from './UiProviders';
@@ -224,6 +224,29 @@ describe('restitution du capital des parents', () => {
     expect(accountsWritten(2)[0]).toMatchObject({ parentalCapital: 0 });
   });
 
+  it('garder l’argent des parents : leur part devient la vôtre, « Annuler » la rend ; plus rien à garder ensuite', () => {
+    const { result, setters, lastToast, accountsWritten } = setup(doc);
+    act(() => result.current.keepParentalMoney());
+    expect(accountsWritten(0)[0]).toMatchObject({ parentalCapital: 0, ownedAmount: 1100, totalAmount: 1100 });
+    expect(lastToast()).toMatchObject({ kind: 'success', action: { label: 'Annuler' } });
+    const undo = lastToast().action!.onClick;
+    act(() => result.current.keepParentalMoney());
+    expect(lastToast()).toMatchObject({ kind: 'error' });
+    expect(setters.setAccounts).toHaveBeenCalledTimes(1);
+    act(() => undo());
+    expect(accountsWritten(1)[0]).toMatchObject({ parentalCapital: 1000, ownedAmount: 100, totalAmount: 1100 });
+  });
+
+  it('argent gardé puis dépensé : l’annulation est refusée avec sa raison, rien n’est écrit', () => {
+    const { result, setters, lastToast } = setup(doc);
+    act(() => result.current.keepParentalMoney());
+    act(() => { result.current.quickAdd('a', 800, 'OUT', 'Achat', '2027-01-02'); });
+    const writes = setters.setAccounts.mock.calls.length;
+    act(() => result.current.undoRestitution());
+    expect(lastToast()).toMatchObject({ kind: 'error' });
+    expect(setters.setAccounts).toHaveBeenCalledTimes(writes);
+  });
+
   it('rien à rendre : refus affiché ; rien à annuler : silence', () => {
     const { result, setters, addToast, lastToast } = setup(withAccounts(account('a')));
     act(() => { result.current.restitute('2027-01-01'); });
@@ -375,6 +398,35 @@ describe('paie reçue (commandes de la paie)', () => {
     expect(paysWritten(setters, 1)).toEqual([pay]);
     act(() => { refusal = result.current.updatePay({ payId: 'autre' }); });
     expect(refusal).toBe('Paie introuvable.');
+  });
+
+  it('fiche au net différent : la paie est ajustée après accord, son plan pas encore figé suit, « Annuler » remet tout', () => {
+    const pay = { id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [line('a', 2500)], done: {} };
+    const { result, setters, dialog, lastToast } = setup({ ...withAccounts(account('a')), pays: [pay] });
+    const slip = (netPaid?: number, over: Partial<PayslipRecord> = {}): PayslipRecord => ({ id: 's', fileId: '', fileName: 'fiche.pdf', addedAt: '2026-10-28', reviewed: true, extracted: { period: '2026-10', ...(netPaid === undefined ? {} : { netPaid }) }, ...over });
+    // Rappel d'un autre employeur, fiche d'un autre mois, net absent ou égal : aucune question.
+    act(() => result.current.attachPayslip(slip(2400, { addsToPeriod: true })));
+    act(() => result.current.attachPayslip(slip(2400, { extracted: { period: '2026-08', netPaid: 2400 } })));
+    act(() => result.current.attachPayslip(slip()));
+    act(() => result.current.attachPayslip(slip(2500)));
+    expect(dialog.open).not.toHaveBeenCalled();
+    act(() => result.current.attachPayslip(slip(2400)));
+    const asked = dialog.open.mock.calls[0][0];
+    expect(asked).toMatchObject({ title: 'Ajuster la paie reçue ?' });
+    act(() => asked.onConfirm!());
+    const written = paysWritten(setters, setters.setPays.mock.calls.length - 1)![0];
+    expect(written).toMatchObject({ amount: 2400, payslipId: 's' });
+    expect(written.lines.reduce((s, l) => s + l.amount, 0)).toBe(2400);
+    act(() => lastToast().action!.onClick());
+    expect(paysWritten(setters, setters.setPays.mock.calls.length - 1)![0]).toMatchObject({ amount: 2500, lines: [line('a', 2500)] });
+    // Paie supprimée entre la question et la réponse : rien à ajuster.
+    act(() => result.current.attachPayslip(slip(2300)));
+    const late = dialog.open.mock.calls[1][0];
+    act(() => result.current.deletePay('p'));
+    act(() => dialog.open.mock.calls[2][0].onConfirm!());
+    const calls = setters.setPays.mock.calls.length;
+    act(() => late.onConfirm!());
+    expect(setters.setPays).toHaveBeenCalledTimes(calls);
   });
 
   it('supprimer une paie sans versement : simple confirmation', () => {
