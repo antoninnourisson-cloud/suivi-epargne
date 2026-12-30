@@ -387,7 +387,8 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       // Annulation après coup (confirmée dans RestitutionPanel) ; « Rétablir » la rejoue à l'identique.
       undoRestitution: () => {
         const r = undoRestitution(commandStateRef.current);
-        if (!r.ok) return showCommandError(r);
+        // Rien à annuler (déjà fait sur un autre appareil) : silence. Un vrai refus dit pourquoi.
+        if (!r.ok) return r.code === 'nothing-to-do' ? undefined : showCommandError(r);
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r, 'Rétablir') });
       },
