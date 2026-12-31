@@ -6,7 +6,7 @@
 //     dépasse le sien. Le fichier principal seul ne dit plus tout : React vit dans un fichier
 //     à part (vite.config.ts), donc un module de plus au démarrage peut se cacher ailleurs ;
 //  3. un fichier censé rester CHARGÉ À LA DEMANDE se retrouve dans ce démarrage (les
-//     graphiques, environ 390 kB : un import statique de plus et tout le monde les télécharge).
+//     graphiques, les plus lourds : un import statique de plus et tout le monde les télécharge).
 //   node scripts/check-bundle-size.mjs [dossier du build, « dist » par défaut]
 // Même unité que l'avertissement de Vite : kB = 1 000 octets, fichier minifié, hors gzip.
 // Vite ne fait qu'avertir au-delà de 500 kB : sans ce script, la CI resterait verte.
@@ -15,7 +15,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Mesuré le 5 novembre 2026 : fichier principal 232 kB ; démarrage 586 kB en 20 fichiers.
+// Plafonds, en kB. La mesure du jour et la marge restante s'affichent à chaque passage : aucune n'est recopiée ici.
 export const LIMIT_KB = 350;
 export const STARTUP_LIMIT_KB = 800;
 /** Noms de fichiers (avant l'empreinte) qui ne doivent jamais faire partie du démarrage. */

@@ -7,11 +7,13 @@ import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 import { readFileSync } from 'fs';
 import { latestVersionFromChangelog } from './src/lib/changelogVersion.ts';
+import { sitemapXml } from './scripts/sitemap.ts';
 
 // Version de l'app servie par `virtual:app-version` (voir src/appVersion.ts). Au build : la
 // chaîne seule, lue en tête de src/changelog.ts, pour que l'historique complet ne soit chargé
 // qu'avec « Quoi de neuf » et « À propos ». En développement et dans les tests : un simple
-// renvoi vers LATEST_VERSION (une nouvelle entrée compte sans redémarrer le serveur).
+// renvoi vers LATEST_VERSION (une nouvelle entrée compte sans redémarrer le serveur). Le build écrit aussi
+// le plan du site (sitemap.xml), daté de cette version.
 const appVersionPlugin = (): Plugin => {
   const id = 'virtual:app-version';
   const resolvedId = `\0${id}`;
@@ -29,6 +31,11 @@ const appVersionPlugin = (): Plugin => {
       const version = latestVersionFromChangelog(readFileSync(changelog, 'utf8'));
       if (!version) this.error('Version introuvable en tête de src/changelog.ts');
       return `export const APP_VERSION = ${JSON.stringify(version)};`;
+    },
+    generateBundle() {
+      const version = latestVersionFromChangelog(readFileSync(changelog, 'utf8'));
+      if (!version) this.error('Version introuvable en tête de src/changelog.ts');
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml(version) });
     },
   };
 };
@@ -214,15 +221,12 @@ export default defineConfig({
         // d'équivalent : un groupe « partagé » pour les petits modules communs faisait planter
         // l'app au démarrage (ordre d'exécution des modules), et `strictExecutionOrder` qui le
         // corrige réduit le fichier principal à une coquille (scripts/check-bundle-size.mjs ne
-        // mesurerait plus rien). Mesuré le 30 octobre 2026 (build de production, Vite 6 → 8) :
-        // 41 → 76 fichiers JS ; fichier principal 452 → 408 kB ; précache 54 → 89 entrées
-        // (1 664 → 1 636 Kio) ; Accueil du mode démo, écrans préchargés compris : 22 → 42
-        // fichiers JS, 853 → 804 kB. À revoir quand Rolldown saura fusionner les petits fichiers.
-        // Mesuré le 5 novembre 2026 en changeant un seul texte dans un écran chargé à la demande :
-        // avant les groupes `react` et `charts`, 52 des 92 fichiers JS changeaient de nom (1,42 Mo
-        // à retélécharger) ; après, 48 (0,81 Mo). Le reste vient du fichier principal, dont le nom
-        // change dès qu'un écran change (il liste les fichiers à précharger) et que ~40 fichiers
-        // importent pour le code partagé de l'app.
+        // mesurerait plus rien). Plus de fichiers, mais un démarrage plus léger. À revoir quand
+        // Rolldown saura fusionner les petits fichiers. Les tailles du jour : le journal du build,
+        // et le résumé de la CI (scripts/check-bundle-size.mjs).
+        // Les groupes `react` et `charts` évitent de retélécharger ces deux gros fichiers à chaque
+        // mise à jour. Le reste change de nom avec le fichier principal, dès qu'un écran change (il
+        // liste les fichiers à précharger) et que beaucoup de fichiers l'importent.
         // Un `codeSplitting` par écran ne convient pas : il aspire aussi les dépendances
         // partagées (recharts…).
         codeSplitting: {

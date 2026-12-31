@@ -3,11 +3,10 @@
 // il doit décider EXACTEMENT comme src/lib/theme.ts, que useTheme applique ensuite, sinon
 // l'écran changerait de thème au démarrage.
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { initialPreference, resolveDark } from './theme';
+import { readNear } from '../test/readNear';
 
-const script = readFileSync(fileURLToPath(new URL('../../public/theme-boot.js', import.meta.url)), 'utf8');
+const script = readNear('../../public/theme-boot.js', import.meta.url);
 
 /** Lance le script avec un faux stockage et un faux réglage de l'appareil ; rend la classe posée. */
 const boot = (stored: Record<string, string | null>, systemDark: boolean | null, storageThrows = false): boolean => {

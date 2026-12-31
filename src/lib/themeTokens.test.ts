@@ -4,10 +4,9 @@
 // textes. Ce test garde leur lisibilité (contraste AA, WCAG 1.4.3) et le lien entre « parents »
 // et l'or du rôle tertiaire : la part des parents garde la même couleur sur tous les écrans.
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { readNear } from '../test/readNear';
 
-const css = readFileSync(fileURLToPath(new URL('../theme/m3.css', import.meta.url)), 'utf8');
+const css = readNear('../theme/m3.css', import.meta.url);
 
 /** Variables `--md-*` d'un bloc (`:root` ou `html.dark`). */
 const block = (selector: string): Record<string, string> => {

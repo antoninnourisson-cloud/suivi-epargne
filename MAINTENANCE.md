@@ -83,6 +83,30 @@ Cherchez le symptôme, ouvrez la section indiquée. Les mentions **navigateur** 
    Le site n'est publié que si le serveur qu'il vise répond : le job « Serveur joignable » de `deploy.yml` (`scripts/check-backend.mjs`) demande `/status` à l'adresse de `.env.production` (code 200, `ok: true`, en-tête CORS pour `https://pecule-app.com`). En cas d'échec, les Workers partent mais pas le site : vérifier le domaine du serveur (§ 8), puis relancer le déploiement.
 4. Vérifier dans l'onglet **Actions** du dépôt que les runs sont verts, puis ouvrir l'app : la fenêtre « Quoi de neuf » doit s'afficher une fois.
 
+### Deux numéros de version
+
+| Où | Exemple | À quoi il sert | Quand il change |
+|---|---|---|---|
+| L'app, [`src/changelog.ts`](src/changelog.ts), les tags et versions GitHub | `2026.12.31-7` | dire quelle mise à jour tourne sur le téléphone, et pouvoir y revenir | à chaque mise à jour visible |
+| `package.json` | `0.9.0`, puis `1.0.0` | dire où en est le produit | `1.0.0` et le tag `v1.0.0` à la recette de la v1.0 (lot 5.6), jamais avant ; ensuite, le deuxième nombre pour une nouvelle fonction, le premier si une ancienne copie de l'app ne peut plus lire le fichier |
+
+L'app n'affiche que la version datée. [`scripts/dependencies.test.ts`](scripts/dependencies.test.ts) refuse `0.0.0` et une version datée dans `package.json`. Le plan du site (`sitemap.xml`) est écrit au build, à la date de la version publiée.
+
+### Dépendances et failles
+
+- **Bloquant** : `ci.yml` audite le code livré au téléphone et au serveur (`npm audit --omit=dev --audit-level=high`). Une faille grave arrête la mise en ligne : installer la version corrigée. Une remise en ligne depuis un tag passe quand même, pour qu'un retour arrière reste possible.
+- **Informatif** : l'audit des outils de développement. L'étape passe en orange sans bloquer.
+- **Scripts d'installation** : seuls `esbuild` et `workerd` peuvent en lancer un, à la version exacte notée dans `allowScripts`. Après une montée de version, y reporter le nouveau numéro : `scripts/dependencies.test.ts` échoue tant que ce n'est pas fait.
+
+### Protections du dépôt
+
+GitHub → *Settings* → *Rules* → *Rulesets* :
+
+- **« Protection de main »** (branche par défaut) : ni suppression, ni historique réécrit ; contrôles exigés : `Types, tests, build`, `Tests de bout en bout (1/2)` et `Tests de bout en bout (2/2)`. L'administrateur peut passer outre, choix assumé pour un projet à une personne : la mise en ligne, elle, attend toujours toute la CI ;
+- **« Versions publiées »** (tags `v*`) : ni déplacement, ni suppression (*Restrict updates*, *Restrict deletions*, *Block force pushes*). La création reste permise : `deploy.yml` pose le tag de chaque version.
+
+La surveillance relit ces règles chaque matin ([`scripts/check-repo-rules.mjs`](scripts/check-repo-rules.mjs)) : une protection disparue ouvre une issue « panne », une protection jamais posée est signalée dans le résumé. Un travail renommé dans `ci.yml` doit l'être aussi dans la règle et dans ce script.
+
 ## 3. Où sont les secrets
 
 | Secret | Où | Remarques |
@@ -130,7 +154,7 @@ Une seule personne gère ces comptes. Perdre l'un d'eux coupe une partie de l'ap
 | **1er février** et **1er août** | Révision des taux réglementés (Livret A, LDDS, LEP) : saisir le nouveau taux avec sa date d'effet. L'app affiche une alerte. |
 | **Chaque semaine** | La **veille fiscale** compare les valeurs officielles aux paramètres de l'app et **propose** les changements avec leur source. Rien n'est appliqué sans validation : vérifier la source avant d'accepter. **Serveur d'abord** : chaque lundi (cron `0 5 * * MON`, écrit en lettres : en chiffres, Cloudflare compte 1 = dimanche), le Worker relit les pages de service-public.gouv.fr avec Cloudflare Workers AI (gratuit, sans clé ; `worker/src/fiscalWatchJob.ts`). **Gemini en secours** (clé de l'appareil) si le relevé du serveur manque ou date de plus de 8 jours ; « Vérifier maintenant » utilise Gemini s'il y a une clé, sinon le serveur. **Contrôle** : Paramètres → Veille fiscale → *Détail du relevé* liste chaque valeur relevée, « = app » ou « ≠ app », avec la phrase de la page et les pages en défaut. Toutes les valeurs doivent être « = app » tant qu'aucune règle n'a changé ; un « ≠ app » se vérifie sur la source avant d'appliquer. |
 | **Deux fois par an** (par exemple en février et en août, avec les taux) | Vérifier les **dépréciations des modèles Gemini** (page des modèles de Google AI) et mettre à jour `DEFAULT_GEMINI_MODEL` (`src/services/geminiModel.ts`) et `FALLBACK_MODELS` (`src/services/geminiService.ts`). Un modèle retiré est sauté automatiquement, mais si tous le sont, les fiches de paie et la veille fiscale s'arrêtent. Dépannage immédiat possible depuis Paramètres (modèle personnalisé). Même contrôle pour le modèle **Workers AI** de la veille (`FISCAL_AI_MODEL` dans `worker/src/fiscalWatchJob.ts`, page des modèles de Cloudflare : identifiant, mode JSON, tarif en neurones). |
-| **Chaque mois** | Pull requests Dependabot groupées (une version n'est proposée qu'après 7 jours, `cooldown` de `.github/dependabot.yml`, sauf correctif de sécurité) : les fusionner si les vérifications sont vertes. `worker/package.json` et `edge/package.json` forcent `undici` en 7.30.1 (`overrides`, depuis le 26/10/2026 : faille dans la version figée par wrangler/miniflare, outil de développement seulement) ; retirer cette ligne dès que `npm ls undici` dans ces dossiers montre une version ≥ 7.30.1 sans elle. Si `npm install` refuse un paquet avec un conflit sur `@babel/core` 8 venu de `@rolldown/plugin-babel` (dépendance facultative de `@vitejs/plugin-react` 6, non installée : rien ne l'utilise ici), c'est le résolveur de npm qui suit cette dépendance facultative : ajouter le temps de l'installation `"overrides": { "@babel/plugin-transform-runtime": "^7.29.0" }` dans `package.json`, lancer `npm install`, retirer ces lignes et relancer `npm install` (le `package-lock.json` ne change plus ; fait ainsi le 30 octobre 2026). Ne jamais passer `--force` ni `--legacy-peer-deps`. `esbuild` est une dépendance de développement directe depuis Vite 8 (qui ne l'installe plus) : `npm run theme` s'en sert. |
+| **Chaque mois** | Pull requests Dependabot groupées (une version n'est proposée qu'après 7 jours, `cooldown` de `.github/dependabot.yml`, sauf correctif de sécurité) : les fusionner si les vérifications sont vertes, `allowScripts` compris (§ 2) ; aucune ne reste ouverte plus d'un mois. `worker/package.json` et `edge/package.json` forcent `undici` en 7.30.1 (`overrides`, depuis le 26/10/2026 : faille dans la version figée par wrangler/miniflare, outil de développement seulement) ; retirer cette ligne dès que `npm ls undici` dans ces dossiers montre une version ≥ 7.30.1 sans elle. Si `npm install` refuse un paquet avec un conflit sur `@babel/core` 8 venu de `@rolldown/plugin-babel` (dépendance facultative de `@vitejs/plugin-react` 6, non installée : rien ne l'utilise ici), c'est le résolveur de npm qui suit cette dépendance facultative : ajouter le temps de l'installation `"overrides": { "@babel/plugin-transform-runtime": "^7.29.0" }` dans `package.json`, lancer `npm install`, retirer ces lignes et relancer `npm install` (le `package-lock.json` ne change plus ; fait ainsi le 30 octobre 2026). Ne jamais passer `--force` ni `--legacy-peer-deps`. `esbuild` est une dépendance de développement directe depuis Vite 8 (qui ne l'installe plus) : `npm run theme` s'en sert. |
 | **Chaque lundi** | `ci.yml` relance tests et audit avec la date du jour : un échec sans changement de code signale une logique de dates à corriger ou une faille publiée. |
 | **Avril** | Déclaration de revenus : l'app rappelle les dons et leurs reçus. Ajouter les dates limites de la nouvelle année dans `TAX_RETURN_CALENDAR` (`src/lib/taxReturn.ts`) dès leur publication sur impots.gouv.fr : sans elles, pas de rappel daté en mai ni la semaine de la date limite. |
 | **Octobre** (chaque année) | **Node LTS** : une nouvelle version paire passe LTS. Mettre à jour `.nvmrc` et `engines` (`package.json`, `worker/package.json`, `edge/package.json`) quand la version actuelle approche de sa fin de vie (Node 24 : 30 avril 2028, voir plus haut). |
@@ -305,6 +329,14 @@ GitHub Pages ne permet pas de choisir ses en-têtes HTTP. Un petit Worker Cloudf
 4. Vérifier que **« Enforce HTTPS »** est coché : remettre le domaine le décoche. (Par l'API GitHub, envoyer `https_enforced=true` en même temps que `cname`.)
 5. Cloudflare : remettre les neuf lignes en **« Proxied »** (nuage orange).
 6. Lancer la surveillance (GitHub → Actions → Surveillance → Run workflow) : les deux certificats, le site et l'en-tête HSTS doivent être au vert. Puis reporter la nouvelle date au § 4.
+
+**Solution durable, étudiée le 31 décembre 2026 (ARB-10, décision avant fin février 2027)** : faire servir les fichiers du site par Cloudflare lui-même. `pecule-edge` lirait le dossier publié (« static assets » d'un Worker) au lieu de relayer GitHub Pages, avec `pecule-app.com` et `www` en domaines personnalisés, comme `api.pecule-app.com`.
+
+- **Ce qu'on y gagne** : plus de second certificat, donc plus de renouvellement tous les trois mois. Le certificat d'un domaine personnalisé est créé et renouvelé par Cloudflare ([Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)).
+- **Coût** : aucun. Les fichiers servis sans passer par le code sont gratuits et sans limite ; ceux qui passent par le code du Worker comptent dans les 100 000 requêtes par jour, comme aujourd'hui. Limites de l'offre gratuite : 20 000 fichiers par version, 25 Mio par fichier ([facturation](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), [limites](https://developers.cloudflare.com/workers/platform/limits/)) ; le site en a 168, le plus gros de 0,45 Mo (31 décembre 2026).
+- **À régler dans le lot** : l'adresse `/presentation.html` doit rester telle quelle (`html_handling`, dont la valeur par défaut retire `.html`, [documentation](https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling/)) ; la page 404 ; les en-têtes et le cache de `edge/src/index.ts`, gardés ; le retour à une version depuis un tag ; la surveillance, qui lit aujourd'hui GitHub Pages en direct.
+- **Ce qui bouge** : les enregistrements DNS du domaine, donc quelques minutes de coupure possibles, et un retour arrière par les mêmes lignes tant que GitHub Pages reste configuré.
+- **Recommandation** : le faire avant le 4 mars 2027, date du prochain rappel. À défaut, le renouvellement à la main continue de fonctionner.
 
 En « DNS only », le site marche normalement, simplement sans les en-têtes ci-dessus. L'ordinateur peut garder l'ancienne adresse en mémoire une heure environ : un contrôle fait trop tôt peut encore montrer l'état d'avant.
 

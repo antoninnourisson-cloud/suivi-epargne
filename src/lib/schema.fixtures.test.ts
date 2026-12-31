@@ -14,15 +14,15 @@
 // migration, nouvelles valeurs par défaut de src/constants.ts) se valide avec
 // `npx vitest run src/lib/schema.fixtures.test.ts -u`, puis se relit dans le diff.
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { AccountType } from '../types';
 import { APP_SCHEMA_VERSION, canonicalize, migrate, withoutDeviceOnlyFields } from './schema';
 import { computeMonthlyPay, findFiscalReview } from './finance';
 import { round2 } from './money';
+import { readNear } from '../test/readNear';
 
-const fixture = (name: string): unknown =>
-  JSON.parse(readFileSync(fileURLToPath(new URL(`./__fixtures__/${name}.json`, import.meta.url)), 'utf8'));
+const fixture = (name: string): unknown => JSON.parse(readNear(`./__fixtures__/${name}.json`, import.meta.url));
 
 const ERAS = ['fichier-2026-01', 'fichier-2026-09', 'fichier-2026-10', 'fichier-2026-11'] as const;
 

@@ -3567,7 +3567,7 @@ Licence (AGPL-3.0), `.nvmrc`, `.editorconfig`, modèles d'issue et de pull reque
 
 #### AUDIT-REPO-06 · `[P3 - Évolution Produit]` · Version technique « 0.0.0 » et mesures datées qui ne correspondent plus
 
-**Statut** : `[OUVERT]` · **Lot** : 2.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`package.json` en `0.9.0`, règle des deux numéros dans MAINTENANCE.md § 2 ; mesures recopiées retirées des commentaires ; `sitemap.xml` écrit au build ; protégé par `scripts/dependencies.test.ts` et `scripts/sitemap.test.ts`) · **Lot** : 2.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `package.json:5`, `scripts/check-bundle-size.mjs:18`, `vite.config.ts:194`, `public/sitemap.xml:5`
 - **Preuve** : package.json : "version": "0.0.0" ; la vraie version est la tête de src/changelog.ts (2026.12.24-13). Commentaire du contrôle de taille : principal 232 kB, démarrage 586 kB en 20 fichiers ; mesuré le 24/12 : 277,73 kB et 643,14 kB en 21 fichiers. vite.config.ts annonce 89 entrées préchargées, il y en a 141. sitemap : 2026-11-08.
@@ -3587,7 +3587,7 @@ Licence (AGPL-3.0), `.nvmrc`, `.editorconfig`, modèles d'issue et de pull reque
 
 #### AUDIT-CI-01 · `[P2 - Craft & Polish Pro]` · Une fusion sur main n'attend que les types et tests unitaires : parcours e2e, tags et actions restent libres
 
-**Statut** : `[OUVERT]` · **Lot** : 2.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[OUVERT]` (31 décembre 2026 : contrôle quotidien des règles en place, `scripts/check-repo-rules.mjs` ; reste le réglage sur GitHub, marche à suivre dans MAINTENANCE.md § 2) · **Lot** : 2.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `.github/workflows/ci.yml:184`, `.github/workflows/deploy.yml:1`
 - **Preuve** : Règle « Protection de main » (gh, lecture) : seul contrôle exigé « Types, tests, build » ; les deux travaux « Tests de bout en bout » n'y sont pas ; le rôle administrateur contourne toujours. Aucune règle sur les tags v\*, pourtant autorisés dans les environnements cloudflare et github-pages. sha_pinning_required = false. Environnements « Preview » et « Production » sans règle.
@@ -3601,7 +3601,7 @@ Licence (AGPL-3.0), `.nvmrc`, `.editorconfig`, modèles d'issue et de pull reque
 
 #### AUDIT-CI-02 · `[P2 - Craft & Polish Pro]` · Mises à jour de sécurité des outils en attente, et contrôle jamais bloquant, même pour le code livré
 
-**Statut** : `[OUVERT]` · **Lot** : 2.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (audit du code livré bloquant, audit des outils informatif ; mises à jour de plus d'une semaine installées, aucune pull request Dependabot ouverte ; `allowScripts` au numéro installé ; protégé par `scripts/dependencies.test.ts`) · **Lot** : 2.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `.github/workflows/ci.yml:137`, `worker/package.json:22`, `edge/package.json:20`
 - **Preuve** : npm audit : worker 3 failles « high » et edge 3 (ws, via miniflare et wrangler), correctif disponible ; app 1 « high » et 5 « moderate » (jsdom, outils). Étape en `continue-on-error: true`. PR ouvertes : n° 31 et 32 depuis le 01/12, n° 36 (14 mises à jour) depuis le 16/12. `allowScripts` autorise esbuild 0.28.1 et workerd 1.20261006.1, alors que 0.28.2 et 1.20261123.1 sont installés (avertissement npm dans les journaux).
@@ -3917,8 +3917,8 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 2.1 | [AUDIT-REPO-04](#audit-repo-04) | P3 | Exports superflus et deux réexports morts | `[RÉSOLU]` |
 | 2.1 | [AUDIT-TYPE-03](#audit-type-03) | P3 | `any` autorisé dans les tests : 46 lignes dans une douzaine de fichiers | `[RÉSOLU]` |
 | 2.2 | [AUDIT-CI-01](#audit-ci-01) | P2 | Une fusion sur main n'attend que les types et tests unitaires : parcours e2e, tags et actions restent libres | `[OUVERT]` |
-| 2.2 | [AUDIT-CI-02](#audit-ci-02) | P2 | Mises à jour de sécurité des outils en attente, et contrôle jamais bloquant, même pour le code livré | `[OUVERT]` |
-| 2.2 | [AUDIT-REPO-06](#audit-repo-06) | P3 | Version technique « 0.0.0 » et mesures datées qui ne correspondent plus | `[OUVERT]` |
+| 2.2 | [AUDIT-CI-02](#audit-ci-02) | P2 | Mises à jour de sécurité des outils en attente, et contrôle jamais bloquant, même pour le code livré | `[RÉSOLU]` |
+| 2.2 | [AUDIT-REPO-06](#audit-repo-06) | P3 | Version technique « 0.0.0 » et mesures datées qui ne correspondent plus | `[RÉSOLU]` |
 | 2.3 | [AUDIT-TEST-03](#audit-test-03) | P2 | Invariants et écrans sans test : tâches de fond, hausse de salaire, refus de connexion, Accueil, « Et si », Agenda, éditeur de répartition | `[OUVERT]` |
 | 2.4 | [AUDIT-ARCH-02](#audit-arch-02) | P2 | Règles et aides de calcul recopiées : arrondi au centime, plafond des livrets, comptes exclus de l'épargne, libellé d'intérêts, dates | `[OUVERT]` |
 | 2.4 | [AUDIT-ARCH-04](#audit-arch-04) | P2 | Trois copies de l'accès à IndexedDB et deux de la conversion en base64 | `[OUVERT]` |

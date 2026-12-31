@@ -73,7 +73,8 @@ Résumé ici, détail dans le README (section *Sécurité et confidentialité*) 
 **Dépôt**
 
 - analyse du code par CodeQL, détection des secrets publiés, alertes et mises à jour Dependabot (app, `worker/`, `edge/`, Actions) ;
-- actions GitHub épinglées par empreinte (SHA), permissions minimales dans chaque workflow, audit des dépendances chaque semaine ; mises à jour Dependabot proposées après 7 jours (cooldown, sauf correctifs de sécurité) ;
+- actions GitHub épinglées par empreinte (SHA), permissions minimales dans chaque workflow, audit des dépendances à chaque mise en ligne (une faille grave du code livré la bloque) et chaque semaine ; mises à jour Dependabot proposées après 7 jours (cooldown, sauf correctifs de sécurité) ;
+- protections de la branche `main` et des versions publiées relues chaque matin par la surveillance ;
 - jetons Cloudflare : les jobs de déploiement du serveur et des en-têtes ne tournent que depuis `main` (et les tags `v*` du retour arrière), dans l'environnement GitHub `cloudflare` ;
 - aucune clé ni aucun jeton dans le code : les secrets vivent chez Cloudflare et dans les secrets GitHub Actions.
 

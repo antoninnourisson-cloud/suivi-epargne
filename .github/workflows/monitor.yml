@@ -1,7 +1,8 @@
 name: Surveillance
 
 # Vérifie chaque matin que Pécule répond : site, pages publiques, serveur (sa tâche
-# quotidienne et la veille fiscale du lundi), les deux certificats, en-têtes de sécurité. En cas de
+# quotidienne et la veille fiscale du lundi), les deux certificats, en-têtes de sécurité, protections
+# du dépôt. En cas de
 # problème, ouvre (ou complète) une issue « panne » : GitHub envoie alors un e-mail. Quand
 # tout repasse au vert, l'issue est commentée puis fermée. Voir MAINTENANCE.md, « Surveillance ».
 on:
@@ -39,16 +40,23 @@ jobs:
       contents: read
       issues: write
     steps:
-      - name: Lecture de l'adresse du serveur et du contrôle des certificats
-        # Deux fichiers suffisent : l'adresse du serveur n'est écrite qu'à un endroit, et le
-        # contrôle des certificats est un script testé (Node est déjà sur la machine de GitHub).
+      - name: Lecture de l'adresse du serveur et des deux contrôles
+        # Trois fichiers suffisent : l'adresse du serveur n'est écrite qu'à un endroit, et les contrôles
+        # des certificats et du dépôt sont des scripts testés (Node est déjà sur la machine de GitHub).
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           sparse-checkout: |
             .env.production
             scripts/check-origin-certificate.mjs
+            scripts/check-repo-rules.mjs
           sparse-checkout-cone-mode: false
+
+      - name: Protections du dépôt
+        # À part : seule étape de lecture qui reçoit le jeton (sans lui, GitHub limite les appels).
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/check-repo-rules.mjs "$GITHUB_REPOSITORY" > rules.txt || true
 
       - name: Vérifications
         id: checks
@@ -206,6 +214,21 @@ jobs:
             esac
           done <<< "$certificates"
           if [ "$read_lines" -ne 2 ]; then fail "Certificats : contrôle incomplet ($read_lines sur 2 ; voir le journal)"; echo "$certificates"; fi
+
+          # 5. Protections du dépôt (étape précédente) : une protection disparue est un échec ; une
+          # protection jamais posée ou illisible aujourd'hui est une information.
+          rule_lines=0
+          while IFS= read -r line; do
+            case "$line" in
+              'OK '*) ok "${line#OK }" ;;
+              'ECHEC '*) fail "Protection du dépôt disparue : ${line#ECHEC }" ;;
+              'A REGLER '*) notice "Protection du dépôt à régler (MAINTENANCE.md § 2) : ${line#A REGLER }" ;;
+              'ILLISIBLE '*) notice "Non vérifiable aujourd'hui : ${line#ILLISIBLE }" ;;
+              *) continue ;;
+            esac
+            rule_lines=$((rule_lines + 1))
+          done < rules.txt
+          if [ "$rule_lines" -eq 0 ]; then fail "Protections du dépôt : contrôle muet (voir le journal)"; fi
 
           if [ -s failures.md ]; then echo "failed=true" >> "$GITHUB_OUTPUT"; else echo "failed=false" >> "$GITHUB_OUTPUT"; fi
           {

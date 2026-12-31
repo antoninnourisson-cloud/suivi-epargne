@@ -1,6 +1,6 @@
 // GET /status : sonde publique de la surveillance quotidienne (.github/workflows/monitor.yml).
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readNear } from '../../src/test/readNear';
 import worker, { Env } from '../src/index';
 import { MemoryKV } from './kvFake';
 
@@ -153,8 +153,6 @@ describe('/status : la surveillance laisse une trace', () => {
   });
 
   it('monitor.yml passe bien par cette adresse', () => {
-    expect(readFileSync(new URL('../../.github/workflows/monitor.yml', import.meta.url), 'utf8')).toContain(
-      '"$api/status?from=monitor"',
-    );
+    expect(readNear('../../.github/workflows/monitor.yml', import.meta.url)).toContain('"$api/status?from=monitor"');
   });
 });

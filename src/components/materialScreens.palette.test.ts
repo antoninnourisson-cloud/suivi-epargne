@@ -3,8 +3,7 @@
 // thème (bg-surface-container, text-on-surface-variant…), jamais une palette brute (slate,
 // indigo, emerald…) que le thème sombre ne saurait pas adapter, ni un texte sous 12 px.
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { readNear } from '../test/readNear';
 
 const SCREENS = [
   'Journal',
@@ -25,7 +24,7 @@ const RAW_PALETTE =
 const TINY_TEXT = /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/;
 
 describe.each(SCREENS)('%s (Material 3)', name => {
-  const source = readFileSync(fileURLToPath(new URL(`./${name}.tsx`, import.meta.url)), 'utf8');
+  const source = readNear(`./${name}.tsx`, import.meta.url);
 
   it('aucune classe de palette brute (slate, indigo, emerald, rose, amber…)', () => {
     expect(source.match(RAW_PALETTE)).toBeNull();

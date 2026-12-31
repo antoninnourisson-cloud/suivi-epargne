@@ -136,11 +136,19 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      - name: Audit des dépendances (app et serveur, outils de développement compris)
-        # Informatif : une faille publiée dans une dépendance ne doit pas bloquer un
-        # déploiement urgent. Le résultat reste visible (étape en orange dans le journal).
-        # Les outils de développement sont audités aussi : une faille de Vitest ou de Vite
-        # peut exposer les fichiers du poste de développement.
+      - name: Audit du code livré (faille grave bloquante)
+        # Seulement ce que reçoivent le téléphone et le serveur. Pas bloquant depuis un tag :
+        # un retour arrière d'urgence ne doit pas échouer pour une faille publiée après coup.
+        continue-on-error: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          npm audit --omit=dev --audit-level=high
+          npm audit --prefix worker --omit=dev --audit-level=high
+          npm audit --prefix edge --omit=dev --audit-level=high
+
+      - name: Audit des outils de développement (informatif)
+        # Une faille d'un outil n'atteint pas l'app publiée : l'étape passe en orange, sans bloquer.
+        # Elle compte quand même : une faille de Vitest ou de Vite peut exposer les fichiers du
+        # poste de développement.
         continue-on-error: true
         run: |
           npm audit --audit-level=moderate

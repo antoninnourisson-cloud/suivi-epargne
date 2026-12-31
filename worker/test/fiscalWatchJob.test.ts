@@ -27,6 +27,7 @@ import {
 import { diffFiscalWatch, FiscalWatchResult } from '../../src/lib/fiscalWatch';
 import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
 import { AccountType } from '../../src/types';
+import { readNear } from '../../src/test/readNear';
 
 // Extraits des pages réelles (service-public.gouv.fr, octobre 2026), avec leurs pièges :
 // anciens taux, exemples de calcul, règles d'autres dates, outre-mer.
@@ -499,9 +500,8 @@ describe('routes /fiscal-watch et cron', () => {
 });
 
 describe('configuration', () => {
-  it('wrangler.toml déclare le binding AI et les deux crons (rappels quotidiens intacts)', async () => {
-    const { readFileSync } = await import('node:fs');
-    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  it('wrangler.toml déclare le binding AI et les deux crons (rappels quotidiens intacts)', () => {
+    const toml = readNear('../wrangler.toml', import.meta.url);
     expect(toml).toMatch(/\[ai\]\s*\nbinding = "AI"/);
     const crons = /crons = (\[.*\])/.exec(toml)![1];
     expect(JSON.parse(crons)).toEqual(['0 7 * * *', FISCAL_WATCH_CRON]);
