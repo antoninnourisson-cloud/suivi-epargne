@@ -37,6 +37,8 @@ Règles permanentes pour tout travail sur ce dépôt. Elles priment sur la vites
 | Développer, données fictives | `npm run dev`, puis `http://localhost:5173/?demo=1` |
 | Types (app, serveur, en-têtes) | `npm run typecheck` |
 | Lint, 0 avertissement toléré | `npm run lint` |
+| Mise en forme : refaire, contrôler | `npm run format`, `npm run format:check` |
+| Exports que plus rien n'utilise | `npm run dead-exports` |
 | Tests et seuils de couverture | `npm run test:coverage` |
 | Build et poids | `npm run build`, puis `node scripts/check-bundle-size.mjs dist` |
 | Parcours complets | `npm run e2e` ; comme la CI : `E2E_TARGET=build npm run e2e` |
@@ -63,9 +65,9 @@ Une série complète est lourde : la lancer seule, et découper les parcours en 
 ## 3. Politique « Zéro Raccourci »
 
 - **Aucun `TODO`, `FIXME`, texte provisoire ou code en attente** dans un lot rendu. Ce qui reste à faire devient un constat dans `docs/AUDIT.md` et un lot dans `docs/ROADMAP.md`.
-- **Aucun `any`, aucune conversion de type à l'aveugle, aucun `@ts-ignore`.** Une donnée venue de l'extérieur est contrôlée champ par champ, puis typée. Pas de `!` pour faire taire le compilateur.
+- **Aucun `any`, tests compris, aucune conversion de type à l'aveugle, aucun `@ts-ignore`.** Une donnée venue de l'extérieur est contrôlée champ par champ, puis typée. Pas de `!` pour faire taire le compilateur : une valeur sûrement présente se lit avec `must(valeur, 'ce qui est attendu')` (`src/lib/must.ts`), une valeur qui peut manquer se traite. Les données des tests viennent des fabriques de `src/test/factories.ts`.
 - **Aucun `eslint-disable` de complaisance.** Une dérogation porte sa raison après `--` et ne vise qu'une ligne.
-- **Aucun `catch` muet.** Une erreur est traitée, signalée à l'écran ou notée, et la raison de l'ignorer est écrite. **Une panne ne se présente jamais comme un état normal** : « pas de sauvegarde » et « réseau coupé » sont deux messages.
+- **Aucun `catch` muet.** Une erreur est traitée, signalée à l'écran ou notée. L'ignorer exprès passe par `ignore('la raison', repli)` (`src/lib/ignore.ts`) ; le lint refuse le reste. **Une panne ne se présente jamais comme un état normal** : « pas de sauvegarde » et « réseau coupé » sont deux messages.
 - **On corrige la cause, pas l'endroit.** Une règle recopiée devient une fonction ; un défaut possible à cinq endroits se corrige aux cinq. Avant de finir, chercher ses jumeaux.
 - **Aucun seuil baissé, aucun test affaibli, sauté ou relancé jusqu'au vert.** Un test instable est un défaut.
 - **Aucun chiffre inventé.** Taux, plafond, barème et date limite citent leur source officielle, vérifiée le jour même ; pour les taux, contrôler la révision du 1er février **et** celle du 1er août.
@@ -154,7 +156,7 @@ Code, interface et cinq états. Dans le même élan : `README.md`, `MAINTENANCE.
 Un test de non-régression **par défaut corrigé**, vu en échec sur l'ancien code puis vert. Des tests pour le cas nominal, les limites d'argent (0, 0,01 €, centime impair, très grand, négatif) et les limites de temps (§ 4). Les tests se placent dans la couche la plus basse qui peut attraper le défaut.
 
 ### 6.5 Vérification active et contre-lecture
-1. `npm run typecheck`, `npm run lint`, `npm run test:coverage`, `npm run build` **réellement verts**, puis les parcours touchés (`npm run e2e`), et l'essai à l'écran quand quelque chose se voit.
+1. `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test:coverage`, `npm run build` **réellement verts**, puis les parcours touchés (`npm run e2e`), et l'essai à l'écran quand quelque chose se voit.
 2. Relire **ligne à ligne** `git status` et `git diff` en cherchant à casser son propre travail : cas limite oublié, jumeau non corrigé, lenteur ajoutée, état manquant, texte faux, donnée réelle, fichier de passage.
 3. Corriger, puis revérifier.
 

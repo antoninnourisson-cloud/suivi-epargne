@@ -69,7 +69,8 @@ export default mergeConfig(
         // cœur métier : les tests de bout en bout tournent en mode démo ou sur un faux Drive et ne
         // comptent pas dans ce chiffre. Hors mesure : les tests, le thème généré, les déclarations
         // de types, le point d'entrée (src/index.tsx), les données fictives du mode démo
-        // (src/dev), les fabriques des tests (src/test) et les couleurs des graphiques (src/lib/chartTheme.ts, des constantes).
+        // (src/dev), les fabriques des tests (src/test) et les couleurs des graphiques
+        // (src/lib/chartTheme.ts, des constantes).
         include: ['src/**/*.{ts,tsx}', 'worker/src/**/*.ts', 'edge/src/**/*.ts'],
         exclude: [
           '**/*.test.{ts,tsx}',
@@ -83,17 +84,19 @@ export default mergeConfig(
         // Seuils plancher : la couverture ne doit pas reculer. À relever au fil des tests.
         // Règle (lot 1.3, AUDIT-TEST-04) : mesure du jour moins 0,3 point (arrondie au dixième
         // inférieur, pour absorber la légère variance des tirages aléatoires).
-        // - Mesure globale du 27 décembre 2026 : 88,35 / 83,71 / 82,27 / 91,35 %
-        //   (le 5 novembre : 86,9 / 81,8 / 79,7 / 90,1 ; le 23 octobre : 81,7 / 75,0 / 73,1 / 85,0).
-        // - Cœur métier (CORE) mesuré le 27 décembre 2026 : 97,41 / 92,12 / 98,00 / 98,86 %.
-        // - Filets anti-perte (DATA_SAFETY) mesurés le 27 décembre 2026 : 92,10 / 84,19 / 91,11 / 96,43 %.
+        // - Mesure globale du 31 décembre 2026 : 91,84 / 87,65 / 87,81 / 93,06 %
+        //   (le 27 décembre : 88,35 / 83,71 / 82,27 / 91,35 ; le 23 octobre : 81,7 / 75,0 / 73,1 / 85,0).
+        // - Cœur métier (CORE) mesuré le 31 décembre 2026 : 97,97 / 93,70 / 98,73 / 98,71 %.
+        // - Filets anti-perte (DATA_SAFETY) mesurés le 31 décembre 2026 : 94,06 / 87,17 / 95,18 / 96,63 %.
+        // La remise en forme du lot 2.1 a coupé les longues lignes : une branche sans test y était invisible,
+        // elle compte maintenant pour une ligne. Les seuils ont tenu grâce à des tests de plus, sans baisser.
         thresholds: {
-          statements: 88,
-          branches: 83.4,
-          functions: 81.9,
-          lines: 91,
-          [CORE]: { statements: 97.1, branches: 91.8, functions: 97.7, lines: 98.5 },
-          [DATA_SAFETY]: { statements: 91.8, branches: 83.8, functions: 90.8, lines: 96.1 },
+          statements: 91.5,
+          branches: 87.3,
+          functions: 87.5,
+          lines: 92.7,
+          [CORE]: { statements: 97.6, branches: 93.4, functions: 98.4, lines: 98.5 },
+          [DATA_SAFETY]: { statements: 93.7, branches: 86.8, functions: 94.8, lines: 96.3 },
         },
       },
     },

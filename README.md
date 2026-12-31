@@ -239,7 +239,9 @@ npm ci --prefix edge   # dépendances du Worker des en-têtes (idem)
 
 npm run dev            # http://localhost:5173
 npm run lint           # ESLint, avec les règles d'accessibilité jsx-a11y (bloquant en CI)
+npm run format         # mise en forme (Prettier) ; format:check la contrôle, bloquant en CI
 npm run typecheck      # types : app + serveur + edge
+npm run dead-exports   # exports que plus rien n'utilise (informatif)
 npm test               # tests Vitest : app + serveur (worker/test) + edge (edge/test), en trois groupes (calculs, serveur, écrans : voir vitest.config.ts)
 npm run test:coverage  # idem, avec les seuils de couverture de vitest.config.ts (comme la CI)
 npm run test:watch     # tests en continu
@@ -275,7 +277,7 @@ Avant chaque mise à jour visible, ajoute une entrée **en tête** de [`src/chan
 
 | Workflow | Déclencheur | Rôle |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) · *Vérifications* | PR, chaque lundi à 6 h UTC, et à chaque push sur `main` via `deploy.yml` (une seule fois par push) | lint, types, tests avec seuils de couverture (toute l'app, cœur métier, filets anti-perte), tests de bout en bout Playwright sur le build de production, build publié (tailles dans le résumé) testé tel quel par `e2e/production.spec.ts` puis gardé en artefact `site-dist`, audit des dépendances (informatif) |
+| [`ci.yml`](.github/workflows/ci.yml) · *Vérifications* | PR, chaque lundi à 6 h UTC, et à chaque push sur `main` via `deploy.yml` (une seule fois par push) | lint, mise en forme, types, exports morts (informatif), tests avec seuils de couverture (toute l'app, cœur métier, filets anti-perte), tests de bout en bout Playwright sur le build de production, build publié (tailles dans le résumé) testé tel quel par `e2e/production.spec.ts` puis gardé en artefact `site-dist`, audit des dépendances (informatif) |
 | [`deploy.yml`](.github/workflows/deploy.yml) · *Déploiement* | push sur `main`, ou lancement manuel (Run workflow, *Use workflow from* : `main`, ou un tag pour revenir à une version précédente, sans créer de tag ; voir MAINTENANCE.md § 5) | `ci.yml` une fois, puis ensemble : GitHub Pages (build testé `site-dist` repris sans reconstruire, publié seulement si `/status` du serveur répond), `wrangler deploy` du serveur (`worker/`) et du Worker d'en-têtes `pecule-edge` (`edge/` : HSTS, anti-iframe, cache… devant GitHub Pages), à chaque push : app et serveur toujours accordés. Puis tag `v<version>` et Release avec les puces du changelog (une fois par version) |
 | [`monitor.yml`](.github/workflows/monitor.yml) · *Surveillance* | une fois par jour, à une heure variable (GitHub ne garantit pas l'heure), ou lancement manuel | site (script principal compris : un écran blanc est détecté), pages publiques, serveur (`/status`), certificat TLS, HSTS ; ouvre/ferme une issue `panne` |
 
@@ -358,7 +360,8 @@ Avant chaque mise à jour visible, ajoute une entrée **en tête** de [`src/chan
 │   ├── src/index.ts · test/ · wrangler.toml (routes pecule-app.com)
 ├── MAINTENANCE.md · ROADMAP.md · CONTRIBUTING.md · SECURITY.md · CODE_OF_CONDUCT.md · LICENSE
 ├── index.html (CSP) · vite.config.ts (PWA, CSP) · vitest.config.ts · playwright.config.ts
-├── eslint.config.js · tsconfig.json
+├── eslint.config.js · tsconfig.json · tsconfig.strict.json (app hors tests) · .prettierrc.json
+├── .githooks/pre-commit     mise en forme et lint des fichiers du commit (branché par npm install)
 └── .nvmrc · .env.production · .editorconfig
 ```
 

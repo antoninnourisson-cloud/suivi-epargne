@@ -4,7 +4,7 @@
 > **Règle du jour** : lecture seule. Aucun fichier de l'application, aucun test, aucune configuration n'a été modifié.
 > **Suite** : chaque constat est rattaché à un lot de [`docs/ROADMAP.md`](ROADMAP.md). Les règles de travail sont dans [`CLAUDE.md`](../CLAUDE.md).
 
-**Lire ce document.** Un constat a un identifiant fixe (`AUDIT-FIN-01`), une sévérité, une preuve (fichier et ligne, ou sortie de commande), une cause et une remédiation. Son statut passe de `[OUVERT]` à `[RÉSOLU]` avec le commit qui le ferme. Un identifiant ne se réutilise jamais. Un défaut découvert plus tard s'ajoute à la fin de sa famille.
+**Lire ce document.** Un constat a un identifiant fixe (`AUDIT-FIN-01`), une sévérité, une preuve (fichier et ligne, ou sortie de commande), une cause et une remédiation. Son statut passe de `[OUVERT]` à `[RÉSOLU]` avec le commit qui le ferme. Un identifiant ne se réutilise jamais. Un défaut découvert plus tard s'ajoute à la fin de sa famille. Les numéros de ligne sont ceux du commit audité : depuis la remise en forme du lot 2.1, les lire avec `git show 3bc3df1:chemin`.
 
 | Sévérité | Sens |
 |---|---|
@@ -1930,7 +1930,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-ARCH-08 · `[P2 - Craft & Polish Pro]` · Trente-huit erreurs ignorées sans raison écrite
 
-**Statut** : `[OUVERT]` · **Lot** : 2.1 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (152 erreurs ignorées passent par `ignore('raison', repli)` (`src/lib/ignore.ts`) ; le lint refuse un `catch` vide ou à valeur fixe, une liste vidée par une panne et une raison absente, dans l'app, le serveur et les en-têtes. Une panne de plus trouvée au passage : l'état des notifications illisible s'affichait « Non disponibles sur cet appareil ». En développement, une erreur ignorée s'écrit dans la console ; elle n'entre pas dans le journal des erreurs, qui ne doit montrer que de vraies pannes. Protégé par `src/lintRules.test.ts`, `src/lib/ignore.test.ts` et `NotificationSettings.test.tsx`) · **Lot** : 2.1 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `eslint.config.js:49`, `src/components/SettingsPanels.tsx:65`, `src/components/SettingsPanels.tsx:175`, `src/components/SettingsPanels.tsx:410`, `src/components/SettingsPanels.tsx:442`, `src/components/sync/SetAsideVersionsPanel.tsx:23`, `src/app/useBackgroundTasks.ts:38`
 - **Preuve** : Recherche de `catch {}` et de `.catch(() => undefined | null | false | setX([]))` hors tests : 38 lignes sans commentaire. La plupart sont légitimes (nettoyage, cache). Quatre ne le sont pas et ont produit AUDIT-BUG-04, AUDIT-DATA-16 et AUDIT-UX-16 : une panne y devient une liste vide. `no-empty` est réglé avec `allowEmptyCatch: true`.
@@ -1951,7 +1951,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-TYPE-01 · `[P2 - Craft & Polish Pro]` · Options strictes de TypeScript absentes, avec le nombre d'erreurs de chacune
 
-**Statut** : `[OUVERT]` · **Lot** : 2.1 · **Effort** : grand · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`noImplicitReturns` partout, `noUncheckedIndexedAccess` hors tests (`tsconfig.strict.json`, `worker/`, `edge/`) : 482 accès par indice traités, sans `!` ; une présence garantie se dit avec `must(valeur, 'attendu')`. Aucun vrai défaut derrière ces accès. Les trois autres options restent coupées : elles demandent des centaines de retouches sans attraper d'erreur connue. Protégé par `npm run typecheck` et `src/lintRules.test.ts`, qui prouve chaque option sur un exemple fautif) · **Lot** : 2.1 · **Effort** : grand · **Vérification** : reproduit
 
 - **Emplacements** : `tsconfig.json:13`, `src/hooks/portfolio/localCopies.ts:145`, `src/components/AccountUpdate.tsx:1`, `src/components/Simulator.tsx:1`, `src/lib/payCalendar.ts:1`
 - **Preuve** : Mesuré une option à la fois. noUncheckedIndexedAccess : 1 178 erreurs, dont 361 hors tests dans 91 fichiers (AccountUpdate 26, Simulator 19, History 14) ; serveur 88. exactOptionalPropertyTypes : 445, dont 324 hors tests. noPropertyAccessFromIndexSignature : 420, dont 314 dans 18 fichiers. verbatimModuleSyntax : 272. noImplicitReturns : 2 (localCopies.ts:145 et un test). Autour : 136 « ! » et 253 « as » dans l'app.
@@ -1979,7 +1979,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-TYPE-03 · `[P3 - Évolution Produit]` · `any` autorisé dans les tests : 46 lignes dans une douzaine de fichiers
 
-**Statut** : `[OUVERT]` · **Lot** : 2.1 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`any` refusé par le lint dans tous les fichiers ; fabriques typées dans `src/test/factories.ts`. Protégé par `src/lintRules.test.ts`) · **Lot** : 2.1 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `eslint.config.js:98`, `src/lib/planning.test.ts:7`, `src/lib/projection.test.ts:221`, `src/lib/schema.test.ts:14`, `src/lib/fiscalWatch.test.ts:6`
 - **Preuve** : Recherche de `any` : une seule occurrence dans le code de l'app (src/components/ErrorBoundary.tsx:131, justifiée par le type de React.lazy) et 46 lignes dans les tests, où la règle est coupée. Les écrans et hooks testés passent aussi par `as unknown as`.
@@ -3500,7 +3500,7 @@ Licence (AGPL-3.0), `.nvmrc`, `.editorconfig`, modèles d'issue et de pull reque
 
 #### AUDIT-REPO-01 · `[P2 - Craft & Polish Pro]` · Les règles de travail partagées ne sont pas versionnées : `.claude/` est ignoré en entier
 
-**Statut** : `[OUVERT]` · **Lot** : 2.1 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`.gitignore` garde `.claude/commands/` et ignore le reste ; `/roadmap` est versionnée) · **Lot** : 2.1 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `.gitignore:18`
 - **Preuve** : `git check-ignore .claude/commands/roadmap.md` répond `.gitignore:18:.claude/`. La commande `/roadmap` installée aujourd'hui n'existe donc que sur cet ordinateur.
@@ -3513,7 +3513,7 @@ Licence (AGPL-3.0), `.nvmrc`, `.editorconfig`, modèles d'issue et de pull reque
 
 #### AUDIT-REPO-02 · `[P2 - Craft & Polish Pro]` · Ni formateur ni contrôle avant commit : lignes jusqu'à 1 023 caractères
 
-**Statut** : `[OUVERT]` · **Lot** : 2.1 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (Prettier (120 caractères), `npm run format` et `format:check`, étape bloquante de la CI, contrôle avant commit des seuls fichiers du commit (`scripts/pre-commit.mjs`) ; remise en forme en un seul commit, noté dans `.git-blame-ignore-revs`. Protégé par `scripts/pre-commit.test.ts`) · **Lot** : 2.1 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `package.json:1`, `src/components/Dashboard.tsx:171`, `src/components/Yield.tsx:1`, `src/components/AssistantPilot.tsx:68`, `src/lib/taxReturn.ts:1`
 - **Preuve** : Aucun Prettier, Biome, Husky ni lint-staged. 561 lignes de plus de 200 caractères dans 148 fichiers (Yield 25, AssistantPilot 21, taxReturn 20). La signature du composant Dashboard tient sur une seule ligne.
@@ -3527,7 +3527,7 @@ Licence (AGPL-3.0), `.nvmrc`, `.editorconfig`, modèles d'issue et de pull reque
 
 #### AUDIT-REPO-03 · `[P2 - Craft & Polish Pro]` · Cinq dérogations ESLint sans raison écrite, dont une qui cache un vrai défaut
 
-**Statut** : `[OUVERT]` · **Lot** : 2.1 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (toute dérogation nomme sa règle, vise une ligne et donne sa raison ; une dérogation devenue inutile est une erreur. Protégé par `src/lintRules.test.ts`) · **Lot** : 2.1 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/portfolio/useDriveSync.ts:142`, `src/components/AccountUpdate.tsx:92`, `src/components/Payslips.tsx:106`, `src/components/QuickAddModal.tsx:138`, `src/components/Subscriptions.tsx:81`, `src/components/Yield.tsx:221`, `src/components/need/NeedMoneySheet.tsx:85`, `src/hooks/useCountUp.ts:30`, `src/components/ErrorBoundary.tsx:130`, `worker/src/deviceProof.ts:128`
 - **Preuve** : 17 `eslint-disable` au total, 10 sans explication, dont 8 coupent react-hooks/exhaustive-deps. Exemple : `// eslint-disable-next-line react-hooks/exhaustive-deps` seul, useDriveSync.ts:142.
@@ -3541,7 +3541,7 @@ Licence (AGPL-3.0), `.nvmrc`, `.editorconfig`, modèles d'issue et de pull reque
 
 #### AUDIT-REPO-04 · `[P3 - Évolution Produit]` · Exports superflus et deux réexports morts
 
-**Statut** : `[OUVERT]` · **Lot** : 2.1 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (exports morts retirés (`monthsBetween`, `safeNumber`, l'ancienne annulation par instantané, une dizaine de relais) ; `npm run dead-exports` donne la liste dans la CI, sans bloquer. Protégé par `scripts/check-dead-exports.test.ts`) · **Lot** : 2.1 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/ui/index.ts:11`, `src/hooks/useFiscalWatch.ts:19`, `src/lib/dates.ts:59`, `src/lib/motivation.ts:20`, `src/lib/projection.ts:109`
 - **Preuve** : Analyse des imports : 150 exports jamais importés ailleurs, presque tous des types utilisés dans leur propre fichier. Réexports sans aucun lecteur : OverflowAction et ServerWatchRow. monthsBetween, exportée par dates.ts, n'est appelée que par son test. PAY_WINDOW_DAYS et IDLE_ACCOUNT_ID ne sont réexportées que pour des tests.
@@ -3909,13 +3909,13 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.14 | [AUDIT-RES-03](#audit-res-03) | P2 | Rappel marqué « envoyé » pour 400 jours alors que le service de notifications le jette après 24 heures | `[RÉSOLU]` |
 | 1.14 | [AUDIT-RES-04](#audit-res-04) | P2 | /status attend le site sans limite : un site lent se lit comme un serveur en panne | `[RÉSOLU]` |
 | 1.14 | [AUDIT-RES-05](#audit-res-05) | P2 | La surveillance « chaque matin à 6 h 30 UTC » passe l'après-midi ou le soir, et saute des jours | `[RÉSOLU]` |
-| 2.1 | [AUDIT-ARCH-08](#audit-arch-08) | P2 | Trente-huit erreurs ignorées sans raison écrite | `[OUVERT]` |
-| 2.1 | [AUDIT-REPO-01](#audit-repo-01) | P2 | Les règles de travail partagées ne sont pas versionnées : `.claude/` est ignoré en entier | `[OUVERT]` |
-| 2.1 | [AUDIT-REPO-02](#audit-repo-02) | P2 | Ni formateur ni contrôle avant commit : lignes jusqu'à 1 023 caractères | `[OUVERT]` |
-| 2.1 | [AUDIT-REPO-03](#audit-repo-03) | P2 | Cinq dérogations ESLint sans raison écrite, dont une qui cache un vrai défaut | `[OUVERT]` |
-| 2.1 | [AUDIT-TYPE-01](#audit-type-01) | P2 | Options strictes de TypeScript absentes, avec le nombre d'erreurs de chacune | `[OUVERT]` |
-| 2.1 | [AUDIT-REPO-04](#audit-repo-04) | P3 | Exports superflus et deux réexports morts | `[OUVERT]` |
-| 2.1 | [AUDIT-TYPE-03](#audit-type-03) | P3 | `any` autorisé dans les tests : 46 lignes dans une douzaine de fichiers | `[OUVERT]` |
+| 2.1 | [AUDIT-ARCH-08](#audit-arch-08) | P2 | Trente-huit erreurs ignorées sans raison écrite | `[RÉSOLU]` |
+| 2.1 | [AUDIT-REPO-01](#audit-repo-01) | P2 | Les règles de travail partagées ne sont pas versionnées : `.claude/` est ignoré en entier | `[RÉSOLU]` |
+| 2.1 | [AUDIT-REPO-02](#audit-repo-02) | P2 | Ni formateur ni contrôle avant commit : lignes jusqu'à 1 023 caractères | `[RÉSOLU]` |
+| 2.1 | [AUDIT-REPO-03](#audit-repo-03) | P2 | Cinq dérogations ESLint sans raison écrite, dont une qui cache un vrai défaut | `[RÉSOLU]` |
+| 2.1 | [AUDIT-TYPE-01](#audit-type-01) | P2 | Options strictes de TypeScript absentes, avec le nombre d'erreurs de chacune | `[RÉSOLU]` |
+| 2.1 | [AUDIT-REPO-04](#audit-repo-04) | P3 | Exports superflus et deux réexports morts | `[RÉSOLU]` |
+| 2.1 | [AUDIT-TYPE-03](#audit-type-03) | P3 | `any` autorisé dans les tests : 46 lignes dans une douzaine de fichiers | `[RÉSOLU]` |
 | 2.2 | [AUDIT-CI-01](#audit-ci-01) | P2 | Une fusion sur main n'attend que les types et tests unitaires : parcours e2e, tags et actions restent libres | `[OUVERT]` |
 | 2.2 | [AUDIT-CI-02](#audit-ci-02) | P2 | Mises à jour de sécurité des outils en attente, et contrôle jamais bloquant, même pour le code livré | `[OUVERT]` |
 | 2.2 | [AUDIT-REPO-06](#audit-repo-06) | P3 | Version technique « 0.0.0 » et mesures datées qui ne correspondent plus | `[OUVERT]` |

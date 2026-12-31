@@ -29,6 +29,7 @@ Ouvrez ensuite <http://localhost:5173/?demo=1> : l'app se charge avec des donné
    ```bash
    npm ci --prefix worker && npm ci --prefix edge   # une fois : nécessaires au typecheck
    npm run lint            # ESLint, règles d'accessibilité comprises
+   npm run format:check    # mise en forme (npm run format la refait)
    npm run typecheck       # app + serveur + edge
    npm run test:coverage   # tests Vitest et seuils de couverture
    npm run e2e             # tests de bout en bout (Playwright : mode démo et faux Drive)
@@ -80,7 +81,10 @@ Elles sont détaillées dans [MAINTENANCE.md](MAINTENANCE.md) (§ 1, *Invariants
 
 ## Style
 
-- TypeScript strict, composants fonctionnels React, Tailwind 4 pour le style.
+- TypeScript strict, composants fonctionnels React, Tailwind 4 pour le style. Aucun `any`, tests compris : les données d'essai viennent de `src/test/factories.ts`.
+- La mise en forme est celle de Prettier (`.prettierrc.json`, lignes de 120 caractères). `npm install` branche un contrôle avant commit (`.githooks/pre-commit`) : mise en forme et lint des seuls fichiers du commit.
+- Une erreur ignorée exprès s'écrit `ignore('la raison', repli)`, une dérogation ESLint porte sa raison après `--` : le lint refuse les autres (`src/lintRules.test.ts`).
+- `git blame --ignore-revs-file .git-blame-ignore-revs` saute le commit qui a seulement remis le code en forme.
 - Design Material 3 Expressive : réutilisez les composants de `src/components/ui/` (Card, StatTile, TextField, Tabs…) et les rôles de couleur Material (`bg-surface-container`, `text-on-surface-variant`…). La palette se régénère avec `npm run theme` (`scripts/m3-theme.mjs` → `src/theme/m3.css`), jamais à la main. Aucune classe de palette brute (`bg-slate-800`, `text-indigo-700`…) : `npm run lint` la refuse. Police : Google Sans Flex, hébergée avec l'app.
 - Les textes de l'interface sont en français, vouvoient l'utilisateur et évitent le jargon (« Votre part », pas « ownedAmount »).
 - Accessibilité : chaque champ a un libellé, chaque bouton icône un `aria-label`, chaque modale piège le focus (composant `Modal`).

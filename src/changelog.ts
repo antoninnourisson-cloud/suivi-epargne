@@ -15,6 +15,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2026.12.31-7',
+    date: '2026-12-31',
+    title: 'Notifications : une panne se dit',
+    items: [
+      "Paramètres › Notifications : si l'état n'a pas pu être lu, Pécule le dit et propose « Réessayer ». Avant, il annonçait à tort que votre appareil ne les permettait pas.",
+    ],
+  },
+  {
     version: '2026.12.31-6',
     date: '2026-12-31',
     title: 'Des rappels qui arrivent',

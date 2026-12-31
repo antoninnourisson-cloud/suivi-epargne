@@ -1,0 +1,5 @@
+# Commits qui n'ont fait que remettre le code en forme : « git blame » les saute.
+# GitHub lit ce fichier tout seul ; ailleurs : git blame --ignore-revs-file .git-blame-ignore-revs <fichier>
+
+# style: remise en forme par Prettier (lot 2.1, 2/3)
+baf70ea8d9a840edbf2de0cb5290259fbd966ce8

@@ -63,6 +63,13 @@ jobs:
       - name: Lint (ESLint)
         run: npm run lint
 
+      - name: Mise en forme (Prettier)
+        run: npm run format:check
+
+      - name: Exports que plus rien n'utilise (informatif)
+        # Donne la liste, n'échoue jamais : un export mort se retire, il ne bloque pas une correction urgente.
+        run: npm run dead-exports
+
       - name: Vérification des types (app + serveur + edge)
         run: npm run typecheck
 
