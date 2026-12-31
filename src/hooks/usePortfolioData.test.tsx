@@ -1324,7 +1324,7 @@ describe('démarrage rapide et hors ligne', () => {
     expect(budgetOfFile(result.current.localBackup?.data)).toBe(111); // toujours proposée
 
     // « Ignorer » la copie proposée n'efface pas la copie du conflit, qui a pris sa place.
-    act(() => result.current.dismissLocalBackup());
+    await act(async () => { await result.current.dismissLocalBackup(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(50); });
     expect(budgetOfFile(storedCopy(PENDING)?.data)).toBe(5);
     // Choisir la version de Drive efface la copie du conflit (mise de côté à son tour).
@@ -1352,7 +1352,7 @@ describe('démarrage rapide et hors ligne', () => {
     expect((storedCopy(PENDING) as { fileId?: string } | null)?.fileId).toBe('file-1');
     expect(budgetOfFile(storedCopy(PENDING)!.data)).toBe(5);
     // Ignorer la copie de file-b ne touche pas à celle de file-1.
-    act(() => result.current.dismissLocalBackup());
+    await act(async () => { await result.current.dismissLocalBackup(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(50); });
     expect(budgetOfFile(storedCopy(PENDING)?.data)).toBe(5);
     await flushSave();
@@ -1387,7 +1387,7 @@ describe('filets anti-perte', () => {
     await flushSave();
     expect(drive.writes).toHaveLength(0);
 
-    act(() => result.current.restoreLocalBackup());
+    await act(async () => { await result.current.restoreLocalBackup(); });
     expect(result.current.leisureBudget).toBe(111);
     expect(result.current.localBackup).toBeNull();
     await waitFor(() => expect(localStorage.getItem(PENDING)).toBeNull());
@@ -1400,7 +1400,7 @@ describe('filets anti-perte', () => {
     quarantine(111);
     const { result } = await load();
     await waitFor(() => expect(result.current.localBackup).not.toBeNull());
-    act(() => result.current.dismissLocalBackup());
+    await act(async () => { await result.current.dismissLocalBackup(); });
     expect(result.current.localBackup).toBeNull();
     await waitFor(() => expect(localStorage.getItem(PENDING)).toBeNull());
     expect(result.current.leisureBudget).toBe(200);
@@ -1582,5 +1582,51 @@ describe('coût d’une saisie', () => {
     // Sauvegarde auto, miroir, écriture et fin d'écriture réutilisent la même forme canonique
     // (avant : 3 à 4 sérialisations par modification).
     expect(schemaCalls.canonicalize).toBe(1);
+  });
+});
+
+describe('restaurer sans jamais perdre (lot 1.12)', () => {
+  const PENDING = 'suivi_epargne_pending';
+  const withBudget = (leisureBudget: number) => { const d = baseFile(); return { ...d, config: { ...d.config, leisureBudget } }; };
+  /** App ouverte avec une copie jamais envoyée, puis une saisie faite et enregistrée. */
+  const proposedThenSaved = async () => {
+    localStorage.setItem(PENDING, JSON.stringify({ savedAt: '2026-10-13T10:00:00.000Z', fileId: 'file-1', base: '1', data: withBudget(111) }));
+    const hook = await load();
+    expect(hook.result.current.localBackup).not.toBeNull();
+    act(() => hook.result.current.patchConfig({ leisureBudget: 555 }));
+    await flushSave();
+    await waitFor(() => expect(drive.writes).toHaveLength(1));
+    return hook.result;
+  };
+
+  it('« Restaurer » après une saisie déjà enregistrée : choix entre les deux, Drive n\'est pas réécrit (AUDIT-DATA-07)', async () => {
+    const result = await proposedThenSaved();
+    await act(async () => { await result.current.restoreLocalBackup(); });
+    await flushSave();
+    expect(result.current.syncConflict).toBe(true);
+    expect(drive.writes).toHaveLength(1);
+  });
+
+  it('« Ignorer » : la copie est dans les versions mises de côté (AUDIT-DATA-07)', async () => {
+    const result = await proposedThenSaved();
+    await act(async () => { await result.current.dismissLocalBackup(); });
+    const kept = await result.current.listSetAsideVersions();
+    expect(kept.map(e => (e.data as { config: { leisureBudget: number } }).config.leisureBudget)).toContain(111);
+  });
+
+  it('déconnexion pendant un envoi : la réponse n\'écrit plus rien, aucun bandeau à la reconnexion (AUDIT-DATA-13)', async () => {
+    const { result } = await load();
+    let release = () => {};
+    drive.writeGate = new Promise<void>(resolve => { release = resolve; });
+    act(() => result.current.patchConfig({ leisureBudget: 555 }));
+    await flushSave();
+    act(() => result.current.resetData({ discardUnsynced: true }));
+    release();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(['suivi_epargne_backup', PENDING, 'pecule_offline_copy'].map(k => localStorage.getItem(k))).toEqual([null, null, null]);
+    drive.writeGate = null;
+    cleanup();
+    const again = await load();
+    expect(again.result.current.localBackup).toBeNull();
   });
 });

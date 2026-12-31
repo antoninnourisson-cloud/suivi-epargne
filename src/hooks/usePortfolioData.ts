@@ -86,6 +86,7 @@ export const usePortfolioData = (isAuthenticated: boolean) => {
     listDriveBackups: sync.restore.listDriveBackups,
     restoreDriveBackup: sync.restore.restoreDriveBackup,
     listSetAsideVersions: sync.restore.listSetAsideVersions,
+    clearSetAsideVersions: sync.restore.clearSetAsideVersions,
     recoverSetAside: sync.restore.recoverSetAside,
   };
 };

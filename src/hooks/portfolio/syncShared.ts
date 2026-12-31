@@ -1,36 +1,19 @@
-// Types, erreurs et petites règles communs au moteur de synchronisation (useDriveSync) et à
+// Types, erreurs et petites règles communs au moteur de synchronisation (lib/sync/engine, syncController) et à
 // ses aides (copies locales, écran de choix).
-import { canonicalize } from '../../lib/schema';
 import { NetworkError } from '../../lib/networkError';
+import { SessionClosed } from '../../lib/sync/engine';
 import type { FailureLike } from '../../lib/syncErrors';
 import type { GlobalAppData } from '../../types';
 import { ConflictError, ApiError, type DriveFileInfo, type FileMeta } from '../../services/googleDriveService';
 
 /** Copie locale de l'état affiché (miroir, quarantaine) : `fileId` = fichier Drive auquel elle se rattache. */
-export type StoredSnapshot = { savedAt: string; fileId?: string; data: GlobalAppData };
+/** `base` : révision de Drive d'où partent ces saisies, si elle est connue (Drive a-t-il changé depuis ?). */
+export type StoredSnapshot = { savedAt: string; fileId?: string; base?: string; data: GlobalAppData };
 /** Copie hors ligne : `savedAt` = dernière fois que cet appareil a vu Drive à jour. */
-export type OfflineCopy = { savedAt: string; fileId: string; data: unknown };
+export type OfflineCopy = { savedAt: string; fileId: string; revision?: string; data: unknown };
 
-// Forme canonique par version du document : l'état React n'est jamais modifié en place (chaque
-// modification crée un nouvel objet), la chaîne calculée pour un objet reste donc valable.
-const canonicalCache = new WeakMap<object, string>();
-
-/**
- * `canonicalize` d'un état du DOCUMENT (état React, jamais modifié en place), calculée une
- * seule fois par version : sans ce cache, la comparaison à Drive serait refaite 3 à 4 fois
- * par saisie (sauvegarde auto, miroir, écriture, fin d'écriture), avec un tri récursif des clés.
- * Égale à `canonicalize(currentData())` : la vue affichée, la signature d'écriture et la clé
- * Gemini ne comptent pas dans la forme canonique.
- */
-export const canonicalDoc = (doc: GlobalAppData): string => {
-  let c = canonicalCache.get(doc);
-  if (c === undefined) { c = canonicalize(doc); canonicalCache.set(doc, c); }
-  return c;
-};
-
-/** Contenu comparable sans l'écran affiché (changer d'écran hors ligne n'est pas une modification). */
-export const canonicalWithoutView = (data: unknown): string =>
-  data && typeof data === 'object' ? canonicalize({ ...(data as Record<string, unknown>), lastView: undefined }) : '';
+// Formes canoniques : une seule définition, dans le moteur.
+export { canonicalDoc, canonicalWithoutView } from '../../lib/sync/engine';
 
 // Clé de mois locale (« 2026-11 ») : une seule définition, dans lib/dates.
 export { localMonthKey } from '../../lib/dates';
@@ -49,9 +32,11 @@ export const browserOnline = () => typeof navigator === 'undefined' || navigator
 export const REMOTE_CHECK_THROTTLE_MS = 30_000;
 export const LONG_PAUSE_MS = 5 * 60_000;
 
-export type SyncFailure = 'conflict' | 'session' | 'offline' | 'notfound' | 'error';
+/** 'closed' : la session a pris fin pendant l'attente, rien à dire ni à retenter. */
+export type SyncFailure = 'closed' | 'conflict' | 'session' | 'offline' | 'notfound' | 'error';
 /** Classe une erreur de Drive en une seule catégorie, la même pour tous les chemins. */
 export const classifySyncError = (err: unknown): SyncFailure => {
+  if (err instanceof SessionClosed) return 'closed';
   if (err instanceof ConflictError) return 'conflict';
   if (err instanceof Error && err.message === 'SESSION_EXPIRED') return 'session';
   if (err instanceof ApiError && err.status === 404) return 'notfound';
@@ -72,6 +57,11 @@ export class RemoteChanged extends Error {
 }
 /** Écriture abandonnée avant de partir (conflit ouvert, autre fichier) : pas une panne. */
 export class SaveSkipped extends Error { constructor() { super('SAVE_SKIPPED'); this.name = 'SaveSkipped'; } }
+
+/** « Restaurer cette sauvegarde » : `undoId` pour annuler ; `compare` : Drive a changé depuis, le choix s'ouvre. */
+export type LocalBackupOutcome =
+  | { ok: true; undoId?: string; compare?: boolean }
+  | { ok: false; why: 'set-aside-failed' | 'not-loaded' | 'conflict-open' | 'offline-changed' | 'closed' };
 
 /** Une des deux versions montrées lors d'un conflit. */
 export interface ConflictVersion {

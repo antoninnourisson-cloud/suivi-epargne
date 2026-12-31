@@ -6,22 +6,26 @@ import React, { useEffect, useRef } from 'react';
 import { AlertTriangle, WifiOff } from 'lucide-react';
 import { Button } from '../components/ui';
 import { syncErrorText } from '../lib/syncErrors';
+import { LocalBackupBanner } from '../components/sync/LocalBackupBanner';
 import type { PortfolioData } from '../hooks/usePortfolioData';
+import type { GlobalAppData } from '../types';
 import type { AddToast } from './UiProviders';
 
 type BannerData = Pick<PortfolioData,
   'offlineDataAt' | 'isOffline' | 'isLoadingData' | 'dataShown' | 'appOutdated' | 'sessionExpired' | 'syncConflict'
   | 'duplicateFile' | 'syncError' | 'syncErrorInfo' | 'loadFailed' | 'localBackup' | 'unreadableLocalCopy'
-  | 'retrySync' | 'dismissDuplicate' | 'compareDuplicate' | 'restoreLocalBackup' | 'dismissLocalBackup' | 'dismissUnreadableCopy'>;
+  | 'retrySync' | 'dismissDuplicate' | 'compareDuplicate' | 'restoreLocalBackup' | 'dismissLocalBackup' | 'dismissUnreadableCopy' | 'recoverSetAside'>;
 
 interface SyncBannersProps {
   data: BannerData;
+  /** Données affichées (le bandeau d'une copie jamais envoyée dit ce qu'elle y change). */
+  shown: GlobalAppData;
   onReconnect: () => void;
   /** Ouvre l'écran de choix entre deux versions. */
   onOpenConflict: () => void;
 }
 
-export const SyncBanners: React.FC<SyncBannersProps> = ({ data, onReconnect, onOpenConflict }) => (
+export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconnect, onOpenConflict }) => (
   <>
     {data.offlineDataAt ? (
       // Démarrage hors ligne : dernière copie connue, saisies gardées sur l'appareil.
@@ -63,7 +67,7 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, onReconnect, onO
     )}
     {data.duplicateFile && !data.syncConflict && (
       <div role="status" className="mb-4 bg-surface-container text-on-surface rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm"><AlertTriangle className="w-5 h-5 shrink-0 text-on-surface-variant" aria-hidden="true"/> Un autre fichier de données Pécule existe sur votre Drive{data.duplicateFile.modifiedTime ? ` (modifié le ${new Date(data.duplicateFile.modifiedTime).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })})` : ''}. Pécule a ouvert le plus récent.</div>
+        <div className="flex items-center gap-2 text-sm"><AlertTriangle className="w-5 h-5 shrink-0 text-on-surface-variant" aria-hidden="true"/> Un autre fichier de données Pécule existe sur votre Drive{data.duplicateFile.modifiedTime ? ` (modifié le ${new Date(data.duplicateFile.modifiedTime).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })})` : ''}. Comparez-les pour garder le bon.</div>
         <div className="flex items-center gap-2 shrink-0">
           <Button variant="text" onClick={data.dismissDuplicate}>Ignorer</Button>
           <Button variant="tonal" onClick={() => { data.compareDuplicate(); onOpenConflict(); }}>Comparer</Button>
@@ -79,13 +83,7 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, onReconnect, onO
       </div>
     )}
     {data.localBackup && (
-      <div role="status" className="mb-4 bg-secondary-container text-on-secondary-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm font-medium"><AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true"/> Une sauvegarde locale du {new Date(data.localBackup.savedAt).toLocaleString('fr-FR')} n'a jamais été synchronisée avec Drive et diffère de ce qui est affiché. La restaurer ?</div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Button variant="filled" onClick={data.restoreLocalBackup}>Restaurer cette sauvegarde</Button>
-          <Button variant="text" onClick={data.dismissLocalBackup}>Ignorer</Button>
-        </div>
-      </div>
+      <LocalBackupBanner backup={data.localBackup} shown={shown} onRestore={data.restoreLocalBackup} onIgnore={data.dismissLocalBackup} undo={data.recoverSetAside} />
     )}
     {data.unreadableLocalCopy && (
       // Copie locale jamais envoyée sur Drive, mais illisible : on le dit (sinon elle serait

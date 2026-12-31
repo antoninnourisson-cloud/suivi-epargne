@@ -11,16 +11,19 @@ const drive = vi.hoisted(() => ({
   files: new Map<string, { content: unknown; modifiedTime: string }>(),
   created: [] as { id: string; content: unknown }[],
   createFail: false,
+  /** Fichiers dont le contenu est abîmé, jusqu'à leur prochaine écriture. */
+  damaged: new Set<string>(),
 }));
 
 vi.mock('../services/googleDriveService', () => {
   const copy = (x: unknown) => JSON.parse(JSON.stringify(x)) as unknown;
   class ConflictError extends Error { constructor() { super('CONFLICT'); this.name = 'ConflictError'; } }
   class ConcurrentWriteError extends ConflictError {}
+  class ApiError extends Error {}
   return {
-    ConflictError, ConcurrentWriteError,
+    ConflictError, ConcurrentWriteError, ApiError,
     setOnAuthLost: () => {},
-    findConfigFiles: async () => [...drive.files].map(([id, f]) => ({ id, modifiedTime: f.modifiedTime })),
+    findConfigFiles: async () => [...drive.files].filter(([id]) => !id.startsWith('copie-')).map(([id, f]) => ({ id, modifiedTime: f.modifiedTime })),
     createConfigFile: async (data: unknown) => {
       if (drive.createFail) throw new NetworkError('Failed to fetch');
       const id = `file-new-${drive.created.length + 1}`;
@@ -28,11 +31,14 @@ vi.mock('../services/googleDriveService', () => {
       drive.files.set(id, { content: copy(data), modifiedTime: '2026-11-05T09:00:00.000Z' });
       return id;
     },
-    readConfigFile: async (id: string) => copy(drive.files.get(id)?.content),
+    readConfigFile: async (id: string) => {
+      if (drive.damaged.has(id)) throw new SyntaxError('Unexpected end of JSON input');
+      return copy(drive.files.get(id)?.content);
+    },
     getFileRevision: async () => '1',
     getFileMeta: async (id: string) => ({ headRevisionId: '1', modifiedTime: drive.files.get(id)?.modifiedTime ?? null }),
     fetchRevisionContent: async (id: string) => copy(drive.files.get(id)?.content),
-    updateConfigFile: async (id: string, data: unknown) => { drive.files.get(id)!.content = copy(data); return '2'; },
+    updateConfigFile: async (id: string, data: unknown) => { drive.files.get(id)!.content = copy(data); drive.damaged.delete(id); return '2'; },
     writeMonthlyBackup: async () => true,
     listBackups: async () => [],
   };
@@ -70,6 +76,7 @@ beforeEach(() => {
   drive.files = new Map();
   drive.created = [];
   drive.createFail = false;
+  drive.damaged.clear();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -165,5 +172,64 @@ describe('fichier Drive introuvable', () => {
     expect(result.current.missingFile.getSnapshot()).not.toBeNull();
     expect(result.current.dataShown).toBe(false);
     spy.mockRestore();
+  });
+});
+
+describe('fichier Drive illisible ou vide', () => {
+  const open = async () => {
+    const hook = renderHook(() => usePortfolioData(true));
+    await act(async () => { await hook.result.current.loadDriveData(); });
+    return hook.result;
+  };
+  const silenced = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  it('illisible (AUDIT-DATA-08) : la copie mensuelle choisie est écrite sur Drive, et la saisie suivante aussi', async () => {
+    const spy = silenced();
+    drive.files.set('file-1', { content: null, modifiedTime: '2026-11-05T08:00:00.000Z' });
+    drive.files.set('copie-nov', { content: fileWithBudget(250), modifiedTime: '2026-11-01T08:00:00.000Z' });
+    drive.damaged.add('file-1');
+    const result = await open();
+    expect(result.current.missingFile.getSnapshot()?.problem).toBe('damaged');
+    await act(async () => { await result.current.restoreMissingFromBackup('copie-nov', 'de novembre'); });
+    expect(result.current.loadFailed).toBe(false);
+    expect(budgetOf(drive.files.get('file-1')?.content)).toBe(250);
+    act(() => result.current.patchConfig({ leisureBudget: 260 }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2600); });
+    await waitFor(() => expect(budgetOf(drive.files.get('file-1')?.content)).toBe(260));
+    spy.mockRestore();
+  });
+
+  it('illisible : importer un fichier est refusé avec une phrase, au lieu d\'un affichage jamais enregistré', async () => {
+    const spy = silenced();
+    drive.files.set('file-1', { content: null, modifiedTime: '2026-11-05T08:00:00.000Z' });
+    drive.damaged.add('file-1');
+    const result = await open();
+    let outcome: { ok: boolean; error?: string } = { ok: true };
+    await act(async () => { outcome = await result.current.importData(new File([JSON.stringify(fileWithBudget(300))], 'x.json')); });
+    expect(outcome.ok).toBe(false);
+    expect(outcome.error).toMatch(/rien n'a été remplacé/);
+    expect(result.current.accounts).toHaveLength(0);
+    spy.mockRestore();
+  });
+
+  it('un autre fichier, vide (AUDIT-DATA-09) : la copie de l\'appareil reste intacte et un choix est proposé', async () => {
+    await withOfflineCopy(321);
+    const before = localStorage.getItem(OFFLINE);
+    drive.files.set('file-2', { content: { ...fileWithBudget(0), accounts: [] }, modifiedTime: '2026-11-05T08:00:00.000Z' });
+    const result = await open();
+    expect(localStorage.getItem(OFFLINE)).toBe(before);
+    expect(result.current.missingFile.getSnapshot()?.problem).toBe('empty');
+    expect(result.current.dataShown).toBe(false);
+  });
+
+  it('copie mensuelle choisie, mais le fichier est réapparu (AUDIT-BUG-26) : le résultat le dit', async () => {
+    await withOfflineCopy(321);
+    drive.files.set('copie-nov', { content: fileWithBudget(250), modifiedTime: '2026-11-01T08:00:00.000Z' });
+    const result = await open();
+    drive.files.set('file-1', { content: fileWithBudget(500), modifiedTime: '2026-11-05T08:00:00.000Z' });
+    let outcome = '';
+    await act(async () => { outcome = await result.current.restoreMissingFromBackup('copie-nov', 'de novembre'); });
+    expect(outcome).toBe('found');
+    expect(result.current.leisureBudget).toBe(500);
   });
 });

@@ -87,7 +87,8 @@ describe('démarrage', () => {
     vi.mocked(resumeSession).mockResolvedValue('signed-out' as never);
     const { result, data, setIsAuthenticated } = setup({ isAuthenticated: false, locked: false });
     await waitFor(() => expect(result.current.sessionPending).toBe(false));
-    expect(data.resetData).toHaveBeenCalled();
+    // Session finie toute seule : les versions mises de côté gardent leurs 30 jours (AUDIT-DATA-14).
+    expect(data.resetData).toHaveBeenCalledWith({ sessionExpired: true });
     expect(setIsAuthenticated).not.toHaveBeenCalled();
     // Le retour d'une connexion oublie la copie hors ligne de la session précédente.
     expect(vi.mocked(resumeSession).mock.calls[0][0]).toEqual({ onNewLogin: data.forgetOfflineCopy });

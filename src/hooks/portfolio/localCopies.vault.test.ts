@@ -24,7 +24,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); localStorage.clear(
 describe('copies locales sans clé de chiffrement (app publiée)', () => {
   it('le miroir des modifications pas encore envoyées est gardé', async () => {
     const { createMirror } = await load();
-    createMirror(() => 'file-1', () => '').write(data);
+    void createMirror(() => ({ fileId: 'file-1', base: null }), () => '').write(data);
     await until(() => localStorage.getItem(BACKUP_KEY) !== null);
     expect(JSON.parse(localStorage.getItem(BACKUP_KEY)!)).toMatchObject({ fileId: 'file-1', data });
   });
@@ -38,7 +38,7 @@ describe('copies locales sans clé de chiffrement (app publiée)', () => {
 
   it('la copie hors ligne n’est pas écrite en clair', async () => {
     const { createOfflineStore } = await load();
-    createOfflineStore(() => 1).remember('file-1', data);
+    createOfflineStore(() => 1).remember('file-1', data, null);
     await new Promise(r => setTimeout(r, 30));
     expect(localStorage.getItem(OFFLINE_KEY)).toBeNull();
   });

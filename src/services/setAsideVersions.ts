@@ -4,7 +4,8 @@
 // chaque version écartée reste récupérable pendant 30 jours sur cet appareil (Paramètres,
 // Sauvegardes), chiffrée comme la copie locale (voir localVault), et rattachée au fichier
 // Drive d'où elle vient (une reconnexion avec un autre compte Google ne la montre pas).
-// La déconnexion les efface (clearSetAside), comme la copie locale. Elles passent après le
+// « Se déconnecter » les efface (clearSetAside), comme la copie locale ; une session qui expire
+// seule les garde (dropUnattachedSetAside). Elles passent après le
 // miroir des saisies pas encore envoyées : si la place manque, les plus anciennes partent
 // (storeBeforeSetAside).
 import { clockMs } from '../lib/clock';
@@ -25,6 +26,15 @@ export interface SetAsideVersion {
   savedAt?: string | null;
   fileId?: string;
   data: unknown;
+}
+
+/**
+ * Des versions existent mais ne peuvent pas être lues. `lost` : plus jamais (la clé de l'appareil a été
+ * effacée) ; sinon, le stockage protégé du navigateur est indisponible pour l'instant.
+ */
+export class SetAsideUnreadable extends Error {
+  lost: boolean;
+  constructor(lost: boolean, cause: unknown) { super('SET_ASIDE_UNREADABLE', { cause }); this.name = 'SetAsideUnreadable'; this.lost = lost; }
 }
 
 const KEY = storageKey('setAside');
@@ -90,10 +100,13 @@ export const setAsideVersion = (entry: Omit<SetAsideVersion, 'id' | 'setAsideAt'
     return id;
   });
 
-/** Versions gardées pour ce fichier Drive (toutes si `fileId` est inconnu), les plus récentes d'abord. */
+/**
+ * Versions gardées pour ce fichier Drive (toutes si `fileId` est inconnu), les plus récentes d'abord.
+ * Lève `SetAsideUnreadable` si des versions existent sans pouvoir être lues : ce n'est pas « aucune version ».
+ */
 export const listSetAside = async (fileId?: string | null, nowMs = clockMs()): Promise<SetAsideVersion[]> => {
   let all: SetAsideVersion[];
-  try { all = await readAll(); } catch { return []; }
+  try { all = await readAll(); } catch (err) { throw new SetAsideUnreadable(!(err instanceof Error && err.message === 'VAULT_UNAVAILABLE'), err); }
   return pruneSetAside(all, nowMs).filter(e => !fileId || !e.fileId || e.fileId === fileId);
 };
 
@@ -109,6 +122,21 @@ export const clearSetAside = (): Promise<void> => {
   lsDel(KEY);
   return exclusive(async () => { lsDel(KEY); });
 };
+
+/** Rattache une version à son fichier Drive, connu seulement après la mise de côté (fichier recréé). */
+export const attachSetAside = (id: string, fileId: string): Promise<void> =>
+  exclusive(async () => { await writeAll((await readAll()).map(e => (e.id === id ? { ...e, fileId } : e))); });
+
+/**
+ * Session expirée d'elle-même : les versions restent leurs 30 jours, chacune visible seulement avec son
+ * fichier Drive. Celles qui n'en ont pas sont effacées : le prochain compte connecté les verrait.
+ */
+export const dropUnattachedSetAside = (): Promise<void> =>
+  exclusive(async () => {
+    let all: SetAsideVersion[];
+    try { all = await readAll(); } catch { return; } // illisibles : personne ne les verra
+    if (all.some(e => !e.fileId)) await writeAll(all.filter(e => e.fileId));
+  });
 
 /** Abandonne la plus ancienne version gardée ; false s'il n'y a rien (ou rien de lisible) à retirer. */
 const dropOldestSetAside = (): Promise<boolean> =>

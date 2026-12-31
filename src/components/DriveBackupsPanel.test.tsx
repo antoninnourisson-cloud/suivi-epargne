@@ -88,3 +88,33 @@ describe('DriveBackupsPanel : copie mensuelle en échec', () => {
     expect(screen.queryByRole('button', { name: /Réessayer maintenant/ })).toBeNull();
   });
 });
+
+describe('DriveBackupsPanel : liste et restauration', () => {
+  const october = { id: 'b1', name: 'copie', month: '2026-10', createdTime: '2026-10-01T08:00:00.000Z' };
+  const show = (list: () => Promise<(typeof october)[]>, restore = vi.fn(async () => 'v1')) => {
+    const toast = vi.fn();
+    render(<ToastContext.Provider value={toast}><DriveBackupsPanel list={list} restore={restore} confirm={(_t, _m, ok) => { void ok(); }} /></ToastContext.Provider>);
+    return { toast, restore };
+  };
+  beforeEach(() => { localStorage.clear(); resetMonthlyBackup(); });
+  afterEach(cleanup);
+
+  it('Drive injoignable : message et « Réessayer », jamais « Pas encore de copie »', async () => {
+    show(vi.fn<() => Promise<(typeof october)[]>>().mockRejectedValueOnce(new Error('réseau')).mockResolvedValue([october]));
+    expect(await screen.findByText(/liste des copies n'a pas pu être lue/)).toBeTruthy();
+    expect(screen.queryByText(/Pas encore de copie/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByRole('button', { name: /octobre 2026/ })).toBeTruthy();
+  });
+
+  it.each([
+    ['BACKUP_INVALID', /Copie illisible/],
+    ['SET_ASIDE_FAILED', /Versions mises de côté/],
+    ['NOT_LOADED', /ne sont pas affichées/],
+    ['Failed to fetch', /n'a pas pu être lue sur Drive pour l'instant/],
+  ])('restauration refusée (%s) : la vraie raison', async (code, text) => {
+    const { toast } = show(async () => [october], vi.fn(async () => { throw new Error(code); }));
+    fireEvent.click(await screen.findByRole('button', { name: /octobre 2026/ }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ message: expect.stringMatching(text), kind: 'error' }));
+  });
+});

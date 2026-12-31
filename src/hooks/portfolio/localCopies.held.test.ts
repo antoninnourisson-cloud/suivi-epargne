@@ -68,7 +68,7 @@ describe('abri des copies illisibles pour l’instant', () => {
     const synced = JSON.stringify(snap(30));
     localStorage.setItem(HELD_KEY, JSON.stringify([SEALED, readable, synced]));
     const reference = canonicalize(dataOf(30));
-    const { newest, unreadable, held } = await newestUnsyncedCopy('file-1', reference, [], heldCopies(), true);
+    const { newest, unreadable, held } = await newestUnsyncedCopy('file-1', reference, [], heldCopies(), true, false);
     expect(newest?.data).toEqual(dataOf(20));
     expect(held.map(h => h.stored)).toEqual([readable]);
     // Toujours illisible : signalé, gardé à l'abri ; identique à Drive : retiré.

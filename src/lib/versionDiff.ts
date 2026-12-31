@@ -208,3 +208,13 @@ export const diffHighlights = (diff: VersionDiff, labels: SideLabels, limit = 6)
   if (diff.sections.length > 0) lines.push(`Modifié aussi : ${diff.sections.join(', ')}`);
   return { lines: lines.slice(0, limit), more: Math.max(0, lines.length - limit) };
 };
+
+/**
+ * Ce qu'apporte une copie de l'appareil jamais envoyée (côté « local » de `diff`) par rapport à ce qui est
+ * affiché (côté « remote ») : deux différences au plus, puis combien d'autres.
+ */
+export const localBackupSummary = (diff: VersionDiff): string[] => {
+  if (diff.identical) return ['Elles sont déjà dans ce qui est affiché : vous pouvez les ignorer.'];
+  const { lines, more } = diffHighlights(diff, { local: 'dans cette sauvegarde', remote: 'à l\'écran' }, 2);
+  return [...lines.map(l => `${l}.`), ...(more > 0 ? [`Et ${plural(more, 'autre différence', 'autres différences')}.`] : [])];
+};

@@ -5,6 +5,7 @@ import type { PortfolioData } from '../hooks/usePortfolioData';
 import { sendBlocker, type SendBlocker } from '../lib/sync/syncStatus';
 import { lazyWithRetry } from '../components/ErrorBoundary';
 import { ConflictDialog, Lazy, LogoutDialog } from './screens';
+import type { MissingFileInfo, MissingFileOutcome } from '../hooks/portfolio/missingFile';
 import { useDialog, type AddToast } from './UiProviders';
 
 // Fichier Drive introuvable : fenêtre chargée à la demande, comme les autres fenêtres de la synchro.
@@ -42,7 +43,7 @@ type DialogData = Pick<PortfolioData,
   'conflict' | 'syncStatus' | 'syncConflict' | 'localBackup' | 'closeDuplicateComparison' | 'resolveConflict'
   | 'retryConflictLoad' | 'flushPendingChanges'>;
 /** Fichier Drive introuvable : facultatif ici (les tests de ces fenêtres ne le fournissent pas). */
-type MissingFileData = Pick<PortfolioData, 'missingFile' | 'restoreMissingFromDevice' | 'startOverMissing'
+type MissingFileData = Pick<PortfolioData, 'sessionExpired' | 'missingFile' | 'restoreMissingFromDevice' | 'startOverMissing'
   | 'restoreMissingFromBackup' | 'retryFindMissing' | 'listDriveBackups'>;
 
 interface SyncDialogsHostProps {
@@ -52,11 +53,18 @@ interface SyncDialogsHostProps {
   onLogout: (opts: { discardUnsynced: boolean }) => Promise<void>;
 }
 
-/** Fichier Drive introuvable : le choix s'affiche tant qu'il n'est pas fait (voir useMissingFile). */
+const doneMessage = (outcome: MissingFileOutcome, { problem, copyAt }: MissingFileInfo): string => {
+  if (outcome === 'found') return 'Votre fichier est de nouveau lisible sur Drive : il est ouvert, rien n\'a été remplacé.';
+  if (outcome === 'opened') return `Fichier vide ouvert.${copyAt ? ' La copie de cet appareil est mise de côté 30 jours (Paramètres, Sauvegardes).' : ''}`;
+  return problem === 'missing' ? 'Votre fichier Pécule a été recréé sur Drive.' : 'Votre fichier Pécule a été remis en état sur Drive.';
+};
+
+/** Fichier Drive introuvable, illisible ou vide : le choix s'affiche tant qu'il n'est pas fait (voir missingFileActions). */
 const MissingFileHost: React.FC<{ data: MissingFileData; addToast: AddToast }> = ({ data, addToast }) => {
   const info = useSyncExternalStore(data.missingFile.subscribe, data.missingFile.getSnapshot);
   const dialog = useDialog();
-  if (!info) return null;
+  // Session expirée : la fenêtre s'efface, sinon elle cacherait le bandeau « Se reconnecter ». Elle revient ensuite.
+  if (!info || data.sessionExpired) return null;
   return (
     <Lazy><MissingFileDialog
       info={info}
@@ -66,10 +74,7 @@ const MissingFileHost: React.FC<{ data: MissingFileData; addToast: AddToast }> =
       listBackups={data.listDriveBackups}
       restoreBackup={data.restoreMissingFromBackup}
       confirm={(t, m, ok, label) => dialog.confirm(t, m, ok, true, label)}
-      onDone={outcome => addToast({
-        kind: 'success',
-        message: outcome === 'found' ? 'Fichier retrouvé sur Drive.' : 'Votre fichier Pécule a été recréé sur Drive.',
-      })}
+      onDone={outcome => addToast({ kind: 'success', message: doneMessage(outcome, info) })}
     /></Lazy>
   );
 };

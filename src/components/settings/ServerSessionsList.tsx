@@ -1,10 +1,11 @@
 // Appareils connectés à Pécule (sessions du serveur) : type d'appareil, dates, et
 // « Déconnecter cet appareil » pour fermer une session qu'on ne reconnaît pas (par exemple
 // après une alerte « retrait du verrou demandé » reçue sur un autre appareil).
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import { Laptop, Loader2, LogOut } from 'lucide-react';
 import { listServerSessions, revokeServerSession, type ServerSession } from '../../services/backendService';
-import { Button } from '../ui';
+import { useLoaded } from '../../hooks/useLoaded';
+import { Button, LoadFailure } from '../ui';
 import { CardSubheading, Hint } from './SettingsCard';
 import { useToast } from '../Toast';
 
@@ -16,12 +17,7 @@ export const ServerSessionsList: React.FC<{
   onSignedOut: () => void;
 }> = ({ confirm, onSignedOut }) => {
   const toast = useToast();
-  const [sessions, setSessions] = useState<ServerSession[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const refresh = useCallback(() => {
-    listServerSessions().then(s => { setSessions(s); setFailed(false); }).catch(() => { setSessions([]); setFailed(true); });
-  }, []);
-  useEffect(refresh, [refresh]);
+  const { result: sessions, reload, retry } = useLoaded(listServerSessions);
 
   const disconnect = (s: ServerSession) => confirm(
     s.current ? 'Déconnecter cet appareil ?' : `Déconnecter « ${s.device ?? 'appareil inconnu'} » ?`,
@@ -34,18 +30,18 @@ export const ServerSessionsList: React.FC<{
         if (s.current) { onSignedOut(); return; }
         toast?.({ message: 'Appareil déconnecté', kind: 'success' });
       } catch { toast?.({ message: 'Serveur injoignable, réessayez.', kind: 'error' }); }
-      refresh();
+      await reload();
     }, true);
 
   return (
     <div className="pt-5 mt-5 border-t border-outline-variant">
       <CardSubheading icon={Laptop}>Appareils connectés</CardSubheading>
       <Hint className="mt-1">Chaque appareil où vous êtes connecté à Pécule. Vous n'en reconnaissez pas un ? Déconnectez-le.</Hint>
-      {sessions === null ? <Loader2 className="w-4 h-4 animate-spin mt-3 text-on-surface-variant" aria-label="Chargement" />
-        : failed ? <p className="text-sm text-on-surface-variant mt-2">Liste indisponible (serveur injoignable).</p>
+      {sessions.state === 'loading' ? <Loader2 className="w-4 h-4 animate-spin mt-3 text-on-surface-variant" aria-label="Chargement" />
+        : sessions.state === 'failed' ? <LoadFailure onRetry={retry}>Liste indisponible : serveur injoignable pour l'instant.</LoadFailure>
         : (
           <ul className="mt-2 divide-y divide-outline-variant" aria-label="Appareils connectés">
-            {sessions.map(s => (
+            {sessions.value.map(s => (
               <li key={s.id} className="flex items-center justify-between gap-2 py-2 text-sm text-on-surface">
                 <span className="min-w-0">
                   <span className="font-medium">{s.device ?? 'Appareil inconnu'}</span>

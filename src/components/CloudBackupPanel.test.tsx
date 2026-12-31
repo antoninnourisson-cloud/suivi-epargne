@@ -41,6 +41,7 @@ vi.mock('../services/cloudBackup', async () => {
 
 import { CloudBackupPanel } from './SettingsPanels';
 import { ToastContext } from './Toast';
+import { SET_ASIDE_FAILED_MESSAGE } from '../lib/restoreMessages';
 import { NetworkError } from '../lib/networkError';
 
 const data = { ...emptyData(), accounts: [{ id: 'a1', name: 'Livret A', totalAmount: 10, ownedAmount: 10, parentalCapital: 0 }] } as never;
@@ -180,7 +181,7 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
     await waitFor(() => expect(toast).toHaveBeenCalled());
     expect(onImport).toHaveBeenCalledTimes(1);
     expect(toast.mock.calls[0][0]).toEqual({
-      message: 'Impossible de mettre vos données actuelles de côté sur cet appareil : rien n\'a été remplacé.', kind: 'error',
+      message: SET_ASIDE_FAILED_MESSAGE, kind: 'error',
     });
   });
 
@@ -305,5 +306,35 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
     expect(await screen.findByText(/Dernier essai réussi le/)).toBeTruthy();
     expect(await screen.findByText(/2 copies sur le serveur, la dernière du 20 décembre 2026. Contrôlée le 22 décembre : intacte./)).toBeTruthy();
     svc.readStatus.mockReturnValue({});
+  });
+});
+
+describe('copies du serveur illisibles (AUDIT-BUG-04)', () => {
+  it('panne : dite, « Restaurer » et « J\'ai déjà un code » restent ; « Restaurer » relit la liste', async () => {
+    svc.getServerBackups.mockRejectedValueOnce(new NetworkError('Failed to fetch'));
+    svc.listServerBackups.mockResolvedValue(['2026-10-12']);
+    setup();
+    expect(await screen.findByText(/n'ont pas pu être lues : Serveur injoignable/)).toBeTruthy();
+    expect(screen.queryByText(/Aucune copie sur le serveur/)).toBeNull();
+    expect(screen.getByRole('button', { name: /J'ai déjà un code de secours/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Restaurer/ }));
+    expect(await screen.findByLabelText('Copie à restaurer')).toBeTruthy();
+    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('2026-10-12');
+  });
+
+  it('« Réessayer » : la liste revient', async () => {
+    svc.getServerBackups.mockRejectedValueOnce(new NetworkError('Failed to fetch'));
+    svc.listServerBackups.mockResolvedValue(['2026-10-12']);
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByText(/1 copie sur le serveur, la dernière du 12 octobre 2026/)).toBeTruthy();
+  });
+
+  it('toujours injoignable : « Restaurer » n\'ouvre rien, le message reste', async () => {
+    svc.getServerBackups.mockRejectedValueOnce(new NetworkError('Failed to fetch')).mockRejectedValueOnce(new NetworkError('Failed to fetch'));
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: /Restaurer/ }));
+    expect(await screen.findByText(/n'ont pas pu être lues/)).toBeTruthy();
+    expect(screen.queryByLabelText('Copie à restaurer')).toBeNull();
   });
 });

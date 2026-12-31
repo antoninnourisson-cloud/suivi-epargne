@@ -59,7 +59,7 @@ export const SYNC_ERROR_MESSAGES: Record<SyncErrorReason, string> = {
   permission: 'Pécule n\'a plus le droit de modifier votre fichier sur Drive. Déconnectez-vous puis reconnectez-vous pour redonner l\'accès.',
   quota: 'Votre espace Google Drive est plein. Libérez de la place, puis touchez « Réessayer ».',
   rejected: 'Drive a refusé l\'enregistrement. Touchez « Réessayer » ; si cela continue, exportez vos données depuis Paramètres.',
-  malformed: 'Le fichier de données sur Drive est illisible. Rien n\'y a été modifié : vous pouvez revenir à une copie depuis Paramètres, Sauvegardes.',
+  malformed: 'Le contenu de votre fichier sur Drive est illisible.',
   unexpected: 'Une erreur inattendue s\'est produite dans Pécule. Touchez « Réessayer » ; si cela continue, exportez vos données depuis Paramètres.',
   unknown: 'Nouvel essai automatique.',
 };
@@ -69,6 +69,8 @@ export const SYNC_LOAD_ERROR_MESSAGES: Record<SyncErrorReason, string> = {
   ...SYNC_ERROR_MESSAGES,
   permission: 'Pécule n\'a plus accès à votre fichier sur Drive. Déconnectez-vous puis reconnectez-vous pour redonner l\'accès.',
   rejected: 'Drive a refusé la demande. Touchez « Réessayer » ; si cela continue, déconnectez-vous puis reconnectez-vous.',
+  malformed: 'Le contenu de votre fichier est abîmé : choisissez la version à remettre à sa place.',
+  unexpected: 'Une erreur inattendue s\'est produite dans Pécule. Touchez « Réessayer » ; si cela continue, fermez puis rouvrez l\'app.',
 };
 
 /** Phrase complète du bandeau d'erreur, selon que le chargement ou l'enregistrement a échoué. */

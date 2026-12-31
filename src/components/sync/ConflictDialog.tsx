@@ -26,7 +26,7 @@ const WORDING = {
   },
   duplicate: {
     title: 'Deux fichiers de données sur votre Drive',
-    intro: 'Pécule a ouvert le plus récent. Comparez-le à l\'autre fichier ; rien n\'est modifié tant que vous n\'avez pas choisi.',
+    intro: 'Pécule en a ouvert un. Comparez-le à l\'autre ; rien n\'est modifié tant que vous n\'avez pas choisi.',
     local: 'Fichier ouvert', remote: 'Autre fichier',
     sides: { local: 'dans le fichier ouvert', remote: 'dans l\'autre fichier' },
     keep: { local: 'Garder le fichier ouvert', remote: 'Prendre l\'autre fichier' },

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { diffVersions, diffHighlights, summarizeVersion } from './versionDiff';
+import { diffVersions, diffHighlights, localBackupSummary, summarizeVersion } from './versionDiff';
 import { APP_SCHEMA_VERSION } from './schema';
 
 const account = (id: string, name: string, total: number, owned: number, movements: unknown[] = []) => ({
@@ -114,5 +114,20 @@ describe('diffHighlights', () => {
 
   it('aucune différence : aucune phrase', () => {
     expect(diffHighlights(diffVersions(file([]), file([])), LABELS)).toEqual({ lines: [], more: 0 });
+  });
+});
+
+describe('localBackupSummary', () => {
+  const plain = (lines: string[]) => lines.map(l => l.replace(/\s/g, ' '));
+  it('deux différences au plus, puis combien d\'autres', () => {
+    const copy = file([account('a', 'Livret A', 300, 300), account('b', 'LDDS', 50, 50), account('c', 'LEP', 10, 10)]);
+    const shown = file([account('a', 'Livret A', 100, 100), account('b', 'LDDS', 40, 40), account('c', 'LEP', 20, 20)]);
+    expect(plain(localBackupSummary(diffVersions(copy, shown)))).toEqual([
+      'Livret A : 300 € dans cette sauvegarde, 100 € à l\'écran.', 'LDDS : 50 € dans cette sauvegarde, 40 € à l\'écran.', 'Et 1 autre différence.',
+    ]);
+  });
+  it('déjà affichée : le dit', () => {
+    const same = file([account('a', 'Livret A', 300, 300)]);
+    expect(localBackupSummary(diffVersions(same, same))).toEqual(['Elles sont déjà dans ce qui est affiché : vous pouvez les ignorer.']);
   });
 });

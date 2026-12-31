@@ -21,6 +21,9 @@ test.describe('Synchronisation avec Drive (faux Drive)', () => {
     await expect(alert).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1_000);
     expect(drive.writes).toEqual([]); // rien tant que le chargement n'a pas réussi
+    // Aucun écran à 0 € : on dit que les données ne sont pas là.
+    await expect(page.getByText('Vos données ne sont pas affichées')).toBeVisible();
+    await expect(home(page)).toHaveCount(0);
 
     drive.failStatus = 0;
     await alert.getByRole('button', { name: 'Réessayer' }).click();
@@ -94,19 +97,24 @@ test.describe('Synchronisation avec Drive (faux Drive)', () => {
       await restore.click();
       await expect(restore).toBeHidden();
       await expect.poll(() => lddsOf(drive.content), { timeout: 15_000 }).toBe(3999);
+      // « Annuler » remet les données d'avant, et Drive suit.
+      await page.getByRole('button', { name: 'Annuler' }).last().click();
+      await expect.poll(() => lddsOf(drive.content), { timeout: 15_000 }).toBe(3000);
     });
 
-    test('« Ignorer » l’efface sans rien envoyer', async ({ page }) => {
+    test('« Ignorer » la garde de côté sans rien envoyer', async ({ page }) => {
       const drive = await installFakeDrive(page, DEMO_DATA, { localStorage: { suivi_epargne_pending: pending } });
       await page.goto('/');
-      const banner = page.getByText(/n'a jamais été synchronisée avec Drive/).locator('xpath=..');
+      const banner = page.getByRole('status').filter({ hasText: 'ne sont jamais arrivées sur Drive' });
       await expect(banner).toBeVisible({ timeout: 20_000 });
+      await expect(banner).toContainText(/LDDS : 3\s999\s€ dans cette sauvegarde, 3\s000\s€ à l'écran/);
       await banner.getByRole('button', { name: 'Ignorer' }).click();
       await expect(banner).toBeHidden();
       await page.waitForTimeout(SAVE_WAIT_MS);
       expect(lddsWritten(drive.writes)).not.toContain(3999);
       expect(lddsOf(drive.content)).toBe(3000);
       expect(await page.evaluate(() => localStorage.getItem('suivi_epargne_pending'))).toBeNull();
+      expect(await page.evaluate(() => localStorage.getItem('suivi_epargne_set_aside'))).not.toBeNull();
     });
   });
 
@@ -196,6 +204,14 @@ test.describe('Synchronisation avec Drive (faux Drive)', () => {
     expect(drive.writes.slice(writesBefore)).toEqual([]); // rien d'écrit depuis la disparition
     expect(await page.evaluate(() => localStorage.getItem('pecule_offline_copy'))).toBe(offlineBefore); // copie intacte
 
+    // « Chercher à nouveau » répond dans la fenêtre, qui reste ouverte ; une panne n'est pas une réponse.
+    await dialog.getByRole('button', { name: 'Chercher à nouveau le fichier' }).click();
+    await expect(dialog.getByText('Le fichier est toujours introuvable.')).toBeVisible();
+    drive.failStatus = 503;
+    await dialog.getByRole('button', { name: 'Chercher à nouveau le fichier' }).click();
+    await expect(dialog.getByText(/Drive n'a pas pu être consulté/)).toBeVisible({ timeout: 20_000 });
+    drive.failStatus = 0;
+
     await dialog.getByRole('button', { name: /Restaurer la copie de cet appareil/ }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
     await expect(home(page)).toBeAttached();
@@ -203,6 +219,39 @@ test.describe('Synchronisation avec Drive (faux Drive)', () => {
     expect((drive.created[0] as { accounts: unknown[] }).accounts).toHaveLength(DEMO_DATA.accounts.length);
     expect(lddsOf(drive.content)).toBe(3000);
   });
+
+  for (const [state, title] of [
+    ['illisible', 'Votre fichier Pécule est illisible sur Drive'],
+    ['disparu', 'Votre fichier Pécule est introuvable sur Drive'],
+  ] as const) {
+    test(`fichier Drive ${state} : une copie mensuelle le remplace, et elle est toujours là après rechargement`, async ({ page }) => {
+      const drive = await installFakeDrive(page);
+      drive.backups = [{ id: 'copie-nov', month: '2026-11', content: withLdds(2700) }];
+      await page.goto('/');
+      await expect(home(page)).toBeAttached({ timeout: 20_000 });
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('pecule_offline_copy')), { timeout: 15_000 }).not.toBeNull();
+      await page.waitForTimeout(SAVE_WAIT_MS);
+      const writesBefore = drive.writes.length;
+      if (state === 'illisible') drive.damaged = true; else drive.fileMissing = true;
+      await page.reload();
+      const dialog = page.getByRole('dialog', { name: title });
+      await expect(dialog).toBeVisible({ timeout: 20_000 });
+      expect(drive.writes.slice(writesBefore)).toEqual([]);
+      await dialog.getByRole('button', { name: /novembre 2026/i }).click();
+      await page.getByRole('button', { name: 'Remplacer par la copie de novembre 2026' }).click();
+      await expect(dialog).toBeHidden({ timeout: 15_000 });
+      await expect(home(page)).toBeAttached();
+      expect(lddsOf(drive.content)).toBe(2700);
+      expect(drive.created).toHaveLength(state === 'illisible' ? 0 : 1);
+      // La saisie suivante part de cette version, avec contrôle de révision.
+      await addLddsDeposit(page, 10);
+      await expect.poll(() => lddsOf(drive.content), { timeout: 15_000 }).toBe(2710);
+      await page.reload();
+      await expect(home(page)).toBeAttached({ timeout: 20_000 });
+      await expect(page.getByRole('dialog', { name: title })).toHaveCount(0);
+      expect(lddsOf(drive.content)).toBe(2710);
+    });
+  }
 
   test('fichier Drive disparu : « Repartir de zéro » demande une confirmation', async ({ page }) => {
     const drive = await installFakeDrive(page);

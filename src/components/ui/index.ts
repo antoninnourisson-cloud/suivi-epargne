@@ -7,6 +7,7 @@ export { DeltaBadge } from './DeltaBadge';
 export { EmptyState } from './EmptyState';
 export { IconButton } from './IconButton';
 export { ListItem } from './ListItem';
+export { LoadFailure } from './LoadFailure';
 export { MoneyText } from './MoneyText';
 export { OverflowMenu, type OverflowAction } from './OverflowMenu';
 export { SheetFooter } from './SheetFooter';

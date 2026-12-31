@@ -36,13 +36,16 @@ for (const view of ['dashboard', 'update', 'accounts', 'pilot', 'subscriptions',
 
 test('une longue feuille défile au doigt, pas la page derrière', async ({ page }) => {
   await openDemo(page, 'dashboard');
-  await page.getByRole('button', { name: 'Voir vos jalons' }).click();
+  // Repère de la page, à sa place à l'écran : la position de défilement, elle, change aussi sans aucun geste
+  // quand une carte chargée à la demande s'ajoute plus haut (le navigateur compense, rien ne bouge à l'œil).
+  const card = page.locator('button', { hasText: 'Voir vos jalons' });
+  await card.click();
   const sheet = page.getByRole('dialog', { name: 'Vos jalons' });
   await expect(sheet).toBeVisible();
-  const behind = await scrolled(page);
+  const behind = Math.round((await card.boundingBox())?.y ?? NaN);
   await expect(async () => {
     await drag(page, 200, 700, 400);
     expect(await sheet.evaluate(e => Math.max(e.scrollTop, ...[...e.querySelectorAll('*')].map(c => c.scrollTop)))).toBeGreaterThan(100);
   }).toPass({ timeout: 10_000 });
-  expect(await scrolled(page)).toBe(behind);
+  expect(Math.round((await card.boundingBox())?.y ?? NaN)).toBe(behind);
 });

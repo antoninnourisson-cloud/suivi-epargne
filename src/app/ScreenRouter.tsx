@@ -56,17 +56,17 @@ export const useScreenData = (data: PortfolioData) => {
     doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
     setDonations, setAdvances, setLoan, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
-    restoreDriveBackup, listSetAsideVersions, currentData,
+    restoreDriveBackup, listSetAsideVersions, clearSetAsideVersions, currentData,
   } = data;
   return useMemo(() => ({
     doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
     setDonations, setAdvances, setLoan, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
-    restoreDriveBackup, listSetAsideVersions, currentData,
+    restoreDriveBackup, listSetAsideVersions, clearSetAsideVersions, currentData,
   }), [doc, geminiApiKey, setGeminiApiKey, setAccounts, setExpenses, setPayslips, setRecurringMovements, setSubscriptions,
     setDonations, setAdvances, setLoan, setBankFees, setWishes, setActivePayslipId, setFiscalConfig, updateWorkBenefits, patchConfig,
     importData, recoverSetAside, listDriveBackups,
-    restoreDriveBackup, listSetAsideVersions, currentData]);
+    restoreDriveBackup, listSetAsideVersions, clearSetAsideVersions, currentData]);
 };
 export type ScreenData = ReturnType<typeof useScreenData>;
 
@@ -328,7 +328,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
             <DataCheckPanel doc={doc} onRepair={actions.repairData} onOpen={setView} />
             <DriveBackupsPanel getData={data.currentData} list={data.listDriveBackups} restore={data.restoreDriveBackup} undo={data.recoverSetAside} confirm={(t, m, ok, label) => dialog.confirm(t, m, ok, true, label)} />
             <CloudBackupPanel getData={data.currentData} onImport={data.importData} undo={data.recoverSetAside} confirm={dialog.confirm} />
-            <SetAsideVersionsPanel list={data.listSetAsideVersions} recover={data.recoverSetAside} confirm={dialog.confirm} />
+            <SetAsideVersionsPanel list={data.listSetAsideVersions} recover={data.recoverSetAside} clear={data.clearSetAsideVersions} confirm={dialog.confirm} />
             <TrustedPagePanel accounts={doc.accounts} subscriptions={doc.subscriptions} />
           </Lazy>}
           fiscalWatchSlot={fiscalWatchCard(false)}

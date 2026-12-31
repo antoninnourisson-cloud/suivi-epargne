@@ -38,20 +38,20 @@
 1. ✅ *Réglé le 25 décembre 2026, certificat valable jusqu'au 25 mars 2027.* **Le site peut devenir inaccessible le 31 décembre 2026 à 14 h 49** (AUDIT-RES-01, P0). Le certificat servi par GitHub expire et son renouvellement est bloqué. La surveillance regarde un autre certificat et reste au vert.
 2. ✅ *Réglé le 25 décembre 2026 (lot 1.1 pour la clôture, lot 1.2 pour la restitution).* **La clôture de l'année, ouverte le 1er janvier 2027, peut fausser les soldes de plusieurs façons** (AUDIT-FIN-01 à 06, AUDIT-DATA-06, P1) : intérêts enregistrés sans avoir été saisis, comptés deux fois, proposés avant impôt ; champ vidé enregistré à 0 €. La restitution datée du 2 janvier ou après perd les intérêts de 2026 dans le relevé (AUDIT-FIN-07).
 3. ✅ *Réglé le 28 décembre 2026 (`6b03bd7`, lot 1.4).* **« Annuler » n'est exact que pour la dernière opération** (AUDIT-DATA-01 et 02, P1). Annuler dans le désordre fait revenir un dépôt annulé, ou fait disparaître la moitié d'un virement : 2 000 € de patrimoine en moins dans l'essai, sans message.
-4. **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
-5. **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
+4. ✅ *Réglé le 31 décembre 2026 pour la restauration (lot 1.12) ; le stockage plein, AUDIT-DATA-10, attend le lot 1.13.* **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
+5. *AUDIT-BUG-04 réglé le 31 décembre 2026 (lot 1.12).* **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
-### Répartition des 206 constats
+### Répartition des 207 constats
 
 | Pilier | P0 | P1 | P2 | P3 | Total |
 |---|---|---|---|---|---|
-| 1. Argent, bugs, cas limites |  | 33 | 57 | 6 | 96 |
+| 1. Argent, bugs, cas limites |  | 33 | 58 | 6 | 97 |
 | 2. Architecture et volume |  |  | 16 | 2 | 18 |
 | 3. Sécurité et résilience | 1 | 2 | 9 | 1 | 13 |
 | 4. Direction artistique et usage |  |  | 56 | 6 | 62 |
 | 5. Dépôt |  |  | 7 | 3 | 10 |
 | 6. Produit |  |  |  | 7 | 7 |
-| **Ensemble** | **1** | **35** | **145** | **25** | **206** |
+| **Ensemble** | **1** | **35** | **146** | **25** | **207** |
 
 Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15. Quatre autres le même jour : AUDIT-FIN-35 à AUDIT-FIN-38, trouvés pendant le lot 1.7.
 
@@ -947,6 +947,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 | [AUDIT-DATA-18](#audit-data-18) | P2 | Relecture d'une fiche de paie : « Enregistrer » accepte un mois illisible et perd un montant signalé en erreur | 1.6 |
 | [AUDIT-DATA-19](#audit-data-19) | P2 | Réponse de l'IA gardée sans contrôle de forme : une tranche vide fait échouer l'app à chaque ouverture | 1.11 |
 | [AUDIT-DATA-20](#audit-data-20) | P2 | Fiche d'un compte : « Solde total » vidé enregistre 0 €, sans question ni « Annuler » | 1.5 |
+| [AUDIT-DATA-21](#audit-data-21) | P2 | Deux comptes Google sur le même appareil : les copies locales connaissent leur fichier, pas leur compte | 1.13 |
 
 <a id="audit-data-01"></a>
 
@@ -1047,7 +1048,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-07 · `[P1 - Dette Majeure]` · « Restaurer cette sauvegarde » écrase Drive sans comparer, sans mettre de côté et sans « Annuler » ; « Ignorer » efface la seule copie
 
-**Statut** : `[OUVERT]` · **Lot** : 1.12 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (l'état affiché est mis de côté puis remplacé, avec « Annuler » ; si Drive a changé depuis la copie, l'écran de choix s'ouvre, même après une fermeture de l'app ; « Ignorer » garde la copie 30 jours ; le bandeau dit ce qui diffère. Protégé par `src/hooks/portfolio/syncController.test.ts`, `usePortfolioData.test.tsx` (« restaurer sans jamais perdre »), `LocalBackupBanner.test.tsx` et `e2e/drive-sync.spec.ts`) · **Lot** : 1.12 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/portfolio/useSyncConflicts.ts:223-234`, `src/app/SyncBanners.tsx:81-88`, `src/hooks/portfolio/useDriveLoad.ts:64-79`, `src/hooks/portfolio/useDriveLoad.ts:150`, `MAINTENANCE.md:58`
 - **Preuve** : restoreLocalBackup : applyData(backup.data); void pending.dropIf(backup.data); setLocalBackup(null).<br>
@@ -1069,7 +1070,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-08 · `[P1 - Dette Majeure]` · Fichier Drive illisible : la copie « restaurée » ou importée s'affiche mais n'est jamais enregistrée
 
-**Statut** : `[OUVERT]` · **Lot** : 1.12 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (le fichier illisible ouvre la fenêtre de choix ; la version choisie est écrite sur Drive avec contrôle de révision ; sans données affichées, un import est refusé avec une phrase, et aucun écran à 0 € n'apparaît (`NoDataScreen`). Protégé par `src/hooks/portfolio/syncController.test.ts`, `usePortfolioData.missingFile.test.tsx` et `e2e/drive-sync.spec.ts` (fichier illisible, restauration, rechargement)) · **Lot** : 1.12 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/portfolio/useRestoreActions.ts:41-91`, `src/hooks/portfolio/useSaveQueue.ts:187`, `src/hooks/portfolio/useSaveQueue.ts:263`, `src/hooks/portfolio/useDriveSync.ts:272`, `src/hooks/portfolio/useDriveSync.ts:358-362`, `src/lib/syncErrors.ts:62-72`, `src/components/SettingsPanels.tsx:99-110`, `src/components/SettingsPanels.tsx:201-228`
 - **Preuve** : Message affiché : « Le fichier de données sur Drive est illisible… vous pouvez revenir à une copie depuis Paramètres, Sauvegardes. »<br>
@@ -1089,7 +1090,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-09 · `[P1 - Dette Majeure]` · Un nouveau fichier Drive vide remplace la dernière copie complète du téléphone, sans avertissement
 
-**Statut** : `[OUVERT]` · **Lot** : 1.12 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (un fichier vide ne passe jamais devant un fichier qui a des comptes ; si l'ancien a disparu, la copie de l'appareil ou les copies mensuelles de Drive font poser la question, même sur un appareil neuf. Protégé par `src/hooks/portfolio/syncController.test.ts` et `usePortfolioData.missingFile.test.tsx`) · **Lot** : 1.12 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/portfolio/useDriveLoad.ts:152-205`, `src/hooks/portfolio/useDriveSync.ts:146-149`, `src/hooks/portfolio/useMissingFile.ts:44-58`
 - **Preuve** : La protection « fichier introuvable » n'agit que si la liste est vide (`if (!head)`). Sinon markPersisted réécrit la copie hors ligne, sans comparer l'identifiant du fichier.<br>
@@ -1163,7 +1164,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-13 · `[P2 - Craft & Polish Pro]` · Déconnexion pendant un envoi : la réponse de Drive réécrit une copie complète et un portefeuille vide proposé à « restaurer »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.12 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (une réponse arrivée après la déconnexion n'écrit plus rien (`live`, `exclusive`), aucune copie sans fichier, aucune copie vide proposée quand Drive a des comptes. Protégé par `src/hooks/portfolio/syncController.test.ts` et `usePortfolioData.test.tsx`) · **Lot** : 1.12 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/portfolio/useSaveQueue.ts:65-81`, `src/hooks/portfolio/useSaveQueue.ts:194-208`, `src/hooks/portfolio/useDriveSync.ts:371-403`, `src/hooks/portfolio/localCopies.ts:224`
 - **Preuve** : onSaved ne vérifie pas `sessionGenRef`, contrairement aux chargements.<br>
@@ -1183,7 +1184,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-14 · `[P2 - Craft & Polish Pro]` · Versions mises de côté effacées quand la session expire seule, bien avant les 30 jours annoncés
 
-**Statut** : `[OUVERT]` · **Lot** : 1.12 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (session expirée seule : les versions gardent leurs 30 jours, rattachées à leur fichier ; seul « Se déconnecter » les efface (ARB-08). Protégé par `src/hooks/portfolio/syncController.test.ts` et `useAuthSession.test.ts`) · **Lot** : 1.12 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/app/useAuthSession.ts:76-82`, `src/hooks/portfolio/useDriveSync.ts:380-383`, `src/components/sync/ConflictDialog.tsx:201`, `src/app/SyncDialogs.tsx:94-95`, `SECURITY.md:58`
 - **Preuve** : Démarrage « signed-out » → resetData() → clearSetAside().<br>
@@ -1213,7 +1214,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-16 · `[P2 - Craft & Polish Pro]` · Versions mises de côté illisibles : l'écran dit « Aucune version » et toute restauration est refusée sans issue
 
-**Statut** : `[OUVERT]` · **Lot** : 1.12 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (le panneau dit que des versions existent mais ne se lisent plus, et propose « Les supprimer » ; les restaurations refusées renvoient vers lui. Protégé par `setAsideVersions.test.ts` et `SetAsideVersionsPanel.test.tsx`) · **Lot** : 1.12 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/services/setAsideVersions.ts:96`, `src/components/sync/SetAsideVersionsPanel.tsx:23`, `src/services/setAsideVersions.ts:85`
 - **Preuve** : try { all = await readAll(); } catch { return []; }<br>
@@ -1284,6 +1285,19 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Cause racine** : Hors de la clôture, `NumberInput` traduit un champ vide par 0. La fiche n'a ni refus, ni question sur un montant invraisemblable.
 - **Remédiation cible** : Traiter un champ vidé comme une absence de saisie (mode `proposal` de `NumberInput`), passer le nouveau solde par `isUnlikelyBalance` et `oddAmountsQuestion`, comme la clôture et « Actualiser », et afficher le message de la commande avec « Annuler » (voir AUDIT-DATA-05).
 - **Tests attendus** : AccountForm : solde vidé puis enregistré, solde inchangé ; solde tapé à 0 € ou multiplié par dix, question avant l'enregistrement.
+
+<a id="audit-data-21"></a>
+
+#### AUDIT-DATA-21 · `[P2 - Craft & Polish Pro]` · Deux comptes Google sur le même appareil : les copies locales connaissent leur fichier, pas leur compte
+
+**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : moyen · **Vérification** : lu dans le code
+
+- **Emplacements** : `src/hooks/portfolio/localCopies.ts` (`findDeviceTrace`), `src/hooks/portfolio/driveLoad.ts` (`inMemory`, `proposeUnsynced`)
+- **Preuve** : Trouvé par la relecture du lot 1.12. Une copie jamais envoyée porte l'identifiant de son fichier Drive, rien sur le compte Google. Quand ce fichier n'est pas dans la liste, l'app ne sait pas s'il a disparu du même compte ou s'il appartient à un autre.
+- **Conséquence** : 1. Le premier compte a une saisie pas encore envoyée et se déconnecte en la gardant ; le second se connecte sur le même appareil, sans fichier Pécule : la fenêtre « fichier introuvable » lui propose la copie du premier. 2. Session expirée avec une saisie en attente, puis « Se reconnecter » avec un autre compte : cette saisie est proposée pour le fichier du second. Rien ne s'écrit sans un choix. Cas du fichier abîmé ou vide : corrigé dès le lot 1.12 (une copie d'un autre fichier n'y est plus proposée).
+- **Cause racine** : Le compte Google n'est noté nulle part à côté des copies.
+- **Remédiation cible** : Avec le passage des copies à IndexedDB (lot 1.13), noter à côté de chacune l'empreinte du compte (identifiant opaque de Drive, sans droit Google supplémentaire). Une copie d'un autre compte n'est ni proposée, ni signalée, ni effacée. Même compte et fichier recréé : la copie est proposée normalement.
+- **Tests attendus** : syncController.test.ts : deux comptes, avec fichier absent, abîmé, vide ou sain, et reconnexion avec un autre compte pendant une saisie.
 
 ### Défauts et états incohérents
 
@@ -1385,7 +1399,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-04 · `[P1 - Dette Majeure]` · Une panne de réseau s'affiche comme « aucune sauvegarde » et retire le bouton Restaurer
 
-**Statut** : `[OUVERT]` · **Lot** : 1.12 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (attente, panne et liste vide sont trois états (`useLoaded`, `LoadFailure`) dans les copies mensuelles, la sauvegarde de secours et les appareils connectés ; « Restaurer » reste là pendant une panne, et « Repartir de zéro » rappelle que des copies existent. Protégé par `useLoaded.test.tsx`, `DriveBackupsPanel.test.tsx`, `CloudBackupPanel.test.tsx`, `ServerPanels.test.tsx` et `MissingFileDialog.test.tsx`) · **Lot** : 1.12 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/SettingsPanels.tsx:65`, `src/components/SettingsPanels.tsx:175`, `src/components/SettingsPanels.tsx:316`, `src/components/SettingsPanels.tsx:331`, `src/components/SettingsPanels.tsx:410`, `src/components/SettingsPanels.tsx:68`, `src/components/SettingsPanels.tsx:93`, `src/components/sync/MissingFileDialog.tsx:95`
 - **Preuve** : list().then(setItems).catch(() => setItems([])) ; getServerBackups()….catch(() => setDates([])) ; listPushDevices().then(setDevices).catch(() => setDevices([]))<br>
@@ -1743,7 +1757,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-26 · `[P2 - Craft & Polish Pro]` · Reprise d'une copie mensuelle quand le fichier a disparu : jamais testée, et deux messages faux
 
-**Statut** : `[OUVERT]` · **Lot** : 1.12 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (chaque issue a son message (fichier réapparu, copie invalide, panne, stockage plein) ; « Chercher à nouveau » distingue « toujours introuvable » et « Drive n'a pas pu être consulté ». Protégé par `src/hooks/portfolio/syncController.test.ts`, `MissingFileDialog.test.tsx` et `e2e/drive-sync.spec.ts`) · **Lot** : 1.12 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/portfolio/useMissingFile.ts:129`, `src/hooks/portfolio/useMissingFile.ts:133`, `src/hooks/portfolio/useMissingFile.ts:134`, `src/components/SettingsPanels.tsx:109`
 - **Preuve** : `const outcome = await recreate(raw); if (outcome === 'failed') throw new Error('Copie illisible'); return '';` : le cas 'found' (fichier réapparu, copie NON reprise) renvoie aussi ''. Reproduit : retour "" alors que le chargement normal a été lancé. L'écran affiche alors « Copie … restaurée ». Couverture : restoreFromBackup (lignes 129-136) n'est jamais exécutée ; aucun parcours e2e non plus (drive-sync.spec.ts:180 et 208 couvrent les deux autres choix).
@@ -1807,7 +1821,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-ARCH-01 · `[P2 - Craft & Polish Pro]` · Moteur de synchronisation éclaté en hooks : les mêmes règles sont recopiées à la main sur chaque chemin et oubliées sur certains
 
-**Statut** : `[OUVERT]` · **Lot** : 1.12 · **Effort** : grand · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (moteur sans React `src/lib/sync/engine.ts` (`adopt`, `showDrive`, `replace`, `exclusive`), gestes assemblés par `syncController.ts` ; les anciens hooks n'existent plus. Protégé par `engine.test.ts` et `src/hooks/portfolio/syncController.test.ts`, dont des suites d'actions au hasard. Le banc a trouvé une vraie perte, corrigée aux quatre endroits où elle existait : la copie restaurée était effacée avant que l'état affiché soit enregistré (`secureShown`)) · **Lot** : 1.12 · **Effort** : grand · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/hooks/portfolio/useDriveSync.ts:156-181`, `src/hooks/portfolio/syncRefs.ts:1`, `src/hooks/portfolio/useDriveLoad.ts:22-45`, `src/hooks/portfolio/useSaveQueue.ts:25-43`, `src/hooks/portfolio/useSyncConflicts.ts:55-85`, `src/hooks/portfolio/useMissingFile.ts:18-33`, `src/hooks/usePortfolioData.ts:29-90`
 - **Preuve** : Mesuré : une vingtaine de références modifiables partagées (syncRefs) ; dépendances injectées : 21 (useDriveLoad), 17 (useSaveQueue), 14 (useMissingFile), 13 (useSyncConflicts). 31 lignes du dossier fixent la révision ou la référence Drive, à la main. 11 appels à applyData ; restoreLocalBackup, sans mise de côté, est l'un d'eux. En-têtes : « Code déplacé tel quel ». Les 92 tests du moteur passent tous par React et jsdom (22 s).
@@ -3869,15 +3883,15 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.11 | [AUDIT-DATA-11](#audit-data-11) | P1 | Un fichier à la date ou à la fréquence illisible fige l'app, et peut arrêter la tournée de rappels du serveur | `[RÉSOLU]` |
 | 1.11 | [AUDIT-DATA-12](#audit-data-12) | P2 | Aucun contrôle ne vérifie que l'historique des mouvements explique bien les soldes | `[RÉSOLU]` |
 | 1.11 | [AUDIT-DATA-19](#audit-data-19) | P2 | Réponse de l'IA gardée sans contrôle de forme : une tranche vide fait échouer l'app à chaque ouverture | `[RÉSOLU]` |
-| 1.12 | [AUDIT-BUG-04](#audit-bug-04) | P1 | Une panne de réseau s'affiche comme « aucune sauvegarde » et retire le bouton Restaurer | `[OUVERT]` |
-| 1.12 | [AUDIT-DATA-07](#audit-data-07) | P1 | « Restaurer cette sauvegarde » écrase Drive sans comparer, sans mettre de côté et sans « Annuler » ; « Ignorer » efface la seule copie | `[OUVERT]` |
-| 1.12 | [AUDIT-DATA-08](#audit-data-08) | P1 | Fichier Drive illisible : la copie « restaurée » ou importée s'affiche mais n'est jamais enregistrée | `[OUVERT]` |
-| 1.12 | [AUDIT-DATA-09](#audit-data-09) | P1 | Un nouveau fichier Drive vide remplace la dernière copie complète du téléphone, sans avertissement | `[OUVERT]` |
-| 1.12 | [AUDIT-ARCH-01](#audit-arch-01) | P2 | Moteur de synchronisation éclaté en hooks : les mêmes règles sont recopiées à la main sur chaque chemin et oubliées sur certains | `[OUVERT]` |
-| 1.12 | [AUDIT-BUG-26](#audit-bug-26) | P2 | Reprise d'une copie mensuelle quand le fichier a disparu : jamais testée, et deux messages faux | `[OUVERT]` |
-| 1.12 | [AUDIT-DATA-13](#audit-data-13) | P2 | Déconnexion pendant un envoi : la réponse de Drive réécrit une copie complète et un portefeuille vide proposé à « restaurer » | `[OUVERT]` |
-| 1.12 | [AUDIT-DATA-14](#audit-data-14) | P2 | Versions mises de côté effacées quand la session expire seule, bien avant les 30 jours annoncés | `[OUVERT]` |
-| 1.12 | [AUDIT-DATA-16](#audit-data-16) | P2 | Versions mises de côté illisibles : l'écran dit « Aucune version » et toute restauration est refusée sans issue | `[OUVERT]` |
+| 1.12 | [AUDIT-BUG-04](#audit-bug-04) | P1 | Une panne de réseau s'affiche comme « aucune sauvegarde » et retire le bouton Restaurer | `[RÉSOLU]` |
+| 1.12 | [AUDIT-DATA-07](#audit-data-07) | P1 | « Restaurer cette sauvegarde » écrase Drive sans comparer, sans mettre de côté et sans « Annuler » ; « Ignorer » efface la seule copie | `[RÉSOLU]` |
+| 1.12 | [AUDIT-DATA-08](#audit-data-08) | P1 | Fichier Drive illisible : la copie « restaurée » ou importée s'affiche mais n'est jamais enregistrée | `[RÉSOLU]` |
+| 1.12 | [AUDIT-DATA-09](#audit-data-09) | P1 | Un nouveau fichier Drive vide remplace la dernière copie complète du téléphone, sans avertissement | `[RÉSOLU]` |
+| 1.12 | [AUDIT-ARCH-01](#audit-arch-01) | P2 | Moteur de synchronisation éclaté en hooks : les mêmes règles sont recopiées à la main sur chaque chemin et oubliées sur certains | `[RÉSOLU]` |
+| 1.12 | [AUDIT-BUG-26](#audit-bug-26) | P2 | Reprise d'une copie mensuelle quand le fichier a disparu : jamais testée, et deux messages faux | `[RÉSOLU]` |
+| 1.12 | [AUDIT-DATA-13](#audit-data-13) | P2 | Déconnexion pendant un envoi : la réponse de Drive réécrit une copie complète et un portefeuille vide proposé à « restaurer » | `[RÉSOLU]` |
+| 1.12 | [AUDIT-DATA-14](#audit-data-14) | P2 | Versions mises de côté effacées quand la session expire seule, bien avant les 30 jours annoncés | `[RÉSOLU]` |
+| 1.12 | [AUDIT-DATA-16](#audit-data-16) | P2 | Versions mises de côté illisibles : l'écran dit « Aucune version » et toute restauration est refusée sans issue | `[RÉSOLU]` |
 | 1.13 | [AUDIT-BUG-03](#audit-bug-03) | P1 | Drive qui se tait ou coupe pendant sa réponse : enregistrement bloqué sans message, ou « erreur inattendue » au lieu de « hors ligne » | `[OUVERT]` |
 | 1.13 | [AUDIT-DATA-10](#audit-data-10) | P1 | Stockage du navigateur plein : la saisie n'est plus protégée sur l'appareil, et rien ne le dit | `[OUVERT]` |
 | 1.13 | [AUDIT-BUG-09](#audit-bug-09) | P2 | Saisie perdue en silence si le réseau revient pendant l'ouverture de la copie hors ligne | `[OUVERT]` |
@@ -3885,6 +3899,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.13 | [AUDIT-BUG-11](#audit-bug-11) | P2 | « Tout enregistrer » affiche « Enregistré » alors que seule la saisie précédente est arrivée sur Drive | `[OUVERT]` |
 | 1.13 | [AUDIT-BUG-12](#audit-bug-12) | P2 | États dérivés qui ne suivent pas leur cause : pastille de l'icône et hausse de salaire | `[OUVERT]` |
 | 1.13 | [AUDIT-DATA-15](#audit-data-15) | P2 | Miroir des saisies : un échec d'écriture est avalé, et deux onglets se partagent la même place | `[OUVERT]` |
+| 1.13 | [AUDIT-DATA-21](#audit-data-21) | P2 | Deux comptes Google sur le même appareil : les copies locales connaissent leur fichier, pas leur compte | `[OUVERT]` |
 | 1.13 | [AUDIT-UX-26](#audit-ux-26) | P2 | Le premier enregistrement de chaque ouverture n'affiche jamais « Enregistré » | `[OUVERT]` |
 | 1.13 | [AUDIT-UX-27](#audit-ux-27) | P2 | Le détail de la synchronisation dit faux dans deux cas : « nouvel essai prévu » et « À jour » | `[OUVERT]` |
 | 1.14 | [AUDIT-RES-02](#audit-res-02) | P1 | Rappels quotidiens : une panne du jeton Google est comptée comme une tournée réussie | `[OUVERT]` |

@@ -5,7 +5,7 @@
 //  - SyncBanners, SyncStatus, SyncDialogs : tout ce qui montre la synchronisation ;
 //  - ScreenRouter (mémoïsé) : l'écran courant, qui n'est re-rendu que si ses données changent ;
 //  - useAccountActions, useDerivedData : actions sur les données et valeurs calculées.
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { usePortfolioData } from './hooks/usePortfolioData';
 import { useTheme } from './hooks/useTheme';
 import { useDiscreetMode } from './hooks/useDiscreetMode';
@@ -43,6 +43,7 @@ import type { SearchTarget } from './lib/searchIndex';
 import type { WordId } from './lib/glossary';
 import { GlossaryContext } from './components/glossary/glossaryContext';
 import { ScreenRouter, useAccountForm, useScreenData } from './app/ScreenRouter';
+import { NoDataScreen } from './app/NoDataScreen';
 import { SyncBanners, useSyncToasts } from './app/SyncBanners';
 import { SyncDialogsHost, useSyncDialogs } from './app/SyncDialogs';
 import { LoginScreen } from './app/LoginScreen';
@@ -161,7 +162,9 @@ const AppRoot: React.FC = () => {
 
   // Données pas encore là (ou rechargées depuis Drive) : la structure de l'app avec des cartes
   // en attente. La copie hors ligne, elle, reste affichée pendant qu'on rejoint Drive.
-  const booting = (data.isLoadingData && !data.offlineDataAt) || (!data.dataShown && !data.loadFailed);
+  // Fichier Drive inutilisable : la fenêtre de choix reste ouverte pendant « Chercher à nouveau ».
+  const choosingFile = useSyncExternalStore(data.missingFile.subscribe, data.missingFile.getSnapshot) !== null;
+  const booting = !choosingFile && ((data.isLoadingData && !data.offlineDataAt) || (!data.dataShown && !data.loadFailed));
   // Onglet masqué (mode solo : « Parents ») : l'endroit retombe sur l'onglet par défaut.
   const hiddenTabs = useMemo<ScreenTab[]>(() => (derived.showParentalScreen ? [] : ['parents']), [derived.showParentalScreen]);
   const place = useMemo(() => visiblePlace(nav.place, hiddenTabs), [nav.place, hiddenTabs]);
@@ -237,11 +240,14 @@ const AppRoot: React.FC = () => {
             <SyncDialogsHost data={data} dialogs={syncDialogs} addToast={addToast} onLogout={auth.logout} />
           </>}
         >
-          <SyncBanners data={data} onReconnect={() => void auth.reconnect()} onOpenConflict={syncDialogs.openConflict} />
+          <SyncBanners data={data} shown={fullData} onReconnect={() => void auth.reconnect()} onOpenConflict={syncDialogs.openConflict} />
           <BackupDeletionNotice active={data.dataShown && !data.isLoadingData} onOpenSettings={() => setView('settings')} />
+          {/* Rien n'a pu être chargé : aucun écran sur un document vide (il se remplirait, s'exporterait
+              ou partirait en sauvegarde comme si c'étaient vos données). */}
+          {!data.dataShown ? <NoDataScreen /> :
           <ScreenRouter key={discreet ? 'montants-masques' : 'montants'} place={place} setView={setView} onSelectTab={selectTab} hiddenTabs={hiddenTabs} data={screenData} derived={derived} actions={actions}
             fiscalWatch={fiscalWatch} accountForm={accountForm} onSignedOutEverywhere={auth.signedOutEverywhere} onRequestLogout={auth.requestLogout}
-            shareMarker={shareMarker} shareReady={data.dataShown && !data.isLoadingData} onShareDone={endShare} onOpenTransfer={openTransfer} onOpenNeed={openNeed} onBuyWish={openNeedFor} />
+            shareMarker={shareMarker} shareReady={data.dataShown && !data.isLoadingData} onShareDone={endShare} onOpenTransfer={openTransfer} onOpenNeed={openNeed} onBuyWish={openNeedFor} />}
         </AppShell>
         </GlossaryContext.Provider>
       </LastSavedAtContext.Provider>

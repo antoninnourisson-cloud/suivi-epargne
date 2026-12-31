@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Versions mises de côté : gardées 30 jours, 6 au plus, jamais écrasées si illisibles.
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { setAsideVersion, listSetAside, getSetAside, removeSetAside, pruneSetAside, clearSetAside, storeBeforeSetAside, type SetAsideVersion } from './setAsideVersions';
+import { setAsideVersion, listSetAside, getSetAside, removeSetAside, pruneSetAside, clearSetAside, attachSetAside, dropUnattachedSetAside, storeBeforeSetAside, type SetAsideVersion } from './setAsideVersions';
 
 const KEY = 'suivi_epargne_set_aside';
 const NOW = Date.parse('2026-10-14T10:00:00Z');
@@ -34,7 +34,26 @@ describe('versions mises de côté', () => {
     localStorage.setItem(KEY, 'enc1:illisible');
     await expect(setAsideVersion({ reason: 'conflict', label: 'x', data: {} }, NOW)).rejects.toThrow();
     expect(localStorage.getItem(KEY)).toBe('enc1:illisible');
-    expect(await listSetAside(null, NOW)).toEqual([]);
+    // « Illisible » n'est pas « aucune version » : l'écran doit pouvoir le dire (AUDIT-DATA-16).
+    await expect(listSetAside(null, NOW)).rejects.toMatchObject({ name: 'SetAsideUnreadable', lost: false }); // pas de stockage protégé ici : peut-être plus tard
+    localStorage.setItem(KEY, '{"abîmé');
+    await expect(listSetAside(null, NOW)).rejects.toMatchObject({ name: 'SetAsideUnreadable', lost: true });
+    // « Les supprimer » : les mises de côté redeviennent possibles.
+    await clearSetAside();
+    await setAsideVersion({ reason: 'restore', label: 'y', fileId: 'f1', data: { v: 1 } }, NOW);
+    expect(await listSetAside('f1', NOW)).toHaveLength(1);
+  });
+
+  it('session expirée seule : chaque version reste avec son fichier, celles sans fichier partent', async () => {
+    const lost = await setAsideVersion({ reason: 'unsent', label: 'sans fichier', data: { v: 1 } }, NOW);
+    const attached = await setAsideVersion({ reason: 'unsent', label: 'rattachée ensuite', data: { v: 2 } }, NOW + 1);
+    await setAsideVersion({ reason: 'conflict', label: 'avec fichier', fileId: 'f1', data: { v: 3 } }, NOW + 2);
+    await attachSetAside(attached, 'f1');
+    await dropUnattachedSetAside();
+    expect((await listSetAside('f1', NOW + 3)).map(e => e.label)).toEqual(['avec fichier', 'rattachée ensuite']);
+    expect(await getSetAside(lost)).toBeNull();
+    // Un autre compte Google, donc un autre fichier : rien à voir.
+    expect(await listSetAside('f2', NOW + 3)).toEqual([]);
   });
 
   it('stockage plein : les plus anciennes sont abandonnées, sinon échec signalé', async () => {

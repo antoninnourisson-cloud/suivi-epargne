@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.31-4',
+    date: '2026-12-31',
+    title: 'Restaurer sans jamais perdre',
+    items: [
+      "« Restaurer cette sauvegarde » garde d'abord vos données actuelles, et s'annule. Si Drive a changé entre-temps, Pécule vous montre les deux versions.",
+      "Le bandeau dit ce que la sauvegarde contient de différent. « Ignorer » la garde 30 jours au lieu de l'effacer.",
+      "Fichier Drive abîmé, disparu ou vide : vous choisissez la version à remettre, elle est bien enregistrée, et rien n'est écrasé sans vous.",
+      "Si vos données ne peuvent pas être lues, Pécule le dit au lieu d'afficher des comptes à 0 €.",
+      "Copies et appareils : une panne de réseau s'affiche comme une panne, avec « Réessayer », et non plus comme « aucune sauvegarde ».",
+      "Session expirée : vos versions mises de côté gardent leurs 30 jours. Seul « Se déconnecter » les efface.",
+    ],
+  },
+  {
     version: '2026.12.31-3',
     date: '2026-12-31',
     title: 'Vérifier mes données',

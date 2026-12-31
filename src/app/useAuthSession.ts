@@ -79,9 +79,10 @@ export const useAuthSession = ({ isAuthenticated, setIsAuthenticated, data, lock
     // la session précédente est oubliée avant tout chargement.
     resumeSession({ onNewLogin: forgetOfflineCopy })
       .then(status => {
-        // Session absente ou refusée : rien de l'ancienne session ne reste sur l'appareil (copie
-        // hors ligne comprise), pour qu'un autre compte ne la voie jamais.
-        if (status === 'signed-out') { resetData(); return; }
+        // Session absente ou refusée : la copie hors ligne de l'ancienne session ne reste pas sur
+        // l'appareil, pour qu'un autre compte ne la voie jamais. Les versions mises de côté, chacune
+        // rattachée à son fichier, gardent leurs 30 jours : personne n'a demandé la déconnexion.
+        if (status === 'signed-out') { resetData({ sessionExpired: true }); return; }
         pendingLoadRef.current = { startOffline: status === 'offline' };
         setIsAuthenticated(true);
       })

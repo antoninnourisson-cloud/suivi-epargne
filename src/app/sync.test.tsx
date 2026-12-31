@@ -1,21 +1,23 @@
 // @vitest-environment jsdom
 // Bannières et fenêtres de la synchronisation, et valeurs calculées pour les écrans.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { initialSyncStatus, syncReducer } from '../lib/sync/syncStatus';
 import { syncErrorText } from '../lib/syncErrors';
 import { migrate } from '../lib/schema';
 import { DEMO_DATA } from '../dev/demoData';
 import { SyncBanners, useSyncToasts } from './SyncBanners';
 import { SyncDialogsHost, useSyncDialogs } from './SyncDialogs';
+import { UiProviders } from './UiProviders';
 import { loadSeasonal, useDerivedData } from './useDerivedData';
 import { computeIncome } from '../lib/finance';
 
 afterEach(() => cleanup());
 
 const callbacks = () => ({
-  retrySync: vi.fn(), dismissDuplicate: vi.fn(), compareDuplicate: vi.fn(), restoreLocalBackup: vi.fn(), dismissLocalBackup: vi.fn(), dismissUnreadableCopy: vi.fn(),
+  retrySync: vi.fn(), dismissDuplicate: vi.fn(), compareDuplicate: vi.fn(), restoreLocalBackup: vi.fn(async () => ({ ok: true as const })), dismissLocalBackup: vi.fn(async () => true), dismissUnreadableCopy: vi.fn(), recoverSetAside: vi.fn(),
 });
+const shown = migrate({});
 const quiet = {
   offlineDataAt: null, isOffline: false, isLoadingData: false, dataShown: true, appOutdated: false, sessionExpired: false,
   syncConflict: false, duplicateFile: null, syncError: false, syncErrorInfo: null, loadFailed: false, localBackup: null, unreadableLocalCopy: null,
@@ -23,15 +25,15 @@ const quiet = {
 
 describe('bannières de synchronisation', () => {
   it('rien à signaler : aucune bannière', () => {
-    const { container } = render(<SyncBanners data={{ ...quiet, ...callbacks() }} onReconnect={() => {}} onOpenConflict={() => {}} />);
+    const { container } = render(<SyncBanners shown={shown} data={{ ...quiet, ...callbacks() }} onReconnect={() => {}} onOpenConflict={() => {}} />);
     expect(container.textContent).toBe('');
   });
 
-  it('session expirée, choix en attente, doublon, copie locale : chaque bouton fait ce qu’il dit', () => {
+  it('session expirée, choix en attente, doublon, copie locale : chaque bouton fait ce qu’il dit', async () => {
     const cb = callbacks();
     const onReconnect = vi.fn();
     const onOpenConflict = vi.fn();
-    render(<SyncBanners data={{
+    render(<SyncBanners shown={shown} data={{
       ...quiet, ...cb, sessionExpired: true, syncConflict: true, appOutdated: true,
       localBackup: { savedAt: '2026-10-19T08:00:00.000Z', data: migrate({}) },
     }} onReconnect={onReconnect} onOpenConflict={onOpenConflict} />);
@@ -42,6 +44,8 @@ describe('bannières de synchronisation', () => {
     expect(screen.getByText(/version plus récente de Pécule/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Restaurer cette sauvegarde' }));
     expect(cb.restoreLocalBackup).toHaveBeenCalled();
+    // Inactif le temps de la restauration : un choix à la fois.
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Ignorer' }).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Ignorer' }));
     expect(cb.dismissLocalBackup).toHaveBeenCalled();
     // Pendant un conflit, le doublon et l'erreur ne s'ajoutent pas.
@@ -51,7 +55,7 @@ describe('bannières de synchronisation', () => {
   it('doublon : « Comparer » ouvre l’écran de choix, « Ignorer » le fait taire', () => {
     const cb = callbacks();
     const onOpenConflict = vi.fn();
-    render(<SyncBanners data={{ ...quiet, ...cb, duplicateFile: { id: 'f2', modifiedTime: '2026-10-01T10:00:00.000Z' } }} onReconnect={() => {}} onOpenConflict={onOpenConflict} />);
+    render(<SyncBanners shown={shown} data={{ ...quiet, ...cb, duplicateFile: { id: 'f2', modifiedTime: '2026-10-01T10:00:00.000Z' } }} onReconnect={() => {}} onOpenConflict={onOpenConflict} />);
     expect(screen.getByText(/modifié le 1 octobre 2026/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Comparer' }));
     expect(cb.compareDuplicate).toHaveBeenCalled();
@@ -63,9 +67,9 @@ describe('bannières de synchronisation', () => {
   it('erreur : message du chargement ou de la sauvegarde, et « Réessayer »', () => {
     const cb = callbacks();
     const info = { reason: 'quota' as const, transient: false };
-    const { rerender } = render(<SyncBanners data={{ ...quiet, ...cb, syncError: true, syncErrorInfo: info }} onReconnect={() => {}} onOpenConflict={() => {}} />);
+    const { rerender } = render(<SyncBanners shown={shown} data={{ ...quiet, ...cb, syncError: true, syncErrorInfo: info }} onReconnect={() => {}} onOpenConflict={() => {}} />);
     expect(screen.getByText(syncErrorText('save', 'quota'))).toBeTruthy();
-    rerender(<SyncBanners data={{ ...quiet, ...cb, syncError: true, syncErrorInfo: info, loadFailed: true }} onReconnect={() => {}} onOpenConflict={() => {}} />);
+    rerender(<SyncBanners shown={shown} data={{ ...quiet, ...cb, syncError: true, syncErrorInfo: info, loadFailed: true }} onReconnect={() => {}} onOpenConflict={() => {}} />);
     expect(screen.getByText(syncErrorText('load', 'quota'))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
     expect(cb.retrySync).toHaveBeenCalled();
@@ -73,19 +77,19 @@ describe('bannières de synchronisation', () => {
 
   it('copie locale illisible : signalée, perdue ou pour l’instant, et « Compris » la fait taire', () => {
     const cb = callbacks();
-    const { rerender } = render(<SyncBanners data={{ ...quiet, ...cb, unreadableLocalCopy: 'lost' }} onReconnect={() => {}} onOpenConflict={() => {}} />);
+    const { rerender } = render(<SyncBanners shown={shown} data={{ ...quiet, ...cb, unreadableLocalCopy: 'lost' }} onReconnect={() => {}} onOpenConflict={() => {}} />);
     expect(screen.getByRole('alert').textContent).toMatch(/ne peuvent pas être récupérées/);
     fireEvent.click(screen.getByRole('button', { name: 'Compris' }));
     expect(cb.dismissUnreadableCopy).toHaveBeenCalled();
-    rerender(<SyncBanners data={{ ...quiet, ...cb, unreadableLocalCopy: 'unavailable' }} onReconnect={() => {}} onOpenConflict={() => {}} />);
+    rerender(<SyncBanners shown={shown} data={{ ...quiet, ...cb, unreadableLocalCopy: 'unavailable' }} onReconnect={() => {}} onOpenConflict={() => {}} />);
     expect(screen.getByRole('alert').textContent).toMatch(/pour l’instant|pour l'instant/);
   });
 
   it('hors ligne : copie hors ligne datée, ou simple rappel', () => {
     const cb = callbacks();
-    const { rerender } = render(<SyncBanners data={{ ...quiet, ...cb, offlineDataAt: '2026-10-18T19:04:00.000Z', isOffline: true }} onReconnect={() => {}} onOpenConflict={() => {}} />);
+    const { rerender } = render(<SyncBanners shown={shown} data={{ ...quiet, ...cb, offlineDataAt: '2026-10-18T19:04:00.000Z', isOffline: true }} onReconnect={() => {}} onOpenConflict={() => {}} />);
     expect(screen.getByText(/Hors ligne : données du/)).toBeTruthy();
-    rerender(<SyncBanners data={{ ...quiet, ...cb, isOffline: true }} onReconnect={() => {}} onOpenConflict={() => {}} />);
+    rerender(<SyncBanners shown={shown} data={{ ...quiet, ...cb, isOffline: true }} onReconnect={() => {}} onOpenConflict={() => {}} />);
     expect(screen.getByText(/partiront sur Drive dès que possible/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
     expect(cb.retrySync).toHaveBeenCalled();
@@ -127,6 +131,21 @@ describe('fenêtres de la synchronisation', () => {
     closeDuplicateComparison: vi.fn(), resolveConflict: vi.fn(), retryConflictLoad: vi.fn(), flushPendingChanges: vi.fn(async () => true),
   });
   const dialogs = (logoutOpen: boolean) => ({ conflictOpen: false, openConflict: vi.fn(), closeConflict: vi.fn(), logoutOpen, openLogout: vi.fn(), closeLogout: vi.fn() });
+
+  it('fichier introuvable : la fenêtre s’efface quand la session expire, pour laisser voir « Se reconnecter »', async () => {
+    const info = { problem: 'missing' as const, copyAt: null, unreadable: false };
+    const data = {
+      ...dialogData(), missingFile: { subscribe: () => () => {}, getSnapshot: () => info }, sessionExpired: false,
+      restoreMissingFromDevice: vi.fn(), startOverMissing: vi.fn(), restoreMissingFromBackup: vi.fn(), retryFindMissing: vi.fn(), listDriveBackups: vi.fn(async () => []),
+    };
+    const host = (sessionExpired: boolean) => <UiProviders><SyncDialogsHost data={{ ...data, sessionExpired }} dialogs={dialogs(false)} addToast={vi.fn(() => 'id')} onLogout={vi.fn(async () => {})} /></UiProviders>;
+    const { rerender } = render(host(false));
+    expect(await screen.findByRole('dialog', { name: 'Votre fichier Pécule est introuvable sur Drive' })).toBeTruthy();
+    rerender(host(true));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(host(false));
+    expect(await screen.findByRole('dialog', { name: 'Votre fichier Pécule est introuvable sur Drive' })).toBeTruthy();
+  });
 
   it('déconnexion hors ligne : l’envoi est grisé et la raison est dite', async () => {
     const offline = syncReducer(initialSyncStatus(true), { type: 'offline' });

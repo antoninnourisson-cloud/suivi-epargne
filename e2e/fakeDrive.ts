@@ -44,6 +44,10 @@ export interface FakeDrive {
   sessionRevoked: boolean;
   /** Le fichier de données n'existe plus (corbeille) : la liste est vide jusqu'à sa recréation. */
   fileMissing: boolean;
+  /** Le fichier de données est tronqué : illisible jusqu'à la prochaine écriture. */
+  damaged: boolean;
+  /** Copies mensuelles présentes sur Drive. */
+  backups: { id: string; month: string; content: unknown }[];
   /** Contenus envoyés pour CRÉER le fichier de données (recréation après une disparition). */
   created: unknown[];
   /** Écriture d'un autre appareil : nouvelle révision en tête. */
@@ -60,12 +64,15 @@ export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA,
     failStatus: 0,
     sessionRevoked: false,
     fileMissing: false,
+    damaged: false,
+    backups: [],
     created: [],
     remoteWrite(content) {
       const id = `r${this.revisions.length + 1}`;
       this.modifiedTime = new Date(Date.parse(this.modifiedTime) + 60_000).toISOString();
       this.revisions.push({ id, modifiedTime: this.modifiedTime, content: copyOf(content) });
       this.head = id;
+      this.damaged = false;
       this.content = copyOf(content);
     },
   };
@@ -102,8 +109,12 @@ export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA,
     if (drive.sessionRevoked) return json({ error: { code: 401, errors: [{ reason: 'authError' }] } }, 401);
     if (drive.failStatus) return json({ error: { code: drive.failStatus, errors: [{ reason: 'backendError' }] } }, drive.failStatus);
 
-    // Copies mensuelles (fichiers à part) : liste vide, création acceptée.
-    if (url.includes('suivi_epargne_backup_')) return json({ files: [] });
+    // Copies mensuelles (fichiers à part) : lues, création acceptée (et oubliée).
+    if (method === 'GET' && url.includes('suivi_epargne_backup_')) {
+      return json({ files: drive.backups.map(b => ({ id: b.id, name: `suivi_epargne_backup_${b.month}.json`, createdTime: `${b.month}-01T08:00:00.000Z` })) });
+    }
+    const backup = drive.backups.find(b => url.includes(`/files/${b.id}?alt=media`));
+    if (backup) return json(backup.content);
     if (method === 'POST' && url.includes('/upload/drive/v3/files?uploadType=multipart')) {
       const body = req.postData() ?? '';
       if (!body.includes('"name":"suivi_epargne.json"')) return json({ id: `copie-${Date.now()}` });
@@ -129,7 +140,9 @@ export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA,
       return method === 'PATCH' ? json({ id: r.id }) : json(r.content);
     }
     if (url.includes(`/files/${FILE_ID}/revisions`)) return json({ revisions: drive.revisions.map(r => ({ id: r.id, modifiedTime: r.modifiedTime })) });
-    if (url.includes(`/files/${FILE_ID}?alt=media`)) return json(drive.content);
+    if (url.includes(`/files/${FILE_ID}?alt=media`)) {
+      return drive.damaged ? route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: '{"accounts":[{"id":' }) : json(drive.content);
+    }
     if (url.includes(`/files/${FILE_ID}?fields=`)) return json({ headRevisionId: drive.head, modifiedTime: drive.modifiedTime });
     if (url.includes('/drive/v3/files?')) {
       if (drive.fileMissing) return json({ files: [] });

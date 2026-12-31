@@ -10,34 +10,29 @@ import type { GlobalAppData } from '../types';
 import {
   isCloudBackupAvailable, getDeviceEnrollment, getServerBackups, readStatus, generateRecoveryCode, enableWithNewCode,
   enableWithExistingCode, uploadNow, decryptServerBackup, disableAndScheduleDeletion, cancelServerDeletion, failureCode, FAILURE_MESSAGES,
-  verifyRecoveryCode, tryBackup, type BackupTrial, type CloudBackupStatus, type ServerDeletion,
+  verifyRecoveryCode, tryBackup, type BackupTrial, type CloudBackupStatus,
 } from '../services/cloudBackup';
 import { backupCodeCheckDue, type BackupEnrollment } from '../lib/recoveryCodeCheck';
 import { RecoveryCodeCheck, DownloadCodeButton } from './settings/RecoveryCodeCheck';
 import { ServerSessionsList } from './settings/ServerSessionsList';
 import { validateImport } from '../lib/schema';
-import { Button, Chip, IconButton, TextField } from './ui';
+import { Button, IconButton, LoadFailure, TextField } from './ui';
 import {
   isBackendEnabled, listPushDevices, removePushDevice, logoutAllDevices, deleteServerAccount, getServerHealth,
-  PushDevice, ServerHealth,
+  PushDevice,
 } from '../services/backendService';
 import { DEFAULT_GEMINI_MODEL, getGeminiModelOverride, setGeminiModelOverride } from '../services/geminiModel';
 import { useToast } from './Toast';
 import { CardSubheading, Hint, Notice, useCardSummary } from './settings/SettingsCard';
 import { SwitchRow } from './settings/fields';
-import { elideDe } from '../lib/format';
+import { MonthlyCopies } from './sync/MonthlyCopies';
+import { useLoaded } from '../hooks/useLoaded';
+import { restoreFailureMessage } from '../lib/restoreMessages';
 import {
   attemptMonthlyBackup, monthlyBackupMessage, monthlyBackupProblem, subscribeMonthlyBackup,
 } from '../hooks/portfolio/monthlyBackup';
 
-const monthLabel = (m: string) => {
-  const [y, mo] = m.split('-').map(Number);
-  return new Date(y, mo - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-};
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-
-/** « de septembre 2026 », mais « d'août 2026 », « d'octobre 2026 ». */
-const ofMonth = elideDe;
 
 /**
  * Copies mensuelles du fichier sur Drive, restaurables en un clic (après confirmation). Les
@@ -55,25 +50,45 @@ export const DriveBackupsPanel: React.FC<{
   getData?: () => GlobalAppData;
 }> = ({ list, restore, undo, confirm, getData }) => {
   const toast = useToast();
-  const [items, setItems] = useState<DriveBackup[] | null>(null);
+  const { result: copies, reload, retry } = useLoaded(list);
   const [busy, setBusy] = useState(false);
-  const [reloads, setReloads] = useState(0);
   const [retrying, setRetrying] = useState(false);
   // Copie mensuelle en échec depuis plus de 45 jours : dite clairement, avec un nouvel essai à la demande.
   const [problem, setProblem] = useState(() => monthlyBackupProblem());
   useEffect(() => subscribeMonthlyBackup(() => setProblem(monthlyBackupProblem())), []);
-  useEffect(() => { list().then(setItems).catch(() => setItems([])); }, [list, reloads]);
   const retryNow = async () => {
     if (!getData) return;
     setRetrying(true);
     try {
       const ok = await attemptMonthlyBackup(getData(), { force: true });
       toast?.(ok ? { message: 'Copie mensuelle créée sur Drive', kind: 'success' } : { message: 'La copie n\'a pas pu être faite. Pécule réessaiera demain.', kind: 'error' });
-      if (ok) setReloads(n => n + 1);
+      if (ok) await reload();
     } finally { setRetrying(false); }
   };
-  const latest = items && items.length > 0 ? [...items].sort((a, b) => b.createdTime.localeCompare(a.createdTime))[0] : null;
-  useCardSummary('drive', items === null ? null : latest ? `Dernière copie Drive : ${shortDay(latest.createdTime)}` : 'Pas encore de copie Drive');
+  const latest = copies.state === 'ready' ? copies.value.reduce<string | null>((last, b) => (last && last > b.createdTime ? last : b.createdTime), null) : null;
+  // Liste illisible : pas de résumé, plutôt qu'un « pas encore de copie » peut-être faux.
+  useCardSummary('drive', copies.state !== 'ready' ? null : latest ? `Dernière copie Drive : ${shortDay(latest)}` : 'Pas encore de copie Drive');
+  const goBack = async (id: string, of: string) => {
+    setBusy(true);
+    try {
+      const undoId = await restore(id, of);
+      toast?.({
+        message: `Copie ${of} restaurée`, kind: 'success',
+        action: undoId && undo ? {
+          label: 'Annuler',
+          onClick: () => { void undo(undoId).then(ok => toast?.(ok ? { message: 'Restauration annulée', kind: 'success' } : { message: 'Annulation impossible : voyez « Versions mises de côté ».', kind: 'error' })); },
+        } : undefined,
+      });
+    } catch (e) {
+      toast?.({
+        message: restoreFailureMessage(e, {
+          invalid: 'Copie illisible : rien n\'a été remplacé.',
+          unreachable: 'La copie n\'a pas pu être lue sur Drive pour l\'instant : rien n\'a été remplacé. Réessayez dans un moment.',
+        }),
+        kind: 'error',
+      });
+    } finally { setBusy(false); }
+  };
   return (
     <div className="pt-5 mt-5 border-t border-outline-variant">
       <CardSubheading icon={ArchiveRestore}>Copies mensuelles sur Drive</CardSubheading>
@@ -88,45 +103,9 @@ export const DriveBackupsPanel: React.FC<{
           )}
         </Notice>
       )}
-      {items === null ? <Loader2 className="w-4 h-4 animate-spin mt-3 text-on-surface-variant" aria-label="Chargement" />
-        : items.length === 0 ? <p className="text-sm text-on-surface-variant mt-3">Pas encore de copie : la première sera créée au prochain enregistrement.</p>
-        : (
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {items.map(b => (
-              <li key={b.id}>
-                <Chip kind="suggestion" disabled={busy}
-                  className="disabled:opacity-40 capitalize"
-                  onClick={() => confirm(
-                    `Revenir à la copie ${ofMonth(monthLabel(b.month))} ?`,
-                    'Toutes vos données actuelles seront remplacées par cette copie, puis enregistrées sur Drive. Elles sont d\'abord mises de côté sur cet appareil : vous pourrez annuler juste après, ou les récupérer pendant 30 jours (« Versions mises de côté »).',
-                    async () => {
-                      setBusy(true);
-                      const of = ofMonth(monthLabel(b.month));
-                      try {
-                        const undoId = await restore(b.id, of);
-                        toast?.({
-                          message: `Copie ${of} restaurée`, kind: 'success',
-                          action: undoId && undo ? {
-                            label: 'Annuler',
-                            onClick: () => { void undo(undoId).then(ok => toast?.(ok ? { message: 'Restauration annulée', kind: 'success' } : { message: 'Annulation impossible : voyez « Versions mises de côté ».', kind: 'error' })); },
-                          } : undefined,
-                        });
-                      } catch (e) {
-                        toast?.({
-                          message: e instanceof Error && e.message === 'SET_ASIDE_FAILED'
-                            ? 'Impossible de mettre vos données actuelles de côté sur cet appareil : rien n\'a été remplacé.'
-                            : 'Copie illisible : rien n\'a été remplacé.',
-                          kind: 'error',
-                        });
-                      }
-                      finally { setBusy(false); }
-                    },
-                    `Remplacer par la copie ${ofMonth(monthLabel(b.month))}`,
-                  )}>{monthLabel(b.month)}</Chip>
-              </li>
-            ))}
-          </ul>
-        )}
+      <MonthlyCopies copies={copies} onRetry={retry} busy={busy} confirm={confirm} onChoose={goBack}
+        empty="Pas encore de copie : la première sera créée au prochain enregistrement."
+        consequence="Toutes vos données actuelles seront remplacées par cette copie, puis enregistrées sur Drive. Elles sont d'abord mises de côté sur cet appareil : vous pourrez annuler juste après, ou les récupérer pendant 30 jours (« Versions mises de côté »)." />
     </div>
   );
 };
@@ -147,34 +126,32 @@ type CloudMode = 'idle' | 'newCode' | 'verify' | 'join' | 'restore' | 'check';
 export const CloudBackupPanel: React.FC<{
   getData: () => GlobalAppData;
   /** `undoId` : version mise de côté juste avant (« Annuler » la remet, via `undo`). */
-  onImport: (file: File, opts?: { requireSetAside?: boolean }) => Promise<{ ok: boolean; undoId?: string }>;
+  onImport: (file: File, opts?: { requireSetAside?: boolean }) => Promise<{ ok: boolean; undoId?: string; error?: string }>;
   undo?: (undoId: string) => Promise<boolean>;
   confirm: (title: string, message: string, onOk: () => void | Promise<void>, danger?: boolean, confirmLabel?: string) => void;
 }> = ({ getData, onImport, undo, confirm }) => {
   const toast = useToast();
   const [available] = useState(isCloudBackupAvailable);
   const [enrolled, setEnrolled] = useState<BackupEnrollment | null | undefined>(undefined);
-  const [dates, setDates] = useState<string[] | null>(null);
-  const [deletion, setDeletion] = useState<ServerDeletion | null>(null);
+  const { result: copies, reload: reloadCopies, retry: retryCopies } = useLoaded(getServerBackups, available);
+  const deletion = copies.state === 'ready' ? copies.value.deletion : null;
+  const dates = copies.state === 'ready' ? copies.value.dates : null;
   const [status, setStatus] = useState<CloudBackupStatus>(readStatus);
   const [mode, setMode] = useState<CloudMode>('idle');
   const [newCode, setNewCode] = useState<string | null>(null);
   const [codeInput, setCodeInput] = useState('');
-  const [restoreDate, setRestoreDate] = useState('');
+  const [pickedDate, setRestoreDate] = useState('');
+  const restoreDate = dates?.includes(pickedDate) ? pickedDate : dates?.[0] ?? '';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const refresh = useCallback(() => {
+  const refreshDevice = useCallback(() => {
     void getDeviceEnrollment().then(setEnrolled);
     setStatus(readStatus());
-    getServerBackups().then(({ dates: d, deletion: del }) => {
-      setDates(d);
-      setDeletion(del);
-      setRestoreDate(prev => (prev && d.includes(prev) ? prev : d[0] ?? ''));
-    }).catch(() => setDates([]));
   }, []);
-  useEffect(() => { if (available) refresh(); }, [available, refresh]);
+  useEffect(() => { if (available) refreshDevice(); }, [available, refreshDevice]);
+  const refresh = () => { refreshDevice(); void reloadCopies(); };
   // Un effacement programmé passe avant tout le reste dans le résumé : visible carte fermée.
   useCardSummary('cloud', !available ? null
     : deletion ? `Effacement des copies prévu le ${new Date(deletion.purgeAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`
@@ -183,10 +160,10 @@ export const CloudBackupPanel: React.FC<{
   if (!available) return null;
 
   const reset = () => { setMode('idle'); setNewCode(null); setCodeInput(''); setError(null); setCopied(false); };
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, { reread = true } = {}) => {
     setBusy(true);
     setError(null);
-    try { await action(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); refresh(); }
+    try { await action(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); if (reread) refresh(); }
   };
 
   const startEnable = () => { reset(); setNewCode(generateRecoveryCode().code); setMode('newCode'); };
@@ -237,17 +214,12 @@ export const CloudBackupPanel: React.FC<{
     confirm(`Remplacer vos données par la copie du ${label} ?`,
       'Toutes vos données actuelles (comptes, mouvements, fiches de paie, réglages) seront remplacées par cette copie, puis enregistrées sur Drive. Elles sont d\'abord mises de côté sur cet appareil : vous pourrez annuler juste après, ou les récupérer pendant 30 jours (« Versions mises de côté »).',
       async () => {
-        let outcome: { ok: boolean; undoId?: string };
+        let outcome: { ok: boolean; undoId?: string; error?: string };
         try {
           outcome = await onImport(new File([json], `pecule-secours-${restoreDate}.json`, { type: 'application/json' }), { requireSetAside: true });
         } catch (e) {
           // La promesse « mises de côté d'abord » ne peut pas être tenue : rien n'est remplacé.
-          toast?.({
-            message: e instanceof Error && e.message === 'SET_ASIDE_FAILED'
-              ? 'Impossible de mettre vos données actuelles de côté sur cet appareil : rien n\'a été remplacé.'
-              : 'Copie refusée : rien n\'a été remplacé.',
-            kind: 'error',
-          });
+          toast?.({ message: restoreFailureMessage(e, { invalid: 'Copie refusée : rien n\'a été remplacé.', unreachable: 'Copie refusée : rien n\'a été remplacé.' }), kind: 'error' });
           return;
         }
         const { undoId } = outcome;
@@ -260,7 +232,7 @@ export const CloudBackupPanel: React.FC<{
               onClick: () => { void undo(undoId).then(done => toast?.(done ? { message: 'Restauration annulée', kind: 'success' } : { message: 'Annulation impossible : voyez « Versions mises de côté ».', kind: 'error' })); },
             } : undefined,
           });
-        } else toast?.({ message: 'Copie refusée : rien n\'a été remplacé.', kind: 'error' });
+        } else toast?.({ message: outcome.error ?? 'Copie refusée : rien n\'a été remplacé.', kind: 'error' });
       }, true, `Remplacer par la copie du ${label}`);
   });
   const disable = () => confirm('Désactiver la sauvegarde de secours ?',
@@ -281,6 +253,18 @@ export const CloudBackupPanel: React.FC<{
   });
 
   const hasCopies = !!dates && dates.length > 0;
+  // Liste illisible : on ne sait pas s'il y a des copies, « Restaurer » reste donc proposé (il relit d'abord la liste).
+  const maybeCopies = hasCopies || copies.state === 'failed';
+  const startRestore = () => {
+    reset();
+    if (hasCopies) { setMode('restore'); return; }
+    void run(async () => {
+      const known = await retryCopies();
+      if (known.state !== 'ready') return; // le message d'échec est toujours là
+      if (known.value.dates.length > 0) setMode('restore');
+      else toast?.({ message: FAILURE_MESSAGES.NO_BACKUP, kind: 'info' });
+    }, { reread: false });
+  };
 
   return (
     <div className="pt-5 mt-5 border-t border-outline-variant" data-testid="cloud-backup-panel">
@@ -316,20 +300,24 @@ export const CloudBackupPanel: React.FC<{
             {dates && <span className="block text-on-surface-variant">{hasCopies ? `${dates.length} copie${dates.length > 1 ? 's' : ''} sur le serveur, la dernière du ${dayLabel(dates[0])}.${enrolled && status.intactAt ? ` Contrôlée le ${new Date(status.intactAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} : intacte.` : ''}` : 'Aucune copie sur le serveur.'}</span>}
           </p>
 
+          {copies.state === 'failed' && (
+            <LoadFailure onRetry={retryCopies}>Les copies gardées par le serveur n'ont pas pu être lues : {errorMessage(copies.error)} Il en existe peut-être.</LoadFailure>
+          )}
+
           {mode === 'idle' && (
             <div className="mt-3 flex flex-wrap gap-2">
               {enrolled ? (
                 <>
                   <Button variant="tonal" onClick={sendNow} disabled={busy}><CloudUpload className="w-4 h-4" aria-hidden="true" /> Envoyer maintenant</Button>
                   <Button variant="outlined" onClick={() => { reset(); setMode('check'); }} disabled={busy}><KeyRound className="w-4 h-4" aria-hidden="true" /> Essayer la sauvegarde</Button>
-                  {hasCopies && <Button variant="outlined" onClick={() => { reset(); setMode('restore'); }} disabled={busy}><CloudDownload className="w-4 h-4" aria-hidden="true" /> Restaurer</Button>}
+                  {maybeCopies && <Button variant="outlined" onClick={startRestore} disabled={busy}><CloudDownload className="w-4 h-4" aria-hidden="true" /> Restaurer</Button>}
                   <Button variant="text" onClick={disable} disabled={busy}><Trash2 className="w-4 h-4" aria-hidden="true" /> Désactiver</Button>
                 </>
               ) : (
                 <>
                   <Button variant="tonal" onClick={startEnable} disabled={busy}><ShieldCheck className="w-4 h-4" aria-hidden="true" /> Activer</Button>
-                  {hasCopies && <Button variant="outlined" onClick={() => { reset(); setMode('join'); }} disabled={busy}><KeyRound className="w-4 h-4" aria-hidden="true" /> J'ai déjà un code de secours</Button>}
-                  {hasCopies && <Button variant="outlined" onClick={() => { reset(); setMode('restore'); }} disabled={busy}><CloudDownload className="w-4 h-4" aria-hidden="true" /> Restaurer</Button>}
+                  {maybeCopies && <Button variant="outlined" onClick={() => { reset(); setMode('join'); }} disabled={busy}><KeyRound className="w-4 h-4" aria-hidden="true" /> J'ai déjà un code de secours</Button>}
+                  {maybeCopies && <Button variant="outlined" onClick={startRestore} disabled={busy}><CloudDownload className="w-4 h-4" aria-hidden="true" /> Restaurer</Button>}
                 </>
               )}
             </div>
@@ -402,16 +390,17 @@ export const ServerSecurityPanel: React.FC<{
   onSignedOutEverywhere: () => void;
 }> = ({ discreet, onToggleDiscreet, confirm, onSignedOutEverywhere }) => {
   const toast = useToast();
-  const [devices, setDevices] = useState<PushDevice[] | null>(null);
-  const [health, setHealth] = useState<ServerHealth | null>(null);
   const backend = isBackendEnabled();
-  const refresh = () => {
-    if (!backend) return;
-    listPushDevices().then(setDevices).catch(() => setDevices([]));
-    getServerHealth().then(setHealth).catch(() => setHealth(null));
+  const { result: devices, reload: reloadDevices, retry: retryDevices } = useLoaded(listPushDevices, backend);
+  const { result: health, retry: retryHealth } = useLoaded(getServerHealth, backend);
+  const remove = async (d: PushDevice) => {
+    try { await removePushDevice(d.id); } catch (err) {
+      console.warn('Appareil notifié non retiré', err);
+      toast?.({ message: 'Serveur injoignable : l\'appareil n\'a pas été retiré. Réessayez.', kind: 'error' });
+    }
+    await reloadDevices();
   };
-  useEffect(refresh, [backend]);
-  useCardSummary('devices', devices === null ? null : `${devices.length} appareil${devices.length > 1 ? 's' : ''} notifié${devices.length > 1 ? 's' : ''}`);
+  useCardSummary('devices', devices.state === 'ready' ? `${devices.value.length} appareil${devices.value.length > 1 ? 's' : ''} notifié${devices.value.length > 1 ? 's' : ''}` : null);
   useCardSummary('discreet', discreet ? 'Notifications discrètes' : 'Notifications avec montants');
 
   return (
@@ -427,11 +416,12 @@ export const ServerSecurityPanel: React.FC<{
         <>
           <div className="pt-5 mt-5 border-t border-outline-variant">
             <CardSubheading icon={Smartphone}>Appareils qui reçoivent les notifications</CardSubheading>
-            {devices === null ? <Loader2 className="w-4 h-4 animate-spin mt-3 text-on-surface-variant" aria-label="Chargement" />
-              : devices.length === 0 ? <p className="text-sm text-on-surface-variant mt-2">Aucun appareil.</p>
+            {devices.state === 'loading' ? <Loader2 className="w-4 h-4 animate-spin mt-3 text-on-surface-variant" aria-label="Chargement" />
+              : devices.state === 'failed' ? <LoadFailure onRetry={() => { void retryDevices(); void retryHealth(); }}>La liste des appareils n'a pas pu être lue : serveur injoignable pour l'instant.</LoadFailure>
+              : devices.value.length === 0 ? <p className="text-sm text-on-surface-variant mt-2">Aucun appareil.</p>
               : (
                 <ul className="mt-2 divide-y divide-outline-variant">
-                  {devices.map(d => (
+                  {devices.value.map(d => (
                     <li key={d.id} className="flex items-center justify-between gap-2 py-1.5 text-sm text-on-surface">
                       <span>{deviceName(d.host)}
                         {d.current && <span className="ml-1 font-medium text-primary">(cet appareil)</span>}
@@ -439,16 +429,16 @@ export const ServerSecurityPanel: React.FC<{
                       </span>
                       {!d.current && (
                         <IconButton label={`Retirer l'appareil ${d.host}`} icon={Trash2} tone="danger" className="-my-2"
-                          onClick={async () => { await removePushDevice(d.id).catch(() => undefined); refresh(); }} />
+                          onClick={() => { void remove(d); }} />
                       )}
                     </li>
                   ))}
                 </ul>
               )}
 
-            {health && (
+            {health.state === 'ready' && (
               <p className="mt-3 text-xs text-on-surface-variant flex items-center gap-2"><Activity className="w-4 h-4" aria-hidden="true" />
-                {health.lastRunAt ? `Dernière vérification des rappels : ${new Date(health.lastRunAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}${health.ok === false ? ' (en échec)' : ''}` : 'Les rappels n\'ont pas encore tourné.'}
+                {health.value.lastRunAt ? `Dernière vérification des rappels : ${new Date(health.value.lastRunAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}${health.value.ok === false ? ' (en échec)' : ''}` : 'Les rappels n\'ont pas encore tourné.'}
               </p>
             )}
           </div>
