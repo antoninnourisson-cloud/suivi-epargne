@@ -453,6 +453,10 @@ describe('migrate : compte courant de la paie (refonte du Pilotage)', () => {
     expect(migrate({ config: { payAccountId: 'cc' } }).config.payAccountId).toBe('cc');
     expect('payAccountId' in migrate({ config: { payAccountId: '' } }).config).toBe(false);
     expect('payAccountId' in migrate({ config: { payAccountId: 42 } }).config).toBe(false);
+    // Fiche dont la hausse est traitée : même contrôle (AUDIT-TEST-03).
+    expect(migrate({ config: { payRaiseSeen: 'fiche-1' } }).config.payRaiseSeen).toBe('fiche-1');
+    expect('payRaiseSeen' in migrate({ config: { payRaiseSeen: '' } }).config).toBe(false);
+    expect('payRaiseSeen' in migrate({ config: { payRaiseSeen: 42 } }).config).toBe(false);
     expect(migrate({ config: { leisureBudget: 400 } }).config.leisureBudget).toBe(400);
   });
 });

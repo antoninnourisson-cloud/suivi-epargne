@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2026.12.31-8',
+    date: '2026-12-31',
+    title: 'Hausse de salaire et répartition plus justes',
+    items: [
+      "Hausse de salaire : ajoutée ou ignorée sur un appareil, elle n'est plus proposée sur les autres. Avant, « Ajouter » touché sur le téléphone puis sur l'ordinateur la comptait deux fois dans votre épargne mensuelle.",
+      'Répartition personnalisée : un pourcentage illisible ou négatif est signalé sous sa ligne, et la part précédente est gardée.',
+      "Répartition personnalisée : un compte supprimé s'affiche « Compte supprimé », et non plus sous le nom d'un autre compte.",
+      "L'exemple en euros montre les centimes : 100 € en trois parts font bien 100 €, plus 33 + 33 + 33.",
+    ],
+  },
+  {
     version: '2026.12.31-7',
     date: '2026-12-31',
     title: 'Notifications : une panne se dit',

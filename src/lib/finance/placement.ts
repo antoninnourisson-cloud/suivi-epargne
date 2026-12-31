@@ -106,6 +106,10 @@ export const activeSavingsSplit = (
   return split;
 };
 
+/** Une part au moins va à un compte qui existe ; sinon le calcul suit le plan automatique. */
+export const splitHasShares = (split: SavingsSplit, accounts: { id: string }[]): boolean =>
+  split.some(row => row.pct > 0 && accounts.some(a => a.id === row.accountId));
+
 /**
  * Répartition personnalisée : chaque compte reçoit sa part (pourcentages ramenés à 100 si
  * besoin), dans la limite de la place qui lui reste (depositRoom) ; l'excédent va sur un

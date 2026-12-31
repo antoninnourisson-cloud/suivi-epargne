@@ -45,6 +45,11 @@ interface NumberInputProps {
   inputRef?: React.Ref<HTMLInputElement>;
   describedBy?: string;
   invalid?: boolean;
+  /**
+   * Champ étroit dans une rangée (`flex flex-wrap`) : le message d'erreur prend toute la largeur, sous la
+   * rangée, au lieu de s'empiler dans la largeur du champ.
+   */
+  inRow?: boolean;
   /** Décimales affichées et retenues (2 par défaut ; 4 pour un taux comme 18,6 % ou 22,32 %). */
   decimals?: number;
 }
@@ -95,6 +100,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   inputRef,
   describedBy,
   invalid,
+  inRow,
   decimals = 2,
 }) => {
   const [focused, setFocused] = useState(false);
@@ -262,7 +268,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
               parsed === null
                 ? isAmbiguousThousands(raw)
                   ? ambiguousThousandsMessage(raw)
-                  : UNREADABLE_KEPT
+                  : (unreadableMessage ?? UNREADABLE_KEPT)
                 : outOfBoundsMsg(parsed);
             if (err) {
               e.preventDefault();
@@ -305,7 +311,10 @@ export const NumberInput: React.FC<NumberInputProps> = ({
           const parsed = parseFrenchNumber(raw);
           const boundsErr = parsed !== null ? outOfBoundsMsg(parsed) : null;
           if (parsed === null || boundsErr) {
-            setBadInput(boundsErr ?? (isAmbiguousThousands(raw) ? ambiguousThousandsMessage(raw) : UNREADABLE_KEPT));
+            setBadInput(
+              boundsErr ??
+                (isAmbiguousThousands(raw) ? ambiguousThousandsMessage(raw) : (unreadableMessage ?? UNREADABLE_KEPT)),
+            );
             reportUnreadable(true);
             onChange(valueAtFocus.current);
             emittedSinceFocus.current = false;
@@ -329,14 +338,18 @@ export const NumberInput: React.FC<NumberInputProps> = ({
     </div>
   );
   return (
-    <div>
+    <div className={inRow ? 'contents' : undefined}>
       {/* Même structure avec ou sans `aside` : le champ n'est jamais recréé (il perdrait la frappe en cours). */}
       <div className={aside ? 'flex items-center gap-3' : undefined}>
         {field}
         {aside}
       </div>
       {error && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-error mt-1">
+        <p
+          id={errorId}
+          role="alert"
+          className={`text-xs font-medium text-error ${inRow ? 'order-last basis-full' : 'mt-1'}`}
+        >
           {error}
         </p>
       )}

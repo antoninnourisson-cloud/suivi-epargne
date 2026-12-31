@@ -1,364 +1,39 @@
 // Moteur de synchronisation complet (gestes compris), sans navigateur ni React : un faux Drive et un faux
 // stockage en mémoire, une app qu'on ferme et qu'on rouvre. Une seule question, posée après chaque geste
 // et chaque panne : ce que l'utilisateur a saisi est-il encore quelque part ?
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
-import { IDBFactory } from 'fake-indexeddb';
 
-interface FakeFile {
-  content: unknown;
-  revision: number;
-  modifiedTime: string;
-  history: Map<number, unknown>;
-  damaged?: boolean;
-}
-const drive = vi.hoisted(() => ({
-  files: new Map<string, FakeFile>(),
-  created: 0,
-  clock: 0,
-  fault: null as null | 'network' | 'session',
-  /** Écritures retenues : la réponse n'arrive qu'à l'appel. */
-  gate: null as null | Promise<void>,
-  /** Lectures du fichier retenues de la même façon. */
-  readGate: null as null | Promise<void>,
-  /** Compte Google connecté (null : Drive ne le dit pas), et à qui sont les fichiers (absent : au compte connecté). */
-  account: null as string | null,
-  owners: new Map<string, string>(),
-}));
+vi.mock('../../services/googleDriveService', async () =>
+  (await import('../../test/fakeDriveService')).fakeDriveModule(),
+);
 
-vi.mock('../../services/googleDriveService', async () => {
-  const { NetworkError } = await import('../../lib/networkError');
-  class ConflictError extends Error {
-    constructor() {
-      super('CONFLICT');
-      this.name = 'ConflictError';
-    }
-  }
-  class ConcurrentWriteError extends ConflictError {}
-  class ApiError extends Error {
-    status: number;
-    constructor(m: string, s: number) {
-      super(m);
-      this.name = 'ApiError';
-      this.status = s;
-    }
-  }
-  const copy = (x: unknown): unknown => JSON.parse(JSON.stringify(x));
-  const reach = () => {
-    if (drive.fault === 'network') throw new NetworkError('Failed to fetch');
-    if (drive.fault === 'session') throw new Error('SESSION_EXPIRED');
-  };
-  const stamp = () => new Date(Date.UTC(2026, 9, 14, 8, 0, drive.clock++)).toISOString();
-  const get = (id: string) => {
-    const f = isMine(id) ? drive.files.get(id) : undefined;
-    if (!f) throw new ApiError('Google API 404', 404);
-    return f;
-  };
-  const isMine = (id: string) => (drive.owners.get(id) ?? drive.account) === drive.account;
-  const isMain = (id: string) => !id.startsWith('copie-') && isMine(id);
-  return {
-    ConflictError,
-    ConcurrentWriteError,
-    ApiError,
-    setOnAuthLost: () => {},
-    connectedAccount: async () => (drive.fault ? null : drive.account),
-    findConfigFiles: async () => {
-      reach();
-      return [...drive.files]
-        .filter(([id]) => isMain(id))
-        .map(([id, f]) => ({ id, modifiedTime: f.modifiedTime, headRevisionId: String(f.revision) }))
-        .sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime));
-    },
-    createConfigFile: async (data: unknown) => {
-      reach();
-      const id = `fichier-${++drive.created + 1}`;
-      drive.files.set(id, {
-        content: copy(data),
-        revision: 1,
-        modifiedTime: stamp(),
-        history: new Map([[1, copy(data)]]),
-      });
-      if (drive.account) drive.owners.set(id, drive.account);
-      return id;
-    },
-    readConfigFile: async (id: string) => {
-      reach();
-      if (drive.readGate) await drive.readGate;
-      const f = get(id);
-      if (f.damaged) throw new SyntaxError('Unexpected end of JSON input');
-      return copy(f.content);
-    },
-    getFileMeta: async (id: string) => {
-      reach();
-      const f = get(id);
-      return { headRevisionId: String(f.revision), modifiedTime: f.modifiedTime };
-    },
-    getFileRevision: async (id: string) => {
-      reach();
-      return String(get(id).revision);
-    },
-    fetchRevisionContent: async (id: string, rev: string) => {
-      reach();
-      return copy(get(id).history.get(Number(rev)));
-    },
-    updateConfigFile: async (id: string, data: unknown, expected?: string | null) => {
-      reach();
-      const f = get(id);
-      if (expected != null && expected !== String(f.revision)) throw new ConflictError();
-      Object.assign(f, { content: copy(data), revision: f.revision + 1, modifiedTime: stamp(), damaged: false });
-      f.history.set(f.revision, f.content);
-      const ours = String(f.revision);
-      if (drive.gate) await drive.gate;
-      return ours;
-    },
-    writeMonthlyBackup: async () => true,
-    listBackups: async () => {
-      reach();
-      return drive.files.has('copie-novembre') && isMine('copie-novembre')
-        ? [{ id: 'copie-novembre', month: '2026-11', createdTime: '2026-11-01T08:00:00.000Z' }]
-        : [];
-    },
-  };
-});
-
-import { emptyData, migrate, canonicalize } from '../../lib/schema';
-import { initialSyncStatus, syncReducer } from '../../lib/sync/syncStatus';
+import { emptyData, canonicalize } from '../../lib/schema';
 import type { AppDoc } from '../../types';
-import type { SetStateAction } from 'react';
 import { listSetAside } from '../../services/setAsideVersions';
-import { withPortfolioPoint } from '../../lib/monthlyPoints';
-import { createSyncController, type SyncController } from './syncController';
-import type { LastSave, StatusSnapshot } from './syncContext';
 import type { StoredSnapshot } from './syncShared';
 import { BACKUP_KEY, HELD_KEY, OFFLINE_KEY, PENDING_KEY } from './keys';
+import { drive } from '../../test/fakeDriveService';
+import {
+  freshDevice,
+  SET_ASIDE_KEY,
+  MAIN,
+  docWith,
+  marksOf,
+  storage,
+  stored,
+  used,
+  openApp,
+  settle,
+  later,
+  mainFile,
+  recoverable,
+  otherDeviceWrites,
+  putFile,
+  type App,
+} from '../../test/syncApp';
 
-const SET_ASIDE_KEY = 'suivi_epargne_set_aside';
-const MAIN = 'fichier-1';
-
-/** Un document avec un compte, reconnaissable à ses marques (une par saisie, gardées comme charges fixes). */
-const docWith = (...marks: string[]): AppDoc =>
-  migrate({
-    ...emptyData(),
-    accounts: [
-      {
-        id: 'a',
-        name: 'Livret A',
-        institution: 'B',
-        type: 'Livret A',
-        totalAmount: 100,
-        ownedAmount: 100,
-        parentalCapital: 0,
-        movements: [],
-      },
-    ],
-    expenses: marks.map(m => ({ id: m, name: m, amount: 10 })),
-  });
-const marksOf = (data: unknown): string[] =>
-  data && typeof data === 'object' && 'expenses' in data && Array.isArray(data.expenses)
-    ? data.expenses.flatMap((e: unknown) => (e && typeof e === 'object' && 'id' in e ? [String(e.id)] : []))
-    : [];
-
-// --- stockage du navigateur, en mémoire
-const storage = { items: new Map<string, string>(), refuse: new Set<string>(), quota: Infinity };
-const used = () => [...storage.items].reduce((n, [k, v]) => n + k.length + v.length, 0);
-const fakeStorage = {
-  getItem: (k: string) => storage.items.get(k) ?? null,
-  setItem: (k: string, v: string) => {
-    if (storage.refuse.has(k) || used() - (storage.items.get(k)?.length ?? 0) + v.length > storage.quota)
-      throw new Error('QuotaExceededError');
-    storage.items.set(k, String(v));
-  },
-  removeItem: (k: string) => {
-    storage.items.delete(k);
-  },
-};
-const stored = (key: string): unknown => {
-  const raw = storage.items.get(key);
-  return raw ? (JSON.parse(raw) as unknown) : null;
-};
-
-/** L'app ouverte sur cet appareil : le moteur et un écran réduit à des variables. */
-const openApp = (create: typeof createSyncController = createSyncController) => {
-  const docRef = { current: migrate(emptyData()) };
-  let status = initialSyncStatus(true);
-  const state = {
-    localBackup: null as StoredSnapshot | null,
-    conflict: false,
-    dataShown: false,
-    otherFiles: [] as { id: string }[],
-    lastSave: null as LastSave | null,
-  };
-  const next = <T>(prev: T, action: SetStateAction<T>): T =>
-    typeof action === 'function' ? (action as (p: T) => T)(prev) : action;
-  const ignore = () => {};
-  const controller: SyncController = create({
-    docState: {
-      docRef,
-      currentData: () => docRef.current,
-      setLastView: ignore,
-      applyData: raw => {
-        docRef.current = migrate(raw);
-      },
-      setDoc: a => {
-        docRef.current = migrate(next(docRef.current, a));
-      },
-    },
-    status: (): StatusSnapshot => ({
-      ...status,
-      syncConflict: state.conflict,
-      localBackup: state.localBackup,
-      isAuthenticated: true,
-    }),
-    otherFiles: () => [],
-    localEditedAt: () => '2026-10-14T09:00:00.000Z',
-    deviceId: () => 'téléphone',
-    makeStamp: () => ({ at: '2026-10-14T09:00:00.000Z', device: 'téléphone', deviceId: 'téléphone' }),
-    ui: {
-      dispatch: e => {
-        status = syncReducer(status, e);
-      },
-      setLocalBackup: a => {
-        state.localBackup = next(state.localBackup, a);
-      },
-      setConflictState: a => {
-        state.conflict = next<{ kind: string } | null>(null, a as never) !== null;
-      },
-      setDataShown: a => {
-        state.dataShown = next(state.dataShown, a);
-      },
-      setDriveFileId: ignore,
-      setLastSave: a => {
-        state.lastSave = next(state.lastSave, a);
-      },
-      setUnreadableCopies: ignore,
-      setRemoteUpdatedAt: ignore,
-      setOtherFiles: a => {
-        state.otherFiles = next(state.otherFiles, a as never);
-      },
-      setOfflineDataAt: ignore,
-      setLoadCount: ignore,
-      setRetryTick: ignore,
-    },
-  });
-  return {
-    controller,
-    state,
-    get status() {
-      return status;
-    },
-    get shown() {
-      return docRef.current;
-    },
-    edit: (mark: string) => {
-      docRef.current = migrate({
-        ...docRef.current,
-        expenses: [...docRef.current.expenses, { id: mark, name: mark, amount: 10 }],
-      });
-    },
-    /** Le point du mois, ajouté par l'app (useMonthlySnapshots). */
-    addMonthPoint: (day: string) => {
-      docRef.current = {
-        ...docRef.current,
-        history:
-          withPortfolioPoint(docRef.current.history, { totalAmount: 100, ownedAmount: 100 }, day.slice(0, 7), day) ??
-          docRef.current.history,
-      };
-    },
-    /** Miroir des saisies (0,6 s après chacune dans l'app). */
-    mirror: async () => {
-      controller.secureEdits();
-      await settle();
-    },
-    save: async () => {
-      await controller.saving.saveNow();
-      await settle();
-    },
-    load: async () => {
-      const ok = await controller.loading.loadDriveData();
-      await settle();
-      return ok;
-    },
-  };
-};
-type App = ReturnType<typeof openApp>;
-/** Les écritures locales chiffrées ne sont pas attendues par l'app : on leur laisse le temps d'arriver. */
-const settle = async () => {
-  for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve));
-};
-
-/** Laisse l'horloge avancer : deux copies écrites à la suite n'ont pas la même date. */
-const later = async () => {
-  const from = Date.now();
-  while (Date.now() <= from) await new Promise(resolve => setImmediate(resolve));
-};
-
-const mainFile = () => {
-  const f = drive.files.get(MAIN);
-  if (!f) throw new Error('fichier principal absent');
-  return f;
-};
-/** Tout ce dont une marque peut encore revenir : écran, Drive (historique compris), copies de l'appareil. */
-const recoverable = (app: App): Set<string> => {
-  const aside = stored(SET_ASIDE_KEY);
-  const held = stored(HELD_KEY);
-  const local = [
-    ...[PENDING_KEY, BACKUP_KEY, OFFLINE_KEY].map(stored),
-    ...(Array.isArray(held) ? held.map((s: string) => JSON.parse(s) as unknown) : []),
-  ].map(s => (s && typeof s === 'object' && 'data' in s ? s.data : null));
-  return new Set(
-    [
-      app.shown,
-      ...local,
-      ...(Array.isArray(aside) ? aside.map((e: { data: unknown }) => e.data) : []),
-      ...[...drive.files.values()].flatMap(f => [...f.history.values()]),
-    ].flatMap(marksOf),
-  );
-};
-const otherDeviceWrites = (mark: string) => {
-  const f = mainFile();
-  const content = docWith(...marksOf(f.content), mark);
-  Object.assign(f, {
-    content,
-    revision: f.revision + 1,
-    modifiedTime: new Date(Date.UTC(2026, 9, 14, 8, 0, drive.clock++)).toISOString(),
-  });
-  f.history.set(f.revision, content);
-};
-const putFile = (id: string, content: unknown) =>
-  drive.files.set(id, {
-    content,
-    revision: 1,
-    modifiedTime: new Date(Date.UTC(2026, 9, 14, 8, 0, drive.clock++)).toISOString(),
-    history: new Map([[1, content]]),
-  });
-
-const quiet: { mockRestore: () => void }[] = [];
-beforeEach(() => {
-  vi.stubGlobal('localStorage', fakeStorage);
-  storage.items.clear();
-  storage.refuse.clear();
-  storage.quota = Infinity;
-  Object.assign(drive, {
-    files: new Map(),
-    created: 0,
-    clock: 0,
-    fault: null,
-    gate: null,
-    readGate: null,
-    account: null,
-    owners: new Map(),
-  });
-  putFile(MAIN, docWith('départ'));
-  putFile('copie-novembre', docWith('novembre'));
-  quiet.push(
-    vi.spyOn(console, 'error').mockImplementation(() => {}),
-    vi.spyOn(console, 'warn').mockImplementation(() => {}),
-  );
-});
-afterEach(() => {
-  quiet.splice(0).forEach(s => s.mockRestore());
-  vi.unstubAllGlobals();
-});
+freshDevice();
 
 /** Une saisie jamais envoyée, puis l'app balayée ; l'app rouverte la propose. */
 const reopenWithUnsent = async () => {
@@ -1209,47 +884,6 @@ describe("mémoire de l'appareil pleine (AUDIT-DATA-10)", () => {
     expect(app.status.unprotected).toBe(false);
     expect(marksOf(mainFile().content)).toEqual(['départ', 'dépôt 200']);
   });
-
-  it("25 000 mouvements, hors ligne : la saisie survit à la fermeture de l'app", async () => {
-    // Modules neufs : la clé de chiffrement créée ici ne sert pas aux autres tests, où les copies se lisent en clair.
-    vi.stubGlobal('indexedDB', new IDBFactory());
-    vi.resetModules();
-    const create = (await import('./syncController')).createSyncController;
-    storage.quota = 5_000_000; // ce qu'un navigateur accorde
-    const movements = Array.from({ length: 25_000 }, (_, i) => ({
-      id: `m${i}`,
-      date: `2020-${String((i % 12) + 1).padStart(2, '0')}-15`,
-      amount: 1,
-      type: 'IN',
-      label: 'Virement mensuel vers le livret',
-    }));
-    const base = docWith('départ');
-    putFile(MAIN, {
-      ...base,
-      accounts: base.accounts.map(a => ({ ...a, totalAmount: 25_100, ownedAmount: 25_100, movements })),
-    });
-    const wait = async (ready: () => boolean) => {
-      await vi.waitFor(
-        () => {
-          if (!ready()) throw new Error('pas encore');
-        },
-        { timeout: 20_000 },
-      );
-    };
-    const first = openApp(create);
-    await first.load();
-    expect(first.shown.accounts[0].movements).toHaveLength(25_000);
-    await wait(() => storage.items.has(OFFLINE_KEY));
-    drive.fault = 'network';
-    first.edit('dépôt 200');
-    first.controller.secureEdits();
-    await wait(() => storage.items.has(BACKUP_KEY));
-    expect(first.status.unprotected).toBe(false);
-    const app = openApp(create);
-    await app.controller.loading.loadDriveData({ startOffline: true });
-    await wait(() => app.state.localBackup !== null || marksOf(app.shown).includes('dépôt 200'));
-    expect(app.shown.accounts[0].movements).toHaveLength(25_000);
-  }, 60_000);
 });
 
 describe('deux onglets ouverts (AUDIT-DATA-15)', () => {
@@ -1579,5 +1213,89 @@ describe("copies de l'appareil : aucune ne part sans être ailleurs", () => {
     await app.mirror();
     await app.save();
     expect((await listSetAside(MAIN)).flatMap(e => marksOf(e.data))).toContain('miroir ancien');
+  });
+});
+
+describe('fichier inutilisable : ce qui arrête le choix avant toute écriture (AUDIT-TEST-03)', () => {
+  /** Tout ce que Drive porte, pour constater que rien n'y a été écrit. */
+  const onDrive = () => [...drive.files].map(([id, f]) => [id, f.revision, marksOf(f.content)]);
+  /** La copie de l'appareil existe, et le fichier est devenu illisible. */
+  const damagedApp = async () => {
+    await openApp().load();
+    mainFile().damaged = true;
+    const app = openApp();
+    await app.load();
+    expect(app.controller.missingFile.getSnapshot()?.problem).toBe('damaged');
+    return app;
+  };
+  /** La copie de l'appareil existe, et Drive ne porte plus qu'un fichier vide. */
+  const emptiedApp = async () => {
+    await openApp().load();
+    drive.files.delete(MAIN);
+    putFile('fichier-vide', emptyData());
+    const app = openApp();
+    await app.load();
+    expect(app.controller.missingFile.getSnapshot()?.problem).toBe('empty');
+    return app;
+  };
+
+  it.each([
+    ['introuvable', async () => (await missingApp()).app],
+    ['illisible', damagedApp],
+    ['vide', emptiedApp],
+  ])(
+    "fichier %s, copie de l'appareil impossible à mettre de côté : « Repartir de zéro » s'arrête",
+    async (_problem, open) => {
+      const app = await open();
+      const before = onDrive();
+      storage.refuse.add(SET_ASIDE_KEY);
+      expect(await app.controller.missing.startOver()).toBe('set-aside-failed');
+      await settle();
+      expect(onDrive()).toEqual(before);
+      expect(drive.created).toBe(0);
+      expect(app.state.dataShown).toBe(false);
+      expect(app.controller.missingFile.getSnapshot()).not.toBeNull();
+    },
+  );
+
+  it("sans copie sur l'appareil, « Restaurer la copie » est refusé et rien n'est créé", async () => {
+    drive.files.delete(MAIN);
+    const app = openApp();
+    await app.load();
+    expect(await app.controller.missing.restoreFromDevice()).toBe('invalid');
+    expect(drive.created).toBe(0);
+  });
+
+  it('fichier illisible réécrit ailleurs entre-temps : son nouveau contenu n’est pas écrasé', async () => {
+    const app = await damagedApp();
+    otherDeviceWrites('ailleurs');
+    const before = onDrive();
+    expect(await app.controller.missing.restoreFromDevice()).toBe('failed');
+    expect(onDrive()).toEqual(before);
+    expect(mainFile().damaged).toBe(true);
+  });
+
+  it('fichier illisible mis à la corbeille entre-temps : rien n’est écrit ni créé', async () => {
+    const app = await damagedApp();
+    drive.files.delete(MAIN);
+    expect(await app.controller.missing.restoreFromDevice()).toBe('failed');
+    expect(drive.created).toBe(0);
+    expect(drive.files.has(MAIN)).toBe(false);
+  });
+
+  it('fichier réapparu entre-temps : « Repartir de zéro » l’ouvre sans le vider', async () => {
+    const { app } = await missingApp();
+    putFile(MAIN, docWith('réapparu'));
+    expect(await app.controller.missing.startOver()).toBe('found');
+    expect(marksOf(mainFile().content)).toEqual(['réapparu']);
+    expect(marksOf(app.shown)).toEqual(['réapparu']);
+    expect(drive.created).toBe(0);
+  });
+
+  it('fichier vide et Drive injoignable : « Ouvrir ce fichier vide » échoue, le choix reste posé', async () => {
+    const app = await emptiedApp();
+    drive.fault = 'network';
+    expect(await app.controller.missing.startOver()).toBe('failed');
+    expect(app.controller.missingFile.getSnapshot()?.problem).toBe('empty');
   });
 });

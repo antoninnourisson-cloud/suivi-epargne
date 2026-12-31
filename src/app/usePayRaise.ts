@@ -1,50 +1,53 @@
 // Hausse de salaire repérée sur les fiches de paie : proposée une seule fois par fiche sur
-// l'Accueil (« Épargner la différence »).
+// l'Accueil (« Épargner la différence »), tous appareils confondus : la fiche traitée est notée dans
+// le fichier (config.payRaiseSeen), en même temps que le montant qu'elle change.
 import { useCallback, useMemo, useState } from 'react';
 import { detectPayRaise } from '../lib/projection';
 import { formatEUR } from '../lib/format';
 import type { AppDoc } from '../types';
 import type { PortfolioData } from '../hooks/usePortfolioData';
 import type { AddToast } from './UiProviders';
-import { hasMark, MARK, setMark } from '../lib/storageKeys';
-import { localTodayISO } from '../lib/dates';
+import { hasMark, MARK } from '../lib/storageKeys';
 
 export const usePayRaise = (
   doc: AppDoc,
   setters: Pick<PortfolioData, 'patchConfig' | 'setActivePayslipId'>,
   addToast: AddToast,
 ) => {
+  const { paydayAmount, payRaiseSeen } = doc.config;
   const payRaise = useMemo(() => {
     const r = detectPayRaise(doc.payslips);
-    if (!r) return null;
-    if (hasMark(MARK.payRaiseSeen(r.latest.id))) return null;
+    // Le repère de l'appareil date d'avant celui du fichier : il vaut encore pour les fiches déjà traitées.
+    if (!r || r.latest.id === payRaiseSeen || hasMark(MARK.payRaiseSeen(r.latest.id))) return null;
     return r;
-  }, [doc.payslips]);
-  // Fiche dont la hausse a été traitée ici : une autre fiche, ajoutée ensuite, est proposée à son tour.
+  }, [doc.payslips, payRaiseSeen]);
+  // Fiche dont la hausse vient d'être traitée ici : une autre fiche, ajoutée ensuite, est proposée à son tour.
   const [handled, setHandled] = useState<string | null>(null);
   const { patchConfig, setActivePayslipId } = setters;
-  const { paydayAmount } = doc.config;
   const { activePayslipId } = doc;
 
   const dismiss = useCallback(() => {
     if (!payRaise) return;
-    setMark(MARK.payRaiseSeen(payRaise.latest.id), localTodayISO());
+    patchConfig({ payRaiseSeen: payRaise.latest.id });
     setHandled(payRaise.latest.id);
-  }, [payRaise]);
+  }, [payRaise, patchConfig]);
   const accept = useCallback(() => {
     if (!payRaise) return;
-    const delta = Math.round(payRaise.delta);
-    if (paydayAmount !== undefined) patchConfig({ paydayAmount: Math.round(paydayAmount + delta) });
+    const raised = paydayAmount === undefined ? undefined : Math.round(paydayAmount + Math.round(payRaise.delta));
+    patchConfig({
+      payRaiseSeen: payRaise.latest.id,
+      ...(raised !== undefined ? { paydayAmount: raised } : {}),
+    });
     if (activePayslipId !== payRaise.latest.id) setActivePayslipId(payRaise.latest.id);
     addToast({
       message:
-        paydayAmount !== undefined
-          ? `Épargne mensuelle portée à ${formatEUR(Math.round(paydayAmount + delta))}`
+        raised !== undefined
+          ? `Épargne mensuelle portée à ${formatEUR(raised)}`
           : 'Pilotage basé sur votre nouvelle fiche de paie',
       kind: 'success',
     });
-    dismiss();
-  }, [payRaise, paydayAmount, activePayslipId, patchConfig, setActivePayslipId, addToast, dismiss]);
+    setHandled(payRaise.latest.id);
+  }, [payRaise, paydayAmount, activePayslipId, patchConfig, setActivePayslipId, addToast]);
 
   // Ce que la carte de l'Accueil affiche (null : rien à proposer).
   const shown = useMemo(

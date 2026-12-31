@@ -603,6 +603,9 @@ export const migrate = (raw: unknown): AppDoc => {
   if (config.payAccountId !== undefined && (typeof config.payAccountId !== 'string' || !config.payAccountId))
     delete config.payAccountId;
   // Plafond épargne retraite de l'avis d'impôt : écarté s'il est illisible (redemandé).
+  if (config.payRaiseSeen !== undefined && (typeof config.payRaiseSeen !== 'string' || !config.payRaiseSeen))
+    delete config.payRaiseSeen;
+
   if (config.retirementCeiling !== undefined && !datedFigure(config.retirementCeiling, 'amount'))
     delete config.retirementCeiling;
   // Clôtures d'année : entrées illisibles écartées, champs inconnus conservés.

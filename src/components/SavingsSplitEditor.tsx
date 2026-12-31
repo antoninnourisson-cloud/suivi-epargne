@@ -4,12 +4,12 @@
 // plafond) ou personnalisée (ex. 50 % Livret A, 50 % Assurance Vie), avec une date de
 // début facultative (ex. après la restitution du capital parental).
 // ================================================
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
-import { computePlacementStrategy, isSavingsAccount, missingSplitAccounts } from '../lib/finance';
-import { parseFrenchNumber } from '../lib/numbers';
+import { computePlacementStrategy, isSavingsAccount, missingSplitAccounts, splitHasShares } from '../lib/finance';
 import { parseISODate } from '../lib/dates';
 import { Plus, X, Info } from 'lucide-react';
+import { NumberInput } from './NumberInput';
 import { Button, IconButton, SegmentedButton, MoneyText } from './ui';
 
 type Split = { accountId: string; pct: number }[];
@@ -33,8 +33,9 @@ export const SavingsSplitEditor: React.FC<Props> = ({
 }) => {
   const eligible = accounts.filter(a => isSavingsAccount(a.type));
   const custom = !!split && split.length > 0;
-  // Brouillon des pourcentages (saisie libre, virgule acceptée).
-  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  // Ligne retirée : les champs suivants sont recréés, sinon une frappe en cours passerait à la ligne d'après.
+  const [generation, setGeneration] = useState(0);
+  const formId = useId();
 
   const total = (split || []).reduce((s, x) => s + x.pct, 0);
   const sample = sampleAmount > 0 ? sampleAmount : 1000;
@@ -43,6 +44,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
     [custom, sample, accounts, fiscalConfig, split],
   );
 
+  const nameOf = (id: string) => accounts.find(a => a.id === id)?.name ?? 'Compte supprimé';
   const setRows = (rows: Split) => onChange(rows.length > 0 ? rows : undefined, rows.length > 0 ? from : undefined);
   const enableCustom = () => {
     const la = eligible.find(a => a.type === AccountType.LIVRET_A);
@@ -78,7 +80,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => {
-              setDrafts({});
+              setGeneration(g => g + 1);
               setRows(split!.filter(r => accounts.some(a => a.id === r.accountId)));
             }}
             className="underline font-medium"
@@ -95,13 +97,16 @@ export const SavingsSplitEditor: React.FC<Props> = ({
         <>
           <div className="space-y-2">
             {split!.map((row, i) => (
-              <div key={i} className="flex items-center gap-2">
+              <div key={i} className="flex flex-wrap items-center gap-2">
                 <select
                   value={row.accountId}
                   onChange={e => setRows(split!.map((r, j) => (j === i ? { ...r, accountId: e.target.value } : r)))}
                   className="flex-1 min-w-0 h-10 px-3 rounded-xs bg-transparent border border-outline text-sm text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none dark:bg-surface-container-low"
-                  aria-label="Compte"
+                  aria-label={`Compte ${i + 1}`}
                 >
+                  {!eligible.some(a => a.id === row.accountId) && (
+                    <option value={row.accountId}>{nameOf(row.accountId)}</option>
+                  )}
                   {eligible
                     .filter(a => a.id === row.accountId || !split!.some(r => r.accountId === a.id))
                     .map(a => (
@@ -110,23 +115,20 @@ export const SavingsSplitEditor: React.FC<Props> = ({
                       </option>
                     ))}
                 </select>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={drafts[i] ?? String(row.pct).replace('.', ',')}
-                  onChange={e => {
-                    setDrafts(d => ({ ...d, [i]: e.target.value }));
-                    const v = parseFrenchNumber(e.target.value);
-                    if (v !== null && v >= 0) setRows(split!.map((r, j) => (j === i ? { ...r, pct: v } : r)));
-                  }}
-                  onBlur={() =>
-                    setDrafts(d => {
-                      const { [i]: _, ...rest } = d;
-                      return rest;
-                    })
-                  }
+                <label htmlFor={`${formId}-${i}`} className="sr-only">
+                  Pourcentage pour {nameOf(row.accountId)}
+                </label>
+                <NumberInput
+                  key={generation}
+                  id={`${formId}-${i}`}
+                  inRow
+                  value={row.pct}
+                  onChange={pct => setRows(split!.map((r, j) => (j === i ? { ...r, pct } : r)))}
+                  emptyBehavior="keep"
+                  min={0}
+                  minMessage="Une part ne peut pas être négative : la précédente est conservée."
+                  unreadableMessage="Part non reconnue, la précédente est conservée. Écrivez par exemple 25 ou 12,5."
                   className="w-20 text-right tabular-nums h-10 px-3 rounded-xs bg-transparent border border-outline text-sm text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none"
-                  aria-label="Pourcentage"
                 />
                 <span className="text-sm text-on-surface-variant" aria-hidden="true">
                   %
@@ -136,7 +138,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
                   icon={X}
                   tone="danger"
                   onClick={() => {
-                    setDrafts({});
+                    setGeneration(g => g + 1);
                     setRows(split!.filter((_, j) => j !== i));
                   }}
                   className="-my-1"
@@ -164,7 +166,9 @@ export const SavingsSplitEditor: React.FC<Props> = ({
               className={`text-sm tabular-nums ${Math.abs(total - 100) < 0.01 ? 'text-on-surface-variant' : 'text-on-tertiary-container bg-tertiary-container rounded-sm px-2 py-0.5'}`}
             >
               Total : {total.toLocaleString('fr-FR')} %
-              {Math.abs(total - 100) >= 0.01 && ' (ramené à 100 % dans le calcul)'}
+              {!splitHasShares(split!, accounts)
+                ? ' (plan automatique tant que toutes les parts sont à 0)'
+                : Math.abs(total - 100) >= 0.01 && ' (ramené à 100 % dans le calcul)'}
             </span>
           </div>
           <label className="flex flex-wrap items-center gap-2 text-sm text-on-surface-variant">
@@ -192,7 +196,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
                   .map(p => (
                     <li key={p.accountName} className="flex justify-between gap-3 text-on-surface">
                       <span className="min-w-0 truncate">{p.accountName}</span>
-                      <MoneyText value={p.fillAmount} decimals={0} />
+                      <MoneyText value={p.fillAmount} />
                     </li>
                   ))}
               </ul>

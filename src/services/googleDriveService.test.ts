@@ -222,3 +222,76 @@ describe('fichiers de données et erreurs Drive', () => {
     await expect(getFileMeta('f')).rejects.toThrow('REVISION_UNAVAILABLE');
   });
 });
+
+describe('historique pas encore à jour juste après l’écriture (AUDIT-TEST-03)', () => {
+  /** Historique tel que Drive le montre à chaque lecture, l'une après l'autre ; `null` : panne. */
+  let views: (string[] | null)[];
+  let reads: number;
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-14T10:00:00Z'));
+    localStorage.setItem('token_expiry', String(Date.now() + 3_600_000));
+    reads = 0;
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(input).includes('/revisions?')) return fakeFetch(input, init);
+        const view = views[reads++];
+        if (!view) return new Response('boom', { status: 503 });
+        const base = Date.parse('2026-10-07T10:00:00Z');
+        return json({
+          revisions: view.map(id => ({
+            id,
+            modifiedTime: new Date(base + Number(id.slice(1)) * 1000).toISOString(),
+          })),
+        });
+      }),
+    );
+  });
+  afterEach(() => {
+    warn.mockRestore();
+    vi.useRealTimers();
+  });
+
+  /** Lance l'écriture et avance jusqu'à 1 ms avant la relecture. */
+  const write = async () => {
+    const result = updateConfigFile('f', { v: 'mine' }, 'r1').catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(reads).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    return result;
+  };
+
+  it('relu une fois après 1,5 s : écriture propre, sans avertissement', async () => {
+    views = [['r1'], ['r1', 'r2']];
+    expect(await write()).toBe('r2');
+    expect(reads).toBe(2);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("la relecture montre l'écriture d'un autre appareil : conflit, avec sa version", async () => {
+    beforePatch = () => revs.push({ id: 'r2', content: { v: 'theirs' }, keepForever: false });
+    views = [['r1'], ['r1', 'r2', 'r3']];
+    const error = await write();
+    expect(error).toBeInstanceOf(ConcurrentWriteError);
+    expect(error).toMatchObject({ ourRevisionId: 'r3', otherRevisionId: 'r2', otherContent: { v: 'theirs' } });
+  });
+
+  it('toujours incomplet : écriture gardée, avec un avertissement, sans troisième lecture', async () => {
+    views = [['r1'], ['r1']];
+    expect(await write()).toBe('r2');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reads).toBe(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('non vérifiable'), expect.anything());
+  });
+
+  it('illisible à la relecture : écriture gardée, pas un échec de sauvegarde', async () => {
+    views = [['r1'], null];
+    expect(await write()).toBe('r2');
+    expect(head().content).toEqual({ v: 'mine' });
+    expect(warn).toHaveBeenCalled();
+  });
+});

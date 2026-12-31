@@ -7,9 +7,10 @@ const CORE = '{src/lib,worker/src,edge/src}/**/*.ts';
 // Ce qui protège les données : synchronisation Drive (façade usePortfolioData et ses morceaux
 // dans src/hooks/portfolio), copies locales, sauvegarde de secours, session serveur, verrou
 // de l'appareil, et autour d'eux dans src/app : les actions qui écrivent les comptes et les
-// mouvements (useAccountActions) et la session Google de l'appareil (useAuthSession).
+// mouvements (useAccountActions), la session Google de l'appareil (useAuthSession), les tâches de fond, le
+// verrou et la hausse de salaire (ce qui relie les calculs à l'app).
 const DATA_SAFETY =
-  '{src/hooks/usePortfolioData,src/hooks/portfolio/*,src/services/{googleDriveService,drive/*,localVault,cloudBackup,backendService,setAsideVersions,appLockService},src/app/{useAccountActions,useAuthSession}}.ts';
+  '{src/hooks/usePortfolioData,src/hooks/portfolio/*,src/services/{googleDriveService,drive/*,localVault,cloudBackup,backendService,setAsideVersions,appLockService},src/app/{useAccountActions,useAuthSession,useBackgroundTasks,useLockFlow,usePayRaise}}.ts';
 
 // Les tests de bout en bout (Playwright) ont leur propre lanceur.
 const EXCLUDE = [
@@ -84,19 +85,19 @@ export default mergeConfig(
         // Seuils plancher : la couverture ne doit pas reculer. À relever au fil des tests.
         // Règle (lot 1.3, AUDIT-TEST-04) : mesure du jour moins 0,3 point (arrondie au dixième
         // inférieur, pour absorber la légère variance des tirages aléatoires).
-        // - Mesure globale du 31 décembre 2026 : 91,84 / 87,65 / 87,81 / 93,06 %
+        // - Mesure globale du 31 décembre 2026 : 93,05 / 88,95 / 89,99 / 94,13 %
         //   (le 27 décembre : 88,35 / 83,71 / 82,27 / 91,35 ; le 23 octobre : 81,7 / 75,0 / 73,1 / 85,0).
-        // - Cœur métier (CORE) mesuré le 31 décembre 2026 : 97,97 / 93,70 / 98,73 / 98,71 %.
-        // - Filets anti-perte (DATA_SAFETY) mesurés le 31 décembre 2026 : 94,06 / 87,17 / 95,18 / 96,63 %.
+        // - Cœur métier (CORE) mesuré le 31 décembre 2026 : 98,08 / 93,86 / 98,73 / 98,79 %.
+        // - Filets anti-perte (DATA_SAFETY) mesurés le 31 décembre 2026 : 94,51 / 87,77 / 95,47 / 96,98 %.
         // La remise en forme du lot 2.1 a coupé les longues lignes : une branche sans test y était invisible,
         // elle compte maintenant pour une ligne. Les seuils ont tenu grâce à des tests de plus, sans baisser.
         thresholds: {
-          statements: 91.5,
-          branches: 87.3,
-          functions: 87.5,
-          lines: 92.7,
-          [CORE]: { statements: 97.6, branches: 93.4, functions: 98.4, lines: 98.5 },
-          [DATA_SAFETY]: { statements: 93.7, branches: 86.8, functions: 94.8, lines: 96.3 },
+          statements: 92.7,
+          branches: 88.6,
+          functions: 89.6,
+          lines: 93.8,
+          [CORE]: { statements: 97.7, branches: 93.5, functions: 98.4, lines: 98.5 },
+          [DATA_SAFETY]: { statements: 94.2, branches: 87.4, functions: 95.1, lines: 96.6 },
         },
       },
     },

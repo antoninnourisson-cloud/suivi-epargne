@@ -205,3 +205,35 @@ describe('versions mises de côté', () => {
     expect(await listSetAside(null, NOW + 1000)).toHaveLength(1);
   });
 });
+
+describe('versions mises de côté illisibles ou abîmées (AUDIT-TEST-03)', () => {
+  it('liste illisible : aucune version rendue, et rien n’est effacé en la consultant', async () => {
+    localStorage.setItem(KEY, '{"abîmé');
+    expect(await getSetAside('a')).toBeNull();
+    await removeSetAside('a');
+    await dropUnattachedSetAside();
+    expect(localStorage.getItem(KEY)).toBe('{"abîmé');
+  });
+
+  it('liste illisible et mémoire pleine : elle n’est pas sacrifiée pour ranger une saisie', async () => {
+    localStorage.setItem(KEY, '{"abîmé');
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k === 'miroir') throw new DOMException('plein', 'QuotaExceededError');
+      real.call(this, k, v);
+    });
+    expect(await storeUnsent('miroir', 'saisies')).toBeNull();
+    expect(localStorage.getItem(KEY)).toBe('{"abîmé');
+  });
+
+  it('entrées incomplètes ou contenu qui n’est pas une liste : écartés sans erreur', async () => {
+    const good = { id: 'ok', setAsideAt: new Date(NOW).toISOString(), reason: 'conflict', label: 'x', data: 1 };
+    localStorage.setItem(
+      KEY,
+      JSON.stringify([good, null, { ...good, id: 2 }, { ...good, id: 'd', setAsideAt: 'hier' }, { id: 'e' }]),
+    );
+    expect((await listSetAside(null, NOW)).map(e => e.id)).toEqual(['ok']);
+    localStorage.setItem(KEY, '{"pas":"une liste"}');
+    expect(await listSetAside(null, NOW)).toEqual([]);
+  });
+});

@@ -12,7 +12,8 @@ import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 import type { AccountTouchedField } from './accounts';
 import { describe, it, expect } from 'vitest';
 import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
-import { findCancellingGroups, round2 } from '../accountOps';
+import { findCancellingGroups, isRestitutionMovement, round2 } from '../accountOps';
+import { parseISODate } from '../dates';
 import { EPS, signedAmount } from '../money';
 import { mulberry32 } from '../simulator';
 import {
@@ -26,7 +27,10 @@ import {
   saveAccount,
   deleteAccount,
   recordRestitution,
+  keepParentalMoney,
   undoRestitution,
+  applyRateChanges,
+  revertRateChange,
   updateBalances,
   linkedTransfer,
   recordPay,
@@ -39,7 +43,7 @@ import {
   toggleMovementAdjustment,
 } from './index';
 import { withClosedAccounts } from '../closedAccounts';
-import { balanceAt, isInitialBalance, isSavingsAccount, ownedTotalAt, tracksDeposits } from '../finance';
+import { balanceAt, isInitialBalance, isSavingsAccount, ownedTotalAt, rateOn, tracksDeposits } from '../finance';
 import { applyPatch } from './testHelpers';
 
 const startMoves = (id: string, owned: number, parental = 0): AccountMovement[] => [
@@ -435,7 +439,7 @@ const runSequence = (seed: number, steps: number) => {
       const m = pick(acc.movements);
       name = `deleteMovement ${m.id}`;
       r = deleteMovement(s, { accountId: acc.id, movementId: m.id });
-      if (m.tag === 'restitution') expect(r.ok, where).toBe(false);
+      if (isRestitutionMovement(m)) expect(r.ok, where).toBe(false);
     } else if (roll < 0.55) {
       const groups = findCancellingGroups(accounts);
       name = 'removeCancellingMovements';
@@ -636,6 +640,23 @@ const runSequence = (seed: number, steps: number) => {
           r = deletePay(s, { payId: pay.id, withMovements });
         }
       }
+    } else if (roll < 0.95) {
+      name = 'keepParentalMoney';
+      const wasDone = !!s.parentalRestitution?.done;
+      r = keepParentalMoney(s, { today: '2027-01-06', fiscal: DEFAULT_FISCAL_CONFIG });
+      if (wasDone) expect(r.ok, where).toBe(false);
+      if (r.ok) {
+        // L'argent gardé change de propriétaire, jamais de compte : aucun total ne bouge.
+        for (const a of applyPatch(s, r.next).accounts) {
+          const was = accounts.find(x => x.id === a.id)!;
+          expect([a.parentalCapital, a.ownedAmount, a.totalAmount], `${where} ${a.id}`).toEqual([
+            0,
+            was.totalAmount,
+            was.totalAmount,
+          ]);
+          expect(a.totalDeposits, `${where} ${a.id}`).toBe(was.totalDeposits);
+        }
+      }
     } else if (roll < 0.97) {
       name = 'recordRestitution';
       const wasDone = !!s.parentalRestitution?.done;
@@ -654,9 +675,38 @@ const runSequence = (seed: number, steps: number) => {
         const restituted = after.parentalRestitution!.done!.accounts.reduce((t, x) => t + x.amount, 0);
         expect(round2(restituted), where).toBe(round2(accounts.reduce((t, a) => t + a.parentalCapital, 0)));
       }
-    } else {
+    } else if (roll < 0.98) {
       name = 'undoRestitution';
       r = undoRestitution(s);
+    } else {
+      // Un taux ne touche ni solde, ni mouvement, et vaut dès le jour demandé, même noté dans le désordre.
+      const date = pick(['2026-08-01', '2026-10-10', '2027-02-01']);
+      const dated = accounts.filter(a => a.rateHistory?.length);
+      if (dated.length > 0 && rnd() < 0.3) {
+        const acc = pick(dated);
+        name = `revertRateChange ${acc.id}`;
+        r = revertRateChange(s, { accountId: acc.id, entryDate: pick(acc.rateHistory ?? []).date });
+      } else {
+        const rate = round2(rnd() * 5);
+        const target = pick(accounts);
+        name = `applyRateChanges ${date} ${rate}`;
+        r = applyRateChanges(s, {
+          groups: rnd() < 0.6 ? [{ key: 'livretA', rate, date }] : [],
+          accounts: [{ accountId: target.id, rate, date }],
+        });
+        if (r.ok)
+          expect(
+            rateOn(
+              applyPatch(s, r.next).accounts.find(a => a.id === target.id)!,
+              parseISODate(date),
+            ),
+            `${where} ${name}`,
+          ).toBe(rate);
+      }
+      if (r.ok) {
+        const amounts = (a: SavingsAccount) => [a.id, a.ownedAmount, a.parentalCapital, a.totalDeposits, a.movements];
+        expect(applyPatch(s, r.next).accounts.map(amounts), `${where} ${name}`).toEqual(accounts.map(amounts));
+      }
     }
 
     if (JSON.stringify(s) !== frozen) expect.fail(`${where} ${name} a modifié son entrée`);

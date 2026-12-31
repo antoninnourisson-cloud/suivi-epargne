@@ -556,6 +556,9 @@ export interface GlobalAppData {
     paydayDay?: number; // 1-31 (ramené au dernier jour des mois plus courts)
     // Épargne visée par paie, montant fixe. Absent = calculée par le Pilotage (lib/payDistribution).
     paydayAmount?: number;
+    // Fiche de paie (PayslipRecord.id) dont la hausse a été ajoutée ou ignorée. Dans le fichier, avec le
+    // montant qu'elle change : gardé sur un appareil, un autre reproposait la même hausse, ajoutée deux fois.
+    payRaiseSeen?: string;
     // Compte courant où arrive la paie (SavingsAccount.id). Absent = le seul compte courant.
     payAccountId?: string;
     // Répartition personnalisée de l'épargne (ex. 50 % Livret A, 50 % Assurance Vie) au
