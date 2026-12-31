@@ -23,6 +23,7 @@ export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
       'Répartition personnalisée : un pourcentage illisible ou négatif est signalé sous sa ligne, et la part précédente est gardée.',
       "Répartition personnalisée : un compte supprimé s'affiche « Compte supprimé », et non plus sous le nom d'un autre compte.",
       "L'exemple en euros montre les centimes : 100 € en trois parts font bien 100 €, plus 33 + 33 + 33.",
+      "Clôture de l'année : en décembre, l'Historique annonce celle de l'année qui se finit, ouverte le 1er janvier. Avant, il proposait encore celle de l'année d'avant.",
     ],
   },
   {

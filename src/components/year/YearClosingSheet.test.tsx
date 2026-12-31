@@ -1123,4 +1123,37 @@ describe('YearClosingCard', () => {
     render(<YearClosingCard data={base({}, [])} onOpen={onOpen} now={JAN} />);
     expect(screen.queryByRole('region')).toBeNull();
   });
+
+  it("en décembre : annonce la clôture de l'année qui se finit, au lieu de proposer celle d'avant", () => {
+    const onOpen = vi.fn();
+    const old = livretA({ openingDate: '2024-03-01' });
+    for (const day of [1, 31]) {
+      render(<YearClosingCard data={base({}, [old])} onOpen={onOpen} now={new Date(2026, 11, day, 23, 59)} />);
+      const card = screen.getByRole('region', { name: "Clôture de l'année 2026" });
+      expect(card.textContent).toContain(
+        "Elle s'ouvre le 1er janvier, une fois l'année finie. Rien à saisir d'ici là.",
+      );
+      expect(card.textContent).not.toMatch(/étape/);
+      expect(within(card).queryByRole('button', { name: 'Ouvrir la clôture' })).toBeNull();
+      cleanup();
+    }
+    // Celle de 2025 reste accessible, sans être demandée.
+    render(<YearClosingCard data={base({}, [old])} onOpen={onOpen} now={new Date(2026, 11, 31, 12)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Revoir 2025' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    cleanup();
+    // Le lendemain, la vraie clôture de 2026.
+    render(<YearClosingCard data={base({}, [old])} onOpen={onOpen} now={new Date(2027, 0, 1, 0, 1)} />);
+    expect(screen.getByRole('region', { name: "Clôture de l'année 2026" }).textContent).toMatch(/étape/);
+    expect(screen.getByRole('button', { name: 'Ouvrir la clôture' })).toBeTruthy();
+    cleanup();
+    // Compte ouvert dans l'année : rien à revoir en 2025. Aucun compte : pas de carte.
+    const recent = livretA({ openingDate: '2026-05-01' });
+    render(<YearClosingCard data={base({}, [recent])} onOpen={onOpen} now={new Date(2026, 11, 31, 12)} />);
+    expect(screen.getByRole('region', { name: "Clôture de l'année 2026" })).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    cleanup();
+    render(<YearClosingCard data={base({}, [])} onOpen={onOpen} now={new Date(2026, 11, 31, 12)} />);
+    expect(screen.queryByRole('region')).toBeNull();
+  });
 });

@@ -191,6 +191,14 @@ export const closingScope = (
   };
 };
 
+/**
+ * En décembre, l'année qui se finit : sa clôture s'ouvre le 1er janvier, il n'y a rien à saisir avant. Sans
+ * cette annonce, l'Historique proposait encore, un 31 décembre, de clôturer l'année d'avant. `null` le reste
+ * de l'année, ou sans compte à clôturer.
+ */
+export const upcomingClosing = (data: Pick<GlobalAppData, 'accounts' | 'history'>, now: Date): number | null =>
+  now.getMonth() === 11 && closingApplies(data, now.getFullYear()) ? now.getFullYear() : null;
+
 export interface ClosingInterestRow {
   account: SavingsAccount;
   /** Intérêts de l'année que la banque a dû créditer, après impôt quand elle le retient. */
