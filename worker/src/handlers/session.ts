@@ -103,6 +103,13 @@ export const accessTokenFor = async (env: Env, sub: string): Promise<{ access_to
 };
 
 export const isInvalidGrant = (e: unknown) => e instanceof GoogleAuthError && e.code === 'invalid_grant';
-/** Délai dépassé, erreur 5xx de Google ou panne réseau : passager, à réessayer plus tard. */
+/**
+ * Google en panne (5xx), débordé (429), muet ou injoignable : passager, à réessayer plus tard. Le statut
+ * décide, pas le corps : une panne interne de Google arrive aussi avec un texte JSON.
+ */
 export const isTransientGoogleError = (e: unknown) =>
-  (e instanceof GoogleAuthError && (e.code === 'TIMEOUT' || /^HTTP_5\d\d$/.test(e.code))) || e instanceof TypeError;
+  (e instanceof GoogleAuthError && (['TIMEOUT', 'NETWORK', 'BAD_RESPONSE'].includes(e.code) || e.status === 429 || (e.status ?? 0) >= 500)) || e instanceof TypeError;
+
+/** Refus qui visent le serveur (RFC 6749 § 5.2 ; « deleted_client » chez Google) : se reconnecter n'y change rien. */
+const SERVER_CONFIG_ERRORS = ['invalid_client', 'unauthorized_client', 'deleted_client', 'invalid_request', 'unsupported_grant_type'];
+export const isServerConfigError = (e: unknown) => e instanceof GoogleAuthError && SERVER_CONFIG_ERRORS.includes(e.code);

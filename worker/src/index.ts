@@ -73,6 +73,7 @@ export interface Env {
   VAPID_PRIVATE_KEY: string;     // secret — scalaire d, base64url
   VAPID_SUBJECT: string;
   APP_URL: string;               // ex : https://pecule-app.com/
+  API_URL?: string;               // adresse publique de ce serveur, pour le bouton « Me le rappeler demain » (absent : pas de bouton)
   LEGACY_APP_URL?: string;       // ancienne adresse, acceptée pendant le déménagement
   EXTRA_ORIGINS?: string;        // origines supplémentaires autorisées (dev local uniquement, [env.dev])
   ALLOWED_EMAILS?: string;       // secret — comptes Google autorisés, séparés par des virgules

@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.31-6',
+    date: '2026-12-31',
+    title: 'Des rappels qui arrivent',
+    items: [
+      "Téléphone éteint ou sans réseau : un rappel vous attend tant qu'il est utile, et non plus 24 heures seulement.",
+      "Les rappels donnent des dates (« Prélèvement le 5 octobre ») : ils restent justes même lus plus tard.",
+      "« Me le rappeler demain » : si le report n'a pas pu être noté, Pécule le dit et vous laisse réessayer.",
+      "Panne passagère chez Google : plus de « Reconnectez-vous » pour rien, et les rappels manqués partent dès que tout remarche.",
+      "Si le contrôle automatique quotidien de Pécule ne passe plus, une notification vous le dit.",
+    ],
+  },
+  {
     version: '2026.12.31-5',
     date: '2026-12-31',
     title: 'Un enregistrement qui dit vrai',

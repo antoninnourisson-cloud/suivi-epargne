@@ -1,5 +1,6 @@
 // GET /status : sonde publique de la surveillance quotidienne (.github/workflows/monitor.yml).
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import worker, { Env } from '../src/index';
 import { MemoryKV } from './kvFake';
 
@@ -21,7 +22,7 @@ describe('GET /status', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       ok: true, cron: { lastRunAt: null, ok: null }, site: SITE, notifications: null,
-      fiscalWatch: { lastSuccessAt: null, lastFailureAt: null, ok: null }, history: [],
+      fiscalWatch: { lastSuccessAt: null, lastFailureAt: null, ok: null }, history: [], monitor: { lastSeenAt: null },
     });
   });
 
@@ -31,7 +32,7 @@ describe('GET /status', () => {
     const body = await (await status(makeEnv(kv))).json();
     expect(body).toEqual({
       ok: true, cron: { lastRunAt: '2026-10-07T07:00:00.000Z', ok: false }, site: SITE, notifications: null,
-      fiscalWatch: { lastSuccessAt: null, lastFailureAt: null, ok: null }, history: [],
+      fiscalWatch: { lastSuccessAt: null, lastFailureAt: null, ok: null }, history: [], monitor: { lastSeenAt: null },
     });
   });
 
@@ -48,5 +49,56 @@ describe('GET /status', () => {
       fiscalWatch: { lastSuccessAt: '2026-10-19T05:00:00.000Z', lastFailureAt: '2026-10-26T05:00:00.000Z', ok: false },
       history,
     });
+  });
+});
+
+describe('/status : la surveillance laisse une trace', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  const from = (env: Env, query: string) => worker.fetch(new Request(`https://api.example.workers.dev/status${query}`), env);
+  const seen = async (kv: MemoryKV) => (await kv.get('health:monitor', 'json'))?.seenAt ?? null;
+
+  it('seule la surveillance compte, et la date ne change qu\'une fois par heure', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T06:17:00Z'));
+    const kv = await withSite(new MemoryKV());
+    const env = makeEnv(kv);
+    await from(env, '');
+    expect(await seen(kv)).toBeNull();
+    expect(await (await from(env, '?from=monitor')).json()).toMatchObject({ monitor: { lastSeenAt: '2026-12-31T06:17:00.000Z' } });
+    vi.setSystemTime(new Date('2026-12-31T06:50:00Z'));
+    await from(env, '?from=monitor');
+    expect(await seen(kv)).toBe('2026-12-31T06:17:00.000Z');
+    vi.setSystemTime(new Date('2027-01-01T09:40:00Z'));
+    await from(env, '?from=monitor');
+    expect(await seen(kv)).toBe('2027-01-01T09:40:00.000Z');
+  });
+
+  it('une date illisible est remplacée ; une écriture impossible ne coupe pas la sonde', async () => {
+    const kv = await withSite(new MemoryKV());
+    await kv.put('health:monitor', JSON.stringify({ seenAt: 'hier' }));
+    expect(await (await status(makeEnv(kv))).json()).toMatchObject({ monitor: { lastSeenAt: null } });
+    await from(makeEnv(kv), '?from=monitor');
+    expect(await seen(kv)).toMatch(/^\d{4}-/);
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const full = await withSite(new MemoryKV());
+    vi.spyOn(full, 'put').mockRejectedValue(new Error('KV quota'));
+    const res = await from(makeEnv(full), '?from=monitor');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true });
+  });
+
+  it('site muet : la réponse part quand même, avec la tâche et les notifications', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => { const c = new AbortController(); setTimeout(() => c.abort(), 5); return c.signal; });
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => new Promise((_, refuse) => { init?.signal?.addEventListener('abort', () => refuse(new DOMException('trop long', 'TimeoutError'))); })));
+    const kv = new MemoryKV();
+    await kv.put('health:cron', JSON.stringify({ lastRunAt: '2026-12-31T07:00:00.000Z', ok: true, usersProcessed: 1, notifications: { attempted: 1, delivered: 1, failed: 0 } }));
+    const body = await (await status(makeEnv(kv))).json();
+    expect(body).toMatchObject({ ok: true, cron: { ok: true }, notifications: { delivered: 1 }, site: { ok: false } });
+    vi.unstubAllGlobals();
+  });
+
+  it('monitor.yml passe bien par cette adresse', () => {
+    expect(readFileSync(new URL('../../.github/workflows/monitor.yml', import.meta.url), 'utf8')).toContain('"$api/status?from=monitor"');
   });
 });

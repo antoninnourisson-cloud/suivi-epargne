@@ -123,7 +123,12 @@ export interface PushMessage {
   url?: string;   // ouvert au clic
   tag?: string;   // regroupe/remplace les notifications d'un même sujet
   snooze?: string; // jeton du bouton « Me le rappeler demain » (handlers/snooze.ts)
+  snoozeUrl?: string; // adresse où l'envoyer : le service worker n'en connaît aucune
 }
+
+const DAY_SECONDS = 24 * 3600;
+/** Durée maximale gardée par le service de Google, 28 jours (firebase.google.com/docs/cloud-messaging/customize-messages/setting-message-lifespan). */
+export const MAX_PUSH_DAYS = 28;
 
 /**
  * Envoie un message. Renvoie le statut HTTP du service de push : 404/410 signifient que
@@ -135,7 +140,9 @@ const PUSH_TIMEOUT_MS = 15_000;
 export const sendPush = async (
   subscription: PushSubscriptionJSON,
   message: PushMessage,
-  vapid: { publicKey: string; privateKey: string; subject: string }
+  vapid: { publicKey: string; privateKey: string; subject: string },
+  /** Jours pendant lesquels le message reste utile : le service push le garde d'autant pour un téléphone éteint. */
+  usefulDays: number,
 ): Promise<number> => {
   const body = await encryptPushPayload(
     b64urlDecode(subscription.keys.p256dh),
@@ -149,7 +156,7 @@ export const sendPush = async (
       Authorization: await vapidAuthorization(subscription.endpoint, vapid.subject, vapid.publicKey, vapid.privateKey),
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
-      TTL: String(24 * 3600),
+      TTL: String(Math.min(Math.max(1, Math.floor(usefulDays)), MAX_PUSH_DAYS) * DAY_SECONDS),
       Urgency: 'normal',
     },
     body,

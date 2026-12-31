@@ -46,7 +46,7 @@ import { savingsMonthOfPay, validPayday } from '../../src/lib/payCalendar';
 import { payBalanceBefore, recommendPayDistribution, usualPayDistribution } from '../../src/lib/payDistribution';
 import { buildTaxReturnDatedReminder, buildTaxReturnReminder, taxReturnDatedStage } from '../../src/lib/taxReturn';
 import { describeFiscalAnniversary, findFiscalAnniversaries } from '../../src/lib/fiscalClock';
-import type { PushMessage } from './webpush';
+import { MAX_PUSH_DAYS, type PushMessage } from './webpush';
 
 export interface Reminder {
   // Clé de dédoublonnage : un même rappel n'est envoyé qu'une fois (le cron tourne
@@ -58,7 +58,15 @@ export interface Reminder {
    */
   legacyKeys?: string[];
   message: PushMessage;
+  /**
+   * Jours pendant lesquels le message reste utile, aujourd'hui compris : le service push le garde d'autant
+   * pour un téléphone éteint. Marqué « envoyé », il ne repartira pas : trop court, il serait perdu.
+   */
+  usefulDays: number;
 }
+
+/** Sans date limite : gardé aussi longtemps que possible. Son texte ne dit donc ni « aujourd'hui » ni « dans 3 jours ». */
+const UNDATED = MAX_PUSH_DAYS;
 
 const eur = (n: number) => formatEUR(n, 0);
 
@@ -125,6 +133,9 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   const payLink = `${link('pilot')}&action=pay`;
   const out: Reminder[] = [];
   const monthKey = `${Y}-${pad2(M + 1)}`;
+  const todayKey = `${monthKey}-${pad2(D)}`;
+  /** Utile jusqu'à cette date, qui n'en fait plus partie (au moins un jour). */
+  const usefulUntil = (iso: string) => Math.max(1, daysBetween(parseISODate(todayKey), parseISODate(iso)));
 
   // 1. Échéances récurrentes arrivées à terme et pas encore enregistrées.
   for (const { recurring: r } of findDueRecurring(data.recurringMovements || [], accounts, now)) {
@@ -137,6 +148,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         url: link('dashboard'),
         tag: `recurring-${r.id}`,
       },
+      usefulDays: UNDATED,
     });
   }
 
@@ -151,6 +163,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         url: link('accounts'),
         tag: 'rate-revision',
       },
+      usefulDays: UNDATED,
     });
   }
 
@@ -166,15 +179,19 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
           url: link('parental'),
           tag: 'parental-interest',
         },
+        usefulDays: usefulUntil(`${Y + 1}-01-01`),
       });
     }
   }
 
   // 4. Soldes à revérifier, compte par compte (même calcul que « À faire » de l'Accueil,
   //    lib/freshness) : un versement prévu ne compte pas comme un solde constaté.
-  const todayKey = `${monthKey}-${pad2(D)}`;
   const staleBalances = findStaleBalances(accounts, parseISODate(todayKey));
-  const staleText = describeStaleBalances(staleBalances);
+  const staleText = describeStaleBalances(staleBalances, s => {
+    if (!s.checkedOn) return 'jamais vérifié';
+    const checked = parseISODate(s.checkedOn);
+    return `vérifié le ${frenchDay(checked)}${checked.getFullYear() !== Y ? ` ${checked.getFullYear()}` : ''}`;
+  });
   if (staleText) {
     out.push({
       // Une seule fois par liste de comptes (et date de leur dernier constat) : un nouveau
@@ -186,6 +203,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         url: link('update'),
         tag: 'stale-balances',
       },
+      usefulDays: UNDATED,
     });
   }
 
@@ -243,6 +261,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
             url: payLink,
             tag: 'payday',
           },
+          usefulDays: PAYDAY_WINDOW_DAYS - daysSincePay,
         });
       }
     }
@@ -250,7 +269,8 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     // 5 bis. Trois jours après la paie attendue, une seule relance par mois d'épargne (même
     //        clé dans les deux cas) : paie pas encore déclarée, ou lignes de la paie déclarée
     //        ni faites ni cochées. Rien si tout est fait.
-    if (daysSincePay >= PAYDAY_FOLLOWUP_DELAY_DAYS && daysSincePay < PAYDAY_FOLLOWUP_DELAY_DAYS + PAYDAY_WINDOW_DAYS + catchUp) {
+    const followUpLeft = PAYDAY_FOLLOWUP_DELAY_DAYS + PAYDAY_WINDOW_DAYS + catchUp - daysSincePay;
+    if (daysSincePay >= PAYDAY_FOLLOWUP_DELAY_DAYS && followUpLeft > 0) {
       if (!pay) {
         const { steps } = estimate();
         if (transfers().length > 0 || steps.length > 0) {
@@ -263,6 +283,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
               url: payLink,
               tag: 'payday-followup',
             },
+            usefulDays: followUpLeft,
           });
         }
       } else {
@@ -283,6 +304,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
               url: link('pilot'),
               tag: 'payday-followup',
             },
+            usefulDays: followUpLeft,
           });
         }
       }
@@ -293,16 +315,16 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   //    prélèvement : le rappel « 7 jours avant » n'est pas répété les jours suivants.
   const eur2 = (n: number) => formatEUR(n, 2);
   for (const { subscription: sub, dueDate, daysUntil } of findDueSubscriptions(data.subscriptions || [], now)) {
-    const [y, m, d] = dueDate.split('-').map(Number);
-    const day = frenchDay(new Date(y, m - 1, d), true);
+    const due = parseISODate(dueDate);
     out.push({
       key: `sub:${sub.id}:${dueDate}`,
       message: {
-        title: `Prélèvement ${daysUntil === 1 ? 'demain' : `dans ${daysUntil} jours`} : ${sub.name}`,
-        body: `${eur2(sub.amount)}${sub.debitAccount ? ` sur ${sub.debitAccount}` : ''}, ${day}.`,
+        title: `Prélèvement le ${frenchDay(due)} : ${sub.name}`,
+        body: `${eur2(sub.amount)}${sub.debitAccount ? ` sur ${sub.debitAccount}` : ''}, ${frenchDay(due, true)}.`,
         url: link('subscriptions'),
         tag: `sub-${sub.id}`,
       },
+      usefulDays: daysUntil,
     });
   }
 
@@ -388,6 +410,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
             url: link('dashboard'),
             tag: 'monthly-recap',
           },
+          usefulDays: UNDATED,
         });
       }
     }
@@ -418,6 +441,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         url: link('dashboard'),
         tag: 'monthly-recap',
       },
+      usefulDays: UNDATED,
     });
   }
 
@@ -438,13 +462,12 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       out.push({
         key: `behind:${current.key}`,
         message: {
-          title: `Épargne ${elideDe(formatMonth(current.key))} : encore ${daysLeft} jours`,
-          body: current.saved >= 1
-            ? `${eur(current.saved)} mis de côté sur ${eur(target)}. Il reste ${daysLeft} jours avant la paie.`
-            : `Rien de mis de côté pour l'instant, sur ${eur(target)}. Il reste ${daysLeft} jours avant la paie.`,
+          title: `Épargne ${elideDe(formatMonth(current.key))} : à finir avant le ${frenchDay(parseISODate(current.end))}`,
+          body: `${current.saved >= 1 ? `${eur(current.saved)} mis de côté sur ${eur(target)}` : `Rien de mis de côté pour l'instant, sur ${eur(target)}`}. La prochaine paie ouvre le mois suivant.`,
           url: link('dashboard'),
           tag: 'month-behind',
         },
+        usefulDays: daysLeft,
       });
     }
   }
@@ -462,11 +485,14 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         url: link('pilot'),
         tag: 'low-point',
       },
+      usefulDays: usefulUntil(lowPoint.lowOn),
     });
   }
 
   // 7 ter bis. Prêt étudiant (src/lib/loanAdvice) : relais avec les parents, virement de la réserve, fin.
-  for (const r of loanReminders(data, todayKey, catchUp)) out.push({ key: r.key, message: { title: r.title, body: r.body, url: link('pilot'), tag: 'loan' } });
+  for (const r of loanReminders(data, todayKey, catchUp)) {
+    out.push({ key: r.key, message: { title: r.title, body: r.body, url: link('pilot'), tag: 'loan' }, usefulDays: r.before ? usefulUntil(r.before) : UNDATED });
+  }
 
   // 7 quater. Argent à récupérer (dépôt de garantie, caution) : le jour prévu.
   for (const a of depositsDue(accounts, todayKey, 0)) {
@@ -479,6 +505,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         url: link('accounts'),
         tag: `money-back-${a.id}`,
       },
+      usefulDays: UNDATED,
     });
   }
 
@@ -504,6 +531,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         url: link('donations'),
         tag: 'tax-return',
       },
+      usefulDays: UNDATED,
     });
   }
 
@@ -517,6 +545,8 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     out.push({
       key: `tax-return:${dated.incomeYear}:${dated.stage}`,
       message: { title: reminder.title, body: reminder.detail, url: link('donations'), tag: 'tax-return' },
+      // Le jour de la dernière date limite compte encore.
+      usefulDays: usefulUntil(dated.deadlines.at(-1) ?? todayKey) + 1,
     });
   }
 
@@ -536,6 +566,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
           url: link('settings'),
           tag: 'tax-notice',
         },
+        usefulDays: UNDATED,
       });
     }
   }
@@ -544,10 +575,13 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   //     (mêmes dates que le calendrier fiscal). Fenêtre de 3 jours pour un cron manqué ; une
   //     seule fois par compte (la clé ne contient pas la date).
   for (const a of findFiscalAnniversaries(accounts, fiscal, now, 3)) {
-    const text = describeFiscalAnniversary(a);
     out.push({
       key: `fiscal-anniversary:${a.accountId}`,
-      message: { title: text.title, body: text.detail, url: link('accounts'), tag: `fiscal-anniversary-${a.accountId}` },
+      message: {
+        title: `Anniversaire fiscal : ${a.name}, ${a.years} ans le ${frenchDay(parseISODate(a.date))}`,
+        body: describeFiscalAnniversary(a).detail, url: link('accounts'), tag: `fiscal-anniversary-${a.accountId}`,
+      },
+      usefulDays: UNDATED,
     });
   }
 
@@ -567,6 +601,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         url: `${link('settings')}&section=fiscal`,
         tag: 'fiscal-review',
       },
+      usefulDays: UNDATED,
     });
   }
 
@@ -578,6 +613,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     out.push({
       key: `lep:${lep.status}:${lep.closeBy ?? lep.overYear}`,
       message: { title: lepText.title, body: lepText.detail.split(' (estimation')[0], url: link('dashboard'), tag: 'lep' },
+      usefulDays: UNDATED,
     });
   }
 
@@ -600,6 +636,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
             url: link('parental'),
             tag: 'restitution',
           },
+          usefulDays: daysToPlanned,
         });
       }
       if (daysToPlanned <= 0 && daysToPlanned > -3) {
@@ -611,6 +648,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
             url: link('parental'),
             tag: 'restitution',
           },
+          usefulDays: UNDATED,
         });
       }
     }
@@ -636,6 +674,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         url: link('history'),
         tag: 'year-closing',
       },
+      usefulDays: UNDATED,
     });
   }
 
@@ -659,13 +698,13 @@ const DISCREET_BODIES: Record<string, string> = {
   'low-point': 'Votre compte courant risque d’être bas avant la paie : le détail est dans l’app.',
   'loan-relay': 'La prochaine mensualité est à votre charge : le détail est dans l’app.',
   'loan-reserve': 'Un virement est à faire avant le prochain prélèvement : le détail est dans l’app.',
-  'loan-end': 'Votre dernière mensualité est prélevée aujourd’hui.',
+  'loan-end': 'C’est la dernière mensualité de votre prêt : le détail est dans l’app.',
   'money-back': 'De l’argent est à récupérer : le détail est dans l’app.',
   'tax-return': 'Votre aide à la déclaration de revenus est prête dans l’app.',
   'tax-notice': 'Votre avis d’impôt est peut-être arrivé : importez-le dans l’app.',
-  'fiscal-anniversary': 'Un de vos comptes atteint aujourd’hui une date fiscale : le détail est dans l’app.',
+  'fiscal-anniversary': 'Un de vos comptes atteint une date fiscale : le détail est dans l’app.',
   'restitution-prep': 'La restitution approche : le détail est dans l’app.',
-  'restitution-day': 'C’est le jour de la restitution : le détail est dans l’app.',
+  'restitution-day': 'La restitution est à faire : le détail est dans l’app.',
   'year-closing': 'La clôture de l’année est prête dans Analyses › Évolution.',
   stale: 'Des soldes de comptes sont à vérifier dans l’app.',
 };

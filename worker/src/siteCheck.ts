@@ -45,17 +45,19 @@ export const mainScriptUrl = (html: string, base: string): string | null => {
   return null;
 };
 
-const REQUEST = { redirect: 'follow', headers: { 'User-Agent': 'PeculeStatus/1.0' } } as const;
+/** Tout le contrôle, pages puis script : `/status` l'attend, et la surveillance abandonne à 20 s. */
+export const SITE_CHECK_TIMEOUT_MS = 8_000;
+const request = (signal: AbortSignal) => ({ redirect: 'follow', headers: { 'User-Agent': 'PeculeStatus/1.0' }, signal } as const);
 
 /** Le script principal répond-il (200, type JavaScript) ? Renvoie l'échec à signaler, sinon null. */
-const checkMainScript = async (html: string, base: string, fetcher: typeof fetch): Promise<string | null> => {
+const checkMainScript = async (html: string, base: string, fetcher: typeof fetch, signal: AbortSignal): Promise<string | null> => {
   const url = mainScriptUrl(html, base);
   if (!url) return '/ (script principal introuvable)';
   const basePath = new URL(base).pathname;
   const scriptPath = new URL(url).pathname;
   const path = scriptPath.startsWith(basePath) ? `/${scriptPath.slice(basePath.length)}` : scriptPath;
   try {
-    const res = await fetcher(url, REQUEST);
+    const res = await fetcher(url, request(signal));
     const type = res.headers.get('content-type') || '';
     // Corps non lu : seul l'en-tête compte (le fichier fait plusieurs centaines de Ko).
     await res.body?.cancel().catch(() => undefined);
@@ -70,13 +72,14 @@ const checkMainScript = async (html: string, base: string, fetcher: typeof fetch
 export const checkSite = async (appUrl: string, fetcher: typeof fetch = fetch, now = clockDate()): Promise<SiteCheck> => {
   const base = appUrl.endsWith('/') ? appUrl : `${appUrl}/`;
   const failing: string[] = [];
+  const signal = AbortSignal.timeout(SITE_CHECK_TIMEOUT_MS); // un site muet est « injoignable », pas une attente sans fin
   await Promise.all(SITE_PAGES.map(async page => {
     try {
-      const res = await fetcher(base + page, REQUEST);
+      const res = await fetcher(base + page, request(signal));
       const body = res.ok ? await res.text() : '';
       if (!res.ok || !body.includes('Pécule')) failing.push(`/${page} (${res.status})`);
       if (page === '' && res.ok) {
-        const scriptFailure = await checkMainScript(body, base, fetcher);
+        const scriptFailure = await checkMainScript(body, base, fetcher, signal);
         if (scriptFailure) failing.push(scriptFailure);
       }
     } catch {

@@ -88,7 +88,7 @@ describe('computeReminders', () => {
     const r = computeReminders(base({ accounts: [old] }), new Date(2026, 8, 28, 9), APP);
     const stale = r.find(x => x.key.startsWith('stale:'))!;
     expect(stale.message.title).toBe('Solde à vérifier');
-    expect(stale.message.body).toBe('Livret A (vérifié il y a 4 mois). Comparez avec votre banque, puis Actualiser.');
+    expect(stale.message.body).toBe('Livret A (vérifié le 1er juin). Comparez avec votre banque, puis Actualiser.');
     // Mode discret : ni nom de compte ni montant sur l'écran verrouillé.
     expect(applyDiscreetMode([stale])[0].message.body).not.toContain('Livret A');
     // Même liste le lendemain : même clé (un seul envoi) ; un nouveau constat la change.
@@ -157,11 +157,13 @@ describe('computeReminders', () => {
     it('prévient une semaine avant pour 100 € et plus, la veille sinon', () => {
       const week = at(new Date(2026, 8, 28, 9));
       expect(week.map(r => r.key)).toEqual(['sub:a:2026-10-05']);
-      expect(week[0].message.title).toBe('Prélèvement dans 7 jours : Assurance auto');
+      expect(week[0].message.title).toBe('Prélèvement le 5 octobre : Assurance auto');
+      expect(week[0].usefulDays).toBe(7);
       const eve = at(new Date(2026, 9, 4, 9));
       expect(eve.map(r => r.key)).toEqual(['sub:n:2026-10-05', 'sub:a:2026-10-05']);
       expect(eve[0].message.body).toContain('Compte BP');
-      expect(eve[0].message.title).toBe('Prélèvement demain : Netflix');
+      expect(eve[0].message.title).toBe('Prélèvement le 5 octobre : Netflix');
+      expect(eve[0].usefulDays).toBe(1);
     });
   });
 
@@ -230,6 +232,8 @@ describe('computeReminders', () => {
       expect(relay.message.url).toBe(`${APP}?view=pilot`);
       const reserve = run(withLoan({ loan: { monthly: 310, nextOn: '2026-10-05', count: 6, reserve: 2000, fromReserve: ['2026-10'] } }), 10, 2).find(x => x.key === 'loan-reserve:2026-10-05')!;
       const end = run(withLoan({ loan: { monthly: 310, nextOn: '2026-10-05', count: 1 } }), 10, 5).find(x => x.key === 'loan-end:2026-10-05')!;
+      expect([relay, reserve, end].map(r => r.usefulDays)).toEqual([7, 3, 28]);
+      expect(end.message.body).toContain('le 5 octobre');
       for (const r of [relay, reserve, end]) {
         expect(r.message.body).toMatch(/310\s€/);
         const [quiet] = applyDiscreetMode([r]);
@@ -328,8 +332,9 @@ describe('computeReminders', () => {
       expect(behind(140, 16)).toEqual([]);
       const [r] = behind(140, 17);
       expect(r.key).toBe('behind:2026-10');
-      expect(r.message.title).toBe("Épargne d'octobre : encore 10 jours");
-      expect(r.message.body).toMatch(/^140\s€ mis de côté sur 500\s€\. Il reste 10 jours avant la paie\.$/);
+      expect(r.message.title).toBe("Épargne d'octobre : à finir avant le 27 octobre");
+      expect(r.message.body).toMatch(/^140\s€ mis de côté sur 500\s€\. La prochaine paie ouvre le mois suivant\.$/);
+      expect(r.usefulDays).toBe(10);
       // Même clé les jours suivants (un seul envoi), puis plus rien.
       expect(behind(140, 19).map(x => x.key)).toEqual(['behind:2026-10']);
       expect(behind(140, 20)).toEqual([]);
@@ -761,7 +766,7 @@ describe('fuseau Europe/Paris', () => {
 });
 
 describe('mode discret', () => {
-  const r = (key: string, title: string, body: string): Reminder => ({ key, message: { title, body, url: `${APP}?view=x`, tag: key } });
+  const r = (key: string, title: string, body: string): Reminder => ({ key, message: { title, body, url: `${APP}?view=x`, tag: key }, usefulDays: 1 });
 
   it('remplace les corps chiffrés par un texte générique par type, garde titres, liens et clés', () => {
     const out = applyDiscreetMode([
@@ -892,7 +897,7 @@ describe('rappels fiscaux datés', () => {
 
     it('le jour même du 5e anniversaire du PEA : une notification avec ce que ça change', () => {
       const r = computeReminders(dataWith([pea]), new Date(2026, 2, 12, 9), APP).find(x => x.key === 'fiscal-anniversary:pea1')!;
-      expect(r.message.title).toBe("Anniversaire fiscal : PEA Bourse a 5 ans aujourd'hui.");
+      expect(r.message.title).toBe('Anniversaire fiscal : PEA Bourse, 5 ans le 12 mars');
       expect(r.message.body).toContain('Gains sans impôt sur le revenu');
       expect(r.message.body).toContain('prélèvements sociaux');
     });
@@ -914,8 +919,60 @@ describe('rappels fiscaux datés', () => {
     it('mode discret et préférences', () => {
       const all = computeReminders(dataWith([pea]), new Date(2026, 2, 12, 9), APP);
       const r = applyDiscreetMode(all).find(x => x.key === 'fiscal-anniversary:pea1')!;
-      expect(r.message.body).toBe('Un de vos comptes atteint aujourd’hui une date fiscale : le détail est dans l’app.');
+      expect(r.message.body).toBe('Un de vos comptes atteint une date fiscale : le détail est dans l’app.');
       expect(isReminderEnabled('fiscal-anniversary:pea1', { tax: false })).toBe(false);
     });
+  });
+});
+
+describe('durée utile : un téléphone éteint ne perd pas un rappel, et ne le lit pas de travers', () => {
+  const account = (over: Partial<GlobalAppData['accounts'][number]>): GlobalAppData['accounts'][number] => ({
+    id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'B', totalAmount: 5000, ownedAmount: 4000, parentalCapital: 1000, interestRate: 1.5,
+    openingDate: '2024-01-10', balanceCheckedAt: '2026-08-01', movements: [{ id: 'm', date: '2026-08-02', amount: 40, label: 'x', type: 'IN' }], ...over,
+  });
+  const doc = base({
+    ...salary(2000),
+    accounts: [
+      account({}),
+      account({ id: 'pea', name: 'PEA Bourse', type: AccountType.PEA, parentalCapital: 0, ownedAmount: 5000, openingDate: '2021-10-12' }),
+      account({ id: 'dg', name: 'Dépôt de garantie', type: AccountType.A_RECUPERER, parentalCapital: 0, ownedAmount: 900, totalAmount: 900, interestRate: 0, contractEndDate: '2026-11-10' }),
+    ],
+    expenses: [{ id: 'e', name: 'Loyer', amount: 700 }],
+    subscriptions: [
+      { id: 'n', name: 'Netflix', amount: 13.49, debitAccount: 'Compte BP', frequency: 'monthly', anchorDate: '2026-09-05', active: true },
+      { id: 'a', name: 'Assurance auto', amount: 420, debitAccount: '', frequency: 'yearly', anchorDate: '2025-10-05', active: true },
+    ],
+    recurringMovements: [{ id: 'r1', accountId: 'la', amount: 200, type: 'IN', label: 'Épargne auto', dayOfMonth: 5, active: true }],
+    loan: { monthly: 310, nextOn: '2026-10-05', count: 3, parents: 1, reserve: 1000, fromReserve: ['2026-11'] },
+    parentalRestitution: { plannedDate: '2027-01-02' },
+    config: { ...base().config, rfrByYear: {}, paydayDay: 27, paydayAmount: 300, leisureBudget: 100, trackingStartDate: '2026-08-01' },
+  });
+  // Chaque jour d'août 2026 à mai 2027, sans jamais rien faire dans l'app : tout ce qui peut partir part.
+  const days = Array.from({ length: 304 }, (_, i) => new Date(2026, 7, 1 + i, 9));
+  const sent = days.map(d => computeReminders(doc, d, APP));
+
+  it('tient au moins jusqu\'au dernier jour où il pourrait encore partir (28 jours au plus)', () => {
+    const last = new Map<string, number>();
+    sent.forEach((list, i) => list.forEach(r => last.set(r.key, i)));
+    const kinds = new Set<string>();
+    sent.forEach((list, i) => list.forEach(r => {
+      kinds.add(r.key.split(':')[0]);
+      const window = Math.min(28, (last.get(r.key) ?? i) - i + 1);
+      expect(r.usefulDays, `${r.key}, jour ${i}`).toBeGreaterThanOrEqual(window);
+      expect(Number.isInteger(r.usefulDays) && r.usefulDays >= 1 && r.usefulDays <= 36, r.key).toBe(true);
+    }));
+    // Le jeu d'essai couvre bien les familles de rappels.
+    expect([...kinds].sort()).toEqual(expect.arrayContaining([
+      'behind', 'fiscal-anniversary', 'loan-end', 'loan-relay', 'loan-reserve', 'money-back', 'parental', 'payday', 'payday-followup', 'recap',
+      'recurring', 'restitution-day', 'restitution-prep', 'stale', 'sub', 'tax-notice', 'tax-return', 'year-closing',
+    ]));
+  });
+
+  it('il porte des dates : ni « aujourd\'hui », ni « demain », ni « dans 3 jours », ni « il y a 45 jours »', () => {
+    for (const list of sent) {
+      for (const r of [...list, ...applyDiscreetMode(list)]) {
+        expect(`${r.message.title} ${r.message.body}`, r.key).not.toMatch(/aujourd.hui|demain|dans \d+ jours?|encore \d+ jours?|reste \d+ jours?|il y a \d+|hier/i);
+      }
+    }
   });
 });

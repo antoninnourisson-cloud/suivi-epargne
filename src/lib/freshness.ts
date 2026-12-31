@@ -102,11 +102,12 @@ export const describeCheckAge = (days: number | null): string => {
 
 /**
  * Phrase de rappel qui nomme les comptes à revérifier (trois au plus, puis « et N autres »),
- * ou `null` s'il n'y en a aucun.
+ * ou `null` s'il n'y en a aucun. `checked` : comment dire le dernier constat (un message lu plus tard donne
+ * une date plutôt qu'un âge).
  */
-export const describeStaleBalances = (stale: StaleBalance[]): string | null => {
+export const describeStaleBalances = (stale: StaleBalance[], checked = (s: StaleBalance) => describeCheckAge(s.days)): string | null => {
   if (stale.length === 0) return null;
-  const shown = stale.slice(0, 3).map(s => `${s.name} (${describeCheckAge(s.days)})`);
+  const shown = stale.slice(0, 3).map(s => `${s.name} (${checked(s)})`);
   const rest = stale.length - shown.length;
   const list = rest > 0 ? `${shown.join(', ')} et ${rest} autre${rest > 1 ? 's' : ''}` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} et ${shown[shown.length - 1]}` : shown[0];
   return `${stale.length > 1 ? 'Soldes à vérifier' : 'Solde à vérifier'} : ${list}.`;

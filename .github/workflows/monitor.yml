@@ -8,7 +8,7 @@ on:
   schedule:
     # 06:30 UTC : avant la tâche quotidienne du serveur (07:00 UTC), dont on vérifie le
     # passage de la veille.
-    - cron: '30 6 * * *'
+    - cron: '17 6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -69,7 +69,7 @@ jobs:
           if [ -z "$api" ]; then
             fail "Adresse du serveur introuvable dans .env.production"
           else
-            code=$("${CURL[@]}" -o status.json -w '%{http_code}' "$api/status" || echo 000)
+            code=$("${CURL[@]}" -o status.json -w '%{http_code}' "$api/status?from=monitor" || echo 000)
             if [ "$code" != 200 ] || ! jq -e '.ok == true' status.json > /dev/null 2>&1; then
               fail "Serveur $api/status : code HTTP $code ou réponse inattendue"
             else

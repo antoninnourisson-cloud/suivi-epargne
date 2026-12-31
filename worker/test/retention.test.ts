@@ -230,13 +230,14 @@ describe('tâche quotidienne : conservation', () => {
     expect(await releaseUserIfUnused(kv.asKV(), 'u1', NOW)).toBe(true);
   });
 
-  it('panne passagère de Google : rien n’est effacé, et la tâche reste en bonne santé', async () => {
+  it('panne passagère de Google : rien n’est effacé, et la tournée est notée en échec (rattrapée le lendemain)', async () => {
     googleRefresh(500, { error: 'internal_failure' });
     await createSession(kv.asKV(), 'u1', 'me@example.com');
     await seedUser('u1', { ttl: true });
     await runCron();
     expect(kv.keysWithPrefix('user:')).toEqual(['user:u1']);
-    expect(await kv.get('health:cron', 'json')).toMatchObject({ ok: true });
+    expect(await kv.get('health:cron', 'json')).toMatchObject({ ok: false });
+    expect(await kv.get('health:cron-log', 'json')).toMatchObject([{ ok: false, errors: ['token'] }]);
   });
 
   it("accès valide : le compte d'avant la règle reçoit une durée de vie", async () => {

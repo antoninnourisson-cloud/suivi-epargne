@@ -39,7 +39,7 @@
 2. ✅ *Réglé le 25 décembre 2026 (lot 1.1 pour la clôture, lot 1.2 pour la restitution).* **La clôture de l'année, ouverte le 1er janvier 2027, peut fausser les soldes de plusieurs façons** (AUDIT-FIN-01 à 06, AUDIT-DATA-06, P1) : intérêts enregistrés sans avoir été saisis, comptés deux fois, proposés avant impôt ; champ vidé enregistré à 0 €. La restitution datée du 2 janvier ou après perd les intérêts de 2026 dans le relevé (AUDIT-FIN-07).
 3. ✅ *Réglé le 28 décembre 2026 (`6b03bd7`, lot 1.4).* **« Annuler » n'est exact que pour la dernière opération** (AUDIT-DATA-01 et 02, P1). Annuler dans le désordre fait revenir un dépôt annulé, ou fait disparaître la moitié d'un virement : 2 000 € de patrimoine en moins dans l'essai, sans message.
 4. ✅ *Réglé le 31 décembre 2026 (lot 1.12 pour la restauration, lot 1.13 pour la mémoire pleine).* **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
-5. *AUDIT-BUG-04 et AUDIT-BUG-03 réglés le 31 décembre 2026 (lots 1.12 et 1.13) ; AUDIT-RES-02 attend le lot 1.14.* **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
+5. ✅ *Réglé le 31 décembre 2026 (lots 1.12, 1.13 et 1.14).* **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
 ### Répartition des 207 constats
 
@@ -1538,7 +1538,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-13 · `[P2 - Craft & Polish Pro]` · « Me le rappeler demain » : report accepté en apparence alors qu'il ne l'est pas, et adresse du serveur écrite en dur
 
-**Statut** : `[OUVERT]` · **Lot** : 1.14 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (le serveur répond `snoozed: false`, le téléphone distingue trop tard, refus et absence de réponse, et laisse réessayer ; le bouton n'existe que si la tournée du lendemain renverrait le rappel ; protégé par `pushSw.test.ts` et `tokenAndReminders.test.ts`) · **Lot** : 1.14 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `worker/src/handlers/snooze.ts:21`, `worker/src/handlers/snooze.ts:26`, `worker/src/handlers/snooze.ts:36`, `public/push-sw.js:7`, `public/push-sw.js:39`, `public/push-sw.js:41`, `MAINTENANCE.md:139`
 - **Preuve** : handleSnooze répond toujours `{ ok: true }`, et readSnooze n'essaie que ENCRYPTION_KEY, pas ENCRYPTION_KEY_PREVIOUS. Mesure :<br>
@@ -1558,7 +1558,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-14 · `[P2 - Craft & Polish Pro]` · Panne interne de Google (500 avec texte JSON) prise pour un refus : « Reconnectez-vous » envoyé à tort
 
-**Statut** : `[OUVERT]` · **Lot** : 1.14 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`GoogleAuthError` garde le statut HTTP : 5xx et 429 sont passagers quel que soit le corps, comme une réponse sans jeton ; protégé par `tokenAndReminders.test.ts`) · **Lot** : 1.14 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `worker/src/google.ts:56`, `worker/src/handlers/session.ts:107`, `worker/src/handlers/cron.ts:106`, `worker/test/worker.test.ts:312`
 - **Preuve** : `new GoogleAuthError(json.error || `HTTP_${res.status}`, ...)` : dès que la réponse contient un champ error, le statut 500 est perdu, et isTransientGoogleError ne reconnaît que HTTP_5xx.<br>
@@ -1903,7 +1903,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-ARCH-06 · `[P2 - Craft & Polish Pro]` · Adresse du serveur en dur dans le service worker des notifications, oubliée par la procédure de déménagement
 
-**Statut** : `[OUVERT]` · **Lot** : 1.14 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (l'adresse vient de `API_URL` (`worker/wrangler.toml`) dans la notification chiffrée ; `pushSw.test.ts` vérifie qu'aucune adresse n'est écrite dans `push-sw.js` et que celle du Worker est celle de l'app) · **Lot** : 1.14 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `public/push-sw.js:7`, `src/services/pushSw.test.ts:57`, `MAINTENANCE.md:139`, `.env.production:2`
 - **Preuve** : `const SNOOZE_URL = 'https://api.pecule-app.com/push/snooze';`. Le reste de l'app lit VITE_BACKEND_URL. MAINTENANCE.md:139 : si l'API change d'adresse, « mettre à jour les deux (console Google, .env.production) ». Le test vérifie l'adresse écrite en dur, pas son accord avec .env.production.
@@ -2250,7 +2250,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-RES-02 · `[P1 - Dette Majeure]` · Rappels quotidiens : une panne du jeton Google est comptée comme une tournée réussie
 
-**Statut** : `[OUVERT]` · **Lot** : 1.14 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (tout échec du jeton met la tournée en échec, avec la catégorie `token`, et la suivante rattrape ; `invalid_client` a son propre message ; protégé par `tokenAndReminders.test.ts`, « jeton Google refusé ou muet ») · **Lot** : 1.14 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `worker/src/handlers/cron.ts:98`, `worker/src/handlers/cron.ts:105`, `worker/src/handlers/cron.ts:145`, `worker/src/handlers/cron.ts:183`, `worker/src/handlers/cron.ts:47`, `worker/src/reminders.ts:119`, `worker/src/cronLog.ts:32`, `MAINTENANCE.md:162`, `.github/workflows/monitor.yml:76`
 - **Preuve** : Le catch de accessTokenFor fait `console.error(...)` puis `return`, jamais `errors.add(e)` ; même chose dans sweepUserRecords. La catégorie « token » de cronLog n'est donc jamais produite par ces chemins.<br>
@@ -2270,7 +2270,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-RES-03 · `[P2 - Craft & Polish Pro]` · Rappel marqué « envoyé » pour 400 jours alors que le service de notifications le jette après 24 heures
 
-**Statut** : `[OUVERT]` · **Lot** : 1.14 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (chaque rappel porte sa durée utile (`usefulDays`), 28 jours au plus, limite du service de Google, et un texte daté ; `reminders.test.ts` la compare à la fenêtre d'envoi, jour après jour sur dix mois) · **Lot** : 1.14 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `worker/src/webpush.ts:152`, `worker/src/handlers/cron.ts:79`, `worker/src/handlers/cron.ts:23`
 - **Preuve** : webpush.ts:152 : `TTL: String(24 * 3600)`. cron.ts:78-79 : « Marqué envoyé seulement si au moins un appareil l'a reçu », puis `if (delivered > 0) await env.STORE.put(sentKey, SENT_MARK, { expirationTtl: ttl })`. Or `delivered` compte les réponses 2xx du service push, qui a seulement pris le message en charge.
@@ -2284,7 +2284,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-RES-04 · `[P2 - Craft & Polish Pro]` · /status attend le site sans limite : un site lent se lit comme un serveur en panne
 
-**Statut** : `[OUVERT]` · **Lot** : 1.14 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (un seul délai de 8 s pour les pages et le script ; protégé par `siteCheck.test.ts` et `status.test.ts`) · **Lot** : 1.14 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `worker/src/siteCheck.ts:48`, `worker/src/siteCheck.ts:58`, `worker/src/siteCheck.ts:75`, `worker/src/handlers/status.ts:79`, `.github/workflows/monitor.yml:58`
 - **Preuve** : `const REQUEST = { redirect: 'follow', headers: {...} }` : pas de signal, alors que tous les autres appels sortants du Worker en ont un (google.ts:48, webpush.ts:146, fiscalSources.ts:61).<br>
@@ -2298,7 +2298,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-RES-05 · `[P2 - Craft & Polish Pro]` · La surveillance « chaque matin à 6 h 30 UTC » passe l'après-midi ou le soir, et saute des jours
 
-**Statut** : `[OUVERT]` · **Lot** : 1.14 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (la surveillance signale son passage, le serveur prévient au-delà de 36 h (`monitorCheck.ts`) ; documents corrigés ; protégé par `tokenAndReminders.test.ts` (20, 36 et 50 heures) et `status.test.ts`) · **Lot** : 1.14 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `README.md:277`, `MAINTENANCE.md:301`, `.github/workflows/monitor.yml:11`
 - **Preuve** : Historique des passages de décembre : départs réels entre 12 h 35 et 23 h 50 UTC, aucun passage daté du 01/12 ni du 14/12, deux le 16/12. Réglage : cron '30 6 \* \* \*'.
@@ -3902,13 +3902,13 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.13 | [AUDIT-DATA-21](#audit-data-21) | P2 | Deux comptes Google sur le même appareil : les copies locales connaissent leur fichier, pas leur compte | `[RÉSOLU]` |
 | 1.13 | [AUDIT-UX-26](#audit-ux-26) | P2 | Le premier enregistrement de chaque ouverture n'affiche jamais « Enregistré » | `[RÉSOLU]` |
 | 1.13 | [AUDIT-UX-27](#audit-ux-27) | P2 | Le détail de la synchronisation dit faux dans deux cas : « nouvel essai prévu » et « À jour » | `[RÉSOLU]` |
-| 1.14 | [AUDIT-RES-02](#audit-res-02) | P1 | Rappels quotidiens : une panne du jeton Google est comptée comme une tournée réussie | `[OUVERT]` |
-| 1.14 | [AUDIT-ARCH-06](#audit-arch-06) | P2 | Adresse du serveur en dur dans le service worker des notifications, oubliée par la procédure de déménagement | `[OUVERT]` |
-| 1.14 | [AUDIT-BUG-13](#audit-bug-13) | P2 | « Me le rappeler demain » : report accepté en apparence alors qu'il ne l'est pas, et adresse du serveur écrite en dur | `[OUVERT]` |
-| 1.14 | [AUDIT-BUG-14](#audit-bug-14) | P2 | Panne interne de Google (500 avec texte JSON) prise pour un refus : « Reconnectez-vous » envoyé à tort | `[OUVERT]` |
-| 1.14 | [AUDIT-RES-03](#audit-res-03) | P2 | Rappel marqué « envoyé » pour 400 jours alors que le service de notifications le jette après 24 heures | `[OUVERT]` |
-| 1.14 | [AUDIT-RES-04](#audit-res-04) | P2 | /status attend le site sans limite : un site lent se lit comme un serveur en panne | `[OUVERT]` |
-| 1.14 | [AUDIT-RES-05](#audit-res-05) | P2 | La surveillance « chaque matin à 6 h 30 UTC » passe l'après-midi ou le soir, et saute des jours | `[OUVERT]` |
+| 1.14 | [AUDIT-RES-02](#audit-res-02) | P1 | Rappels quotidiens : une panne du jeton Google est comptée comme une tournée réussie | `[RÉSOLU]` |
+| 1.14 | [AUDIT-ARCH-06](#audit-arch-06) | P2 | Adresse du serveur en dur dans le service worker des notifications, oubliée par la procédure de déménagement | `[RÉSOLU]` |
+| 1.14 | [AUDIT-BUG-13](#audit-bug-13) | P2 | « Me le rappeler demain » : report accepté en apparence alors qu'il ne l'est pas, et adresse du serveur écrite en dur | `[RÉSOLU]` |
+| 1.14 | [AUDIT-BUG-14](#audit-bug-14) | P2 | Panne interne de Google (500 avec texte JSON) prise pour un refus : « Reconnectez-vous » envoyé à tort | `[RÉSOLU]` |
+| 1.14 | [AUDIT-RES-03](#audit-res-03) | P2 | Rappel marqué « envoyé » pour 400 jours alors que le service de notifications le jette après 24 heures | `[RÉSOLU]` |
+| 1.14 | [AUDIT-RES-04](#audit-res-04) | P2 | /status attend le site sans limite : un site lent se lit comme un serveur en panne | `[RÉSOLU]` |
+| 1.14 | [AUDIT-RES-05](#audit-res-05) | P2 | La surveillance « chaque matin à 6 h 30 UTC » passe l'après-midi ou le soir, et saute des jours | `[RÉSOLU]` |
 | 2.1 | [AUDIT-ARCH-08](#audit-arch-08) | P2 | Trente-huit erreurs ignorées sans raison écrite | `[OUVERT]` |
 | 2.1 | [AUDIT-REPO-01](#audit-repo-01) | P2 | Les règles de travail partagées ne sont pas versionnées : `.claude/` est ignoré en entier | `[OUVERT]` |
 | 2.1 | [AUDIT-REPO-02](#audit-repo-02) | P2 | Ni formateur ni contrôle avant commit : lignes jusqu'à 1 023 caractères | `[OUVERT]` |

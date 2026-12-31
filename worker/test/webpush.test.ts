@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest';
-import { encryptPushPayload, vapidAuthorization } from '../src/webpush';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { encryptPushPayload, sendPush, vapidAuthorization } from '../src/webpush';
 import { b64urlDecode, b64urlEncode, utf8, encryptString, decryptString, sha256b64url } from '../src/crypto';
-import { exportJwk } from './kvFake';
+import { exportJwk, makeKeys } from './kvFake';
 
 describe('encryptPushPayload — vecteur de test RFC 8291, annexe A', () => {
   // Valeurs publiées dans la RFC : si la sortie est identique octet pour octet, le
@@ -79,5 +79,20 @@ describe('chiffrement au repos du refresh token', () => {
   it('hache les jetons de façon déterministe', async () => {
     expect(await sha256b64url('abc')).toBe(await sha256b64url('abc'));
     expect(await sha256b64url('abc')).not.toBe(await sha256b64url('abd'));
+  });
+});
+
+describe('sendPush : le message est gardé aussi longtemps qu\'il est utile', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it.each([[1, '86400'], [3, '259200'], [10, '864000'], [28, '2419200'], [40, '2419200'], [0, '86400'], [2.9, '172800']])('%d jour(s) : TTL %s', async (days, ttl) => {
+    const vapid = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']) as CryptoKeyPair;
+    const send = vi.fn(async (_url: string, _init: RequestInit) => new Response('', { status: 201 }));
+    vi.stubGlobal('fetch', send);
+    const status = await sendPush(
+      { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: await makeKeys() }, { title: 'x', body: 'y', url: 'https://example.com/', tag: 't' },
+      { publicKey: b64urlEncode(new Uint8Array(await crypto.subtle.exportKey('raw', vapid.publicKey) as ArrayBuffer)), privateKey: (await exportJwk(vapid.privateKey)).d ?? '', subject: 'https://example.com/' }, days,
+    );
+    expect(status).toBe(201);
+    expect(new Headers(send.mock.calls[0][1].headers).get('TTL')).toBe(ttl);
   });
 });

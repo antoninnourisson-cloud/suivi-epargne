@@ -29,7 +29,8 @@ export interface TokenResponse {
 
 export class GoogleAuthError extends Error {
   // `invalid_grant` = refresh token révoqué ou expiré : il faut se reconnecter.
-  constructor(public code: string, message: string) { super(message); this.name = 'GoogleAuthError'; }
+  // `status` : statut HTTP de la réponse, absent si Google n'a pas répondu.
+  constructor(public code: string, message: string, public status?: number) { super(message); this.name = 'GoogleAuthError'; }
 }
 
 /** Délais maximaux (ms) des appels sortants : sans eux, un service qui ne répond pas bloque la tournée. */
@@ -50,11 +51,13 @@ const postToken = async (params: Record<string, string>): Promise<TokenResponse>
   } catch (e) {
     // Classé « jeton » (CronErrors), et distinct d'invalid_grant : une lenteur ne purge rien.
     if (isTimeout(e)) throw new GoogleAuthError('TIMEOUT', 'Google token endpoint timeout');
-    throw e;
+    throw new GoogleAuthError('NETWORK', 'Google token endpoint unreachable');
   }
-  const json = await res.json<{ error?: string; error_description?: string }>().catch(() => ({} as { error?: string; error_description?: string }));
-  if (!res.ok) throw new GoogleAuthError(json.error || `HTTP_${res.status}`, json.error_description || 'Google token endpoint error');
-  return json as TokenResponse;
+  const json = await res.json<Partial<TokenResponse> & { error?: string; error_description?: string }>().catch(() => null);
+  if (!res.ok) throw new GoogleAuthError(json?.error || `HTTP_${res.status}`, json?.error_description || 'Google token endpoint error', res.status);
+  // Réponse coupée ou vide : sans jeton, la suite échouerait chez Drive sous un autre nom.
+  if (!json || typeof json.access_token !== 'string' || !json.access_token) throw new GoogleAuthError('BAD_RESPONSE', 'Google token endpoint: no access token', res.status);
+  return { ...json, access_token: json.access_token, expires_in: json.expires_in ?? 0 };
 };
 
 export const exchangeCode = (code: string, clientId: string, clientSecret: string, redirectUri: string) =>

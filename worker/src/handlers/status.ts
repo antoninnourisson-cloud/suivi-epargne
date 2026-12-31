@@ -7,6 +7,7 @@ import { clockDate } from '../../../src/lib/clock';
 import { fetchFiscalSources, FiscalSource } from '../fiscalSources';
 import { cachedSiteCheck } from '../siteCheck';
 import { readCronLog, readFiscalWatchHealth } from '../cronLog';
+import { noteMonitor, readMonitorSeen } from '../monitorCheck';
 import { LATEST_KEY, FAILURE_KEY, FiscalWatchRun, runAndStoreFiscalWatch, canRunOnDemand, hasDailyBudget, DAILY_BUDGET_ERROR, DAILY_BUDGET_MESSAGE } from '../fiscalWatchJob';
 import { json } from './http';
 import { requireSession } from './session';
@@ -64,10 +65,13 @@ export const handleHealth = async (req: Request, env: Env): Promise<Response> =>
  * d'utilisateurs, seulement des catégories d'erreur) : rien sur les utilisateurs.
  */
 export const handleStatus = async (req: Request, env: Env): Promise<Response> => {
-  const [health, watch, history] = await Promise.all([
+  // La surveillance se signale : la tournée quotidienne prévient si elle ne passe plus (monitorCheck.ts).
+  if (new URL(req.url).searchParams.get('from') === 'monitor') await noteMonitor(env.STORE, clockDate()).catch(e => console.error('monitor note failed', e));
+  const [health, watch, history, monitorSeenAt] = await Promise.all([
     env.STORE.get<CronHealth>('health:cron', 'json'),
     readFiscalWatchHealth(env.STORE),
     readCronLog(env.STORE),
+    readMonitorSeen(env.STORE),
   ]);
   // Avant le premier passage suivi du cron, le dernier relevé réussi tient lieu de dernier succès.
   const latest = watch ? null : await env.STORE.get<FiscalWatchRun>(LATEST_KEY, 'json').catch(() => null);
@@ -85,5 +89,7 @@ export const handleStatus = async (req: Request, env: Env): Promise<Response> =>
     // Veille fiscale du lundi et derniers passages des deux crons (heure, tâche, résultat,
     // catégorie d'erreur) : worker/src/cronLog.ts.
     fiscalWatch, history,
+    // Dernier passage de la surveillance GitHub (null : jamais vue).
+    monitor: { lastSeenAt: monitorSeenAt },
   });
 };

@@ -86,13 +86,14 @@ export const handleRemoveDevice = async (req: Request, env: Env): Promise<Respon
 /**
  * Envoie un message à tous les appareils en parallèle. Renvoie le nombre de réceptions, les
  * endpoints disparus (404/410), à retirer par l'appelant, et le bilan des envois (tally) :
- * « failed » = refusés ou en erreur, hors appareils disparus.
+ * « failed » = refusés ou en erreur, hors appareils disparus. `usefulDays` : le service push garde le
+ * message autant de jours pour un appareil éteint ou sans réseau (« reçu » veut dire « pris en charge »).
  */
 export const deliver = async (
-  env: Env, subs: StoredSubscription[], message: PushMessage,
+  env: Env, subs: StoredSubscription[], message: PushMessage, usefulDays: number,
 ): Promise<{ delivered: number; gone: string[]; tally: NotificationTally }> => {
   const vapid = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT };
-  const results = await Promise.allSettled(subs.map(s => sendPush(s, message, vapid)));
+  const results = await Promise.allSettled(subs.map(s => sendPush(s, message, vapid, usefulDays)));
   let delivered = 0;
   let failed = 0;
   const gone: string[] = [];
@@ -110,7 +111,7 @@ export const handleTestPush = async (req: Request, env: Env): Promise<Response> 
   const list = await readPushList(env, s.session.sub);
   const { delivered, gone } = await deliver(env, list, {
     title: 'Pécule', body: 'Les notifications fonctionnent sur cet appareil.', url: env.APP_URL, tag: 'test',
-  });
+  }, 1);
   if (gone.length) await writePushList(env, s.session.sub, list.filter(x => !gone.includes(x.endpoint)));
   return json(req, env, { ok: delivered > 0, delivered });
 };
@@ -126,6 +127,8 @@ export const parisDay = (ms: number): string =>
 export const settingsUrl = (env: Env, section: 'account' | 'data') =>
   `${env.APP_URL}${env.APP_URL.includes('?') ? '&' : '?'}view=settings&section=${section}`;
 
+/** Alertes de sécurité : utiles tant qu'on peut encore agir (7 jours pour annuler un effacement ou un retrait du verrou). */
+const ALERT_USEFUL_DAYS = 7;
 /**
  * Envoie un message à tous les appareils de l'utilisateur (sauf ceux de `exceptSession`) et
  * retire les abonnements disparus. `alsoRecentlyRemoved` : aussi aux appareils retirés par
@@ -139,7 +142,7 @@ export const alertDevices = async (
   const removed = opts.alsoRecentlyRemoved ? readStoredList(await env.STORE.get(removedPushKey(sub), 'json')) : [];
   const extra = removed.filter(r => !targets.some(t => t.endpoint === r.endpoint));
   if (targets.length + extra.length === 0) return 0;
-  const { delivered, gone } = await deliver(env, [...targets, ...extra], message);
+  const { delivered, gone } = await deliver(env, [...targets, ...extra], message, ALERT_USEFUL_DAYS);
   if (gone.length && list.some(x => gone.includes(x.endpoint))) await writePushList(env, sub, list.filter(x => !gone.includes(x.endpoint)));
   return delivered;
 };

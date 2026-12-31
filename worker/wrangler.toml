@@ -24,6 +24,9 @@ workers_dev = false
 # sinon le scope drive.file ne donne pas accès au fichier de données déjà créé.
 GOOGLE_CLIENT_ID = "763862877733-hl1an9vcn0ibnoq2iq035927528mimd5.apps.googleusercontent.com"
 APP_URL = "https://pecule-app.com/"
+# Adresse publique de ce serveur, la même que VITE_BACKEND_URL (.env.production) : envoyée avec le rappel de
+# paie, pour que son bouton « Me le rappeler demain » sache où répondre. Absente : pas de bouton.
+API_URL = "https://api.pecule-app.com"
 # Ancienne adresse (avant octobre 2026), acceptée le temps que les apps installées depuis
 # github.io déménagent (écran « Pécule a déménagé »). À retirer début 2027.
 LEGACY_APP_URL = "https://antoninnourisson-cloud.github.io/suivi-epargne/"

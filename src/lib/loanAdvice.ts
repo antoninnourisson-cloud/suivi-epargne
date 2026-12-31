@@ -75,7 +75,8 @@ export const loanAdvice = (data: GlobalAppData, today: string): LoanAdvice | nul
 /** Le geste à faire quand la réserve paie : la banque prélève le compte courant. */
 export const reserveTransferText = (p: LoanPayment): string => `Avant le ${frenchDay(parseISODate(p.date))}, virez ${formatEUR(p.amount)} de votre réserve vers votre compte courant.`;
 
-export interface LoanReminder { key: string; title: string; body: string }
+/** `before` : date à partir de laquelle il ne sert plus (absente : il reste vrai). Le texte porte des dates, jamais « aujourd'hui » : un téléphone éteint le reçoit plus tard. */
+export interface LoanReminder { key: string; title: string; body: string; before?: string }
 
 /**
  * Rappels du serveur : le relais avec vos parents (une semaine avant), le virement à faire depuis la
@@ -92,13 +93,13 @@ export const loanReminders = (data: Pick<GlobalAppData, 'loan' | 'accounts'>, to
   const sinceLast = last ? daysBetween(parseISODate(last.date), parseISODate(today)) : -1;
   const within = (iso: string, days: number) => { const d = daysBetween(parseISODate(today), parseISODate(iso)); return d <= days && d >= Math.max(0, days - 1 - late); };
   if (relay && within(relay.date, 7)) out.push({
-    key: `loan-relay:${relay.date}`, title: 'Prêt étudiant : vous prenez le relais',
+    key: `loan-relay:${relay.date}`, before: relay.date, title: 'Prêt étudiant : vous prenez le relais',
     body: `${formatEUR(relay.amount)} seront prélevés le ${frenchDay(parseISODate(relay.date))} sur votre compte courant : ${reserved >= monthly ? 'avec votre paie ou avec la réserve, l\'app vous conseille' : 'votre paie doit les couvrir'}.`,
   });
-  if (mine?.by === 'reserve' && reserved >= monthly && within(mine.date, 3)) out.push({ key: `loan-reserve:${mine.date}`, title: 'Prêt étudiant : virement à faire', body: reserveTransferText(mine) });
+  if (mine?.by === 'reserve' && reserved >= monthly && within(mine.date, 3)) out.push({ key: `loan-reserve:${mine.date}`, before: mine.date, title: 'Prêt étudiant : virement à faire', body: reserveTransferText(mine) });
   if (last && sinceLast >= 0 && sinceLast <= late) out.push({
     key: `loan-end:${last.date}`, title: 'Prêt étudiant : dernière mensualité',
-    body: `${formatEUR(last.amount)} prélevés ${sinceLast === 0 ? 'aujourd\'hui' : `le ${frenchDay(parseISODate(last.date))}`}, puis plus rien : votre prêt est remboursé.`,
+    body: `${formatEUR(last.amount)} prélevés le ${frenchDay(parseISODate(last.date))}, puis plus rien : votre prêt est remboursé.`,
   });
   return out;
 };

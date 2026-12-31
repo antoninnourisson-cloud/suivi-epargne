@@ -210,6 +210,7 @@ describe('rappels', () => {
     expect(keys({ ...loan, fromReserve: ['2027-06'] }, '2027-06-02')).toEqual(['loan-reserve:2027-06-05']);
     expect(keys(loan, '2027-06-02')).toEqual([]);
     expect(keys(loan, '2027-10-05')).toEqual(['loan-end:2027-10-05']);
+    expect(loanReminders({ loan, accounts }, '2027-10-05')[0].body).not.toMatch(/aujourd/);
     expect(keys(loan, '2027-10-06')).toEqual([]);
     // Envoi manqué le jour même : rattrapé, avec la date.
     expect(keys(loan, '2027-10-06', 1)).toEqual(['loan-end:2027-10-05']);

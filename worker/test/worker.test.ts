@@ -312,7 +312,7 @@ describe('tâche quotidienne', () => {
   it('autre échec Google : prévient de se reconnecter, au plus une fois tous les 3 jours, et retire les abonnements orphelins', async () => {
     const pushes: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (String(url).startsWith('https://oauth2.googleapis.com/')) return new Response(JSON.stringify({ error: 'internal_failure' }), { status: 500 });
+      if (String(url).startsWith('https://oauth2.googleapis.com/')) return new Response(JSON.stringify({ error: 'invalid_scope' }), { status: 400 });
       pushes.push(String(url));
       return new Response('', { status: 201 });
     }));
@@ -331,7 +331,7 @@ describe('tâche quotidienne', () => {
 
     await runCron(); // le lendemain, rien de plus
     expect(pushes).toHaveLength(2);
-    expect(kv.keysWithPrefix('user:')).toEqual(['user:u1']); // pas de purge sur une erreur passagère
+    expect(kv.keysWithPrefix('user:')).toEqual(['user:u1']); // seul « invalid_grant » efface le compte
   });
 
   it("GET /health exige une session et rend le dernier passage", async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { checkSite, cachedSiteCheck, mainScriptUrl, SITE_CHECK_KEY } from '../src/siteCheck';
+import { checkSite, cachedSiteCheck, mainScriptUrl, SITE_CHECK_KEY, SITE_CHECK_TIMEOUT_MS } from '../src/siteCheck';
 import { MemoryKV } from './kvFake';
 
 // index.html tel que Vite le produit (base relative './').
@@ -53,6 +53,20 @@ describe('contrôle du site par le serveur', () => {
       const r = await checkSite('https://pecule-app.com/', fetcher);
       expect(r.failing).toEqual(['/ (script principal introuvable)']);
     });
+  });
+
+  it('site muet : « injoignable » sans attendre, un seul délai pour les pages et le script', async () => {
+    expect(SITE_CHECK_TIMEOUT_MS).toBeLessThan(10_000);
+    const limit = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => { const c = new AbortController(); setTimeout(() => c.abort(), 5); return c.signal; });
+    const mute = (init?: RequestInit) => new Promise<Response>((_, refuse) => { init?.signal?.addEventListener('abort', () => refuse(new DOMException('trop long', 'TimeoutError'))); });
+    const all = await checkSite('https://pecule-app.com/', ((_url: string, init?: RequestInit) => mute(init)) as unknown as typeof fetch);
+    expect(all.failing).toEqual(['/ (injoignable)', '/confidentialite.html (injoignable)', '/presentation.html (injoignable)']);
+    expect(limit.mock.calls).toEqual([[SITE_CHECK_TIMEOUT_MS]]);
+    // L'accueil répond, le script non : même limite, pas une seconde.
+    const only = await checkSite('https://pecule-app.com/', (async (url: string, init?: RequestInit) => url.endsWith('.js') ? mute(init) : page(200, INDEX)) as unknown as typeof fetch);
+    expect(only.failing).toEqual(['/assets/index-Ab12.js (injoignable)']);
+    expect(limit).toHaveBeenCalledTimes(2);
+    limit.mockRestore();
   });
 
   it('script principal : chemin relatif, absolu ou sous un dossier ; jamais une autre origine', () => {

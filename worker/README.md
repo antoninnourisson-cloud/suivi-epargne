@@ -107,7 +107,8 @@ Dans `.env.production` à la racine du dépôt (déjà présent pour le déploie
 ```
 VITE_BACKEND_URL=https://suivi-epargne-api.<ton-sous-domaine>.workers.dev
 ```
-Commite et pousse : GitHub Pages reconstruit l'app en mode serveur.
+La même adresse va dans `API_URL` (`[vars]` de `wrangler.toml`) : le bouton « Me le rappeler demain »
+des notifications y répond. Commite et pousse : GitHub Pages reconstruit l'app en mode serveur.
 
 ### 7. Sur chaque appareil
 Ouvre l'app et reconnecte-toi une dernière fois. Puis **Paramètres → Notifications → Activer**,
@@ -213,8 +214,8 @@ réponses) ; sinon `401` avec `REAUTH_REQUIRED` (session inconnue, ou d'avant la
 | `GET /push/devices` 🔒 | — | `{"devices":[{"id","host","createdAt","current"}]}` |
 | `POST /push/remove` 🔒 | `{"id"}` ou `{"endpoint"}` | `{"ok":true,"removed":bool,"devices":n}` |
 | `POST /push/test` 🔒 | — | `{"ok":bool,"delivered":n}` |
-| `POST /push/snooze` | `{"token"}` | `{"ok":true}` dans tous les cas. Bouton « Me le rappeler demain » : le jeton, chiffré par le serveur et valable 2 jours, vient de la notification de paie ; il fait seulement oublier que ce rappel est parti |
-| `GET /status` | — | `{"ok","cron":{"lastRunAt","ok"},"site":{"checkedAt","ok","failing"},"fiscalWatch":{"lastSuccessAt","lastFailureAt","ok"},"notifications":{"attempted","delivered","failed"},"history":[…10 passages des crons, catégories d'erreur seulement]}` (clés KV `health:fiscal-watch` et `health:cron-log` ; surveillance, sans donnée personnelle ; `site` : pages publiques, et script principal cité par `index.html` qui doit répondre 200 en JavaScript, pour repérer un écran blanc) |
+| `POST /push/snooze` | `{"token"}` | `{"ok":true,"snoozed":bool}` ; `snoozed` à `false` : jeton périmé, illisible ou inconnu, sans dire lequel. Bouton « Me le rappeler demain » : le jeton, chiffré par le serveur, vient de la notification de paie avec l'adresse où l'envoyer (`API_URL`) ; il fait seulement oublier que ce rappel est parti, tant que la tournée du lendemain peut le renvoyer |
+| `GET /status` | — | `{"ok","cron":{"lastRunAt","ok"},"site":{"checkedAt","ok","failing"},"fiscalWatch":{"lastSuccessAt","lastFailureAt","ok"},"notifications":{"attempted","delivered","failed"},"history":[…10 passages des crons, catégories d'erreur seulement],"monitor":{"lastSeenAt"}}` (clés KV `health:fiscal-watch` et `health:cron-log` ; surveillance, sans donnée personnelle ; `site` : pages publiques, et script principal cité par `index.html` qui doit répondre 200 en JavaScript, pour repérer un écran blanc ; 8 secondes au plus, une page trop lente est « injoignable ») ; `?from=monitor` : la surveillance signale son passage |
 | `PUT /backup` 🔒 | copie chiffrée (≤ 2 Mo) | `{"date","dates"}` ; conservation échelonnée (24 copies au plus) ; `429` au-delà de 20 envois par jour |
 | `GET /backup` 🔒 | — | `{"dates","deletion"?}` ; `GET /backup/:date` : la copie chiffrée |
 | `DELETE /backup` 🔒 | — | programme l'effacement, dans 7 jours, des copies présentes ; une nouvelle demande ajoute les copies envoyées depuis (chacune garde sa propre échéance ; `purgeAt` = la plus tardive) : `{"ok","scheduled","purgeAt","copies"}` |
@@ -235,9 +236,11 @@ réponses) ; sinon `401` avec `REAUTH_REQUIRED` (session inconnue, ou d'avant la
   de connexion. Seules les sauvegardes de secours chiffrées restent (illisibles, effacées au
   bout d'un an), pour pouvoir encore restaurer après reconnexion ; « Désactiver » ou
   « Supprimer mes données serveur » programment leur effacement (7 jours, annulable).
-- Si Google refuse le rafraîchissement pour une autre raison (panne, clé changée), la tâche
-  quotidienne envoie « Reconnectez-vous à Pécule pour garder vos rappels », au plus une fois
-  tous les 3 jours.
+- Si Google refuse le rafraîchissement pour une autre raison, la tâche quotidienne est notée en
+  échec (`/status`, donc une issue `panne`) et envoie, au plus une fois tous les 3 jours,
+  « Reconnectez-vous à Pécule pour garder vos rappels », ou « Rappels en pause » si le refus vise le
+  serveur (`invalid_client`). Panne passagère (5xx, 429, délai, réseau) : aucun message, les rappels
+  manqués partent à la tournée suivante.
 
 ## Développement local
 `npm run dev` lance `wrangler dev` avec `EXTRA_ORIGINS=http://localhost:5173` (option `--var`) :
