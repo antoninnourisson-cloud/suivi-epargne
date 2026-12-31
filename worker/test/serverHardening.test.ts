@@ -15,7 +15,8 @@ vi.mock('../src/webpush', async importOriginal => ({
 
 import worker, { Env } from '../src/index';
 import { createSession, loadSession, readSessionIndex, deleteAllSessions } from '../src/sessions';
-import { b64urlEncode, encryptString, decryptString, decryptWithFallback, DecryptError } from '../src/crypto';
+import { b64urlEncode } from '../../src/lib/base64';
+import { encryptString, decryptString, decryptWithFallback, DecryptError } from '../src/crypto';
 import { CronErrors, appendCronLog, readCronLog } from '../src/cronLog';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 import type { UserRecord } from '../src/userRecords';

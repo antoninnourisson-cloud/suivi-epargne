@@ -21,7 +21,7 @@ import type { FiscalProposal } from '../lib/fiscalWatch';
 import type { CancellingGroup } from '../lib/accountOps';
 import { isRestitutionMovement } from '../lib/accountOps';
 import { localTodayISO, parseISODate } from '../lib/dates';
-import { elideDe, formatEUR, formatMonth, frenchDay, plainEUR } from '../lib/format';
+import { elideDe, formatEUR, formatMonth, frenchDay, plainEUR, slashDay } from '../lib/format';
 import { computeMonthlyPay } from '../lib/finance';
 import {
   liveDone,
@@ -643,9 +643,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         const prev = docRef.current.config.trackingStartDate;
         s().patchConfig({ trackingStartDate: date });
         toast({
-          message: date
-            ? `Suivi de l'épargne reparti du ${parseISODate(date).toLocaleDateString('fr-FR')}`
-            : 'Point de départ retiré',
+          message: date ? `Suivi de l'épargne reparti du ${slashDay(date)}` : 'Point de départ retiré',
           kind: 'success',
           action: { label: 'Annuler', onClick: () => s().patchConfig({ trackingStartDate: prev }) },
         });

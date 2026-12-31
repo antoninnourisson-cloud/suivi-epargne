@@ -44,10 +44,9 @@ import {
 import type { ExtraNature, PayChecklistLine } from '../../types';
 import { euros, total as totalOf } from '../../lib/advances';
 import { buildAgenda } from '../../lib/agenda';
-import { parseISODate } from '../../lib/dates';
+import { parseISODate, shiftMonth } from '../../lib/dates';
 import { monthSummary } from '../../lib/monthSummary';
 import { EXTRA_NATURES, EXTRA_NATURE_EXAMPLE, EXTRA_NATURE_LABEL, EXTRA_NATURE_TITLE } from '../../lib/extraNature';
-import { shiftMonth } from '../../lib/payCalendar';
 import { elideDe, formatEUR, formatMonth, toInputAmount } from '../../lib/format';
 import { overSentence, placementReason, type PayBarKey } from '../../lib/pilotView';
 import { Modal } from '../Modal';

@@ -209,7 +209,7 @@ const effectiveDay = (iso: string, year: number) => {
   const d = parseISODate(iso);
   return d.getFullYear() === year ? frenchDay(d) : `${frenchDay(d)} ${d.getFullYear()}`;
 };
-const dayMonth = (iso: string) => parseISODate(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+const dayMonth = (iso: string) => frenchDay(iso);
 
 /** Tâches et alertes de l'Accueil, dans l'ordre d'origine (TodoList les trie ensuite). */
 export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {

@@ -1,11 +1,12 @@
 // Ajout rapide d'un versement ou d'un retrait sur la part propre (bouton +, virements de
 // paie, mouvements récurrents).
 import type { AccountMovement } from '../../types';
-import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
-import { isInterestLabel } from '../finance/interest';
+import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo } from '../accountOps';
+import { fromCents, toCents } from '../cents';
 import { formatEUR, formatSignedEUR } from '../format';
-import { isISODay } from '../statementDates';
+import { isISODay } from '../dates';
 import { CommandResult, CommandState, fail } from './types';
+import { isInterestLabel } from '../labels';
 
 export interface QuickAddInput {
   accountId: string;
@@ -34,7 +35,7 @@ export const quickAdd = (state: CommandState, input: QuickAddInput): CommandResu
   if (!isISODay(input.date)) return fail('invalid', 'Date invalide.');
   const account = state.accounts.find(a => a.id === input.accountId);
   if (!account) return fail('not-found', 'Compte introuvable.');
-  const amount = round2(input.amount);
+  const amount = fromCents(toCents(input.amount));
   if (!Number.isFinite(amount) || amount <= 0) return fail('invalid', 'Montant invalide.');
   if (input.type === 'OUT' && !canWithdrawOwn(account, amount)) {
     return fail(

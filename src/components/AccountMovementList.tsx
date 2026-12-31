@@ -6,18 +6,13 @@ import React, { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import type { AccountMovement } from '../types';
 import { isRestitutionMovement } from '../lib/accountOps';
-import { parseISODate } from '../lib/dates';
-import { formatEUR } from '../lib/format';
+import { formatEUR, shortDay } from '../lib/format';
 import { Button, IconButton, OverflowMenu } from './ui';
 
 export type DisplayMovement = AccountMovement & { grouped?: boolean };
 
 /** Lignes montrées d'abord, puis à chaque « Voir plus ». */
 const MOVEMENTS_PAGE = 20;
-
-const SHORT_DAY = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-/** « 28 sept. 2026 ». */
-const shortDay = (iso: string) => SHORT_DAY.format(parseISODate(iso));
 
 interface AccountMovementListProps {
   movements: DisplayMovement[];
@@ -51,7 +46,7 @@ export const AccountMovementList: React.FC<AccountMovementListProps> = ({ moveme
                   </span>
                 </div>
                 <time dateTime={m.date} className="block text-xs text-on-surface-variant">
-                  {shortDay(m.date)}
+                  {shortDay(m.date, true)}
                 </time>
               </div>
               {editable ? (

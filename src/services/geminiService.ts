@@ -33,15 +33,6 @@ const modelChain = (): string[] => {
   return [...new Set([...(o ? [o] : []), GEMINI_MODEL, ...FALLBACK_MODELS])];
 };
 
-/** Contenu d'un fichier de l'appareil en base64 (sans l'en-tête `data:`), tel que l'attend Gemini. */
-export const fileToBase64 = (file: Blob) =>
-  new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(',')[1] || '');
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(file);
-  });
-
 // Statuts qui justifient de réessayer : surcharge / quota momentané / erreur passagère.
 // 400 (requête invalide), 401/403 (clé refusée) ne changeront pas en réessayant.
 const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);

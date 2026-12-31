@@ -5,10 +5,11 @@
 // dont le taux ne change pas est laissé tel quel. Un seul « Annuler » remet tout.
 import type { SavingsAccount } from '../../types';
 import { REGULATED_RATE_GROUPS, applyRateFrom, rateOn } from '../finance';
-import { parseISODate } from '../dates';
+import { parseISODate, isOldISODay } from '../dates';
 import { elideDu, formatRate } from '../format';
 import { sameContent } from '../sameContent';
 import { CommandResult, CommandState, fail } from './types';
+import { sameRate } from '../finance/interest';
 
 export interface RateChangesInput {
   /** Taux réglementés : un par groupe (clé de REGULATED_RATE_GROUPS). */
@@ -17,18 +18,15 @@ export interface RateChangesInput {
   accounts: { accountId: string; rate: number; date: string }[];
 }
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_RATE = 20;
 const validRate = (r: number) => Number.isFinite(r) && r >= 0 && r <= MAX_RATE;
-const sameRate = (a: number, b: number) => Math.abs(a - b) < 1e-9;
-
 export const applyRateChanges = (
   state: CommandState,
   input: RateChangesInput,
 ): CommandResult<{ accountIds: string[] }> => {
   const all = [...input.groups, ...input.accounts];
   if (all.some(c => !validRate(c.rate))) return fail('invalid', `Un taux doit être compris entre 0 et ${MAX_RATE} %.`);
-  if (all.some(c => !ISO_DAY.test(c.date))) return fail('invalid', "Date d'effet illisible.");
+  if (all.some(c => !isOldISODay(c.date))) return fail('invalid', "Date d'effet illisible.");
 
   // Compte → nouveau taux daté.
   const changes = new Map<string, { rate: number; date: string }>();

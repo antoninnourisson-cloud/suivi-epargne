@@ -26,6 +26,29 @@ export const parseISODate = (iso: string): Date => {
   return new Date(y, (m || 1) - 1, d || 1);
 };
 
+/**
+ * Texte de la forme AAAA-MM-JJ, sans regarder si ce jour existe. Pour relire ce qui est déjà dans le fichier :
+ * une date mal tapée ne doit pas faire disparaître une paie. Une saisie se contrôle avec `isISODay`.
+ */
+export const isDayShaped = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+const existsBetween =
+  (firstYear: number, lastYear: number) =>
+  (v: unknown): v is string => {
+    if (!isDayShaped(v)) return false;
+    const y = Number(v.slice(0, 4)),
+      m = Number(v.slice(5, 7)),
+      d = Number(v.slice(8));
+    if (y < firstYear || y > lastYear || m < 1 || m > 12 || d < 1) return false;
+    return d <= new Date(y, m, 0).getDate();
+  };
+/** Jour AAAA-MM-JJ qui existe au calendrier (années 2000 à 2100). */
+export const isISODay = existsBetween(2000, 2100);
+/** Le même, pour ce qui peut être bien plus ancien : l'ouverture d'un compte, un ancien taux. */
+export const isOldISODay = existsBetween(1900, 2100);
+/** Le même, sans limite d'années : relire une date déjà enregistrée sans rien écarter d'autre qu'un jour impossible. */
+export const isRealDay = existsBetween(100, 9999);
+
 /** Ramène une date au début de sa journée locale (on compare des jours, pas des instants). */
 const startOfDay = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
@@ -91,3 +114,15 @@ export const monthsEarlier = (d: Date, months: number): Date => {
 
 /** Clé de mois 'YYYY-MM' en heure LOCALE (jamais UTC : un 1er du mois à 00h30 reste dans son mois). */
 export const localMonthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/** Mois `key` décalé de `delta` mois ('2026-12', +1 → '2027-01'). */
+export const shiftMonth = (key: string, delta: number): string => {
+  const d = parseISODate(key);
+  return localMonthKey(new Date(d.getFullYear(), d.getMonth() + delta, 1));
+};
+
+/** Jour civil décalé de `days` jours, changements d'heure compris. */
+export const addDays = (iso: string, days: number): string => {
+  const d = parseISODate(iso);
+  return formatISODay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
+};

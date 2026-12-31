@@ -38,6 +38,26 @@ const UTC_DAY_RULES = [
   },
 ];
 
+/** L'arrondi au centime a une seule écriture : 1,005 € donne 1,01, ce que `Math.round(x * 100) / 100` manque. */
+const ROUNDING_RULES = [
+  'BinaryExpression[operator="/"][right.value=100] > CallExpression.left[callee.object.name="Math"][callee.property.name=/^(round|floor|ceil|trunc)$/]',
+  'CallExpression[callee.name=/^(Number|parseFloat)$/] > CallExpression[callee.property.name="toFixed"]',
+].map(selector => ({
+  selector,
+  message:
+    'Arrondi écrit à la main : round2 ou roundTo (src/lib/money.ts), ou un calcul en centimes (src/lib/cents.ts).',
+}));
+/** Une date ou un nombre devient du texte dans src/lib/format.ts, et nulle part ailleurs. */
+const TEXT_FORMAT_RULES = [
+  'CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/]',
+  'MemberExpression[object.name="Intl"][property.name=/^(DateTimeFormat|NumberFormat)$/]',
+  'CallExpression[callee.property.name="reverse"][callee.object.callee.property.name="split"][callee.object.arguments.0.value="-"]',
+].map(selector => ({
+  selector,
+  message:
+    'Mise en forme à la main : slashDay, frenchDay, longDay, shortDay, monthYear, formatNumber, formatEUR… (src/lib/format.ts).',
+}));
+
 /** Une erreur ignorée exprès passe par ignore('raison') (src/lib/ignore.ts) ; les autres se traitent ou se disent à l'écran. */
 const DROPPED = "Erreur ignorée sans raison : ignore('pourquoi', repli) (src/lib/ignore.ts), ou la traiter.";
 const FIXED_VALUES = [
@@ -68,6 +88,15 @@ const IGNORED_ERROR_RULES = [
     message: 'ignore() demande une raison écrite en toutes lettres.',
   },
 ];
+
+const PALETTE_RULES = [
+  ['Literal', 'value'],
+  ['TemplateElement', 'value.raw'],
+].map(([node, attr]) => ({
+  selector: `${node}[${attr}=${LEGACY_PALETTE}]`,
+  message:
+    'Classe de palette brute : utiliser un rôle de couleur du thème (bg-surface-container, text-on-surface-variant, text-primary, text-gain, bg-error-container…) ou un composant de src/components/ui.',
+}));
 
 /** Une dérogation nomme sa règle et dit pourquoi, après « -- ». */
 const reasonedDisable = {
@@ -191,21 +220,34 @@ export default tseslint.config(
         ...CLOCK_RULES,
         ...UTC_DAY_RULES,
         ...IGNORED_ERROR_RULES,
-        ...[
-          ['Literal', 'value'],
-          ['TemplateElement', 'value.raw'],
-        ].map(([node, attr]) => ({
-          selector: `${node}[${attr}=${LEGACY_PALETTE}]`,
-          message:
-            'Classe de palette brute : utiliser un rôle de couleur du thème (bg-surface-container, text-on-surface-variant, text-primary, text-gain, bg-error-container…) ou un composant de src/components/ui.',
-        })),
+        ...PALETTE_RULES,
+        ...ROUNDING_RULES,
+        ...TEXT_FORMAT_RULES,
       ],
     },
   },
   {
     files: ['worker/src/**/*.ts', 'edge/src/**/*.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...CLOCK_RULES, ...UTC_DAY_RULES, ...IGNORED_ERROR_RULES] },
+    rules: {
+      'no-restricted-syntax': ['error', ...CLOCK_RULES, ...UTC_DAY_RULES, ...IGNORED_ERROR_RULES, ...ROUNDING_RULES],
+    },
   },
-  // Après les palettes, dont cette règle garde la liste pour ce seul fichier.
+  // Les fichiers où une règle prend fin gardent toutes les autres.
+  ...[
+    { files: ['src/lib/money.ts', 'src/lib/cents.ts'], rest: TEXT_FORMAT_RULES },
+    { files: ['src/lib/format.ts', 'src/lib/dates.ts'], rest: ROUNDING_RULES },
+  ].map(({ files, rest }) => ({
+    files,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...CLOCK_RULES,
+        ...UTC_DAY_RULES,
+        ...IGNORED_ERROR_RULES,
+        ...PALETTE_RULES,
+        ...rest,
+      ],
+    },
+  })),
   { files: ['src/lib/clock.ts'], rules: { 'no-restricted-syntax': 'off' } },
 );

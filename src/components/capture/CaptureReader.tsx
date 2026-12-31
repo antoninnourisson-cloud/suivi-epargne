@@ -8,6 +8,7 @@ import { isDemoSession } from '../../services/statementReader';
 import { Modal } from '../Modal';
 import { Button, IconButton, SheetFooter } from '../ui';
 import { cropImage } from './cropImage';
+import { fileToDataUrl } from '../../lib/readFile';
 
 interface CaptureReaderProps<T> {
   title: string;
@@ -26,14 +27,6 @@ interface CaptureReaderProps<T> {
 }
 
 const MAX_HIDDEN = 45;
-
-const asDataUrl = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(file);
-  });
 
 export const CaptureReader = <T,>({
   title,
@@ -65,7 +58,7 @@ export const CaptureReader = <T,>({
   useEffect(() => {
     if (!file || !isImage) return;
     let current = true;
-    void asDataUrl(file).then(
+    void fileToDataUrl(file).then(
       url => {
         if (current) setPreview(url);
       },

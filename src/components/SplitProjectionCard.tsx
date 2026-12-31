@@ -95,14 +95,12 @@ export const SplitProjectionCard: React.FC<Props> = ({
       <p className="-mt-2 text-sm text-on-surface-variant">
         Taux nets : {la.name} {formatRate(netAnnualRate(la, fiscalConfig))} · {av.name}{' '}
         {formatRate(
-          Math.round(
-            netAnnualRate(
-              assumedRates?.[av.id] !== undefined
-                ? { ...av, interestRate: assumedRates[av.id], managementFee: undefined }
-                : av,
-              fiscalConfig,
-            ) * 100,
-          ) / 100,
+          netAnnualRate(
+            assumedRates?.[av.id] !== undefined
+              ? { ...av, interestRate: assumedRates[av.id], managementFee: undefined }
+              : av,
+            fiscalConfig,
+          ),
         )}{' '}
         (après impôt et prélèvements sociaux d'un retrait, selon l'ancienneté du contrat). Taux supposés constants, à
         partir de votre part actuelle

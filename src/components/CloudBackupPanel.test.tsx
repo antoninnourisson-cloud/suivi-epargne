@@ -49,6 +49,7 @@ import { CloudBackupPanel } from './SettingsPanels';
 import { ToastContext } from './Toast';
 import { SET_ASIDE_FAILED_MESSAGE } from '../lib/restoreMessages';
 import { NetworkError } from '../lib/networkError';
+import { KeyUnreadableError } from '../lib/keyStore';
 
 const data = {
   ...emptyData(),
@@ -271,6 +272,17 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
       </SettingsCard>,
     );
     expect(await screen.findByText('Effacement des copies prévu le 27 octobre')).toBeTruthy();
+  });
+
+  it('clé de cet appareil illisible : le panneau le dit et ne propose pas de tout réactiver', async () => {
+    svc.getDeviceEnrollment.mockRejectedValueOnce(new KeyUnreadableError());
+    setup();
+    expect(await screen.findByText(/La clé gardée sur cet appareil n'a pas pu être lue/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Activer/ })).toBeNull();
+    // La base répond de nouveau : « Réessayer » retrouve la sauvegarde telle qu'elle était.
+    svc.getDeviceEnrollment.mockResolvedValue({ enabledAt: '2026-09-01T00:00:00Z' });
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByRole('button', { name: /Envoyer maintenant/ })).toBeTruthy();
   });
 
   it('envoyer maintenant : une erreur reste discrète (message dans le panneau)', async () => {

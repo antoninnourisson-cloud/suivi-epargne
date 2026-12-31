@@ -12,9 +12,9 @@ import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 import type { AccountTouchedField } from './accounts';
 import { describe, it, expect } from 'vitest';
 import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
-import { findCancellingGroups, isRestitutionMovement, round2 } from '../accountOps';
+import { findCancellingGroups, isRestitutionMovement } from '../accountOps';
 import { parseISODate } from '../dates';
-import { EPS, signedAmount } from '../money';
+import { EPS, round2, signedAmount } from '../money';
 import { mulberry32 } from '../simulator';
 import {
   CommandOk,

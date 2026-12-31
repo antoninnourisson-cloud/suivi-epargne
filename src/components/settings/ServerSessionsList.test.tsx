@@ -67,7 +67,7 @@ describe('Appareils connectés', () => {
     const items = within(list).getAllByRole('listitem');
     expect(items).toHaveLength(3);
     expect(items[0].textContent).toMatch(/téléphone Android \(Chrome\)\(cet appareil\)/);
-    expect(items[0].textContent).toMatch(/Connecté le 1 octobre 2026/);
+    expect(items[0].textContent).toMatch(/Connecté le 1er octobre 2026/);
     expect(items[1].textContent).toMatch(/Appareil inconnu/);
     // Session sans clé d'appareil : signalée ; ouverte avant la protection : plus acceptée.
     expect(items[0].textContent).not.toMatch(/Ancienne connexion|moins protégée/);

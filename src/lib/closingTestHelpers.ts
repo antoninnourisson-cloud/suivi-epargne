@@ -14,6 +14,7 @@ import { applyPatch } from './commands/testHelpers';
 import { isSavingsFlow } from './finance';
 import { formatISODay } from './dates';
 import { must } from './must';
+import { sumEuros, signedAmount } from './money';
 
 type Config = Partial<GlobalAppData['config']>;
 
@@ -143,7 +144,7 @@ export const corrected = (a: SavingsAccount, amount: number, date: string): Savi
 });
 
 export const sum = (a: SavingsAccount, test: (m: AccountMovement) => boolean) =>
-  Math.round(a.movements.filter(test).reduce((s, m) => s + (m.type === 'IN' ? m.amount : -m.amount), 0) * 100) / 100;
+  sumEuros(a.movements.filter(test).map(signedAmount));
 /** Épargne notée depuis `from`. */
 export const savedIn = (a: SavingsAccount, from: string, to = '9999') =>
   sum(a, m => isSavingsFlow(m) && m.date >= from && m.date <= to);

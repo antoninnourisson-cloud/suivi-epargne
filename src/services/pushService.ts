@@ -12,6 +12,7 @@ import {
   sendTestPush,
 } from './backendService';
 import { ignore } from '../lib/ignore';
+import { b64urlDecode } from '../lib/base64';
 
 export type PushState =
   | 'unavailable' // pas de serveur configuré
@@ -19,14 +20,6 @@ export type PushState =
   | 'denied' // l'utilisateur a bloqué les notifications pour ce site
   | 'enabled'
   | 'disabled';
-
-const b64urlToBytes = (s: string): Uint8Array<ArrayBuffer> => {
-  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4);
-  const bin = atob(b64);
-  const out = new Uint8Array(new ArrayBuffer(bin.length));
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-};
 
 const sameBytes = (a: ArrayBuffer | null | undefined, b: Uint8Array): boolean => {
   if (!a) return false;
@@ -62,7 +55,7 @@ export const enablePush = async (): Promise<void> => {
   const reg = await getRegistration();
   if (!reg) throw new Error('NO_SERVICE_WORKER');
 
-  const key = b64urlToBytes(await getVapidPublicKey());
+  const key = b64urlDecode(await getVapidPublicKey());
   let subscription = await reg.pushManager.getSubscription();
   // Clé serveur changée depuis (rotation des clés VAPID) : l'ancien abonnement est mort.
   if (subscription && !sameBytes(subscription.options.applicationServerKey, key)) {

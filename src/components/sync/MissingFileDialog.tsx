@@ -11,9 +11,9 @@ import { useLoaded } from '../../hooks/useLoaded';
 import { MonthlyCopies } from './MonthlyCopies';
 import type { DriveBackup } from '../../services/googleDriveService';
 import type { FileProblem, FindOutcome, MissingFileInfo, MissingFileOutcome } from '../../hooks/portfolio/missingFile';
+import { dayAndTime } from '../../lib/format';
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => dayAndTime(iso);
 
 interface ProblemTexts {
   title: string;

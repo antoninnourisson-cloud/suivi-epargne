@@ -6,11 +6,11 @@
 import React, { useState } from 'react';
 import { lsGet, lsSet } from '../lib/storage';
 import { CHANGELOG, LATEST_VERSION, ChangelogEntry } from '../changelog';
-import { parseISODate } from '../lib/dates';
 import { Sparkles, X } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button, IconButton } from './ui';
 import { SEEN_VERSION_KEY } from './whatsNewGate';
+import { longDay } from '../lib/format';
 
 const SEEN_KEY = SEEN_VERSION_KEY;
 
@@ -29,9 +29,7 @@ const unseenEntries = (): ChangelogEntry[] => {
 const EntryBlock: React.FC<{ e: ChangelogEntry }> = ({ e }) => (
   <div>
     <p className="text-sm font-medium text-on-surface">{e.title}</p>
-    <p className="text-xs text-on-surface-variant mb-1">
-      {parseISODate(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
-    </p>
+    <p className="text-xs text-on-surface-variant mb-1">{longDay(e.date)}</p>
     <ul className="list-disc pl-5 space-y-1 text-sm text-on-surface-variant">
       {e.items.map((it, i) => (
         <li key={i}>{it}</li>

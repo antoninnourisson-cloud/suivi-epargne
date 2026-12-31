@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { encryptPushPayload, sendPush, vapidAuthorization } from '../src/webpush';
-import { b64urlDecode, b64urlEncode, utf8, encryptString, decryptString, sha256b64url } from '../src/crypto';
+import { b64urlDecode, b64urlEncode } from '../../src/lib/base64';
+import { utf8, encryptString, decryptString, sha256b64url } from '../src/crypto';
 import { exportJwk, makeKeys } from './kvFake';
 
 describe('encryptPushPayload — vecteur de test RFC 8291, annexe A', () => {

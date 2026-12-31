@@ -1,7 +1,8 @@
 // Retour de Google : chaque refus s'arrête avant d'ouvrir une session, et le dit sur une page.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { type Env } from '../src/index';
-import { b64urlEncode, utf8 } from '../src/crypto';
+import { b64urlEncode } from '../../src/lib/base64';
+import { utf8 } from '../src/crypto';
 import { userKey } from '../src/userRecords';
 import { must } from '../../src/lib/must';
 import { MemoryKV } from './kvFake';

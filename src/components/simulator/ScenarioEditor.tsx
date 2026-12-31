@@ -7,7 +7,7 @@ import type { Scenario } from '../../lib/simulator';
 import { TextField } from '../ui/TextField';
 import { IconButton } from '../ui/IconButton';
 import { NumberInput } from '../NumberInput';
-import { parseISODate } from '../../lib/dates';
+import { slashDay } from '../../lib/format';
 
 export const SCENARIO_META: Record<
   Scenario['kind'],
@@ -97,11 +97,7 @@ const RestitutionDateField: React.FC<{ value: string; min: string; onChange: (da
         setDraft(e.target.value);
         if (e.target.value) onChange(e.target.value);
       }}
-      error={
-        empty
-          ? `Saisissez une date. En attendant, la simulation garde le ${parseISODate(value).toLocaleDateString('fr-FR')}.`
-          : undefined
-      }
+      error={empty ? `Saisissez une date. En attendant, la simulation garde le ${slashDay(value)}.` : undefined}
       supporting="Le capital des parents produit des intérêts (offerts) jusqu'à cette date."
     />
   );

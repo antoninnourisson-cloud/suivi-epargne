@@ -4,7 +4,8 @@ import { BACKUP_MAX_BYTES, BACKUP_PUTS_PER_DAY, BACKUP_DELETION_DELAY_MS } from 
 import { BACKUP_MAX_COPIES } from '../src/backupRetention';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 import { createSession } from '../src/sessions';
-import { b64urlEncode, encryptString } from '../src/crypto';
+import { b64urlEncode } from '../../src/lib/base64';
+import { encryptString } from '../src/crypto';
 
 const APP = 'https://pecule-app.com/';
 const ORIGIN = 'https://pecule-app.com';

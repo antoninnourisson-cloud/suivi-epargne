@@ -1,4 +1,4 @@
-import { b64urlEncode } from '../src/crypto';
+import { b64urlEncode } from '../../src/lib/base64';
 
 // KV en mémoire pour les tests : get/put/delete/list, expiration selon Date.now() (donc
 // pilotable par vi.setSystemTime), et compteur d'écritures pour surveiller le quota gratuit.

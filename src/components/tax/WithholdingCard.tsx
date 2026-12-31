@@ -4,7 +4,7 @@ import { clockDate } from '../../lib/clock';
 import React, { useMemo } from 'react';
 import { ExternalLink, Percent } from 'lucide-react';
 import type { Donation, FiscalConfig, PayslipRecord } from '../../types';
-import { formatEUR, formatFraction } from '../../lib/format';
+import { formatEUR, formatFraction, formatRate } from '../../lib/format';
 import {
   isFullCheck,
   LOWER_RATE_MIN_GAP,
@@ -85,7 +85,7 @@ const Result: React.FC<{ c: WithholdingCheck; current: boolean }> = ({ c, curren
         />
         <StatTile
           label="Taux qui suffirait"
-          value={`${c.fairRate.toLocaleString('fr-FR')} %`}
+          value={formatRate(c.fairRate)}
           hint={
             <>
               de votre <Term id="net-imposable">net imposable</Term>

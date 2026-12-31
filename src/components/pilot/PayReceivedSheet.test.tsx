@@ -11,10 +11,10 @@ import { computeMonthlyPay } from '../../lib/finance';
 import { AccountType, type GlobalAppData, type PayRecord, type PayslipRecord, type SavingsAccount } from '../../types';
 import type { RecordPayInput } from '../../lib/commands';
 
+vi.mock('../../lib/readFile', () => ({ fileToBase64: vi.fn() }));
 vi.mock('../../services/googleDriveService', () => ({ openDrivePicker: vi.fn(), downloadFileAsBase64: vi.fn() }));
 vi.mock('../../services/geminiService', () => ({
   extractPayslipData: vi.fn(),
-  fileToBase64: vi.fn(),
   GeminiError: class GeminiError extends Error {
     code = 'OTHER';
   },

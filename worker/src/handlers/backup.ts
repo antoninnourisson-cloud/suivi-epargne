@@ -4,6 +4,7 @@
 // Découpé de worker/src/index.ts sans changement de comportement.
 // ================================================
 import { clockDate, clockMs } from '../../../src/lib/clock';
+import { isISODay } from '../../../src/lib/dates';
 import { CronErrors } from '../cronLog';
 import { parisCivilDate } from '../reminders';
 import { readJsonBody } from '../security';
@@ -49,7 +50,6 @@ interface BackupDeletion {
 const deletionTtl = (d: BackupDeletion, nowMs = clockMs()) =>
   Math.max(60, Math.ceil((Date.parse(d.purgeAt) - nowMs) / 1000) + 30 * DAY);
 const backupPrefix = (sub: string) => `backup:${sub}:`;
-const BACKUP_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const B64URL_FIELD = /^[A-Za-z0-9_-]+$/;
 
 /** Copie reconstruite champ par champ (rien d'autre n'est stocké), ou `null` si la forme est fausse. */
@@ -73,10 +73,7 @@ const listBackupDates = async (env: Env, sub: string): Promise<string[]> => {
     for (const k of page.keys) dates.push(k.name.slice(prefix.length));
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
-  return dates
-    .filter(d => BACKUP_DATE.test(d))
-    .sort()
-    .reverse();
+  return dates.filter(isISODay).sort().reverse();
 };
 
 const readBackupDeletion = async (env: Env, sub: string): Promise<BackupDeletion | null> => {
@@ -159,7 +156,7 @@ export const purgeDueBackupDeletions = async (env: Env, nowMs: number, errors: C
             left[d] = at;
             continue;
           }
-          if (BACKUP_DATE.test(d)) await env.STORE.delete(`${backupPrefix(sub)}${d}`);
+          if (isISODay(d)) await env.STORE.delete(`${backupPrefix(sub)}${d}`);
           changed = true;
         }
         if (changed) await writeBackupDeletion(env, sub, { ...deletion, due: left }, nowMs);
@@ -253,7 +250,7 @@ export const backupRoute = async (req: Request, env: Env, url: URL): Promise<Res
       return json(req, env, { ok: true, cancelled });
     }
   } else if (req.method === 'GET') {
-    if (!BACKUP_DATE.test(date)) return json(req, env, { error: 'NOT_FOUND' }, 404);
+    if (!isISODay(date)) return json(req, env, { error: 'NOT_FOUND' }, 404);
     const stored = await env.STORE.get(`${backupPrefix(sub)}${date}`);
     if (!stored) return json(req, env, { error: 'NOT_FOUND' }, 404);
     return json(req, env, JSON.parse(stored));

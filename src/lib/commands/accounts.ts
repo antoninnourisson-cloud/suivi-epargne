@@ -1,10 +1,10 @@
 // Création, modification et suppression d'un compte depuis sa fiche.
 import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
-import { balanceChangeMovements, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
+import { balanceChangeMovements, livePayIdsOf, prepareAccountsUndo } from '../accountOps';
 import { applyRateChange, cashFromDeposits, tracksDeposits } from '../finance';
 import { closedRecord, withClosedAccounts } from '../closedAccounts';
 import { formatEUR, longDay } from '../format';
-import { EPS } from '../money';
+import { ZERO, fromCents, minus, plus, toCents } from '../cents';
 import { CommandResult, CommandState, fail } from './types';
 
 /** Champs modifiables dans la fiche d'un compte (`touched` permet de ne pas écraser ce qui a bougé ailleurs). */
@@ -48,8 +48,7 @@ export const depositsGap = (
   after: number | undefined,
 ): number => {
   if (!tracksDeposits(before.type) || before.totalDeposits === undefined || after === undefined) return 0;
-  const gap = round2(after - before.totalDeposits);
-  return Math.abs(gap) > EPS ? gap : 0;
+  return fromCents(minus(toCents(after), toCents(before.totalDeposits)));
 };
 
 /**
@@ -63,7 +62,8 @@ export const depositsCashPlan = (
   const gap = depositsGap(before, next.totalDeposits);
   if (gap === 0 || next.totalDeposits === undefined) return null;
   const cash = cashFromDeposits(before, next.totalDeposits);
-  return { gap, cash, valuation: round2(next.ownedAmount - before.ownedAmount - cash) };
+  const valuation = minus(toCents(next.ownedAmount), toCents(before.ownedAmount), toCents(cash));
+  return { gap, cash, valuation: fromCents(valuation) };
 };
 
 const hasServedRate = (t: AccountType) => !tracksDeposits(t) || t === AccountType.ASSURANCE_VIE;
@@ -83,7 +83,7 @@ const mergeTouchedOnExisting = (
   const owned = touched.has('owned')
     ? acc.ownedAmount
     : touched.has('total') || touched.has('parental')
-      ? round2((touched.has('total') ? acc.totalAmount : existing.totalAmount) - parental)
+      ? fromCents(minus(toCents((touched.has('total') ? acc : existing).totalAmount), toCents(parental)))
       : existing.ownedAmount;
 
   let interestRate = existing.interestRate;
@@ -116,7 +116,7 @@ const mergeTouchedOnExisting = (
     institution: pick('institution', 'institution'),
     ownedAmount: owned,
     parentalCapital: parental,
-    totalAmount: round2(owned + parental),
+    totalAmount: fromCents(plus(toCents(owned), toCents(parental))),
     interestRate,
     rateHistory: rateHistory && rateHistory.length > 0 ? rateHistory : undefined,
     openingDate: pick('openingDate', 'openingDate'),
@@ -168,10 +168,10 @@ export const saveAccount = (state: CommandState, input: SaveAccountInput): Comma
     existing && touched ? mergeTouchedOnExisting(existing, rawAcc, touched, rateEffectiveDate || today) : rawAcc;
   if (!Number.isFinite(acc.ownedAmount) || !Number.isFinite(acc.parentalCapital))
     return fail('invalid', 'Montant illisible : vérifiez le solde et la part des parents.');
-  const owned = round2(acc.ownedAmount);
-  const parental = round2(acc.parentalCapital);
-  if (parental < 0) return fail('invalid', 'La part des parents ne peut pas être négative.');
-  if (owned < 0)
+  const owned = toCents(acc.ownedAmount);
+  const parental = toCents(acc.parentalCapital);
+  if (parental < ZERO) return fail('invalid', 'La part des parents ne peut pas être négative.');
+  if (owned < ZERO)
     return fail(
       'invalid',
       'Le solde ne peut pas être inférieur à la part des parents : votre part deviendrait négative.',
@@ -180,19 +180,26 @@ export const saveAccount = (state: CommandState, input: SaveAccountInput): Comma
     return fail('invalid', 'Versements cumulés invalides.');
   const normalized: SavingsAccount = {
     ...acc,
-    ownedAmount: owned,
-    parentalCapital: parental,
-    totalAmount: round2(owned + parental),
+    ownedAmount: fromCents(owned),
+    parentalCapital: fromCents(parental),
+    totalAmount: fromCents(plus(owned, parental)),
   };
 
   if (!existing) {
     const created = withBalanceCheck(normalized, today, input.notedAt);
     const initial: AccountMovement[] = [
-      { id: crypto.randomUUID(), date: today, amount: owned, label: 'Solde initial', type: 'IN', tag: 'initial' },
       {
         id: crypto.randomUUID(),
         date: today,
-        amount: parental,
+        amount: normalized.ownedAmount,
+        label: 'Solde initial',
+        type: 'IN',
+        tag: 'initial',
+      },
+      {
+        id: crypto.randomUUID(),
+        date: today,
+        amount: normalized.parentalCapital,
         label: "Part des parents à l'ajout du compte",
         type: 'IN',
         kind: 'parental',

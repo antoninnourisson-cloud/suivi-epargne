@@ -18,6 +18,7 @@
 
 import { clockDate } from './clock';
 import { must } from './must';
+import { b64urlDecode, b64urlEncode } from './base64';
 
 const BACKUP_FORMAT = 'pecule-backup';
 const BACKUP_VERSION = 1;
@@ -53,19 +54,10 @@ export class CloudBackupError extends Error {
 
 // ---------- base64url ----------
 
-export const b64urlEncode = (bytes: Uint8Array): string => {
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-
-export const b64urlDecode = (s: string): Uint8Array<ArrayBuffer> => {
+/** Texte d'une copie : un caractère étranger veut dire que la copie est abîmée. */
+export const readB64url = (s: string): Uint8Array<ArrayBuffer> => {
   if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new CloudBackupError('CORRUPTED');
-  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4);
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
+  return b64urlDecode(s);
 };
 
 const utf8 = (s: string): Uint8Array<ArrayBuffer> => {
@@ -263,16 +255,16 @@ export const parseBackupBlob = (raw: unknown): CloudBackupBlobV1 => {
  */
 export const decryptBackup = async (raw: unknown, codeBytes: Uint8Array<ArrayBuffer>): Promise<string> => {
   const blob = parseBackupBlob(raw);
-  const salt = b64urlDecode(blob.salt);
+  const salt = readB64url(blob.salt);
   const { key, kcv } = await deriveBackupKey(codeBytes, salt, ['decrypt']);
   if (kcv !== blob.kcv) throw new CloudBackupError('WRONG_CODE');
   let body: Uint8Array<ArrayBuffer>;
   try {
     body = new Uint8Array(
       await crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv: b64urlDecode(blob.iv), additionalData: aad(blob) },
+        { name: 'AES-GCM', iv: readB64url(blob.iv), additionalData: aad(blob) },
         key,
-        b64urlDecode(blob.ct),
+        readB64url(blob.ct),
       ),
     );
   } catch {

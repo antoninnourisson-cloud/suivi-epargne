@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { Env } from '../src/index';
 import { createSession } from '../src/sessions';
-import { b64urlEncode, encryptString, utf8 } from '../src/crypto';
+import { b64urlEncode } from '../../src/lib/base64';
+import { encryptString, utf8 } from '../src/crypto';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 import type { StoredSubscription } from '../src/subscriptions';
 

@@ -15,6 +15,7 @@ import {
   authedFetch,
 } from './session';
 import { must } from '../../lib/must';
+import { toBase64 } from '../../lib/base64';
 
 // --- GOOGLE PICKER (sélection de fichiers existants sur le Drive de l'utilisateur) ---
 //
@@ -99,14 +100,5 @@ export const openDrivePicker = async (pickerApiKey: string): Promise<PickedDrive
  */
 export const downloadFileAsBase64 = async (fileId: string): Promise<string> => {
   const res = await authedFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
-  const buffer = await res.arrayBuffer();
-  let binary = '';
-  const bytes = new Uint8Array(buffer);
-  // Par blocs pour éviter de dépasser la limite d'arguments de String.fromCharCode sur
-  // un gros PDF (au-delà d'environ 65k octets passés d'un coup selon les moteurs JS).
-  const CHUNK = 0x8000;
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  }
-  return btoa(binary);
+  return toBase64(await res.arrayBuffer());
 };

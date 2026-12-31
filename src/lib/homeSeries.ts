@@ -6,16 +6,10 @@
 // des mouvements (`savingsAt`, même convention que le graphique d'évolution), sinon un
 // nouvel utilisateur ne verrait aucune tendance pendant des mois.
 import type { PortfolioSnapshot } from '../types';
-import { parseISODate, formatISODay, localMonthKey } from './dates';
+import { parseISODate, formatISODay, shiftMonth } from './dates';
 import { round2 } from './money';
 
 const monthOf = (iso: string) => iso.slice(0, 7);
-
-/** Mois `YYYY-MM` décalé de `delta` mois. */
-export const shiftMonth = (month: string, delta: number): string => {
-  const [y = NaN, m = NaN] = month.split('-').map(Number);
-  return localMonthKey(new Date(y, m - 1 + delta, 1));
-};
 
 /** Valeur d'un point d'historique : votre part si connue, sinon le total. */
 const snapshotValue = (s: PortfolioSnapshot): number =>

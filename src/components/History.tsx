@@ -9,7 +9,7 @@ import React, { useMemo, useState } from 'react';
 import { PortfolioSnapshot, ExpenseSnapshot } from '../types';
 import { formatISODay, parseISODate } from '../lib/dates';
 import { LineChart as LineChartIcon, Wallet, Receipt } from 'lucide-react';
-import { elideDe, formatEUR, formatMonth } from '../lib/format';
+import { elideDe, formatEUR, formatMonth, shortMonthYear, monthYear } from '../lib/format';
 import { loanStatus } from '../lib/loan';
 import { round2 } from '../lib/money';
 import { YearInReviewCard } from './year/YearInReviewCard';
@@ -49,12 +49,7 @@ interface DeltaRow {
 
 // Centimes comme partout dans l'app : affichés seulement quand il y en a.
 const fmt = (n: number) => formatEUR(n);
-// Formateurs créés une fois (toLocaleDateString en recrée un à chaque appel, pour chaque point).
-const MONTH_SHORT = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: '2-digit' });
-const MONTH_LONG = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
 // parse LOCAL : new Date('YYYY-MM-DD') est minuit UTC et décale le mois affiché.
-const monthLabel = (iso: string) => MONTH_SHORT.format(parseISODate(iso));
-const monthLong = (iso: string) => MONTH_LONG.format(parseISODate(iso));
 
 /** Variation d'un mois (« — » pour le premier point), précisée quand elle couvre plusieurs mois. */
 const deltaCell = (value: number | null, monthsGap: number) =>
@@ -72,7 +67,7 @@ const deltaCell = (value: number | null, monthsGap: number) =>
 // celle du total (parents compris) sur ordinateur, à côté de la colonne Total. Sinon, le mois
 // de la restitution, −9 500 € s'afficheraient à côté d'une « Votre part » stable.
 const DELTA_COLUMNS: Column<DeltaRow>[] = [
-  { key: 'date', header: 'Mois', cell: r => monthLabel(r.date) },
+  { key: 'date', header: 'Mois', cell: r => shortMonthYear(r.date) },
   { key: 'total', header: 'Total', numeric: true, className: 'max-sm:hidden', cell: r => fmt(r.total) },
   { key: 'owned', header: 'Votre part', numeric: true, cell: r => fmt(r.owned) },
   {
@@ -107,8 +102,8 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   const chartData = useMemo<AreaRow[]>(
     () =>
       sorted.map(s => ({
-        label: monthLabel(s.date),
-        title: monthLong(s.date),
+        label: shortMonthYear(s.date),
+        title: monthYear(s.date),
         date: s.date,
         owned: s.ownedAmount,
         parents: Math.max(0, s.totalAmount - s.ownedAmount),
@@ -121,7 +116,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   ];
   const showParents = sorted.some(s => s.totalAmount - s.ownedAmount > 0.5);
   const wealthColumns: Column<PortfolioSnapshot>[] = [
-    { key: 'date', header: 'Mois', cell: r => monthLong(r.date) },
+    { key: 'date', header: 'Mois', cell: r => monthYear(r.date) },
     { key: 'owned', header: 'Votre part', numeric: true, cell: r => fmt(r.ownedAmount) },
     ...(showParents
       ? [
@@ -141,11 +136,11 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
     [expensesHistory],
   );
   const expensesChartData = useMemo<AreaRow[]>(
-    () => expensesSorted.map(s => ({ label: monthLabel(s.date), title: monthLong(s.date), total: s.total })),
+    () => expensesSorted.map(s => ({ label: shortMonthYear(s.date), title: monthYear(s.date), total: s.total })),
     [expensesSorted],
   );
   const expensesColumns: Column<ExpenseSnapshot>[] = [
-    { key: 'date', header: 'Mois', cell: r => monthLong(r.date) },
+    { key: 'date', header: 'Mois', cell: r => monthYear(r.date) },
     { key: 'total', header: 'Charges fixes', numeric: true, cell: r => fmt(r.total) },
   ];
 
@@ -177,7 +172,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
 
   // Repères numérotés : ce qui a fait bouger la courbe (lib/curveStory).
   const marks = useMemo(() => (reviewData ? curveMarks(sorted, reviewData) : []), [sorted, reviewData]);
-  const chartMarks = useMemo(() => marks.map(m => ({ label: monthLabel(`${m.month}-01`), n: m.n })), [marks]);
+  const chartMarks = useMemo(() => marks.map(m => ({ label: shortMonthYear(`${m.month}-01`), n: m.n })), [marks]);
   const today = useTodayDate();
   const lastYear = useMemo(() => yearAgo(sorted, today), [sorted, today]);
 
@@ -222,7 +217,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                 {/* Sans capital des parents, le total EST votre part : un seul chiffre. */}
                 <Figure label={parentsNow ? 'Total actuel' : 'Votre patrimoine'}>{fmt(latest.totalAmount)}</Figure>
                 {parentsNow && <Figure label="Votre part">{fmt(latest.ownedAmount)}</Figure>}
-                <Figure label={`${showParents ? 'Votre part depuis' : 'Depuis'} ${monthLabel(first.date)}`}>
+                <Figure label={`${showParents ? 'Votre part depuis' : 'Depuis'} ${shortMonthYear(first.date)}`}>
                   <MoneyText value={ownGrowth} signed tone="auto" />
                 </Figure>
               </dl>
@@ -271,7 +266,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                     legend={
                       showParents ? (
                         <ChartLegend
-                          label={`Valeurs ${elideDe(monthLong(latest.date))}`}
+                          label={`Valeurs ${elideDe(monthYear(latest.date))}`}
                           items={[
                             { key: 'owned', label: 'Votre part', color: t.brand, value: fmt(latest.ownedAmount) },
                             {

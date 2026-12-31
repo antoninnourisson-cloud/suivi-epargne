@@ -9,12 +9,10 @@ import {
   OBSERVED_RATE_MIN_YEARS,
   type ProjectionAssumption,
 } from '../lib/performance';
-import { formatRate } from '../lib/format';
+import { formatRate, monthYear } from '../lib/format';
 import { round2 } from '../lib/money';
-import { parseISODate } from '../lib/dates';
 
 const signedPct = (pctValue: number) => `${pctValue > 0 ? '+' : ''}${formatRate(round2(pctValue))}`;
-const monthYear = (iso: string) => parseISODate(iso).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 
 export const ProjectionAssumptionsNote: React.FC<{
   assumptions: readonly ProjectionAssumption[];

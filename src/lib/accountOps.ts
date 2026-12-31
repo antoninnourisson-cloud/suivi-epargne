@@ -3,16 +3,27 @@
 // Toutes les opérations qui modifient les soldes d'un compte passent par ici : ajouter ou
 // retirer un mouvement, et l'annuler exactement dans n'importe quel ordre. Ce calcul (part
 // propre, part des parents, total, versements cumulés, arrondis) n'existe qu'ici : recopié,
-// il dériverait d'un écran à l'autre.
+// il dériverait d'un écran à l'autre. Tout se calcule en centimes entiers (lib/cents) : les euros du fichier
+// sont convertis à l'entrée de chaque fonction et rendus à sa sortie.
 // ================================================
 import { AccountMovement, SavingsAccount } from '../types';
 import { depositsAfterCashFlow, isBalanceReading, isInitialBalance, tracksDeposits } from './finance';
-import { EPS, round2, signedAmount } from './money';
+import {
+  type Cents,
+  ZERO,
+  atLeastZero,
+  fromCents,
+  minus,
+  opposite,
+  plus,
+  proportion,
+  signedCents,
+  smallest,
+  toCents,
+} from './cents';
 import { revertFields, sameContent } from './sameContent';
 import type { CommandError } from './commands/types';
 import { must } from './must';
-
-export { round2 };
 
 /**
  * Mouvements qui expliquent le passage d'un solde à un autre (fiche du compte modifiée) :
@@ -36,34 +47,39 @@ export const balanceChangeMovements = (
 ): AccountMovement[] => {
   const out: AccountMovement[] = [];
   const push = (
-    amount: number,
+    amount: Cents,
     label: string,
     kind?: AccountMovement['kind'],
     tag?: AccountMovement['tag'],
     depositsDelta?: number,
   ) => {
-    const a = round2(amount);
-    if (Math.abs(a) <= 0.001) return;
+    if (amount === ZERO) return;
     out.push({
       id: crypto.randomUUID(),
       date,
-      amount: Math.abs(a),
-      label: `${label} (${a > 0 ? '+' : '-'})`,
-      type: a > 0 ? 'IN' : 'OUT',
+      amount: Math.abs(fromCents(amount)),
+      label: `${label} (${amount > ZERO ? '+' : '-'})`,
+      type: amount > ZERO ? 'IN' : 'OUT',
       ...(kind ? { kind } : {}),
       ...(tag ? { tag } : {}),
       ...(depositsDelta !== undefined ? { depositsDelta } : {}),
     });
   };
-  const ownDiff = next.ownedAmount - old.ownedAmount;
+  const ownDiff = minus(toCents(next.ownedAmount), toCents(old.ownedAmount));
   if (opts.splitValuation) {
-    const cash = opts.cashFlow ?? 0;
-    push(cash, cash > 0 ? 'Versement' : 'Retrait', undefined, undefined, cash < 0 ? opts.depositsDelta : undefined);
-    push(ownDiff - cash, 'Valorisation', 'valuation', 'reading');
+    const cash = toCents(opts.cashFlow ?? 0);
+    push(
+      cash,
+      cash > ZERO ? 'Versement' : 'Retrait',
+      undefined,
+      undefined,
+      cash < ZERO ? opts.depositsDelta : undefined,
+    );
+    push(minus(ownDiff, cash), 'Valorisation', 'valuation', 'reading');
   } else {
     push(ownDiff, opts.ownLabel, opts.ownKind, 'reading');
   }
-  push(next.parentalCapital - old.parentalCapital, 'Part des parents', 'parental');
+  push(minus(toCents(next.parentalCapital), toCents(old.parentalCapital)), 'Part des parents', 'parental');
   return out;
 };
 
@@ -74,10 +90,25 @@ export const isRestitutionMovement = (m: AccountMovement) =>
 /**
  * Règle du capital des parents : un retrait ne peut porter que sur la part propre. Seule
  * source de cette règle pour l'interface (ajout rapide, virements) comme pour les
- * commandes : `true` si `amount` peut sortir de la part propre (au demi-centime près).
+ * commandes : `true` si `amount` peut sortir de la part propre, au centime.
  */
 export const canWithdrawOwn = (acc: Pick<SavingsAccount, 'ownedAmount'>, amount: number): boolean =>
-  Number.isFinite(amount) && amount > 0 && amount <= acc.ownedAmount + EPS;
+  Number.isFinite(amount) && amount > 0 && toCents(amount) <= toCents(acc.ownedAmount);
+
+/** Part propre passée sous zéro entre ces deux états d'un compte (elle ne l'était pas déjà). */
+export const turnsNegative = (
+  after: Pick<SavingsAccount, 'ownedAmount'>,
+  before: Pick<SavingsAccount, 'ownedAmount'> | undefined,
+): boolean => toCents(after.ownedAmount) < ZERO && toCents(before?.ownedAmount ?? 0) >= ZERO;
+
+/** Premier compte dont la part propre deviendrait négative (et ne l'était pas déjà). */
+export const negativeAfter = (after: SavingsAccount[], before: SavingsAccount[]): SavingsAccount | undefined =>
+  after.find(a =>
+    turnsNegative(
+      a,
+      before.find(b => b.id === a.id),
+    ),
+  );
 
 /** Vrai pour le premier mouvement « Solde initial » entrant : déjà inclus dans les versements cumulés saisis. */
 const isFirstOpeningIn = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement): boolean =>
@@ -89,14 +120,16 @@ const isFirstOpeningIn = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMove
  * Effet sur les versements cumulés quand la nature du mouvement suffit à le donner ; `null` pour
  * un retrait, qui emporte aussi une part des gains.
  */
-const plainDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement): number | null => {
-  if (m.kind || isFirstOpeningIn(acc, m)) return 0;
-  return m.type === 'OUT' && m.tag !== 'deposit-correction' && !isInitialBalance(m) ? null : signedAmount(m);
+const plainDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement): Cents | null => {
+  if (m.kind || isFirstOpeningIn(acc, m)) return ZERO;
+  return m.type === 'OUT' && m.tag !== 'deposit-correction' && !isInitialBalance(m) ? null : signedCents(m);
 };
 
 /** Effet noté, sinon celui que dit la nature du mouvement ; `null` : ni l'un ni l'autre. */
-const knownDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement): number | null =>
-  m.depositsDelta !== undefined ? m.depositsDelta : plainDepositsEffect(acc, m);
+const knownDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement): Cents | null => {
+  if (m.depositsDelta === undefined) return plainDepositsEffect(acc, m);
+  return m.depositsDelta === null ? null : toCents(m.depositsDelta);
+};
 
 /**
  * `m` avec son effet réel, noté quand sa nature ne le dit pas : toujours pour un retrait, pour
@@ -105,11 +138,11 @@ const knownDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountM
 const withDepositsEffect = (
   acc: Pick<SavingsAccount, 'movements'>,
   m: AccountMovement,
-  effect: number,
+  effect: Cents,
 ): AccountMovement => {
   const { depositsDelta: _noted, ...bare } = m;
   const plain = plainDepositsEffect(acc, m);
-  return plain !== null && Math.abs(plain - effect) < EPS ? bare : { ...bare, depositsDelta: effect };
+  return plain === effect ? bare : { ...bare, depositsDelta: fromCents(effect) };
 };
 
 /**
@@ -117,27 +150,34 @@ const withDepositsEffect = (
  * valeur et les versements juste après lui se retrouvent en défaisant ce qui a été saisi depuis,
  * et il en avait emporté sa part. `undefined` : compte vidé par ce retrait, introuvable.
  */
-export const depositsEffect = (acc: SavingsAccount, m: AccountMovement): number | undefined => {
+const effectOnDeposits = (acc: SavingsAccount, m: AccountMovement): Cents | undefined => {
   const known = knownDepositsEffect(acc, m);
   if (known !== null || m.depositsDelta === null) return known ?? undefined;
-  let value = acc.totalAmount;
-  let deposits = acc.totalDeposits ?? 0;
+  let value = toCents(acc.totalAmount);
+  let deposits = toCents(acc.totalDeposits ?? 0);
   const at = acc.movements.findIndex(x => x.id === m.id);
   for (const x of at < 0 ? [] : acc.movements.slice(at + 1).reverse()) {
-    const flow = signedAmount(x);
+    const flow = signedCents(x);
     const effect =
-      knownDepositsEffect(acc, x) ?? (x.depositsDelta !== null && value >= EPS ? (deposits * flow) / value : undefined);
+      knownDepositsEffect(acc, x) ??
+      (x.depositsDelta !== null && value > ZERO ? proportion(deposits, flow, value) : undefined);
     if (effect === undefined) return undefined;
-    deposits = Math.max(0, round2(deposits - effect));
-    value = round2(value - flow);
+    deposits = atLeastZero(minus(deposits, effect));
+    value = minus(value, flow);
   }
-  return value >= EPS ? round2((deposits * signedAmount(m)) / value) : undefined;
+  return value > ZERO ? proportion(deposits, signedCents(m), value) : undefined;
+};
+
+/** Le même effet, en euros (vérificateur du document). */
+export const depositsEffect = (acc: SavingsAccount, m: AccountMovement): number | undefined => {
+  const effect = effectOnDeposits(acc, m);
+  return effect === undefined ? undefined : fromCents(effect);
 };
 
 /** Mouvement dont la nature change : l'effet qu'il a eu sur les versements cumulés le suit, même devenu introuvable (`null`). */
 export const keepDepositsEffect = (acc: SavingsAccount, m: AccountMovement, next: AccountMovement): AccountMovement => {
   if (acc.totalDeposits === undefined || !tracksDeposits(acc.type)) return next;
-  const effect = depositsEffect(acc, m);
+  const effect = effectOnDeposits(acc, m);
   if (effect !== undefined) return withDepositsEffect(acc, next, effect);
   const { depositsDelta: _noted, ...bare } = next;
   return plainDepositsEffect(acc, bare) === null ? bare : { ...bare, depositsDelta: null };
@@ -152,18 +192,18 @@ export const keepDepositsEffect = (acc: SavingsAccount, m: AccountMovement, next
 const settleDeposits = (
   acc: SavingsAccount,
   movements: AccountMovement[],
-  total: number,
+  total: Cents,
 ): { totalDeposits: number; movements: AccountMovement[] } => {
-  let short = round2(-total);
-  if (short <= 0) return { totalDeposits: total, movements };
+  let short = opposite(total);
+  if (short <= ZERO) return { totalDeposits: fromCents(total), movements };
   const next = [...movements];
-  for (let i = next.length - 1; i >= 0 && short > 0; i--) {
+  for (let i = next.length - 1; i >= 0 && short > ZERO; i--) {
     const movement = must(next[i], 'mouvement du compte');
-    const effect = depositsEffect(acc, movement) ?? 0;
-    if (effect >= 0) continue;
-    const back = Math.min(short, -effect);
-    next[i] = withDepositsEffect(acc, movement, round2(effect + back));
-    short = round2(short - back);
+    const effect = effectOnDeposits(acc, movement) ?? ZERO;
+    if (effect >= ZERO) continue;
+    const back = smallest(short, opposite(effect));
+    next[i] = withDepositsEffect(acc, movement, plus(effect, back));
+    short = minus(short, back);
   }
   return { totalDeposits: 0, movements: next };
 };
@@ -185,35 +225,37 @@ export const applyMovement = (
   sign: 1 | -1,
   opts: { trackDeposits?: boolean } = {},
 ): SavingsAccount => {
-  const flow = signedAmount(m) * sign;
-  let ownedAmount = acc.ownedAmount;
-  let parentalCapital = acc.parentalCapital;
+  const flow = sign > 0 ? signedCents(m) : opposite(signedCents(m));
+  let owned = toCents(acc.ownedAmount);
+  let parental = toCents(acc.parentalCapital);
   let totalDeposits = acc.totalDeposits;
   let movements = sign > 0 ? [...acc.movements, m] : acc.movements.filter(x => x.id !== m.id);
   // `acc` est le compte d'avant l'opération : valeur d'avant un retrait ajouté, ou d'après un retrait supprimé.
   if (opts.trackDeposits && totalDeposits !== undefined && tracksDeposits(acc.type)) {
+    const deposits = toCents(totalDeposits);
     if (sign > 0) {
       const effect =
-        knownDepositsEffect(acc, m) ?? round2((depositsAfterCashFlow(acc, flow) ?? totalDeposits) - totalDeposits);
-      const next = Math.max(0, round2(totalDeposits + effect));
-      movements = [...acc.movements, withDepositsEffect(acc, m, round2(next - totalDeposits))];
-      totalDeposits = next;
+        knownDepositsEffect(acc, m) ??
+        minus(toCents(depositsAfterCashFlow(acc, fromCents(flow)) ?? totalDeposits), deposits);
+      const next = atLeastZero(plus(deposits, effect));
+      movements = [...acc.movements, withDepositsEffect(acc, m, minus(next, deposits))];
+      totalDeposits = fromCents(next);
     } else {
-      const effect = depositsEffect(acc, m);
+      const effect = effectOnDeposits(acc, m);
       if (effect === undefined) totalDeposits = undefined;
-      else ({ totalDeposits, movements } = settleDeposits(acc, movements, round2(totalDeposits - effect)));
+      else ({ totalDeposits, movements } = settleDeposits(acc, movements, minus(deposits, effect)));
     }
   }
   if (m.kind === 'parental') {
-    parentalCapital = round2(Math.max(0, parentalCapital + flow));
+    parental = atLeastZero(plus(parental, flow));
   } else {
-    ownedAmount = round2(ownedAmount + flow);
+    owned = plus(owned, flow);
   }
   return {
     ...acc,
-    ownedAmount,
-    parentalCapital,
-    totalAmount: round2(ownedAmount + parentalCapital),
+    ownedAmount: fromCents(owned),
+    parentalCapital: fromCents(parental),
+    totalAmount: fromCents(plus(owned, parental)),
     totalDeposits,
     movements,
   };
@@ -478,22 +520,23 @@ export const prepareAccountsUndo = (
         );
       }
 
-      let owned = cur.ownedAmount;
-      let parental = cur.parentalCapital;
+      const [ownedNow, parentalNow] = [toCents(cur.ownedAmount), toCents(cur.parentalCapital)];
+      let owned = ownedNow;
+      let parental = parentalNow;
       let list = cur.movements.filter(m => !toRemoveIds.has(m.id));
 
       for (const c of created) {
         const curM = curById.get(c.id);
         if (!curM) continue;
-        if (curM.kind === 'parental') parental = round2(parental - signedAmount(curM));
-        else owned = round2(owned - signedAmount(curM));
+        if (curM.kind === 'parental') parental = minus(parental, signedCents(curM));
+        else owned = minus(owned, signedCents(curM));
       }
 
       for (const { m: rawM, idx } of removed) {
         if (curById.has(rawM.id)) continue;
         const m = stripDeadPayId(rawM, livePayIds);
-        if (m.kind === 'parental') parental = round2(parental + signedAmount(m));
-        else owned = round2(owned + signedAmount(m));
+        if (m.kind === 'parental') parental = plus(parental, signedCents(m));
+        else owned = plus(owned, signedCents(m));
         const at = Math.min(idx, list.length);
         list = [...list.slice(0, at), m, ...list.slice(at)];
       }
@@ -507,12 +550,12 @@ export const prepareAccountsUndo = (
             const a = afterById.get(b.id)!;
             let nextM: AccountMovement = { ...curM };
             // Montant déplacé (constat du compte courant d'une paie) : seul l'écart de la commande est rendu.
-            const back = round2(signedAmount(b) - signedAmount(a));
-            if (Math.abs(back) >= EPS) {
-              const signed = round2(signedAmount(curM) + back);
-              nextM = { ...nextM, amount: Math.abs(signed), type: signed < 0 ? 'OUT' : 'IN' };
-              if (curM.kind === 'parental') parental = round2(parental + back);
-              else owned = round2(owned + back);
+            const back = minus(signedCents(b), signedCents(a));
+            if (back !== ZERO) {
+              const signed = plus(signedCents(curM), back);
+              nextM = { ...nextM, amount: Math.abs(fromCents(signed)), type: signed < ZERO ? 'OUT' : 'IN' };
+              if (curM.kind === 'parental') parental = plus(parental, back);
+              else owned = plus(owned, back);
             }
             if (b.date !== a.date && curM.date === a.date) nextM = { ...nextM, date: b.date };
             if ((b.kind !== a.kind || b.tag !== a.tag) && curM.kind === a.kind && curM.tag === a.tag) {
@@ -525,36 +568,37 @@ export const prepareAccountsUndo = (
             }
             // Effet sur les versements cumulés changé par la commande : le même écart est rendu.
             if (b.depositsDelta !== a.depositsDelta) {
-              const [now, was, set] = [depositsEffect(cur, curM), depositsEffect(before, b), depositsEffect(after, a)];
+              const [now, was, set] = [
+                effectOnDeposits(cur, curM),
+                effectOnDeposits(before, b),
+                effectOnDeposits(after, a),
+              ];
               const { depositsDelta: _set, ...base } = nextM;
               nextM =
                 now !== undefined && was !== undefined && set !== undefined
-                  ? withDepositsEffect(cur, base, round2(now + was - set))
+                  ? withDepositsEffect(cur, base, minus(plus(now, was), set))
                   : b.depositsDelta === undefined
                     ? base
                     : { ...base, depositsDelta: b.depositsDelta };
             }
             return nextM;
           })
-          .filter(m => !editedById.has(m.id) || m.amount >= EPS);
+          .filter(m => !editedById.has(m.id) || toCents(m.amount) > ZERO);
       }
 
       const checkedSince =
         (cur.balanceCheckedAt !== undefined && cur.balanceCheckedAt > (after.balanceCheckedAt ?? '')) ||
         cur.movements.some(m => !afterById.has(m.id) && !beforeById.has(m.id) && isBalanceReading(m));
-      if (
-        checkedSince &&
-        (Math.abs(owned - cur.ownedAmount) >= EPS || Math.abs(parental - cur.parentalCapital) >= EPS)
-      ) {
+      if (checkedSince && (owned !== ownedNow || parental !== parentalNow)) {
         return undoFailure(
           `Annulation impossible : le solde de ${cur.name} a été relu depuis, c'est lui qui fait foi.`,
         );
       }
 
-      if (owned < -EPS && cur.ownedAmount >= -EPS) {
+      if (owned < ZERO && ownedNow >= ZERO) {
         return undoFailure(`Annulation impossible : un retrait fait depuis sur ${cur.name} dépend de cette opération.`);
       }
-      if (parental < -EPS) {
+      if (parental < ZERO) {
         return undoFailure(`Annulation impossible : la part de vos parents sur ${cur.name} deviendrait négative.`);
       }
 
@@ -572,39 +616,35 @@ export const prepareAccountsUndo = (
           // Perdus par la commande (type changé) : ceux d'avant, plus les versements faits depuis.
           totalDeposits = depositsReplayed(before, cur, [...before.movements, ...after.movements]);
         } else if (cur.totalDeposits !== undefined) {
+          let deposits = toCents(cur.totalDeposits);
           const allCreatedPresent = created.every(c => curById.has(c.id));
           const allRemovedAbsent = removed.every(r => !curById.has(r.m.id));
           if (allCreatedPresent && allRemovedAbsent && after.totalDeposits !== undefined) {
             // Effet réel de la commande aujourd'hui : la note d'un retrait a pu baisser depuis (settleDeposits).
-            const moved = round2(
-              created.reduce((s, c) => {
-                const [now, then] = [depositsEffect(cur, curById.get(c.id) ?? c), depositsEffect(after, c)];
-                return now !== undefined && then !== undefined ? s + now - then : s;
-              }, 0),
-            );
-            const cmdDelta = round2(after.totalDeposits - before.totalDeposits + moved);
-            totalDeposits = round2(cur.totalDeposits - cmdDelta);
+            const moved = created.reduce((sum, c) => {
+              const [now, then] = [effectOnDeposits(cur, curById.get(c.id) ?? c), effectOnDeposits(after, c)];
+              return now !== undefined && then !== undefined ? minus(plus(sum, now), then) : sum;
+            }, ZERO);
+            const cmdDelta = plus(minus(toCents(after.totalDeposits), toCents(before.totalDeposits)), moved);
+            deposits = minus(deposits, cmdDelta);
           } else {
-            let d = cur.totalDeposits;
+            const effectNow = (m: AccountMovement) =>
+              effectOnDeposits({ ...cur, totalDeposits: fromCents(deposits) }, m) ?? signedCents(m);
             for (const c of [...created].reverse()) {
               const m = toRemoveIds.has(c.id) ? curById.get(c.id) : undefined;
-              if (m) d = round2(d - (depositsEffect({ ...cur, totalDeposits: d }, m) ?? signedAmount(m)));
+              if (m) deposits = minus(deposits, effectNow(m));
             }
-            for (const { m } of removed) {
-              if (!curById.has(m.id))
-                d = round2(d + (depositsEffect({ ...cur, totalDeposits: d }, m) ?? signedAmount(m)));
-            }
-            totalDeposits = d;
+            for (const { m } of removed) if (!curById.has(m.id)) deposits = plus(deposits, effectNow(m));
           }
-          ({ totalDeposits, movements: list } = settleDeposits(cur, list, totalDeposits));
+          ({ totalDeposits, movements: list } = settleDeposits(cur, list, deposits));
         }
       }
 
       replacements.set(before.id, {
         ...withMeta,
-        ownedAmount: owned,
-        parentalCapital: parental,
-        totalAmount: round2(owned + parental),
+        ownedAmount: fromCents(owned),
+        parentalCapital: fromCents(parental),
+        totalAmount: fromCents(plus(owned, parental)),
         totalDeposits,
         movements: list,
       });
@@ -648,8 +688,8 @@ export const findCancellingGroups = (accounts: SavingsAccount[]): CancellingGrou
     }
     for (const [date, list] of byDate) {
       if (list.length < 2) continue;
-      const net = list.reduce((s, m) => s + signedAmount(m), 0);
-      if (Math.abs(net) < EPS && list.some(m => m.type === 'IN') && list.some(m => m.type === 'OUT')) {
+      const net = plus(...list.map(signedCents));
+      if (net === ZERO && list.some(m => m.type === 'IN') && list.some(m => m.type === 'OUT')) {
         out.push({ accountId: a.id, accountName: a.name, date, movements: list });
       }
     }

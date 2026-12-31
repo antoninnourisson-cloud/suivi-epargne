@@ -2,21 +2,7 @@
 // de statementImport, chargé seulement avec l'écran d'import, pour rester hors du code de
 // démarrage.
 import type { SavingsAccount } from '../types';
-
-const existsSince =
-  (firstYear: number) =>
-  (v: unknown): v is string => {
-    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-    const y = Number(v.slice(0, 4)),
-      m = Number(v.slice(5, 7)),
-      d = Number(v.slice(8));
-    if (y < firstYear || y > 2100 || m < 1 || m > 12 || d < 1) return false;
-    return d <= new Date(y, m, 0).getDate();
-  };
-/** Jour AAAA-MM-JJ qui existe au calendrier (années 2000 à 2100). */
-export const isISODay = existsSince(2000);
-/** Le même, pour ce qui peut être bien plus ancien : l'ouverture d'un compte, un ancien taux. */
-export const isOldISODay = existsSince(1900);
+import { isISODay } from './dates';
 
 /**
  * Solde du relevé plus ancien que ce que le compte sait déjà : son dernier solde vérifié

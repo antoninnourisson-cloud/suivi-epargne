@@ -11,7 +11,7 @@ import {
   readCookie,
   STATE_TTL_MS,
 } from '../src/security';
-import { b64urlEncode, b64urlDecode } from '../src/crypto';
+import { b64urlEncode, b64urlDecode } from '../../src/lib/base64';
 import { verifyIdTokenClaims } from '../src/google';
 
 const env = { APP_URL: 'https://owner.github.io/suivi-epargne/' };

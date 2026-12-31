@@ -14,7 +14,7 @@ import type {
   SubscriptionFrequency,
 } from '../types';
 import { parseFrenchNumber } from './numbers';
-import { isISODay, isOldISODay } from './statementDates';
+import { isISODay, isOldISODay } from './dates';
 
 export const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 

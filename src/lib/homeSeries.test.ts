@@ -5,9 +5,9 @@ import {
   homeSparkline,
   isoDaysBefore,
   deltaOverDays,
-  shiftMonth,
   availabilityShares,
 } from './homeSeries';
+import { shiftMonth } from './dates';
 
 describe('homeSeries', () => {
   it("décale les mois, y compris au changement d'année", () => {

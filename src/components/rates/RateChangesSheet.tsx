@@ -15,7 +15,7 @@ import { REGULATED_RATE_GROUPS } from '../../lib/finance';
 import { groupRatesText, otherRateAccounts, rateText, type RateProposalInfo } from '../../lib/rateChanges';
 import type { RateChangesInput } from '../../lib/commands';
 import { useToday } from '../../hooks/useToday';
-import { parseISODate } from '../../lib/dates';
+import { parseISODate, isOldISODay } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { Modal } from '../Modal';
 import { Button, IconButton, SheetFooter, TextField } from '../ui';
@@ -32,7 +32,6 @@ export interface RateChangesSheetProps {
   onClose: () => void;
 }
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_RATE = 20;
 /** Taux saisi : `undefined` si vide, `null` si illisible. */
 const readRate = (text: string): number | null | undefined => {
@@ -79,7 +78,7 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({
       accounts.filter(a => REGULATED_RATE_GROUPS.find(g => g.key === p.group)?.types.includes(a.type)),
       day,
     );
-    return { p, d, rate: readRate(d.rate), dateOk: ISO_DAY.test(d.date), current };
+    return { p, d, rate: readRate(d.rate), dateOk: isOldISODay(d.date), current };
   });
   const otherRows = otherAccounts.map(a => {
     const text = others[a.id] ?? '';
@@ -88,7 +87,7 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({
     return { a, text, rate, changed };
   });
   const changedOthers = otherRows.filter(r => r.changed);
-  const otherDateOk = ISO_DAY.test(otherDate);
+  const otherDateOk = isOldISODay(otherDate);
   const valid =
     groupRows.every(r => typeof r.rate === 'number' && r.dateOk) &&
     otherRows.every(r => r.rate !== null) &&

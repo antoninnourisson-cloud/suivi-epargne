@@ -8,7 +8,7 @@
 import { AccountType, type AccountMovement, type SavingsAccount } from '../types';
 import { EPS, round2, signedAmount } from './money';
 import { isRestitutionMovement } from './accountOps';
-import { daysBetween, parseISODate } from './dates';
+import { daysBetween, parseISODate, isISODay } from './dates';
 import {
   isCreditedAtYearEnd,
   resemblesInterest,
@@ -19,7 +19,8 @@ import {
 } from './finance';
 import type { StatementImportItem } from './commands/statement';
 import { must } from './must';
-import { isISODay, olderThanBalance, type OlderBalance } from './statementDates';
+import { olderThanBalance, type OlderBalance } from './statementDates';
+import { normalizeLabel, isInterestLabel } from './labels';
 
 export interface StatementMovement {
   /** Date de l'opération, AAAA-MM-JJ. */
@@ -139,14 +140,6 @@ export const sanitizeStatement = (raw: unknown): StatementData => {
 // Rapprochement avec vos comptes
 // ---------------------------------------------------------------------------
 
-/** Texte comparable : sans accents, minuscules, mots séparés par une espace. */
-export const normalizeLabel = (s: string): string =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
 const hasWords = (hay: string, needle: string) => !!needle && ` ${hay} `.includes(` ${needle} `);
 
 // Mots qui désignent un type de compte sur un relevé (le premier trouvé l'emporte : les plus
@@ -274,9 +267,6 @@ export interface ReviewedMovement extends StatementMovement {
   /** Cochée par défaut. */
   selected: boolean;
 }
-
-/** Intitulé d'intérêts crédités (« INTERETS CREDITEURS 2026 », « Intérêts acquis »). */
-export const isInterestLabel = (label: string): boolean => /\binterets?\b/.test(normalizeLabel(label));
 
 /** Ce que la banque retient sur des intérêts, sur une ligne à part. */
 const isInterestTaxLabel = (label: string): boolean =>

@@ -12,6 +12,7 @@ import type { PortfolioData } from '../hooks/usePortfolioData';
 import type { LastSave } from '../hooks/portfolio/syncContext';
 import type { GlobalAppData } from '../types';
 import type { AddToast } from './UiProviders';
+import { dayAndTime, longDay } from '../lib/format';
 
 type BannerData = Pick<
   PortfolioData,
@@ -58,16 +59,8 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
         <p className="flex items-start gap-2 text-sm">
           <WifiOff className="w-5 h-5 shrink-0 text-on-surface-variant" aria-hidden="true" />
           <span>
-            <strong className="font-bold">
-              Hors ligne : données du{' '}
-              {new Date(data.offlineDataAt).toLocaleString('fr-FR', {
-                day: 'numeric',
-                month: 'long',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </strong>
-            , la dernière fois que Pécule a pu joindre Drive.
+            <strong className="font-bold">Hors ligne : données du {dayAndTime(data.offlineDataAt)}</strong>, la dernière
+            fois que Pécule a pu joindre Drive.
             {!data.entriesAtRisk &&
               ' Vos modifications restent sur cet appareil et partiront sur Drive au retour du réseau.'}
           </span>
@@ -154,10 +147,8 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
         <div className="flex items-center gap-2 text-sm">
           <AlertTriangle className="w-5 h-5 shrink-0 text-on-surface-variant" aria-hidden="true" /> Un autre fichier de
           données Pécule existe sur votre Drive
-          {data.duplicateFile.modifiedTime
-            ? ` (modifié le ${new Date(data.duplicateFile.modifiedTime).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })})`
-            : ''}
-          . Comparez-les pour garder le bon.
+          {data.duplicateFile.modifiedTime ? ` (modifié le ${longDay(data.duplicateFile.modifiedTime)})` : ''}.
+          Comparez-les pour garder le bon.
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <Button variant="text" onClick={data.dismissDuplicate}>

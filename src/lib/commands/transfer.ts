@@ -2,9 +2,10 @@
 // sur le compte d'arrivée, appariées par `linkId` (supprimées ensemble, voir movements.ts).
 // Seule la part propre circule : le capital des parents ne sort jamais par ici.
 import { AccountType, type AccountMovement } from '../../types';
-import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
+import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo } from '../accountOps';
+import { fromCents, toCents } from '../cents';
 import { elideDe, formatEUR } from '../format';
-import { isISODay } from '../statementDates';
+import { isISODay } from '../dates';
 import { CommandResult, CommandState, fail } from './types';
 
 export interface LinkedTransferInput {
@@ -31,7 +32,7 @@ export const linkedTransfer = (
   const source = state.accounts.find(a => a.id === input.sourceId);
   const dest = state.accounts.find(a => a.id === input.destId);
   if (!source || !dest) return fail('not-found', 'Compte introuvable.');
-  const amount = round2(input.amount);
+  const amount = fromCents(toCents(input.amount));
   if (!Number.isFinite(amount) || amount <= 0) return fail('invalid', 'Montant invalide.');
   if (!canWithdrawOwn(source, amount)) {
     return fail(

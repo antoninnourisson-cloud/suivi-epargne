@@ -11,7 +11,7 @@ import {
   settledMovements,
 } from './finance';
 import { parseISODate } from './dates';
-import { plainEUR } from './format';
+import { plainEUR, frenchDay } from './format';
 import type { PayReview } from './motivation';
 
 export interface MonthLine {
@@ -21,21 +21,9 @@ export interface MonthLine {
 }
 
 /** Rendez-vous qui méritent une ligne : ni la paie ni les prélèvements, qui reviennent chaque mois. */
-const NOTABLE: readonly AgendaKind[] = [
-  'rates',
-  'restitution',
-  'fiscal',
-  'statement',
-  'donations',
-  'review',
-  'maturity',
-  'lep',
-];
+const NOTABLE: readonly AgendaKind[] = ['rates', 'restitution', 'fiscal', 'review', 'maturity', 'lep'];
 
-const day = (iso: string): string => {
-  const d = parseISODate(iso);
-  return `${d.getDate() === 1 ? '1er' : d.getDate()} ${d.toLocaleDateString('fr-FR', { month: 'long' })}`;
-};
+const day = (iso: string): string => frenchDay(iso);
 
 /** Intérêts gagnés entre deux dates (livrets : quinzaines terminées), après ce que la banque retient, à cheval sur deux années s'il le faut. */
 export const interestBetween = (

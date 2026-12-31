@@ -8,8 +8,9 @@ import {
   readStatus,
   failureCode,
 } from './cloudBackup';
-import { generateRecoveryCode, deriveBackupKey, encryptBackup, newSalt, b64urlEncode } from '../lib/cloudBackupCrypto';
+import { generateRecoveryCode, deriveBackupKey, encryptBackup, newSalt } from '../lib/cloudBackupCrypto';
 import { emptyData } from '../lib/schema';
+import { b64urlEncode } from '../lib/base64';
 
 const respond = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

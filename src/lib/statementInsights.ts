@@ -7,8 +7,9 @@ import { isSubscriptionRunning } from './finance';
 import { round2 } from './money';
 import { must } from './must';
 import { savingsMonthOf, savingsMonthOfPay } from './payCalendar';
-import { normalizeLabel, type StatementData, type StatementMovement } from './statementImport';
+import { type StatementData, type StatementMovement } from './statementImport';
 import { isValidDay } from './wishes';
+import { normalizeLabel } from './labels';
 
 // Mots des banques, qui ne disent pas chez qui l'argent part.
 const NOISE = new Set(

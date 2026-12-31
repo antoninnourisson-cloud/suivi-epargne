@@ -5,7 +5,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { Env } from '../src/index';
 import { createSession } from '../src/sessions';
-import { b64urlEncode, encryptString, decryptString, utf8 } from '../src/crypto';
+import { b64urlEncode } from '../../src/lib/base64';
+import { encryptString, decryptString, utf8 } from '../src/crypto';
 import {
   USER_TTL,
   RECENT_WRITE_GRACE_MS,

@@ -1,5 +1,6 @@
 // Petite base IndexedDB à un seul magasin, clé → valeur. Pour ce qui ne tient pas dans localStorage
 // (environ 5 Mo pour toute l'app). Tout échec est une promesse rejetée : à l'appelant de dire ce qu'il perd.
+import { ignore } from './ignore';
 
 /**
  * Au-delà, le navigateur ne répondra plus (base verrouillée par une autre page, onglet gelé en pleine
@@ -72,6 +73,11 @@ export const createKeyValueDb = (name: string, store: string) => {
     }
   };
   return {
+    /** Referme la base ; elle se rouvre au prochain besoin. */
+    close: () => {
+      void opening?.then(db => db.close()).catch(ignore('jamais ouverte : rien à refermer'));
+      forget();
+    },
     get: (key: string): Promise<unknown> =>
       run<unknown>('readonly', s => {
         const r = s.get(key);

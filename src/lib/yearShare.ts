@@ -2,6 +2,7 @@
 // taux d'épargne est décoché au départ, il en dit long. Rien sur les parents, les dons, les comptes.
 import { must } from './must';
 import type { YearInReview } from './yearReview';
+import { capitalize, monthName } from './format';
 
 export interface ShareLine {
   id: string;
@@ -9,21 +10,6 @@ export interface ShareLine {
   small: string;
   on: boolean;
 }
-
-const MONTHS = [
-  'Janvier',
-  'Février',
-  'Mars',
-  'Avril',
-  'Mai',
-  'Juin',
-  'Juillet',
-  'Août',
-  'Septembre',
-  'Octobre',
-  'Novembre',
-  'Décembre',
-];
 
 /** Titre d'un jalon sans son montant (« 25 000 € d'épargne » → « nouveau palier d'épargne »). */
 const milestoneText = (id: string): string | null => {
@@ -47,7 +33,7 @@ export const shareLines = (story: Pick<YearInReview, 'facts'>): ShareLine[] => {
   if (f.bestStreak && f.bestStreak >= 2)
     lines.push({ id: 'streak', big: `${f.bestStreak} d'affilée`, small: 'ma plus belle série de bons mois', on: true });
   if (f.bestMonth !== undefined)
-    lines.push({ id: 'best', big: must(MONTHS[f.bestMonth], 'le nom du mois'), small: 'mon mois record', on: true });
+    lines.push({ id: 'best', big: capitalize(monthName(f.bestMonth)), small: 'mon mois record', on: true });
   const reached = [...new Set((f.milestones ?? []).map(milestoneText).filter((t): t is string => !!t))];
   if (reached.length > 0)
     lines.push({

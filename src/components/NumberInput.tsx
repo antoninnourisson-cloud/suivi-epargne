@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ambiguousThousandsMessage, isAmbiguousThousands, parseFrenchNumber } from '../lib/numbers';
+import { roundTo } from '../lib/money';
+import { formatNumber } from '../lib/format';
 
 interface NumberInputProps {
   /** `NaN` : aucune valeur, le champ est vide. Un vrai 0 s'affiche « 0 », même proposé. */
@@ -54,16 +56,10 @@ interface NumberInputProps {
   decimals?: number;
 }
 
-const fmt = (n: number, decimals: number) =>
-  isNaN(n) ? '' : n.toLocaleString('fr-FR', { maximumFractionDigits: decimals });
+const fmt = (n: number, decimals: number) => (isNaN(n) ? '' : formatNumber(n, decimals));
 /** Valeur brute à la française pour la saisie : « 0,186 », jamais « 0.186 ». */
 const rawFrench = (n: number | undefined | null): string =>
   n === undefined || n === null || isNaN(n) ? '' : String(n).replace('.', ',');
-const roundDecimals = (n: number, decimals: number): number => {
-  if (!Number.isFinite(n)) return n;
-  const factor = 10 ** decimals;
-  return Math.round(n * factor) / factor;
-};
 const UNREADABLE_KEPT = 'Montant non reconnu : la valeur précédente est conservée.';
 const UNREADABLE_PENDING = 'Montant non reconnu : corrigez-le, ou videz le champ.';
 const NEGATIVE = "Un montant négatif n'est pas possible ici.";
@@ -180,7 +176,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
     let out = n;
     if (min !== undefined && out < min) out = min;
     if (max !== undefined && out > max) out = max;
-    return roundDecimals(out, decimals);
+    return roundTo(out, decimals);
   };
 
   /** Champ prérempli : transmet ce qui vient d'être tapé (voir `proposal`). */
@@ -195,7 +191,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
       proposal.onUnreadable(text);
     } else {
       setShowProposalErrorNow(false);
-      onChange(roundDecimals(parsed, decimals));
+      onChange(roundTo(parsed, decimals));
     }
   };
 
@@ -323,7 +319,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
           setBadInput(null);
           reportUnreadable(false);
           const clean = clamp(parsed);
-          if (clean !== roundDecimals(valueAtFocus.current, decimals)) onChange(clean);
+          if (clean !== roundTo(valueAtFocus.current, decimals)) onChange(clean);
         }}
         className={`${className ?? ''} ${suffix ? 'pr-8' : ''}`}
       />

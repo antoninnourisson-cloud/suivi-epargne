@@ -351,10 +351,10 @@ describe('indicateur de synchronisation', () => {
     expect(syncLabel({ kind: 'blocked', reason: 'load-failed' }, 'full')).toBe('Chargement échoué');
     expect(syncLabel({ kind: 'blocked', reason: 'load-failed' }, 'short')).toBe('Erreur');
     const at = new Date(2026, 9, 20, 9, 5, 7);
-    expect(syncTitle({ kind: 'saved', at }, at)).toBe('Dernière écriture confirmée sur Drive : 09:05:07');
+    expect(syncTitle({ kind: 'saved', at }, at)).toBe('Dernière écriture confirmée sur Drive : 09:05');
     expect(syncTitle({ kind: 'idle' }, null)).toBeUndefined();
     expect(syncTitle({ kind: 'blocked', reason: 'session' }, null)).toMatch(/rien n'est envoyé sur Drive/);
-    expect(syncTitle({ kind: 'blocked', reason: 'session' }, at)).toMatch(/rien n'est envoyé sur Drive.*09:05:07/);
+    expect(syncTitle({ kind: 'blocked', reason: 'session' }, at)).toMatch(/rien n'est envoyé sur Drive.*09:05/);
   });
 });
 

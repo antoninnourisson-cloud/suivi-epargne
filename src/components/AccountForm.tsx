@@ -7,7 +7,7 @@ import React, { useState, useMemo } from 'react';
 import { AccountType, SavingsAccount, FiscalConfig } from '../types';
 import { NumberInput } from './NumberInput';
 import { Dialog, emptyDialog, type DialogState } from './Dialog';
-import { localTodayISO, parseISODate } from '../lib/dates';
+import { localTodayISO } from '../lib/dates';
 import { bankTotal, ownShare } from '../lib/accountSplit';
 import {
   tracksDeposits,
@@ -23,7 +23,7 @@ import { nextRateText } from '../lib/rateChanges';
 import { useTodayDate } from '../hooks/useToday';
 import { depositsCashPlan, depositsGap, type AccountTouchedField, type DepositsChange } from '../lib/commands';
 import { PlusCircle, Save, Users, Tag, X, History, Info } from 'lucide-react';
-import { formatEUR, formatRate, legalEUR, withClearAmounts } from '../lib/format';
+import { formatEUR, formatRate, legalEUR, withClearAmounts, slashDay, formatNumber } from '../lib/format';
 import { isLikelyForeignAccount } from '../lib/taxReturn';
 import { ACCOUNT_TYPE_LABELS, describeAccountTax } from '../lib/accountTypes';
 import {
@@ -78,7 +78,6 @@ const hasServedRate = (t: AccountType) => !tracksDeposits(t) || t === AccountTyp
 
 const sectionClass = 'rounded-2xl border border-outline-variant p-4 space-y-4';
 const checkboxRow = 'flex items-start gap-3 min-h-12 py-2 text-sm text-on-surface cursor-pointer';
-const fmtDay = (iso: string) => parseISODate(iso).toLocaleDateString('fr-FR');
 
 export const AccountForm: React.FC<AccountFormProps> = ({
   onSave,
@@ -299,9 +298,9 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     interestRateVal !== previousServedRate;
   const observedText =
     observed?.annualized !== null && observed?.annualized !== undefined
-      ? `Performance observée : ${formatRate(Math.round(observed.annualized * 1000) / 10)} par an depuis le ${fmtDay(observed.since)}.`
+      ? `Performance observée : ${formatRate(Math.round(observed.annualized * 1000) / 10)} par an depuis le ${slashDay(observed.since)}.`
       : observed?.periodReturn !== null && observed?.periodReturn !== undefined
-        ? `Performance observée : ${formatRate(Math.round(observed.periodReturn * 1000) / 10)} depuis le ${fmtDay(observed.since)} (moins d'un an : pas encore annualisée).`
+        ? `Performance observée : ${formatRate(Math.round(observed.periodReturn * 1000) / 10)} depuis le ${slashDay(observed.since)} (moins d'un an : pas encore annualisée).`
         : null;
   // Un taux déjà noté pour plus tard : le champ montre ce dernier, la phrase dit celui du jour.
   const upcoming =
@@ -580,7 +579,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
                       invalid={p.invalid}
                       value={ceiling ?? NaN}
                       emptyBehavior="none"
-                      placeholder={legal > 0 ? legal.toLocaleString('fr-FR') : undefined}
+                      placeholder={legal > 0 ? formatNumber(legal) : undefined}
                       onUnreadableChange={bad => setFieldUnreadable('ceiling', bad)}
                       onChange={v => {
                         setCeiling(Number.isNaN(v) ? null : v);

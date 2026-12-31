@@ -7,7 +7,7 @@
 import { withClosedAccounts } from './closedAccounts';
 import { clockDate } from './clock';
 import { AccountType, type GlobalAppData, type PortfolioSnapshot, type SavingsAccount } from '../types';
-import { formatISODay, localMonthKey, parseISODate } from './dates';
+import { formatISODay, localMonthKey, parseISODate, shiftMonth } from './dates';
 import {
   nextSubscriptionDate,
   isMonthlyCharge,
@@ -23,15 +23,8 @@ import {
   ownedTotalAt,
   computeMonthlyPay,
   computeDonationSummary,
-  subscriptionMonthlyCost,
 } from './finance';
-import {
-  currentSavingsMonth,
-  expectedPayDate,
-  expectedSavingsMonth,
-  savingsMonthOfPay,
-  shiftMonth,
-} from './payCalendar';
+import { currentSavingsMonth, expectedPayDate, expectedSavingsMonth, savingsMonthOfPay } from './payCalendar';
 import { elideDe, formatMonth } from './format';
 import { computeMonthTarget } from './payAdjustment';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
@@ -43,18 +36,7 @@ import { closingApplies, isYearClosed, yearInterest } from './yearClosing';
 import { savingsByMonth } from './motivation';
 
 export type AgendaKind =
-  | 'payday'
-  | 'subscription'
-  | 'recurring'
-  | 'rates'
-  | 'restitution'
-  | 'fiscal'
-  | 'statement'
-  | 'donations'
-  | 'review'
-  | 'maturity'
-  | 'lep'
-  | 'loan';
+  'payday' | 'subscription' | 'recurring' | 'rates' | 'restitution' | 'fiscal' | 'review' | 'maturity' | 'lep' | 'loan';
 
 export interface AgendaEvent {
   date: string; // 'YYYY-MM-DD'
@@ -323,7 +305,6 @@ export interface YearReview {
   saved: number;
   monthly: { month: number; saved: number }[]; // mois d'épargne (0 = janvier)
   best?: { month: number; saved: number };
-  worst?: { month: number; saved: number };
   savingsRate: number | null; // part de la paie actuelle × 12 (approximation)
   interest: number; // intérêts versés par la banque, notés ou calculés (attendus si année en cours)
   parentalInterest: number; // dont produits par le capital parental
@@ -335,7 +316,6 @@ export interface YearReview {
   // été modifiés sans mouvement (ancienne version…). Valeur absolue ≥ 100 € seulement.
   unexplainedGap?: number;
   donations: number;
-  subscriptionsYearly: number; // coût annuel des abonnements actifs (aujourd'hui)
   /** Fin de la part des parents dans l'année : rendue, ou gardée (`kept`). */
   restitution?: { date: string; amount: number; kept?: true };
 }
@@ -424,7 +404,6 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
     saved,
     monthly,
     best: sorted[0],
-    worst: sorted[sorted.length - 1],
     savingsRate: pay > 0 && monthly.length > 0 ? (saved / (pay * monthly.length)) * 100 : null,
     interest,
     parentalInterest,
@@ -433,9 +412,6 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
     addedInYear: round2(netEnd - netStart - ownedChange(accounts, startISO, endISO)),
     unexplainedGap: Math.abs(gap) >= 100 ? gap : undefined,
     donations: computeDonationSummary(data.donations || [], year).total,
-    subscriptionsYearly: (data.subscriptions || [])
-      .filter(s => s.active)
-      .reduce((s, x) => s + subscriptionMonthlyCost(x) * 12, 0),
     restitution: restitutionThisYear,
   };
 };

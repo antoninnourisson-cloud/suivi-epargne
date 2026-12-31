@@ -3,8 +3,8 @@
 // salaires seulement, une personne seule, barème connu aujourd'hui.
 import type { Donation, FiscalConfig, PayslipRecord } from '../types';
 import { computeDonationSummary, incomeTaxOnSalaries } from './finance';
-import { must } from './must';
 import { countedPayslips } from './payslipChecks';
+import { median } from './median';
 
 /** En dessous, trois primes ou un mois incomplet suffiraient à fausser l'année. */
 export const WITHHOLDING_MIN_MONTHS = 3;
@@ -33,13 +33,6 @@ export interface WithholdingCheck {
   canLower: boolean;
 }
 
-const medianOf = (values: number[]): number => {
-  const s = [...values].sort((a, b) => a - b),
-    mid = Math.floor(s.length / 2);
-  const high = must(s[mid], 'une valeur à la médiane');
-  return s.length % 2 ? high : (must(s[mid - 1], 'la valeur sous la médiane') + high) / 2;
-};
-
 /** `months` : fiches utilisables ; le reste n'existe qu'à partir de WITHHOLDING_MIN_MONTHS. */
 export const withholdingCheck = (
   payslips: PayslipRecord[],
@@ -60,8 +53,8 @@ export const withholdingCheck = (
   const missing = 12 - months;
   const sum = (pick: (r: { taxable: number; withheld: number }) => number) => rows.reduce((s, r) => s + pick(r), 0);
   const withheld = sum(r => r.withheld);
-  const projectedWithheld = withheld + missing * medianOf(rows.map(r => r.withheld));
-  const taxable = sum(r => r.taxable) + missing * medianOf(rows.map(r => r.taxable));
+  const projectedWithheld = withheld + missing * median(rows.map(r => r.withheld));
+  const taxable = sum(r => r.taxable) + missing * median(rows.map(r => r.taxable));
   const { tax, taxableIncome } = incomeTaxOnSalaries(taxable, cfg);
   const donationReduction = computeDonationSummary(donations, year, {
     taxDue: tax,

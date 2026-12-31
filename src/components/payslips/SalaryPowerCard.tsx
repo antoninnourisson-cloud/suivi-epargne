@@ -8,6 +8,7 @@ import type { IncomeInput } from '../../lib/finance';
 import { netOfRaise, salaryVsPrices } from '../../lib/salaryPower';
 import { NumberInput } from '../NumberInput';
 import { Card, fieldClass, MoneyText } from '../ui';
+import { formatRate } from '../../lib/format';
 
 interface Props {
   payslips: PayslipRecord[];
@@ -15,8 +16,7 @@ interface Props {
   fiscalConfig: FiscalConfig;
   workBenefits: WorkBenefits;
 }
-const pct = (n: number) =>
-  `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+const pct = (n: number) => `${n >= 0 ? '+' : '−'}${formatRate(Math.abs(n), 1)}`;
 
 export const SalaryPowerCard: React.FC<Props> = ({ payslips, income, fiscalConfig, workBenefits }) => {
   const id = useId();

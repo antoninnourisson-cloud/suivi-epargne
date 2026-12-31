@@ -1,16 +1,15 @@
 // Prêt étudiant : l'échéancier part du prochain prélèvement et du nombre de mensualités qui restent,
 // puis avance tout seul avec le calendrier. Les premières peuvent être payées par vos parents. Une
 // part de votre épargne peut être réservée aux vôtres : elle reste votre argent, sur vos comptes, et
-// rien ici ne change un solde. Calculs en centimes entiers.
+// rien ici ne change un solde.
 import { AccountType, type LoanPayer, type LoanPayment, type SavingsAccount, type StudentLoan } from '../types';
-import { formatISODay, parseISODate } from './dates';
+import { type Cents, ZERO, atLeastZero, fromCents, minus, plus, scaled, smallest, toCents } from './cents';
+import { formatISODay, parseISODate, isISODay, shiftMonth } from './dates';
 import { formatEUR, formatMonth } from './format';
 import { hasLoanTerms, loanCapitalBefore, MAX_LOAN_RATE } from './loanTerms';
-import { cents, round2, sumEuros } from './money';
 import { must } from './must';
-import { currentSavingsMonth, shiftMonth, type PayCalendarData } from './payCalendar';
+import { currentSavingsMonth, type PayCalendarData } from './payCalendar';
 import { sameContent } from './sameContent';
-import { isISODay } from './statementDates';
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Quarante ans de mensualités : au-delà, c'est une faute de frappe. */
@@ -20,6 +19,10 @@ const isCount = (v: unknown, min: number, max: number): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const isMoney = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isPositive = (v: unknown): v is number => isMoney(v) && toCents(v) > ZERO;
+/** Au centime, comme le fichier le garde. */
+const stored = (euros: number): number => fromCents(toCents(euros));
+const totalOf = (list: readonly { amount: number }[]): Cents => plus(...list.map(x => toCents(x.amount)));
 const PAYERS: readonly LoanPayer[] = ['parents', 'pay', 'reserve'];
 
 /** Mensualités passées lisibles, dans l'ordre, une par jour. */
@@ -28,9 +31,8 @@ const sanitizePast = (raw: unknown, before: string): LoanPayment[] => {
   const byDate = new Map<string, LoanPayment>();
   for (const p of raw) {
     const by = isObj(p) ? PAYERS.find(x => x === p.by) : undefined;
-    if (!isObj(p) || !by || !isISODay(p.date) || p.date >= before || !isMoney(p.amount) || cents(p.amount) <= 0)
-      continue;
-    byDate.set(p.date, { date: p.date, amount: round2(p.amount), by });
+    if (!isObj(p) || !by || !isISODay(p.date) || p.date >= before || !isPositive(p.amount)) continue;
+    byDate.set(p.date, { date: p.date, amount: stored(p.amount), by });
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-MAX_PAYMENTS);
 };
@@ -39,25 +41,24 @@ const sanitizePast = (raw: unknown, before: string): LoanPayment[] => {
 export const sanitizeLoan = (raw: unknown): StudentLoan | undefined => {
   if (!isObj(raw)) return undefined;
   const { monthly, nextOn, day, count, parents, reserve, fromReserve, past, capital, rate, ...rest } = raw;
-  if (!isMoney(monthly) || cents(monthly) <= 0 || !isISODay(nextOn) || !isCount(count, 1, MAX_PAYMENTS))
-    return undefined;
+  if (!isPositive(monthly) || !isISODay(nextOn) || !isCount(count, 1, MAX_PAYMENTS)) return undefined;
   const months = Array.isArray(fromReserve)
     ? [...new Set(fromReserve.filter((m): m is string => typeof m === 'string' && MONTH.test(m)))].sort()
     : [];
   const paid = sanitizePast(past, nextOn);
   return {
     ...rest,
-    monthly: round2(monthly),
+    monthly: stored(monthly),
     nextOn,
     count,
     ...(isCount(day, 1, 31) ? { day } : {}),
     ...(isCount(parents, 1, count) ? { parents } : {}),
-    ...(isMoney(reserve) && cents(reserve) > 0 ? { reserve: round2(reserve) } : {}),
+    ...(isPositive(reserve) ? { reserve: stored(reserve) } : {}),
     ...(months.length > 0 ? { fromReserve: months } : {}),
     ...(paid.length > 0 ? { past: paid } : {}),
     // L'un sans l'autre ne sert à rien.
-    ...(isMoney(capital) && cents(capital) > 0 && isMoney(rate) && rate >= 0 && rate <= MAX_LOAN_RATE
-      ? { capital: round2(capital), rate }
+    ...(isPositive(capital) && isMoney(rate) && rate >= 0 && rate <= MAX_LOAN_RATE
+      ? { capital: stored(capital), rate }
       : {}),
   };
 };
@@ -68,8 +69,8 @@ const paymentDate = (loan: StudentLoan, index: number): string => {
   if (index === 0) return loan.nextOn;
   const d = parseISODate(loan.nextOn);
   const last = new Date(d.getFullYear(), d.getMonth() + index + 1, 0);
-  const day = Math.min(dayOf(loan), last.getDate());
-  return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  last.setDate(Math.min(dayOf(loan), last.getDate()));
+  return formatISODay(last);
 };
 
 /**
@@ -77,17 +78,18 @@ const paymentDate = (loan: StudentLoan, index: number): string => {
  * (somme baissée ou vidée) revient à la paie.
  */
 export const loanPayments = (loan: StudentLoan): LoanPayment[] => {
-  const monthly = cents(loan.monthly);
-  let left = cents(loan.reserve ?? 0);
+  const monthly = toCents(loan.monthly);
+  const amount = fromCents(monthly);
+  let left = toCents(loan.reserve ?? 0);
   return Array.from({ length: loan.count }, (_, i) => {
     const date = paymentDate(loan, i);
-    if (i < (loan.parents ?? 0)) return { date, amount: monthly / 100, by: 'parents' as const };
+    if (i < (loan.parents ?? 0)) return { date, amount, by: 'parents' as const };
     // Chaque mensualité à votre charge consomme sa part de la réserve, ou la libère.
     const covered = left >= monthly;
-    left = Math.max(0, left - monthly);
+    left = atLeastZero(minus(left, monthly));
     return {
       date,
-      amount: monthly / 100,
+      amount,
       by: covered && loan.fromReserve?.includes(date.slice(0, 7)) ? ('reserve' as const) : ('pay' as const),
     };
   });
@@ -111,15 +113,15 @@ export const loanMonthOf = (
   month: string,
   calendar: PayCalendarData,
 ): { pay: number; reserve: number } => {
-  const sum = { pay: 0, reserve: 0 };
+  const sum = { pay: ZERO, reserve: ZERO };
   const from = shiftMonth(month, -1);
   const to = shiftMonth(month, 1);
   for (const p of loan ? allLoanPayments(loan) : []) {
     const civil = p.date.slice(0, 7);
     if (p.by === 'parents' || civil < from || civil > to || loanPayMonth(p.date, calendar) !== month) continue;
-    sum[p.by] += cents(p.amount);
+    sum[p.by] = plus(sum[p.by], toCents(p.amount));
   }
-  return { pay: sum.pay / 100, reserve: sum.reserve / 100 };
+  return { pay: fromCents(sum.pay), reserve: fromCents(sum.reserve) };
 };
 /** Ce que la paie du mois d'épargne `month` laisse sur le compte courant pour le prêt. */
 export const loanChargeOf = (loan: StudentLoan | undefined, month: string, calendar: PayCalendarData): number =>
@@ -147,12 +149,11 @@ export const loanReserveOut = (
     date.slice(0, 7) >= shiftMonth(month, -1) &&
     date.slice(0, 7) <= shiftMonth(month, 1) &&
     loanPayMonth(date, calendar) === month;
-  const sum = (list: readonly { amount: number }[]) => list.reduce((total, x) => total + cents(x.amount), 0);
-  const moved = sum(moves.filter(m => inMonth(m.date)));
+  const moved = totalOf(moves.filter(m => inMonth(m.date)));
   const waiting = (loan ? allLoanPayments(loan) : [])
     .filter(p => p.by === 'reserve' && inMonth(p.date))
-    .reduce((total, p) => total + Math.max(0, cents(p.amount) - sum(moves.filter(m => m.dueOn === p.date))), 0);
-  return (moved + waiting) / 100;
+    .map(p => atLeastZero(minus(toCents(p.amount), totalOf(moves.filter(m => m.dueOn === p.date)))));
+  return fromCents(plus(moved, ...waiting));
 };
 
 /**
@@ -165,16 +166,17 @@ export const loanGoalCut = (
   calendar: PayCalendarData,
   opts: { fixedSavings: boolean; moves: readonly LoanReserveMove[] },
 ): number =>
-  round2(
-    (opts.fixedSavings ? 0 : loanChargeOf(loan, month, calendar)) + loanReserveOut(loan, month, calendar, opts.moves),
+  fromCents(
+    plus(
+      opts.fixedSavings ? ZERO : toCents(loanChargeOf(loan, month, calendar)),
+      toCents(loanReserveOut(loan, month, calendar, opts.moves)),
+    ),
   );
 
 /** Vos mensualités payées avec la paie, du jour `start` inclus au jour `end` exclu, sans dépasser `today`. */
 export const loanPaidByPay = (loan: StudentLoan, start: string, end: string, today: string): number =>
-  sumEuros(
-    allLoanPayments(loan)
-      .filter(p => p.by === 'pay' && p.date >= start && p.date < end && p.date <= today)
-      .map(p => p.amount),
+  fromCents(
+    totalOf(allLoanPayments(loan).filter(p => p.by === 'pay' && p.date >= start && p.date < end && p.date <= today)),
   );
 
 /** « jusqu'en août 2028 » : la phrase des projections, la même partout. */
@@ -207,21 +209,18 @@ export const loanOutflows = (
   const payments = loan ? loanPayments(loan).filter(p => p.date >= today) : [];
   const lastAhead = payments.at(-1);
   const size = lastAhead ? index(lastAhead.date) - index(today) + 3 : 0;
-  const sums = { pay: Array.from({ length: size }, () => 0), reserve: Array.from({ length: size }, () => 0) };
+  const sums = { pay: Array.from({ length: size }, () => ZERO), reserve: Array.from({ length: size }, () => ZERO) };
   let until: string | undefined;
   for (const { by, date, amount } of payments) {
     if (by === 'parents' || (by === 'pay' && opts.fixedSavings)) continue;
     const m = by === 'pay' ? index(loanPayMonth(date, opts.calendar)) - openMonth : index(date) - index(today) + 1;
-    const moved =
-      by === 'reserve'
-        ? (opts.moves ?? []).filter(x => x.dueOn === date).reduce((sum, x) => sum + cents(x.amount), 0)
-        : 0;
-    const left = cents(amount) - moved;
-    if (m <= 0 || left <= 0) continue;
-    sums[by][m] = (sums[by][m] ?? 0) + left;
+    const moved = by === 'reserve' ? totalOf((opts.moves ?? []).filter(x => x.dueOn === date)) : ZERO;
+    const left = minus(toCents(amount), moved);
+    if (m <= 0 || left <= ZERO) continue;
+    sums[by][m] = plus(sums[by][m] ?? ZERO, left);
     until = date;
   }
-  return until ? { pay: sums.pay.map(c => c / 100), reserve: sums.reserve.map(c => c / 100), until } : undefined;
+  return until ? { pay: sums.pay.map(fromCents), reserve: sums.reserve.map(fromCents), until } : undefined;
 };
 
 /** Vos mensualités d'une année civile qui réduisent l'épargne : case m, le m-ième mois (même règle que loanOutflows). */
@@ -234,7 +233,7 @@ export const loanYearOutflows = (
   for (const p of loan ? allLoanPayments(loan) : []) {
     if (!p.date.startsWith(`${year}-`) || p.by === 'parents' || (p.by === 'pay' && fixedSavings)) continue;
     const m = Number(p.date.slice(5, 7));
-    out[p.by][m] = round2((out[p.by][m] ?? 0) + p.amount);
+    out[p.by][m] = fromCents(plus(toCents(out[p.by][m] ?? 0), toCents(p.amount)));
   }
   return out;
 };
@@ -266,12 +265,14 @@ export const loanHandover = (loan: StudentLoan, today: string): LoanPayment | un
 
 /** Argent qu'on peut réserver au prêt : votre part, hors immobilier, épargne retraite ou salariale et dépôts à récupérer. */
 export const reservableOf = (accounts: readonly Pick<SavingsAccount, 'type' | 'ownedAmount'>[]): number =>
-  sumEuros(
-    accounts
-      .filter(
-        a => ![AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE, AccountType.A_RECUPERER].includes(a.type),
-      )
-      .map(a => Math.max(0, a.ownedAmount)),
+  fromCents(
+    plus(
+      ...accounts
+        .filter(
+          a => ![AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE, AccountType.A_RECUPERER].includes(a.type),
+        )
+        .map(a => atLeastZero(toCents(a.ownedAmount))),
+    ),
   );
 
 /**
@@ -309,7 +310,7 @@ export const withLoanPayer = (loan: StudentLoan, month: string, payer: 'pay' | '
 export const loanAlreadyCounted = (
   loan: StudentLoan,
   charges: readonly { name: string; amount: number }[],
-): string | undefined => charges.find(c => cents(c.amount) === cents(loan.monthly))?.name;
+): string | undefined => charges.find(c => toCents(c.amount) === toCents(loan.monthly))?.name;
 
 export interface LoanStatus {
   monthly: number;
@@ -337,19 +338,20 @@ export const loanStatus = (loan: StudentLoan, today: string, savings = Infinity)
   const ahead = all.filter(p => p.date >= today);
   const mineLeft = ahead.filter(p => p.by !== 'parents').length;
   const minePaid = all.filter(p => p.by !== 'parents').length - mineLeft;
-  const monthly = cents(loan.monthly);
-  const noted = Math.max(0, cents(loan.reserve ?? 0) - monthly * minePaid);
-  const reserved = Number.isFinite(savings) ? Math.min(noted, Math.max(0, cents(savings))) : noted;
+  const monthly = toCents(loan.monthly);
+  const noted = atLeastZero(minus(toCents(loan.reserve ?? 0), scaled(monthly, minePaid)));
+  const reserved = Number.isFinite(savings) ? smallest(noted, atLeastZero(toCents(savings))) : noted;
+  const minePay = scaled(monthly, mineLeft);
   return {
-    monthly: monthly / 100,
+    monthly: fromCents(monthly),
     ahead,
     parentsLeft: ahead.length - mineLeft,
     mineLeft,
-    toPay: (monthly * ahead.length) / 100,
-    minePay: (monthly * mineLeft) / 100,
-    reserved: reserved / 100,
-    noted: noted / 100,
-    spare: (reserved - monthly * mineLeft) / 100,
+    toPay: fromCents(scaled(monthly, ahead.length)),
+    minePay: fromCents(minePay),
+    reserved: fromCents(reserved),
+    noted: fromCents(noted),
+    spare: fromCents(minus(reserved, minePay)),
     endsOn: must(all.at(-1), 'la dernière mensualité').date,
   };
 };

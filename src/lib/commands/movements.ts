@@ -6,11 +6,12 @@ import {
   CancellingGroup,
   isRestitutionMovement,
   livePayIdsOf,
+  negativeAfter,
   prepareAccountsUndo,
   removeMovements,
 } from '../accountOps';
 import { readingLines } from '../finance';
-import { EPS, signedAmount, round2 } from '../money';
+import { ZERO, fromCents, minus, plus, signedCents, toCents } from '../cents';
 import { formatEUR } from '../format';
 import { CommandResult, CommandState, fail, type UndoResult } from './types';
 
@@ -49,10 +50,6 @@ const collectMovementLegs = (accounts: SavingsAccount[], accountId: string, move
 const RESTITUTION_DELETE_ERROR = "La restitution s'annule depuis Part parentale.";
 const KEPT_DELETE_ERROR = "L'argent gardé s'annule depuis Part parentale.";
 
-/** Premier compte dont la part propre deviendrait négative (et ne l'était pas déjà). */
-const negativeAfter = (after: SavingsAccount[], before: SavingsAccount[]) =>
-  after.find(a => a.ownedAmount < -EPS && (before.find(b => b.id === a.id)?.ownedAmount ?? 0) >= -EPS);
-
 const negativeError = (label: string, share: string, name: string, amount: number) =>
   `Impossible de supprimer « ${label} » : ${share} sur ${name} passerait à ${formatEUR(amount, 2)}. Supprimez d'abord les retraits qui en dépendent.`;
 
@@ -60,8 +57,8 @@ const negativeError = (label: string, share: string, name: string, amount: numbe
 const parentalShortfall = (accounts: SavingsAccount[], legs: MovementLeg[]) => {
   for (const a of accounts) {
     const removed = legs.filter(l => l.accountId === a.id && l.movement.kind === 'parental');
-    const left = round2(a.parentalCapital - removed.reduce((s, l) => s + signedAmount(l.movement), 0));
-    if (removed.length > 0 && left < -EPS) return { name: a.name, amount: left };
+    const left = minus(toCents(a.parentalCapital), ...removed.map(l => signedCents(l.movement)));
+    if (removed.length > 0 && left < ZERO) return { name: a.name, amount: fromCents(left) };
   }
   return null;
 };
@@ -138,7 +135,7 @@ export const planMovementDeletion = (
     };
   const isGroup = legs.length > 1 && !movement.linkId;
   const account = after.find(a => a.id === accountId);
-  const changed = isGroup && !!account && Math.abs(legs.reduce((s, l) => s + signedAmount(l.movement), 0)) >= EPS;
+  const changed = isGroup && !!account && plus(...legs.map(l => signedCents(l.movement))) !== ZERO;
   const depositsLost = after.find(
     (a, i) => a.totalDeposits === undefined && accounts[i]?.totalDeposits !== undefined,
   )?.name;
@@ -191,7 +188,7 @@ export const removeCancellingMovements = (
     if (removed.some(m => m.kind === 'parental' || isRestitutionMovement(m)))
       return fail('forbidden', 'Ces mouvements touchent la part des parents.');
     if (removed.some(m => m.payId !== undefined)) return fail('forbidden', 'Ces mouvements sont rattachés à une paie.');
-    if (Math.abs(removed.reduce((s, m) => s + signedAmount(m), 0)) >= EPS)
+    if (plus(...removed.map(signedCents)) !== ZERO)
       return fail('invalid', "Ces mouvements ne s'annulent pas : les soldes changeraient.");
   }
   const accounts = state.accounts.map(a => {

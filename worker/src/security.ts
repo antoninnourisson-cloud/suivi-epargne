@@ -6,7 +6,8 @@
 // - lecture bornée des corps JSON, en flux (abandon dès que la limite est dépassée).
 // ================================================
 import { clockMs } from '../../src/lib/clock';
-import { b64urlDecode, b64urlEncode, randomToken, utf8 } from './crypto';
+import { b64urlDecode, b64urlEncode } from '../../src/lib/base64';
+import { randomToken, utf8 } from './crypto';
 import { ignore } from '../../src/lib/ignore';
 
 interface OriginConfig {

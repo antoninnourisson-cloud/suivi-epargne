@@ -653,3 +653,50 @@ describe('migrate : envies', () => {
     expect(migrate(once)).toEqual(once);
   });
 });
+
+describe('migrate : une date mal tapée ne fait pas perdre la donnée', () => {
+  const line = { accountId: 'a', amount: 120 };
+
+  it('garde une paie, un retrait prévu, une avance et une envie datés hors des années habituelles', () => {
+    const doc = migrate({
+      accounts: [],
+      pays: [
+        { id: 'p', receivedOn: '1026-12-27', savingsMonth: '2027-01', amount: 2100, lines: [], done: {} },
+        {
+          id: 'q',
+          receivedOn: '2026-11-27',
+          savingsMonth: '2026-12',
+          amount: 2100,
+          lines: [],
+          done: {},
+          currentReading: { accountId: 'a', date: '2206-11-27', stays: 300, checkedBefore: '1026-11-20' },
+        },
+      ],
+      advances: [{ id: 'v', kind: 'work', amount: 40, date: '1999-12-31', settledOn: '2206-01-05' }],
+      wishes: [{ id: 'w', name: 'Vélo', price: 640.2, priceDate: '2206-10-01', addedAt: '1999-10-01' }],
+      config: { plannedWithdrawals: [{ id: 'r', date: '2026-12-01', needDate: '2206-02-01', lines: [line] }] },
+    });
+    expect(doc.pays?.map(p => p.receivedOn)).toEqual(['1026-12-27', '2026-11-27']);
+    expect(doc.pays?.[1]?.currentReading).toEqual({
+      accountId: 'a',
+      date: '2206-11-27',
+      stays: 300,
+      checkedBefore: '1026-11-20',
+    });
+    expect(doc.advances?.[0]).toMatchObject({ date: '1999-12-31', settledOn: '2206-01-05' });
+    expect(doc.wishes?.[0]).toMatchObject({ price: 640.2, priceDate: '2206-10-01', addedAt: '1999-10-01' });
+    expect(doc.config.plannedWithdrawals?.[0]?.needDate).toBe('2206-02-01');
+  });
+
+  it("écarte toujours ce qui n'est pas une date", () => {
+    const doc = migrate({
+      accounts: [],
+      pays: [{ id: 'p', receivedOn: 'hier', amount: 2100, lines: [], done: {} }],
+      advances: [{ id: 'v', kind: 'work', amount: 40, date: '2026-02-31' }],
+      config: { plannedWithdrawals: [{ id: 'r', date: '2026-12-01', needDate: '', lines: [line] }] },
+    });
+    expect(doc.pays ?? []).toEqual([]);
+    expect(doc.advances ?? []).toEqual([]);
+    expect(doc.config.plannedWithdrawals).toBeUndefined();
+  });
+});

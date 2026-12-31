@@ -3,6 +3,7 @@
 // Formatage des montants, identique sur tous les écrans : « 13,50 € », « 1 250 € ».
 // ================================================
 import { parseISODate } from './dates';
+import { isRoundEuros, round2 } from './money';
 
 const EUR_CENTS = new Intl.NumberFormat('fr-FR', {
   style: 'currency',
@@ -54,7 +55,7 @@ export const formatEUR = (n: number, decimals: 'auto' | 0 | 2 = 'auto'): string 
   if (discreetAmounts) return DISCREET_AMOUNT;
   if (decimals === 0) return EUR_ROUND.format(n);
   if (decimals === 2) return EUR_CENTS.format(n);
-  return Math.round(n * 100) % 100 === 0 ? EUR_ROUND.format(n) : EUR_CENTS.format(n);
+  return isRoundEuros(n) ? EUR_ROUND.format(n) : EUR_CENTS.format(n);
 };
 
 /** Idem avec un signe explicite : « +13,50 € », « −250 € » (« +•••• € » en mode discret). */
@@ -65,45 +66,104 @@ export const formatSignedEUR = (n: number, decimals: 'auto' | 0 | 2 = 'auto'): s
  * Arrondi à l'euro, en texte simple (« 1 250 € », espace ordinaire avant le symbole) :
  * phrases générées par les calculs (conseils, propositions de la veille fiscale).
  */
-export const plainEUR = (n: number): string =>
-  discreetAmounts ? DISCREET_AMOUNT : `${Math.round(n).toLocaleString('fr-FR')} €`;
+export const plainEUR = (n: number): string => (discreetAmounts ? DISCREET_AMOUNT : `${formatNumber(n, 0)} €`);
 
 /** Montant fixé par la loi (plafond, seuil, abattement) : public, donc lisible même en mode discret. */
 export const legalEUR = (n: number): string => withClearAmounts(() => formatEUR(n));
 
 /** Valeur éditable dans un champ texte, à la française : « 410,80 », « 250 ». */
 export const toInputAmount = (n: number): string =>
-  Math.round(n * 100) % 100 === 0 ? String(Math.round(n)) : n.toFixed(2).replace('.', ',');
+  isRoundEuros(n) ? String(Math.round(n)) : round2(n).toFixed(2).replace('.', ',');
+
+/** Majuscule en tête : « octobre 2026 » → « Octobre 2026 ». */
+export const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Un format par nombre de décimales, créé à son premier emploi. */
+const NUMBERS = new Map<string, Intl.NumberFormat>();
+/** Nombre sans unité, à la française : « 1 250,5 ». `min` : décimales toujours écrites, même nulles. */
+export const formatNumber = (n: number, max = 2, min = 0): string => {
+  const key = `${min}-${max}`;
+  let format = NUMBERS.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: min, maximumFractionDigits: max });
+    NUMBERS.set(key, format);
+  }
+  return format.format(n);
+};
 
 /** Taux en pourcentage, à la française : « 2,5 % ». */
-export const formatRate = (pct: number): string => `${pct.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
+export const formatRate = (pct: number, digits = 2): string => `${formatNumber(pct, digits)} %`;
 
 /** Fraction en pourcentage, au dixième : 0,186 → « 18,6 % ». */
 export const formatFraction = (fraction: number): string => formatRate(Math.round(fraction * 1000) / 10);
 
 /** « 2026-09 » → « septembre 2026 » ; toute autre valeur est rendue telle quelle. */
 export const formatPeriod = (period: string): string => {
-  const m = /^(\d{4})-(\d{2})$/.exec(period.trim());
-  if (!m) return period;
-  return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  if (!/^\d{4}-\d{2}$/.test(period.trim())) return period;
+  return monthYear(period.trim());
 };
 
-/** Jour civil « AAAA-MM-JJ » écrit « 31/12/2026 » (relevés, abonnements, taux). */
-export const slashDay = (iso: string): string => iso.split('-').reverse().join('/');
+// ---------------------------------------------------------------------------
+// Dates : le seul endroit où une date devient du texte (le lint refuse les autres). On donne un jour civil
+// 'AAAA-MM-JJ' ou un mois 'AAAA-MM', un instant technique ('2026-10-04T12:05:00.000Z') ou une Date ; un
+// instant s'écrit à l'heure de l'appareil.
+// ---------------------------------------------------------------------------
+type DayLike = string | Date;
 
-/** « 1er octobre », « 4 octobre » : l'ordinal du premier du mois, comme en français courant. */
-export const frenchDay = (d: Date, withWeekday = false): string => {
-  const month = d.toLocaleDateString('fr-FR', { month: 'long' });
-  const day = d.getDate() === 1 ? '1er' : String(d.getDate());
-  const weekday = withWeekday ? `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} ` : '';
-  return `${weekday}${day} ${month}`;
-};
+const toDate = (d: DayLike): Date => (typeof d !== 'string' ? d : d.length <= 10 ? parseISODate(d) : new Date(d));
 
-/** Jour civil en toutes lettres : « 30 décembre 2026 », « 1er janvier 2027 ». */
-export const longDay = (iso: string): string => {
-  const d = parseISODate(iso);
-  return `${frenchDay(d)} ${d.getFullYear()}`;
+// Créés une fois : `toLocaleDateString` en recrée un à chaque appel, sensible sur 60 points de courbe.
+const LONG_MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'long' });
+const SHORT_MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
+const NARROW_MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'narrow' });
+const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' });
+const TIME = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const SLASH = new Intl.DateTimeFormat('fr-FR');
+
+/** Une date illisible (fichier abîmé) se dit, au lieu de « Invalid Date » ou d'un écran en panne. */
+const written = (value: DayLike, write: (d: Date) => string): string => {
+  const d = toDate(value);
+  return Number.isNaN(d.getTime()) ? 'date inconnue' : write(d);
 };
+/** « 1er », « 4 » : l'ordinal du premier du mois, comme en français courant. */
+export const ordinalDay = (day: number): string => (day === 1 ? '1er' : String(day));
+
+/** « 31/12/2026 ». */
+export const slashDay = (value: DayLike): string => written(value, d => SLASH.format(d));
+
+/** « 1er octobre », « 4 octobre », « dimanche 4 octobre ». */
+export const frenchDay = (value: DayLike, withWeekday = false): string =>
+  written(
+    value,
+    d => `${withWeekday ? `${WEEKDAY.format(d)} ` : ''}${ordinalDay(d.getDate())} ${LONG_MONTH.format(d)}`,
+  );
+
+/** « 30 décembre 2026 », « 1er janvier 2027 ». */
+export const longDay = (value: DayLike): string => written(value, d => `${frenchDay(d)} ${d.getFullYear()}`);
+
+/** « 1er janv. », « 4 oct. », « 4 oct. 2026 » avec l'année. */
+export const shortDay = (value: DayLike, withYear = false): string =>
+  written(value, d => `${ordinalDay(d.getDate())} ${SHORT_MONTH.format(d)}${withYear ? ` ${d.getFullYear()}` : ''}`);
+
+/** « 14:05 ». */
+export const timeOf = (value: DayLike): string => written(value, d => TIME.format(d));
+
+/** « 4 octobre à 14:05 », « dimanche 4 octobre à 14:05 ». */
+export const dayAndTime = (value: DayLike, withWeekday = false): string =>
+  written(value, d => `${frenchDay(d, withWeekday)} à ${timeOf(d)}`);
+
+/** « octobre 2026 ». */
+export const monthYear = (value: DayLike): string => written(value, d => `${LONG_MONTH.format(d)} ${d.getFullYear()}`);
+
+/** « oct. 26 » : axes et colonnes étroites. */
+export const shortMonthYear = (value: DayLike): string =>
+  written(value, d => `${SHORT_MONTH.format(d)} ${String(d.getFullYear()).slice(-2)}`);
+
+/** « octobre » pour 9 (janvier : 0). */
+export const monthName = (month: number): string => LONG_MONTH.format(new Date(2026, month, 1));
+
+/** « O » : une colonne par mois, sans la place d'en écrire plus. */
+export const monthInitial = (value: DayLike): string => written(value, d => NARROW_MONTH.format(d));
 
 /**
  * Élision devant une voyelle, pour les textes assemblés (mois, noms de comptes) :
@@ -127,10 +187,7 @@ export const elideDu = (word: string): string => (startsWithVowel(word) ? `de l'
  * paie. Toute autre valeur est rendue telle quelle.
  */
 export const formatMonth = (key: string, withYear = false): string => {
-  const m = /^(\d{4})-(\d{2})$/.exec(key.trim());
-  if (!m) return key;
-  return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString(
-    'fr-FR',
-    withYear ? { month: 'long', year: 'numeric' } : { month: 'long' },
-  );
+  const month = key.trim();
+  if (!/^\d{4}-\d{2}$/.test(month)) return key;
+  return withYear ? monthYear(month) : LONG_MONTH.format(parseISODate(month));
 };

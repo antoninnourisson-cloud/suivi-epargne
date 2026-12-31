@@ -102,7 +102,7 @@ describe('bannières de synchronisation', () => {
         onOpenConflict={onOpenConflict}
       />,
     );
-    expect(screen.getByText(/modifié le 1 octobre 2026/)).toBeTruthy();
+    expect(screen.getByText(/modifié le 1er octobre 2026/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Comparer' }));
     expect(cb.compareDuplicate).toHaveBeenCalled();
     expect(onOpenConflict).toHaveBeenCalled();

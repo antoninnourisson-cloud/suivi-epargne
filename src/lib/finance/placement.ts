@@ -5,7 +5,7 @@ import { FiscalConfig, AccountType, SavingsAccount, GlobalAppData, PayslipExtrac
 import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../../constants';
 import { formatISODay } from '../dates';
 import { formatEUR, listFr } from '../format';
-import { EPS, round2, sumEuros } from '../money';
+import { type Cents, ZERO, fromCents, minus, plus, shareOut, smallest, toCents } from '../cents';
 import { accountCeiling, depositRoom, legalCeiling } from './ceilings';
 import { withRateOn } from './interest';
 import { computeIncome, computeSavingsCapacity } from './income';
@@ -118,7 +118,7 @@ export const splitHasShares = (split: SavingsSplit, accounts: { id: string }[]):
  * en trois tiers : 33,34 + 33,33 + 33,33) : arrondies après coup, elles dépassaient la place d'un compte.
  */
 const splitPlacement = (
-  totalToInvest: number,
+  totalToInvest: Cents,
   accounts: SavingsAccount[],
   fiscalConfig: FiscalConfig,
   split: SavingsSplit,
@@ -131,42 +131,42 @@ const splitPlacement = (
     if (row.pct > 0 && accounts.some(a => a.id === row.accountId))
       merged.set(row.accountId, (merged.get(row.accountId) || 0) + row.pct);
   const valid = [...merged.entries()].map(([accountId, pct]) => ({ accountId, pct }));
-  const sum = valid.reduce((t, s) => t + s.pct, 0);
-  if (sum <= 0) return null;
-  const shares = valid.map(s => round2((totalToInvest * s.pct) / sum));
-  const largest = valid.reduce((best, s, i) => (s.pct > must(valid[best], 'part la plus grosse').pct ? i : best), 0);
-  shares[largest] = round2(must(shares[largest], 'part la plus grosse') + totalToInvest - sumEuros(shares));
+  if (valid.length === 0) return null;
+  const shares = shareOut(
+    totalToInvest,
+    valid.map(s => s.pct),
+  );
   const byId = new Map<string, PlacementStep>();
-  let overflow = 0;
+  let overflow = ZERO;
   const overflowFrom: string[] = [];
   for (const [i, s] of valid.entries()) {
     const a = accounts.find(x => x.id === s.accountId)!;
     const share = must(shares[i], 'part du compte');
-    const room = depositRoom(a, fiscalConfig);
-    const take = Math.min(share, room);
-    if (share - take > 0.005) {
-      overflow = round2(overflow + share - take);
+    const room = toCents(depositRoom(a, fiscalConfig));
+    const take = smallest(share, room);
+    if (share > take) {
+      overflow = minus(plus(overflow, share), take);
       overflowFrom.push(a.name);
     }
-    if (take > 0.005)
+    if (take > ZERO)
       byId.set(a.id, {
         accountId: a.id,
         accountName: a.name,
         type: a.type,
         rate: a.interestRate,
-        fillAmount: take,
+        fillAmount: fromCents(take),
         isFullAfter: take >= room,
         isLiquid: accountCeiling(a, fiscalConfig) > 0,
       });
   }
   const steps = () => [...byId.values()];
-  if (overflow > 0.005) {
+  if (overflow > ZERO) {
     const target = valid
       .map(s => accounts.find(x => x.id === s.accountId)!)
       .find(
         a =>
           accountCeiling(a, fiscalConfig) === 0 &&
-          depositRoom(a, fiscalConfig) - (byId.get(a.id)?.fillAmount ?? 0) >= overflow - EPS,
+          toCents(depositRoom(a, fiscalConfig)) >= plus(toCents(byId.get(a.id)?.fillAmount ?? 0), overflow),
       );
     let where = target ? `vont sur ${target.name}` : 'vont sur les autres comptes';
     if (target) {
@@ -174,13 +174,13 @@ const splitPlacement = (
       byId.set(
         target.id,
         cur
-          ? { ...cur, fillAmount: round2(cur.fillAmount + overflow) }
+          ? { ...cur, fillAmount: fromCents(plus(toCents(cur.fillAmount), overflow)) }
           : {
               accountId: target.id,
               accountName: target.name,
               type: target.type,
               rate: target.interestRate,
-              fillAmount: overflow,
+              fillAmount: fromCents(overflow),
               isFullAfter: false,
               isLiquid: false,
             },
@@ -190,26 +190,30 @@ const splitPlacement = (
         const st = byId.get(a.id);
         return st ? withDeposit(a, st.fillAmount) : a;
       });
-      const rest = computePlacementStrategy(overflow, after, fiscalConfig, undefined, asOf);
+      const rest = computePlacementStrategy(fromCents(overflow), after, fiscalConfig, undefined, asOf);
       const placed = rest.filter(st => !st.infoOnly);
       if (placed.every(st => !st.accountId)) where = 'restent sur votre compte courant';
       else if (placed.some(st => !st.accountId))
         where = 'vont sur les autres comptes, ou restent sur votre compte courant';
       for (const st of rest) {
         const cur = st.accountId ? byId.get(st.accountId) : undefined;
-        if (cur) byId.set(cur.accountId!, { ...cur, fillAmount: round2(cur.fillAmount + st.fillAmount) });
+        if (cur)
+          byId.set(cur.accountId!, {
+            ...cur,
+            fillAmount: fromCents(plus(toCents(cur.fillAmount), toCents(st.fillAmount))),
+          });
         else byId.set(st.accountId || st.accountName, st);
       }
     }
     const info: PlacementStep = {
       accountName: 'Répartition',
       type: AccountType.AUTRE,
-      fillAmount: overflow,
+      fillAmount: fromCents(overflow),
       isFullAfter: false,
       isLiquid: false,
       alert: true,
       infoOnly: true,
-      hint: `${overflowFrom.join(', ')} ${overflowFrom.length > 1 ? 'sont pleins' : 'est plein'} : ${formatEUR2(overflow)} de votre répartition ${where}.`,
+      hint: `${overflowFrom.join(', ')} ${overflowFrom.length > 1 ? 'sont pleins' : 'est plein'} : ${formatEUR2(fromCents(overflow))} de votre répartition ${where}.`,
     };
     return [...steps(), info];
   }
@@ -232,7 +236,7 @@ export const computePlacementStrategy = (
   /** Jour du placement : les comptes sont classés au taux de ce jour-là, pas à un taux annoncé pour plus tard. */
   asOf: Date = clockDate(),
 ): PlacementStep[] => {
-  const totalToInvest = round2(total);
+  const totalToInvest = toCents(total);
   const accounts = allAccounts.map(a => withRateOn(a, asOf));
   if (split && split.length > 0) {
     const custom = splitPlacement(totalToInvest, accounts, fiscalConfig, split, asOf);
@@ -274,20 +278,20 @@ export const computePlacementStrategy = (
   // Chaque compte reçoit au plus la place qui lui reste.
   const fillUp = (list: SavingsAccount[]) => {
     for (const acc of list) {
-      if (remainingMoney <= EPS) break;
-      const room = depositRoom(acc, fiscalConfig);
-      if (room <= 0) continue;
-      const fillAmount = Math.min(remainingMoney, room);
+      if (remainingMoney <= ZERO) break;
+      const room = toCents(depositRoom(acc, fiscalConfig));
+      if (room <= ZERO) continue;
+      const fillAmount = smallest(remainingMoney, room);
       steps.push({
         accountId: acc.id,
         accountName: acc.name,
         type: acc.type,
         rate: acc.interestRate,
-        fillAmount,
+        fillAmount: fromCents(fillAmount),
         isFullAfter: fillAmount >= room,
         isLiquid: !SURPLUS_TYPES.includes(acc.type),
       });
-      remainingMoney = round2(remainingMoney - fillAmount);
+      remainingMoney = minus(remainingMoney, fillAmount);
     }
   };
   fillUp(userLiquidAccounts);
@@ -304,30 +308,33 @@ export const computePlacementStrategy = (
   // Livrets existants pleins et pas de LDDS : en ouvrir un garderait le surplus disponible
   // à tout moment, sans impôt (12 000 €, même taux que le Livret A).
   let ldds: PlacementStep | undefined;
-  if (remainingMoney > EPS && !accounts.some(a => a.type === AccountType.LDDS)) {
+  if (remainingMoney > ZERO && !accounts.some(a => a.type === AccountType.LDDS)) {
     const livretA = accounts.find(a => a.type === AccountType.LIVRET_A);
     // Ce que vos comptes ne peuvent pas prendre : seul ce manque attendrait sur le compte courant.
-    const missing = round2(remainingMoney - destinations.reduce((t, a) => t + depositRoom(a, fiscalConfig), 0));
-    const hasDestination = missing <= EPS;
-    const amount = Math.min(hasDestination ? remainingMoney : missing, legalCeiling(AccountType.LDDS, fiscalConfig));
+    const missing = minus(remainingMoney, ...destinations.map(a => toCents(depositRoom(a, fiscalConfig))));
+    const hasDestination = missing <= ZERO;
+    const amount = smallest(
+      hasDestination ? remainingMoney : missing,
+      toCents(legalCeiling(AccountType.LDDS, fiscalConfig)),
+    );
     ldds = {
       accountName: 'Ouvrir un LDDS',
       type: AccountType.LDDS,
       rate: livretA?.interestRate,
-      fillAmount: amount,
+      fillAmount: fromCents(amount),
       isFullAfter: false,
       isLiquid: true,
       alert: true,
       infoOnly: hasDestination,
-      hint: `Vos livrets sont pleins : ouvrez un LDDS (même taux que le Livret A, disponible à tout moment, sans impôt) pour y placer ${formatEUR2(amount)}.`,
+      hint: `Vos livrets sont pleins : ouvrez un LDDS (même taux que le Livret A, disponible à tout moment, sans impôt) pour y placer ${formatEUR2(fromCents(amount))}.`,
     };
     steps.push(ldds);
-    if (!hasDestination) remainingMoney = round2(remainingMoney - amount);
+    if (!hasDestination) remainingMoney = minus(remainingMoney, amount);
   }
 
   fillUp(destinations);
 
-  if (remainingMoney > EPS) {
+  if (remainingMoney > ZERO) {
     // Rien de disponible : l'argent reste sur le compte courant (suggestion sans compte
     // réel derrière, donc aucun virement à cocher).
     const why =
@@ -340,11 +347,11 @@ export const computePlacementStrategy = (
       accountName: hasPea ? 'Ouvrir une Assurance Vie' : 'Ouvrir un PEA/AV',
       type: AccountType.AUTRE,
       rate: 0,
-      fillAmount: remainingMoney,
+      fillAmount: fromCents(remainingMoney),
       isFullAfter: false,
       isLiquid: false,
       alert: true,
-      hint: `${formatEUR2(remainingMoney)} de plus que ${hasPea ? 'vos comptes' : 'vos livrets'} ne peuvent accueillir : en attendant, ils restent sur votre compte courant. Ouvrez ${hasPea ? '' : 'un PEA ou '}une Assurance Vie.${why}`,
+      hint: `${formatEUR2(fromCents(remainingMoney))} de plus que ${hasPea ? 'vos comptes' : 'vos livrets'} ne peuvent accueillir : en attendant, ils restent sur votre compte courant. Ouvrez ${hasPea ? '' : 'un PEA ou '}une Assurance Vie.${why}`,
     });
   }
 

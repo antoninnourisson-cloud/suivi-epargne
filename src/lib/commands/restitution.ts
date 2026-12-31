@@ -3,7 +3,8 @@
 // - rendue : la part des parents sort de chaque compte (« restitution »), la vôtre ne bouge pas ;
 // - gardée : elle devient la vôtre (« kept »), le total de chaque compte ne bouge pas.
 import type { AccountMovement, FiscalConfig, ParentalRestitution, SavingsAccount } from '../../types';
-import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
+import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo } from '../accountOps';
+import { fromCents, toCents } from '../cents';
 import {
   computeRestitutionPlan,
   KEPT_END_LABEL,
@@ -11,7 +12,7 @@ import {
   RESTITUTION_LABEL,
   type RestitutionPlan,
 } from '../finance';
-import { isISODay } from '../statementDates';
+import { isISODay } from '../dates';
 import { formatEUR, slashDay } from '../format';
 import { CommandResult, CommandState, fail } from './types';
 
@@ -44,7 +45,7 @@ const finish = (
     ...(kept ? { kept: true as const } : {}),
     date,
     accounts: plan.rows.map(r => ({ accountId: r.accountId, name: r.name, amount: r.amount })),
-    interestsOffered: plan.interests.map(i => ({ year: i.year, amount: round2(i.amount) })),
+    interestsOffered: plan.interests.map(i => ({ year: i.year, amount: fromCents(toCents(i.amount)) })),
   };
   const parentalRestitution: ParentalRestitution = { ...previous, done: doneRecord };
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
@@ -86,7 +87,7 @@ const finish = (
 const alreadySpent = (accounts: SavingsAccount[], done: NonNullable<ParentalRestitution['done']>) => {
   const short = done.accounts.find(row => {
     const account = accounts.find(a => a.id === row.accountId);
-    return account && round2(account.ownedAmount - row.amount) < 0;
+    return account && toCents(account.ownedAmount) < toCents(row.amount);
   });
   return (
     short &&
@@ -131,7 +132,7 @@ export const recordRestitution = (
       {
         id: restitutionMovementId(date, a.id),
         date,
-        amount: round2(a.parentalCapital),
+        amount: fromCents(toCents(a.parentalCapital)),
         label: RESTITUTION_LABEL,
         type: 'OUT',
         kind: 'parental',
@@ -163,7 +164,7 @@ export const keepParentalMoney = (
     today,
     true,
     a => {
-      const line = { date: today, amount: round2(a.parentalCapital), tag: 'kept' as const };
+      const line = { date: today, amount: fromCents(toCents(a.parentalCapital)), tag: 'kept' as const };
       return [
         { ...line, id: `kept-${today}-${a.id}-parents`, label: KEPT_END_LABEL, type: 'OUT', kind: 'parental' },
         { ...line, id: `kept-${today}-${a.id}-moi`, label: KEPT_LABEL, type: 'IN', kind: 'adjustment' },

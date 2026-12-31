@@ -6,9 +6,8 @@
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount } from '../types';
 import { Search, X } from 'lucide-react';
-import { formatSignedEUR } from '../lib/format';
+import { formatSignedEUR, slashDay } from '../lib/format';
 import { searchMovements, type MovementDirection } from '../lib/movementSearch';
-import { parseISODate } from '../lib/dates';
 import { Card, IconButton, ListItem, MoneyText, SegmentedButton } from './ui';
 
 interface MovementSearchProps {
@@ -22,7 +21,6 @@ const DIRECTIONS: { value: MovementDirection; label: string }[] = [
 ];
 
 const MAX_RESULTS = 100;
-const DAY = new Intl.DateTimeFormat('fr-FR');
 export const MovementSearch: React.FC<MovementSearchProps> = ({ accounts }) => {
   const [query, setQuery] = useState('');
   const [direction, setDirection] = useState<MovementDirection>('all');
@@ -90,7 +88,7 @@ export const MovementSearch: React.FC<MovementSearchProps> = ({ accounts }) => {
                   }
                   supporting={
                     <>
-                      <time dateTime={m.date}>{DAY.format(parseISODate(m.date))}</time> · {account.name}
+                      <time dateTime={m.date}>{slashDay(m.date)}</time> · {account.name}
                     </>
                   }
                   trailing={<MoneyText value={m.type === 'IN' ? m.amount : -m.amount} signed tone="auto" />}

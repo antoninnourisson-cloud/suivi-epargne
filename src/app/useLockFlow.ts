@@ -5,6 +5,7 @@ import { useAppLock, useLockResetCompletion } from '../hooks/useAppLock';
 import { openSettingsSection } from '../components/settings/sections';
 import type { View } from '../navigation';
 import type { AddToast } from './UiProviders';
+import { dayAndTime } from '../lib/format';
 
 type Lock = ReturnType<typeof useAppLock>;
 
@@ -43,12 +44,7 @@ export const useLockFlow = ({ lock, load, addToast, setView, logout }: LockFlowD
   const unlock = () => {
     const cancelled = lock.unlock();
     if (!cancelled) return;
-    const when = cancelled.requestedAt.toLocaleString('fr-FR', {
-      day: 'numeric',
-      month: 'long',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const when = dayAndTime(cancelled.requestedAt);
     addToast({
       kind: 'info',
       message: `Une demande de retrait du verrou, faite le ${when}, vient d'être annulée. Si ce n'était pas vous, gardez votre appareil avec vous.`,

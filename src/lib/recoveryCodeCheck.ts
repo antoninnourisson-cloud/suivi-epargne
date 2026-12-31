@@ -4,6 +4,7 @@
 // groupes de 4 caractères, choisis au hasard, sans le code à l'écran.
 
 import { must } from './must';
+import { longDay } from './format';
 
 /** Nombre de groupes d'un code de secours (« XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX »). */
 export const RECOVERY_GROUPS = 7;
@@ -38,7 +39,7 @@ export const checkGroups = (code: string, groups: readonly number[], inputs: rea
 export const recoveryCodeFileText = (code: string, createdAt: Date): string =>
   [
     'Pécule : code de secours de la sauvegarde chiffrée',
-    `Créé le ${createdAt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
+    `Créé le ${longDay(createdAt)}.`,
     '',
     code,
     '',

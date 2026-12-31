@@ -9,6 +9,7 @@ import { Button } from '../ui';
 import { CardSubheading, Hint, useCardSummary } from './SettingsCard';
 import { getPersistState, requestPersist, type PersistState } from '../../services/persistentStorage';
 import { clearErrorJournal, formatErrorJournal, readErrorJournal, type ErrorEntry } from '../../lib/errorJournal';
+import { shortDay, timeOf } from '../../lib/format';
 
 const PERSIST_TEXT: Record<PersistState, { label: string; detail: string }> = {
   granted: {
@@ -28,12 +29,7 @@ const PERSIST_TEXT: Record<PersistState, { label: string; detail: string }> = {
   },
 };
 
-const when = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-};
+const when = (iso: string) => (Number.isNaN(Date.parse(iso)) ? iso : `${shortDay(iso)} à ${timeOf(iso)}`);
 
 export const DeviceSection: React.FC = () => {
   const [persist, setPersist] = useState<PersistState | null>(null);

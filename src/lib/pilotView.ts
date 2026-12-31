@@ -5,7 +5,8 @@ import type { PlacementStep } from './finance';
 import type { PayAllocation } from './payDistribution';
 import { AccountType } from '../types';
 import { formatEUR } from './format';
-import { cents } from './money';
+import { isRoundEuros } from './money';
+import { ZERO, atLeastZero, fromCents, minus, opposite, smallest, toCents } from './cents';
 import { EXTRA_NATURE_TITLE } from './extraNature';
 
 // ---------------------------------------------------------------------------
@@ -97,22 +98,22 @@ const barLabel = (parts: PayBarPart[], total: number, missingFixed: number): str
  */
 export const livePayBar = (advised: PayBar, amounts: Partial<Record<PayBarKey, number>>): PayBar => {
   const leisure = amounts.leisure;
-  const short = leisure !== undefined ? Math.max(0, -cents(leisure)) : 0;
+  const short = leisure !== undefined ? atLeastZero(opposite(toCents(leisure))) : ZERO;
   const fixed = amounts.fixed ?? advised.parts.find(p => p.key === 'fixed')?.amount ?? 0;
-  const missing = Math.min(short, Math.max(0, cents(fixed) - cents(advised.total)));
-  const missingFixed = missing / 100;
-  const over = (short - missing) / 100;
+  const missing = smallest(short, atLeastZero(minus(toCents(fixed), toCents(advised.total))));
+  const missingFixed = fromCents(missing);
+  const over = fromCents(minus(short, missing));
   const parts = advised.parts.map(p => {
     const v = amounts[p.key];
     if (v === undefined) return p;
-    const amount = Math.max(0, Math.round(v * 100) / 100);
+    const amount = atLeastZero(toCents(v));
     const target = p.planned ?? p.amount;
     const { planned: _p, ...rest } = p;
-    return { ...rest, amount, ...(target - amount >= 0.005 ? { planned: target } : {}) };
+    return { ...rest, amount: fromCents(amount), ...(toCents(target) > amount ? { planned: target } : {}) };
   });
   // Versement en plus dont une partie reste sur le compte courant.
-  if (leisure !== undefined && leisure >= 0.005 && !parts.some(p => p.key === 'leisure')) {
-    parts.push({ key: 'leisure', label: 'Reste sur le compte courant', amount: Math.round(leisure * 100) / 100 });
+  if (leisure !== undefined && toCents(leisure) > ZERO && !parts.some(p => p.key === 'leisure')) {
+    parts.push({ key: 'leisure', label: 'Reste sur le compte courant', amount: fromCents(toCents(leisure)) });
   }
   return { parts, total: advised.total, missingFixed, over, label: barLabel(parts, advised.total, missingFixed) };
 };
@@ -136,13 +137,14 @@ export const lowerSavings = (
   rows: readonly { key: string; amount: number }[],
   over: number,
 ): Record<string, number> => {
-  let left = cents(over);
+  let left = toCents(over);
   const out: Record<string, number> = {};
   for (const r of [...rows].reverse()) {
-    const cut = Math.min(left, Math.max(0, cents(r.amount)));
-    if (cut > 0) {
-      out[r.key] = (cents(r.amount) - cut) / 100;
-      left -= cut;
+    const amount = toCents(r.amount);
+    const cut = smallest(left, atLeastZero(amount));
+    if (cut > ZERO) {
+      out[r.key] = fromCents(minus(amount, cut));
+      left = minus(left, cut);
     }
   }
   return out;
@@ -153,9 +155,7 @@ export const lowerSavings = (
  * (les parts tombent juste de tête sur le total).
  */
 export const barDecimals = (bar: Pick<PayBar, 'parts' | 'total'>): 0 | 2 =>
-  [bar.total, ...bar.parts.flatMap(p => [p.amount, p.planned ?? 0])].every(n => Math.round(n * 100) % 100 === 0)
-    ? 0
-    : 2;
+  [bar.total, ...bar.parts.flatMap(p => [p.amount, p.planned ?? 0])].every(isRoundEuros) ? 0 : 2;
 
 /**
  * Ce que l'épargne contient de plus que l'épargne visée, calculé sur le résultat : reste du
@@ -294,7 +294,9 @@ export const howItsComputed = (a: PayAllocation, payLabel = 'Paie habituelle'): 
   if (Math.abs(a.gap) >= EPS) rows.push({ key: 'gap', label: 'Écart de paie', amount: a.gap, kind: 'adjust' });
   // Ce que le plaisir (puis les projets) absorbe ou rend : les lignes tombent juste.
   const base = a.fixedSavings ?? Math.max(0, a.computedTarget);
-  const balance = Math.round((a.savings - base - a.before - a.bonus - a.gap) * 100) / 100;
+  const balance = fromCents(
+    minus(toCents(a.savings), toCents(base), toCents(a.before), toCents(a.bonus), toCents(a.gap)),
+  );
   if (Math.abs(balance) >= EPS) {
     rows.push(
       a.missingFixed > 0

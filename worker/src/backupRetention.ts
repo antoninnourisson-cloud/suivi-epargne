@@ -14,15 +14,13 @@
 // d'elle-même au bout d'un an.
 // ================================================
 
-import { utcDayKey } from '../../src/lib/dates';
+import { isISODay, utcDayKey } from '../../src/lib/dates';
 
 export const BACKUP_RECENT = 7;
 const BACKUP_WEEKS = 5;
 const BACKUP_MONTHS = 12;
 /** Nombre maximal de copies gardées (7 + 5 + 12). */
 export const BACKUP_MAX_COPIES = BACKUP_RECENT + BACKUP_WEEKS + BACKUP_MONTHS;
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Lundi de la semaine (ISO) de `date`, au format AAAA-MM-JJ. */
 export const mondayOf = (date: string): string => {
@@ -44,7 +42,7 @@ const oldestPerGroup = (ascending: string[], groupOf: (d: string) => string, n: 
 
 /** Dates (AAAA-MM-JJ) à garder parmi `dates` ; les autres peuvent être effacées. */
 export const backupsToKeep = (dates: string[]): Set<string> => {
-  const ascending = [...new Set(dates.filter(d => DATE.test(d)))].sort();
+  const ascending = [...new Set(dates.filter(isISODay))].sort();
   return new Set([
     ...ascending.slice(-BACKUP_RECENT),
     ...oldestPerGroup(ascending, mondayOf, BACKUP_WEEKS),

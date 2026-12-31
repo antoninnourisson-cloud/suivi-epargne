@@ -7,6 +7,7 @@ import { Sparkles, X } from 'lucide-react';
 import type { YearInReview, YearPage } from '../../lib/yearReview';
 import { Modal } from '../Modal';
 import { Button, IconButton } from '../ui';
+import { frenchDay } from '../../lib/format';
 
 interface YearInReviewSheetProps {
   open: boolean;
@@ -59,7 +60,7 @@ const PageCard: React.FC<{ page: YearPage; index: number; total: number; first: 
 
 export const YearInReviewSheet: React.FC<YearInReviewSheetProps> = ({ open, onClose, story, onShare }) => {
   const title = `Votre année ${story.year}`;
-  const today = clockDate().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const today = frenchDay(clockDate());
   return (
     <Modal open={open} onClose={onClose} label={title} variant="sheet" className="max-w-lg p-6">
       <div className="flex items-start justify-between gap-3">

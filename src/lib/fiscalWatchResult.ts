@@ -2,7 +2,7 @@
 // l'appareil n'est jamais cru sur parole. Un champ illisible est écarté, le reste sert. Lu au
 // démarrage de l'app : aucun calcul ici (comparaison et propositions : fiscalWatch.ts).
 import type { TaxBracket } from '../types';
-import { isISODay } from './statementDates';
+import { isISODay } from './dates';
 
 export interface WatchedValue<T = number> {
   value: T;

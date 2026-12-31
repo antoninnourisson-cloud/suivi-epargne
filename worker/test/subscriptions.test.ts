@@ -8,7 +8,7 @@ import {
   MAX_SUBSCRIPTIONS,
   StoredSubscription,
 } from '../src/subscriptions';
-import { b64urlEncode } from '../src/crypto';
+import { b64urlEncode } from '../../src/lib/base64';
 import { makeKeys } from './kvFake';
 
 describe('hôtes de push autorisés', () => {

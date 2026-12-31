@@ -12,13 +12,14 @@
 import { clockMs } from '../../lib/clock';
 import type { FiscalConfig, SavingsAccount } from '../../types';
 import type { BalanceUpdate } from '../../lib/commands';
-import { cashFromDeposits, suggestCreditedInterest, tracksDeposits } from '../../lib/finance';
+import { cashFromDeposits, depositsAfterWithdrawal, suggestCreditedInterest, tracksDeposits } from '../../lib/finance';
 import { coversInterest } from '../../lib/finance/interest';
 import { interestAnswered, type YearClosings } from '../../lib/closingChecks';
 import { parseFrenchNumber, unreadableAmountMessage } from '../../lib/numbers';
 import { formatEUR, slashDay, toInputAmount } from '../../lib/format';
 import { round2 } from '../../lib/money';
-import { isISODay, olderThanBalance } from '../../lib/statementDates';
+import { olderThanBalance } from '../../lib/statementDates';
+import { isISODay } from '../../lib/dates';
 import { storageKey } from '../../lib/storageKeys';
 import { ignore } from '../../lib/ignore';
 
@@ -40,12 +41,55 @@ export type Draft = {
 export type Adjust = { sign: 1 | -1; amount: string; target: 'owned' | 'parental'; isCash: boolean };
 export const DEFAULT_ADJUST: Adjust = { sign: 1, amount: '', target: 'owned', isCash: true };
 
-/** Façon de saisir le nouveau solde d'un compte. */
-export type EntryMode = 'balance' | 'bank' | 'adjust';
-
 /** Versements cumulés saisis : `undefined` = inconnus (champ vide), `null` = illisibles. */
 export const parseDeposits = (val: string): number | undefined | null =>
   val.trim() === '' ? undefined : parseFrenchNumber(val);
+
+/**
+ * « + 250 € » ou « − 250 € » appliqué au brouillon : ce qui change, ou pourquoi c'est refusé. L'écart
+ * s'ajoute à la saisie en cours (il est donc cumulable) et s'enregistre avec le reste. Un versement ou un
+ * retrait sur un placement suivi met aussi à jour ses versements cumulés.
+ */
+export const adjustDraft = (
+  draft: Draft,
+  a: Adjust,
+  tracked: boolean,
+): { ok: true; changes: Partial<Draft> } | { ok: false; error: string } => {
+  const amount = parseFrenchNumber(a.amount);
+  if (amount === null || amount <= 0)
+    return {
+      ok: false,
+      error:
+        a.amount.trim() === '' || amount !== null
+          ? 'Saisissez un montant supérieur à 0.'
+          : unreadableAmountMessage(a.amount, '250'),
+    };
+  const current = parseFrenchNumber(draft[a.target]);
+  if (current === null) return { ok: false, error: "Corrigez d'abord le montant saisi plus haut." };
+  const move = round2(a.sign * amount);
+  const next = round2(current + move);
+  if (next < 0)
+    return {
+      ok: false,
+      error: `Impossible : ${a.target === 'owned' ? 'votre part' : 'la part des parents'} deviendrait négative (${formatEUR(next)}).`,
+    };
+  const changes: Partial<Draft> = { [a.target]: toInputAmount(next) };
+  const deposits = parseDeposits(draft.deposits);
+  if (!tracked || typeof deposits !== 'number' || !a.isCash || a.target !== 'owned') return { ok: true, changes };
+  const valueBefore = (parseFrenchNumber(draft.owned) ?? 0) + (parseFrenchNumber(draft.parental) ?? 0);
+  return {
+    ok: true,
+    changes: {
+      ...changes,
+      cashFlow: round2(draft.cashFlow + move),
+      cash: undefined,
+      deposits: toInputAmount(a.sign > 0 ? deposits + amount : depositsAfterWithdrawal(deposits, valueBefore, amount)),
+    },
+  };
+};
+
+/** Façon de saisir le nouveau solde d'un compte. */
+export type EntryMode = 'balance' | 'bank' | 'adjust';
 
 /** Ce que la saisie d'une ligne donnera à l'enregistrement. */
 export interface DraftBreakdown {
@@ -55,6 +99,7 @@ export interface DraftBreakdown {
   /** Écart de votre part (0 si la saisie est illisible). */
   ownDiff: number;
   parentalDiff: number;
+  totalDiff: number;
   /** Placement qui suit ses versements : l'écart se partage entre argent versé et valorisation. */
   tracked: boolean;
   /** Livrets et comptes : intérêts crédités proposés (année précédente), s'il y en a. */
@@ -180,6 +225,7 @@ export const breakdownDraft = (
     deposits,
     ownDiff,
     parentalDiff,
+    totalDiff: round2(ownDiff + parentalDiff),
     tracked,
     suggestion,
     interest,

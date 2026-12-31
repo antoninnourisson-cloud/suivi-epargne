@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loanFromToday, sanitizeLoan } from './loan';
 import { prepayLoan, prepayTexts } from './loanPrepay';
+import { type Cents, fromCents } from './cents';
 import { amortize, hasLoanTerms, loanCapitalBefore, loanMonthlyCosts, type LoanWithTerms } from './loanTerms';
 
 // 6 000 € à 1,2 % en 24 fois : 253,14 € par mois (253,1370 € calculés), et 3 € d'assurance.
@@ -30,7 +31,8 @@ describe("ce qu'une mensualité rembourse", () => {
   });
 
   it('au centime : le capital remboursé totalise le capital, et la dernière mensualité solde le prêt', () => {
-    const rows = amortize(loan);
+    const inCents = (c: Cents) => Math.round(fromCents(c) * 100);
+    const rows = amortize(loan).map(r => ({ amount: inCents(r.amount), before: inCents(r.before) }));
     expect(rows.slice(0, 2)).toEqual([
       { amount: 25614, before: 600000 },
       { amount: 25614, before: 575286 },

@@ -80,9 +80,9 @@ Une série complète est lourde : la lancer seule, et découper les parcours en 
 ### Argent
 
 - **Arithmétique exacte, au centime.** Les calculs se font en centimes entiers ; une division passe par une fonction qui dit où va le centime restant. Jamais de `Math.round(x * 100) / 100` écrit à la main, jamais de comparaison directe entre deux nombres à virgule.
-  *Transition* : jusqu'au lot 2.4, l'app calcule en euros arrondis par `round2` (`src/lib/money.ts`). Tout nouveau code de répartition ou de cumul est déjà écrit en centimes.
+  Ces centimes ont leur type, `Cents` (`src/lib/cents.ts`) : `toCents` à l'entrée, `fromCents` à la sortie, `shareOut` pour répartir. Intérêts et projections restent en nombres réels et s'arrondissent une seule fois, au résultat, avec `round2` (`src/lib/money.ts`). Le lint refuse tout arrondi écrit à la main.
 - **Le fichier garde des euros à deux décimales.** On convertit à l'entrée et à la sortie des commandes, nulle part ailleurs.
-- **Calculer et afficher sont deux métiers.** Aucun calcul d'argent dans un `.tsx`, aucun texte formaté réutilisé dans un calcul. Tout montant affiché passe par `src/lib/format.ts`.
+- **Calculer et afficher sont deux métiers.** Aucun calcul d'argent dans un `.tsx`, aucun texte formaté réutilisé dans un calcul. Tout montant, nombre ou date affiché passe par `src/lib/format.ts`, seul endroit où le lint permet une mise en forme.
 - **Centime résiduel explicite.** Une somme répartie totalise exactement le montant de départ, et la règle qui attribue le reste est écrite et testée.
 - **Une seule réponse par question.** Le même compte, à la même date, a le même montant au centime sur l'Accueil, le Rendement, l'Évolution, « Votre année », les graphiques, le CSV, le JSON et le résumé donné à Gemini. Un nouveau chiffre réutilise la fonction existante ou la remplace partout.
 - **Tout changement de solde passe par `src/lib/accountOps.ts`**, à travers une commande de `src/lib/commands`. Total du compte = part propre + part des parents, toujours.

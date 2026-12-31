@@ -18,41 +18,30 @@
 // unitaires (jsdom sans IndexedDB) écrivent en clair partout : la condition
 // `import.meta.env.MODE === 'test'` est retirée du build publié. Les copies en clair restent
 // lisibles, puis sont réécrites chiffrées dès que la clé est là.
-import { createKeyValueDb } from '../lib/idb';
 import { readContent } from './copyStore';
 import { ignore } from '../lib/ignore';
+import { createKeyStore, keyStorageAvailable } from '../lib/keyStore';
+import { toBase64, fromBase64 } from '../lib/base64';
 
-const DB_NAME = 'pecule-vault';
-const STORE = 'keys';
-const KEY_ID = 'local-backup';
 const PREFIX = 'enc1:';
 
-const b64 = (buf: ArrayBuffer | Uint8Array) => {
-  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  let s = '';
-  for (const byte of bytes) s += String.fromCharCode(byte);
-  return btoa(s);
-};
-const unb64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-
-const keys = createKeyValueDb(DB_NAME, STORE);
 const isKey = (value: unknown): value is CryptoKey =>
   !!value && typeof value === 'object' && 'algorithm' in value && 'usages' in value;
+const keys = createKeyStore('pecule-vault', 'local-backup', isKey);
 
 let keyPromise: Promise<CryptoKey | null> | null = null;
 const getKey = (): Promise<CryptoKey | null> => {
   if (keyPromise) return keyPromise;
   keyPromise = (async () => {
-    if (typeof indexedDB === 'undefined' || !globalThis.crypto?.subtle) return null;
+    if (!keyStorageAvailable()) return null;
     try {
-      const existing = await keys.get(KEY_ID);
-      if (isKey(existing)) return existing;
+      const existing = await keys.read();
+      if (existing) return existing;
       // Première clé. Deux onglets ouverts pour la première fois en même temps créaient chacun la leur, la
       // dernière écrasant l'autre : les copies chiffrées par le premier devenaient illisibles. Le second trouve
       // maintenant la clé du premier et la reprend (la sienne est jetée).
       const fresh = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-      const kept = await keys.getOrPut(KEY_ID, fresh);
-      return isKey(kept) ? kept : null;
+      return await keys.keepFirst(fresh);
     } catch (e) {
       return ignore("IndexedDB bloquée : dit par l'appelant", null)(e);
     }
@@ -89,7 +78,7 @@ export const sealJSON = async (value: unknown, options: SealOptions = {}): Promi
   }
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(json));
-  return `${PREFIX}${b64(iv)}.${b64(ct)}`;
+  return `${PREFIX}${toBase64(iv)}.${toBase64(ct)}`;
 };
 
 /** Relit une valeur chiffrée par `sealJSON` et rangée par `writeCopy` (ou une ancienne copie en clair, d'avant le chiffrement). */
@@ -100,6 +89,6 @@ export const openJSON = async <T>(place: string): Promise<T> => {
   if (!key) throw new Error('VAULT_UNAVAILABLE');
   const [iv, ct] = stored.slice(PREFIX.length).split('.');
   if (iv === undefined || ct === undefined) throw new Error('VAULT_COPY_UNREADABLE');
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, key, unb64(ct));
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(iv) }, key, fromBase64(ct));
   return JSON.parse(new TextDecoder().decode(plain)) as T;
 };

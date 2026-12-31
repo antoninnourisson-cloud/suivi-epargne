@@ -24,9 +24,8 @@ import {
   type MonthResult,
 } from './motivation';
 import { isSavingsAccount, isSavingsFlow } from './finance';
-import { must } from './must';
 import { plannedYearSaving } from './yearGoal';
-import { formatEUR, formatSignedEUR, longDay } from './format';
+import { formatEUR, formatSignedEUR, longDay, monthName, capitalize } from './format';
 import { formatISODay } from './dates';
 import { loanProgress } from './loan';
 import { round2 } from './money';
@@ -81,22 +80,7 @@ export interface YearInReview {
   review: YearReview;
 }
 
-const MONTHS = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-];
 const eur = (n: number) => formatEUR(n, 0);
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 /** Années pour lesquelles un récapitulatif a du sens (mouvements ou relevés), la plus récente d'abord. */
@@ -176,7 +160,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   const empty = isEmptyYear(data, year, review);
   // Suivi commencé dans l'année : les moyennes portent sur les mois suivis, et le texte le dit.
   const firstMonth = review.monthly[0]?.month ?? 0;
-  const since = firstMonth > 0 ? MONTHS[firstMonth] : undefined;
+  const since = firstMonth > 0 ? monthName(firstMonth) : undefined;
 
   // 1. Mis de côté (le chiffre d'ouverture).
   const headline: YearPage = {
@@ -281,7 +265,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
     pages.push({
       id: 'best-month',
       label: 'Meilleur mois',
-      value: capitalize(must(MONTHS[review.best.month], 'le nom du mois')),
+      value: capitalize(monthName(review.best.month)),
       text: `${eur(review.best.saved)} mis de côté : votre plus beau mois de l'année.`,
     });
   }

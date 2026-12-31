@@ -118,6 +118,23 @@ afterEach(() => {
 });
 
 describe('sauvegarde de secours sur cet appareil', () => {
+  it('base du navigateur bloquée : la clé est dite illisible, jamais « sauvegarde non activée »', async () => {
+    await enableWithNewCode(generateRecoveryCode().code);
+    const real = indexedDB;
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('base occupée');
+      },
+    });
+    await expect(getDeviceEnrollment()).rejects.toThrow('DEVICE_KEY_UNREADABLE');
+    expect(await codeOf(uploadNow(portfolio(500)))).toBe('KEY_UNREADABLE');
+    expect(server.size).toBe(0);
+    vi.stubGlobal('indexedDB', real);
+    expect(await getDeviceEnrollment()).not.toBeNull();
+    await uploadNow(portfolio(500));
+    expect(server.size).toBe(1);
+  });
+
   it('nouveau code → envoi chiffré → relu avec le code, données identiques (sans la clé Gemini de l’appareil)', async () => {
     const { code } = generateRecoveryCode();
     expect(await getDeviceEnrollment()).toBeNull();

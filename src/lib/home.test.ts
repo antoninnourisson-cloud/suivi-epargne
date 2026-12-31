@@ -202,7 +202,7 @@ describe("courbe d'épargne", () => {
       ['2026-10-02', 350, 350],
       ['2026-10-03', 300, 300],
     ]);
-    expect(series[0].displayDate).toMatch(/01/);
+    expect(series[0].displayDate).toBe('1er oct.');
   });
 
   it('cancels movements after the end of the range', () => {

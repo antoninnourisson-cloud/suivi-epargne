@@ -78,7 +78,7 @@ import { useHomeChoices } from './dashboard/useHomeChoices';
 import { useBackupCodeCheckDue } from './dashboard/useBackupCodeCheckDue';
 import type { SettingsSection } from './settings/sections';
 import { homeSparkline, deltaOverDays } from '../lib/homeSeries';
-import { formatEUR } from '../lib/format';
+import { formatEUR, slashDay } from '../lib/format';
 import { loanOutText, loanProgress, type LoanOutflows } from '../lib/loan';
 import { InstallPrompt } from './InstallPrompt';
 import { RegulatedRatesEditor } from './RegulatedRatesEditor';
@@ -916,7 +916,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <p>
                     Libre de surcoût le{' '}
                     <span className="font-medium text-on-surface tabular-nums">
-                      {parseISODate(unlockCost.nextFree.date).toLocaleDateString('fr-FR')}
+                      {slashDay(unlockCost.nextFree.date)}
                     </span>{' '}
                     ({unlockCost.nextFree.name}).
                   </p>

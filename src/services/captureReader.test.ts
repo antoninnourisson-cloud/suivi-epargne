@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CaptureError, describeCaptureError, readBalances, readBill } from './captureReader';
 import { GeminiError } from './geminiService';
 
+vi.mock('../lib/readFile', () => ({ fileToBase64: async () => 'AAAA' }));
 vi.mock('./geminiService', async importOriginal => ({
   ...(await importOriginal<typeof import('./geminiService')>()),
-  fileToBase64: async () => 'AAAA',
   readDocument: (...args: unknown[]) => readDocument(...args),
 }));
 const readDocument = vi.fn<(...args: unknown[]) => Promise<Record<string, unknown>>>();

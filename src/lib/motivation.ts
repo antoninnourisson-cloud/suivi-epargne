@@ -20,12 +20,14 @@ import {
 import { isDepositFlow, isSavingsAccount, isSavingsFlow, isWithdrawalFlow, settledMovements } from './finance/savings';
 import { round2, signedAmount, sumEuros } from './money';
 import { allLoanPayments, loanPaidByPay, type LoanProgress, type LoanReserveMove } from './loan';
-import { must } from './must';
-import { addDays, payWindows, paySavingsMonths, savingsMonthOf, PayCalendarData, PayWindow } from './payCalendar';
+import { payWindows, paySavingsMonths, savingsMonthOf, PayCalendarData, PayWindow } from './payCalendar';
 import { frozenSavings } from './payRecords';
 import { computeEmergencyFund } from './planning';
 import { plainEUR } from './format';
 import { hasParentalCapital } from './parentalMode';
+import { ZERO, plus, signedCents, fromCents, minus, toCents } from './cents';
+import { median } from './median';
+import { addDays } from './dates';
 
 export const DEFAULT_GOOD_MONTH_THRESHOLD = 500;
 
@@ -149,15 +151,15 @@ export const savedBetween = (
   trackingStartISO?: string,
   attribution?: PayAttribution,
 ): number => {
-  let total = 0;
+  let total = ZERO;
   for (const a of accounts) {
     if (!isSavingsAccount(a.type)) continue;
     for (const m of a.movements) {
       if (!isSavingsFlow(m, trackingStartISO) || m.date > today || !inPayWindow(m, start, end, attribution)) continue;
-      total += signedAmount(m);
+      total = plus(total, signedCents(m));
     }
   }
-  return Math.round(total * 100) / 100;
+  return fromCents(total);
 };
 
 /** Dès dix jours avant le prélèvement, un retrait de l'épargne est celui de la réserve (le rappel part trois jours avant). */
@@ -585,17 +587,17 @@ export const computePayReview = (input: {
   const done = input.goodMonths.months.filter(m => !m.inProgress);
   const last = done[done.length - 1];
   if (!last) return undefined;
-  let deposits = 0,
-    withdrawals = 0,
-    valuation = 0;
+  let deposits = ZERO,
+    withdrawals = ZERO,
+    valuation = ZERO;
   const byAccount: PayReview['byAccount'] = [];
   const attribution = payAttribution(last.key, input.pays);
   for (const a of input.accounts) {
     if (!isSavingsAccount(a.type)) continue;
-    let net = 0;
+    let net = ZERO;
     for (const m of settledMovements(a.movements)) {
       if (m.kind === 'valuation') {
-        if (m.date >= last.start && m.date < last.end) valuation += signedAmount(m);
+        if (m.date >= last.start && m.date < last.end) valuation = plus(valuation, signedCents(m));
         continue;
       }
       if (
@@ -604,18 +606,18 @@ export const computePayReview = (input: {
         !inPayWindow(m, last.start, last.end, attribution)
       )
         continue;
-      const v = signedAmount(m);
-      net += v;
+      const v = signedCents(m);
+      net = plus(net, v);
       // Versement noté en trop : il diminue les versements, ce n'est pas un retrait.
-      if (isDepositFlow(m)) deposits += v;
-      else withdrawals -= v;
+      if (isDepositFlow(m)) deposits = plus(deposits, v);
+      else withdrawals = minus(withdrawals, v);
     }
-    if (Math.abs(net) >= 0.01) byAccount.push({ accountId: a.id, name: a.name, net: Math.round(net * 100) / 100 });
+    if (net !== ZERO) byAccount.push({ accountId: a.id, name: a.name, net: fromCents(net) });
   }
   // Correction plus grande que les versements du mois : le reste a bien fait baisser l'épargne.
-  if (deposits < 0) {
-    withdrawals -= deposits;
-    deposits = 0;
+  if (deposits < ZERO) {
+    withdrawals = minus(withdrawals, deposits);
+    deposits = ZERO;
   }
   byAccount.sort((x, y) => y.net - x.net);
   const before = done.slice(0, -1).slice(-6);
@@ -641,8 +643,8 @@ export const computePayReview = (input: {
   else if (last.good && plan && last.saved >= plan)
     insight = `Objectif tenu : ${eur(last.saved - plan)} de plus que prévu.`;
   else if (last.good) insight = `Bon mois : ${eur(last.saved)} mis de côté.`;
-  else if (withdrawals > 0 && deposits >= threshold)
-    insight = `Les retraits (${eur(withdrawals)}) ont fait passer ce mois sous ${eur(threshold)}.`;
+  else if (withdrawals > ZERO && deposits >= toCents(threshold))
+    insight = `Les retraits (${eur(fromCents(withdrawals))}) ont fait passer ce mois sous ${eur(threshold)}.`;
   else insight = `Il a manqué ${eur(Math.max(0, threshold - monthEffort(last)))} pour un bon mois.`;
   if (!last.good && !last.respite) action = { label: 'Voir quoi placer', view: 'pilot' };
   return {
@@ -657,9 +659,9 @@ export const computePayReview = (input: {
     joker: !!last.joker,
     ...(last.respite ? { respite: true } : {}),
     plan,
-    deposits: Math.round(deposits * 100) / 100,
-    withdrawals: Math.round(withdrawals * 100) / 100,
-    valuation: Math.round(valuation * 100) / 100,
+    deposits: fromCents(deposits),
+    withdrawals: fromCents(withdrawals),
+    valuation: fromCents(valuation),
     byAccount,
     ...(usual ? { usual } : {}),
     insight,
@@ -691,13 +693,6 @@ const FIELDS: { field: PayslipAnomaly['field']; label: string }[] = [
 const ANOMALY_RATIO = 0.15;
 const ANOMALY_MIN_EUR = 50;
 
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  const high = must(s[mid], 'une valeur à la médiane');
-  return s.length % 2 ? high : (must(s[mid - 1], 'la valeur sous la médiane') + high) / 2;
-};
-
 /**
  * Fiches qui s'écartent nettement des six précédentes (médiane), champ par champ : un seul
  * signalement par fiche, sur le premier champ en écart (net payé d'abord). Il faut au moins
@@ -725,7 +720,7 @@ export const detectPayslipAnomalies = (payslips: PayslipRecord[]): PayslipAnomal
           field,
           label,
           value,
-          median: Math.round(med * 100) / 100,
+          median: round2(med),
           delta: gap / med,
         });
         break;

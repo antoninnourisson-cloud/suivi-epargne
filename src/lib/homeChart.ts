@@ -2,9 +2,10 @@
 // (Extrait de home.ts, code déplacé tel quel ; home.ts le ré-exporte.)
 import { type SavingsAccount } from '../types';
 import { accountStart, computeRecentSavingsRate, countsFrom, currentBalance } from './finance';
-import { daysBetween, formatISODay, monthsEarlier, parseISODate } from './dates';
+import { daysBetween, formatISODay, monthsEarlier, parseISODate, isISODay } from './dates';
 import { round2, signedAmount, sumEuros } from './money';
 import { savingsTrackingFrom } from './motivation';
+import { shortDay } from './format';
 
 // ---------------------------------------------------------------------------
 // Courbe d'épargne (section « Plus de détails »)
@@ -21,15 +22,14 @@ export interface DateRange {
   end: string;
 }
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Période lue sur l'appareil : deux dates AAAA-MM-JJ (une valeur abîmée cassait le graphique). */
 export const isDateRange = (v: unknown): v is DateRange =>
   !!v &&
   typeof v === 'object' &&
   typeof (v as DateRange).start === 'string' &&
   typeof (v as DateRange).end === 'string' &&
-  ISO_DAY.test((v as DateRange).start) &&
-  ISO_DAY.test((v as DateRange).end);
+  isISODay((v as DateRange).start) &&
+  isISODay((v as DateRange).end);
 
 /**
  * Ce qui empêche d'utiliser la période saisie : une date effacée (« missing ») ou une date de
@@ -53,8 +53,6 @@ export const defaultDateRange = (now: Date): DateRange => {
 
 /** Au-delà, la plage est raccourcie : la boucle est journalière (environ cinq ans). */
 export const MAX_SERIES_DAYS = 1830;
-// Créé une fois : toLocaleDateString en recréait un à chaque jour de la boucle (33 fois plus lent).
-const DAY_LABEL = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' });
 
 /**
  * Votre part, compte par compte, jour par jour sur la période (un point par semaine au-delà
@@ -99,7 +97,7 @@ export const buildStackedSeries = (
   const data: StackedPoint[] = [];
   for (let d = new Date(endDate); d >= effectiveStart; d.setDate(d.getDate() - 1)) {
     const date = formatISODay(d);
-    const point: StackedPoint = { date, displayDate: DAY_LABEL.format(d) };
+    const point: StackedPoint = { date, displayDate: shortDay(d) };
     let total = 0;
     balances.forEach((amount, id) => {
       const v = round2(amount);

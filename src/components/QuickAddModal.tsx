@@ -8,13 +8,12 @@ import { lsGet, lsSet } from '../lib/storage';
 import { SavingsAccount, type Wish } from '../types';
 import { X, ArrowUpCircle, ArrowDownCircle, ArrowRightLeft, Gift, Lightbulb, AlertCircle } from 'lucide-react';
 import { NumberInput } from './NumberInput';
-import { localTodayISO, parseISODate } from '../lib/dates';
+import { localTodayISO, parseISODate, isISODay } from '../lib/dates';
 import { quinzaineWithdrawalTip } from '../lib/finance';
 import { formatEUR, frenchDay } from '../lib/format';
 import { Modal } from './Modal';
 import { canWithdrawOwn } from '../lib/accountOps';
 import { isQuickAddInterest } from '../lib/commands/quickAdd';
-import { isISODay } from '../lib/statementDates';
 import { normalizeWishUrl } from '../lib/wishes';
 import { Button, Chip, IconButton, SegmentedButton, SheetFooter, TextField } from './ui';
 

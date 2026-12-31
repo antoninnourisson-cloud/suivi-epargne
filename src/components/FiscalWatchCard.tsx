@@ -9,6 +9,7 @@ import type { ServerWatchReport, WatchSource } from '../hooks/useFiscalWatch';
 import { Button } from './ui';
 import { useCardSummary, useInSettingsCard } from './settings/SettingsCard';
 import { ignore } from '../lib/ignore';
+import { shortDay, slashDay, timeOf, formatNumber } from '../lib/format';
 
 /** État de la veille (useFiscalWatch) : la carte le reçoit tel quel. */
 interface FiscalWatchView {
@@ -91,7 +92,7 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
       : running
         ? 'Vérification en cours…'
         : checkedAt
-          ? `Vérifiée le ${new Date(checkedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}${source === 'server' ? ' par le serveur' : ''}`
+          ? `Vérifiée le ${shortDay(checkedAt)}${source === 'server' ? ' par le serveur' : ''}`
           : !canRun
             ? 'Clé Gemini nécessaire'
             : 'Pas encore vérifiée',
@@ -126,8 +127,7 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
           </p>
           {!compact && checkedAt && (
             <p className="text-xs text-on-surface-variant mt-2">
-              Dernière vérification réussie :{' '}
-              {new Date(checkedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
+              Dernière vérification réussie : {slashDay(checkedAt)} à {timeOf(checkedAt)}
             </p>
           )}
           {!compact && source && <p className="text-xs text-on-surface-variant">Source : {SOURCE_LABEL[source]}</p>}
@@ -234,11 +234,7 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
           <p className="mt-2">
             Modèle : {serverReport.model}
             {serverReport.neurons !== undefined && (
-              <>
-                {' '}
-                · environ {Math.round(serverReport.neurons).toLocaleString('fr-FR')} neurones (offre gratuite : 10 000
-                par jour)
-              </>
+              <> · environ {formatNumber(serverReport.neurons, 0)} neurones (offre gratuite : 10 000 par jour)</>
             )}
           </p>
         </details>

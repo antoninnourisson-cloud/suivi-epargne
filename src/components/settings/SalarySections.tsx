@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import type { FiscalConfig, PayslipRecord, TaxBracket, WorkBenefits } from '../../types';
 import { benefitsFromPayslips } from '../../lib/planning';
-import { formatEUR } from '../../lib/format';
+import { formatEUR, formatRate, formatNumber, slashDay, capitalize } from '../../lib/format';
 import {
   clampPercent,
   identifyTaxScale,
@@ -21,7 +21,6 @@ import {
   TRANSPORT_MANDATORY_SHARE,
 } from '../../lib/finance';
 import { LATEST_TAX_SCALE, SOCIAL_CHARGES_LIFE_INSURANCE } from '../../constants';
-import { parseISODate } from '../../lib/dates';
 import { EPS, round2 } from '../../lib/money';
 import { Button, IconButton, MoneyText } from '../ui';
 import { fractionToPercent } from '../../lib/numbers';
@@ -31,7 +30,7 @@ import { NumberField, SwitchRow } from './fields';
 /** Modification fonctionnelle : ne touche que les champs voulus de l'état le plus récent. */
 type SetState<T> = (update: (prev: T) => T) => void;
 
-const pctText = (rate: number) => `${fractionToPercent(rate).toLocaleString('fr-FR', { maximumFractionDigits: 4 })} %`;
+const pctText = (rate: number) => formatRate(fractionToPercent(rate), 4);
 type Unit = '%' | '€';
 
 // Champs numériques de la configuration fiscale (ceux de la grille de saisie générique).
@@ -48,14 +47,14 @@ export const benefitsSummary = (b: WorkBenefits) => {
   ].filter(Boolean) as string[];
   if (on.length === 0) return 'Aucun avantage renseigné';
   const s = on.join(', ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return capitalize(s);
 };
 
 /** Résumé de la carte « Fiscalité et barème ». */
 export const fiscalSummary = (f: FiscalConfig) => {
   const parts = f.lepHouseholdParts ?? 1;
   const scale = identifyTaxScale(f.taxBrackets)?.label ?? 'Barème personnalisé';
-  return `${scale} · ${parts.toLocaleString('fr-FR')} part${parts > 1 ? 's' : ''}`;
+  return `${scale} · ${formatNumber(parts)} part${parts > 1 ? 's' : ''}`;
 };
 
 const Gain: React.FC<{ children: React.ReactNode; tone: 'gain' | 'cost' }> = ({ children, tone }) => (
@@ -438,7 +437,7 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
                   <span className="font-medium text-on-surface">
                     {h.year ? `Barème ${h.year}` : 'Barème personnalisé'}
                   </span>
-                  , remplacé le {parseISODate(h.replacedOn).toLocaleDateString('fr-FR')} :{' '}
+                  , remplacé le {slashDay(h.replacedOn)} :{' '}
                   {h.brackets
                     .map(
                       b => `${pctText(b.rate)} ${isUnlimited(b.limit) ? 'au-delà' : `jusqu'à ${formatEUR(b.limit)}`}`,

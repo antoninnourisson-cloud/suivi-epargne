@@ -8,13 +8,13 @@ import type { BillData } from '../lib/captures';
 import type { LoanTable } from '../lib/loanTable';
 import type { StatementData, StatementMovement } from '../lib/statementImport';
 import { DEMO_DATA } from './demoData';
+import { sumEuros } from '../lib/money';
+import { formatISODay } from '../lib/dates';
 
-const iso = (x: Date) =>
-  `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 const daysAgo = (n: number) => {
   const x = clockDate();
   x.setDate(x.getDate() - n);
-  return iso(x);
+  return formatISODay(x);
 };
 
 /** Capture fictive des soldes : le Livret A a pris 150 €, un compte n'existe pas dans Pécule. */
@@ -45,7 +45,7 @@ export const demoLoanTable = (): LoanTable => {
     const paid = i === 23 ? left + interest : 25_314;
     left -= paid - interest;
     return {
-      date: iso(new Date(now.getFullYear(), now.getMonth() - 3 + i, 5)),
+      date: formatISODay(new Date(now.getFullYear(), now.getMonth() - 3 + i, 5)),
       amount: (paid + 300) / 100,
       left: left / 100,
     };
@@ -86,7 +86,7 @@ export const demoStatement = (): StatementData => {
         name: 'Compte de dépôt ···5678',
         numberEnd: '5678',
         openingBalance: cc.totalAmount,
-        closingBalance: Math.round((cc.totalAmount - 750 - 62.4 - 10.99) * 100) / 100,
+        closingBalance: sumEuros([cc.totalAmount, -750, -62.4, -10.99]),
         closingDate: today,
         movements: ccMoves,
         ignored: 0,

@@ -4,8 +4,9 @@
 import { sanitizeBalances, sanitizeBill, type BillData } from '../lib/captures';
 import { sanitizeLoanTable, type LoanTable } from '../lib/loanTable';
 import type { StatementData } from '../lib/statementImport';
-import { describeKeyError, fileToBase64, GeminiError, readDocument, type ExtractOptions } from './geminiService';
+import { describeKeyError, GeminiError, readDocument, type ExtractOptions } from './geminiService';
 import { isDemoSession, statementMimeType, STATEMENT_MAX_BYTES } from './statementReader';
+import { fileToBase64 } from '../lib/readFile';
 
 const BALANCES_SCHEMA = {
   type: 'OBJECT',

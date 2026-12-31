@@ -23,20 +23,13 @@
 import { clockDate, clockMs } from '../lib/clock';
 import { lsDel, lsGet, lsSet } from '../lib/storage';
 import { ignore } from '../lib/ignore';
+import { toBase64, fromBase64 } from '../lib/base64';
+import { formatISODay } from '../lib/dates';
 
 const CREDENTIAL_ID_KEY = 'app_lock_credential_id';
 const PIN_HASH_KEY = 'app_lock_pin_hash';
 const PIN_SALT_KEY = 'app_lock_pin_salt';
 const RP_NAME = 'Pécule';
-
-const bufferToBase64 = (buf: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(buf)));
-
-const base64ToBuffer = (b64: string): ArrayBuffer => {
-  const binary = atob(b64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes.buffer;
-};
 
 /** Le matériel/navigateur de cet appareil supporte-t-il un authenticateur biométrique local ? */
 export const isLockAvailable = async (): Promise<boolean> => {
@@ -83,7 +76,7 @@ export const enableLock = async (): Promise<void> => {
   // Nouveau verrou pendant une réinitialisation (on n'atteint Paramètres qu'après la
   // reconnexion Google) : les anciennes méthodes partent d'abord, la nouvelle reste.
   completeLockReset();
-  localStorage.setItem(CREDENTIAL_ID_KEY, bufferToBase64(credential.rawId));
+  localStorage.setItem(CREDENTIAL_ID_KEY, toBase64(credential.rawId));
 };
 
 /** Désactive la biométrie sur cet appareil (le credential côté OS reste, inoffensif, orphelin). */
@@ -104,7 +97,7 @@ export const verifyBiometric = async (): Promise<boolean> => {
     const assertion = await navigator.credentials.get({
       publicKey: {
         challenge: crypto.getRandomValues(new Uint8Array(32)),
-        allowCredentials: [{ id: base64ToBuffer(storedId), type: 'public-key' }],
+        allowCredentials: [{ id: fromBase64(storedId), type: 'public-key' }],
         userVerification: 'required',
         timeout: 60000,
       },
@@ -134,7 +127,7 @@ const PIN_FAILS_KEY = 'app_lock_pin_fails';
 
 const legacyHashPin = async (pin: string, saltB64: string): Promise<string> => {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(saltB64 + ':' + pin));
-  return bufferToBase64(digest);
+  return toBase64(digest);
 };
 
 const pbkdf2Pin = async (pin: string, saltB64: string, iterations: number): Promise<string> => {
@@ -142,11 +135,11 @@ const pbkdf2Pin = async (pin: string, saltB64: string, iterations: number): Prom
     'deriveBits',
   ]);
   const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(base64ToBuffer(saltB64)), iterations },
+    { name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(fromBase64(saltB64)), iterations },
     keyMaterial,
     256,
   );
-  return bufferToBase64(bits);
+  return toBase64(bits);
 };
 
 export const enablePin = async (pin: string): Promise<void> => {
@@ -157,7 +150,7 @@ export const enablePin = async (pin: string): Promise<void> => {
 };
 
 const storePin = async (pin: string): Promise<void> => {
-  const salt = bufferToBase64(crypto.getRandomValues(new Uint8Array(16)).buffer);
+  const salt = toBase64(crypto.getRandomValues(new Uint8Array(16)).buffer);
   const hash = await pbkdf2Pin(pin, salt, PIN_ITERATIONS);
   localStorage.setItem(PIN_SALT_KEY, salt);
   localStorage.setItem(PIN_HASH_KEY, hash);
@@ -174,19 +167,16 @@ const storePin = async (pin: string): Promise<void> => {
 const PIN_UPGRADE_ASKED_KEY = 'app_lock_pin_upgrade_asked';
 export const PIN_MIN_DIGITS = 6;
 
-/** Jour local « 2026-11-05 » (pas le jour UTC : « une fois par jour » suit la journée de l'utilisateur). */
-const localDay = (now: Date): string =>
-  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
 /** Le code enregistré est-il encore à l'ancien format (SHA-256 simple, sans itérations) ? */
 export const isPinLegacyFormat = (): boolean => isPinEnabled() && !(parseInt(lsGet(PIN_ITERATIONS_KEY) || '0', 10) > 0);
 
 /** Faut-il proposer de renforcer le code ? Ancien format, et pas déjà proposé aujourd'hui. */
 export const shouldSuggestStrongerPin = (now: Date = clockDate()): boolean =>
-  isPinLegacyFormat() && lsGet(PIN_UPGRADE_ASKED_KEY) !== localDay(now);
+  isPinLegacyFormat() && lsGet(PIN_UPGRADE_ASKED_KEY) !== formatISODay(now);
 
 /** Note que la proposition a été faite aujourd'hui (à appeler quand on l'affiche). */
-export const markStrongerPinSuggested = (now: Date = clockDate()): void => lsSet(PIN_UPGRADE_ASKED_KEY, localDay(now));
+export const markStrongerPinSuggested = (now: Date = clockDate()): void =>
+  lsSet(PIN_UPGRADE_ASKED_KEY, formatISODay(now));
 
 export const disablePin = (): void => {
   localStorage.removeItem(PIN_UPGRADE_ASKED_KEY);

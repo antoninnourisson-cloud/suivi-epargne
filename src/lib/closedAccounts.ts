@@ -5,7 +5,7 @@
 import type { AccountMovement, GlobalAppData, SavingsAccount } from '../types';
 import { accountStart } from './finance/balanceAt';
 import { isSavingsAccount } from './finance/savings';
-import { EPS, round2, signedAmount } from './money';
+import { type Cents, ZERO, fromCents, minus, opposite, plus, signedCents, smallest, toCents } from './cents';
 
 type WithClosed = Partial<Pick<GlobalAppData, 'accounts' | 'closedAccounts'>>;
 
@@ -28,7 +28,7 @@ export const closedRecord = (
   today: string,
 ): SavingsAccount | null => {
   if (account.movements.length === 0) return null;
-  if (Math.abs(account.ownedAmount) < EPS && Math.abs(account.parentalCapital) < EPS) return account;
+  if (toCents(account.ownedAmount) === ZERO && toCents(account.parentalCapital) === ZERO) return account;
   if (!isSavingsAccount(account.type)) return null;
   const links = new Set(
     others.filter(a => isSavingsAccount(a.type)).flatMap(a => a.movements.flatMap(m => (m.linkId ? [m.linkId] : []))),
@@ -38,21 +38,22 @@ export const closedRecord = (
     .sort((a, b) => a.date.localeCompare(b.date));
   const [firstLeg] = legs;
   if (!firstLeg) return null;
-  let sum = 0,
-    lowest = 0;
+  let sum = ZERO,
+    lowest = ZERO;
   for (const m of legs) {
-    sum = round2(sum + signedAmount(m));
-    lowest = Math.min(lowest, sum);
+    sum = plus(sum, signedCents(m));
+    lowest = smallest(lowest, sum);
   }
-  const left = round2(sum - lowest);
+  const left = minus(sum, lowest);
   const firstDay =
     accountStart(account) ?? account.movements.reduce((first, m) => (m.date < first ? m.date : first), firstLeg.date);
   const line = (
     id: string,
     date: string,
-    amount: number,
+    amount: Cents,
     over: Pick<AccountMovement, 'label' | 'type'> & Partial<AccountMovement>,
-  ): AccountMovement[] => (amount < EPS ? [] : [{ id: `${account.id}:${id}`, date, amount, ...over }]);
+  ): AccountMovement[] =>
+    amount <= ZERO ? [] : [{ id: `${account.id}:${id}`, date, amount: fromCents(amount), ...over }];
   return {
     id: account.id,
     name: account.name,
@@ -63,7 +64,7 @@ export const closedRecord = (
     ownedAmount: 0,
     parentalCapital: 0,
     movements: [
-      ...line('before', firstDay, -lowest, { label: 'Solde avant ces virements', type: 'IN', tag: 'initial' }),
+      ...line('before', firstDay, opposite(lowest), { label: 'Solde avant ces virements', type: 'IN', tag: 'initial' }),
       ...legs,
       ...line('closed', today, left, { label: 'Compte supprimé', type: 'OUT', kind: 'adjustment' }),
     ],

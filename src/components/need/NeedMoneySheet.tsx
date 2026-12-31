@@ -31,7 +31,7 @@ import {
 } from '../../lib/needMoney';
 import { hasParentalCapital } from '../../lib/parentalMode';
 import { payAccountOf } from '../../lib/payDistribution';
-import { localTodayISO, parseISODate } from '../../lib/dates';
+import { localTodayISO, parseISODate, isISODay } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { EPS, round2 } from '../../lib/money';
 import { elideLe, formatEUR, frenchDay, toInputAmount } from '../../lib/format';
@@ -73,7 +73,6 @@ interface Row {
 
 /** Montants proposés d'un toucher ; le champ reste libre. */
 const QUICK_AMOUNTS = [200, 500, 1000];
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const parseAmount = (text: string): number | null => {
   const v = parseFrenchNumber(text);
   return v !== null && v >= 0 ? round2(v) : null;
@@ -111,7 +110,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const amount = parseAmount(amountText);
-  const dateOk = ISO_DAY.test(needDate) && needDate >= today;
+  const dateOk = isISODay(needDate) && needDate >= today;
   const step1Ok = amount !== null && amount > 0 && dateOk;
   const future = needDate > today;
   const sources = useMemo(

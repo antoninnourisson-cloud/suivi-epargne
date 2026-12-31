@@ -5,13 +5,12 @@
 // Règles de l'emprunteur (crédit à la consommation) : remboursement possible en partie ou en totalité ;
 // indemnité seulement au-delà de 10 000 € remboursés en 12 mois, 1 % au plus (0,5 % la dernière année).
 // Source : https://www.service-public.gouv.fr/particuliers/vosdroits/F2451, lue le 30 décembre 2026.
+import { type Cents, ZERO, atLeastZero, fromCents, minus, plus, smallest, toCents } from './cents';
 import { elideDe, formatEUR, formatMonth } from './format';
 import { loanPayments } from './loan';
 import { amortize, type LoanWithTerms } from './loanTerms';
-import { round2 } from './money';
 import { must } from './must';
 
-const cents = (euros: number) => Math.round(round2(euros) * 100);
 /** Au-dessus de ce montant remboursé en 12 mois, la banque peut demander une indemnité. */
 export const PREPAY_FEE_FROM = 10_000;
 
@@ -36,27 +35,27 @@ export const prepayLoan = (loan: LoanWithTerms, date: string, amount: number): L
   const at = payments.findIndex(p => p.date >= date);
   if (at < 0) return undefined;
   const base = amortize(loan);
-  const repaid = Math.min(Math.max(0, cents(amount)), must(base[at], 'la mensualité remboursée').before);
+  const repaid = smallest(atLeastZero(toCents(amount)), must(base[at], 'la mensualité remboursée').before);
   const next = amortize(loan, at, repaid);
-  // Chaque mensualité, avant et après le remboursement (centimes).
+  // Chaque mensualité, avant et après le remboursement.
   const rows = payments.map((p, i) => ({
     ...p,
     was: must(base[i], 'la mensualité prévue').amount,
     now: must(next[i], 'la mensualité recalculée').amount,
   }));
-  const gone = rows.filter(r => r.was > 0 && r.now === 0);
-  const lastKept = rows.filter(r => r.date >= date && r.now > 0).at(-1);
-  const total = (rows: { amount: number }[]) => rows.reduce((sum, r) => sum + r.amount, 0);
+  const gone = rows.filter(r => r.was > ZERO && r.now === ZERO);
+  const lastKept = rows.filter(r => r.date >= date && r.now > ZERO).at(-1);
+  const total = (rows: { amount: Cents }[]) => plus(...rows.map(r => r.amount));
   return {
-    repaid: repaid / 100,
+    repaid: fromCents(repaid),
     relief: rows.flatMap(r =>
-      r.by !== 'parents' && r.was !== r.now ? [{ date: r.date, amount: (r.was - r.now) / 100 }] : [],
+      r.by !== 'parents' && r.was !== r.now ? [{ date: r.date, amount: fromCents(minus(r.was, r.now)) }] : [],
     ),
     previousEndsOn: must(payments.at(-1), 'la dernière mensualité').date,
     ...(lastKept ? { endsOn: lastKept.date } : {}),
     removed: gone.length,
     parentsRemoved: gone.filter(p => p.by === 'parents').length,
-    costSaved: (total(base) - total(next) - repaid) / 100,
+    costSaved: fromCents(minus(total(base), total(next), repaid)),
   };
 };
 

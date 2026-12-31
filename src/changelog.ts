@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2026.12.31-9',
+    date: '2026-12-31',
+    title: 'Dates et centimes, une seule règle partout',
+    items: [
+      "Dates : une même date se lit de la même façon sur tous les écrans, et le premier du mois s'écrit « 1er janvier ».",
+      "Sauvegarde de secours : si la clé gardée sur votre appareil ne peut pas être lue, Paramètres le dit et propose « Réessayer ». Avant, la sauvegarde s'affichait « désactivée » alors qu'elle ne l'était pas.",
+      "Intérêts : une même ligne est reconnue comme des intérêts dans un relevé et dans l'ajout rapide, quelle que soit la façon dont votre banque écrit les accents.",
+      'Calculs : paie, répartitions et prêt se calculent maintenant en centimes entiers. Vos soldes ne changent pas.',
+      'Vérifier mes données : corriger ensemble votre part et celle de vos parents garde bien la date du premier jour du compte.',
+    ],
+  },
+  {
     version: '2026.12.31-8',
     date: '2026-12-31',
     title: 'Hausse de salaire et répartition plus justes',

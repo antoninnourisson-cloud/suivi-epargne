@@ -24,7 +24,7 @@ import {
 } from './projectionEngine';
 import { currentAccountBuffer } from './idleCash';
 import { growthView } from './performance';
-import { sumEuros } from './money';
+import { sumEuros, round2 } from './money';
 import { payslipMonths } from './payslipChecks';
 
 // ---------------------------------------------------------------------------
@@ -346,7 +346,6 @@ export const benefitsFromPayslips = (
   const nav = avg('navigoRefund'),
     meal = avg('mealVouchers'),
     mut = avg('mutuelleCost');
-  const r2 = (n: number) => Math.round(n * 100) / 100;
   const face = current.mealVouchers.faceValue > 0 ? current.mealVouchers.faceValue : 10;
   return {
     months: recent.length,
@@ -355,10 +354,12 @@ export const benefitsFromPayslips = (
     mutuelleEmployee: mut,
     benefits: {
       navigo: nav
-        ? { active: true, basePrice: r2(nav / (navigoRate / 100)), refundRate: navigoRate }
+        ? { active: true, basePrice: round2(nav / (navigoRate / 100)), refundRate: navigoRate }
         : { ...current.navigo, active: false },
       // Part salariale constatée : coût = montant retenu (la part patronale n'apparaît pas).
-      mutuelle: mut ? { active: true, totalCost: r2(mut), employerRate: 0 } : { ...current.mutuelle, active: false },
+      mutuelle: mut
+        ? { active: true, totalCost: round2(mut), employerRate: 0 }
+        : { ...current.mutuelle, active: false },
       mealVouchers: meal
         ? {
             active: true,

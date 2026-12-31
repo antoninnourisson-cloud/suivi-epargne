@@ -19,7 +19,8 @@
 // navigateur peut la garder telle quelle sur le disque).
 // ================================================
 import { clockMs } from '../../src/lib/clock';
-import { b64urlDecode, b64urlEncode, utf8 } from './crypto';
+import { b64urlDecode, b64urlEncode } from '../../src/lib/base64';
+import { utf8 } from './crypto';
 import { timingSafeEqual } from './security';
 import { ignore } from '../../src/lib/ignore';
 

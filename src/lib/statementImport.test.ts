@@ -5,11 +5,9 @@ import {
   buildImportItems,
   guessAccountType,
   initialChoice,
-  isInterestLabel,
   labelSimilarity,
   maskAccountNumbers,
   matchScore,
-  normalizeLabel,
   previewAccountImport,
   proposeMapping,
   reviewMovements,
@@ -19,8 +17,10 @@ import {
   STATEMENT_LIMITS,
   type StatementData,
 } from './statementImport';
-import { isISODay, olderThanBalance } from './statementDates';
+import { olderThanBalance } from './statementDates';
+import { isISODay } from './dates';
 import { importStatement } from './commands';
+import { normalizeLabel, isInterestLabel } from './labels';
 
 const account = (over: Partial<SavingsAccount> & Pick<SavingsAccount, 'id' | 'name' | 'type'>): SavingsAccount => ({
   institution: 'Banque Démo',

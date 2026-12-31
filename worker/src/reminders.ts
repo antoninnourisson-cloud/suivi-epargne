@@ -24,17 +24,16 @@ import {
   isPayTodoLine,
 } from '../../src/lib/finance';
 import { withClosedAccounts } from '../../src/lib/closedAccounts';
-import { LATEST_TAX_SCALE } from '../../src/constants';
+import { LATEST_TAX_SCALE, DEFAULT_FISCAL_CONFIG } from '../../src/constants';
 import { computeYearReview } from '../../src/lib/agenda';
 import { bookletInterestBetween } from '../../src/lib/monthSummary';
 import { closingApplies, isYearClosed } from '../../src/lib/yearClosing';
-import { daysBetween, formatISODay, parisDayOf, parseISODate } from '../../src/lib/dates';
+import { daysBetween, formatISODay, localMonthKey, parisDayOf, parseISODate } from '../../src/lib/dates';
 import { depositsDue } from '../../src/lib/deposits';
 import { computeLowPoint, lowPointFloor } from '../../src/lib/lowPoint';
 import { describeStaleBalances, findStaleBalances } from '../../src/lib/freshness';
-import { elideDe, formatEUR, formatMonth, frenchDay } from '../../src/lib/format';
+import { elideDe, formatEUR, formatMonth, formatRate, frenchDay, monthName } from '../../src/lib/format';
 import { round2 } from '../../src/lib/money';
-import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
 import { lepTimelineFromData, describeLepTimeline } from '../../src/lib/lep';
 import {
   computeGoodMonths,
@@ -95,21 +94,6 @@ const BEHIND_DAYS = 10;
 // Écran de l'app ouvert au clic (voir le traitement de `?view=` dans App.tsx).
 const viewUrl = (appUrl: string, view: string) =>
   view === 'dashboard' ? appUrl : `${appUrl}${appUrl.includes('?') ? '&' : '?'}view=${view}`;
-
-const MONTH_NAMES = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-];
 
 /** Date civile (calendrier), mois de 1 à 12. */
 interface CivilDate {
@@ -468,7 +452,7 @@ export const computeReminders = (
               : ''
           }`,
           ...(streak ? [`série de ${streak}`] : []),
-          `épargne ${eur(ownedEnd)} (${pct >= 0 ? '+' : ''}${pct.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %)`,
+          `épargne ${eur(ownedEnd)} (${pct >= 0 ? '+' : ''}${formatRate(pct, 1)})`,
           ...(interest >= 1 ? [`≈ ${eur(interest)} d'intérêts sur vos livrets`] : []),
         ];
         out.push({
@@ -493,21 +477,21 @@ export const computeReminders = (
     const beforeStart = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 0); // veille du mois écoulé
     const saved = computeMonthSavedAmount(past, prevEnd, data.config?.trackingStartDate);
     const ownedEnd = ownedTotalAt(past, formatISODay(prevEnd));
-    const year = prevEnd.getFullYear();
+
     const interest = bookletInterestBetween(past, month1st.start, month1st.end, fiscal);
     const pct = ownedGrowthPct(past, formatISODay(beforeStart), formatISODay(prevEnd));
-    const month = MONTH_NAMES[prevEnd.getMonth()];
+    const month = monthName(prevEnd.getMonth());
     const pay = computeMonthlyPay(data);
     const goal = Math.max(0, plan - loanCut(formatISODay(prevEnd).slice(0, 7)));
     const { pay: byPay, reserve: byReserve } = loanRepaid(data.loan, loanMoves, month1st, todayKey);
     const repaid = round2(byPay + byReserve);
     const parts = [
       `${saved >= 0 ? '+' : ''}${eur(saved)} placés${repaid > 0 ? ` et ${eur(repaid)} de prêt remboursés` : ''}${goal > 0 ? ` (objectif ${eur(goal)})` : ''}${pay > 0 ? `, soit ${Math.round((saved / pay) * 100)} % de votre paie` : ''}`,
-      `épargne ${eur(ownedEnd)} (${pct >= 0 ? '+' : ''}${pct.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %)`,
+      `épargne ${eur(ownedEnd)} (${pct >= 0 ? '+' : ''}${formatRate(pct, 1)})`,
       ...(interest >= 1 ? [`≈ ${eur(interest)} d'intérêts acquis sur vos livrets`] : []),
     ];
     out.push({
-      key: `recap:${year}-${String(prevEnd.getMonth() + 1).padStart(2, '0')}`,
+      key: `recap:${localMonthKey(prevEnd)}`,
       message: {
         title: `Bilan de ${month}`,
         body: parts.join(' · ') + '.',

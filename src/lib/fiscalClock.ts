@@ -2,8 +2,8 @@
 // chaque PEA, PEE ou assurance-vie devient disponible sans surcoût d'impôt.
 import { AccountType, type FiscalConfig, type SavingsAccount } from '../types';
 import { computeMaturityCountdown, computePeeAvailability, describeMaturity } from './finance';
-import { parseISODate } from './dates';
-import { formatEUR } from './format';
+import { parseISODate, formatISODay } from './dates';
+import { formatEUR, slashDay } from './format';
 
 export interface FiscalClockItem {
   id: string;
@@ -48,7 +48,7 @@ export const computeFiscalClock = (accounts: SavingsAccount[], fiscalConfig: Fis
           id: acc.id,
           name: acc.name,
           type: acc.type,
-          date: parseISODate(release.date).toLocaleDateString('fr-FR'),
+          date: slashDay(release.date),
           timeLeft: `${Math.floor(release.monthsRemaining / 12) > 0 ? Math.floor(release.monthsRemaining / 12) + 'a ' : ''}${release.monthsRemaining % 12}m`,
           isAvailable: false,
           note: `${free}${release.last ? 'Tout le reste se débloque' : `${formatEUR(release.amount, 0)} se débloquent`} à cette date : chaque versement reste bloqué ${fiscalConfig.legalMaturity.pee} ans.${unknown ? ` ${unknown}` : ''}`,
@@ -69,7 +69,7 @@ export const computeFiscalClock = (accounts: SavingsAccount[], fiscalConfig: Fis
         id: acc.id,
         name: acc.name,
         type: acc.type,
-        date: parseISODate(countdown.maturityDate).toLocaleDateString('fr-FR'),
+        date: slashDay(countdown.maturityDate),
         timeLeft: `${years > 0 ? years + 'a ' : ''}${months}m`,
         isAvailable: false,
         // « Bloqué » jusqu'à l'échéance au sens de l'impôt seulement : on le précise.
@@ -131,7 +131,7 @@ export const findFiscalAnniversaries = (
       type: acc.type,
       years,
       daysSince,
-      date: `${anniversary.getFullYear()}-${String(anniversary.getMonth() + 1).padStart(2, '0')}-${String(anniversary.getDate()).padStart(2, '0')}`,
+      date: formatISODay(anniversary),
       detail: `${describeMaturity(acc, countdown, fiscalConfig).detail}.`,
     });
   }

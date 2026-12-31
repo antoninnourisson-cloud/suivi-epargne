@@ -7,7 +7,7 @@ import { loanStatus, MAX_PAYMENTS, relayText, reserveText } from '../../lib/loan
 import { formatEUR, longDay } from '../../lib/format';
 import { readLoanTable, type LoanTable } from '../../lib/loanTable';
 import { loanMonthlyCosts, MAX_LOAN_RATE } from '../../lib/loanTerms';
-import { isISODay } from '../../lib/statementDates';
+import { isISODay } from '../../lib/dates';
 import { readLoanDocument } from '../../services/captureReader';
 import { CaptureReader } from '../capture/CaptureReader';
 import { Modal } from '../Modal';

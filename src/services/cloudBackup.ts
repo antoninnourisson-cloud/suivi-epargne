@@ -20,13 +20,12 @@ import { lsDel, lsGetJSON, lsSetJSON } from '../lib/storage';
 import { canonicalize, validateImport, withoutDeviceOnlyFields } from '../lib/schema';
 import {
   CloudBackupError,
-  b64urlDecode,
-  b64urlEncode,
   decryptBackup,
   deriveBackupKey,
   encryptBackup,
   newSalt,
   parseBackupBlob,
+  readB64url,
   parseRecoveryCode,
   sha256b64url,
   shouldAutoUpload,
@@ -35,15 +34,14 @@ import {
 import { backendFetch, hasBackendSession, isBackendEnabled } from './backendService';
 import { NetworkError } from '../lib/networkError';
 import { ignore } from '../lib/ignore';
+import { KeyUnreadableError, createKeyStore } from '../lib/keyStore';
+import { b64urlEncode } from '../lib/base64';
 
 export { generateRecoveryCode } from '../lib/cloudBackupCrypto';
 
 /** Même plafond que le serveur (worker/src/handlers/backup.ts, PUT /backup). */
 const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
 
-const DB_NAME = 'pecule-cloud-backup';
-const STORE = 'keys';
-const KEY_ID = 'current';
 const STATUS_KEY = 'cloud_backup_status';
 
 /**
@@ -81,6 +79,7 @@ type CloudBackupFailure =
   | 'RATE_LIMITED'
   | 'SERVER'
   | 'NOT_ENABLED'
+  | 'KEY_UNREADABLE'
   | 'NO_BACKUP'
   | 'INVALID_CODE'
   | 'TYPO'
@@ -108,7 +107,9 @@ export const failureCode = (e: unknown): CloudBackupFailure =>
       ? e.code
       : e instanceof NetworkError
         ? 'OFFLINE'
-        : 'SERVER';
+        : e instanceof KeyUnreadableError
+          ? 'KEY_UNREADABLE'
+          : 'SERVER';
 
 export const FAILURE_MESSAGES: Record<CloudBackupFailure, string> = {
   SESSION_EXPIRED: 'Session serveur expirée : reconnectez-vous.',
@@ -117,6 +118,8 @@ export const FAILURE_MESSAGES: Record<CloudBackupFailure, string> = {
   RATE_LIMITED: 'Trop de demandes : réessayez dans une minute.',
   SERVER: 'Le serveur a refusé la demande.',
   NOT_ENABLED: 'Sauvegarde de secours non activée sur cet appareil.',
+  KEY_UNREADABLE:
+    "La clé gardée sur cet appareil n'a pas pu être lue. Fermez les autres onglets de Pécule, puis réessayez.",
   NO_BACKUP: 'Aucune copie de secours sur le serveur.',
   INVALID_CODE: 'Code incomplet ou caractère non valide (28 caractères, lettres et chiffres).',
   TYPO: 'Code mal recopié : vérifiez chaque caractère.',
@@ -139,46 +142,23 @@ const clearStatus = (): void => lsDel(STATUS_KEY);
 
 // ---------- Clé sur l'appareil (IndexedDB) ----------
 
-const openDb = (): Promise<IDBDatabase> =>
-  new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+const isStoredKey = (v: unknown): v is StoredKey =>
+  !!v &&
+  typeof v === 'object' &&
+  'key' in v &&
+  !!v.key &&
+  'salt' in v &&
+  typeof v.salt === 'string' &&
+  'kcv' in v &&
+  typeof v.kcv === 'string';
+const backupKey = createKeyStore('pecule-cloud-backup', 'current', isStoredKey);
 
-const idb = async <T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest): Promise<T> => {
-  const db = await openDb();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const tx = db.transaction(STORE, mode);
-      const req = run(tx.objectStore(STORE));
-      tx.oncomplete = () => resolve(req.result as T);
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
-};
-
-const loadKey = async (): Promise<StoredKey | null> => {
-  if (typeof indexedDB === 'undefined') return null;
-  try {
-    return (await idb<StoredKey | undefined>('readonly', s => s.get(KEY_ID))) ?? null;
-  } catch (e) {
-    return ignore('clé illisible : le code de secours sera redemandé', null)(e);
-  }
-};
-const saveKey = (k: StoredKey) => idb<unknown>('readwrite', s => s.put(k, KEY_ID));
-const deleteKey = async () => {
-  if (typeof indexedDB === 'undefined') return;
-  await idb<unknown>('readwrite', s => s.delete(KEY_ID));
-};
-
-/** Sauvegarde de secours activée sur CET appareil ? (depuis quand, code vérifié quand) */
+/**
+ * Sauvegarde de secours activée sur CET appareil ? (depuis quand, code vérifié quand) Lève
+ * KeyUnreadableError si la clé n'a pas pu être lue : « activée ou non » reste alors inconnu.
+ */
 export const getDeviceEnrollment = async (): Promise<BackupEnrollment | null> => {
-  const k = await loadKey();
+  const k = await backupKey.read();
   return k ? { enabledAt: k.enabledAt, ...(k.codeCheckedAt ? { codeCheckedAt: k.codeCheckedAt } : {}) } : null;
 };
 
@@ -258,7 +238,7 @@ export const enableWithNewCode = async (code: string): Promise<void> => {
   const bytes = readCode(code);
   const salt = newSalt();
   const { key, kcv } = await deriveBackupKey(bytes, salt, ['encrypt']);
-  await saveKey({ key, salt: b64urlEncode(salt), kcv, enabledAt: clockDate().toISOString() });
+  await backupKey.write({ key, salt: b64urlEncode(salt), kcv, enabledAt: clockDate().toISOString() });
   clearStatus();
 };
 
@@ -271,9 +251,9 @@ export const enableWithExistingCode = async (code: string): Promise<void> => {
   const [latest] = await listServerBackups();
   if (!latest) return fail('NO_BACKUP');
   const blob = await fetchBlob(latest);
-  const { key, kcv } = await deriveBackupKey(bytes, b64urlDecode(blob.salt), ['encrypt']);
+  const { key, kcv } = await deriveBackupKey(bytes, readB64url(blob.salt), ['encrypt']);
   if (kcv !== blob.kcv) fail('WRONG_CODE');
-  await saveKey({ key, salt: blob.salt, kcv, enabledAt: clockDate().toISOString() });
+  await backupKey.write({ key, salt: blob.salt, kcv, enabledAt: clockDate().toISOString() });
   clearStatus();
 };
 
@@ -284,11 +264,11 @@ export const enableWithExistingCode = async (code: string): Promise<void> => {
  * Lève NOT_ENABLED sans sauvegarde sur l'appareil, TYPO/INVALID_CODE pour un code illisible.
  */
 export const verifyRecoveryCode = async (code: string, now = clockDate()): Promise<boolean> => {
-  const stored = await loadKey();
+  const stored = await backupKey.read();
   if (!stored) return fail('NOT_ENABLED');
-  const { kcv } = await deriveBackupKey(readCode(code), b64urlDecode(stored.salt), ['encrypt']);
+  const { kcv } = await deriveBackupKey(readCode(code), readB64url(stored.salt), ['encrypt']);
   if (kcv !== stored.kcv) return false;
-  await saveKey({ ...stored, codeCheckedAt: now.toISOString() });
+  await backupKey.write({ ...stored, codeCheckedAt: now.toISOString() });
   return true;
 };
 
@@ -301,7 +281,7 @@ export const uploadNow = (data: GlobalAppData): Promise<void> => {
   if (inFlight) return inFlight;
   inFlight = (async () => {
     try {
-      const stored = await loadKey();
+      const stored = await backupKey.read();
       if (!stored) fail('NOT_ENABLED');
       const { key, salt, kcv } = stored!;
       const clean = withoutDeviceOnlyFields(data);
@@ -339,13 +319,16 @@ export const maybeAutoUpload = async (data: GlobalAppData, now = clockDate()): P
   try {
     if (!isCloudBackupAvailable() || inFlight) return false;
     if (!data.accounts?.length) return false; // jamais une copie vide (données pas encore chargées)
-    if (!(await loadKey())) return false;
+    if (!(await backupKey.read())) return false;
     const hash = await sha256b64url(canonicalize(withoutDeviceOnlyFields(data)));
     if (!shouldAutoUpload(readStatus(), hash, now)) return false;
     await uploadNow(data);
     return true;
   } catch (e) {
-    return ignore("noté par uploadNow et dit sur l'Accueil", false)(e);
+    return ignore(
+      "un envoi raté est noté par uploadNow et dit sur l'Accueil ; une clé illisible sera relue demain",
+      false,
+    )(e);
   }
 };
 
@@ -369,7 +352,7 @@ const elapsed = (iso: string | undefined, now: Date): number => {
 export const checkServerCopy = async (now = clockDate()): Promise<boolean> => {
   try {
     const s = readStatus();
-    if (!isCloudBackupAvailable() || inFlight || !s.sentPrint || !(await loadKey())) return false;
+    if (!isCloudBackupAvailable() || inFlight || !s.sentPrint || !(await backupKey.read())) return false;
     if (
       elapsed(s.intactAt, now) < CHECK_INTERVAL_MS ||
       elapsed(s.sentAt, now) < DAY_MS ||
@@ -445,7 +428,7 @@ export const decryptServerBackup = async (date: string, code: string): Promise<s
  */
 export const disableAndScheduleDeletion = async (): Promise<{ copies: number; purgeAt: string | null }> => {
   const body = (await (await api('/backup', { method: 'DELETE' })).json()) as { copies?: number; purgeAt?: string };
-  await deleteKey();
+  await backupKey.clear();
   clearStatus();
   return { copies: body.copies ?? 0, purgeAt: typeof body.purgeAt === 'string' ? body.purgeAt : null };
 };

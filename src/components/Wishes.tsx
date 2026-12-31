@@ -12,7 +12,7 @@ import { Check, ChevronDown, ExternalLink, Gift, Pencil, Plus, ShoppingBag, Tags
 import type { Wish } from '../types';
 import type { EmergencyFund } from '../lib/planning';
 import { localTodayISO, parseISODate } from '../lib/dates';
-import { frenchDay } from '../lib/format';
+import { frenchDay, capitalize } from '../lib/format';
 import { spendableBeyondPrecaution } from '../lib/needMoney';
 import {
   addWishCategory,
@@ -184,7 +184,7 @@ export const Wishes: React.FC<WishesProps> = ({
                   <Check className="w-4 h-4 shrink-0" aria-hidden="true" /> Possible sans toucher à la précaution
                 </span>
               )}
-              {work && <span className="block">{work.charAt(0).toUpperCase() + work.slice(1)}</span>}
+              {work && <span className="block">{capitalize(work)}</span>}
               {w.note && <span className="block">{w.note}</span>}
               {w.url && (
                 <a

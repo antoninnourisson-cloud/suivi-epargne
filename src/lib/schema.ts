@@ -28,7 +28,7 @@ import { perTransferIns } from './retirement';
 import { sanitizePayAdjustment } from './payAdjustment';
 import { expectedSavingsMonth, savingsMonthOf, savingsMonthOfPay, usualPayDate } from './payCalendar';
 import { isExtraNature } from './extraNature';
-import { localTodayISO, parisDayOf } from './dates';
+import { localTodayISO, parisDayOf, isDayShaped, isISODay, isOldISODay } from './dates';
 import { sanitizePlannedWithdrawals } from './plannedWithdrawals';
 import {
   finite,
@@ -39,7 +39,6 @@ import {
   sanitizeRecurring,
   sanitizeSubscriptions,
 } from './schemaLists';
-import { isISODay, isOldISODay } from './statementDates';
 import { isValidPayslipPeriod, normalizePayslipPeriod } from './payslipPeriod';
 import { stableStringify } from './sameContent';
 import { sanitizeAdvances } from './advances';
@@ -93,7 +92,6 @@ const LEGACY_ACCOUNT_TYPES: Readonly<Record<string, AccountType>> = {
   'Compte Titres': AccountType.CTO,
   'Compte à Terme': AccountType.COMPTE_A_TERME,
 };
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * Fiche de paie au mois écrit autrement (« 01/2026 », « août 2026 », accepté autrefois) : ramené à
  * 'YYYY-MM', le seul format que lisent les calculs. Mois illisible ou impossible : laissé tel quel,
@@ -450,14 +448,7 @@ const sanitizePayBalance = (v: unknown): PayBalance | undefined => {
  */
 const sanitizePays = (v: unknown): PayRecord[] =>
   arr<unknown>(v).flatMap(p => {
-    if (
-      !isObj(p) ||
-      typeof p.id !== 'string' ||
-      !p.id ||
-      typeof p.receivedOn !== 'string' ||
-      !ISO_DAY.test(p.receivedOn)
-    )
-      return [];
+    if (!isObj(p) || typeof p.id !== 'string' || !p.id || !isDayShaped(p.receivedOn)) return [];
     const out: Record<string, unknown> = { ...p, amount: finite(p.amount) ?? 0 };
     out.savingsMonth = savingsMonthOfPay(p as unknown as PayRecord);
     for (const k of ['bonus', 'toSave', 'unplaced'] as const) {
@@ -494,8 +485,7 @@ const sanitizePays = (v: unknown): PayRecord[] =>
         isObj(cr) &&
         typeof cr.accountId === 'string' &&
         cr.accountId &&
-        typeof cr.date === 'string' &&
-        ISO_DAY.test(cr.date) &&
+        isDayShaped(cr.date) &&
         stays !== undefined
       ) {
         out.currentReading = {
@@ -503,9 +493,7 @@ const sanitizePays = (v: unknown): PayRecord[] =>
           date: cr.date,
           stays: round2(stays),
           ...(typeof cr.movementId === 'string' && cr.movementId ? { movementId: cr.movementId } : {}),
-          ...(typeof cr.checkedBefore === 'string' && ISO_DAY.test(cr.checkedBefore)
-            ? { checkedBefore: cr.checkedBefore }
-            : {}),
+          ...(isDayShaped(cr.checkedBefore) ? { checkedBefore: cr.checkedBefore } : {}),
         };
       } else {
         delete out.currentReading;

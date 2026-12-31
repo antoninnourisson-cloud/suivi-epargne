@@ -9,6 +9,7 @@ import { diffVersions, localBackupSummary } from '../../lib/versionDiff';
 import { NOT_LOADED_MESSAGE, SET_ASIDE_FAILED_MESSAGE } from '../../lib/restoreMessages';
 import type { LocalBackupOutcome, StoredSnapshot } from '../../hooks/portfolio/syncShared';
 import type { GlobalAppData } from '../../types';
+import { dayAndTime } from '../../lib/format';
 
 const REFUSALS: Record<Extract<LocalBackupOutcome, { ok: false }>['why'], string | null> = {
   'set-aside-failed': SET_ASIDE_FAILED_MESSAGE,
@@ -95,14 +96,7 @@ export const LocalBackupBanner: React.FC<{
         <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
         <div className="min-w-0 wrap-anywhere">
           <p className="font-medium">
-            Des saisies faites sur cet appareil jusqu'au{' '}
-            {new Date(backup.savedAt).toLocaleString('fr-FR', {
-              day: 'numeric',
-              month: 'long',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}{' '}
-            ne sont jamais arrivées sur Drive.
+            Des saisies faites sur cet appareil jusqu'au {dayAndTime(backup.savedAt)} ne sont jamais arrivées sur Drive.
           </p>
           {lines.map(line => (
             <p key={line} className="mt-1">

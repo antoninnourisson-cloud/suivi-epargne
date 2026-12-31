@@ -6,7 +6,7 @@ import { formatISODay, parseISODate } from './dates';
 import { lastPaymentDate, nextSubscriptionDate, subscriptionsAsExpenses } from './finance';
 import { allLoanPayments, loanChargeOf } from './loan';
 import { debitsAccount } from './lowPoint';
-import { cents } from './money';
+import { type Cents, ZERO, fromCents, plus, smallest, toCents } from './cents';
 import { payAccountOf } from './payDistribution';
 
 export interface KnownDebits {
@@ -26,37 +26,39 @@ export const knownDebits = (
   if (to < from) return { total: 0, labels: [] };
   const account = payAccountOf(data) ?? { name: '', institution: '' };
   const start = parseISODate(from);
-  let total = 0;
+  let total = ZERO;
   const labels: string[] = [];
-  const add = (label: string, debited: number, planned: number) => {
-    const back = Math.min(debited, planned);
-    if (back > 0) {
-      total += back;
+  const add = (label: string, debited: Cents, planned: Cents) => {
+    const back = smallest(debited, planned);
+    if (back > ZERO) {
+      total = plus(total, back);
       labels.push(label);
     }
   };
   for (const s of data.subscriptions ?? []) {
     if (!debitsAccount(s.debitAccount ?? '', account)) continue;
-    const planned = subscriptionsAsExpenses([s], start)[0]?.amount ?? 0;
+    const planned = toCents(subscriptionsAsExpenses([s], start)[0]?.amount ?? 0);
     const last = lastPaymentDate(s);
-    let debited = 0;
+    let debited = ZERO;
     for (
       let d = nextSubscriptionDate(s, start);
-      d && formatISODay(d) <= to && (!last || d <= last) && debited < cents(planned);
+      d && formatISODay(d) <= to && (!last || d <= last) && debited < planned;
     ) {
-      debited += cents(s.amount);
+      debited = plus(debited, toCents(s.amount));
       d = nextSubscriptionDate(s, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
     }
-    add(s.name, debited, cents(planned));
+    add(s.name, debited, planned);
   }
   if (data.loan) {
-    const paid = allLoanPayments(data.loan)
-      .filter(p => p.by === 'pay' && p.date >= from && p.date <= to)
-      .reduce((sum, p) => sum + cents(p.amount), 0);
+    const paid = plus(
+      ...allLoanPayments(data.loan)
+        .filter(p => p.by === 'pay' && p.date >= from && p.date <= to)
+        .map(p => toCents(p.amount)),
+    );
     add(
       'Prêt étudiant',
       paid,
-      cents(
+      toCents(
         loanChargeOf(data.loan, savingsMonth, {
           paydayDay: data.config?.paydayDay,
           payslips: data.payslips,
@@ -65,5 +67,5 @@ export const knownDebits = (
       ),
     );
   }
-  return { total: total / 100, labels };
+  return { total: fromCents(total), labels };
 };

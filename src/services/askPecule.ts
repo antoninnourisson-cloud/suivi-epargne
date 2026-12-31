@@ -7,7 +7,7 @@
 // la réponse est un texte affiché, jamais une modification des données.
 // ================================================
 import { askGeminiChat, describeKeyError, GeminiError, type ChatTurn, type ExtractOptions } from './geminiService';
-import { parseISODate } from '../lib/dates';
+import { longDay } from '../lib/format';
 
 export type { ChatTurn };
 
@@ -19,8 +19,7 @@ const HISTORY_TURNS = 12;
 const ANSWER_MAX = 6_000;
 
 /** Date lisible du résumé : « 28 octobre 2026 ». */
-export const askDateLabel = (asOf: string): string =>
-  parseISODate(asOf).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+export const askDateLabel = (asOf: string): string => longDay(asOf);
 
 /** Consigne donnée à Gemini, avec le résumé des données en JSON. */
 export const buildAskSystemPrompt = (

@@ -1,9 +1,8 @@
 // Aides pures pour les graphiques : graduations en euros, phrases de synthèse lues par
 // tous (et par les lecteurs d'écran), échantillonnage des tableaux de données.
-import { formatEUR, formatSignedEUR, isDiscreetAmounts } from './format';
+import { formatEUR, formatNumber, formatSignedEUR, isDiscreetAmounts } from './format';
 import { AVG_DAYS_PER_MONTH, parseISODate } from './dates';
-
-const K_FMT = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+import { round2 } from './money';
 
 /**
  * Graduation d'axe en euros : « 1 200 € », ou « 12,5 k€ » dès que l'échelle atteint
@@ -11,7 +10,7 @@ const K_FMT = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
  * discret, « •••• € » comme tout montant.
  */
 export const formatAxisEUR = (value: number, scaleMax: number): string =>
-  Math.abs(scaleMax) >= 10_000 && !isDiscreetAmounts() ? `${K_FMT.format(value / 1000)} k€` : formatEUR(value, 0);
+  Math.abs(scaleMax) >= 10_000 && !isDiscreetAmounts() ? `${formatNumber(value / 1000, 1)} k€` : formatEUR(value, 0);
 
 /** Plus grande valeur absolue d'une série de points, pour choisir le format des graduations. */
 export const maxAbs = (values: number[]): number =>
@@ -95,6 +94,6 @@ export const niceTicks = (max: number, count = 5): number[] => {
   const pow = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map(m => m * pow).find(s => s >= raw) ?? 10 * pow;
   const ticks: number[] = [];
-  for (let v = 0; v < max + step - 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
+  for (let v = 0; v < max + step - 1e-9; v += step) ticks.push(round2(v));
   return ticks;
 };

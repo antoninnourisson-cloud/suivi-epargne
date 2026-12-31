@@ -8,8 +8,7 @@
 import { migrate, withoutDeviceOnlyFields } from './schema';
 import { stableStringify } from './sameContent';
 import { round2, EPS } from './money';
-import { formatEUR } from './format';
-import { parseISODate } from './dates';
+import { formatEUR, shortDay } from './format';
 import type { AccountMovement, GlobalAppData, SavingsAccount } from '../types';
 
 export interface VersionSummary {
@@ -204,12 +203,7 @@ export interface SideLabels {
   remote: string;
 }
 
-const shortDate = (iso: string) => {
-  const d = parseISODate(iso || '');
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-};
+const shortDate = (iso: string) => shortDay(iso, true);
 const movementText = (m: MovementRef) =>
   `« ${m.label || 'Mouvement'} », ${m.type === 'IN' ? '+' : '−'}${formatEUR(Math.abs(m.amount))} le ${shortDate(m.date)} (${m.accountName})`;
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;

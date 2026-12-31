@@ -5,7 +5,7 @@
 import type { PlannedWithdrawalLine } from '../../types';
 import { livePayIdsOf, prepareAccountsUndo } from '../accountOps';
 import { elideLe, formatEUR } from '../format';
-import { isISODay } from '../statementDates';
+import { isISODay } from '../dates';
 import { linkedTransfer } from './transfer';
 import { quickAdd } from './quickAdd';
 import { CommandResult, CommandState, fail } from './types';

@@ -32,6 +32,8 @@ import { NetworkError } from '../lib/networkError';
 import { timedFetch } from './timedFetch';
 import { readServerWatch, type ServerFiscalWatch } from '../lib/fiscalWatchResult';
 import { ignore } from '../lib/ignore';
+import { b64urlEncode } from '../lib/base64';
+import { createKeyStore, keyStorageAvailable, KeyUnreadableError } from '../lib/keyStore';
 
 export const BACKEND_URL: string = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
 export const isBackendEnabled = (): boolean => BACKEND_URL !== '';
@@ -55,10 +57,6 @@ const deviceLabel = (): string => describeDevice(typeof navigator === 'undefined
 
 // ---------- Clé de l'appareil (IndexedDB) ----------
 
-const KEY_DB = 'pecule-device-key';
-const KEY_STORE = 'keys';
-const KEY_ID = 'session';
-
 interface PublicJwk {
   kty: 'EC';
   crv: 'P-256';
@@ -74,78 +72,12 @@ interface DeviceKeyRecord {
   bound: boolean;
 }
 
-const b64url = (bytes: ArrayBuffer | Uint8Array): string => {
-  const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  let s = '';
-  for (const byte of u) s += String.fromCharCode(byte);
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
 const sha256 = async (s: string): Promise<string> =>
-  b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+  b64urlEncode(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 
-const keyStorageAvailable = (): boolean => typeof indexedDB !== 'undefined' && !!globalThis.crypto?.subtle;
-
-const keyDb = <T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest): Promise<T> =>
-  new Promise((resolve, reject) => {
-    const open = indexedDB.open(KEY_DB, 1);
-    open.onupgradeneeded = () => open.result.createObjectStore(KEY_STORE);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const db = open.result;
-      try {
-        const tx = db.transaction(KEY_STORE, mode);
-        const req = run(tx.objectStore(KEY_STORE));
-        tx.oncomplete = () => {
-          db.close();
-          resolve(req.result as T);
-        };
-        tx.onerror = () => {
-          db.close();
-          reject(tx.error);
-        };
-        tx.onabort = () => {
-          db.close();
-          reject(tx.error);
-        };
-      } catch (e) {
-        db.close();
-        reject(e);
-      }
-    };
-  });
-
-/** La clé de l'appareil n'a pas pu être lue (base occupée, connexion perdue) : elle existe peut-être. */
-class KeyUnreadableError extends Error {
-  constructor() {
-    super('DEVICE_KEY_UNREADABLE');
-  }
-}
-
-/**
- * Clé rangée, ou `null` s'il n'y en a pas. Lève KeyUnreadableError si la lecture échoue
- * (après un nouvel essai) : ne jamais prendre un échec passager pour « pas de clé », sinon une
- * nouvelle clé écraserait la vraie et la session serait perdue.
- */
-const loadKeyRecord = async (): Promise<DeviceKeyRecord | null> => {
-  if (!keyStorageAvailable()) return null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      return (await keyDb<DeviceKeyRecord | undefined>('readonly', s => s.get(KEY_ID))) ?? null;
-    } catch (e) {
-      ignore('nouvel essai')(e);
-    }
-  }
-  throw new KeyUnreadableError();
-};
-const saveKeyRecord = (r: DeviceKeyRecord): Promise<unknown> => keyDb('readwrite', s => s.put(r, KEY_ID));
-const deleteKeyRecord = async (): Promise<void> => {
-  if (!keyStorageAvailable()) return;
-  try {
-    await keyDb('readwrite', s => s.delete(KEY_ID));
-  } catch (e) {
-    ignore('rien à effacer')(e);
-  }
-};
+const isDeviceKeyRecord = (v: unknown): v is DeviceKeyRecord =>
+  !!v && typeof v === 'object' && 'pair' in v && !!v.pair && 'jwk' in v && !!v.jwk;
+const deviceKey = createKeyStore('pecule-device-key', 'session', isDeviceKeyRecord);
 
 /** Nouvelle paire : clé privée NON exportable (seule la page peut s'en servir, sans la lire). */
 const newKeyPair = async (): Promise<{ pair: CryptoKeyPair; jwk: PublicJwk }> => {
@@ -171,7 +103,7 @@ const signProof = async (record: DeviceKeyRecord, method: string, path: string):
     record.pair.privateKey,
     new TextEncoder().encode(`${nonce}\n${method.toUpperCase()}\n${path}`),
   );
-  return `${nonce}.${b64url(sig)}`;
+  return `${nonce}.${b64urlEncode(sig)}`;
 };
 
 /** Chemin vu par le serveur (sans paramètres) : c'est lui qui est signé. */
@@ -228,14 +160,14 @@ const withKeyLock = <T>(fn: () => Promise<T>): Promise<T> => {
  */
 const bindSession = (token: string, tokenHash: string): Promise<DeviceKeyRecord | null> =>
   withKeyLock(async () => {
-    const existing = await loadKeyRecord();
+    const existing = await deviceKey.read();
     if (existing?.session === tokenHash && existing.bound) return existing; // un autre onglet l'a fait
     let record: DeviceKeyRecord;
     if (existing?.session === tokenHash) record = existing;
     else {
       record = { ...(await newKeyPair()), session: tokenHash, bound: false };
       try {
-        await saveKeyRecord(record);
+        await deviceKey.write(record);
       } catch (e) {
         return ignore('stockage refusé : session non liée', null)(e);
       }
@@ -261,7 +193,7 @@ const bindSession = (token: string, tokenHash: string): Promise<DeviceKeyRecord 
       if (res.ok) {
         record = { ...record, bound: true };
         try {
-          await saveKeyRecord(record);
+          await deviceKey.write(record);
         } catch (e) {
           return ignore('stockage refusé : session non liée', null)(e);
         }
@@ -285,7 +217,7 @@ const deviceKeyFor = async (token: string): Promise<DeviceKeyRecord | null> => {
   if (!keyStorageAvailable()) return null;
   const tokenHash = await sha256(token);
   if (boundMemo?.session === tokenHash) return boundMemo;
-  const record = await loadKeyRecord();
+  const record = await deviceKey.read();
   if (record?.session === tokenHash && record.bound) return (boundMemo = record);
   if (bindUnsupported.has(tokenHash)) return null;
   if (!bindInFlight)
@@ -301,7 +233,7 @@ const clearBackendSession = (): void => {
   lsDel(SESSION_KEY);
   boundMemo = null;
   proofNonce = null;
-  void deleteKeyRecord();
+  void deviceKey.clear().catch(ignore('rien à effacer'));
 };
 
 // ---------- Requêtes ----------
@@ -394,7 +326,7 @@ const prepareLoginKey = async (): Promise<DeviceKeyRecord | null> => {
   if (!keyStorageAvailable()) return null;
   try {
     const record: DeviceKeyRecord = { ...(await newKeyPair()), bound: false };
-    await withKeyLock(() => saveKeyRecord(record));
+    await withKeyLock(() => deviceKey.write(record));
     return record;
   } catch (e) {
     return ignore("navigateur sans clé d'appareil : session non liée", null)(e);
@@ -425,7 +357,7 @@ export const consumeLoginCode = async (): Promise<(AccessTokenResponse & { sessi
   if (key) {
     // `bound` absent : serveur d'avant la liaison ; elle sera tentée au premier appel.
     const record: DeviceKeyRecord = { ...key, session: await sha256(String(data.session)), bound: data.bound === true };
-    await withKeyLock(() => saveKeyRecord(record)).catch(ignore('stockage refusé : la liaison sera retentée'));
+    await withKeyLock(() => deviceKey.write(record)).catch(ignore('stockage refusé : la liaison sera retentée'));
     boundMemo = record.bound ? record : null;
   }
   // La session n'est PAS enregistrée ici : l'appelant range d'abord le jeton d'accès, puis

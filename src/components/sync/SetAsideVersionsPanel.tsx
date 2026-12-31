@@ -7,13 +7,12 @@ import { CardSubheading, Hint, Notice } from '../settings/SettingsCard';
 import { useLoaded } from '../../hooks/useLoaded';
 import { summarizeVersion } from '../../lib/versionDiff';
 import { formatISODay } from '../../lib/dates';
-import { formatEUR } from '../../lib/format';
+import { formatEUR, dayAndTime } from '../../lib/format';
 import { downloadJSON } from '../../services/fileDownload';
 import { useToast } from '../Toast';
 import { SetAsideUnreadable, type SetAsideVersion } from '../../services/setAsideVersions';
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => dayAndTime(iso);
 
 export const SetAsideVersionsPanel: React.FC<{
   list: () => Promise<SetAsideVersion[]>;

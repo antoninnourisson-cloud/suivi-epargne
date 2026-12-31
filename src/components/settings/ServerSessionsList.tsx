@@ -8,9 +8,9 @@ import { useLoaded } from '../../hooks/useLoaded';
 import { Button, LoadFailure } from '../ui';
 import { CardSubheading, Hint } from './SettingsCard';
 import { useToast } from '../Toast';
+import { longDay } from '../../lib/format';
 
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (iso: string) => longDay(iso);
 
 export const ServerSessionsList: React.FC<{
   confirm: (title: string, message: string, onOk: () => void | Promise<void>, danger?: boolean) => void;

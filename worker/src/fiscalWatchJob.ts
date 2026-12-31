@@ -17,7 +17,7 @@
 //    valide chaque changement (src/lib/fiscalWatch.ts, diffFiscalWatch).
 // ================================================
 import { clockDate } from '../../src/lib/clock';
-import { utcDayKey } from '../../src/lib/dates';
+import { isISODay, utcDayKey } from '../../src/lib/dates';
 import { fetchFiscalSources, FiscalSource } from './fiscalSources';
 import { readFiscalWatchHealth } from './cronLog';
 import { ignore } from '../../src/lib/ignore';
@@ -424,10 +424,7 @@ export const validatePageValues = (
       continue;
     }
     const value = spec.unit === 'percentAsFraction' ? Math.round(asPercent * 10) / 1000 : asPercent;
-    const eff =
-      typeof item.effectiveDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.effectiveDate)
-        ? item.effectiveDate
-        : undefined;
+    const eff = isISODay(item.effectiveDate) ? item.effectiveDate : undefined;
     values[field] = { value, ...base, ...(eff ? { effectiveDate: eff } : {}) };
   }
   return { values, rejected };

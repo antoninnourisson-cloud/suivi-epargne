@@ -10,7 +10,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { PayslipRecord } from '../types';
 import { FileText, Trash2, ExternalLink, AlertTriangle, KeyRound, TrendingUp, Wand2 } from 'lucide-react';
-import { elideDe, formatEUR, formatPeriod } from '../lib/format';
+import { elideDe, formatEUR, formatPeriod, shortMonthYear } from '../lib/format';
 import { useIsDark, chartTheme } from '../lib/chartTheme';
 import { describeEvolution } from '../lib/chartData';
 import { AreaSeriesChart, type AreaRow } from './charts/AreaSeriesChart';
@@ -77,10 +77,7 @@ const periodName = (p: PayslipRecord) => {
 const monthLabel = (period: string) => {
   // period attendu au format "AAAA-MM" ; si l'IA a renvoyé autre chose, on l'affiche tel quel
   // plutôt que planter sur un Date invalide.
-  const match = /^(\d{4})-(\d{2})$/.exec(period);
-  if (!match) return period;
-  const d = new Date(Number(match[1]), Number(match[2]) - 1, 1);
-  return d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
+  return /^\d{4}-\d{2}$/.test(period) ? shortMonthYear(period) : period;
 };
 
 export const Payslips: React.FC<PayslipsProps> = ({

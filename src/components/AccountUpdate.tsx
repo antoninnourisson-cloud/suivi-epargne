@@ -17,7 +17,7 @@ import {
   clearStoredDrafts,
   draftToUpdate,
   loadStoredDrafts,
-  parseDeposits,
+  adjustDraft,
   saveStoredDrafts,
   type Adjust,
   type Draft,
@@ -26,9 +26,9 @@ import {
 import { CheckCheck, Save, Wallet, CheckCircle, FileText, Percent } from 'lucide-react';
 import { useSaveFeedback } from '../hooks/useSaveFeedback';
 import { Dialog, emptyDialog, type DialogState } from './Dialog';
-import { parseFrenchNumber, unreadableAmountMessage } from '../lib/numbers';
+import { parseFrenchNumber } from '../lib/numbers';
 import { must } from '../lib/must';
-import { tracksDeposits, depositsAfterWithdrawal } from '../lib/finance';
+import { tracksDeposits } from '../lib/finance';
 import type { BalanceUpdate } from '../lib/commands';
 import { localTodayISO, parseISODate } from '../lib/dates';
 import { balanceFreshness, canConfirmInBulk, describeCheckAge, oldestCheckFirst } from '../lib/freshness';
@@ -194,55 +194,13 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({
   };
 
   const applyAdjust = (id: string) => {
-    const a = adjustFor(id);
-    const amount = parseFrenchNumber(a.amount);
-    if (amount === null || amount <= 0) {
-      setAdjustErrors(prev => ({
-        ...prev,
-        [id]:
-          a.amount.trim() === '' || amount !== null
-            ? 'Saisissez un montant supérieur à 0.'
-            : unreadableAmountMessage(a.amount, '250'),
-      }));
-      return;
-    }
-    const current = parseFrenchNumber(draftOf(updates, id)[a.target]);
-    if (current === null) {
-      setAdjustErrors(prev => ({ ...prev, [id]: "Corrigez d'abord le montant saisi plus haut." }));
-      return;
-    }
-    const next = Math.round((current + a.sign * amount) * 100) / 100;
-    if (next < 0) {
-      setAdjustErrors(prev => ({
-        ...prev,
-        [id]: `Impossible : ${a.target === 'owned' ? 'votre part' : 'la part des parents'} deviendrait négative (${formatEUR(next)}).`,
-      }));
-      return;
-    }
     const account = accounts.find(acc => acc.id === id);
-    const draft = draftOf(updates, id);
-    const deposits = parseDeposits(draft.deposits);
-    const tracksCash =
-      !!account && tracksDeposits(account.type) && typeof deposits === 'number' && a.isCash && a.target === 'owned';
-    const valueBefore = (parseFrenchNumber(draft.owned) ?? 0) + (parseFrenchNumber(draft.parental) ?? 0);
-    setUpdates(prev => ({
-      ...prev,
-      [id]: {
-        ...draftOf(prev, id),
-        [a.target]: toInputAmount(next),
-        ...(tracksCash
-          ? {
-              cashFlow: draftOf(prev, id).cashFlow + a.sign * amount,
-              cash: undefined,
-              deposits: toInputAmount(
-                Math.round(
-                  (a.sign > 0 ? deposits + amount : depositsAfterWithdrawal(deposits, valueBefore, amount)) * 100,
-                ) / 100,
-              ),
-            }
-          : {}),
-      },
-    }));
+    const result = adjustDraft(draftOf(updates, id), adjustFor(id), !!account && tracksDeposits(account.type));
+    if (!result.ok) {
+      setAdjustErrors(prev => ({ ...prev, [id]: result.error }));
+      return;
+    }
+    setUpdates(prev => ({ ...prev, [id]: { ...draftOf(prev, id), ...result.changes } }));
     patchAdjust(id, { amount: '' });
   };
 

@@ -9,10 +9,10 @@ import { useToast } from './Toast';
 import { hasBackendSession, isBackendEnabled } from '../services/backendService';
 import { openSettingsSection } from './settings/sections';
 import type { ServerDeletion } from '../services/cloudBackup';
+import { frenchDay, dayAndTime } from '../lib/format';
 
-const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
-const dateTimeLabel = (iso: string) =>
-  new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const dayLabel = (iso: string) => frenchDay(iso);
+const dateTimeLabel = (iso: string) => dayAndTime(iso);
 
 export const BackupDeletionNotice: React.FC<{
   /** Données affichées (après le chargement) : la vérification part à ce moment-là, une fois. */

@@ -9,7 +9,8 @@
 // prochaine session qui réabonne le même endpoint.
 // ================================================
 import { clockMs } from '../../src/lib/clock';
-import { b64urlDecode, sha256b64url } from './crypto';
+import { b64urlDecode } from '../../src/lib/base64';
+import { sha256b64url } from './crypto';
 import type { PushSubscriptionJSON } from './webpush';
 import { ignore } from '../../src/lib/ignore';
 

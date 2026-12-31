@@ -22,7 +22,7 @@ import { afterBankTax, computeAccruedInterest, computeWithdrawalTax, quinzaineWi
 import { must } from './must';
 import { emergencySavingsOf } from './planning';
 import { formatISODay, parseISODate } from './dates';
-import { EPS, round2, sumEuros } from './money';
+import { type Cents, ZERO, atLeastZero, fromCents, minus, plus, smallest, toCents } from './cents';
 
 /** Livrets où l'on puise d'abord (retraits libres, sans impôt au retrait). */
 const LIVRET_TYPES: readonly AccountType[] = [
@@ -33,9 +33,12 @@ const LIVRET_TYPES: readonly AccountType[] = [
   AccountType.LEP,
 ];
 
+/** Votre part sur ces comptes. */
+const ownedIn = (list: readonly SavingsAccount[]): Cents => plus(...list.map(a => toCents(a.ownedAmount)));
+
 /** Rang d'un compte : 0 livret, 1 LEP (dernier des livrets), 2 assurance vie, 3 PEA ; null : jamais proposé. */
 const needRank = (account: SavingsAccount, fiscal: FiscalConfig, asOf: Date): 0 | 1 | 2 | 3 | null => {
-  if (!(account.ownedAmount > EPS)) return null;
+  if (!(toCents(account.ownedAmount) > ZERO)) return null;
   if (account.type === AccountType.LEP) return 1;
   if (LIVRET_TYPES.includes(account.type)) return 0;
   if (account.type === AccountType.ASSURANCE_VIE) return 2;
@@ -109,26 +112,31 @@ export const planNeed = (
 ): NeedPlan => {
   const asOf = parseISODate(todayISO);
   const day = needISO > todayISO ? needISO : todayISO;
-  let left = round2(Math.max(0, amount));
+  let left = atLeastZero(toCents(amount));
+  const kept = toCents(reserved);
   const pool = needSources(accounts, fiscal, asOf);
   const lines: PlannedWithdrawalLine[] = [];
   const isLivret = (a: SavingsAccount) => LIVRET_TYPES.includes(a.type);
-  const onLivrets = sumEuros(pool.filter(isLivret).map(a => a.ownedAmount));
-  const elsewhere = sumEuros(pool.filter(a => !isLivret(a)).map(a => a.ownedAmount));
+  const onLivrets = ownedIn(pool.filter(isLivret));
+  const elsewhere = ownedIn(pool.filter(a => !isLivret(a)));
   // Ce qu'on peut encore prendre de chaque côté sans toucher à la somme réservée.
   const free = {
-    livrets: Math.max(0, round2(onLivrets - reserved)),
-    others: Math.max(0, round2(elsewhere - Math.max(0, reserved - onLivrets))),
+    livrets: atLeastZero(minus(onLivrets, kept)),
+    others: atLeastZero(minus(elsewhere, atLeastZero(minus(kept, onLivrets)))),
   };
   const side = (a: SavingsAccount) => (isLivret(a) ? 'livrets' : 'others');
-  while (left > EPS && pool.some(a => free[side(a)] > EPS)) {
+  const takeFrom = (a: SavingsAccount) => smallest(left, toCents(a.ownedAmount), free[side(a)]);
+  while (left > ZERO && pool.some(a => free[side(a)] > ZERO)) {
     const scored = pool
-      .filter(a => free[side(a)] > EPS)
+      .filter(a => free[side(a)] > ZERO)
       .map(a => {
         const rank = needRank(a, fiscal, asOf)!;
-        const take = Math.min(left, a.ownedAmount, free[side(a)]);
-        const key = rank <= 1 ? rateOn(a, parseISODate(day)) : withdrawalCost(a, take, fiscal, day).total / take;
-        return { a, rank, key, covers: take + EPS >= left };
+        const take = takeFrom(a);
+        const key =
+          rank <= 1
+            ? rateOn(a, parseISODate(day))
+            : withdrawalCost(a, fromCents(take), fiscal, day).total / fromCents(take);
+        return { a, rank, key, covers: take >= left };
       });
     scored.sort(
       (x, y) =>
@@ -138,13 +146,13 @@ export const planNeed = (
     const first = must(scored[0], 'un compte où puiser');
     const tie = scored.filter(s => s.rank === first.rank && Math.abs(s.key - first.key) < 1e-9);
     const pick = tie.find(s => s.covers) ?? first;
-    const take = round2(Math.min(left, pick.a.ownedAmount, free[side(pick.a)]));
-    lines.push({ accountId: pick.a.id, amount: take });
-    left = round2(left - take);
-    free[side(pick.a)] = round2(free[side(pick.a)] - take);
+    const take = takeFrom(pick.a);
+    lines.push({ accountId: pick.a.id, amount: fromCents(take) });
+    left = minus(left, take);
+    free[side(pick.a)] = minus(free[side(pick.a)], take);
     pool.splice(pool.indexOf(pick.a), 1);
   }
-  return { lines, missing: Math.max(0, left) };
+  return { lines, missing: fromCents(left) };
 };
 
 const isQuinzaineStart = (iso: string) => {
@@ -205,11 +213,12 @@ export const reserveTouched = (
   todayISO: string,
 ): number => {
   const sources = needSources(accounts, fiscal, parseISODate(todayISO));
-  const before = sumEuros(sources.map(a => a.ownedAmount));
-  const after = round2(
-    before - sumEuros(lines.filter(l => sources.some(a => a.id === l.accountId)).map(l => l.amount)),
+  const before = ownedIn(sources);
+  const after = minus(
+    before,
+    ...lines.filter(l => sources.some(a => a.id === l.accountId)).map(l => toCents(l.amount)),
   );
-  return Math.max(0, round2(Math.min(reserved, before) - after));
+  return fromCents(atLeastZero(minus(smallest(toCents(reserved), before), after)));
 };
 
 /**
@@ -223,7 +232,9 @@ export const precautionAfter = (
   emergency: { target: number; cashBuffer?: number; reserved?: number } | null | undefined,
 ): { after: number; target: number } | null => {
   const p = precautionState(accounts, lines, emergency);
-  return p && p.after < p.target - EPS && p.after < p.before - EPS ? { after: p.after, target: p.target } : null;
+  if (!p) return null;
+  const after = toCents(p.after);
+  return after < toCents(p.target) && after < toCents(p.before) ? { after: p.after, target: p.target } : null;
 };
 
 /** Épargne de précaution avant et après le retrait, face à son objectif ; `null` sans objectif connu. */
@@ -250,4 +261,6 @@ export const precautionState = (
 export const spendableBeyondPrecaution = (
   emergency: { target: number; current: number } | null | undefined,
 ): number | null =>
-  emergency && emergency.target > 0 ? Math.max(0, round2(emergency.current - emergency.target)) : null;
+  emergency && emergency.target > 0
+    ? fromCents(atLeastZero(minus(toCents(emergency.current), toCents(emergency.target))))
+    : null;

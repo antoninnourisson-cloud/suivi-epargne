@@ -4,7 +4,7 @@
 import type { AccountMovement, SavingsAccount } from '../../types';
 import { auditAccounts, isStartOf, type BalancePart, type DataGap } from '../audit/auditDocument';
 import { accountStart } from '../finance/balanceAt';
-import { cents } from '../money';
+import { ZERO, fromCents, plus, toCents } from '../cents';
 import { sameContent } from '../sameContent';
 import { fail, type CommandPatch, type CommandResult, type CommandState } from './types';
 import { must } from '../must';
@@ -28,18 +28,12 @@ export const GAP_LINE_LABEL: Record<BalancePart, string> = {
  * Le solde de départ noté absorbe l'écart. S'il devait devenir négatif, il manque une sortie dont la date
  * est inconnue : une ligne à ce premier jour la note, ni retrait ni épargne.
  */
-const absorb = (a: SavingsAccount, part: BalancePart, amount: number): SavingsAccount => {
+const absorb = (a: SavingsAccount, part: BalancePart, amount: number, firstDay: string): SavingsAccount => {
   const start = a.movements.find(m => isStartOf(part)(m) && m.type === 'IN');
-  const next = start ? cents(start.amount) + cents(amount) : 0;
-  if (start && next > 0)
-    return { ...a, movements: a.movements.map(m => (m.id === start.id ? { ...m, amount: next / 100 } : m)) };
-  if (start && next === 0) return { ...a, movements: a.movements.filter(m => m.id !== start.id) };
-  const firstDay =
-    accountStart(a) ??
-    a.movements.reduce(
-      (first, m) => (m.date < first ? m.date : first),
-      must(a.movements[0], 'mouvement du compte').date,
-    );
+  const next = start ? plus(toCents(start.amount), toCents(amount)) : ZERO;
+  if (start && next > ZERO)
+    return { ...a, movements: a.movements.map(m => (m.id === start.id ? { ...m, amount: fromCents(next) } : m)) };
+  if (start && next === ZERO) return { ...a, movements: a.movements.filter(m => m.id !== start.id) };
   const line: AccountMovement = {
     // Un mouvement ne se date pas avant 2000 (isISODay) ; aucun écran ne remonte si loin.
     id: crypto.randomUUID(),
@@ -64,12 +58,17 @@ const without = (a: SavingsAccount, key: 'linkId' | 'payId', value: string): Sav
         }),
       };
 
-const repairOne = (a: SavingsAccount, g: RepairableGap): SavingsAccount => {
+/** Premier jour du compte, lu avant toute correction : la première peut retirer le solde de départ. */
+const firstDayOf = (a: SavingsAccount): string =>
+  accountStart(a) ??
+  a.movements.reduce((first, m) => (m.date < first ? m.date : first), must(a.movements[0], 'mouvement du compte').date);
+
+const repairOne = (a: SavingsAccount, g: RepairableGap, before: SavingsAccount): SavingsAccount => {
   if (g.kind === 'transfer') return without(a, 'linkId', g.linkId);
   if (g.accountId !== a.id) return a;
   if (g.kind === 'pay') return without(a, 'payId', g.payId);
   if (g.kind === 'deposits') return { ...a, totalDeposits: g.noted };
-  return absorb(a, g.part, g.amount);
+  return absorb(a, g.part, g.amount, firstDayOf(before));
 };
 
 /** Compte du moment sans la correction, ou `null` si ce qu'elle a changé a bougé depuis. */
@@ -109,7 +108,7 @@ export const repairGaps = (
     .gaps.filter(isRepairable)
     .filter(g => wanted.has(g.key));
   if (gaps.length === 0) return fail('nothing-to-do', "Cet écart n'existe plus : rien à corriger.");
-  const repair = (list: SavingsAccount[]) => list.map(a => gaps.reduce((acc, g) => repairOne(acc, g), a));
+  const repair = (list: SavingsAccount[]) => list.map(a => gaps.reduce((acc, g) => repairOne(acc, g, a), a));
   const accounts = repair(state.accounts);
   const closedAccounts = state.closedAccounts && repair(state.closedAccounts);
   const touched = (['accounts', 'closedAccounts'] as const).flatMap(list =>

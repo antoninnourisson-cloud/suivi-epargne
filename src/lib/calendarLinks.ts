@@ -3,8 +3,8 @@
 // inutile sur un téléphone. Le lien n'emporte que le titre et la date, jamais un montant.
 import type { GlobalAppData } from '../types';
 import { buildAgenda, type AgendaKind } from './agenda';
-import { formatISODay, localMonthKey, parseISODate } from './dates';
-import { expectedPayDate, shiftMonth, usualPayDate, validPayday } from './payCalendar';
+import { formatISODay, localMonthKey, parseISODate, shiftMonth } from './dates';
+import { expectedPayDate, usualPayDate, validPayday } from './payCalendar';
 import { reviewSubscriptions } from './planning';
 
 export interface CalendarDate {

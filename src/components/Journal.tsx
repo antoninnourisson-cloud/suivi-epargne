@@ -9,8 +9,8 @@
 import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, ParentalRestitution } from '../types';
-import { formatEUR, formatRate } from '../lib/format';
-import { parseISODate, formatISODay as formatISODayLocal } from '../lib/dates';
+import { formatEUR, formatRate, slashDay } from '../lib/format';
+import { formatISODay as formatISODayLocal } from '../lib/dates';
 import { ChevronDown, FileSpreadsheet, History, Trash2, Undo2 } from 'lucide-react';
 import { movementsCsvRows } from '../lib/yearClosing';
 import { downloadCsv } from '../services/fileDownload';
@@ -74,9 +74,6 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 /** Puces de 32 px, mais zone tactile de 48 px (Material 3) ; rangées espacées d'autant. */
 const CHIP_TARGET = 'relative after:absolute after:inset-x-0 after:-inset-y-2';
-
-const DAY = new Intl.DateTimeFormat('fr-FR');
-const day = (iso: string) => DAY.format(parseISODate(iso));
 
 const PAGE = 150;
 
@@ -205,7 +202,7 @@ export const Journal: React.FC<Props> = ({
       >
         <summary className="list-none cursor-pointer min-h-12 px-4 py-3 flex items-center justify-between gap-3 text-sm font-medium text-on-surface [&::-webkit-details-marker]:hidden">
           {trackingStartDate
-            ? `Suivi de l'épargne reparti du ${day(trackingStartDate)}`
+            ? `Suivi de l'épargne reparti du ${slashDay(trackingStartDate)}`
             : "Repartir de zéro pour le suivi de l'épargne"}
           <ChevronDown
             className="w-5 h-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180"
@@ -271,7 +268,7 @@ export const Journal: React.FC<Props> = ({
               {cancelling.map(g => (
                 <li key={g.accountId + g.date}>
                   <b className="font-medium">
-                    {day(g.date)} · {g.accountName}
+                    {slashDay(g.date)} · {g.accountName}
                   </b>{' '}
                   :{' '}
                   {g.movements.map(m => `${m.label} (${m.type === 'IN' ? '+' : '−'}${formatEUR(m.amount)})`).join(', ')}
@@ -353,7 +350,7 @@ export const Journal: React.FC<Props> = ({
                   headline={e.title}
                   supporting={
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <time dateTime={e.date}>{day(e.date)}</time>
+                      <time dateTime={e.date}>{slashDay(e.date)}</time>
                       <span
                         className={`inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium ${BADGE[e.kind].cls}`}
                       >

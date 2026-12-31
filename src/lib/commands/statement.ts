@@ -10,10 +10,11 @@
 // inférieur à elle, est refusé. Le solde d'un relevé plus ancien que le compte n'est repris
 // que sur choix explicite (`allowOlder`). Tout ou rien, avec annulation exacte.
 import type { AccountMovement, SavingsAccount } from '../../types';
-import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
+import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo } from '../accountOps';
 import { formatEUR, slashDay } from '../format';
-import { EPS } from '../money';
-import { isISODay, olderThanBalance } from '../statementDates';
+import { atLeastZero, fromCents, minus, toCents } from '../cents';
+import { olderThanBalance } from '../statementDates';
+import { isISODay } from '../dates';
 import { laterDay, withBalanceCheck } from './accounts';
 import { planBalanceUpdate } from './balances';
 import { CommandResult, CommandState, fail } from './types';
@@ -57,7 +58,7 @@ const planItem = (
   let current = acc;
   const created: string[] = [];
   for (const m of moves) {
-    const amount = round2(m.amount);
+    const amount = fromCents(toCents(m.amount));
     if (!isISODay(m.date) || !Number.isFinite(amount) || amount <= 0)
       return { code: 'invalid', error: `${name} : opération illisible (« ${m.label} »).` };
     if (m.type === 'OUT' && !canWithdrawOwn(current, amount)) {
@@ -78,12 +79,13 @@ const planItem = (
     created.push(movement.id);
   }
   if (item.closingBalance !== undefined) {
-    const total = round2(item.closingBalance);
+    const closing = toCents(item.closingBalance);
+    const total = fromCents(closing);
     if (!Number.isFinite(total)) return { code: 'invalid', error: `${name} : solde du relevé illisible.` };
     // Relevé plus ancien que le compte (comparé AVANT l'import) : son solde effacerait ce qui
     // a bougé depuis, par une fausse « Actualisation » datée dans le passé.
     const older = item.allowOlder ? null : olderThanBalance(acc, item.date);
-    if (older && Math.abs(total - current.totalAmount) > EPS) {
+    if (older && closing !== toCents(current.totalAmount)) {
       return {
         code: 'invalid',
         error:
@@ -92,7 +94,7 @@ const planItem = (
             : `${name} : ce relevé (${slashDay(item.date)}) est plus ancien qu'un mouvement déjà enregistré (${slashDay(older.since)}) : son solde n'est pas repris.`,
       };
     }
-    if (total < current.parentalCapital - EPS) {
+    if (closing < toCents(current.parentalCapital)) {
       return {
         code: 'forbidden',
         error:
@@ -105,7 +107,7 @@ const planItem = (
     const plan = planBalanceUpdate(current, {
       accountId: acc.id,
       date: item.date,
-      owned: Math.max(0, round2(total - current.parentalCapital)),
+      owned: fromCents(atLeastZero(minus(closing, toCents(current.parentalCapital)))),
       parental: current.parentalCapital,
       deposits: current.totalDeposits,
       cashFlow: 0,

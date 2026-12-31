@@ -6,11 +6,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { AccountType, type GlobalAppData, type SavingsAccount } from '../../types';
 import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 
+vi.mock('../../lib/readFile', () => ({ fileToBase64: vi.fn(async () => 'b64') }));
 vi.mock('../../services/fileDownload', () => ({ downloadJSON: vi.fn(), downloadCsv: vi.fn() }));
 vi.mock('../revealElement', () => ({ revealElementById: vi.fn() }));
 vi.mock('../../services/geminiService', () => ({
   extractAnnualStatement: vi.fn(),
-  fileToBase64: vi.fn(async () => 'b64'),
 }));
 
 import { extractAnnualStatement } from '../../services/geminiService';

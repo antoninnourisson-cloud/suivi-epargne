@@ -7,6 +7,7 @@ import { PlacementStep } from './placement';
 import { subscriptionsAsExpenses } from './subscriptions';
 import { currentSavingsMonth, PayCalendarData } from '../payCalendar';
 import { formatISODay, parseISODate } from '../dates';
+import { formatRate } from '../format';
 
 // ---------------------------------------------------------------------------
 // Répartition de la paie, virement par virement
@@ -39,7 +40,7 @@ export const computePayTransfers = (input: {
     .filter(e => e.amount > 0)
     .map(e => ({ key: `t:e:${e.id}`, label: e.name, amount: e.amount }));
   const subs = subscriptionsAsExpenses(input.subscriptions || [], input.asOf);
-  const subsTotal = Math.round(subs.reduce((sum, e) => sum + e.amount, 0) * 100) / 100;
+  const subsTotal = sumEuros(subs.map(e => e.amount));
   if (subsTotal > 0) {
     const accounts = new Set(subs.map(e => e.paymentMethod || ''));
     const only = accounts.size === 1 ? [...accounts][0] : '';
@@ -106,7 +107,7 @@ export const buildPayLines = (transfers: PayTransfer[], steps: PlacementStep[]):
       amount: round2(st.fillAmount),
       kind: 'saving' as const,
       accountId: st.accountId,
-      detail: `${st.type}${st.rate ? ` · ${st.rate.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %` : ''}`,
+      detail: `${st.type}${st.rate ? ` · ${formatRate(st.rate)}` : ''}`,
     })),
   ...transfers.filter(t => t.key === 't:projects').map(transferLine),
   ...transfers.filter(t => t.key === PAY_LEISURE_LINE).map(transferLine),

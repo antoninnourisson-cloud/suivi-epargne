@@ -3,7 +3,7 @@
 import { daysBetween, formatISODay, parseISODate } from './dates';
 import { sortAlerts, type AlertGain } from './alerts';
 import { SNOOZE_DEFAULT_MS, snoozeEndMs } from './homeTodos';
-import { frenchDay } from './format';
+import { frenchDay, formatMonth } from './format';
 
 interface Sortable {
   tone: 'action' | 'info';
@@ -41,7 +41,7 @@ export const groupTodos = <T extends Sortable>(items: T[], today: string): TodoG
   const now = parseISODate(today);
   const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
   const nextEnd = new Date(now.getFullYear(), now.getMonth() + 2, 0);
-  const nextMonth = nextEnd.toLocaleDateString('fr-FR', { month: 'long' });
+  const nextMonth = formatMonth(formatISODay(nextEnd).slice(0, 7));
   const groups: [TodoGroup<T>, TodoGroup<T>, TodoGroup<T>, TodoGroup<T>] = [
     { key: 'month', title: `D'ici le ${frenchDay(monthEnd)}`, items: [] },
     { key: 'next', title: `En ${nextMonth}`, items: [] },

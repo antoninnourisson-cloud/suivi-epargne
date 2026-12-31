@@ -3,6 +3,7 @@ import { AccountType, type SavingsAccount } from '../../types';
 import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 import type { YearClosings } from '../../lib/closingChecks';
 import {
+  adjustDraft,
   breakdownDraft,
   clearStoredDrafts,
   loadStoredDrafts,
@@ -246,5 +247,29 @@ describe('soldes lus sur une capture', () => {
     );
     expect(amb.changed).toBe(true);
     expect(amb.errors.bankTotal).toMatch(/« 12\.500 » est ambigu/);
+  });
+});
+
+describe('ajouter ou retirer un montant sur la feuille', () => {
+  const plus = { target: 'owned', sign: 1, amount: '250,10', isCash: false } as const;
+  it('ajoute au centime, et compte la différence comme versée', () => {
+    expect(adjustDraft(d({ owned: '8200,20', cashFlow: 0 }), plus, false)).toEqual({
+      ok: true,
+      changes: { owned: '8450,30' },
+    });
+    expect(
+      adjustDraft(d({ parental: '7000' }), { ...plus, target: 'parental', sign: -1, amount: '7000' }, false),
+    ).toEqual({
+      ok: true,
+      changes: { parental: '0' },
+    });
+  });
+  it('refuse un montant vide, nul ou illisible, et une part qui deviendrait négative', () => {
+    for (const amount of ['', '0', '-5', 'abc']) expect(adjustDraft(d(), { ...plus, amount }, false).ok).toBe(false);
+    expect(adjustDraft(d({ owned: '100' }), { ...plus, sign: -1, amount: '100,01' }, false)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('votre part deviendrait négative'),
+    });
+    expect(adjustDraft(d({ owned: 'abc' }), plus, false).ok).toBe(false);
   });
 });

@@ -20,12 +20,11 @@ import {
   DONATION_75_CEILING,
   DONATION_75_RAISE_DATE,
 } from './finance';
-import { localTodayISO } from './dates';
+import { localTodayISO, isISODay } from './dates';
 import { formatRate, plainEUR, slashDay, withClearAmounts } from './format';
 import { fractionToPercent } from './numbers';
 import { inflationOf } from './inflation';
 import { lateRates, type RateProposalInfo } from './rateChanges';
-import { isISODay } from './statementDates';
 import { readWatchResult, type FiscalWatchResult, type WatchedValue } from './fiscalWatchResult';
 import { ignore } from './ignore';
 

@@ -10,11 +10,12 @@ import { clockDate } from '../../lib/clock';
 import React, { useMemo, useState } from 'react';
 import type { PayslipExtractedData, PayslipRecord } from '../../types';
 import { openDrivePicker, downloadFileAsBase64 } from '../../services/googleDriveService';
-import { describeKeyError, extractPayslipData, fileToBase64, GeminiError } from '../../services/geminiService';
+import { describeKeyError, extractPayslipData, GeminiError } from '../../services/geminiService';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { isValidPayslipPeriod, normalizePayslipPeriod } from '../../lib/payslipPeriod';
 import { payslipConsistency } from '../../lib/payslipChecks';
 import { STATEMENT_MAX_BYTES, statementMimeType } from '../../services/statementReader';
+import { fileToBase64 } from '../../lib/readFile';
 
 export const PAYSLIP_PERIOD_INPUT_ID = 'payslip-field-period';
 export const payslipAmountInputId = (field: string) => `payslip-field-${field}`;

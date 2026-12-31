@@ -25,6 +25,7 @@ import {
   computePayTransfers,
   computeRecentSavingsRate,
   activeSavingsSplit,
+  grossAnnualForNet,
 } from '../lib/finance';
 import { openPay } from '../lib/payRecords';
 import { allocatePay, leisureFloorOf, payBalanceBefore, recommendPayDistribution } from '../lib/payDistribution';
@@ -58,6 +59,7 @@ import { Term } from './glossary/Term';
 import { BookletFill } from './pilot/BookletFill';
 import { savingsMonthOfPay } from '../lib/payCalendar';
 import { OPEN_PAY_SETTINGS_EVENT, PAY_SETTINGS_INCOME_ID, takePaySettingsRequest } from './pilot/paySettingsRequest';
+import { round2 } from '../lib/money';
 
 /**
  * Réglages du Pilotage, enregistrés dans le fichier de données (config). Un réglage de plus
@@ -271,12 +273,8 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
   const updateFromGrossAnnual = (val: number) => setGrossAnnual(Math.max(0, val));
   const updateFromGrossMonth = (val: number) => setGrossAnnual(Math.max(0, val * 12));
   const updateFromNet = (val: number) => {
-    // Un taux de charges >= 100 % (saisie erronée dans les Paramètres) donnerait une
-    // division par zéro → grossAnnual = Infinity persisté sur Drive. On ignore la saisie.
-    const denominator = 1 - fiscalConfig.salaryChargesRate;
-    if (denominator <= 0) return;
-    const targetGrossMonth = (val - autoValues.navigoGain - extraMonthlyIncome) / denominator;
-    setGrossAnnual(Math.max(0, Math.round(targetGrossMonth * 12 * 100) / 100));
+    const gross = grossAnnualForNet(val, autoValues.navigoGain + extraMonthlyIncome, fiscalConfig.salaryChargesRate);
+    if (gross !== undefined) setGrossAnnual(gross);
   };
 
   const resetExpenseForm = () => {
@@ -616,7 +614,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
                       id={p.id}
                       describedBy={p.describedBy}
                       invalid={p.invalid}
-                      value={Math.round(autoValues.netBeforeTax * 100) / 100}
+                      value={round2(autoValues.netBeforeTax)}
                       onChange={updateFromNet}
                       emptyBehavior="keep"
                       min={0}
@@ -648,7 +646,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
                   {detailRow(
                     <>
                       Charges salariales
-                      {!activePayslip && ` (${formatRate(Math.round(fiscalConfig.salaryChargesRate * 10000) / 100)})`}
+                      {!activePayslip && ` (${formatRate(fiscalConfig.salaryChargesRate * 100)})`}
                     </>,
                     <>− {showEUR(display.socialCharges)}</>,
                   )}

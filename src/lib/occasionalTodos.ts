@@ -4,7 +4,7 @@
 import { AccountType, type GlobalAppData } from '../types';
 import { accountCeiling } from './finance/ceilings';
 import { formatISODay } from './dates';
-import { formatEUR } from './format';
+import { formatEUR, monthYear, capitalize } from './format';
 import type { HomeTodo } from './homeTodos';
 import { isFullCheck, WITHHOLDING_ALERT_EUROS, withholdingCheck, withholdingSeason } from './withholding';
 
@@ -61,11 +61,7 @@ const earlyDatesTodo = (data: Data, now: Date): HomeTodo | null => {
   const pea = !accounts.some(a => a.type === AccountType.PEA),
     av = !accounts.some(a => a.type === AccountType.ASSURANCE_VIE);
   if (!pea && !av) return null;
-  const month = (years: number) =>
-    new Date(now.getFullYear() + years, now.getMonth(), 1).toLocaleDateString('fr-FR', {
-      month: 'long',
-      year: 'numeric',
-    });
+  const month = (years: number) => monthYear(new Date(now.getFullYear() + years, now.getMonth(), 1));
   const parts = [
     ...(pea
       ? [`un PEA ouvert aujourd'hui voit ses gains exonérés d'impôt sur le revenu à partir de ${month(peaYears)}`]
@@ -81,7 +77,7 @@ const earlyDatesTodo = (data: Data, now: Date): HomeTodo | null => {
     snoozable: true,
     snoozeUntil: formatISODay(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate())),
     text: `Vos livrets sont bien remplis : ${pea && av ? 'PEA et assurance vie comptent' : pea ? 'un PEA compte' : 'une assurance vie compte'} depuis le premier versement.`,
-    detail: `${parts.charAt(0).toUpperCase()}${parts.slice(1)}. Les prélèvements sociaux restent dus. C'est la règle, pas un conseil de placement.`,
+    detail: `${capitalize(parts)}. Les prélèvements sociaux restent dus. C'est la règle, pas un conseil de placement.`,
   };
 };
 

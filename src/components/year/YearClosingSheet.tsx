@@ -53,7 +53,7 @@ import { formatISODay, parseISODate } from '../../lib/dates';
 import { formatEUR, formatRate, frenchDay, toInputAmount } from '../../lib/format';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { downloadCsv, downloadJSON } from '../../services/fileDownload';
-import { extractAnnualStatement, fileToBase64 } from '../../services/geminiService';
+import { extractAnnualStatement } from '../../services/geminiService';
 import { checkAnnualStatement } from '../../lib/annualStatement';
 import { useTodayDate } from '../../hooks/useToday';
 import { revealElementById } from '../revealElement';
@@ -78,6 +78,7 @@ import {
   type ReadNote,
   type TextField as DraftField,
 } from './closingDrafts';
+import { fileToBase64 } from '../../lib/readFile';
 
 /** Objectif de l'année modifié : montant, ou `null` pour le retirer. */
 export interface YearGoalChange {

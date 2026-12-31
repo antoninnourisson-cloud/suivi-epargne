@@ -64,6 +64,37 @@ describe('erreur ignorée : seulement par ignore(raison)', () => {
   ])('accepte : %s', (_, code) => expect(problems(code)).toEqual([]));
 });
 
+describe('arrondi et mise en forme : une seule écriture', () => {
+  it.each([
+    ['arrondi au centime', 'const f = (x) => Math.round(x * 100) / 100;'],
+    ['coupe au centime', 'const f = (x) => Math.floor(x * 100) / 100;'],
+    ['arrondi par le texte', 'const f = (x) => Number(x.toFixed(2));'],
+  ])('refuse : %s', (_, code) => {
+    expect(problems(code)).toHaveLength(1);
+    expect(problems(code, 'worker/src/**/*.ts')).toHaveLength(1);
+  });
+  it.each([
+    ['date', "const f = (d) => d.toLocaleDateString('fr-FR');"],
+    ['heure', "const f = (d) => d.toLocaleTimeString('fr-FR');"],
+    ['nombre', "const f = (n) => n.toLocaleString('fr-FR');"],
+    ['format à soi', "const F = new Intl.DateTimeFormat('fr-FR');"],
+    ['jour retourné', "const f = (iso) => iso.split('-').reverse().join('/');"],
+  ])('refuse hors de format.ts : %s', (_, code) => expect(problems(code)).toHaveLength(1));
+
+  it('accepte les fonctions communes, et un pourcentage arrondi', () => {
+    expect(problems('const f = (x, d) => [round2(x), slashDay(d), Math.round(x * 100)];')).toEqual([]);
+  });
+  it.each([
+    ['src/lib/money.ts', /Arrondi/],
+    ['src/lib/format.ts', /Mise en forme/],
+  ])('%s garde les autres règles', async (file, lifted) => {
+    const config: Linter.Config = await new ESLint().calculateConfigForFile(file);
+    const messages = JSON.stringify(config.rules?.['no-restricted-syntax']);
+    expect(messages).not.toMatch(lifted);
+    for (const kept of [/clockDate/, /Erreur ignorée/, /palette/]) expect(messages).toMatch(kept);
+  });
+});
+
 describe('dérogation : une règle nommée et une raison', () => {
   it.each([
     ['sans raison', '// eslint-disable-next-line no-console\nconsole.log(1);'],

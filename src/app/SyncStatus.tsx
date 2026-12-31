@@ -9,8 +9,7 @@ import type { SyncBlockReason, SyncPhase } from '../lib/sync/syncStatus';
 import { syncErrorText } from '../lib/syncErrors';
 import { Modal } from '../components/Modal';
 import { Button } from '../components/ui';
-
-const timeHM = (d: Date) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+import { timeOf, shortDay } from '../lib/format';
 
 const DOT: Record<SyncPhase['kind'], string> = {
   offline: 'bg-outline',
@@ -46,7 +45,7 @@ export const syncLabel = (phase: SyncPhase, variant: 'full' | 'short'): string =
     case 'local-copy':
       return variant === 'full' ? 'Copie à vérifier' : 'À vérifier';
     case 'saved':
-      return variant === 'full' ? `Sur Drive à ${timeHM(phase.at)}` : timeHM(phase.at);
+      return variant === 'full' ? `Sur Drive à ${timeOf(phase.at)}` : timeOf(phase.at);
     case 'idle':
       return variant === 'full' ? 'Synchronisé' : 'À jour';
   }
@@ -58,9 +57,7 @@ export const AT_RISK_TEXT =
 
 /** Infobulle : la dernière écriture confirmée, et si rien n'est envoyé pour l'instant. */
 export const syncTitle = (phase: SyncPhase, lastSavedAt: Date | null, atRisk = false): string | undefined => {
-  const last = lastSavedAt
-    ? `Dernière écriture confirmée sur Drive : ${lastSavedAt.toLocaleTimeString('fr-FR')}`
-    : undefined;
+  const last = lastSavedAt ? `Dernière écriture confirmée sur Drive : ${timeOf(lastSavedAt)}` : undefined;
   if (phase.kind !== 'blocked') return last;
   const now = atRisk
     ? AT_RISK_TEXT
@@ -97,8 +94,7 @@ export const syncHeadline = (phase: SyncPhase, pending: boolean, atRisk = false)
 };
 
 // « le 29 oct. à 14:32 »
-const formatWhen = (d: Date) =>
-  `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${timeHM(d)}`;
+const formatWhen = (d: Date) => `le ${shortDay(d)} à ${timeOf(d)}`;
 
 /** « Réessayer » : envoi en échec, hors ligne, chargement raté, ou modifications en attente. */
 export const canRetrySync = (phase: SyncPhase, pending: boolean): boolean =>

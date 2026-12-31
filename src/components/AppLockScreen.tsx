@@ -25,6 +25,7 @@ import {
 } from '../services/appLockService';
 import { Button } from './ui';
 import { ignore } from '../lib/ignore';
+import { dayAndTime } from '../lib/format';
 
 interface ForgotOptions {
   /** Effacer aussi les modifications pas encore sur Drive (choix explicite). */
@@ -50,8 +51,7 @@ interface AppLockScreenProps {
 }
 
 // « mardi 20 octobre à 14:05 »
-const formatWhen = (d: Date) =>
-  d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const formatWhen = (d: Date) => dayAndTime(d, true);
 
 // Les anciens codes à 4 ou 5 chiffres restent acceptés (voir appLockService).
 const PIN_MIN_LENGTH = 4;

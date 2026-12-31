@@ -7,7 +7,7 @@
 import React, { useMemo, useState } from 'react';
 import { GlobalAppData } from '../types';
 import { buildAgenda, AgendaEvent, AgendaKind } from '../lib/agenda';
-import { frenchDay } from '../lib/format';
+import { monthYear, shortDay, slashDay, capitalize } from '../lib/format';
 import { parseISODate, daysBetween } from '../lib/dates';
 import { useTodayDate } from '../hooks/useToday';
 import {
@@ -19,8 +19,6 @@ import {
   Percent,
   HandCoins,
   Landmark,
-  FileText,
-  HandHeart,
   Sparkles,
   Hourglass,
   ChevronRight,
@@ -43,8 +41,6 @@ const ICONS: Record<AgendaKind, React.ComponentType<{ className?: string }>> = {
   rates: Percent,
   restitution: HandCoins,
   fiscal: Landmark,
-  statement: FileText,
-  donations: HandHeart,
   review: Sparkles,
   maturity: Hourglass,
   loan: GraduationCap,
@@ -66,20 +62,14 @@ const TONES: Record<AgendaKind, string> = {
   subscription: TONE.admin,
   rates: TONE.admin,
   fiscal: TONE.admin,
-  statement: TONE.admin,
-  donations: TONE.admin,
   loan: TONE.admin,
   restitution: TONE.parents,
   lep: TONE.alert,
 };
 
-const MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
-const SHORT_MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
-const DAY = new Intl.DateTimeFormat('fr-FR');
-
 const monthTitle = (iso: string) => {
-  const s = MONTH.format(parseISODate(iso));
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  const s = monthYear(iso);
+  return capitalize(s);
 };
 
 /** Montant d'un événement : prélèvement en négatif, échéance récurrente avec son signe. */
@@ -151,7 +141,7 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
           {/* « 14 oct. · dans 5 jours » sous le titre, sans couper la date. */}
           <span className="block text-xs text-on-surface-variant">
             <time dateTime={e.date} className="whitespace-nowrap">
-              {frenchDay(d).split(' ')[0]} {SHORT_MONTH.format(d)}
+              {shortDay(d)}
             </time>
             {' · '}
             <span className="whitespace-nowrap">{when(e.date)}</span>
@@ -204,7 +194,7 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
                     {e.detail && <span className="block text-xs text-on-surface-variant">{e.detail}</span>}
                   </span>
                   <time dateTime={e.date} className="text-xs font-medium text-on-surface-variant shrink-0">
-                    {DAY.format(parseISODate(e.date))}
+                    {slashDay(e.date)}
                   </time>
                 </>,
               ),

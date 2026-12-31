@@ -4,14 +4,8 @@ import React from 'react';
 import { Loader2 } from 'lucide-react';
 import type { DriveBackup } from '../../services/googleDriveService';
 import type { Loaded } from '../../hooks/useLoaded';
-import { elideDe } from '../../lib/format';
+import { elideDe, monthYear } from '../../lib/format';
 import { Chip, LoadFailure } from '../ui';
-
-const monthLabel = (m: string) => {
-  // Partie absente : date invalide, comme un texte illisible.
-  const [y = NaN, mo = NaN] = m.split('-').map(Number);
-  return new Date(y, mo - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-};
 
 export const MonthlyCopies: React.FC<{
   copies: Loaded<DriveBackup[]>;
@@ -38,7 +32,7 @@ export const MonthlyCopies: React.FC<{
   return (
     <ul className="mt-3 flex flex-wrap gap-2">
       {copies.value.map(b => {
-        const of = elideDe(monthLabel(b.month));
+        const of = elideDe(monthYear(b.month));
         return (
           <li key={b.id}>
             <Chip
@@ -54,7 +48,7 @@ export const MonthlyCopies: React.FC<{
                 )
               }
             >
-              {monthLabel(b.month)}
+              {monthYear(b.month)}
             </Chip>
           </li>
         );

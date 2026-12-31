@@ -1,5 +1,19 @@
 import { describe, it, expect } from 'vitest';
-import { daysBetween, parseISODate, formatISODay, localMonthKey, monthsEarlier, parisDayOf, utcDayKey } from './dates';
+import {
+  addDays,
+  daysBetween,
+  formatISODay,
+  localMonthKey,
+  monthsEarlier,
+  parisDayOf,
+  parseISODate,
+  shiftMonth,
+  utcDayKey,
+  isISODay,
+  isOldISODay,
+  isRealDay,
+  isDayShaped,
+} from './dates';
 
 describe('parseISODate', () => {
   it("parse 'YYYY-MM-DD' en date locale à minuit (pas de décalage de fuseau)", () => {
@@ -84,5 +98,44 @@ describe('jour civil d’un instant technique', () => {
   });
   it('clé technique : jour universel', () => {
     expect(utcDayKey(new Date('2026-12-31T23:30:00.000Z'))).toBe('2026-12-31');
+  });
+});
+
+describe('décaler un mois, un jour', () => {
+  it("passe l'année, dans les deux sens", () => {
+    expect([shiftMonth('2026-12', 1), shiftMonth('2027-01', -1), shiftMonth('2026-10', -22)]).toEqual([
+      '2027-01',
+      '2026-12',
+      '2024-12',
+    ]);
+  });
+  it("fin de mois, 29 février, nuits de changement d'heure", () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+    expect(addDays('2027-02-28', 1)).toBe('2027-03-01');
+    expect([addDays('2026-10-24', 1), addDays('2026-10-24', 2)]).toEqual(['2026-10-25', '2026-10-26']);
+    expect([addDays('2027-03-29', -1), addDays('2027-03-29', -2)]).toEqual(['2027-03-28', '2027-03-27']);
+    expect(addDays('2026-07-01', -365)).toBe('2025-07-01');
+  });
+});
+
+describe('contrôles de jour : saisie, ancien, déjà enregistré', () => {
+  it.each([
+    // texte, saisie, ouverture ou ancien taux, déjà enregistré, forme seule
+    ['2026-12-31', true, true, true, true],
+    ['2024-02-29', true, true, true, true],
+    ['2026-02-29', false, false, false, true],
+    ['1999-12-31', false, true, true, true],
+    ['2206-01-05', false, false, true, true],
+    ['1026-12-27', false, false, true, true],
+    ['2026-1-5', false, false, false, false],
+    ['', false, false, false, false],
+  ])('%s', (text, entry, old, stored, shape) => {
+    expect([isISODay(text), isOldISODay(text), isRealDay(text), isDayShaped(text)]).toEqual([
+      entry,
+      old,
+      stored,
+      shape,
+    ]);
   });
 });

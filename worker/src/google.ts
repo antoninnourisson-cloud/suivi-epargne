@@ -9,6 +9,7 @@
 // drive.file reste limité aux fichiers créés par l'app : le serveur ne voit rien d'autre
 // sur le Drive. Le client OAuth doit être LE MÊME que celui de l'app, sinon drive.file ne
 // donnerait pas accès au fichier existant.
+import { b64urlDecode } from '../../src/lib/base64';
 import { clockMs } from '../../src/lib/clock';
 import type { GlobalAppData } from '../../src/types';
 import { migrate } from '../../src/lib/schema';
@@ -107,8 +108,7 @@ interface IdTokenClaims {
 export const decodeIdToken = (idToken: string): IdTokenClaims => {
   const payload = idToken.split('.')[1];
   if (payload === undefined) throw new Error('id_token sans contenu');
-  const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (payload.length % 4)) % 4));
-  return JSON.parse(decodeURIComponent(escape(json)));
+  return JSON.parse(new TextDecoder().decode(b64urlDecode(payload)));
 };
 
 const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];

@@ -1,12 +1,11 @@
 // Tableau d'amortissement lu par Gemini (services/loanReader) : on n'en croit que les lignes, contrôlées
 // une à une. Le prochain prélèvement, le nombre de mensualités et le capital se calculent ici, pas là-bas.
-import { parseISODate } from './dates';
+import { parseISODate, isISODay } from './dates';
 import { formatEUR } from './format';
 import { MAX_PAYMENTS } from './loan';
 import { loanMonthlyCosts, MAX_LOAN_RATE } from './loanTerms';
 import { round2 } from './money';
 import { must } from './must';
-import { isISODay } from './statementDates';
 
 export interface LoanTableRow {
   date: string;

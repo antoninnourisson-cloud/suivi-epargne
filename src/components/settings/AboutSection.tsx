@@ -3,9 +3,9 @@
 import React, { useState } from 'react';
 import { ExternalLink, Mail } from 'lucide-react';
 import { CHANGELOG, LATEST_VERSION } from '../../changelog';
-import { parseISODate } from '../../lib/dates';
 import { Button } from '../ui';
 import { CardSubheading } from './SettingsCard';
+import { longDay } from '../../lib/format';
 
 const REPO = 'https://github.com/antoninnourisson-cloud/suivi-epargne';
 const SHOWN_FIRST = 3;
@@ -61,8 +61,7 @@ export const AboutSection: React.FC = () => {
             <li key={e.version}>
               <p className="text-sm font-medium text-on-surface">{e.title}</p>
               <p className="text-xs text-on-surface-variant mb-1">
-                {parseISODate(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} ·
-                version {e.version}
+                {longDay(e.date)} · version {e.version}
               </p>
               <ul className="list-disc pl-5 space-y-1 text-sm text-on-surface-variant">
                 {e.items.map((it, i) => (

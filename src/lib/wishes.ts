@@ -3,7 +3,7 @@
 // sur la liste. Module léger (aucun calcul financier) : lu par migrate et par l'écran.
 // Une envie ne touche jamais aux soldes ; elle n'est jamais envoyée à Gemini (askSnapshot).
 import type { Wish } from '../types';
-import { daysBetween, formatISODay, parseISODate } from './dates';
+import { daysBetween, isRealDay, parseISODate } from './dates';
 import { frenchDay } from './format';
 import { round2 } from './money';
 import { ignore } from './ignore';
@@ -15,12 +15,10 @@ const FALLBACK_WISH_CATEGORY = 'Autres';
 /** Au-delà de ce nombre de mois, un prix est « à revérifier ». */
 const STALE_PRICE_MONTHS = 3;
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Jour 'AAAA-MM-JJ' qui existe vraiment (pas de 31 février). */
-export const isValidDay = (v: unknown): v is string =>
-  typeof v === 'string' && ISO_DAY.test(v) && formatISODay(parseISODate(v)) === v;
+export const isValidDay = isRealDay;
 
 // ---------------------------------------------------------------------------
 // Liens

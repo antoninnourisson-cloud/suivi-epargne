@@ -21,29 +21,32 @@ import {
   applyMovement,
   isRestitutionMovement,
   livePayIdsOf,
+  negativeAfter,
   prepareAccountsUndo,
   removeMovements,
+  turnsNegative,
   type AccountsUndo,
 } from '../accountOps';
 import { storedPayLines } from '../finance';
 import { balanceForAmount, receivedTotal } from '../payDistribution';
 import { planBalanceUpdate } from './balances';
 import { withBalanceCheck } from './accounts';
-import { EPS, round2, signedAmount } from '../money';
+import { round2 } from '../money';
+import { type Cents, ZERO, fromCents, minus, plus, signedCents, toCents } from '../cents';
 import { formatEUR, formatSignedEUR } from '../format';
 import { savingsMonthOf, savingsMonthOfPay } from '../payCalendar';
 import { isCurrentReadingLive, liveDone, newPayId, payMovements } from '../payRecords';
 import { EXTRA_NATURE_TITLE, isExtraNature } from '../extraNature';
 import { revertFields, sameContent } from '../sameContent';
 import { CommandError, CommandResult, CommandState, fail } from './types';
+import { isISODay } from '../dates';
 
 /** Libellé des versements créés par la paie (le même qu'avant, cherchable dans le Journal). */
 export const PAY_DEPOSIT_LABEL = 'Virement de paie';
 const CHECK_CURRENT_NOTE = ' · Vérifiez le solde du compte courant.';
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
-const isDay = (v: unknown): v is string => typeof v === 'string' && ISO_DAY.test(v);
+const isDay = (v: unknown): v is string => isISODay(v);
 const amountOk = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const finiteOk = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const balanceOk = (b: PayBalance): boolean =>
@@ -68,8 +71,8 @@ const STAYS_ON_CURRENT = new Set(['t:subscriptions', 't:leisure']);
 
 type Done = PayChecklist['done'];
 /** Argent que cocher cette ligne fait sortir du compte courant (« Déjà enregistré » : déjà sorti, 0). */
-const leavesCurrent = (key: string, entry: Done[string] | undefined): number =>
-  !entry || STAYS_ON_CURRENT.has(key) || entry.alreadyRecorded ? 0 : entry.amount;
+const leavesCurrent = (key: string, entry: Done[string] | undefined): Cents =>
+  !entry || STAYS_ON_CURRENT.has(key) || entry.alreadyRecorded ? ZERO : toCents(entry.amount);
 type CurrentReading = NonNullable<PayRecord['currentReading']>;
 const paysOf = (s: { pays?: PayRecord[] }): PayRecord[] => s.pays ?? [];
 
@@ -127,10 +130,6 @@ export interface RecordPayInput {
 const replaceOrAdd = (pays: PayRecord[], next: PayRecord) =>
   pays.some(p => p.id === next.id) ? pays.map(p => (p.id === next.id ? next : p)) : [...pays, next];
 
-/** Premier compte dont la part propre deviendrait négative (et ne l'était pas déjà). */
-const negativeAfter = (after: SavingsAccount[], before: SavingsAccount[]) =>
-  after.find(a => a.ownedAmount < -EPS && (before.find(b => b.id === a.id)?.ownedAmount ?? 0) >= -EPS);
-
 /** Retire des versements (soldes ET versements cumulés), avec le garde-fou de la part propre. */
 const removeDeposits = (
   state: CommandState,
@@ -162,13 +161,14 @@ const computeStays = (
   reimbursed: number,
   lines: PayChecklistLine[],
   done: Done,
-): number => {
-  const out = lines.reduce((s, l) => {
+): Cents => {
+  const out = lines.map(l => {
     const entry = done[l.key];
-    return STAYS_ON_CURRENT.has(l.key) || !entry ? s : s + entry.amount;
-  }, 0);
+    return STAYS_ON_CURRENT.has(l.key) || !entry ? ZERO : toCents(entry.amount);
+  });
   // Les prélèvements rendus à `before` ont bien quitté le compte.
-  return round2(balance.before + round2(amount) + reimbursed - (balance.debited ?? 0) - out);
+  const available = plus(toCents(balance.before), toCents(amount), toCents(reimbursed));
+  return minus(available, toCents(balance.debited ?? 0), ...out);
 };
 
 /** Retire le constat `cr` du compte courant (mouvement et date de vérification). */
@@ -189,24 +189,24 @@ const stripCurrentReading = (acc: SavingsAccount, cr: CurrentReading): SavingsAc
 const shiftCurrentReading = (
   acc: SavingsAccount,
   cr: CurrentReading,
-  delta: number,
+  delta: Cents,
 ): { account: SavingsAccount; reading: CurrentReading } | null => {
   const oldMov = cr.movementId ? acc.movements.find(m => m.id === cr.movementId) : undefined;
-  const oldSigned = oldMov ? signedAmount(oldMov) : 0;
+  const oldSigned = oldMov ? signedCents(oldMov) : ZERO;
   const base = oldMov ? applyMovement(acc, oldMov, -1) : acc;
-  const newSigned = round2(oldSigned + delta);
-  const newStays = round2(cr.stays + delta);
-  if (base.ownedAmount + newSigned < -EPS) return null;
-  if (Math.abs(newSigned) < EPS) {
+  const newSigned = plus(oldSigned, delta);
+  const newStays = fromCents(plus(toCents(cr.stays), delta));
+  if (plus(toCents(base.ownedAmount), newSigned) < ZERO) return null;
+  if (newSigned === ZERO) {
     const { movementId: _m, ...restReading } = cr;
     return { account: base, reading: { ...restReading, stays: newStays } };
   }
   const newMov: AccountMovement = {
     id: cr.movementId ?? crypto.randomUUID(),
     date: cr.date,
-    amount: Math.abs(newSigned),
-    type: newSigned > 0 ? 'IN' : 'OUT',
-    label: `Actualisation (${newSigned > 0 ? '+' : '-'})`,
+    amount: Math.abs(fromCents(newSigned)),
+    type: newSigned > ZERO ? 'IN' : 'OUT',
+    label: `Actualisation (${newSigned > ZERO ? '+' : '-'})`,
     tag: 'reading',
   };
   return {
@@ -225,7 +225,7 @@ const undoWithReading = (
   current: { accounts: SavingsAccount[]; livePayIds?: ReadonlySet<string> },
   undoAccounts: AccountsUndo,
   after: SavingsAccount[],
-  readings: { now?: CurrentReading; posed?: CurrentReading; before?: CurrentReading; owed: number },
+  readings: { now?: CurrentReading; posed?: CurrentReading; before?: CurrentReading; owed: Cents },
 ): { ok: true; accounts: SavingsAccount[]; reading?: CurrentReading } | CommandError => {
   const { now, posed, before, owed } = readings;
   if (sameContent(now, posed)) {
@@ -254,7 +254,7 @@ const undoWithReading = (
     return posedMov ? applyMovement(bare, posedMov, 1) : bare;
   });
   const r = undoAccounts(rewound, current.livePayIds);
-  if (!r.ok || !before || Math.abs(owed) < EPS) return r.ok ? { ...r, reading: before } : r;
+  if (!r.ok || !before || owed === ZERO) return r.ok ? { ...r, reading: before } : r;
   const cc = r.accounts.find(a => a.id === before.accountId);
   const shifted = cc ? shiftCurrentReading(cc, before, owed) : null;
   if (!shifted) return fail('forbidden', `Annulation impossible : « ${name} » passerait sous zéro.`);
@@ -428,11 +428,11 @@ export const recordPay = (
           : rawCurrent.balanceCheckedAt;
       const stays = computeStays(balance, amount, reimbursed, lines, done);
       const planned =
-        stays >= baseCurrent.parentalCapital - EPS
+        stays >= toCents(baseCurrent.parentalCapital)
           ? planBalanceUpdate(baseCurrent, {
               accountId: baseCurrent.id,
               date: input.transferDate,
-              owned: round2(stays - baseCurrent.parentalCapital),
+              owned: fromCents(minus(stays, toCents(baseCurrent.parentalCapital))),
               parental: baseCurrent.parentalCapital,
               confirm: true,
             })
@@ -443,21 +443,21 @@ export const recordPay = (
         currentReading = {
           accountId: rawCurrent.id,
           date: input.transferDate,
-          stays,
+          stays: fromCents(stays),
           ...(readingMov ? { movementId: readingMov.id } : {}),
           ...(checkedBefore ? { checkedBefore } : {}),
         };
-        currentSummary = { name: rawCurrent.name, stays };
+        currentSummary = { name: rawCurrent.name, stays: fromCents(stays) };
         accounts = accounts.map(a => (a.id === rawCurrent.id ? nextCc : a));
       }
     }
-  } else if (prevReading && todo.some(d => leavesCurrent(d.key, done[d.key]) > 0)) {
+  } else if (prevReading && todo.some(d => leavesCurrent(d.key, done[d.key]) > ZERO)) {
     if (isCurrentReadingLive(accounts, prevReading)) {
       const cc = accounts.find(a => a.id === prevReading.accountId)!;
       const shifted = shiftCurrentReading(
         cc,
         prevReading,
-        -todo.reduce((s, d) => s + leavesCurrent(d.key, done[d.key]), 0),
+        minus(ZERO, ...todo.map(d => leavesCurrent(d.key, done[d.key]))),
       );
       if (shifted) {
         currentReading = shifted.reading;
@@ -502,7 +502,7 @@ export const recordPay = (
       : []),
   ]);
   const todoKeys = new Set(todo.map(d => d.key));
-  const total = round2(created.reduce((s, c) => s + c.movement.amount, 0));
+  const total = fromCents(plus(...created.map(c => toCents(c.movement.amount))));
   const one = created.length === 1 ? created[0] : undefined;
   const message =
     (one
@@ -541,7 +541,7 @@ export const recordPay = (
           { accounts: cur.accounts, livePayIds: livePayIdsOf({ pays: nextPaysOnUndo }) },
           undoAccounts,
           accounts,
-          { now: paysOf(cur).find(p => p.id === payId)?.currentReading, posed: currentReading, owed: 0 },
+          { now: paysOf(cur).find(p => p.id === payId)?.currentReading, posed: currentReading, owed: ZERO },
         );
         if (!accRes.ok) return accRes;
         return { pays: nextPaysOnUndo, accounts: accRes.accounts };
@@ -557,7 +557,7 @@ export const recordPay = (
       const curPay = paysOf(cur).find(p => p.id === payId);
       if (!curPay) return fail('forbidden', 'Annulation impossible : cette paie a été supprimée depuis.');
       // Lignes de cette commande décochées depuis : leur argent est déjà revenu, le constat d'avant n'en doit rien.
-      const comeBack = todo.reduce((s, d) => s + (curPay.done[d.key] ? 0 : leavesCurrent(d.key, pay.done[d.key])), 0);
+      const comeBack = todo.filter(d => !curPay.done[d.key]).map(d => leavesCurrent(d.key, pay.done[d.key]));
       const accRes = undoWithReading(
         { accounts: cur.accounts, livePayIds: livePayIdsOf(cur) },
         undoAccounts,
@@ -566,7 +566,7 @@ export const recordPay = (
           now: curPay.currentReading,
           posed: currentReading,
           before: prevReading,
-          owed: round2((curPay.currentReading?.stays ?? 0) - (currentReading?.stays ?? 0) - comeBack),
+          owed: minus(toCents(curPay.currentReading?.stays ?? 0), toCents(currentReading?.stays ?? 0), ...comeBack),
         },
       );
       if (!accRes.ok) return accRes;
@@ -616,7 +616,7 @@ export const uncheckPayLine = (
   let nextReading = pay.currentReading;
   let verifyCurrentNote = false;
   const back = leavesCurrent(input.key, entry);
-  if (pay.currentReading && back > 0) {
+  if (pay.currentReading && back > ZERO) {
     if (isCurrentReadingLive(accounts, pay.currentReading)) {
       const cc = accounts.find(a => a.id === pay.currentReading!.accountId)!;
       const shifted = shiftCurrentReading(cc, pay.currentReading, back);
@@ -664,7 +664,7 @@ export const uncheckPayLine = (
           now: curPay.currentReading,
           posed: nextReading,
           before: pay.currentReading,
-          owed: round2((curPay.currentReading?.stays ?? 0) - (nextReading?.stays ?? 0)),
+          owed: minus(toCents(curPay.currentReading?.stays ?? 0), toCents(nextReading?.stays ?? 0)),
         },
       );
       if (!accRes.ok) return accRes;
@@ -755,10 +755,8 @@ export const updatePay = (state: CommandState, input: UpdatePayInput): CommandRe
     !!pay.balance &&
     !!balance &&
     balance.source !== 'unknown' &&
-    Math.abs(
-      computeStays(balance, amount, reimbursed, pay.lines, pay.done) -
-        computeStays(pay.balance, pay.amount, reimbursed, pay.lines, pay.done),
-    ) >= EPS;
+    computeStays(balance, amount, reimbursed, pay.lines, pay.done) !==
+      computeStays(pay.balance, pay.amount, reimbursed, pay.lines, pay.done);
   return {
     ok: true,
     next: { pays: nextPays },
@@ -809,7 +807,7 @@ export const deletePay = (
     if (isCurrentReadingLive(accounts, pay.currentReading)) {
       const cc = accounts.find(a => a.id === pay.currentReading!.accountId)!;
       const stripped = stripCurrentReading(cc, pay.currentReading);
-      if (stripped.ownedAmount < -EPS && cc.ownedAmount >= -EPS) {
+      if (turnsNegative(stripped, cc)) {
         return fail(
           'forbidden',
           `Impossible de supprimer cette paie : votre part sur ${cc.name} passerait à ${formatEUR(stripped.ownedAmount, 2)}. Supprimez d'abord les retraits qui en dépendent.`,

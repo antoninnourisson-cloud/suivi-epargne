@@ -11,7 +11,7 @@ import { Modal } from '../Modal';
 import { Button } from '../ui';
 import { Notice } from '../settings/SettingsCard';
 import { diffVersions, diffHighlights, summarizeVersion } from '../../lib/versionDiff';
-import { formatEUR } from '../../lib/format';
+import { formatEUR, dayAndTime } from '../../lib/format';
 import { downloadJSON } from '../../services/fileDownload';
 import type {
   ConflictChoice,
@@ -57,13 +57,7 @@ const BUSY_LABEL = {
 
 const dateTime = (iso: string | null) => {
   if (!iso || Number.isNaN(Date.parse(iso))) return 'date inconnue';
-  return new Date(iso).toLocaleString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return dayAndTime(iso, true);
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 

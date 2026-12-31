@@ -6,7 +6,7 @@
 // Et déclarer la paie attendue à sa date ne change aucune fenêtre.
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { formatISODay, parseISODate } from './dates';
+import { formatISODay, parseISODate, shiftMonth } from './dates';
 import {
   currentSavingsMonth,
   expectedPayDate,
@@ -14,7 +14,6 @@ import {
   isBankDay,
   payWindows,
   savingsMonthOf,
-  shiftMonth,
   usualPayDate,
   type PayCalendarData,
 } from './payCalendar';

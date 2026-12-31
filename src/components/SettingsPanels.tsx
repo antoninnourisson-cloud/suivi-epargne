@@ -3,7 +3,7 @@
 // Ils s'affichent dans les cartes repliables de l'écran (voir settings/SettingsCard) et y
 // signalent leur état pour le résumé de la carte (useCardSummary).
 import { clockDate } from '../lib/clock';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArchiveRestore,
@@ -39,7 +39,7 @@ import {
   type BackupTrial,
   type CloudBackupStatus,
 } from '../services/cloudBackup';
-import { backupCodeCheckDue, type BackupEnrollment } from '../lib/recoveryCodeCheck';
+import { backupCodeCheckDue } from '../lib/recoveryCodeCheck';
 import { RecoveryCodeCheck, DownloadCodeButton } from './settings/RecoveryCodeCheck';
 import { ServerSessionsList } from './settings/ServerSessionsList';
 import { validateImport } from '../lib/schema';
@@ -67,8 +67,7 @@ import {
   subscribeMonthlyBackup,
 } from '../hooks/portfolio/monthlyBackup';
 import { ignore } from '../lib/ignore';
-
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+import { shortDay, longDay, timeOf, frenchDay, slashDay } from '../lib/format';
 
 /**
  * Copies mensuelles du fichier sur Drive, restaurables en un clic (après confirmation). Les
@@ -193,9 +192,7 @@ export const DriveBackupsPanel: React.FC<{
   );
 };
 
-const dayLabel = (d: string) =>
-  new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-const dateTimeLabel = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+const dateTimeLabel = (iso: string) => `${longDay(iso)} à ${timeOf(iso)}`;
 const errorMessage = (e: unknown) => FAILURE_MESSAGES[failureCode(e)];
 
 type CloudMode = 'idle' | 'newCode' | 'verify' | 'join' | 'restore' | 'check';
@@ -225,7 +222,8 @@ export const CloudBackupPanel: React.FC<{
 }> = ({ getData, onImport, undo, confirm }) => {
   const toast = useToast();
   const [available] = useState(isCloudBackupAvailable);
-  const [enrolled, setEnrolled] = useState<BackupEnrollment | null | undefined>(undefined);
+  const { result: device, reload: reloadDevice, retry: retryDevice } = useLoaded(getDeviceEnrollment, available);
+  const enrolled = device.state === 'ready' ? device.value : undefined;
   const { result: copies, reload: reloadCopies, retry: retryCopies } = useLoaded(getServerBackups, available);
   const deletion = copies.state === 'ready' ? copies.value.deletion : null;
   const dates = copies.state === 'ready' ? copies.value.dates : null;
@@ -239,15 +237,9 @@ export const CloudBackupPanel: React.FC<{
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const refreshDevice = useCallback(() => {
-    void getDeviceEnrollment().then(setEnrolled);
-    setStatus(readStatus());
-  }, []);
-  useEffect(() => {
-    if (available) refreshDevice();
-  }, [available, refreshDevice]);
   const refresh = () => {
-    refreshDevice();
+    void reloadDevice();
+    setStatus(readStatus());
     void reloadCopies();
   };
   // Un effacement programmé passe avant tout le reste dans le résumé : visible carte fermée.
@@ -256,7 +248,7 @@ export const CloudBackupPanel: React.FC<{
     !available
       ? null
       : deletion
-        ? `Effacement des copies prévu le ${new Date(deletion.purgeAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`
+        ? `Effacement des copies prévu le ${frenchDay(deletion.purgeAt)}`
         : enrolled === undefined
           ? null
           : enrolled
@@ -346,7 +338,7 @@ export const CloudBackupPanel: React.FC<{
       }
       const t = trial as BackupTrial;
       toast?.({
-        message: `Code de secours vérifié, et la copie du ${dayLabel(t.date)} s'ouvre : ${t.accounts} compte${t.accounts > 1 ? 's' : ''}${t.same ? ', identique à vos données' : ''}. Prochain rappel dans un an.`,
+        message: `Code de secours vérifié, et la copie du ${longDay(t.date)} s'ouvre : ${t.accounts} compte${t.accounts > 1 ? 's' : ''}${t.same ? ', identique à vos données' : ''}. Prochain rappel dans un an.`,
         kind: 'success',
       });
     });
@@ -368,7 +360,7 @@ export const CloudBackupPanel: React.FC<{
         setError("Copie déchiffrée mais illisible par cette version de Pécule : rien n'a été remplacé.");
         return;
       }
-      const label = dayLabel(restoreDate);
+      const label = longDay(restoreDate);
       confirm(
         `Remplacer vos données par la copie du ${label} ?`,
         "Toutes vos données actuelles (comptes, mouvements, fiches de paie, réglages) seront remplacées par cette copie, puis enregistrées sur Drive. Elles sont d'abord mises de côté sur cet appareil : vous pourrez annuler juste après, ou les récupérer pendant 30 jours (« Versions mises de côté »).",
@@ -486,7 +478,9 @@ export const CloudBackupPanel: React.FC<{
         </Notice>
       )}
 
-      {enrolled === undefined ? (
+      {device.state === 'failed' ? (
+        <LoadFailure onRetry={retryDevice}>{errorMessage(device.error)}</LoadFailure>
+      ) : enrolled === undefined ? (
         <Loader2 className="w-4 h-4 animate-spin mt-3 text-on-surface-variant" aria-label="Chargement" />
       ) : (
         <>
@@ -520,20 +514,14 @@ export const CloudBackupPanel: React.FC<{
                     {status.openedAt && status.openedAt >= enrolled.codeCheckedAt
                       ? 'Dernier essai réussi'
                       : 'Code de secours vérifié'}{' '}
-                    le{' '}
-                    {new Date(enrolled.codeCheckedAt).toLocaleDateString('fr-FR', {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    })}
-                    .
+                    le {longDay(enrolled.codeCheckedAt)}.
                   </span>
                 )
               ))}
             {dates && (
               <span className="block text-on-surface-variant">
                 {dates[0] !== undefined
-                  ? `${dates.length} copie${dates.length > 1 ? 's' : ''} sur le serveur, la dernière du ${dayLabel(dates[0])}.${enrolled && status.intactAt ? ` Contrôlée le ${new Date(status.intactAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} : intacte.` : ''}`
+                  ? `${dates.length} copie${dates.length > 1 ? 's' : ''} sur le serveur, la dernière du ${longDay(dates[0])}.${enrolled && status.intactAt ? ` Contrôlée le ${frenchDay(status.intactAt)} : intacte.` : ''}`
                   : 'Aucune copie sur le serveur.'}
               </span>
             )}
@@ -666,7 +654,7 @@ export const CloudBackupPanel: React.FC<{
                   >
                     {dates.map(d => (
                       <option key={d} value={d}>
-                        {dayLabel(d)}
+                        {longDay(d)}
                       </option>
                     ))}
                   </select>
@@ -804,10 +792,7 @@ export const ServerSecurityPanel: React.FC<{
                       {deviceName(d.host)}
                       {d.current && <span className="ml-1 font-medium text-primary">(cet appareil)</span>}
                       {d.createdAt && (
-                        <span className="text-on-surface-variant">
-                          {' '}
-                          · depuis le {new Date(d.createdAt).toLocaleDateString('fr-FR')}
-                        </span>
+                        <span className="text-on-surface-variant"> · depuis le {slashDay(d.createdAt)}</span>
                       )}
                     </span>
                     {!d.current && (
@@ -830,7 +815,7 @@ export const ServerSecurityPanel: React.FC<{
               <p className="mt-3 text-xs text-on-surface-variant flex items-center gap-2">
                 <Activity className="w-4 h-4" aria-hidden="true" />
                 {health.value.lastRunAt
-                  ? `Dernière vérification des rappels : ${new Date(health.value.lastRunAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}${health.value.ok === false ? ' (en échec)' : ''}`
+                  ? `Dernière vérification des rappels : ${slashDay(health.value.lastRunAt)} à ${timeOf(health.value.lastRunAt)}${health.value.ok === false ? ' (en échec)' : ''}`
                   : "Les rappels n'ont pas encore tourné."}
               </p>
             )}

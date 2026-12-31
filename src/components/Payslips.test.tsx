@@ -2,18 +2,19 @@
 // Fiches de paie : bouton d'import désactivé qui dit pourquoi, saisie à la main sans clé
 // Gemini (champs reliés, montant illisible signalé), liste avec actions libellées, retrait
 // annulable qui garde le focus dans la liste.
+import * as readFile from '../lib/readFile';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { PayslipRecord } from '../types';
 
+vi.mock('../lib/readFile', () => ({ fileToBase64: vi.fn(async () => 'QkFTRTY0') }));
 vi.mock('../services/googleDriveService', () => ({
   openDrivePicker: vi.fn(async () => ({ id: 'file-1', name: 'paie-aout.pdf', mimeType: 'application/pdf' })),
   downloadFileAsBase64: vi.fn(),
 }));
 vi.mock('../services/geminiService', () => ({
   extractPayslipData: vi.fn(),
-  fileToBase64: vi.fn(async () => 'QkFTRTY0'),
   GeminiError: class GeminiError extends Error {
     code = 'OTHER';
   },
@@ -230,7 +231,7 @@ describe('Fiches de paie', () => {
     const gemini = await import('../services/geminiService');
     const drive = await import('../services/googleDriveService');
     vi.mocked(gemini.extractPayslipData).mockResolvedValueOnce({ period: '2026-09', netPaid: 2050, employer: 'ACME' });
-    vi.mocked(gemini.fileToBase64).mockClear();
+    vi.mocked(readFile.fileToBase64).mockClear();
     vi.mocked(drive.openDrivePicker).mockClear();
     let latest: PayslipRecord[] = [];
     render(
@@ -250,19 +251,18 @@ describe('Fiches de paie', () => {
     fireEvent.change(input, { target: { files: [file] } });
     expect(screen.getByRole('heading', { name: 'Paie septembre.pdf' })).toBeTruthy();
     expect(screen.getByText(/pas copiée sur votre Drive/)).toBeTruthy();
-    expect(gemini.fileToBase64).not.toHaveBeenCalled();
+    expect(readFile.fileToBase64).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" }));
     });
-    expect(gemini.fileToBase64).toHaveBeenCalledWith(file);
+    expect(readFile.fileToBase64).toHaveBeenCalledWith(file);
     expect(drive.openDrivePicker).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: /Enregistrer la fiche/ }));
     expect(latest[0]).toMatchObject({ fileId: '', fileName: 'Paie septembre.pdf', extracted: { netPaid: 2050 } });
   });
 
   it('« Choisir sur l’appareil » : type ou taille refusés, rien n’est lu', async () => {
-    const gemini = await import('../services/geminiService');
-    vi.mocked(gemini.fileToBase64).mockClear();
+    vi.mocked(readFile.fileToBase64).mockClear();
     render(<Harness initial={[]} gemini="g" />);
     fireEvent.change(screen.getByTestId('payslip-file'), {
       target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] },
@@ -274,7 +274,7 @@ describe('Fiches de paie', () => {
     fireEvent.change(screen.getByTestId('payslip-file'), { target: { files: [big] } });
     expect(screen.getByRole('alert').textContent).toMatch(/trop lourd : 15 Mo au plus/);
     expect(screen.queryByRole('button', { name: "Analyser avec l'IA" })).toBeNull();
-    expect(gemini.fileToBase64).not.toHaveBeenCalled();
+    expect(readFile.fileToBase64).not.toHaveBeenCalled();
   });
 
   it('liste : actions libellées, fiche de référence du Pilotage', () => {
@@ -375,7 +375,7 @@ describe('Fiches de paie', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" }));
     });
-    expect(gemini.fileToBase64).toHaveBeenCalledWith(shared);
+    expect(readFile.fileToBase64).toHaveBeenCalledWith(shared);
     expect(drive.downloadFileAsBase64).not.toHaveBeenCalled();
     expect(gemini.extractPayslipData).toHaveBeenCalledWith('g', 'QkFTRTY0', 'application/pdf');
     fireEvent.click(await screen.findByRole('button', { name: /Enregistrer la fiche/ }));
@@ -387,8 +387,7 @@ describe('Fiches de paie', () => {
   });
 
   it('fiche partagée illisible : erreur de lecture, nouvel essai proposé', async () => {
-    const gemini = await import('../services/geminiService');
-    vi.mocked(gemini.fileToBase64).mockRejectedValueOnce(new Error('lecture'));
+    vi.mocked(readFile.fileToBase64).mockRejectedValueOnce(new Error('lecture'));
     const shared = new File(['%PDF'], 'b.pdf', { type: '' });
     render(
       <Payslips

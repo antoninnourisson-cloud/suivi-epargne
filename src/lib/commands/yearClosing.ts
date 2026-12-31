@@ -5,9 +5,11 @@
 // `rateReviewedAt`). Un seul « Annuler » remet tout.
 import { livePayIdsOf, prepareAccountsUndo } from '../accountOps';
 import { applyRateFrom, confirmRatesUnchanged, rateOn } from '../finance';
-import { parseISODate } from '../dates';
+import { parseISODate, isISODay } from '../dates';
 import { updateBalances, type BalanceUpdate } from './balances';
 import { CommandResult, CommandState, fail } from './types';
+import { capitalize } from '../format';
+import { sameRate } from '../finance/interest';
 
 export interface YearClosingInput {
   updates: BalanceUpdate[];
@@ -21,8 +23,6 @@ export interface YearClosingInput {
    */
   noInterest?: { year: number; accountIds: string[] };
 }
-
-const sameRate = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 const comptes = (n: number) => `${n} compte${n > 1 ? 's' : ''}`;
 
@@ -54,16 +54,14 @@ export const yearClosingSummary = (
   const texts = parts.map(p => `${p.n > 1 ? p.many : p.one} de ${comptes(p.n)}`);
   const sentence = texts.length > 1 ? `${texts.slice(0, -1).join(', ')} et ${texts.at(-1)}` : texts.join('');
   const plural = parts.length > 1 || head.n > 1 || head.one === 'versements';
-  return [`${sentence.charAt(0).toUpperCase()}${sentence.slice(1)} enregistré${plural ? 's' : ''}`, none]
-    .filter(Boolean)
-    .join(' · ');
+  return [`${capitalize(sentence)} enregistré${plural ? 's' : ''}`, none].filter(Boolean).join(' · ');
 };
 
 export const recordYearClosing = (
   state: CommandState,
   input: YearClosingInput,
 ): CommandResult<{ accountIds: string[] }> => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return fail('invalid', 'Date illisible.');
+  if (!isISODay(input.date)) return fail('invalid', 'Date illisible.');
   if (input.rates.some(r => !(Number.isFinite(r.rate) && r.rate >= 0 && r.rate <= 20)))
     return fail('invalid', 'Un taux doit être compris entre 0 et 20 %.');
   const balances = input.updates.length > 0 ? updateBalances(state, { updates: input.updates }) : null;

@@ -45,16 +45,18 @@ import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
 import { currentSavingsMonth, payYearOf, savingsMonthOf } from './payCalendar';
 import { loanChargeOf } from './loan';
-import { formatEUR, listFr } from './format';
-import { EPS, round2 } from './money';
+import { formatEUR, listFr, capitalize } from './format';
+import { type Cents, ZERO, atLeastZero, fromCents, largest, minus, opposite, plus, smallest, toCents } from './cents';
 
 /** Écart (en euros) en dessous duquel un montant ne mérite pas d'être signalé. */
 const TOLERANCE = 0.5;
 
 const finite = (v: number | undefined): number | undefined =>
   typeof v === 'number' && Number.isFinite(v) ? v : undefined;
-const toCents = (v: number | undefined): number => Math.round(Number(((finite(v) ?? 0) * 100).toPrecision(15)));
-const fromCents = (c: number): number => (c === 0 ? 0 : c / 100);
+/** Montant saisi, en centimes ; absent ou illisible : zéro. */
+const known = (v: number | undefined): Cents => toCents(finite(v) ?? 0);
+/** Le même, jamais négatif. */
+const knownPositive = (v: number | undefined): Cents => atLeastZero(known(v));
 
 /**
  * Plancher du plaisir : les 2/3 du solde de départ du mois, arrondis à l'euro (400 € → 267 €),
@@ -140,12 +142,12 @@ export interface PayAllocation {
  * fixed + projects + savings + leisure = received + before, au centime près.
  */
 export const allocatePay = (input: AllocatePayInput): PayAllocation => {
-  const P = Math.max(0, toCents(input.received));
+  const P = knownPositive(input.received);
   if (input.kind === 'extra') {
     // Versement en plus : rien à virer, tout placé (ou le montant choisi, jamais plus que reçu) ;
     // un remboursement reste sur le compte courant.
     const forced = finite(input.fixedSavings);
-    const S = forced !== undefined ? Math.min(P, Math.max(0, toCents(forced))) : input.nature === 'refund' ? 0 : P;
+    const S = forced !== undefined ? smallest(P, knownPositive(forced)) : input.nature === 'refund' ? ZERO : P;
     const v = fromCents;
     return {
       kind: 'extra',
@@ -167,63 +169,63 @@ export const allocatePay = (input: AllocatePayInput): PayAllocation => {
       projects: 0,
       savings: v(S),
       bonusPlaced: 0,
-      leisure: v(P - S),
+      leisure: v(minus(P, S)),
       surplus: 0,
       cuts: { leisure: 0, projects: 0, savings: 0, bonus: 0 },
       missingFixed: 0,
       belowFloor: 0,
     };
   }
-  const B = Math.min(P, Math.max(0, toCents(input.bonus)));
-  const x = toCents(input.before);
-  const E = Math.max(0, toCents(input.expectedPay));
-  const F = Math.max(0, toCents(input.fixed));
-  const Pr = Math.max(0, toCents(input.projects));
-  const y = Math.max(0, toCents(input.startBalance));
-  const m = toCents(leisureFloorOf(y / 100));
-  const computed = E - F - Pr - y;
+  const B = smallest(P, knownPositive(input.bonus));
+  const x = known(input.before);
+  const E = knownPositive(input.expectedPay);
+  const F = knownPositive(input.fixed);
+  const Pr = knownPositive(input.projects);
+  const y = knownPositive(input.startBalance);
+  const m = toCents(leisureFloorOf(fromCents(y)));
+  const computed = minus(E, F, Pr, y);
   const forced = finite(input.fixedSavings);
-  const S0 = forced === undefined ? Math.max(0, computed) : Math.max(0, toCents(forced));
+  const S0 = forced === undefined ? atLeastZero(computed) : knownPositive(forced);
   // Un montant fixe plus bas que le calcul laisse plus sur la paie habituelle : c'est le plaisir prévu.
-  const T = Math.max(y, E - F - Pr - S0);
-  const A = P + x;
+  const T = largest(y, minus(E, F, Pr, S0));
+  const A = plus(P, x);
 
   let projects = Pr;
   let base = S0; // épargne hors prime
   let bonus = B; // prime placée
-  let L: number;
-  let surplus = 0;
-  let missingFixed = 0;
+  let L: Cents;
+  let surplus = ZERO;
+  let missingFixed = ZERO;
   if (A < F) {
     // Les virements fixes passent quand même : il manque la différence.
-    projects = 0;
-    base = 0;
-    bonus = 0;
-    L = A - F;
-    missingFixed = F - A;
+    projects = ZERO;
+    base = ZERO;
+    bonus = ZERO;
+    L = minus(A, F);
+    missingFixed = minus(F, A);
   } else {
-    L = A - F - Pr - S0 - B;
+    L = minus(A, F, Pr, S0, B);
     if (L >= T) {
-      surplus = L - T;
-      base += surplus;
+      surplus = minus(L, T);
+      base = plus(base, surplus);
       L = T;
     } else if (L < m) {
       // Le plaisir est descendu à son plancher : on coupe les projets, puis l'épargne hors prime.
-      const cP = Math.min(projects, m - L);
-      projects -= cP;
-      L += cP;
-      const cS = Math.min(base, m - L);
-      base -= cS;
-      L += cS;
+      const cP = smallest(projects, minus(m, L));
+      projects = minus(projects, cP);
+      L = plus(L, cP);
+      const cS = smallest(base, minus(m, L));
+      base = minus(base, cS);
+      L = plus(L, cS);
       // La prime n'est entamée que pour ne pas laisser le compte à découvert.
-      if (L < 0) {
-        const cB = Math.min(bonus, -L);
-        bonus -= cB;
-        L += cB;
+      if (L < ZERO) {
+        const cB = smallest(bonus, opposite(L));
+        bonus = minus(bonus, cB);
+        L = plus(L, cB);
       }
     }
   }
-  const S = base + bonus;
+  const S = plus(base, bonus);
   const v = fromCents;
   return {
     kind: 'pay',
@@ -232,7 +234,7 @@ export const allocatePay = (input: AllocatePayInput): PayAllocation => {
     before: v(x),
     available: v(A),
     expectedPay: v(E),
-    gap: v(P - B - E),
+    gap: v(minus(P, B, E)),
     startBalance: v(y),
     floor: v(m),
     computedTarget: v(computed),
@@ -240,7 +242,7 @@ export const allocatePay = (input: AllocatePayInput): PayAllocation => {
     ...(forced !== undefined ? { fixedSavings: v(S0) } : {}),
     plannedLeisure: v(T),
     fixed: v(F),
-    ...(toCents(input.loan) > 0 ? { loan: v(toCents(input.loan)) } : {}),
+    ...(known(input.loan) > ZERO ? { loan: v(known(input.loan)) } : {}),
     plannedProjects: v(Pr),
     projects: v(projects),
     savings: v(S),
@@ -248,13 +250,13 @@ export const allocatePay = (input: AllocatePayInput): PayAllocation => {
     leisure: v(L),
     surplus: v(surplus),
     cuts: {
-      leisure: v(Math.max(0, T - Math.max(0, L))),
-      projects: v(Pr - projects),
-      savings: v(Math.max(0, S0 - (base - surplus))),
-      bonus: v(B - bonus),
+      leisure: v(atLeastZero(minus(T, atLeastZero(L)))),
+      projects: v(minus(Pr, projects)),
+      savings: v(atLeastZero(minus(plus(S0, surplus), base))),
+      bonus: v(minus(B, bonus)),
     },
     missingFixed: v(missingFixed),
-    belowFloor: v(missingFixed > 0 ? 0 : Math.max(0, m - L)),
+    belowFloor: v(missingFixed > ZERO ? ZERO : atLeastZero(minus(m, L))),
   };
 };
 
@@ -326,20 +328,22 @@ export const balanceForAmount = (
   newReceived: number,
 ): PayBalance | undefined => {
   if (!b || b.source === 'unknown' || b.seen === undefined) return b;
-  const included = b.withPay ?? (Math.abs(b.seen - b.before - oldReceived) < EPS && balanceIncludesPay(b));
+  const included =
+    b.withPay ?? (minus(toCents(b.seen), toCents(b.before)) === toCents(oldReceived) && balanceIncludesPay(b));
   return included ? { ...b, before: beforePay(b.seen, newReceived, b.debited) } : b;
 };
 
 /** Tout ce que la paie a déposé sur le compte courant : salaire et frais remboursés. */
 export const receivedTotal = (p: Pick<PayRecord, 'amount' | 'reimbursed'>): number =>
-  round2(p.amount + (p.reimbursed ?? 0));
+  fromCents(plus(toCents(p.amount), toCents(p.reimbursed ?? 0)));
 
 /** Ce qui restait avant la paie : solde lu, moins la paie s'il la comprend (`received`, 0 sinon), plus ce qui a été prélevé depuis. */
-export const beforePay = (seen: number, received: number, debited = 0): number => round2(seen - received + debited);
+export const beforePay = (seen: number, received: number, debited = 0): number =>
+  fromCents(minus(plus(toCents(seen), toCents(debited)), toCents(received)));
 
 /** Le solde lu comprend-il la paie (case « Ma paie apparaît déjà dans ce solde ») ? */
 export const balanceIncludesPay = (b: Pick<PayBalance, 'seen' | 'before' | 'withPay'>): boolean =>
-  b.withPay ?? (b.seen === undefined || Math.abs(b.seen - b.before) >= EPS);
+  b.withPay ?? (b.seen === undefined || toCents(b.seen) !== toCents(b.before));
 
 /** Compte courant où arrive la paie : celui choisi (config.payAccountId), sinon le premier compte courant. */
 export const payAccountOf = (data: Pick<GlobalAppData, 'accounts' | 'config'>): SavingsAccount | undefined => {
@@ -375,11 +379,11 @@ export const currentAccountPrefill = (
   const checkedOn = lastBalanceCheck(account, input.today);
   if (!checkedOn) return { account };
   const days = Math.round((parseISODate(input.today).getTime() - parseISODate(checkedOn).getTime()) / MS_PER_DAY);
-  const known = round2(account.totalAmount);
-  const base = { account, checkedOn, days, known };
-  if (checkedOn > input.receivedOn) return { ...base, seen: known, source: 'known' };
+  const balance = toCents(account.totalAmount);
+  const base = { account, checkedOn, days, known: fromCents(balance) };
+  if (checkedOn > input.receivedOn) return { ...base, seen: base.known, source: 'known' };
   if (days > CURRENT_ACCOUNT_FRESH_DAYS) return base;
-  return { ...base, seen: round2(known + (finite(input.amount) ?? 0)), source: 'estimated' };
+  return { ...base, seen: fromCents(plus(balance, known(input.amount))), source: 'estimated' };
 };
 
 /** Virements fixes de la paie (charges saisies, abonnements, prêt étudiant), dans l'ordre des virements. */
@@ -399,7 +403,7 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
   const split = activeSavingsSplit(c, asOf);
   // Paie habituelle jamais négative (salaire encore vide).
   const estimated = computeMonthlyPay(data, payYearOf(c.paydayDay, formatISODay(asOf)));
-  const expectedPay = Number.isFinite(estimated) ? round2(Math.max(0, estimated)) : 0;
+  const expectedPay = fromCents(knownPositive(estimated));
   const extra = input.kind === 'extra';
   const loan = loanChargeOf(data.loan, input.savingsMonth ?? savingsMonthOf(formatISODay(asOf), c.paydayDay), {
     paydayDay: c.paydayDay,
@@ -407,7 +411,7 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
     pays: data.pays,
   });
   const fixedTransfers = extra ? [] : fixedTransfersOf(data, loan, asOf);
-  const fixed = round2(fixedTransfers.reduce((s, t) => s + t.amount, 0));
+  const fixed = fromCents(plus(...fixedTransfers.map(t => toCents(t.amount))));
   const allocation = allocatePay({
     received: input.amount,
     bonus: input.bonus,
@@ -440,9 +444,11 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
   );
   return {
     expectedPay,
-    plannedSpending: extra ? 0 : round2(fixed + allocation.plannedProjects + allocation.startBalance),
+    plannedSpending: extra
+      ? 0
+      : fromCents(plus(toCents(fixed), toCents(allocation.plannedProjects), toCents(allocation.startBalance))),
     gap: allocation.gap,
-    capacity: round2(allocation.savings - allocation.bonusPlaced),
+    capacity: fromCents(minus(toCents(allocation.savings), toCents(allocation.bonusPlaced))),
     bonus: allocation.bonus,
     toSave: allocation.savings,
     shortfall: allocation.missingFixed,
@@ -473,8 +479,9 @@ export const usualPayDistribution = (data: GlobalAppData, asOf: Date = clockDate
 const eur = (n: number) => formatEUR(n);
 /** Ce qu'on lit sur le compte courant juste après les virements : le plaisir, et la mensualité qui attend son prélèvement. */
 const startsAt = (a: PayAllocation, leisure: number): string =>
-  a.loan ? `${eur(round2(leisure + a.loan))} (dont ${eur(a.loan)} pour le prêt)` : eur(leisure);
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  a.loan
+    ? `${eur(fromCents(plus(toCents(leisure), toCents(a.loan))))} (dont ${eur(a.loan)} pour le prêt)`
+    : eur(leisure);
 
 /**
  * La phrase qui dit ce qui change par rapport au plan habituel, calculée sur le RÉSULTAT

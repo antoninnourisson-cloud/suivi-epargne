@@ -11,9 +11,8 @@ import { SavingsSplit } from '../lib/finance';
 import { closedPeaText } from '../lib/projectionEngine';
 import { must } from '../lib/must';
 import { parseFrenchNumber } from '../lib/numbers';
-import { formatEUR } from '../lib/format';
+import { formatEUR, monthYear } from '../lib/format';
 import { loanOutText, loanReserveAhead, type LoanOutflows } from '../lib/loan';
-import { parseISODate } from '../lib/dates';
 import { accountColor, themedSeriesColor, useIsDark } from '../lib/chartTheme';
 import { ChartFrame } from './charts/ChartFrame';
 import { ChartLegend } from './charts/ChartParts';
@@ -199,10 +198,7 @@ export const SoloPlanCard: React.FC<Props> = ({
               <li key={`${m.date}-${m.label}`} className="text-sm text-on-surface flex items-start gap-2">
                 <Flag className="w-4 h-4 shrink-0 mt-0.5 text-tertiary" aria-hidden="true" />
                 <span>
-                  <span className="font-medium">
-                    {parseISODate(m.date).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
-                  </span>{' '}
-                  : {m.label}
+                  <span className="font-medium">{monthYear(m.date)}</span> : {m.label}
                 </span>
               </li>
             ))}

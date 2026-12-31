@@ -15,7 +15,7 @@ import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { accountCeiling } from './finance/ceilings';
 import { loanStatus, reservableOf } from './loan';
 import { round2 } from './money';
-import { formatISODay, localMonthKey } from './dates';
+import { formatISODay, localMonthKey, shiftMonth } from './dates';
 import {
   computeCreditedInterest,
   computeCreditedParentalInterest,
@@ -33,7 +33,7 @@ import {
 import { buildAgenda } from './agenda';
 import { savingsByMonth } from './motivation';
 import { payslipMonths } from './payslipChecks';
-import { currentSavingsMonth, shiftMonth } from './payCalendar';
+import { currentSavingsMonth } from './payCalendar';
 import { must } from './must';
 
 /** Taille maximale du résumé (caractères JSON) : environ 10 000 jetons au plus. */

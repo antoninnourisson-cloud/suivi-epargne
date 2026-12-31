@@ -31,6 +31,8 @@ Cherchez le symptôme, ouvrez la section indiquée. Les mentions **navigateur** 
 - **Envies d'achats** ([`src/lib/wishes.ts`](src/lib/wishes.ts), onglet Pilotage › Envies) : nettoyées par `migrate()` sans changer `APP_SCHEMA_VERSION` ; une envie ne passe jamais par `applyMovement` (elle ne change aucun solde : « Je l'achète » ouvre « J'ai besoin d'argent », qui crée le retrait par ses commandes) et n'est jamais mise dans le résumé de « Demander à Pécule » ([`src/lib/askSnapshot.ts`](src/lib/askSnapshot.ts)).
 - **Exports CSV** : toujours par [`src/lib/csv.ts`](src/lib/csv.ts) et `downloadCsv` ([`services/fileDownload`](src/services/fileDownload.ts)) : « ; », BOM UTF-8, virgule décimale, échappement RFC 4180 et neutralisation des formules (format d'Excel en français).
 - **Arrondi au centime** : `round2` ([`src/lib/money.ts`](src/lib/money.ts)) arrondit les demi-centimes en s'éloignant de zéro (1,005 → 1,01, −1,005 → −1,01) ; montants de virement et points mensuels de l'historique passent par lui.
+- **Centimes entiers** : les commandes et les répartitions calculent en `Cents` ([`src/lib/cents.ts`](src/lib/cents.ts)), un type que TypeScript refuse de mélanger à des euros ; le fichier Drive garde des euros à deux décimales.
+- **Clés de l'appareil** (session, copies locales, sauvegarde de secours) : dans IndexedDB, toujours par `createKeyStore` ([`src/lib/keyStore.ts`](src/lib/keyStore.ts)). Une clé illisible lève `KeyUnreadableError` et n'est jamais prise pour une clé absente : sinon une nouvelle clé écraserait la vraie.
 - **Les `kind` de mouvement** :
   - pas de `kind` : versement ou retrait réel de l'utilisateur ;
   - `valuation` : variation de valeur d'un placement (cours, plus-values, fonds euros) ;

@@ -22,7 +22,7 @@ import {
   Check,
 } from 'lucide-react';
 import { parseFrenchNumber } from '../lib/numbers';
-import { formatISODay, localTodayISO, daysBetween } from '../lib/dates';
+import { formatISODay, localTodayISO, daysBetween, isOldISODay } from '../lib/dates';
 import {
   isMonthlyCharge,
   isSubscriptionRunning,
@@ -35,10 +35,9 @@ import {
   subscriptionShare,
   subscriptionYearCost,
 } from '../lib/finance';
-import { isOldISODay } from '../lib/statementDates';
 import { useTodayDate } from '../hooks/useToday';
 import { isBackendEnabled } from '../services/backendService';
-import { formatEUR, frenchDay, slashDay } from '../lib/format';
+import { formatEUR, frenchDay, slashDay, formatNumber } from '../lib/format';
 import { useUndoableRemove } from './Toast';
 import { focusAfterRemoval } from './focusAfterRemoval';
 import { reviewSubscriptions } from '../lib/planning';
@@ -438,7 +437,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                     {r.shareOfPay !== undefined && (
                       <span className="font-normal text-on-surface-variant">
                         {' '}
-                        ({r.shareOfPay.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}
+                        ({formatNumber(r.shareOfPay, 1)}
                         {' '}% de la paie)
                       </span>
                     )}

@@ -7,10 +7,10 @@
 import React, { useId, useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
 import { computePlacementStrategy, isSavingsAccount, missingSplitAccounts, splitHasShares } from '../lib/finance';
-import { parseISODate } from '../lib/dates';
 import { Plus, X, Info } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { Button, IconButton, SegmentedButton, MoneyText } from './ui';
+import { formatRate, slashDay } from '../lib/format';
 
 type Split = { accountId: string; pct: number }[];
 
@@ -165,7 +165,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
             <span
               className={`text-sm tabular-nums ${Math.abs(total - 100) < 0.01 ? 'text-on-surface-variant' : 'text-on-tertiary-container bg-tertiary-container rounded-sm px-2 py-0.5'}`}
             >
-              Total : {total.toLocaleString('fr-FR')} %
+              Total : {formatRate(total)}
               {!splitHasShares(split!, accounts)
                 ? ' (plan automatique tant que toutes les parts sont à 0)'
                 : Math.abs(total - 100) >= 0.01 && ' (ramené à 100 % dans le calcul)'}
@@ -180,9 +180,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
               className="h-10 px-3 rounded-xs bg-transparent border border-outline text-sm text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none dark:[color-scheme:dark]"
             />
             <span className="text-xs">
-              {from
-                ? `(plan automatique jusqu'au ${parseISODate(from).toLocaleDateString('fr-FR')})`
-                : '(vide = dès maintenant)'}
+              {from ? `(plan automatique jusqu'au ${slashDay(from)})` : '(vide = dès maintenant)'}
             </span>
           </label>
           {preview.length > 0 && (

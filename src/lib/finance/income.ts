@@ -1,8 +1,16 @@
 // Revenus : impôt par tranches, décote, super net.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate } from '../clock';
+import { round2 } from '../money';
 import { FiscalConfig, TaxBracket, WorkBenefits } from '../../types';
 import { DEFAULT_STANDARD_ALLOWANCE_CAP, DEFAULT_STANDARD_ALLOWANCE_MIN, DEFAULT_DECOTE } from '../../constants';
+
+/**
+ * Brut annuel qui donne `net` par mois avant impôt, hors `extras` (transport remboursé, autre salaire).
+ * `undefined` : cotisations à 100 % ou plus, une faute de frappe des Paramètres qui diviserait par zéro.
+ */
+export const grossAnnualForNet = (net: number, extras: number, chargesRate: number): number | undefined =>
+  chargesRate < 1 ? Math.max(0, round2(((net - extras) / (1 - chargesRate)) * 12)) : undefined;
 
 export interface IncomeInput {
   grossAnnual: number;

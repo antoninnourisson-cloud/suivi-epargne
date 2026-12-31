@@ -20,6 +20,7 @@ import type { StatementData } from '../../lib/statementImport';
 import { discardSharedFile, parseShareMarker, takeSharedFile, type ShareMarker } from '../../services/sharedFile';
 import { stripParam } from '../../app/useAppNavigation';
 import { ignore } from '../../lib/ignore';
+import { formatNumber, timeOf, dayAndTime } from '../../lib/format';
 
 export interface ShareTargetHostProps {
   /** Valeur brute de `?partage=` laissée par le service worker. */
@@ -97,16 +98,15 @@ type Choice = (typeof CHOICES)[number]['key'];
 export const describeFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} octet${bytes > 1 ? 's' : ''}`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
-  return `${(bytes / (1024 * 1024)).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`;
+  return `${formatNumber(bytes / (1024 * 1024), 1)} Mo`;
 };
 
 /** « reçu aujourd'hui à 14:32 », sinon avec la date (l'heure de réception est gardée par share-sw.js). */
 export const describeReceivedAt = (at: number, now = clockMs()): string => {
   const d = new Date(at);
-  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   return d.toDateString() === new Date(now).toDateString()
-    ? `reçu aujourd'hui à ${time}`
-    : `reçu le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} à ${time}`;
+    ? `reçu aujourd'hui à ${timeOf(d)}`
+    : `reçu le ${dayAndTime(d)}`;
 };
 
 export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {

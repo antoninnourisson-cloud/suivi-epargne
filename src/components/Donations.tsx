@@ -22,14 +22,13 @@ import {
   ClipboardCheck,
 } from 'lucide-react';
 import { parseFrenchNumber, unreadableAmountMessage } from '../lib/numbers';
-import { localTodayISO, parseISODate } from '../lib/dates';
-import { isISODay } from '../lib/statementDates';
+import { localTodayISO, isISODay } from '../lib/dates';
 import { UNREADABLE_DAY } from '../lib/schemaLists';
 import { round2 } from '../lib/money';
 import { revertFields, sameContent } from '../lib/sameContent';
 import { computeDonationSummary, DONATION_75_CEILING_BEFORE_RAISE, DONATION_75_RAISE_DATE } from '../lib/finance';
 import { openDrivePicker } from '../services/googleDriveService';
-import { formatEUR, toInputAmount } from '../lib/format';
+import { formatEUR, toInputAmount, slashDay } from '../lib/format';
 import { csvAmount } from '../lib/csv';
 import { downloadCsv } from '../services/fileDownload';
 import { UNDO_TOAST_MS, useToast, useUndoableRemove } from './Toast';
@@ -406,7 +405,7 @@ export const Donations: React.FC<DonationsProps> = ({
                         {d.date === UNREADABLE_DAY ? 'Date à corriger' : `Date à corriger : ${d.date}`}
                       </span>
                     ) : (
-                      <span>{parseISODate(d.date).toLocaleDateString('fr-FR')}</span>
+                      <span>{slashDay(d.date)}</span>
                     )}
                     {d.receiptFileId ? (
                       <a

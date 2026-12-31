@@ -6,6 +6,7 @@ import { computeIncome, type IncomeInput } from './finance';
 import { inflationOf } from './inflation';
 import { must } from './must';
 import { countedPayslips } from './payslipChecks';
+import { median } from './median';
 
 /**
  * Inflation annuelle moyenne publiée par l'INSEE, en % (vérifiée le 2026-12-24 :
@@ -26,13 +27,6 @@ export interface SalaryVsPrices {
   /** Euros bruts par mois gagnés (ou perdus, négatif) une fois les prix rattrapés. */
   realGain: number;
 }
-
-const medianOf = (values: number[]): number => {
-  const s = [...values].sort((a, b) => a - b),
-    mid = Math.floor(s.length / 2);
-  const high = must(s[mid], 'une valeur à la médiane');
-  return s.length % 2 ? high : (must(s[mid - 1], 'la valeur sous la médiane') + high) / 2;
-};
 
 /** Première et dernière année connues dont l'inflation est publiée ; `waitingFor` : l'année dont l'INSEE n'a pas encore donné le chiffre. */
 export const salaryVsPrices = (
@@ -69,8 +63,8 @@ export const salaryVsPrices = (
           y => y < toYear && Array.from({ length: toYear - y }, (_, k) => y + 1 + k).every(k => rates[k] !== undefined),
         );
   if (toYear === undefined || fromYear === undefined) return { result: null, waitingFor };
-  const fromGross = medianOf(byYear.get(fromYear)!),
-    toGross = medianOf(byYear.get(toYear)!);
+  const fromGross = median(byYear.get(fromYear)!),
+    toGross = median(byYear.get(toYear)!);
   let factor = 1;
   for (let y = fromYear + 1; y <= toYear; y++) factor *= 1 + must(rates[y], "l'inflation de l'année") / 100;
   return {

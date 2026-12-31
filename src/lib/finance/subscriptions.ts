@@ -2,9 +2,8 @@
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate } from '../clock';
 import { Subscription, Expense } from '../../types';
-import { formatISODay, parseISODate, daysBetween } from '../dates';
+import { formatISODay, parseISODate, daysBetween, isOldISODay } from '../dates';
 import { round2 } from '../money';
-import { isOldISODay } from '../statementDates';
 import { depositsAfterWithdrawal } from './capitalTax';
 
 // ---------------------------------------------------------------------------
@@ -176,7 +175,7 @@ export const subscriptionsAsExpenses = (subs: Subscription[], asOf: Date = clock
     .map(s => ({
       id: `sub:${s.id}`,
       name: s.name,
-      amount: Math.round(subscriptionMonthlyCost(s) * 100) / 100,
+      amount: round2(subscriptionMonthlyCost(s)),
       paymentMethod: s.debitAccount || undefined,
     }));
 

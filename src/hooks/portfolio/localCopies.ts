@@ -14,6 +14,7 @@ import { BACKUP_KEY, HELD_KEY, OFFLINE_KEY, PENDING_KEY } from './keys';
 import { DIVERGED_BASE, withoutMonthPoints } from '../../lib/sync/engine';
 import type { OfflineCopy, StoredSnapshot } from './syncShared';
 import { ignore } from '../../lib/ignore';
+import { dayAndTime } from '../../lib/format';
 
 /** Erreur de localVault quand le stockage protégé (IndexedDB) est indisponible pour l'instant. */
 const isVaultUnavailable = (err: unknown) => err instanceof Error && err.message === 'VAULT_UNAVAILABLE';
@@ -111,10 +112,7 @@ export const hasAccounts = (data: unknown): boolean =>
 export const setAsideUnsent = async (snap: StoredSnapshot, stillWanted: () => boolean = () => true) => {
   const kept = await listSetAside(snap.fileId);
   if (kept.some(e => sameCopy(e, snap)) || !stillWanted()) return;
-  const at =
-    snap.savedAt && !Number.isNaN(Date.parse(snap.savedAt))
-      ? ` (du ${new Date(snap.savedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })})`
-      : '';
+  const at = snap.savedAt && !Number.isNaN(Date.parse(snap.savedAt)) ? ` (du ${dayAndTime(snap.savedAt)})` : '';
   await setAsideVersion({
     reason: 'unsent',
     label: `Modifications jamais envoyées sur Drive${at}`,

@@ -14,6 +14,7 @@ import {
 import { existedAt } from './availability';
 import { balanceAt } from './balanceAt';
 import { isBalanceReading, isInitialBalance, isStartingBalance, settledMovements } from './savings';
+import { isInterestLabel } from '../labels';
 
 // --- INTÉRÊTS RÉELLEMENT ACQUIS SUR UNE ANNÉE ---
 // `taux × solde du jour` est honnête pour un RYTHME annuel ("voilà ce que rapportent mes
@@ -63,6 +64,9 @@ const rateAtDate = (currentRate: number, rateHistory: RateChange[] | undefined, 
   }
   return currentRate;
 };
+
+/** Même taux, à l'écart d'une division près (1,7 et 1,7000000000000002). */
+export const sameRate = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
 
 type Rated = { interestRate?: number; rateHistory?: RateChange[] };
 /**
@@ -389,10 +393,6 @@ export const findAccountsAwaitingAnnualStatement = (
 // ---------------------------------------------------------------------------
 // Intérêts attendus sur l'année, conseil de retrait
 // ---------------------------------------------------------------------------
-
-/** Libellé qui désigne des intérêts (« Intérêts », « intérêts 2026 », « Interets »…). */
-export const isInterestLabel = (label: string | undefined) =>
-  /(^|[^\p{L}])int[ée]r[êe]ts?($|[^\p{L}])/iu.test(label || '');
 
 /**
  * Mouvement d'intérêts : marqué comme tel par l'app (`tag`), ou, pour les saisies d'avant cette

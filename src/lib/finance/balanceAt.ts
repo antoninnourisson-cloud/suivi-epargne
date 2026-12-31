@@ -3,7 +3,7 @@
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import type { AccountMovement } from '../../types';
 import { round2, signedAmount, sumEuros } from '../money';
-import { formatISODay, parseISODate } from '../dates';
+import { isOldISODay } from '../dates';
 import { isInitialBalance, isStartingBalance } from './savings';
 
 /** Votre part, celle des parents, ou les deux. */
@@ -27,8 +27,7 @@ const amountOf = (a: Partial<Amounts['own'] & Amounts['parental'] & Amounts['tot
   (part === 'own' ? a.ownedAmount : part === 'parental' ? a.parentalCapital : a.totalAmount) ?? 0;
 
 /** Date d'ouverture, si elle est lisible : un vieux fichier peut porter « mars 2015 », un livret peut dater de 1995. */
-const openedOn = ({ openingDate: d }: Dated): string | undefined =>
-  d && /^\d{4}-\d{2}-\d{2}$/.test(d) && formatISODay(parseISODate(d)) === d ? d : undefined;
+const openedOn = ({ openingDate: d }: Dated): string | undefined => (d && isOldISODay(d) ? d : undefined);
 
 /**
  * Jour depuis lequel un mouvement compte dans un solde. Un solde de départ dit ce qu'il y avait sur

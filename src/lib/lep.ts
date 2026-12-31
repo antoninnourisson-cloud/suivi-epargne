@@ -7,8 +7,9 @@ import { clockDate } from './clock';
 import { AccountType, FiscalConfig, GlobalAppData } from '../types';
 import { computeIncome } from './finance';
 import { DEFAULT_WORK_BENEFITS } from '../constants';
-import { plainEUR } from './format';
+import { plainEUR, longDay } from './format';
 import { countedPayslips } from './payslipChecks';
+import { formatISODay } from './dates';
 
 export interface LepIncomeYear {
   year: number;
@@ -90,7 +91,7 @@ export const computeLepTimeline = (
 ): LepTimeline | null => {
   if (!accounts.some(a => a.type === AccountType.LEP) || !ceiling || ceiling <= 0 || incomes.length === 0) return null;
   const years = [...incomes].sort((a, b) => a.year - b.year).map(i => ({ ...i, over: i.rfr > ceiling }));
-  const today = `${asOf.getFullYear()}-${String(asOf.getMonth() + 1).padStart(2, '0')}-${String(asOf.getDate()).padStart(2, '0')}`;
+  const today = formatISODay(asOf);
 
   // Dernière paire d'années consécutives au-dessus du plafond.
   for (let i = years.length - 1; i > 0; i--) {
@@ -129,10 +130,6 @@ export const computeLepTimeline = (
   return { ceiling, years, status: 'ok', estimated: false };
 };
 
-const frDate = (iso: string) => {
-  const [y = NaN, m = NaN, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-};
 const eur = plainEUR;
 
 /** Phrase à afficher (accueil, notification). `null` quand tout va bien. */
@@ -145,17 +142,17 @@ export const describeLepTimeline = (t: LepTimeline | null): { title: string; det
     case 'closed-due':
       return {
         title: "LEP : vous n'y avez plus droit",
-        detail: `Vos revenus ${t.overYear} et ${t.overYear! + 1} dépassent le plafond (${eur(t.ceiling)}). Votre banque devait le fermer vers le ${frDate(t.closeBy!)}. Prévoyez où placer ce montant (Livret A, LDDS) : les intérêts acquis vous restent.${src}`,
+        detail: `Vos revenus ${t.overYear} et ${t.overYear! + 1} dépassent le plafond (${eur(t.ceiling)}). Votre banque devait le fermer vers le ${longDay(t.closeBy!)}. Prévoyez où placer ce montant (Livret A, LDDS) : les intérêts acquis vous restent.${src}`,
       };
     case 'closing':
       return {
-        title: `LEP : fermeture prévue vers le ${frDate(t.closeBy!)}`,
+        title: `LEP : fermeture prévue vers le ${longDay(t.closeBy!)}`,
         detail: `Vos revenus ${t.overYear} et ${t.overYear! + 1} dépassent le plafond (${eur(t.ceiling)}) deux années de suite : la banque devra fermer votre LEP. Préparez un autre livret pour cette somme.${src}`,
       };
     case 'one-over':
       return {
         title: `LEP : revenus ${t.overYear} au-dessus du plafond`,
-        detail: `Un dépassement isolé est toléré. Si vos revenus ${t.overYear! + 1} dépassent aussi ${eur(t.ceiling)}, le LEP sera fermé vers le ${frDate(t.closeBy!)}.${src}`,
+        detail: `Un dépassement isolé est toléré. Si vos revenus ${t.overYear! + 1} dépassent aussi ${eur(t.ceiling)}, le LEP sera fermé vers le ${longDay(t.closeBy!)}.${src}`,
       };
     case 'watch':
       return {

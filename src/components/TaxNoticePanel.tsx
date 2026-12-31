@@ -3,8 +3,8 @@
 import { clockDate } from '../lib/clock';
 import React, { useEffect, useRef, useState } from 'react';
 import { FileSearch, Loader2, Check, X, Upload } from 'lucide-react';
-import { describeKeyError, extractTaxNotice, fileToBase64, TaxNoticeData } from '../services/geminiService';
-import { formatEUR } from '../lib/format';
+import { describeKeyError, extractTaxNotice, TaxNoticeData } from '../services/geminiService';
+import { formatEUR, formatNumber } from '../lib/format';
 import { taxBalanceSentence } from '../lib/taxNoticeBalance';
 import type { TaxNoticeBalance } from '../types';
 import { GeminiKeyLink } from './GeminiKeyLink';
@@ -12,6 +12,7 @@ import { Button, Card } from './ui';
 import { Hint, useCardSummary, useInSettingsCard } from './settings/SettingsCard';
 import { NumberField } from './settings/fields';
 import { openSettingsSection } from './settings/sections';
+import { fileToBase64 } from '../lib/readFile';
 
 interface Props {
   geminiApiKey: string;
@@ -144,7 +145,7 @@ export const TaxNoticePanel: React.FC<Props> = ({
         <div className="mt-4 p-4 rounded-xl bg-secondary-container text-on-secondary-container">
           <p className="text-sm font-medium">
             Revenus {draft.incomeYear} : RFR {formatEUR(draft.rfr, 0)}
-            {draft.parts ? ` · ${draft.parts.toLocaleString('fr-FR')} part${draft.parts > 1 ? 's' : ''}` : ''}
+            {draft.parts ? ` · ${formatNumber(draft.parts)} part${draft.parts > 1 ? 's' : ''}` : ''}
           </p>
           {draft.balance && <p className="text-sm mt-1">{taxBalanceSentence(draft.balance)}</p>}
           <p className="text-xs mt-1">Vérifiez ces valeurs sur votre avis avant d'enregistrer.</p>

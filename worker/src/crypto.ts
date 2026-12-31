@@ -4,22 +4,10 @@
 // Workers comme dans Node, donc testable hors Cloudflare).
 // ================================================
 
+import { b64urlDecode, b64urlEncode } from '../../src/lib/base64';
+
 const te = new TextEncoder();
 const td = new TextDecoder();
-
-export const b64urlEncode = (bytes: Uint8Array): string => {
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-
-export const b64urlDecode = (s: string): Uint8Array<ArrayBuffer> => {
-  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4);
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-};
 
 export const concatBytes = (...parts: (Uint8Array | number[])[]): Uint8Array => {
   const arrays = parts.map(p => (p instanceof Uint8Array ? p : Uint8Array.from(p)));

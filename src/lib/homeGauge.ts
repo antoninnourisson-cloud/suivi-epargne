@@ -2,11 +2,11 @@
 // (Extrait de home.ts, code déplacé tel quel ; home.ts le ré-exporte.)
 import { AccountType, type PayslipRecord, type SavingsAccount } from '../types';
 import { payAttribution, savedBetween, trackedWindows } from './motivation';
-import { expectedPayDate, payWindows, shiftMonth, type PayCalendarData } from './payCalendar';
+import { expectedPayDate, payWindows, type PayCalendarData } from './payCalendar';
 import { type MonthSavingsRate } from './finance';
-import { daysBetween, parseISODate } from './dates';
+import { daysBetween, parseISODate, shiftMonth } from './dates';
 import { round2 } from './money';
-import { elideDe, formatMonth, frenchDay } from './format';
+import { elideDe, formatMonth, frenchDay, capitalize } from './format';
 import { must } from './must';
 
 /** Moyenne du taux d'épargne des mois COMPLETS où quelque chose a bougé (le mois en cours n'est pas fini). */
@@ -159,7 +159,7 @@ export const savingsGauge = (opts: {
       : null;
   return {
     title: period.byPay && period.key ? `Épargne ${elideDe(formatMonth(period.key))}` : `Placé ${period.since}`,
-    since: period.byPay && period.key ? period.since.charAt(0).toUpperCase() + period.since.slice(1) : null,
+    since: period.byPay && period.key ? capitalize(period.since) : null,
     hasPlan,
     plan,
     threshold,

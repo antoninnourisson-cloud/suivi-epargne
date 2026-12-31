@@ -7,12 +7,26 @@
 // - part des parents → `parental`.
 // Saisie illisible = refus (jamais 0), montants arrondis au centime, part propre ≥ 0.
 import type { AccountMovement, SavingsAccount } from '../../types';
-import { livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
+import { livePayIdsOf, prepareAccountsUndo } from '../accountOps';
 import { balanceAt, depositsAfterCashFlow, isBalanceReading, tracksDeposits } from '../finance';
 import { formatEUR } from '../format';
-import { EPS, signedAmount } from '../money';
+import {
+  type Cents,
+  isReadable,
+  size,
+  ZERO,
+  atLeastZero,
+  fromCents,
+  largest,
+  minus,
+  opposite,
+  plus,
+  signedCents,
+  toCents,
+} from '../cents';
 import { CommandResult, CommandState, fail } from './types';
 import { withBalanceCheck } from './accounts';
+import { isISODay } from '../dates';
 
 export interface BalanceUpdate {
   accountId: string;
@@ -79,7 +93,6 @@ export interface BalanceUpdate {
   notedAt?: string;
 }
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Ce qu'un solde relu plus tard comprenait déjà (voir `reread`). */
 const REREAD_LABEL = 'Reprise sur le solde relu';
 
@@ -91,11 +104,11 @@ export const planBalanceUpdate = (
   const name = acc.name;
   if (u.owned === null || u.parental === null || !Number.isFinite(u.owned) || !Number.isFinite(u.parental))
     return { error: `${name} : montant illisible.` };
-  const owned = round2(u.owned);
-  const parental = round2(u.parental);
-  if (owned < 0) return { error: `${name} : votre part ne peut pas être négative.` };
-  if (parental < 0) return { error: `${name} : la part des parents ne peut pas être négative.` };
-  if (!ISO_DAY.test(u.date)) return { error: `${name} : date du relevé invalide.` };
+  const [owned, parental] = [toCents(u.owned), toCents(u.parental)];
+  const ownedBefore = toCents(acc.ownedAmount);
+  if (owned < ZERO) return { error: `${name} : votre part ne peut pas être négative.` };
+  if (parental < ZERO) return { error: `${name} : la part des parents ne peut pas être négative.` };
+  if (!isISODay(u.date)) return { error: `${name} : date du relevé invalide.` };
   const tracked = tracksDeposits(acc.type);
   if (
     tracked &&
@@ -103,29 +116,31 @@ export const planBalanceUpdate = (
   ) {
     return { error: `${name} : versements cumulés illisibles.` };
   }
-  const reread = u.reread && Math.abs(u.reread.amount) >= 0.005 ? u.reread : undefined;
-  if (reread && !(Number.isFinite(reread.amount) && ISO_DAY.test(reread.date) && reread.date > u.date))
+  const reread = u.reread && toCents(u.reread.amount) !== ZERO ? u.reread : undefined;
+  if (reread && !(Number.isFinite(reread.amount) && isISODay(reread.date) && reread.date > u.date))
     return { error: `${name} : date de relecture invalide.` };
   // Écart à la date du relevé (celui d'aujourd'hui, plus ce qu'une relecture a déjà absorbé).
-  const ownDiff = round2(owned - acc.ownedAmount + (reread?.amount ?? 0));
-  const interest = round2(Math.max(0, u.interest ?? 0));
-  if (!Number.isFinite(interest)) return { error: `${name} : intérêts illisibles.` };
-  if (interest > Math.max(0, ownDiff) + EPS && !u.missingWithdrawal) {
+  const ownDiff = plus(minus(owned, ownedBefore), toCents(reread?.amount ?? 0));
+  const interest = atLeastZero(toCents(u.interest ?? 0));
+  if (!isReadable(interest)) return { error: `${name} : intérêts illisibles.` };
+  if (interest > atLeastZero(ownDiff) && !u.missingWithdrawal) {
     return {
-      error: `${name} : les intérêts (${formatEUR(interest, 2)}) dépassent la hausse de votre part (${formatEUR(Math.max(0, ownDiff), 2)}).`,
+      error: `${name} : les intérêts (${formatEUR(fromCents(interest), 2)}) dépassent la hausse de votre part (${formatEUR(fromCents(atLeastZero(ownDiff)), 2)}).`,
     };
   }
-  const cash = tracked ? round2(u.cashFlow ?? 0) : 0;
-  if (!Number.isFinite(cash)) return { error: `${name} : versement illisible.` };
+  const cash = tracked ? toCents(u.cashFlow ?? 0) : ZERO;
+  if (!isReadable(cash)) return { error: `${name} : versement illisible.` };
   const corrections = tracked ? (u.depositCorrections ?? []) : [];
-  const corrected = round2(corrections.reduce((s, c) => s + c.amount, 0));
+  const corrected = plus(...corrections.map(c => toCents(c.amount)));
+  // Une correction va dans le sens du versement qu'elle complète.
+  const against = (amount: number) => (cash < ZERO ? amount > 0 : cash > ZERO && amount < 0);
   if (
-    !Number.isFinite(corrected) ||
-    corrections.some(c => c.amount * cash < 0 || !ISO_DAY.test(c.date) || c.date > u.date) ||
-    Math.abs(corrected) > Math.abs(cash) + EPS
+    !isReadable(corrected) ||
+    corrections.some(c => against(c.amount) || !isISODay(c.date) || c.date > u.date) ||
+    size(corrected) > size(cash)
   )
     return { error: `${name} : versement corrigé illisible.` };
-  if (cash - corrected < 0 && corrected - cash > acc.ownedAmount + EPS)
+  if (corrected > cash && minus(corrected, cash) > ownedBefore)
     return { error: `${name} : retrait supérieur à votre part (${formatEUR(acc.ownedAmount, 2)}).` };
 
   const redate = new Map((u.redate ?? []).map(r => [r.id, r]));
@@ -138,7 +153,7 @@ export const planBalanceUpdate = (
 
   const created: AccountMovement[] = [];
   const push = (
-    amount: number,
+    amount: Cents,
     label: string,
     {
       kind,
@@ -149,14 +164,13 @@ export const planBalanceUpdate = (
       correctionOf,
     }: Partial<Pick<AccountMovement, 'kind' | 'tag' | 'date' | 'payId' | 'rereadOf' | 'correctionOf'>> = {},
   ) => {
-    const a = round2(amount);
-    if (Math.abs(a) <= 0.001) return;
+    if (amount === ZERO) return;
     created.push({
       id: crypto.randomUUID(),
       date,
-      amount: Math.abs(a),
-      type: a > 0 ? 'IN' : 'OUT',
-      label: `${label} (${a > 0 ? '+' : '-'})`,
+      amount: Math.abs(fromCents(amount)),
+      type: amount > ZERO ? 'IN' : 'OUT',
+      label: `${label} (${amount > ZERO ? '+' : '-'})`,
       ...(kind ? { kind } : {}),
       ...(tag ? { tag } : {}),
       ...(payId ? { payId } : {}),
@@ -164,13 +178,12 @@ export const planBalanceUpdate = (
       ...(correctionOf ? { correctionOf } : {}),
     });
   };
-  const interestDate =
-    u.interestDate && ISO_DAY.test(u.interestDate) && u.interestDate < u.date ? u.interestDate : u.date;
-  if (interest > 0.001) {
+  const interestDate = u.interestDate && isISODay(u.interestDate) && u.interestDate < u.date ? u.interestDate : u.date;
+  if (interest > ZERO) {
     created.push({
       id: crypto.randomUUID(),
       date: interestDate,
-      amount: interest,
+      amount: fromCents(interest),
       type: 'IN',
       label: u.interestLabel?.trim() || 'Intérêts',
       kind: 'adjustment',
@@ -179,25 +192,25 @@ export const planBalanceUpdate = (
   }
   if (tracked) {
     for (const { amount, date, payId, of, opening } of corrections) {
-      push(amount, opening ? 'Solde initial corrigé' : 'Versement corrigé', {
+      push(toCents(amount), opening ? 'Solde initial corrigé' : 'Versement corrigé', {
         tag: opening ? 'initial' : 'deposit-correction',
         date,
         payId,
         correctionOf: of,
       });
     }
-    push(cash - corrected, cash > 0 ? 'Versement' : 'Retrait');
-    push(ownDiff - interest - cash, 'Valorisation', { kind: 'valuation', tag: 'reading' });
+    push(minus(cash, corrected), cash > ZERO ? 'Versement' : 'Retrait');
+    push(minus(ownDiff, interest, cash), 'Valorisation', { kind: 'valuation', tag: 'reading' });
   } else {
     // Même nature que la relecture dont cet écart est tiré : une correction hors épargne le reste.
-    push(ownDiff - interest, reread?.label ?? 'Actualisation', { kind: reread?.kind, tag: 'reading' });
+    push(minus(ownDiff, interest), reread?.label ?? 'Actualisation', { kind: reread?.kind, tag: 'reading' });
   }
   if (reread) {
     // Les écarts constatés ce jour-là, qui comprenaient déjà ce montant : ils se lisent avec la reprise.
     const absorbing = acc.movements
       .filter(m => m.date === reread.date && m.kind === reread.kind && isBalanceReading(m) && m.tag !== 'reread')
       .map(m => m.id);
-    push(-reread.amount, REREAD_LABEL, {
+    push(opposite(toCents(reread.amount)), REREAD_LABEL, {
       kind: reread.kind,
       tag: 'reread',
       date: reread.date,
@@ -206,7 +219,7 @@ export const planBalanceUpdate = (
   }
   // Lignes qui se compensent : le solde du jour n'en dépend pas, elles se suppriment ensemble. Des
   // intérêts qui, eux, s'ajoutent au solde restent une ligne ordinaire.
-  const net = (list: AccountMovement[]) => Math.abs(list.reduce((s, m) => s + signedAmount(m), 0)) < EPS;
+  const net = (list: AccountMovement[]) => plus(...list.map(signedCents)) === ZERO;
   const group = [created, created.filter(m => m.tag !== 'interest')].find(list => list.length > 1 && net(list));
   if (group) {
     const groupId = crypto.randomUUID();
@@ -214,42 +227,43 @@ export const planBalanceUpdate = (
       m.groupId = groupId;
     });
   }
-  push(parental - acc.parentalCapital, 'Part des parents', { kind: 'parental' });
+  push(minus(parental, toCents(acc.parentalCapital)), 'Part des parents', { kind: 'parental' });
 
   let totalDeposits = acc.totalDeposits;
   if (tracked) {
     const typed = u.deposits ?? undefined;
     if (typed === undefined) totalDeposits = undefined;
-    else if (acc.totalDeposits === undefined || Math.abs(typed - acc.totalDeposits) > EPS)
-      totalDeposits = round2(typed);
-    else if (cash !== 0) totalDeposits = depositsAfterCashFlow(acc, cash);
+    else if (acc.totalDeposits === undefined || toCents(typed) !== toCents(acc.totalDeposits))
+      totalDeposits = fromCents(toCents(typed));
+    else if (cash !== ZERO) totalDeposits = depositsAfterCashFlow(acc, fromCents(cash));
     // Le retrait emporte une part des gains : son effet se note avec lui. Un chiffre relevé en même
     // temps, plus haut qu'avant, ne vient pas de ce retrait : pas de note.
     if (acc.totalDeposits !== undefined && totalDeposits !== undefined) {
       // Une correction s'arrête à 0 € : elle note ce qu'elle a vraiment retiré.
-      let moved = 0;
+      const depositsBefore = toCents(acc.totalDeposits);
+      let moved = ZERO;
       for (const m of created.filter(x => x.tag === 'deposit-correction' || x.tag === 'initial')) {
-        const real = Math.max(signedAmount(m), round2(-acc.totalDeposits - moved));
-        if (real !== signedAmount(m)) m.depositsDelta = real;
-        moved = round2(moved + real);
+        const real = largest(signedCents(m), opposite(plus(depositsBefore, moved)));
+        if (real !== signedCents(m)) m.depositsDelta = fromCents(real);
+        moved = plus(moved, real);
       }
       const withdrawal = created.find(m => m.type === 'OUT' && !m.kind && !m.tag);
-      const effect = round2(totalDeposits - acc.totalDeposits - moved);
-      if (withdrawal && effect < 0) withdrawal.depositsDelta = effect;
+      const effect = minus(toCents(totalDeposits), depositsBefore, moved);
+      if (withdrawal && effect < ZERO) withdrawal.depositsDelta = fromCents(effect);
     }
   }
   if (created.length === 0 && redate.size === 0 && totalDeposits === acc.totalDeposits) return null;
   const account: SavingsAccount = {
     // Solde constaté à la date du relevé (jamais reculée par un relevé plus ancien).
     ...(u.unverified ? acc : withBalanceCheck(acc, u.date, u.notedAt)),
-    ownedAmount: owned,
-    parentalCapital: parental,
-    totalAmount: round2(owned + parental),
+    ownedAmount: fromCents(owned),
+    parentalCapital: fromCents(parental),
+    totalAmount: fromCents(plus(owned, parental)),
     totalDeposits,
     movements: [...movements, ...created],
   };
   // Le solde du jour ne bouge pas, celui de la date du relevé, si : votre part y reste positive.
-  if (reread && ownDiff < 0 && balanceAt(account, u.date) < -EPS)
+  if (reread && ownDiff < ZERO && toCents(balanceAt(account, u.date)) < ZERO)
     return { error: `${name} : votre part ne peut pas être négative.` };
   return { account, created };
 };
@@ -271,7 +285,7 @@ export const updateBalances = (
     if (!acc) continue;
     const p = planBalanceUpdate(acc, u);
     if (!p) {
-      if (!u.confirm || !ISO_DAY.test(u.date)) continue;
+      if (!u.confirm || !isISODay(u.date)) continue;
       const checked = withBalanceCheck(acc, u.date, u.notedAt);
       if (checked.balanceCheckedAt === acc.balanceCheckedAt && checked.balanceNotedAt === acc.balanceNotedAt) continue;
       planned.set(acc.id, checked);

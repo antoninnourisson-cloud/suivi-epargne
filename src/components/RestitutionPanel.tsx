@@ -14,9 +14,8 @@ import {
 } from '../lib/finance';
 import type { LoanOutflows } from '../lib/loan';
 import { monthsToPlace } from '../lib/projectionEngine';
-import { isISODay } from '../lib/statementDates';
+import { isISODay, parseISODate } from '../lib/dates';
 import { formatEUR, longDay as dayLabel } from '../lib/format';
-import { parseISODate } from '../lib/dates';
 import { useToday } from '../hooks/useToday';
 import { HandCoins, CalendarCheck, Lightbulb, CheckCircle2, FileDown, RotateCcw, Info } from 'lucide-react';
 import { Dialog } from './Dialog';

@@ -7,7 +7,7 @@ import { clockDate } from '../../lib/clock';
 import React, { useState } from 'react';
 import { CalendarCheck, Percent, PiggyBank, Target, Wallet } from 'lucide-react';
 import { Button, Card } from '../ui';
-import { formatEUR, formatSignedEUR, frenchDay } from '../../lib/format';
+import { formatEUR, formatSignedEUR, frenchDay, formatMonth, capitalize } from '../../lib/format';
 import { formatISODay, parseISODate } from '../../lib/dates';
 import { isPayOverdue } from '../../lib/payCalendar';
 import type { PayPeriodSavings, SavingsGauge } from '../../lib/home';
@@ -16,12 +16,6 @@ import { deMonth } from '../motivation/text';
 
 const fmtEUR = (v: number) => formatEUR(v, 0);
 const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-const monthName = (month: string, withYear: boolean) =>
-  parseISODate(`${month}-01`).toLocaleDateString(
-    'fr-FR',
-    withYear ? { month: 'long', year: 'numeric' } : { month: 'long' },
-  );
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const days = (n: number) => `${n} jour${n > 1 ? 's' : ''}`;
 // Hachures du mois en cours : il n'est pas fini (comme sur la courbe de l'Accueil).
 const CURRENT_HATCH = 'repeating-linear-gradient(45deg, transparent 0 3px, rgba(255,255,255,.4) 3px 5px)';
@@ -69,7 +63,7 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
   const unit = byPay ? 'paie' : 'mois';
   // De paie en paie, chaque barre est un mois d'épargne (« Épargne de novembre »).
   const label = (month: string, withYear: boolean) =>
-    byPay ? `Épargne ${deMonth(monthName(month, withYear))}` : capitalize(monthName(month, withYear));
+    byPay ? `Épargne ${deMonth(formatMonth(month, withYear))}` : capitalize(formatMonth(month, withYear));
   const askPay = byPay && !period.declared && !!onPayReceived;
   const valueText = [
     `${fmtEUR(saved)} placés`,

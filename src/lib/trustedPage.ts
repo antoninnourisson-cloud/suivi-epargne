@@ -4,6 +4,7 @@ import type { SavingsAccount, Subscription } from '../types';
 import { ACCOUNT_TYPE_LABELS } from './accountTypes';
 import { isSubscriptionRunning } from './finance';
 import { must } from './must';
+import { formatNumber, longDay } from './format';
 
 export interface TrustedPageOptions {
   /** Montants arrondis à l'euro (éteint au départ). */
@@ -15,8 +16,7 @@ export interface TrustedPageOptions {
 }
 
 /** Montant toujours lisible : demandé exprès, il s'écrit même quand l'app masque les montants. */
-const euros = (n: number, digits: 0 | 2 = 0): string =>
-  `${n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;
+const euros = (n: number, digits: 0 | 2 = 0): string => `${formatNumber(n, digits, digits)} €`;
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = (s: string): string =>
@@ -38,7 +38,7 @@ export const trustedPageHtml = (
   now: Date,
 ): string => {
   const e = escapeHtml,
-    day = now.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    day = longDay(now);
   const banks = new Map<string, SavingsAccount[]>();
   for (const a of accounts) {
     const bank = a.institution.trim() || 'Banque non précisée';

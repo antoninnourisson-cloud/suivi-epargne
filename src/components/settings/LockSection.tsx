@@ -22,6 +22,7 @@ import { Hint, useCardSummary } from './SettingsCard';
 import { SwitchRow } from './fields';
 import { fieldClass } from '../ui/TextField';
 import { ignore } from '../../lib/ignore';
+import { longDay } from '../../lib/format';
 
 // Délai avant verrouillage : mesuré depuis le passage en arrière-plan (voir useAppLock).
 const DELAY_LABEL: Record<LockDelayMs, string> = {
@@ -100,11 +101,7 @@ export const LockSection: React.FC = () => {
 
   // Date du dernier retrait par « Code oublié » : repérer un retrait qu'on n'aurait pas fait.
   const lastResetIso = getLastLockReset();
-  const lastResetDate = lastResetIso ? new Date(lastResetIso) : null;
-  const lastReset =
-    lastResetDate && !Number.isNaN(lastResetDate.getTime())
-      ? lastResetDate.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-      : null;
+  const lastReset = lastResetIso && !Number.isNaN(Date.parse(lastResetIso)) ? longDay(lastResetIso) : null;
 
   const method =
     biometricOn && pinOn

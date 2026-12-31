@@ -4,9 +4,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
+vi.mock('../lib/readFile', () => ({ fileToBase64: vi.fn(async () => 'QkFTRTY0') }));
 vi.mock('../services/geminiService', () => ({
   extractTaxNotice: vi.fn(async () => ({ incomeYear: 2025, rfr: 21000, parts: 1 })),
-  fileToBase64: vi.fn(async () => 'QkFTRTY0'),
 }));
 
 import { TaxNoticePanel } from './TaxNoticePanel';

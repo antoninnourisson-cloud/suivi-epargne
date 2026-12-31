@@ -35,7 +35,7 @@ import {
   motivationSettings,
   type PayReview,
 } from '../../lib/motivation';
-import { localTodayISO, parseISODate } from '../../lib/dates';
+import { localTodayISO, parseISODate, isISODay } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { round2 } from '../../lib/money';
 import { formatEUR, formatMonth, frenchDay, toInputAmount } from '../../lib/format';
@@ -97,7 +97,6 @@ export interface AddedRow {
   checked: boolean;
 }
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const parseAmount = (text: string): number | null => {
   const v = parseFrenchNumber(text);
   return v !== null && v >= 0 ? v : null;
@@ -148,7 +147,7 @@ export const usePayReceivedForm = ({
       ? openMonth.start
       : undefined;
   const [receivedOn, setReceivedOn] = useState(existing?.receivedOn ?? prefillPay?.receivedOn ?? duePay ?? today);
-  const dateOk = ISO_DAY.test(receivedOn) && !Number.isNaN(parseISODate(receivedOn).getTime());
+  const dateOk = isISODay(receivedOn);
 
   // --- Étape 0 : bilan du mois que cette paie termine, s'il reste à valider ---
   // Même calcul que l'Accueil une fois la paie notée : la paie déclarée ici ferme le mois
@@ -247,7 +246,7 @@ export const usePayReceivedForm = ({
     setStep(1);
   };
   const [amountText, setAmountText] = useState(
-    !existing && !prefillPay && suggestion === 'extra' ? '' : toInputAmount(Math.round(initialAmount * 100) / 100),
+    !existing && !prefillPay && suggestion === 'extra' ? '' : toInputAmount(initialAmount),
   );
   const [bonusOpen, setBonusOpen] = useState(!!existing?.bonus);
   const [bonusText, setBonusText] = useState(existing?.bonus ? toInputAmount(existing.bonus) : '');
@@ -374,7 +373,7 @@ export const usePayReceivedForm = ({
     },
   });
   const slipNet = payslip?.extracted.netPaid;
-  const slipGap = slipNet !== undefined ? Math.round((slipNet - expected) * 100) / 100 : undefined;
+  const slipGap = slipNet !== undefined ? round2(slipNet - expected) : undefined;
 
   // --- Étape 2 : la répartition ---
   const bonus = bonusRaw ?? 0;
@@ -512,7 +511,7 @@ export const usePayReceivedForm = ({
 
   const submit = (all: boolean) => {
     setError(null);
-    if (!ISO_DAY.test(transferDate)) {
+    if (!isISODay(transferDate)) {
       setError('Date des virements invalide.');
       return;
     }

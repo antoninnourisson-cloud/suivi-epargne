@@ -41,19 +41,19 @@
 4. ✅ *Réglé le 31 décembre 2026 (lot 1.12 pour la restauration, lot 1.13 pour la mémoire pleine).* **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. ✅ *Réglé le 31 décembre 2026 (lots 1.12, 1.13 et 1.14).* **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
-### Répartition des 207 constats
+### Répartition des 209 constats
 
 | Pilier | P0 | P1 | P2 | P3 | Total |
 |---|---|---|---|---|---|
-| 1. Argent, bugs, cas limites |  | 33 | 58 | 6 | 97 |
+| 1. Argent, bugs, cas limites |  | 33 | 58 | 7 | 98 |
 | 2. Architecture et volume |  |  | 16 | 2 | 18 |
 | 3. Sécurité et résilience | 1 | 2 | 9 | 1 | 13 |
-| 4. Direction artistique et usage |  |  | 56 | 6 | 62 |
+| 4. Direction artistique et usage |  |  | 56 | 7 | 63 |
 | 5. Dépôt |  |  | 7 | 3 | 10 |
 | 6. Produit |  |  |  | 7 | 7 |
-| **Ensemble** | **1** | **35** | **146** | **25** | **207** |
+| **Ensemble** | **1** | **35** | **146** | **27** | **209** |
 
-Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15. Quatre autres le même jour : AUDIT-FIN-35 à AUDIT-FIN-38, trouvés pendant le lot 1.7.
+Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15. Quatre autres le même jour : AUDIT-FIN-35 à AUDIT-FIN-38, trouvés pendant le lot 1.7. Deux constats P3 ajoutés le 31 décembre 2026 : AUDIT-UI-26 et AUDIT-FIN-39, trouvés pendant le lot 2.4.
 
 ---
 
@@ -208,6 +208,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 | [AUDIT-FIN-36](#audit-fin-36) | P3 | Évolution : le repère « Livret A plein » disparaît si la loi relève ensuite le plafond | 3.4 |
 | [AUDIT-FIN-37](#audit-fin-37) | P3 | Assurance vie en fonds euros : les prélèvements sociaux retenus chaque année par l'assureur ne sont pas retirés des intérêts affichés | 1.10 |
 | [AUDIT-FIN-38](#audit-fin-38) | P3 | « Votre année 2025 » : les intérêts d'avant 2026 sont calculés avec les prélèvements sociaux de 2026 | 1.10 |
+| [AUDIT-FIN-39](#audit-fin-39) | P3 | Corriger ensemble les deux parts d'un compte pouvait dater une correction un jour trop tard | 2.4 |
 
 <a id="audit-fin-01"></a>
 
@@ -763,6 +764,19 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Cause racine** : les paramètres fiscaux n'existent qu'à leur valeur du moment, sans date d'effet.
 - **Remédiation cible** : taux de prélèvements sociaux choisi par l'année des intérêts, avec sa source officielle, au moment où les taux futurs reçoivent leur date d'effet.
 - **Tests attendus** : 31 décembre 2025 et 2026, livret bancaire et épargne logement ; montant figé d'une année passée inchangé.
+
+<a id="audit-fin-39"></a>
+
+#### AUDIT-FIN-39 · `[P3 - Évolution Produit]` · Corriger ensemble les deux parts d'un compte pouvait dater une correction un jour trop tard
+
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (le premier jour du compte est lu avant toute correction ; protégé par `src/lib/audit/auditDocument.test.ts`, un cas fixe et 1 500 tirages au hasard, rejoués 40 000 fois) · **Lot** : 2.4 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : `src/lib/commands/repair.ts` (`absorb`)
+- **Preuve** : trouvé par un tirage au hasard pendant la vérification du lot 2.4 (224e essai). Solde de départ de 500,00 € le 5 janvier que rien n'explique, et 0,01 € des parents le 6 : corriger les deux écarts date la correction de la part des parents du 6 au lieu du 5.
+- **Conséquence** : dans « Vérifier mes données », le solde relu du seul premier jour pouvait changer, alors que l'écran promet qu'aucun solde ne bouge. Le solde du jour restait juste, et « Annuler » rendait tout.
+- **Cause racine** : le premier jour était recalculé après la première correction, qui peut retirer le solde de départ.
+- **Remédiation cible** : lire ce jour une fois, sur le compte tel qu'il était.
+- **Tests attendus** : les deux parts corrigées ensemble, solde de départ retiré.
 
 ### Dates et calendrier
 
@@ -1835,7 +1849,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-ARCH-02 · `[P2 - Craft & Polish Pro]` · Règles et aides de calcul recopiées : arrondi au centime, plafond des livrets, comptes exclus de l'épargne, libellé d'intérêts, dates
 
-**Statut** : `[OUVERT]` · **Lot** : 2.4 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (arrondi : `round2`, `roundTo` et `cents.ts`, le lint refuse le reste ; libellés d'intérêts : `labels.ts`, une table commune (accents composés, décomposés, majuscules) ; plafond (`ceilings.ts`, lot 1.7), comptes hors épargne (`isSavingsAccount`, lot 1.8), `median.ts`, `sameRate`, `shiftMonth`, `addDays`, noms de mois, majuscule en tête : une seule fonction chacun ; champs et rendez-vous jamais affichés retirés. Protégé par `labels.test.ts`, `median.test.ts`, `dates.test.ts`, `lintRules.test.ts`) · **Lot** : 2.4 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/interest.ts:387`, `src/lib/finance/payPlan.ts:38`, `src/lib/finance/subscriptions.ts:137`, `src/lib/statementFiles/common.ts:96`, `src/lib/motivation.ts:124`, `src/lib/pilotView.ts:68`, `src/lib/planning.ts:247`, `src/components/AccountUpdate.tsx:153`, `src/components/AccountForm.tsx:106`, `src/components/year/YearClosingSheet.tsx:266`, `src/lib/finance/interest.ts:360`, `src/lib/statementImport.ts:224`, `src/lib/commands/movements.ts:31`, `src/lib/commands/pay.ts:113`, `src/lib/commands/rates.ts:21`, `src/lib/commands/yearClosing.ts:18`, `src/lib/salaryPower.ts:29`, `src/lib/withholding.ts:35`, `src/lib/alerts.ts:66-72`, `src/lib/homeAlerts.ts:35-41`, `src/lib/askSnapshot.ts:47-53`, `src/lib/glossary.ts:107`, `src/lib/finance/placement.ts:141-145`, `src/lib/finance/placement.ts:226-231`, `src/lib/motivation.ts:300-308`, `src/lib/motivation.ts:77`, `src/lib/finance/savings.ts:9`, `src/lib/motivation.ts:402`, `src/lib/motivation.ts:419-420`, `src/lib/motivation.ts:474`, `src/lib/pilotView.ts:68-79`, `src/lib/finance/savings.ts`, `src/lib/homeSeries.ts:15`, `src/lib/payCalendar.ts:62`, `src/lib/askSnapshot.ts:47`, `src/lib/homeAlerts.ts:37`, `src/lib/planning.ts:144`, `src/lib/monthSummary.ts:17`, `src/lib/yearReview.ts:63`, `src/lib/lep.ts:85`, `src/lib/fiscalClock.ts:114`, `src/lib/agenda.ts:206`, `src/lib/agenda.ts:26`
 - **Preuve** : Une vingtaine de `Math.round(x * 100) / 100` hors de money.ts, alors que son en-tête dit « Un seul endroit plutôt qu'une vingtaine de copies ». Mesure : 1,005 -> round2 1,01 / Math.round 1,00 ; 8,575 -> 8,58 / 8,57. Deux isInterestLabel aux règles différentes : « Intérêts 2026 » écrit en accents décomposés -> false dans finance, true dans statementImport. negativeAfter, sameRate et medianOf existent en double, l'expression de date AAAA-MM-JJ dans une dizaine de fichiers.
@@ -1876,7 +1890,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-ARCH-04 · `[P2 - Craft & Polish Pro]` · Trois copies de l'accès à IndexedDB et deux de la conversion en base64
 
-**Statut** : `[OUVERT]` · **Lot** : 2.4 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (les trois clés de l'appareil passent par `createKeyStore` (`src/lib/keyStore.ts`) : nouvel essai, puis « illisible », jamais « absente ». Défaut trouvé au passage : une base bloquée affichait la sauvegarde de secours « désactivée » ; le panneau le dit maintenant et propose « Réessayer ». Base64 et lecture de fichier : `base64.ts`, `readFile.ts`, serveur compris. Protégé par `keyStore.test.ts`, `base64.test.ts`, `cloudBackup.device.test.ts`, `CloudBackupPanel.test.tsx`) · **Lot** : 2.4 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/services/backendService.ts:64`, `src/services/backendService.ts:74`, `src/services/cloudBackup.ts:105`, `src/services/localVault.ts:26`, `src/services/localVault.ts:34`, `src/services/statementReader.ts:33`, `src/services/geminiService.ts:36`, `src/lib/cloudBackupCrypto.ts:51`
 - **Preuve** : openDb est identique dans cloudBackup.ts:105-110 et localVault.ts:34-39, et réécrit dans keyDb (backendService.ts:74-89). toBase64 (statementReader.ts:33-38) est la copie exacte de fileToBase64 (geminiService.ts:36-41). L'encodage base64url existe dans backendService.ts:64 et cloudBackupCrypto.ts:51.
@@ -1890,7 +1904,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-ARCH-05 · `[P2 - Craft & Polish Pro]` · Dates mises en forme à la main dans 36 fichiers
 
-**Statut** : `[OUVERT]` · **Lot** : 2.4 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (douze écritures dans `src/lib/format.ts`, « 1er » compris, et une date illisible s'écrit « date inconnue » ; `toLocale…String` et `Intl.…Format` refusés ailleurs par le lint. Protégé par `format.test.ts`, `lintRules.test.ts`) · **Lot** : 2.4 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/AccountForm.tsx:49`, `src/components/AccountMovementList.tsx:18`, `src/components/Payslips.tsx:75`, `src/components/SettingsPanels.tsx:35`, `src/components/SettingsPanels.tsx:134`, `src/components/Subscriptions.tsx:44`, `src/components/WhatsNew.tsx:32`, `src/components/accounts/AccountDetails.tsx:15`, `src/components/agenda/CalendarSheet.tsx:12`, `src/components/motivation/text.ts:16`, `src/components/year/YearInReviewSheet.tsx:47`
 - **Preuve** : grep toLocaleDateString, DateTimeFormat ou split('-').reverse() : 48 occurrences dans 36 fichiers de src/components et src/app, malgré frenchDay et formatMonth dans src/lib/format.ts.
@@ -1917,7 +1931,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-ARCH-07 · `[P2 - Craft & Polish Pro]` · L'argent est calculé en nombres à virgule, arrondis après coup, au lieu de centimes entiers
 
-**Statut** : `[OUVERT]` · **Lot** : 2.4 · **Effort** : grand · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (commandes, répartitions, prêt et contrôle des comptes calculent en `Cents`, un type que le compilateur ne confond pas avec des euros ; intérêts et projections restent en nombres réels, arrondis au résultat. Le fichier Drive garde ses euros. Défaut trouvé au passage : cinq centimes partagés en dix parts donnaient une part négative ; `shareOut` coupe au centime inférieur, puis distribue les centimes restants un par un. Protégé par `cents.test.ts` (un million d'additions, répartitions aléatoires), le banc `invariants.test.ts` et les anciens fichiers d'exemple, inchangés) · **Lot** : 2.4 · **Effort** : grand · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/lib/money.ts:14`, `src/lib/accountOps.ts:66`, `src/lib/payDistribution.ts:121`, `src/lib/motivation.ts:124`, `src/lib/planning.ts:247`
 - **Preuve** : `round2` est appelée 159 fois hors tests, et l'arrondi est réécrit à la main dans au moins neuf autres endroits (AUDIT-ARCH-02). La répartition de la paie travaille déjà en centimes entiers. Les bancs de l'audit n'ont trouvé aucun écart d'un centime sur 120 000 opérations et 20 000 répartitions : la méthode actuelle est juste aux montants testés.
@@ -2494,6 +2508,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 | [AUDIT-UI-16](#audit-ui-16) | P3 | Sur ordinateur, l'app est une seule colonne étirée | 3.9 |
 | [AUDIT-UI-17](#audit-ui-17) | P3 | Le bouton « Mouvement » recouvre du contenu, et « Plus » s'allume au lieu de dire où l'on est | 3.5 |
 | [AUDIT-UI-20](#audit-ui-20) | P3 | Petites finitions des feuilles | 3.2 |
+| [AUDIT-UI-26](#audit-ui-26) | P3 | Sélecteur à segments : sur un écran de 320 ou 360 px, il touche le bord de sa carte ou en dépasse | 3.2 |
 
 <a id="audit-ui-01"></a>
 
@@ -2840,6 +2855,19 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 - **Remédiation cible** : Afficher « Prix à compléter » ou « 45 € + 1 sans prix » en tête de catégorie. N'écrire le statut que sur les envies qui posent problème. Garder « Je l'achète » visible, et ranger modifier et supprimer dans OverflowMenu ou derrière la ligne touchable.
 - **Tests attendus** : Wishes.test : catégorie sans prix, catégorie mixte ; statut absent quand tout est achetable.
 - **Nuance** : Le « 0 € » est un défaut réel. La répétition par ligne est un choix écrit (« chaque envie est jugée à part ») : la phrase ne se retire que lorsque tout est achetable en même temps.
+
+<a id="audit-ui-26"></a>
+
+#### AUDIT-UI-26 · `[P3 - Évolution Produit]` · Sélecteur à segments : sur un écran de 320 ou 360 px, il touche le bord de sa carte ou en dépasse
+
+**Statut** : `[OUVERT]` · **Lot** : 3.2 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : sélecteur à segments du kit ; `src/components/SavingsSplitEditor.tsx` (choix en tête), Paramètres › Affichage (« Thème », « Contraste »)
+- **Preuve** : mode démo, Pilotage › Répartition, écran de 320 px : les deux segments remplissent toute la largeur et arrivent sur la bordure de la carte. Paramètres › Affichage, mesuré : « Thème » dépasse de sa carte de 67 px à 320 px et de 27 px à 360 px, « Contraste » de 14 px à 320 px ; rien ne dépasse à 412 px.
+- **Conséquence** : « Sombre » et « Maximal » sont coupés sur un petit écran ou avec un texte agrandi ; dans Répartition, les deux choix restent lisibles.
+- **Cause racine** : le sélecteur ne rétrécit pas sous la largeur de ses libellés.
+- **Remédiation cible** : dans le kit, permettre au sélecteur de rétrécir puis de passer sur deux lignes, sans changer son aspect à 412 px.
+- **Tests attendus** : mesure du débordement à 320 px et avec un texte à 200 %.
 
 <a id="audit-ui-16"></a>
 
@@ -3920,10 +3948,11 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 2.2 | [AUDIT-CI-02](#audit-ci-02) | P2 | Mises à jour de sécurité des outils en attente, et contrôle jamais bloquant, même pour le code livré | `[RÉSOLU]` |
 | 2.2 | [AUDIT-REPO-06](#audit-repo-06) | P3 | Version technique « 0.0.0 » et mesures datées qui ne correspondent plus | `[RÉSOLU]` |
 | 2.3 | [AUDIT-TEST-03](#audit-test-03) | P2 | Invariants et écrans sans test : tâches de fond, hausse de salaire, refus de connexion, Accueil, « Et si », Agenda, éditeur de répartition | `[RÉSOLU]` |
-| 2.4 | [AUDIT-ARCH-02](#audit-arch-02) | P2 | Règles et aides de calcul recopiées : arrondi au centime, plafond des livrets, comptes exclus de l'épargne, libellé d'intérêts, dates | `[OUVERT]` |
-| 2.4 | [AUDIT-ARCH-04](#audit-arch-04) | P2 | Trois copies de l'accès à IndexedDB et deux de la conversion en base64 | `[OUVERT]` |
-| 2.4 | [AUDIT-ARCH-05](#audit-arch-05) | P2 | Dates mises en forme à la main dans 36 fichiers | `[OUVERT]` |
-| 2.4 | [AUDIT-ARCH-07](#audit-arch-07) | P2 | L'argent est calculé en nombres à virgule, arrondis après coup, au lieu de centimes entiers | `[OUVERT]` |
+| 2.4 | [AUDIT-ARCH-02](#audit-arch-02) | P2 | Règles et aides de calcul recopiées : arrondi au centime, plafond des livrets, comptes exclus de l'épargne, libellé d'intérêts, dates | `[RÉSOLU]` |
+| 2.4 | [AUDIT-ARCH-04](#audit-arch-04) | P2 | Trois copies de l'accès à IndexedDB et deux de la conversion en base64 | `[RÉSOLU]` |
+| 2.4 | [AUDIT-ARCH-05](#audit-arch-05) | P2 | Dates mises en forme à la main dans 36 fichiers | `[RÉSOLU]` |
+| 2.4 | [AUDIT-ARCH-07](#audit-arch-07) | P2 | L'argent est calculé en nombres à virgule, arrondis après coup, au lieu de centimes entiers | `[RÉSOLU]` |
+| 2.4 | [AUDIT-FIN-39](#audit-fin-39) | P3 | Corriger ensemble les deux parts d'un compte pouvait dater une correction un jour trop tard | `[RÉSOLU]` |
 | 2.5 | [AUDIT-ARCH-03](#audit-arch-03) | P2 | Écrans trop gros, avec des calculs dans l'interface : Accueil, rituel de paie, Pilotage, clôture, Rendement | `[OUVERT]` |
 | 2.6 | [AUDIT-SEC-02](#audit-sec-02) | P2 | Un retour de connexion raté remplace la clé de l'appareil et ferme une session encore valide | `[OUVERT]` |
 | 2.6 | [AUDIT-SEC-03](#audit-sec-03) | P2 | Trois routes du serveur échappent au plafond par compte annoncé dans SECURITY.md | `[OUVERT]` |
@@ -3946,6 +3975,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.2 | [AUDIT-UI-15](#audit-ui-15) | P2 | Tout est une carte bordée de même poids : l'œil ne sait pas où se poser, et l'ensemble rappelle un gabarit | `[OUVERT]` |
 | 3.2 | [AUDIT-UI-19](#audit-ui-19) | P2 | Notification à l'écran : l'information porte l'icône de réussite, et un long nom d'un seul tenant déborde | `[OUVERT]` |
 | 3.2 | [AUDIT-UI-20](#audit-ui-20) | P3 | Petites finitions des feuilles | `[OUVERT]` |
+| 3.2 | [AUDIT-UI-26](#audit-ui-26) | P3 | Sélecteur à segments : sur un écran de 320 ou 360 px, il touche le bord de sa carte ou en dépasse | `[OUVERT]` |
 | 3.3 | [AUDIT-UI-06](#audit-ui-06) | P2 | Signes et arrondis incohérents : « -0 € », « +0 € », « en hausse de 0 € », deux signes moins différents, parts qui font 101 % | `[OUVERT]` |
 | 3.3 | [AUDIT-UI-07](#audit-ui-07) | P2 | Le même argent s'écrit de trois façons, parfois sur un même écran | `[OUVERT]` |
 | 3.3 | [AUDIT-UI-08](#audit-ui-08) | P2 | Typographie : signes et unités seuls en début de ligne | `[OUVERT]` |

@@ -51,7 +51,7 @@ import {
   LineChart,
   CheckCircle2,
 } from 'lucide-react';
-import { elideDe, formatEUR, formatFraction, formatRate, legalEUR, listFr } from '../lib/format';
+import { elideDe, formatEUR, formatFraction, formatRate, legalEUR, listFr, monthYear } from '../lib/format';
 import type { LoanOutflows } from '../lib/loan';
 import { netAnnualRate } from '../lib/projection';
 import { SplitProjectionCard } from './SplitProjectionCard';
@@ -65,7 +65,6 @@ import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
 import { computePerAdvantage, marginalTaxRate, PER_CEILING_RATE } from '../lib/retirement';
 import { CURRENT_ACCOUNT_FRESH_DAYS, balanceFreshness, describeCheckAge, isRecentlyChecked } from '../lib/freshness';
 import { ACCOUNT_TYPE_LABELS } from '../lib/accountTypes';
-import { parseISODate } from '../lib/dates';
 import { NumberInput } from './NumberInput';
 import { Button, Card, DataTable, MoneyText, PageHeader, StatTile, TextField, type Column } from './ui';
 
@@ -113,7 +112,6 @@ const cryptoThresholdNote = (t?: CryptoThreshold) =>
       ? ` · avec vos ventes de l'année, ce retrait dépasserait le seuil de ${legalEUR(CRYPTO_EXEMPT_DISPOSALS)}`
       : '';
 const signedPct = (pctValue: number) => `${pctValue > 0 ? '+' : ''}${formatRate(round2(pctValue))}`;
-const monthYear = (iso: string) => parseISODate(iso).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 const linkClass =
   'inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 hover:no-underline';
 

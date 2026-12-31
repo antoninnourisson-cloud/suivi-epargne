@@ -5,14 +5,12 @@ import React from 'react';
 import { Clock, TrendingUp } from 'lucide-react';
 import { AccountType, type FiscalConfig, type SavingsAccount } from '../../types';
 import { ACCOUNT_TYPE_LABELS } from '../../lib/accountTypes';
-import { parseISODate } from '../../lib/dates';
 import { computeMaturityCountdown, computePeeAvailability, describeMaturity } from '../../lib/finance';
-import { formatEUR, formatRate } from '../../lib/format';
+import { formatEUR, formatRate, monthYear } from '../../lib/format';
 import { accountPerformance, isMarketAccount } from '../../lib/performance';
 import { AccountTotal } from '../AccountTotal';
 import { MoneyText } from '../ui';
 
-const monthYear = (iso: string) => parseISODate(iso).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 const pctText = (fraction: number) => formatRate(Math.round(fraction * 1000) / 10).replace(/^(?=\d)/, '+');
 
 /** Ligne « performance » d'un placement (gain et rendement annuel), ou `null` si rien à dire. */

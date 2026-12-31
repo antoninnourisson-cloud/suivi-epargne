@@ -1,8 +1,7 @@
 // Barre « disponible / avec impôt / bloqué ».
 // (Extrait de home.ts, code déplacé tel quel ; home.ts le ré-exporte.)
 import { type AvailabilityBreakdown } from './finance';
-import { parseISODate } from './dates';
-import { elideDe, formatEUR } from './format';
+import { elideDe, formatEUR, slashDay } from './format';
 
 // ---------------------------------------------------------------------------
 // Disponibilité (barre « disponible / avec impôt / bloqué »)
@@ -14,8 +13,6 @@ export interface AvailabilitySlice {
   hint: string;
   amount: number;
 }
-
-const dayFr = (iso: string) => parseISODate(iso).toLocaleDateString('fr-FR');
 
 export const availabilitySlices = (stats: AvailabilityBreakdown): AvailabilitySlice[] => {
   const out: AvailabilitySlice[] = [
@@ -39,7 +36,7 @@ export const availabilitySlices = (stats: AvailabilityBreakdown): AvailabilitySl
     const next = stats.peeNextRelease;
     const hint =
       (next
-        ? `Retraite, épargne salariale, PEL, placements à terme · ${formatEUR(next.amount, 0)} ${elideDe(next.name)} libres le ${dayFr(next.date)}`
+        ? `Retraite, épargne salariale, PEL, placements à terme · ${formatEUR(next.amount, 0)} ${elideDe(next.name)} libres le ${slashDay(next.date)}`
         : 'Retraite, épargne salariale, PEL, placements à terme') +
       (stats.peeUndated ? ' · épargne salariale sans date de versement connue comptée bloquée par prudence' : '');
     out.push({ key: 'locked', label: 'Bloqué', hint, amount: stats.hardLocked });

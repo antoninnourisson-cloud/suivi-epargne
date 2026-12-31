@@ -8,13 +8,12 @@ import {
   encryptBackup,
   decryptBackup,
   parseBackupBlob,
-  b64urlEncode,
-  b64urlDecode,
   CloudBackupError,
   shouldAutoUpload,
   AUTO_UPLOAD_INTERVAL_MS,
   type CloudBackupBlobV1,
 } from './cloudBackupCrypto';
+import { b64urlEncode, b64urlDecode } from './base64';
 
 const errorCode = async (p: Promise<unknown>) => {
   try {

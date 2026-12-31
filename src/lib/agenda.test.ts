@@ -91,7 +91,6 @@ describe('buildAgenda', () => {
       detail:
         'Soldes au 31 décembre, intérêts, relevés des placements et taux servi, paramètres fiscaux, bilan et archive, dans Analyses › Évolution',
     });
-    expect(january.some(e => e.kind === 'statement')).toBe(false);
     expect(buildAgenda(base({ accounts: [acc({})] }), NOW).events.find(e => e.kind === 'review')?.detail).toBe(
       'Soldes au 31 décembre, intérêts, paramètres fiscaux, bilan et archive, dans Analyses › Évolution',
     );
@@ -236,7 +235,6 @@ describe('computeYearReview', () => {
     expect(r.complete).toBe(true);
     expect(r.saved).toBe(400);
     expect(r.best).toEqual({ month: 1, saved: 500 });
-    expect(r.worst).toEqual({ month: 4, saved: -100 });
     expect(r.netStart).toBe(1000);
     expect(r.netEnd).toBe(1400);
     // Livret A à 2 %, règle des quinzaines : 1 000 € sur les 24 quinzaines (20 €), + 500 € à

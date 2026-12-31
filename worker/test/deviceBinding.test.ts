@@ -5,7 +5,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { Env } from '../src/index';
 import { createSession, loadSession } from '../src/sessions';
-import { b64urlEncode, encryptString, sha256b64url } from '../src/crypto';
+import { b64urlEncode } from '../../src/lib/base64';
+import { encryptString, sha256b64url } from '../src/crypto';
 import {
   PROOF_HEADER,
   NONCE_HEADER,

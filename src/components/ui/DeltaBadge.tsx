@@ -2,7 +2,7 @@
 // phrase complète pour les lecteurs d'écran (« en hausse de 120 € sur 30 jours »).
 import React from 'react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { formatEUR } from '../../lib/format';
+import { formatEUR, formatRate } from '../../lib/format';
 
 interface DeltaBadgeProps {
   value: number;
@@ -13,7 +13,7 @@ interface DeltaBadgeProps {
   className?: string;
 }
 
-const pct = (n: number) => `${Math.abs(n).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+const pct = (n: number) => formatRate(Math.abs(n), 1);
 
 export const DeltaBadge: React.FC<DeltaBadgeProps> = ({ value, unit = 'eur', period, className = '' }) => {
   const up = value > 0.004,

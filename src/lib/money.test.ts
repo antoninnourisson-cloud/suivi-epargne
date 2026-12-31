@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { round2, signedAmount, sumEuros } from './money';
+import { isRoundEuros, round2, roundTo, signedAmount, sumEuros } from './money';
 
 describe('sumEuros', () => {
   it("somme exacte en centimes, même là où l'addition directe dérive", () => {
@@ -42,5 +42,15 @@ describe('signedAmount', () => {
   it('is positive for money in, negative for money out', () => {
     expect(signedAmount({ type: 'IN', amount: 5 })).toBe(5);
     expect(signedAmount({ type: 'OUT', amount: 5 })).toBe(-5);
+  });
+});
+
+describe('autres précisions', () => {
+  it('arrondit à la décimale demandée, les demis vers le haut', () => {
+    expect([roundTo(2.345, 2), roundTo(1.25, 1), roundTo(2.5, 0), roundTo(0.00005, 4)]).toEqual([2.35, 1.3, 3, 0.0001]);
+  });
+  it('un montant sans centimes, au bruit de calcul près', () => {
+    expect([250, 250.001, 0, -40].map(isRoundEuros)).toEqual([true, true, true, true]);
+    expect([250.5, 0.01, 250.005].map(isRoundEuros)).toEqual([false, false, false]);
   });
 });

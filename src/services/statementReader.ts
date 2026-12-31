@@ -10,6 +10,7 @@
 import { describeKeyError, extractBankStatement, GeminiError, type ExtractOptions } from './geminiService';
 import type { StatementData } from '../lib/statementImport';
 import { demoRequested } from '../lib/demoMode';
+import { fileToBase64 } from '../lib/readFile';
 
 /** Taille maximale d'un relevé (même limite que l'avis d'imposition). */
 export const STATEMENT_MAX_BYTES = 15 * 1024 * 1024;
@@ -34,14 +35,6 @@ export class StatementReadError extends Error {
     super(message);
   }
 }
-
-const toBase64 = (file: Blob) =>
-  new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(',')[1] || '');
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(file);
-  });
 
 /** Type du fichier : celui annoncé, sinon d'après l'extension ; `null` si ni PDF ni image. */
 export const statementMimeType = (file: Pick<File, 'type' | 'name'>): string | null => {
@@ -94,7 +87,7 @@ export const readStatementFile = async (
   if (!apiKey)
     throw new StatementReadError("La lecture d'un relevé demande une clé Gemini, gardée sur cet appareil.", 'key');
   try {
-    return await extractBankStatement(apiKey, await toBase64(file), mime, options);
+    return await extractBankStatement(apiKey, await fileToBase64(file), mime, options);
   } catch (e) {
     throw describeStatementError(e);
   }

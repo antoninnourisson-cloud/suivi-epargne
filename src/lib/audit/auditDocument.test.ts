@@ -6,6 +6,7 @@ import { formatISODay } from '../dates';
 import { migrate } from '../schema';
 import { balanceAt } from '../finance/balanceAt';
 import fc from 'fast-check';
+import { must } from '../must';
 import {
   deleteAccount,
   isUndoError,
@@ -208,6 +209,26 @@ describe('auditDocument : une famille d’écart à la fois, corrigée sans chan
       expect(balanceAt(fixed, d, 'own')).toBe(balanceAt(state.accounts[0], d, 'own'));
     const back = r.undo({ ...state, ...r.next });
     expect(isUndoError(back) ? back.error : back.accounts).toEqual(state.accounts);
+  });
+
+  it('les deux parts corrigées ensemble gardent le premier jour du compte, même si le solde de départ s’en va', () => {
+    const state: CommandState = {
+      accounts: [
+        account('Livret A', 0, [start(500), mv('p', '2026-01-06', 0.01, { type: 'IN', kind: 'parental' })], {
+          parentalCapital: 0,
+          totalAmount: 0,
+        }),
+      ],
+    };
+    const r = repairGaps(state, { keys: ['balance:Livret A:own', 'balance:Livret A:parental'] });
+    if (!r.ok) return expect.fail(r.error);
+    const fixed = must(r.next.accounts?.[0], 'compte corrigé');
+    expect(fixed.movements.map(m => [m.date, m.type, m.amount])).toEqual([
+      ['2026-01-05', 'OUT', 0.01],
+      ['2026-01-06', 'IN', 0.01],
+    ]);
+    for (const d of ['2026-01-05', '2026-01-06'])
+      expect(balanceAt(fixed, d, 'parental')).toBe(balanceAt(must(state.accounts[0], 'compte'), d, 'parental'));
   });
 
   it('tirages au hasard : depuis le premier jour du compte, aucun solde ne bouge, puis « Annuler » rend tout', () => {

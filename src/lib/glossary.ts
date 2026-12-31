@@ -5,7 +5,7 @@ import { AccountType } from '../types';
 import { accountCeiling } from './finance/ceilings';
 import { clockDate } from './clock';
 import { computeIncomeTax, PFU_INCOME_TAX_RATE, rateOn, type SalaryTaxEstimate } from './finance';
-import { elideDe, formatEUR, formatFraction, formatPeriod, formatRate } from './format';
+import { elideDe, formatEUR, formatFraction, formatPeriod, formatRate, formatNumber } from './format';
 import { inflationOf, realRate } from './inflation';
 import type { EmergencyFund } from './planning';
 
@@ -45,8 +45,7 @@ const BOOKLETS = [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP];
 const rateOf = (a: Parameters<typeof rateOn>[0]): number => rateOn(a, clockDate());
 const eur0 = (n: number) => formatEUR(n, 0);
 /** Montant d'un exemple (« sur 100 € ») : rien de personnel, lisible même quand l'app masque les montants. */
-const example = (n: number, digits: 0 | 2 = 2): string =>
-  `${n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;
+const example = (n: number, digits: 0 | 2 = 2): string => `${formatNumber(n, digits, digits)} €`;
 
 export const GLOSSARY: readonly GlossaryWord[] = [
   {

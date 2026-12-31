@@ -30,8 +30,7 @@ import {
 import { useBackgroundSimulation } from '../hooks/useBackgroundSimulation';
 import { withAssumedRates, type ProjectionHypotheses } from '../lib/performance';
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
-import { parseISODate } from '../lib/dates';
-import { formatEUR, formatSignedEUR, listFr } from '../lib/format';
+import { formatEUR, formatSignedEUR, listFr, shortMonthYear, monthYear, formatNumber } from '../lib/format';
 import { loanOutText, loanStatus, type LoanOutflows } from '../lib/loan';
 import { prepayTexts } from '../lib/loanPrepay';
 import { hasLoanTerms, loanMonthlyCosts } from '../lib/loanTerms';
@@ -125,12 +124,6 @@ const LiveSummary: React.FC<{ text: string }> = ({ text }) => {
   );
 };
 
-// Formateurs créés une fois : toLocaleDateString en recrée un à chaque appel (61 mois × 2
-// à chaque rendu).
-const MONTH_SHORT = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: '2-digit' });
-const MONTH_LONG = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
-const monthShort = (iso: string) => MONTH_SHORT.format(parseISODate(iso));
-const monthLong = (iso: string) => MONTH_LONG.format(parseISODate(iso));
 const inMonths = (m: number) => (m === 0 ? "dès aujourd'hui" : `dans ${m} mois`);
 const eur = (n: number) => formatEUR(n, 0);
 
@@ -259,8 +252,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
     () => ({
       showScenario: withScenario,
       rows: result.points.map((p): SimChartRow => ({
-        label: monthShort(p.date),
-        title: p.month === 0 ? "Aujourd'hui" : monthLong(p.date),
+        label: shortMonthYear(p.date),
+        title: p.month === 0 ? "Aujourd'hui" : monthYear(p.date),
         baseline: Math.round(p.baseline),
         scenario: Math.round(p.scenario),
         band: p.p10 !== undefined && p.p90 !== undefined ? [Math.round(p.p10), Math.round(p.p90)] : undefined,
@@ -342,7 +335,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   ];
 
   const columns: Column<SimulatorResult['points'][number]>[] = [
-    { key: 'm', header: 'Mois', cell: p => (p.month === 0 ? "Aujourd'hui" : monthLong(p.date)) },
+    { key: 'm', header: 'Mois', cell: p => (p.month === 0 ? "Aujourd'hui" : monthYear(p.date)) },
     { key: 'b', header: 'Plan actuel', numeric: true, cell: p => eur(p.baseline) },
     ...(withScenario
       ? [
@@ -702,7 +695,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                   <>
                     Fourchette tirée de vos propres mois passés : elle suit votre rythme d'épargne, pas les variations
                     des marchés (PEA, crypto…). Ce n'est pas une prévision garantie. ({result.band.historyMonths}{' '}
-                    {history.source === 'payday' ? 'mois de paie' : 'mois'}, {result.band.runs.toLocaleString('fr-FR')}{' '}
+                    {history.source === 'payday' ? 'mois de paie' : 'mois'}, {formatNumber(result.band.runs, 0)}{' '}
                     tirages.)
                   </>
                 ) : result.bandUnavailable ? (

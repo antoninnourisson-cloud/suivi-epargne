@@ -9,7 +9,8 @@
 // contre le vecteur de test de la RFC 8291 (annexe A), voir test/webpush.test.ts.
 // ================================================
 import { clockMs } from '../../src/lib/clock';
-import { b64urlDecode, b64urlEncode, concatBytes, utf8 } from './crypto';
+import { b64urlDecode, b64urlEncode } from '../../src/lib/base64';
+import { concatBytes, utf8 } from './crypto';
 
 export interface PushSubscriptionJSON {
   endpoint: string;

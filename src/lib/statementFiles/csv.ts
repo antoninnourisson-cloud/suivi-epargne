@@ -2,8 +2,9 @@
 // devinés ; quand la détection n'est pas sûre, l'écran demande de choisir les colonnes
 // (`CsvMapping`). Fonctions pures, le fichier ne quitte pas l'appareil.
 import { EPS, round2 } from '../money';
-import { normalizeLabel, sanitizeStatement, type StatementData } from '../statementImport';
+import { sanitizeStatement, type StatementData } from '../statementImport';
 import { isAmbiguousAmount, parseAmount, parseDate, StatementFileError } from './common';
+import { normalizeLabel } from '../labels';
 
 /** Numéros de colonnes (à partir de 0) ; -1 : pas de colonne. Montant seul, ou débit et/ou crédit. */
 export interface CsvMapping {

@@ -19,8 +19,7 @@ import {
   LabelList,
 } from 'recharts';
 import { SavingsAccount } from '../types';
-import { formatEUR } from '../lib/format';
-import { parseISODate } from '../lib/dates';
+import { formatEUR, longDay } from '../lib/format';
 import { useIsDark, chartTheme, usePrefersReducedMotion, themedSeriesColor, axisTick } from '../lib/chartTheme';
 import { formatAxisEUR, maxAbs, niceTicks, describeEvolution, lastPointPerMonth } from '../lib/chartData';
 import { DataTable, type Column } from './ui/DataTable';
@@ -41,8 +40,6 @@ interface StackedProps {
 
 const num = (v: string | number | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const fmt0 = (n: number) => formatEUR(n, 0);
-const longDate = (iso: string) =>
-  parseISODate(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 /** Identifiant utilisable dans `url(#…)` (useId peut contenir des caractères spéciaux). */
 const svgId = (raw: string) => raw.replace(/[^a-zA-Z0-9_-]/g, '');
 
@@ -87,7 +84,7 @@ export const StackedSavingsChart: React.FC<StackedProps> = ({
 
   const tableRows = useMemo(() => lastPointPerMonth(stackedData), [stackedData]);
   const columns: Column<StackedPoint>[] = [
-    { key: 'date', header: 'Date', cell: p => longDate(p.date) },
+    { key: 'date', header: 'Date', cell: p => longDay(p.date) },
     ...accounts.map(a => ({ key: a.id, header: a.name, numeric: true, cell: (p: StackedPoint) => fmt0(num(p[a.id])) })),
     {
       key: 'total',
@@ -163,7 +160,7 @@ export const StackedSavingsChart: React.FC<StackedProps> = ({
               if (!active || !p) return null;
               return (
                 <ChartTooltipCard
-                  title={longDate(p.date)}
+                  title={longDay(p.date)}
                   rows={[...accounts]
                     .sort((a, b) => num(p[b.id]) - num(p[a.id]))
                     .map(a => ({

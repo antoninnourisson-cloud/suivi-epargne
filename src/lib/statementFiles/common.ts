@@ -2,7 +2,7 @@
 // et dates. Fonctions pures : le fichier est lu sur l'appareil, rien n'est envoyé.
 import { round2 } from '../money';
 import { must } from '../must';
-import { isISODay } from '../statementDates';
+import { isISODay } from '../dates';
 
 /** Fichier illisible ou refusé : le message est écrit pour l'écran. */
 export class StatementFileError extends Error {}
@@ -113,5 +113,5 @@ export const parseOfxAmount = (raw: string): number | null => {
   const s = raw.replace(/[\s  ]/g, '').replace(/[−–]/g, '-');
   if (!/^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(s)) return null;
   const n = Number(s.replace(',', '.'));
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+  return Number.isFinite(n) ? round2(n) : null;
 };

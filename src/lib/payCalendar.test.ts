@@ -9,11 +9,10 @@ import {
   currentSavingsMonth,
   savingsMonthOfPay,
   paySavingsMonths,
-  shiftMonth,
   usualPayDate,
   validPayday,
 } from './payCalendar';
-import { parseISODate } from './dates';
+import { parseISODate, shiftMonth } from './dates';
 import { payPeriodOf } from './finance';
 import type { PayRecord, PayslipRecord } from '../types';
 

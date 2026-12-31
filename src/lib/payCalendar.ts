@@ -17,7 +17,16 @@
 // fenêtres passées.
 // ================================================
 import type { PayRecord, PayslipRecord } from '../types';
-import { formatISODay, parisDayOf, parseISODate, MS_PER_DAY, localMonthKey } from './dates';
+import {
+  formatISODay,
+  parisDayOf,
+  parseISODate,
+  MS_PER_DAY,
+  localMonthKey,
+  isDayShaped,
+  shiftMonth,
+  addDays,
+} from './dates';
 
 /** Durée de la fenêtre en cours tant que la paie suivante n'est pas tombée. */
 const PAY_WINDOW_DAYS = 30;
@@ -27,7 +36,6 @@ const PAYSLIP_TOLERANCE_DAYS = 7;
 const SAVINGS_MONTH_CUTOFF_DAY = 15;
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Ce que la règle lit dans les données (tout est facultatif : sans rien, mois civils). */
 export interface PayCalendarData {
@@ -58,14 +66,6 @@ export interface PayWindow {
 
 const monthKeyOf = (y: number, month0: number) => localMonthKey(new Date(y, month0, 1));
 
-/** Mois `key` décalé de `delta` mois ('2026-12', +1 → '2027-01'). */
-export const shiftMonth = (key: string, delta: number) => {
-  const [y = NaN, m = NaN] = key.split('-').map(Number);
-  return monthKeyOf(y, m - 1 + delta);
-};
-
-export const addDays = (iso: string, days: number) =>
-  formatISODay(new Date(parseISODate(iso).getTime() + days * MS_PER_DAY + MS_PER_DAY / 2));
 const dayDiff = (a: string, b: string) =>
   Math.round((parseISODate(a).getTime() - parseISODate(b).getTime()) / MS_PER_DAY);
 
@@ -149,9 +149,7 @@ export const paySavingsMonths = (
   pays: Pick<PayRecord, 'id' | 'receivedOn' | 'savingsMonth'>[] = [],
 ): Map<string, string> =>
   new Map(
-    pays
-      .filter(p => p && typeof p.id === 'string' && typeof p.receivedOn === 'string' && ISO_DAY.test(p.receivedOn))
-      .map(p => [p.id, savingsMonthOfPay(p)]),
+    pays.filter(p => p && typeof p.id === 'string' && isDayShaped(p.receivedOn)).map(p => [p.id, savingsMonthOfPay(p)]),
   );
 
 /**
@@ -192,7 +190,7 @@ export const payWindows = (data: PayCalendarData, today: string, count = 12): Pa
     anchors.set(key, { key, payMonth, ...expected });
   }
   const declared = (data.pays ?? [])
-    .filter(p => p && p.kind !== 'extra' && typeof p.receivedOn === 'string' && ISO_DAY.test(p.receivedOn))
+    .filter(p => p && p.kind !== 'extra' && isDayShaped(p.receivedOn))
     .sort((a, b) => a.receivedOn.localeCompare(b.receivedOn) || String(a.id).localeCompare(String(b.id)));
   for (const p of declared) {
     const key = savingsMonthOfPay(p);

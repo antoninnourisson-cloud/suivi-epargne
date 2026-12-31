@@ -11,6 +11,7 @@ import { storageKey } from '../../lib/storageKeys';
 import { localMonthKey, formatISODay, daysBetween } from '../../lib/dates';
 import { writeMonthlyBackup } from '../../services/googleDriveService';
 import { LAST_BACKUP_MONTH_KEY } from './keys';
+import { formatMonth, frenchDay, longDay } from '../../lib/format';
 
 /** Au-delà de ce nombre de jours sans copie réussie, un message s'affiche dans les Paramètres. */
 export const BACKUP_STALE_DAYS = 45;
@@ -117,27 +118,11 @@ export const monthlyBackupProblem = (now: Date = clockDate()): MonthlyBackupProb
   return daysBetween(since, now) > BACKUP_STALE_DAYS ? { since, monthOnly } : null;
 };
 
-const MONTHS = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-];
-
 /** « La copie mensuelle sur Drive n'a pas pu être faite depuis le 3 octobre. Pécule réessaie chaque jour. » */
 export const monthlyBackupMessage = (p: MonthlyBackupProblem, now: Date = clockDate()): string => {
-  const year = p.since.getFullYear() === now.getFullYear() ? '' : ` ${p.since.getFullYear()}`;
-  const month = MONTHS[p.since.getMonth()];
+  const sameYear = p.since.getFullYear() === now.getFullYear();
   const when = p.monthOnly
-    ? `${month}${year}`
-    : `le ${p.since.getDate() === 1 ? '1er' : p.since.getDate()} ${month}${year}`;
+    ? formatMonth(localMonthKey(p.since), !sameYear)
+    : `le ${sameYear ? frenchDay(p.since) : longDay(p.since)}`;
   return `La copie mensuelle sur Drive n'a pas pu être faite depuis ${when}. Pécule réessaie chaque jour.`;
 };

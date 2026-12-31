@@ -10,29 +10,27 @@ import {
   SavingsAccount,
 } from '../types';
 import { ownedTotalAt } from '../lib/finance';
-import { localMonthKey, parseISODate } from '../lib/dates';
+import { localMonthKey, parseISODate, formatISODay, shiftMonth } from '../lib/dates';
 import { round2 } from '../lib/money';
-import { expectedPayDate, shiftMonth } from '../lib/payCalendar';
+import { expectedPayDate } from '../lib/payCalendar';
 
-const iso = (x: Date) =>
-  `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 const d = (offsetDays: number) => {
   const x = clockDate();
   x.setDate(x.getDate() - offsetDays);
-  return iso(x);
+  return formatISODay(x);
 };
 
 // Jour de paie de la démo : le 27, ou le jour ouvré d'avant (lib/payCalendar). `payday(k)` = la paie d'il y a k paies (0 = celle en cours).
 const PAYDAY = 27;
 const now = clockDate();
 const thisMonth = localMonthKey(now);
-const lastPayMonth = expectedPayDate(PAYDAY, thisMonth) <= iso(now) ? thisMonth : shiftMonth(thisMonth, -1);
+const lastPayMonth = expectedPayDate(PAYDAY, thisMonth) <= formatISODay(now) ? thisMonth : shiftMonth(thisMonth, -1);
 const payday = (k: number) => parseISODate(expectedPayDate(PAYDAY, shiftMonth(lastPayMonth, -k)));
 const afterPay = (k: number, days: number) => {
   const x = payday(k);
   x.setDate(x.getDate() + days);
   // La paie en cours peut être toute récente : jamais de mouvement daté dans le futur.
-  return x > now ? iso(now) : iso(x);
+  return x > now ? formatISODay(now) : formatISODay(x);
 };
 const mv = (id: string, date: string, amount: number, label: string, type: 'IN' | 'OUT' = 'IN'): AccountMovement => ({
   id,
@@ -66,12 +64,12 @@ const NETS = [2050, 2070, 2040, 2060, 2055, 1720];
 const PAYSLIPS: PayslipRecord[] = NETS.map((net, i) => {
   const k = NETS.length - i;
   const p = payday(k);
-  const period = `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, '0')}`;
+  const period = localMonthKey(p);
   return {
     id: `ps-${period}`,
     fileId: `demo-${period}`,
     fileName: `Bulletin ${period}.pdf`,
-    addedAt: `${iso(p)}T09:00:00.000Z`,
+    addedAt: `${formatISODay(p)}T09:00:00.000Z`,
     reviewed: true,
     extracted: {
       period,
@@ -177,7 +175,7 @@ const ACCOUNTS: SavingsAccount[] = [
     parentalCapital: 0,
     interestRate: 0,
     movements: [],
-    balanceCheckedAt: d(2) > iso(payday(0)) ? d(2) : iso(payday(0)),
+    balanceCheckedAt: d(2) > formatISODay(payday(0)) ? d(2) : formatISODay(payday(0)),
   },
 ];
 
@@ -193,8 +191,8 @@ export const demoHistory = (accounts: SavingsAccount[], today: Date = clockDate(
     const back = 11 - i;
     const first = new Date(today.getFullYear(), today.getMonth() - back, 1);
     const end = back === 0 ? today : new Date(today.getFullYear(), today.getMonth() - back + 1, 0);
-    const owned = ownedTotalAt(accounts, iso(end));
-    return { date: iso(first), ownedAmount: owned, totalAmount: round2(owned + parental) };
+    const owned = ownedTotalAt(accounts, formatISODay(end));
+    return { date: formatISODay(first), ownedAmount: owned, totalAmount: round2(owned + parental) };
   });
 };
 
