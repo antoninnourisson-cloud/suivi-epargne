@@ -264,15 +264,19 @@ describe('computeReminders', () => {
         { id: 'b', date: '2026-10-05', amount: 620, label: 'x', type: 'IN' as const },
       ],
     };
+    /** Paie de fin septembre, 650 € d'épargne figés avec elle. */
+    const september = { id: 'p10', receivedOn: '2026-09-27', savingsMonth: '2026-10', amount: 2000, lines: [{ key: 'saving:la', kind: 'saving' as const, label: 'Livret A', amount: 650 }], done: {} };
     const data = (config: Partial<GlobalAppData['config']> = {}) => base({
       ...salary(650),
       accounts: [acc],
       config: { ...base().config, paydayDay: 27, paydayAmount: 650, ...config },
     });
     const at = (d: GlobalAppData, day: number, month = 10) => computeReminders(d, { year: 2026, month, day }, APP);
+    /** La même épargne, paie de septembre déclarée : l'objectif du bilan est celui figé avec elle. */
+    const paid = (config: Partial<GlobalAppData['config']> = {}) => ({ ...data(config), pays: [september] });
 
     it('part le premier jour du nouveau mois d’épargne avec les chiffres du mois écoulé', () => {
-      const r = at(data({ notificationPrefs: { payday: false } }), 27).find(x => x.key === 'recap:2026-10');
+      const r = at(paid({ notificationPrefs: { payday: false } }), 27).find(x => x.key === 'recap:2026-10');
       expect(r?.message.title).toBe('Bilan d\'octobre');
       expect(r?.message.body).toMatch(/^\+620\s€ mis de côté \(objectif 650\s€, bon mois ✓\) · série de 2 · épargne 1\s620\s€ \(\+62 %\) · ≈ \d+\s€ d'intérêts sur vos livrets\.$/);
       expect(r?.message.url).toBe(APP);
@@ -381,12 +385,20 @@ describe('computeReminders', () => {
 
     it('prêt étudiant : la mensualité remboursée se dit et compte pour le bon mois', () => {
       const light = { ...acc, movements: [acc.movements[0], { ...acc.movements[1], amount: 220 }] };
-      const d = { ...data({ notificationPrefs: { payday: false } }), accounts: [light], loan: { monthly: 310, nextOn: '2026-10-05', count: 6 } };
+      const d = { ...paid({ notificationPrefs: { payday: false } }), accounts: [light], loan: { monthly: 310, nextOn: '2026-10-05', count: 6 } };
       expect(at(d, 27).find(x => x.key === 'recap:2026-10')?.message.body).toMatch(/^\+220\s€ mis de côté et 310\s€ de prêt remboursés \(objectif 650\s€, bon mois ✓\)/);
       expect(at({ ...d, loan: undefined }, 27).find(x => x.key === 'recap:2026-10')?.message.body).toMatch(/^\+220\s€ mis de côté \(objectif 650\s€\)/);
       // 650 € fixes par paie. La réserve paie octobre : l'épargne n'est attendue que de 340 €, comme l'Accueil l'a dit tout le mois.
       const own = { ...d.loan, reserve: 2000, fromReserve: ['2026-10'] };
       expect(at({ ...d, loan: own }, 27).find(x => x.key === 'recap:2026-10')?.message.body).toMatch(/^\+220\s€ mis de côté \(objectif 340\s€\)/);
+    });
+
+    it('jugé avec le plan de sa paie : un montant changé après la fin du mois ne réécrit pas le bilan (AUDIT-TIME-09)', () => {
+      const body = (d: GlobalAppData) => at(d, 27).find(x => x.key === 'recap:2026-10')?.message.body;
+      const quiet = paid({ notificationPrefs: { payday: false } });
+      expect(body({ ...quiet, config: { ...quiet.config, paydayAmount: 900 } })).toBe(body(quiet));
+      // Paie jamais déclarée : aucun objectif annoncé, plutôt que celui d'aujourd'hui.
+      expect(body({ ...quiet, pays: [] })).toMatch(/^\+620\s€ mis de côté \(bon mois ✓\)/);
     });
 
     it('livret vidé par virement puis supprimé : même bilan que s’il était encore là (AUDIT-FIN-16)', () => {
@@ -401,7 +413,7 @@ describe('computeReminders', () => {
     });
 
     it('sans gamification : ni « bon mois » ni « série », les chiffres restent', () => {
-      const r = at(data({ gamification: false, notificationPrefs: { payday: false } }), 27).find(x => x.key === 'recap:2026-10');
+      const r = at(paid({ gamification: false, notificationPrefs: { payday: false } }), 27).find(x => x.key === 'recap:2026-10');
       expect(r?.message.body).toMatch(/^\+620\s€ mis de côté \(objectif 650\s€\) · épargne/);
       expect(r?.message.body).not.toMatch(/bon mois|série/);
     });

@@ -14,6 +14,8 @@
 // d'elle-même au bout d'un an.
 // ================================================
 
+import { utcDayKey } from '../../src/lib/dates';
+
 export const BACKUP_RECENT = 7;
 const BACKUP_WEEKS = 5;
 const BACKUP_MONTHS = 12;
@@ -27,7 +29,7 @@ export const mondayOf = (date: string): string => {
   const d = new Date(`${date}T00:00:00Z`);
   const shift = (d.getUTCDay() + 6) % 7; // lundi = 0
   d.setUTCDate(d.getUTCDate() - shift);
-  return d.toISOString().slice(0, 10);
+  return utcDayKey(d);
 };
 
 /** La plus ancienne date de chacun des `n` groupes les plus récents. */

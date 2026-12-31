@@ -226,6 +226,20 @@ describe('répartition conseillée pour la paie reçue', () => {
     expect(allocationSentence(d.allocation)).toBeUndefined();
   });
 
+  it('épargne sans compte pour la recevoir : comptée à part, le total reste celui conseillé (AUDIT-TIME-09)', () => {
+    const [la, av] = data().accounts;
+    const d = (accounts: SavingsAccount[]) => recommendPayDistribution(data({}, accounts), { amount: 2500, receivedOn: '2026-10-27' });
+    // Livret A : 500 € de place, rien d'autre : 950 € attendent un compte.
+    expect(saved(d([la]).lines)).toBe(500);
+    expect(d([la])).toMatchObject({ toSave: 1450, unplaced: 950 });
+    // Un conseil d'ouverture sans montant retiré du plan ne compte pas deux fois.
+    for (const accounts of [[la, av], [la], [av], []]) {
+      const r = d(accounts);
+      expect(cents(saved(r.lines) + r.unplaced)).toBe(cents(r.toSave));
+    }
+    expect(d([la, av]).unplaced).toBe(0);
+  });
+
   it('paie plus basse : le plaisir baisse d\'abord, jusqu\'à son minimum, puis l\'épargne', () => {
     const d = recommendPayDistribution(data(), { amount: 2300 });
     expect(d).toMatchObject({ gap: -200, capacity: 1333, toSave: 1333, shortfall: 0 });

@@ -10,12 +10,12 @@ import { withClosedAccounts } from '../../lib/closedAccounts';
 import { advancesMatching, total as totalOf, workAdvancesFor } from '../../lib/advances';
 import { extraNatureOf } from '../../lib/extraNature';
 import type { RecordPayInput } from '../../lib/commands';
-import { computeMonthlyPay, computeMonthlySavingsCapacity, isSavingsAccount, PAY_LOAN_LINE, storedPayLines } from '../../lib/finance';
+import { computeMonthlyPay, isSavingsAccount, PAY_LOAN_LINE, storedPayLines } from '../../lib/finance';
 import { knownDebits } from '../../lib/knownDebits';
 import { allocationSentence, balanceIncludesPay, beforePay, currentAccountPrefill, recommendPayDistribution } from '../../lib/payDistribution';
 import { currentSavingsMonth, payYearOf, savingsMonthOf } from '../../lib/payCalendar';
 import { isPayReviewDone, liveDone, payslipForMonth, payslipPeriodOf, suggestedPayKind } from '../../lib/payRecords';
-import { loanGoalCut } from '../../lib/loan';
+import { loanReserveOut } from '../../lib/loan';
 import { computeGoodMonths, computePayReview, loanReserveMoves, motivationSettings, type PayReview } from '../../lib/motivation';
 import { localTodayISO, parseISODate } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
@@ -116,10 +116,9 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     const withThisPay = [...pays, { id: 'paie-en-cours', receivedOn: on, savingsMonth: savingsMonthOf(on, doc.config.paydayDay) }];
     const accounts = withClosedAccounts(doc);
     const goodMonths = computeGoodMonths({ accounts, today, paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay, threshold: motivation.threshold, trackingStartISO: c.trackingStartDate, respite: c.respiteMonths, loan: doc.loan });
-    const plan = c.paydayAmount ?? computeMonthlySavingsCapacity(doc, payYearOf(c.paydayDay, on));
     const moves = loanReserveMoves(doc.loan, accounts, today, c.trackingStartDate);
-    const r = computePayReview({ accounts, goodMonths, today, plan, trackingStartISO: c.trackingStartDate, pays: withThisPay,
-      loanCut: month => loanGoalCut(doc.loan, month, { paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay }, { fixedSavings: c.paydayAmount !== undefined, moves }) });
+    const r = computePayReview({ accounts, goodMonths, today, trackingStartISO: c.trackingStartDate, pays: withThisPay,
+      reserveOut: month => loanReserveOut(doc.loan, month, { paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay }, moves) });
     return r && !isPayReviewDone(r.key, c.payReviewsDone, pays) ? r : undefined;
   };
   const [step, setStep] = useState<Step>(() => (reviewAt(receivedOn) ? 0 : 1));
@@ -372,6 +371,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
         ...(repaid.length > 0 || existing?.advanceIds ? { advanceIds: repaid.map(a => a.id) } : {}),
       },
       lines: [...sentLines, ...extraLines],
+      unplaced: dist.unplaced,
       done,
       transferDate,
       // « Tout est fait » : Pécule note ce qui reste vraiment sur le compte courant.

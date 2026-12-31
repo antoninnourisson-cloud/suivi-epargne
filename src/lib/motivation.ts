@@ -13,6 +13,7 @@ import { isDepositFlow, isSavingsAccount, isSavingsFlow, isWithdrawalFlow, settl
 import { round2, signedAmount, sumEuros } from './money';
 import { allLoanPayments, loanPaidByPay, type LoanProgress, type LoanReserveMove } from './loan';
 import { addDays, payWindows, paySavingsMonths, savingsMonthOf, PayCalendarData, PayWindow } from './payCalendar';
+import { frozenSavings } from './payRecords';
 import { computeEmergencyFund } from './planning';
 import { plainEUR } from './format';
 import { hasParentalCapital } from './parentalMode';
@@ -476,12 +477,11 @@ export const computePayReview = (input: {
   accounts: SavingsAccount[];
   goodMonths: GoodMonthsSummary;
   today: string;
-  plan?: number;
-  /** Ce que le prêt enlève à l'épargne attendue d'un mois (loanGoalCut) : l'objectif annoncé pendant ce mois. */
-  loanCut?: (month: string) => number;
+  /** Ce que le prêt a pris dans la réserve ce mois-là (loanReserveOut) : l'objectif baisse d'autant. */
+  reserveOut?: (month: string) => number;
   trackingStartISO?: string;
-  /** Paies déclarées : leurs versements (payId) comptent dans leur mois d'épargne. */
-  pays?: Pick<PayRecord, 'id' | 'receivedOn' | 'savingsMonth'>[];
+  /** Paies déclarées : leurs versements (payId) comptent dans leur mois d'épargne, et leur plan figé donne l'objectif. */
+  pays?: (Pick<PayRecord, 'id' | 'receivedOn' | 'savingsMonth'> & Partial<Pick<PayRecord, 'kind' | 'lines'>>)[];
 }): PayReview | undefined => {
   const done = input.goodMonths.months.filter(m => !m.inProgress);
   const last = done[done.length - 1];
@@ -511,7 +511,8 @@ export const computePayReview = (input: {
   const before = done.slice(0, -1).slice(-6);
   const usual = before.length >= 3 ? { average: before.reduce((s, m) => s + m.saved, 0) / before.length, months: before.length } : undefined;
   const threshold = input.goodMonths.threshold;
-  const goal = round2((input.plan ?? 0) - (input.loanCut?.(last.key) ?? 0));
+  // L'objectif de ce mois-là, figé avec sa paie : le plan d'aujourd'hui a pu changer depuis.
+  const goal = round2((frozenSavings(input.pays, last.key) ?? 0) - (input.reserveOut?.(last.key) ?? 0));
   const plan = goal > 0 ? goal : undefined;
   let insight: string;
   let action: PayReview['action'];

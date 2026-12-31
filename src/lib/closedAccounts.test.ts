@@ -52,7 +52,7 @@ const story = (s: CommandState) => {
     placed: payPeriodSavings({ accounts, ...pay, monthlyPay: 2000 }),
     months: goodMonths.months.map(m => [m.key, m.saved, m.good]), streak: goodMonths.streak, best: goodMonths.bestStreak,
     saved: review.saved, rate: review.savingsRate, netStart: review.netStart, netEnd: review.netEnd, added: review.addedInYear, gap: review.unexplainedGap, interest: review.interest,
-    projection: savingsProjection(accounts, NOW), past: pastMonthlySavings({ accounts, ...pay }).amounts,
+    projection: savingsProjection(accounts, NOW), past: pastMonthlySavings({ pays: undefined, accounts, ...pay }).amounts,
     curve: buildStackedSeries(accounts, { start: '2026-05-01', end: TODAY }).map(p => p.total),
     withdrawal: monthSummary({ review: { start: '2026-11-27', end: TODAY, saved: 0 }, accounts, fiscal: DEFAULT_FISCAL_CONFIG }).find(l => l.id === 'withdrawal')!.text,
     marks: curveMarks(['2026-10', '2026-11', '2026-12'].map(m => ({ date: `${m}-28`, ownedAmount: 100, totalAmount: 100 })), data).map(m => m.texts),

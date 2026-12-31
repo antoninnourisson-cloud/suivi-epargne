@@ -4,7 +4,7 @@
 // version écartée est mise de côté 30 jours (voir services/setAsideVersions).
 //
 // Aucun calcul ici : la comparaison vient de lib/versionDiff, le choix de usePortfolioData.
-import { clockDate } from '../../lib/clock';
+import { localTodayISO } from '../../lib/dates';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Download, Loader2, Smartphone, Cloud } from 'lucide-react';
 import { Modal } from '../Modal';
@@ -113,7 +113,7 @@ export const ConflictDialog: React.FC<{
   const highlights = useMemo(() => (diff ? diffHighlights(diff, w.sides, 6) : null), [diff, w.sides]);
   const ready = conflict.remoteStatus === 'ready' && !!conflict.remote;
   const localBlocked = conflict.kind === 'conflict' && conflict.remoteFromNewerApp;
-  const day = clockDate().toISOString().slice(0, 10);
+  const day = localTodayISO();
   const exportNames = {
     local: `pecule-${conflict.kind === 'conflict' ? 'cet-appareil' : 'fichier-ouvert'}-${day}.json`,
     remote: `pecule-${conflict.kind === 'conflict' ? 'drive' : 'autre-fichier'}-${day}.json`,
@@ -195,7 +195,7 @@ export const ConflictDialog: React.FC<{
           <Button variant="tonal" disabled={!ready} onClick={() => setChoice('remote')}>{w.keep.remote}</Button>
         </div>
       ) : (
-        <div ref={confirmRef} tabIndex={-1} aria-label="Confirmer votre choix" className="mt-5 rounded-2xl border border-outline-variant p-4 outline-hidden">
+        <div ref={confirmRef} role="group" tabIndex={-1} aria-label="Confirmer votre choix" className="mt-5 rounded-2xl border border-outline-variant p-4 outline-hidden">
           <p className="text-sm text-on-surface font-medium">{w.keep[choice]} ?</p>
           <p className="text-sm text-on-surface-variant mt-1">
             {w.replaced[choice]}{replacesSomething && ' L\'autre version reste récupérable 30 jours sur cet appareil, jusqu\'à votre déconnexion : Paramètres, Sauvegardes, « Versions mises de côté ». Pour la garder plus longtemps, exportez-la.'}

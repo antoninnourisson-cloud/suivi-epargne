@@ -1,10 +1,11 @@
 // « Les taux ont changé » appliqué en une fois (lib/rateChanges) : les taux réglementés relevés
 // par la veille, sur tous les comptes du groupe (le LDDS avec le Livret A, REGULATED_RATE_GROUPS),
 // et les taux corrigés des autres comptes (livrets bancaires, assurance vie), chacun daté
-// (applyRateChange : l'ancien taux court jusqu'à la date d'effet). Un compte des autres comptes
+// (applyRateFrom : l'ancien taux court jusqu'à la date d'effet, un taux annoncé pour plus tard reste). Un compte des autres comptes
 // dont le taux ne change pas est laissé tel quel. Un seul « Annuler » remet tout.
 import type { SavingsAccount } from '../../types';
-import { REGULATED_RATE_GROUPS, applyRateChange } from '../finance';
+import { REGULATED_RATE_GROUPS, applyRateFrom, rateOn } from '../finance';
+import { parseISODate } from '../dates';
 import { elideDu, formatRate } from '../format';
 import { sameContent } from '../sameContent';
 import { CommandResult, CommandState, fail } from './types';
@@ -35,7 +36,7 @@ export const applyRateChanges = (state: CommandState, input: RateChangesInput): 
   }
   for (const c of input.accounts) {
     const a = state.accounts.find(x => x.id === c.accountId);
-    if (!a || changes.has(a.id) || sameRate(a.interestRate || 0, c.rate)) continue;
+    if (!a || changes.has(a.id) || sameRate(rateOn(a, parseISODate(c.date)), c.rate)) continue;
     changes.set(a.id, { rate: c.rate, date: c.date });
   }
   if (changes.size === 0) return fail('nothing-to-do', 'Aucun taux à changer.');
@@ -46,7 +47,7 @@ export const applyRateChanges = (state: CommandState, input: RateChangesInput): 
     .map(a => ({ id: a.id, interestRate: a.interestRate, rateHistory: a.rateHistory, rateReviewedAt: a.rateReviewedAt }));
   const accounts: SavingsAccount[] = state.accounts.map(a => {
     const c = changes.get(a.id);
-    return c ? applyRateChange(a, c.rate, c.date) : a;
+    return c ? applyRateFrom(a, c.rate, c.date) : a;
   });
   const first = state.accounts.find(a => a.id === ids[0])!;
   const message = ids.length === 1

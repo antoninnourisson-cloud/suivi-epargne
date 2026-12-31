@@ -3,8 +3,8 @@
 // inutile sur un téléphone. Le lien n'emporte que le titre et la date, jamais un montant.
 import type { GlobalAppData } from '../types';
 import { buildAgenda, type AgendaKind } from './agenda';
-import { formatISODay, parseISODate } from './dates';
-import { effectivePayday } from './finance';
+import { formatISODay, localMonthKey, parseISODate } from './dates';
+import { expectedPayDate, shiftMonth, usualPayDate, validPayday } from './payCalendar';
 import { reviewSubscriptions } from './planning';
 
 export interface CalendarDate {
@@ -13,6 +13,8 @@ export interface CalendarDate {
   view?: string;
   /** Se répète chaque mois, ce jour-là (ou le dernier du mois). */
   everyMonthOn?: number;
+  /** Prochaine fois, avancée par un week-end ou un jour férié. */
+  nextOn?: string;
 }
 /** Les vrais rendez-vous : ni prélèvements ni versements habituels, que Pécule rappelle déjà. */
 const KINDS: AgendaKind[] = ['restitution', 'review', 'fiscal', 'maturity', 'lep', 'rates'];
@@ -22,14 +24,16 @@ export const calendarDates = (data: GlobalAppData, today: Date): CalendarDate[] 
   const iso = formatISODay(today);
   const dates: CalendarDate[] = [...events, ...later].filter(e => KINDS.includes(e.kind)).map(e => ({ date: e.date, title: e.title, view: e.view }));
   for (const r of reviewSubscriptions(data.subscriptions ?? [], 0, today)) {
-    if (r.cancelBy && r.cancelBy >= iso) dates.push({ date: r.cancelBy, title: `Dernier jour pour résilier : ${r.sub.name}`, view: 'subscriptions' });
+    if (r.cancel) dates.push({ date: r.cancel.by, title: `Dernier jour pour résilier : ${r.sub.name}`, view: 'subscriptions' });
   }
   dates.sort((a, b) => a.date.localeCompare(b.date));
-  const payday = data.config?.paydayDay;
+  const payday = validPayday(data.config?.paydayDay);
   if (payday) {
-    const on = (k: number) => { const d = new Date(today.getFullYear(), today.getMonth() + k, 1); return new Date(d.getFullYear(), d.getMonth(), effectivePayday(payday, d.getFullYear(), d.getMonth())); };
-    const next = formatISODay(on(0)) >= iso ? on(0) : on(1);
-    dates.unshift({ date: formatISODay(next), title: 'Jour de paie', view: 'pilot', everyMonthOn: payday });
+    // Un 27 dimanche est payé le 24 : passé le 24, le prochain jour de paie est celui du mois suivant.
+    const thisMonth = localMonthKey(today);
+    const month = expectedPayDate(payday, thisMonth) >= iso ? thisMonth : shiftMonth(thisMonth, 1);
+    const usual = usualPayDate(payday, month), next = expectedPayDate(payday, month);
+    dates.unshift({ date: usual, title: 'Jour de paie', view: 'pilot', everyMonthOn: payday, ...(next !== usual ? { nextOn: next } : {}) });
   }
   return dates;
 };

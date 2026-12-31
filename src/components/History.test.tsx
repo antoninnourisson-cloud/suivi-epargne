@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Historique (Material 3) : un seul bilan annuel, onglets accessibles, états vides.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { emptyData } from '../lib/schema';
 import { History } from './History';
 import { SplitProjectionCard } from './SplitProjectionCard';
@@ -55,6 +55,17 @@ describe('History', () => {
     };
     expect(order('2027-01-10T12:00:00')).toBe('devant');
     expect(order('2027-03-01T12:00:00')).toBe('dessous');
+  });
+
+  it('app laissée ouverte la nuit du réveillon : le bilan annuel passe devant sans rien recharger (AUDIT-TIME-07)', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 31, 23, 50) });
+    try {
+      render(<History history={[snap('2026-05-31', 14000, 7000), snap('2026-08-31', 15200, 8200)]} expensesHistory={[]} closingSlot={<p>Clôture</p>} />);
+      const first = () => !!(screen.getByText('Clôture').compareDocumentPosition(screen.getByRole('group', { name: 'Évolution affichée' })) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(first()).toBe(false);
+      act(() => { vi.advanceTimersByTime(11 * 60_000); });
+      expect(first()).toBe(true);
+    } finally { cleanup(); vi.useRealTimers(); }
   });
 
   it('Patrimoine / Charges fixes en bouton segmenté (pas d’onglets dans l’onglet) ; tableau mois par mois avec l’écart réel en mois', () => {

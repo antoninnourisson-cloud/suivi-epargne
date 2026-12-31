@@ -74,6 +74,31 @@ export const nextSubscriptionDate = (s: Dated, from: Date = clockDate()): Date =
   }
 };
 
+/** Préavis le plus long accepté : dix ans, bien au-delà d'un contrat réel. */
+export const MAX_NOTICE_DAYS = 3650;
+
+export interface CancelDeadline {
+  /** Dernier jour pour résilier, 'YYYY-MM-DD' : jamais avant aujourd'hui. */
+  by: string;
+  /** Prochain prélèvement, quand il est trop tard pour l'éviter. */
+  missed?: string;
+}
+
+/**
+ * Dernier jour utile pour résilier : le premier prélèvement que le préavis permet encore d'éviter,
+ * moins ce préavis. `undefined` : rien à annoncer (mensuel, ou sans préavis noté).
+ */
+export const cancelDeadline = (s: Dated & Pick<Subscription, 'noticeDays'>, asOf: Date): CancelDeadline | undefined => {
+  const notice = s.noticeDays;
+  if (isMonthlyCharge(s) || notice === undefined || !Number.isInteger(notice) || notice < 1 || notice > MAX_NOTICE_DAYS) return undefined;
+  const next = nextSubscriptionDate(s, asOf);
+  const charge = nextSubscriptionDate(s, new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate() + notice));
+  return {
+    by: formatISODay(new Date(charge.getFullYear(), charge.getMonth(), charge.getDate() - notice)),
+    ...(charge > next ? { missed: formatISODay(next) } : {}),
+  };
+};
+
 /** Seuil à partir duquel on prévient une semaine avant, au lieu de la veille. */
 export const SUBSCRIPTION_BIG_AMOUNT = 100;
 export const subscriptionLeadDays = (amount: number) => amount >= SUBSCRIPTION_BIG_AMOUNT ? 7 : 1;

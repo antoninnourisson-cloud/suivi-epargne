@@ -169,6 +169,21 @@ describe('AccountForm : taux servi d’une assurance vie (fonds euros)', () => {
     expect(findAvRateUpdatesDue([av], new Date(2027, 0, 20)).map(a => a.id)).toEqual(['av']);
   });
 
+  it('livret dont le prochain taux est déjà noté : le champ montre le dernier, la phrase dit celui du jour (AUDIT-TIME-03)', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 31, 12) });
+    try {
+      const booklet: SavingsAccount = { ...av, id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, interestRate: 1.5, rateHistory: [{ date: '2027-02-01', rate: 1.7 }] };
+      setup(booklet);
+      expect((screen.getByLabelText('Dernier taux noté') as HTMLInputElement).value).toBe('1,5');
+      expect(screen.getByText(/Aujourd'hui 1,7\s%, puis 1,5\s% le 1er février\./)).toBeTruthy();
+      cleanup();
+      vi.setSystemTime(new Date(2027, 1, 1, 12));
+      setup(booklet);
+      expect((screen.getByLabelText('Taux actuel') as HTMLInputElement).value).toBe('1,5');
+      expect(screen.queryByText(/Aujourd'hui 1,7/)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("un ancien 0 % (« pas de taux ») n'est pas historisé ; un PEA n'a jamais d'historique", () => {
     const f = setup({ ...av, interestRate: 0 });
     expect((screen.getByLabelText('Taux servi (fonds euros)') as HTMLInputElement).value).toBe('');

@@ -28,6 +28,13 @@ describe('veille fiscale', () => {
     expect(next.accounts[0].interestRate).toBe(1.5);
     expect(next.accounts[0].rateHistory?.[0]).toEqual({ date: '2027-02-01', rate: 1.7 });
   });
+  it('taux du jour relevé alors que le suivant est déjà noté : rien à proposer (AUDIT-TIME-03)', () => {
+    const soon = { ...la, interestRate: 1.5, rateHistory: [{ date: '2199-02-01', rate: 1.7 }] };
+    const r = (value: number) => diffFiscalWatch({ livretARate: { value, effectiveDate: '2026-08-01' } }, DEFAULT_FISCAL_CONFIG, [soon]);
+    expect(r(1.7)).toEqual([]);
+    // Un vrai changement garde l'annonce.
+    expect(r(1.9)[0].apply({ fiscal: DEFAULT_FISCAL_CONFIG, accounts: [soon] }).accounts[0]).toMatchObject({ interestRate: 1.5, rateHistory: [{ date: '2026-08-01', rate: 1.7 }, { date: '2199-02-01', rate: 1.9 }] });
+  });
   it('un seul livret du groupe en retard : la proposition le nomme, avec son taux', () => {
     const ldds = { ...la, id: 'ldds', name: 'LDDS', type: AccountType.LDDS };
     const r = { livretARate: { value: 1.5, effectiveDate: '2026-08-01' } };

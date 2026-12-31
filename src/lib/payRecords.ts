@@ -119,6 +119,16 @@ export const depositLeftThisMonth = (data: PayData, asOf: Date = clockDate()): n
   return sumEuros(pay.lines.filter(l => l.kind === 'saving' && !done[l.key]).map(l => l.amount));
 };
 
+/**
+ * Épargne conseillée par la paie d'un mois d'épargne, telle que figée avec elle : versements en plus
+ * compris, comptes à ouvrir aussi, mais pas les lignes ajoutées à la main. `undefined` : paie pas déclarée, ou sans plan figé.
+ */
+export const frozenSavings = (pays: (Pick<PayRecord, 'receivedOn' | 'savingsMonth'> & Partial<Pick<PayRecord, 'kind' | 'lines' | 'unplaced'>>)[] = [], month: string): number | undefined => {
+  const ofMonth = pays.filter(p => savingsMonthOfPay(p) === month);
+  if (!ofMonth.some(p => p.kind !== 'extra' && p.lines && p.lines.length > 0)) return undefined;
+  return sumEuros(ofMonth.flatMap(p => [p.unplaced ?? 0, ...(p.lines ?? []).filter(l => l.kind === 'saving' && !l.added).map(l => l.amount)]));
+};
+
 // ---------------------------------------------------------------------------
 // Fiche de paie de la paie
 // ---------------------------------------------------------------------------

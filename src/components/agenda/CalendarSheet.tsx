@@ -5,11 +5,14 @@ import { CalendarPlus, Check, X } from 'lucide-react';
 import type { GlobalAppData } from '../../types';
 import { calendarDates, googleCalendarUrl } from '../../lib/calendarLinks';
 import { parseISODate } from '../../lib/dates';
+import { frenchDay } from '../../lib/format';
 import { Modal } from '../Modal';
 import { IconButton } from '../ui';
 
 interface Props { data: GlobalAppData; today: Date; onClose: () => void }
 const DAY = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+const ordinal = (day: number) => (day === 1 ? '1er' : String(day));
 
 export const CalendarSheet: React.FC<Props> = ({ data, today, onClose }) => {
   const dates = useMemo(() => calendarDates(data, today), [data, today]);
@@ -30,7 +33,8 @@ export const CalendarSheet: React.FC<Props> = ({ data, today, onClose }) => {
                 className="min-h-14 py-2 flex items-center gap-3 rounded-xl hover:bg-on-surface/8">
                 <span className="flex-1 min-w-0">
                   <span className="block text-base text-on-surface break-words">{d.title}</span>
-                  <span className="block text-sm text-on-surface-variant">{d.everyMonthOn ? `Chaque mois, le ${d.everyMonthOn === 1 ? '1er' : d.everyMonthOn}` : DAY.format(parseISODate(d.date))}{done && ' · déjà ouvert'}</span>
+                  <span className="block text-sm text-on-surface-variant">{d.everyMonthOn ? `Chaque mois, le ${ordinal(d.everyMonthOn)}` : DAY.format(parseISODate(d.date))}{done && ' · déjà ouvert'}</span>
+                  {d.everyMonthOn && <span className="block text-sm text-on-surface-variant">Si le {ordinal(d.everyMonthOn)} tombe un week-end ou un jour férié, la paie arrive avant{d.nextOn ? <> : la prochaine est prévue le {frenchDay(parseISODate(d.nextOn))}</> : null}.</span>}
                 </span>
                 <Icon className="w-6 h-6 shrink-0 text-primary" aria-hidden="true" /><span className="sr-only"> (nouvel onglet)</span>
               </a>

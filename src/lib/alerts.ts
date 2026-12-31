@@ -5,7 +5,7 @@
 // contrôle des fiches) : rien n'est recalculé ici à part.
 import { AccountType, FiscalConfig, PayslipRecord, SavingsAccount } from '../types';
 import type { View } from '../navigation';
-import { REGULATED_TYPES, accountCeiling, computePlacementStrategy, depositRoom, monthsUntilRestitution, type SavingsSplit } from './finance';
+import { REGULATED_TYPES, accountCeiling, computePlacementStrategy, depositRoom, monthsUntilRestitution, withRateOn, type SavingsSplit } from './finance';
 import { netAnnualRate, netMonthlyRateSchedule } from './projection';
 import { planDeposits, prepareProjection, runProjection } from './projectionEngine';
 import type { LoanOutflows } from './loan';
@@ -119,7 +119,7 @@ const dormantCash = (input: AlertsInput, room: Map<string, number>): Alert | nul
 
 const betterRate = (input: AlertsInput, room: Map<string, number>): Alert[] => {
   const usable = usableAccounts(input);
-  const regulated = usable.filter(a => REGULATED_TYPES.includes(a.type));
+  const regulated = usable.filter(a => REGULATED_TYPES.includes(a.type)).map(a => withRateOn(a, input.today));
   const out: Alert[] = [];
   const sources = [...regulated].filter(a => a.ownedAmount > 0).sort((a, b) => (a.interestRate || 0) - (b.interestRate || 0));
   for (const src of sources) {
@@ -222,9 +222,9 @@ const fallbackDestination = (input: AlertsInput, asOf: Date): { label: string; r
   const full = usableAccounts(input)
     .filter(a => a.type !== AccountType.IMMOBILIER && a.type !== AccountType.A_RECUPERER)
     .map(a => (REGULATED_TYPES.includes(a.type) ? { ...a, totalAmount: Math.max(a.totalAmount, accountCeiling(a, fiscal)) } : a));
-  const step = computePlacementStrategy(1000, full, fiscal).find(st => !st.infoOnly && st.fillAmount > 0);
+  const step = computePlacementStrategy(1000, full, fiscal, undefined, asOf).find(st => !st.infoOnly && st.fillAmount > 0);
   const account = step?.accountId ? full.find(a => a.id === step.accountId) : undefined;
-  if (account) return { label: `${account.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${account.name}`, rate: netAnnualRate(growthView(account, input.assumedRates), fiscal, asOf) };
+  if (account) return { label: `${account.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${account.name}`, rate: netAnnualRate(withRateOn(growthView(account, input.assumedRates), asOf), fiscal, asOf) };
   if (step?.type === AccountType.LDDS) return { label: 'un LDDS à ouvrir', rate: step.rate || 0 };
   return { label: 'le compte courant', rate: 0 };
 };
@@ -237,7 +237,9 @@ const fallbackDestination = (input: AlertsInput, asOf: Date): { label: string; r
 const restitutionRoom = (input: AlertsInput): Alert | null => {
   const r = input.restitution;
   if (!r?.plannedDate || r.done) return null;
-  const rows = input.accounts.filter(a => REGULATED_TYPES.includes(a.type) && a.parentalCapital > 0);
+  // Des intérêts « par an » après la restitution : le taux de ce jour-là, ou celui d'aujourd'hui s'il est passé.
+  const from = parseISODate(r.plannedDate) > input.today ? parseISODate(r.plannedDate) : input.today;
+  const rows = input.accounts.filter(a => REGULATED_TYPES.includes(a.type) && a.parentalCapital > 0).map(a => withRateOn(a, from));
   if (rows.length === 0) return null;
   const fallback = fallbackDestination(input, parseISODate(r.plannedDate));
   const offered = rows.reduce((s, a) => s + a.parentalCapital * (a.interestRate || 0) / 100, 0);

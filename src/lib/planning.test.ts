@@ -149,7 +149,7 @@ describe('revue des abonnements', () => {
       { id: 'b', name: 'Assurance', amount: 300, debitAccount: '', frequency: 'yearly', anchorDate: '2025-12-15', active: true, noticeDays: 30 },
     ] as any, 2000, new Date('2026-10-02'));
     expect(rows[0].sub.id).toBe('b');
-    expect(rows[0].cancelBy).toBe('2026-11-15');
+    expect(rows[0].cancel).toEqual({ by: '2026-11-15' });
     expect(rows[0].reviewDue).toBe(true);
     expect(rows[1].priceIncrease).toEqual({ from: 10, to: 12, date: '2026-06-01' });
     expect(rows[1].reviewDue).toBe(false);

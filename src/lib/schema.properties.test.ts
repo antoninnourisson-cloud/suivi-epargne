@@ -67,7 +67,7 @@ const checklist = fc.record({ month: looseMonth, lines: fc.array(payLine, { maxL
 const pay = fc.oneof(
   { weight: 6, arbitrary: fc.tuple(fc.record({
     id: fc.oneof(fc.constantFrom('pay-2026-10', 'p2', 'p3'), fc.constant(undefined), fc.constant(7)),
-    receivedOn: looseDate, savingsMonth: looseMonth, amount: looseNumber, bonus: looseNumber, toSave: looseNumber,
+    receivedOn: looseDate, savingsMonth: looseMonth, amount: looseNumber, bonus: looseNumber, toSave: looseNumber, unplaced: looseNumber,
     kind: fc.constantFrom(undefined, 'extra', 'autre'), lines: fc.oneof(fc.array(payLine, { maxLength: 3 }), fc.constant(undefined)),
     done: fc.oneof(payDone, fc.constant('abîmé')), reviewedAt: fc.constantFrom(undefined, '2026-11-02', 3),
   }, { requiredKeys: ['id', 'receivedOn'] }), unknownFields).map(([p, extra]) => ({ ...extra, ...p })) },
@@ -119,6 +119,7 @@ describe('migrate() : propriétés', () => {
         expect(p.receivedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         expect(p.savingsMonth).toMatch(MONTH);
         expect(Number.isFinite(p.amount)).toBe(true);
+        expect(p.unplaced === undefined || Number.isFinite(p.unplaced)).toBe(true);
         expect(Array.isArray(p.lines)).toBe(true);
         expect(p.done && typeof p.done === 'object').toBe(true);
       }

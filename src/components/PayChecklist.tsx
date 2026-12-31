@@ -63,7 +63,7 @@ interface PayChecklistProps {
   checklist?: PayChecklistData;
   // Coche une ligne (commande checkPayLine : fige `lines` et enregistre le versement d'une
   // ligne d'épargne) ; false si c'est refusé.
-  onCheck: (lines: PayChecklistLine[], line: PayChecklistLine, amount: number, alreadyRecorded: boolean) => boolean;
+  onCheck: (lines: PayChecklistLine[], line: PayChecklistLine, amount: number, alreadyRecorded: boolean, unplaced?: number) => boolean;
   // Décoche une ligne et annule son versement (commande uncheckPayLine).
   onUncheck: (line: PayChecklistLine) => void;
   // « Recalculer le plan » : défige la liste (rien n'est coché).
@@ -156,7 +156,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
     const amount = draftAmount(l);
     if (amount === null) return;
     // Compte supprimé depuis (ou versement refusé) : la commande refuse, la ligne reste à faire.
-    onCheck(lines, l, amount, alreadyRecorded);
+    onCheck(lines, l, amount, alreadyRecorded, frozen ? undefined : received?.unplaced);
   };
 
   const uncheck = (l: PayChecklistLine) => {

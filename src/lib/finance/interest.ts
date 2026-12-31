@@ -4,7 +4,7 @@ import { clockDate } from '../clock';
 import { FiscalConfig, RateChange, AccountType, AccountMovement, SavingsAccount } from '../../types';
 import { formatISODay, parseISODate, daysBetween } from '../dates';
 import { round2, signedAmount } from '../money';
-import { computeCapitalGainsTax, tracksDeposits, YEARLY_TAXED_INTEREST_TYPES } from './capitalTax';
+import { computeCapitalGainsTax, socialChargesRateFor, socialChargesShareAtWithdrawal, tracksDeposits, YEARLY_TAXED_INTEREST_TYPES } from './capitalTax';
 import { existedAt } from './availability';
 import { balanceAt } from './balanceAt';
 import { isBalanceReading, isInitialBalance, isStartingBalance, settledMovements } from './savings';
@@ -53,6 +53,29 @@ const rateAtDate = (currentRate: number, rateHistory: RateChange[] | undefined, 
     if (c.t > at.getTime()) return c.rate; // ce taux courait encore à `at`
   }
   return currentRate;
+};
+
+type Rated = { interestRate?: number; rateHistory?: RateChange[] };
+/**
+ * Taux en vigueur le jour `day`. `interestRate` garde le DERNIER taux noté, même annoncé pour plus
+ * tard : l'afficher ou classer des comptes avec lui avancerait le changement (AUDIT-TIME-03). Seules
+ * les projections le lisent directement : elles parlent des mois à venir.
+ */
+export const rateOn = (a: Rated, day: Date): number =>
+  rateAtDate(a.interestRate || 0, a.rateHistory, new Date(day.getFullYear(), day.getMonth(), day.getDate()));
+
+/** Prochain changement déjà noté après le jour `day`, s'il y en a un. */
+export const nextRateChange = (a: Rated, day: Date): { rate: number; from: string } | undefined => {
+  const today = formatISODay(day);
+  const from = (a.rateHistory ?? []).map(c => c.date).filter(d => d > today).sort()[0];
+  return from === undefined ? undefined : { rate: rateOn(a, parseISODate(from)), from };
+};
+
+/** Le même compte, au taux du jour `day` (tel quel s'il ne change pas). */
+export const withRateOn = <T extends Rated>(a: T, day: Date): T => {
+  if (a.interestRate === undefined || !a.rateHistory?.length) return a;
+  const rate = rateOn(a, day);
+  return rate === a.interestRate ? a : { ...a, interestRate: rate };
 };
 
 /**
@@ -439,12 +462,21 @@ export const sumMovements = (movements: AccountMovement[]): number => round2(mov
  * jugée au 31 décembre : un PEL ne change pas de régime selon le jour où l'on regarde. `taxNote`
  * le dit ; `taxed` : un impôt sur le revenu est retenu (pas seulement les prélèvements sociaux).
  * Compte tenu à l'étranger : la banque verse tout, l'impôt se déclare à part (voir taxReturn).
+ * Assurance vie : l'assureur retient chaque année les prélèvements sociaux de la part en fonds
+ * euros (`euroFundPct`), et rien d'autre ; part inconnue, le montant est dit avant prélèvements.
+ * Vérifié le 2026-12-31 : https://www.economie.gouv.fr/particuliers/gerer-mon-argent/gerer-mon-budget-et-mon-epargne/quelle-est-la-fiscalite-de-lassurance-vie
  */
 export const afterBankTax = (
   account: Parameters<typeof computeCapitalGainsTax>[0] & { heldAbroad?: boolean }, gross: number, year: number, fiscalConfig: FiscalConfig,
 ): { amount: number; taxNote: string | null; taxed: boolean } => {
-  if (!(gross > 0) || !YEARLY_TAXED_INTEREST_TYPES.includes(account.type)) return { amount: gross, taxNote: null, taxed: false };
+  const insurance = account.type === AccountType.ASSURANCE_VIE;
+  if (!(gross > 0) || !(insurance || YEARLY_TAXED_INTEREST_TYPES.includes(account.type))) return { amount: gross, taxNote: null, taxed: false };
   if (account.heldAbroad) return { amount: gross, taxNote: 'avant impôt, à déclarer vous-même', taxed: false };
+  if (insurance) {
+    if (account.euroFundPct === undefined) return { amount: gross, taxNote: 'avant prélèvements sociaux', taxed: false };
+    const withheld = gross * (1 - socialChargesShareAtWithdrawal(account)) * socialChargesRateFor(account, fiscalConfig, new Date(year, 11, 31));
+    return { amount: gross - withheld, taxNote: withheld > 0 ? 'après prélèvements sociaux' : null, taxed: false };
+  }
   const tax = computeCapitalGainsTax(account, gross, fiscalConfig, new Date(year, 11, 31));
   const taxed = tax.incomeTax > 0;
   return { amount: tax.netInterest, taxNote: taxed ? 'après impôt et prélèvements sociaux' : 'après prélèvements sociaux', taxed };
@@ -526,14 +558,14 @@ export const suggestCreditedInterest = (
  * `null` si sans objet (autre compte, ou retrait pile le 1er ou le 16).
  */
 export const quinzaineWithdrawalTip = (
-  account: { type: AccountType; interestRate?: number },
+  account: { type: AccountType; interestRate?: number; rateHistory?: RateChange[] },
   amount: number,
   date: Date
 ): { waitUntil: string; gain: number } | null => {
   if (!REGULATED_TYPES.includes(account.type) || amount <= 0) return null;
   const day = date.getDate();
   if (day === 1 || day === 16) return null;
-  const gain = amount * ((account.interestRate || 0) / 100) / 24;
+  const gain = amount * (rateOn(account, date) / 100) / 24;
   if (gain < 0.5) return null;
   const next = day < 16 ? new Date(date.getFullYear(), date.getMonth(), 16) : new Date(date.getFullYear(), date.getMonth() + 1, 1);
   return { waitUntil: formatISODay(next), gain };
@@ -599,4 +631,25 @@ export const applyRateChange = <T extends { interestRate?: number; rateHistory?:
   // Taux vérifié (même inchangé) : le rappel de révision est éteint.
   const reviewed = formatISODay(clockDate()) > effectiveISO ? formatISODay(clockDate()) : effectiveISO;
   return { ...account, interestRate: newRate, rateHistory: rateHistory.length > 0 ? rateHistory : undefined, rateReviewedAt: reviewed };
+};
+
+/**
+ * Taux relevé (veille, rituel des taux, clôture) à partir de `effectiveISO`. Un changement déjà
+ * annoncé pour plus tard reste noté : « 1,7 % depuis août » n'efface pas « 1,5 % le 1er février ».
+ * Daté lui-même du futur, le taux remplace ce qui était annoncé à partir de ce jour (applyRateChange).
+ */
+export const applyRateFrom = <T extends { interestRate?: number; rateHistory?: RateChange[]; rateReviewedAt?: string }>(
+  account: T,
+  newRate: number,
+  effectiveISO: string,
+): T => {
+  const changed = applyRateChange(account, newRate, effectiveISO);
+  const today = clockDate();
+  const next = effectiveISO <= formatISODay(today) ? nextRateChange(account, today) : undefined;
+  if (!next) return changed;
+  const later = (account.rateHistory ?? []).filter(c => c.date > next.from);
+  // L'annonce ne change plus rien si le nouveau taux est déjà le sien.
+  const announced = Math.abs(next.rate - newRate) > 1e-9 ? [{ date: next.from, rate: newRate }] : [];
+  const rateHistory = [...(changed.rateHistory ?? []), ...announced, ...later];
+  return { ...changed, interestRate: account.interestRate, rateHistory: rateHistory.length > 0 ? rateHistory : undefined };
 };

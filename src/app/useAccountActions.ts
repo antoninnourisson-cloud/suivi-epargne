@@ -178,12 +178,12 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
        * et une ligne d'épargne crée son versement, daté du jour et rattaché à la paie. Pas de
        * « Annuler » ici : c'est en décochant la ligne qu'on annule. false si c'est refusé.
        */
-      checkPayLine: (lines: PayChecklistLine[], line: PayChecklistLine, amount: number, alreadyRecorded = false): boolean => {
+      checkPayLine: (lines: PayChecklistLine[], line: PayChecklistLine, amount: number, alreadyRecorded = false, unplaced?: number): boolean => {
         const { window, pay } = currentOpenPay();
         const estimated = computeMonthlyPay(docRef.current, Number(window.start.slice(0, 4)));
         const r = recordPay(commandStateRef.current, {
           pay: pay ? { id: pay.id } : { receivedOn: window.start, savingsMonth: window.key, amount: Number.isFinite(estimated) ? Math.max(0, estimated) : 0 },
-          lines, done: [{ key: line.key, amount, alreadyRecorded }], transferDate: localTodayISO(), tickedAt: now(),
+          lines, unplaced, done: [{ key: line.key, amount, alreadyRecorded }], transferDate: localTodayISO(), tickedAt: now(),
         });
         if (!r.ok) { showCommandError(r); return false; }
         commit(r.next);
@@ -281,10 +281,10 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
             const current = (commandStateRef.current.pays ?? []).find(p => p.id === pay.id);
             if (!current) return;
             // Plan pas encore figé : il suit le nouveau montant (updatePay ne le remplace que si rien n'est fait).
-            const lines = current.lines.length > 0
-              ? recommendPayDistribution(docRef.current, { amount: net, bonus: current.bonus, toSave: current.toSave, kind: current.kind, before: payBalanceBefore({ kind: current.kind, balance: balanceForAmount(current.balance, receivedTotal(current), receivedTotal({ ...current, amount: net })) }), savingsMonth: savingsMonthOfPay(current), receivedOn: current.receivedOn }).lines
+            const plan = current.lines.length > 0
+              ? recommendPayDistribution(docRef.current, { amount: net, bonus: current.bonus, toSave: current.toSave, kind: current.kind, before: payBalanceBefore({ kind: current.kind, balance: balanceForAmount(current.balance, receivedTotal(current), receivedTotal({ ...current, amount: net })) }), savingsMonth: savingsMonthOfPay(current), receivedOn: current.receivedOn })
               : undefined;
-            const r = updatePay(commandStateRef.current, { payId: pay.id, amount: net, ...(lines ? { lines } : {}) });
+            const r = updatePay(commandStateRef.current, { payId: pay.id, amount: net, ...(plan ? { lines: plan.lines, unplaced: plan.unplaced } : {}) });
             if (!r.ok) { showCommandError(r); return; }
             commit(r.next);
             toast({ message: r.message, kind: 'success', action: undoAction(r) });

@@ -104,7 +104,8 @@ Une série complète est lourde : la lancer seule, et découper les parcours en 
 ### Dates
 
 - **Une date comptable est un jour civil, `AAAA-MM-JJ`**, sans heure ni fuseau : mouvement, paie, taux, échéance, ouverture. Elle se lit avec `parseISODate`, s'écrit avec `formatISODay`, se contrôle avec `isISODay`. **Jamais** `toISOString().slice(0, 10)`, qui change de jour la nuit.
-- **Un instant technique est en temps universel** : synchronisation, verrou, journal, import. Il ne sert jamais à ranger de l'argent dans un mois ; s'il le faut, le convertir d'abord en jour local (à Paris côté serveur).
+- **Un instant technique est en temps universel** : synchronisation, verrou, journal, import. Il ne sert jamais à ranger de l'argent dans un mois ; s'il le faut, le convertir d'abord en jour de Paris avec `parisDayOf`.
+- **Un taux se lit au jour demandé**, avec `rateOn` : `interestRate` garde le dernier taux noté, même annoncé pour plus tard. Seules les projections le lisent directement.
 - **L'heure se lit seulement dans `src/lib/clock.ts`.** Un calcul reçoit la date en paramètre.
 - **À tester d'office** dès qu'une date intervient : 29 février, fins de mois de 28 à 31 jours, 31 décembre et 1er janvier, week-ends et jours fériés, passages à l'heure d'été et d'hiver, app restée ouverte plusieurs jours.
 

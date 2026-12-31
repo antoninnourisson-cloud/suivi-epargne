@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.31-2',
+    date: '2026-12-31',
+    title: 'Dates et taux : chacun à son jour',
+    items: [
+      "Un taux annoncé ne remplace plus celui d'aujourd'hui : vous lisez « 1,7 %, puis 1,5 % le 1er février ». Les projections, elles, comptent déjà avec le nouveau.",
+      "« Résiliez au plus tard le… » n'est plus jamais trop tard pour un prélèvement en fin de mois. Préavis dépassé : Pécule le dit et donne la date suivante.",
+      "Le bilan d'un mois garde l'objectif de sa paie : changer votre plan ensuite ne le réécrit plus.",
+      "« Demander à Pécule » : le total « depuis le 1er janvier » ne repart plus de zéro après la paie de décembre.",
+      "Assurance vie : les intérêts du fonds euros s'affichent après les prélèvements sociaux que l'assureur retient chaque année. Notez la part en fonds euros dans la fiche du compte.",
+      "Pécule resté ouvert plusieurs jours : dates, taux et bilans suivent le jour, sans recharger.",
+    ],
+  },
+  {
     version: '2026.12.31',
     date: '2026-12-31',
     title: 'Jour de paie : des chiffres qui restent justes',

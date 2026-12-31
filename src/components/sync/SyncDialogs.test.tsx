@@ -57,12 +57,21 @@ describe('ConflictDialog', () => {
     const onResolve = vi.fn(() => new Promise<'done'>(r => { finish = r; }));
     render(<ConflictDialog open conflict={view()} onClose={() => {}} onResolve={onResolve} onRetry={() => {}} onResolved={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name }));
-    const step = screen.getByRole('generic', { name: 'Confirmer votre choix' });
+    const step = screen.getByRole('group', { name: 'Confirmer votre choix' });
     fireEvent.click(within(step).getByRole('button', { name }));
     await waitFor(() => expect(step.textContent).toContain(waiting));
     expect(step.textContent).not.toContain('Enregistrement…');
     finish('done');
     await waitFor(() => expect(onResolve).toHaveBeenCalled());
+  });
+
+  it('fichier exporté la nuit du 1er janvier : daté du jour affiché, pas de la veille (AUDIT-TIME-08)', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 1, 0, 30) });
+    try {
+      render(<ConflictDialog open conflict={view()} onClose={() => {}} onResolve={async () => 'done'} onRetry={() => {}} onResolved={() => {}} />);
+      for (const b of screen.getAllByRole('button', { name: /Exporter/ })) fireEvent.click(b);
+      expect(download.mock.calls.map(c => c[0])).toEqual(['pecule-cet-appareil-2027-01-01.json', 'pecule-drive-2027-01-01.json']);
+    } finally { vi.useRealTimers(); }
   });
 
   it('rien ne s’applique sans confirmation ; « Retour » annule le choix', async () => {
@@ -71,7 +80,7 @@ describe('ConflictDialog', () => {
     render(<ConflictDialog open conflict={view()} onClose={() => {}} onResolve={onResolve} onRetry={() => {}} onResolved={onResolved} />);
     fireEvent.click(screen.getByRole('button', { name: 'Garder la version de Drive' }));
     expect(onResolve).not.toHaveBeenCalled();
-    const step = screen.getByRole('generic', { name: 'Confirmer votre choix' });
+    const step = screen.getByRole('group', { name: 'Confirmer votre choix' });
     expect(step.textContent).toContain('Les modifications de cet appareil seront remplacées');
     expect(step.textContent).toContain('récupérable 30 jours');
     expect(document.activeElement).toBe(step);
@@ -79,7 +88,7 @@ describe('ConflictDialog', () => {
     expect(screen.queryByRole('generic', { name: 'Confirmer votre choix' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Garder la version de cet appareil' }));
-    fireEvent.click(within(screen.getByRole('generic', { name: 'Confirmer votre choix' })).getByRole('button', { name: 'Garder la version de cet appareil' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Confirmer votre choix' })).getByRole('button', { name: 'Garder la version de cet appareil' }));
     await waitFor(() => expect(onResolved).toHaveBeenCalledWith('local', 'conflict'));
     expect(onResolve).toHaveBeenCalledWith('local', { withoutCopy: false });
   });
@@ -88,7 +97,7 @@ describe('ConflictDialog', () => {
     const v = view();
     render(<ConflictDialog open conflict={v} onClose={() => {}} onResolve={async () => 'done'} onRetry={() => {}} onResolved={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Garder la version de cet appareil' }));
-    const step = screen.getByRole('generic', { name: 'Confirmer votre choix' });
+    const step = screen.getByRole('group', { name: 'Confirmer votre choix' });
     expect(step.textContent).toContain('30 jours sur cet appareil, jusqu\'à votre déconnexion');
     fireEvent.click(within(step).getByRole('button', { name: "Exporter l'autre version" }));
     // Garder cette version écarte celle de Drive : c'est elle qui s'exporte.
@@ -96,14 +105,14 @@ describe('ConflictDialog', () => {
 
     fireEvent.click(within(step).getByRole('button', { name: 'Retour' }));
     fireEvent.click(screen.getByRole('button', { name: 'Garder la version de Drive' }));
-    fireEvent.click(within(screen.getByRole('generic', { name: 'Confirmer votre choix' })).getByRole('button', { name: "Exporter l'autre version" }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Confirmer votre choix' })).getByRole('button', { name: "Exporter l'autre version" }));
     expect(download).toHaveBeenLastCalledWith(expect.stringMatching(/^pecule-cet-appareil-/), v.local.data);
   });
 
   it('doublon : garder le fichier ouvert ne met rien de côté, rien à exporter', () => {
     render(<ConflictDialog open conflict={view({ kind: 'duplicate' })} onClose={() => {}} onResolve={async () => 'done'} onRetry={() => {}} onResolved={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Garder le fichier ouvert' }));
-    const step = screen.getByRole('generic', { name: 'Confirmer votre choix' });
+    const step = screen.getByRole('group', { name: 'Confirmer votre choix' });
     expect(step.textContent).not.toContain('récupérable');
     expect(within(step).queryByRole('button', { name: "Exporter l'autre version" })).toBeNull();
   });
@@ -123,7 +132,7 @@ describe('ConflictDialog', () => {
     const onResolved = vi.fn();
     render(<ConflictDialog open conflict={view()} onClose={() => {}} onResolve={onResolve} onRetry={() => {}} onResolved={onResolved} />);
     fireEvent.click(screen.getByRole('button', { name: 'Garder la version de Drive' }));
-    fireEvent.click(within(screen.getByRole('generic', { name: 'Confirmer votre choix' })).getByRole('button', { name: 'Garder la version de Drive' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Confirmer votre choix' })).getByRole('button', { name: 'Garder la version de Drive' }));
     await screen.findByText(/Impossible de mettre l'autre version de côté/);
     expect(onResolved).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Continuer sans copie' }));

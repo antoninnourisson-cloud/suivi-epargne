@@ -28,7 +28,7 @@ import { LATEST_TAX_SCALE } from '../../src/constants';
 import { computeYearReview } from '../../src/lib/agenda';
 import { bookletInterestBetween } from '../../src/lib/monthSummary';
 import { closingApplies, isYearClosed } from '../../src/lib/yearClosing';
-import { daysBetween, formatISODay, parseISODate } from '../../src/lib/dates';
+import { daysBetween, formatISODay, parisDayOf, parseISODate } from '../../src/lib/dates';
 import { depositsDue } from '../../src/lib/deposits';
 import { computeLowPoint, lowPointFloor } from '../../src/lib/lowPoint';
 import { describeStaleBalances, findStaleBalances } from '../../src/lib/freshness';
@@ -37,7 +37,7 @@ import { round2 } from '../../src/lib/money';
 import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
 import { lepTimelineFromData, describeLepTimeline } from '../../src/lib/lep';
 import { computeGoodMonths, computePayReview, loanRepaid, loanReserveMoves, motivationSettings, quietInRespite } from '../../src/lib/motivation';
-import { loanGoalCut } from '../../src/lib/loan';
+import { loanGoalCut, loanReserveOut } from '../../src/lib/loan';
 import { loanReminders } from '../../src/lib/loanAdvice';
 import { isReminderEnabled } from '../../src/lib/notificationPrefs';
 import { computeMonthTarget } from '../../src/lib/payAdjustment';
@@ -86,16 +86,13 @@ const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'jui
 /** Date civile (calendrier), mois de 1 à 12. */
 interface CivilDate { year: number; month: number; day: number }
 
-const PARIS_PARTS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
-
 /**
  * Jour calendaire à Paris pour un instant donné. Les getters locaux d'un Date sont en UTC
  * dans un Worker : entre minuit et 1 h (2 h l'été) à Paris, ils donneraient la veille.
  */
 export const parisCivilDate = (instant: Date): CivilDate => {
-  const parts = PARIS_PARTS.formatToParts(instant);
-  const get = (type: string) => Number(parts.find(p => p.type === type)!.value);
-  return { year: get('year'), month: get('month'), day: get('day') };
+  const [year, month, day] = (parisDayOf(instant) ?? '').split('-').map(Number);
+  return { year, month, day };
 };
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -220,7 +217,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     const estimate = () => {
       const amount = computeMonthTarget(data, now).total;
       const steps = amount > 0
-        ? computePlacementStrategy(amount, accounts, fiscal, activeSavingsSplit(data.config, now))
+        ? computePlacementStrategy(amount, accounts, fiscal, activeSavingsSplit(data.config, now), now)
         : [];
       return { amount, steps };
     };
@@ -345,7 +342,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   const calendar = { paydayDay: payday, payslips: data.payslips, pays: data.pays };
   const loanMoves = loanReserveMoves(data.loan, past, todayKey, data.config?.trackingStartDate);
   const loanCut = (month: string) => loanGoalCut(data.loan, month, calendar, { fixedSavings: data.config?.paydayAmount !== undefined, moves: loanMoves });
-  const review = computePayReview({ accounts: past, goodMonths, today: todayKey, plan, loanCut, trackingStartISO: data.config?.trackingStartDate, pays: data.pays });
+  const review = computePayReview({ accounts: past, goodMonths, today: todayKey, reserveOut: month => loanReserveOut(data.loan, month, calendar, loanMoves), trackingStartISO: data.config?.trackingStartDate, pays: data.pays });
   const reviewWindow = review && goodMonths.months.find(m => m.key === review.key && m.start === review.start);
   if (review && reviewWindow && reviewWindow.source !== 'calendar') {
     const [ey, em, ed] = review.end.split('-').map(Number);

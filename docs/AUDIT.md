@@ -742,7 +742,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-37 · `[P3 - Évolution Produit]` · Assurance vie en fonds euros : les prélèvements sociaux retenus chaque année par l'assureur ne sont pas retirés des intérêts affichés
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (prélèvements sociaux retirés sur la part en fonds euros ; part inconnue, le montant est dit « avant prélèvements sociaux » ; protégé par `creditedInterest.test.ts`, `finance.withdrawal.test.ts`, `Yield.test.tsx`) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/interest.ts` (`afterBankTax`), `src/components/Yield.tsx` (texte des gains en cas de retrait)
 - **Preuve** : 10 000 € à 2,5 %, 100 % en fonds euros (exemple inventé). Rendement et « Votre année » annoncent 250 € versés, alors que Rendement écrit plus bas que ces prélèvements « sont déjà retenus chaque année par l'assureur » : environ 207 €.
@@ -755,7 +755,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-38 · `[P3 - Évolution Produit]` · « Votre année 2025 » : les intérêts d'avant 2026 sont calculés avec les prélèvements sociaux de 2026
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (17,2 % pour les intérêts d'avant 2026, 18,6 % depuis, vérifié le 31 décembre 2026 sur economie.gouv.fr ; protégé par `creditedInterest.test.ts`) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/interest.ts` (`afterBankTax`), `src/lib/finance/capitalTax.ts` (`socialChargesRateFor`)
 - **Preuve** : livret bancaire de 10 000 € à 2 % ; « Votre année 2025 » annonce 137,20 €, soit 31,4 % retirés, alors que 18,6 % de prélèvements sociaux ne valent que depuis 2026 (loi de financement de la Sécurité sociale pour 2026) : environ 140 € avec 17,2 %.
@@ -783,7 +783,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-TIME-01 · `[P1 - Dette Majeure]` · « Résiliez avant le… » : date trop tardive de un à trois jours quand le prélèvement tombe en fin de mois
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (une seule échéance, `cancelDeadline`, calculée sur le vrai jour de prélèvement ; protégé par `subscriptions.test.ts`, `planning.test.ts` : toutes les fins de mois de 2026 à 2028) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/planning.ts:208`, `src/lib/planning.ts:209`, `src/lib/calendarLinks.ts:25`, `src/components/Subscriptions.tsx:218`
 - **Preuve** : trimestriel 2025-11-30 | prochain prélèvement 28/02/2027 | limite affichée 2027-01-31 | limite réelle 29/01/2027<br>
@@ -799,7 +799,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-TIME-02 · `[P1 - Dette Majeure]` · « Demander à Pécule » : du jour de paie de décembre au 31, le total « depuis le 1er janvier » repart presque de zéro
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (année et trimestre civils ; ce qui est placé pour la période suivante est donné à part ; protégé par `askSnapshot.test.ts`) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/askSnapshot.ts:121`, `src/lib/askSnapshot.ts:122`, `src/lib/askSnapshot.ts:180`
 - **Preuve** : 700 € par mois toute l'année 2026, puis 100 € le 26 décembre :<br>
@@ -814,7 +814,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-TIME-03 · `[P2 - Craft & Polish Pro]` · Un taux annoncé pour plus tard s'affiche et sert tout de suite
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`rateOn` donne le taux du jour à chaque écran et à chaque calcul, `nextRateChange` le suivant avec sa date ; les projections gardent le dernier taux connu ; un taux relevé pour aujourd'hui n'efface plus celui qui est annoncé (`applyRateFrom`) ; protégé par `futureRate.test.ts`, `rateChanges.test.ts`, `fiscalWatch.test.ts`, `yearClosing.test.ts`, `RegulatedRatesEditor.test.tsx`, `Yield.test.tsx`, `AccountForm.types.test.tsx`) · **Lot** : 1.10 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/interest.ts:458`, `src/lib/finance/interest.ts:469`, `src/components/RegulatedRatesEditor.tsx:63`, `src/components/Yield.tsx:94`, `src/lib/needMoney.ts:88`, `src/lib/finance/placement.ts:214`
 - **Preuve** : applyRateChange écrit le nouveau taux dans `interestRate` quelle que soit la date d'effet. Mesure : saisie le 16 janvier d'un taux de 1,5 % au 1er février -> interestRate 1.5, rateHistory [{date:'2027-02-01', rate:1.7}]. Les intérêts acquis (rateAtDate) restent justes ; ce sont les lecteurs directs de `interestRate` qui se trompent.
@@ -827,7 +827,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-TIME-04 · `[P2 - Craft & Polish Pro]` · Préavis déjà passé : l'écran demande encore de résilier avant une date dépassée, et l'agenda perd l'abonnement
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (« Trop tard pour le prélèvement du … », puis la date suivante, à l'écran et dans l'agenda ; préavis borné de 1 à 365 jours ; protégé par `Subscriptions.test.tsx`, `planning.test.ts`) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/planning.ts:209`, `src/components/Subscriptions.tsx:218`, `src/lib/calendarLinks.ts:25`
 - **Preuve** : Le 24/12/2026, prélèvement annuel le 10/01, préavis de 30 jours : cancelBy = 2026-12-11.<br>
@@ -841,7 +841,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-TIME-05 · `[P2 - Craft & Polish Pro]` · Fiche de paie enregistrée entre minuit et 1 h (2 h l'été) : le mois d'épargne commence la veille
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (un instant se convertit en jour de Paris par `parisDayOf`, dans l'app et sur le serveur ; règle de lint contre `toISOString().slice` ; protégé par `dates.test.ts`, `payCalendar.test.ts`) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/payCalendar.ts:156`, `src/components/payslips/usePayslipImport.ts:224`
 - **Preuve** : Fiche enregistrée le 27/10/2026 à 00:30 à Paris -> addedAt 2026-10-26T23:30:00.000Z -> { start: '2026-10-26', source: 'payslip' }
@@ -855,7 +855,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-TIME-06 · `[P2 - Craft & Polish Pro]` · « Jour de paie » vers Google Agenda : le 27 décembre 2026, un dimanche, alors que Pécule attend la paie le 24
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (le rappel part de la prochaine paie prévue, et dit ce qui se passe quand le 27 tombe un week-end ou un jour férié ; protégé par `calendarLinks.test.ts`) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/calendarLinks.ts:30`, `src/lib/calendarLinks.test.ts:24`, `src/components/agenda/CalendarSheet.tsx:31`
 - **Preuve** : Au 20 novembre 2026 : Google Agenda 2026-12-27 | agenda de Pécule 2026-12-24 2027-01-27 2027-02-26
@@ -868,7 +868,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-TIME-07 · `[P2 - Craft & Polish Pro]` · Abonnements : dates figées si l'app reste ouverte plusieurs jours
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`useToday` partout où un calcul était gardé en mémoire : abonnements, Rendement, Évolution, « Et si… », clôture, « Votre année », plan solo, Pilotage ; protégé par `Subscriptions.test.tsx`, `Yield.test.tsx`, `History.test.tsx` : passage de minuit) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Subscriptions.tsx:55`, `src/components/Subscriptions.tsx:75`
 - **Preuve** : const EMPTY = { …, anchorDate: localTodayISO(), … } au chargement du module ; rows mémorisé sur [subscriptions] seulement, avec today lu dedans (règle react-hooks désactivée).
@@ -882,7 +882,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-TIME-08 · `[P2 - Craft & Polish Pro]` · Conflit entre appareils : fichier exporté daté de la veille après minuit, et zone de confirmation mal décrite
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (fichier daté du jour affiché ; la confirmation est un groupe nommé ; protégé par `SyncDialogs.test.tsx`) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/sync/ConflictDialog.tsx:116`, `src/components/sync/ConflictDialog.tsx:198`
 - **Preuve** : const day = clockDate().toISOString().slice(0, 10);<br>
@@ -897,7 +897,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-TIME-09 · `[P2 - Craft & Polish Pro]` · Bilan de paie : le mois passé est jugé avec le plan d'épargne d'aujourd'hui
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (le mois est jugé avec le plan figé avec sa paie (`frozenSavings`), épargne sans compte comprise (`unplaced`) ; sans plan figé, aucun objectif annoncé ; protégé par `motivation.test.ts`, `payDistribution.test.ts`, `pay.test.ts`, `reminders.test.ts`) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/motivation.ts:408-413`, `src/components/Dashboard.tsx:231-234`, `src/components/pilot/usePayReceivedForm.ts:115-116`
 - **Preuve** : Mesure, même mois à 650 € : plan de 800 € → « Bon mois : 650 € mis de côté. » ; plan de 500 € → « Objectif tenu : 150 € de plus que prévu. »
@@ -911,7 +911,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-TIME-10 · `[P2 - Craft & Polish Pro]` · Simulateur : les paies déclarées ne sont pas transmises, un versement fait le jour d'une paie en avance compte dans le mauvais mois
 
-**Statut** : `[OUVERT]` · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (l'écran transmet les paies déclarées, et `pastMonthlySavings` les exige : les oublier ne compile plus ; protégé par ce contrôle des types et par `simulator.test.ts` : mêmes mois que l'Accueil) · **Lot** : 1.10 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/Simulator.tsx:94`, `src/app/ScreenRouter.tsx:271`, `src/lib/simulator.ts:100`
 - **Preuve** : Paie de janvier reçue le 23/12 (prévue le 24), 900 € placés ce jour-là, 800 € placés pour décembre :<br>
@@ -3854,18 +3854,18 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.9 | [AUDIT-FIN-29](#audit-fin-29) | P2 | Rituel de paie : si l'épargne saisie est trop haute, Pécule dit qu'il manque de l'argent « pour les virements fixes » | `[RÉSOLU]` |
 | 1.9 | [AUDIT-FIN-31](#audit-fin-31) | P2 | Deux fiches de paie d'un même mois ne sont jamais additionnées : courbe fausse, fausse hausse de salaire, paie sous-estimée | `[RÉSOLU]` |
 | 1.9 | [AUDIT-FIN-34](#audit-fin-34) | P3 | Paie déclarée après un prélèvement du mois : il est retiré deux fois de l'argent à répartir | `[RÉSOLU]` |
-| 1.10 | [AUDIT-TIME-01](#audit-time-01) | P1 | « Résiliez avant le… » : date trop tardive de un à trois jours quand le prélèvement tombe en fin de mois | `[OUVERT]` |
-| 1.10 | [AUDIT-TIME-02](#audit-time-02) | P1 | « Demander à Pécule » : du jour de paie de décembre au 31, le total « depuis le 1er janvier » repart presque de zéro | `[OUVERT]` |
-| 1.10 | [AUDIT-TIME-03](#audit-time-03) | P2 | Un taux annoncé pour plus tard s'affiche et sert tout de suite | `[OUVERT]` |
-| 1.10 | [AUDIT-TIME-04](#audit-time-04) | P2 | Préavis déjà passé : l'écran demande encore de résilier avant une date dépassée, et l'agenda perd l'abonnement | `[OUVERT]` |
-| 1.10 | [AUDIT-TIME-05](#audit-time-05) | P2 | Fiche de paie enregistrée entre minuit et 1 h (2 h l'été) : le mois d'épargne commence la veille | `[OUVERT]` |
-| 1.10 | [AUDIT-TIME-06](#audit-time-06) | P2 | « Jour de paie » vers Google Agenda : le 27 décembre 2026, un dimanche, alors que Pécule attend la paie le 24 | `[OUVERT]` |
-| 1.10 | [AUDIT-TIME-07](#audit-time-07) | P2 | Abonnements : dates figées si l'app reste ouverte plusieurs jours | `[OUVERT]` |
-| 1.10 | [AUDIT-TIME-08](#audit-time-08) | P2 | Conflit entre appareils : fichier exporté daté de la veille après minuit, et zone de confirmation mal décrite | `[OUVERT]` |
-| 1.10 | [AUDIT-TIME-09](#audit-time-09) | P2 | Bilan de paie : le mois passé est jugé avec le plan d'épargne d'aujourd'hui | `[OUVERT]` |
-| 1.10 | [AUDIT-TIME-10](#audit-time-10) | P2 | Simulateur : les paies déclarées ne sont pas transmises, un versement fait le jour d'une paie en avance compte dans le mauvais mois | `[OUVERT]` |
-| 1.10 | [AUDIT-FIN-37](#audit-fin-37) | P3 | Assurance vie en fonds euros : les prélèvements sociaux retenus chaque année par l'assureur ne sont pas retirés des intérêts affichés | `[OUVERT]` |
-| 1.10 | [AUDIT-FIN-38](#audit-fin-38) | P3 | « Votre année 2025 » : les intérêts d'avant 2026 sont calculés avec les prélèvements sociaux de 2026 | `[OUVERT]` |
+| 1.10 | [AUDIT-TIME-01](#audit-time-01) | P1 | « Résiliez avant le… » : date trop tardive de un à trois jours quand le prélèvement tombe en fin de mois | `[RÉSOLU]` |
+| 1.10 | [AUDIT-TIME-02](#audit-time-02) | P1 | « Demander à Pécule » : du jour de paie de décembre au 31, le total « depuis le 1er janvier » repart presque de zéro | `[RÉSOLU]` |
+| 1.10 | [AUDIT-TIME-03](#audit-time-03) | P2 | Un taux annoncé pour plus tard s'affiche et sert tout de suite | `[RÉSOLU]` |
+| 1.10 | [AUDIT-TIME-04](#audit-time-04) | P2 | Préavis déjà passé : l'écran demande encore de résilier avant une date dépassée, et l'agenda perd l'abonnement | `[RÉSOLU]` |
+| 1.10 | [AUDIT-TIME-05](#audit-time-05) | P2 | Fiche de paie enregistrée entre minuit et 1 h (2 h l'été) : le mois d'épargne commence la veille | `[RÉSOLU]` |
+| 1.10 | [AUDIT-TIME-06](#audit-time-06) | P2 | « Jour de paie » vers Google Agenda : le 27 décembre 2026, un dimanche, alors que Pécule attend la paie le 24 | `[RÉSOLU]` |
+| 1.10 | [AUDIT-TIME-07](#audit-time-07) | P2 | Abonnements : dates figées si l'app reste ouverte plusieurs jours | `[RÉSOLU]` |
+| 1.10 | [AUDIT-TIME-08](#audit-time-08) | P2 | Conflit entre appareils : fichier exporté daté de la veille après minuit, et zone de confirmation mal décrite | `[RÉSOLU]` |
+| 1.10 | [AUDIT-TIME-09](#audit-time-09) | P2 | Bilan de paie : le mois passé est jugé avec le plan d'épargne d'aujourd'hui | `[RÉSOLU]` |
+| 1.10 | [AUDIT-TIME-10](#audit-time-10) | P2 | Simulateur : les paies déclarées ne sont pas transmises, un versement fait le jour d'une paie en avance compte dans le mauvais mois | `[RÉSOLU]` |
+| 1.10 | [AUDIT-FIN-37](#audit-fin-37) | P3 | Assurance vie en fonds euros : les prélèvements sociaux retenus chaque année par l'assureur ne sont pas retirés des intérêts affichés | `[RÉSOLU]` |
+| 1.10 | [AUDIT-FIN-38](#audit-fin-38) | P3 | « Votre année 2025 » : les intérêts d'avant 2026 sont calculés avec les prélèvements sociaux de 2026 | `[RÉSOLU]` |
 | 1.11 | [AUDIT-DATA-11](#audit-data-11) | P1 | Un fichier à la date ou à la fréquence illisible fige l'app, et peut arrêter la tournée de rappels du serveur | `[OUVERT]` |
 | 1.11 | [AUDIT-DATA-12](#audit-data-12) | P2 | Aucun contrôle ne vérifie que l'historique des mouvements explique bien les soldes | `[OUVERT]` |
 | 1.11 | [AUDIT-DATA-19](#audit-data-19) | P2 | Réponse de l'IA gardée sans contrôle de forme : une tranche vide fait échouer l'app à chaque ouverture | `[OUVERT]` |

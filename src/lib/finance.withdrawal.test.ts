@@ -34,10 +34,11 @@ import {
   activeSavingsSplit,
   missingSplitAccounts,
   
+  cancelDeadline,
 } from './finance';
 import { DEFAULT_FISCAL_CONFIG as CFG, TAX_SCALES, LATEST_TAX_SCALE } from '../constants';
 import { AccountType, SavingsAccount, Subscription } from '../types';
-import { formatISODay } from './dates';
+import { formatISODay, parseISODate } from './dates';
 import { saveAccount } from './commands';
 
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
@@ -607,10 +608,54 @@ describe('fonds euros et petites cessions de crypto', () => {
     expect(euro.socialCharges).toBe(0);
     expect(half.socialCharges).toBeCloseTo(all.socialCharges / 2);
   });
+  it('gains de l’année déjà crédités : seule la part en unités de compte reste à prélever (AUDIT-FIN-37)', () => {
+    // 1 000 € de gains, moitié fonds euros : 86 € retenus par l'assureur, 914 € crédités, et 86 € au retrait sur les 500 € d'unités de compte.
+    const av = acc({ type: AccountType.ASSURANCE_VIE, openingDate: '2024-01-01', euroFundPct: 50 });
+    expect(computeGainsWithdrawal(av, 914, CFG, NOW).socialCharges).toBeCloseTo(86, 6);
+    expect(computeGainsWithdrawal({ ...av, euroFundPct: 100 }, 828, CFG, NOW).socialCharges).toBeCloseTo(0, 6);
+    expect(computeGainsWithdrawal({ ...av, euroFundPct: 0 }, 1000, CFG, NOW).socialCharges).toBeCloseTo(172, 6);
+    expect(computeGainsWithdrawal({ ...av, euroFundPct: undefined }, 1000, CFG, NOW).socialCharges).toBeCloseTo(172, 6);
+  });
   it('exonère une cession de crypto de 305 € au plus', () => {
     const c = acc({ type: AccountType.CRYPTO, totalDeposits: 6000 });
     expect(computeWithdrawalTax(c, 300, CFG, NOW).incomeTax).toBe(0);
     // 1 000 € cédés sur 10 000 € (6 000 € versés) : 400 € de plus-value, impôt à 12,8 %.
     expect(computeWithdrawalTax(c, 1000, CFG, NOW).incomeTax).toBeCloseTo(51.2, 6);
+  });
+});
+
+describe('résilier à temps (AUDIT-TIME-01, AUDIT-TIME-04)', () => {
+  type Every = 'quarterly' | 'semiannual' | 'yearly';
+  const sub = (frequency: Every, anchorDate: string, noticeDays?: number) => ({ frequency, anchorDate, noticeDays });
+  const at = (iso: string) => parseISODate(iso);
+
+  it('chaque jour de 2026 à 2028, prélèvements du 28 au 31 : jamais après le vrai dernier jour, jamais déjà passé', () => {
+    for (const frequency of ['quarterly', 'semiannual', 'yearly'] as const) for (const anchor of ['2025-08-31', '2025-11-30', '2024-02-29', '2025-08-29', '2025-02-28']) {
+      const s = sub(frequency, anchor, 30);
+      for (let d = new Date(2026, 0, 1); d.getFullYear() < 2029; d.setDate(d.getDate() + 1)) {
+        const day = formatISODay(d), r = cancelDeadline(s, d);
+        const next = nextSubscriptionDate(s, d);
+        const lastFor = (charge: Date) => formatISODay(new Date(charge.getFullYear(), charge.getMonth(), charge.getDate() - 30));
+        const inTime = lastFor(next) >= day;
+        const charge = inTime ? next : nextSubscriptionDate(s, new Date(next.getFullYear(), next.getMonth(), next.getDate() + 1));
+        expect(r, `${frequency} ${anchor} le ${day}`).toEqual({ by: lastFor(charge), ...(inTime ? {} : { missed: formatISODay(next) }) });
+      }
+    }
+  });
+
+  it('trimestriel le 30 : 28 février 2027 moins 30 jours', () => {
+    expect(cancelDeadline(sub('quarterly', '2025-11-30', 30), at('2026-12-31'))).toEqual({ by: '2027-01-29' });
+  });
+
+  it('la veille et le jour même : encore possible ; le lendemain : trop tard, et le prochain dernier jour', () => {
+    const s = sub('yearly', '2026-01-10', 30);
+    expect(cancelDeadline(s, at('2026-12-10'))).toEqual({ by: '2026-12-11' });
+    expect(cancelDeadline(s, at('2026-12-11'))).toEqual({ by: '2026-12-11' });
+    expect(cancelDeadline(s, at('2026-12-12'))).toEqual({ by: '2027-12-11', missed: '2027-01-10' });
+  });
+
+  it('mensuel, sans préavis, ou préavis illisible : rien à annoncer', () => {
+    expect(cancelDeadline({ frequency: 'monthly', anchorDate: '2026-01-10', noticeDays: 30 }, at('2026-12-01'))).toBeUndefined();
+    for (const n of [undefined, 0, -3, 1.5, Number.NaN, 1e9]) expect(cancelDeadline(sub('yearly', '2026-01-10', n), at('2026-12-01'))).toBeUndefined();
   });
 });

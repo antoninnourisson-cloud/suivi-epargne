@@ -3,7 +3,7 @@ import React, { useState, useMemo, useEffect, useId, useRef } from 'react';
 import { SavingsAccount, Expense, AccountType, FiscalConfig, WorkBenefits, PayslipRecord, Subscription, PayChecklist as PayChecklistData, PayChecklistLine, AppDoc } from '../types';
 import { PayChecklist } from './PayChecklist';
 import { SavingsSplitEditor } from './SavingsSplitEditor';
-import { clockDate } from '../lib/clock';
+import { useTodayDate } from '../hooks/useToday';
 import { accountCeiling, computeIncome, computePlacementStrategy, payslipSuperNet, pendingTaxScale, subscriptionsAsExpenses, computePayTransfers, computeRecentSavingsRate, activeSavingsSplit } from '../lib/finance';
 import { openPay } from '../lib/payRecords';
 import { allocatePay, leisureFloorOf, payBalanceBefore, recommendPayDistribution } from '../lib/payDistribution';
@@ -245,27 +245,28 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
     return new Set(expenses.filter(e => names.has(e.name.trim().toLowerCase())).map(e => e.id));
   }, [expenses, subscriptionCharges]);
 
+  const today = useTodayDate();
   const budgetData = useMemo(() => {
     const subscriptionsFixed = subscriptionCharges.reduce((sum, e) => sum + e.amount, 0);
     // Plan habituel (avant la paie) : la règle de la paie (lib/payDistribution) appliquée à la
     // paie habituelle, sans reste du mois dernier ; montant fixe d'épargne compris. Même règle
     // que la jauge de l'Accueil et la relance de paie (lib/payAdjustment) ; une fois la paie
     // déclarée, la carte « Ma paie » suit le montant reçu.
-    const fixedTransfers = computePayTransfers({ expenses, subscriptions, leisureBudget: 0, projectSavings: 0, loan: loanCharge, asOf: clockDate() });
+    const fixedTransfers = computePayTransfers({ expenses, subscriptions, leisureBudget: 0, projectSavings: 0, loan: loanCharge, asOf: today });
     const totalFixed = fixedTransfers.reduce((sum, t) => sum + t.amount, 0);
     const allocation = allocatePay({
       received: effectiveSuperNetForCalc, expectedPay: effectiveSuperNetForCalc,
       fixed: totalFixed, projects: projectSavings, startBalance: leisureBudget, fixedSavings: paydayAmount,
     });
     return { totalFixed, subscriptionsFixed, allocation };
-  }, [effectiveSuperNetForCalc, expenses, subscriptions, subscriptionCharges, leisureBudget, projectSavings, paydayAmount, loanCharge]);
+  }, [effectiveSuperNetForCalc, expenses, subscriptions, subscriptionCharges, leisureBudget, projectSavings, paydayAmount, loanCharge, today]);
   const { allocation } = budgetData;
 
   const split = activeSavingsSplit({ savingsSplit, savingsSplitFrom });
   const customSplit = split !== undefined;
   const strategy = useMemo(
-    () => computePlacementStrategy(allocation.savings, accounts, fiscalConfig, split),
-    [allocation.savings, accounts, fiscalConfig, split]
+    () => computePlacementStrategy(allocation.savings, accounts, fiscalConfig, split, today),
+    [allocation.savings, accounts, fiscalConfig, split, today]
   );
 
   const bookletStats = useMemo(() => {
@@ -282,7 +283,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
           // Rythme réel des trois derniers mois sur CE livret : dans combien de mois il sera plein.
           monthsToFull: (() => {
             const remaining = ceiling - acc.totalAmount;
-            const rate = computeRecentSavingsRate([acc], 3, clockDate(), config.trackingStartDate);
+            const rate = computeRecentSavingsRate([acc], 3, today, config.trackingStartDate);
             return remaining > 0 && rate && rate > 0 ? Math.ceil(remaining / rate) : null;
           })(),
           parentPct, ownedPct, totalPct: parentPct + ownedPct,
@@ -290,7 +291,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
         };
       })
     );
-  }, [accounts, fiscalConfig, config.trackingStartDate]);
+  }, [accounts, fiscalConfig, config.trackingStartDate, today]);
 
   // Libellé de la paie dans « Comment c'est calculé ».
   const payLabel = display.isReal

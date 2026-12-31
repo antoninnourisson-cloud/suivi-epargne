@@ -4,7 +4,8 @@
 // (applyRateChange, daté du jour comme dans la fiche du compte) ou confirmé (« Taux inchangé »,
 // `rateReviewedAt`). Un seul « Annuler » remet tout.
 import { livePayIdsOf, prepareAccountsUndo } from '../accountOps';
-import { applyRateChange, confirmRatesUnchanged } from '../finance';
+import { applyRateFrom, confirmRatesUnchanged, rateOn } from '../finance';
+import { parseISODate } from '../dates';
 import { updateBalances, type BalanceUpdate } from './balances';
 import { CommandResult, CommandState, fail } from './types';
 
@@ -60,8 +61,8 @@ export const recordYearClosing = (state: CommandState, input: YearClosingInput):
   for (const r of input.rates) {
     const a = accounts.find(x => x.id === r.accountId);
     if (!a) continue;
-    if (sameRate(a.interestRate || 0, r.rate)) unchanged.push(a.id);
-    else accounts = accounts.map(x => (x.id === a.id ? applyRateChange(x, r.rate, input.date) : x));
+    if (sameRate(rateOn(a, parseISODate(input.date)), r.rate)) unchanged.push(a.id);
+    else accounts = accounts.map(x => (x.id === a.id ? applyRateFrom(x, r.rate, input.date) : x));
   }
   accounts = confirmRatesUnchanged(accounts, unchanged, input.date);
   const rateIds = new Set(input.rates.map(r => r.accountId));

@@ -128,7 +128,7 @@ interface DashboardProps {
   /** Ce qu'il reste à placer ce mois-ci, sa paie déclarée (useDerivedData, depositLeftThisMonth). */
   depositLeft?: number;
   /** Ce que le prêt enlève à l'épargne attendue d'un mois (useDerivedData, loanGoalCut), pour le bilan. */
-  loanCut?: (month: string) => number;
+  reserveOut?: (month: string) => number;
   // Date prévue de la restitution (à passer depuis App) ; à défaut, tant que les parents ont
   // du capital et que rien n'est fait, le 1er janvier suivant (date conseillée).
   restitutionPlannedDate?: string;
@@ -180,7 +180,7 @@ const SLICE_STYLE: Record<'available' | 'tax' | 'locked', Pick<AvailabilitySegme
   locked: { color: 'bg-outline', hatch: 'dense' },
 };
 
-export const Dashboard: React.FC<DashboardProps> = ({ accounts, closedAccounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, onApplyRates, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, respiteMonths, onSetRespite, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, loan, loanOut, depositLeft, loanCut, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, assumedRates }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ accounts, closedAccounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, onApplyRates, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, respiteMonths, onSetRespite, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, loan, loanOut, depositLeft, reserveOut, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, assumedRates }) => {
   // Date du jour partagée (useToday) : l'Accueil resté ouvert passe au lendemain à minuit.
   const today = useToday();
   const choices = useHomeChoices(today);
@@ -248,8 +248,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, closedAccounts, 
     onMarkMilestonesSeen(milestones.filter(m => m.achieved).map(m => m.id));
   }, [goodMonths, milestones, milestonesSeen, onMarkMilestonesSeen]);
   const payReview = useMemo(
-    () => (goodMonths ? computePayReview({ accounts: pastAccounts, goodMonths, today, plan: monthPlan, loanCut, trackingStartISO: trackingStartDate, pays }) : undefined),
-    [goodMonths, pastAccounts, today, monthPlan, loanCut, trackingStartDate, pays]
+    () => (goodMonths ? computePayReview({ accounts: pastAccounts, goodMonths, today, reserveOut, trackingStartISO: trackingStartDate, pays }) : undefined),
+    [goodMonths, pastAccounts, today, reserveOut, trackingStartDate, pays]
   );
   // Le bilan se valide d'ordinaire à l'étape 0 du rituel « J'ai reçu ma paie » : la carte de
   // l'Accueil ne reste que s'il n'y a pas été vu (paie pas encore déclarée, rituel pas utilisé).

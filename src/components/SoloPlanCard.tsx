@@ -1,5 +1,6 @@
 // Plan « solo » : à quoi ressemble votre épargne, année par année, après la restitution
 // du capital de vos parents, avec les étapes (précaution atteinte, livrets pleins).
+import { useTodayDate } from '../hooks/useToday';
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, Sprout, Flag, Info } from 'lucide-react';
 import { FiscalConfig, SavingsAccount, StudentLoan } from '../types';
@@ -11,7 +12,6 @@ import { closedPeaText } from '../lib/projectionEngine';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatEUR } from '../lib/format';
 import { loanOutText, loanReserveAhead, type LoanOutflows } from '../lib/loan';
-import { clockDate } from '../lib/clock';
 import { parseISODate } from '../lib/dates';
 import { accountColor, themedSeriesColor, useIsDark } from '../lib/chartTheme';
 import { ChartFrame } from './charts/ChartFrame';
@@ -48,9 +48,10 @@ export const SoloPlanCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPla
     : parsed !== null && parsed < 0 ? 'Un versement ne peut pas être négatif : le plan est calculé avec 0 €.' : undefined;
   // Même hypothèse de rendement qu'au Rendement et dans « Et si… » pour un placement sans taux saisi.
   const projection = useMemo(() => hypotheses ?? withAssumedRates(accounts), [hypotheses, accounts]);
+  const today = useTodayDate();
   const plan = useMemo(
-    () => buildSoloPlan(accounts, fiscalConfig, monthly, restitutionISO, { years: 4, split, emergencyTarget, cashBuffer, assumedRates: projection.rates, loanOut, depositLeft, reservedAt: loanReserveAhead(loan, clockDate(), loanReserve) }),
-    [accounts, fiscalConfig, monthly, restitutionISO, split, emergencyTarget, cashBuffer, projection.rates, loanOut, depositLeft, loan, loanReserve],
+    () => buildSoloPlan(accounts, fiscalConfig, monthly, restitutionISO, { years: 4, split, emergencyTarget, cashBuffer, assumedRates: projection.rates, loanOut, depositLeft, reservedAt: loanReserveAhead(loan, today, loanReserve) }),
+    [accounts, fiscalConfig, monthly, restitutionISO, split, emergencyTarget, cashBuffer, projection.rates, loanOut, depositLeft, loan, loanReserve, today],
   );
   const dark = useIsDark();
   const [first, last] = [plan.years[0], plan.years[plan.years.length - 1]];

@@ -17,7 +17,7 @@
 // fenêtres passées.
 // ================================================
 import type { PayRecord, PayslipRecord } from '../types';
-import { formatISODay, parseISODate, MS_PER_DAY, localMonthKey } from './dates';
+import { formatISODay, parisDayOf, parseISODate, MS_PER_DAY, localMonthKey } from './dates';
 
 /** Durée de la fenêtre en cours tant que la paie suivante n'est pas tombée. */
 export const PAY_WINDOW_DAYS = 30;
@@ -153,8 +153,8 @@ export const expectedPayStart = (
   const expected = expectedPayDate(paydayDay, payMonth);
   const recorded = payslips
     .filter(p => p.extracted?.period === payMonth && p.addedAt)
-    .map(p => p.addedAt.slice(0, 10))
-    .filter(d => Math.abs(dayDiff(d, expected)) <= PAYSLIP_TOLERANCE_DAYS)
+    .map(p => parisDayOf(p.addedAt))
+    .filter(d => d !== undefined && Math.abs(dayDiff(d, expected)) <= PAYSLIP_TOLERANCE_DAYS)
     .sort()[0];
   if (recorded) return { start: recorded, source: 'payslip' };
   return { start: expected, source: validPayday(paydayDay) ? 'payday' : 'calendar' };

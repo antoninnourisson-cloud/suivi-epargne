@@ -70,7 +70,8 @@ describe('Dons et impôts', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/futur/);
     expect(saved).toHaveLength(0);
 
-    fireEvent.change(screen.getByLabelText('Date du don'), { target: { value: `${year}-03-10` } });
+    // Le 1er janvier : jamais dans le futur, quel que soit le jour où le test tourne.
+    fireEvent.change(screen.getByLabelText('Date du don'), { target: { value: `${year}-01-01` } });
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter le don' }));
     expect(saved).toHaveLength(1);
     expect(saved[0].amount).toBe(20.56);

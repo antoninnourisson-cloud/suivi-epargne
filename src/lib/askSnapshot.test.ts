@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { computeYearReview } from './agenda';
 import { buildAskSnapshot, ASK_SNAPSHOT_MAX_CHARS } from './askSnapshot';
 import { AccountType, type AccountMovement, type GlobalAppData, type SavingsAccount } from '../types';
 
@@ -149,5 +150,27 @@ describe('buildAskSnapshot : envies', () => {
     for (const secret of ['ENVIE-SECRETE', 'ENVIE-LIEN', 'secret.example', '4321', 'CATEGORIE-SECRETE', 'NOTE-ENVIE-PRIVEE', 'w-secret']) expect(a).not.toContain(secret);
     // Même résumé avec ou sans envies.
     expect(a).toBe(buildAskSnapshot(base(), NOW).json);
+  });
+});
+
+describe('buildAskSnapshot : fin d’année et de trimestre (AUDIT-TIME-02)', () => {
+  // 700 € par mois d'épargne toute l'année, puis 100 € le jour de la paie de décembre (24), pour janvier.
+  const movements = [...Array.from({ length: 12 }, (_, k) => mv(`2026-${String(k + 1).padStart(2, '0')}-05`, 700)), mv('2026-12-24', 100)];
+  const year = () => { const d = base(); return { ...d, accounts: [acc({ name: 'Livret A', openingDate: '2025-01-01', movements: [mv('2025-12-05', 1), ...movements] })], config: { ...d.config, paydayDay: 27 }, payslips: [] }; };
+  const epargne = (now: Date) => JSON.parse(buildAskSnapshot(year(), now).json).epargne;
+
+  it('du jour de paie de décembre au 31 : l’année reste entière, comme « Votre année »', () => {
+    for (const now of [new Date(2026, 11, 24, 0, 30), new Date(2026, 11, 28), new Date(2026, 11, 31, 23, 59)]) {
+      const e = epargne(now);
+      expect(e).toMatchObject({ depuisLe1erJanvier: 8400, ceTrimestre: 2100, moisEpargneEnCours: '2027-01', ceMois: 100, dejaPlacePourLAnneeSuivante: 100, dejaPlacePourLeTrimestreSuivant: 100 });
+      expect(e.depuisLe1erJanvier).toBe(computeYearReview(year(), 2026, now).saved);
+    }
+  });
+
+  it('le 2 janvier : la nouvelle année commence avec ce qui était déjà placé pour elle', () => {
+    const now = new Date(2027, 0, 2), e = epargne(now);
+    expect(e).toMatchObject({ depuisLe1erJanvier: 100, ceTrimestre: 100 });
+    expect(e).not.toHaveProperty('dejaPlacePourLAnneeSuivante');
+    expect(e.depuisLe1erJanvier).toBe(computeYearReview(year(), 2027, now).saved);
   });
 });

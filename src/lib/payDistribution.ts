@@ -23,7 +23,7 @@ import { clockDate } from './clock';
 import { AccountType, type ExtraNature, type GlobalAppData, type PayBalance, type PayBalanceSource, type PayChecklistLine, type PayRecord, type SavingsAccount } from '../types';
 import { CURRENT_ACCOUNT_FRESH_DAYS, lastBalanceCheck } from './freshness';
 import {
-  activeSavingsSplit, buildPayLines, computeMonthlyPay, computePayTransfers, computePlacementStrategy,
+  activeSavingsSplit, buildPayLines, unplacedSavings, computeMonthlyPay, computePayTransfers, computePlacementStrategy,
   PayTransfer, PlacementStep,
 } from './finance';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
@@ -238,6 +238,8 @@ export interface PayDistribution {
   steps: PlacementStep[];
   /** Lignes : virements fixes, épargne par compte, épargne projets, plaisir. */
   lines: PayChecklistLine[];
+  /** Part de `toSave` sans ligne, faute de compte où la placer. */
+  unplaced: number;
   /** Répartition personnalisée active (change le « pourquoi » de chaque compte, placementReason). */
   customSplit: boolean;
   /** Le détail de la règle (barre, phrases, « Comment c'est calculé »). */
@@ -339,7 +341,7 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
     expenses: data.expenses || [], subscriptions: data.subscriptions || [],
     leisureBudget: Math.max(0, allocation.leisure), projectSavings: allocation.projects, loan, asOf,
   });
-  const steps = computePlacementStrategy(allocation.savings, data.accounts || [], data.fiscalConfig || DEFAULT_FISCAL_CONFIG, split);
+  const steps = computePlacementStrategy(allocation.savings, data.accounts || [], data.fiscalConfig || DEFAULT_FISCAL_CONFIG, split, asOf);
   return {
     expectedPay,
     plannedSpending: extra ? 0 : round2(fixed + allocation.plannedProjects + allocation.startBalance),
@@ -350,6 +352,7 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
     shortfall: allocation.missingFixed,
     transfers, steps,
     lines: buildPayLines(transfers, steps),
+    unplaced: unplacedSavings(steps),
     customSplit: !!split,
     allocation,
   };

@@ -12,7 +12,7 @@
 // - la phrase de précaution (precautionAfter), avec le calcul de la jauge de l'Accueil.
 // Les retraits prévus (config.plannedWithdrawals) sont dans lib/plannedWithdrawals.
 import { AccountType, type AccountMovement, type FiscalConfig, type PlannedWithdrawalLine, type SavingsAccount } from '../types';
-import { afterBankTax, computeAccruedInterest, computeWithdrawalTax, quinzaineWithdrawalTip } from './finance';
+import { afterBankTax, computeAccruedInterest, computeWithdrawalTax, quinzaineWithdrawalTip, rateOn } from './finance';
 import { emergencySavingsOf } from './planning';
 import { formatISODay, parseISODate } from './dates';
 import { EPS, round2, sumEuros } from './money';
@@ -93,7 +93,7 @@ export const planNeed = (accounts: SavingsAccount[], fiscal: FiscalConfig, amoun
     const scored = pool.filter(a => free[side(a)] > EPS).map(a => {
       const rank = needRank(a, fiscal, asOf)!;
       const take = Math.min(left, a.ownedAmount, free[side(a)]);
-      const key = rank <= 1 ? (a.interestRate ?? 0) : withdrawalCost(a, take, fiscal, day).total / take;
+      const key = rank <= 1 ? rateOn(a, parseISODate(day)) : withdrawalCost(a, take, fiscal, day).total / take;
       return { a, rank, key, covers: take + EPS >= left };
     });
     scored.sort((x, y) => x.rank - y.rank || x.key - y.key || Number(y.covers) - Number(x.covers) || y.a.ownedAmount - x.a.ownedAmount);
@@ -119,7 +119,7 @@ const nextDay = (iso: string) => { const d = parseISODate(iso); return formatISO
  * précédente), trouvé de proche en proche avec quinzaineWithdrawalTip ; sinon, et pour les
  * autres comptes, le jour du besoin. Aujourd'hui (ou passé) : aujourd'hui.
  */
-export const bestWithdrawalDay = (account: Pick<SavingsAccount, 'type' | 'interestRate'>, amount: number, todayISO: string, needISO: string): string => {
+export const bestWithdrawalDay = (account: Pick<SavingsAccount, 'type' | 'interestRate' | 'rateHistory'>, amount: number, todayISO: string, needISO: string): string => {
   if (needISO <= todayISO) return todayISO;
   let day: string | null = null;
   let probe = todayISO;

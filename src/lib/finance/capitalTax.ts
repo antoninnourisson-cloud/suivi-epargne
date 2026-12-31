@@ -3,7 +3,7 @@
 import { clockDate, clockMs } from '../clock';
 import { FiscalConfig, RateChange, AccountType, SavingsAccount, AccountMovement } from '../../types';
 import { MS_PER_DAY, formatISODay, parseISODate } from '../dates';
-import { SOCIAL_CHARGES_LIFE_INSURANCE } from '../../constants';
+import { SOCIAL_CHARGES_BEFORE_2026, SOCIAL_CHARGES_LIFE_INSURANCE, SOCIAL_CHARGES_RISE_YEAR } from '../../constants';
 import { formatFraction, legalEUR } from '../format';
 import { round2 } from '../money';
 import { isWithdrawalFlow } from './savings';
@@ -98,9 +98,12 @@ export const socialChargesRateFor = (
   account: { type: AccountType; openingDate?: string },
   cfg: FiscalConfig,
   asOfDate: Date = clockDate()
-): number =>
-  account.type === AccountType.ASSURANCE_VIE || isHousingSavingsIncomeTaxExempt(account, asOfDate)
+): number => {
+  // Les paramètres n'ont que leur valeur du moment : une année d'avant la hausse garde l'ancien taux.
+  if (asOfDate.getFullYear() < SOCIAL_CHARGES_RISE_YEAR) return SOCIAL_CHARGES_BEFORE_2026;
+  return account.type === AccountType.ASSURANCE_VIE || isHousingSavingsIncomeTaxExempt(account, asOfDate)
     ? (cfg.socialChargesLifeInsurance ?? SOCIAL_CHARGES_LIFE_INSURANCE) : cfg.socialChargesCapital;
+};
 
 /**
  * Comptes dont les intérêts sont imposés CHAQUE ANNÉE (et non au retrait) : livret bancaire,
@@ -125,6 +128,16 @@ export const hasTaxableYearlyInterest = (account: { type: AccountType; openingDa
 export const socialChargesShareAtWithdrawal = (account: { type: AccountType; euroFundPct?: number }): number =>
   account.type === AccountType.ASSURANCE_VIE && account.euroFundPct !== undefined && Number.isFinite(account.euroFundPct)
     ? Math.max(0, Math.min(1, 1 - account.euroFundPct / 100)) : 1;
+
+/**
+ * Part du fonds euros dans les gains de l'année une fois ses prélèvements sociaux retenus : elle a
+ * baissé d'autant. 1 000 € de gains, moitié fonds euros : 500 € d'unités de compte sur 914 € crédités.
+ */
+const afterYearlyCharges = <T extends { type: AccountType; euroFundPct?: number }>(account: T, fiscalConfig: FiscalConfig, asOfDate: Date): T => {
+  const due = socialChargesShareAtWithdrawal(account);
+  if (due >= 1) return account;
+  return { ...account, euroFundPct: 100 * (1 - due / (1 - (1 - due) * socialChargesRateFor(account, fiscalConfig, asOfDate))) };
+};
 
 export const computeCapitalGainsTax = (
   account: { type: AccountType; openingDate?: string; euroFundPct?: number },
@@ -233,7 +246,7 @@ export interface MaturityCountdown {
  * déjà mature — dans tous ces cas, rien à annoncer.
  */
 export const computeMaturityCountdown = (
-  account: { type: AccountType; openingDate?: string; interestRate?: number; totalAmount: number },
+  account: { type: AccountType; openingDate?: string; interestRate?: number; rateHistory?: RateChange[]; totalAmount: number },
   fiscalConfig: FiscalConfig,
   asOfDate: Date = clockDate()
 ): MaturityCountdown | null => {
@@ -533,7 +546,8 @@ export interface GainsWithdrawal extends CapitalTaxBreakdown {
 }
 
 /**
- * Net d'un retrait égal aux gains `grossInterest` de l'année. Quand les versements cumulés
+ * Net d'un retrait égal aux gains `grossInterest` de l'année, tels que crédités (assurance vie : après
+ * les prélèvements sociaux du fonds euros, computeCreditedInterest). Quand les versements cumulés
  * d'un placement (PEA, assurance vie, PEE, compte-titres, crypto) sont connus, c'est un vrai
  * retrait de ce montant : seule sa part de gains est imposée, au prorata de la valeur du
  * contrat (BOFiP BOI-RPPM-RCM-20-10-20-50, voir depositsAfterWithdrawal), avec l'abattement
@@ -548,7 +562,7 @@ export const computeGainsWithdrawal = (
   asOfDate: Date = clockDate(),
   opts: { cryptoDisposalsThisYear?: number } = {},
 ): GainsWithdrawal => {
-  const simple = computeCapitalGainsTax(account, grossInterest, fiscalConfig, asOfDate);
+  const simple = computeCapitalGainsTax(afterYearlyCharges(account, fiscalConfig, asOfDate), grossInterest, fiscalConfig, asOfDate);
   const simpleTaxable = simple.incomeTax > 0 ? grossInterest : 0;
   if (grossInterest <= 0 || simple.regime === 'NON_MODELISE') return { ...simple, taxableGain: simpleTaxable, proRata: false };
   const w = computeWithdrawalTax(account, grossInterest, fiscalConfig, asOfDate, opts);

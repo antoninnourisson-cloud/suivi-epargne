@@ -2,7 +2,7 @@
 // parents, aide à la déclaration de revenus, revue des abonnements. Fonctions pures, testées.
 import { clockDate } from './clock';
 import { AccountType, FiscalConfig, PayslipRecord, SavingsAccount, Subscription, WorkBenefits } from '../types';
-import { accountCeiling, depositRoom, subscriptionMonthlyCost, isMonthlyCharge, SavingsSplit, monthsUntilRestitution } from './finance';
+import { accountCeiling, depositRoom, subscriptionMonthlyCost, cancelDeadline, CancelDeadline, SavingsSplit, monthsUntilRestitution } from './finance';
 import { netMonthlyRateSchedule } from './projection';
 import { parseISODate, formatISODay } from './dates';
 import type { LoanOutflows } from './loan';
@@ -208,13 +208,12 @@ export interface SubscriptionReviewRow {
   shareOfPay?: number;          // % de la paie mensuelle
   priceIncrease?: { from: number; to: number; date: string };
   reviewDue: boolean;           // pas confirmé « toujours utile » depuis 6 mois
-  cancelBy?: string;            // abonnement annuel : date limite de résiliation
+  cancel?: CancelDeadline;      // préavis noté : dernier jour pour résilier
 }
 
 const REVIEW_EVERY_DAYS = 182;
 
 export const reviewSubscriptions = (subs: Subscription[], monthlyPay: number, asOf: Date = clockDate()): SubscriptionReviewRow[] => {
-  const today = formatISODay(asOf);
   // Un paiement en plusieurs fois s'arrête tout seul : rien à revoir.
   return subs.filter(s => s.active && s.amount > 0 && !s.payments).map(s => {
     const yearly = subscriptionMonthlyCost(s) * 12;
@@ -223,15 +222,7 @@ export const reviewSubscriptions = (subs: Subscription[], monthlyPay: number, as
     const priceIncrease = last && last.amount < s.amount ? { from: last.amount, to: s.amount, date: last.date } : undefined;
     const reviewedAt = s.reviewedAt ? parseISODate(s.reviewedAt) : undefined;
     const reviewDue = !reviewedAt || (asOf.getTime() - reviewedAt.getTime()) / 86_400_000 >= REVIEW_EVERY_DAYS;
-    let cancelBy: string | undefined;
-    if (!isMonthlyCharge(s) && s.noticeDays) {
-      const anchor = parseISODate(s.anchorDate);
-      let next = new Date(anchor);
-      const step = s.frequency === 'yearly' ? 12 : s.frequency === 'semiannual' ? 6 : 3;
-      while (formatISODay(next) < today) next = new Date(next.getFullYear(), next.getMonth() + step, next.getDate());
-      cancelBy = formatISODay(new Date(next.getFullYear(), next.getMonth(), next.getDate() - s.noticeDays));
-    }
-    return { sub: s, yearly, shareOfPay: monthlyPay > 0 ? (subscriptionMonthlyCost(s) / monthlyPay) * 100 : undefined, priceIncrease, reviewDue, cancelBy };
+    return { sub: s, yearly, shareOfPay: monthlyPay > 0 ? (subscriptionMonthlyCost(s) / monthlyPay) * 100 : undefined, priceIncrease, reviewDue, cancel: cancelDeadline(s, asOf) };
   }).sort((a, b) => b.yearly - a.yearly);
 };
 

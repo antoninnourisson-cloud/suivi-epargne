@@ -84,6 +84,8 @@ export interface RecordPayInput {
   pay: PayInput;
   /** Répartition conseillée pour ce montant (lignes « Autre compte » comprises, `added`). */
   lines: PayChecklistLine[];
+  /** Épargne conseillée sans compte où la placer (PayRecord.unplaced) ; absent : inchangée. */
+  unplaced?: number;
   done: PayLineDone[];
   /** Date des virements ('YYYY-MM-DD') : date des versements créés. */
   transferDate: string;
@@ -219,6 +221,11 @@ const undoWithReading = (
 /** Champs d'une paie rendus par une annulation (les lignes et leurs coches ont leurs propres règles). */
 const PAY_FIELDS = ['receivedOn', 'savingsMonth', 'amount', 'bonus', 'kind', 'nature', 'toSave', 'payslipId', 'balance', 'reimbursed', 'advanceIds'] as const;
 const revertPayFields = (cur: PayRecord, before: PayRecord, after: PayRecord): PayRecord => revertFields(cur, before, after, PAY_FIELDS);
+/** `pay` avec la répartition figée de `from` : ses lignes, et l'épargne sans compte. */
+const withPlanOf = (pay: PayRecord, from: Pick<PayRecord, 'lines' | 'unplaced'>): PayRecord => {
+  const { unplaced: _u, ...rest } = pay;
+  return { ...rest, lines: from.lines, ...(from.unplaced ? { unplaced: from.unplaced } : {}) };
+};
 const withReading = (pay: PayRecord, reading: CurrentReading | undefined): PayRecord => {
   const { currentReading: _cr, ...rest } = pay;
   return reading ? { ...rest, currentReading: reading } : rest;
@@ -292,7 +299,8 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
   }
 
   const base: Partial<PayRecord> = existing ?? {};
-  const { bonus: _b, toSave: _t, kind: _k, balance: _bal, nature: _n, reimbursed: _r, advanceIds: _a, currentReading: prevReading, ...rest } = base;
+  const { bonus: _b, toSave: _t, kind: _k, balance: _bal, nature: _n, reimbursed: _r, advanceIds: _a, currentReading: prevReading, unplaced: _u, ...rest } = base;
+  const unplaced = round2((frozen ? undefined : input.unplaced) ?? base.unplaced ?? 0);
   const reimbursed = round2(input.pay.reimbursed ?? base.reimbursed ?? 0);
   const advanceIds = input.pay.advanceIds ?? base.advanceIds ?? [];
   const bonus = input.pay.bonus !== undefined ? input.pay.bonus : base.bonus;
@@ -367,6 +375,7 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
     ...(reimbursed > 0 ? { reimbursed } : {}),
     ...(advanceIds.length > 0 ? { advanceIds } : {}),
     ...(currentReading ? { currentReading } : {}),
+    ...(unplaced > 0 ? { unplaced } : {}),
     lines, done,
   };
   const nextPays = replaceOrAdd(pays, pay);
@@ -427,7 +436,7 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
       );
       let reverted = withReading(revertPayFields({ ...curPay, done: nextDone }, existing, pay), accRes.reading);
       if (!sameContent(existing.lines, pay.lines) && sameContent(curPay.lines, pay.lines) && Object.keys(liveDone(nextDone, accRes.accounts)).length === 0) {
-        reverted = { ...reverted, lines: existing.lines };
+        reverted = withPlanOf(reverted, existing);
       }
       return {
         pays: paysOf(cur).map(p => (p.id === payId ? reverted : p)),
@@ -527,8 +536,9 @@ export interface UpdatePayInput {
   toSave?: number | null;
   /** `null` ou 0 : plus de prime. */
   bonus?: number | null;
-  /** Nouveau plan conseillé : appliqué seulement si rien n'est fait (règle du gel). */
+  /** Nouveau plan conseillé : appliqué seulement si rien n'est fait (règle du gel). `unplaced` va avec `lines`. */
   lines?: PayChecklistLine[];
+  unplaced?: number;
   /** Fiche de paie liée ; `null` : plus de lien. */
   payslipId?: string | null;
   /** Compte courant au moment de la paie ; `null` : retiré. Absent : gardé (« avant la paie » suit le montant si le solde lu comprenait la paie). */
@@ -559,15 +569,16 @@ export const updatePay = (state: CommandState, input: UpdatePayInput): CommandRe
     : input.balance !== undefined ? (input.balance ? cleanBalance(input.balance) : undefined)
       : balanceForAmount(pay.balance, receivedTotal(pay), receivedTotal({ ...pay, amount }));
   const nothingDone = Object.keys(liveDone(pay.done, state.accounts)).length === 0;
-  const updated: PayRecord = {
+  const fields: PayRecord = {
     ...rest,
     receivedOn, savingsMonth, amount,
     ...(bonus ? { bonus: round2(bonus) } : {}),
     ...(toSave !== undefined ? { toSave: round2(toSave) } : {}),
     ...(payslipId ? { payslipId } : {}),
     ...(balance ? { balance } : {}),
-    ...(input.lines && nothingDone ? { lines: storedPayLines(input.lines), done: {} } : {}),
   };
+  const updated = input.lines && nothingDone
+    ? { ...withPlanOf(fields, { lines: storedPayLines(input.lines), unplaced: round2(input.unplaced ?? 0) }), done: {} } : fields;
   const nextPays = pays.map(p => (p.id === pay.id ? updated : p));
   // « Tout est fait » a déjà posé le compte courant sur l'ancien montant : il est peut-être à relire.
   const reimbursed = pay.reimbursed ?? 0;
@@ -584,7 +595,7 @@ export const updatePay = (state: CommandState, input: UpdatePayInput): CommandRe
       // On ne touche JAMAIS à `curPay.done` (les coches faites après la modification restent).
       let reverted = revertPayFields(curPay, pay, updated);
       if (!sameContent(pay.lines, updated.lines) && sameContent(curPay.lines, updated.lines) && Object.keys(liveDone(curPay.done, current.accounts)).length === 0) {
-        reverted = { ...reverted, lines: pay.lines };
+        reverted = withPlanOf(reverted, pay);
       }
       return { pays: paysOf(current).map(p => (p.id === pay.id ? reverted : p)) };
     },

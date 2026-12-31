@@ -6,7 +6,8 @@ import { closedPeaText } from './projectionEngine';
 import { parseISODate } from './dates';
 import { withAssumedRates } from './performance';
 import { DEFAULT_FISCAL_CONFIG as CFG } from '../constants';
-import { AccountType, AccountMovement, SavingsAccount } from '../types';
+import { AccountType, AccountMovement, SavingsAccount, type PayRecord } from '../types';
+import { savingsByMonth } from './motivation';
 
 const acc = (over: Partial<SavingsAccount> & Pick<SavingsAccount, 'id' | 'name' | 'type' | 'ownedAmount'>): SavingsAccount => ({
   institution: 'B', parentalCapital: 0, interestRate: 0, movements: [],
@@ -410,21 +411,33 @@ describe('mois passés', () => {
       acc({ id: 'la', name: 'LA', type: AccountType.LIVRET_A, ownedAmount: 0, movements: [mv('1', '2026-07-03', 300), mv('2', '2026-08-10', 400), mv('3', '2026-09-02', 500), mv('4', '2026-09-20', 50, 'OUT'), mv('5', '2026-10-02', 999)] }),
       acc({ id: 'cc', name: 'CC', type: AccountType.COMPTE_COURANT, ownedAmount: 0, movements: [mv('6', '2026-09-05', 1000)] }),
     ];
-    const p = pastMonthlySavings({ accounts, today: '2026-10-07', trackingStartDate: '2026-07-01' });
+    const p = pastMonthlySavings({ pays: undefined, accounts, today: '2026-10-07', trackingStartDate: '2026-07-01' });
     expect(p.source).toBe('calendar');
     expect(p.amounts).toEqual([300, 400, 450]);
   });
   it('mois d’avant le premier versement : absents de la fourchette ; un mois suivi sans versement y reste (AUDIT-FIN-19)', () => {
     const accounts = [acc({ id: 'la', name: 'LA', type: AccountType.LIVRET_A, ownedAmount: 0, movements: [mv('1', '2026-07-03', 300), mv('2', '2026-09-10', 400)] })];
-    expect(pastMonthlySavings({ accounts, today: '2026-10-07' }).amounts).toEqual([300, 0, 400]);
-    expect(pastMonthlySavings({ accounts: [], today: '2026-10-07' }).amounts).toEqual([]);
+    expect(pastMonthlySavings({ pays: undefined, accounts, today: '2026-10-07' }).amounts).toEqual([300, 0, 400]);
+    expect(pastMonthlySavings({ pays: undefined, accounts: [], today: '2026-10-07' }).amounts).toEqual([]);
+  });
+  it('paie arrivée en avance : son versement compte dans le mois qu\'elle ouvre, comme sur l\'Accueil (AUDIT-TIME-10)', () => {
+    // Paie de janvier 2027 reçue le 23 décembre au lieu du 27, 600 € placés le jour même.
+    const pays: PayRecord[] = [
+      { id: 'dec', receivedOn: '2026-11-27', savingsMonth: '2026-12', amount: 2000, lines: [], done: {} },
+      { id: 'jan', receivedOn: '2026-12-23', savingsMonth: '2027-01', amount: 2000, lines: [], done: {} },
+    ];
+    const accounts = [acc({ id: 'la', name: 'LA', type: AccountType.LIVRET_A, ownedAmount: 0, movements: [mv('1', '2026-10-28', 200), mv('2', '2026-11-28', 500), { ...mv('3', '2026-12-23', 600), payId: 'jan' }] })];
+    const input = { accounts, pays, paydayDay: 27, trackingStartDate: '2026-10-27' };
+    expect(pastMonthlySavings({ ...input, today: '2027-01-28' }).amounts).toEqual([200, 500, 600]);
+    const home = savingsByMonth({ accounts, pays, paydayDay: 27, trackingStartISO: '2026-10-27', today: '2027-01-28', fromKey: '2026-11', toKey: '2027-01' });
+    expect(home.map(m => [m.key, m.saved])).toEqual([['2026-11', 200], ['2026-12', 500], ['2027-01', 600]]);
   });
   it('prêt étudiant : déjà remboursé, il est rajouté aux mois passés ; à venir, retiré de chaque trajectoire', () => {
     const accounts = [acc({ id: 'la', name: 'LA', type: AccountType.LIVRET_A, ownedAmount: 0, movements: [mv('1', '2026-07-03', 300), mv('2', '2026-08-10', 90)] })];
-    const past = pastMonthlySavings({ accounts, today: '2026-09-07', trackingStartDate: '2026-07-01', loan: { monthly: 310, nextOn: '2026-08-05', count: 3 } });
+    const past = pastMonthlySavings({ pays: undefined, accounts, today: '2026-09-07', trackingStartDate: '2026-07-01', loan: { monthly: 310, nextOn: '2026-08-05', count: 3 } });
     expect(past.amounts).toEqual([300, 400]);
     // Montant fixe d'épargne par paie : la paie a payé le prêt sans rien placer de moins, rien n'est rajouté.
-    expect(pastMonthlySavings({ accounts, today: '2026-09-07', trackingStartDate: '2026-07-01', loan: { monthly: 310, nextOn: '2026-08-05', count: 3 }, fixedSavings: true }).amounts).toEqual([300, 90]);
+    expect(pastMonthlySavings({ pays: undefined, accounts, today: '2026-09-07', trackingStartDate: '2026-07-01', loan: { monthly: 310, nextOn: '2026-08-05', count: 3 }, fixedSavings: true }).amounts).toEqual([300, 90]);
     const loanOut = { pay: [0, 0, 310, 310], reserve: [], until: '2027-03-05' };
     const pause: Scenario[] = [{ kind: 'pause', id: 'p', month: 3, months: 1 }];
     const without = run(pause), withLoan = run(pause, { loanOut });

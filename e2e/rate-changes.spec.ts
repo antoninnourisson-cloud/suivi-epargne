@@ -33,12 +33,13 @@ const shot = async (page: Page, name: string) => {
   if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
 };
 
-/** Taux affiché dans la fiche du compte (Comptes › Soldes › Modifier). */
-const expectAccountRate = async (page: Page, name: string, rate: string) => {
+/** Taux affiché dans la fiche du compte (Comptes › Soldes › Modifier) ; `note` : ce que la fiche dit d'un taux annoncé. */
+const expectAccountRate = async (page: Page, name: string, rate: string, label = 'Taux actuel', note?: RegExp) => {
   await goTo(page, 'Mes comptes', true);
   await page.getByRole('button', { name: `Actions pour ${name}`, exact: true }).click();
   await page.getByRole('menuitem', { name: 'Modifier' }).click();
-  await expect(page.getByLabel('Taux actuel')).toHaveValue(rate);
+  await expect(page.getByLabel(label)).toHaveValue(rate);
+  if (note) await expect(page.getByText(note)).toBeVisible();
   await page.getByRole('button', { name: 'Annuler', exact: true }).first().click();
 };
 
@@ -72,7 +73,8 @@ test.describe('Les taux ont changé (démo, téléphone)', () => {
     const status = page.getByRole('status').filter({ hasText: 'Taux mis à jour sur 2 comptes' });
     await expect(status).toBeVisible();
     await expect(task).toHaveCount(0);
-    await expectAccountRate(page, 'LDDS', '1,25');
+    // Taux annoncé : la fiche le montre avec sa date, et dit celui qui compte jusque-là.
+    await expectAccountRate(page, 'LDDS', '1,25', 'Dernier taux noté', /Aujourd'hui 1,7 %, puis 1,25 % .*1er février 2027/);
 
     // Un seul « Annuler » : les deux livrets reviennent à 1,7 %, et la tâche revient.
     await status.getByRole('button', { name: 'Annuler' }).click();

@@ -9,7 +9,7 @@
 import { clockDate } from './clock';
 import { FiscalConfig, SavingsAccount, TaxBracket } from '../types';
 import { LATEST_TAX_SCALE } from '../constants';
-import { REGULATED_RATE_GROUPS, applyRateChange, identifyTaxScale, isUnlimited, sameTaxBrackets, transportExemptUntil, TRANSPORT_TEMPORARY_LAST_YEAR, DONATION_75_CEILING, DONATION_75_RAISE_DATE } from './finance';
+import { REGULATED_RATE_GROUPS, applyRateFrom, identifyTaxScale, isUnlimited, sameTaxBrackets, transportExemptUntil, TRANSPORT_TEMPORARY_LAST_YEAR, DONATION_75_CEILING, DONATION_75_RAISE_DATE } from './finance';
 import { localTodayISO } from './dates';
 import { formatRate, plainEUR, slashDay, withClearAmounts } from './format';
 import { fractionToPercent } from './numbers';
@@ -171,16 +171,16 @@ const watchProposals = (r: FiscalWatchResult, fiscal: FiscalConfig, accounts: Sa
   const rate = (groupKey: string, w?: WatchedValue) => {
     const group = REGULATED_RATE_GROUPS.find(g => g.key === groupKey);
     if (!group || !inRange(w, 0.1, 10)) return;
-    const from = lateRates(accounts.filter(a => group.types.includes(a.type)), w.value);
-    if (from === null) return;
     const effective = effectiveOr(w.effectiveDate);
+    const from = lateRates(accounts.filter(a => group.types.includes(a.type)), w.value, clockDate(), effective);
+    if (from === null) return;
     const source = safeSource(w.source);
     out.push({
       key: `rate.${groupKey}`, label: `Taux ${group.label}`,
       current: from, proposed: `${pct(w.value)} au ${slashDay(effective)}`,
       source,
       rate: { group: groupKey, groupLabel: group.label, from, value: w.value, effectiveDate: effective, ...(source ? { source } : {}) },
-      apply: s => ({ ...s, accounts: s.accounts.map(a => (group.types.includes(a.type) ? applyRateChange(a, w.value, effective) : a)) }),
+      apply: s => ({ ...s, accounts: s.accounts.map(a => (group.types.includes(a.type) ? applyRateFrom(a, w.value, effective) : a)) }),
     });
   };
 

@@ -5,7 +5,9 @@
 // Module léger, sans dépendance au moteur de la veille (chargé à part).
 import { AccountType, type SavingsAccount } from '../types';
 import { ACCOUNT_TYPE_LABELS } from './accountTypes';
-import { formatRate, listFr } from './format';
+import { parseISODate } from './dates';
+import { nextRateChange, rateOn } from './finance/interest';
+import { formatRate, frenchDay, listFr } from './format';
 
 /** Taux réglementé relevé par la veille, pour un groupe de livrets (Livret A et LDDS, LEP). */
 export interface RateProposalInfo {
@@ -25,19 +27,36 @@ export interface RateProposalInfo {
 /** Écart de taux en dessous duquel un livret est déjà à jour. */
 const RATE_TOLERANCE = 0.005;
 
+/** Taux du jour, et celui déjà noté pour plus tard : « 1,7 %, puis 1,5 % le 1er février ». */
+export const rateText = (a: Pick<SavingsAccount, 'interestRate' | 'rateHistory'>, today: Date): string => {
+  if (a.interestRate === undefined) return '—';
+  const next = nextRateChange(a, today);
+  return next ? `${formatRate(rateOn(a, today))}, puis ${nextRateText(next, today)}` : formatRate(rateOn(a, today));
+};
+/** « 1,5 % le 1er février », avec l'année si ce n'est pas celle en cours. */
+export const nextRateText = (next: { rate: number; from: string }, today: Date): string => {
+  const from = parseISODate(next.from);
+  return `${formatRate(next.rate)} le ${frenchDay(from)}${from.getFullYear() === today.getFullYear() ? '' : ` ${from.getFullYear()}`}`;
+};
+
 /** Taux actuels d'un groupe : « 1,7 % · Livret A, LDDS », ou chacun le sien s'ils diffèrent ; « — » si aucun n'est noté. */
-export const groupRatesText = (accounts: readonly Pick<SavingsAccount, 'name' | 'interestRate'>[]): string => {
-  const rates = accounts.map(a => (a.interestRate === undefined ? '—' : formatRate(a.interestRate)));
+export const groupRatesText = (accounts: readonly Pick<SavingsAccount, 'name' | 'interestRate' | 'rateHistory'>[], today: Date): string => {
+  const rates = accounts.map(a => rateText(a, today));
   if (new Set(rates).size === 1) return `${rates[0]} · ${accounts.map(a => a.name).join(', ')}`;
   return accounts.map((a, i) => `${a.name} ${rates[i]}`).join(', ') || '—';
 };
 
-/** Livrets à corriger, avec leur taux, réunis quand il est le même ; `null` s'ils sont tous à jour. */
-export const lateRates = (accounts: readonly Pick<SavingsAccount, 'type' | 'interestRate'>[], value: number): string | null => {
+/**
+ * Livrets à corriger, avec leur taux du jour, réunis quand il est le même ; `null` s'ils sont tous à
+ * jour : le taux relevé `value` est le leur aujourd'hui, le jour où il prend effet, ou déjà annoncé.
+ */
+export const lateRates = (accounts: readonly Pick<SavingsAccount, 'type' | 'interestRate' | 'rateHistory'>[], value: number, today: Date, effectiveISO: string): string | null => {
+  const effective = parseISODate(effectiveISO);
+  const near = (rate: number) => Math.abs(rate - value) < RATE_TOLERANCE;
   const byRate = new Map<string, Set<string>>();
   for (const a of accounts) {
-    if (a.interestRate !== undefined && Math.abs(a.interestRate - value) < RATE_TOLERANCE) continue;
-    const text = a.interestRate === undefined ? '(taux non noté)' : formatRate(a.interestRate);
+    if (a.interestRate !== undefined && (near(a.interestRate) || near(rateOn(a, effective)) || (effective <= today && near(rateOn(a, today))))) continue;
+    const text = a.interestRate === undefined ? '(taux non noté)' : formatRate(rateOn(a, today));
     byRate.set(text, (byRate.get(text) ?? new Set()).add(ACCOUNT_TYPE_LABELS[a.type]));
   }
   return byRate.size === 0 ? null : listFr([...byRate].map(([rate, names]) => `${listFr([...names])} ${rate}`));

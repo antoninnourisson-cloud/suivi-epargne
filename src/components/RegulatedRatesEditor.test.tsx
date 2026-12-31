@@ -32,6 +32,18 @@ describe('RegulatedRatesEditor', () => {
     expect(screen.getByRole('button', { name: 'Appliqué' })).toBeTruthy();
   });
 
+  it('taux déjà annoncé : le champ et la confirmation partent du taux du jour (AUDIT-TIME-03)', () => {
+    const soon = { ...acc('Livret A', AccountType.LIVRET_A, 1.5), rateHistory: [{ date: '2199-02-01', rate: 1.7 }] };
+    const onApplyRates = vi.fn(() => null);
+    render(<RegulatedRatesEditor accounts={[soon]} onApplyRates={onApplyRates} />);
+    const rate = screen.getByLabelText('Nouveau taux, Livret A et LDDS') as HTMLInputElement;
+    expect(rate.value).toBe('1,7');
+    fireEvent.change(rate, { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Appliquer' }));
+    expect(screen.getByRole('dialog').textContent).toMatch(/de 1,7\s%/);
+    expect(onApplyRates).not.toHaveBeenCalled();
+  });
+
   it('taux différents dans le groupe : chacun est écrit, et la confirmation d\'un taux inhabituel les cite', () => {
     const onApplyRates = vi.fn(() => null);
     render(<RegulatedRatesEditor accounts={[acc('Livret A', AccountType.LIVRET_A, 3.9), acc('LDDS', AccountType.LDDS, 1.7)]} onApplyRates={onApplyRates} />);

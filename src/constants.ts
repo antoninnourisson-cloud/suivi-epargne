@@ -45,6 +45,13 @@ export const DEFAULT_STANDARD_ALLOWANCE_MIN = 509;
 export const DEFAULT_DECOTE = { single: 897, rate: 0.4525, threshold: 1982 };
 // Prélèvements sociaux 2026 (LFSS 2026) : 18,6 % en général, 17,2 % sur l'assurance vie et l'épargne logement d'avant 2018 (voir socialChargesRateFor).
 const SOCIAL_CHARGES_2026 = 0.186;
+/**
+ * Avant 2026, 17,2 % pour tous les placements : le taux de 18,6 % vaut pour les intérêts versés à
+ * partir du 1er janvier 2026. Vérifié le 2026-12-31 :
+ * https://www.economie.gouv.fr/particuliers/gerer-mon-argent/gerer-mon-budget-et-mon-epargne/le-livret-depargne-bancaire-comment-ca-marche
+ */
+export const SOCIAL_CHARGES_BEFORE_2026 = 0.172;
+export const SOCIAL_CHARGES_RISE_YEAR = 2026;
 export const SOCIAL_CHARGES_LIFE_INSURANCE = 0.172;
 
 export const DEFAULT_FISCAL_CONFIG: FiscalConfig = {

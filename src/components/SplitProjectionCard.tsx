@@ -5,7 +5,7 @@
 // retrait déduits, voir netAnnualRate) et les plafonds des livrets. Part de votre part
 // propre actuelle ; ce qui ne trouve pas de place reste compté sur le compte courant.
 // ================================================
-import { clockDate } from '../lib/clock';
+import { useTodayDate } from '../hooks/useToday';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
 import { projectSavings, netAnnualRate } from '../lib/projection';
@@ -45,6 +45,7 @@ export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, m
   const years = Number(duration);
   const monthly = monthlyEmpty || monthlyUnreadable !== undefined ? 0 : monthlyValue;
 
+  const today = useTodayDate();
   const scenarios = useMemo(() => {
     if (!la || !av || monthly <= 0) return [];
     const custom = savingsSplit && savingsSplit.length > 0;
@@ -54,8 +55,8 @@ export const SplitProjectionCard: React.FC<Props> = ({ accounts, fiscalConfig, m
       { label: custom ? 'Votre répartition' : `50 % ${la.name} · 50 % ${av.name}`, split: custom ? savingsSplit! : [{ accountId: la.id, pct: 50 }, { accountId: av.id, pct: 50 }] },
       { label: `100 % ${av.name}`, split: [{ accountId: av.id, pct: 100 }] },
     ];
-    return list.map(sc => ({ ...sc, result: projectSavings(accounts, fiscalConfig, monthly, years, sc.split, restitutionInMonths, clockDate(), assumedRates, loanOut) }));
-  }, [accounts, fiscalConfig, la, av, monthly, years, savingsSplit, restitutionInMonths, assumedRates, loanOut]);
+    return list.map(sc => ({ ...sc, result: projectSavings(accounts, fiscalConfig, monthly, years, sc.split, restitutionInMonths, today, assumedRates, loanOut) }));
+  }, [accounts, fiscalConfig, la, av, monthly, years, savingsSplit, restitutionInMonths, assumedRates, loanOut, today]);
 
   if (!la || !av) return null;
   const best = Math.max(...scenarios.map(s => s.result.total), 0);

@@ -41,6 +41,24 @@ export const formatISODay = (d: Date): string => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
+let parisParts: Intl.DateTimeFormat | undefined;
+/**
+ * Jour civil 'YYYY-MM-DD' à Paris d'un instant technique (enregistrement, synchronisation) : l'app et
+ * le serveur, dont l'horloge est en temps universel, donnent ainsi le même. `undefined` : instant illisible.
+ */
+export const parisDayOf = (instant: string | Date): string | undefined => {
+  const d = new Date(instant);
+  if (Number.isNaN(d.getTime())) return undefined;
+  parisParts ??= new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const parts = parisParts.formatToParts(d);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+};
+
+/** Jour en temps universel : seulement pour ranger des clés techniques (quotas, sauvegardes), jamais une date affichée. */
+// eslint-disable-next-line no-restricted-syntax -- la seule coupe d'un instant universel permise
+export const utcDayKey = (d: Date): string => d.toISOString().slice(0, 10);
+
 /** Le 'YYYY-MM-DD' d'aujourd'hui, en heure LOCALE (voir formatISODay). */
 export const localTodayISO = (): string => formatISODay(clockDate());
 

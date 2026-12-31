@@ -2,7 +2,7 @@
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate } from '../clock';
 import { Subscription, Expense, PayChecklistLine } from '../../types';
-import { round2 } from '../money';
+import { round2, sumEuros } from '../money';
 import { PlacementStep } from './placement';
 import { subscriptionsAsExpenses } from './subscriptions';
 import { currentSavingsMonth, PayCalendarData } from '../payCalendar';
@@ -88,6 +88,10 @@ export const buildPayLines = (transfers: PayTransfer[], steps: PlacementStep[]):
   ...transfers.filter(t => t.key === 't:projects').map(transferLine),
   ...transfers.filter(t => t.key === PAY_LEISURE_LINE).map(transferLine),
 ];
+
+/** Épargne conseillée que `buildPayLines` ne montre pas : aucun compte pour la recevoir (LDDS à ouvrir). */
+export const unplacedSavings = (steps: readonly PlacementStep[]): number =>
+  sumEuros(steps.filter(st => !st.infoOnly && (st.alert || !st.accountId)).map(st => st.fillAmount));
 
 // ---------------------------------------------------------------------------
 // Période de paie

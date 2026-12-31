@@ -2,7 +2,7 @@
 // « Rendement » : taux après inflation (INSEE, daté), performance des placements, avantage
 // fiscal du PER, hypothèses de la projection.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { Yield } from './Yield';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { noInterestCheck } from '../lib/closingChecks';
@@ -105,6 +105,48 @@ describe('Rendement', () => {
     vi.setSystemTime(new Date(2027, 0, 5, 10));
     render(<Yield accounts={[added()]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
     expect(within(screen.getByRole('list', { name: 'Intérêts de 2026 par compte' })).getByText(/estimation : date d'ouverture inconnue/)).toBeTruthy();
+  });
+
+  it('taux déjà noté pour février : la veille, le taux du jour puis le suivant ; le jour même, le nouveau (AUDIT-TIME-03)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const booklets = [
+      acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, totalAmount: 10000, ownedAmount: 10000, interestRate: 1.5, rateHistory: [{ date: '2027-02-01', rate: 1.7 }] }),
+      acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, totalAmount: 5000, ownedAmount: 5000, interestRate: 2.5 }),
+    ];
+    const line = (day: Date) => {
+      vi.setSystemTime(day);
+      const { unmount } = render(<Yield accounts={booklets} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+      const text = screen.getAllByRole('row').find(r => r.textContent?.startsWith('Livret A'))!.textContent!.replace(/\s/g, ' ');
+      unmount();
+      return text;
+    };
+    expect(line(new Date(2027, 0, 31, 23, 50))).toContain('1,7 %puis 1,5 % le 1er février');
+    const after = line(new Date(2027, 1, 1, 0, 10));
+    expect(after).toContain('1,5 %');
+    expect(after).not.toContain('puis');
+  });
+
+  it('app laissée ouverte la nuit du 31 janvier : le taux change tout seul (AUDIT-TIME-07)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 0, 31, 23, 50));
+    render(<Yield accounts={[acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, totalAmount: 10000, ownedAmount: 10000, interestRate: 1.5, rateHistory: [{ date: '2027-02-01', rate: 1.7 }] })]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(screen.getByText(/puis 1,5\s%/)).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(11 * 60_000); });
+    expect(screen.queryByText(/puis 1,5\s%/)).toBeNull();
+  });
+
+  it('assurance vie en fonds euros : prélèvements sociaux déjà retirés ; part inconnue, c\'est dit (AUDIT-FIN-37)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 10, 9));
+    const av = (euroFundPct?: number) => acc({ type: AccountType.ASSURANCE_VIE, name: 'Contrat', totalAmount: 10000, ownedAmount: 10000, interestRate: 2.5, openingDate: '2020-01-01', euroFundPct, isTaxable: true, movements: [{ id: 'i', date: '2024-01-01', amount: 10000, label: 'Solde initial', type: 'IN', tag: 'initial' }] });
+    const last = () => screen.getByRole('list', { name: 'Intérêts de 2026 par compte' }).textContent;
+    const { unmount } = render(<Yield accounts={[av(100)]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(last()).toMatch(/après prélèvements sociaux207\s€/);
+    expect(screen.queryByText(/n'est pas notée dans sa fiche/)).toBeNull();
+    unmount();
+    render(<Yield accounts={[av()]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(last()).toMatch(/avant prélèvements sociaux250\s€/);
+    expect(screen.getByText(/Contrat : avant prélèvements sociaux, sa part en fonds euros n'est pas notée dans sa fiche/)).toBeTruthy();
   });
 
   it('livret bancaire : intérêts de l\'année passée après impôt, comme dans la clôture, et attendus aussi', () => {

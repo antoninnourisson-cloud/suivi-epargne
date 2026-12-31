@@ -12,7 +12,7 @@ import { computeMonthTarget } from '../lib/payAdjustment';
 import type { AgendaEvent } from '../lib/agenda';
 import { lepTimelineFromData } from '../lib/lep';
 import { depositLeftThisMonth, openPay, payCalendarOf } from '../lib/payRecords';
-import { loanChargeOf, loanGoalCut, loanOutflows, loanReserveOf, reservableOf } from '../lib/loan';
+import { loanChargeOf, loanOutflows, loanReserveOf, loanReserveOut, reservableOf } from '../lib/loan';
 import { loanReserveMoves } from '../lib/motivation';
 import { computeEmergencyFund, DEFAULT_EMERGENCY_MONTHS } from '../lib/planning';
 import { withAssumedRates } from '../lib/performance';
@@ -86,7 +86,7 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   // Paie du mois déjà déclarée : son versement ne se compte pas une seconde fois dans les dates à venir.
   const depositLeft = useMemo(() => depositLeftThisMonth(fullData, today), [fullData, today]);
   // Objectif d'un mois passé : l'épargne prévue moins le prêt, comme pendant ce mois.
-  const loanCut = useCallback((month: string) => loanGoalCut(doc.loan, month, payCalendarOf(fullData), { fixedSavings, moves: loanMoves }), [doc.loan, fullData, fixedSavings, loanMoves]);
+  const reserveOut = useCallback((month: string) => loanReserveOut(doc.loan, month, payCalendarOf(fullData), loanMoves), [doc.loan, fullData, loanMoves]);
   // Mensualité que paie la paie du mois d'épargne en cours (Pilotage, « Virements fixes »).
   const loanCharge = useMemo(() => loanChargeOf(doc.loan, openPay(fullData, today).window.key, payCalendarOf(fullData)), [doc.loan, fullData, today]);
   // Épargne de précaution : charges fixes + argent plaisir, multipliés par le nombre de mois choisi.
@@ -138,9 +138,9 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   const projectionHypotheses = useMemo(() => withAssumedRates(doc.accounts), [doc.accounts]);
 
   return useMemo(() => ({
-    fullData, allCharges, monthPlan, depositLeft, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge, loanOut, loanCut, fixedSavings,
+    fullData, allCharges, monthPlan, depositLeft, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge, loanOut, reserveOut, fixedSavings,
     emergency, taxEstimate, taxEstimates, restitutionInMonths, activePayslip, hasParental, showParentalScreen, yearClosing, yearGoal, occasionalTodos, projectionHypotheses,
-  }), [fullData, allCharges, monthPlan, depositLeft, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge, loanOut, loanCut, fixedSavings,
+  }), [fullData, allCharges, monthPlan, depositLeft, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge, loanOut, reserveOut, fixedSavings,
     emergency, taxEstimate, taxEstimates, restitutionInMonths, activePayslip, hasParental, showParentalScreen, yearClosing, yearGoal, occasionalTodos, projectionHypotheses]);
 };
 

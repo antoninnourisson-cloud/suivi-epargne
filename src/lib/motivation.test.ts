@@ -4,9 +4,9 @@ import {
   recentPayWindows, savedBetween, savingsByMonth, computeGoodMonths, computeMilestones, nextMilestone,
   computePayReview, detectPayslipAnomalies, motivationSettings, respitesLeft, validRespites, PAY_WINDOW_DAYS,
 } from './motivation';
-import { AccountMovement, AccountType, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
+import { AccountMovement, AccountType, PayslipRecord, SavingsAccount, StudentLoan, type PayRecord } from '../types';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
-import { loanGoalCut } from './loan';
+import { loanGoalCut, loanReserveOut } from './loan';
 // Début d'un mois d'épargne sans paie déclarée (ex-payWindowStart de ce module).
 import { expectedPayStart as payWindowStart } from './payCalendar';
 
@@ -150,13 +150,19 @@ describe('bons mois et séries', () => {
   });
 });
 
+/** Paie déclarée, son plan figé avec elle : `saving` € à placer. */
+const paidWith = (savingsMonth: string, receivedOn: string, saving: number): PayRecord => ({
+  id: `p-${savingsMonth}`, savingsMonth, receivedOn, amount: 2000, done: {},
+  lines: [{ key: 'saving:la', kind: 'saving', label: 'Livret A', amount: saving }],
+});
+
 describe('prêt étudiant : le rembourser compte pour le bon mois', () => {
   // Épargne de février : du 27 janvier au 26 février. Prélèvement le 5.
   const loan = { monthly: 310, nextOn: '2027-02-05', count: 6, reserve: 2000 };
   const february = (movements: AccountMovement[], over: Partial<StudentLoan> = {}, today = '2027-02-28', extra: SavingsAccount[] = []) => {
     const accounts = [account([mv('2026-12-28', 600), ...movements]), ...extra];
     const goodMonths = computeGoodMonths({ accounts, today, paydayDay: 27, loan: { ...loan, ...over } });
-    return { month: goodMonths.months.find(m => m.key === '2027-02')!, review: computePayReview({ accounts, goodMonths, today, plan: 500 }), goodMonths };
+    return { month: goodMonths.months.find(m => m.key === '2027-02')!, review: computePayReview({ accounts, goodMonths, today, pays: [paidWith('2027-02', '2027-01-27', 500)] }), goodMonths };
   };
   const plain = (s?: string) => (s ?? '').replace(/\s/g, ' ');
 
@@ -200,7 +206,8 @@ describe('prêt étudiant : le rembourser compte pour le bon mois', () => {
     const cut = (month: string) => loanGoalCut(loan, month, { paydayDay: 27 }, { fixedSavings: false, moves });
     expect([cut('2027-01'), cut('2027-02')]).toEqual([310, 0]);
     const goodMonths = computeGoodMonths({ accounts, today: '2027-01-27', paydayDay: 27, loan });
-    expect(computePayReview({ accounts, goodMonths, today: '2027-01-27', plan: 600, loanCut: cut })).toMatchObject({ key: '2027-01', saved: 290, plan: 290, loan: 310 });
+    const reserveOut = (month: string) => loanReserveOut(loan, month, { paydayDay: 27 }, moves);
+    expect(computePayReview({ accounts, goodMonths, today: '2027-01-27', pays: [paidWith('2027-01', '2026-12-27', 600)], reserveOut })).toMatchObject({ key: '2027-01', saved: 290, plan: 290, loan: 310 });
   });
 
   it('retraits de la réserve : une mensualité chacun, dans la limite de son montant, sans rien prendre aux autres', () => {
@@ -221,13 +228,14 @@ describe('prêt étudiant : le rembourser compte pour le bon mois', () => {
     const accounts = [account([mv('2026-12-28', 600), mv('2027-01-28', 190)])];
     const today = '2027-02-28';
     const goodMonths = computeGoodMonths({ accounts, today, paydayDay: 27, loan });
-    const loanCut = (month: string) => loanGoalCut(loan, month, { paydayDay: 27 }, { fixedSavings: false, moves: [] });
-    expect(computePayReview({ accounts, goodMonths, today, plan: 500, loanCut })).toMatchObject({ saved: 190, loan: 310, plan: 190 });
+    // La paie a gardé la mensualité : son plan figé n'attendait déjà plus que 190 €.
+    expect(computePayReview({ accounts, goodMonths, today, pays: [paidWith('2027-02', '2027-01-27', 190)] })).toMatchObject({ saved: 190, loan: 310, plan: 190 });
     // Montant fixe d'épargne par paie : la paie paie le prêt sans que l'objectif bouge ; la réserve, elle, le baisse.
     const fixed = { fixedSavings: true, moves: [] };
     expect([loanGoalCut(loan, '2027-02', { paydayDay: 27 }, fixed), loanGoalCut({ ...loan, fromReserve: ['2027-02'] }, '2027-02', { paydayDay: 27 }, fixed)]).toEqual([0, 310]);
-    // Mensualité au-dessus de l'épargne prévue : plus d'objectif, jamais un objectif négatif.
-    expect(computePayReview({ accounts, goodMonths, today, plan: 300, loanCut })?.plan).toBeUndefined();
+    // Mensualité prise dans la réserve au-dessus de l'épargne prévue : plus d'objectif, jamais un objectif négatif.
+    const reserveOut = (month: string) => loanReserveOut({ ...loan, fromReserve: ['2027-02'] }, month, { paydayDay: 27 }, []);
+    expect(computePayReview({ accounts, goodMonths, today, pays: [paidWith('2027-02', '2027-01-27', 300)], reserveOut })?.plan).toBeUndefined();
   });
 
   it('payée par vos parents, ou pas encore prélevée : elle ne compte pas', () => {
@@ -304,11 +312,31 @@ describe('point de paie', () => {
   it('résume la dernière paie terminée : versements, retraits, valorisation, par compte, un enseignement', () => {
     const acc = account([mv('2026-03-28', 700), mv('2026-04-10', 100, 'OUT'), mv('2026-04-01', 40, 'IN', { kind: 'valuation' })]);
     const gm = computeGoodMonths({ accounts: [acc], today: '2026-05-02', paydayDay: 27 });
-    const r = computePayReview({ accounts: [acc], goodMonths: gm, today: '2026-05-02', plan: 500 });
+    const r = computePayReview({ accounts: [acc], goodMonths: gm, today: '2026-05-02', pays: [paidWith('2026-04', '2026-03-27', 500)] });
     expect(r).toMatchObject({ key: '2026-04', payMonth: '2026-03', saved: 600, good: true, deposits: 700, withdrawals: 100, valuation: 40 });
     expect(r?.byAccount).toEqual([{ accountId: 'la', name: 'Livret A', net: 600 }]);
     expect(r?.insight).toBe('Objectif tenu : 100 € de plus que prévu.');
     expect(r?.action).toBeUndefined();
+  });
+  it('jugé avec le plan de la paie de ce mois-là : un autre plan depuis n\'y change rien (AUDIT-TIME-09)', () => {
+    const acc = account([mv('2026-03-28', 700)]);
+    const goodMonths = computeGoodMonths({ accounts: [acc], today: '2026-05-02', paydayDay: 27 });
+    const april = paidWith('2026-04', '2026-03-27', 700);
+    const review = (pays: PayRecord[]) => computePayReview({ accounts: [acc], goodMonths, today: '2026-05-02', pays });
+    expect(review([april])).toMatchObject({ plan: 700 });
+    expect(review([april])?.insight).toMatch(/^Objectif tenu/);
+    // La paie suivante a un autre plan : même bilan d'avril.
+    expect(review([april, paidWith('2026-05', '2026-04-27', 1200)])).toEqual(review([april]));
+    // Une prime répartie le même mois s'ajoute à son objectif.
+    expect(review([april, { ...paidWith('2026-04', '2026-04-10', 200), id: 'prime', kind: 'extra' }])).toMatchObject({ plan: 900 });
+    // 800 € conseillés, un seul compte avec 100 € de place : l'objectif reste 800 €, pas 100 €.
+    const room = { ...paidWith('2026-04', '2026-03-27', 100), unplaced: 700 };
+    expect(review([room])).toMatchObject({ plan: 800, insight: expect.stringMatching(/^Bon mois/) });
+    // Une ligne ajoutée à la main n'est pas conseillée : elle ne relève pas l'objectif.
+    expect(review([{ ...april, lines: [...april.lines, { key: 'a:pea', label: 'PEA', amount: 200, kind: 'saving', accountId: 'pea', added: true }] }])).toMatchObject({ plan: 700 });
+    // Paie pas déclarée, ou sans plan figé : aucun objectif annoncé.
+    expect(review([])?.plan).toBeUndefined();
+    expect(review([{ ...april, lines: [] }])?.plan).toBeUndefined();
   });
   it('versement noté en trop puis corrigé : il diminue les versements, ce n\'est pas un retrait', () => {
     const review = (movements: AccountMovement[]) => {

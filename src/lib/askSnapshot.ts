@@ -19,6 +19,7 @@ import { formatISODay, localMonthKey } from './dates';
 import {
   computeCreditedInterest, computeCreditedParentalInterest, computeMaturityCountdown,
   computeMonthlyPay, depositRoom, isSubscriptionRunning, remainingPayments, subscriptionMonthlyCost, subscriptionShare, type SalaryTaxEstimate,
+  nextRateChange, rateOn,
 } from './finance';
 import { buildAgenda } from './agenda';
 import { savingsByMonth } from './motivation';
@@ -85,6 +86,7 @@ export const buildAskSnapshot = (
     // Sans plafond : rien d'écrit, jamais « 0 € ».
     const ceiling = accountCeiling(a, fiscal) || undefined;
     const maturity = computeMaturityCountdown(a, fiscal, today);
+    const announced = nextRateChange(a, today);
     return {
       nom: a.name,
       type: a.type,
@@ -92,7 +94,8 @@ export const buildAskSnapshot = (
       solde: eur(a.totalAmount),
       partPropre: eur(a.ownedAmount),
       capitalParental: a.parentalCapital > 0 ? eur(a.parentalCapital) : undefined,
-      tauxPct: typeof a.interestRate === 'number' ? a.interestRate : undefined,
+      tauxPct: typeof a.interestRate === 'number' ? rateOn(a, today) : undefined,
+      tauxAnnonce: announced ? { tauxPct: announced.rate, aPartirDu: announced.from } : undefined,
       plafond: eur(ceiling),
       resteSousPlafond: ceiling ? eur(depositRoom(a, fiscal)) : undefined,
       ouverture: a.openingDate || undefined,
@@ -114,9 +117,12 @@ export const buildAskSnapshot = (
   const epargneParMois = months.map(m => ({ moisEpargne: m.key, depuisLe: m.start, epargne: round2(m.saved) }));
   // Mois d'épargne en cours, même sans rien de suivi (il peut porter la clé du mois civil suivant).
   const savingsMonth = currentSavingsMonth({ paydayDay: data.config?.paydayDay, payslips: data.payslips, pays: data.pays }, asOf).key;
-  const [smYear, smMonth] = savingsMonth.split('-').map(Number);
-  const quarterStart = monthKey(new Date(smYear, Math.floor((smMonth - 1) / 3) * 3, 1));
-  const savedFrom = (from: string) => sum(epargneParMois.filter(m => m.moisEpargne >= from).map(m => m.epargne));
+  const savedFrom = (from: string, before = '9999-12') => sum(epargneParMois.filter(m => m.moisEpargne >= from && m.moisEpargne < before).map(m => m.epargne));
+  // Année et trimestre du calendrier, comme « Votre année » : la paie du 24 décembre ouvre l'épargne
+  // de janvier, déjà placée pour la suite, et donnée à part.
+  const quarter = Math.floor(today.getMonth() / 3) * 3;
+  const [quarterStart, nextQuarter] = [0, 3].map(k => monthKey(new Date(year, quarter + k, 1)));
+  const nextYear = `${year + 1}-01`;
   const thisMonth = monthKey(today);
 
   // Soldes de fin de mois (relevés mensuels de l'historique), le dernier relevé de chaque mois.
@@ -170,8 +176,10 @@ export const buildAskSnapshot = (
       note: "Comptée par mois d'épargne : une paie reçue à partir du 15 finance le mois suivant (paie du 27 octobre = épargne de novembre). Un mois d'avant le premier versement noté n'est pas dans la liste : rien n'était suivi.",
       moisEpargneEnCours: savingsMonth,
       ceMois: savedFrom(savingsMonth),
-      ceTrimestre: savedFrom(quarterStart),
-      depuisLe1erJanvier: savedFrom(`${smYear}-01`),
+      ceTrimestre: savedFrom(quarterStart, nextQuarter),
+      dejaPlacePourLeTrimestreSuivant: savingsMonth >= nextQuarter ? savedFrom(nextQuarter) : undefined,
+      depuisLe1erJanvier: savedFrom(`${year}-01`, nextYear),
+      dejaPlacePourLAnneeSuivante: savingsMonth >= nextYear ? savedFrom(nextYear) : undefined,
       sur12DerniersMois: sum(epargneParMois.slice(-12).map(m => m.epargne)),
       prevueChaqueMois: eur(extras.monthPlan),
       suiviDepuis: trackingStart || undefined,
@@ -182,7 +190,7 @@ export const buildAskSnapshot = (
       estimationAnneeComplete: eur(interestOfYear.total),
       dontCapitalParentalADate: eur(interestToDate.parental),
       dontCapitalParentalAnneeComplete: eur(interestOfYear.parental),
-      note: "Livrets réglementés : intérêts versés au 31 décembre (règle des quinzaines). Montants après l'impôt et les prélèvements sociaux que la banque retient sur les comptes imposés chaque année. Un compte supprimé en cours d'année compte dans ces totaux, sans figurer dans la liste des comptes.",
+      note: "Livrets réglementés : intérêts versés au 31 décembre (règle des quinzaines). Montants après l'impôt et les prélèvements sociaux que la banque retient sur les comptes imposés chaque année ; une assurance vie dont la part en fonds euros n'est pas notée reste avant prélèvements sociaux. Un compte supprimé en cours d'année compte dans ces totaux, sans figurer dans la liste des comptes.",
     },
     paieMensuelleEstimee: eur(computeMonthlyPay(data)) || undefined,
     impot: tax ? { annee: year, impotEstime: eur(tax.taxDue), revenuImposableSalaires: eur(tax.taxableIncome) } : undefined,

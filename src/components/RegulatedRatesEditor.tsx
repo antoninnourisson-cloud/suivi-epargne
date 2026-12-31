@@ -8,8 +8,9 @@
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount } from '../types';
 import type { RateChangesInput } from '../lib/commands/rates';
-import { REGULATED_RATE_GROUPS, lastRateRevision } from '../lib/finance';
+import { REGULATED_RATE_GROUPS, lastRateRevision, rateOn } from '../lib/finance';
 import { formatRate } from '../lib/format';
+import { useTodayDate } from '../hooks/useToday';
 import { groupRatesText } from '../lib/rateChanges';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatISODay } from '../lib/dates';
@@ -29,13 +30,18 @@ const isUnusualRate = (rate: number, current: number | undefined): boolean =>
   rate > 6 || (current !== undefined && Math.abs(rate - current) > 2);
 
 export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }) => {
+  const today = useTodayDate();
   const groups = useMemo(() => REGULATED_RATE_GROUPS
     .map(g => ({ ...g, accounts: accounts.filter(a => g.types.includes(a.type)) }))
     .filter(g => g.accounts.length > 0), [accounts]);
-  const defaultDate = formatISODay(lastRateRevision().date);
+  /** Taux d'un compte un jour donné, sans « 0 » pour un taux jamais noté. */
+  const rateAt = (a: SavingsAccount | undefined, day: Date) => (a?.interestRate === undefined ? undefined : rateOn(a, day));
+  const currentRate = (a: SavingsAccount) => rateAt(a, today);
+  const revision = lastRateRevision(today).date;
+  // Le taux de cette date, pas celui déjà annoncé pour la suivante.
   const defaultDraft = (g: { accounts: SavingsAccount[] }) => ({
-    rate: String(g.accounts[0]?.interestRate ?? '').replace('.', ','),
-    date: defaultDate,
+    rate: String(rateAt(g.accounts[0], revision) ?? '').replace('.', ','),
+    date: formatISODay(revision),
   });
   const [drafts, setDrafts] = useState<Record<string, { rate: string; date: string }>>(() =>
     Object.fromEntries(groups.map(g => [g.key, defaultDraft(g)])));
@@ -65,16 +71,16 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
     const d = drafts[key] ?? defaultDraft(g);
     const rate = parseFrenchNumber(d.rate);
     if (rate === null || rate < 0 || rate > MAX_RATE || !isISODay(d.date)) return;
-    if (g.accounts.some(a => isUnusualRate(rate, a.interestRate))) {
+    if (g.accounts.some(a => isUnusualRate(rate, currentRate(a)))) {
       const names = g.accounts.map(a => a.name).join(', ');
-      const rates = new Set(g.accounts.map(a => a.interestRate));
-      const current = rates.size === 1 ? g.accounts[0].interestRate : undefined;
+      const rates = new Set(g.accounts.map(currentRate));
+      const current = rates.size === 1 ? currentRate(g.accounts[0]) : undefined;
       setConfirmDialog({
         open: true,
         kind: 'confirm',
         title: 'Confirmer ce taux inhabituel',
         message: rates.size > 1
-          ? `Passer à ${formatRate(rate)} ? Taux actuels : ${groupRatesText(g.accounts)}.`
+          ? `Passer à ${formatRate(rate)} ? Taux actuels : ${groupRatesText(g.accounts, today)}.`
           : current !== undefined
           ? `Passer ${g.label} de ${formatRate(current)} à ${formatRate(rate)} (${names}) ?`
           : `Appliquer un taux de ${formatRate(rate)} à ${g.label} (${names}) ?`,
@@ -103,7 +109,7 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
           <div key={g.key} className="flex flex-wrap items-start gap-3 p-4 rounded-xl bg-surface-container-low border border-outline-variant">
             <div className="min-w-40 flex-1 basis-full sm:basis-auto">
               <p className="font-medium text-sm text-on-surface flex items-center gap-1.5"><Percent className="w-4 h-4 text-primary" aria-hidden="true" /> {g.label}</p>
-              <p className="text-xs text-on-surface-variant">Actuel : {groupRatesText(g.accounts)}</p>
+              <p className="text-xs text-on-surface-variant">Actuel : {groupRatesText(g.accounts, today)}</p>
             </div>
             <TextField className="w-32" label="Nouveau taux" aria-label={`Nouveau taux, ${g.label}`} suffix="%" inputMode="decimal" value={d.rate}
               error={error} onChange={e => edit(g.key, 'rate', e.target.value)} />

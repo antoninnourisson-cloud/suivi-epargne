@@ -12,11 +12,11 @@ import React, { useState } from 'react';
 import { Check, ExternalLink, Percent, X } from 'lucide-react';
 import type { SavingsAccount } from '../../types';
 import { REGULATED_RATE_GROUPS } from '../../lib/finance';
-import { groupRatesText, otherRateAccounts, type RateProposalInfo } from '../../lib/rateChanges';
+import { groupRatesText, otherRateAccounts, rateText, type RateProposalInfo } from '../../lib/rateChanges';
 import type { RateChangesInput } from '../../lib/commands';
-import { localTodayISO } from '../../lib/dates';
+import { useToday } from '../../hooks/useToday';
+import { parseISODate } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
-import { formatRate } from '../../lib/format';
 import { Modal } from '../Modal';
 import { Button, IconButton, SheetFooter, TextField } from '../ui';
 
@@ -44,7 +44,8 @@ const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\.
 const RATE_ERROR = 'Taux non reconnu (exemple : 1,5)';
 
 export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, proposals, onApply, onIgnore, onClose }) => {
-  const today = localTodayISO();
+  const today = useToday();
+  const day = parseISODate(today);
   const [groups, setGroups] = useState<Record<string, { rate: string; date: string }>>(() =>
     Object.fromEntries(proposals.map(p => [p.group, { rate: inputRate(p.value), date: p.effectiveDate }])));
   const [others, setOthers] = useState<Record<string, string>>({});
@@ -59,7 +60,7 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, pr
 
   const groupRows = proposals.map(p => {
     const d = groups[p.group];
-    const current = groupRatesText(accounts.filter(a => REGULATED_RATE_GROUPS.find(g => g.key === p.group)?.types.includes(a.type)));
+    const current = groupRatesText(accounts.filter(a => REGULATED_RATE_GROUPS.find(g => g.key === p.group)?.types.includes(a.type)), day);
     return { p, d, rate: readRate(d.rate), dateOk: ISO_DAY.test(d.date), current };
   });
   const otherRows = otherAccounts.map(a => {
@@ -133,7 +134,7 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, pr
                 <li key={a.id} className="py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-on-surface truncate">{a.name}</p>
-                    <p className="text-xs text-on-surface-variant">Actuel : {formatRate(a.interestRate || 0)}</p>
+                    <p className="text-xs text-on-surface-variant">Actuel : {rateText({ ...a, interestRate: a.interestRate ?? 0 }, day)}</p>
                     {rate === null && <p role="alert" className="text-xs font-medium text-error">{RATE_ERROR}</p>}
                   </div>
                   <TextField className="w-32 shrink-0" label="Nouveau taux" aria-label={`Nouveau taux, ${a.name}`} suffix="%" inputMode="decimal" value={text}

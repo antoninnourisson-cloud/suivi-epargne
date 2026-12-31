@@ -4,10 +4,10 @@
 // l'onglet), l'évolution du patrimoine (un relevé par mois) ou celle des charges fixes, puis
 // « Votre année » (le seul bilan annuel) et la clôture, qui passent devant en janvier-février.
 // ================================================
-import { clockDate } from '../lib/clock';
+import { useTodayDate } from '../hooks/useToday';
 import React, { useMemo, useState } from 'react';
 import { PortfolioSnapshot, ExpenseSnapshot } from '../types';
-import { localTodayISO, parseISODate } from '../lib/dates';
+import { formatISODay, parseISODate } from '../lib/dates';
 import { LineChart as LineChartIcon, Wallet, Receipt } from 'lucide-react';
 import { elideDe, formatEUR, formatMonth } from '../lib/format';
 import { loanStatus } from '../lib/loan';
@@ -122,18 +122,19 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   // Repères numérotés : ce qui a fait bouger la courbe (lib/curveStory).
   const marks = useMemo(() => (reviewData ? curveMarks(sorted, reviewData) : []), [sorted, reviewData]);
   const chartMarks = useMemo(() => marks.map(m => ({ label: monthLabel(`${m.month}-01`), n: m.n })), [marks]);
-  const lastYear = useMemo(() => yearAgo(sorted, clockDate()), [sorted]);
+  const today = useTodayDate();
+  const lastYear = useMemo(() => yearAgo(sorted, today), [sorted, today]);
 
   const latest = sorted[sorted.length - 1];
   const first = sorted[0];
   // Votre part, jamais le total : l'argent rendu aux parents n'est pas une perte.
   const ownGrowth = latest && first ? round2(latest.ownedAmount - first.ownedAmount) : 0;
   // Prêt étudiant : ce qui reste à prélever, vos parents compris, à côté de votre patrimoine.
-  const loan = useMemo(() => reviewData?.loan && loanStatus(reviewData.loan, localTodayISO()), [reviewData]);
+  const loan = useMemo(() => reviewData?.loan && loanStatus(reviewData.loan, formatISODay(today)), [reviewData, today]);
   const parentsNow = !!latest && latest.totalAmount - latest.ownedAmount > 0.5;
 
   // Clôture et bilan annuel : en tête tant que l'année vient de finir, sous la courbe ensuite.
-  const yearFirst = clockDate().getMonth() < 2;
+  const yearFirst = today.getMonth() < 2;
   const yearCards = <>
     {closingSlot}
     {/* Un seul bilan annuel : « Votre année » (ses pages de motivation disparaissent quand

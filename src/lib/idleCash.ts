@@ -88,7 +88,7 @@ export const computeIdleCash = (input: IdleCashInput): IdleCash | null => {
 
   // Livrets sans impôt seulement (le gain affiché est le taux brut) : CEL et livret bancaire écartés.
   const taxFree = idleDestinations(input.accounts, input.lepEligible).filter(a => a.type !== AccountType.CEL && a.type !== AccountType.LIVRET_BANCAIRE);
-  const steps = computePlacementStrategy(excess, taxFree, input.fiscalConfig)
+  const steps = computePlacementStrategy(excess, taxFree, input.fiscalConfig, undefined, input.today)
     .filter(s => s.isLiquid && !s.infoOnly && s.fillAmount > 0);
   if (steps.length === 0) return null;
   const placed = steps.reduce((s, st) => s + st.fillAmount, 0);

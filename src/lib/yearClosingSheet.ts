@@ -24,7 +24,7 @@ import {
 import { computeYearReview } from './agenda';
 import { plannedYearSaving } from './yearGoal';
 import { isBalanceReading, isDepositFlow, isInitialBalance, isSavingsFlow, currentBalance, tracksDeposits } from './finance';
-import { couldBeInterest, coversInterest, interestMargin, isInterestMovement, likelyInterest, resemblesInterest, sumMovements } from './finance/interest';
+import { couldBeInterest, coversInterest, interestMargin, isInterestMovement, likelyInterest, rateOn, resemblesInterest, sumMovements } from './finance/interest';
 import { applyMovement } from './accountOps';
 import { formatISODay, parseISODate } from './dates';
 import { formatEUR, formatSignedEUR, frenchDay, listFr, withClearAmounts } from './format';
@@ -182,7 +182,7 @@ export const buildClosingSheet = (data: GlobalAppData, year: number, now: Date =
   const statements = placements.map(a => ({
     accountId: a.id, name: a.name, ...balanceOf(a), done: itemDone('statements', a.id),
     ...(tracksDeposits(a.type) ? flowsOf(a, year) : {}),
-    ...(a.type === AccountType.ASSURANCE_VIE ? { rate: { current: a.interestRate || 0, done: itemDone('statements', `rate:${a.id}`) } } : {}),
+    ...(a.type === AccountType.ASSURANCE_VIE ? { rate: { current: rateOn(a, now), done: itemDone('statements', `rate:${a.id}`) } } : {}),
   }));
 
   const step = closing.steps.find(s => s.id === 'restitution');

@@ -98,8 +98,8 @@ export const pastMonthlySavings = (input: {
   today: string;
   paydayDay?: number;
   payslips?: Pick<PayslipRecord, 'addedAt' | 'extracted'>[];
-  /** Paies déclarées : début des mois d'épargne et versements rattachés (payId). */
-  pays?: Pick<PayRecord, 'id' | 'receivedOn' | 'savingsMonth' | 'kind'>[];
+  /** Paies déclarées : début des mois d'épargne et versements rattachés (payId). Obligatoire : un oubli déplacerait un versement d'un mois. */
+  pays: Pick<PayRecord, 'id' | 'receivedOn' | 'savingsMonth' | 'kind'>[] | undefined;
   trackingStartDate?: string;
   /** Mensualités déjà remboursées : rajoutées, la simulation retire celles à venir à part (`loanOut`). */
   loan?: StudentLoan;

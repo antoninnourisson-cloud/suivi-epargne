@@ -286,8 +286,16 @@ describe('Carte « Ma paie » : branchement des commandes', () => {
     render(<PayChecklist {...base} pay={pay} received={received} checklist={{ month: MONTH, lines: frozenLines, done: {} }} onCheck={onCheck} />);
     fireEvent.change(screen.getByLabelText(/^Montant réel de Livret A/), { target: { value: '240,5' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Livret A' }));
-    expect(onCheck).toHaveBeenCalledWith(frozenLines, frozenLines[0], 240.5, false);
+    // Plan déjà figé : son épargne sans compte l'est aussi, elle n'est pas recalculée.
+    expect(onCheck).toHaveBeenCalledWith(frozenLines, frozenLines[0], 240.5, false, undefined);
     expect((screen.getByRole('checkbox', { name: 'Livret A' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('plan pas encore figé : l\'épargne conseillée sans compte part avec les lignes', () => {
+    const onCheck = vi.fn(() => true);
+    render(<PayChecklist {...base} pay={pay} received={{ ...received, unplaced: 700 }} onCheck={onCheck} />);
+    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    expect(onCheck).toHaveBeenCalledWith(expect.any(Array), expect.any(Object), expect.any(Number), false, 700);
   });
 
   it('décocher (dans « Voir le détail ») appelle la commande et remet le montant fait dans le champ', () => {

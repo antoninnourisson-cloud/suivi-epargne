@@ -3,7 +3,8 @@
 import type { GlobalAppData } from '../types';
 import { AccountType } from '../types';
 import { accountCeiling } from './finance/ceilings';
-import { computeIncomeTax, PFU_INCOME_TAX_RATE, type SalaryTaxEstimate } from './finance';
+import { clockDate } from './clock';
+import { computeIncomeTax, PFU_INCOME_TAX_RATE, rateOn, type SalaryTaxEstimate } from './finance';
 import { elideDe, formatEUR, formatFraction, formatPeriod, formatRate } from './format';
 import { inflationOf, realRate } from './inflation';
 import type { EmergencyFund } from './planning';
@@ -29,7 +30,7 @@ export interface GlossaryWord {
 }
 
 const BOOKLETS = [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP];
-const rateOf = (a: { interestRate?: number }): number => a.interestRate ?? 0;
+const rateOf = (a: Parameters<typeof rateOn>[0]): number => rateOn(a, clockDate());
 const eur0 = (n: number) => formatEUR(n, 0);
 /** Montant d'un exemple (« sur 100 € ») : rien de personnel, lisible même quand l'app masque les montants. */
 const example = (n: number, digits: 0 | 2 = 2): string => `${n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;

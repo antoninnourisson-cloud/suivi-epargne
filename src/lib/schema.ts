@@ -13,7 +13,7 @@ import { perTransferIns } from './retirement';
 import { sanitizePayAdjustment } from './payAdjustment';
 import { expectedSavingsMonth, savingsMonthOf, savingsMonthOfPay, usualPayDate } from './payCalendar';
 import { isExtraNature } from './extraNature';
-import { localTodayISO } from './dates';
+import { localTodayISO, parisDayOf } from './dates';
 import { sanitizePlannedWithdrawals } from './plannedWithdrawals';
 import { isISODay } from './statementDates';
 import { isValidPayslipPeriod, normalizePayslipPeriod } from './payslipPeriod';
@@ -271,7 +271,7 @@ const sanitizeTaxNoticeBalances = (raw: unknown): Record<string, TaxNoticeBalanc
   for (const [year, b] of Object.entries(raw)) {
     if (!/^\d{4}$/.test(year) || !isObj(b)) continue;
     if ((b.kind !== 'due' && b.kind !== 'refund') || typeof b.amount !== 'number' || !Number.isFinite(b.amount) || b.amount <= 0) continue;
-    const date = typeof b.date === 'string' && ISO_DAY.test(b.date) && new Date(`${b.date}T00:00:00Z`).toISOString().slice(0, 10) === b.date ? b.date : undefined;
+    const date = isISODay(b.date) ? b.date : undefined;
     out[year] = { kind: b.kind, amount: round2(b.amount), ...(date ? { date } : {}) };
   }
   return Object.keys(out).length > 0 ? out : undefined;
@@ -346,7 +346,7 @@ const sanitizePays = (v: unknown): PayRecord[] => arr<unknown>(v).flatMap(p => {
   if (!isObj(p) || typeof p.id !== 'string' || !p.id || typeof p.receivedOn !== 'string' || !ISO_DAY.test(p.receivedOn)) return [];
   const out: Record<string, unknown> = { ...p, amount: finite(p.amount) ?? 0 };
   out.savingsMonth = savingsMonthOfPay(p as unknown as PayRecord);
-  for (const k of ['bonus', 'toSave'] as const) {
+  for (const k of ['bonus', 'toSave', 'unplaced'] as const) {
     if (out[k] === undefined) continue;
     const n = finite(out[k]);
     if (n === undefined) delete out[k]; else out[k] = n;
@@ -503,7 +503,7 @@ export const migrate = (raw: unknown): AppDoc => {
     : { ...DEFAULT_WORK_BENEFITS, navigo: { active: true, basePrice: Number(cfgRaw.navigoBase) || 90.80, refundRate: Number(cfgRaw.navigoRate) || 67.24 } };
   // `lastWrite` : signature de la dernière écriture (date, appareil, voir lib/writeStamp),
   // reposée à chaque enregistrement ; comme `lastView`, ce n'est pas une donnée.
-  const savedAtRaw = isObj(r.lastWrite) && typeof r.lastWrite.savedAt === 'string' ? r.lastWrite.savedAt.slice(0, 10) : undefined;
+  const savedAtRaw = isObj(r.lastWrite) && typeof r.lastWrite.savedAt === 'string' ? parisDayOf(r.lastWrite.savedAt) : undefined;
   const savedDay = isISODay(savedAtRaw) ? savedAtRaw : undefined;
   const { lastView: _lastView, lastWrite: _lastWrite, ...rest } = r;
   // Listes d'objets : une entrée qui n'est pas un objet (null, texte…) ferait planter les écrans.

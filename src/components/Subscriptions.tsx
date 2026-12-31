@@ -4,7 +4,6 @@
 // touchent jamais aux soldes de l'app : ils servent aux rappels avant prélèvement
 // (notification la veille sous 100 €, une semaine avant au-delà — voir findDueSubscriptions).
 // ================================================
-import { clockDate } from '../lib/clock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BankFee, Subscription, SubscriptionFrequency } from '../types';
 import { CalendarClock, Camera, ChevronDown, Landmark, Plus, Trash2, AlertCircle, Pause, Play, Pencil, X, ListChecks, Check } from 'lucide-react';
@@ -14,6 +13,7 @@ import {
   isMonthlyCharge, isSubscriptionRunning, lastPaymentDate, nextSubscriptionDate, remainingPayments, SUBSCRIPTION_BIG_AMOUNT,
   subscriptionLeadDays, subscriptionMonthlyCost, subscriptionShare, subscriptionYearCost,
 } from '../lib/finance';
+import { useTodayDate } from '../hooks/useToday';
 import { isBackendEnabled } from '../services/backendService';
 import { formatEUR, frenchDay, slashDay } from '../lib/format';
 import { useUndoableRemove } from './Toast';
@@ -51,9 +51,13 @@ const FREQUENCY_LABEL: Record<SubscriptionFrequency, string> = {
   yearly: 'Annuel',
 };
 
-const EMPTY = { name: '', amount: '', debitAccount: '', frequency: 'monthly' as SubscriptionFrequency, anchorDate: localTodayISO(), noticeDays: '', share: '', payments: '' };
+/** Formulaire vide, à la date du jour où il s'ouvre. */
+const emptyForm = () => ({ name: '', amount: '', debitAccount: '', frequency: 'monthly' as SubscriptionFrequency, anchorDate: localTodayISO(), noticeDays: '', share: '', payments: '' });
+type SubscriptionForm = ReturnType<typeof emptyForm>;
 /** Au-delà, ce n'est plus un paiement en plusieurs fois. */
 const MAX_PAYMENTS = 60;
+/** Au-delà d'un an, c'est une faute de frappe. */
+const MAX_NOTICE_FORM = 365;
 
 export const Subscriptions: React.FC<SubscriptionsProps> = ({
   subscriptions, onUpdate, monthlyPay = 0, bankFees = NO_FEES, onUpdateBankFees, geminiApiKey = '', onOpenKeys, sharedBill, onSharedBillTaken,
@@ -65,11 +69,19 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
     onSharedBillTaken?.();
   }, [sharedBill, onSharedBillTaken]);
   const [fromBill, setFromBill] = useState(false);
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const today = clockDate();
+  // L'app reste ouverte plusieurs jours sur un téléphone : le jour change, l'écran suit. Une date déjà
+  // préremplie et pas touchée suit aussi.
+  const today = useTodayDate();
+  const todayISO = formatISODay(today);
+  const [formDay, setFormDay] = useState(todayISO);
+  if (formDay !== todayISO) {
+    setFormDay(todayISO);
+    if (!editingId && form.anchorDate === formDay) setForm({ ...form, anchorDate: todayISO });
+  }
   const rows = useMemo(() =>
     subscriptions
       .map(s => {
@@ -77,11 +89,10 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
         return { s, next, inDays: daysBetween(today, next), running: isSubscriptionRunning(s, today) };
       })
       .sort((a, b) => Number(b.running) - Number(a.running) || a.next.getTime() - b.next.getTime()),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [subscriptions]);
+    [subscriptions, today]);
 
   const active = subscriptions.filter(s => isSubscriptionRunning(s, today));
-  const review = useMemo(() => reviewSubscriptions(subscriptions, monthlyPay), [subscriptions, monthlyPay]);
+  const review = useMemo(() => reviewSubscriptions(subscriptions, monthlyPay, today), [subscriptions, monthlyPay, today]);
   // Même règle que le Pilotage : seuls les mensuels (et hebdomadaires) pèsent chaque mois ;
   // les autres sont payés quand ils tombent.
   const monthly = active.filter(isMonthlyCharge).reduce((sum, s) => sum + subscriptionMonthlyCost(s), 0);
@@ -90,7 +101,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
   // Comptes déjà saisis, proposés à la saisie pour éviter « BP » / « Banque Pop » / « bp ».
   const knownAccounts = Array.from(new Set(subscriptions.map(s => s.debitAccount).filter(Boolean)));
 
-  const set = (patch: Partial<typeof EMPTY>) => { setForm(f => ({ ...f, ...patch })); setError(null); };
+  const set = (patch: Partial<SubscriptionForm>) => { setForm(f => ({ ...f, ...patch })); setError(null); };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,11 +114,12 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
     if (share === null || (share !== undefined && (share <= 0 || share >= amount))) { setError('Votre part doit être plus petite que le montant prélevé.'); return; }
     const payments = form.payments.trim() ? parseFrenchNumber(form.payments) : undefined;
     if (payments === null || (payments !== undefined && (!Number.isInteger(payments) || payments < 2 || payments > MAX_PAYMENTS))) { setError(`Paiement en plusieurs fois : indiquez un nombre entre 2 et ${MAX_PAYMENTS}.`); return; }
-    const notice = parseFrenchNumber(form.noticeDays);
+    const hasNotice = !isMonthlyCharge({ frequency: form.frequency }) && !!form.noticeDays.trim();
+    const notice = hasNotice ? parseFrenchNumber(form.noticeDays) : undefined;
+    if (notice === null || (notice !== undefined && (!Number.isInteger(notice) || notice < 1 || notice > MAX_NOTICE_FORM))) { setError(`Préavis : indiquez un nombre de jours entre 1 et ${MAX_NOTICE_FORM}, ou laissez vide.`); return; }
     const entry: Omit<Subscription, 'id' | 'active'> = {
       name, amount, debitAccount: form.debitAccount.trim(), frequency: form.frequency, anchorDate: form.anchorDate,
-      noticeDays: !isMonthlyCharge({ frequency: form.frequency }) && notice !== null && notice > 0 ? Math.round(notice) : undefined,
-      share, payments,
+      noticeDays: notice, share, payments,
     };
     if (editingId) {
       // Prix changé : l'ancien est gardé (repère les hausses dans la revue).
@@ -118,14 +130,14 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
     } else {
       onUpdate([...subscriptions, { ...entry, id: crypto.randomUUID(), active: true }]);
     }
-    setForm({ ...EMPTY, debitAccount: form.debitAccount });
+    setForm({ ...emptyForm(), debitAccount: form.debitAccount });
     setEditingId(null);
     setFromBill(false);
   };
   const onBillRead = (b: BillData): string | null => {
     if (!b.name && b.amount === undefined) return "Ni nom ni montant lisibles sur ce document. Remplissez l'abonnement à la main.";
     setEditingId(null);
-    setForm({ ...EMPTY, ...billToForm(b) });
+    setForm({ ...emptyForm(), ...billToForm(b) });
     setError(null); setFromBill(true); setBill(null);
     window.setTimeout(() => document.getElementById(NAME_FIELD_ID)?.focus(), 0);
     return null;
@@ -138,7 +150,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
     setForm({ name: s.name, amount: String(s.amount), debitAccount: s.debitAccount, frequency: s.frequency, anchorDate: s.anchorDate, noticeDays: s.noticeDays ? String(s.noticeDays) : '', share: s.share ? String(s.share).replace('.', ',') : '', payments: s.payments ? String(s.payments) : '' });
     setError(null);
   };
-  const cancelEdit = () => { setEditingId(null); setForm(EMPTY); setError(null); };
+  const cancelEdit = () => { setEditingId(null); setForm(emptyForm()); setError(null); };
   const toggle = (id: string) => onUpdate(subscriptions.map(s => s.id === id ? { ...s, active: !s.active } : s));
   const removeWithUndo = useUndoableRemove();
   const listRef = useRef<HTMLUListElement>(null);
@@ -212,9 +224,12 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
               <ListItem
                 key={r.sub.id}
                 headline={<>{r.sub.name} · <span className="whitespace-nowrap">{fmt(r.yearly)} par an</span>{r.shareOfPay !== undefined && <span className="font-normal text-on-surface-variant"> ({r.shareOfPay.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}{' '}% de la paie)</span>}</>}
-                supporting={(r.priceIncrease || r.cancelBy) ? <>
+                supporting={(r.priceIncrease || r.cancel) ? <>
                   {r.priceIncrease && <span className="block font-medium text-error">Hausse : {fmt(r.priceIncrease.from)} → {fmt(r.priceIncrease.to)} depuis le {slashDay(r.priceIncrease.date)}</span>}
-                  {r.cancelBy && <span className="block">Pour ne pas renouveler : résiliez avant le <b className="font-medium text-on-surface">{slashDay(r.cancelBy)}</b>.</span>}
+                  {r.cancel && <span className="block">
+                    {r.cancel.missed ? <>Trop tard pour le prélèvement du <span className="whitespace-nowrap">{slashDay(r.cancel.missed)}</span>. Pour éviter le suivant : </> : 'Pour ne pas renouveler : '}
+                    résiliez au plus tard le <b className="font-medium text-on-surface">{slashDay(r.cancel.by)}</b>.
+                  </span>}
                 </> : undefined}
                 trailing={r.reviewDue ? undefined : <span className="inline-flex items-center gap-1 text-xs font-medium text-primary"><Check className="w-4 h-4" aria-hidden="true" /> Vérifié</span>}
                 actions={r.reviewDue ? (

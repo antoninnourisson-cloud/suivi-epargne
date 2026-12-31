@@ -9,7 +9,9 @@ import { NumberInput } from './NumberInput';
 import { Dialog, emptyDialog, type DialogState } from './Dialog';
 import { localTodayISO, parseISODate } from '../lib/dates';
 import { bankTotal, ownShare } from '../lib/accountSplit';
-import { tracksDeposits, depositRoom, hasCeiling, legalCeiling, personalCeiling, applyRateChange } from '../lib/finance';
+import { tracksDeposits, depositRoom, hasCeiling, legalCeiling, personalCeiling, applyRateChange, nextRateChange, rateOn } from '../lib/finance';
+import { nextRateText } from '../lib/rateChanges';
+import { useTodayDate } from '../hooks/useToday';
 import { depositsCashPlan, depositsGap, type AccountTouchedField, type DepositsChange } from '../lib/commands';
 import { PlusCircle, Save, Users, Tag, X, History, Info } from 'lucide-react';
 import { formatEUR, formatRate, legalEUR, withClearAmounts } from '../lib/format';
@@ -161,6 +163,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
     || (!toRecover && showDeposits && depositsUnreadable !== undefined)
     || Object.values(unreadableFields).some(Boolean),
   );
+  const today = useTodayDate();
   const openingAhead = openingDate > localTodayISO();
   const whyDisabled = hasUnreadable || ceilingAboveLaw ? 'Corrigez le montant signalé en rouge pour enregistrer.'
     : openingAhead ? 'Corrigez la date signalée en rouge pour enregistrer.'
@@ -232,6 +235,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
     : observed?.periodReturn !== null && observed?.periodReturn !== undefined
       ? `Performance observée : ${formatRate(Math.round(observed.periodReturn * 1000) / 10)} depuis le ${fmtDay(observed.since)} (moins d'un an : pas encore annualisée).`
       : null;
+  // Un taux déjà noté pour plus tard : le champ montre ce dernier, la phrase dit celui du jour.
+  const upcoming = initialData && initialData.interestRate !== undefined && !rateChanged ? nextRateChange(initialData, today) : undefined;
   const historyCount = initialData?.rateHistory?.length ?? 0;
   const historyNote = historyCount > 0
     ? <span className="inline-flex items-center gap-1"><History className="w-3.5 h-3.5" aria-hidden="true" /> {historyCount} changement(s) de taux gardé(s)</span>
@@ -241,8 +246,10 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
       ? "Laissé vide, la projection compte 0 % et le signale : la performance passée d'une crypto varie trop pour servir d'hypothèse."
       : `Laissé vide, Pécule prend la performance observée après ${OBSERVED_RATE_MIN_YEARS} ans de suivi (ramenée entre ${formatRate(OBSERVED_RATE_FLOOR)} et +${formatRate(OBSERVED_RATE_CAP)} par an) ; en attendant, la projection le signale.`}</>
     : type === AccountType.ASSURANCE_VIE
-      ? <>Taux annoncé chaque année par l'assureur (déjà net de frais) ; vide pour des unités de compte seules.{observedText ? ` ${observedText}` : ''} {historyNote}</>
-      : historyNote ?? undefined;
+      ? <>Taux annoncé chaque année par l'assureur (déjà net de frais, avant prélèvements sociaux) ; vide pour des unités de compte seules.{observedText ? ` ${observedText}` : ''} {historyNote}</>
+      : upcoming && initialData
+        ? <>Aujourd'hui {formatRate(rateOn(initialData, today))}, puis {nextRateText(upcoming, today)}. {historyNote}</>
+        : historyNote ?? undefined;
 
   return (
     <Card
@@ -342,7 +349,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ onSave, initialData, o
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <TextField
-                label={assumedRateField ? 'Rendement annuel supposé' : type === AccountType.ASSURANCE_VIE ? 'Taux servi (fonds euros)' : 'Taux actuel'}
+                label={assumedRateField ? 'Rendement annuel supposé' : type === AccountType.ASSURANCE_VIE ? 'Taux servi (fonds euros)' : upcoming ? 'Dernier taux noté' : 'Taux actuel'}
                 supporting={rateSupporting}
                 render={p => (
                   <NumberInput

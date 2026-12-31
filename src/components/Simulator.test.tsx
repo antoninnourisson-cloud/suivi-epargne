@@ -21,7 +21,7 @@ describe('Simulator, achat et PEA de moins de 5 ans', () => {
   it('le dit : un retrait le fermerait, ou sa date d\'ouverture manque', () => {
     const pea = (openingDate?: string): SavingsAccount => ({ ...accounts[0], id: 'p', name: 'PEA', type: AccountType.PEA, totalDeposits: 2500, openingDate });
     const buy = (openingDate?: string) => {
-      render(<Simulator accounts={[pea(openingDate)]} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={0} />);
+      render(<Simulator pays={undefined} accounts={[pea(openingDate)]} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={0} />);
       fireEvent.click(screen.getByRole('button', { name: 'Achat' }));
       fireEvent.change(screen.getByLabelText(/^Montant/), { target: { value: '1000' } });
       const text = plain();
@@ -36,10 +36,10 @@ describe('Simulator, achat et PEA de moins de 5 ans', () => {
 
 describe('Simulator, prêt étudiant', () => {
   it('sans prêt, puis avec : cinq mensualités de moins, et la phrase le dit', () => {
-    const { rerender } = render(<Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} />);
+    const { rerender } = render(<Simulator pays={undefined} accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} />);
     expect(screen.getByText('Dans 24 mois').parentElement!.textContent!.replace(/\s/g, ' ')).toContain('17 000 €');
     expect(plain()).not.toContain('prêt étudiant');
-    rerender(<Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={loan} loanOut={loanOutflows(loan, '2027-01-10', opts)} />);
+    rerender(<Simulator pays={undefined} accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={loan} loanOut={loanOutflows(loan, '2027-01-10', opts)} />);
     expect(screen.getByText('Dans 24 mois').parentElement!.textContent!.replace(/\s/g, ' ')).toContain('15 450 €');
     expect(plain()).toContain("Dans ces courbes, vos mensualités de prêt étudiant sont déduites jusqu'en juillet 2027.");
     // Toujours dit une fois un scénario ajouté.
@@ -49,7 +49,7 @@ describe('Simulator, prêt étudiant', () => {
 
   it('rembourser d\'avance : bouton inactif avec sa raison, puis effet et écart, sans conseil', () => {
     const terms: StudentLoan = { monthly: 256.14, nextOn: '2027-02-05', count: 24, capital: 6000, rate: 1.2 };
-    const show = (l: StudentLoan) => <Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={l} loanOut={loanOutflows(l, '2027-01-10', opts)} />;
+    const show = (l: StudentLoan) => <Simulator pays={undefined} accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={l} loanOut={loanOutflows(l, '2027-01-10', opts)} />;
     const { rerender } = render(show(loan));
     const chip = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Rembourser le prêt' });
     expect(chip().disabled).toBe(true);
@@ -71,7 +71,7 @@ describe('Simulator, prêt étudiant', () => {
 
   it('horizon plus court que le remboursement : le prêt n\'est pas dit fini', () => {
     const terms: StudentLoan = { monthly: 256.14, nextOn: '2027-02-05', count: 24, capital: 6000, rate: 1.2 };
-    render(<Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={terms} loanOut={loanOutflows(terms, '2027-01-10', opts)} />);
+    render(<Simulator pays={undefined} accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={terms} loanOut={loanOutflows(terms, '2027-01-10', opts)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Rembourser le prêt' }));
     fireEvent.change(screen.getByLabelText("Montant remboursé d'avance"), { target: { value: '1000' } });
     fireEvent.change(screen.getByLabelText('Dans'), { target: { value: '18' } });
@@ -82,7 +82,7 @@ describe('Simulator, prêt étudiant', () => {
   });
 
   it('prêt fini : plus de bouton', () => {
-    render(<Simulator accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={{ monthly: 256.14, nextOn: '2026-12-05', count: 1 }} />);
+    render(<Simulator pays={undefined} accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} loan={{ monthly: 256.14, nextOn: '2026-12-05', count: 1 }} />);
     expect(screen.queryByRole('button', { name: 'Rembourser le prêt' })).toBeNull();
   });
 });

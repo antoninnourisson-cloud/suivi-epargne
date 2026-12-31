@@ -17,6 +17,7 @@
 //    valide chaque changement (src/lib/fiscalWatch.ts, diffFiscalWatch).
 // ================================================
 import { clockDate } from '../../src/lib/clock';
+import { utcDayKey } from '../../src/lib/dates';
 import { fetchFiscalSources, FiscalSource } from './fiscalSources';
 import { readFiscalWatchHealth } from './cronLog';
 
@@ -51,7 +52,7 @@ export const FISCAL_DAILY_CEILING = 8_000;
 export const DAILY_BUDGET_ERROR = 'DAILY_BUDGET';
 export const DAILY_BUDGET_MESSAGE = "Le plafond de calcul de l'IA du serveur est atteint pour aujourd'hui : réessayez demain.";
 const DAILY_TTL_S = 2 * 86400;
-export const dailyNeuronsKey = (now: Date): string => `fiscal-watch:neurons:${now.toISOString().slice(0, 10)}`;
+export const dailyNeuronsKey = (now: Date): string => `fiscal-watch:neurons:${utcDayKey(now)}`;
 
 const readDailyNeurons = async (store: KVNamespace, now: Date): Promise<number> => {
   const raw = await store.get(dailyNeuronsKey(now)).catch(() => null);
@@ -340,7 +341,7 @@ export const runFiscalWatch = async (
   ai: AiRunner, opts: { now?: Date; fetcher?: typeof fetch; budget?: number; sources?: FiscalSource[] } = {},
 ): Promise<FiscalWatchRun> => {
   const now = opts.now ?? clockDate();
-  const today = now.toISOString().slice(0, 10);
+  const today = utcDayKey(now);
   const budget = opts.budget ?? FISCAL_WATCH_BUDGET;
   const sources = opts.sources ?? await fetchFiscalSources(opts.fetcher, MAX_PAGE_CHARS);
 

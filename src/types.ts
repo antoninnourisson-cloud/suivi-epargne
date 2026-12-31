@@ -294,6 +294,9 @@ export interface PayRecord {
   // plus anciennes) : 0, la répartition reste celle d'avant.
   balance?: PayBalance;
   lines: PayChecklistLine[]; // répartition conseillée, figée (vide : pas encore figée)
+  // Épargne conseillée sans ligne, faute de compte (LDDS à ouvrir), figée avec `lines` : elle compte
+  // dans l'objectif du mois. Absente : tout avait un compte, ou paie d'avant le 31 décembre 2026.
+  unplaced?: number;
   done: PayChecklist['done']; // ce qui a été fait, lignes ajoutées comprises
   reviewedAt?: string;       // 'YYYY-MM-DD' : bilan du mois d'épargne validé
   payslipId?: string;        // fiche de paie liée, si importée

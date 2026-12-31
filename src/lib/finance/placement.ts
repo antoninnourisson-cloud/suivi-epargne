@@ -7,6 +7,7 @@ import { formatISODay } from '../dates';
 import { formatEUR, listFr } from '../format';
 import { EPS, round2, sumEuros } from '../money';
 import { accountCeiling, depositRoom, legalCeiling } from './ceilings';
+import { withRateOn } from './interest';
 import { computeIncome, computeSavingsCapacity } from './income';
 import { totalFixedCharges } from './subscriptions';
 
@@ -110,7 +111,7 @@ export const activeSavingsSplit = (
  * Les parts sont calculées au centime dès le départ, le centime restant va à la plus grosse (100 €
  * en trois tiers : 33,34 + 33,33 + 33,33) : arrondies après coup, elles dépassaient la place d'un compte.
  */
-const splitPlacement = (totalToInvest: number, accounts: SavingsAccount[], fiscalConfig: FiscalConfig, split: SavingsSplit): PlacementStep[] | null => {
+const splitPlacement = (totalToInvest: number, accounts: SavingsAccount[], fiscalConfig: FiscalConfig, split: SavingsSplit, asOf: Date): PlacementStep[] | null => {
   // Un même compte présent sur deux lignes : parts additionnées (sinon la seconde écraserait
   // la première et le plafond serait vérifié deux fois sur le même solde).
   const merged = new Map<string, number>();
@@ -142,7 +143,7 @@ const splitPlacement = (totalToInvest: number, accounts: SavingsAccount[], fisca
       byId.set(target.id, cur ? { ...cur, fillAmount: round2(cur.fillAmount + overflow) } : { accountId: target.id, accountName: target.name, type: target.type, rate: target.interestRate, fillAmount: overflow, isFullAfter: false, isLiquid: false });
     } else {
       const after = accounts.map(a => { const st = byId.get(a.id); return st ? withDeposit(a, st.fillAmount) : a; });
-      const rest = computePlacementStrategy(overflow, after, fiscalConfig);
+      const rest = computePlacementStrategy(overflow, after, fiscalConfig, undefined, asOf);
       const placed = rest.filter(st => !st.infoOnly);
       if (placed.every(st => !st.accountId)) where = 'restent sur votre compte courant';
       else if (placed.some(st => !st.accountId)) where = 'vont sur les autres comptes, ou restent sur votre compte courant';
@@ -171,13 +172,16 @@ const splitPlacement = (totalToInvest: number, accounts: SavingsAccount[], fisca
  */
 export const computePlacementStrategy = (
   total: number,
-  accounts: SavingsAccount[],
+  allAccounts: SavingsAccount[],
   fiscalConfig: FiscalConfig,
-  split?: SavingsSplit
+  split?: SavingsSplit,
+  /** Jour du placement : les comptes sont classés au taux de ce jour-là, pas à un taux annoncé pour plus tard. */
+  asOf: Date = clockDate(),
 ): PlacementStep[] => {
   const totalToInvest = round2(total);
+  const accounts = allAccounts.map(a => withRateOn(a, asOf));
   if (split && split.length > 0) {
-    const custom = splitPlacement(totalToInvest, accounts, fiscalConfig, split);
+    const custom = splitPlacement(totalToInvest, accounts, fiscalConfig, split, asOf);
     if (custom) return custom;
   }
   let remainingMoney = totalToInvest;

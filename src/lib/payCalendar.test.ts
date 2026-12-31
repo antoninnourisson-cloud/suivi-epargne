@@ -171,3 +171,14 @@ describe('fenêtre en cours : jusqu’à la prochaine paie attendue', () => {
     expect(currentSavingsMonth({ paydayDay: 27 }, '2026-11-26').key).toBe('2026-11');
   });
 });
+
+describe('fiche de paie enregistrée la nuit (AUDIT-TIME-05)', () => {
+  it('à minuit et demi, le mois d’épargne commence ce jour-là, pas la veille', () => {
+    const start = (period: string, addedAt: string, today: string) => currentSavingsMonth({ paydayDay: 27, payslips: [slip(period, addedAt)] }, today).start;
+    expect(start('2026-10', '2026-10-26T23:30:00.000Z', '2026-10-28')).toBe('2026-10-27');
+    expect(start('2026-07', '2026-07-27T22:30:00.000Z', '2026-07-29')).toBe('2026-07-28');
+    expect(start('2026-10', '2026-10-26T20:00:00.000Z', '2026-10-28')).toBe('2026-10-26');
+    // Date illisible : la fiche ne dit rien, le jour de paie fait foi.
+    expect(currentSavingsMonth({ paydayDay: 27, payslips: [slip('2026-10', 'hier soir')] }, '2026-10-28')).toMatchObject({ start: '2026-10-27', source: 'payday' });
+  });
+});

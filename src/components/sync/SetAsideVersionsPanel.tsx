@@ -5,6 +5,7 @@ import { Download, History, Loader2 } from 'lucide-react';
 import { Button } from '../ui';
 import { CardSubheading, Hint } from '../settings/SettingsCard';
 import { summarizeVersion } from '../../lib/versionDiff';
+import { formatISODay } from '../../lib/dates';
 import { formatEUR } from '../../lib/format';
 import { downloadJSON } from '../../services/fileDownload';
 import { useToast } from '../Toast';
@@ -42,7 +43,7 @@ export const SetAsideVersionsPanel: React.FC<{
                     </p>
                   </div>
                   <div className="flex gap-1 shrink-0">
-                    <Button variant="text" size="sm" onClick={() => downloadJSON(`pecule-version-${e.setAsideAt.slice(0, 10)}.json`, e.data)}
+                    <Button variant="text" size="sm" onClick={() => downloadJSON(`pecule-version-${formatISODay(new Date(e.setAsideAt))}.json`, e.data)}
                       aria-label={`Exporter : ${e.label}`}>
                       <Download className="w-4 h-4" aria-hidden="true" /> Exporter
                     </Button>

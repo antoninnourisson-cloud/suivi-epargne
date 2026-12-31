@@ -46,6 +46,13 @@ describe('recordYearClosing', () => {
     expect(undone.accounts[2].rateHistory).toBeUndefined();
   });
 
+  it('« Taux inchangé » avant un taux déjà annoncé : celui-ci reste noté (AUDIT-TIME-03)', () => {
+    const soon = { ...av, interestRate: 2.5, rateHistory: [{ date: '2026-12-31', rate: 2 }] };
+    const r = recordYearClosing({ accounts: [soon] }, { updates: [], rates: [{ accountId: 'av', rate: 2 }], date: '2026-12-20' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.next.accounts![0]).toEqual({ ...soon, rateReviewedAt: '2026-12-20' });
+  });
+
   it('taux inchangé : noté sur le compte ; rien à faire : refus', () => {
     const r = recordYearClosing({ accounts: [av] }, { updates: [], rates: [{ accountId: 'av', rate: 2.5 }], date: '2027-01-10' });
     if (!r.ok) throw new Error(r.error);

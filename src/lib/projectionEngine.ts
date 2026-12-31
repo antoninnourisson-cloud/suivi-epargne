@@ -86,7 +86,8 @@ export const startProjection = (setup: ProjectionSetup): ProjectionState => ({
   deposited: 0,
   taxes: 0,
   closedPeas: [],
-  accounts: setup.base.map(a => ({ ...a, own: a.ownedAmount, accrued: setup.accrued.get(a.id) ?? 0, netGains: 0 })),
+  // Sans l'historique des taux : la projection rémunère et classe tous ses mois au dernier taux noté.
+  accounts: setup.base.map(a => ({ ...a, rateHistory: undefined, own: a.ownedAmount, accrued: setup.accrued.get(a.id) ?? 0, netGains: 0 })),
 });
 
 /** Le compte courant qui garde l'argent sans destination (créé, vide, s'il n'y en a pas). */

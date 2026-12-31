@@ -42,6 +42,28 @@ describe('mensualité du prêt étudiant', () => {
   });
 });
 
+describe('épargne conseillée sans compte où la placer (LDDS à ouvrir)', () => {
+  it('figée avec les lignes, gardée ensuite, recalculée avec un nouveau plan, rendue par « Annuler »', () => {
+    const s0 = state([]);
+    const r = ok(recordPay(s0, { pay: newPay, lines, unplaced: 700.005, done: [{ key: 's:la', amount: 500 }], transferDate: '2026-10-28' }));
+    const s1 = applyPatch(s0, r.next);
+    expect(s1.pays![0].unplaced).toBe(700.01);
+    // Liste figée : cocher une ligne de plus ne la change pas, même si le plan du jour diffère.
+    const more = ok(recordPay(s1, { pay: { id: r.payId }, lines, unplaced: 50, done: [{ key: 's:av', amount: 400 }], transferDate: '2026-10-29' }));
+    expect(more.next.pays![0].unplaced).toBe(700.01);
+    expect(ok(updatePay(s1, { payId: r.payId, amount: 2600, lines: [], unplaced: 0 })).next.pays![0]).toMatchObject({ unplaced: 700.01, lines });
+    // Rien de fait : le nouveau plan remplace l'ancien en entier.
+    const idle = applyPatch(s1, ok(uncheckPayLine(s1, { payId: r.payId, key: 's:la' })).next);
+    const again = ok(updatePay(idle, { payId: r.payId, lines: lines.slice(0, 3) }));
+    expect(again.next.pays![0]).not.toHaveProperty('unplaced');
+    const s2 = applyPatch(idle, again.next);
+    expect(applyPatch(s2, again.undo(s2)).pays).toEqual(idle.pays);
+    // Une autre modification faite depuis : le plan revient, elle reste.
+    const s3 = { ...s2, pays: s2.pays!.map(p => ({ ...p, reviewedAt: '2026-11-02' })) };
+    expect(applyPatch(s3, again.undo(s3)).pays![0]).toMatchObject({ unplaced: 700.01, lines, reviewedAt: '2026-11-02' });
+  });
+});
+
 describe('recordPay : enregistrer la paie et ce qui a été fait', () => {
   it('« Tout est fait comme conseillé » : la paie, les coches et un versement par ligne d\'épargne, rattachés à la paie', () => {
     const s0 = state([]);

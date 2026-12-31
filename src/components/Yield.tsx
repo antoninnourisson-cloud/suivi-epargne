@@ -6,15 +6,16 @@
 // si l'on retirait ses gains. Les calculs viennent de lib (finance, projection, performance,
 // inflation, retirement, freshness).
 // ================================================
-import { clockDate } from '../lib/clock';
+import { useTodayDate } from '../hooks/useToday';
+import { nextRateText } from '../lib/rateChanges';
 import { withClosedAccounts } from '../lib/closedAccounts';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig, GlobalAppData } from '../types';
 import { yearInterestByAccount } from '../lib/yearClosing';
-import { depositRoom, afterBankTax, computeWeightedAnnualRate, computeGainsWithdrawal, computeAccruedInterest, computeCreditedInterest, ESTIMATED_NOTE, isInterestEstimated, CapitalTaxRegime, computeWithdrawalTax, AV_ANNUAL_ALLOWANCE, AV_REDUCED_INCOME_TAX_RATE, PFU_INCOME_TAX_RATE, socialChargesRateFor, tracksDeposits, PEA_DEPOSIT_CEILING, computeCreditedParentalInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
+import { nextRateChange, rateOn, withRateOn, depositRoom, afterBankTax, computeWeightedAnnualRate, computeGainsWithdrawal, computeAccruedInterest, computeCreditedInterest, ESTIMATED_NOTE, isInterestEstimated, CapitalTaxRegime, computeWithdrawalTax, AV_ANNUAL_ALLOWANCE, AV_REDUCED_INCOME_TAX_RATE, PFU_INCOME_TAX_RATE, socialChargesRateFor, tracksDeposits, PEA_DEPOSIT_CEILING, computeCreditedParentalInterest, cryptoDisposalsOfYear, adviseProgressiveOption, CRYPTO_EXEMPT_DISPOSALS, type CryptoThreshold } from '../lib/finance';
 import { computeIdleCash, describeIdleDestinations } from '../lib/idleCash';
 import { Coins, TrendingUp, AlertCircle, PiggyBank, FileDown, Landmark, Info, ExternalLink, LineChart, CheckCircle2 } from 'lucide-react';
-import { elideDe, formatEUR, formatFraction, formatRate, legalEUR } from '../lib/format';
+import { elideDe, formatEUR, formatFraction, formatRate, legalEUR, listFr } from '../lib/format';
 import type { LoanOutflows } from '../lib/loan';
 import { netAnnualRate } from '../lib/projection';
 import { SplitProjectionCard } from './SplitProjectionCard';
@@ -92,7 +93,9 @@ const CeilingInput: React.FC<{ year: number; current?: number; onSave: (amount: 
 };
 
 export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, loanOut, taxableIncome, retirementCeiling, onSaveRetirementCeiling, monthlySpending, lepEligible, onConfirmBalance, hypotheses, yearClosings }) => {
-  const currentYear = clockDate().getFullYear();
+  // Le jour change même si l'app reste ouverte : tous les calculs de l'écran le suivent.
+  const today = useTodayDate();
+  const currentYear = today.getFullYear();
   const inflation = inflationOf(fiscalConfig);
 
   const rows = useMemo(() =>
@@ -100,9 +103,9 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
       .filter(a => (a.interestRate || 0) > 0 && a.totalAmount > 0)
       .map(a => {
         const weightedRate = computeWeightedAnnualRate(a.interestRate || 0, a.rateHistory, currentYear);
-        const net = netAnnualRate(a, fiscalConfig);
+        const net = netAnnualRate(withRateOn(a, today), fiscalConfig, today);
         return {
-          id: a.id, name: a.name, type: a.type, rate: a.interestRate || 0,
+          id: a.id, name: a.name, type: a.type, rate: rateOn(a, today), next: nextRateChange(a, today), euroUnknown: a.euroFundPct === undefined,
           net,
           real: realRate(net, inflation.rate),
           weightedRate,
@@ -114,14 +117,14 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
           // `accrued` = ce qui est VRAIMENT acquis depuis le 1er janvier, en tenant compte
           // de la date d'arrivée de chaque euro. Les deux cohabitent volontairement : le
           // premier répond à « combien ça rapporte », le second à « combien j'ai gagné ».
-          accrued: computeCreditedInterest(a, currentYear, fiscalConfig, clockDate()).amount,
+          accrued: computeCreditedInterest(a, currentYear, fiscalConfig, today).amount,
           // Année complète si les soldes ne bougent plus d'ici le 31 décembre.
           expected: computeCreditedInterest(a, currentYear, fiscalConfig).amount,
           estimated: isInterestEstimated(a, currentYear),
         };
       })
       .sort((x, y) => y.annual - x.annual),
-    [accounts, currentYear, fiscalConfig, inflation.rate]);
+    [accounts, currentYear, fiscalConfig, inflation.rate, today]);
   type Row = (typeof rows)[number];
 
   // Totaux via computeCreditedParentalInterest (partagé avec le rappel de fin d'année du
@@ -134,21 +137,23 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
   // Un compte supprimé en cours d'année en a gagné aussi : compté comme dans « Votre année », et dit.
   const yearAccounts = useMemo(() => withClosedAccounts({ accounts, closedAccounts }), [accounts, closedAccounts]);
   const expected = useMemo(() => computeCreditedParentalInterest(yearAccounts, currentYear, fiscalConfig), [yearAccounts, currentYear, fiscalConfig]);
-  const accruedTotal = useMemo(() => computeCreditedParentalInterest(yearAccounts, currentYear, fiscalConfig, clockDate()).total, [yearAccounts, currentYear, fiscalConfig]);
+  const accruedTotal = useMemo(() => computeCreditedParentalInterest(yearAccounts, currentYear, fiscalConfig, today).total, [yearAccounts, currentYear, fiscalConfig, today]);
   const closedTotal = useMemo(() => computeCreditedParentalInterest(closedAccounts ?? [], currentYear, fiscalConfig).total, [closedAccounts, currentYear, fiscalConfig]);
   // Au premier trimestre, l'année en cours repart de zéro alors que la clôture demande les
   // intérêts de l'année passée : ils restent affichés, compte par compte, avec le même montant
   // que la clôture et « Votre année » (yearInterestByAccount : le montant noté, sinon le calcul).
   const lastYear = currentYear - 1;
-  const lastYearRows = useMemo(() => (clockDate().getMonth() < 3
-    ? yearInterestByAccount({ accounts, closedAccounts, fiscalConfig, config: { yearClosings } }, lastYear, clockDate()).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
+  const lastYearRows = useMemo(() => (today.getMonth() < 3
+    ? yearInterestByAccount({ accounts, closedAccounts, fiscalConfig, config: { yearClosings } }, lastYear, today).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
       .map(({ account: a, amount, noted }) => ({
         id: a.id, name: closedAccounts?.includes(a) ? `${a.name} (supprimé)` : a.name, amount,
         note: noted ? 'noté à la clôture' : [computeCreditedInterest(a, lastYear, fiscalConfig).taxNote, isInterestEstimated(a, lastYear) ? ESTIMATED_NOTE.trim() : null].filter(Boolean).join(' · '),
       }))
-    : []), [accounts, closedAccounts, lastYear, fiscalConfig, yearClosings]);
+    : []), [accounts, closedAccounts, lastYear, fiscalConfig, yearClosings, today]);
   /** Un compte au moins est imposé à la source chaque année : les montants sont ceux d'après l'impôt. */
-  const taxedAtCredit = useMemo(() => accounts.some(a => !a.heldAbroad && computeCreditedInterest(a, currentYear, fiscalConfig).taxNote !== null), [accounts, currentYear, fiscalConfig]);
+  const taxedAtCredit = useMemo(() => accounts.some(a => computeCreditedInterest(a, currentYear, fiscalConfig).taxNote?.startsWith('après')), [accounts, currentYear, fiscalConfig]);
+  /** Assurance vie dont la part en fonds euros n'est pas notée : ses intérêts sont montrés avant les prélèvements de l'assureur. */
+  const beforeCharges = rows.filter(r => r.type === AccountType.ASSURANCE_VIE && r.euroUnknown).map(r => r.name);
   const totalAnnual = rows.reduce((s, r) => s + r.annual, 0);
 
   // Manque à gagner : argent qui dort sur le compte courant. Même calcul que l'alerte de
@@ -160,8 +165,8 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
   const staleCurrent = currentAccounts.filter(a => !isRecentlyChecked(a, CURRENT_ACCOUNT_FRESH_DAYS)).map(a => ({ a, f: balanceFreshness(a) }))[0];
   const hasCash = currentAccounts.some(a => a.ownedAmount > 0);
   const idle = useMemo(
-    () => computeIdleCash({ accounts, fiscalConfig, today: clockDate(), monthlySpending, lepEligible }),
-    [accounts, fiscalConfig, monthlySpending, lepEligible]);
+    () => computeIdleCash({ accounts, fiscalConfig, today, monthlySpending, lepEligible }),
+    [accounts, fiscalConfig, monthlySpending, lepEligible, today]);
 
   // --- PERFORMANCE DES PLACEMENTS (valeur, versements, gain, rendement annuel mesuré) ---
   // Comparaison au Livret A sur la même période que chaque mesure (taux datés du Livret A).
@@ -169,16 +174,16 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
     accounts
       .filter(a => tracksDeposits(a.type) && a.totalAmount > 0)
       .map(a => {
-        const perf = accountPerformance(a);
-        return { account: a, perf, livretA: perf ? livretAOverPeriod(perf, accounts) : null };
+        const perf = accountPerformance(a, today);
+        return { account: a, perf, livretA: perf ? livretAOverPeriod(perf, accounts, today) : null };
       }),
-    [accounts]);
+    [accounts, today]);
   type PerfRow = (typeof performance)[number];
 
   // --- PROJECTION : un placement sans taux saisi prend sa performance observée (deux ans de
   // suivi au moins, hors crypto, plafonnée), sinon il est signalé. Elle ne change que ses
   // intérêts : la répartition des versements reste celle du vrai plan. ---
-  const projection = useMemo(() => hypotheses ?? withAssumedRates(accounts), [hypotheses, accounts]);
+  const projection = useMemo(() => hypotheses ?? withAssumedRates(accounts, today), [hypotheses, accounts, today]);
 
   // --- PER : économie d'impôt des versements de l'année ---
   const per = useMemo(() => computePerAdvantage({ accounts, year: currentYear, fiscalConfig, taxableIncome, notice: retirementCeiling }),
@@ -200,11 +205,13 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
       .filter(a => a.isTaxable)
       .map(a => {
         const base = a.totalAmount;
-        const rate = a.interestRate || 0;
+        const rate = rateOn(a, today);
         // Intérêts RÉELLEMENT acquis sur l'année (règle des quinzaines pour les livrets,
         // prorata journalier sinon) et non `taux × solde du jour`.
-        const estimatedAnnualInterest = computeAccruedInterest(a, currentYear);
-        const tax = computeGainsWithdrawal(a, estimatedAnnualInterest, fiscalConfig, clockDate(), { cryptoDisposalsThisYear: cryptoSold });
+        // Assurance vie : les prélèvements du fonds euros sont déjà partis, ces gains n'y sont plus.
+        const estimatedAnnualInterest = a.type === AccountType.ASSURANCE_VIE
+          ? computeCreditedInterest(a, currentYear, fiscalConfig, today).amount : computeAccruedInterest(a, currentYear);
+        const tax = computeGainsWithdrawal(a, estimatedAnnualInterest, fiscalConfig, today, { cryptoDisposalsThisYear: cryptoSold });
         return {
           id: a.id, name: a.name, type: a.type, institution: a.institution,
           base, rate, estimatedAnnualInterest,
@@ -212,7 +219,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
           tax,
         };
       }),
-    [accounts, fiscalConfig, currentYear, cryptoSold]);
+    [accounts, fiscalConfig, currentYear, cryptoSold, today]);
   type TaxRow = (typeof taxableRows)[number];
 
   const totalGrossTaxable = taxableRows.reduce((s, r) => s + r.estimatedAnnualInterest, 0);
@@ -221,7 +228,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
   const totalNetTaxable = netRows.reduce((s, r) => s + r.tax.netInterest, 0);
   const hasClosing = taxableRows.some(r => r.tax.closesPea);
   /** Impôt forfaitaire et prélèvements sociaux réunis, d'après vos paramètres fiscaux. */
-  const flatRate = (type: AccountType) => solidRate(PFU_INCOME_TAX_RATE + socialChargesRateFor({ type }, fiscalConfig, clockDate()));
+  const flatRate = (type: AccountType) => solidRate(PFU_INCOME_TAX_RATE + socialChargesRateFor({ type }, fiscalConfig, today));
   const hasUnmodeled = taxableRows.some(r => r.tax.regime === 'NON_MODELISE');
   const hasProRata = taxableRows.some(r => r.tax.proRata);
   // Option pour le barème : peut coûter moins que 12,8 % si votre tranche est à 0 ou 11 %.
@@ -236,14 +243,13 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
   // imposée (versements rendus sans impôt), selon l'ancienneté du compte.
   const trackedAccounts = accounts.filter(a => tracksDeposits(a.type) && a.totalAmount > 0);
   const latentRows = useMemo(() =>
-    trackedAccounts
-      .filter(a => a.totalDeposits !== undefined)
+    accounts
+      .filter(a => tracksDeposits(a.type) && a.totalAmount > 0 && a.totalDeposits !== undefined)
       .map(a => {
-        const tax = computeWithdrawalTax(a, a.totalAmount, fiscalConfig, clockDate(), { cryptoDisposalsThisYear: cryptoSold });
+        const tax = computeWithdrawalTax(a, a.totalAmount, fiscalConfig, today, { cryptoDisposalsThisYear: cryptoSold });
         return { account: a, gain: a.totalAmount - (a.totalDeposits || 0), tax };
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [accounts, fiscalConfig, cryptoSold]);
+    [accounts, fiscalConfig, cryptoSold, today]);
   type LatentRow = (typeof latentRows)[number];
   const missingDeposits = trackedAccounts.filter(a => a.totalDeposits === undefined);
 
@@ -264,6 +270,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
       key: 'rate', header: 'Taux', numeric: true, className: 'max-sm:whitespace-normal', cell: r => (
         <>
           <span className="block whitespace-nowrap">{formatRate(r.rate)}</span>
+          {r.next && <span className="block text-xs text-on-surface-variant">puis {nextRateText(r.next, today)}</span>}
           {Math.abs(r.net - r.rate) > 0.005 && <span className="block text-xs text-on-surface-variant">net <span className="whitespace-nowrap">{formatRate(round2(r.net))}</span></span>}
           <span className={`block text-xs font-medium ${r.real < 0 ? 'text-loss' : 'text-gain'}`}>après inflation <span className="whitespace-nowrap">{signedPct(r.real)}</span></span>
           {r.hasRateHistory && Math.abs(r.weightedRate - r.rate) > 0.01 && (
@@ -366,7 +373,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalCo
             size="hero"
             label={<span className="inline-flex items-center gap-2"><TrendingUp className="w-4 h-4" aria-hidden="true" /> Intérêts attendus sur {currentYear}</span>}
             value={<MoneyText value={expected.total} className="text-gain" />}
-            hint={<>Dont {fmt(accruedTotal)} déjà acquis. Si vos soldes ne bougent plus, c'est ce qui sera crédité au 31 décembre (versé début janvier pour les livrets){taxedAtCredit ? ', après l\'impôt et les prélèvements sociaux que la banque retient sur certains comptes' : ''}{expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0) ? ', capital parental inclus' : ''}{closedTotal >= 0.005 ? `, et ${fmt(closedTotal)} sur des comptes supprimés depuis` : ''}. Rythme actuel : ≈ {fmt(totalAnnual)}/an.</>}
+            hint={<>Dont {fmt(accruedTotal)} déjà acquis. Si vos soldes ne bougent plus, c'est ce qui sera crédité au 31 décembre (versé début janvier pour les livrets){taxedAtCredit ? ', après l\'impôt et les prélèvements sociaux que la banque ou l\'assureur retient sur certains comptes' : ''}{beforeCharges.length > 0 ? `. ${listFr(beforeCharges)} : avant prélèvements sociaux, sa part en fonds euros n'est pas notée dans sa fiche` : ''}{expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0) ? ', capital parental inclus' : ''}{closedTotal >= 0.005 ? `, et ${fmt(closedTotal)} sur des comptes supprimés depuis` : ''}. Rythme actuel : ≈ {fmt(totalAnnual)}/an.</>}
           />
         </Card>
         {(expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0)) && (

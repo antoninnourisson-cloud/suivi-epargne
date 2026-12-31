@@ -4,6 +4,7 @@
 // fourchette tirée de vos propres mois passés. Le calcul vit dans src/lib/simulator.ts ;
 // la fourchette (1 000 tirages) se calcule dans un Web Worker (useBackgroundSimulation)
 // pour que la saisie reste fluide.
+import { useToday } from '../hooks/useToday';
 import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FlaskConical, Plus, Info, Wallet, Loader2 } from 'lucide-react';
 import type { FiscalConfig, ParentalRestitution, PayRecord, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
@@ -14,7 +15,7 @@ import { simulate, pastMonthlySavings, monthDate, positionInBand, Scenario, Scen
 import { useBackgroundSimulation } from '../hooks/useBackgroundSimulation';
 import { withAssumedRates, type ProjectionHypotheses } from '../lib/performance';
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
-import { localTodayISO, parseISODate } from '../lib/dates';
+import { parseISODate } from '../lib/dates';
 import { formatEUR, formatSignedEUR, listFr } from '../lib/format';
 import { loanOutText, loanStatus, type LoanOutflows } from '../lib/loan';
 import { prepayTexts } from '../lib/loanPrepay';
@@ -44,7 +45,8 @@ interface SimulatorProps {
   loan?: StudentLoan;
   loanOut?: LoanOutflows;
   /** Paies déclarées, et montant fixe d'épargne par paie : vos mois passés, pour la fourchette. */
-  pays?: PayRecord[];
+  /** Paies déclarées : obligatoire, un oubli changerait les mois passés de la fourchette (AUDIT-TIME-10). */
+  pays: PayRecord[] | undefined;
   fixedSavings?: boolean;
 }
 
@@ -100,7 +102,7 @@ const tableRows = (r: SimulatorResult) => r.points.filter(p => r.horizon <= 24 |
 export const Simulator: React.FC<SimulatorProps> = ({
   accounts, closedAccounts, fiscalConfig, monthPlan, savingsSplit, paydayDay, payslips = NO_PAYSLIPS, trackingStartDate, parentalRestitution, hypotheses, loan, loanOut, pays, fixedSavings,
 }) => {
-  const today = useMemo(() => localTodayISO(), []);
+  const today = useToday();
   const [horizon, setHorizon] = useState<Horizon>('24');
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [target, setTarget] = useState(0);
