@@ -68,11 +68,15 @@ const removeLegs = (state: CommandState, legs: MovementLeg[]) => {
  * `balance` : solde du compte après la suppression d'un groupe de lignes, s'il change.
  * `depositsLost` : compte dont les versements cumulés deviendraient inconnus (ancien retrait qui
  * l'avait vidé, sans l'effet noté).
+ * Refus aussi quand l'autre moitié d'un virement est sur un compte supprimé (`closed`) : celle qui
+ * resterait dans vos bilans passerait pour un retrait ou un versement.
  */
-export const planMovementDeletion = (accounts: SavingsAccount[], accountId: string, movementId: string):
+export const planMovementDeletion = (accounts: SavingsAccount[], accountId: string, movementId: string, closed: SavingsAccount[] = []):
   { ok: true; movement: AccountMovement; legs: MovementLeg[]; isTransfer: boolean; isGroup: boolean; isCorrected: boolean; balance?: { name: string; amount: number }; depositsLost?: string } | { ok: false; code: 'not-found' | 'forbidden'; error: string } => {
   const movement = accounts.find(a => a.id === accountId)?.movements.find(m => m.id === movementId);
   if (!movement) return { ok: false, code: 'not-found', error: 'Mouvement introuvable.' };
+  const gone = movement.linkId ? closed.find(a => a.movements.some(m => m.linkId === movement.linkId)) : undefined;
+  if (gone) return { ok: false, code: 'forbidden', error: `Impossible de supprimer « ${movement.label} » : l'autre moitié de ce virement est sur « ${gone.name} », supprimé de Pécule. Si le solde est faux, corrigez-le avec « Actualiser ».` };
   const legs = collectMovementLegs(accounts, accountId, movementId);
   if (legs.some(l => isRestitutionMovement(l.movement))) return { ok: false, code: 'forbidden', error: legs.some(l => l.movement.tag === 'kept') ? KEPT_DELETE_ERROR : RESTITUTION_DELETE_ERROR };
   const after = removeLegs({ accounts }, legs).accounts;
@@ -93,7 +97,7 @@ export const planMovementDeletion = (accounts: SavingsAccount[], accountId: stri
 
 /** Supprime un mouvement (et les lignes qui vont avec, voir collectMovementLegs) depuis le journal ou la fiche du compte. */
 export const deleteMovement = (state: CommandState, input: { accountId: string; movementId: string }): CommandResult<{ removed: number }> => {
-  const plan = planMovementDeletion(state.accounts, input.accountId, input.movementId);
+  const plan = planMovementDeletion(state.accounts, input.accountId, input.movementId, state.closedAccounts);
   if (!plan.ok) return fail(plan.code, plan.error);
   const { accounts, undo } = removeLegs(state, plan.legs);
   return {

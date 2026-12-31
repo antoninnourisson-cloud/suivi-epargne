@@ -39,7 +39,13 @@ describe('repères de la courbe', () => {
     const out = (o: Partial<AccountMovement>) => mv('2026-11-10', 2000, { type: 'OUT', label: 'Voiture', ...o });
     const h = [point('2026-10', 5000), point('2026-11', 3000)];
     expect(texts(curveMarks(h, data({ accounts: [acc({ movements: [out({})] })] })))).toEqual([[1, '2026-11', 'Retrait de 2 000 € : Voiture (Livret A).']]);
-    for (const o of [{ linkId: 'v' }, { kind: 'parental' as const }, { amount: 900 }]) expect(curveMarks(h, data({ accounts: [acc({ movements: [out(o)] })] }))).toEqual([]);
+    // Virement vers un autre compte d'épargne : rien ; vers le compte courant : l'argent sort de l'épargne.
+    const to = (type: AccountType) => curveMarks(h, data({ accounts: [acc({ movements: [out({ linkId: 'v' })] }), acc({ id: 'b', name: 'Autre', type, movements: [mv('2026-11-10', 2000, { id: 'in', linkId: 'v' })] })] }));
+    expect(to(AccountType.LDDS)).toEqual([]);
+    expect(texts(to(AccountType.COMPTE_COURANT))).toEqual([[1, '2026-11', 'Retrait de 2 000 € : Voiture (Livret A).']]);
+    // Le compte courant qui baisse n'est jamais un retrait d'épargne (AUDIT-FIN-27).
+    expect(curveMarks(h, data({ accounts: [acc({ type: AccountType.COMPTE_COURANT, movements: [out({})] })] }))).toEqual([]);
+    for (const o of [{ kind: 'parental' as const }, { amount: 900 }]) expect(curveMarks(h, data({ accounts: [acc({ movements: [out(o)] })] }))).toEqual([]);
   });
 
   it('écritures de la clôture : ni gros retrait, ni fausse baisse des cours', () => {

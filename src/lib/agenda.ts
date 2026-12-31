@@ -4,6 +4,7 @@
 // l'app (paies, prélèvements, révisions de taux, restitution, échéances fiscales…).
 // Fonctions pures, testées.
 // ================================================
+import { withClosedAccounts } from './closedAccounts';
 import { clockDate } from './clock';
 import { AccountType, type GlobalAppData, type PortfolioSnapshot, type SavingsAccount } from '../types';
 import { formatISODay, localMonthKey, parseISODate } from './dates';
@@ -252,7 +253,7 @@ const snapshotGap = (accounts: SavingsAccount[], history: PortfolioSnapshot[], y
 };
 
 export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: Date = clockDate()): YearReview => {
-  const accounts = data.accounts || [];
+  const accounts = withClosedAccounts(data);
   const complete = asOfDate >= new Date(year + 1, 0, 1);
   // Mois d'épargne de l'année déjà ouverts (mois civils sans jour de paie ni paie déclarée).
   const monthly = savingsByMonth({

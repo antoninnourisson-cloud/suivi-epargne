@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.30-11',
+    date: '2026-12-30',
+    title: 'Bons mois et rythme : ce qui s\'est vraiment passé',
+    items: [
+      "Vous fermez un vieux livret ? Virez son argent sur un autre, puis supprimez-le : ses mois passés restent justes, et ce virement ne devient plus de l'épargne.",
+      "« Votre année » et « Et si… » ne comptent plus les mois d'avant votre premier versement. 800 € par mois depuis septembre, c'est une moyenne sur quatre mois, pas sur douze.",
+      "Bons mois : la série, le record et le joker regardent tout votre historique, comme « Votre année », et plus seulement les douze derniers mois.",
+      "« Repartir de zéro » vaut aussi pour la projection de l'Accueil et pour « Plein dans… » de vos livrets. Verser la même somme à chaque paie n'y affiche plus, certains jours, un faux « ralenti ».",
+      "Deux versements réguliers du même montant se notent un par un. Des intérêts du même montant n'en valident plus aucun.",
+      "Bilan du mois : une baisse de votre compte courant n'est plus présentée comme votre plus gros retrait.",
+    ],
+  },
+  {
     version: '2026.12.30-10',
     date: '2026-12-30',
     title: 'Votre solde au 31 décembre : un seul chiffre partout',

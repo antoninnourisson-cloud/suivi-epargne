@@ -414,6 +414,11 @@ describe('mois passés', () => {
     expect(p.source).toBe('calendar');
     expect(p.amounts).toEqual([300, 400, 450]);
   });
+  it('mois d’avant le premier versement : absents de la fourchette ; un mois suivi sans versement y reste (AUDIT-FIN-19)', () => {
+    const accounts = [acc({ id: 'la', name: 'LA', type: AccountType.LIVRET_A, ownedAmount: 0, movements: [mv('1', '2026-07-03', 300), mv('2', '2026-09-10', 400)] })];
+    expect(pastMonthlySavings({ accounts, today: '2026-10-07' }).amounts).toEqual([300, 0, 400]);
+    expect(pastMonthlySavings({ accounts: [], today: '2026-10-07' }).amounts).toEqual([]);
+  });
   it('prêt étudiant : déjà remboursé, il est rajouté aux mois passés ; à venir, retiré de chaque trajectoire', () => {
     const accounts = [acc({ id: 'la', name: 'LA', type: AccountType.LIVRET_A, ownedAmount: 0, movements: [mv('1', '2026-07-03', 300), mv('2', '2026-08-10', 90)] })];
     const past = pastMonthlySavings({ accounts, today: '2026-09-07', trackingStartDate: '2026-07-01', loan: { monthly: 310, nextOn: '2026-08-05', count: 3 } });

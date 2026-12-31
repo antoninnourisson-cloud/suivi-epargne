@@ -2,7 +2,8 @@
 import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
 import { balanceChangeMovements, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
 import { applyRateChange, cashFromDeposits, tracksDeposits } from '../finance';
-import { formatEUR } from '../format';
+import { closedRecord, withClosedAccounts } from '../closedAccounts';
+import { formatEUR, longDay } from '../format';
 import { EPS } from '../money';
 import { CommandResult, CommandState, fail } from './types';
 
@@ -176,20 +177,29 @@ export const saveAccount = (state: CommandState, input: SaveAccountInput): Comma
   };
 };
 
-/** Supprime un compte ; l'annulation le remet à sa place d'origine (ou refuse si un virement lié a changé depuis). */
-export const deleteAccount = (state: CommandState, input: { accountId: string }): CommandResult => {
+/**
+ * Supprime un compte ; l'annulation le remet à sa place d'origine (ou refuse si un virement lié a changé
+ * depuis). Ce que les bilans du passé doivent en savoir est gardé à part (closedRecord) : refusé tant
+ * qu'un mouvement est à venir, l'argent serait encore sur ce compte aujourd'hui.
+ */
+export const deleteAccount = (state: CommandState, input: { accountId: string; today: string }): CommandResult => {
   const index = state.accounts.findIndex(a => a.id === input.accountId);
   if (index < 0) return fail('not-found', 'Compte introuvable.');
   const removed = state.accounts[index];
   const accounts = state.accounts.filter(a => a.id !== removed.id);
+  const record = closedRecord(removed, withClosedAccounts({ ...state, accounts }), input.today);
+  const coming = record && removed.movements.filter(m => m.date > input.today).map(m => m.date).sort()[0];
+  if (coming) return fail('forbidden', `« ${removed.name} » a un mouvement daté du ${longDay(coming)} : attendez ce jour, ou supprimez ce mouvement, avant de supprimer le compte.`);
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,
-    next: { accounts },
+    next: { accounts, ...(record ? { closedAccounts: [...(state.closedAccounts ?? []), record] } : {}) },
     message: `« ${removed.name} » supprimé`,
     undo: current => {
       const r = undoAccounts(current.accounts, livePayIdsOf(current));
-      return r.ok ? { accounts: r.accounts } : r;
+      if (!r.ok || !record) return r.ok ? { accounts: r.accounts } : r;
+      const closedAccounts = (current.closedAccounts ?? []).filter(a => a.id !== removed.id);
+      return { accounts: r.accounts, closedAccounts: closedAccounts.length > 0 ? closedAccounts : undefined };
     },
   };
 };

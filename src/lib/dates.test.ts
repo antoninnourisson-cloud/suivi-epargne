@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { monthsBetween, daysBetween, parseISODate, AVG_DAYS_PER_MONTH, formatISODay, localMonthKey } from './dates';
+import { monthsBetween, daysBetween, parseISODate, AVG_DAYS_PER_MONTH, formatISODay, localMonthKey, monthsEarlier } from './dates';
 
 describe('parseISODate', () => {
   it("parse 'YYYY-MM-DD' en date locale à minuit (pas de décalage de fuseau)", () => {
@@ -74,6 +74,21 @@ describe('formatISODay', () => {
   });
   it('est l inverse de parseISODate', () => {
     expect(formatISODay(parseISODate('2025-10-26'))).toBe('2025-10-26');
+  });
+});
+
+describe('monthsEarlier', () => {
+  it('le même jour, quelques mois plus tôt ; une fin de mois donne une fin de mois', () => {
+    const at = (iso: string, n: number) => formatISODay(monthsEarlier(parseISODate(iso), n));
+    expect(at('2026-10-20', 3)).toBe('2026-07-20');
+    expect(at('2027-01-15', 3)).toBe('2026-10-15');
+    expect(at('2026-05-31', 3)).toBe('2026-02-28');
+    expect(at('2028-05-31', 3)).toBe('2028-02-29');
+    expect(at('2028-02-29', 12)).toBe('2027-02-28');
+    expect(at('2027-02-28', 12)).toBe('2026-02-28');
+    expect(at('2026-04-30', 3)).toBe('2026-01-31');
+    expect(at('2026-05-30', 3)).toBe('2026-02-28');
+    expect(at('2026-03-29', 0)).toBe('2026-03-29');
   });
 });
 

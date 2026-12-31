@@ -2,9 +2,10 @@
 // bouger (capital rendu, gros retrait, livret plein, palier, prime, cours), et « il y a un an ».
 // Un point de la courbe vaut la fin de son mois (lib/monthlyPoints). Fonctions pures.
 import { AccountType, type GlobalAppData, type PortfolioSnapshot } from '../types';
+import { withClosedAccounts } from './closedAccounts';
 import { formatISODay } from './dates';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
-import { accountCeiling, balanceAt, existedAt, isWithdrawalFlow, settledMovements } from './finance';
+import { accountCeiling, balanceAt, existedAt, internalTransfers, isSavingsAccount, isWithdrawalFlow, settledMovements } from './finance';
 import { formatEUR, formatSignedEUR } from './format';
 import { SAVINGS_TIERS } from './motivation';
 
@@ -15,7 +16,7 @@ export interface CurveMark {
   n: number;
   texts: string[];
 }
-type StoryData = Pick<GlobalAppData, 'accounts' | 'pays' | 'parentalRestitution' | 'fiscalConfig'>;
+type StoryData = Pick<GlobalAppData, 'accounts' | 'closedAccounts' | 'pays' | 'parentalRestitution' | 'fiscalConfig'>;
 
 /** Au-delà, les numéros se chevauchent sur un téléphone. */
 const MAX_MARKS = 6;
@@ -44,11 +45,13 @@ export const curveMarks = (history: PortfolioSnapshot[], data: StoryData): Curve
       : `Capital rendu à vos parents${given > 0 ? ` (${eur(given)})` : ''}. Votre part, elle, n'a pas baissé.`);
   }
   const market = new Map<string, number>();
-  for (const a of data.accounts ?? []) {
+  const accounts = withClosedAccounts(data);
+  const internal = internalTransfers(accounts);
+  for (const a of accounts) {
     for (const m of settledMovements(a.movements)) {
       const month = m.date.slice(0, 7);
       if (m.kind === 'valuation') market.set(month, (market.get(month) ?? 0) + (m.type === 'IN' ? m.amount : -m.amount));
-      else if (isWithdrawalFlow(m) && !m.linkId && m.amount >= BIG_WITHDRAWAL) add(month, 1, m.amount, `Retrait de ${eur(m.amount)} : ${m.label} (${a.name}).`);
+      else if (isSavingsAccount(a.type) && isWithdrawalFlow(m) && !(m.linkId && internal.has(m.linkId)) && m.amount >= BIG_WITHDRAWAL) add(month, 1, m.amount, `Retrait de ${eur(m.amount)} : ${m.label} (${a.name}).`);
     }
     if (LIVRETS.includes(a.type)) {
       const ceiling = accountCeiling(a, data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG);

@@ -504,6 +504,8 @@ export interface GlobalAppData {
   // Version du format (voir src/lib/schema.ts). Absent = fichier antérieur à la v2.
   schemaVersion?: number;
   accounts: SavingsAccount[];
+  // Comptes supprimés, à 0 € : seulement pour les bilans du passé (voir src/lib/closedAccounts.ts).
+  closedAccounts?: SavingsAccount[];
   expenses: Expense[];
   history: PortfolioSnapshot[];
   expensesHistory?: ExpenseSnapshot[];

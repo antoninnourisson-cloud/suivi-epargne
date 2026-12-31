@@ -5,11 +5,12 @@
 // feuille, qui ne garde que l'affichage ; voir l'en-tête de PayReceivedSheet pour le déroulé.
 // ================================================
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AccountType, type ExtraNature, type GlobalAppData, type PayBalance, type PayChecklistLine, type PayslipRecord } from '../../types';
+import { type ExtraNature, type GlobalAppData, type PayBalance, type PayChecklistLine, type PayslipRecord } from '../../types';
+import { withClosedAccounts } from '../../lib/closedAccounts';
 import { advancesMatching, total as totalOf, workAdvancesFor } from '../../lib/advances';
 import { extraNatureOf } from '../../lib/extraNature';
 import type { RecordPayInput } from '../../lib/commands';
-import { computeMonthlyPay, computeMonthlySavingsCapacity, PAY_LOAN_LINE, storedPayLines } from '../../lib/finance';
+import { computeMonthlyPay, computeMonthlySavingsCapacity, isSavingsAccount, PAY_LOAN_LINE, storedPayLines } from '../../lib/finance';
 import { allocationSentence, balanceIncludesPay, currentAccountPrefill, recommendPayDistribution } from '../../lib/payDistribution';
 import { currentSavingsMonth, payYearOf, savingsMonthOf } from '../../lib/payCalendar';
 import { isPayReviewDone, liveDone, payslipForMonth, payslipPeriodOf, suggestedPayKind } from '../../lib/payRecords';
@@ -112,10 +113,11 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     const motivation = motivationSettings(c);
     if (!motivation.enabled) return undefined;
     const withThisPay = [...pays, { id: 'paie-en-cours', receivedOn: on, savingsMonth: savingsMonthOf(on, doc.config.paydayDay) }];
-    const goodMonths = computeGoodMonths({ accounts: doc.accounts, today, paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay, threshold: motivation.threshold, trackingStartISO: c.trackingStartDate, respite: c.respiteMonths, loan: doc.loan });
+    const accounts = withClosedAccounts(doc);
+    const goodMonths = computeGoodMonths({ accounts, today, paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay, threshold: motivation.threshold, trackingStartISO: c.trackingStartDate, respite: c.respiteMonths, loan: doc.loan });
     const plan = c.paydayAmount ?? computeMonthlySavingsCapacity(doc, payYearOf(c.paydayDay, on));
-    const moves = loanReserveMoves(doc.loan, doc.accounts, today, c.trackingStartDate);
-    const r = computePayReview({ accounts: doc.accounts, goodMonths, today, plan, trackingStartISO: c.trackingStartDate, pays: withThisPay,
+    const moves = loanReserveMoves(doc.loan, accounts, today, c.trackingStartDate);
+    const r = computePayReview({ accounts, goodMonths, today, plan, trackingStartISO: c.trackingStartDate, pays: withThisPay,
       loanCut: month => loanGoalCut(doc.loan, month, { paydayDay: c.paydayDay, payslips: doc.payslips, pays: withThisPay }, { fixedSavings: c.paydayAmount !== undefined, moves }) });
     return r && !isPayReviewDone(r.key, c.payReviewsDone, pays) ? r : undefined;
   };
@@ -249,7 +251,7 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const [added, setAdded] = useState<AddedRow[]>([]);
   const [transferDate, setTransferDate] = useState(today);
   const [error, setError] = useState<string | null>(null);
-  const savingAccounts = doc.accounts.filter(a => ![AccountType.COMPTE_COURANT, AccountType.IMMOBILIER, AccountType.A_RECUPERER].includes(a.type));
+  const savingAccounts = doc.accounts.filter(a => isSavingsAccount(a.type));
   const rowOf = (l: PayChecklistLine): RowState => rows[l.key] ?? { checked: false, amount: toInputAmount(l.amount), accountId: l.accountId, already: false };
   const patchRow = (l: PayChecklistLine, patch: Partial<RowState>) => setRows(r => ({ ...r, [l.key]: { ...rowOf(l), ...patch } }));
   const suggestions = frozen ? [] : dist.steps.filter(st => st.alert && st.hint);

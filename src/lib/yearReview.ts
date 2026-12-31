@@ -11,15 +11,16 @@
 // récompense un comportement risqué ; avec `config.gamification === false`, seules les
 // pages de chiffres restent (ni bons mois ni jalons).
 // ================================================
+import { withClosedAccounts } from './closedAccounts';
 import { clockDate } from './clock';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import type { GlobalAppData } from '../types';
 import { computeYearReview, type YearReview } from './agenda';
 import { computeGoodMonths, computeMilestones, motivationSettings, type GoodMonthsSummary, type MonthResult } from './motivation';
-import { isSavingsFlow } from './finance';
+import { isSavingsAccount, isSavingsFlow } from './finance';
 import { plannedYearSaving } from './yearGoal';
 import { formatEUR, formatSignedEUR, longDay } from './format';
-import { formatISODay, parseISODate } from './dates';
+import { formatISODay } from './dates';
 import { loanProgress } from './loan';
 import { round2 } from './money';
 
@@ -67,7 +68,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 export const yearsWithData = (data: GlobalAppData, today: Date = clockDate()): number[] => {
   const current = today.getFullYear();
   const set = new Set<number>([current]);
-  for (const a of data.accounts || []) for (const m of a.movements) set.add(Number(m.date.slice(0, 4)));
+  for (const a of withClosedAccounts(data)) for (const m of a.movements) set.add(Number(m.date.slice(0, 4)));
   for (const s of data.history || []) set.add(Number(s.date.slice(0, 4)));
   return [...set]
     .filter(y => y > 2000 && y <= current)
@@ -90,7 +91,7 @@ export const defaultReviewYear = (years: number[], today: Date = clockDate()): n
 const isEmptyYear = (data: GlobalAppData, year: number, review: YearReview) => {
   const trackingStart = data.config?.trackingStartDate;
   const hasFlows = review.monthly.some(m => m.saved !== 0)
-    || (data.accounts || []).some(a => a.movements.some(m => m.date.startsWith(`${year}-`) && isSavingsFlow(m, trackingStart)));
+    || withClosedAccounts(data).some(a => isSavingsAccount(a.type) && a.movements.some(m => m.date.startsWith(`${year}-`) && isSavingsFlow(m, trackingStart)));
   const hasSnapshots = (data.history || []).some(s => s.date.startsWith(`${year}-`));
   return !hasFlows && !hasSnapshots && !review.restitution;
 };
@@ -112,14 +113,11 @@ const streakStats = (months: MonthResult[], beforeKey: string): StreakStats => {
   return { good, best };
 };
 
-const monthsBetween = (fromISO: string, to: Date) => {
-  const f = parseISODate(fromISO);
-  return (to.getFullYear() - f.getFullYear()) * 12 + (to.getMonth() - f.getMonth());
-};
 
 export const buildYearInReview = (data: GlobalAppData, year: number, today: Date = clockDate()): YearInReview => {
   const review = computeYearReview(data, year, today);
   const accounts = data.accounts || [];
+  const past = withClosedAccounts(data);
   const config = data.config || ({} as GlobalAppData['config']);
   const motivation = motivationSettings(config);
   const complete = review.complete;
@@ -127,6 +125,9 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   const trackingStart = config.trackingStartDate;
 
   const empty = isEmptyYear(data, year, review);
+  // Suivi commencé dans l'année : les moyennes portent sur les mois suivis, et le texte le dit.
+  const firstMonth = review.monthly[0]?.month ?? 0;
+  const since = firstMonth > 0 ? MONTHS[firstMonth] : undefined;
 
   // 1. Mis de côté (le chiffre d'ouverture).
   const headline: YearPage = {
@@ -135,8 +136,8 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
     value: review.saved >= 0 ? eur(review.saved) : formatSignedEUR(review.saved, 0),
     text: review.saved > 0
       ? (complete
-        ? 'Versements moins retraits sur vos comptes d\'épargne, de janvier à décembre.'
-        : 'Versements moins retraits sur vos comptes d\'épargne depuis janvier. L\'année n\'est pas finie.')
+        ? `Versements moins retraits sur vos comptes d'épargne, ${since ? `depuis ${since}` : 'de janvier à décembre'}.`
+        : `Versements moins retraits sur vos comptes d'épargne depuis ${since ?? 'janvier'}. L'année n'est pas finie.`)
       : 'Cette année, vous avez surtout puisé dans votre épargne : c\'est aussi à ça qu\'elle sert.',
   };
   if (empty) return { year, complete, gamification: motivation.enabled, empty, headline, pages: [], review };
@@ -150,7 +151,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
     facts.rate = rate;
     pages.push({
       id: 'rate', label: 'Taux d\'épargne', value: `${rate} %`,
-      text: `En moyenne, ${rate} % de votre paie a rejoint votre épargne${complete ? '' : ' depuis janvier'} (rapporté à votre paie actuelle).`,
+      text: `En moyenne, ${rate} % de votre paie a rejoint votre épargne${since ? ` depuis ${since}, début de votre suivi` : complete ? '' : ' depuis janvier'} (rapporté à votre paie actuelle).`,
     });
   }
 
@@ -180,14 +181,10 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   // 5. Bons mois, série et joker (mois d'épargne de l'année, rattachés par leur clé).
   let goodMonths: GoodMonthsSummary | undefined;
   if (motivation.enabled) {
-    const firstFlow = accounts
-      .flatMap(a => a.movements.filter(m => isSavingsFlow(m, trackingStart)).map(m => m.date))
-      .sort()[0];
-    const from = firstFlow && firstFlow < `${Y}-01-01` ? firstFlow : `${Y}-01-01`;
-    const count = Math.min(360, Math.max(1, monthsBetween(from, today) + 2));
+    // Tous les mois suivis : les séries de l'année peuvent avoir commencé avant elle.
     goodMonths = computeGoodMonths({
-      accounts, today: formatISODay(today), paydayDay: config.paydayDay, payslips: data.payslips, pays: data.pays,
-      threshold: motivation.threshold, trackingStartISO: trackingStart, respite: config.respiteMonths, loan: data.loan, count,
+      accounts: past, today: formatISODay(today), paydayDay: config.paydayDay, payslips: data.payslips, pays: data.pays,
+      threshold: motivation.threshold, trackingStartISO: trackingStart, respite: config.respiteMonths, loan: data.loan, count: Infinity,
     });
     const inYear = goodMonths.months.filter(m => m.key.startsWith(`${Y}-`));
     const counted = inYear.filter(m => !m.inProgress || m.good);
@@ -222,7 +219,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
       const s = streakStats(goodMonths!.months, beforeKey);
       const summary: GoodMonthsSummary = {
         ...goodMonths!, months: goodMonths!.months.filter(m => m.key < beforeKey),
-        goodCount: s.good, bestStreak: s.best, streak: 0, current: undefined,
+        goodCount: s.good, bestStreak: s.best, streak: 0, current: undefined, lastGood: undefined,
       };
       // Prêt étudiant : son échéancier donne l'avancement au 1er du mois, ou aujourd'hui s'il est à venir.
       const on = [`${beforeKey}-01`, formatISODay(today)].sort()[0];

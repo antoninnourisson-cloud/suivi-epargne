@@ -28,7 +28,7 @@ import { netAnnualRate, netMonthlyRateSchedule } from './projection';
 import { loanPayments, type LoanOutflows } from './loan';
 import { prepayLoan, type LoanPrepay } from './loanPrepay';
 import { hasLoanTerms, type LoanWithTerms } from './loanTerms';
-import { loanRepaid, loanReserveMoves, payAttribution, recentPayWindows, savedBetween } from './motivation';
+import { loanRepaid, loanReserveMoves, payAttribution, recentPayWindows, savedBetween, trackedWindows } from './motivation';
 import { round2 } from './money';
 import { parseISODate, formatISODay } from './dates';
 import { pendingInterest } from './yearlyInterest';
@@ -90,8 +90,8 @@ export interface PastSavings {
 
 /**
  * Ce que vous avez mis de côté chacun des derniers mois TERMINÉS (12 au plus) : fenêtres de
- * paie si le jour de paie est connu, sinon mois civils. Les mois commencés avant le début
- * du suivi sont écartés (incomplets).
+ * paie si le jour de paie est connu, sinon mois civils. Écartés : les mois commencés avant
+ * « Repartir de zéro » (incomplets) et ceux d'avant le premier versement (trackedWindows).
  */
 export const pastMonthlySavings = (input: {
   accounts: { type: AccountType; movements: AccountMovement[] }[];
@@ -113,6 +113,7 @@ export const pastMonthlySavings = (input: {
   const windows = recentPayWindows(today, paydayDay, payslips, count + 1, pays)
     .filter(w => w.end <= today)
     .filter(w => !trackingStartDate || w.start >= trackingStartDate)
+    .filter(trackedWindows(accounts, trackingStartDate, pays))
     .slice(-count);
   return {
     amounts: windows.map(w => round2(savedBetween(accounts, w.start, w.end, today, trackingStartDate, payAttribution(w.key, pays)) + repaid(w))),

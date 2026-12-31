@@ -604,10 +604,10 @@ describe('ownedTotalAt', () => {
 describe('computeRecentSavingsRate', () => {
   it('renvoie null sans mouvement dans la fenêtre observée', () => {
     const accounts = [{ ownedAmount: 1000, movements: [] }];
-    expect(computeRecentSavingsRate(accounts, 90, new Date('2026-01-01'))).toBeNull();
+    expect(computeRecentSavingsRate(accounts, 3, new Date('2026-01-01'))).toBeNull();
   });
 
-  it('calcule le rythme mensuel sur la fenêtre glissante (90 jours = 3 mois)', () => {
+  it('calcule le rythme mensuel sur la fenêtre glissante (trois mois, de quantième à quantième)', () => {
     const now = new Date('2026-01-01T00:00:00');
     const accounts = [{
       ownedAmount: 1600,
@@ -617,8 +617,8 @@ describe('computeRecentSavingsRate', () => {
         { id: '3', date: '2025-12-15', amount: 200, label: 'x', type: 'IN' as const },
       ],
     }];
-    // Les 3 dépôts (600 au total) sont dans la fenêtre des 90 jours -> 600/3 = 200/mois.
-    expect(computeRecentSavingsRate(accounts, 90, now)).toBeCloseTo(200, 5);
+    // Les 3 dépôts (600 au total) sont dans la fenêtre des trois mois -> 600/3 = 200/mois.
+    expect(computeRecentSavingsRate(accounts, 3, now)).toBeCloseTo(200, 5);
   });
 
   it("permet de calculer le rythme d'une fenêtre PASSÉE en décalant asOfDate (utilisé pour la dérive)", () => {
@@ -629,10 +629,10 @@ describe('computeRecentSavingsRate', () => {
       ],
     }];
     // Fenêtre se terminant le 01/09/2025 (donc [03/06 -> 01/09] environ) contient le dépôt.
-    const rate = computeRecentSavingsRate(accounts, 90, new Date('2025-09-01T00:00:00'));
+    const rate = computeRecentSavingsRate(accounts, 3, new Date('2025-09-01T00:00:00'));
     expect(rate).toBeCloseTo(30, 5); // 90 / 3 mois
     // Fenêtre se terminant aujourd'hui (bien après) ne contient plus ce dépôt isolé.
-    expect(computeRecentSavingsRate(accounts, 90, new Date('2026-06-01'))).toBeNull();
+    expect(computeRecentSavingsRate(accounts, 3, new Date('2026-06-01'))).toBeNull();
   });
 
   it('ne compte que les versements et retraits : ni intérêts, ni valorisation, ni parents, ni compte courant', () => {
@@ -647,9 +647,23 @@ describe('computeRecentSavingsRate', () => {
       { type: AccountType.CTO, movements: [{ id: '5', date: '2025-12-15', amount: 900, label: 'Valorisation (+)', type: 'IN' as const, kind: 'valuation' as const }] },
       { type: AccountType.COMPTE_COURANT, movements: [{ id: '6', date: '2025-12-01', amount: 3000, label: 'Paie', type: 'IN' as const }] },
     ];
-    expect(computeRecentSavingsRate(accounts, 90, now)).toBeCloseTo(100, 5); // (400 − 100) / 3
+    expect(computeRecentSavingsRate(accounts, 3, now)).toBeCloseTo(100, 5); // (400 − 100) / 3
     // Rien que des intérêts et une valorisation : pas de rythme à extrapoler.
-    expect(computeRecentSavingsRate([accounts[1], { movements: [accounts[0].movements[0]] }], 90, now)).toBeNull();
+    expect(computeRecentSavingsRate([accounts[1], { movements: [accounts[0].movements[0]] }], 3, now)).toBeNull();
+  });
+
+  it('« Repartir de zéro » : ce qui précède ne compte pas, et la moyenne porte sur la durée suivie (AUDIT-FIN-17)', () => {
+    const m = (date: string, amount: number) => ({ id: date, date, amount, label: 'x', type: 'IN' as const });
+    const accounts = [{ type: AccountType.LIVRET_A, movements: [m('2026-10-15', 5000), m('2026-11-05', 300), m('2026-12-05', 300)] }];
+    const at = (start?: string, now = new Date(2026, 11, 30)) => computeRecentSavingsRate(accounts, 3, now, start);
+    expect(at()).toBeCloseTo(5600 / 3, 5);
+    // Du 1er novembre au 30 décembre : 60 jours, deux mois.
+    expect(at('2026-11-01')).toBeCloseTo(300, 5);
+    // Moins d'un mois de suivi : jamais plus que ce qui a été versé ; départ d'avant la fenêtre : trois mois.
+    expect(at('2026-12-01')).toBeCloseTo(300, 5);
+    expect(at('2026-12-05', new Date(2026, 11, 5))).toBeCloseTo(300, 5);
+    expect(at('2025-01-01')).toBeCloseTo(5600 / 3, 5);
+    expect(at('2026-12-06')).toBeNull();
   });
 });
 
@@ -797,6 +811,27 @@ describe('findDueRecurring', () => {
   it('ne se repropose pas une fois enregistrée ce mois-ci, même avec un autre libellé', () => {
     const done = acc([{ id: 'm', date: '2026-09-06', amount: 200, type: 'IN', label: 'Dépôt rapide' }]);
     expect(findDueRecurring([rec], done, new Date(2026, 8, 10))).toEqual([]);
+  });
+
+  it('deux échéances identiques se valident une par une (AUDIT-BUG-05)', () => {
+    const twin = { ...rec, id: 'r2', label: 'Vacances', dayOfMonth: 3 };
+    const on = (movements: any[]) => findDueRecurring([rec, twin], acc(movements), new Date(2026, 8, 10)).map(d => d.recurring.id);
+    const paid = (id: string, label: string) => ({ id, date: '2026-09-06', amount: 200, type: 'IN', label });
+    expect(on([])).toEqual(['r1', 'r2']);
+    // Le libellé désigne la sienne ; sans lui, la première du mois.
+    expect(on([paid('a', 'épargne auto ')])).toEqual(['r2']);
+    expect(on([paid('a', 'Vacances')])).toEqual(['r1']);
+    expect(on([paid('a', 'Dépôt rapide')])).toEqual(['r1']);
+    expect(on([paid('a', 'Dépôt rapide'), paid('b', 'Épargne auto')])).toEqual([]);
+    expect(on([paid('a', 'Dépôt rapide'), paid('b', 'Autre')])).toEqual([]);
+    // Écartée ce mois-ci : le mouvement sans nom valide l'autre.
+    expect(findDueRecurring([rec, twin], acc([paid('a', 'Dépôt rapide')]), new Date(2026, 8, 10), new Set(['r2']))).toEqual([]);
+  });
+
+  it('des intérêts, une correction, des cours, un solde de départ ou la part des parents n’enregistrent rien', () => {
+    for (const over of [{ kind: 'adjustment' }, { kind: 'adjustment', tag: 'interest' }, { kind: 'valuation' }, { kind: 'parental' }, { tag: 'initial' }]) {
+      expect(findDueRecurring([rec], acc([{ id: 'm', date: '2026-09-06', amount: 200, type: 'IN', label: 'Épargne auto', ...over }]), new Date(2026, 8, 10)), JSON.stringify(over)).toHaveLength(1);
+    }
   });
 
   it('un mouvement du mois précédent ne compte pas', () => {

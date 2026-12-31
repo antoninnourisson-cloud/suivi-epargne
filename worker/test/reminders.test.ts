@@ -56,6 +56,15 @@ describe('computeReminders', () => {
     expect(nov.map(x => x.key)).not.toContain('parental:2026');
   });
 
+  it('intérêts de la part des parents : un compte vidé puis supprimé dans l’année y compte encore', () => {
+    const line = (id: string, date: string, amount: number, type: 'IN' | 'OUT') => ({ id, date, amount, label: 'x', type, kind: 'parental' as const });
+    const gone = { ...livret, id: 'g', interestRate: 2, openingDate: '2020-01-01', totalAmount: 0, ownedAmount: 0, parentalCapital: 0, movements: [line('a', '2024-01-01', 2400, 'IN'), line('b', '2026-10-01', 2400, 'OUT')] };
+    const december = (over: Partial<GlobalAppData>) => computeReminders(base(over), new Date(2026, 11, 15, 9), APP).find(x => x.key === 'parental:2026')?.message.body;
+    expect(december({ accounts: [livret, gone] })).toMatch(/environ 36\s€/);
+    expect(december({ accounts: [livret], closedAccounts: [gone] })).toBe(december({ accounts: [livret, gone] }));
+    expect(december({ accounts: [livret] })).toBeUndefined();
+  });
+
   it('nomme les comptes dont le solde est à revérifier ; un versement prévu ne compte pas comme un constat', () => {
     // Livret : solde lu il y a plus de 90 jours, puis seulement des versements de la paie.
     const old = { ...livret, balanceCheckedAt: '2026-06-01', movements: [{ id: 'm', date: '2026-09-27', amount: 10, label: 'Épargne du mois', type: 'IN' as const }] };
@@ -366,6 +375,17 @@ describe('computeReminders', () => {
       // 650 € fixes par paie. La réserve paie octobre : l'épargne n'est attendue que de 340 €, comme l'Accueil l'a dit tout le mois.
       const own = { ...d.loan, reserve: 2000, fromReserve: ['2026-10'] };
       expect(at({ ...d, loan: own }, 27).find(x => x.key === 'recap:2026-10')?.message.body).toMatch(/^\+220\s€ mis de côté \(objectif 340\s€\)/);
+    });
+
+    it('livret vidé par virement puis supprimé : même bilan que s’il était encore là (AUDIT-FIN-16)', () => {
+      const moved = { date: '2026-10-20', amount: 1620, label: 'Regroupement', linkId: 'v' };
+      const emptied = { ...acc, totalAmount: 0, ownedAmount: 0, movements: [...acc.movements, { ...moved, id: 'out', type: 'OUT' as const }] };
+      const ldds = { ...acc, id: 'ldds', name: 'LDDS', type: AccountType.LDDS, movements: [{ ...moved, id: 'in', type: 'IN' as const }] };
+      const body = (d: GlobalAppData) => at(d, 27).find(x => x.key === 'recap:2026-10')?.message.body;
+      const quiet = data({ notificationPrefs: { payday: false } });
+      const both = body({ ...quiet, accounts: [emptied, ldds] });
+      expect(both).toMatch(/^\+620\s€ mis de côté .* · épargne 1\s620\s€ \(\+62 %\)/);
+      expect(body({ ...quiet, accounts: [ldds], closedAccounts: [emptied] })).toBe(both);
     });
 
     it('sans gamification : ni « bon mois » ni « série », les chiffres restent', () => {

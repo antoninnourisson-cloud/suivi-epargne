@@ -68,6 +68,30 @@ describe('Rendement', () => {
     expect(within(list).getAllByRole('listitem').map(li => li.textContent?.replace(/\s/g, ' '))).toEqual(['LEP20 €', 'Livret Anoté à la clôture19,20 €', 'Total39,20 €']);
   });
 
+  it("compte vidé puis supprimé en cours d'année : ses intérêts comptent dans l'attendu, et c'est dit", () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 25, 10) });
+    const gone = acc({ id: 'g', name: 'Ancien livret', interestRate: 2, openingDate: '2020-01-01', totalAmount: 0, ownedAmount: 0, movements: [{ id: 'i', date: '2024-01-01', amount: 1200, label: 'Solde initial', type: 'IN', tag: 'initial' }, { id: 'o', date: '2026-07-01', amount: 1200, label: 'Vidé', type: 'OUT', linkId: 'v' }] });
+    const ldds = acc({ id: 'b', name: 'LDDS', type: AccountType.LDDS, interestRate: 2, openingDate: '2020-01-01', totalAmount: 1200, ownedAmount: 1200, movements: [{ id: 'n', date: '2026-07-01', amount: 1200, label: 'Reçu', type: 'IN', linkId: 'v' }] });
+    const { container, rerender } = render(<Yield accounts={[ldds]} closedAccounts={[gone]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    const text = () => container.textContent!.replace(/\s/g, ' ');
+    // À 2 %, 1 € par quinzaine : 12 € jusqu'au 30 juin, puis 11 € (versés le 1er juillet, ils comptent du 16).
+    expect(text()).toContain('Intérêts attendus sur 202623 €');
+    expect(text()).toContain('et 12 € sur des comptes supprimés depuis');
+    rerender(<Yield accounts={[ldds]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    expect(text()).toContain('Intérêts attendus sur 202611 €');
+    expect(text()).not.toContain('comptes supprimés');
+  });
+
+  it("compte supprimé depuis : ses intérêts de l'année passée restent dans la liste, comme dans « Votre année »", () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 1, 20, 9) });
+    const initial = { id: 'i', date: '2024-01-01', amount: 1000, label: 'Solde initial', type: 'IN' as const, tag: 'initial' as const };
+    const gone = acc({ id: 'g', name: 'Ancien livret', interestRate: 2, openingDate: '2020-01-01', totalAmount: 0, ownedAmount: 0, movements: [initial, { id: 'o', date: '2027-01-10', amount: 1000, label: 'Vidé', type: 'OUT', linkId: 'v' }] });
+    const ldds = acc({ id: 'b', name: 'LDDS', type: AccountType.LDDS, interestRate: 2, openingDate: '2020-01-01', totalAmount: 1500, ownedAmount: 1500, movements: [{ ...initial, amount: 500 }, { id: 'n', date: '2027-01-10', amount: 1000, label: 'Reçu', type: 'IN', linkId: 'v' }] });
+    render(<Yield accounts={[ldds]} closedAccounts={[gone]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    const list = screen.getByRole('list', { name: 'Intérêts de 2026 par compte' });
+    expect(within(list).getAllByRole('listitem').map(li => li.textContent?.replace(/\s/g, ' '))).toEqual(['Ancien livret (supprimé)20 €', 'LDDS10 €', 'Total30 €']);
+  });
+
   it('compte ajouté dans l\'année sans date d\'ouverture : l\'intérêt attendu est annoncé comme une estimation', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 25, 10) });
     const added = (openingDate?: string) => acc({ interestRate: 2, openingDate, movements: [{ id: 'i', date: '2026-10-07', amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' }] });

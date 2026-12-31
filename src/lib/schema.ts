@@ -514,6 +514,9 @@ export const migrate = (raw: unknown): AppDoc => {
   } as AppDoc & Record<string, unknown>;
   migratePays(doc, typeof r.schemaVersion === 'number' ? r.schemaVersion : 0);
   if (doc.payChecklist === undefined) delete doc.payChecklist;
+  // Comptes supprimés : mêmes contrôles qu'un compte ; absents du fichier, ils restent absents.
+  const closed = normalizeAccounts(arr<unknown>(r.closedAccounts).filter(isObj).map(a => sanitizeAccount(a, savedDay)) as unknown as GlobalAppData['accounts']);
+  if (closed.length > 0) doc.closedAccounts = closed; else delete doc.closedAccounts;
   // Envies : liste facultative, entrées illisibles écartées ; absente du fichier, elle reste absente.
   const wishes = sanitizeWishes(r.wishes);
   if (wishes) doc.wishes = wishes; else delete doc.wishes;

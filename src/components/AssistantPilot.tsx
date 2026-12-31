@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect, useId, useRef } from 'react';
 import { SavingsAccount, Expense, AccountType, FiscalConfig, WorkBenefits, PayslipRecord, Subscription, PayChecklist as PayChecklistData, PayChecklistLine, AppDoc } from '../types';
 import { PayChecklist } from './PayChecklist';
 import { SavingsSplitEditor } from './SavingsSplitEditor';
+import { clockDate } from '../lib/clock';
 import { accountCeiling, computeIncome, computePlacementStrategy, payslipSuperNet, pendingTaxScale, subscriptionsAsExpenses, computePayTransfers, computeRecentSavingsRate, activeSavingsSplit } from '../lib/finance';
 import { openPay } from '../lib/payRecords';
 import { allocatePay, leisureFloorOf, payBalanceBefore, recommendPayDistribution } from '../lib/payDistribution';
@@ -28,7 +29,7 @@ import { OPEN_PAY_SETTINGS_EVENT, PAY_SETTINGS_INCOME_ID, takePaySettingsRequest
  */
 export type PilotConfig = Pick<AppDoc['config'],
   'grossAnnual' | 'leisureBudget' | 'projectSavings' | 'taxRateManual' | 'extraMonthlyIncome'
-  | 'paydayDay' | 'paydayAmount' | 'payAccountId' | 'savingsSplit' | 'savingsSplitFrom'>;
+  | 'paydayDay' | 'paydayAmount' | 'payAccountId' | 'savingsSplit' | 'savingsSplitFrom' | 'trackingStartDate'>;
 
 interface AssistantPilotProps {
   accounts: SavingsAccount[];
@@ -278,10 +279,10 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
         return {
           id: acc.id, name: acc.name, type, ceiling,
           parentAmount: acc.parentalCapital, ownedAmount: acc.ownedAmount,
-          // Rythme réel des 90 derniers jours sur CE livret : dans combien de mois il sera plein.
+          // Rythme réel des trois derniers mois sur CE livret : dans combien de mois il sera plein.
           monthsToFull: (() => {
             const remaining = ceiling - acc.totalAmount;
-            const rate = computeRecentSavingsRate([acc], 90);
+            const rate = computeRecentSavingsRate([acc], 3, clockDate(), config.trackingStartDate);
             return remaining > 0 && rate && rate > 0 ? Math.ceil(remaining / rate) : null;
           })(),
           parentPct, ownedPct, totalPct: parentPct + ownedPct,
@@ -289,7 +290,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
         };
       })
     );
-  }, [accounts, fiscalConfig]);
+  }, [accounts, fiscalConfig, config.trackingStartDate]);
 
   // Libellé de la paie dans « Comment c'est calculé ».
   const payLabel = display.isReal

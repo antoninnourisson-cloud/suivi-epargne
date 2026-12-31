@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   loanReserveMoves,
-  recentPayWindows, savedBetween, computeGoodMonths, computeMilestones, nextMilestone,
+  recentPayWindows, savedBetween, savingsByMonth, computeGoodMonths, computeMilestones, nextMilestone,
   computePayReview, detectPayslipAnomalies, motivationSettings, respitesLeft, validRespites, PAY_WINDOW_DAYS,
 } from './motivation';
 import { AccountMovement, AccountType, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
@@ -114,6 +114,35 @@ describe('bons mois et séries', () => {
     expect(review).toMatchObject({ key: '2026-04', respite: true, good: false });
     expect(review?.insight).toMatch(/^Mois de répit : 100\s€ mis de côté quand même\. La série continue\.$/);
     expect(review?.action).toBeUndefined();
+  });
+  it('trente mois d’historique : série, record et jokers sur tout le suivi, douze mois affichés (AUDIT-BUG-08)', () => {
+    // De janvier 2024 à juin 2026, 600 € le 28 ; versements ratés fin septembre 2025, puis fin mars 2026.
+    const all = Array.from({ length: 30 }, (_, i) => `${2024 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`);
+    const acc = account(all.map(m => mv(`${m}-28`, m === '2025-09' || m === '2026-03' ? 50 : 600)));
+    const r = computeGoodMonths({ accounts: [acc], today: '2026-07-20', paydayDay: 27 });
+    expect(r.months).toHaveLength(12);
+    expect(r.months.map(m => m.key)).toEqual(['2025-08', '2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07']);
+    // 28 bons mois ; les deux jokers relient tout. Sur douze mois, la série s'arrêtait à dix.
+    expect(r).toMatchObject({ streak: 28, bestStreak: 28, goodCount: 28, jokersUsed: ['2025', '2026'], lastGood: '2026-07' });
+    expect(computeGoodMonths({ accounts: [acc], today: '2026-07-20', paydayDay: 27, count: Infinity }).months).toHaveLength(30);
+    // Un joker sorti de l'affichage reste utilisé : le second mois raté de la même année casse la série.
+    const twice = account(all.map(m => mv(`${m}-28`, m === '2025-01' || m === '2025-11' ? 50 : 600)));
+    expect(computeGoodMonths({ accounts: [twice], today: '2026-07-20', paydayDay: 27 })).toMatchObject({ streak: 7, bestStreak: 21, jokersUsed: ['2025'] });
+  });
+  it('versement daté d’après la fin de son mois, mais rattaché à sa paie : le mois compte', () => {
+    const pays = [{ id: 'p', receivedOn: '2026-08-27', savingsMonth: '2026-09' }, { id: 'q', receivedOn: '2026-09-26', savingsMonth: '2026-10' }];
+    const acc = account([mv('2026-09-28', 600, 'IN', { payId: 'p' })]);
+    const r = computeGoodMonths({ accounts: [acc], today: '2026-10-05', paydayDay: 27, pays });
+    expect(r.months.map(m => [m.key, m.saved])).toEqual([['2026-09', 600], ['2026-10', 0]]);
+  });
+  it('mois suivis : du premier versement à aujourd’hui, avec leurs mois à 0 € ; aucun sans versement', () => {
+    const of = (movements: AccountMovement[], trackingStartISO?: string) => savingsByMonth({
+      accounts: [account(movements), account([mv('2026-01-05', 900)], { id: 'cc', type: AccountType.COMPTE_COURANT })],
+      today: '2026-07-10', paydayDay: undefined, trackingStartISO, fromKey: '2025-01', toKey: '2026-12',
+    }).map(m => [m.key, m.saved]);
+    expect(of([mv('2026-04-10', 100), mv('2026-06-10', 200)])).toEqual([['2026-04', 100], ['2026-05', 0], ['2026-06', 200], ['2026-07', 0]]);
+    expect(of([mv('2026-04-10', 100), mv('2026-06-10', 200)], '2026-06-01')).toEqual([['2026-06', 200], ['2026-07', 0]]);
+    expect(of([])).toEqual([]);
   });
   it('respecte un seuil personnalisé', () => {
     const r = computeGoodMonths({ accounts: [monthly([600])], today: '2026-02-20', paydayDay: 27, threshold: 800 });

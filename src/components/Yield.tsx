@@ -7,6 +7,7 @@
 // inflation, retirement, freshness).
 // ================================================
 import { clockDate } from '../lib/clock';
+import { withClosedAccounts } from '../lib/closedAccounts';
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig, GlobalAppData } from '../types';
 import { yearInterestByAccount } from '../lib/yearClosing';
@@ -62,6 +63,8 @@ interface YieldProps {
   hypotheses?: ProjectionHypotheses;
   /** Clôtures d'année : intérêts notés, ou « rien crédité ». */
   yearClosings?: GlobalAppData['config']['yearClosings'];
+  /** Comptes supprimés (lib/closedAccounts) : dans les intérêts de l'année passée, comme « Votre année ». */
+  closedAccounts?: SavingsAccount[];
 }
 
 const fmt = (n: number) => formatEUR(n);
@@ -88,7 +91,7 @@ const CeilingInput: React.FC<{ year: number; current?: number; onSave: (amount: 
   );
 };
 
-export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, loanOut, taxableIncome, retirementCeiling, onSaveRetirementCeiling, monthlySpending, lepEligible, onConfirmBalance, hypotheses, yearClosings }) => {
+export const Yield: React.FC<YieldProps> = ({ accounts, closedAccounts, fiscalConfig, monthPlan, savingsSplit, restitutionInMonths, loanOut, taxableIncome, retirementCeiling, onSaveRetirementCeiling, monthlySpending, lepEligible, onConfirmBalance, hypotheses, yearClosings }) => {
   const currentYear = clockDate().getFullYear();
   const inflation = inflationOf(fiscalConfig);
 
@@ -128,19 +131,22 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
   // j'encaisse 100 % des intérêts).
   // Intérêts de l'année complète (acquis + reste de l'année aux soldes actuels) : ce qui
   // sera réellement crédité au 31 décembre si rien ne bouge d'ici là.
-  const expected = useMemo(() => computeCreditedParentalInterest(accounts, currentYear, fiscalConfig), [accounts, currentYear, fiscalConfig]);
-  const accruedTotal = useMemo(() => computeCreditedParentalInterest(accounts, currentYear, fiscalConfig, clockDate()).total, [accounts, currentYear, fiscalConfig]);
+  // Un compte supprimé en cours d'année en a gagné aussi : compté comme dans « Votre année », et dit.
+  const yearAccounts = useMemo(() => withClosedAccounts({ accounts, closedAccounts }), [accounts, closedAccounts]);
+  const expected = useMemo(() => computeCreditedParentalInterest(yearAccounts, currentYear, fiscalConfig), [yearAccounts, currentYear, fiscalConfig]);
+  const accruedTotal = useMemo(() => computeCreditedParentalInterest(yearAccounts, currentYear, fiscalConfig, clockDate()).total, [yearAccounts, currentYear, fiscalConfig]);
+  const closedTotal = useMemo(() => computeCreditedParentalInterest(closedAccounts ?? [], currentYear, fiscalConfig).total, [closedAccounts, currentYear, fiscalConfig]);
   // Au premier trimestre, l'année en cours repart de zéro alors que la clôture demande les
   // intérêts de l'année passée : ils restent affichés, compte par compte, avec le même montant
   // que la clôture et « Votre année » (yearInterestByAccount : le montant noté, sinon le calcul).
   const lastYear = currentYear - 1;
   const lastYearRows = useMemo(() => (clockDate().getMonth() < 3
-    ? yearInterestByAccount({ accounts, fiscalConfig, config: { yearClosings } }, lastYear, clockDate()).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
+    ? yearInterestByAccount({ accounts, closedAccounts, fiscalConfig, config: { yearClosings } }, lastYear, clockDate()).filter(r => r.amount >= 0.005).sort((x, y) => y.amount - x.amount)
       .map(({ account: a, amount, noted }) => ({
-        id: a.id, name: a.name, amount,
+        id: a.id, name: closedAccounts?.includes(a) ? `${a.name} (supprimé)` : a.name, amount,
         note: noted ? 'noté à la clôture' : [computeCreditedInterest(a, lastYear, fiscalConfig).taxNote, isInterestEstimated(a, lastYear) ? ESTIMATED_NOTE.trim() : null].filter(Boolean).join(' · '),
       }))
-    : []), [accounts, lastYear, fiscalConfig, yearClosings]);
+    : []), [accounts, closedAccounts, lastYear, fiscalConfig, yearClosings]);
   /** Un compte au moins est imposé à la source chaque année : les montants sont ceux d'après l'impôt. */
   const taxedAtCredit = useMemo(() => accounts.some(a => !a.heldAbroad && computeCreditedInterest(a, currentYear, fiscalConfig).taxNote !== null), [accounts, currentYear, fiscalConfig]);
   const totalAnnual = rows.reduce((s, r) => s + r.annual, 0);
@@ -360,7 +366,7 @@ export const Yield: React.FC<YieldProps> = ({ accounts, fiscalConfig, monthPlan,
             size="hero"
             label={<span className="inline-flex items-center gap-2"><TrendingUp className="w-4 h-4" aria-hidden="true" /> Intérêts attendus sur {currentYear}</span>}
             value={<MoneyText value={expected.total} className="text-gain" />}
-            hint={<>Dont {fmt(accruedTotal)} déjà acquis. Si vos soldes ne bougent plus, c'est ce qui sera crédité au 31 décembre (versé début janvier pour les livrets){taxedAtCredit ? ', après l\'impôt et les prélèvements sociaux que la banque retient sur certains comptes' : ''}{expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0) ? ', capital parental inclus' : ''}. Rythme actuel : ≈ {fmt(totalAnnual)}/an.</>}
+            hint={<>Dont {fmt(accruedTotal)} déjà acquis. Si vos soldes ne bougent plus, c'est ce qui sera crédité au 31 décembre (versé début janvier pour les livrets){taxedAtCredit ? ', après l\'impôt et les prélèvements sociaux que la banque retient sur certains comptes' : ''}{expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0) ? ', capital parental inclus' : ''}{closedTotal >= 0.005 ? `, et ${fmt(closedTotal)} sur des comptes supprimés depuis` : ''}. Rythme actuel : ≈ {fmt(totalAnnual)}/an.</>}
           />
         </Card>
         {(expected.parental >= 0.5 || accounts.some(a => a.parentalCapital > 0)) && (

@@ -24,6 +24,7 @@
 // placé par défaut, « + Autre compte » reste possible) ; le reste est placé. Pour un cadeau,
 // « Pour une occasion ? » dit en une phrase s'il faut le déclarer (impots.gouv.fr, don manuel).
 // ================================================
+import { withClosedAccounts } from '../../lib/closedAccounts';
 import { clockMs } from '../../lib/clock';
 import React, { useMemo } from 'react';
 import { ArrowLeft, CalendarDays, CheckCheck, ExternalLink, FileText, Info, KeyRound, PenLine, Plus, Trash2, Wallet, X } from 'lucide-react';
@@ -178,7 +179,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
             <TextField label="Paie reçue le" type="date" value={receivedOn} onChange={e => setReceivedOn(e.target.value)} error={!dateOk ? 'Date non reconnue.' : undefined} />
           </div>
           {review
-            ? <PayReviewCard review={review} lines={monthSummary({ review, accounts: doc.accounts, fiscal: doc.fiscalConfig ?? DEFAULT_FISCAL_CONFIG, events, trackingStartISO: doc.config.trackingStartDate })} onValidate={confirmReview} validateLabel="Continuer" title="Résultat du mois" />
+            ? <PayReviewCard review={review} lines={monthSummary({ review, accounts: withClosedAccounts(doc), fiscal: doc.fiscalConfig ?? DEFAULT_FISCAL_CONFIG, events, trackingStartISO: doc.config.trackingStartDate })} onValidate={confirmReview} validateLabel="Continuer" title="Résultat du mois" />
             : dateOk && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p role="status" className="text-sm text-on-surface">À cette date, aucun bilan n'est à valider.</p>

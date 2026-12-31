@@ -210,6 +210,7 @@ describe('Actualiser : « Annuler » après avoir quitté l’écran (AUDIT-DATA
       } as unknown as AppDoc;
       const actions = useAccountActions(doc, {
         setAccounts: next => setAccounts(prev => (typeof next === 'function' ? next(prev) : next)),
+        setClosedAccounts: () => {},
         setPays: () => {}, setParentalRestitution: () => {}, setActivePayslipId: () => {},
         setFiscalConfig: () => {}, patchConfig: () => {}, exportData: () => {},
       }, addToast, { open: () => {}, confirm: () => {} });

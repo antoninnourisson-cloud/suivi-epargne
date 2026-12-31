@@ -59,5 +59,15 @@ export const daysBetween = (from: Date, to: Date): number =>
 export const monthsBetween = (from: Date, to: Date): number =>
   daysBetween(from, to) / AVG_DAYS_PER_MONTH;
 
+/**
+ * Le même jour, `months` mois plus tôt ; le dernier jour d'un mois donne le dernier jour de l'autre.
+ * Entre les deux tient un versement mensuel par mois, ce que 90 jours ne garantissent pas.
+ */
+export const monthsEarlier = (d: Date, months: number): Date => {
+  const last = (month: number) => new Date(d.getFullYear(), month + 1, 0).getDate();
+  const target = d.getMonth() - months;
+  return new Date(d.getFullYear(), target, d.getDate() === last(d.getMonth()) ? last(target) : Math.min(d.getDate(), last(target)));
+};
+
 /** Clé de mois 'YYYY-MM' en heure LOCALE (jamais UTC : un 1er du mois à 00h30 reste dans son mois). */
 export const localMonthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;

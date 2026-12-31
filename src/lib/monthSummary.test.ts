@@ -18,11 +18,12 @@ afterEach(() => setDiscreetAmounts(false));
 describe('résumé du mois', () => {
   it('quatre lignes, dans l’ordre', () => {
     const a = account([mv('2026-01-01', 12_000, { tag: 'initial', label: 'Solde initial' }), mv('2026-12-02', -80), mv('2026-12-12', -450, { label: 'Dépense imprévue' }), mv('2026-12-14', -900, { linkId: 'virement' })]);
+    const ldds = account([mv('2026-12-14', 900, { linkId: 'virement' })], { id: 'b', name: 'LDDS', type: AccountType.LDDS, interestRate: 0 });
     const events = [
       { date: '2026-12-27', kind: 'payday', title: 'Paie attendue' }, { date: '2026-12-29', kind: 'subscription', title: 'Musique' },
       { date: '2027-01-01', kind: 'review', title: "Clôture de l'année 2026" }, { date: '2027-02-01', kind: 'rates', title: 'Révision des taux réglementés' },
     ] as AgendaEvent[];
-    const lines = text(monthSummary({ fiscal: DEFAULT_FISCAL_CONFIG, review: { ...review, usual: { average: 500, months: 6 } }, accounts: [a], events }));
+    const lines = text(monthSummary({ fiscal: DEFAULT_FISCAL_CONFIG, review: { ...review, usual: { average: 500, months: 6 } }, accounts: [a, ldds], events }));
     expect(lines[0]).toBe("D'habitude : 500 € par mois sur les 6 mois d'avant, soit 120 € de plus cette fois.");
     // Deux quinzaines finies : celle du 1er décembre sur 12 000 € (12 €), celle du 16 sur 10 570 €,
     // les retraits comptant dès le 1er (10,57 €).
@@ -35,6 +36,14 @@ describe('résumé du mois', () => {
     const less = monthSummary({ fiscal: DEFAULT_FISCAL_CONFIG, review: { ...review, saved: 300, usual: { average: 500, months: 3 } }, accounts: [] });
     expect(text(less)[0]).toMatch(/soit 200 € de moins cette fois\.$/);
     expect(text(monthSummary({ fiscal: DEFAULT_FISCAL_CONFIG, review: { ...review, usual: { average: 620, months: 3 } }, accounts: [] }))[0]).toMatch(/3 mois d'avant\.$/);
+  });
+  it('compte courant : sa baisse n’est pas un retrait d’épargne, un virement de l’épargne vers lui en est un (AUDIT-FIN-27)', () => {
+    const of = (accounts: SavingsAccount[]) => text(monthSummary({ fiscal: DEFAULT_FISCAL_CONFIG, review, accounts })).at(-1);
+    const current = (movements: AccountMovement[]) => account(movements, { id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT, interestRate: 0 });
+    const livret = (movements: AccountMovement[]) => account([mv('2026-01-01', 5000, { tag: 'initial' }), ...movements], { interestRate: 0 });
+    expect(of([livret([]), current([mv('2026-12-10', -1200, { label: 'Actualisation (-)' })])])).toBe('Plus gros retrait : aucun.');
+    expect(of([livret([mv('2026-12-10', -800, { linkId: 'v', label: 'Vers le compte courant' })]), current([mv('2026-12-10', 800, { linkId: 'v' })])]))
+      .toBe('Plus gros retrait : 800 € le 10 décembre (Vers le compte courant, Livret A).');
   });
   it('part des parents, valorisation et corrections : jamais un retrait à vous', () => {
     const a = account([mv('2026-11-01', 9000), mv('2026-12-05', -5000, { kind: 'parental' }), mv('2026-12-06', -700, { kind: 'valuation' }), mv('2026-12-07', -60, { kind: 'adjustment' })], { interestRate: 0 });

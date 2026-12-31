@@ -19,7 +19,7 @@ type ToastArg = Parameters<AddToast>[0] & { action?: { label: string; onClick: (
 
 const setup = (doc: AppDoc) => {
   const setters = {
-    setAccounts: vi.fn(), setPays: vi.fn(), setParentalRestitution: vi.fn(), setActivePayslipId: vi.fn(), setFiscalConfig: vi.fn(),
+    setAccounts: vi.fn(), setClosedAccounts: vi.fn(), setPays: vi.fn(), setParentalRestitution: vi.fn(), setActivePayslipId: vi.fn(), setFiscalConfig: vi.fn(),
     patchConfig: vi.fn(), exportData: vi.fn(),
   };
   const addToast = vi.fn<AddToast>(() => 'id');
@@ -93,18 +93,40 @@ describe('comptes', () => {
     const doc = withAccounts(account('a'), account('vide', { totalAmount: 0, ownedAmount: 0 }), account('c'));
     const { result, dialog, lastToast, accountsWritten } = setup(doc);
     act(() => result.current.deleteAccount(doc.accounts[1]));
-    expect(dialog.open.mock.calls[0][0]).toMatchObject({ danger: true, title: 'Supprimer « vide »', message: 'Ce compte est vide, il sera supprimé.' });
+    expect(dialog.open.mock.calls[0][0]).toMatchObject({ danger: true, title: 'Supprimer « vide »', message: 'Ce compte est vide : il disparaît de vos écrans.' });
     act(() => result.current.deleteAccount(doc.accounts[0]));
     expect(dialog.open.mock.calls[1][0].message).toMatch(/^a : 100 € seront effacés/);
     const withMoves = account('m', { totalAmount: 4200, ownedAmount: 4200, name: 'Livret A', movements: Array.from({ length: 37 }, (_, i) => ({ id: `m${i}`, date: '2026-10-01', amount: 10, label: 'V', type: 'IN' as const })) });
-    act(() => result.current.deleteAccount(withMoves));
-    expect(dialog.open.mock.calls[2][0].message).toMatch(/^Livret A : 4.200 € et 37 mouvements seront effacés./);
+    const full = setup(withAccounts(withMoves));
+    act(() => full.result.current.deleteAccount(withMoves));
+    expect(full.dialog.open.mock.calls[0][0].message).toMatch(/^Livret A : 4.200 € et 37 mouvements seront effacés de Pécule, bilans compris\. Compte fermé à la banque \? Notez d'abord /);
 
     act(() => dialog.open.mock.calls[0][0].onConfirm!());
     expect(accountsWritten(0).map(a => a.id)).toEqual(['a', 'c']);
     expect(lastToast().action?.label).toBe('Annuler');
     act(() => lastToast().action!.onClick());
     expect(accountsWritten(1).map(a => a.id)).toEqual(['a', 'vide', 'c']);
+  });
+
+  it('supprimer un livret vidé : ses mouvements restent dans les bilans, et « Annuler » les en retire', () => {
+    const moves = [{ id: 'i', date: '2026-10-01', amount: 100, label: 'x', type: 'IN' as const }, { id: 'o', date: '2026-10-02', amount: 100, label: 'x', type: 'OUT' as const }];
+    const doc = withAccounts(account('a'), account('vide', { totalAmount: 0, ownedAmount: 0, movements: moves }));
+    const { result, dialog, lastToast, setters } = setup(doc);
+    act(() => result.current.deleteAccount(doc.accounts[1]));
+    expect(dialog.open.mock.calls[0][0].message).toBe('Ce compte est vide : il disparaît de vos écrans. Ses mouvements passés restent comptés dans vos bilans.');
+    act(() => dialog.open.mock.calls[0][0].onConfirm!());
+    expect(setters.setClosedAccounts).toHaveBeenLastCalledWith([doc.accounts[1]]);
+    act(() => lastToast().action!.onClick());
+    expect(setters.setClosedAccounts).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('mouvement à venir sur un compte vidé : la raison du refus, sans ouvrir de confirmation', () => {
+    const moves = [{ id: 'i', date: '2026-10-01', amount: 100, label: 'x', type: 'IN' as const }, { id: 'o', date: '2099-01-05', amount: 100, label: 'x', type: 'OUT' as const }];
+    const doc = withAccounts(account('vide', { totalAmount: 0, ownedAmount: 0, movements: moves }));
+    const { result, dialog, lastToast } = setup(doc);
+    act(() => result.current.deleteAccount(doc.accounts[0]));
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(lastToast()).toMatchObject({ kind: 'error', message: expect.stringMatching(/a un mouvement daté du 5 janvier 2099/) });
   });
 
   it('confirmation de suppression d’un compte déjà disparu : sans effet', () => {

@@ -7,6 +7,7 @@
 import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FlaskConical, Plus, Info, Wallet, Loader2 } from 'lucide-react';
 import type { FiscalConfig, ParentalRestitution, PayRecord, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
+import { withClosedAccounts } from '../lib/closedAccounts';
 import { REGULATED_TYPES, type SavingsSplit } from '../lib/finance';
 import { closedPeaText, type KeptPea } from '../lib/projectionEngine';
 import { simulate, pastMonthlySavings, monthDate, positionInBand, Scenario, ScenarioKind, SimulatorResult } from '../lib/simulator';
@@ -28,6 +29,8 @@ import { ScenarioEditor, SCENARIO_META } from './simulator/ScenarioEditor';
 
 interface SimulatorProps {
   accounts: SavingsAccount[];
+  /** Comptes supprimés (lib/closedAccounts) : lus par l'épargne des mois passés. */
+  closedAccounts?: SavingsAccount[];
   fiscalConfig: FiscalConfig;
   monthPlan: number;
   savingsSplit?: SavingsSplit;
@@ -95,7 +98,7 @@ const eur = (n: number) => formatEUR(n, 0);
 const tableRows = (r: SimulatorResult) => r.points.filter(p => r.horizon <= 24 || p.month % 3 === 0 || p.month === r.horizon);
 
 export const Simulator: React.FC<SimulatorProps> = ({
-  accounts, fiscalConfig, monthPlan, savingsSplit, paydayDay, payslips = NO_PAYSLIPS, trackingStartDate, parentalRestitution, hypotheses, loan, loanOut, pays, fixedSavings,
+  accounts, closedAccounts, fiscalConfig, monthPlan, savingsSplit, paydayDay, payslips = NO_PAYSLIPS, trackingStartDate, parentalRestitution, hypotheses, loan, loanOut, pays, fixedSavings,
 }) => {
   const today = useMemo(() => localTodayISO(), []);
   const [horizon, setHorizon] = useState<Horizon>('24');
@@ -113,8 +116,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
   const h = Number(horizon);
 
   const history = useMemo(
-    () => pastMonthlySavings({ accounts, today, paydayDay, payslips, pays, trackingStartDate, loan, fixedSavings }),
-    [accounts, today, paydayDay, payslips, pays, trackingStartDate, loan, fixedSavings],
+    () => pastMonthlySavings({ accounts: withClosedAccounts({ accounts, closedAccounts }), today, paydayDay, payslips, pays, trackingStartDate, loan, fixedSavings }),
+    [accounts, closedAccounts, today, paydayDay, payslips, pays, trackingStartDate, loan, fixedSavings],
   );
 
   // Courbes : recalculées à chaque frappe (deux trajectoires, instantané). Fourchette

@@ -50,7 +50,7 @@ describe('transfert d’un PER vers un autre, ensuite', () => {
   const accounts = moved.next.accounts!;
 
   it('ancien PER supprimé : le transfert reste un transfert', () => {
-    const gone = deleteAccount({ accounts }, { accountId: 'ancien' });
+    const gone = deleteAccount({ accounts }, { accountId: 'ancien', today: '2026-12-30' });
     if (!gone.ok) throw new Error(gone.error);
     expect(perContributions(gone.next.accounts!, 2026)).toBe(0);
   });

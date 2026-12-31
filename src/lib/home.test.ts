@@ -161,12 +161,37 @@ describe('courbe d\'épargne', () => {
 });
 
 describe('rythme et projection', () => {
-  it('projects the last 90 days and flags a 25 % drift', () => {
+  it('épargne constante de mois en mois : aucun changement de rythme annoncé, tous les jours de deux années', () => {
+    // 300 € à chaque paie. Sur 90 jours tenaient tantôt deux versements, tantôt trois. Paie du 27 : le vendredi d'avant si c'est un week-end.
+    for (const payday of [5, 23, 27, 30, 31]) {
+      const movements = Array.from({ length: 36 }, (_, k) => {
+        const last = new Date(2025, k + 1, 0).getDate();
+        const d = new Date(2025, k, Math.min(payday, last));
+        if (payday === 27) while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);
+        return mv(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, 300);
+      });
+      const a = acc('a', AccountType.LIVRET_A, 300 * 36, { movements });
+      for (let n = 1; n <= 731; n++) {
+        const now = new Date(2026, 0, n, 12);
+        const p = savingsProjection([a], now)!;
+        expect([payday, now.toDateString(), p.drift]).toEqual([payday, now.toDateString(), null]);
+        if (payday < 27) expect([payday, now.toDateString(), p.monthlyRate]).toEqual([payday, now.toDateString(), 300]);
+      }
+    }
+  });
+
+  it('suivi commencé en cours de route : pas d’« accélération » face à un premier mois incomplet', () => {
+    const months = ['05', '06', '07', '08', '09', '10', '11'].map(m => mv(`2026-${m}-23`, 300));
+    const a = acc('a', AccountType.LIVRET_A, 2100, { movements: months });
+    for (let n = 1; n <= 70; n++) expect(savingsProjection([a], new Date(2026, 9, n, 12))?.drift ?? null).toBeNull();
+  });
+
+  it('projects the last three months and flags a 25 % drift', () => {
     const now = new Date(2026, 9, 20);
     const day = (n: number) => { const d = new Date(now); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     // Trimestre précédent : 300 € par mois ; dernier trimestre : 600 € par mois.
     const movements = [
-      ...[170, 140, 110].map(n => mv(day(n), 300)),
+      ...[200, 170, 140, 110].map(n => mv(day(n), 300)),
       ...[80, 50, 20].map(n => mv(day(n), 600)),
     ];
     const p = savingsProjection([acc('a', AccountType.LIVRET_A, 2700, { openingDate: day(400), movements })], now)!;
@@ -174,6 +199,19 @@ describe('rythme et projection', () => {
     expect(p.in12).toBeCloseTo(p.totalNow + p.monthlyRate * 12, 6);
     expect(p.drift?.changeRatio).toBeGreaterThan(0.25);
     expect(savingsProjection([acc('b', AccountType.LIVRET_A, 100)], now)).toBeNull();
+  });
+
+  it('« Repartir de zéro » : ni rythme d’avant, ni « ralenti » face à des mois non suivis (AUDIT-FIN-17)', () => {
+    const a = acc('a', AccountType.LIVRET_A, 9000, { movements: [mv('2026-04-10', 100), mv('2026-05-20', 1900), mv('2026-07-10', 2000), mv('2026-09-10', 300), mv('2026-10-10', 300)] });
+    const now = new Date(2026, 9, 20);
+    expect(savingsProjection([a], now)!.drift).not.toBeNull();
+    const p = savingsProjection([a], now, '2026-08-22')!;
+    expect(p.monthlyRate).toBeCloseTo(300, 5);
+    expect(p.drift).toBeNull();
+    expect(p.in12).toBeCloseTo(p.totalNow + 3600, 5);
+    // Suivi commencé il y a trois mois et demi : pas de trimestre d'avant à comparer.
+    const young = acc('b', AccountType.LIVRET_A, 900, { movements: [mv('2026-07-10', 50), mv('2026-08-10', 300), mv('2026-09-10', 300), mv('2026-10-10', 300)] });
+    expect(savingsProjection([young], now)!.drift).toBeNull();
   });
 
   it("une baisse de la bourse ne se lit pas comme une épargne ralentie (rythme = versements − retraits)", () => {

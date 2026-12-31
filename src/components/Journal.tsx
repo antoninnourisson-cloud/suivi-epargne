@@ -40,6 +40,8 @@ interface Entry {
 
 interface Props {
   accounts: SavingsAccount[];
+  /** Comptes supprimés de Pécule : dans l'export seulement. */
+  closedAccounts?: SavingsAccount[];
   restitution?: ParentalRestitution;
   onDeleteMovement: (accountId: string, movementId: string) => void;
   onRevertRate: (accountId: string, entryDate: string) => void;
@@ -78,7 +80,7 @@ const day = (iso: string) => DAY.format(parseISODate(iso));
 
 const PAGE = 150;
 
-export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMovement, onRevertRate, onRemoveCancelling, trackingStartDate, onSetTrackingStart, onToggleAdjustment, toolsSlot }) => {
+export const Journal: React.FC<Props> = ({ accounts, closedAccounts, restitution, onDeleteMovement, onRevertRate, onRemoveCancelling, trackingStartDate, onSetTrackingStart, onToggleAdjustment, toolsSlot }) => {
   // Les parents n'apparaissent (filtre, sous-titre) que s'ils ont compté : capital, mouvements ou restitution.
   const withParents = useMemo(() => hasParentalHistory(accounts, restitution), [accounts, restitution]);
   const [filter, setFilter] = useState<Filter>('all');
@@ -94,7 +96,7 @@ export const Journal: React.FC<Props> = ({ accounts, restitution, onDeleteMoveme
   }
   const addToast = useToast();
   const exportMovements = () => {
-    downloadCsv(`pecule-mouvements-${formatISODayLocal(clockDate())}.csv`, movementsCsvRows(accounts));
+    downloadCsv(`pecule-mouvements-${formatISODayLocal(clockDate())}.csv`, movementsCsvRows({ accounts, closedAccounts }));
     addToast?.({ message: "Fichier créé pour Excel ou Google Sheets. Il n'est pas chiffré : gardez-le à l'abri.", kind: 'success' });
   };
   const cancelling = useMemo(() => findCancellingGroups(accounts), [accounts]);

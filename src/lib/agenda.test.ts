@@ -144,7 +144,8 @@ describe('computeYearReview', () => {
     // Versement du 28 novembre : épargne de décembre 2026 ; celui du 28 décembre : janvier 2027.
     expect(y2026.saved).toBe(600);
     expect(y2026.best).toEqual({ month: 11, saved: 600 });
-    expect(y2026.monthly).toHaveLength(12);
+    // Suivi commencé en décembre : les onze mois d'avant ne comptent pas comme des mois à 0 €.
+    expect(y2026.monthly).toEqual([{ month: 11, saved: 600 }]);
     const y2027 = computeYearReview(data, 2027, new Date(2027, 1, 10));
     expect(y2027.monthly.slice(0, 2)).toEqual([{ month: 0, saved: 1800 }, { month: 1, saved: 0 }]);
     // Intérêts : quinzaines sur les dates réelles (le versement du 28 décembre ne rapporte rien en 2026).

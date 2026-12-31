@@ -12,6 +12,27 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 const plain = () => document.body.textContent!.replace(/\s/g, ' ');
 
 describe('Accueil', () => {
+  it('livret vidé par virement puis supprimé : l\'Accueil dit la même épargne et la même série (AUDIT-FIN-16)', () => {
+    const moved = { date: '2026-12-28', amount: 1700, label: 'Regroupement', linkId: 'v' };
+    const base = { institution: 'B', parentalCapital: 0, interestRate: 0 };
+    const emptied: SavingsAccount = { ...base, id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 0, totalAmount: 0, movements: [
+      { id: 'a', date: '2026-11-03', amount: 600, label: 'x', type: 'IN' }, { id: 'b', date: '2026-12-02', amount: 500, label: 'x', type: 'IN' },
+      { id: 'c', date: '2026-12-26', amount: 600, label: 'x', type: 'IN' }, { ...moved, id: 'out', type: 'OUT' }] };
+    const ldds: SavingsAccount = { ...base, id: 'ldds', name: 'LDDS', type: AccountType.LDDS, ownedAmount: 1700, totalAmount: 1700, movements: [{ ...moved, id: 'in', type: 'IN' }] };
+    const seen = (accounts: SavingsAccount[], closedAccounts?: SavingsAccount[]) => {
+      const { unmount } = render(<Dashboard accounts={accounts} closedAccounts={closedAccounts} history={[]} fiscalConfig={DEFAULT_FISCAL_CONFIG} onDeleteAccount={() => undefined} monthPlan={500} paydayDay={27} />);
+      const text = plain();
+      unmount();
+      return [/Épargne de janvier.{0,40}/.exec(text)?.[0], /Série : [^·]+· record \d+/.exec(text)?.[0]];
+    };
+    const before = seen([emptied, ldds]);
+    expect(before[0]).toContain('600 €');
+    expect(before[1]).toBe('Série : 3 bons mois · record 3');
+    expect(seen([ldds], [emptied])).toEqual(before);
+    // Sans la trace du compte supprimé : 1 700 € d'épargne qui n'ont jamais existé.
+    expect(seen([ldds])).not.toEqual(before);
+  });
+
   it('restitution pas encore datée : l\'alerte et « Vos jalons » prévoient le même mois pour le livret plein', () => {
     const accounts: SavingsAccount[] = [{
       id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'B', ownedAmount: 14000, parentalCapital: 8000, totalAmount: 22000, interestRate: 0, ceiling: 22950,

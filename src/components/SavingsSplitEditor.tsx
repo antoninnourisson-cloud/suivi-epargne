@@ -6,7 +6,7 @@
 // ================================================
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
-import { computePlacementStrategy, missingSplitAccounts } from '../lib/finance';
+import { computePlacementStrategy, isSavingsAccount, missingSplitAccounts } from '../lib/finance';
 import { parseFrenchNumber } from '../lib/numbers';
 import { parseISODate } from '../lib/dates';
 import { Plus, X, Info } from 'lucide-react';
@@ -23,10 +23,8 @@ interface Props {
   onChange: (split: Split | undefined, from: string | undefined) => void;
 }
 
-const EXCLUDED = [AccountType.COMPTE_COURANT, AccountType.IMMOBILIER, AccountType.A_RECUPERER];
-
 export const SavingsSplitEditor: React.FC<Props> = ({ accounts, split, from, sampleAmount, fiscalConfig, onChange }) => {
-  const eligible = accounts.filter(a => !EXCLUDED.includes(a.type));
+  const eligible = accounts.filter(a => isSavingsAccount(a.type));
   const custom = !!split && split.length > 0;
   // Brouillon des pourcentages (saisie libre, virgule acceptée).
   const [drafts, setDrafts] = useState<Record<number, string>>({});

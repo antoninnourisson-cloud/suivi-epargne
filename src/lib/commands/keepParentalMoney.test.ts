@@ -111,7 +111,7 @@ describe('garder l\'argent des parents', () => {
     expect(page.text).toBe('Vos parents vous ont laissé leur capital le 30 décembre 2026. La suite s\'écrit en solo.');
     const marks = curveMarks([{ id: 'a', date: '2026-11-30' }, { id: 'b', date: '2026-12-30' }] as unknown as GlobalAppData['history'], doc(s));
     expect(marks.flatMap(m => m.texts).join(' ')).toMatch(/Vos parents vous laissent leur capital \(4\s000\s€\)/);
-    expect(movementsCsvRows(s.accounts).filter(row => row.some(c => String(c).startsWith('Argent des parents gardé')))).toHaveLength(4);
+    expect(movementsCsvRows(s).filter(row => row.some(c => String(c).startsWith('Argent des parents gardé')))).toHaveLength(4);
   });
 
   it('un relevé de la banque ne prend pas ces lignes pour des opérations déjà saisies', () => {

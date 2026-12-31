@@ -15,9 +15,9 @@
 import type { GlobalAppData } from '../../types';
 
 /** Ce que les commandes lisent et modifient (les paies reçues : commandes de la paie, pay.ts). */
-export type CommandState = Pick<GlobalAppData, 'accounts' | 'parentalRestitution' | 'pays'>;
+export type CommandState = Pick<GlobalAppData, 'accounts' | 'closedAccounts' | 'parentalRestitution' | 'pays'>;
 
-/** Champs modifiés : seuls les champs présents sont à appliquer (`parentalRestitution: undefined` = l'effacer). */
+/** Champs modifiés : seuls les champs présents sont à appliquer (`parentalRestitution` ou `closedAccounts: undefined` = l'effacer). */
 export type CommandPatch = Partial<CommandState>;
 
 /**

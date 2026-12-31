@@ -10,6 +10,7 @@
 // PayRecord.toSave / bonus (lib/schema).
 // Une seule règle pour le Pilotage, la jauge de l'Accueil, l'agenda et le serveur.
 // ================================================
+import { withClosedAccounts } from './closedAccounts';
 import { clockDate } from './clock';
 import type { GlobalAppData, PayAdjustment } from '../types';
 import { openPay, payCalendarOf } from './payRecords';
@@ -66,7 +67,7 @@ export const computeMonthTarget = (data: GlobalAppData, asOf: Date = clockDate()
     extra: round2(a.bonusPlaced + extras),
     total,
     goal: Math.max(0, round2(total - loanReserveOut(data.loan, window.key, payCalendarOf(data),
-      loanReserveMoves(data.loan, data.accounts, formatISODay(asOf), data.config?.trackingStartDate)))),
+      loanReserveMoves(data.loan, withClosedAccounts(data), formatISODay(asOf), data.config?.trackingStartDate)))),
     source: finiteOrUndefined(pay?.toSave) !== undefined ? 'manual' : finiteOrUndefined(data.config?.paydayAmount) !== undefined ? 'payday' : 'calc',
   };
 };

@@ -2,11 +2,14 @@
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate } from '../clock';
 import { AccountType, AccountMovement, RecurringMovement } from '../../types';
-import { MS_PER_DAY, formatISODay, localMonthKey } from '../dates';
+import { daysBetween, formatISODay, localMonthKey, monthsEarlier, parseISODate } from '../dates';
 import { EPS, round2, signedAmount } from '../money';
 
 /** Comptes dont les mouvements ne sont pas de l'épargne : courant, immobilier, dépôt de garantie. */
 const NOT_SAVINGS = new Set<AccountType>([AccountType.COMPTE_COURANT, AccountType.IMMOBILIER, AccountType.A_RECUPERER]);
+
+/** Compte d'épargne ou de placement. SEULE liste : « Placé », bons mois, rythme, bilans, répartition de la paie. */
+export const isSavingsAccount = (type: AccountType | undefined): boolean => type === undefined || !NOT_SAVINGS.has(type);
 
 // --- RYTHME D'ÉPARGNE RÉEL OBSERVÉ ---
 // Extrait du Dashboard (carte "Projection de trajectoire") pour être réutilisable ailleurs
@@ -54,9 +57,6 @@ export const correctedDepositLines = (movements: AccountMovement[], m: AccountMo
   return movements.filter(x => x.id === m.id || x.id === root || x.correctionOf === root);
 };
 
-/** Mouvement de la part des parents (ajout, correction, restitution) : pas votre argent. */
-const isParentalMovement = (m: AccountMovement) => m.kind === 'parental';
-
 /**
  * Mouvement qui compte comme ÉPARGNE (argent réellement mis de côté ou retiré) : ni
  * valorisation, ni part des parents, ni correction, ni solde initial, et postérieur au
@@ -76,6 +76,16 @@ export const isDepositFlow = (m: AccountMovement, trackingStartISO?: string): bo
 /** Argent réellement sorti du compte (vers votre banque ou un autre de vos comptes). */
 export const isWithdrawalFlow = (m: AccountMovement, trackingStartISO?: string): boolean =>
   isSavingsFlow(m, trackingStartISO) && !isDepositFlow(m, trackingStartISO);
+
+/**
+ * Virements entre deux de vos comptes d'ÉPARGNE (`linkId`) : leurs deux moitiés s'annulent, ce n'est
+ * ni un versement ni un retrait. Vers le compte courant, au contraire, l'argent sort de l'épargne.
+ */
+export const internalTransfers = (accounts: readonly { type?: AccountType; movements: AccountMovement[] }[]): ReadonlySet<string> => {
+  const seen = new Set<string>(), both = new Set<string>();
+  for (const a of accounts) if (isSavingsAccount(a.type)) for (const { linkId } of a.movements) if (linkId) (seen.has(linkId) ? both : seen).add(linkId);
+  return both;
+};
 
 /**
  * Mouvements d'un compte tels qu'ils se sont passés : la reprise d'un solde relu ('reread') se fond
@@ -101,10 +111,10 @@ export const settledMovements = (movements: AccountMovement[]): AccountMovement[
 };
 
 /**
- * Rythme d'épargne mensuel réellement observé sur `windowDays` jours se terminant à
+ * Rythme d'épargne mensuel réellement observé sur les `months` mois qui finissent à
  * `asOfDate` (paramétrable : passer une date passée donne le rythme de la fenêtre
  * PRÉCÉDENTE, ce que la détection de dérive du Dashboard exploite en rappelant cette
- * fonction avec `asOfDate` décalé d'un trimestre).
+ * fonction avec `asOfDate` décalé de trois mois).
  *
  * Même définition que « Placé » (computeMonthSavedAmount) : versements − retraits
  * (isSavingsFlow), hors compte courant et immobilier. Les intérêts, corrections, variations
@@ -115,34 +125,37 @@ export const settledMovements = (movements: AccountMovement[]): AccountMovement[
  * `null` si la fenêtre ne contient aucun versement ni retrait (compte neuf, période
  * creuse) — jamais un chiffre fondé sur du vide.
  *
- * Division par `windowDays / 30` (mois de 30 jours) et non par `AVG_DAYS_PER_MONTH`
- * (30,4375) : ce calcul reprend tel quel celui déjà livré et vérifié en conditions
- * réelles sur le Dashboard — changer de convention aurait légèrement changé des chiffres
- * déjà montrés à l'utilisateur, pour un gain de précision négligeable.
+ * De quantième à quantième (monthsEarlier) et non sur 90 jours : trois mois en comptent 89 à 92, et
+ * qui verse 300 € par mois lisait 200 € dix-sept jours par an, avec un faux « ralenti ».
+ *
+ * `trackingStartISO` (« Repartir de zéro ») : ce qui le précède ne compte pas, et s'il tombe dans la
+ * fenêtre, on divise par la durée suivie, un mois au moins. Un simple premier versement ne raccourcit
+ * pas la fenêtre : seul en 30 jours, il annoncerait douze fois son montant par an.
  */
 export const computeRecentSavingsRate = (
   accounts: { type?: AccountType; movements: AccountMovement[] }[],
-  windowDays: number = 90,
-  asOfDate: Date = clockDate()
+  months: number = 3,
+  asOfDate: Date = clockDate(),
+  trackingStartISO?: string,
 ): number | null => {
-  const past = new Date(asOfDate.getTime() - windowDays * MS_PER_DAY);
   // Cles de jour en heure LOCALE : les mouvements sont dates en local, une cle UTC
   // decalait la fenetre d'un jour entre minuit et ~2h du matin a Paris.
   const nowStr = formatISODay(asOfDate);
-  const pastStr = formatISODay(past);
+  const pastStr = formatISODay(monthsEarlier(asOfDate, months));
 
   let flows = 0;
   let total = 0;
   for (const a of accounts) {
-    if (a.type && NOT_SAVINGS.has(a.type)) continue;
+    if (!isSavingsAccount(a.type)) continue;
     for (const m of a.movements) {
-      if (m.date <= pastStr || m.date > nowStr || !isSavingsFlow(m)) continue;
+      if (m.date <= pastStr || m.date > nowStr || !isSavingsFlow(m, trackingStartISO)) continue;
       flows += 1;
       total += signedAmount(m);
     }
   }
   if (flows === 0) return null;
-  return total / (windowDays / 30);
+  const tracked = trackingStartISO && trackingStartISO > pastStr ? Math.max(1, (daysBetween(parseISODate(trackingStartISO), asOfDate) + 1) / 30) : months;
+  return total / Math.min(tracked, months);
 };
 
 // --- MOUVEMENTS RÉCURRENTS ---
@@ -156,8 +169,10 @@ export interface DueRecurring {
  * Échéances récurrentes arrivées à terme ce mois-ci et pas encore enregistrées.
  *
  * « Déjà enregistrée » = un mouvement existe ce mois-ci sur le même compte, de même sens
- * et de même montant. Le libellé n'est volontairement PAS exigé : un versement saisi à la
- * main via l'ajout rapide (libellé différent) ne doit pas être proposé une seconde fois.
+ * et de même montant, UN pour UN : deux versements de 50 € demandent deux mouvements. Celui qui
+ * porte le même libellé d'abord, puis n'importe lequel : un versement saisi à la main avec un autre
+ * libellé ne doit pas être proposé une seconde fois. Des intérêts, une correction, une variation de
+ * valeur ou un solde de départ du même montant n'enregistrent rien.
  * `skipped` : identifiants déjà écartés par l'utilisateur pour ce mois.
  */
 export const findDueRecurring = (
@@ -171,19 +186,25 @@ export const findDueRecurring = (
   const monthKey = `${y}-${String(m + 1).padStart(2, '0')}`;
   const lastDay = new Date(y, m + 1, 0).getDate();
 
-  return recurrings
-    .filter(r => r.active && r.amount > 0 && !skipped.has(r.id))
-    .flatMap(r => {
-      const day = Math.min(Math.max(1, Math.round(r.dayOfMonth)), lastDay);
-      if (asOfDate.getDate() < day) return [];
-      const account = accounts.find(a => a.id === r.accountId);
-      if (!account) return []; // compte supprimé depuis
-      const alreadyDone = account.movements.filter(mv => !isParentalMovement(mv) && mv.tag !== 'kept').some(mv =>
-        mv.date.startsWith(monthKey) && mv.type === r.type && Math.abs(mv.amount - r.amount) < 0.005
-      );
-      if (alreadyDone) return [];
-      return [{ recurring: r, dueDate: formatISODay(new Date(y, m, day)) }];
-    });
+  const dayOf = (r: RecurringMovement) => Math.min(Math.max(1, Math.round(r.dayOfMonth)), lastDay);
+  // Un compte supprimé depuis n'attend plus rien.
+  const active = recurrings.filter(r => r.active && r.amount > 0 && accounts.some(a => a.id === r.accountId));
+  const free = new Map(accounts.map(a => [a.id, a.movements.filter(mv => mv.date.startsWith(monthKey) && isSavingsFlow(mv) && mv.tag !== 'interest')]));
+  const recorded = new Set<string>();
+  const name = (label: string) => label.trim().toLocaleLowerCase('fr');
+  const match = (r: RecurringMovement, sameLabel: boolean) => {
+    const left = free.get(r.accountId) ?? [];
+    const at = left.findIndex(mv => mv.type === r.type && Math.abs(mv.amount - r.amount) < EPS && (!sameLabel || name(mv.label) === name(r.label)));
+    if (at >= 0) { recorded.add(r.id); left.splice(at, 1); }
+  };
+  // Le mouvement qui porte le nom d'une échéance est à elle, même écartée ou pas encore venue.
+  for (const r of active) match(r, true);
+  // Les autres vont aux échéances dans l'ordre du mois.
+  for (const r of [...active].sort((a, b) => dayOf(a) - dayOf(b))) if (!recorded.has(r.id) && !skipped.has(r.id)) match(r, false);
+
+  return active
+    .filter(r => !skipped.has(r.id) && !recorded.has(r.id) && asOfDate.getDate() >= dayOf(r))
+    .map(r => ({ recurring: r, dueDate: formatISODay(new Date(y, m, dayOf(r))) }));
 };
 
 // ---------------------------------------------------------------------------
@@ -204,7 +225,7 @@ export const computeMonthSavedAmount = (
   const todayKey = formatISODay(asOfDate);
   let total = 0;
   for (const a of accounts) {
-    if (a.type && NOT_SAVINGS.has(a.type)) continue;
+    if (!isSavingsAccount(a.type)) continue;
     for (const m of a.movements) {
       if (!isSavingsFlow(m, trackingStartISO) || !m.date.startsWith(monthKey) || m.date > todayKey) continue;
       total += signedAmount(m);

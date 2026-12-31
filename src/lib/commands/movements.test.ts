@@ -244,7 +244,7 @@ describe('saveAccount / deleteAccount', () => {
 
   it('suppression de compte : l’annulation le remet à sa place', () => {
     const s0 = state();
-    const r = ok(deleteAccount(s0, { accountId: 'av' }));
+    const r = ok(deleteAccount(s0, { accountId: 'av', today: '2026-12-30' }));
     const s1 = applyPatch(s0, r.next);
     expect(s1.accounts.map(a => a.id)).toEqual(['la', 'cc']);
     expect(r.message).toBe('« Assurance vie » supprimé');

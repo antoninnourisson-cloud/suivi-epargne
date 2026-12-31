@@ -1,7 +1,7 @@
 // Épargne du mois d'épargne en cours (payPeriodSavings) et jauge « Placé depuis la paie ».
 // (Extrait de home.ts, code déplacé tel quel ; home.ts le ré-exporte.)
 import { AccountType, type PayslipRecord, type SavingsAccount } from '../types';
-import { payAttribution, savedBetween, savingsTrackingFrom } from './motivation';
+import { payAttribution, savedBetween, trackedWindows } from './motivation';
 import { expectedPayDate, payWindows, shiftMonth, type PayCalendarData } from './payCalendar';
 import { type MonthSavingsRate } from './finance';
 import { daysBetween, parseISODate } from './dates';
@@ -62,8 +62,8 @@ export const payPeriodSavings = (opts: {
   const windows = payWindows({ paydayDay, payslips: opts.payslips, pays: opts.pays }, today, opts.count ?? 12);
   // Paies d'avant le suivi (premier versement, ou « Repartir de zéro ») : rien n'était
   // enregistré, une barre à 0 % y ferait croire à des mois sans épargne. La paie en cours reste.
-  const trackingFrom = savingsTrackingFrom(accounts, trackingStartISO);
-  const shown = windows.filter((w, i) => i === windows.length - 1 || (trackingFrom !== undefined && w.end > trackingFrom));
+  const tracked = trackedWindows(accounts, trackingStartISO, opts.pays);
+  const shown = windows.filter((w, i) => i === windows.length - 1 || tracked(w));
   const history: MonthSavingsRate[] = shown.map(w => {
     const saved = savedBetween(accounts, w.start, w.end, today, trackingStartISO, payAttribution(w.key, opts.pays));
     // Libellé « Épargne de novembre » : le mois d'épargne de la fenêtre.

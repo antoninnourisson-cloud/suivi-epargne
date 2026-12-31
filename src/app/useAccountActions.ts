@@ -31,13 +31,13 @@ import { addClosingChecks, noInterestCheck, setClosingCheck } from '../lib/closi
 import type { AddToast, DialogApi } from './UiProviders';
 
 type Setters = Pick<PortfolioData,
-  'setAccounts' | 'setPays' | 'setParentalRestitution' | 'setActivePayslipId' | 'setFiscalConfig' | 'patchConfig' | 'exportData'>;
+  'setAccounts' | 'setClosedAccounts' | 'setPays' | 'setParentalRestitution' | 'setActivePayslipId' | 'setFiscalConfig' | 'patchConfig' | 'exportData'>;
 
 // Ce que la suppression d'un compte efface : son solde et ses mouvements (rangés dans le compte).
 const deletionStake = (acc: SavingsAccount): string => {
   const n = acc.movements.length;
   const moves = n === 0 ? '' : n === 1 ? ' et 1 mouvement' : ` et ${n} mouvements`;
-  return `${acc.name} : ${plainEUR(acc.totalAmount)}${moves} seront effacés. Supprimer définitivement ?`;
+  return `${acc.name} : ${plainEUR(acc.totalAmount)}${moves} seront effacés de Pécule, bilans compris. Compte fermé à la banque ? Notez d'abord le virement ou le retrait qui l'a vidé : ses mois passés resteront dans vos bilans.`;
 };
 
 export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddToast, dialog: DialogApi) => {
@@ -45,8 +45,8 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
   // moment, pas à celui du rendu qui l'a créée.
   const docRef = useRef(doc);
   docRef.current = doc;
-  const commandStateRef = useRef<CommandState>({ accounts: doc.accounts, parentalRestitution: doc.parentalRestitution, pays: doc.pays });
-  commandStateRef.current = { accounts: doc.accounts, parentalRestitution: doc.parentalRestitution, pays: doc.pays };
+  const commandStateRef = useRef<CommandState>(doc);
+  commandStateRef.current = { accounts: doc.accounts, closedAccounts: doc.closedAccounts, parentalRestitution: doc.parentalRestitution, pays: doc.pays };
   const deps = useRef({ setters, addToast, dialog });
   deps.current = { setters, addToast, dialog };
 
@@ -56,6 +56,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
     const commit = (patch: CommandPatch) => {
       commandStateRef.current = { ...commandStateRef.current, ...patch };
       if (patch.accounts) s().setAccounts(patch.accounts);
+      if ('closedAccounts' in patch) s().setClosedAccounts(patch.closedAccounts);
       if ('parentalRestitution' in patch) s().setParentalRestitution(patch.parentalRestitution);
       if ('pays' in patch) s().setPays(patch.pays ?? []);
     };
@@ -302,14 +303,19 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       },
 
       deleteAccount: (acc: SavingsAccount) => {
+        const input = { accountId: acc.id, today: localTodayISO() };
+        const plan = deleteAccount(commandStateRef.current, input);
+        if (!plan.ok) { showCommandError(plan); return; }
         const isEmpty = acc.totalAmount === 0;
         deps.current.dialog.open({
           kind: 'confirm', danger: true, confirmLabel: 'Supprimer',
           title: `Supprimer « ${acc.name} »`,
-          message: isEmpty ? 'Ce compte est vide, il sera supprimé.' : deletionStake(acc),
+          message: isEmpty
+            ? `Ce compte est vide : il disparaît de vos écrans.${acc.movements.length > 0 ? ' Ses mouvements passés restent comptés dans vos bilans.' : ''}`
+            : deletionStake(acc),
           onConfirm: () => {
             // L'annulation remet le compte à sa place d'origine (voir deleteAccount).
-            const r = deleteAccount(commandStateRef.current, { accountId: acc.id });
+            const r = deleteAccount(commandStateRef.current, input);
             if (!r.ok) { showCommandError(r); return; }
             commit(r.next);
             toast({ message: r.message, action: undoAction(r) });
@@ -318,7 +324,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       },
 
       deleteMovement: (accountId: string, movementId: string) => {
-        const plan = planMovementDeletion(commandStateRef.current.accounts, accountId, movementId);
+        const plan = planMovementDeletion(commandStateRef.current.accounts, accountId, movementId, commandStateRef.current.closedAccounts);
         if (!plan.ok) { showCommandError(plan); return; }
         const { movement, legs, isTransfer, isGroup, isCorrected, balance, depositsLost } = plan;
         deps.current.dialog.open({

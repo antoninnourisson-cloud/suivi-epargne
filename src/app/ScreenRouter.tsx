@@ -221,7 +221,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
     <ScreenFrame place={place} hiddenTabs={hiddenTabs} onSelectTab={onSelectTab}>
         {screen === 'dashboard' && otherProposals.length > 0 && <div className="mb-6">{fiscalWatchCard(true)}</div>}
         {screen === 'dashboard' && <Dashboard
-          accounts={doc.accounts} history={doc.history} fiscalConfig={doc.fiscalConfig} onDeleteAccount={actions.deleteAccount}
+          accounts={doc.accounts} closedAccounts={doc.closedAccounts} history={doc.history} fiscalConfig={doc.fiscalConfig} onDeleteAccount={actions.deleteAccount}
           monthPlan={derived.monthPlan} monthGoal={derived.monthGoal} monthlyPay={derived.monthlyPay} paydayDay={c.paydayDay} trackingStartDate={c.trackingStartDate}
           payRaise={raise.payRaise} onAcceptPayRaise={raise.accept} onDismissPayRaise={raise.dismiss}
           subscriptions={doc.subscriptions} onUpdateFiscalConfig={data.setFiscalConfig} onUpdateAccounts={data.setAccounts} onApplyRates={actions.applyRates}
@@ -268,17 +268,17 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
         {statementFor && <Lazy><StatementImport accounts={doc.accounts} geminiApiKey={data.geminiApiKey} preferredAccountId={statementFor.accountId}
           onClose={() => setStatementFor(null)} onImport={actions.importStatement} onOpenKeys={() => openSettings('keys')} insights={statementInsights} /></Lazy>}
 
-        {tab === 'yield' && <Yield yearClosings={c.yearClosings} loanOut={derived.loanOut} accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} restitutionInMonths={derived.restitutionInMonths}
+        {tab === 'yield' && <Yield yearClosings={c.yearClosings} loanOut={derived.loanOut} accounts={doc.accounts} closedAccounts={doc.closedAccounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} restitutionInMonths={derived.restitutionInMonths}
           taxableIncome={derived.taxEstimate?.taxableIncome} retirementCeiling={c.retirementCeiling}
           monthlySpending={derived.emergency?.monthlySpending} lepEligible={lepStillEligible(derived.lepTimeline)}
           onSaveRetirementCeiling={retirementCeiling => data.patchConfig({ retirementCeiling })}
           onConfirmBalance={acc => actions.saveAccount({ ...acc, balanceCheckedAt: localTodayISO() })} />}
-        {tab === 'simulator' && <><Simulator loan={doc.loan} loanOut={derived.loanOut} pays={doc.pays} fixedSavings={derived.fixedSavings} accounts={doc.accounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} paydayDay={c.paydayDay} payslips={doc.payslips} trackingStartDate={c.trackingStartDate} parentalRestitution={doc.parentalRestitution} />
+        {tab === 'simulator' && <><Simulator loan={doc.loan} loanOut={derived.loanOut} pays={doc.pays} fixedSavings={derived.fixedSavings} accounts={doc.accounts} closedAccounts={doc.closedAccounts} hypotheses={derived.projectionHypotheses} fiscalConfig={doc.fiscalConfig} monthPlan={derived.monthPlan} savingsSplit={c.savingsSplit} paydayDay={c.paydayDay} payslips={doc.payslips} trackingStartDate={c.trackingStartDate} parentalRestitution={doc.parentalRestitution} />
           <div className="mt-6"><Lazy><JobOffersCard grossAnnual={c.grossAnnual} workBenefits={doc.workBenefits} fiscalConfig={doc.fiscalConfig} /></Lazy></div></>}
         {tab === 'evolution' && <History history={doc.history} expensesHistory={doc.expensesHistory} reviewData={derived.fullData}
           closingSlot={doc.accounts.length > 0 ? <Lazy><YearClosingCard data={derived.fullData} onOpen={openClosing} /></Lazy> : undefined} />}
         {tab === 'movements' && <Journal
-          accounts={doc.accounts} restitution={doc.parentalRestitution} onDeleteMovement={actions.deleteMovement}
+          accounts={doc.accounts} closedAccounts={doc.closedAccounts} restitution={doc.parentalRestitution} onDeleteMovement={actions.deleteMovement}
           trackingStartDate={c.trackingStartDate} onSetTrackingStart={actions.setTrackingStart}
           onToggleAdjustment={actions.toggleAdjustment} onRemoveCancelling={actions.removeCancelling} onRevertRate={actions.revertRate}
           toolsSlot={<TransferManager accounts={doc.accounts} onOpenTransfer={onOpenTransfer} onOpenNeed={onOpenNeed} recurringMovements={doc.recurringMovements} onUpdateRecurring={data.setRecurringMovements} />} />}

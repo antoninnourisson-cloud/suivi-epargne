@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildYearInReview, defaultReviewYear, yearsWithData } from './yearReview';
 import { computeYearReview } from './agenda';
+import { computeGoodMonths } from './motivation';
 import { AccountMovement, AccountType, GlobalAppData, SavingsAccount, StudentLoan } from '../types';
 
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
@@ -126,6 +127,30 @@ describe('buildYearInReview', () => {
     const data = base({ history: [{ date: '2025-10-07', totalAmount: 15000, ownedAmount: 15000 }] });
     const net = buildYearInReview(data, 2025, NOW).pages.find(p => p.id === 'net')!;
     expect(plain(net.text)).toContain('8 300 € en début d\'année');
+  });
+
+  it("suivi commencé en septembre : moyennes sur quatre mois, et le texte le dit (AUDIT-FIN-19)", () => {
+    const data = base({ accounts: [acc({ id: 'la', interestRate: 0, totalAmount: 2400, ownedAmount: 2400, movements: moves2025.slice(8) })] });
+    const y = buildYearInReview(data, 2025, NOW);
+    const full = computeYearReview(base(), 2025, NOW);
+    expect(y.review.monthly.map(m => m.month)).toEqual([8, 9, 10, 11]);
+    // 600 € par mois : le même taux que quelqu'un qui verse 600 € toute l'année.
+    expect(y.review.savingsRate).toBeCloseTo((full.savingsRate! / total2025) * 7200, 6);
+    expect(y.headline.text).toBe("Versements moins retraits sur vos comptes d'épargne, depuis septembre.");
+    expect(plain(y.pages.find(p => p.id === 'rate')!.text)).toMatch(/% de votre paie a rejoint votre épargne depuis septembre, début de votre suivi \(rapporté/);
+    const early = buildYearInReview({ ...data }, 2025, new Date(2025, 10, 20));
+    expect(early.headline.text).toBe("Versements moins retraits sur vos comptes d'épargne depuis septembre. L'année n'est pas finie.");
+  });
+
+  it('série et record : les mêmes que la carte « Bons mois » de l’Accueil (AUDIT-BUG-08)', () => {
+    // 600 € chaque mois depuis juin 2023 : trente et un bons mois fin 2025.
+    const long = Array.from({ length: 31 }, (_, i) => mv(`${2023 + Math.floor((i + 5) / 12)}-${String(((i + 5) % 12) + 1).padStart(2, '0')}-10`, 600));
+    const accounts = [acc({ id: 'la', totalAmount: 18600, ownedAmount: 18600, movements: long })];
+    const card = computeGoodMonths({ accounts, today: '2025-12-20', paydayDay: 27 });
+    expect(card).toMatchObject({ streak: 31, bestStreak: 31 });
+    expect(card.months).toHaveLength(12);
+    const page = buildYearInReview(base({ accounts }), 2025, new Date(2025, 11, 20)).pages.find(p => p.id === 'good-months')!;
+    expect(page.text).toContain('Plus belle série : 31 bons mois');
   });
 
   it("rattache les mois d'épargne à l'année par leur clé : la paie du 27 décembre compte en janvier suivant", () => {

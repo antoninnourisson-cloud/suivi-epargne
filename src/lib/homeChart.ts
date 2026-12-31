@@ -2,8 +2,9 @@
 // (Extrait de home.ts, code déplacé tel quel ; home.ts le ré-exporte.)
 import { type SavingsAccount } from '../types';
 import { accountStart, computeRecentSavingsRate, countsFrom, currentBalance } from './finance';
-import { MS_PER_DAY, daysBetween, formatISODay, parseISODate } from './dates';
+import { daysBetween, formatISODay, monthsEarlier, parseISODate } from './dates';
 import { round2, signedAmount, sumEuros } from './money';
+import { savingsTrackingFrom } from './motivation';
 
 // ---------------------------------------------------------------------------
 // Courbe d'épargne (section « Plus de détails »)
@@ -110,27 +111,39 @@ export interface SavingsProjection {
   totalNow: number;
   in6: number;
   in12: number;
-  /** Changement de rythme par rapport au trimestre précédent (au moins 25 %), sinon null. */
+  /** Changement de rythme par rapport aux trois mois d'avant (au moins 25 %), sinon null. */
   drift: { previousMonthlyRate: number; changeRatio: number } | null;
 }
 
+/** Un changement de rythme plus récent n'est pas encore annoncé (savingsProjection). */
+const DRIFT_HOLD_DAYS = 4;
+
 /**
- * Extrapole ce qui a été placé ces 90 derniers jours (versements − retraits, comme « Placé » :
+ * Extrapole ce qui a été placé ces trois derniers mois (versements − retraits, comme « Placé » :
  * hors intérêts, corrections et variations de valeur ; indépendant de la période du graphique).
- * null sans historique suffisant ou à rythme quasi nul. La dérive compare au trimestre
- * précédent (jours −180 à −90), seulement si ce rythme-là n'était pas quasi nul.
+ * null sans historique suffisant ou à rythme quasi nul. La dérive compare aux trois
+ * mois d'avant, seulement si ce rythme-là n'était pas quasi nul et si l'épargne y était déjà suivie
+ * d'un bout à l'autre : avec un premier mois à moitié suivi, un rythme constant paraissait accélérer.
+ * Elle doit aussi tenir depuis DRIFT_HOLD_DAYS jours : une paie avancée par un week-end ou une fin de
+ * mois met, deux ou trois jours, quatre versements d'un côté et deux de l'autre.
  */
-export const savingsProjection = (accounts: SavingsAccount[], now: Date): SavingsProjection | null => {
-  const monthlyRate = computeRecentSavingsRate(accounts, 90, now);
+export const savingsProjection = (accounts: SavingsAccount[], now: Date, trackingStartISO?: string): SavingsProjection | null => {
+  const monthlyRate = computeRecentSavingsRate(accounts, 3, now, trackingStartISO);
   if (monthlyRate === null || Math.abs(monthlyRate) < 1) return null;
   const today = formatISODay(now);
   const totalNow = sumEuros(accounts.map(a => currentBalance(a, today)));
-  const previousMonthlyRate = computeRecentSavingsRate(accounts, 90, new Date(now.getTime() - 90 * MS_PER_DAY));
-  let drift: SavingsProjection['drift'] = null;
-  if (previousMonthlyRate !== null && Math.abs(previousMonthlyRate) >= 20) {
-    const changeRatio = (monthlyRate - previousMonthlyRate) / Math.abs(previousMonthlyRate);
-    if (Math.abs(changeRatio) >= 0.25) drift = { previousMonthlyRate, changeRatio };
-  }
+  const trackedFrom = savingsTrackingFrom(accounts, trackingStartISO);
+  const driftAt = (end: Date): SavingsProjection['drift'] => {
+    if (trackedFrom === undefined || trackedFrom > formatISODay(monthsEarlier(end, 6))) return null;
+    const rate = computeRecentSavingsRate(accounts, 3, end, trackingStartISO) ?? 0;
+    const previousMonthlyRate = computeRecentSavingsRate(accounts, 3, monthsEarlier(end, 3), trackingStartISO);
+    if (previousMonthlyRate === null || Math.abs(previousMonthlyRate) < 20) return null;
+    const changeRatio = (rate - previousMonthlyRate) / Math.abs(previousMonthlyRate);
+    return Math.abs(changeRatio) >= 0.25 ? { previousMonthlyRate, changeRatio } : null;
+  };
+  const current = driftAt(now);
+  const held = current && driftAt(new Date(now.getFullYear(), now.getMonth(), now.getDate() - DRIFT_HOLD_DAYS));
+  const drift = held && Math.sign(held.changeRatio) === Math.sign(current.changeRatio) ? current : null;
   return { monthlyRate, totalNow, in6: totalNow + monthlyRate * 6, in12: totalNow + monthlyRate * 12, drift };
 };
 

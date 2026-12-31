@@ -63,10 +63,11 @@ describe('buildAskSnapshot', () => {
     expect(pea).not.toHaveProperty('resteSousPlafond');
     // Épargne : octobre 150 − 50, trimestre (oct.) 100, depuis janvier 300 + 200,33 + 100.
     expect(s.epargne).toMatchObject({ ceMois: 100, ceTrimestre: 100, depuisLe1erJanvier: 600.33, prevueChaqueMois: 700.13 });
-    expect(s.epargneParMois).toHaveLength(24);
+    // Premier versement en juillet : août (200,33 €) et septembre (0 €) comptent, les mois d'avant juillet non.
+    expect(s.epargneParMois.map((m: { moisEpargne: string; epargne: number }) => [m.moisEpargne, m.epargne])).toEqual([['2026-07', 300], ['2026-08', 200.33], ['2026-09', 0], ['2026-10', 100]]);
     // Sans jour de paie : les mois d'épargne sont les mois civils.
     expect(s.epargne.moisEpargneEnCours).toBe('2026-10');
-    expect(s.epargneParMois[23]).toEqual({ moisEpargne: '2026-10', depuisLe: '2026-10-01', epargne: 100 });
+    expect(s.epargneParMois[3]).toEqual({ moisEpargne: '2026-10', depuisLe: '2026-10-01', epargne: 100 });
   });
 
   it("compte l'épargne par mois d'épargne avec un jour de paie (paie du 27 octobre = novembre)", () => {
@@ -74,8 +75,8 @@ describe('buildAskSnapshot', () => {
     const s = JSON.parse(buildAskSnapshot({ ...data, config: { ...data.config, paydayDay: 27 } }, NOW).json);
     expect(s.epargne.moisEpargneEnCours).toBe('2026-11');
     expect(s.epargne.note).toMatch(/mois d'épargne/);
-    expect(s.epargneParMois).toHaveLength(24);
-    expect(s.epargneParMois[23]).toMatchObject({ moisEpargne: '2026-11', depuisLe: '2026-10-27' });
+    expect(s.epargneParMois).toHaveLength(5);
+    expect(s.epargneParMois[4]).toMatchObject({ moisEpargne: '2026-11', depuisLe: '2026-10-27' });
     // Un relevé par mois : le dernier de septembre.
     expect(s.soldesParMois).toEqual([{ mois: '2026-08', total: 27000.11, partPropre: 22000 }, { mois: '2026-09', total: 27800, partPropre: 22700 }]);
     expect(s.abonnements).toEqual([{ nom: 'Musique', montant: 10.99, frequence: 'monthly', coutMensuel: 10.99, compteDebite: 'Carte' }]);
@@ -115,6 +116,18 @@ describe('buildAskSnapshot', () => {
     expect(s.comptes).toEqual([]);
     expect(s.restitutionParentale).toBeUndefined();
     expect(s.impot).toEqual({ annee: 2026, impotEstime: 1234.57, revenuImposableSalaires: 30000 });
+  });
+});
+
+describe('buildAskSnapshot : intérêts de l’année', () => {
+  it('un compte vidé puis supprimé en cours d’année compte encore, comme au Rendement et dans « Votre année »', () => {
+    const opened = { interestRate: 2, openingDate: '2020-01-01' };
+    const gone = acc({ id: 'g', name: 'Ancien', ...opened, totalAmount: 0, ownedAmount: 0, movements: [{ ...mv('2024-01-01', 1200), tag: 'initial' }, { ...mv('2026-07-01', 1200, 'OUT'), linkId: 'v' }] });
+    const ldds = acc({ id: 'l', name: 'LDDS', type: AccountType.LDDS, ...opened, totalAmount: 1200, ownedAmount: 1200, movements: [{ ...mv('2026-07-01', 1200), linkId: 'v' }] });
+    const interets = (over: Partial<GlobalAppData>) => JSON.parse(buildAskSnapshot(base({ parentalRestitution: undefined, ...over }), new Date(2026, 11, 31, 10)).json).interets;
+    expect(interets({ accounts: [ldds, gone] })).toMatchObject({ estimationAnneeComplete: 23 });
+    expect(interets({ accounts: [ldds], closedAccounts: [gone] })).toEqual(interets({ accounts: [ldds, gone] }));
+    expect(interets({ accounts: [ldds] })).toMatchObject({ estimationAnneeComplete: 11 });
   });
 });
 

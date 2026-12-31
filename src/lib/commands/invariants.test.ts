@@ -12,7 +12,6 @@ import type { AccountTouchedField } from './accounts';
 import { describe, it, expect } from 'vitest';
 import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
 import { findCancellingGroups, round2 } from '../accountOps';
-import { isInitialBalance, ownedTotalAt, tracksDeposits } from '../finance';
 import { EPS, signedAmount } from '../money';
 import { mulberry32 } from '../simulator';
 import {
@@ -21,7 +20,8 @@ import {
   recordRestitution, undoRestitution, updateBalances, linkedTransfer,
   recordPay, uncheckPayLine, deletePay, updatePay, importStatement, recordYearClosing, recordNeedWithdrawal, toggleMovementAdjustment,
 } from './index';
-import { KNOWN_COMMAND_GAPS, type CommandGaps } from './knownGaps';
+import { withClosedAccounts } from '../closedAccounts';
+import { balanceAt, isInitialBalance, isSavingsAccount, ownedTotalAt, tracksDeposits } from '../finance';
 import { applyPatch } from './testHelpers';
 
 const startMoves = (id: string, owned: number, parental = 0): AccountMovement[] => [
@@ -97,7 +97,11 @@ const probeDepositRoundTrip = (s: CommandState, where: string) => {
   }
 };
 
-const checkInvariants = (s: CommandState, where: string, gaps: CommandGaps, hadDeletedAccount: boolean) => {
+/**
+ * `forgotten` : virements entre un livret et un compte courant, l'un des deux supprimé avec de l'argent
+ * dessus. Leur autre moitié reste seule, et c'est juste : l'argent venu du compte courant est bien de l'épargne.
+ */
+const checkInvariants = (s: CommandState, where: string, forgotten: ReadonlySet<string>) => {
   const byLink = new Map<string, { accountId: string; m: AccountMovement }[]>();
   const payIds = new Set((s.pays ?? []).map(p => p.id));
 
@@ -123,9 +127,23 @@ const checkInvariants = (s: CommandState, where: string, gaps: CommandGaps, hadD
     }
   }
 
+  // Comptes supprimés : à 0 €, expliqués par leurs mouvements, jamais négatifs dans le passé, jamais en double.
+  const closed = s.closedAccounts ?? [];
+  expect(s.closedAccounts === undefined || closed.length > 0, `${where} : liste vide gardée`).toBe(true);
+  expect(new Set(withClosedAccounts(s).map(a => a.id)).size, `${where} : compte en double`).toBe(s.accounts.length + closed.length);
+  for (const a of closed) {
+    expect([a.ownedAmount, a.parentalCapital, a.totalAmount], `${where} — ${a.id} supprimé`).toEqual([0, 0, 0]);
+    expect(round2(a.movements.filter(m => m.kind !== 'parental').reduce((t, m) => t + signedAmount(m), 0)), `${where} — ${a.id} supprimé : mouvements`).toBe(0);
+    // Un compte vidé garde l'ordre de ses saisies, que l'aléa ne range pas par date : seul le résumé est borné.
+    if (a.movements.some(m => m.id === `${a.id}:before` || m.id === `${a.id}:closed`)) {
+      for (const d of [...SAMPLE_DATES, ...a.movements.map(m => m.date)]) expect(balanceAt(a, d), `${where} — ${a.id} supprimé, au ${d}`).toBeGreaterThanOrEqual(0);
+    }
+    for (const m of a.movements) if (m.linkId) byLink.set(m.linkId, [...(byLink.get(m.linkId) ?? []), { accountId: a.id, m }]);
+  }
+
   // 2. Chaque virement interne (`linkId`) a exactement deux moitiés opposées sur deux comptes distincts.
   for (const [linkId, legs] of byLink) {
-    if (legs.length === 1 && gaps.orphanLinkOnDeleteAccount && hadDeletedAccount) continue;
+    if (legs.length === 1 && forgotten.has(linkId)) continue;
     expect(legs.length, `${where} — linkId ${linkId} : nombre de moitiés`).toBe(2);
     const [first, second] = legs;
     expect(first.accountId, `${where} — linkId ${linkId} : même compte`).not.toBe(second.accountId);
@@ -162,16 +180,16 @@ const collectRemovedIds = (before: SavingsAccount[], after: SavingsAccount[]): S
   return new Set(before.flatMap(a => a.movements.map(m => m.id)).filter(id => !afterIds.has(id)));
 };
 
-const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMMAND_GAPS) => {
+const runSequence = (seed: number, steps: number) => {
   const rnd = mulberry32(seed);
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)];
   const cents = (max: number) => Math.round(rnd() * max * 100) / 100;
   let s = initial();
   const stack: Entry[] = [];
   let id = 0;
-  let hadDeletedAccount = false;
+  const forgotten = new Set<string>();
 
-  checkInvariants(s, `graine ${seed}, départ`, gaps, hadDeletedAccount);
+  checkInvariants(s, `graine ${seed}, départ`, forgotten);
 
   for (let step = 0; step < steps; step++) {
     const where = `graine ${seed}, pas ${step}`;
@@ -212,8 +230,7 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
 
       if (idx === stack.length && entry.exact) expect(s, `${where} : annulation LIFO de ${entry.name}`).toEqual(entry.before);
       else stack.forEach(e => { e.exact = false; });
-      if (s.accounts.length > accounts.length) hadDeletedAccount = true;
-      checkInvariants(s, `${where} après annulation de ${entry.name}`, gaps, hadDeletedAccount);
+      checkInvariants(s, `${where} après annulation de ${entry.name}`, forgotten);
       continue;
     }
 
@@ -324,8 +341,17 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
     } else if (roll < 0.85) {
       const target = pick(accounts);
       name = `deleteAccount ${target.id}`;
-      r = deleteAccount(s, { accountId: target.id });
-      if (r.ok) hadDeletedAccount = true;
+      r = deleteAccount(s, { accountId: target.id, today: '2026-12-30' });
+      if (r.ok) {
+        const kept = new Set(r.next.closedAccounts?.find(a => a.id === target.id)?.movements.map(m => m.linkId));
+        for (const m of target.movements) {
+          if (!m.linkId || kept.has(m.linkId)) continue;
+          const other = withClosedAccounts(s).find(a => a.id !== target.id && a.movements.some(x => x.linkId === m.linkId));
+          // Une moitié ne s'efface que si le virement était un versement ou un retrait (l'un des deux n'est pas de l'épargne).
+          expect(!other || !isSavingsAccount(target.type) || !isSavingsAccount(other.type), `${where} ${name} : virement interne ${m.linkId} oublié`).toBe(true);
+          forgotten.add(m.linkId);
+        }
+      }
     } else if (roll < 0.94) {
       const pays = s.pays ?? [];
       const op = pays.length === 0 ? 0 : Math.floor(rnd() * 4);
@@ -399,7 +425,7 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
         exact: true,
       });
     }
-    checkInvariants(s, `${where} après ${name}`, gaps, hadDeletedAccount);
+    checkInvariants(s, `${where} après ${name}`, forgotten);
     if (step % 25 === 0) probeDepositRoundTrip(s, where);
   }
 
@@ -411,7 +437,7 @@ const runSequence = (seed: number, steps: number, gaps: CommandGaps = KNOWN_COMM
     const undoRes = entry.result.undo(s);
     if (allExact) expect(isUndoError(undoRes), `graine ${seed}, refus LIFO inattendu sur ${entry.name}`).toBe(false);
     if (!isUndoError(undoRes)) s = applyPatch(s, undoRes);
-    checkInvariants(s, `graine ${seed}, annulation finale de ${entry.name}`, gaps, hadDeletedAccount);
+    checkInvariants(s, `graine ${seed}, annulation finale de ${entry.name}`, forgotten);
   }
   if (allExact && start) expect(s, `graine ${seed} : annulation complète`).toEqual(start);
 };
@@ -423,12 +449,4 @@ describe('invariants des commandes (séquences aléatoires)', () => {
   it.each(Array.from({ length: 8 }, (_, part) => part * SEEDS_PER_PART + 1))('tient tous les invariants sur 100 000 pas (2 000 graines × 50 pas) avec annulations tardives : 250 graines dès la n° %i', first => {
     for (let seed = first; seed < first + SEEDS_PER_PART; seed++) runSequence(seed, 50);
   }, 120_000);
-
-  const gapNames = Object.keys(KNOWN_COMMAND_GAPS) as (keyof CommandGaps)[];
-  it.each(gapNames)('échoue dès qu’on lève la dérogation « %s » (preuve que le banc détecte le défaut)', gap => {
-    const gaps: CommandGaps = { ...KNOWN_COMMAND_GAPS, [gap]: false };
-    expect(() => {
-      for (let seed = 1; seed <= 80; seed++) runSequence(seed, 50, gaps);
-    }).toThrow();
-  }, 30_000);
 });

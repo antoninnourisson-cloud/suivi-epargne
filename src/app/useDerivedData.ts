@@ -6,6 +6,7 @@
 // minuit ou au retour sur l'app un autre jour, même sans changement des données.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AppDoc } from '../types';
+import { withClosedAccounts } from '../lib/closedAccounts';
 import { computeMonthlyPay, computeMonthlySavingsCapacity, monthsUntilRestitution, salaryTaxEstimate, subscriptionsAsExpenses, totalFixedCharges, type SalaryTaxEstimate } from '../lib/finance';
 import { computeMonthTarget } from '../lib/payAdjustment';
 import type { AgendaEvent } from '../lib/agenda';
@@ -79,7 +80,8 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   const loanReserve = useMemo(() => loanReserveOf(doc.loan, formatISODay(today), reservableOf(doc.accounts)), [doc.loan, doc.accounts, today]);
   // Vos mensualités à venir : ce que les projections retirent de l'épargne prévue.
   const fixedSavings = c.paydayAmount !== undefined;
-  const loanMoves = useMemo(() => loanReserveMoves(doc.loan, doc.accounts, formatISODay(today), c.trackingStartDate), [doc.loan, doc.accounts, today, c.trackingStartDate]);
+  const pastAccounts = useMemo(() => withClosedAccounts({ accounts: doc.accounts, closedAccounts: doc.closedAccounts }), [doc.accounts, doc.closedAccounts]);
+  const loanMoves = useMemo(() => loanReserveMoves(doc.loan, pastAccounts, formatISODay(today), c.trackingStartDate), [doc.loan, pastAccounts, today, c.trackingStartDate]);
   const loanOut = useMemo(() => loanOutflows(doc.loan, formatISODay(today), { fixedSavings, calendar: payCalendarOf(fullData), moves: loanMoves }), [doc.loan, fullData, today, fixedSavings, loanMoves]);
   // Objectif d'un mois passé : l'épargne prévue moins le prêt, comme pendant ce mois.
   const loanCut = useCallback((month: string) => loanGoalCut(doc.loan, month, payCalendarOf(fullData), { fixedSavings, moves: loanMoves }), [doc.loan, fullData, fixedSavings, loanMoves]);

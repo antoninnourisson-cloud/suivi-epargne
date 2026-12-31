@@ -1,6 +1,7 @@
 // Accueil : votre épargne et sa disponibilité, la liste « À faire », le mois en cours et ce qui
 // arrive, puis « Plus de détails » (repliable). Les règles sont dans lib/home (fonctions pures
 // testées) ; cet écran garde l'état d'affichage et le rendu.
+import { withClosedAccounts } from '../lib/closedAccounts';
 import { clockDate } from '../lib/clock';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -67,6 +68,8 @@ import { computeYearEndTax, isYearEndTaxSeason } from '../lib/yearEndTax';
 
 interface DashboardProps {
   accounts: SavingsAccount[];
+  /** Comptes supprimés (lib/closedAccounts) : lus par l'épargne des mois passés et la courbe. */
+  closedAccounts?: SavingsAccount[];
   history: PortfolioSnapshot[];
   fiscalConfig: FiscalConfig;
   onDeleteAccount?: (account: SavingsAccount) => void;
@@ -175,7 +178,7 @@ const SLICE_STYLE: Record<'available' | 'tax' | 'locked', Pick<AvailabilitySegme
   locked: { color: 'bg-outline', hatch: 'dense' },
 };
 
-export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, onApplyRates, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, respiteMonths, onSetRespite, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, loan, loanOut, loanCut, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, assumedRates }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ accounts, closedAccounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, onApplyRates, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, respiteMonths, onSetRespite, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, loan, loanOut, loanCut, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, assumedRates }) => {
   // Date du jour partagée (useToday) : l'Accueil resté ouvert passe au lendemain à minuit.
   const today = useToday();
   const choices = useHomeChoices(today);
@@ -190,7 +193,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
   const ownedToday = useCallback((a: SavingsAccount) => currentBalance(a, today), [today]);
   const availability = useMemo(() => computeAvailabilityBreakdown(accounts, fiscalConfig, ownedToday), [accounts, fiscalConfig, ownedToday]);
   const unlockCost = useMemo(() => computeUnlockCost(accounts, fiscalConfig), [accounts, fiscalConfig]);
-  const savingsAt = useMemo(() => savingsBefore(accounts, today), [accounts, today]);
+  const pastAccounts = useMemo(() => withClosedAccounts({ accounts, closedAccounts }), [accounts, closedAccounts]);
+  const savingsAt = useMemo(() => savingsBefore(pastAccounts, today), [pastAccounts, today]);
   const spark = useMemo(() => homeSparkline({ history, current: mySavings, today, savingsAt }), [history, mySavings, today, savingsAt]);
   const shownSavings = useCountUp(mySavings);
   const weekDelta = useMemo(() => deltaOverDays(mySavings, savingsAt, today, 7), [mySavings, savingsAt, today]);
@@ -202,21 +206,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
   // du 27 octobre à la suivante : épargne de novembre), sinon le mois civil. Jauge, seuil « bon
   // mois » et taux d'épargne la partagent.
   const period = useMemo(
-    () => payPeriodSavings({ accounts, today, paydayDay, payslips, pays, monthlyPay, trackingStartISO: trackingStartDate }),
-    [accounts, today, paydayDay, payslips, pays, monthlyPay, trackingStartDate]
+    () => payPeriodSavings({ accounts: pastAccounts, today, paydayDay, payslips, pays, monthlyPay, trackingStartISO: trackingStartDate }),
+    [pastAccounts, today, paydayDay, payslips, pays, monthlyPay, trackingStartDate]
   );
-  // Midi du jour : une fenêtre de 90 jours comptée depuis minuit pouvait, au changement d'heure,
-  // déborder d'un jour.
+  // Midi du jour : à l'abri des changements d'heure pour ce qui se compte en jours.
   const middayToday = useMemo(() => { const d = parseISODate(today); d.setHours(12); return d; }, [today]);
-  const projection = useMemo(() => savingsProjection(accounts, middayToday), [accounts, middayToday]);
+  const projection = useMemo(() => savingsProjection(pastAccounts, middayToday, trackingStartDate), [pastAccounts, middayToday, trackingStartDate]);
   const debits = useMemo(() => findUpcomingDebits(subscriptions, middayToday), [subscriptions, middayToday]);
   const agenda = useMemo(() => homeAgenda(agendaNext, debits), [agendaNext, debits]);
 
   // --- Motivation : bons mois, jalons, point de paie ---
   const motivation = useMemo(() => motivationSettings({ gamification, goodMonthThreshold }), [gamification, goodMonthThreshold]);
   const goodMonths = useMemo(
-    () => (motivation.enabled ? computeGoodMonths({ accounts, today, paydayDay, payslips, pays, threshold: motivation.threshold, trackingStartISO: trackingStartDate, respite: respiteMonths, loan }) : null),
-    [motivation, accounts, today, paydayDay, payslips, pays, trackingStartDate, respiteMonths, loan]
+    () => (motivation.enabled ? computeGoodMonths({ accounts: pastAccounts, today, paydayDay, payslips, pays, threshold: motivation.threshold, trackingStartISO: trackingStartDate, respite: respiteMonths, loan }) : null),
+    [motivation, pastAccounts, today, paydayDay, payslips, pays, trackingStartDate, respiteMonths, loan]
   );
   const monthlySpending = emergency?.monthlySpending ?? 0;
   const milestones = useMemo(
@@ -243,8 +246,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     onMarkMilestonesSeen(milestones.filter(m => m.achieved).map(m => m.id));
   }, [goodMonths, milestones, milestonesSeen, onMarkMilestonesSeen]);
   const payReview = useMemo(
-    () => (goodMonths ? computePayReview({ accounts, goodMonths, today, plan: monthPlan, loanCut, trackingStartISO: trackingStartDate, pays }) : undefined),
-    [goodMonths, accounts, today, monthPlan, loanCut, trackingStartDate, pays]
+    () => (goodMonths ? computePayReview({ accounts: pastAccounts, goodMonths, today, plan: monthPlan, loanCut, trackingStartISO: trackingStartDate, pays }) : undefined),
+    [goodMonths, pastAccounts, today, monthPlan, loanCut, trackingStartDate, pays]
   );
   // Le bilan se valide d'ordinaire à l'étape 0 du rituel « J'ai reçu ma paie » : la carte de
   // l'Accueil ne reste que s'il n'y a pas été vu (paie pas encore déclarée, rituel pas utilisé).
@@ -310,7 +313,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     staleRates: findStaleRegulatedRates(accounts, now),
     dismissedRateRevision: choices.dismissedRateRevision,
     ratesEditorOpen,
-    parentalYearEnd: parentalYearEndInterest(accounts, fiscalConfig, now),
+    parentalYearEnd: parentalYearEndInterest(pastAccounts, fiscalConfig, now),
     restitution,
     inactiveEmpty: findInactiveEmptyAccounts(accounts, now),
     fiscalReview: findFiscalReview(fiscalConfig, now),
@@ -419,7 +422,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
     // Bilan du mois d'épargne précédent, s'il n'a pas été vu dans le rituel de paie.
     review: showPayReview && payReview && (
       <FoldedPayReview review={payReview} open={reviewOpen}
-        lines={reviewOpen ? monthSummary({ review: payReview, accounts, fiscal: fiscalConfig, events: agendaNext, trackingStartISO: trackingStartDate }) : undefined}
+        lines={reviewOpen ? monthSummary({ review: payReview, accounts: pastAccounts, fiscal: fiscalConfig, events: agendaNext, trackingStartISO: trackingStartDate }) : undefined}
         onOpen={() => setReviewOpen(true)} onAction={onNavigate} onValidate={() => onValidatePayReview?.(payReview.key)} />
     ),
     todo: <TodoList items={todos} snooze={snooze} />,
@@ -495,7 +498,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, history, fiscalC
           </span>
           <ChevronDown className={`w-5 h-5 shrink-0 text-on-surface-variant transition-transform ${choices.moreOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
-        {choices.moreOpen && <HomeMore accounts={accounts} projection={projection}
+        {choices.moreOpen && <HomeMore accounts={accounts} closedAccounts={closedAccounts} projection={projection}
           emergency={emergency && <EmergencyCard emergency={emergency} onSetMonths={onSetEmergencyMonths} />} />}
       </div>
     </div>

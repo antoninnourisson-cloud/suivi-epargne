@@ -20,7 +20,7 @@ describe('Argent à récupérer', () => {
     expect(accountAvailabilityStatus(caution(), DEFAULT_FISCAL_CONFIG, now)).toBe('HARD_LOCKED');
     expect(accountAvailabilityStatus(caution({ contractEndDate: '2026-01-01' }), DEFAULT_FISCAL_CONFIG, now)).toBe('HARD_LOCKED');
     expect(computeMonthSavedAmount([caution()], now)).toBe(0);
-    expect(computeRecentSavingsRate([caution()], 90, now)).toBeNull();
+    expect(computeRecentSavingsRate([caution()], 3, now)).toBeNull();
     expect(prepareProjection([caution()], now, () => () => 0).base).toEqual([]);
     expect(findStaleBalances([caution({ movements: [{ id: 'm', date: '2020-01-01', amount: 600, label: 'Solde initial', type: 'IN' }] })], now)).toEqual([]);
   });

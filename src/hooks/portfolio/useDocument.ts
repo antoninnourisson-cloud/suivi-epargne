@@ -62,6 +62,7 @@ export const useDocument = () => {
     const top = <K extends keyof AppDoc>(k: K) => (u: Updater<AppDoc[K]>) => setDoc(d => ({ ...d, [k]: resolve(u, d[k]) }));
     return {
       setAccounts: top('accounts'),
+      setClosedAccounts: top('closedAccounts'),
       setExpenses: top('expenses'),
       setPayslips: top('payslips'),
       setRecurringMovements: top('recurringMovements'),

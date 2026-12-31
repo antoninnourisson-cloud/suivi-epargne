@@ -405,7 +405,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-16 · `[P1 - Dette Majeure]` · Supprimer un livret vidé par virement transforme ce virement en épargne nouvelle (« Placé », bon mois, taux d'épargne)
 
-**Statut** : `[OUVERT]` · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (un compte supprimé laisse une trace à 0 €, `closedAccounts`, que lisent tous les bilans du passé : vidé, il garde tout son historique ; avec de l'argent dessus, il ne garde que ses virements avec vos autres comptes d'épargne. Suppression refusée si un mouvement est à venir ; l'autre moitié d'un virement ne se supprime plus seule ; intérêts de l'année et export du Journal les comptent aussi. Préféré au marquage `adjustment` des moitiés restantes, qui laissait faux les soldes passés, la courbe et l'archive ; protégé par `closedAccounts.test.ts`, `invariants.test.ts` sans plus aucune exception, `Dashboard.test.tsx`, `HomeMore.test.tsx`, `Yield.test.tsx` et `reminders.test.ts`. Une moitié restée seule d'une suppression faite avant ce lot ne se répare pas : rien ne dit ce qu'était l'autre compte) · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/commands/accounts.ts:73`, `src/app/useAccountActions.ts:278`, `src/lib/homeTodos.ts:379`, `src/lib/finance/savings.ts:36`
 - **Preuve** : deleteAccount retire le compte et ses mouvements, mais laisse l'autre moitié des virements internes (linkId orphelin), qui n'est plus compensée. Mesure : livret bancaire vidé de 2 000 € vers le Livret A, « placé » du mois 0 €, mois de décembre good:false ; après suppression du livret vide : placé 2 000 €, saved:2000, good:true.
@@ -419,7 +419,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-17 · `[P1 - Dette Majeure]` · La trajectoire et « livret plein dans X mois » ignorent « Repartir de zéro »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`computeRecentSavingsRate` et `savingsProjection` reçoivent le point de départ et divisent par la durée suivie, un mois au moins ; pas de « ralenti » sans six mois de suivi. Trouvé en relisant : sur 90 jours tiennent tantôt deux, tantôt trois versements mensuels, d'où un faux changement de rythme 32 jours par an ; la fenêtre va maintenant de quantième à quantième (`monthsEarlier`) et un changement doit tenir quatre jours ; protégé par `finance.test.ts` et `home.test.ts`) · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/savings.ts:71`, `src/lib/finance/savings.ts:87`, `src/lib/homeChart.ts:119`, `src/lib/homeChart.ts:122`, `src/components/Dashboard.tsx:204`, `src/components/AssistantPilot.tsx:248`
 - **Preuve** : savings.ts:87 : `!isSavingsFlow(m)` sans point de départ, alors que MAINTENANCE.md:43 écrit que « la projection » respecte `config.trackingStartDate`. Mesure : versements de 6 000 € le 20 octobre et 300 € le 5 décembre, point de départ au 1er décembre : rythme affiché 2 100 €/mois, alors que « Placé » donne 300 €.
@@ -450,7 +450,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-19 · `[P1 - Dette Majeure]` · Les mois d'avant le premier versement comptent comme des mois à 0 € : taux d'épargne et fourchette du simulateur faux la première année
 
-**Statut** : `[OUVERT]` · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (une seule règle, `trackedWindows`, pour les bons mois, la jauge, « Votre année », le simulateur et le résumé de « Demander à Pécule » ; protégé par `motivation.test.ts`, `yearReview.test.ts`, `simulator.test.ts` et `askSnapshot.test.ts`) · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/agenda.ts:214`, `src/lib/agenda.ts:247`, `src/lib/yearReview.ts:149`, `src/lib/simulator.ts:100`, `src/lib/askSnapshot.ts:114`
 - **Preuve** : Suivi depuis septembre 2026, 800 € par mois, paie 2 164,66 € :<br>
@@ -596,7 +596,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-27 · `[P2 - Craft & Polish Pro]` · Bilan du mois et repères de la courbe : le compte courant passe pour un retrait d'épargne
 
-**Statut** : `[OUVERT]` · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (`isSavingsAccount` est la seule liste des comptes d'épargne ; seul un virement entre deux d'entre eux est ignoré, un virement vers le compte courant est un retrait ; protégé par `monthSummary.test.ts` et `curveStory.test.ts`) · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/monthSummary.ts:44`, `src/lib/curveStory.ts:49`, `src/lib/commands/balances.ts:90`
 - **Preuve** : Compte courant actualisé de 2 500 € à 900 €, et 120 € retirés du Livret A :<br>
@@ -1406,7 +1406,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-05 · `[P2 - Craft & Polish Pro]` · Mouvements réguliers : deux versements de même montant sur le même compte s'éteignent ensemble, et des intérêts du même montant suffisent
 
-**Statut** : `[OUVERT]` · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (chaque échéance prend son mouvement, celui de même libellé d'abord ; intérêts, corrections, cours et soldes de départ n'en valident aucune ; protégé par `finance.test.ts`) · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/savings.ts:111`, `src/lib/finance/savings.ts:129`
 - **Preuve** : Le contrôle cherche un mouvement du mois de même sens et de même montant, sans retenir qu'il a déjà servi ni regarder sa nature. Mesure : deux réguliers de 50 € le 5, un seul versement fait -> à enregistrer : 0 (attendu 1) ; un seul régulier, et seulement 50 € d'intérêts notés -> 0 (attendu 1).
@@ -1447,7 +1447,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-08 · `[P2 - Craft & Polish Pro]` · Bons mois : série, record et joker sont recalculés sur 12 mois seulement et contredisent « Votre année »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 30 décembre 2026 (série, record et jokers sur tout le suivi, seuls les douze derniers mois sont affichés ; protégé par `motivation.test.ts` (30 mois) et `yearReview.test.ts`) · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/motivation.ts:212-243`, `src/lib/motivation.ts:280-288`, `src/components/Dashboard.tsx:211`, `src/components/pilot/usePayReceivedForm.ts:114`, `worker/src/reminders.ts:340`, `src/lib/yearReview.ts:183-190`, `src/components/motivation/GoodMonthsCard.tsx:73-74`
 - **Preuve** : Mesure. A, bons mois sans interruption : 26/11 série 12, record 12, jalon atteint ; 27/11 série 11, record 11, jalon non atteint ; 28/11 de nouveau 12. B, 19 bons mois : l'Accueil affiche 12. C, deux mois ratés la même année : le 20/01/2027, Accueil « série 11, record 11 », historique entier « série 3, record 10 ».
@@ -3839,13 +3839,13 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.7 | [AUDIT-FIN-32](#audit-fin-32) | P2 | Rendement : taux et plafonds écrits en dur dans les textes, et colonne « Si tout retiré » trompeuse | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-33](#audit-fin-33) | P3 | Intérêts de l'année affichés avant impôt dans « Votre année », le résumé donné à Gemini et les rappels du serveur | `[RÉSOLU]` |
 | 1.7 | [AUDIT-UX-30](#audit-ux-30) | P2 | Taux du Livret A et du LDDS : la tâche peut annoncer « 1,5 % → 1,5 % » | `[RÉSOLU]` |
-| 1.8 | [AUDIT-FIN-16](#audit-fin-16) | P1 | Supprimer un livret vidé par virement transforme ce virement en épargne nouvelle (« Placé », bon mois, taux d'épargne) | `[OUVERT]` |
-| 1.8 | [AUDIT-FIN-17](#audit-fin-17) | P1 | La trajectoire et « livret plein dans X mois » ignorent « Repartir de zéro » | `[OUVERT]` |
-| 1.8 | [AUDIT-FIN-19](#audit-fin-19) | P1 | Les mois d'avant le premier versement comptent comme des mois à 0 € : taux d'épargne et fourchette du simulateur faux la première année | `[OUVERT]` |
-| 1.8 | [AUDIT-BUG-05](#audit-bug-05) | P2 | Mouvements réguliers : deux versements de même montant sur le même compte s'éteignent ensemble, et des intérêts du même montant suffisent | `[OUVERT]` |
-| 1.8 | [AUDIT-BUG-08](#audit-bug-08) | P2 | Bons mois : série, record et joker sont recalculés sur 12 mois seulement et contredisent « Votre année » | `[OUVERT]` |
+| 1.8 | [AUDIT-FIN-16](#audit-fin-16) | P1 | Supprimer un livret vidé par virement transforme ce virement en épargne nouvelle (« Placé », bon mois, taux d'épargne) | `[RÉSOLU]` |
+| 1.8 | [AUDIT-FIN-17](#audit-fin-17) | P1 | La trajectoire et « livret plein dans X mois » ignorent « Repartir de zéro » | `[RÉSOLU]` |
+| 1.8 | [AUDIT-FIN-19](#audit-fin-19) | P1 | Les mois d'avant le premier versement comptent comme des mois à 0 € : taux d'épargne et fourchette du simulateur faux la première année | `[RÉSOLU]` |
+| 1.8 | [AUDIT-BUG-05](#audit-bug-05) | P2 | Mouvements réguliers : deux versements de même montant sur le même compte s'éteignent ensemble, et des intérêts du même montant suffisent | `[RÉSOLU]` |
+| 1.8 | [AUDIT-BUG-08](#audit-bug-08) | P2 | Bons mois : série, record et joker sont recalculés sur 12 mois seulement et contredisent « Votre année » | `[RÉSOLU]` |
 | 1.8 | [AUDIT-FIN-25](#audit-fin-25) | P2 | « Votre année » : la note « vos mouvements n'expliquent pas… » s'affiche à cause des intérêts et des cours pourtant enregistrés | `[RÉSOLU]` |
-| 1.8 | [AUDIT-FIN-27](#audit-fin-27) | P2 | Bilan du mois et repères de la courbe : le compte courant passe pour un retrait d'épargne | `[OUVERT]` |
+| 1.8 | [AUDIT-FIN-27](#audit-fin-27) | P2 | Bilan du mois et repères de la courbe : le compte courant passe pour un retrait d'épargne | `[RÉSOLU]` |
 | 1.9 | [AUDIT-FIN-18](#audit-fin-18) | P1 | « Avant la paie » : un virement coché après le solde noté disparaît du calcul, le plus bas annoncé est trop haut | `[OUVERT]` |
 | 1.9 | [AUDIT-BUG-15](#audit-bug-15) | P2 | « Recalculer le plan » garde l'ancien montant de la ligne qu'on vient de décocher, et c'est lui qui est enregistré | `[OUVERT]` |
 | 1.9 | [AUDIT-BUG-27](#audit-bug-27) | P2 | « Une page pour un proche » liste comme en cours un paiement en plusieurs fois déjà terminé | `[OUVERT]` |

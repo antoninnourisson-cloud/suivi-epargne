@@ -286,7 +286,7 @@ const account = (id: string, extra: Partial<SavingsAccount> = {}): SavingsAccoun
 describe('actions sur les données', () => {
   const setup = (doc: AppDoc) => {
     const setters = {
-      setAccounts: vi.fn(), setPays: vi.fn(), setParentalRestitution: vi.fn(), setActivePayslipId: vi.fn(), setFiscalConfig: vi.fn(),
+      setAccounts: vi.fn(), setClosedAccounts: vi.fn(), setPays: vi.fn(), setParentalRestitution: vi.fn(), setActivePayslipId: vi.fn(), setFiscalConfig: vi.fn(),
       patchConfig: vi.fn(), exportData: vi.fn(),
     };
     const addToast = vi.fn<AddToast>(() => 'id');

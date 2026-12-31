@@ -9,7 +9,7 @@
 // ================================================
 import { accountCeiling } from './finance/ceilings';
 import { AccountMovement, AccountType, FiscalConfig, PayRecord, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
-import { isDepositFlow, isSavingsFlow, isWithdrawalFlow, settledMovements } from './finance/savings';
+import { isDepositFlow, isSavingsAccount, isSavingsFlow, isWithdrawalFlow, settledMovements } from './finance/savings';
 import { round2, signedAmount, sumEuros } from './money';
 import { allLoanPayments, loanPaidByPay, type LoanProgress, type LoanReserveMove } from './loan';
 import { addDays, payWindows, paySavingsMonths, savingsMonthOf, PayCalendarData, PayWindow } from './payCalendar';
@@ -76,8 +76,6 @@ export const recentPayWindows = (
 // Bons mois
 // ---------------------------------------------------------------------------
 
-const SAVINGS_EXCLUDED = new Set([AccountType.COMPTE_COURANT, AccountType.IMMOBILIER, AccountType.A_RECUPERER]);
-
 /**
  * Rattachement des versements à un mois d'épargne : `key` est le mois de la fenêtre et
  * `payMonths` le mois d'épargne de chaque paie déclarée (paySavingsMonths).
@@ -103,6 +101,22 @@ export const payAttribution = (key: string, pays: Pick<PayRecord, 'id' | 'receiv
   pays && pays.length > 0 ? { key, payMonths: paySavingsMonths(pays) } : undefined;
 
 /**
+ * Les fenêtres où l'épargne était suivie : depuis le premier versement (ou « Repartir de zéro »),
+ * ou depuis le mois d'épargne de la première paie dont un versement est noté (il peut être daté
+ * d'après la fin de ce mois). Avant, rien n'était enregistré : ce ne sont pas des mois à 0 €.
+ */
+export const trackedWindows = (
+  accounts: { type: AccountType; movements: AccountMovement[] }[], trackingStartISO: string | undefined,
+  pays: Pick<PayRecord, 'id' | 'receivedOn' | 'savingsMonth'>[] | undefined,
+): ((w: { key: string; end: string }) => boolean) => {
+  const from = savingsTrackingFrom(accounts, trackingStartISO);
+  const payMonths = paySavingsMonths(pays);
+  const firstKey = accounts.filter(a => isSavingsAccount(a.type))
+    .flatMap(a => a.movements.flatMap(m => (m.payId && isSavingsFlow(m, trackingStartISO) ? payMonths.get(m.payId) ?? [] : []))).sort()[0];
+  return w => (from !== undefined && w.end > from) || (firstKey !== undefined && w.key >= firstKey);
+};
+
+/**
  * Argent mis de côté (part propre) entre `start` inclus et `end` exclu, sans dépasser `today`.
  * Avec `attribution`, les versements faits au titre d'une paie comptent dans son mois
  * d'épargne (voir inPayWindow).
@@ -117,7 +131,7 @@ export const savedBetween = (
 ): number => {
   let total = 0;
   for (const a of accounts) {
-    if (SAVINGS_EXCLUDED.has(a.type)) continue;
+    if (!isSavingsAccount(a.type)) continue;
     for (const m of a.movements) {
       if (!isSavingsFlow(m, trackingStartISO) || m.date > today || !inPayWindow(m, start, end, attribution)) continue;
       total += signedAmount(m);
@@ -145,7 +159,7 @@ export const loanReserveMoves = (
   // Un virement entre deux comptes d'épargne ne sort pas : ses deux moitiés s'annulent.
   const flows = new Map<string, { date: string; out: number }>();
   for (const a of accounts) {
-    if (SAVINGS_EXCLUDED.has(a.type)) continue;
+    if (!isSavingsAccount(a.type)) continue;
     for (const m of a.movements) {
       if (!isSavingsFlow(m, trackingStartISO) || m.date > today || (!m.linkId && !isWithdrawalFlow(m, trackingStartISO))) continue;
       const key = m.linkId ?? m.id;
@@ -171,11 +185,15 @@ export const loanRepaid = (
   reserve: sumEuros(moves.filter(m => m.date >= w.start && m.date < w.end).map(m => m.amount)),
 });
 
+/** Cinquante ans de mois d'épargne : une date folle ne fait pas tourner le calcul sans fin. */
+const MAX_WINDOWS = 600;
+
 /**
  * Épargne de chaque mois d'épargne de `fromKey` à `toKey` ('YYYY-MM', inclus), déjà ouvert à
  * `today`, le plus ancien d'abord : « Votre année » (mois par mois, meilleur mois) et « Demander
  * à Pécule ». Une paie reçue le 27 décembre ouvre l'épargne de janvier de l'année suivante ; sans
- * jour de paie ni paie déclarée, ce sont les mois civils.
+ * jour de paie ni paie déclarée, ce sont les mois civils. Les mois d'avant le suivi n'y sont pas
+ * (trackedWindows) ; un mois suivi sans versement y est, à 0 €.
  */
 export const savingsByMonth = (input: {
   accounts: { type: AccountType; movements: AccountMovement[] }[];
@@ -191,9 +209,10 @@ export const savingsByMonth = (input: {
   const [ty, tm] = input.today.split('-').map(Number);
   // Assez de fenêtres pour remonter jusqu'à `fromKey` (une de plus : le mois d'épargne en cours
   // peut avoir la clé du mois suivant).
-  const count = Math.min(600, Math.max(1, (ty - fy) * 12 + (tm - fm) + 2));
+  const count = Math.min(MAX_WINDOWS, Math.max(1, (ty - fy) * 12 + (tm - fm) + 2));
+  const tracked = trackedWindows(input.accounts, input.trackingStartISO, input.pays);
   return payWindows({ paydayDay: input.paydayDay, payslips: input.payslips, pays: input.pays }, input.today, count)
-    .filter(w => w.key >= input.fromKey && w.key <= input.toKey)
+    .filter(w => w.key >= input.fromKey && w.key <= input.toKey && tracked(w))
     .map(w => ({
       key: w.key, start: w.start, end: w.end,
       saved: savedBetween(input.accounts, w.start, w.end, input.today, input.trackingStartISO, payAttribution(w.key, input.pays)),
@@ -215,12 +234,15 @@ export interface MonthResult extends PayWindow {
 
 export interface GoodMonthsSummary {
   threshold: number;
+  /** Les derniers mois d'épargne suivis (`count`), le plus ancien d'abord. Tout le reste porte sur TOUT le suivi. */
   months: MonthResult[];
   current?: MonthResult;
   /** Série en cours : fenêtres terminées réussies d'affilée (le mois en cours compte dès qu'il est acquis). */
   streak: number;
   bestStreak: number;
   goodCount: number;
+  /** Clé du dernier bon mois. */
+  lastGood?: string;
   /** Années dont le joker a déjà servi. */
   jokersUsed: string[];
 }
@@ -234,15 +256,16 @@ export const savingsTrackingFrom = (
   trackingStartISO?: string,
 ): string | undefined => {
   const firstFlow = accounts
-    .filter(a => !SAVINGS_EXCLUDED.has(a.type))
+    .filter(a => isSavingsAccount(a.type))
     .flatMap(a => a.movements.filter(m => isSavingsFlow(m, trackingStartISO)).map(m => m.date))
     .sort()[0];
   return [firstFlow, trackingStartISO].filter((d): d is string => !!d).sort().pop();
 };
 
 /**
- * Bons mois des 12 derniers mois d'épargne (« Novembre : bon mois »). Les fenêtres antérieures
- * au début du suivi (premier versement d'épargne ou « Repartir de zéro ») ne comptent pas : on
+ * Bons mois (« Novembre : bon mois »). Série, record et jokers se calculent sur tout le suivi, seuls
+ * les `count` derniers mois sont rendus : une année qui sort de l'affichage ne rend ni un joker déjà
+ * utilisé, ni un record. Les fenêtres d'avant le suivi ne comptent pas (trackedWindows) : on
  * ne pénalise pas les mois d'avant l'app. Un mois raté par an est couvert par un joker : l'année
  * est celle du mois d'épargne (la paie du 27 décembre, épargne de janvier, compte l'année d'après).
  */
@@ -263,8 +286,12 @@ export const computeGoodMonths = (input: {
 }): GoodMonthsSummary => {
   const threshold = input.threshold ?? DEFAULT_GOOD_MONTH_THRESHOLD;
   const trackingFrom = savingsTrackingFrom(input.accounts, input.trackingStartISO);
-  const windows = payWindows({ paydayDay: input.paydayDay, payslips: input.payslips, pays: input.pays }, input.today, input.count ?? 12)
-    .filter(w => trackingFrom !== undefined && w.end > trackingFrom);
+  const [ty, tm] = input.today.split('-').map(Number);
+  const [fy, fm] = (trackingFrom ?? input.today).split('-').map(Number);
+  // Un versement peut compter pour la paie d'avant (payId) : deux mois de marge.
+  const all = Math.min(MAX_WINDOWS, Math.max(1, (ty - fy) * 12 + (tm - fm) + 3));
+  const windows = payWindows({ paydayDay: input.paydayDay, payslips: input.payslips, pays: input.pays }, input.today, all)
+    .filter(trackedWindows(input.accounts, input.trackingStartISO, input.pays));
 
   const respites = new Set(validRespites(input.respite));
   const moves = loanReserveMoves(input.loan, input.accounts, input.today, input.trackingStartISO);
@@ -285,13 +312,15 @@ export const computeGoodMonths = (input: {
     if (!jokersUsed.includes(year) && streak > 0) { jokersUsed.push(year); m.joker = true; continue; }
     streak = 0;
   }
+  const good = months.filter(m => m.good);
   return {
     threshold,
-    months,
+    months: months.slice(-(input.count ?? 12)),
     current: months.find(m => m.inProgress),
     streak,
     bestStreak,
-    goodCount: months.filter(m => m.good).length,
+    goodCount: good.length,
+    ...(good.length > 0 ? { lastGood: good[good.length - 1].key } : {}),
     jokersUsed,
   };
 };
@@ -396,7 +425,7 @@ export const computeMilestones = (input: {
     list.push({
       id: 'solo-month', title: 'Premier bon mois en solo',
       detail: 'Un bon mois depuis que toute l\'épargne de l\'app est à vous.',
-      achieved: goodMonths.months.some(m => m.good && m.key >= soloFrom),
+      achieved: goodMonths.lastGood !== undefined && goodMonths.lastGood >= soloFrom,
     });
   }
   return list;
@@ -461,7 +490,7 @@ export const computePayReview = (input: {
   const byAccount: PayReview['byAccount'] = [];
   const attribution = payAttribution(last.key, input.pays);
   for (const a of input.accounts) {
-    if (SAVINGS_EXCLUDED.has(a.type)) continue;
+    if (!isSavingsAccount(a.type)) continue;
     let net = 0;
     for (const m of settledMovements(a.movements)) {
       if (m.kind === 'valuation') {

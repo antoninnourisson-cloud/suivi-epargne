@@ -2,6 +2,7 @@
 // courbe d'épargne sur une période choisie. Montée seulement quand la section est ouverte :
 // la courbe (une boucle par jour, jusqu'à cinq ans) n'est pas recalculée à chaque saisie
 // tant qu'elle est repliée.
+import { withClosedAccounts } from '../../lib/closedAccounts';
 import { clockDate } from '../../lib/clock';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { ChartLine, Download, Landmark, TrendingDown, TrendingUp } from 'lucide-react';
@@ -32,31 +33,38 @@ const chartFallback = <div className="h-full w-full rounded-xl bg-surface-contai
 
 interface HomeMoreProps {
   accounts: SavingsAccount[];
+  /** Comptes supprimés : sur la courbe, tant qu'ils contenaient de l'argent pendant la période. */
+  closedAccounts?: SavingsAccount[];
   projection: SavingsProjection | null;
   /** Épargne de précaution (manquante, elle a aussi sa ligne dans « À faire »). */
   emergency?: React.ReactNode;
 }
 
-export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, projection, emergency }) => {
+export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, closedAccounts, projection, emergency }) => {
   // Période du graphique, mémorisée sur l'appareil (une valeur abîmée est ignorée).
   const [range, setRange] = useState<DateRange>(() => lsGetJSON(RANGE_KEY, defaultDateRange(clockDate()), isDateRange));
   useEffect(() => { lsSetJSON(RANGE_KEY, range); }, [range]);
 
-  const series = useMemo(() => buildStackedSeries(accounts, range), [accounts, range]);
+  // La courbe raconte le passé : un compte supprimé y reste, sous son nom, là où il comptait.
+  const { charted, series } = useMemo(() => {
+    const all = withClosedAccounts({ accounts, closedAccounts: closedAccounts?.map(a => ({ ...a, name: `${a.name} (supprimé)` })) });
+    const points = buildStackedSeries(all, range);
+    return { charted: all.filter((a, i) => i < accounts.length || points.some(p => p[a.id] !== 0)), series: points };
+  }, [accounts, closedAccounts, range]);
   // Par établissement, avec la même convention « à ce jour » que les cartes.
   const byInstitution = useMemo(() => {
     const today = localTodayISO();
     return groupByInstitution(accounts, a => currentBalance(a, today));
   }, [accounts]);
   // Couleur par compte : rang de son identifiant (trié), stable quand l'ordre d'affichage change.
-  const sortedIds = useMemo(() => accounts.map(a => a.id).sort(), [accounts]);
+  const sortedIds = useMemo(() => withClosedAccounts({ accounts, closedAccounts }).map(a => a.id).sort(), [accounts, closedAccounts]);
   const getAccountColor = (id: string) => accountColor(sortedIds, id);
 
   // Export de la période choisie, un jour par ligne (votre part, comme la courbe).
   const rangeProblem = dateRangeProblem(range);
   const rangeValid = rangeProblem === null;
   const exportCsv = () => {
-    const out = periodCsvExport(accounts, range);
+    const out = periodCsvExport(charted, range);
     if (out) downloadCsv(out.fileName, out.rows);
   };
 
@@ -66,7 +74,7 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, projection, emerge
       {projection && (
         <Card title="Projection de trajectoire" icon={TrendingUp}>
           <p className="text-sm text-on-surface-variant -mt-2 mb-4">
-            Votre part d'aujourd'hui, plus ce que vous avez placé ces 90 derniers jours ({projection.monthlyRate >= 0 ? '+' : ''}{fmtEUR(projection.monthlyRate)} par mois, hors intérêts et variations de valeur) : une estimation, pas une garantie.
+            Votre part d'aujourd'hui, plus ce que vous avez placé ces trois derniers mois ({projection.monthlyRate >= 0 ? '+' : ''}{fmtEUR(projection.monthlyRate)} par mois, hors intérêts et variations de valeur) : une estimation, pas une garantie.
           </p>
           <div className="grid grid-cols-2 gap-3">
             <StatTile className="p-4 rounded-xl bg-surface-container" label="Dans 6 mois" value={fmtEUR(projection.in6)} />
@@ -79,7 +87,7 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, projection, emerge
                 : <TrendingUp className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />}
               <span>
                 Votre rythme d'épargne a {projection.drift.changeRatio < 0 ? 'ralenti' : 'accéléré'} de {Math.abs(Math.round(projection.drift.changeRatio * 100))} %
-                par rapport au trimestre précédent ({fmtEUR(projection.drift.previousMonthlyRate)} par mois → {fmtEUR(projection.monthlyRate)} par mois).
+                par rapport aux trois mois d'avant ({fmtEUR(projection.drift.previousMonthlyRate)} par mois → {fmtEUR(projection.monthlyRate)} par mois).
               </span>
             </div>
           )}
@@ -118,7 +126,7 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, projection, emerge
         </div>
         <div className="h-80">
           <Suspense fallback={chartFallback}>
-            <StackedSavingsChart stackedData={series} accounts={accounts} getAccountColor={getAccountColor} isConstrainedAccount={isConstrainedAccount} />
+            <StackedSavingsChart stackedData={series} accounts={charted} getAccountColor={getAccountColor} isConstrainedAccount={isConstrainedAccount} />
           </Suspense>
         </div>
       </Card>

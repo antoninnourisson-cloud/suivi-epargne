@@ -23,6 +23,7 @@ import {
   computeRestitutionPlan,
   isPayTodoLine,
 } from '../../src/lib/finance';
+import { withClosedAccounts } from '../../src/lib/closedAccounts';
 import { LATEST_TAX_SCALE } from '../../src/constants';
 import { computeYearReview } from '../../src/lib/agenda';
 import { bookletInterestBetween } from '../../src/lib/monthSummary';
@@ -119,6 +120,8 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   const now = new Date(Y, M, D, 12);
   const todayN = dayNumber(Y, M + 1, D);
   const accounts = data.accounts || [];
+  /** Épargne et soldes passés : comptes supprimés compris, comme à l'écran. */
+  const past = withClosedAccounts(data);
   const fiscal = data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG;
   const link = (view: string) => viewUrl(appUrl, view);
   // Ouvre le rituel « J'ai reçu ma paie » (useDeepLinks, ?action=pay).
@@ -156,7 +159,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
 
   // 3. Décembre : intérêts de la part parentale (accord familial, voir l'app).
   if (M === 11) {
-    const { parental } = computeCreditedParentalInterest(accounts, Y, fiscal, now);
+    const { parental } = computeCreditedParentalInterest(past, Y, fiscal, now);
     if (parental > 1) {
       out.push({
         key: `parental:${Y}`,
@@ -329,7 +332,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   const motivation = motivationSettings(data.config);
   const plan = data.config?.paydayAmount ?? computeMonthlySavingsCapacity(data);
   const goodMonths = computeGoodMonths({
-    accounts,
+    accounts: past,
     today: todayKey,
     paydayDay: payday,
     payslips: data.payslips,
@@ -340,9 +343,9 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     loan: data.loan,
   });
   const calendar = { paydayDay: payday, payslips: data.payslips, pays: data.pays };
-  const loanMoves = loanReserveMoves(data.loan, accounts, todayKey, data.config?.trackingStartDate);
+  const loanMoves = loanReserveMoves(data.loan, past, todayKey, data.config?.trackingStartDate);
   const loanCut = (month: string) => loanGoalCut(data.loan, month, calendar, { fixedSavings: data.config?.paydayAmount !== undefined, moves: loanMoves });
-  const review = computePayReview({ accounts, goodMonths, today: todayKey, plan, loanCut, trackingStartISO: data.config?.trackingStartDate, pays: data.pays });
+  const review = computePayReview({ accounts: past, goodMonths, today: todayKey, plan, loanCut, trackingStartISO: data.config?.trackingStartDate, pays: data.pays });
   const reviewWindow = review && goodMonths.months.find(m => m.key === review.key && m.start === review.start);
   if (review && reviewWindow && reviewWindow.source !== 'calendar') {
     const [ey, em, ed] = review.end.split('-').map(Number);
@@ -352,9 +355,9 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       const [sy, sm, sd] = review.start.split('-').map(Number);
       const lastDay = new Date(ey, em - 1, ed - 1);   // dernier jour de la fenêtre (fin exclue)
       const beforeStart = new Date(sy, sm - 1, sd - 1); // veille de la fenêtre
-      const ownedEnd = ownedTotalAt(accounts, formatISODay(lastDay));
-      const pct = ownedGrowthPct(accounts, formatISODay(beforeStart), formatISODay(lastDay));
-      const interest = bookletInterestBetween(accounts, review.start, review.end, fiscal);
+      const ownedEnd = ownedTotalAt(past, formatISODay(lastDay));
+      const pct = ownedGrowthPct(past, formatISODay(beforeStart), formatISODay(lastDay));
+      const interest = bookletInterestBetween(past, review.start, review.end, fiscal);
       const bilan = `Bilan ${elideDe(formatMonth(review.key))}`;
       // Le prêt remboursé compte pour le bon mois : il se dit à côté de ce qui est mis de côté.
       const saved = `${review.saved >= 0 ? '+' : ''}${eur(review.saved)} mis de côté${review.loan ? ` et ${eur(review.loan)} de prêt remboursés` : ''}`;
@@ -395,11 +398,11 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     const prevEnd = new Date(Y, M, 0);          // dernier jour du mois écoulé
     const month1st = { start: formatISODay(new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 1)), end: formatISODay(new Date(Y, M, 1)) };
     const beforeStart = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 0); // veille du mois écoulé
-    const saved = computeMonthSavedAmount(accounts, prevEnd, data.config?.trackingStartDate);
-    const ownedEnd = ownedTotalAt(accounts, formatISODay(prevEnd));
+    const saved = computeMonthSavedAmount(past, prevEnd, data.config?.trackingStartDate);
+    const ownedEnd = ownedTotalAt(past, formatISODay(prevEnd));
     const year = prevEnd.getFullYear();
-    const interest = bookletInterestBetween(accounts, month1st.start, month1st.end, fiscal);
-    const pct = ownedGrowthPct(accounts, formatISODay(beforeStart), formatISODay(prevEnd));
+    const interest = bookletInterestBetween(past, month1st.start, month1st.end, fiscal);
+    const pct = ownedGrowthPct(past, formatISODay(beforeStart), formatISODay(prevEnd));
     const month = MONTH_NAMES[prevEnd.getMonth()];
     const pay = computeMonthlyPay(data);
     const goal = Math.max(0, plan - loanCut(formatISODay(prevEnd).slice(0, 7)));
