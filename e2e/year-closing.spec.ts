@@ -14,7 +14,13 @@ const FIXED_NOW = new Date('2027-01-10T10:00:00');
 
 const openDemo = async (page: Page) => {
   await page.clock.setFixedTime(FIXED_NOW);
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
 };
@@ -31,7 +37,7 @@ const closingTodo = async (page: Page) => {
 const step = (page: Page, id: string) => page.locator(`[data-step="${id}"]`);
 
 test.describe("Clôture de l'année (démo, janvier)", () => {
-  test('une tâche sur l\'Accueil, la liste dans l\'ordre, puis la clôture', async ({ page, isMobile }) => {
+  test("une tâche sur l'Accueil, la liste dans l'ordre, puis la clôture", async ({ page, isMobile }) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await openDemo(page);
@@ -50,15 +56,25 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     await expect(sheet).toBeVisible();
     const steps = sheet.getByRole('list', { name: 'Étapes de la clôture 2026' });
     await expect(steps.getByRole('heading', { level: 4 })).toHaveText([
-      '1. Vérifier les soldes au 31 décembre', '2. Enregistrer les intérêts 2026', '3. Relevés annuels des placements',
-      '4. Restitution du capital de vos parents', '5. Votre année 2026', '6. Préparer la déclaration des revenus 2026',
-      '7. Paramètres fiscaux 2027', '8. Garder une archive sur cet appareil', "9. Clôturer l'année 2026",
+      '1. Vérifier les soldes au 31 décembre',
+      '2. Enregistrer les intérêts 2026',
+      '3. Relevés annuels des placements',
+      '4. Restitution du capital de vos parents',
+      '5. Votre année 2026',
+      '6. Préparer la déclaration des revenus 2026',
+      '7. Paramètres fiscaux 2027',
+      '8. Garder une archive sur cet appareil',
+      "9. Clôturer l'année 2026",
     ]);
     // Fraîcheur compte par compte : le LEP n'a pas été vérifié depuis le 31 décembre.
     await expect(step(page, 'balances')).toContainText(/LEP\s*dernier solde constaté le/);
     await expect(step(page, 'balances')).toContainText(/Livret A\s*vérifié le 31 décembre 2026/);
-    await expect(step(page, 'restitution')).toContainText(/Elle était prévue le 1er janvier : rendez l'argent \(9\s500\s€\)/);
-    await expect(step(page, 'restitution')).toContainText(/y compris les \d+\s€ produits par le capital de vos parents/);
+    await expect(step(page, 'restitution')).toContainText(
+      /Elle était prévue le 1er janvier : rendez l'argent \(9\s500\s€\)/,
+    );
+    await expect(step(page, 'restitution')).toContainText(
+      /y compris les \d+\s€ produits par le capital de vos parents/,
+    );
 
     // --- Relevés : valeur déjà reportée au 31/12, taux servi confirmé (à l'enregistrement) ---
     await step(page, 'statements').getByRole('button', { name: 'Taux inchangé' }).click();
@@ -72,12 +88,18 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     await expect(step(page, 'fiscal-params')).toContainText(/^Fait : /);
 
     // --- Archive : JSON (réimportable) et CSV pour Excel ---
-    const [json] = await Promise.all([page.waitForEvent('download'), step(page, 'archive').getByRole('button', { name: 'Télécharger' }).first().click()]);
+    const [json] = await Promise.all([
+      page.waitForEvent('download'),
+      step(page, 'archive').getByRole('button', { name: 'Télécharger' }).first().click(),
+    ]);
     expect(json.suggestedFilename()).toBe('pecule-archive-2026.json');
     const data = JSON.parse(await readFile((await json.path())!, 'utf-8'));
     expect(data.accounts.length).toBe(5);
     expect(data.config.geminiApiKey).toBeUndefined();
-    const [csv] = await Promise.all([page.waitForEvent('download'), step(page, 'archive').getByRole('button', { name: 'Télécharger' }).last().click()]);
+    const [csv] = await Promise.all([
+      page.waitForEvent('download'),
+      step(page, 'archive').getByRole('button', { name: 'Télécharger' }).last().click(),
+    ]);
     expect(csv.suggestedFilename()).toBe('pecule-2026-mouvements-et-soldes.csv');
     const text = await readFile((await csv.path())!, 'utf-8');
     expect(text.charCodeAt(0)).toBe(0xfeff);
@@ -121,7 +143,9 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     sheet = page.getByRole('dialog', { name: "Clôture de l'année 2026" });
     await step(page, 'close').getByRole('button', { name: 'Clôturer 2026' }).click();
     const confirm = page.getByRole('dialog', { name: "Clôturer l'année 2026 ?" });
-    await expect(confirm).toContainText(/Il reste (\d+ étapes|une étape) :\s*•[\s\S]*Restitution du capital de vos parents/);
+    await expect(confirm).toContainText(
+      /Il reste (\d+ étapes|une étape) :\s*•[\s\S]*Restitution du capital de vos parents/,
+    );
     await confirm.getByRole('button', { name: 'Clôturer 2026' }).click();
     await expect(sheet).toContainText('Année clôturée : plus de rappel de clôture.');
     await expect(step(page, 'close')).toContainText(/Année clôturée le 10 janvier/);
@@ -136,7 +160,7 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     expect(errors).toEqual([]);
   });
 
-  test('après la restitution, les textes passent en solo sans rien changer d\'autre', async ({ page, isMobile }) => {
+  test("après la restitution, les textes passent en solo sans rien changer d'autre", async ({ page, isMobile }) => {
     await openDemo(page);
     const hero = page.getByRole('region', { name: 'Mon épargne nette' });
     await expect(hero).toContainText('Votre part, hors capital de vos parents');
@@ -160,7 +184,10 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
 
     // Clôture : l'étape de la restitution est faite, la suite s'écrit en solo.
     await goTo(page, 'Historique', isMobile);
-    await page.getByRole('region', { name: "Clôture de l'année 2026" }).getByRole('button', { name: 'Ouvrir la clôture' }).click();
+    await page
+      .getByRole('region', { name: "Clôture de l'année 2026" })
+      .getByRole('button', { name: 'Ouvrir la clôture' })
+      .click();
     await expect(step(page, 'restitution')).toContainText(/^Fait : /);
     await expect(step(page, 'restitution')).toContainText(/9\s500\s€ rendus le 1er janvier\. Vous continuez en solo\./);
   });

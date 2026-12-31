@@ -49,7 +49,12 @@ let parisParts: Intl.DateTimeFormat | undefined;
 export const parisDayOf = (instant: string | Date): string | undefined => {
   const d = new Date(instant);
   if (Number.isNaN(d.getTime())) return undefined;
-  parisParts ??= new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+  parisParts ??= new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
   const parts = parisParts.formatToParts(d);
   const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')}`;
@@ -77,7 +82,11 @@ export const daysBetween = (from: Date, to: Date): number =>
 export const monthsEarlier = (d: Date, months: number): Date => {
   const last = (month: number) => new Date(d.getFullYear(), month + 1, 0).getDate();
   const target = d.getMonth() - months;
-  return new Date(d.getFullYear(), target, d.getDate() === last(d.getMonth()) ? last(target) : Math.min(d.getDate(), last(target)));
+  return new Date(
+    d.getFullYear(),
+    target,
+    d.getDate() === last(d.getMonth()) ? last(target) : Math.min(d.getDate(), last(target)),
+  );
 };
 
 /** Clé de mois 'YYYY-MM' en heure LOCALE (jamais UTC : un 1er du mois à 00h30 reste dans son mois). */

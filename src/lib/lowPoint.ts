@@ -4,7 +4,14 @@
 // mieux qui puisse arriver, et l'écran le dit. Fonction pure, partagée avec le serveur.
 import { type GlobalAppData, type PayChecklistLine, type PayRecord, type SavingsAccount } from '../types';
 import { MS_PER_DAY, daysBetween, formatISODay, parseISODate } from './dates';
-import { isBalanceReading, isPayTodoLine, isSubscriptionRunning, lastPaymentDate, nextSubscriptionDate, recordedRecurring } from './finance';
+import {
+  isBalanceReading,
+  isPayTodoLine,
+  isSubscriptionRunning,
+  lastPaymentDate,
+  nextSubscriptionDate,
+  recordedRecurring,
+} from './finance';
 import { CURRENT_ACCOUNT_FRESH_DAYS, lastBalanceCheck } from './freshness';
 import { EPS, round2 } from './money';
 import { currentSavingsMonth } from './payCalendar';
@@ -39,14 +46,22 @@ export interface LowPoint {
   elsewhere: string[];
 }
 
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const plain = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 const ANY_CARD = /^(cb|carte|carte bancaire|ma carte|prelevement)$/;
 
 /** « Compte prélevé » est un texte libre : vide, « carte », ou qui nomme ce compte ou sa banque. */
 export const debitsAccount = (text: string, account: Pick<SavingsAccount, 'name' | 'institution'>): boolean => {
   const t = plain(text);
   if (!t || ANY_CARD.test(t)) return true;
-  return [account.name, account.institution].map(plain).some(n => n.length >= 2 && (` ${t} `.includes(` ${n} `) || ` ${n} `.includes(` ${t} `)));
+  return [account.name, account.institution]
+    .map(plain)
+    .some(n => n.length >= 2 && (` ${t} `.includes(` ${n} `) || ` ${n} `.includes(` ${t} `)));
 };
 
 const nextDay = (iso: string) => formatISODay(new Date(parseISODate(iso).getTime() + MS_PER_DAY * 1.5));
@@ -58,14 +73,26 @@ const nextDay = (iso: string) => formatISODay(new Date(parseISODate(iso).getTime
  * d'avant ces dates : réputée dans le solde.
  */
 const leftAfterBalance = (
-  accounts: SavingsAccount[], current: SavingsAccount, checkedOn: string, pay: PayRecord, line: PayChecklistLine, d: PayRecord['done'][string],
+  accounts: SavingsAccount[],
+  current: SavingsAccount,
+  checkedOn: string,
+  pay: PayRecord,
+  line: PayChecklistLine,
+  d: PayRecord['done'][string],
 ): { on: string; unsure?: true; movementId?: string } | undefined => {
   // « Tout est fait » a noté lui-même ce qui reste sur le compte, coches suivantes comprises.
-  if (pay.currentReading?.accountId === current.id && isCurrentReadingLive(accounts, pay.currentReading)) return undefined;
+  if (pay.currentReading?.accountId === current.id && isCurrentReadingLive(accounts, pay.currentReading))
+    return undefined;
   const deposit = d.alreadyRecorded
-    ? accounts.find(a => a.id === (d.accountId ?? line.accountId))
-      ?.movements.find(m => m.type === 'IN' && !m.kind && !m.payId && m.date >= pay.receivedOn && Math.abs(m.amount - d.amount) < EPS)
-    : d.movementId ? findMovement(accounts, d.movementId)?.movement : undefined;
+    ? accounts
+        .find(a => a.id === (d.accountId ?? line.accountId))
+        ?.movements.find(
+          m =>
+            m.type === 'IN' && !m.kind && !m.payId && m.date >= pay.receivedOn && Math.abs(m.amount - d.amount) < EPS,
+        )
+    : d.movementId
+      ? findMovement(accounts, d.movementId)?.movement
+      : undefined;
   if (d.alreadyRecorded) {
     // Un virement enregistré depuis le compte courant en est déjà sorti ; un simple versement, non.
     if (!deposit || (deposit.linkId && current.movements.some(m => m.linkId === deposit.linkId))) return undefined;
@@ -78,20 +105,31 @@ const leftAfterBalance = (
   return { on, ...(unsure ? { unsure: true } : {}), ...(deposit ? { movementId: deposit.id } : {}) };
 };
 
-type LowPointData = Pick<GlobalAppData, 'accounts' | 'config' | 'subscriptions' | 'recurringMovements' | 'pays' | 'payslips' | 'loan'>;
+type LowPointData = Pick<
+  GlobalAppData,
+  'accounts' | 'config' | 'subscriptions' | 'recurringMovements' | 'pays' | 'payslips' | 'loan'
+>;
 
 /** `null` : pas de compte courant, pas de solde noté, ou jour de paie inconnu. */
 export const computeLowPoint = (data: LowPointData, today: string): LowPoint | null => {
   const account = payAccountOf(data);
   const checkedOn = account && lastBalanceCheck(account, today);
   if (!account || !checkedOn) return null;
-  const period = currentSavingsMonth({ paydayDay: data.config?.paydayDay, payslips: data.payslips, pays: data.pays }, today);
+  const period = currentSavingsMonth(
+    { paydayDay: data.config?.paydayDay, payslips: data.payslips, pays: data.pays },
+    today,
+  );
   if (period.source === 'calendar' || period.end <= today) return null;
 
   // Un prélèvement du jour même du constat est réputé déjà dans le solde.
   const from = nextDay(checkedOn);
   const lines: LowPointLine[] = [];
-  const add = (date: string, label: string, amount: number, done?: Pick<LowPointLine, 'doneOn' | 'unsure'>): boolean => {
+  const add = (
+    date: string,
+    label: string,
+    amount: number,
+    done?: Pick<LowPointLine, 'doneOn' | 'unsure'>,
+  ): boolean => {
     const counted = date >= from && date < period.end && Math.abs(amount) >= EPS;
     if (counted) lines.push({ date, label, amount: round2(amount), ...done });
     return counted;
@@ -101,8 +139,15 @@ export const computeLowPoint = (data: LowPointData, today: string): LowPoint | n
   for (const s of data.subscriptions ?? []) {
     if (!isSubscriptionRunning(s, parseISODate(from))) continue;
     const last = lastPaymentDate(s);
-    for (let d = nextSubscriptionDate(s, parseISODate(from)), n = 0; d && formatISODay(d) < period.end && (!last || d <= last) && n < 60; n++) {
-      if (!debitsAccount(s.debitAccount ?? '', account)) { elsewhere.push(s.name); break; }
+    for (
+      let d = nextSubscriptionDate(s, parseISODate(from)), n = 0;
+      d && formatISODay(d) < period.end && (!last || d <= last) && n < 60;
+      n++
+    ) {
+      if (!debitsAccount(s.debitAccount ?? '', account)) {
+        elsewhere.push(s.name);
+        break;
+      }
       add(formatISODay(d), s.name, -s.amount);
       d = nextSubscriptionDate(s, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
     }
@@ -122,7 +167,8 @@ export const computeLowPoint = (data: LowPointData, today: string): LowPoint | n
     if (!own && r.type === 'OUT') continue;
     for (const { month, recorded } of months) {
       if (own && recorded.has(r.id)) continue;
-      const y = month.getFullYear(), m = month.getMonth();
+      const y = month.getFullYear(),
+        m = month.getMonth();
       const day = Math.min(Math.max(1, Math.round(r.dayOfMonth)), new Date(y, m + 1, 0).getDate());
       const taken = add(formatISODay(new Date(y, m, day)), r.label, own && r.type === 'IN' ? r.amount : -r.amount);
       const movementId = recorded.get(r.id);
@@ -132,7 +178,8 @@ export const computeLowPoint = (data: LowPointData, today: string): LowPoint | n
 
   // Prêt étudiant : prélevé ici. Vos parents virent leur mensualité sur ce même compte : elle n'y change
   // rien. Avec la réserve, le virement reste à faire : le compte est montré sans lui.
-  for (const p of data.loan ? allLoanPayments(data.loan) : []) if (p.by !== 'parents') add(p.date, 'Prêt étudiant', -p.amount);
+  for (const p of data.loan ? allLoanPayments(data.loan) : [])
+    if (p.by !== 'parents') add(p.date, 'Prêt étudiant', -p.amount);
 
   // Virements de la paie déclarée pas encore faits, ou faits après le solde noté : dans les deux cas
   // l'argent est encore dans ce solde. La ligne des abonnements est déjà comptée ci-dessus.
@@ -143,23 +190,41 @@ export const computeLowPoint = (data: LowPointData, today: string): LowPoint | n
     for (const l of pay.lines) {
       if (!isPayTodoLine(l) || l.key === 't:subscriptions') continue;
       const d = done[l.key];
-      if (!d) { if (l.amount > 0) add(when, l.label, -l.amount); continue; }
+      if (!d) {
+        if (l.amount > 0) add(when, l.label, -l.amount);
+        continue;
+      }
       const left = leftAfterBalance(data.accounts ?? [], account, checkedOn, pay, l, d);
-      if (left && !(left.movementId && counted.has(left.movementId))) add(when, l.label, -d.amount, { doneOn: left.on, ...(left.unsure ? { unsure: true } : {}) });
+      if (left && !(left.movementId && counted.has(left.movementId)))
+        add(when, l.label, -d.amount, { doneOn: left.on, ...(left.unsure ? { unsure: true } : {}) });
     }
   }
 
   lines.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.amount - b.amount));
   const balance = round2(account.totalAmount);
-  let running = balance, low = balance, lowOn = checkedOn;
+  let running = balance,
+    low = balance,
+    lowOn = checkedOn;
   for (const l of lines) {
     running = round2(running + l.amount);
-    if (running < low) { low = running; lowOn = l.date; }
+    if (running < low) {
+      low = running;
+      lowOn = l.date;
+    }
   }
   const ageDays = daysBetween(parseISODate(checkedOn), parseISODate(today));
   return {
-    account, balance, checkedOn, ageDays, stale: ageDays > CURRENT_ACCOUNT_FRESH_DAYS || checkedOn < period.start,
-    low, lowOn, payOn: period.end, daysBeforePay: daysBetween(parseISODate(lowOn), parseISODate(period.end)), lines, elsewhere,
+    account,
+    balance,
+    checkedOn,
+    ageDays,
+    stale: ageDays > CURRENT_ACCOUNT_FRESH_DAYS || checkedOn < period.start,
+    low,
+    lowOn,
+    payOn: period.end,
+    daysBeforePay: daysBetween(parseISODate(lowOn), parseISODate(period.end)),
+    lines,
+    elsewhere,
   };
 };
 

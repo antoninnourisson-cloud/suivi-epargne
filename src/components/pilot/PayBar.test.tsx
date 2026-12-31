@@ -9,17 +9,22 @@ import { payBarParts } from '../../lib/pilotView';
 import { allocatePay } from '../../lib/payDistribution';
 import { DISCREET_AMOUNT, setDiscreetAmounts } from '../../lib/format';
 
-afterEach(() => { cleanup(); setDiscreetAmounts(false); });
+afterEach(() => {
+  cleanup();
+  setDiscreetAmounts(false);
+});
 
 const usual = { expectedPay: 2000, fixed: 1050, projects: 100, startBalance: 400 };
 const nb = (s: string | null | undefined) => (s ?? '').replace(/[  ]/g, ' ').trim();
 
 describe('PayBar', () => {
-  it('image accessible et légende des quatre parts, dans l\'ordre des priorités', () => {
+  it("image accessible et légende des quatre parts, dans l'ordre des priorités", () => {
     const bar = payBarParts(allocatePay({ received: 2000, before: 30, ...usual }));
     const { container } = render(<PayBar bar={bar} notes={{ savings: 'dont 30 € de reste du mois dernier' }} />);
     const img = screen.getByRole('img');
-    expect(nb(img.getAttribute('aria-label'))).toBe('Répartition de 2 030 € : virements fixes 1 050 €, épargne 480 €, épargne projets 100 €, plaisir 400 €.');
+    expect(nb(img.getAttribute('aria-label'))).toBe(
+      'Répartition de 2 030 € : virements fixes 1 050 €, épargne 480 €, épargne projets 100 €, plaisir 400 €.',
+    );
     const terms = [...container.querySelectorAll('dt')].map(d => d.textContent);
     expect(terms).toEqual(['Virements fixes', 'Épargne', 'Épargne projets', 'Plaisir']);
     const values = [...container.querySelectorAll('dd')].map(d => nb(d.textContent));
@@ -30,7 +35,7 @@ describe('PayBar', () => {
     expect(screen.queryByText(/Il manque/)).toBeNull();
   });
 
-  it('part coupée : son prévu en pointillé et dans la légende ; fixes non couverts : ce qu\'il manque', () => {
+  it("part coupée : son prévu en pointillé et dans la légende ; fixes non couverts : ce qu'il manque", () => {
     const cut = payBarParts(allocatePay({ received: 1850, before: 30, ...usual }));
     render(<PayBar bar={cut} />);
     expect(nb(screen.getByText(/prévu/).textContent)).toBe('(prévu 400 €)');

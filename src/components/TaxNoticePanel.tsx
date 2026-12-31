@@ -27,7 +27,16 @@ interface Props {
   initialFile?: File;
 }
 
-export const TaxNoticePanel: React.FC<Props> = ({ geminiApiKey, rfrByYear, householdParts, onSave, onSetParts, balances, onSaveBalance, initialFile }) => {
+export const TaxNoticePanel: React.FC<Props> = ({
+  geminiApiKey,
+  rfrByYear,
+  householdParts,
+  onSave,
+  onSetParts,
+  balances,
+  onSaveBalance,
+  initialFile,
+}) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [keyProblem, setKeyProblem] = useState(false);
@@ -37,7 +46,9 @@ export const TaxNoticePanel: React.FC<Props> = ({ geminiApiKey, rfrByYear, house
   const thisYear = clockDate().getFullYear();
   const years = [thisYear - 1, thisYear - 2, thisYear - 3];
 
-  const known = Object.entries(rfrByYear).filter(([, v]) => v > 0).sort(([a], [b]) => Number(b) - Number(a))[0];
+  const known = Object.entries(rfrByYear)
+    .filter(([, v]) => v > 0)
+    .sort(([a], [b]) => Number(b) - Number(a))[0];
   const lastBalance = Object.entries(balances ?? {}).sort(([a], [b]) => Number(b) - Number(a))[0];
   useCardSummary('rfr', known ? `RFR ${known[0]} : ${formatEUR(known[1], 0)}` : 'RFR estimé (aucun avis saisi)');
 
@@ -56,16 +67,27 @@ export const TaxNoticePanel: React.FC<Props> = ({ geminiApiKey, rfrByYear, house
   }, [initialFile, geminiApiKey]);
 
   async function readFile(file: File) {
-    if (file.size > 15 * 1024 * 1024) { setError('Fichier trop lourd (15 Mo au plus).'); return; }
-    setBusy(true); setError(null); setKeyProblem(false); setDraft(null);
+    if (file.size > 15 * 1024 * 1024) {
+      setError('Fichier trop lourd (15 Mo au plus).');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setKeyProblem(false);
+    setDraft(null);
     try {
       const data = await extractTaxNotice(geminiApiKey, await fileToBase64(file), file.type || 'application/pdf');
-      if (!data.incomeYear || data.rfr === undefined) setError("Gemini n'a pas trouvé l'année ou le revenu fiscal de référence : saisissez-les à la main ci-dessous.");
+      if (!data.incomeYear || data.rfr === undefined)
+        setError(
+          "Gemini n'a pas trouvé l'année ou le revenu fiscal de référence : saisissez-les à la main ci-dessous.",
+        );
       else setDraft(data);
     } catch (err) {
       const key = describeKeyError(err);
       setKeyProblem(key !== null);
-      setError(key ?? (err instanceof Error ? `Lecture impossible : ${err.message.slice(0, 160)}` : 'Lecture impossible.'));
+      setError(
+        key ?? (err instanceof Error ? `Lecture impossible : ${err.message.slice(0, 160)}` : 'Lecture impossible.'),
+      );
     } finally {
       setBusy(false);
     }
@@ -74,45 +96,103 @@ export const TaxNoticePanel: React.FC<Props> = ({ geminiApiKey, rfrByYear, house
   const body = (
     <>
       <Hint className="mb-4">
-        Votre banque vérifie chaque année le revenu fiscal de référence (RFR) pour le LEP. Importez votre avis d'imposition : Gemini en relève le RFR, et Pécule vous prévient si vous risquez de perdre le livret, avec la date de fermeture probable.
+        Votre banque vérifie chaque année le revenu fiscal de référence (RFR) pour le LEP. Importez votre avis
+        d'imposition : Gemini en relève le RFR, et Pécule vous prévient si vous risquez de perdre le livret, avec la
+        date de fermeture probable.
       </Hint>
 
-      <input ref={fileRef} type="file" accept="application/pdf,image/*" onChange={onFile} className="hidden" tabIndex={-1} aria-hidden="true" />
-      <Button type="button" disabled={busy || !geminiApiKey} onClick={() => fileRef.current?.click()} aria-describedby={!geminiApiKey ? 'tax-notice-why' : undefined}>
-        {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Upload className="w-4 h-4" aria-hidden="true" />}
-        {busy ? 'Lecture de l\'avis…' : 'Importer un avis d\'imposition'}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/pdf,image/*"
+        onChange={onFile}
+        className="hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      <Button
+        type="button"
+        disabled={busy || !geminiApiKey}
+        onClick={() => fileRef.current?.click()}
+        aria-describedby={!geminiApiKey ? 'tax-notice-why' : undefined}
+      >
+        {busy ? (
+          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <Upload className="w-4 h-4" aria-hidden="true" />
+        )}
+        {busy ? "Lecture de l'avis…" : "Importer un avis d'imposition"}
       </Button>
       {!geminiApiKey && (
         <p id="tax-notice-why" className="text-sm text-on-surface-variant mt-2 flex flex-wrap items-center gap-x-1">
           La lecture de l'avis demande une clé Gemini.
-          {embedded && <Button variant="text" className="-ml-3 sm:ml-0" onClick={() => openSettingsSection('keys')}>Ajouter la clé Gemini</Button>}
+          {embedded && (
+            <Button variant="text" className="-ml-3 sm:ml-0" onClick={() => openSettingsSection('keys')}>
+              Ajouter la clé Gemini
+            </Button>
+          )}
         </p>
       )}
-      {error && <p role="alert" className="text-xs font-medium text-error mt-2">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs font-medium text-error mt-2">
+          {error}
+        </p>
+      )}
       {keyProblem && <GeminiKeyLink className="text-primary" />}
 
       {draft && draft.incomeYear && draft.rfr !== undefined && (
         <div className="mt-4 p-4 rounded-xl bg-secondary-container text-on-secondary-container">
-          <p className="text-sm font-medium">Revenus {draft.incomeYear} : RFR {formatEUR(draft.rfr, 0)}{draft.parts ? ` · ${draft.parts.toLocaleString('fr-FR')} part${draft.parts > 1 ? 's' : ''}` : ''}</p>
+          <p className="text-sm font-medium">
+            Revenus {draft.incomeYear} : RFR {formatEUR(draft.rfr, 0)}
+            {draft.parts ? ` · ${draft.parts.toLocaleString('fr-FR')} part${draft.parts > 1 ? 's' : ''}` : ''}
+          </p>
           {draft.balance && <p className="text-sm mt-1">{taxBalanceSentence(draft.balance)}</p>}
           <p className="text-xs mt-1">Vérifiez ces valeurs sur votre avis avant d'enregistrer.</p>
           <div className="flex flex-wrap gap-2 mt-3">
-            <Button type="button" onClick={() => { onSave(draft.incomeYear!, draft.rfr!); if (draft.parts && draft.parts !== householdParts) onSetParts(draft.parts); onSaveBalance?.(draft.incomeYear!, draft.balance); setDraft(null); }}>
-              <Check className="w-4 h-4" aria-hidden="true" /> Enregistrer</Button>
-            <Button type="button" variant="text" onClick={() => setDraft(null)}><X className="w-4 h-4" aria-hidden="true" /> Annuler</Button>
+            <Button
+              type="button"
+              onClick={() => {
+                onSave(draft.incomeYear!, draft.rfr!);
+                if (draft.parts && draft.parts !== householdParts) onSetParts(draft.parts);
+                onSaveBalance?.(draft.incomeYear!, draft.balance);
+                setDraft(null);
+              }}
+            >
+              <Check className="w-4 h-4" aria-hidden="true" /> Enregistrer
+            </Button>
+            <Button type="button" variant="text" onClick={() => setDraft(null)}>
+              <X className="w-4 h-4" aria-hidden="true" /> Annuler
+            </Button>
           </div>
         </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">
         {years.map(y => (
-          <NumberField key={y} label={`Revenu fiscal de référence ${y}`} value={rfrByYear[String(y)] ?? 0} onChange={v => onSave(y, v)} min={0} suffix="€" />
+          <NumberField
+            key={y}
+            label={`Revenu fiscal de référence ${y}`}
+            value={rfrByYear[String(y)] ?? 0}
+            onChange={v => onSave(y, v)}
+            min={0}
+            suffix="€"
+          />
         ))}
       </div>
-      {lastBalance && <p className="text-sm text-on-surface mt-3" data-tax-balance>Revenus {lastBalance[0]} · {taxBalanceSentence(lastBalance[1])}</p>}
+      {lastBalance && (
+        <p className="text-sm text-on-surface mt-3" data-tax-balance>
+          Revenus {lastBalance[0]} · {taxBalanceSentence(lastBalance[1])}
+        </p>
+      )}
       <Hint className="mt-2">Vide (0) = estimé d'après vos fiches de paie ou votre salaire.</Hint>
     </>
   );
 
-  return embedded ? body : <Card title="Avis d'imposition (LEP)" icon={FileSearch}>{body}</Card>;
+  return embedded ? (
+    body
+  ) : (
+    <Card title="Avis d'imposition (LEP)" icon={FileSearch}>
+      {body}
+    </Card>
+  );
 };

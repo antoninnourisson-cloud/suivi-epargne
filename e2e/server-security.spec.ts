@@ -40,12 +40,20 @@ const installFakeServer = async (page: Page): Promise<FakeServer> => {
   await page.route(WORKER_ORIGIN, async (route: Route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    const json = (body: unknown, status = 200) => route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
+    const json = (body: unknown, status = 200) =>
+      route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     server.calls.push({ method: req.method(), path, proof: await req.headerValue('x-pecule-proof') });
     if (path === '/auth/bind') return json({ ok: true, bound: true });
     if (path === '/auth/sessions') {
-      return json({ sessions: server.sessions.map(s => ({ ...s, createdAt: '2026-10-01T08:00:00.000Z', lastUsedAt: '2026-10-19T08:00:00.000Z', bound: true })) });
+      return json({
+        sessions: server.sessions.map(s => ({
+          ...s,
+          createdAt: '2026-10-01T08:00:00.000Z',
+          lastUsedAt: '2026-10-19T08:00:00.000Z',
+          bound: true,
+        })),
+      });
     }
     if (path === '/auth/sessions/revoke') {
       const { id } = req.postDataJSON() as { id: string };
@@ -55,9 +63,17 @@ const installFakeServer = async (page: Page): Promise<FakeServer> => {
     if (path === '/push/devices') return json({ devices: [] });
     if (path === '/health') return json({ lastRunAt: null, ok: null });
     if (path === '/backup/deletion' && req.method() === 'GET') return json({ deletion: server.deletion });
-    if (path === '/backup/deletion' && req.method() === 'DELETE') { const cancelled = !!server.deletion; server.deletion = null; return json({ ok: true, cancelled }); }
-    if (path === '/backup' && req.method() === 'GET') return json({ dates: server.backups, ...(server.deletion ? { deletion: server.deletion } : {}) });
-    if (path === '/backup' && req.method() === 'PUT') { server.backups.unshift('2026-10-20'); return json({ ok: true, date: '2026-10-20', dates: server.backups }); }
+    if (path === '/backup/deletion' && req.method() === 'DELETE') {
+      const cancelled = !!server.deletion;
+      server.deletion = null;
+      return json({ ok: true, cancelled });
+    }
+    if (path === '/backup' && req.method() === 'GET')
+      return json({ dates: server.backups, ...(server.deletion ? { deletion: server.deletion } : {}) });
+    if (path === '/backup' && req.method() === 'PUT') {
+      server.backups.unshift('2026-10-20');
+      return json({ ok: true, date: '2026-10-20', dates: server.backups });
+    }
     return route.fallback();
   });
   return server;
@@ -66,7 +82,9 @@ const installFakeServer = async (page: Page): Promise<FakeServer> => {
 test.describe('Sécurité du serveur (faux serveur)', () => {
   test.skip(!E2E_BUILD, 'build de production seulement (relié au serveur)');
 
-  test('appareils connectés : la session se lie à l’appareil, puis un appareil inconnu est déconnecté', async ({ page }) => {
+  test('appareils connectés : la session se lie à l’appareil, puis un appareil inconnu est déconnecté', async ({
+    page,
+  }) => {
     await installFakeDrive(page);
     const server = await installFakeServer(page);
     await page.goto('/?view=settings&section=account');
@@ -84,7 +102,8 @@ test.describe('Sécurité du serveur (faux serveur)', () => {
     expect(server.calls.filter(c => c.path === '/auth/bind')).toHaveLength(1);
     const signed = server.calls.filter(c => c.path.startsWith('/auth/sessions'));
     expect(signed.length).toBeGreaterThanOrEqual(3);
-    for (const c of signed) expect(c.proof, `${c.method} ${c.path}`).toMatch(new RegExp(`^${NONCE}\\.[A-Za-z0-9_-]{86}$`));
+    for (const c of signed)
+      expect(c.proof, `${c.method} ${c.path}`).toMatch(new RegExp(`^${NONCE}\\.[A-Za-z0-9_-]{86}$`));
   });
 
   test('effacement des copies programmé : annoncé en haut de l’app, annulable sur place', async ({ page }) => {

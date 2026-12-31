@@ -8,16 +8,31 @@ import { GlossarySheet } from './GlossarySheet';
 import { Term } from './Term';
 
 afterEach(cleanup);
-const data = { accounts: [], payslips: [], fiscalConfig: DEFAULT_FISCAL_CONFIG, config: {} } as unknown as WordContext['data'];
+const data = {
+  accounts: [],
+  payslips: [],
+  fiscalConfig: DEFAULT_FISCAL_CONFIG,
+  config: {},
+} as unknown as WordContext['data'];
 
 describe('un mot de finance expliqué', () => {
   it('dans une phrase : un bouton qui ouvre le mot ; un simple texte sans la feuille', () => {
     const open = vi.fn();
-    const { unmount } = render(<GlossaryContext.Provider value={open}><p>Avec la <Term id="decote">décote</Term>.</p></GlossaryContext.Provider>);
+    const { unmount } = render(
+      <GlossaryContext.Provider value={open}>
+        <p>
+          Avec la <Term id="decote">décote</Term>.
+        </p>
+      </GlossaryContext.Provider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'décote' }));
     expect(open).toHaveBeenCalledWith('decote');
     unmount();
-    const { container } = render(<p>Avec la <Term id="decote">décote</Term>.</p>);
+    const { container } = render(
+      <p>
+        Avec la <Term id="decote">décote</Term>.
+      </p>,
+    );
     expect(container.textContent).toBe('Avec la décote.');
     expect(screen.queryByRole('button')).toBeNull();
   });

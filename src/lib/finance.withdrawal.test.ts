@@ -33,7 +33,6 @@ import {
   applyRateChange,
   activeSavingsSplit,
   missingSplitAccounts,
-  
   cancelDeadline,
 } from './finance';
 import { DEFAULT_FISCAL_CONFIG as CFG, TAX_SCALES, LATEST_TAX_SCALE } from '../constants';
@@ -44,15 +43,27 @@ import { saveAccount } from './commands';
 const dayOf = (d: Date | undefined) => d && formatISODay(d);
 
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
-  id: over.name || 'x', name: 'x', type: AccountType.LIVRET_A, institution: 'B',
-  totalAmount: 10000, ownedAmount: 10000, parentalCapital: 0, movements: [], ...over,
+  id: over.name || 'x',
+  name: 'x',
+  type: AccountType.LIVRET_A,
+  institution: 'B',
+  totalAmount: 10000,
+  ownedAmount: 10000,
+  parentalCapital: 0,
+  movements: [],
+  ...over,
 });
 const NOW = new Date(2026, 8, 30, 9); // 30 septembre 2026
 
 describe('computeWithdrawalTax', () => {
   it("n'impose que la part de gains contenue dans le retrait", () => {
     // PEA de 10 ans : 10 000 € dont 4 000 € de gains → 1 000 € retirés contiennent 400 € de gains.
-    const t = computeWithdrawalTax(acc({ type: AccountType.PEA, openingDate: '2016-01-01', totalDeposits: 6000 }), 1000, CFG, NOW);
+    const t = computeWithdrawalTax(
+      acc({ type: AccountType.PEA, openingDate: '2016-01-01', totalDeposits: 6000 }),
+      1000,
+      CFG,
+      NOW,
+    );
     expect(t.known).toBe(true);
     expect(t.gainPart).toBeCloseTo(400);
     expect(t.incomeTax).toBe(0);
@@ -61,7 +72,12 @@ describe('computeWithdrawalTax', () => {
   });
 
   it('signale la clôture d’un PEA de moins de 5 ans et applique le PFU', () => {
-    const t = computeWithdrawalTax(acc({ type: AccountType.PEA, openingDate: '2024-01-01', totalDeposits: 6000 }), 1000, CFG, NOW);
+    const t = computeWithdrawalTax(
+      acc({ type: AccountType.PEA, openingDate: '2024-01-01', totalDeposits: 6000 }),
+      1000,
+      CFG,
+      NOW,
+    );
     expect(t.closesPea).toBe(true);
     expect(t.incomeTax).toBeCloseTo(4000 * 0.128); // tout le gain du plan, pas les 400 € contenus dans le retrait
   });
@@ -74,16 +90,25 @@ describe('computeWithdrawalTax', () => {
       expect(t.gainPart).toBeCloseTo(3000, 6);
       expect(t.taxableGain).toBeCloseTo(3000, 6);
       expect(t.socialCharges).toBeCloseTo(558, 6); // 3 000 × 18,6 %
-      expect(t.incomeTax).toBeCloseTo(384, 6);     // 3 000 × 12,8 %
-      expect(t.net).toBeCloseTo(9058, 6);          // tout le plan sort : 10 000 − 942
+      expect(t.incomeTax).toBeCloseTo(384, 6); // 3 000 × 12,8 %
+      expect(t.net).toBeCloseTo(9058, 6); // tout le plan sort : 10 000 − 942
     }
     const matured = { ...young, openingDate: '2021-09-30' }; // cinq ans jour pour jour : au prorata, sans impôt
-    expect(computeWithdrawalTax(matured, 1000, CFG, NOW)).toMatchObject({ closesPea: false, incomeTax: 0, taxableGain: 0 });
+    expect(computeWithdrawalTax(matured, 1000, CFG, NOW)).toMatchObject({
+      closesPea: false,
+      incomeTax: 0,
+      taxableGain: 0,
+    });
     expect(computeWithdrawalTax(matured, 1000, CFG, NOW).socialCharges).toBeCloseTo(55.8, 6); // 300 × 18,6 %
     expect(computeWithdrawalTax({ ...young, openingDate: '2021-10-01' }, 1000, CFG, NOW).closesPea).toBe(true); // la veille
   });
   it('PEA de moins de 5 ans en perte : fermé, sans impôt', () => {
-    const t = computeWithdrawalTax(acc({ type: AccountType.PEA, openingDate: '2024-11-01', totalDeposits: 12000 }), 1000, CFG, NOW);
+    const t = computeWithdrawalTax(
+      acc({ type: AccountType.PEA, openingDate: '2024-11-01', totalDeposits: 12000 }),
+      1000,
+      CFG,
+      NOW,
+    );
     expect(t).toMatchObject({ closesPea: true, gainPart: 0, socialCharges: 0, incomeTax: 0, net: 10000 });
   });
   it('« retirer les gains de l’année » d’un PEA de moins de 5 ans : impôt de clôture, ou inconnu sans les versements', () => {
@@ -91,12 +116,20 @@ describe('computeWithdrawalTax', () => {
     const w = computeGainsWithdrawal(young, 500, CFG, NOW);
     expect(w.proRata).toBe(false);
     expect(w.closesPea?.tax).toBeCloseTo(942, 6);
-    expect(computeGainsWithdrawal({ ...young, totalDeposits: undefined }, 500, CFG, NOW).closesPea).toEqual({ tax: null });
+    expect(computeGainsWithdrawal({ ...young, totalDeposits: undefined }, 500, CFG, NOW).closesPea).toEqual({
+      tax: null,
+    });
     expect(computeGainsWithdrawal({ ...young, openingDate: '2016-01-01' }, 500, CFG, NOW).closesPea).toBeUndefined();
   });
 
   it('Assurance Vie de plus de 8 ans : abattement de 4 600 € avant le taux réduit', () => {
-    const av = acc({ type: AccountType.ASSURANCE_VIE, openingDate: '2010-01-01', totalAmount: 100000, ownedAmount: 100000, totalDeposits: 50000 });
+    const av = acc({
+      type: AccountType.ASSURANCE_VIE,
+      openingDate: '2010-01-01',
+      totalAmount: 100000,
+      ownedAmount: 100000,
+      totalDeposits: 50000,
+    });
     expect(computeWithdrawalTax(av, 5000, CFG, NOW).incomeTax).toBe(0); // 2 500 € de gains < abattement
     expect(computeWithdrawalTax(av, 20000, CFG, NOW).incomeTax).toBeCloseTo((10000 - 4600) * 0.075);
   });
@@ -114,16 +147,24 @@ describe('computeWithdrawalTax', () => {
 describe('computeMonthSavedAmount', () => {
   it('compte versements − retraits du mois, hors valorisation et hors compte courant', () => {
     const accounts = [
-      acc({ movements: [
-        { id: '1', date: '2026-09-05', amount: 300, label: 'x', type: 'IN' },
-        { id: '2', date: '2026-09-20', amount: 50, label: 'x', type: 'OUT' },
-        { id: '3', date: '2026-08-31', amount: 999, label: 'x', type: 'IN' },
-      ] }),
-      acc({ type: AccountType.PEA, movements: [
-        { id: '4', date: '2026-09-10', amount: 200, label: 'Versement', type: 'IN' },
-        { id: '5', date: '2026-09-10', amount: 80, label: 'Valorisation', type: 'IN', kind: 'valuation' },
-      ] }),
-      acc({ type: AccountType.COMPTE_COURANT, movements: [{ id: '6', date: '2026-09-02', amount: 2000, label: 'Salaire', type: 'IN' }] }),
+      acc({
+        movements: [
+          { id: '1', date: '2026-09-05', amount: 300, label: 'x', type: 'IN' },
+          { id: '2', date: '2026-09-20', amount: 50, label: 'x', type: 'OUT' },
+          { id: '3', date: '2026-08-31', amount: 999, label: 'x', type: 'IN' },
+        ],
+      }),
+      acc({
+        type: AccountType.PEA,
+        movements: [
+          { id: '4', date: '2026-09-10', amount: 200, label: 'Versement', type: 'IN' },
+          { id: '5', date: '2026-09-10', amount: 80, label: 'Valorisation', type: 'IN', kind: 'valuation' },
+        ],
+      }),
+      acc({
+        type: AccountType.COMPTE_COURANT,
+        movements: [{ id: '6', date: '2026-09-02', amount: 2000, label: 'Salaire', type: 'IN' }],
+      }),
     ];
     expect(computeMonthSavedAmount(accounts, NOW)).toBe(450);
   });
@@ -131,7 +172,14 @@ describe('computeMonthSavedAmount', () => {
 
 describe('abonnements', () => {
   const sub = (over: Partial<Subscription>): Subscription => ({
-    id: 's', name: 'Netflix', amount: 13.49, debitAccount: 'BP', frequency: 'monthly', anchorDate: '2026-01-31', active: true, ...over,
+    id: 's',
+    name: 'Netflix',
+    amount: 13.49,
+    debitAccount: 'BP',
+    frequency: 'monthly',
+    anchorDate: '2026-01-31',
+    active: true,
+    ...over,
   });
 
   it('ramène le 31 au dernier jour sans dériver', () => {
@@ -141,7 +189,9 @@ describe('abonnements', () => {
 
   it('gère annuel, trimestriel et hebdomadaire', () => {
     expect(dayOf(nextSubscriptionDate(sub({ frequency: 'yearly', anchorDate: '2024-03-15' }), NOW))).toBe('2027-03-15');
-    expect(dayOf(nextSubscriptionDate(sub({ frequency: 'quarterly', anchorDate: '2026-01-10' }), NOW))).toBe('2026-10-10');
+    expect(dayOf(nextSubscriptionDate(sub({ frequency: 'quarterly', anchorDate: '2026-01-10' }), NOW))).toBe(
+      '2026-10-10',
+    );
     expect(dayOf(nextSubscriptionDate(sub({ frequency: 'weekly', anchorDate: '2026-09-01' }), NOW))).toBe('2026-10-06');
   });
 
@@ -174,11 +224,14 @@ describe('abonnements', () => {
 
 describe('dons', () => {
   it('plafonne le taux de 75 % et bascule l’excédent à 66 %', () => {
-    const s = computeDonationSummary([
-      { id: 'a', date: '2026-02-01', amount: 2200, organization: 'Restos', rate: 75, receiptReceived: true },
-      { id: 'b', date: '2026-06-01', amount: 100, organization: 'MSF', rate: 66, receiptReceived: false },
-      { id: 'c', date: '2025-06-01', amount: 500, organization: 'Autre année', rate: 66, receiptReceived: false },
-    ], 2026);
+    const s = computeDonationSummary(
+      [
+        { id: 'a', date: '2026-02-01', amount: 2200, organization: 'Restos', rate: 75, receiptReceived: true },
+        { id: 'b', date: '2026-06-01', amount: 100, organization: 'MSF', rate: 66, receiptReceived: false },
+        { id: 'c', date: '2025-06-01', amount: 500, organization: 'Autre année', rate: 66, receiptReceived: false },
+      ],
+      2026,
+    );
     // Plafond à 75 % : 2 000 € depuis le 14 octobre 2025.
     expect(s.total).toBe(2300);
     expect(s.total75).toBe(2000);
@@ -189,15 +242,26 @@ describe('dons', () => {
 });
 
 describe('ancienneté et déblocage', () => {
-  it("compte les années au jour anniversaire près", () => {
+  it('compte les années au jour anniversaire près', () => {
     expect(Math.floor(accountAgeYears('2021-03-12', new Date(2026, 2, 11)))).toBe(4);
     expect(accountAgeYears('2021-03-12', new Date(2026, 2, 12))).toBe(5);
   });
 
   it("chiffre l'impôt en plus d'un retrait avant maturité et la date de libération", () => {
-    const av = acc({ name: 'AV', type: AccountType.ASSURANCE_VIE, openingDate: '2022-06-01', totalAmount: 20000, ownedAmount: 20000, totalDeposits: 15000 });
+    const av = acc({
+      name: 'AV',
+      type: AccountType.ASSURANCE_VIE,
+      openingDate: '2022-06-01',
+      totalAmount: 20000,
+      ownedAmount: 20000,
+      totalDeposits: 15000,
+    });
     const pea = acc({ name: 'PEA', type: AccountType.PEA, openingDate: '2023-01-15', totalDeposits: 8000 });
-    const u = computeUnlockCost([av, pea, acc({ name: 'Inconnu', type: AccountType.PEA, openingDate: '2024-01-01' })], CFG, NOW);
+    const u = computeUnlockCost(
+      [av, pea, acc({ name: 'Inconnu', type: AccountType.PEA, openingDate: '2024-01-01' })],
+      CFG,
+      NOW,
+    );
     // AV : 5 000 € de gains → 12,8 % maintenant, 7,5 % au-delà de l'abattement de 4 600 € après 8 ans.
     // PEA : 2 000 € de gains → 12,8 % maintenant, exonéré après 5 ans.
     expect(u.extraTax).toBeCloseTo(5000 * 0.128 - 400 * 0.075 + 2000 * 0.128);
@@ -220,7 +284,9 @@ describe('barème et vérification annuelle', () => {
     expect(findFiscalReview(fromJson, NOW).newScale).toBeUndefined();
   });
   it('ne propose rien pour un barème saisi à la main plus récent', () => {
-    expect(findFiscalReview({ ...CFG, taxBrackets: [{ limit: Infinity, rate: 0.2 }], taxScaleYear: 2030 }, NOW).newScale).toBeUndefined();
+    expect(
+      findFiscalReview({ ...CFG, taxBrackets: [{ limit: Infinity, rate: 0.2 }], taxScaleYear: 2030 }, NOW).newScale,
+    ).toBeUndefined();
   });
   it('demande la vérification de janvier à mars, une fois par an', () => {
     expect(findFiscalReview(CFG, new Date(2027, 1, 1)).annualCheckDue).toBe(true);
@@ -237,7 +303,10 @@ describe('nettoyage au chargement', () => {
   });
   it("garde un point d'historique par mois, le plus récent", () => {
     const h = dedupeMonthlySnapshots([
-      { date: '2026-01-03', v: 1 }, { date: '2026-01-28', v: 2 }, { date: '2026-02-10', v: 3 }, { date: '2026-01-15', v: 4 },
+      { date: '2026-01-03', v: 1 },
+      { date: '2026-01-28', v: 2 },
+      { date: '2026-02-10', v: 3 },
+      { date: '2026-01-15', v: 4 },
     ]);
     expect(h.map(x => x.v)).toEqual([2, 3]);
   });
@@ -246,21 +315,49 @@ describe('nettoyage au chargement', () => {
 describe('intérêts attendus et conseil de retrait', () => {
   it("compte l'année entière aux soldes actuels, part parentale à part", () => {
     // 10 000 € toute l'année à 3 %, dont 4 000 € aux parents.
-    const a = acc({ interestRate: 3, totalAmount: 10000, ownedAmount: 6000, parentalCapital: 4000, movements: [{ id: 'm', date: '2025-06-01', amount: 6000, label: 'x', type: 'IN' }] });
+    const a = acc({
+      interestRate: 3,
+      totalAmount: 10000,
+      ownedAmount: 6000,
+      parentalCapital: 4000,
+      movements: [{ id: 'm', date: '2025-06-01', amount: 6000, label: 'x', type: 'IN' }],
+    });
     const e = computeCreditedParentalInterest([a], 2026, CFG);
     expect(e.total).toBeCloseTo(300);
     expect(e.parental).toBeCloseTo(120);
   });
   it('conseille d’attendre la prochaine quinzaine pour un retrait de livret', () => {
-    expect(quinzaineWithdrawalTip({ type: AccountType.LIVRET_A, interestRate: 2.4 }, 5000, new Date(2026, 8, 10))).toEqual({ waitUntil: '2026-09-16', gain: 5 });
-    expect(quinzaineWithdrawalTip({ type: AccountType.LIVRET_A, interestRate: 2.4 }, 5000, new Date(2026, 8, 16))).toBeNull();
-    expect(quinzaineWithdrawalTip({ type: AccountType.ASSURANCE_VIE, interestRate: 3 }, 5000, new Date(2026, 8, 10))).toBeNull();
+    expect(
+      quinzaineWithdrawalTip({ type: AccountType.LIVRET_A, interestRate: 2.4 }, 5000, new Date(2026, 8, 10)),
+    ).toEqual({ waitUntil: '2026-09-16', gain: 5 });
+    expect(
+      quinzaineWithdrawalTip({ type: AccountType.LIVRET_A, interestRate: 2.4 }, 5000, new Date(2026, 8, 16)),
+    ).toBeNull();
+    expect(
+      quinzaineWithdrawalTip({ type: AccountType.ASSURANCE_VIE, interestRate: 3 }, 5000, new Date(2026, 8, 10)),
+    ).toBeNull();
   });
 });
 
 describe('restitution du capital parental', () => {
-  const lep = acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, interestRate: 2.4, totalAmount: 10000, ownedAmount: 1754, parentalCapital: 8246 });
-  const av = acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, interestRate: 3, totalAmount: 400, ownedAmount: 400, parentalCapital: 0 });
+  const lep = acc({
+    id: 'lep',
+    name: 'LEP',
+    type: AccountType.LEP,
+    interestRate: 2.4,
+    totalAmount: 10000,
+    ownedAmount: 1754,
+    parentalCapital: 8246,
+  });
+  const av = acc({
+    id: 'av',
+    name: 'AV',
+    type: AccountType.ASSURANCE_VIE,
+    interestRate: 3,
+    totalAmount: 400,
+    ownedAmount: 400,
+    parentalCapital: 0,
+  });
 
   it('conseille le 1er janvier : toute l’année est acquise', () => {
     expect(suggestedRestitutionDate(NOW)).toBe('2027-01-01');
@@ -274,31 +371,56 @@ describe('restitution du capital parental', () => {
 
   it('chiffre la perte d’un retrait mi-décembre (dernière quinzaine)', () => {
     const p = computeRestitutionPlan([lep], '2026-12-20', CFG);
-    expect(p.totalLost).toBeCloseTo(8246 * 0.024 / 24);
+    expect(p.totalLost).toBeCloseTo((8246 * 0.024) / 24);
   });
 
   it('applique les taux datés de l’année, pas le seul taux du jour', () => {
     // 2,4 % jusqu'au 31 juillet, 1,7 % depuis le 1er août : 14 quinzaines puis 10.
-    const la = acc({ id: 'la', type: AccountType.LIVRET_A, interestRate: 1.7, rateHistory: [{ date: '2026-08-01', rate: 2.4 }], totalAmount: 15000, ownedAmount: 5000, parentalCapital: 10000 });
+    const la = acc({
+      id: 'la',
+      type: AccountType.LIVRET_A,
+      interestRate: 1.7,
+      rateHistory: [{ date: '2026-08-01', rate: 2.4 }],
+      totalAmount: 15000,
+      ownedAmount: 5000,
+      parentalCapital: 10000,
+    });
     const p = computeRestitutionPlan([la], '2027-01-01', CFG);
-    expect(p.totalInterest).toBeCloseTo(10000 * (0.024 * 14 + 0.017 * 10) / 24);
+    expect(p.totalInterest).toBeCloseTo((10000 * (0.024 * 14 + 0.017 * 10)) / 24);
     expect(p.totalInterest).not.toBeCloseTo(10000 * 0.017);
   });
 
   it('ne fait rapporter un versement des parents qu’à partir de sa date', () => {
     // 5 000 € présents toute l'année, 5 000 € versés le 1er juillet : un dépôt rapporte à
     // partir de la quinzaine suivante (16 juillet), soit 11 quinzaines.
-    const la = acc({ id: 'la', type: AccountType.LIVRET_A, interestRate: 2.4, totalAmount: 10000, ownedAmount: 0, parentalCapital: 10000,
-      movements: [{ id: 'p', date: '2026-07-01', amount: 5000, label: 'Versement des parents', type: 'IN', kind: 'parental' }] });
+    const la = acc({
+      id: 'la',
+      type: AccountType.LIVRET_A,
+      interestRate: 2.4,
+      totalAmount: 10000,
+      ownedAmount: 0,
+      parentalCapital: 10000,
+      movements: [
+        { id: 'p', date: '2026-07-01', amount: 5000, label: 'Versement des parents', type: 'IN', kind: 'parental' },
+      ],
+    });
     const p = computeRestitutionPlan([la], '2027-01-01', CFG);
-    expect(p.totalInterest).toBeCloseTo(5000 * 0.024 + 5000 * 0.024 * 11 / 24);
+    expect(p.totalInterest).toBeCloseTo(5000 * 0.024 + (5000 * 0.024 * 11) / 24);
   });
 
   it('prorata journalier hors livrets, avec un taux daté', () => {
     // 3 % jusqu'au 1er juillet (181 jours), 2 % ensuite (184 jours).
-    const cat = acc({ id: 'cat', type: AccountType.ASSURANCE_VIE, interestRate: 2, rateHistory: [{ date: '2026-07-01', rate: 3 }], totalAmount: 1000, ownedAmount: 0, parentalCapital: 1000 });
+    const cat = acc({
+      id: 'cat',
+      type: AccountType.ASSURANCE_VIE,
+      interestRate: 2,
+      rateHistory: [{ date: '2026-07-01', rate: 3 }],
+      totalAmount: 1000,
+      ownedAmount: 0,
+      parentalCapital: 1000,
+    });
     const p = computeRestitutionPlan([cat], '2027-01-01', CFG);
-    expect(p.totalInterest).toBeCloseTo(1000 * (0.03 * 181 + 0.02 * 184) / 365);
+    expect(p.totalInterest).toBeCloseTo((1000 * (0.03 * 181 + 0.02 * 184)) / 365);
   });
 
   it('retire la part parentale sans toucher à la part propre', () => {
@@ -324,9 +446,30 @@ describe('période de paie', () => {
 });
 
 describe('LDDS et taux servi', () => {
-  const fullLep = acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, interestRate: 2.5, totalAmount: 10000, ownedAmount: 10000 });
-  const fullLa = acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, interestRate: 1.5, totalAmount: 22950, ownedAmount: 22950 });
-  const av = acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, interestRate: 3, totalAmount: 400, ownedAmount: 400 });
+  const fullLep = acc({
+    id: 'lep',
+    name: 'LEP',
+    type: AccountType.LEP,
+    interestRate: 2.5,
+    totalAmount: 10000,
+    ownedAmount: 10000,
+  });
+  const fullLa = acc({
+    id: 'la',
+    name: 'Livret A',
+    type: AccountType.LIVRET_A,
+    interestRate: 1.5,
+    totalAmount: 22950,
+    ownedAmount: 22950,
+  });
+  const av = acc({
+    id: 'av',
+    name: 'AV',
+    type: AccountType.ASSURANCE_VIE,
+    interestRate: 3,
+    totalAmount: 400,
+    ownedAmount: 400,
+  });
 
   it("suggère un LDDS sans retirer l'argent de l'Assurance Vie existante", () => {
     const steps = computePlacementStrategy(500, [fullLep, fullLa, av], CFG);
@@ -340,7 +483,9 @@ describe('LDDS et taux servi', () => {
   });
   it("demande le nouveau taux servi de l'AV après le 15 janvier", () => {
     expect(findAvRateUpdatesDue([av], new Date(2027, 0, 20)).map(a => a.id)).toEqual(['av']);
-    expect(findAvRateUpdatesDue([{ ...av, rateHistory: [{ date: '2027-01-18', rate: 2.8 }] }], new Date(2027, 0, 20))).toEqual([]);
+    expect(
+      findAvRateUpdatesDue([{ ...av, rateHistory: [{ date: '2027-01-18', rate: 2.8 }] }], new Date(2027, 0, 20)),
+    ).toEqual([]);
     expect(findAvRateUpdatesDue([av], new Date(2027, 5, 1))).toEqual([]);
   });
   it("« Taux inchangé » (Accueil ou clôture de l'année) éteint le rappel jusqu'au 31 mars, sur tous les appareils", () => {
@@ -359,15 +504,57 @@ describe('LDDS et taux servi', () => {
 describe('surplus une fois les livrets pleins', () => {
   const full = [
     acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, interestRate: 2.5, totalAmount: 10000, ownedAmount: 10000 }),
-    acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, interestRate: 1.7, totalAmount: 22950, ownedAmount: 22950 }),
-    acc({ id: 'ldds', name: 'LDDS', type: AccountType.LDDS, interestRate: 1.7, totalAmount: 12000, ownedAmount: 12000 }),
+    acc({
+      id: 'la',
+      name: 'Livret A',
+      type: AccountType.LIVRET_A,
+      interestRate: 1.7,
+      totalAmount: 22950,
+      ownedAmount: 22950,
+    }),
+    acc({
+      id: 'ldds',
+      name: 'LDDS',
+      type: AccountType.LDDS,
+      interestRate: 1.7,
+      totalAmount: 12000,
+      ownedAmount: 12000,
+    }),
   ];
-  const crypto = acc({ id: 'c', name: 'Crypto', type: AccountType.CRYPTO, interestRate: 8, totalAmount: 500, ownedAmount: 500 });
-  const pee = acc({ id: 'pee', name: 'PEE', type: AccountType.PEE, interestRate: 5, totalAmount: 1500, ownedAmount: 1500 });
-  const per = acc({ id: 'per', name: 'PER', type: AccountType.PER, interestRate: 5, totalAmount: 20000, ownedAmount: 20000 });
-  const av = acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, interestRate: 2.6, totalAmount: 4000, ownedAmount: 4000 });
+  const crypto = acc({
+    id: 'c',
+    name: 'Crypto',
+    type: AccountType.CRYPTO,
+    interestRate: 8,
+    totalAmount: 500,
+    ownedAmount: 500,
+  });
+  const pee = acc({
+    id: 'pee',
+    name: 'PEE',
+    type: AccountType.PEE,
+    interestRate: 5,
+    totalAmount: 1500,
+    ownedAmount: 1500,
+  });
+  const per = acc({
+    id: 'per',
+    name: 'PER',
+    type: AccountType.PER,
+    interestRate: 5,
+    totalAmount: 20000,
+    ownedAmount: 20000,
+  });
+  const av = acc({
+    id: 'av',
+    name: 'AV',
+    type: AccountType.ASSURANCE_VIE,
+    interestRate: 2.6,
+    totalAmount: 4000,
+    ownedAmount: 4000,
+  });
 
-  it("ne va jamais automatiquement sur la crypto, un PEE ou un PER, même mieux rémunérés", () => {
+  it('ne va jamais automatiquement sur la crypto, un PEE ou un PER, même mieux rémunérés', () => {
     const steps = computePlacementStrategy(600, [crypto, pee, per, ...full, av], CFG);
     expect(steps.map(s => [s.accountId, s.fillAmount])).toEqual([['av', 600]]);
   });
@@ -386,27 +573,83 @@ describe('surplus une fois les livrets pleins', () => {
 
 describe('CEL et livret bancaire dans le plan automatique', () => {
   const full = [
-    acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, interestRate: 1.7, totalAmount: 22950, ownedAmount: 22950 }),
-    acc({ id: 'ldds', name: 'LDDS', type: AccountType.LDDS, interestRate: 1.7, totalAmount: 12000, ownedAmount: 12000 }),
+    acc({
+      id: 'la',
+      name: 'Livret A',
+      type: AccountType.LIVRET_A,
+      interestRate: 1.7,
+      totalAmount: 22950,
+      ownedAmount: 22950,
+    }),
+    acc({
+      id: 'ldds',
+      name: 'LDDS',
+      type: AccountType.LDDS,
+      interestRate: 1.7,
+      totalAmount: 12000,
+      ownedAmount: 12000,
+    }),
   ];
-  const la = acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, interestRate: 1.7, totalAmount: 22800, ownedAmount: 22800 });
-  const cel = acc({ id: 'cel', name: 'CEL', type: AccountType.CEL, interestRate: 1, totalAmount: 15000, ownedAmount: 15000 });
-  const lb = acc({ id: 'lb', name: 'Livret Boost', type: AccountType.LIVRET_BANCAIRE, interestRate: 3, ceiling: 5000, totalAmount: 4800, ownedAmount: 4800 });
-  const lbOpen = acc({ id: 'lbo', name: 'Livret sans plafond', type: AccountType.LIVRET_BANCAIRE, interestRate: 2, totalAmount: 100, ownedAmount: 100 });
-  const av = acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, interestRate: 2.6, totalAmount: 4000, ownedAmount: 4000 });
+  const la = acc({
+    id: 'la',
+    name: 'Livret A',
+    type: AccountType.LIVRET_A,
+    interestRate: 1.7,
+    totalAmount: 22800,
+    ownedAmount: 22800,
+  });
+  const cel = acc({
+    id: 'cel',
+    name: 'CEL',
+    type: AccountType.CEL,
+    interestRate: 1,
+    totalAmount: 15000,
+    ownedAmount: 15000,
+  });
+  const lb = acc({
+    id: 'lb',
+    name: 'Livret Boost',
+    type: AccountType.LIVRET_BANCAIRE,
+    interestRate: 3,
+    ceiling: 5000,
+    totalAmount: 4800,
+    ownedAmount: 4800,
+  });
+  const lbOpen = acc({
+    id: 'lbo',
+    name: 'Livret sans plafond',
+    type: AccountType.LIVRET_BANCAIRE,
+    interestRate: 2,
+    totalAmount: 100,
+    ownedAmount: 100,
+  });
+  const av = acc({
+    id: 'av',
+    name: 'AV',
+    type: AccountType.ASSURANCE_VIE,
+    interestRate: 2.6,
+    totalAmount: 4000,
+    ownedAmount: 4000,
+  });
 
-  it('remplit après les livrets réglementés, au meilleur taux, jusqu\'au plafond, puis l\'AV', () => {
+  it("remplit après les livrets réglementés, au meilleur taux, jusqu'au plafond, puis l'AV", () => {
     const steps = computePlacementStrategy(1000, [av, cel, lb, la, full[1]], CFG);
     // Livret A (150 de place), livret bancaire à 3 % (200), CEL (plafond légal 15 300 : 300), AV.
     expect(steps.map(s => [s.accountId, s.fillAmount, s.isFullAfter, s.isLiquid])).toEqual([
-      ['la', 150, true, true], ['lb', 200, true, true], ['cel', 300, true, true], ['av', 350, false, false],
+      ['la', 150, true, true],
+      ['lb', 200, true, true],
+      ['cel', 300, true, true],
+      ['av', 350, false, false],
     ]);
   });
   it('plafond du compte prioritaire sur le plafond légal du CEL', () => {
     const steps = computePlacementStrategy(500, [...full, { ...cel, ceiling: 15100 }, av], CFG);
-    expect(steps.map(s => [s.accountId, s.fillAmount])).toEqual([['cel', 100], ['av', 400]]);
+    expect(steps.map(s => [s.accountId, s.fillAmount])).toEqual([
+      ['cel', 100],
+      ['av', 400],
+    ]);
   });
-  it('un livret bancaire sans plafond ne passe jamais avant l\'AV', () => {
+  it("un livret bancaire sans plafond ne passe jamais avant l'AV", () => {
     const steps = computePlacementStrategy(500, [...full, lbOpen, av], CFG);
     expect(steps.map(s => [s.accountId, s.fillAmount])).toEqual([['av', 500]]);
   });
@@ -414,29 +657,40 @@ describe('CEL et livret bancaire dans le plan automatique', () => {
     const steps = computePlacementStrategy(500, [...full, lbOpen], CFG);
     expect(steps.map(s => [s.accountId, s.fillAmount, s.isLiquid])).toEqual([['lbo', 500, true]]);
   });
-  it('LDDS conseillé sans retirer l\'argent qui va déjà sur le CEL et l\'AV', () => {
+  it("LDDS conseillé sans retirer l'argent qui va déjà sur le CEL et l'AV", () => {
     const steps = computePlacementStrategy(1000, [full[0], cel, av], CFG);
     expect(steps.map(s => [s.accountName, s.fillAmount, !!s.infoOnly])).toEqual([
-      ['Ouvrir un LDDS', 1000, true], ['CEL', 300, false], ['AV', 700, false],
+      ['Ouvrir un LDDS', 1000, true],
+      ['CEL', 300, false],
+      ['AV', 700, false],
     ]);
     expect(steps[0].hint).toContain('En attendant, ce surplus va sur CEL et AV.');
   });
-  it('CEL plein et rien d\'autre : suggestion d\'un PEA ou d\'une AV, sans le citer comme écarté', () => {
+  it("CEL plein et rien d'autre : suggestion d'un PEA ou d'une AV, sans le citer comme écarté", () => {
     const steps = computePlacementStrategy(500, [...full, { ...cel, totalAmount: 15300 }], CFG);
     expect(steps).toHaveLength(1);
     expect(steps[0].accountName).toBe('Ouvrir un PEA/AV');
     expect(steps[0].hint).not.toContain('CEL');
   });
   it('la répartition personnalisée respecte le plafond légal du CEL', () => {
-    const steps = computePlacementStrategy(1000, [cel, av], CFG, [{ accountId: 'cel', pct: 50 }, { accountId: 'av', pct: 50 }]);
-    expect(steps.filter(s => s.accountId).map(s => [s.accountId, s.fillAmount])).toEqual([['cel', 300], ['av', 700]]);
+    const steps = computePlacementStrategy(1000, [cel, av], CFG, [
+      { accountId: 'cel', pct: 50 },
+      { accountId: 'av', pct: 50 },
+    ]);
+    expect(steps.filter(s => s.accountId).map(s => [s.accountId, s.fillAmount])).toEqual([
+      ['cel', 300],
+      ['av', 700],
+    ]);
   });
 });
 
-describe('compte ajouté en cours d\'année', () => {
+describe("compte ajouté en cours d'année", () => {
   const july = '2026-07-01';
   const add = (over: Partial<SavingsAccount>): SavingsAccount => {
-    const r = saveAccount({ accounts: [] }, { account: acc({ id: 'la', type: AccountType.LIVRET_A, interestRate: 2.4, ...over }), today: july });
+    const r = saveAccount(
+      { accounts: [] },
+      { account: acc({ id: 'la', type: AccountType.LIVRET_A, interestRate: 2.4, ...over }), today: july },
+    );
     if (!r.ok) throw new Error(r.error);
     return r.next.accounts![0];
   };
@@ -445,7 +699,10 @@ describe('compte ajouté en cours d\'année', () => {
 
   it('ouvert en juillet : la part des parents compte depuis juillet, comme la vôtre', () => {
     const a = add({ ...both, openingDate: july });
-    expect(a.movements.map(m => [m.kind, m.tag, m.amount])).toEqual([[undefined, 'initial', 5000], ['parental', 'initial', 10000]]);
+    expect(a.movements.map(m => [m.kind, m.tag, m.amount])).toEqual([
+      [undefined, 'initial', 5000],
+      ['parental', 'initial', 10000],
+    ]);
     const r = computeCreditedParentalInterest([a], 2026, CFG, yearEnd);
     expect(r.total).toBeCloseTo(165, 6);
     expect(r.parental).toBeCloseTo(110, 6);
@@ -455,7 +712,7 @@ describe('compte ajouté en cours d\'année', () => {
     expect([old.total, old.parental].map(n => Math.round(n * 100) / 100)).toEqual([165, 110]);
   });
 
-  it('ancien compte, date d\'ouverture inconnue : l\'année entière, dite estimée', () => {
+  it("ancien compte, date d'ouverture inconnue : l'année entière, dite estimée", () => {
     const a = add({ totalAmount: 5000, ownedAmount: 5000 });
     expect(computeAccruedInterest(a, 2026, yearEnd)).toBeCloseTo(120, 6);
     expect(computeAccruedInterest(a, 2025, new Date(2026, 0, 1))).toBe(0);
@@ -465,9 +722,15 @@ describe('compte ajouté en cours d\'année', () => {
     expect(suggestCreditedInterest(a, '2027-01-05', CFG)).toMatchObject({ amount: 120 });
   });
 
-  it('ajouté en janvier sans date d\'ouverture : 0 € sur l\'année précédente, même au prorata journalier', () => {
+  it("ajouté en janvier sans date d'ouverture : 0 € sur l'année précédente, même au prorata journalier", () => {
     for (const type of [AccountType.LIVRET_A, AccountType.LIVRET_BANCAIRE, AccountType.ASSURANCE_VIE]) {
-      const r = saveAccount({ accounts: [] }, { account: acc({ id: 'n', type, totalAmount: 50000, ownedAmount: 50000, interestRate: 2.5 }), today: '2027-01-05' });
+      const r = saveAccount(
+        { accounts: [] },
+        {
+          account: acc({ id: 'n', type, totalAmount: 50000, ownedAmount: 50000, interestRate: 2.5 }),
+          today: '2027-01-05',
+        },
+      );
       if (!r.ok) throw new Error(r.error);
       const created = r.next.accounts![0];
       expect(computeAccruedInterest(created, 2026, new Date(2027, 0, 1)), type).toBe(0);
@@ -475,9 +738,14 @@ describe('compte ajouté en cours d\'année', () => {
     }
   });
 
-  it('ancien compte dont un mouvement précède la date d\'ouverture saisie : propre + parents = total', () => {
+  it("ancien compte dont un mouvement précède la date d'ouverture saisie : propre + parents = total", () => {
     const legacy = acc({
-      type: AccountType.LIVRET_BANCAIRE, ownedAmount: 3880, parentalCapital: 7341, totalAmount: 11221, interestRate: 2.4, openingDate: '2025-08-03',
+      type: AccountType.LIVRET_BANCAIRE,
+      ownedAmount: 3880,
+      parentalCapital: 7341,
+      totalAmount: 11221,
+      interestRate: 2.4,
+      openingDate: '2025-08-03',
       movements: [
         { id: 'i', date: '2024-01-01', amount: 4627, label: 'Solde initial', type: 'IN', tag: 'initial' },
         { id: 'm0', date: '2025-03-03', amount: 22, label: 'x', type: 'OUT', kind: 'parental' },
@@ -489,12 +757,16 @@ describe('compte ajouté en cours d\'année', () => {
       ],
     });
     const b = computeCreditedParentalInterest([legacy], 2025, CFG, new Date(2026, 0, 1));
-    const ownOnly = computeCreditedInterest({ ...legacy, totalAmount: legacy.ownedAmount, movements: legacy.movements.filter(m => m.kind !== 'parental') }, 2025, CFG).amount;
+    const ownOnly = computeCreditedInterest(
+      { ...legacy, totalAmount: legacy.ownedAmount, movements: legacy.movements.filter(m => m.kind !== 'parental') },
+      2025,
+      CFG,
+    ).amount;
     expect(b.own).toBeCloseTo(ownOnly, 6);
     expect(b.own + b.parental).toBeCloseTo(b.total, 6);
   });
 
-  it('la part des parents de départ n\'est ni votre épargne, ni votre solde initial', () => {
+  it("la part des parents de départ n'est ni votre épargne, ni votre solde initial", () => {
     const a = add({ ...both, ownedAmount: 0, totalAmount: 10000, openingDate: july });
     expect(a.movements).toHaveLength(1);
     expect(computeMonthSavedAmount([a], new Date(2026, 6, 20))).toBe(0);
@@ -504,22 +776,33 @@ describe('compte ajouté en cours d\'année', () => {
 
 describe('solde initial', () => {
   it("n'est compté ni comme épargne du mois ni dans la reconstitution du passé", () => {
-    const a = acc({ totalAmount: 5300, ownedAmount: 5300, movements: [
-      { id: 'i', date: '2026-09-02', amount: 5000, label: 'Solde initial', type: 'IN' },
-      { id: 'v', date: '2026-09-10', amount: 300, label: 'Virement', type: 'IN' },
-    ] });
+    const a = acc({
+      totalAmount: 5300,
+      ownedAmount: 5300,
+      movements: [
+        { id: 'i', date: '2026-09-02', amount: 5000, label: 'Solde initial', type: 'IN' },
+        { id: 'v', date: '2026-09-10', amount: 300, label: 'Virement', type: 'IN' },
+      ],
+    });
     expect(computeMonthSavedAmount([a], NOW)).toBe(300);
   });
 });
 
 describe('changement de taux daté', () => {
   it("applique 1,7 % à partir du 1er août, l'ancien taux avant", () => {
-    const la = acc({ interestRate: 1.5, totalAmount: 2400, ownedAmount: 2400, movements: [{ id: 'm', date: '2025-01-01', amount: 2400, label: 'x', type: 'IN' }] });
+    const la = acc({
+      interestRate: 1.5,
+      totalAmount: 2400,
+      ownedAmount: 2400,
+      movements: [{ id: 'm', date: '2025-01-01', amount: 2400, label: 'x', type: 'IN' }],
+    });
     const next = applyRateChange(la, 1.7, '2026-08-01');
     expect(next.interestRate).toBe(1.7);
     expect(next.rateHistory).toEqual([{ date: '2026-08-01', rate: 1.5 }]);
     // 14 quinzaines à 1,5 % puis 10 à 1,7 % sur 2 400 €.
-    expect(computeAccruedInterest(next, 2026, new Date(2027, 0, 1))).toBeCloseTo(2400 * (0.015 * 14 + 0.017 * 10) / 24);
+    expect(computeAccruedInterest(next, 2026, new Date(2027, 0, 1))).toBeCloseTo(
+      (2400 * (0.015 * 14 + 0.017 * 10)) / 24,
+    );
   });
   it('remplace un changement saisi plus tard par erreur (daté du jour de saisie)', () => {
     const la = acc({ interestRate: 1.7, rateHistory: [{ date: '2026-10-01', rate: 1.5 }] });
@@ -530,13 +813,33 @@ describe('changement de taux daté', () => {
 
 describe('répartition personnalisée', () => {
   const la = acc({ id: 'la', name: 'Livret A', interestRate: 1.7, totalAmount: 8310, ownedAmount: 8310 });
-  const av = acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, interestRate: 3, totalAmount: 400, ownedAmount: 400 });
-  const lep = acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, interestRate: 2.5, totalAmount: 1754, ownedAmount: 1754 });
-  const split = [{ accountId: 'la', pct: 50 }, { accountId: 'av', pct: 50 }];
+  const av = acc({
+    id: 'av',
+    name: 'AV',
+    type: AccountType.ASSURANCE_VIE,
+    interestRate: 3,
+    totalAmount: 400,
+    ownedAmount: 400,
+  });
+  const lep = acc({
+    id: 'lep',
+    name: 'LEP',
+    type: AccountType.LEP,
+    interestRate: 2.5,
+    totalAmount: 1754,
+    ownedAmount: 1754,
+  });
+  const split = [
+    { accountId: 'la', pct: 50 },
+    { accountId: 'av', pct: 50 },
+  ];
 
   it('répartit 1 000 € à 50/50, même si le LEP a de la place', () => {
     const steps = computePlacementStrategy(1000, [la, av, lep], CFG, split);
-    expect(steps.map(s => [s.accountName, s.fillAmount])).toEqual([['Livret A', 500], ['AV', 500]]);
+    expect(steps.map(s => [s.accountName, s.fillAmount])).toEqual([
+      ['Livret A', 500],
+      ['AV', 500],
+    ]);
   });
   it("reporte l'excédent d'un livret plein sur le compte sans plafond", () => {
     const fullish = { ...la, totalAmount: 22800 };
@@ -546,10 +849,15 @@ describe('répartition personnalisée', () => {
     expect(steps.some(s => s.infoOnly && s.hint?.includes('plein'))).toBe(true);
   });
   it('ramène les pourcentages à 100 et ne s’applique qu’à partir de la date choisie', () => {
-    const steps = computePlacementStrategy(900, [la, av], CFG, [{ accountId: 'la', pct: 1 }, { accountId: 'av', pct: 2 }]);
+    const steps = computePlacementStrategy(900, [la, av], CFG, [
+      { accountId: 'la', pct: 1 },
+      { accountId: 'av', pct: 2 },
+    ]);
     expect(steps.map(s => s.fillAmount)).toEqual([300, 600]);
     expect(activeSavingsSplit({ savingsSplit: split, savingsSplitFrom: '2027-01-01' }, NOW)).toBeUndefined();
-    expect(activeSavingsSplit({ savingsSplit: split, savingsSplitFrom: '2027-01-01' }, new Date(2027, 0, 1))).toEqual(split);
+    expect(activeSavingsSplit({ savingsSplit: split, savingsSplitFrom: '2027-01-01' }, new Date(2027, 0, 1))).toEqual(
+      split,
+    );
   });
   it('signale les lignes dont le compte a été supprimé depuis', () => {
     const withGone = [...split, { accountId: 'supprime', pct: 10 }];
@@ -560,7 +868,16 @@ describe('répartition personnalisée', () => {
 });
 
 describe('part des parents tracée', () => {
-  const lep = acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, interestRate: 2.4, totalAmount: 10000, ownedAmount: 1754, parentalCapital: 8246, movements: [{ id: 'o', date: '2025-01-01', amount: 1754, label: 'x', type: 'IN' }] });
+  const lep = acc({
+    id: 'lep',
+    name: 'LEP',
+    type: AccountType.LEP,
+    interestRate: 2.4,
+    totalAmount: 10000,
+    ownedAmount: 1754,
+    parentalCapital: 8246,
+    movements: [{ id: 'o', date: '2025-01-01', amount: 1754, label: 'x', type: 'IN' }],
+  });
 
   it('la restitution laisse un mouvement et ne réécrit pas les intérêts de l’année', () => {
     const before = computeAccruedInterest(lep, 2026, new Date(2027, 0, 1));
@@ -570,26 +887,35 @@ describe('part des parents tracée', () => {
   });
 
   it("n'est jamais comptée comme votre épargne", () => {
-    const a = acc({ movements: [
-      { id: 'p', date: '2026-09-05', amount: 500, label: 'Part des parents (+)', type: 'IN', kind: 'parental' },
-      { id: 'v', date: '2026-09-06', amount: 100, label: 'Virement', type: 'IN' },
-    ] });
+    const a = acc({
+      movements: [
+        { id: 'p', date: '2026-09-05', amount: 500, label: 'Part des parents (+)', type: 'IN', kind: 'parental' },
+        { id: 'v', date: '2026-09-06', amount: 100, label: 'Virement', type: 'IN' },
+      ],
+    });
     expect(computeMonthSavedAmount([a], NOW)).toBe(100);
   });
 
   it('un solde initial rapporte depuis l’ouverture du compte', () => {
-    const la = acc({ interestRate: 2.4, totalAmount: 2400, ownedAmount: 2400, openingDate: '2020-01-01',
-      movements: [{ id: 'i', date: '2026-06-10', amount: 2400, label: 'Solde initial', type: 'IN' }] });
+    const la = acc({
+      interestRate: 2.4,
+      totalAmount: 2400,
+      ownedAmount: 2400,
+      openingDate: '2020-01-01',
+      movements: [{ id: 'i', date: '2026-06-10', amount: 2400, label: 'Solde initial', type: 'IN' }],
+    });
     expect(computeAccruedInterest(la, 2026, new Date(2027, 0, 1))).toBeCloseTo(2400 * 0.024);
   });
 });
 
 describe('corrections et point de départ du suivi', () => {
-  const a = acc({ movements: [
-    { id: '1', date: '2026-09-27', amount: 850, label: 'Actualisation (+)', type: 'IN', kind: 'adjustment' },
-    { id: '2', date: '2026-09-10', amount: 300, label: 'Virement', type: 'IN' },
-    { id: '3', date: '2026-09-28', amount: 200, label: 'Virement', type: 'IN' },
-  ] });
+  const a = acc({
+    movements: [
+      { id: '1', date: '2026-09-27', amount: 850, label: 'Actualisation (+)', type: 'IN', kind: 'adjustment' },
+      { id: '2', date: '2026-09-10', amount: 300, label: 'Virement', type: 'IN' },
+      { id: '3', date: '2026-09-28', amount: 200, label: 'Virement', type: 'IN' },
+    ],
+  });
   it("une correction n'est pas de l'épargne", () => {
     expect(computeMonthSavedAmount([a], NOW)).toBe(500);
   });
@@ -599,7 +925,7 @@ describe('corrections et point de départ du suivi', () => {
 });
 
 describe('fonds euros et petites cessions de crypto', () => {
-  it("ne compte pas de prélèvements sociaux sur la part en fonds euros", () => {
+  it('ne compte pas de prélèvements sociaux sur la part en fonds euros', () => {
     const av = acc({ type: AccountType.ASSURANCE_VIE, openingDate: '2024-01-01', totalDeposits: 6000 });
     const all = computeWithdrawalTax(av, 1000, CFG, NOW);
     const euro = computeWithdrawalTax({ ...av, euroFundPct: 100 }, 1000, CFG, NOW);
@@ -632,17 +958,26 @@ describe('résilier à temps (AUDIT-TIME-01, AUDIT-TIME-04)', () => {
   const at = (iso: string) => parseISODate(iso);
 
   it('chaque jour de 2026 à 2028, prélèvements du 28 au 31 : jamais après le vrai dernier jour, jamais déjà passé', () => {
-    for (const frequency of ['quarterly', 'semiannual', 'yearly'] as const) for (const anchor of ['2025-08-31', '2025-11-30', '2024-02-29', '2025-08-29', '2025-02-28']) {
-      const s = sub(frequency, anchor, 30);
-      for (let d = new Date(2026, 0, 1); d.getFullYear() < 2029; d.setDate(d.getDate() + 1)) {
-        const day = formatISODay(d), r = cancelDeadline(s, d);
-        const next = nextSubscriptionDate(s, d) ?? assert.fail('date lisible');
-        const lastFor = (charge: Date) => formatISODay(new Date(charge.getFullYear(), charge.getMonth(), charge.getDate() - 30));
-        const inTime = lastFor(next) >= day;
-        const charge = inTime ? next : nextSubscriptionDate(s, new Date(next.getFullYear(), next.getMonth(), next.getDate() + 1)) ?? assert.fail('date lisible');
-        expect(r, `${frequency} ${anchor} le ${day}`).toEqual({ by: lastFor(charge), ...(inTime ? {} : { missed: formatISODay(next) }) });
+    for (const frequency of ['quarterly', 'semiannual', 'yearly'] as const)
+      for (const anchor of ['2025-08-31', '2025-11-30', '2024-02-29', '2025-08-29', '2025-02-28']) {
+        const s = sub(frequency, anchor, 30);
+        for (let d = new Date(2026, 0, 1); d.getFullYear() < 2029; d.setDate(d.getDate() + 1)) {
+          const day = formatISODay(d),
+            r = cancelDeadline(s, d);
+          const next = nextSubscriptionDate(s, d) ?? assert.fail('date lisible');
+          const lastFor = (charge: Date) =>
+            formatISODay(new Date(charge.getFullYear(), charge.getMonth(), charge.getDate() - 30));
+          const inTime = lastFor(next) >= day;
+          const charge = inTime
+            ? next
+            : (nextSubscriptionDate(s, new Date(next.getFullYear(), next.getMonth(), next.getDate() + 1)) ??
+              assert.fail('date lisible'));
+          expect(r, `${frequency} ${anchor} le ${day}`).toEqual({
+            by: lastFor(charge),
+            ...(inTime ? {} : { missed: formatISODay(next) }),
+          });
+        }
       }
-    }
   });
 
   it('trimestriel le 30 : 28 février 2027 moins 30 jours', () => {
@@ -657,7 +992,10 @@ describe('résilier à temps (AUDIT-TIME-01, AUDIT-TIME-04)', () => {
   });
 
   it('mensuel, sans préavis, ou préavis illisible : rien à annoncer', () => {
-    expect(cancelDeadline({ frequency: 'monthly', anchorDate: '2026-01-10', noticeDays: 30 }, at('2026-12-01'))).toBeUndefined();
-    for (const n of [undefined, 0, -3, 1.5, Number.NaN, 1e9]) expect(cancelDeadline(sub('yearly', '2026-01-10', n), at('2026-12-01'))).toBeUndefined();
+    expect(
+      cancelDeadline({ frequency: 'monthly', anchorDate: '2026-01-10', noticeDays: 30 }, at('2026-12-01')),
+    ).toBeUndefined();
+    for (const n of [undefined, 0, -3, 1.5, Number.NaN, 1e9])
+      expect(cancelDeadline(sub('yearly', '2026-01-10', n), at('2026-12-01'))).toBeUndefined();
   });
 });

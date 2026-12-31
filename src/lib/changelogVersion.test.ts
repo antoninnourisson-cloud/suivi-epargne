@@ -15,7 +15,11 @@ describe('latestVersionFromChangelog', () => {
   });
 
   it('ignore la déclaration du type et renvoie null sans entrée', () => {
-    expect(latestVersionFromChangelog("interface E {\n  version: string;\n}\nconst C = [\n  {\n    version: '2026.10.20-2',\n  },\n  {\n    version: '2026.10.01',\n  },\n];")).toBe('2026.10.20-2');
+    expect(
+      latestVersionFromChangelog(
+        "interface E {\n  version: string;\n}\nconst C = [\n  {\n    version: '2026.10.20-2',\n  },\n  {\n    version: '2026.10.01',\n  },\n];",
+      ),
+    ).toBe('2026.10.20-2');
     expect(latestVersionFromChangelog('export const CHANGELOG = [];')).toBeNull();
   });
 });

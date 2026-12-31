@@ -22,7 +22,8 @@ export interface QuickAddInput {
  * `adjustment`, comme dans Actualiser et la lecture d'un relevé. Sans cela, il comptait comme
  * de l'épargne (« Placé », taux d'épargne, bons mois).
  */
-export const isQuickAddInterest = (input: Pick<QuickAddInput, 'type' | 'label'>) => input.type === 'IN' && isInterestLabel(input.label);
+export const isQuickAddInterest = (input: Pick<QuickAddInput, 'type' | 'label'>) =>
+  input.type === 'IN' && isInterestLabel(input.label);
 
 /**
  * Enregistre le mouvement (arrondi au centime) et met à jour les versements cumulés d'un
@@ -36,14 +37,23 @@ export const quickAdd = (state: CommandState, input: QuickAddInput): CommandResu
   const amount = round2(input.amount);
   if (!Number.isFinite(amount) || amount <= 0) return fail('invalid', 'Montant invalide.');
   if (input.type === 'OUT' && !canWithdrawOwn(account, amount)) {
-    return fail('forbidden', `Retrait impossible : votre part sur ${account.name} n'est que de ${formatEUR(account.ownedAmount)}.`);
+    return fail(
+      'forbidden',
+      `Retrait impossible : votre part sur ${account.name} n'est que de ${formatEUR(account.ownedAmount)}.`,
+    );
   }
   const interest = isQuickAddInterest(input);
   const movement: AccountMovement = {
-    id: input.id ?? crypto.randomUUID(), date: input.date, amount, label: input.label, type: input.type,
+    id: input.id ?? crypto.randomUUID(),
+    date: input.date,
+    amount,
+    label: input.label,
+    type: input.type,
     ...(interest ? { kind: 'adjustment' as const, tag: 'interest' as const } : {}),
   };
-  const accounts = state.accounts.map(a => (a.id === account.id ? applyMovement(a, movement, 1, { trackDeposits: true }) : a));
+  const accounts = state.accounts.map(a =>
+    a.id === account.id ? applyMovement(a, movement, 1, { trackDeposits: true }) : a,
+  );
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,

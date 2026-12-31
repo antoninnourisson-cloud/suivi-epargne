@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { backupsToKeep, mondayOf, BACKUP_MAX_COPIES, BACKUP_RECENT } from '../src/backupRetention';
 
-const days = (from: string, n: number, step = 1) => Array.from({ length: n }, (_, i) => {
-  const d = new Date(`${from}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + i * step);
-  return d.toISOString().slice(0, 10);
-});
+const days = (from: string, n: number, step = 1) =>
+  Array.from({ length: n }, (_, i) => {
+    const d = new Date(`${from}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i * step);
+    return d.toISOString().slice(0, 10);
+  });
 
 describe('conservation échelonnée des copies de secours', () => {
   it('lundi de la semaine', () => {
@@ -32,8 +33,8 @@ describe('conservation échelonnée des copies de secours', () => {
   });
 
   it('une rafale d’envois récents ne chasse pas les copies d’avant', () => {
-    const good = days('2026-05-04', 16, 7);            // hebdomadaires, mai à août
-    const flood = days('2026-09-01', 45);              // quotidiennes, septembre à mi-octobre
+    const good = days('2026-05-04', 16, 7); // hebdomadaires, mai à août
+    const flood = days('2026-09-01', 45); // quotidiennes, septembre à mi-octobre
     const keep = backupsToKeep([...good, ...flood]);
     expect(keep.has('2026-05-04')).toBe(true);
     expect(keep.has('2026-06-01')).toBe(true);

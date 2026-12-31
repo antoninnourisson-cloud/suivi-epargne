@@ -14,7 +14,14 @@ import { lsGetJSON, lsSetJSON } from '../lib/storage';
 import type { FiscalConfig, SavingsAccount } from '../types';
 import type { FiscalProposal } from '../lib/fiscalWatch';
 import { readStoredWatch, type FiscalWatchResult, type StoredWatch } from '../lib/fiscalWatchResult';
-import { getFiscalSources, getServerFiscalWatch, hasBackendSession, isBackendEnabled, runServerFiscalWatch, type ServerFiscalWatch } from '../services/backendService';
+import {
+  getFiscalSources,
+  getServerFiscalWatch,
+  hasBackendSession,
+  isBackendEnabled,
+  runServerFiscalWatch,
+  type ServerFiscalWatch,
+} from '../services/backendService';
 import { recordError } from '../lib/errorJournal';
 import { ignore } from '../lib/ignore';
 
@@ -23,7 +30,10 @@ type Engine = typeof import('./fiscalWatchEngine');
 let engine: Promise<Engine> | null = null;
 /** Moteur de la veille, chargé une fois (un échec est retenté au prochain appel). */
 const loadFiscalWatchEngine = (): Promise<Engine> =>
-  (engine ??= import('./fiscalWatchEngine').catch((e: unknown) => { engine = null; throw e; }));
+  (engine ??= import('./fiscalWatchEngine').catch((e: unknown) => {
+    engine = null;
+    throw e;
+  }));
 
 const KEY = 'fiscal_watch';
 export type WatchSource = 'server' | 'gemini';
@@ -37,7 +47,10 @@ const SERVER_RESULT_MAX_AGE_DAYS = 8;
 const NO_PROPOSALS: FiscalProposal[] = [];
 
 /** Résultat du serveur utilisable : réussi et vieux de 8 jours au plus. */
-export const isServerResultFresh = (s: Pick<ServerFiscalWatch, 'checkedAt' | 'ok'> | null | undefined, now: Date = clockDate()): s is ServerFiscalWatch => {
+export const isServerResultFresh = (
+  s: Pick<ServerFiscalWatch, 'checkedAt' | 'ok'> | null | undefined,
+  now: Date = clockDate(),
+): s is ServerFiscalWatch => {
   if (!s || s.ok === false || !s.checkedAt) return false;
   const age = now.getTime() - new Date(s.checkedAt).getTime();
   return Number.isFinite(age) && age <= SERVER_RESULT_MAX_AGE_DAYS * 86_400_000;
@@ -47,10 +60,14 @@ export const isServerResultFresh = (s: Pick<ServerFiscalWatch, 'checkedAt' | 'ok
  * Résultat à comparer aux paramètres : celui du serveur s'il est récent, sauf si l'utilisateur
  * a lancé depuis une vérification Gemini (plus récente) ; sinon le dernier résultat Gemini.
  */
-export const pickWatchResult = (s: StoredWatch, now: Date = clockDate()): { result?: FiscalWatchResult; source?: WatchSource; checkedAt?: string } => {
+export const pickWatchResult = (
+  s: StoredWatch,
+  now: Date = clockDate(),
+): { result?: FiscalWatchResult; source?: WatchSource; checkedAt?: string } => {
   const server = isServerResultFresh(s.server, now) ? s.server : undefined;
   const geminiAt = s.result ? s.lastSuccessAt : undefined;
-  if (server && !(geminiAt && geminiAt > server.checkedAt)) return { result: server.values, source: 'server', checkedAt: server.checkedAt };
+  if (server && !(geminiAt && geminiAt > server.checkedAt))
+    return { result: server.values, source: 'server', checkedAt: server.checkedAt };
   if (s.result) return { result: s.result, source: 'gemini', checkedAt: s.lastSuccessAt };
   return {};
 };
@@ -59,34 +76,61 @@ export const pickWatchResult = (s: StoredWatch, now: Date = clockDate()): { resu
 
 const serverAvailable = () => isBackendEnabled() && hasBackendSession();
 
-export const useFiscalWatch = (geminiApiKey: string, fiscal: FiscalConfig | undefined, accounts: SavingsAccount[], enabled: boolean) => {
+export const useFiscalWatch = (
+  geminiApiKey: string,
+  fiscal: FiscalConfig | undefined,
+  accounts: SavingsAccount[],
+  enabled: boolean,
+) => {
   const [stored, setStored] = useState<StoredWatch>(read);
   // Moteur chargé une fois l'app prête : avant, ni proposition ni détail (rien n'est affiché).
   const [eng, setEng] = useState<Engine | null>(null);
   useEffect(() => {
     if (!enabled || eng) return;
     let alive = true;
-    loadFiscalWatchEngine().then(m => { if (alive) setEng(m); }).catch((e: unknown) => {
-      console.warn('Veille fiscale : module indisponible', e);
-      recordError('chargement', e);
-    });
-    return () => { alive = false; };
+    loadFiscalWatchEngine()
+      .then(m => {
+        if (alive) setEng(m);
+      })
+      .catch((e: unknown) => {
+        console.warn('Veille fiscale : module indisponible', e);
+        recordError('chargement', e);
+      });
+    return () => {
+      alive = false;
+    };
   }, [enabled, eng]);
   const [runningVia, setRunningVia] = useState<WatchSource | undefined>();
   const running = runningVia !== undefined;
 
-  const update = (patch: Partial<StoredWatch>) => setStored(prev => { const next = { ...prev, ...patch }; write(next); return next; });
+  const update = (patch: Partial<StoredWatch>) =>
+    setStored(prev => {
+      const next = { ...prev, ...patch };
+      write(next);
+      return next;
+    });
 
   const runGemini = useCallback(async () => {
     if (!geminiApiKey) return;
     setRunningVia('gemini');
     try {
       // Chargé seulement quand la veille passe par Gemini : rien de plus au démarrage.
-      const [{ askFiscalWatch }, { parseFiscalWatch }] = await Promise.all([import('../services/fiscalWatchGemini'), loadFiscalWatchEngine()]);
-      const sources = isBackendEnabled() ? await getFiscalSources().catch(ignore('le serveur est un renfort : la veille se fait sans ses pages', [])) : [];
-      const text = await askFiscalWatch(geminiApiKey, sources.filter(x => x.ok && x.text));
+      const [{ askFiscalWatch }, { parseFiscalWatch }] = await Promise.all([
+        import('../services/fiscalWatchGemini'),
+        loadFiscalWatchEngine(),
+      ]);
+      const sources = isBackendEnabled()
+        ? await getFiscalSources().catch(ignore('le serveur est un renfort : la veille se fait sans ses pages', []))
+        : [];
+      const text = await askFiscalWatch(
+        geminiApiKey,
+        sources.filter(x => x.ok && x.text),
+      );
       const result = parseFiscalWatch(text);
-      if (!result) { console.warn('Veille fiscale : réponse illisible', text.slice(0, 500)); throw new Error('Réponse de Gemini illisible'); }
+      if (!result) {
+        console.warn('Veille fiscale : réponse illisible', text.slice(0, 500));
+        throw new Error('Réponse de Gemini illisible');
+      }
       const now = clockDate().toISOString();
       update({ checkedAt: now, lastSuccessAt: now, lastAttemptAt: now, result, lastError: undefined });
     } catch (e) {
@@ -151,7 +195,9 @@ export const useFiscalWatch = (geminiApiKey: string, fiscal: FiscalConfig | unde
       const { isWatchDue } = await loadFiscalWatchEngine();
       if (!cancelled && isWatchDue(read().checkedAt)) void runGemini();
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runGemini change avec la clé, déjà dans les dépendances
   }, [enabled, geminiApiKey]);
 
@@ -164,34 +210,76 @@ export const useFiscalWatch = (geminiApiKey: string, fiscal: FiscalConfig | unde
   }, [eng, picked.result, stored.dismissed, fiscal, accounts]);
 
   const serverReport = useMemo(
-    () => (eng && picked.source === 'server' && stored.server && fiscal ? eng.describeServerWatch(stored.server, fiscal, accounts) : undefined),
+    () =>
+      eng && picked.source === 'server' && stored.server && fiscal
+        ? eng.describeServerWatch(stored.server, fiscal, accounts)
+        : undefined,
     [eng, picked.source, stored.server, fiscal, accounts],
   );
 
-  const refusedScale = useMemo(() => (eng && picked.result && fiscal ? eng.refusedScale(picked.result, fiscal) : undefined), [eng, picked.result, fiscal]);
+  const refusedScale = useMemo(
+    () => (eng && picked.result && fiscal ? eng.refusedScale(picked.result, fiscal) : undefined),
+    [eng, picked.result, fiscal],
+  );
 
-  const dismiss = useCallback((p: FiscalProposal) => setStored(prev => {
-    const next = { ...prev, dismissed: [...(prev.dismissed || []), signature(p)] };
-    write(next);
-    return next;
-  }), []);
+  const dismiss = useCallback(
+    (p: FiscalProposal) =>
+      setStored(prev => {
+        const next = { ...prev, dismissed: [...(prev.dismissed || []), signature(p)] };
+        write(next);
+        return next;
+      }),
+    [],
+  );
   /** Propositions écartées remises en attente (« Annuler » après « Ignorer » ou « Appliquer »). */
-  const restore = useCallback((ps: readonly FiscalProposal[]) => setStored(prev => {
-    const gone = new Set(ps.map(signature));
-    const next = { ...prev, dismissed: (prev.dismissed || []).filter(x => !gone.has(x)) };
-    write(next);
-    return next;
-  }), []);
+  const restore = useCallback(
+    (ps: readonly FiscalProposal[]) =>
+      setStored(prev => {
+        const gone = new Set(ps.map(signature));
+        const next = { ...prev, dismissed: (prev.dismissed || []).filter(x => !gone.has(x)) };
+        write(next);
+        return next;
+      }),
+    [],
+  );
 
   // Objet stable tant que rien ne change : les écrans qui l'affichent ne sont pas re-rendus
   // à chaque rendu d'App.
   const canRun = !!geminiApiKey || serverAvailable();
-  return useMemo(() => ({
-    proposals, running, runningVia, run, dismiss, restore,
-    checkedAt: picked.checkedAt, source: picked.source, serverReport, refusedScale,
-    lastAttemptAt: stored.lastAttemptAt, lastError: stored.lastError,
-    hasKey: !!geminiApiKey, canRun,
-  }), [proposals, running, runningVia, run, dismiss, restore, picked.checkedAt, picked.source, serverReport, refusedScale, stored.lastAttemptAt, stored.lastError, geminiApiKey, canRun]);
+  return useMemo(
+    () => ({
+      proposals,
+      running,
+      runningVia,
+      run,
+      dismiss,
+      restore,
+      checkedAt: picked.checkedAt,
+      source: picked.source,
+      serverReport,
+      refusedScale,
+      lastAttemptAt: stored.lastAttemptAt,
+      lastError: stored.lastError,
+      hasKey: !!geminiApiKey,
+      canRun,
+    }),
+    [
+      proposals,
+      running,
+      runningVia,
+      run,
+      dismiss,
+      restore,
+      picked.checkedAt,
+      picked.source,
+      serverReport,
+      refusedScale,
+      stored.lastAttemptAt,
+      stored.lastError,
+      geminiApiKey,
+      canRun,
+    ],
+  );
 };
 
 export type FiscalWatch = ReturnType<typeof useFiscalWatch>;

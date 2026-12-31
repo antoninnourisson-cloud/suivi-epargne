@@ -21,22 +21,22 @@ import { randomToken, sha256b64url } from './crypto';
 import type { DeviceKey } from './deviceProof';
 
 export const DAY = 86_400;
-export const SESSION_MAX_AGE = 60 * DAY;   // plafond absolu (secondes)
-export const SESSION_IDLE_TTL = 30 * DAY;  // expiration sans utilisation (secondes)
+export const SESSION_MAX_AGE = 60 * DAY; // plafond absolu (secondes)
+export const SESSION_IDLE_TTL = 30 * DAY; // expiration sans utilisation (secondes)
 export const MAX_SESSIONS_PER_USER = 20;
 /** Génération des sessions ouvertes depuis la liaison à l'appareil. */
 const SESSION_GEN = 2;
-const MIN_KV_TTL = 60;                     // minimum accepté par KV pour expirationTtl
+const MIN_KV_TTL = 60; // minimum accepté par KV pour expirationTtl
 
 export interface SessionRecord {
   sub: string;
   email: string;
-  createdAt?: number;     // absent sur les sessions créées avant le plafond absolu
+  createdAt?: number; // absent sur les sessions créées avant le plafond absolu
   refreshedAt: number;
-  indexed?: boolean;      // déjà présente dans sessions:<sub>
-  key?: DeviceKey;        // session liée à l'appareil (preuve exigée)
-  device?: string;        // type d'appareil déclaré à la connexion
-  gen?: number;           // SESSION_GEN depuis la liaison à l'appareil ; absent avant
+  indexed?: boolean; // déjà présente dans sessions:<sub>
+  key?: DeviceKey; // session liée à l'appareil (preuve exigée)
+  device?: string; // type d'appareil déclaré à la connexion
+  gen?: number; // SESSION_GEN depuis la liaison à l'appareil ; absent avant
 }
 
 /** Session ouverte avant la liaison à l'appareil et jamais liée : refusée, reconnexion exigée. */
@@ -85,7 +85,12 @@ const addToSessionIndex = async (store: KVNamespace, sub: string, hash: string, 
 
 const removeFromSessionIndex = async (store: KVNamespace, sub: string, hash: string): Promise<void> => {
   const raw = await readRawIndex(store, sub);
-  if (raw.includes(hash)) await writeIndex(store, sub, raw.filter(h => h !== hash));
+  if (raw.includes(hash))
+    await writeIndex(
+      store,
+      sub,
+      raw.filter(h => h !== hash),
+    );
 };
 
 /** Supprime toutes les sessions de l'utilisateur. Renvoie leur nombre. */
@@ -99,12 +104,26 @@ export const deleteAllSessions = async (store: KVNamespace, sub: string, alsoHas
 
 // ---------- Cycle de vie ----------
 
-export const createSession = async (store: KVNamespace, sub: string, email: string, nowMs = clockMs()): Promise<{ token: string; hash: string }> => {
+export const createSession = async (
+  store: KVNamespace,
+  sub: string,
+  email: string,
+  nowMs = clockMs(),
+): Promise<{ token: string; hash: string }> => {
   const token = randomToken(32);
   const hash = await sha256b64url(token);
-  await store.put(sessionKey(hash), JSON.stringify({
-    sub, email, createdAt: nowMs, refreshedAt: nowMs, indexed: true, gen: SESSION_GEN,
-  } satisfies SessionRecord), { expirationTtl: sessionTtl(nowMs, nowMs) });
+  await store.put(
+    sessionKey(hash),
+    JSON.stringify({
+      sub,
+      email,
+      createdAt: nowMs,
+      refreshedAt: nowMs,
+      indexed: true,
+      gen: SESSION_GEN,
+    } satisfies SessionRecord),
+    { expirationTtl: sessionTtl(nowMs, nowMs) },
+  );
   await addToSessionIndex(store, sub, hash, nowMs);
   return { token, hash };
 };
@@ -114,7 +133,11 @@ export const createSession = async (store: KVNamespace, sub: string, email: stri
  * passage les anciennes sessions : sans createdAt, leur première utilisation vaut création
  * (personne n'est déconnecté brutalement) ; absentes de l'index, elles y sont ajoutées.
  */
-export const loadSession = async (store: KVNamespace, hash: string, nowMs = clockMs()): Promise<SessionRecord | null> => {
+export const loadSession = async (
+  store: KVNamespace,
+  hash: string,
+  nowMs = clockMs(),
+): Promise<SessionRecord | null> => {
   const s = await store.get<SessionRecord>(sessionKey(hash), 'json');
   if (!s || typeof s.sub !== 'string') return null;
   if (isSessionExpired(s, nowMs)) {
@@ -143,7 +166,12 @@ export const loadSession = async (store: KVNamespace, hash: string, nowMs = cloc
  * une liaison à l'appareil faite entre-temps par une autre requête n'est jamais effacée, et
  * une session déconnectée entre-temps n'est pas recréée.
  */
-export const touchSession = async (store: KVNamespace, hash: string, s: SessionRecord, nowMs = clockMs()): Promise<void> => {
+export const touchSession = async (
+  store: KVNamespace,
+  hash: string,
+  s: SessionRecord,
+  nowMs = clockMs(),
+): Promise<void> => {
   if (nowMs - s.refreshedAt <= DAY * 1000) return;
   const ttl = sessionTtl(s.createdAt ?? nowMs, nowMs);
   if (ttl < MIN_KV_TTL) return;
@@ -153,7 +181,11 @@ export const touchSession = async (store: KVNamespace, hash: string, s: SessionR
   // Une clé ne disparaît jamais : relecture en retard (autre lieu), on garde celle déjà vue.
   const key = latest.key ?? s.key;
   const device = latest.device ?? s.device;
-  await store.put(sessionKey(hash), JSON.stringify({ ...latest, ...(key ? { key } : {}), ...(device ? { device } : {}), refreshedAt: nowMs }), { expirationTtl: ttl });
+  await store.put(
+    sessionKey(hash),
+    JSON.stringify({ ...latest, ...(key ? { key } : {}), ...(device ? { device } : {}), refreshedAt: nowMs }),
+    { expirationTtl: ttl },
+  );
 };
 
 export const deleteSession = async (store: KVNamespace, hash: string, sub: string): Promise<void> => {
@@ -168,7 +200,12 @@ export const deleteSession = async (store: KVNamespace, hash: string, sub: strin
  * relecture en retard) ne réécrit pas la session sans sa clé.
  */
 export const bindSession = async (
-  store: KVNamespace, hash: string, s: SessionRecord, key: DeviceKey, device?: string, nowMs = clockMs(),
+  store: KVNamespace,
+  hash: string,
+  s: SessionRecord,
+  key: DeviceKey,
+  device?: string,
+  nowMs = clockMs(),
 ): Promise<boolean> => {
   const ttl = sessionTtl(s.createdAt ?? nowMs, nowMs);
   if (ttl < MIN_KV_TTL) return false;
@@ -178,10 +215,15 @@ export const bindSession = async (
 };
 
 /** Identifiant public d'une session (liste des appareils) : ne permet pas de la retrouver. */
-export const sessionPublicId = async (hash: string): Promise<string> => (await sha256b64url(`sid:${hash}`)).slice(0, 16);
+export const sessionPublicId = async (hash: string): Promise<string> =>
+  (await sha256b64url(`sid:${hash}`)).slice(0, 16);
 
 /** Sessions vivantes de l'utilisateur, avec leur contenu (liste des appareils connectés). */
-export const listSessions = async (store: KVNamespace, sub: string, nowMs = clockMs()): Promise<{ hash: string; session: SessionRecord }[]> => {
+export const listSessions = async (
+  store: KVNamespace,
+  sub: string,
+  nowMs = clockMs(),
+): Promise<{ hash: string; session: SessionRecord }[]> => {
   const out: { hash: string; session: SessionRecord }[] = [];
   for (const hash of await readSessionIndex(store, sub, nowMs)) {
     const session = await store.get<SessionRecord>(sessionKey(hash), 'json');

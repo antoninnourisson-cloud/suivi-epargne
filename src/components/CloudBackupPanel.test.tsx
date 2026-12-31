@@ -19,10 +19,16 @@ const svc = vi.hoisted(() => {
     enableWithExistingCode: vi.fn(async (_code: string) => undefined),
     uploadNow: vi.fn(async (_data: unknown) => undefined),
     decryptServerBackup: vi.fn(async (_date: string, _code: string) => ''),
-    disableAndScheduleDeletion: vi.fn(async () => ({ copies: 3, purgeAt: '2026-10-27T10:00:00.000Z' as string | null })),
+    disableAndScheduleDeletion: vi.fn(async () => ({
+      copies: 3,
+      purgeAt: '2026-10-27T10:00:00.000Z' as string | null,
+    })),
     cancelServerDeletion: vi.fn(async () => true),
     deletion: null as { requestedAt: string; purgeAt: string } | null,
-    getServerBackups: vi.fn(async () => ({ dates: [] as string[], deletion: null as { requestedAt: string; purgeAt: string } | null })),
+    getServerBackups: vi.fn(async () => ({
+      dates: [] as string[],
+      deletion: null as { requestedAt: string; purgeAt: string } | null,
+    })),
   };
   s.getServerBackups.mockImplementation(async () => ({ dates: await s.listServerBackups(), deletion: s.deletion }));
   return s;
@@ -44,14 +50,23 @@ import { ToastContext } from './Toast';
 import { SET_ASIDE_FAILED_MESSAGE } from '../lib/restoreMessages';
 import { NetworkError } from '../lib/networkError';
 
-const data = { ...emptyData(), accounts: [{ id: 'a1', name: 'Livret A', totalAmount: 10, ownedAmount: 10, parentalCapital: 0 }] } as never;
+const data = {
+  ...emptyData(),
+  accounts: [{ id: 'a1', name: 'Livret A', totalAmount: 10, ownedAmount: 10, parentalCapital: 0 }],
+} as never;
 
 type ImportImpl = (f: File, opts?: { requireSetAside?: boolean }) => Promise<{ ok: boolean; undoId?: string }>;
 const setup = (importImpl: ImportImpl = async () => ({ ok: true }), undo?: (id: string) => Promise<boolean>) => {
   const onImport = vi.fn(importImpl);
-  const confirm = vi.fn((_t: string, _m: string, ok: () => void | Promise<void>) => { void ok(); });
+  const confirm = vi.fn((_t: string, _m: string, ok: () => void | Promise<void>) => {
+    void ok();
+  });
   const toast = vi.fn();
-  render(<ToastContext.Provider value={toast}><CloudBackupPanel getData={() => data} onImport={onImport} undo={undo} confirm={confirm} /></ToastContext.Provider>);
+  render(
+    <ToastContext.Provider value={toast}>
+      <CloudBackupPanel getData={() => data} onImport={onImport} undo={undo} confirm={confirm} />
+    </ToastContext.Provider>,
+  );
   return { onImport, confirm, toast };
 };
 
@@ -116,7 +131,9 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
     const revokeObjectURL = vi.fn();
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }));
     let attached = false;
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { attached = this.isConnected; });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      attached = this.isConnected;
+    });
     setup();
     fireEvent.click(await screen.findByRole('button', { name: /Activer/ }));
     const code = screen.getByTestId('recovery-code').textContent!;
@@ -174,14 +191,17 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
   it('restauration : si les données actuelles ne peuvent pas être mises de côté, rien n’est remplacé et on le dit', async () => {
     svc.listServerBackups.mockResolvedValue(['2026-10-07']);
     svc.decryptServerBackup.mockResolvedValue(JSON.stringify(data));
-    const { onImport, toast } = setup(async () => { throw new Error('SET_ASIDE_FAILED'); });
+    const { onImport, toast } = setup(async () => {
+      throw new Error('SET_ASIDE_FAILED');
+    });
     fireEvent.click(await screen.findByRole('button', { name: /Restaurer/ }));
     fireEvent.change(screen.getByLabelText('Code de secours'), { target: { value: realGenerate().code } });
     fireEvent.click(screen.getByRole('button', { name: /Déchiffrer et restaurer/ }));
     await waitFor(() => expect(toast).toHaveBeenCalled());
     expect(onImport).toHaveBeenCalledTimes(1);
     expect(toast.mock.calls[0][0]).toEqual({
-      message: SET_ASIDE_FAILED_MESSAGE, kind: 'error',
+      message: SET_ASIDE_FAILED_MESSAGE,
+      kind: 'error',
     });
   });
 
@@ -221,7 +241,9 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
     expect(confirm.mock.calls[0][0]).toMatch(/Désactiver la sauvegarde de secours/);
     expect(confirm.mock.calls[0][1]).toMatch(/effacées dans 7 jours/);
     await waitFor(() => expect(svc.disableAndScheduleDeletion).toHaveBeenCalled());
-    await waitFor(() => expect((toast.mock.calls[0][0] as { message: string }).message).toMatch(/3 copies effacées d.ici le/));
+    await waitFor(() =>
+      expect((toast.mock.calls[0][0] as { message: string }).message).toMatch(/3 copies effacées d.ici le/),
+    );
   });
 
   it('effacement programmé : affiché, avec « Annuler l’effacement »', async () => {
@@ -232,7 +254,9 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
     svc.deletion = null;
     fireEvent.click(screen.getByRole('button', { name: /Annuler l'effacement/ }));
     await waitFor(() => expect(svc.cancelServerDeletion).toHaveBeenCalled());
-    await waitFor(() => expect(toast).toHaveBeenCalledWith({ message: 'Effacement des copies de secours annulé', kind: 'success' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({ message: 'Effacement des copies de secours annulé', kind: 'success' }),
+    );
     await waitFor(() => expect(screen.queryByText('Effacement des copies programmé')).toBeNull());
   });
 
@@ -273,10 +297,22 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
     expect(toast).not.toHaveBeenCalled();
 
     const code = realGenerate().code;
-    svc.getDeviceEnrollment.mockResolvedValue({ enabledAt: '2024-09-01T00:00:00Z', codeCheckedAt: new Date().toISOString() });
+    svc.getDeviceEnrollment.mockResolvedValue({
+      enabledAt: '2024-09-01T00:00:00Z',
+      codeCheckedAt: new Date().toISOString(),
+    });
     fireEvent.change(field, { target: { value: code } });
     fireEvent.click(screen.getByRole('button', { name: 'Essayer avec ce code' }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success', message: expect.stringMatching(/Code de secours vérifié, et la copie du 20 décembre 2026 s'ouvre : 6 comptes, identique à vos données/) })));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'success',
+          message: expect.stringMatching(
+            /Code de secours vérifié, et la copie du 20 décembre 2026 s'ouvre : 6 comptes, identique à vos données/,
+          ),
+        }),
+      ),
+    );
     expect(svc.verifyRecoveryCode).toHaveBeenLastCalledWith(code);
     // Relu après la vérification : le rappel laisse place à la date du contrôle.
     expect(await screen.findByText(/Code de secours vérifié le/)).toBeTruthy();
@@ -287,30 +323,53 @@ describe('Sauvegarde de secours chiffrée (Réglages)', () => {
     svc.getDeviceEnrollment.mockResolvedValue({ enabledAt: '2026-09-01T00:00:00Z' });
     const { toast } = setup();
     const attempt = async (code: 'CORRUPTED' | 'NO_BACKUP') => {
-      svc.tryBackup.mockRejectedValueOnce(code === 'CORRUPTED' ? new CloudBackupError('CORRUPTED') : new NetworkError('hors ligne'));
+      svc.tryBackup.mockRejectedValueOnce(
+        code === 'CORRUPTED' ? new CloudBackupError('CORRUPTED') : new NetworkError('hors ligne'),
+      );
       fireEvent.click(await screen.findByRole('button', { name: /Essayer la sauvegarde/ }));
       fireEvent.change(screen.getByLabelText('Code de secours'), { target: { value: realGenerate().code } });
       fireEvent.click(screen.getByRole('button', { name: 'Essayer avec ce code' }));
     };
     await attempt('CORRUPTED');
-    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'error', message: expect.stringMatching(/la copie ne s'ouvre pas : Copie abîmée/) })));
+    await waitFor(() =>
+      expect(toast).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: 'error',
+          message: expect.stringMatching(/la copie ne s'ouvre pas : Copie abîmée/),
+        }),
+      ),
+    );
     await attempt('NO_BACKUP');
-    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'success', message: expect.stringMatching(/Copie pas essayée : Serveur injoignable/) })));
+    await waitFor(() =>
+      expect(toast).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: 'success',
+          message: expect.stringMatching(/Copie pas essayée : Serveur injoignable/),
+        }),
+      ),
+    );
   });
 
   it('dernier essai et contrôle mensuel : dits sur les lignes du code et des copies', async () => {
-    svc.getDeviceEnrollment.mockResolvedValue({ enabledAt: '2026-09-01T00:00:00Z', codeCheckedAt: new Date().toISOString() });
+    svc.getDeviceEnrollment.mockResolvedValue({
+      enabledAt: '2026-09-01T00:00:00Z',
+      codeCheckedAt: new Date().toISOString(),
+    });
     svc.listServerBackups.mockResolvedValue(['2026-12-20', '2026-12-13']);
     svc.readStatus.mockReturnValue({ openedAt: new Date().toISOString(), intactAt: '2026-12-22T12:00:00Z' });
     setup();
     expect(await screen.findByText(/Dernier essai réussi le/)).toBeTruthy();
-    expect(await screen.findByText(/2 copies sur le serveur, la dernière du 20 décembre 2026. Contrôlée le 22 décembre : intacte./)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        /2 copies sur le serveur, la dernière du 20 décembre 2026. Contrôlée le 22 décembre : intacte./,
+      ),
+    ).toBeTruthy();
     svc.readStatus.mockReturnValue({});
   });
 });
 
 describe('copies du serveur illisibles (AUDIT-BUG-04)', () => {
-  it('panne : dite, « Restaurer » et « J\'ai déjà un code » restent ; « Restaurer » relit la liste', async () => {
+  it("panne : dite, « Restaurer » et « J'ai déjà un code » restent ; « Restaurer » relit la liste", async () => {
     svc.getServerBackups.mockRejectedValueOnce(new NetworkError('Failed to fetch'));
     svc.listServerBackups.mockResolvedValue(['2026-10-12']);
     setup();
@@ -330,8 +389,10 @@ describe('copies du serveur illisibles (AUDIT-BUG-04)', () => {
     expect(await screen.findByText(/1 copie sur le serveur, la dernière du 12 octobre 2026/)).toBeTruthy();
   });
 
-  it('toujours injoignable : « Restaurer » n\'ouvre rien, le message reste', async () => {
-    svc.getServerBackups.mockRejectedValueOnce(new NetworkError('Failed to fetch')).mockRejectedValueOnce(new NetworkError('Failed to fetch'));
+  it("toujours injoignable : « Restaurer » n'ouvre rien, le message reste", async () => {
+    svc.getServerBackups
+      .mockRejectedValueOnce(new NetworkError('Failed to fetch'))
+      .mockRejectedValueOnce(new NetworkError('Failed to fetch'));
     setup();
     fireEvent.click(await screen.findByRole('button', { name: /Restaurer/ }));
     expect(await screen.findByText(/n'ont pas pu être lues/)).toBeTruthy();

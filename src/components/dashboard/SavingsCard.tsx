@@ -17,7 +17,10 @@ import { deMonth } from '../motivation/text';
 const fmtEUR = (v: number) => formatEUR(v, 0);
 const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const monthName = (month: string, withYear: boolean) =>
-  parseISODate(`${month}-01`).toLocaleDateString('fr-FR', withYear ? { month: 'long', year: 'numeric' } : { month: 'long' });
+  parseISODate(`${month}-01`).toLocaleDateString(
+    'fr-FR',
+    withYear ? { month: 'long', year: 'numeric' } : { month: 'long' },
+  );
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const days = (n: number) => `${n} jour${n > 1 ? 's' : ''}`;
 // Hachures du mois en cours : il n'est pas fini (comme sur la courbe de l'Accueil).
@@ -39,18 +42,23 @@ const gaugeSentences = (g: SavingsGauge, saved: number): string[] => {
   const out: string[] = [];
   if (saved < 0) out.push(`Vous avez plus retiré que versé (${formatSignedEUR(saved, 0)}).`);
   if (g.hasPlan) {
-    out.push(g.done ? 'Objectif atteint.' : `Reste ${fmtEUR(g.plan - saved)} pour l'objectif de ${fmtEUR(g.plan)}, ${left}.`);
+    out.push(
+      g.done ? 'Objectif atteint.' : `Reste ${fmtEUR(g.plan - saved)} pour l'objectif de ${fmtEUR(g.plan)}, ${left}.`,
+    );
   }
   const loan = g.loan > 0 ? `, avec ${fmtEUR(g.loan)} de prêt remboursés` : '';
   if (g.good) out.push(loan ? `Bon mois acquis${loan}.` : `Bon mois acquis : ${fmtEUR(g.threshold)} dépassés.`);
   else if (g.threshold > 0) {
-    out.push(`Bon mois dès ${fmtEUR(g.threshold)}${loan} : encore ${fmtEUR(g.threshold - saved)}${g.hasPlan ? '' : `, ${left}`}.`);
+    out.push(
+      `Bon mois dès ${fmtEUR(g.threshold)}${loan} : encore ${fmtEUR(g.threshold - saved)}${g.hasPlan ? '' : `, ${left}`}.`,
+    );
   }
   return out;
 };
 
 /** « Objectif 2027 : 1 200 € sur 9 000 € ». */
-export const yearGoalLine = (g: YearGoalProgress): string => `Objectif ${g.year} : ${fmtEUR(Math.max(0, g.saved))} sur ${fmtEUR(g.goal)}`;
+export const yearGoalLine = (g: YearGoalProgress): string =>
+  `Objectif ${g.year} : ${fmtEUR(Math.max(0, g.saved))} sur ${fmtEUR(g.goal)}`;
 
 export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthlyPay, onPayReceived, yearGoal }) => {
   const [rateMonth, setRateMonth] = useState<string | null>(null);
@@ -60,20 +68,27 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
   const selected = history.find(m => m.month === rateMonth);
   const unit = byPay ? 'paie' : 'mois';
   // De paie en paie, chaque barre est un mois d'épargne (« Épargne de novembre »).
-  const label = (month: string, withYear: boolean) => (byPay ? `Épargne ${deMonth(monthName(month, withYear))}` : capitalize(monthName(month, withYear)));
+  const label = (month: string, withYear: boolean) =>
+    byPay ? `Épargne ${deMonth(monthName(month, withYear))}` : capitalize(monthName(month, withYear));
   const askPay = byPay && !period.declared && !!onPayReceived;
   const valueText = [
     `${fmtEUR(saved)} placés`,
     gauge.hasPlan && `objectif ${fmtEUR(gauge.plan)}`,
     gauge.threshold > 0 && `bon mois dès ${fmtEUR(gauge.threshold)}`,
-  ].filter(Boolean).join(', ');
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
-    <Card title={title} icon={PiggyBank} action={
-      <p className="text-base font-medium text-on-surface tabular-nums whitespace-nowrap">
-        {saved < 0 ? formatSignedEUR(saved, 0) : fmtEUR(saved)}
-        {max > 0 && <span className="text-on-surface-variant font-normal"> / {fmtEUR(max)}</span>}
-      </p>
-    }>
+    <Card
+      title={title}
+      icon={PiggyBank}
+      action={
+        <p className="text-base font-medium text-on-surface tabular-nums whitespace-nowrap">
+          {saved < 0 ? formatSignedEUR(saved, 0) : fmtEUR(saved)}
+          {max > 0 && <span className="text-on-surface-variant font-normal"> / {fmtEUR(max)}</span>}
+        </p>
+      }
+    >
       {gauge.since && <p className="-mt-3 mb-3 text-sm text-on-surface-variant">{gauge.since}</p>}
       {askPay && (
         <div className="mb-4 p-3 rounded-xl bg-surface-container flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -83,26 +98,47 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
               ? `Paie du ${frenchDay(parseISODate(period.start))} pas encore notée.`
               : `Paie attendue le ${frenchDay(parseISODate(period.start))} : reçue ?`}
           </p>
-          <Button variant="tonal" size="sm" onClick={onPayReceived}>J'ai reçu ma paie</Button>
+          <Button variant="tonal" size="sm" onClick={onPayReceived}>
+            J'ai reçu ma paie
+          </Button>
         </div>
       )}
       {max > 0 && (
         <>
           <div className="relative">
-            <div className="h-2 rounded-full bg-surface-container-highest overflow-hidden" role="progressbar" aria-label={title}
-              aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-valuetext={valueText}>
-              <div className={`h-full rounded-full ${done || (good && !gauge.hasPlan) ? 'bg-gain' : 'bg-primary'}`} style={{ width: `${pct}%` }} />
+            <div
+              className="h-2 rounded-full bg-surface-container-highest overflow-hidden"
+              role="progressbar"
+              aria-label={title}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(pct)}
+              aria-valuetext={valueText}
+            >
+              <div
+                className={`h-full rounded-full ${done || (good && !gauge.hasPlan) ? 'bg-gain' : 'bg-primary'}`}
+                style={{ width: `${pct}%` }}
+              />
             </div>
             {/* Repère du plus petit des deux montants (le plus grand est le bout de la barre). */}
-            {tick && <span aria-hidden="true" className="absolute -top-1 h-4 w-0.5 rounded-full bg-on-surface" style={{ left: `calc(${tick.pct}% - 1px)` }} />}
+            {tick && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-1 h-4 w-0.5 rounded-full bg-on-surface"
+                style={{ left: `calc(${tick.pct}% - 1px)` }}
+              />
+            )}
           </div>
           <ul className="mt-3 space-y-1 text-sm text-on-surface-variant">
-            {gaugeSentences(gauge, saved).map(s => <li key={s}>{s}</li>)}
+            {gaugeSentences(gauge, saved).map(s => (
+              <li key={s}>{s}</li>
+            ))}
           </ul>
           {tick && (
             <p className="mt-1 text-xs text-on-surface-variant flex items-center gap-1.5">
               <CalendarCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              Le trait sur la jauge marque {tick.kind === 'threshold' ? 'le seuil « bon mois »' : "l'objectif"} ({fmtEUR(tick.amount)}).
+              Le trait sur la jauge marque {tick.kind === 'threshold' ? 'le seuil « bon mois »' : "l'objectif"} (
+              {fmtEUR(tick.amount)}).
             </p>
           )}
         </>
@@ -118,10 +154,23 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
           {/* Titre puis chiffres, l'un sous l'autre : la carte occupe une demi-largeur sur
               ordinateur, et une ligne partagée coupait « 31 % » seul à la ligne. */}
           <div className="flex flex-col gap-1 mb-3">
-            <p className="text-sm font-medium text-on-surface flex items-center gap-1.5 whitespace-nowrap"><Percent className="w-4 h-4 text-primary" aria-hidden="true" /> Taux d'épargne</p>
+            <p className="text-sm font-medium text-on-surface flex items-center gap-1.5 whitespace-nowrap">
+              <Percent className="w-4 h-4 text-primary" aria-hidden="true" /> Taux d'épargne
+            </p>
             <p className="text-sm text-on-surface-variant">
-              {byPay ? 'Cette paie' : 'Ce mois-ci'} <span className="font-medium text-on-surface tabular-nums whitespace-nowrap">{Math.round(period.rate ?? 0)} %</span>
-              {avgRate !== null && <> · moyenne sur {avgCount > 1 ? `${avgCount} ${unit === 'paie' ? 'paies' : 'mois'}` : `1 ${unit}`} <span className="font-medium text-on-surface tabular-nums whitespace-nowrap">{Math.round(avgRate)} %</span></>}
+              {byPay ? 'Cette paie' : 'Ce mois-ci'}{' '}
+              <span className="font-medium text-on-surface tabular-nums whitespace-nowrap">
+                {Math.round(period.rate ?? 0)} %
+              </span>
+              {avgRate !== null && (
+                <>
+                  {' '}
+                  · moyenne sur {avgCount > 1 ? `${avgCount} ${unit === 'paie' ? 'paies' : 'mois'}` : `1 ${unit}`}{' '}
+                  <span className="font-medium text-on-surface tabular-nums whitespace-nowrap">
+                    {Math.round(avgRate)} %
+                  </span>
+                </>
+              )}
             </p>
           </div>
           <div className="flex items-end gap-1 h-20">
@@ -129,12 +178,27 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
               const h = Math.max(2, (Math.abs(m.rate) / maxRate) * 100);
               const current = i === history.length - 1;
               return (
-                <button type="button" key={m.month} onClick={() => setRateMonth(rateMonth === m.month ? null : m.month)} aria-pressed={rateMonth === m.month}
+                <button
+                  type="button"
+                  key={m.month}
+                  onClick={() => setRateMonth(rateMonth === m.month ? null : m.month)}
+                  aria-pressed={rateMonth === m.month}
                   aria-label={`${label(m.month, true)}${current ? ' (en cours)' : ''} : ${Math.round(m.rate)} %, ${fmtEUR(m.saved)}${m.rate < 0 ? ', retrait net' : ''}`}
-                  className="flex-1 flex flex-col items-center justify-end h-full gap-1 rounded-xs">
-                  <div className={`w-full rounded-t-xs ${m.rate < 0 ? 'bg-loss' : 'bg-primary'} ${rateMonth === m.month ? 'ring-2 ring-tertiary ring-offset-1 ring-offset-surface-container-lowest' : ''}`}
-                    style={{ height: `${h}%`, backgroundImage: current ? CURRENT_HATCH : undefined, opacity: current ? 0.7 : undefined }} />
-                  <span className={`text-xs font-medium ${current ? 'text-on-surface underline' : 'text-on-surface-variant'}`}>{MONTH_INITIALS[Number(m.month.slice(5)) - 1]}</span>
+                  className="flex-1 flex flex-col items-center justify-end h-full gap-1 rounded-xs"
+                >
+                  <div
+                    className={`w-full rounded-t-xs ${m.rate < 0 ? 'bg-loss' : 'bg-primary'} ${rateMonth === m.month ? 'ring-2 ring-tertiary ring-offset-1 ring-offset-surface-container-lowest' : ''}`}
+                    style={{
+                      height: `${h}%`,
+                      backgroundImage: current ? CURRENT_HATCH : undefined,
+                      opacity: current ? 0.7 : undefined,
+                    }}
+                  />
+                  <span
+                    className={`text-xs font-medium ${current ? 'text-on-surface underline' : 'text-on-surface-variant'}`}
+                  >
+                    {MONTH_INITIALS[Number(m.month.slice(5)) - 1]}
+                  </span>
                 </button>
               );
             })}

@@ -6,7 +6,13 @@ import { LATEST_VERSION } from '../src/changelog';
 
 const openDemo = async (page: Page, now: string) => {
   await page.clock.setFixedTime(new Date(now));
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
 };
@@ -14,14 +20,14 @@ const openDemo = async (page: Page, now: string) => {
 /** Liste « À faire » dépliée en entier. */
 const openTodos = async (page: Page) => {
   const header = page.getByRole('button', { name: /^À faire/ });
-  if (await header.count() === 0) return;
+  if ((await header.count()) === 0) return;
   if ((await header.getAttribute('aria-expanded')) === 'false') await header.click();
   const more = page.getByRole('button', { name: /^Voir tout \(/ });
   if (await more.count()) await more.click();
 };
 
 test.describe('Avant le 31 décembre (démo)', () => {
-  test('au 1er décembre : la tâche chiffre les dons, mène à l\'écran des dons', async ({ page }) => {
+  test("au 1er décembre : la tâche chiffre les dons, mène à l'écran des dons", async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await openDemo(page, '2026-12-01T10:00:00');

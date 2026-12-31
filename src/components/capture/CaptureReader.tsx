@@ -27,14 +27,26 @@ interface CaptureReaderProps<T> {
 
 const MAX_HIDDEN = 45;
 
-const asDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
-  const r = new FileReader();
-  r.onload = () => resolve(String(r.result));
-  r.onerror = () => reject(r.error);
-  r.readAsDataURL(file);
-});
+const asDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
 
-export const CaptureReader = <T,>({ title, intro, privacy, accept, file: shared, geminiApiKey, read, onRead, onClose, onOpenKeys }: CaptureReaderProps<T>) => {
+export const CaptureReader = <T,>({
+  title,
+  intro,
+  privacy,
+  accept,
+  file: shared,
+  geminiApiKey,
+  read,
+  onRead,
+  onClose,
+  onOpenKeys,
+}: CaptureReaderProps<T>) => {
   const [file, setFile] = useState<File | null>(shared ?? null);
   const [preview, setPreview] = useState<string | null>(null);
   const [hidden, setHidden] = useState({ top: 0, bottom: 0 });
@@ -43,27 +55,49 @@ export const CaptureReader = <T,>({ title, intro, privacy, accept, file: shared,
   const inputRef = useRef<HTMLInputElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const isImage = !!file?.type.startsWith('image/');
   useEffect(() => {
     if (!file || !isImage) return;
     let current = true;
-    void asDataUrl(file).then(url => { if (current) setPreview(url); }, () => undefined);
-    return () => { current = false; };
+    void asDataUrl(file).then(
+      url => {
+        if (current) setPreview(url);
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
   }, [file, isImage]);
   const canRead = isDemoSession() || !!geminiApiKey;
 
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = e.target.files?.[0];
     e.target.value = '';
-    if (next) { setFile(next); setPreview(null); setHidden({ top: 0, bottom: 0 }); setError(null); }
+    if (next) {
+      setFile(next);
+      setPreview(null);
+      setHidden({ top: 0, bottom: 0 });
+      setError(null);
+    }
   };
   const submit = async () => {
     if (!file) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
-      const cropped = isImage && imgRef.current ? await cropImage(file, imgRef.current, hidden.top / 100, hidden.bottom / 100)
-        .catch((e: unknown) => { throw new CaptureError(e instanceof Error ? e.message : 'Recadrage impossible.'); }) : file;
+      const cropped =
+        isImage && imgRef.current
+          ? await cropImage(file, imgRef.current, hidden.top / 100, hidden.bottom / 100).catch((e: unknown) => {
+              throw new CaptureError(e instanceof Error ? e.message : 'Recadrage impossible.');
+            })
+          : file;
       const data = await read(cropped, geminiApiKey);
       if (!alive.current) return;
       const problem = onRead(data);
@@ -77,9 +111,20 @@ export const CaptureReader = <T,>({ title, intro, privacy, accept, file: shared,
     }
   };
   const slider = (side: 'top' | 'bottom', label: string) => (
-    <label className="block text-sm text-on-surface">{label}
-      <input type="range" min={0} max={MAX_HIDDEN} value={hidden[side]} aria-valuetext={`${hidden[side]} %`} className="mt-1 block w-full h-12 accent-primary"
-        onChange={e => { const value = Number(e.target.value); setHidden(h => ({ ...h, [side]: value })); }} />
+    <label className="block text-sm text-on-surface">
+      {label}
+      <input
+        type="range"
+        min={0}
+        max={MAX_HIDDEN}
+        value={hidden[side]}
+        aria-valuetext={`${hidden[side]} %`}
+        className="mt-1 block w-full h-12 accent-primary"
+        onChange={e => {
+          const value = Number(e.target.value);
+          setHidden(h => ({ ...h, [side]: value }));
+        }}
+      />
     </label>
   );
 
@@ -90,10 +135,21 @@ export const CaptureReader = <T,>({ title, intro, privacy, accept, file: shared,
         <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3" />
       </div>
       <p className="mt-2 text-sm text-on-surface-variant">{intro}</p>
-      {isDemoSession()
-        ? <p className="mt-3 text-xs text-on-surface-variant">Mode démo : une lecture fictive, rien n'est envoyé.</p>
-        : <p className="mt-3 rounded-xl bg-tertiary-container text-on-tertiary-container p-3 text-sm">{privacy}</p>}
-      <input ref={inputRef} type="file" accept={accept} onChange={pick} className="hidden" tabIndex={-1} aria-hidden="true" data-testid="capture-file" />
+      {isDemoSession() ? (
+        <p className="mt-3 text-xs text-on-surface-variant">Mode démo : une lecture fictive, rien n'est envoyé.</p>
+      ) : (
+        <p className="mt-3 rounded-xl bg-tertiary-container text-on-tertiary-container p-3 text-sm">{privacy}</p>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        onChange={pick}
+        className="hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        data-testid="capture-file"
+      />
       {file && (
         <div className="mt-4 space-y-3">
           <p className="text-sm font-medium text-on-surface break-all">{file.name}</p>
@@ -101,9 +157,17 @@ export const CaptureReader = <T,>({ title, intro, privacy, accept, file: shared,
             <>
               <div className="flex justify-center">
                 <div className="relative overflow-hidden rounded-xl border border-outline-variant">
-                  <img ref={imgRef} src={preview} alt="Aperçu de ce qui sera envoyé" className="block max-h-72 w-auto" />
+                  <img
+                    ref={imgRef}
+                    src={preview}
+                    alt="Aperçu de ce qui sera envoyé"
+                    className="block max-h-72 w-auto"
+                  />
                   <div className="absolute inset-x-0 top-0 bg-inverse-surface" style={{ height: `${hidden.top}%` }} />
-                  <div className="absolute inset-x-0 bottom-0 bg-inverse-surface" style={{ height: `${hidden.bottom}%` }} />
+                  <div
+                    className="absolute inset-x-0 bottom-0 bg-inverse-surface"
+                    style={{ height: `${hidden.bottom}%` }}
+                  />
                 </div>
               </div>
               {slider('top', 'Couper le haut')}
@@ -113,12 +177,34 @@ export const CaptureReader = <T,>({ title, intro, privacy, accept, file: shared,
           )}
         </div>
       )}
-      {!canRead && <p className="mt-4 text-sm text-on-surface">La lecture demande une clé Gemini, gardée sur cet appareil.</p>}
-      {error && <p role="alert" className="mt-4 rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium">{error.text}</p>}
+      {!canRead && (
+        <p className="mt-4 text-sm text-on-surface">La lecture demande une clé Gemini, gardée sur cet appareil.</p>
+      )}
+      {error && (
+        <p role="alert" className="mt-4 rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium">
+          {error.text}
+        </p>
+      )}
       <SheetFooter>
-        {(!canRead || error?.key) && onOpenKeys && <Button variant="tonal" onClick={() => { onClose(); onOpenKeys(); }}><KeyRound className="w-4 h-4" aria-hidden="true" /> Ajouter la clé Gemini</Button>}
-        <Button variant={file ? 'text' : 'filled'} onClick={() => inputRef.current?.click()} disabled={busy}><Upload className="w-4 h-4" aria-hidden="true" /> {file ? 'Autre image' : 'Choisir'}</Button>
-        {file && <Button onClick={() => void submit()} disabled={!canRead || busy} isLoading={busy} loadingLabel="Lecture…">{isImage ? "Lire l'image" : 'Lire le document'}</Button>}
+        {(!canRead || error?.key) && onOpenKeys && (
+          <Button
+            variant="tonal"
+            onClick={() => {
+              onClose();
+              onOpenKeys();
+            }}
+          >
+            <KeyRound className="w-4 h-4" aria-hidden="true" /> Ajouter la clé Gemini
+          </Button>
+        )}
+        <Button variant={file ? 'text' : 'filled'} onClick={() => inputRef.current?.click()} disabled={busy}>
+          <Upload className="w-4 h-4" aria-hidden="true" /> {file ? 'Autre image' : 'Choisir'}
+        </Button>
+        {file && (
+          <Button onClick={() => void submit()} disabled={!canRead || busy} isLoading={busy} loadingLabel="Lecture…">
+            {isImage ? "Lire l'image" : 'Lire le document'}
+          </Button>
+        )}
       </SheetFooter>
     </Modal>
   );

@@ -3,7 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { AccountType } from '../types';
 import { isUnlikelyBalance, oddAmountsQuestion } from './unlikelyAmount';
 
-const L = AccountType.LIVRET_A, CC = AccountType.COMPTE_COURANT;
+const L = AccountType.LIVRET_A,
+  CC = AccountType.COMPTE_COURANT;
 
 describe('isUnlikelyBalance : un chiffre en trop ou en moins', () => {
   it('demande confirmation pour un zéro de trop, un de moins, une virgule oubliée', () => {
@@ -32,7 +33,10 @@ describe('oddAmountsQuestion', () => {
     expect(one.title).toMatch(/^Vraiment 65\s000\s€ \?$/);
     expect(one.message).toMatch(/^PEA : 65\s000\s€\. Pécule en est à 6 400 €\.$/);
     expect(one).toMatchObject({ cancelLabel: 'Corriger', confirmLabel: "Oui, c'est juste" });
-    const two = oddAmountsQuestion([{ name: 'PEA', amount: 0, known: 'A.' }, { name: 'LDDS', amount: 0, known: 'B.' }]);
+    const two = oddAmountsQuestion([
+      { name: 'PEA', amount: 0, known: 'A.' },
+      { name: 'LDDS', amount: 0, known: 'B.' },
+    ]);
     expect(two.title).toBe('Vraiment ces montants ?');
     expect(two.message.split('\n')).toHaveLength(2);
   });

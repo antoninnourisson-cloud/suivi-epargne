@@ -3,7 +3,16 @@
 // (k€ sur les grandes échelles), infobulle en carte qui écrit chaque série.
 // Animation coupée si l'utilisateur a demandé moins de mouvement.
 import React, { useId, useMemo } from 'react';
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, ReferenceDot, Tooltip as RechartsTooltip } from 'recharts';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  ReferenceDot,
+  Tooltip as RechartsTooltip,
+} from 'recharts';
 import { formatEUR } from '../../lib/format';
 import { useIsDark, chartTheme, usePrefersReducedMotion, axisTick } from '../../lib/chartTheme';
 import { formatAxisEUR, maxAbs, niceTicks } from '../../lib/chartData';
@@ -39,12 +48,23 @@ const value = (row: AreaRow, key: string): number => {
   return typeof v === 'number' && Number.isFinite(v) ? v : 0;
 };
 
-export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({ data, series, stacked = false, totalLabel, marks = [] }) => {
+export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({
+  data,
+  series,
+  stacked = false,
+  totalLabel,
+  marks = [],
+}) => {
   const t = chartTheme(useIsDark());
   const reduced = usePrefersReducedMotion();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const scaleMax = useMemo(
-    () => maxAbs(data.map(r => (stacked ? series.reduce((s, x) => s + value(r, x.key), 0) : Math.max(...series.map(x => value(r, x.key)))))),
+    () =>
+      maxAbs(
+        data.map(r =>
+          stacked ? series.reduce((s, x) => s + value(r, x.key), 0) : Math.max(...series.map(x => value(r, x.key))),
+        ),
+      ),
     [data, series, stacked],
   );
   // Graduations rondes depuis 0, sauf valeur négative (l'échelle automatique la montre alors).
@@ -56,7 +76,11 @@ export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({ data, series, 
 
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={data} margin={{ top: marks.length > 0 ? 14 : 8, right: marks.length > 0 ? 14 : 8, left: 0, bottom: 0 }} accessibilityLayer={false}>
+      <AreaChart
+        data={data}
+        margin={{ top: marks.length > 0 ? 14 : 8, right: marks.length > 0 ? 14 : 8, left: 0, bottom: 0 }}
+        accessibilityLayer={false}
+      >
         <defs>
           {series.map(s => (
             <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
@@ -66,8 +90,22 @@ export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({ data, series, 
           ))}
         </defs>
         <CartesianGrid vertical={false} stroke={t.grid} strokeWidth={1} />
-        <XAxis dataKey="label" tick={axisTick(t)} tickLine={false} axisLine={{ stroke: t.grid }} minTickGap={24} tickMargin={6} />
-        <YAxis {...yScale} tickFormatter={(v: number) => formatAxisEUR(v, scaleMax)} tick={axisTick(t)} tickLine={false} axisLine={false} width={scaleMax >= 10_000 ? 56 : 64} />
+        <XAxis
+          dataKey="label"
+          tick={axisTick(t)}
+          tickLine={false}
+          axisLine={{ stroke: t.grid }}
+          minTickGap={24}
+          tickMargin={6}
+        />
+        <YAxis
+          {...yScale}
+          tickFormatter={(v: number) => formatAxisEUR(v, scaleMax)}
+          tick={axisTick(t)}
+          tickLine={false}
+          axisLine={false}
+          width={scaleMax >= 10_000 ? 56 : 64}
+        />
         <RechartsTooltip
           cursor={{ stroke: t.cursor, strokeWidth: 1 }}
           wrapperStyle={{ outline: 'none' }}
@@ -78,8 +116,23 @@ export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({ data, series, 
             return (
               <ChartTooltipCard
                 title={row.title}
-                rows={series.map(s => ({ key: s.key, label: s.label, value: formatEUR(value(row, s.key), 0), color: s.color }))}
-                total={totalLabel ? { label: totalLabel, value: formatEUR(series.reduce((sum, s) => sum + value(row, s.key), 0), 0) } : undefined}
+                rows={series.map(s => ({
+                  key: s.key,
+                  label: s.label,
+                  value: formatEUR(value(row, s.key), 0),
+                  color: s.color,
+                }))}
+                total={
+                  totalLabel
+                    ? {
+                        label: totalLabel,
+                        value: formatEUR(
+                          series.reduce((sum, s) => sum + value(row, s.key), 0),
+                          0,
+                        ),
+                      }
+                    : undefined
+                }
               />
             );
           }}
@@ -107,8 +160,17 @@ export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({ data, series, 
           if (!row) return null;
           const values = series.map(s => value(row, s.key));
           return (
-            <ReferenceDot key={m.label} x={m.label} y={stacked ? values.reduce((a, b) => a + b, 0) : Math.max(...values)} r={10} fill={t.surface} stroke={t.text} strokeWidth={2} ifOverflow="visible"
-              label={{ value: m.n, position: 'center', fontSize: 12, fontWeight: 500, fill: t.text }} />
+            <ReferenceDot
+              key={m.label}
+              x={m.label}
+              y={stacked ? values.reduce((a, b) => a + b, 0) : Math.max(...values)}
+              r={10}
+              fill={t.surface}
+              stroke={t.text}
+              strokeWidth={2}
+              ifOverflow="visible"
+              label={{ value: m.n, position: 'center', fontSize: 12, fontWeight: 500, fill: t.text }}
+            />
           );
         })}
       </AreaChart>

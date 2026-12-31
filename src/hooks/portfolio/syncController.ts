@@ -15,7 +15,15 @@ import { clearSetAside, dropUnattachedSetAside, setAsideVersion } from '../../se
 import { getFileMeta, readConfigFile, type DriveFileInfo } from '../../services/googleDriveService';
 import { BACKUP_KEY, HELD_KEY, PENDING_KEY } from './keys';
 import { resetMonthlyBackup } from './monthlyBackup';
-import { browserOnline, canonicalDoc, classifySyncError, failureOf, LONG_PAUSE_MS, REMOTE_CHECK_THROTTLE_MS, RETRY_DELAYS_MS } from './syncShared';
+import {
+  browserOnline,
+  canonicalDoc,
+  classifySyncError,
+  failureOf,
+  LONG_PAUSE_MS,
+  REMOTE_CHECK_THROTTLE_MS,
+  RETRY_DELAYS_MS,
+} from './syncShared';
 import { createMirror, createOfflineStore, createPendingStore, discardUnsent } from './localCopies';
 import { createMissingFileStore } from './missingFile';
 import { createMissingFileActions } from './missingFileActions';
@@ -41,29 +49,58 @@ interface ControllerDeps {
 const readAnnouncement = (text: string | null): { fileId: string; revision: string; at: number | null } | null => {
   if (!text) return null;
   let value: unknown;
-  try { value = JSON.parse(text); } catch (e) { return ignore('annonce d\'un autre onglet illisible : ignorée', null)(e); }
+  try {
+    value = JSON.parse(text);
+  } catch (e) {
+    return ignore("annonce d'un autre onglet illisible : ignorée", null)(e);
+  }
   if (!value || typeof value !== 'object' || !('fileId' in value) || !('revision' in value)) return null;
   const { fileId, revision } = value;
-  if (typeof fileId !== 'string' || !fileId || (typeof revision !== 'string' && typeof revision !== 'number') || !revision) return null;
+  if (
+    typeof fileId !== 'string' ||
+    !fileId ||
+    (typeof revision !== 'string' && typeof revision !== 'number') ||
+    !revision
+  )
+    return null;
   return { fileId, revision: String(revision), at: 'at' in value && typeof value.at === 'number' ? value.at : null };
 };
 
-export const createSyncController = ({ docState, ui, status, otherFiles, localEditedAt, makeStamp, deviceId }: ControllerDeps) => {
+export const createSyncController = ({
+  docState,
+  ui,
+  status,
+  otherFiles,
+  localEditedAt,
+  makeStamp,
+  deviceId,
+}: ControllerDeps) => {
   const { docRef, currentData, applyData, setDoc } = docState;
   const { dispatch } = ui;
 
   // Copies locales chiffrées (voir localCopies). Le moteur leur dit quel fichier est ouvert et si la session dure encore.
-  const pending = createPendingStore(() => engine.session, () => engine.drive.account);
-  const mirror = createMirror(() => ({ fileId: engine.drive.fileId, account: engine.drive.account, base: engine.baseRevision }), canon => engine.nothingToKeep(canon), kept => {
-    if (!kept && !status().unprotected) recordError('synchronisation', new Error('UNSENT_COPY_REFUSED'));
-    if (engine.hasData) dispatch({ type: 'unprotected', value: !kept }); // session finie entre-temps : plus rien à l'écran
-  });
+  const pending = createPendingStore(
+    () => engine.session,
+    () => engine.drive.account,
+  );
+  const mirror = createMirror(
+    () => ({ fileId: engine.drive.fileId, account: engine.drive.account, base: engine.baseRevision }),
+    canon => engine.nothingToKeep(canon),
+    kept => {
+      if (!kept && !status().unprotected) recordError('synchronisation', new Error('UNSENT_COPY_REFUSED'));
+      if (engine.hasData) dispatch({ type: 'unprotected', value: !kept }); // session finie entre-temps : plus rien à l'écran
+    },
+  );
   const offlineStore = createOfflineStore(() => engine.session);
   const missingFile = createMissingFileStore();
   const engine = createEngine({
-    shown: () => docRef.current, content: currentData, show: applyData, clear: () => setDoc(emptyData()),
+    shown: () => docRef.current,
+    content: currentData,
+    show: applyData,
+    clear: () => setDoc(emptyData()),
     remember: (fileId, content, revision, account) => offlineStore.remember(fileId, content, revision, account),
-    setAside: entry => setAsideVersion({ ...entry, account: engine.drive.account ?? undefined }), now: clockMs,
+    setAside: entry => setAsideVersion({ ...entry, account: engine.drive.account ?? undefined }),
+    now: clockMs,
   });
   /** Miroir de l'état le plus récent (sa forme canonique est déjà connue). */
   const mirrorCurrent = () => mirror.write(currentData(), canonicalDoc(docRef.current));
@@ -91,14 +128,19 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
     retryTimer = setTimeout(() => retrySync(), delay);
   };
   const retries: Retries = {
-    scheduleRetry, cancelRetry,
-    resetRetry: () => { cancelRetry(); retryAttempt = 0; },
+    scheduleRetry,
+    cancelRetry,
+    resetRetry: () => {
+      cancelRetry();
+      retryAttempt = 0;
+    },
     failSync: err => {
       const info = classifySyncFailure(failureOf(err));
       // Bug de code (et non panne de Drive) : noté dans le journal de l'appareil, comme les autres erreurs.
       if (info.reason === 'unexpected') recordError('synchronisation', err);
       dispatch({ type: 'error', info });
-      if (info.transient) scheduleRetry(); else cancelRetry();
+      if (info.transient) scheduleRetry();
+      else cancelRetry();
       return info;
     },
     clearSyncError: () => dispatch({ type: 'error-cleared' }),
@@ -109,7 +151,12 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
   const conflicts = createSyncConflicts({ ...ctx, pending, mirror, secureShown });
   const saving = createSaveQueue({ ...ctx, mirror, mirrorCurrent, conflicts, followRemote: () => checkRemote(true) });
   const loading = createDriveLoad({ ...ctx, pending, offlineStore, mirror, conflicts, missingFile });
-  const missing = createMissingFileActions({ ...ctx, pending, missingFile, loadDriveData: opts => loading.loadDriveData(opts) });
+  const missing = createMissingFileActions({
+    ...ctx,
+    pending,
+    missingFile,
+    loadDriveData: opts => loading.loadDriveData(opts),
+  });
   const restore = createRestoreActions({ ...ctx, secureShown });
 
   /**
@@ -123,7 +170,10 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
     // Fichier introuvable : rien ne se recharge tout seul (la fenêtre de choix serait refermée
     // à chaque retour dans l'app) ; « Chercher à nouveau » relance la recherche.
     if (missingFile.getSnapshot()) return;
-    if (!engine.loaded || s.loadFailed) { void loading.loadDriveData(); return; }
+    if (!engine.loaded || s.loadFailed) {
+      void loading.loadDriveData();
+      return;
+    }
     if (browserOnline()) dispatch({ type: 'online' });
     dispatch({ type: 'error-cleared' });
     ui.setRetryTick(t => t + 1);
@@ -143,13 +193,26 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
     if (!said || said.fileId !== engine.drive.fileId || said.revision === engine.drive.revision) return;
     const busy = () => {
       const s = status();
-      return !engine.loaded || s.saving || engine.hasUserEdits() || conflicts.conflictOpen() || s.sessionExpired || s.offline || s.appOutdated || s.loading;
+      return (
+        !engine.loaded ||
+        s.saving ||
+        engine.hasUserEdits() ||
+        conflicts.conflictOpen() ||
+        s.sessionExpired ||
+        s.offline ||
+        s.appOutdated ||
+        s.loading
+      );
     };
     if (busy()) return;
     try {
       const remote: unknown = await engine.live(readConfigFile(said.fileId));
       if (busy() || said.fileId !== engine.drive.fileId) return;
-      const version = { revision: said.revision, content: remote, savedAt: said.at === null ? null : new Date(said.at).toISOString() };
+      const version = {
+        revision: said.revision,
+        content: remote,
+        savedAt: said.at === null ? null : new Date(said.at).toISOString(),
+      };
       // Déjà affiché (même saisie faite des deux côtés) : seule la référence change.
       if (canonicalize(remote) === canonicalDoc(docRef.current)) engine.adopt(version);
       else if (!engine.showDrive(version)) return;
@@ -157,7 +220,7 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
       dispatch({ type: 'outdated', value: isFromNewerApp(remote) });
     } catch (err) {
       // Lecture ratée : sans conséquence, le contrôle avant la prochaine écriture reste là.
-      if (classifySyncError(err) === 'error') console.warn('Enregistrement d\'un autre onglet non relu', err);
+      if (classifySyncError(err) === 'error') console.warn("Enregistrement d'un autre onglet non relu", err);
     }
   };
 
@@ -185,9 +248,23 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
         if (meta.headRevisionId === engine.drive.revision) return; // rien de nouveau
         const raw: unknown = await engine.live(readConfigFile(fileId));
         if (moved() || !raw) return;
-        if (canonicalize(raw) === engine.drive.canon) { engine.confirmRevision(meta.headRevisionId); return; }
+        if (canonicalize(raw) === engine.drive.canon) {
+          engine.confirmRevision(meta.headRevisionId);
+          return;
+        }
         if (!engine.showDrive({ revision: meta.headRevisionId, content: raw, savedAt: meta.modifiedTime })) {
-          conflicts.openConflict({ kind: 'conflict', fileId, headRevision: meta.headRevisionId, headIs: 'remote', source: { fileId }, remoteRaw: raw, remoteSavedAt: meta.modifiedTime }, currentData());
+          conflicts.openConflict(
+            {
+              kind: 'conflict',
+              fileId,
+              headRevision: meta.headRevisionId,
+              headIs: 'remote',
+              source: { fileId },
+              remoteRaw: raw,
+              remoteSavedAt: meta.modifiedTime,
+            },
+            currentData(),
+          );
           return;
         }
         dispatch({ type: 'outdated', value: isFromNewerApp(raw) });
@@ -201,14 +278,22 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
     }
   };
   /** Première touche ou premier clic après une longue pause : Drive est relu avant que la saisie ne parte. */
-  const checkAfterLongPause = () => { if (engine.loaded && clockMs() - engine.drive.checkedAt > LONG_PAUSE_MS) void checkRemote(); };
+  const checkAfterLongPause = () => {
+    if (engine.loaded && clockMs() - engine.drive.checkedAt > LONG_PAUSE_MS) void checkRemote();
+  };
 
   /** Retour au premier plan : nouvel essai si la synchro est en échec PASSAGER, sinon relecture de Drive. */
   const wake = () => {
     const s = status();
     const retryable = s.error?.transient !== false;
-    if (s.loadFailed) { if (retryable) retrySync(); return; }
-    if (engine.loaded && ((s.error && retryable) || (s.offline && browserOnline()))) { retrySync(); return; }
+    if (s.loadFailed) {
+      if (retryable) retrySync();
+      return;
+    }
+    if (engine.loaded && ((s.error && retryable) || (s.offline && browserOnline()))) {
+      retrySync();
+      return;
+    }
     void checkRemote();
   };
   /** Le réseau revient : on reprend, et un chargement raté hors ligne est relancé. */
@@ -219,7 +304,9 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
     if (s.loadFailed && s.error?.transient !== false) retrySync();
   };
   /** L'app passe en arrière-plan ou se ferme : le système peut l'arrêter à tout moment, le miroir s'écrit sans attendre. */
-  const secureEdits = () => { if (engine.hasUserEdits()) void mirrorCurrent(); };
+  const secureEdits = () => {
+    if (engine.hasUserEdits()) void mirrorCurrent();
+  };
 
   /**
    * Des saisies affichées ne sont pas encore sur Drive (ou une écriture est en cours) : un
@@ -278,9 +365,26 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
   return {
     /** Un chargement de Drive a réussi. */
     isLoaded: () => engine.loaded,
-    engine, dispatch, saving, conflicts, loading, missing, missingFile, restore, mirror,
-    retrySync, cancelRetry, backOnline, wake, secureEdits, checkRemote, checkAfterLongPause, applyAnnouncedSave,
-    hasPendingEdits, hasUnsyncedChanges, resetData,
+    engine,
+    dispatch,
+    saving,
+    conflicts,
+    loading,
+    missing,
+    missingFile,
+    restore,
+    mirror,
+    retrySync,
+    cancelRetry,
+    backOnline,
+    wake,
+    secureEdits,
+    checkRemote,
+    checkAfterLongPause,
+    applyAnnouncedSave,
+    hasPendingEdits,
+    hasUnsyncedChanges,
+    resetData,
     /** Nouvelle connexion : la copie hors ligne de la session précédente (peut-être un autre compte) est oubliée. */
     forgetOfflineCopy: () => offlineStore.forget(),
   };

@@ -18,7 +18,13 @@
 // Fonctions pures sur un état local (aucun accès au stockage ni à l'horloge), testées.
 // ================================================
 import { AccountType, FiscalConfig, SavingsAccount } from '../types';
-import { accountAvailabilityStatus, computePlacementStrategy, computeWithdrawalTax, depositsAfterWithdrawal, SavingsSplit } from './finance';
+import {
+  accountAvailabilityStatus,
+  computePlacementStrategy,
+  computeWithdrawalTax,
+  depositsAfterWithdrawal,
+  SavingsSplit,
+} from './finance';
 import { formatISODay } from './dates';
 import { formatEUR, formatMonth } from './format';
 import type { LoanOutflows } from './loan';
@@ -87,14 +93,32 @@ export const startProjection = (setup: ProjectionSetup): ProjectionState => ({
   taxes: 0,
   closedPeas: [],
   // Sans l'historique des taux : la projection rémunère et classe tous ses mois au dernier taux noté.
-  accounts: setup.base.map(a => ({ ...a, rateHistory: undefined, own: a.ownedAmount, accrued: setup.accrued.get(a.id) ?? 0, netGains: 0 })),
+  accounts: setup.base.map(a => ({
+    ...a,
+    rateHistory: undefined,
+    own: a.ownedAmount,
+    accrued: setup.accrued.get(a.id) ?? 0,
+    netGains: 0,
+  })),
 });
 
 /** Le compte courant qui garde l'argent sans destination (créé, vide, s'il n'y en a pas). */
 export const idleAccount = (state: ProjectionState): ProjectedAccount => {
   let cc = state.accounts.find(a => a.type === AccountType.COMPTE_COURANT);
   if (!cc) {
-    cc = { id: IDLE_ACCOUNT_ID, name: 'Compte courant', type: AccountType.COMPTE_COURANT, institution: '', totalAmount: 0, ownedAmount: 0, parentalCapital: 0, movements: [], own: 0, accrued: 0, netGains: 0 };
+    cc = {
+      id: IDLE_ACCOUNT_ID,
+      name: 'Compte courant',
+      type: AccountType.COMPTE_COURANT,
+      institution: '',
+      totalAmount: 0,
+      ownedAmount: 0,
+      parentalCapital: 0,
+      movements: [],
+      own: 0,
+      accrued: 0,
+      netGains: 0,
+    };
     state.accounts.push(cc);
   }
   return cc;
@@ -118,22 +142,34 @@ export const restituteParentalCapital = (state: ProjectionState): void => {
 };
 
 /** Le compte tel que ses plafonds le voient : les intérêts projetés d'un PEL n'y comptent pas (ceilings.ts). */
-export const underCeiling = (a: ProjectedAccount): SavingsAccount => (a.type === AccountType.PEL ? { ...a, totalAmount: a.totalAmount - a.netGains } : a);
+export const underCeiling = (a: ProjectedAccount): SavingsAccount =>
+  a.type === AccountType.PEL ? { ...a, totalAmount: a.totalAmount - a.netGains } : a;
 
 /** Étape 3 : versement de `amount` réparti par le plan de placement (ou votre répartition). */
-export const placeDeposit = (state: ProjectionState, amount: number, fiscal: FiscalConfig, split?: SavingsSplit): void => {
+export const placeDeposit = (
+  state: ProjectionState,
+  amount: number,
+  fiscal: FiscalConfig,
+  split?: SavingsSplit,
+): void => {
   if (!(amount > 0)) return;
   for (const st of computePlacementStrategy(amount, state.accounts.map(underCeiling), fiscal, split)) {
     if (st.infoOnly) continue;
     const target = st.accountId ? state.accounts.find(x => x.id === st.accountId) : undefined;
     const a = target || idleAccount(state);
     if (!target) state.unplaced += st.fillAmount;
-    a.totalAmount += st.fillAmount; a.own += st.fillAmount;
+    a.totalAmount += st.fillAmount;
+    a.own += st.fillAmount;
     if (a.totalDeposits !== undefined) a.totalDeposits += st.fillAmount;
   }
 };
 
-const LIQUID_ORDER: AccountType[] = [AccountType.COMPTE_COURANT, AccountType.LDDS, AccountType.LIVRET_A, AccountType.LEP];
+const LIQUID_ORDER: AccountType[] = [
+  AccountType.COMPTE_COURANT,
+  AccountType.LDDS,
+  AccountType.LIVRET_A,
+  AccountType.LEP,
+];
 
 export interface SimulatedWithdrawal {
   /** Comptes d'où l'argent sort (votre part seulement). */
@@ -148,32 +184,48 @@ export interface SimulatedWithdrawal {
   keptPeas: KeptPea[];
 }
 
-export interface KeptPea { name: string; dateMissing: boolean }
+export interface KeptPea {
+  name: string;
+  dateMissing: boolean;
+}
 
 /** PEA fermé pour payer une mensualité : le mois de la mensualité ('YYYY-MM') et l'impôt sur tout son gain. */
-export interface ClosedPea { name: string; month: string; tax: number }
+export interface ClosedPea {
+  name: string;
+  month: string;
+  tax: number;
+}
 
 /** Phrase d'une projection qui ferme un PEA ; vide s'il n'y en a pas. */
-export const closedPeaText = (closed: readonly ClosedPea[]): string => closed
-  .map(c => `En ${formatMonth(c.month, true)}, il ne reste que « ${c.name} » pour payer votre prêt : il se ferme${c.tax >= 0.5 ? `, et ${formatEUR(c.tax, 0)} d'impôt sur son gain sont déduits ici` : ''}.`)
-  .join(' ');
+export const closedPeaText = (closed: readonly ClosedPea[]): string =>
+  closed
+    .map(
+      c =>
+        `En ${formatMonth(c.month, true)}, il ne reste que « ${c.name} » pour payer votre prêt : il se ferme${c.tax >= 0.5 ? `, et ${formatEUR(c.tax, 0)} d'impôt sur son gain sont déduits ici` : ''}.`,
+    )
+    .join(' ');
 
 /**
  * Versement prévu à chaque mois du calendrier. `left` : ce qu'il reste à placer ce mois-ci quand sa
  * paie est déjà déclarée (depositLeftThisMonth de ./payRecords, prêt déjà déduit) ; sans lui, une paie
  * placée le 27 serait comptée une seconde fois avant le 31.
  */
-export const planDeposits = (monthly: number, left?: number, out?: Pick<LoanOutflows, 'pay'>) => (m: number): number => {
-  if (m !== 1 || left === undefined) return monthly;
-  return left > 0 ? Math.min(monthly, left + (out?.pay[1] ?? 0)) : 0;
-};
+export const planDeposits =
+  (monthly: number, left?: number, out?: Pick<LoanOutflows, 'pay'>) =>
+  (m: number): number => {
+    if (m !== 1 || left === undefined) return monthly;
+    return left > 0 ? Math.min(monthly, left + (out?.pay[1] ?? 0)) : 0;
+  };
 
 /**
  * Versement du mois `m` une fois le prêt étudiant payé (loanOutflows de ./loan) : la paie place d'autant
  * moins, jamais moins que rien ; la réserve sort de l'épargne. Négatif : un retrait.
  */
-export const depositAfterLoan = (deposit: number, out: Pick<LoanOutflows, 'pay' | 'reserve'> | undefined, m: number): number =>
-  (deposit > 0 ? Math.max(0, deposit - (out?.pay[m] ?? 0)) : deposit) - (out?.reserve[m] ?? 0);
+export const depositAfterLoan = (
+  deposit: number,
+  out: Pick<LoanOutflows, 'pay' | 'reserve'> | undefined,
+  m: number,
+): number => (deposit > 0 ? Math.max(0, deposit - (out?.pay[m] ?? 0)) : deposit) - (out?.reserve[m] ?? 0);
 
 /** Au-delà, un délai n'est plus une prévision. */
 const MAX_FILL_MONTHS = 120;
@@ -199,14 +251,20 @@ export const monthsToPlace = (amount: number, monthly: number, loanOut?: LoanOut
  * reste attend sur le compte courant.
  */
 export const withdrawFromProjection = (
-  state: ProjectionState, rates: Map<string, number>, amount: number, fiscal: FiscalConfig, at: Date, cryptoSold: Map<number, number>,
+  state: ProjectionState,
+  rates: Map<string, number>,
+  amount: number,
+  fiscal: FiscalConfig,
+  at: Date,
+  cryptoSold: Map<number, number>,
   { mustPay = false }: { mustPay?: boolean } = {},
 ): SimulatedWithdrawal => {
   const rank = (a: ProjectedAccount) => {
     const i = LIQUID_ORDER.indexOf(a.type);
     return i >= 0 ? i : LIQUID_ORDER.length;
   };
-  const order = state.accounts.filter(a => accountAvailabilityStatus(a, fiscal, at) !== 'HARD_LOCKED')
+  const order = state.accounts
+    .filter(a => accountAvailabilityStatus(a, fiscal, at) !== 'HARD_LOCKED')
     .sort((x, y) => rank(x) - rank(y) || (rates.get(x.id) || 0) - (rates.get(y.id) || 0));
   let left = amount;
   let tax = 0;
@@ -222,14 +280,20 @@ export const withdrawFromProjection = (
     const year = at.getFullYear();
     const known = a.totalDeposits === undefined ? a : { ...a, totalDeposits: a.totalDeposits + a.netGains };
     const t = computeWithdrawalTax(known, probe, fiscal, at, { cryptoDisposalsThisYear: cryptoSold.get(year) ?? 0 });
-    if (t.closesPea) { kept.push({ account: a, cost: t.socialCharges + t.incomeTax }); continue; }
+    if (t.closesPea) {
+      kept.push({ account: a, cost: t.socialCharges + t.incomeTax });
+      continue;
+    }
     const taxRatio = t.known && probe > 0 ? Math.min(0.99, Math.max(0, 1 - t.net / probe)) : 0;
     const gross = Math.min(own, left / (1 - taxRatio));
     const net = gross * (1 - taxRatio);
     if (a.type === AccountType.CRYPTO) cryptoSold.set(year, (cryptoSold.get(year) ?? 0) + gross);
     if (a.totalDeposits !== undefined) a.totalDeposits = depositsAfterWithdrawal(a.totalDeposits, a.totalAmount, gross);
     a.netGains = depositsAfterWithdrawal(a.netGains, a.totalAmount, gross);
-    a.own -= gross; a.totalAmount -= gross; left -= net; tax += gross - net;
+    a.own -= gross;
+    a.totalAmount -= gross;
+    left -= net;
+    tax += gross - net;
     takenFrom.push({ accountId: a.id, name: a.name, type: a.type, amount: gross });
   }
   while (mustPay && left > 0.005 && kept.length > 0) {
@@ -241,11 +305,14 @@ export const withdrawFromProjection = (
     idle.own += net - used;
     idle.parentalCapital += a.parentalCapital;
     idle.totalAmount += net - used + a.parentalCapital;
-    left -= used; tax += a.own - net;
+    left -= used;
+    tax += a.own - net;
     closed.push({ name: a.name, tax: a.own - net });
     takenFrom.push({ accountId: a.id, name: a.name, type: a.type, amount: used + a.own - net });
   }
-  const keptPeas = kept.filter(() => left > 0.005).map(k => ({ name: k.account.name, dateMissing: !k.account.openingDate }));
+  const keptPeas = kept
+    .filter(() => left > 0.005)
+    .map(k => ({ name: k.account.name, dateMissing: !k.account.openingDate }));
   return { takenFrom, shortfall: Math.max(0, left), tax, closed, keptPeas };
 };
 
@@ -254,9 +321,19 @@ export const withdrawFromProjection = (
  * l'épargne. La mensualité prise sur la réserve passe d'abord, et elle seule peut fermer un PEA de
  * moins de 5 ans : un mois où l'on puise dans son épargne n'y oblige pas.
  */
-export const settleMonth = (state: ProjectionState, m: number, deposit: number, ctx: {
-  rates: Map<string, number>; fiscal: FiscalConfig; split?: SavingsSplit; loanOut?: LoanOutflows; cryptoSold: Map<number, number>; relief?: number;
-}): void => {
+export const settleMonth = (
+  state: ProjectionState,
+  m: number,
+  deposit: number,
+  ctx: {
+    rates: Map<string, number>;
+    fiscal: FiscalConfig;
+    split?: SavingsSplit;
+    loanOut?: LoanOutflows;
+    cryptoSold: Map<number, number>;
+    relief?: number;
+  },
+): void => {
   const net = depositAfterLoan(deposit, ctx.loanOut, m) + (ctx.relief ?? 0);
   if (net >= 0) {
     placeDeposit(state, net, ctx.fiscal, ctx.split);
@@ -287,7 +364,10 @@ export const runProjection = (
   setup: ProjectionSetup,
   fiscal: FiscalConfig,
   opts: {
-    months: number; deposit: (m: number) => number; split?: SavingsSplit; restitutionMonth?: number;
+    months: number;
+    deposit: (m: number) => number;
+    split?: SavingsSplit;
+    restitutionMonth?: number;
     /** Mensualités de votre prêt étudiant, par mois (loanOutflows de ./loan). */
     loanOut?: LoanOutflows;
     onMonth?: (state: ProjectionState, m: number) => void;

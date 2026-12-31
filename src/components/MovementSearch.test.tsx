@@ -8,18 +8,33 @@ afterEach(cleanup);
 
 const accounts: SavingsAccount[] = [
   {
-    id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 1000, ownedAmount: 800, parentalCapital: 200,
+    id: 'la',
+    name: 'Livret A',
+    institution: 'B',
+    type: AccountType.LIVRET_A,
+    totalAmount: 1000,
+    ownedAmount: 800,
+    parentalCapital: 200,
     movements: [
       { id: 'm1', date: '2026-09-15', amount: 250, label: 'Épargne du mois', type: 'IN' },
       { id: 'm2', date: '2026-08-02', amount: 13.5, label: 'Retrait', type: 'OUT' },
       { id: 'm3', date: '2026-09-20', amount: 100, label: 'Épargne parents', type: 'IN', kind: 'parental' },
     ],
   },
-  { id: 'av', name: 'Assurance vie', institution: 'A', type: AccountType.ASSURANCE_VIE, totalAmount: 500, ownedAmount: 500, parentalCapital: 0,
-    movements: [{ id: 'v1', date: '2026-09-30', amount: 12, label: 'Gain', type: 'IN', kind: 'valuation' }] },
+  {
+    id: 'av',
+    name: 'Assurance vie',
+    institution: 'A',
+    type: AccountType.ASSURANCE_VIE,
+    totalAmount: 500,
+    ownedAmount: 500,
+    parentalCapital: 0,
+    movements: [{ id: 'v1', date: '2026-09-30', amount: 12, label: 'Gain', type: 'IN', kind: 'valuation' }],
+  },
 ];
 
-const search = (q: string) => fireEvent.change(screen.getByLabelText('Rechercher un mouvement'), { target: { value: q } });
+const search = (q: string) =>
+  fireEvent.change(screen.getByLabelText('Rechercher un mouvement'), { target: { value: q } });
 const rows = () => within(screen.getByRole('list', { name: 'Mouvements trouvés' })).getAllByRole('listitem');
 
 describe('MovementSearch', () => {

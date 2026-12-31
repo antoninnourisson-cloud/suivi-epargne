@@ -3,7 +3,10 @@ import { csvAmount, csvCell, toCsv, CSV_BOM } from './csv';
 
 describe('csv', () => {
   it('starts with a UTF-8 BOM, separates with semicolons and ends lines with CRLF', () => {
-    const out = toCsv([['Compte', 'Montant'], ['Livret A', 12.5]]);
+    const out = toCsv([
+      ['Compte', 'Montant'],
+      ['Livret A', 12.5],
+    ]);
     expect(out.startsWith(CSV_BOM)).toBe(true);
     expect(out.slice(1)).toBe('Compte;Montant\r\nLivret A;12,5\r\n');
   });

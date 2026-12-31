@@ -12,17 +12,29 @@ interface MoneyTextProps {
   className?: string;
 }
 
-const toneClass = (value: number) =>
-  value > 0 ? 'text-gain' : value < 0 ? 'text-loss' : '';
+const toneClass = (value: number) => (value > 0 ? 'text-gain' : value < 0 ? 'text-loss' : '');
 
-export const MoneyText: React.FC<MoneyTextProps> = ({ value, decimals = 'auto', signed = false, tone = 'neutral', className = '' }) => {
+export const MoneyText: React.FC<MoneyTextProps> = ({
+  value,
+  decimals = 'auto',
+  signed = false,
+  tone = 'neutral',
+  className = '',
+}) => {
   const text = signed ? formatSignedEUR(value, decimals) : formatEUR(value, decimals);
   // Mode discret : les points ne disent rien à un lecteur d'écran (il les lirait « point point… »),
   // on lui annonce « montant masqué » à la place.
   const masked = isDiscreetAmounts() && Number.isFinite(value);
   return (
     <span className={`tabular-nums whitespace-nowrap ${tone === 'auto' ? toneClass(value) : ''} ${className}`}>
-      {masked ? <><span aria-hidden="true">{text}</span><span className="sr-only">montant masqué</span></> : text}
+      {masked ? (
+        <>
+          <span aria-hidden="true">{text}</span>
+          <span className="sr-only">montant masqué</span>
+        </>
+      ) : (
+        text
+      )}
     </span>
   );
 };

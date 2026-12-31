@@ -3,7 +3,11 @@ import { DEFAULT_INFLATION, inflationOf, realRate, isInflationOutdated } from '.
 
 describe('inflation INSEE', () => {
   it('valeur livrée datée et sourcée (moyenne 2025 : +0,9 %)', () => {
-    expect(DEFAULT_INFLATION).toEqual({ rate: 0.9, year: 2025, source: 'https://www.insee.fr/fr/statistiques/8726461' });
+    expect(DEFAULT_INFLATION).toEqual({
+      rate: 0.9,
+      year: 2025,
+      source: 'https://www.insee.fr/fr/statistiques/8726461',
+    });
   });
 
   it('la valeur des paramètres fiscaux prend le relais si elle est aussi récente', () => {

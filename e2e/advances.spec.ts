@@ -3,7 +3,13 @@ import { test, expect } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
 });
 
 test('« J’ai avancé de l’argent » : noté pour quelqu’un, retrouvé dans Comptes, réglé', async ({ page }) => {

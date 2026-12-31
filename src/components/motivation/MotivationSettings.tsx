@@ -16,7 +16,11 @@ interface MotivationSettingsProps {
 
 const MIN_THRESHOLD = 50;
 
-export const MotivationSettings: React.FC<MotivationSettingsProps> = ({ gamification, goodMonthThreshold, onChange }) => {
+export const MotivationSettings: React.FC<MotivationSettingsProps> = ({
+  gamification,
+  goodMonthThreshold,
+  onChange,
+}) => {
   const enabled = gamification !== false;
   const threshold = goodMonthThreshold && goodMonthThreshold > 0 ? goodMonthThreshold : DEFAULT_GOOD_MONTH_THRESHOLD;
   const embedded = useInSettingsCard();
@@ -45,5 +49,11 @@ export const MotivationSettings: React.FC<MotivationSettingsProps> = ({ gamifica
     </>
   );
 
-  return embedded ? body : <Card title="Motivation" icon={Sprout}>{body}</Card>;
+  return embedded ? (
+    body
+  ) : (
+    <Card title="Motivation" icon={Sprout}>
+      {body}
+    </Card>
+  );
 };

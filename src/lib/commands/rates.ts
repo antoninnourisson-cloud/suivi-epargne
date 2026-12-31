@@ -22,10 +22,13 @@ const MAX_RATE = 20;
 const validRate = (r: number) => Number.isFinite(r) && r >= 0 && r <= MAX_RATE;
 const sameRate = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
-export const applyRateChanges = (state: CommandState, input: RateChangesInput): CommandResult<{ accountIds: string[] }> => {
+export const applyRateChanges = (
+  state: CommandState,
+  input: RateChangesInput,
+): CommandResult<{ accountIds: string[] }> => {
   const all = [...input.groups, ...input.accounts];
   if (all.some(c => !validRate(c.rate))) return fail('invalid', `Un taux doit être compris entre 0 et ${MAX_RATE} %.`);
-  if (all.some(c => !ISO_DAY.test(c.date))) return fail('invalid', 'Date d\'effet illisible.');
+  if (all.some(c => !ISO_DAY.test(c.date))) return fail('invalid', "Date d'effet illisible.");
 
   // Compte → nouveau taux daté.
   const changes = new Map<string, { rate: number; date: string }>();
@@ -44,15 +47,21 @@ export const applyRateChanges = (state: CommandState, input: RateChangesInput): 
   const ids = [...changes.keys()];
   const before = state.accounts
     .filter(a => changes.has(a.id))
-    .map(a => ({ id: a.id, interestRate: a.interestRate, rateHistory: a.rateHistory, rateReviewedAt: a.rateReviewedAt }));
+    .map(a => ({
+      id: a.id,
+      interestRate: a.interestRate,
+      rateHistory: a.rateHistory,
+      rateReviewedAt: a.rateReviewedAt,
+    }));
   const accounts: SavingsAccount[] = state.accounts.map(a => {
     const c = changes.get(a.id);
     return c ? applyRateFrom(a, c.rate, c.date) : a;
   });
   const first = state.accounts.find(a => a.id === ids[0])!;
-  const message = ids.length === 1
-    ? `Taux ${elideDu(first.name)} : ${formatRate(changes.get(first.id)!.rate)}`
-    : `Taux mis à jour sur ${ids.length} comptes`;
+  const message =
+    ids.length === 1
+      ? `Taux ${elideDu(first.name)} : ${formatRate(changes.get(first.id)!.rate)}`
+      : `Taux mis à jour sur ${ids.length} comptes`;
   return {
     ok: true,
     next: { accounts },
@@ -68,12 +77,17 @@ export const applyRateChanges = (state: CommandState, input: RateChangesInput): 
         return after && (a.interestRate !== after.interestRate || !sameContent(a.rateHistory, after.rateHistory));
       });
       if (conflicted) {
-        return fail('forbidden', `Annulation impossible : le taux de ${conflicted.name} a été modifié à nouveau depuis.`);
+        return fail(
+          'forbidden',
+          `Annulation impossible : le taux de ${conflicted.name} a été modifié à nouveau depuis.`,
+        );
       }
       return {
         accounts: current.accounts.map(a => {
           const b = before.find(x => x.id === a.id);
-          return b ? { ...a, interestRate: b.interestRate, rateHistory: b.rateHistory, rateReviewedAt: b.rateReviewedAt } : a;
+          return b
+            ? { ...a, interestRate: b.interestRate, rateHistory: b.rateHistory, rateReviewedAt: b.rateReviewedAt }
+            : a;
         }),
       };
     },

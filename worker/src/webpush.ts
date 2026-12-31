@@ -25,7 +25,8 @@ const hmacSha256 = async (key: Uint8Array, data: Uint8Array): Promise<Uint8Array
 const p256Jwk = (publicRaw: Uint8Array, privateD?: Uint8Array): JsonWebKey => {
   if (publicRaw.length !== 65 || publicRaw[0] !== 0x04) throw new Error('INVALID_P256_PUBLIC_KEY');
   const jwk: JsonWebKey = {
-    kty: 'EC', crv: 'P-256',
+    kty: 'EC',
+    crv: 'P-256',
     x: b64urlEncode(publicRaw.slice(1, 33)),
     y: b64urlEncode(publicRaw.slice(33, 65)),
     ext: true,
@@ -49,23 +50,37 @@ export const encryptPushPayload = async (
   uaPublic: Uint8Array,
   authSecret: Uint8Array,
   plaintext: Uint8Array,
-  fixed?: FixedEncryptionParams
+  fixed?: FixedEncryptionParams,
 ): Promise<Uint8Array> => {
   // Paire de clés éphémère du serveur d'application (une par message).
   let asPrivateKey: CryptoKey;
   let asPublic: Uint8Array;
   if (fixed) {
-    asPrivateKey = await crypto.subtle.importKey('jwk', p256Jwk(fixed.asPublic, fixed.asPrivate), { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+    asPrivateKey = await crypto.subtle.importKey(
+      'jwk',
+      p256Jwk(fixed.asPublic, fixed.asPrivate),
+      { name: 'ECDH', namedCurve: 'P-256' },
+      false,
+      ['deriveBits'],
+    );
     asPublic = fixed.asPublic;
   } else {
-    const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
+    const kp = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+      'deriveBits',
+    ])) as CryptoKeyPair;
     asPrivateKey = kp.privateKey;
-    asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey) as ArrayBuffer);
+    asPublic = new Uint8Array((await crypto.subtle.exportKey('raw', kp.publicKey)) as ArrayBuffer);
   }
 
   const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
   // Les types Workers nomment la clé `$public`, mais le runtime attend bien `public`.
-  const ecdhSecret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey } as SubtleCryptoDeriveKeyAlgorithm, asPrivateKey, 256));
+  const ecdhSecret = new Uint8Array(
+    await crypto.subtle.deriveBits(
+      { name: 'ECDH', public: uaKey } as SubtleCryptoDeriveKeyAlgorithm,
+      asPrivateKey,
+      256,
+    ),
+  );
 
   // HKDF (extract + expand sur un seul bloc, les sorties faisant <= 32 octets).
   // IKM = HKDF(auth_secret, ecdh_secret, "WebPush: info" || 0x00 || ua_public || as_public, 32)
@@ -80,7 +95,9 @@ export const encryptPushPayload = async (
 
   // Enregistrement unique : contenu suivi du délimiteur de dernier enregistrement (0x02).
   const aesKey = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
-  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aesKey, concatBytes(plaintext, [2])));
+  const ciphertext = new Uint8Array(
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aesKey, concatBytes(plaintext, [2])),
+  );
 
   // En-tête : salt (16) || rs (4, big-endian) || idlen (1) || keyid (= as_public)
   const header = new Uint8Array(16 + 4 + 1 + asPublic.length);
@@ -100,18 +117,25 @@ export const vapidAuthorization = async (
   subject: string,
   vapidPublicB64: string,
   vapidPrivateB64: string,
-  nowSeconds = Math.floor(clockMs() / 1000)
+  nowSeconds = Math.floor(clockMs() / 1000),
 ): Promise<string> => {
   const header = b64urlEncode(utf8(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
-  const claims = b64urlEncode(utf8(JSON.stringify({
-    aud: new URL(endpoint).origin,
-    exp: nowSeconds + 12 * 3600, // maximum autorisé : 24 h
-    sub: subject,
-  })));
+  const claims = b64urlEncode(
+    utf8(
+      JSON.stringify({
+        aud: new URL(endpoint).origin,
+        exp: nowSeconds + 12 * 3600, // maximum autorisé : 24 h
+        sub: subject,
+      }),
+    ),
+  );
   const signingInput = `${header}.${claims}`;
   const key = await crypto.subtle.importKey(
-    'jwk', p256Jwk(b64urlDecode(vapidPublicB64), b64urlDecode(vapidPrivateB64)),
-    { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']
+    'jwk',
+    p256Jwk(b64urlDecode(vapidPublicB64), b64urlDecode(vapidPrivateB64)),
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign'],
   );
   const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, utf8(signingInput)));
   return `vapid t=${signingInput}.${b64urlEncode(sig)}, k=${vapidPublicB64}`;
@@ -120,8 +144,8 @@ export const vapidAuthorization = async (
 export interface PushMessage {
   title: string;
   body: string;
-  url?: string;   // ouvert au clic
-  tag?: string;   // regroupe/remplace les notifications d'un même sujet
+  url?: string; // ouvert au clic
+  tag?: string; // regroupe/remplace les notifications d'un même sujet
   snooze?: string; // jeton du bouton « Me le rappeler demain » (handlers/snooze.ts)
   snoozeUrl?: string; // adresse où l'envoyer : le service worker n'en connaît aucune
 }
@@ -147,7 +171,7 @@ export const sendPush = async (
   const body = await encryptPushPayload(
     b64urlDecode(subscription.keys.p256dh),
     b64urlDecode(subscription.keys.auth),
-    utf8(JSON.stringify(message))
+    utf8(JSON.stringify(message)),
   );
   const res = await fetch(subscription.endpoint, {
     signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),

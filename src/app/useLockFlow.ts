@@ -27,7 +27,13 @@ export const useLockFlow = ({ lock, load, addToast, setView, logout }: LockFlowD
     addToast({
       kind: 'info',
       message: 'Verrou retiré de cet appareil. Vous pouvez en définir un nouveau dans Paramètres.',
-      action: { label: 'Paramètres', onClick: () => { openSettingsSection('lock'); setView('settings'); } },
+      action: {
+        label: 'Paramètres',
+        onClick: () => {
+          openSettingsSection('lock');
+          setView('settings');
+        },
+      },
     });
   }, [addToast, setView]);
   useLockResetCompletion(load, lock.completeReset, onLockResetCompleted);
@@ -37,17 +43,26 @@ export const useLockFlow = ({ lock, load, addToast, setView, logout }: LockFlowD
   const unlock = () => {
     const cancelled = lock.unlock();
     if (!cancelled) return;
-    const when = cancelled.requestedAt.toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-    addToast({ kind: 'info', message: `Une demande de retrait du verrou, faite le ${when}, vient d'être annulée. Si ce n'était pas vous, gardez votre appareil avec vous.` });
+    const when = cancelled.requestedAt.toLocaleString('fr-FR', {
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    addToast({
+      kind: 'info',
+      message: `Une demande de retrait du verrou, faite le ${when}, vient d'être annulée. Si ce n'était pas vous, gardez votre appareil avec vous.`,
+    });
   };
 
   // Retrait confirmé : session fermée, puis ce que l'appareil garde hors de Drive est effacé.
-  const forgotCode = ({ discardUnsynced }: { discardUnsynced: boolean }) => lock.forgetCode(async () => {
-    // Les modifications pas encore sur Drive restent en copie chiffrée, sauf choix contraire.
-    // La déconnexion efface aussi ce que l'appareil garde hors de Drive : clé Gemini, et les
-    // traces d'usage liées aux données (registre lib/storageKeys, clearTraces).
-    await logout({ discardUnsynced });
-  });
+  const forgotCode = ({ discardUnsynced }: { discardUnsynced: boolean }) =>
+    lock.forgetCode(async () => {
+      // Les modifications pas encore sur Drive restent en copie chiffrée, sauf choix contraire.
+      // La déconnexion efface aussi ce que l'appareil garde hors de Drive : clé Gemini, et les
+      // traces d'usage liées aux données (registre lib/storageKeys, clearTraces).
+      await logout({ discardUnsynced });
+    });
 
   return { unlock, forgotCode };
 };

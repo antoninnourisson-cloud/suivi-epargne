@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { applyDecote, migrateFiscalConfig, computeDonationSummary as _cds,
+import {
+  applyDecote,
+  migrateFiscalConfig,
+  computeDonationSummary as _cds,
   computeIncomeTax,
   computeIncome,
   nonDeductibleCsgFromNet,
@@ -20,7 +23,14 @@ import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS, TAX_SCALES, LATEST_TAX_SC
 // Les valeurs attendues ci-dessous ont été calculées avec le barème 2024 : on le fige ici
 // pour que ces tests vérifient l'algorithme, pas le barème de l'année.
 const LEGACY_CFG = { ...DEFAULT_FISCAL_CONFIG, taxBrackets: TAX_SCALES[0].brackets };
-import { FiscalConfig, TaxBracket, WorkBenefits, AccountType, type AccountMovement, type SavingsAccount } from '../types';
+import {
+  FiscalConfig,
+  TaxBracket,
+  WorkBenefits,
+  AccountType,
+  type AccountMovement,
+  type SavingsAccount,
+} from '../types';
 import { makeMovement } from '../test/factories';
 
 const NO_BENEFITS: WorkBenefits = {
@@ -50,8 +60,7 @@ describe('computeIncomeTax (barème progressif FR)', () => {
 
   it('cumule les tranches 0% / 11% / 30%', () => {
     const taxable = 40000;
-    const expected =
-      (28797 - 11294) * 0.11 + (taxable - 28797) * 0.3;
+    const expected = (28797 - 11294) * 0.11 + (taxable - 28797) * 0.3;
     expect(computeIncomeTax(taxable, brackets)).toBeCloseTo(expected, 2);
   });
 
@@ -84,7 +93,7 @@ describe('computeIncomeTax (barème progressif FR)', () => {
       { limit: Infinity, rate: 0.45 },
       { limit: 11294, rate: 0 },
       { limit: 28797, rate: 0.11 },
-      { limit: 82341, rate: 0.30 },
+      { limit: 82341, rate: 0.3 },
       { limit: 177106, rate: 0.41 },
     ];
     expect(computeIncomeTax(50000, infinityFirst)).toBeCloseTo(8286.23, 2);
@@ -135,7 +144,7 @@ describe('computeIncome (super net)', () => {
     expect(r.monthlyTax).toBeCloseTo(255.88, 1);
   });
 
-  it('traite l\'autre salaire comme un salaire : imposable, avec l\'abattement de 10 % sur le total', () => {
+  it("traite l'autre salaire comme un salaire : imposable, avec l'abattement de 10 % sur le total", () => {
     const base = computeIncome(baseInput, LEGACY_CFG, NO_BENEFITS);
     const r = computeIncome({ ...baseInput, extraMonthlyIncome: 500 }, LEGACY_CFG, NO_BENEFITS);
     // Il s'ajoute au net avant impôt, et aux salaires imposables (case 1AJ) avec sa CSG/CRDS
@@ -148,7 +157,7 @@ describe('computeIncome (super net)', () => {
     expect(r.taxAmount).toBeGreaterThan(base.taxAmount);
   });
 
-  it('CSG/CRDS non déductible d\'un salaire connu par son net : 2,9 % de 98,25 % du brut retrouvé', () => {
+  it("CSG/CRDS non déductible d'un salaire connu par son net : 2,9 % de 98,25 % du brut retrouvé", () => {
     // Net 780 € avec 22 % de charges ⇒ brut 1 000 € ⇒ 1 000 × 0,9825 × 0,029.
     expect(nonDeductibleCsgFromNet(780, 0.22)).toBeCloseTo(1000 * 0.9825 * 0.029, 9);
     // Même résultat que pour le salaire principal au même brut.
@@ -161,7 +170,7 @@ describe('computeIncome (super net)', () => {
     expect(nonDeductibleCsgFromNet(100, 1.2)).toBeCloseTo(100 * 0.9825 * 0.029, 9);
   });
 
-  it('exclut le remboursement Navigo de l\'assiette imposable', () => {
+  it("exclut le remboursement Navigo de l'assiette imposable", () => {
     const withNavigo = computeIncome(baseInput, LEGACY_CFG, {
       ...NO_BENEFITS,
       navigo: { active: true, basePrice: 90, refundRate: 50 },
@@ -176,25 +185,20 @@ describe('computeIncome (super net)', () => {
   it('applique le taux forcé comme le prélèvement à la source : net imposable AVANT abattement', () => {
     // Assiette du PAS : net imposable avant l'abattement de 10 % (CGI art. 204 F), soit
     // 36 238,16 / 12 * 10 % = 301,98 (et non 32 614,35 / 12 * 10 % = 271,79).
-    const forced = computeIncome(
-      { ...baseInput, taxRateManual: 10 },
-      LEGACY_CFG,
-      NO_BENEFITS
-    );
+    const forced = computeIncome({ ...baseInput, taxRateManual: 10 }, LEGACY_CFG, NO_BENEFITS);
     expect(forced.netTaxableBeforeAllowance).toBeCloseTo(36238.16, 1);
     expect(forced.effectiveMonthlyTax).toBeCloseTo(301.98, 1);
     expect(forced.superNet).toBeCloseTo(forced.superNetRaw - 301.98, 1);
 
-    const forcedWithNavigo = computeIncome(
-      { ...baseInput, taxRateManual: 10 },
-      LEGACY_CFG,
-      { ...NO_BENEFITS, navigo: { active: true, basePrice: 90, refundRate: 50 } }
-    );
+    const forcedWithNavigo = computeIncome({ ...baseInput, taxRateManual: 10 }, LEGACY_CFG, {
+      ...NO_BENEFITS,
+      navigo: { active: true, basePrice: 90, refundRate: 50 },
+    });
     // Même impôt forcé que sans Navigo : le remboursement n'est pas imposé.
     expect(forcedWithNavigo.effectiveMonthlyTax).toBeCloseTo(301.98, 1);
   });
 
-  it('forcer le taux automatique redonne exactement l\'impôt du barème (même assiette)', () => {
+  it("forcer le taux automatique redonne exactement l'impôt du barème (même assiette)", () => {
     const auto = computeIncome(baseInput, LEGACY_CFG, NO_BENEFITS);
     // 3 070,53 / 36 238,16 = 8,473 % (et non 9,41 % rapporté à l'assiette après abattement).
     expect(auto.autoRate).toBeCloseTo(8.473, 2);
@@ -202,15 +206,11 @@ describe('computeIncome (super net)', () => {
     expect(forced.effectiveMonthlyTax).toBeCloseTo(auto.monthlyTax, 6);
   });
 
-  it('plafonne l\'abattement forfaitaire de 10%', () => {
+  it("plafonne l'abattement forfaitaire de 10%", () => {
     // 400 000 brut : net 310 720 + CSG non déductible 11 397 = 322 117 ; abattement plafonné
     // à 14 555 => assiette 307 562 ; impôt = 1925.33 + 16063.20 + 38853.65 + 130456*0.45
     // = 115 547.38.
-    const r = computeIncome(
-      { ...baseInput, grossAnnual: 400000 },
-      LEGACY_CFG,
-      NO_BENEFITS
-    );
+    const r = computeIncome({ ...baseInput, grossAnnual: 400000 }, LEGACY_CFG, NO_BENEFITS);
     expect(r.netTaxableYear).toBeCloseTo(307562, 0);
     expect(r.taxAmount).toBeCloseTo(115547.38, 0);
   });
@@ -219,11 +219,7 @@ describe('computeIncome (super net)', () => {
     // Rétrocompatibilité : les fichiers enregistrés avant l'ajout du champ n'ont pas
     // standardAllowanceCap. Le résultat doit être identique, et surtout jamais NaN.
     const { standardAllowanceCap: _omit, ...legacyConfig } = LEGACY_CFG;
-    const r = computeIncome(
-      { ...baseInput, grossAnnual: 400000 },
-      legacyConfig as FiscalConfig,
-      NO_BENEFITS
-    );
+    const r = computeIncome({ ...baseInput, grossAnnual: 400000 }, legacyConfig as FiscalConfig, NO_BENEFITS);
     expect(r.netTaxableYear).toBeCloseTo(307562, 0);
     expect(r.taxAmount).toBeCloseTo(115547.38, 0);
     expect(Number.isNaN(r.superNet)).toBe(false);
@@ -247,11 +243,7 @@ describe('computeIncome (super net)', () => {
 
   it('Navigo inactif ⇒ 0 €, même si les anciens champs navigoBase/navigoRate traînent dans la config', () => {
     const legacyConfig = { ...baseInput, navigoBase: 90.8, navigoRate: 67.24 };
-    const r = computeIncome(
-      legacyConfig,
-      LEGACY_CFG,
-      NO_BENEFITS
-    );
+    const r = computeIncome(legacyConfig, LEGACY_CFG, NO_BENEFITS);
     expect(r.navigoGain).toBe(0);
     expect(r.netBeforeTax).toBeCloseTo(2913, 2);
     const off = computeIncome(baseInput, LEGACY_CFG, NO_BENEFITS);
@@ -275,7 +267,10 @@ describe('computeIncome (super net)', () => {
   });
 
   it('ajoute la part patronale de la mutuelle au net imposable', () => {
-    const withMut = computeIncome(baseInput, LEGACY_CFG, { ...NO_BENEFITS, mutuelle: { active: true, totalCost: 100, employerRate: 50 } });
+    const withMut = computeIncome(baseInput, LEGACY_CFG, {
+      ...NO_BENEFITS,
+      mutuelle: { active: true, totalCost: 100, employerRate: 50 },
+    });
     const without = computeIncome(baseInput, LEGACY_CFG, NO_BENEFITS);
     expect(withMut.netTaxableYear - without.netTaxableYear).toBeCloseTo(50 * 12 * 0.9, 1);
   });
@@ -290,8 +285,13 @@ describe('applyDecote', () => {
 });
 
 describe('migrateFiscalConfig', () => {
-  it('passe les anciens 17,2 % à 18,6 % et garde 17,2 % pour l\'assurance vie', () => {
-    const old = { ...DEFAULT_FISCAL_CONFIG, socialChargesCapital: 0.172, socialChargesLifeInsurance: undefined, decote: undefined };
+  it("passe les anciens 17,2 % à 18,6 % et garde 17,2 % pour l'assurance vie", () => {
+    const old = {
+      ...DEFAULT_FISCAL_CONFIG,
+      socialChargesCapital: 0.172,
+      socialChargesLifeInsurance: undefined,
+      decote: undefined,
+    };
     const m = migrateFiscalConfig(old as FiscalConfig);
     expect(m.socialChargesCapital).toBeCloseTo(0.186);
     expect(m.socialChargesLifeInsurance).toBeCloseTo(0.172);
@@ -303,17 +303,37 @@ describe('migrateFiscalConfig', () => {
     const custom = { ...DEFAULT_FISCAL_CONFIG, socialChargesCapital: 0.2, socialChargesLifeInsurance: undefined };
     expect(migrateFiscalConfig(custom as FiscalConfig).socialChargesCapital).toBe(0.2);
   });
-  it('garde une valeur égale au chiffre légal d\'une année passée : la veille propose, l\'utilisateur valide', () => {
+  it("garde une valeur égale au chiffre légal d'une année passée : la veille propose, l'utilisateur valide", () => {
     // Valeurs par défaut d'anciennes versions de l'app : gardées telles quelles.
-    for (const [standardAllowanceCap, lepIncomeCeiling] of [[14171, 22419], [14426, 22823]]) {
-      const m = migrateFiscalConfig({ ...DEFAULT_FISCAL_CONFIG, standardAllowanceCap, lepIncomeCeiling, donation75Ceiling: 1000 });
+    for (const [standardAllowanceCap, lepIncomeCeiling] of [
+      [14171, 22419],
+      [14426, 22823],
+    ]) {
+      const m = migrateFiscalConfig({
+        ...DEFAULT_FISCAL_CONFIG,
+        standardAllowanceCap,
+        lepIncomeCeiling,
+        donation75Ceiling: 1000,
+      });
       expect(m).toMatchObject({ standardAllowanceCap, lepIncomeCeiling, donation75Ceiling: 1000 });
     }
   });
-  it('complète seulement les champs absents (l\'alerte LEP reste désactivée sans plafond)', () => {
-    const { standardAllowanceCap: _c, standardAllowanceMin: _m, donation75Ceiling: _d, lepCeilingPerHalfPart: _h, lepIncomeCeiling: _l, ...old } = DEFAULT_FISCAL_CONFIG;
+  it("complète seulement les champs absents (l'alerte LEP reste désactivée sans plafond)", () => {
+    const {
+      standardAllowanceCap: _c,
+      standardAllowanceMin: _m,
+      donation75Ceiling: _d,
+      lepCeilingPerHalfPart: _h,
+      lepIncomeCeiling: _l,
+      ...old
+    } = DEFAULT_FISCAL_CONFIG;
     const m = migrateFiscalConfig(old);
-    expect(m).toMatchObject({ standardAllowanceCap: 14555, standardAllowanceMin: 509, donation75Ceiling: 2000, lepCeilingPerHalfPart: 6149 });
+    expect(m).toMatchObject({
+      standardAllowanceCap: 14555,
+      standardAllowanceMin: 509,
+      donation75Ceiling: 2000,
+      lepCeilingPerHalfPart: 6149,
+    });
     expect(m.lepIncomeCeiling).toBeUndefined();
   });
 });
@@ -327,7 +347,7 @@ describe('computeSavingsCapacity', () => {
     expect(computeSavingsCapacity(1500, 1200, 400, 100)).toBe(-200);
   });
 
-  it('vaut le super net quand aucune dépense n\'est renseignée', () => {
+  it("vaut le super net quand aucune dépense n'est renseignée", () => {
     expect(computeSavingsCapacity(1234.56, 0, 0, 0)).toBeCloseTo(1234.56, 2);
   });
 });
@@ -348,7 +368,7 @@ describe('computeWeightedAnnualRate', () => {
     expect(computeWeightedAnnualRate(3, [], 2026)).toBe(3);
   });
 
-  it('applique le taux courant depuis le dernier changement, pas depuis aujourd\'hui', () => {
+  it("applique le taux courant depuis le dernier changement, pas depuis aujourd'hui", () => {
     // Dernier changement en 2020 : le taux courant couvre toute la période 2026 observée.
     // Avant correction : ~1.008 (le taux courant ne pesait que quelques heures).
     expect(computeWeightedAnnualRate(5, [{ date: '2020-01-01', rate: 1 }], 2026)).toBeCloseTo(5, 10);
@@ -378,7 +398,7 @@ describe('computeWeightedAnnualRate', () => {
         { date: '2025-04-01', rate: 1 },
         { date: '2025-10-01', rate: 3 },
       ],
-      2025
+      2025,
     );
     expect(rate).toBeCloseTo(1099 / 365, 10);
   });
@@ -392,7 +412,7 @@ describe('computeWeightedAnnualRate', () => {
         { date: '2025-07-01', rate: 2 },
         { date: '2025-07-01', rate: 9 },
       ],
-      2025
+      2025,
     );
     expect(lastWins).toBeCloseTo(2365 / 365, 10);
 
@@ -404,7 +424,7 @@ describe('computeWeightedAnnualRate', () => {
         { date: '2025-07-01', rate: 9 },
         { date: '2025-07-01', rate: 2 },
       ],
-      2025
+      2025,
     );
     expect(reversed).toBeCloseTo(1098 / 365, 10);
   });
@@ -416,7 +436,7 @@ describe('computeWeightedAnnualRate', () => {
     expect(rate).toBeCloseTo(1, 10);
   });
 
-  it('pondère l\'année en cours jusqu\'à aujourd\'hui seulement', () => {
+  it("pondère l'année en cours jusqu'à aujourd'hui seulement", () => {
     // Au 15/06/2026 : 1% du 01/01 au 01/04 (90 j), puis 4% jusqu'au 15/06 (75 j).
     // (90*1 + 75*4) / 165 = 390 / 165
     const rate = computeWeightedAnnualRate(4, [{ date: '2026-04-01', rate: 1 }], 2026);
@@ -446,7 +466,7 @@ describe('computeCapitalGainsTax (PFU / prélèvements sociaux)', () => {
     expect(r.regime).toBe('PFU');
   });
 
-  it('exonère un PEA de plus de 5 ans d\'IR, mais garde les prélèvements sociaux', () => {
+  it("exonère un PEA de plus de 5 ans d'IR, mais garde les prélèvements sociaux", () => {
     const r = computeCapitalGainsTax({ type: AccountType.PEA, openingDate: '2015-01-01' }, 1000, fiscal, NOW);
     expect(r.incomeTax).toBe(0);
     expect(r.socialCharges).toBeCloseTo(186, 5);
@@ -454,13 +474,13 @@ describe('computeCapitalGainsTax (PFU / prélèvements sociaux)', () => {
     expect(r.regime).toBe('EXONERE_IR');
   });
 
-  it('exonère toujours un PEE d\'IR, même récent', () => {
+  it("exonère toujours un PEE d'IR, même récent", () => {
     const r = computeCapitalGainsTax({ type: AccountType.PEE, openingDate: '2025-06-01' }, 1000, fiscal, NOW);
     expect(r.incomeTax).toBe(0);
     expect(r.regime).toBe('EXONERE_IR');
   });
 
-  it('exonère un PEE de plus de 5 ans d\'IR, comme un PEA', () => {
+  it("exonère un PEE de plus de 5 ans d'IR, comme un PEA", () => {
     const r = computeCapitalGainsTax({ type: AccountType.PEE, openingDate: '2015-01-01' }, 1000, fiscal, NOW);
     expect(r.incomeTax).toBe(0);
     expect(r.regime).toBe('EXONERE_IR');
@@ -491,7 +511,13 @@ describe('computeCapitalGainsTax (PFU / prélèvements sociaux)', () => {
   it("ne modélise pas l'immobilier ou le PER (régimes trop spécifiques)", () => {
     const immo = computeCapitalGainsTax({ type: AccountType.IMMOBILIER, openingDate: '2010-01-01' }, 1000, fiscal, NOW);
     const per = computeCapitalGainsTax({ type: AccountType.PER, openingDate: '2010-01-01' }, 1000, fiscal, NOW);
-    expect(immo).toEqual({ grossInterest: 1000, socialCharges: 0, incomeTax: 0, netInterest: 1000, regime: 'NON_MODELISE' });
+    expect(immo).toEqual({
+      grossInterest: 1000,
+      socialCharges: 0,
+      incomeTax: 0,
+      netInterest: 1000,
+      regime: 'NON_MODELISE',
+    });
     expect(per.regime).toBe('NON_MODELISE');
   });
 
@@ -502,8 +528,14 @@ describe('computeCapitalGainsTax (PFU / prélèvements sociaux)', () => {
 });
 
 describe('computeCreditedParentalInterest', () => {
-  const acc = (interestRate: number, totalAmount: number, ownedAmount: number) =>
-    ({ type: AccountType.LIVRET_A, openingDate: '2020-01-01', interestRate, totalAmount, ownedAmount, movements: [] });
+  const acc = (interestRate: number, totalAmount: number, ownedAmount: number) => ({
+    type: AccountType.LIVRET_A,
+    openingDate: '2020-01-01',
+    interestRate,
+    totalAmount,
+    ownedAmount,
+    movements: [],
+  });
   const split = (accounts: ReturnType<typeof acc>[]) => computeCreditedParentalInterest(accounts, 2025, LEGACY_CFG);
 
   it('répartit les intérêts entre part propre et part parentale au prorata du capital', () => {
@@ -536,7 +568,11 @@ describe('computeMaturityCountdown', () => {
 
   it('annonce le passage en régime favorable pour un PEA pas encore mature', () => {
     // Ouvert le 01/01/2022 : 4 ans révolus au 01/01/2026, maturité à 5 ans -> ~1 an restant.
-    const r = computeMaturityCountdown({ type: AccountType.PEA, openingDate: '2022-01-01', interestRate: 5, totalAmount: 1000 }, fiscal, NOW);
+    const r = computeMaturityCountdown(
+      { type: AccountType.PEA, openingDate: '2022-01-01', interestRate: 5, totalAmount: 1000 },
+      fiscal,
+      NOW,
+    );
     expect(r).not.toBeNull();
     expect(r!.regimeBefore).toBe('PFU');
     expect(r!.regimeAfter).toBe('EXONERE_IR');
@@ -547,24 +583,50 @@ describe('computeMaturityCountdown', () => {
   });
 
   it('renvoie null pour un compte déjà mature', () => {
-    const r = computeMaturityCountdown({ type: AccountType.PEA, openingDate: '2015-01-01', interestRate: 5, totalAmount: 1000 }, fiscal, NOW);
+    const r = computeMaturityCountdown(
+      { type: AccountType.PEA, openingDate: '2015-01-01', interestRate: 5, totalAmount: 1000 },
+      fiscal,
+      NOW,
+    );
     expect(r).toBeNull();
   });
 
   it("renvoie null sans date d'ouverture connue", () => {
-    const r = computeMaturityCountdown({ type: AccountType.PEA, openingDate: undefined, interestRate: 5, totalAmount: 1000 }, fiscal, NOW);
+    const r = computeMaturityCountdown(
+      { type: AccountType.PEA, openingDate: undefined, interestRate: 5, totalAmount: 1000 },
+      fiscal,
+      NOW,
+    );
     expect(r).toBeNull();
   });
 
-  it("renvoie null pour un type de compte sans notion de maturité (Livret A, Crypto, Immobilier)", () => {
-    expect(computeMaturityCountdown({ type: AccountType.LIVRET_A, openingDate: '2024-01-01', totalAmount: 1000 }, fiscal, NOW)).toBeNull();
-    expect(computeMaturityCountdown({ type: AccountType.CRYPTO, openingDate: '2024-01-01', totalAmount: 1000 }, fiscal, NOW)).toBeNull();
-    expect(computeMaturityCountdown({ type: AccountType.IMMOBILIER, openingDate: '2024-01-01', totalAmount: 1000 }, fiscal, NOW)).toBeNull();
+  it('renvoie null pour un type de compte sans notion de maturité (Livret A, Crypto, Immobilier)', () => {
+    expect(
+      computeMaturityCountdown(
+        { type: AccountType.LIVRET_A, openingDate: '2024-01-01', totalAmount: 1000 },
+        fiscal,
+        NOW,
+      ),
+    ).toBeNull();
+    expect(
+      computeMaturityCountdown({ type: AccountType.CRYPTO, openingDate: '2024-01-01', totalAmount: 1000 }, fiscal, NOW),
+    ).toBeNull();
+    expect(
+      computeMaturityCountdown(
+        { type: AccountType.IMMOBILIER, openingDate: '2024-01-01', totalAmount: 1000 },
+        fiscal,
+        NOW,
+      ),
+    ).toBeNull();
   });
 
   it('calcule le passage au taux réduit pour une Assurance Vie pas encore mature', () => {
     // Ouverte le 01/01/2019 : 7 ans révolus au 01/01/2026, maturité à 8 ans.
-    const r = computeMaturityCountdown({ type: AccountType.ASSURANCE_VIE, openingDate: '2019-01-01', interestRate: 3, totalAmount: 10000 }, fiscal, NOW);
+    const r = computeMaturityCountdown(
+      { type: AccountType.ASSURANCE_VIE, openingDate: '2019-01-01', interestRate: 3, totalAmount: 10000 },
+      fiscal,
+      NOW,
+    );
     expect(r).not.toBeNull();
     expect(r!.regimeBefore).toBe('PFU');
     expect(r!.regimeAfter).toBe('AV_REDUIT');
@@ -572,8 +634,12 @@ describe('computeMaturityCountdown', () => {
     expect(r!.annualTaxSaving).toBeCloseTo(300 * (0.128 - 0.075), 5);
   });
 
-  it("renvoie quand même le compte à rebours sans intérêt connu, avec une économie nulle", () => {
-    const r = computeMaturityCountdown({ type: AccountType.PEA, openingDate: '2022-01-01', totalAmount: 1000 }, fiscal, NOW);
+  it('renvoie quand même le compte à rebours sans intérêt connu, avec une économie nulle', () => {
+    const r = computeMaturityCountdown(
+      { type: AccountType.PEA, openingDate: '2022-01-01', totalAmount: 1000 },
+      fiscal,
+      NOW,
+    );
     expect(r).not.toBeNull();
     expect(r!.annualTaxSaving).toBe(0);
   });
@@ -581,13 +647,15 @@ describe('computeMaturityCountdown', () => {
 
 describe('ownedTotalAt', () => {
   it('retire les mouvements postérieurs à la date pour reconstruire le solde passé', () => {
-    const accounts = [{
-      ownedAmount: 1000,
-      movements: [
-        { id: '1', date: '2026-01-10', amount: 200, label: 'x', type: 'IN' as const },
-        { id: '2', date: '2026-01-20', amount: 50, label: 'x', type: 'OUT' as const },
-      ],
-    }];
+    const accounts = [
+      {
+        ownedAmount: 1000,
+        movements: [
+          { id: '1', date: '2026-01-10', amount: 200, label: 'x', type: 'IN' as const },
+          { id: '2', date: '2026-01-20', amount: 50, label: 'x', type: 'OUT' as const },
+        ],
+      },
+    ];
     // Avant le 10/01 : on retire le dépôt de 200 ET on annule le retrait de 50 (on l'ajoute).
     expect(ownedTotalAt(accounts, '2026-01-05')).toBe(1000 - 200 + 50);
     // Entre les deux mouvements : seul le retrait du 20/01 est encore "futur".
@@ -597,7 +665,10 @@ describe('ownedTotalAt', () => {
   });
 
   it('cumule plusieurs comptes', () => {
-    const accounts = [{ ownedAmount: 500, movements: [] }, { ownedAmount: 300, movements: [] }];
+    const accounts = [
+      { ownedAmount: 500, movements: [] },
+      { ownedAmount: 300, movements: [] },
+    ];
     expect(ownedTotalAt(accounts, '2026-01-01')).toBe(800);
   });
 });
@@ -610,25 +681,27 @@ describe('computeRecentSavingsRate', () => {
 
   it('calcule le rythme mensuel sur la fenêtre glissante (trois mois, de quantième à quantième)', () => {
     const now = new Date('2026-01-01T00:00:00');
-    const accounts = [{
-      ownedAmount: 1600,
-      movements: [
-        { id: '1', date: '2025-11-01', amount: 200, label: 'x', type: 'IN' as const },
-        { id: '2', date: '2025-12-01', amount: 200, label: 'x', type: 'IN' as const },
-        { id: '3', date: '2025-12-15', amount: 200, label: 'x', type: 'IN' as const },
-      ],
-    }];
+    const accounts = [
+      {
+        ownedAmount: 1600,
+        movements: [
+          { id: '1', date: '2025-11-01', amount: 200, label: 'x', type: 'IN' as const },
+          { id: '2', date: '2025-12-01', amount: 200, label: 'x', type: 'IN' as const },
+          { id: '3', date: '2025-12-15', amount: 200, label: 'x', type: 'IN' as const },
+        ],
+      },
+    ];
     // Les 3 dépôts (600 au total) sont dans la fenêtre des trois mois -> 600/3 = 200/mois.
     expect(computeRecentSavingsRate(accounts, 3, now)).toBeCloseTo(200, 5);
   });
 
   it("permet de calculer le rythme d'une fenêtre PASSÉE en décalant asOfDate (utilisé pour la dérive)", () => {
-    const accounts = [{
-      ownedAmount: 1000,
-      movements: [
-        { id: '1', date: '2025-08-01', amount: 90, label: 'x', type: 'IN' as const },
-      ],
-    }];
+    const accounts = [
+      {
+        ownedAmount: 1000,
+        movements: [{ id: '1', date: '2025-08-01', amount: 90, label: 'x', type: 'IN' as const }],
+      },
+    ];
     // Fenêtre se terminant le 01/09/2025 (donc [03/06 -> 01/09] environ) contient le dépôt.
     const rate = computeRecentSavingsRate(accounts, 3, new Date('2025-09-01T00:00:00'));
     expect(rate).toBeCloseTo(30, 5); // 90 / 3 mois
@@ -639,14 +712,46 @@ describe('computeRecentSavingsRate', () => {
   it('ne compte que les versements et retraits : ni intérêts, ni valorisation, ni parents, ni compte courant', () => {
     const now = new Date('2026-01-10T00:00:00');
     const accounts = [
-      { type: AccountType.LIVRET_A, movements: [
-        { id: '1', date: '2025-12-31', amount: 120, label: 'Intérêts 2025', type: 'IN' as const, kind: 'adjustment' as const },
-        { id: '2', date: '2025-12-05', amount: 400, label: 'Versement', type: 'IN' as const },
-        { id: '3', date: '2025-12-06', amount: 1000, label: 'Part des parents (+)', type: 'IN' as const, kind: 'parental' as const },
-        { id: '4', date: '2025-11-20', amount: 100, label: 'Retrait', type: 'OUT' as const },
-      ] },
-      { type: AccountType.CTO, movements: [{ id: '5', date: '2025-12-15', amount: 900, label: 'Valorisation (+)', type: 'IN' as const, kind: 'valuation' as const }] },
-      { type: AccountType.COMPTE_COURANT, movements: [{ id: '6', date: '2025-12-01', amount: 3000, label: 'Paie', type: 'IN' as const }] },
+      {
+        type: AccountType.LIVRET_A,
+        movements: [
+          {
+            id: '1',
+            date: '2025-12-31',
+            amount: 120,
+            label: 'Intérêts 2025',
+            type: 'IN' as const,
+            kind: 'adjustment' as const,
+          },
+          { id: '2', date: '2025-12-05', amount: 400, label: 'Versement', type: 'IN' as const },
+          {
+            id: '3',
+            date: '2025-12-06',
+            amount: 1000,
+            label: 'Part des parents (+)',
+            type: 'IN' as const,
+            kind: 'parental' as const,
+          },
+          { id: '4', date: '2025-11-20', amount: 100, label: 'Retrait', type: 'OUT' as const },
+        ],
+      },
+      {
+        type: AccountType.CTO,
+        movements: [
+          {
+            id: '5',
+            date: '2025-12-15',
+            amount: 900,
+            label: 'Valorisation (+)',
+            type: 'IN' as const,
+            kind: 'valuation' as const,
+          },
+        ],
+      },
+      {
+        type: AccountType.COMPTE_COURANT,
+        movements: [{ id: '6', date: '2025-12-01', amount: 3000, label: 'Paie', type: 'IN' as const }],
+      },
     ];
     expect(computeRecentSavingsRate(accounts, 3, now)).toBeCloseTo(100, 5); // (400 − 100) / 3
     // Rien que des intérêts et une valorisation : pas de rythme à extrapoler.
@@ -655,7 +760,9 @@ describe('computeRecentSavingsRate', () => {
 
   it('« Repartir de zéro » : ce qui précède ne compte pas, et la moyenne porte sur la durée suivie (AUDIT-FIN-17)', () => {
     const m = (date: string, amount: number) => ({ id: date, date, amount, label: 'x', type: 'IN' as const });
-    const accounts = [{ type: AccountType.LIVRET_A, movements: [m('2026-10-15', 5000), m('2026-11-05', 300), m('2026-12-05', 300)] }];
+    const accounts = [
+      { type: AccountType.LIVRET_A, movements: [m('2026-10-15', 5000), m('2026-11-05', 300), m('2026-12-05', 300)] },
+    ];
     const at = (start?: string, now = new Date(2026, 11, 30)) => computeRecentSavingsRate(accounts, 3, now, start);
     expect(at()).toBeCloseTo(5600 / 3, 5);
     // Du 1er novembre au 30 décembre : 60 jours, deux mois.
@@ -683,7 +790,11 @@ describe('payslipSuperNet', () => {
 describe('computeAccruedInterest (règle des quinzaines)', () => {
   const AFTER = new Date('2026-06-01T00:00:00'); // 2025 est une année révolue vue d'ici
   const livret = (over: Partial<SavingsAccount> = {}) => ({
-    type: AccountType.LIVRET_A, totalAmount: 1000, interestRate: 3, movements: [], ...over,
+    type: AccountType.LIVRET_A,
+    totalAmount: 1000,
+    interestRate: 3,
+    movements: [],
+    ...over,
   });
 
   it('année pleine sans mouvement : 24 quinzaines au taux annuel', () => {
@@ -691,11 +802,11 @@ describe('computeAccruedInterest (règle des quinzaines)', () => {
     expect(computeAccruedInterest(livret(), 2025, AFTER)).toBeCloseTo(30, 6);
   });
 
-  it("un versement rapporte à partir de la borne STRICTEMENT suivante", () => {
+  it('un versement rapporte à partir de la borne STRICTEMENT suivante', () => {
     // Compte vide, 1000 € versés le 3 mars -> comptent à partir du 16 mars.
     // Bornes de 16/03 (index 5) à 16/12 (index 23) = 19 quinzaines.
     const acc = livret({ movements: [{ id: '1', date: '2025-03-03', amount: 1000, label: 'x', type: 'IN' }] });
-    expect(computeAccruedInterest(acc, 2025, AFTER)).toBeCloseTo(1000 * 0.03 / 24 * 19, 6);
+    expect(computeAccruedInterest(acc, 2025, AFTER)).toBeCloseTo(((1000 * 0.03) / 24) * 19, 6);
   });
 
   it('un versement fait LE 16 ne compte qu au 1er du mois suivant', () => {
@@ -703,28 +814,37 @@ describe('computeAccruedInterest (règle des quinzaines)', () => {
     // -> 18 quinzaines. C'est toute la différence avec un versement du 15.
     const le16 = livret({ movements: [{ id: '1', date: '2025-03-16', amount: 1000, label: 'x', type: 'IN' }] });
     const le15 = livret({ movements: [{ id: '1', date: '2025-03-15', amount: 1000, label: 'x', type: 'IN' }] });
-    expect(computeAccruedInterest(le16, 2025, AFTER)).toBeCloseTo(1000 * 0.03 / 24 * 18, 6);
-    expect(computeAccruedInterest(le15, 2025, AFTER)).toBeCloseTo(1000 * 0.03 / 24 * 19, 6);
+    expect(computeAccruedInterest(le16, 2025, AFTER)).toBeCloseTo(((1000 * 0.03) / 24) * 18, 6);
+    expect(computeAccruedInterest(le15, 2025, AFTER)).toBeCloseTo(((1000 * 0.03) / 24) * 19, 6);
   });
 
   it('un retrait fait perdre les intérêts depuis la borne PRÉCÉDENTE', () => {
     // 1000 € présents depuis le début, retirés le 3 mars -> ne rapportent plus depuis le
     // 1er mars (index 4) : seules les quinzaines 0 à 3 comptent.
-    const acc = livret({ totalAmount: 0, movements: [{ id: '1', date: '2025-03-03', amount: 1000, label: 'x', type: 'OUT' }] });
-    expect(computeAccruedInterest(acc, 2025, AFTER)).toBeCloseTo(1000 * 0.03 / 24 * 4, 6);
+    const acc = livret({
+      totalAmount: 0,
+      movements: [{ id: '1', date: '2025-03-03', amount: 1000, label: 'x', type: 'OUT' }],
+    });
+    expect(computeAccruedInterest(acc, 2025, AFTER)).toBeCloseTo(((1000 * 0.03) / 24) * 4, 6);
   });
 
   it('un retrait fait LE 16 conserve la première quinzaine du mois', () => {
     // Retrait le 16/03 -> perte depuis le 16/03 (index 5), donc 5 quinzaines acquises.
-    const acc = livret({ totalAmount: 0, movements: [{ id: '1', date: '2025-03-16', amount: 1000, label: 'x', type: 'OUT' }] });
-    expect(computeAccruedInterest(acc, 2025, AFTER)).toBeCloseTo(1000 * 0.03 / 24 * 5, 6);
+    const acc = livret({
+      totalAmount: 0,
+      movements: [{ id: '1', date: '2025-03-16', amount: 1000, label: 'x', type: 'OUT' }],
+    });
+    expect(computeAccruedInterest(acc, 2025, AFTER)).toBeCloseTo(((1000 * 0.03) / 24) * 5, 6);
   });
 
-  it("corrige la surévaluation qui motivait ce calcul", () => {
+  it('corrige la surévaluation qui motivait ce calcul', () => {
     // LE cas de régression : 5 000 € déposés le 20 novembre. L'ancien calcul
     // (taux × solde du jour) annonçait 150 €. Réel : comptent du 1er décembre
     // (bornes 22 et 23) = 2 quinzaines = 12,50 €.
-    const acc = livret({ totalAmount: 5000, movements: [{ id: '1', date: '2025-11-20', amount: 5000, label: 'x', type: 'IN' }] });
+    const acc = livret({
+      totalAmount: 5000,
+      movements: [{ id: '1', date: '2025-11-20', amount: 5000, label: 'x', type: 'IN' }],
+    });
     expect(computeAccruedInterest(acc, 2025, AFTER)).toBeCloseTo(12.5, 6);
     expect(5000 * 0.03).toBeCloseTo(150, 6); // ce que disait l'ancien calcul
   });
@@ -732,14 +852,17 @@ describe('computeAccruedInterest (règle des quinzaines)', () => {
   it("ne compte que les quinzaines écoulées sur l'année en cours", () => {
     // Au 1er mars 2025, seules les bornes du 01/01, 16/01, 01/02, 16/02 sont passées
     // (celle du 01/03 n'est pas < asOf) = 4 quinzaines.
-    expect(computeAccruedInterest(livret(), 2025, new Date('2025-03-01T00:00:00'))).toBeCloseTo(1000 * 0.03 / 24 * 4, 6);
+    expect(computeAccruedInterest(livret(), 2025, new Date('2025-03-01T00:00:00'))).toBeCloseTo(
+      ((1000 * 0.03) / 24) * 4,
+      6,
+    );
   });
 
   it('suit les changements de taux au fil des quinzaines', () => {
     // rateHistory : 4% courait jusqu'au 01/07/2025, puis le taux courant 3% prend le relais.
     // 12 quinzaines à 4% (01/01 -> 16/06 inclus) puis 12 à 3%.
     const acc = livret({ interestRate: 3, rateHistory: [{ date: '2025-07-01', rate: 4 }] });
-    const expected = 1000 * 0.04 / 24 * 12 + 1000 * 0.03 / 24 * 12;
+    const expected = ((1000 * 0.04) / 24) * 12 + ((1000 * 0.03) / 24) * 12;
     expect(computeAccruedInterest(acc, 2025, AFTER)).toBeCloseTo(expected, 6);
   });
 
@@ -749,7 +872,10 @@ describe('computeAccruedInterest (règle des quinzaines)', () => {
   });
 
   it('ne descend jamais sous zéro même si le solde reconstruit est négatif', () => {
-    const acc = livret({ totalAmount: 0, movements: [{ id: '1', date: '2025-02-10', amount: 5000, label: 'x', type: 'OUT' }] });
+    const acc = livret({
+      totalAmount: 0,
+      movements: [{ id: '1', date: '2025-02-10', amount: 5000, label: 'x', type: 'OUT' }],
+    });
     expect(computeAccruedInterest(acc, 2025, AFTER)).toBeGreaterThanOrEqual(0);
   });
 
@@ -757,10 +883,12 @@ describe('computeAccruedInterest (règle des quinzaines)', () => {
     // Assurance Vie : 1000 € à 3%, versés au 1er juillet 2025 sur un contrat vide.
     // Du 01/07 au 31/12 = 184 jours -> 1000 * 3% * 184/365.
     const av = {
-      type: AccountType.ASSURANCE_VIE, totalAmount: 1000, interestRate: 3,
+      type: AccountType.ASSURANCE_VIE,
+      totalAmount: 1000,
+      interestRate: 3,
       movements: [{ id: '1', date: '2025-07-01', amount: 1000, label: 'x', type: 'IN' as const }],
     };
-    expect(computeAccruedInterest(av, 2025, AFTER)).toBeCloseTo(1000 * 0.03 * 184 / 365, 6);
+    expect(computeAccruedInterest(av, 2025, AFTER)).toBeCloseTo((1000 * 0.03 * 184) / 365, 6);
   });
 });
 
@@ -774,13 +902,13 @@ describe('lastRateRevision / findStaleRegulatedRates', () => {
 
   const livretA = { id: 'a', name: 'Livret A', type: AccountType.LIVRET_A, interestRate: 2.4 };
 
-  it("signale un livret non retouché depuis la révision, dans la fenêtre de rappel", () => {
+  it('signale un livret non retouché depuis la révision, dans la fenêtre de rappel', () => {
     const r = findStaleRegulatedRates([livretA], new Date(2026, 1, 10));
     expect(r?.accounts.map(a => a.id)).toEqual(['a']);
     expect(r?.revision.key).toBe('2026-02');
   });
 
-  it("ne signale plus un livret dont le taux a été modifié après la révision", () => {
+  it('ne signale plus un livret dont le taux a été modifié après la révision', () => {
     const updated = { ...livretA, rateHistory: [{ date: '2026-02-03', rate: 3 }] };
     expect(findStaleRegulatedRates([updated], new Date(2026, 1, 10))).toBeNull();
   });
@@ -796,7 +924,15 @@ describe('lastRateRevision / findStaleRegulatedRates', () => {
 });
 
 describe('findDueRecurring', () => {
-  const rec = { id: 'r1', accountId: 'a1', amount: 200, type: 'IN' as const, label: 'Épargne auto', dayOfMonth: 5, active: true };
+  const rec = {
+    id: 'r1',
+    accountId: 'a1',
+    amount: 200,
+    type: 'IN' as const,
+    label: 'Épargne auto',
+    dayOfMonth: 5,
+    active: true,
+  };
   const acc = (movements: AccountMovement[] = []) => [{ id: 'a1', movements }];
 
   it("n'est pas due avant son jour", () => {
@@ -816,8 +952,15 @@ describe('findDueRecurring', () => {
 
   it('deux échéances identiques se valident une par une (AUDIT-BUG-05)', () => {
     const twin = { ...rec, id: 'r2', label: 'Vacances', dayOfMonth: 3 };
-    const on = (movements: AccountMovement[]) => findDueRecurring([rec, twin], acc(movements), new Date(2026, 8, 10)).map(d => d.recurring.id);
-    const paid = (id: string, label: string): AccountMovement => ({ id, date: '2026-09-06', amount: 200, type: 'IN', label });
+    const on = (movements: AccountMovement[]) =>
+      findDueRecurring([rec, twin], acc(movements), new Date(2026, 8, 10)).map(d => d.recurring.id);
+    const paid = (id: string, label: string): AccountMovement => ({
+      id,
+      date: '2026-09-06',
+      amount: 200,
+      type: 'IN',
+      label,
+    });
     expect(on([])).toEqual(['r1', 'r2']);
     // Le libellé désigne la sienne ; sans lui, la première du mois.
     expect(on([paid('a', 'épargne auto ')])).toEqual(['r2']);
@@ -826,13 +969,28 @@ describe('findDueRecurring', () => {
     expect(on([paid('a', 'Dépôt rapide'), paid('b', 'Épargne auto')])).toEqual([]);
     expect(on([paid('a', 'Dépôt rapide'), paid('b', 'Autre')])).toEqual([]);
     // Écartée ce mois-ci : le mouvement sans nom valide l'autre.
-    expect(findDueRecurring([rec, twin], acc([paid('a', 'Dépôt rapide')]), new Date(2026, 8, 10), new Set(['r2']))).toEqual([]);
+    expect(
+      findDueRecurring([rec, twin], acc([paid('a', 'Dépôt rapide')]), new Date(2026, 8, 10), new Set(['r2'])),
+    ).toEqual([]);
   });
 
   it('des intérêts, une correction, des cours, un solde de départ ou la part des parents n’enregistrent rien', () => {
-    const kinds: Partial<AccountMovement>[] = [{ kind: 'adjustment' }, { kind: 'adjustment', tag: 'interest' }, { kind: 'valuation' }, { kind: 'parental' }, { tag: 'initial' }];
+    const kinds: Partial<AccountMovement>[] = [
+      { kind: 'adjustment' },
+      { kind: 'adjustment', tag: 'interest' },
+      { kind: 'valuation' },
+      { kind: 'parental' },
+      { tag: 'initial' },
+    ];
     for (const over of kinds) {
-      expect(findDueRecurring([rec], acc([makeMovement({ date: '2026-09-06', amount: 200, label: 'Épargne auto', ...over })]), new Date(2026, 8, 10)), JSON.stringify(over)).toHaveLength(1);
+      expect(
+        findDueRecurring(
+          [rec],
+          acc([makeMovement({ date: '2026-09-06', amount: 200, label: 'Épargne auto', ...over })]),
+          new Date(2026, 8, 10),
+        ),
+        JSON.stringify(over),
+      ).toHaveLength(1);
     }
   });
 
@@ -862,7 +1020,14 @@ describe('barème 2026', () => {
 });
 
 describe('computeDonationSummary (plafonds)', () => {
-  const d = (amount: number, rate: 66 | 75) => ({ id: String(amount) + rate, date: '2026-03-01', amount, organization: 'X', rate, receiptReceived: true });
+  const d = (amount: number, rate: 66 | 75) => ({
+    id: String(amount) + rate,
+    date: '2026-03-01',
+    amount,
+    organization: 'X',
+    rate,
+    receiptReceived: true,
+  });
   it("plafonne la réduction à l'impôt dû", () => {
     const s = _cds([d(500, 66)], 2026, { taxDue: 100, taxableIncome: 20000 });
     expect(s.reductionUncapped).toBeCloseTo(330);

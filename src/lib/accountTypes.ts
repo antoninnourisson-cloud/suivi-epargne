@@ -46,7 +46,7 @@ export const describeAccountTax = (
     case AccountType.LIVRET_A:
     case AccountType.LDDS:
     case AccountType.LEP:
-      return "Intérêts sans impôt ni prélèvements sociaux. Disponible à tout moment.";
+      return 'Intérêts sans impôt ni prélèvements sociaux. Disponible à tout moment.';
     case AccountType.LIVRET_BANCAIRE:
     case AccountType.COMPTE_COURANT:
       return `Intérêts imposés chaque année : ${ir} d'impôt et ${ps} de prélèvements sociaux, retenus par la banque. Disponible à tout moment.`;
@@ -62,9 +62,10 @@ export const describeAccountTax = (
         : exempt
           ? `Ouvert avant 2018 : intérêts sans impôt sur le revenu${account.type === AccountType.PEL ? ' pendant 12 ans' : ''}.`
           : `Intérêts imposés chaque année : ${ir} d'impôt.`;
-      const access = account.type === AccountType.PEL
-        ? "Un retrait avant 4 ans clôture le plan : Pécule le compte comme bloqué jusque-là."
-        : 'Retraits libres (gardez 300 € sur le compte).';
+      const access =
+        account.type === AccountType.PEL
+          ? 'Un retrait avant 4 ans clôture le plan : Pécule le compte comme bloqué jusque-là.'
+          : 'Retraits libres (gardez 300 € sur le compte).';
       return `${regime} Prélèvements sociaux : ${ps}. ${access}`;
     }
     // Compte-titres : dividendes et intérêts imposés l'année où ils sont versés (12,8 % retenus
@@ -94,7 +95,10 @@ export const describeAccountTax = (
 };
 
 /** Total des comptes portant une étiquette (un projet : voyage, apport…), votre part et celle des parents. */
-export const totalsForTag = (accounts: Pick<SavingsAccount, 'tags' | 'ownedAmount' | 'parentalCapital'>[], tag: string): { owned: number; parental: number; count: number } => {
+export const totalsForTag = (
+  accounts: Pick<SavingsAccount, 'tags' | 'ownedAmount' | 'parentalCapital'>[],
+  tag: string,
+): { owned: number; parental: number; count: number } => {
   const tagged = accounts.filter(a => (a.tags || []).includes(tag));
   return {
     owned: round2(tagged.reduce((s, a) => s + a.ownedAmount, 0)),

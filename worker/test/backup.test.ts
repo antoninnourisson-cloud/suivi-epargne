@@ -21,9 +21,17 @@ const call = (path: string, init: RequestInit & { token?: string } = {}) => {
 };
 
 const blob = (over: Record<string, unknown> = {}) => ({
-  format: 'pecule-backup', v: 1, kdf: 'HKDF-SHA256', cipher: 'AES-256-GCM', zip: 'gzip',
-  salt: 'c2FsdHNhbHRzYWx0c2FsdA', kcv: 'a2N2a2N2a2N2a2N2a2N2aw', iv: 'aXZpdml2aXZpdml2', ct: 'Y2lwaGVydGV4dA',
-  createdAt: '2026-10-07T10:00:00.000Z', ...over,
+  format: 'pecule-backup',
+  v: 1,
+  kdf: 'HKDF-SHA256',
+  cipher: 'AES-256-GCM',
+  zip: 'gzip',
+  salt: 'c2FsdHNhbHRzYWx0c2FsdA',
+  kcv: 'a2N2a2N2a2N2a2N2a2N2aw',
+  iv: 'aXZpdml2aXZpdml2',
+  ct: 'Y2lwaGVydGV4dA',
+  createdAt: '2026-10-07T10:00:00.000Z',
+  ...over,
 });
 const put = (token: string | undefined, body: unknown) =>
   call('/backup', { method: 'PUT', token, body: typeof body === 'string' ? body : JSON.stringify(body) });
@@ -31,12 +39,21 @@ const put = (token: string | undefined, body: unknown) =>
 beforeEach(async () => {
   kv = new MemoryKV();
   env = {
-    STORE: kv.asKV(), GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret',
+    STORE: kv.asKV(),
+    GOOGLE_CLIENT_ID: 'client',
+    GOOGLE_CLIENT_SECRET: 'secret',
     ENCRYPTION_KEY: b64urlEncode(crypto.getRandomValues(new Uint8Array(32))),
-    VAPID_PUBLIC_KEY: 'x', VAPID_PRIVATE_KEY: 'x', VAPID_SUBJECT: APP, APP_URL: APP, ALLOWED_EMAILS: 'me@example.com, x@example.com',
+    VAPID_PUBLIC_KEY: 'x',
+    VAPID_PRIVATE_KEY: 'x',
+    VAPID_SUBJECT: APP,
+    APP_URL: APP,
+    ALLOWED_EMAILS: 'me@example.com, x@example.com',
   };
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('sauvegarde de secours : authentification', () => {
   it('toutes les routes exigent une session', async () => {
@@ -49,8 +66,21 @@ describe('sauvegarde de secours : authentification', () => {
   });
 
   it('rejette une origine inconnue avant toute lecture KV', async () => {
-    env = { ...env, STORE: new Proxy({}, { get() { throw new Error('KV touché'); } }) as KVNamespace };
-    const res = await worker.fetch(new Request(`${W}/backup`, { method: 'PUT', headers: { Origin: 'https://evil.example' }, body: '{}' }), env);
+    env = {
+      ...env,
+      STORE: new Proxy(
+        {},
+        {
+          get() {
+            throw new Error('KV touché');
+          },
+        },
+      ) as KVNamespace,
+    };
+    const res = await worker.fetch(
+      new Request(`${W}/backup`, { method: 'PUT', headers: { Origin: 'https://evil.example' }, body: '{}' }),
+      env,
+    );
     expect(res.status).toBe(403);
   });
 
@@ -113,7 +143,7 @@ describe('sauvegarde de secours : envoi et lecture', () => {
     }
     // Deux envois le même jour : le second remplace le premier.
     expect((await put(token, blob({ createdAt: 'dernière' }))).status).toBe(200);
-    const { dates } = await (await call('/backup', { token })).json() as { dates: string[] };
+    const { dates } = (await (await call('/backup', { token })).json()) as { dates: string[] };
     expect(dates.length).toBeLessThanOrEqual(BACKUP_MAX_COPIES);
     expect(dates[0]).toBe('2026-10-10');
     // Les premières copies de juin, juillet et août sont toujours là.
@@ -136,7 +166,15 @@ describe('sauvegarde de secours : envoi et lecture', () => {
   it('applique un limiteur par compte sur les envois', async () => {
     const { token } = await createSession(kv.asKV(), 'u1', 'me@example.com');
     const keys: string[] = [];
-    env = { ...env, API_LIMITER: { limit: async ({ key }: { key: string }) => { keys.push(key); return { success: !key.startsWith('backup:') }; } } as RateLimit };
+    env = {
+      ...env,
+      API_LIMITER: {
+        limit: async ({ key }: { key: string }) => {
+          keys.push(key);
+          return { success: !key.startsWith('backup:') };
+        },
+      } as RateLimit,
+    };
     const res = await put(token, blob());
     expect(res.status).toBe(429);
     expect(keys).toContain('backup:u1');
@@ -149,25 +187,44 @@ describe('sauvegarde de secours : suppression', () => {
     await kv.put('backup:u1:2026-10-01', JSON.stringify(blob()));
     await kv.put('backup:u1:2026-10-07', JSON.stringify(blob()));
     await kv.put('backup:u11:2026-10-07', JSON.stringify(blob())); // autre utilisateur au préfixe proche
-    await kv.put('user:u1', JSON.stringify({ email: 'me@example.com', refreshTokenEnc: await encryptString('1//rt', env.ENCRYPTION_KEY), updatedAt: 0 }));
+    await kv.put(
+      'user:u1',
+      JSON.stringify({
+        email: 'me@example.com',
+        refreshTokenEnc: await encryptString('1//rt', env.ENCRYPTION_KEY),
+        updatedAt: 0,
+      }),
+    );
   };
 
   const runCron = async () => {
     let p: Promise<unknown> = Promise.resolve();
-    await worker.scheduled({} as ScheduledEvent, env, { waitUntil: (x: Promise<unknown>) => { p = x; } } as ExecutionContext);
+    await worker.scheduled({} as ScheduledEvent, env, {
+      waitUntil: (x: Promise<unknown>) => {
+        p = x;
+      },
+    } as ExecutionContext);
     await p;
   };
   const pushOk = () => {
     const sent: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (String(url).startsWith('https://fcm.googleapis.com/')) { sent.push(String(url)); return new Response('', { status: 201 }); }
-      return new Response('', { status: 200 });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (String(url).startsWith('https://fcm.googleapis.com/')) {
+          sent.push(String(url));
+          return new Response('', { status: 201 });
+        }
+        return new Response('', { status: 200 });
+      }),
+    );
     return sent;
   };
   const withVapid = async () => {
-    const vapid = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']) as CryptoKeyPair;
-    const pub = new Uint8Array(await crypto.subtle.exportKey('raw', vapid.publicKey) as ArrayBuffer);
+    const vapid = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+      'sign',
+    ])) as CryptoKeyPair;
+    const pub = new Uint8Array((await crypto.subtle.exportKey('raw', vapid.publicKey)) as ArrayBuffer);
     const jwk = await exportJwk(vapid.privateKey);
     env = { ...env, VAPID_PUBLIC_KEY: b64urlEncode(pub), VAPID_PRIVATE_KEY: jwk.d ?? '' };
   };
@@ -176,7 +233,12 @@ describe('sauvegarde de secours : suppression', () => {
     await withVapid();
     const sent = pushOk();
     const { token, hash } = await createSession(kv.asKV(), 'u1', 'me@example.com');
-    await kv.put('push:u1', JSON.stringify([{ endpoint: 'https://fcm.googleapis.com/fcm/send/autre', keys: await makeKeys(), sessionHash: hash }]));
+    await kv.put(
+      'push:u1',
+      JSON.stringify([
+        { endpoint: 'https://fcm.googleapis.com/fcm/send/autre', keys: await makeKeys(), sessionHash: hash },
+      ]),
+    );
     await seed();
     vi.useFakeTimers({ now: new Date('2026-10-07T10:00:00Z'), toFake: ['Date'] });
     const res = await call('/backup', { method: 'DELETE', token });
@@ -185,11 +247,17 @@ describe('sauvegarde de secours : suppression', () => {
     // Rien n'est encore effacé ; l'effacement prévu est visible.
     expect(kv.keysWithPrefix('backup:u1:')).toHaveLength(2);
     expect(await (await call('/backup', { token })).json()).toEqual({
-      dates: ['2026-10-07', '2026-10-01'], deletion: { requestedAt: '2026-10-07T10:00:00.000Z', purgeAt: '2026-10-14T10:00:00.000Z', copies: 2 },
+      dates: ['2026-10-07', '2026-10-01'],
+      deletion: { requestedAt: '2026-10-07T10:00:00.000Z', purgeAt: '2026-10-14T10:00:00.000Z', copies: 2 },
     });
     // Redemander sans nouvelle copie ne change pas la date et ne renvoie pas d'alerte.
     vi.setSystemTime(new Date('2026-10-07T11:00:00Z'));
-    expect(await (await call('/backup', { method: 'DELETE', token })).json()).toEqual({ ok: true, scheduled: true, purgeAt: '2026-10-14T10:00:00.000Z', copies: 2 });
+    expect(await (await call('/backup', { method: 'DELETE', token })).json()).toEqual({
+      ok: true,
+      scheduled: true,
+      purgeAt: '2026-10-14T10:00:00.000Z',
+      copies: 2,
+    });
     expect(sent).toHaveLength(1);
     // Une copie envoyée ensuite (réactivation, autre appareil) n'est pas concernée, même si
     // elle remplace celle du jour de la demande.
@@ -199,7 +267,11 @@ describe('sauvegarde de secours : suppression', () => {
     expect((await put(token, blob({ createdAt: 'nouvelle du 9' }))).status).toBe(200);
 
     await runCron(); // avant l'échéance : rien
-    expect(kv.keysWithPrefix('backup:u1:')).toEqual(['backup:u1:2026-10-01', 'backup:u1:2026-10-07', 'backup:u1:2026-10-09']);
+    expect(kv.keysWithPrefix('backup:u1:')).toEqual([
+      'backup:u1:2026-10-01',
+      'backup:u1:2026-10-07',
+      'backup:u1:2026-10-09',
+    ]);
     vi.setSystemTime(new Date(Date.parse('2026-10-07T10:00:00Z') + BACKUP_DELETION_DELAY_MS + 1000));
     await runCron();
     // Seule la copie d'avant la demande, jamais remplacée, est effacée.
@@ -212,7 +284,12 @@ describe('sauvegarde de secours : suppression', () => {
     await withVapid();
     const sent = pushOk();
     const { token, hash } = await createSession(kv.asKV(), 'u1', 'me@example.com');
-    await kv.put('push:u1', JSON.stringify([{ endpoint: 'https://fcm.googleapis.com/fcm/send/autre', keys: await makeKeys(), sessionHash: hash }]));
+    await kv.put(
+      'push:u1',
+      JSON.stringify([
+        { endpoint: 'https://fcm.googleapis.com/fcm/send/autre', keys: await makeKeys(), sessionHash: hash },
+      ]),
+    );
     await seed();
     vi.useFakeTimers({ now: new Date('2026-10-07T10:00:00Z'), toFake: ['Date'] });
     await call('/backup', { method: 'DELETE', token }); // copies du 1er et du 7, échéance le 14
@@ -221,15 +298,28 @@ describe('sauvegarde de secours : suppression', () => {
     expect((await put(token, blob({ createdAt: 'du 9' }))).status).toBe(200);
     // Deuxième demande (réactivé avec un nouveau code, puis « Désactiver » ou « Supprimer mes
     // données serveur ») : les copies du 7 (nouvelle) et du 9 sont ajoutées, échéance le 16.
-    expect(await (await call('/backup', { method: 'DELETE', token })).json()).toEqual({ ok: true, scheduled: true, purgeAt: '2026-10-16T10:00:00.000Z', copies: 3 });
+    expect(await (await call('/backup', { method: 'DELETE', token })).json()).toEqual({
+      ok: true,
+      scheduled: true,
+      purgeAt: '2026-10-16T10:00:00.000Z',
+      copies: 3,
+    });
     expect(sent).toHaveLength(2);
     vi.setSystemTime(new Date('2026-10-10T10:00:00Z'));
     expect((await put(token, blob({ createdAt: 'du 10, après la demande' }))).status).toBe(200);
 
     vi.setSystemTime(new Date('2026-10-14T10:00:01Z'));
     await runCron(); // première échéance : seule la copie du 1er part
-    expect(kv.keysWithPrefix('backup:u1:')).toEqual(['backup:u1:2026-10-07', 'backup:u1:2026-10-09', 'backup:u1:2026-10-10']);
-    expect((await (await call('/backup', { token })).json<{ deletion?: unknown }>()).deletion).toEqual({ requestedAt: '2026-10-09T10:00:00.000Z', purgeAt: '2026-10-16T10:00:00.000Z', copies: 2 });
+    expect(kv.keysWithPrefix('backup:u1:')).toEqual([
+      'backup:u1:2026-10-07',
+      'backup:u1:2026-10-09',
+      'backup:u1:2026-10-10',
+    ]);
+    expect((await (await call('/backup', { token })).json<{ deletion?: unknown }>()).deletion).toEqual({
+      requestedAt: '2026-10-09T10:00:00.000Z',
+      purgeAt: '2026-10-16T10:00:00.000Z',
+      copies: 2,
+    });
     vi.setSystemTime(new Date('2026-10-16T10:00:01Z'));
     await runCron(); // seconde échéance : aucune copie d'avant la seconde demande ne reste
     expect(kv.keysWithPrefix('backup:u1:')).toEqual(['backup:u1:2026-10-10']);
@@ -237,22 +327,38 @@ describe('sauvegarde de secours : suppression', () => {
   });
 
   it('l’effacement programmé s’annule (DELETE /backup/deletion), et les envois reprennent', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 500 })),
+    );
     const { token } = await createSession(kv.asKV(), 'u1', 'me@example.com');
     await seed();
     await call('/backup', { method: 'DELETE', token });
-    expect(await (await call('/backup/deletion', { method: 'DELETE', token })).json()).toEqual({ ok: true, cancelled: true });
-    expect(await (await call('/backup/deletion', { method: 'DELETE', token })).json()).toEqual({ ok: true, cancelled: false });
+    expect(await (await call('/backup/deletion', { method: 'DELETE', token })).json()).toEqual({
+      ok: true,
+      cancelled: true,
+    });
+    expect(await (await call('/backup/deletion', { method: 'DELETE', token })).json()).toEqual({
+      ok: true,
+      cancelled: false,
+    });
     expect((await put(token, blob())).status).toBe(200);
     await runCron();
     expect(kv.keysWithPrefix('backup:u1:').length).toBeGreaterThanOrEqual(2);
     // Sans copie, rien n'est programmé.
     const other = await createSession(kv.asKV(), 'u2', 'x@example.com');
-    expect(await (await call('/backup', { method: 'DELETE', token: other.token })).json()).toEqual({ ok: true, scheduled: false, copies: 0 });
+    expect(await (await call('/backup', { method: 'DELETE', token: other.token })).json()).toEqual({
+      ok: true,
+      scheduled: false,
+      copies: 0,
+    });
   });
 
   it('POST /account/delete efface le reste tout de suite, mais seulement PROGRAMME l’effacement des copies', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 200 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 200 })),
+    );
     const { token } = await createSession(kv.asKV(), 'u1', 'me@example.com');
     await seed();
     const res = await call('/account/delete', { method: 'POST', token });
@@ -265,11 +371,17 @@ describe('sauvegarde de secours : suppression', () => {
     // Reconnexion (nouvelle session) : l'effacement est visible et annulable.
     const again = await createSession(kv.asKV(), 'u1', 'me@example.com');
     expect(await (await call('/backup', { token: again.token })).json()).toHaveProperty('deletion');
-    expect(await (await call('/backup/deletion', { method: 'DELETE', token: again.token })).json()).toEqual({ ok: true, cancelled: true });
+    expect(await (await call('/backup/deletion', { method: 'DELETE', token: again.token })).json()).toEqual({
+      ok: true,
+      cancelled: true,
+    });
   });
 
   it('un accès Google révoqué (purge automatique) garde les copies chiffrées', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })),
+    );
     const { token } = await createSession(kv.asKV(), 'u1', 'me@example.com');
     await seed();
     expect((await call('/token', { method: 'POST', token })).status).toBe(401);

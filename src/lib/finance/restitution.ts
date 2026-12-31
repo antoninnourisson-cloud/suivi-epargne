@@ -16,9 +16,9 @@ export interface RestitutionRow {
   accountId: string;
   name: string;
   type: AccountType;
-  amount: number;          // capital parental à rendre
-  interest: number;        // intérêts produits par ce capital et offerts, années de `interests` réunies
-  lostVsBest: number;      // intérêts perdus par rapport à `bestDate`
+  amount: number; // capital parental à rendre
+  interest: number; // intérêts produits par ce capital et offerts, années de `interests` réunies
+  lostVsBest: number; // intérêts perdus par rapport à `bestDate`
 }
 
 export interface RestitutionPlan {
@@ -52,7 +52,11 @@ export const suggestedRestitutionDate = (asOfDate: Date = clockDate()): string |
  * banque retient sur un compte imposé chaque année (afterBankTax). Ce montant est figé dans le
  * relevé de restitution : il ne doit pas dépendre du seul taux du jour.
  */
-export const computeRestitutionPlan = (accounts: SavingsAccount[], plannedDateISO: string, fiscalConfig: FiscalConfig): RestitutionPlan => {
+export const computeRestitutionPlan = (
+  accounts: SavingsAccount[],
+  plannedDateISO: string,
+  fiscalConfig: FiscalConfig,
+): RestitutionPlan => {
   const planned = parseISODate(plannedDateISO);
   const year = planned.getFullYear();
   const bestDate = suggestedRestitutionDate(planned);
@@ -60,18 +64,36 @@ export const computeRestitutionPlan = (accounts: SavingsAccount[], plannedDateIS
   const parentalInterest = (a: SavingsAccount, of: number, withdrawal: boolean) => {
     const yearEnd = new Date(of + 1, 0, 1);
     const out: AccountMovement[] = withdrawal
-      ? [{ id: 'restitution-prevue', date: plannedDateISO, amount: a.parentalCapital, label: RESTITUTION_LABEL, type: 'OUT' }]
+      ? [
+          {
+            id: 'restitution-prevue',
+            date: plannedDateISO,
+            amount: a.parentalCapital,
+            label: RESTITUTION_LABEL,
+            type: 'OUT',
+          },
+        ]
       : [];
     const view = parentalInterestView(a);
-    const parental = computeAccruedInterest({
-      ...view, totalAmount: withdrawal ? 0 : view.totalAmount, movements: [...view.movements, ...out],
-    }, of, yearEnd);
+    const parental = computeAccruedInterest(
+      {
+        ...view,
+        totalAmount: withdrawal ? 0 : view.totalAmount,
+        movements: [...view.movements, ...out],
+      },
+      of,
+      yearEnd,
+    );
     // Garde-fou, comme computeCreditedParentalInterest : jamais plus que le compte entier.
-    const whole = computeAccruedInterest({
-      ...a,
-      totalAmount: withdrawal ? a.totalAmount - a.parentalCapital : a.totalAmount,
-      movements: [...a.movements, ...out],
-    }, of, yearEnd);
+    const whole = computeAccruedInterest(
+      {
+        ...a,
+        totalAmount: withdrawal ? a.totalAmount - a.parentalCapital : a.totalAmount,
+        movements: [...a.movements, ...out],
+      },
+      of,
+      yearEnd,
+    );
     return afterBankTax(a, Math.max(0, Math.min(parental, whole)), of, fiscalConfig).amount;
   };
   const detailed = accounts
@@ -80,7 +102,18 @@ export const computeRestitutionPlan = (accounts: SavingsAccount[], plannedDateIS
       const before = existedAt(a, `${year - 1}-12-31`) ? parentalInterest(a, year - 1, true) : 0;
       const current = parentalInterest(a, year, true);
       const lostVsBest = bestDate ? Math.max(0, parentalInterest(a, year, false) - current) : 0;
-      return { before, current, row: { accountId: a.id, name: a.name, type: a.type, amount: a.parentalCapital, interest: before + current, lostVsBest } };
+      return {
+        before,
+        current,
+        row: {
+          accountId: a.id,
+          name: a.name,
+          type: a.type,
+          amount: a.parentalCapital,
+          interest: before + current,
+          lostVsBest,
+        },
+      };
     });
   const rows: RestitutionRow[] = detailed.map(d => d.row);
   return {
@@ -107,14 +140,31 @@ export const KEPT_END_LABEL = 'Fin de la part de vos parents';
  * mouvement « part des parents » daté du retrait. Sans ce mouvement, l'app « oublierait »
  * que ce capital a existé et sous-estimerait les intérêts passés.
  */
-export const accountsAfterRestitution = <T extends { ownedAmount: number; parentalCapital: number; totalAmount: number; movements: AccountMovement[] }>(accounts: T[], dateISO?: string): T[] =>
+export const accountsAfterRestitution = <
+  T extends { ownedAmount: number; parentalCapital: number; totalAmount: number; movements: AccountMovement[] },
+>(
+  accounts: T[],
+  dateISO?: string,
+): T[] =>
   accounts.map(a => ({
     ...a,
     parentalCapital: 0,
     totalAmount: round2(a.ownedAmount),
-    movements: dateISO && a.parentalCapital > 0
-      ? [...a.movements, { id: `restitution-${dateISO}-${Math.random().toString(36).slice(2, 8)}`, date: dateISO, amount: round2(a.parentalCapital), label: RESTITUTION_LABEL, type: 'OUT' as const, kind: 'parental' as const, tag: 'restitution' as const }]
-      : a.movements,
+    movements:
+      dateISO && a.parentalCapital > 0
+        ? [
+            ...a.movements,
+            {
+              id: `restitution-${dateISO}-${Math.random().toString(36).slice(2, 8)}`,
+              date: dateISO,
+              amount: round2(a.parentalCapital),
+              label: RESTITUTION_LABEL,
+              type: 'OUT' as const,
+              kind: 'parental' as const,
+              tag: 'restitution' as const,
+            },
+          ]
+        : a.movements,
   }));
 
 /** Comptes d'une répartition personnalisée qui n'existent plus (supprimés depuis). */
@@ -128,7 +178,10 @@ export const missingSplitAccounts = (split: SavingsSplit | undefined, accounts: 
  * donnent le même solde. Date lue en heure locale (parseISODate) : `new Date('2027-01-01')`
  * tombe le 31 décembre dans un fuseau négatif.
  */
-export const monthsUntilRestitution = (r: { plannedDate?: string; done?: unknown } | undefined, now: Date = clockDate()): number | undefined => {
+export const monthsUntilRestitution = (
+  r: { plannedDate?: string; done?: unknown } | undefined,
+  now: Date = clockDate(),
+): number | undefined => {
   if (!r?.plannedDate || r.done) return undefined;
   const d = parseISODate(r.plannedDate);
   if (Number.isNaN(d.getTime())) return undefined;

@@ -33,9 +33,15 @@ const AIDE = [
 
 const argv = process.argv.slice(2);
 const KNOWN = ['--dev', '--force', '--generated-only', '--only=vapid', '--help', '-h'];
-if (argv.includes('--help') || argv.includes('-h')) { console.log(AIDE); process.exit(0); }
+if (argv.includes('--help') || argv.includes('-h')) {
+  console.log(AIDE);
+  process.exit(0);
+}
 const unknown = argv.filter(a => !KNOWN.includes(a));
-if (unknown.length) { console.error(`Option inconnue : ${unknown.join(' ')}\n\n${AIDE}`); process.exit(1); }
+if (unknown.length) {
+  console.error(`Option inconnue : ${unknown.join(' ')}\n\n${AIDE}`);
+  process.exit(1);
+}
 
 const args = new Set(argv);
 const DEV = args.has('--dev');
@@ -50,7 +56,7 @@ if (ONLY_VAPID && (DEV || FORCE || args.has('--generated-only'))) {
 // autorisé peuvent alors être renseignés ailleurs (tableau de bord Cloudflare).
 const GENERATED_ONLY = args.has('--generated-only');
 
-const b64url = (bytes) => Buffer.from(bytes).toString('base64url');
+const b64url = bytes => Buffer.from(bytes).toString('base64url');
 
 const generate = async () => {
   const encryptionKey = b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -60,13 +66,14 @@ const generate = async () => {
   return { ENCRYPTION_KEY: encryptionKey, VAPID_PUBLIC_KEY: b64url(publicRaw), VAPID_PRIVATE_KEY: jwk.d };
 };
 
-const wrangler = (cmd, opts = {}) =>
-  spawnSync(`npx wrangler ${cmd}`, { shell: true, encoding: 'utf8', ...opts });
+const wrangler = (cmd, opts = {}) => spawnSync(`npx wrangler ${cmd}`, { shell: true, encoding: 'utf8', ...opts });
 
 const existingSecrets = () => {
   const r = wrangler('secret list');
   if (r.status !== 0) {
-    console.error("Impossible de lister les secrets. As-tu fait `npx wrangler login` puis `npx wrangler deploy` une première fois ?");
+    console.error(
+      'Impossible de lister les secrets. As-tu fait `npx wrangler login` puis `npx wrangler deploy` une première fois ?',
+    );
     console.error(r.stderr || r.stdout);
     process.exit(1);
   }
@@ -79,10 +86,15 @@ const rotateVapid = async () => {
   const generated = await generate();
   for (const name of ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY']) {
     const r = wrangler(`secret put ${name}`, { input: generated[name] });
-    if (r.status !== 0) { console.error(`Échec pour ${name} :`, r.stderr || r.stdout); process.exit(1); }
+    if (r.status !== 0) {
+      console.error(`Échec pour ${name} :`, r.stderr || r.stdout);
+      process.exit(1);
+    }
     console.log(`✔ ${name} régénéré et enregistré`);
   }
-  console.log('Paire VAPID remplacée ; les autres secrets sont inchangés. Sur chaque appareil : Paramètres → Notifications → Désactiver, puis Activer.');
+  console.log(
+    'Paire VAPID remplacée ; les autres secrets sont inchangés. Sur chaque appareil : Paramètres → Notifications → Désactiver, puis Activer.',
+  );
 };
 
 const main = async () => {
@@ -94,16 +106,21 @@ const main = async () => {
       console.log('.dev.vars existe déjà (utilise --force pour le régénérer).');
       return;
     }
-    writeFileSync('.dev.vars', [
-      '# Valeurs LOCALES générées par setup-secrets --dev. Ne pas réutiliser en production.',
-      'GOOGLE_CLIENT_SECRET=',
-      `ENCRYPTION_KEY=${generated.ENCRYPTION_KEY}`,
-      `VAPID_PUBLIC_KEY=${generated.VAPID_PUBLIC_KEY}`,
-      `VAPID_PRIVATE_KEY=${generated.VAPID_PRIVATE_KEY}`,
-      'ALLOWED_EMAILS=',
-      '',
-    ].join('\n'));
-    console.log('.dev.vars écrit (clés de dev). Complète GOOGLE_CLIENT_SECRET et ALLOWED_EMAILS si tu veux tester la connexion en local.');
+    writeFileSync(
+      '.dev.vars',
+      [
+        '# Valeurs LOCALES générées par setup-secrets --dev. Ne pas réutiliser en production.',
+        'GOOGLE_CLIENT_SECRET=',
+        `ENCRYPTION_KEY=${generated.ENCRYPTION_KEY}`,
+        `VAPID_PUBLIC_KEY=${generated.VAPID_PUBLIC_KEY}`,
+        `VAPID_PRIVATE_KEY=${generated.VAPID_PRIVATE_KEY}`,
+        'ALLOWED_EMAILS=',
+        '',
+      ].join('\n'),
+    );
+    console.log(
+      '.dev.vars écrit (clés de dev). Complète GOOGLE_CLIENT_SECRET et ALLOWED_EMAILS si tu veux tester la connexion en local.',
+    );
     return;
   }
 
@@ -118,25 +135,40 @@ const main = async () => {
 
   for (const name of toSet) {
     const r = wrangler(`secret put ${name}`, { input: generated[name] });
-    if (r.status !== 0) { console.error(`Échec pour ${name} :`, r.stderr || r.stdout); process.exit(1); }
+    if (r.status !== 0) {
+      console.error(`Échec pour ${name} :`, r.stderr || r.stdout);
+      process.exit(1);
+    }
     console.log(`✔ ${name} généré et enregistré`);
   }
   if (toSet.length === 0) console.log('✔ Clés de chiffrement et VAPID déjà présentes (inchangées)');
 
-  if (GENERATED_ONLY) { console.log('Secrets générés en place (mode --generated-only).'); return; }
+  if (GENERATED_ONLY) {
+    console.log('Secrets générés en place (mode --generated-only).');
+    return;
+  }
 
   // 2. Secrets que TOI seul connais : wrangler te les demande directement (saisie masquée).
   for (const [name, hint] of [
     ['GOOGLE_CLIENT_SECRET', 'le « Code secret du client » de ton client OAuth (Google Cloud Console → Identifiants)'],
     ['ALLOWED_EMAILS', 'ton adresse Gmail (plusieurs possibles, séparées par des virgules)'],
   ]) {
-    if (present.has(name) && !FORCE) { console.log(`✔ ${name} déjà présent (inchangé)`); continue; }
+    if (present.has(name) && !FORCE) {
+      console.log(`✔ ${name} déjà présent (inchangé)`);
+      continue;
+    }
     console.log(`\n→ ${name} : colle ${hint}, puis Entrée.`);
     const r = wrangler(`secret put ${name}`, { stdio: 'inherit' });
-    if (r.status !== 0) { console.error(`Échec pour ${name}.`); process.exit(1); }
+    if (r.status !== 0) {
+      console.error(`Échec pour ${name}.`);
+      process.exit(1);
+    }
   }
 
   console.log('\nTous les secrets sont en place.');
 };
 
-main().catch(e => { console.error(e); process.exit(1); });
+main().catch(e => {
+  console.error(e);
+  process.exit(1);
+});

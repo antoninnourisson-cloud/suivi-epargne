@@ -4,7 +4,13 @@ import { LATEST_VERSION } from '../src/changelog';
 
 const open = async (page: Page, view: string) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto(`/?demo=1&view=${view}`);
 };
 

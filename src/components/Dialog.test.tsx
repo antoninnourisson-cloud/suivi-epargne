@@ -19,7 +19,11 @@ const renderDialog = (state: Partial<DialogState>) => {
 describe('Dialog', () => {
   it('troisième choix : son action, puis la fenêtre se ferme, sans confirmer ; focus toujours sur « Annuler »', () => {
     const keep = vi.fn();
-    const { onClose, onConfirm } = renderDialog({ danger: true, confirmLabel: 'Supprimer aussi les versements', alternative: { label: 'Garder les versements', onClick: keep } });
+    const { onClose, onConfirm } = renderDialog({
+      danger: true,
+      confirmLabel: 'Supprimer aussi les versements',
+      alternative: { label: 'Garder les versements', onClick: keep },
+    });
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Annuler' }));
     fireEvent.click(screen.getByRole('button', { name: 'Garder les versements' }));
     expect(keep).toHaveBeenCalledTimes(1);
@@ -28,7 +32,12 @@ describe('Dialog', () => {
   });
 
   it('saisie : le champ a un libellé visible et relié, Entrée valide la nouvelle valeur', () => {
-    const { onClose, onConfirm } = renderDialog({ kind: 'prompt', title: 'Renommer le mouvement', defaultValue: 'Courses', confirmLabel: 'Renommer' });
+    const { onClose, onConfirm } = renderDialog({
+      kind: 'prompt',
+      title: 'Renommer le mouvement',
+      defaultValue: 'Courses',
+      confirmLabel: 'Renommer',
+    });
     const field = screen.getByLabelText('Nouveau libellé') as HTMLInputElement;
     expect(field.value).toBe('Courses');
     expect(document.activeElement).toBe(field);
@@ -43,7 +52,7 @@ describe('Dialog', () => {
     expect(screen.getByLabelText('Nom du compte')).toBeTruthy();
   });
 
-  it("pas de croix : on ferme par « Annuler », sans rien confirmer", () => {
+  it('pas de croix : on ferme par « Annuler », sans rien confirmer', () => {
     const { onClose, onConfirm } = renderDialog({ message: 'Explication' });
     expect(screen.queryByRole('button', { name: 'Fermer' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Titre' })).toBeTruthy();
@@ -69,7 +78,12 @@ describe('Dialog', () => {
 
 describe('Button', () => {
   it('désactivé : état Material 3 (fond et contenu atténués), pas un simple voile', () => {
-    render(<><Button disabled>Tout enregistrer</Button><Button variant="tonal">Valider</Button></>);
+    render(
+      <>
+        <Button disabled>Tout enregistrer</Button>
+        <Button variant="tonal">Valider</Button>
+      </>,
+    );
     const off = screen.getByRole('button', { name: 'Tout enregistrer' }) as HTMLButtonElement;
     expect(off.disabled).toBe(true);
     expect(off.className).toContain('disabled:bg-on-surface/12');
@@ -94,8 +108,14 @@ describe('Button', () => {
     expect(tokens(buttonClass('text'))).not.toContain('px-6');
     expect(tokens(buttonClass('outlined', '', 'sm'))).toEqual(expect.arrayContaining(['h-12', 'sm:h-8', 'px-3']));
     expect(tokens(buttonClass('outlined', '', 'sm'))).not.toContain('h-10');
-    render(<Button size="sm" variant="tonal">Exporter</Button>);
-    expect(screen.getByRole('button', { name: 'Exporter' }).className.split(/\s+/)).toEqual(expect.arrayContaining(['h-12', 'sm:h-8']));
+    render(
+      <Button size="sm" variant="tonal">
+        Exporter
+      </Button>,
+    );
+    expect(screen.getByRole('button', { name: 'Exporter' }).className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['h-12', 'sm:h-8']),
+    );
   });
 
   it('en cours : désactivé, avec le texte « Enregistrement… »', () => {
@@ -107,7 +127,11 @@ describe('Button', () => {
   });
 
   it('en cours : le mot est celui de l’appel (« Lecture… »), et sans attente pas d’aria-busy', () => {
-    const { rerender } = render(<Button isLoading loadingLabel="Lecture…">Choisir le relevé</Button>);
+    const { rerender } = render(
+      <Button isLoading loadingLabel="Lecture…">
+        Choisir le relevé
+      </Button>,
+    );
     expect(screen.getByRole('button').textContent).toContain('Lecture…');
     expect(screen.getByRole('button').textContent).not.toContain('Enregistrement');
     rerender(<Button loadingLabel="Lecture…">Choisir le relevé</Button>);

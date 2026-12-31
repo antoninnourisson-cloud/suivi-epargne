@@ -2,15 +2,25 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import edge, { REVALIDATE, cspFromHtml, stripHtmlComments } from '../src/index';
 
 const origin = (init: ResponseInit = {}, body: BodyInit | null = '<!doctype html><title>Pécule</title>') =>
-  vi.fn(async (_req: Request) => new Response(body, {
-    status: 200,
-    ...init,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=600', ...(init.headers as Record<string, string> | undefined) },
-  }));
+  vi.fn(
+    async (_req: Request) =>
+      new Response(body, {
+        status: 200,
+        ...init,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'max-age=600',
+          ...(init.headers as Record<string, string> | undefined),
+        },
+      }),
+  );
 
 const call = (url: string, init?: RequestInit) => edge.fetch(new Request(url, init));
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const PAGE = `<!doctype html>
 <html><head>
@@ -24,7 +34,8 @@ const PAGE = `<!doctype html>
 ">
 <title>Pécule</title></head><body><script src="/assets/index-AbCd1234.js"></script></body></html>`;
 
-const POLICY = "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://api.pecule-app.com; object-src 'none'";
+const POLICY =
+  "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://api.pecule-app.com; object-src 'none'";
 
 describe('CSP recopiée en en-tête', () => {
   it('cspFromHtml : politique sur plusieurs lignes normalisée, commentaires ignorés', () => {
@@ -41,7 +52,9 @@ describe('CSP recopiée en en-tête', () => {
   it('page HTML en 200 : en-tête CSP + report-uri + report-to, Reporting-Endpoints, corps identique', async () => {
     vi.stubGlobal('fetch', origin({}, PAGE));
     const res = await call('https://pecule-app.com/');
-    expect(res.headers.get('Content-Security-Policy')).toBe(`${POLICY}; report-uri /csp-report; report-to csp, frame-ancestors 'none'`);
+    expect(res.headers.get('Content-Security-Policy')).toBe(
+      `${POLICY}; report-uri /csp-report; report-to csp, frame-ancestors 'none'`,
+    );
     expect(res.headers.get('Reporting-Endpoints')).toBe('csp="/csp-report"');
     expect(res.headers.get('Cache-Control')).toBe(REVALIDATE);
     expect(res.status).toBe(200);
@@ -71,32 +84,71 @@ describe('CSP recopiée en en-tête', () => {
 describe('POST /csp-report', () => {
   const warn = () => vi.spyOn(console, 'warn').mockImplementation(() => {});
   const report = (body: string, type = 'application/csp-report', extra: Record<string, string> = {}) =>
-    call('https://pecule-app.com/csp-report', { method: 'POST', body, headers: { 'Content-Type': type, 'User-Agent': 'SecretBrowser/9', ...extra } });
+    call('https://pecule-app.com/csp-report', {
+      method: 'POST',
+      body,
+      headers: { 'Content-Type': type, 'User-Agent': 'SecretBrowser/9', ...extra },
+    });
 
   it('format historique : une ligne compacte, sans paramètres ni agent utilisateur', async () => {
     const w = warn();
     const f = vi.fn();
     vi.stubGlobal('fetch', f);
-    const res = await report(JSON.stringify({ 'csp-report': {
-      'document-uri': 'https://pecule-app.com/?token=abc#frag', 'violated-directive': "script-src-elem 'self'", 'effective-directive': 'script-src-elem',
-      'blocked-uri': 'https://evil.example/x.js?secret=1', disposition: 'enforce', 'original-policy': 'default-src', 'source-file': 'https://pecule-app.com/a.js', 'user-agent': 'SecretBrowser/9',
-    } }));
+    const res = await report(
+      JSON.stringify({
+        'csp-report': {
+          'document-uri': 'https://pecule-app.com/?token=abc#frag',
+          'violated-directive': "script-src-elem 'self'",
+          'effective-directive': 'script-src-elem',
+          'blocked-uri': 'https://evil.example/x.js?secret=1',
+          disposition: 'enforce',
+          'original-policy': 'default-src',
+          'source-file': 'https://pecule-app.com/a.js',
+          'user-agent': 'SecretBrowser/9',
+        },
+      }),
+    );
     expect(res.status).toBe(204);
     expect(f).not.toHaveBeenCalled();
     expect(w).toHaveBeenCalledTimes(1);
     const line = String(w.mock.calls[0][0]);
-    expect(line).toBe('csp-violation directive=script-src-elem blocked=https://evil.example page=/ disposition=enforce');
+    expect(line).toBe(
+      'csp-violation directive=script-src-elem blocked=https://evil.example page=/ disposition=enforce',
+    );
     expect(line).not.toMatch(/token|secret|SecretBrowser|a\.js/);
   });
 
   it('format Reporting API : un tableau, mots-clés inline / eval / data', async () => {
     const w = warn();
-    const res = await report(JSON.stringify([
-      { type: 'csp-violation', user_agent: 'SecretBrowser/9', body: { documentURL: 'https://pecule-app.com/confidentialite.html?a=1', effectiveDirective: 'script-src-elem', blockedURL: 'inline', disposition: 'report' } },
-      { type: 'csp-violation', body: { documentURL: 'https://pecule-app.com/', effectiveDirective: 'img-src', blockedURL: 'data:image/png;base64,AAAA', disposition: 'enforce' } },
-      { type: 'csp-violation', body: { documentURL: 'https://pecule-app.com/', effectiveDirective: 'script-src', blockedURL: 'eval' } },
-      { type: 'deprecation', body: { id: 'x' } },
-    ]), 'application/reports+json; charset=utf-8');
+    const res = await report(
+      JSON.stringify([
+        {
+          type: 'csp-violation',
+          user_agent: 'SecretBrowser/9',
+          body: {
+            documentURL: 'https://pecule-app.com/confidentialite.html?a=1',
+            effectiveDirective: 'script-src-elem',
+            blockedURL: 'inline',
+            disposition: 'report',
+          },
+        },
+        {
+          type: 'csp-violation',
+          body: {
+            documentURL: 'https://pecule-app.com/',
+            effectiveDirective: 'img-src',
+            blockedURL: 'data:image/png;base64,AAAA',
+            disposition: 'enforce',
+          },
+        },
+        {
+          type: 'csp-violation',
+          body: { documentURL: 'https://pecule-app.com/', effectiveDirective: 'script-src', blockedURL: 'eval' },
+        },
+        { type: 'deprecation', body: { id: 'x' } },
+      ]),
+      'application/reports+json; charset=utf-8',
+    );
     expect(res.status).toBe(204);
     expect(w.mock.calls.map(c => c[0])).toEqual([
       'csp-violation directive=script-src-elem blocked=inline page=/confidentialite.html disposition=report',
@@ -118,14 +170,31 @@ describe('POST /csp-report', () => {
 
   it('valeurs inattendues : mots neutres, rien de brut dans le journal', async () => {
     const w = warn();
-    await report(JSON.stringify({ 'csp-report': { 'document-uri': 'pas une adresse', 'violated-directive': '<script>alert(1)</script>', 'blocked-uri': 'ftp://h.example/p?q=1', disposition: 'autre' } }));
+    await report(
+      JSON.stringify({
+        'csp-report': {
+          'document-uri': 'pas une adresse',
+          'violated-directive': '<script>alert(1)</script>',
+          'blocked-uri': 'ftp://h.example/p?q=1',
+          disposition: 'autre',
+        },
+      }),
+    );
     expect(w.mock.calls[0][0]).toBe('csp-violation directive=inconnu blocked=ftp page=inconnu disposition=enforce');
   });
 
   it('les autres POST (et un PUT sur /csp-report) sont toujours relayés', async () => {
     const f = vi.fn(async () => new Response('ok', { status: 405 }));
     vi.stubGlobal('fetch', f);
-    expect((await call('https://pecule-app.com/ailleurs', { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/csp-report' } })).status).toBe(405);
+    expect(
+      (
+        await call('https://pecule-app.com/ailleurs', {
+          method: 'POST',
+          body: '{}',
+          headers: { 'Content-Type': 'application/csp-report' },
+        })
+      ).status,
+    ).toBe(405);
     expect((await call('https://pecule-app.com/csp-report', { method: 'PUT', body: '{}' })).status).toBe(405);
     expect(f).toHaveBeenCalledTimes(2);
   });
@@ -139,7 +208,8 @@ describe('commentaires HTML retirés en une seule passe', () => {
   });
 
   it('une balise citée dans un commentaire ne compte pas', () => {
-    const html = '<!-- <meta http-equiv="Content-Security-Policy" content="default-src *"> --><meta http-equiv="Content-Security-Policy" content="default-src \'self\'">';
+    const html =
+      '<!-- <meta http-equiv="Content-Security-Policy" content="default-src *"> --><meta http-equiv="Content-Security-Policy" content="default-src \'self\'">';
     expect(cspFromHtml(html)).toBe("default-src 'self'");
   });
 

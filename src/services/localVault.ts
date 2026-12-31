@@ -36,7 +36,8 @@ const b64 = (buf: ArrayBuffer | Uint8Array) => {
 const unb64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
 const keys = createKeyValueDb(DB_NAME, STORE);
-const isKey = (value: unknown): value is CryptoKey => !!value && typeof value === 'object' && 'algorithm' in value && 'usages' in value;
+const isKey = (value: unknown): value is CryptoKey =>
+  !!value && typeof value === 'object' && 'algorithm' in value && 'usages' in value;
 
 let keyPromise: Promise<CryptoKey | null> | null = null;
 const getKey = (): Promise<CryptoKey | null> => {
@@ -52,10 +53,14 @@ const getKey = (): Promise<CryptoKey | null> => {
       const fresh = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
       const kept = await keys.getOrPut(KEY_ID, fresh);
       return isKey(kept) ? kept : null;
-    } catch (e) { return ignore('IndexedDB bloquée : dit par l\'appelant', null)(e); }
+    } catch (e) {
+      return ignore("IndexedDB bloquée : dit par l'appelant", null)(e);
+    }
   })();
   // Échec passager (base occupée) : un nouvel essai au prochain appel plutôt qu'un refus définitif.
-  void keyPromise.then(k => { if (!k) keyPromise = null; });
+  void keyPromise.then(k => {
+    if (!k) keyPromise = null;
+  });
   return keyPromise;
 };
 
@@ -88,7 +93,7 @@ export const sealJSON = async (value: unknown, options: SealOptions = {}): Promi
 };
 
 /** Relit une valeur chiffrée par `sealJSON` et rangée par `writeCopy` (ou une ancienne copie en clair, d'avant le chiffrement). */
-export const openJSON = async <T,>(place: string): Promise<T> => {
+export const openJSON = async <T>(place: string): Promise<T> => {
   const stored = await readContent(place); // une grosse copie est dans IndexedDB (voir copyStore)
   if (!stored.startsWith(PREFIX)) return JSON.parse(stored) as T;
   const key = await getKey();

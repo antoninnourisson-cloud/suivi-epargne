@@ -25,15 +25,29 @@ interface CardProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {
 }
 
 export const Card: React.FC<CardProps> = ({
-  variant = 'outlined', title, icon: Icon, action, headingLevel = 3, padding = 'md', className = '', children, ...rest
+  variant = 'outlined',
+  title,
+  icon: Icon,
+  action,
+  headingLevel = 3,
+  padding = 'md',
+  className = '',
+  children,
+  ...rest
 }) => {
   const titleId = useId();
   const H = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
   const pad = padding === 'none' ? '' : padding === 'sm' ? 'p-4' : 'p-5 sm:p-6';
   return (
-    <section aria-labelledby={title ? titleId : undefined} className={`rounded-2xl text-on-surface ${VARIANTS[variant]} ${pad} ${className}`} {...rest}>
+    <section
+      aria-labelledby={title ? titleId : undefined}
+      className={`rounded-2xl text-on-surface ${VARIANTS[variant]} ${pad} ${className}`}
+      {...rest}
+    >
       {title && (
-        <div className={`flex items-start justify-between gap-3 ${padding === 'none' ? 'px-5 pt-5 sm:px-6 sm:pt-6' : ''} mb-4`}>
+        <div
+          className={`flex items-start justify-between gap-3 ${padding === 'none' ? 'px-5 pt-5 sm:px-6 sm:pt-6' : ''} mb-4`}
+        >
           <H id={titleId} className="text-base font-medium text-on-surface flex items-center gap-2 min-w-0">
             {Icon && <Icon className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />}
             <span className="min-w-0">{title}</span>

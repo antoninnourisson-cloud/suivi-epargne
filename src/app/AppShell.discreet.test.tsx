@@ -12,17 +12,42 @@ import { DISCREET_AMOUNT } from '../lib/format';
 const Harness: React.FC = () => {
   const { discreet, toggleDiscreet } = useDiscreetMode();
   return (
-    <AppShell place={{ screen: 'dashboard' }} onNavigate={() => {}} onOpenScreen={() => {}} syncPhase={{ kind: 'idle' }} lastSavedAt={null}
-      hasPendingEdits={false} entriesAtRisk={false} onRetrySync={() => {}} onReconnect={() => {}} isDark={false} onToggleTheme={() => {}}
-      discreet={discreet} onToggleDiscreet={toggleDiscreet} onRequestLogout={() => {}} onSearch={() => {}} onPullSync={async () => {}} mainRef={{ current: null }} overlays={null}>
+    <AppShell
+      place={{ screen: 'dashboard' }}
+      onNavigate={() => {}}
+      onOpenScreen={() => {}}
+      syncPhase={{ kind: 'idle' }}
+      lastSavedAt={null}
+      hasPendingEdits={false}
+      entriesAtRisk={false}
+      onRetrySync={() => {}}
+      onReconnect={() => {}}
+      isDark={false}
+      onToggleTheme={() => {}}
+      discreet={discreet}
+      onToggleDiscreet={toggleDiscreet}
+      onRequestLogout={() => {}}
+      onSearch={() => {}}
+      onPullSync={async () => {}}
+      mainRef={{ current: null }}
+      overlays={null}
+    >
       {/* Comme App : l'écran est reconstruit à la bascule. */}
-      <div key={String(discreet)} data-testid="ecran">Épargne nette <MoneyText value={24400} /> · reste <MoneyText value={-12.5} signed /></div>
+      <div key={String(discreet)} data-testid="ecran">
+        Épargne nette <MoneyText value={24400} /> · reste <MoneyText value={-12.5} signed />
+      </div>
     </AppShell>
   );
 };
 
-beforeEach(() => { localStorage.clear(); resetDiscreetModeForTests(); });
-afterEach(() => { cleanup(); resetDiscreetModeForTests(); });
+beforeEach(() => {
+  localStorage.clear();
+  resetDiscreetModeForTests();
+});
+afterEach(() => {
+  cleanup();
+  resetDiscreetModeForTests();
+});
 
 describe('Mode discret (en-tête)', () => {
   it('masque puis réaffiche les montants, avec un bouton à bascule annoncé', () => {
@@ -34,8 +59,12 @@ describe('Mode discret (en-tête)', () => {
     expect(screen.getByTestId('ecran').textContent).not.toContain('•');
 
     fireEvent.click(buttons[1]);
-    screen.getAllByRole('button', { name: 'Masquer les montants' }).forEach(b => expect(b.getAttribute('aria-pressed')).toBe('true'));
-    expect(screen.getByTestId('ecran').textContent).toBe(`Épargne nette ${DISCREET_AMOUNT}montant masqué · reste −${DISCREET_AMOUNT}montant masqué`);
+    screen
+      .getAllByRole('button', { name: 'Masquer les montants' })
+      .forEach(b => expect(b.getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.getByTestId('ecran').textContent).toBe(
+      `Épargne nette ${DISCREET_AMOUNT}montant masqué · reste −${DISCREET_AMOUNT}montant masqué`,
+    );
     expect(localStorage.getItem('discreet_amounts')).toBe('1');
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Masquer les montants' })[0]);

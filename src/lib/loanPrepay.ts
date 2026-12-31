@@ -39,13 +39,19 @@ export const prepayLoan = (loan: LoanWithTerms, date: string, amount: number): L
   const repaid = Math.min(Math.max(0, cents(amount)), must(base[at], 'la mensualité remboursée').before);
   const next = amortize(loan, at, repaid);
   // Chaque mensualité, avant et après le remboursement (centimes).
-  const rows = payments.map((p, i) => ({ ...p, was: must(base[i], 'la mensualité prévue').amount, now: must(next[i], 'la mensualité recalculée').amount }));
+  const rows = payments.map((p, i) => ({
+    ...p,
+    was: must(base[i], 'la mensualité prévue').amount,
+    now: must(next[i], 'la mensualité recalculée').amount,
+  }));
   const gone = rows.filter(r => r.was > 0 && r.now === 0);
   const lastKept = rows.filter(r => r.date >= date && r.now > 0).at(-1);
   const total = (rows: { amount: number }[]) => rows.reduce((sum, r) => sum + r.amount, 0);
   return {
     repaid: repaid / 100,
-    relief: rows.flatMap(r => (r.by !== 'parents' && r.was !== r.now ? [{ date: r.date, amount: (r.was - r.now) / 100 }] : [])),
+    relief: rows.flatMap(r =>
+      r.by !== 'parents' && r.was !== r.now ? [{ date: r.date, amount: (r.was - r.now) / 100 }] : [],
+    ),
     previousEndsOn: must(payments.at(-1), 'la dernière mensualité').date,
     ...(lastKept ? { endsOn: lastKept.date } : {}),
     removed: gone.length,
@@ -55,25 +61,42 @@ export const prepayLoan = (loan: LoanWithTerms, date: string, amount: number): L
 };
 
 /** Ce que l'écran « Et si… » dit d'un remboursement d'avance : ce qu'il change, l'écart, et ce qui n'est pas compté. */
-export const prepayTexts = (p: LoanPrepay & { month: number; gapAtEnd: number; endMonth: number }, horizon: number): { effect: string; gap: string; notes: string[] } => {
+export const prepayTexts = (
+  p: LoanPrepay & { month: number; gapAtEnd: number; endMonth: number },
+  horizon: number,
+): { effect: string; gap: string; notes: string[] } => {
   const month = (iso: string) => formatMonth(iso.slice(0, 7), true);
   const when = p.month === 1 ? 'dans un mois' : `dans ${p.month} mois`;
-  const end = !p.endsOn ? `le prêt serait fini, au lieu ${elideDe(month(p.previousEndsOn))}`
-    : p.endsOn === p.previousEndsOn ? `la dernière mensualité, en ${month(p.endsOn)}, serait plus petite`
+  const end = !p.endsOn
+    ? `le prêt serait fini, au lieu ${elideDe(month(p.previousEndsOn))}`
+    : p.endsOn === p.previousEndsOn
+      ? `la dernière mensualité, en ${month(p.endsOn)}, serait plus petite`
       : `dernière mensualité en ${month(p.endsOn)} au lieu ${elideDe(month(p.previousEndsOn))}`;
-  if (p.repaid < 0.01) return { effect: `Rien à rembourser ${when} : il n'y aurait plus d'argent disponible.`, gap: '', notes: [] };
+  if (p.repaid < 0.01)
+    return { effect: `Rien à rembourser ${when} : il n'y aurait plus d'argent disponible.`, gap: '', notes: [] };
   const gap = Math.round(p.gapAtEnd);
   const lost = Math.round(p.costSaved - p.gapAtEnd);
   // Des mensualités de vos parents en moins : leur part de l'écart ne vous revient pas, le détail serait faux.
-  const detail = p.parentsRemoved > 0 ? '' : ` : ${formatEUR(p.costSaved, 0)} d'intérêts et d'assurance en moins sur le prêt${lost >= 1 ? `, ${formatEUR(lost, 0)} de moins gagnés sur votre épargne` : ''}`;
+  const detail =
+    p.parentsRemoved > 0
+      ? ''
+      : ` : ${formatEUR(p.costSaved, 0)} d'intérêts et d'assurance en moins sur le prêt${lost >= 1 ? `, ${formatEUR(lost, 0)} de moins gagnés sur votre épargne` : ''}`;
   return {
     effect: `${formatEUR(p.repaid)} remboursés ${when} : ${end}.`,
-    gap: gap === 0 ? `Une fois le prêt fini, vous auriez autant qu'en gardant cet argent placé, à 1 € près${detail}.`
-      : `Une fois le prêt fini, vous auriez ${formatEUR(Math.abs(gap), 0)} de ${gap > 0 ? 'plus' : 'moins'} qu'en gardant cet argent placé${detail}.`,
+    gap:
+      gap === 0
+        ? `Une fois le prêt fini, vous auriez autant qu'en gardant cet argent placé, à 1 € près${detail}.`
+        : `Une fois le prêt fini, vous auriez ${formatEUR(Math.abs(gap), 0)} de ${gap > 0 ? 'plus' : 'moins'} qu'en gardant cet argent placé${detail}.`,
     notes: [
-      ...(p.parentsRemoved > 0 ? [`Vos parents paieraient aussi ${p.parentsRemoved} mensualité${p.parentsRemoved > 1 ? 's' : ''} de moins.`] : []),
-      ...(p.endMonth > horizon ? ['La courbe s\'arrête avant la fin du prêt : c\'est cet écart-ci qui compte.'] : []),
-      ...(p.repaid > PREPAY_FEE_FROM ? [`Au-delà de ${formatEUR(PREPAY_FEE_FROM, 0)} remboursés en 12 mois, la banque peut demander une indemnité, 1 % au plus. Elle n'est pas comptée ici.`] : []),
+      ...(p.parentsRemoved > 0
+        ? [`Vos parents paieraient aussi ${p.parentsRemoved} mensualité${p.parentsRemoved > 1 ? 's' : ''} de moins.`]
+        : []),
+      ...(p.endMonth > horizon ? ["La courbe s'arrête avant la fin du prêt : c'est cet écart-ci qui compte."] : []),
+      ...(p.repaid > PREPAY_FEE_FROM
+        ? [
+            `Au-delà de ${formatEUR(PREPAY_FEE_FROM, 0)} remboursés en 12 mois, la banque peut demander une indemnité, 1 % au plus. Elle n'est pas comptée ici.`,
+          ]
+        : []),
       'Calcul fait en mettant de côté les mensualités évitées. Les conditions sont à demander à votre banque.',
     ],
   };

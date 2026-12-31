@@ -4,22 +4,36 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
-  checkBuild, demoFiles, LIMIT_KB, STARTUP_LIMIT_KB, lazyInStartup, mainEntryPath, preloadedPaths, startupFiles, startupVerdict, staticImports, verdict,
+  checkBuild,
+  demoFiles,
+  LIMIT_KB,
+  STARTUP_LIMIT_KB,
+  lazyInStartup,
+  mainEntryPath,
+  preloadedPaths,
+  startupFiles,
+  startupVerdict,
+  staticImports,
+  verdict,
 } from './check-bundle-size.mjs';
 
 describe('check-bundle-size', () => {
   const dirs: string[] = [];
-  afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
 
   const build = (html: string, files: Record<string, number | string> = {}) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'pecule-size-'));
     dirs.push(dir);
     mkdirSync(path.join(dir, 'assets'));
     writeFileSync(path.join(dir, 'index.html'), html);
-    for (const [name, content] of Object.entries(files)) writeFileSync(path.join(dir, name), typeof content === 'string' ? content : 'x'.repeat(content));
+    for (const [name, content] of Object.entries(files))
+      writeFileSync(path.join(dir, name), typeof content === 'string' ? content : 'x'.repeat(content));
     return dir;
   };
-  const html = '<script src="theme-boot.js"></script><script type="module" crossorigin src="./assets/index-abc.js"></script><script id="sw" src="./registerSW.js"></script>';
+  const html =
+    '<script src="theme-boot.js"></script><script type="module" crossorigin src="./assets/index-abc.js"></script><script id="sw" src="./registerSW.js"></script>';
 
   it('trouve le script module de index.html (pas les scripts classiques)', () => {
     expect(mainEntryPath(html)).toBe('assets/index-abc.js');
@@ -42,8 +56,8 @@ describe('check-bundle-size', () => {
     expect(checkBuild(build(html, { 'assets/index-abc.js': 3000 }), 2).ok).toBe(false);
   });
 
-
-  const startupHtml = '<script type="module" src="./assets/index-m.js"></script><link rel="modulepreload" crossorigin href="./assets/react-r.js"><link rel="stylesheet" href="./assets/index-c.css">';
+  const startupHtml =
+    '<script type="module" src="./assets/index-m.js"></script><link rel="modulepreload" crossorigin href="./assets/react-r.js"><link rel="stylesheet" href="./assets/index-c.css">';
 
   it('relève les préchargements de index.html (modulepreload seulement)', () => {
     expect(preloadedPaths(startupHtml)).toEqual(['assets/react-r.js']);
@@ -51,7 +65,8 @@ describe('check-bundle-size', () => {
   });
 
   it('ne compte que les imports statiques, pas les import() à la demande', () => {
-    const code = 'import{r as e}from"./rolldown-runtime-a.js";import"./side-b.js";export*from"./all-c.js";export{x as y}from"./re-d.js";const lazy=()=>import("./lazy-e.js");';
+    const code =
+      'import{r as e}from"./rolldown-runtime-a.js";import"./side-b.js";export*from"./all-c.js";export{x as y}from"./re-d.js";const lazy=()=>import("./lazy-e.js");';
     expect(staticImports(code)).toEqual(['rolldown-runtime-a.js', 'side-b.js', 'all-c.js', 're-d.js']);
   });
 
@@ -75,7 +90,9 @@ describe('check-bundle-size', () => {
   });
 
   it('refuse un fichier à charger à la demande trouvé au démarrage', () => {
-    expect(lazyInStartup(['assets/index-m.js', 'assets/charts-AbC1.js', 'assets/chartData-x.js'])).toEqual(['assets/charts-AbC1.js']);
+    expect(lazyInStartup(['assets/index-m.js', 'assets/charts-AbC1.js', 'assets/chartData-x.js'])).toEqual([
+      'assets/charts-AbC1.js',
+    ]);
     const dir = build(startupHtml, {
       'assets/index-m.js': 'import{c}from"./charts-z.js";',
       'assets/react-r.js': 'export const r=1;',
@@ -105,7 +122,12 @@ describe('check-bundle-size', () => {
   });
 
   it('refuse un fichier du mode démo dans le build publié', () => {
-    const files = { 'assets/index-abc.js': 100, 'assets/demoData-AbC1.js': 10, 'assets/demoStatement-x.js': 10, 'assets/demographie-x.css': 10 };
+    const files = {
+      'assets/index-abc.js': 100,
+      'assets/demoData-AbC1.js': 10,
+      'assets/demoStatement-x.js': 10,
+      'assets/demographie-x.css': 10,
+    };
     const dir = build(html, files);
     expect(demoFiles(dir).sort()).toEqual(['assets/demoData-AbC1.js', 'assets/demoStatement-x.js']);
     const res = checkBuild(dir, 5, 5);

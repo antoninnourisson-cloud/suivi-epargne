@@ -9,10 +9,15 @@ export const onTablistKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
   const i = tabs.indexOf(document.activeElement as HTMLElement);
   if (i < 0) return;
   const next =
-    e.key === 'ArrowRight' ? (i + 1) % tabs.length :
-    e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length :
-    e.key === 'Home' ? 0 :
-    e.key === 'End' ? tabs.length - 1 : -1;
+    e.key === 'ArrowRight'
+      ? (i + 1) % tabs.length
+      : e.key === 'ArrowLeft'
+        ? (i - 1 + tabs.length) % tabs.length
+        : e.key === 'Home'
+          ? 0
+          : e.key === 'End'
+            ? tabs.length - 1
+            : -1;
   if (next < 0) return;
   e.preventDefault();
   const tab = must(tabs[next], "l'onglet visé");

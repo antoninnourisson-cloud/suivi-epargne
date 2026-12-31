@@ -27,15 +27,21 @@ export const isDemoSession = demoRequested;
 
 /** Erreur de lecture, avec un message en clair pour l'écran. */
 export class StatementReadError extends Error {
-  constructor(message: string, readonly kind: 'file' | 'key' | 'busy' | 'failed') { super(message); }
+  constructor(
+    message: string,
+    readonly kind: 'file' | 'key' | 'busy' | 'failed',
+  ) {
+    super(message);
+  }
 }
 
-const toBase64 = (file: Blob) => new Promise<string>((resolve, reject) => {
-  const r = new FileReader();
-  r.onload = () => resolve(String(r.result).split(',')[1] || '');
-  r.onerror = () => reject(r.error);
-  r.readAsDataURL(file);
-});
+const toBase64 = (file: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
 
 /** Type du fichier : celui annoncé, sinon d'après l'extension ; `null` si ni PDF ni image. */
 export const statementMimeType = (file: Pick<File, 'type' | 'name'>): string | null => {
@@ -50,10 +56,16 @@ export const describeStatementError = (e: unknown): StatementReadError => {
   const key = describeKeyError(e);
   if (key) return new StatementReadError(key, 'key');
   if (e instanceof GeminiError && e.code === 'OVERLOADED') {
-    return new StatementReadError('Gemini est très sollicité en ce moment (plusieurs essais faits). Réessayez dans quelques minutes, ou actualisez vos soldes à la main.', 'busy');
+    return new StatementReadError(
+      'Gemini est très sollicité en ce moment (plusieurs essais faits). Réessayez dans quelques minutes, ou actualisez vos soldes à la main.',
+      'busy',
+    );
   }
   if (e instanceof GeminiError) {
-    return new StatementReadError("Gemini n'a pas pu lire ce document. Essayez avec le PDF d'origine de votre banque (sans mot de passe) ou une capture plus nette.", 'failed');
+    return new StatementReadError(
+      "Gemini n'a pas pu lire ce document. Essayez avec le PDF d'origine de votre banque (sans mot de passe) ou une capture plus nette.",
+      'failed',
+    );
   }
   return new StatementReadError('Lecture impossible : vérifiez votre connexion à Internet, puis réessayez.', 'failed');
 };
@@ -63,17 +75,24 @@ export const describeStatementError = (e: unknown): StatementReadError => {
  * pas, si la clé manque ou si Gemini échoue. Un document qui n'est pas un relevé renvoie un
  * relevé sans compte : à l'écran de le dire.
  */
-export const readStatementFile = async (file: File, apiKey: string, options: ExtractOptions & { demo?: boolean } = {}): Promise<StatementData> => {
+export const readStatementFile = async (
+  file: File,
+  apiKey: string,
+  options: ExtractOptions & { demo?: boolean } = {},
+): Promise<StatementData> => {
   const mime = statementMimeType(file);
-  if (!mime) throw new StatementReadError('Choisissez un relevé au format PDF, ou une capture d\'écran (image).', 'file');
-  if (file.size > STATEMENT_MAX_BYTES) throw new StatementReadError('Fichier trop lourd (15 Mo au plus) : gardez seulement les pages du relevé.', 'file');
+  if (!mime)
+    throw new StatementReadError("Choisissez un relevé au format PDF, ou une capture d'écran (image).", 'file');
+  if (file.size > STATEMENT_MAX_BYTES)
+    throw new StatementReadError('Fichier trop lourd (15 Mo au plus) : gardez seulement les pages du relevé.', 'file');
   if (file.size === 0) throw new StatementReadError('Ce fichier est vide.', 'file');
   // Condition écrite en toutes lettres : repliée à `false` au build publié, elle emporte l'import().
   if ((import.meta.env.DEV || __E2E_DEMO__) && (options.demo ?? isDemoSession())) {
     const { demoStatement } = await import('../dev/demoStatement');
     return demoStatement();
   }
-  if (!apiKey) throw new StatementReadError("La lecture d'un relevé demande une clé Gemini, gardée sur cet appareil.", 'key');
+  if (!apiKey)
+    throw new StatementReadError("La lecture d'un relevé demande une clé Gemini, gardée sur cet appareil.", 'key');
   try {
     return await extractBankStatement(apiKey, await toBase64(file), mime, options);
   } catch (e) {

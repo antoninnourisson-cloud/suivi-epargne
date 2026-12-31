@@ -40,7 +40,11 @@ const backupDeletionKey = (sub: string) => `backup-deletion:${sub}`;
  * (`due`). `requestedAt` : dernière demande qui a ajouté des copies ; `purgeAt` : échéance la
  * plus tardive (toutes ces copies effacées).
  */
-interface BackupDeletion { requestedAt: string; purgeAt: string; due: Record<string, string> }
+interface BackupDeletion {
+  requestedAt: string;
+  purgeAt: string;
+  due: Record<string, string>;
+}
 // Le marqueur survit un mois à la date prévue : la tâche quotidienne a largement le temps.
 const deletionTtl = (d: BackupDeletion, nowMs = clockMs()) =>
   Math.max(60, Math.ceil((Date.parse(d.purgeAt) - nowMs) / 1000) + 30 * DAY);
@@ -50,9 +54,12 @@ const B64URL_FIELD = /^[A-Za-z0-9_-]+$/;
 
 /** Copie reconstruite champ par champ (rien d'autre n'est stocké), ou `null` si la forme est fausse. */
 const parseBackupBody = (b: Record<string, unknown>): Record<string, unknown> | null => {
-  if (b.format !== 'pecule-backup' || typeof b.v !== 'number' || !Number.isInteger(b.v) || b.v < 1 || b.v > 99) return null;
-  for (const k of ['salt', 'kcv', 'iv', 'ct']) if (typeof b[k] !== 'string' || !B64URL_FIELD.test(b[k] as string)) return null;
-  for (const k of ['kdf', 'cipher', 'zip', 'createdAt']) if (typeof b[k] !== 'string' || (b[k] as string).length > 40) return null;
+  if (b.format !== 'pecule-backup' || typeof b.v !== 'number' || !Number.isInteger(b.v) || b.v < 1 || b.v > 99)
+    return null;
+  for (const k of ['salt', 'kcv', 'iv', 'ct'])
+    if (typeof b[k] !== 'string' || !B64URL_FIELD.test(b[k] as string)) return null;
+  for (const k of ['kdf', 'cipher', 'zip', 'createdAt'])
+    if (typeof b[k] !== 'string' || (b[k] as string).length > 40) return null;
   const { format, v, kdf, cipher, zip, salt, kcv, iv, ct, createdAt } = b;
   return { format, v, kdf, cipher, zip, salt, kcv, iv, ct, createdAt };
 };
@@ -66,7 +73,10 @@ const listBackupDates = async (env: Env, sub: string): Promise<string[]> => {
     for (const k of page.keys) dates.push(k.name.slice(prefix.length));
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
-  return dates.filter(d => BACKUP_DATE.test(d)).sort().reverse();
+  return dates
+    .filter(d => BACKUP_DATE.test(d))
+    .sort()
+    .reverse();
 };
 
 const readBackupDeletion = async (env: Env, sub: string): Promise<BackupDeletion | null> => {
@@ -75,7 +85,12 @@ const readBackupDeletion = async (env: Env, sub: string): Promise<BackupDeletion
 };
 
 /** Écrit l'effacement programmé (`purgeAt` recalculé), ou l'efface s'il ne concerne plus aucune copie. */
-const writeBackupDeletion = async (env: Env, sub: string, d: BackupDeletion, nowMs = clockMs()): Promise<BackupDeletion | null> => {
+const writeBackupDeletion = async (
+  env: Env,
+  sub: string,
+  d: BackupDeletion,
+  nowMs = clockMs(),
+): Promise<BackupDeletion | null> => {
   const dues = Object.values(d.due);
   if (dues.length === 0) {
     await env.STORE.delete(backupDeletionKey(sub));
@@ -94,20 +109,36 @@ const writeBackupDeletion = async (env: Env, sub: string, d: BackupDeletion, now
  * sont prévenus à nouveau. `null` s'il n'y a aucune copie. Les copies envoyées APRÈS cette
  * demande ne sont pas concernées.
  */
-export const scheduleBackupDeletion = async (env: Env, sub: string, nowMs = clockMs()): Promise<BackupDeletion | null> => {
+export const scheduleBackupDeletion = async (
+  env: Env,
+  sub: string,
+  nowMs = clockMs(),
+): Promise<BackupDeletion | null> => {
   const existing = await readBackupDeletion(env, sub);
   const due: Record<string, string> = { ...(existing?.due ?? {}) };
   const purgeAtMs = nowMs + BACKUP_DELETION_DELAY_MS;
   const added = (await listBackupDates(env, sub)).filter(d => !(d in due));
   for (const d of added) due[d] = new Date(purgeAtMs).toISOString();
   if (added.length === 0) return existing && Object.keys(existing.due).length > 0 ? existing : null;
-  const deletion = await writeBackupDeletion(env, sub, { requestedAt: new Date(nowMs).toISOString(), purgeAt: '', due }, nowMs);
-  await alertDevices(env, sub, {
-    title: 'Pécule : effacement des copies de secours demandé',
-    body: `Le ${parisDateTime(nowMs)}, l'effacement de vos copies de secours chiffrées a été demandé. Elles seront effacées le ${parisDay(purgeAtMs)}. `
-      + 'Ce n\'est pas vous ? Ouvrez Pécule (reconnectez-vous si besoin) et annulez dans Paramètres.',
-    url: settingsUrl(env, 'data'), tag: 'backup-deletion',
-  }, { alsoRecentlyRemoved: true });
+  const deletion = await writeBackupDeletion(
+    env,
+    sub,
+    { requestedAt: new Date(nowMs).toISOString(), purgeAt: '', due },
+    nowMs,
+  );
+  await alertDevices(
+    env,
+    sub,
+    {
+      title: 'Pécule : effacement des copies de secours demandé',
+      body:
+        `Le ${parisDateTime(nowMs)}, l'effacement de vos copies de secours chiffrées a été demandé. Elles seront effacées le ${parisDay(purgeAtMs)}. ` +
+        "Ce n'est pas vous ? Ouvrez Pécule (reconnectez-vous si besoin) et annulez dans Paramètres.",
+      url: settingsUrl(env, 'data'),
+      tag: 'backup-deletion',
+    },
+    { alsoRecentlyRemoved: true },
+  );
   return deletion;
 };
 
@@ -124,7 +155,10 @@ export const purgeDueBackupDeletions = async (env: Env, nowMs: number, errors: C
         const left: Record<string, string> = {};
         let changed = Object.keys(deletion.due).length === 0;
         for (const [d, at] of Object.entries(deletion.due)) {
-          if (Date.parse(at) > nowMs) { left[d] = at; continue; }
+          if (Date.parse(at) > nowMs) {
+            left[d] = at;
+            continue;
+          }
           if (BACKUP_DATE.test(d)) await env.STORE.delete(`${backupPrefix(sub)}${d}`);
           changed = true;
         }
@@ -141,7 +175,8 @@ export const purgeDueBackupDeletions = async (env: Env, nowMs: number, errors: C
 const handleBackupPut = async (req: Request, env: Env, sub: string): Promise<Response> => {
   // En plus du limiteur par IP (point d'entrée), un limiteur par compte : protège le quota
   // d'écritures KV gratuit même depuis plusieurs adresses.
-  if (await rateLimited(env.API_LIMITER, `backup:${sub}`)) return json(req, env, { error: 'RATE_LIMITED' }, 429, { 'Retry-After': '60' });
+  if (await rateLimited(env.API_LIMITER, `backup:${sub}`))
+    return json(req, env, { error: 'RATE_LIMITED' }, 429, { 'Retry-After': '60' });
   const blob = parseBackupBody(await readJsonBody(req, BACKUP_MAX_BYTES));
   if (!blob) return json(req, env, { error: 'INVALID_BACKUP' }, 400);
   const c = parisCivilDate(clockDate());
@@ -180,14 +215,26 @@ export const backupRoute = async (req: Request, env: Env, url: URL): Promise<Res
       const deletion = await readBackupDeletion(env, sub);
       return json(req, env, {
         dates: await listBackupDates(env, sub),
-        ...(deletion ? { deletion: { requestedAt: deletion.requestedAt, purgeAt: deletion.purgeAt, copies: Object.keys(deletion.due).length } } : {}),
+        ...(deletion
+          ? {
+              deletion: {
+                requestedAt: deletion.requestedAt,
+                purgeAt: deletion.purgeAt,
+                copies: Object.keys(deletion.due).length,
+              },
+            }
+          : {}),
       });
     }
     if (req.method === 'DELETE') {
       const deletion = await scheduleBackupDeletion(env, sub);
-      return json(req, env, deletion
-        ? { ok: true, scheduled: true, purgeAt: deletion.purgeAt, copies: Object.keys(deletion.due).length }
-        : { ok: true, scheduled: false, copies: 0 });
+      return json(
+        req,
+        env,
+        deletion
+          ? { ok: true, scheduled: true, purgeAt: deletion.purgeAt, copies: Object.keys(deletion.due).length }
+          : { ok: true, scheduled: false, copies: 0 },
+      );
     }
   } else if (date === 'deletion') {
     // Lu par l'app à chaque ouverture (une seule lecture KV) : un effacement programmé reste
@@ -195,7 +242,9 @@ export const backupRoute = async (req: Request, env: Env, url: URL): Promise<Res
     if (req.method === 'GET') {
       const deletion = await readBackupDeletion(env, sub);
       return json(req, env, {
-        deletion: deletion ? { requestedAt: deletion.requestedAt, purgeAt: deletion.purgeAt, copies: Object.keys(deletion.due).length } : null,
+        deletion: deletion
+          ? { requestedAt: deletion.requestedAt, purgeAt: deletion.purgeAt, copies: Object.keys(deletion.due).length }
+          : null,
       });
     }
     if (req.method === 'DELETE') {

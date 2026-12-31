@@ -18,7 +18,12 @@ describe('comparaison par contenu', () => {
   });
 
   it('revertFields : ne rend que ce que la modification a changé et que personne n’a retouché', () => {
-    interface Item { name: string; amount: number; note?: string; tags?: string[] }
+    interface Item {
+      name: string;
+      amount: number;
+      note?: string;
+      tags?: string[];
+    }
     const before: Item = { name: 'A', amount: 30 };
     const after: Item = { name: 'A', amount: 50, note: 'corrigé', tags: ['x'] };
     const keys = ['name', 'amount', 'note', 'tags'] as const;

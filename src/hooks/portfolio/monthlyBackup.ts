@@ -41,7 +41,9 @@ const writeState = (state: BackupState) => {
 /** Prévient quand l'état de la copie change (pour l'affichage). Renvoie la fonction qui arrête l'écoute. */
 export const subscribeMonthlyBackup = (listener: () => void): (() => void) => {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 };
 
 /** Oublie tout (changement de compte, déconnexion) : l'état d'un autre compte n'a pas de sens ici. */
@@ -79,7 +81,9 @@ export const attemptMonthlyBackup = (data: unknown, opts: { force?: boolean; now
       return false;
     }
   })();
-  inFlight = run.finally(() => { inFlight = null; });
+  inFlight = run.finally(() => {
+    inFlight = null;
+  });
   return inFlight;
 };
 
@@ -104,19 +108,36 @@ export const monthlyBackupProblem = (now: Date = clockDate()): MonthlyBackupProb
   else {
     const month = lsGet(LAST_BACKUP_MONTH_KEY);
     const m = month ? /^(\d{4})-(\d{2})$/.exec(month) : null;
-    if (m) { since = new Date(Number(m[1]), Number(m[2]) - 1, 1); monthOnly = true; }
-    else since = new Date(state.firstFailAt);
+    if (m) {
+      since = new Date(Number(m[1]), Number(m[2]) - 1, 1);
+      monthOnly = true;
+    } else since = new Date(state.firstFailAt);
   }
   if (Number.isNaN(since.getTime())) return null;
   return daysBetween(since, now) > BACKUP_STALE_DAYS ? { since, monthOnly } : null;
 };
 
-const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MONTHS = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
 
 /** « La copie mensuelle sur Drive n'a pas pu être faite depuis le 3 octobre. Pécule réessaie chaque jour. » */
 export const monthlyBackupMessage = (p: MonthlyBackupProblem, now: Date = clockDate()): string => {
   const year = p.since.getFullYear() === now.getFullYear() ? '' : ` ${p.since.getFullYear()}`;
   const month = MONTHS[p.since.getMonth()];
-  const when = p.monthOnly ? `${month}${year}` : `le ${p.since.getDate() === 1 ? '1er' : p.since.getDate()} ${month}${year}`;
+  const when = p.monthOnly
+    ? `${month}${year}`
+    : `le ${p.since.getDate() === 1 ? '1er' : p.since.getDate()} ${month}${year}`;
   return `La copie mensuelle sur Drive n'a pas pu être faite depuis ${when}. Pécule réessaie chaque jour.`;
 };

@@ -8,7 +8,9 @@ import { LATEST_VERSION } from '../src/changelog';
 import { goTo } from './nav';
 
 const accountRow = (page: Page, name: string) =>
-  page.locator('tbody > tr').filter({ has: page.getByRole('button', { name: `${name} : voir les mouvements`, exact: true }) });
+  page
+    .locator('tbody > tr')
+    .filter({ has: page.getByRole('button', { name: `${name} : voir les mouvements`, exact: true }) });
 
 const openAccounts = async (page: Page, isMobile: boolean) => {
   await goTo(page, 'Mes comptes', isMobile);
@@ -18,7 +20,13 @@ const openAccounts = async (page: Page, isMobile: boolean) => {
 test.describe('Virements (démo)', () => {
   test('virement entre deux comptes : votre part seulement, puis « Annuler »', async ({ page, isMobile }) => {
     // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-    await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+    await page.addInitScript(v => {
+      try {
+        localStorage.setItem('last_seen_version', v);
+      } catch {
+        /* ignoré */
+      }
+    }, LATEST_VERSION);
     await page.goto('/?demo=1&view=transfers');
     await expect(page).toHaveTitle('Comptes · Mouvements · Pécule');
     await page.locator('main').getByRole('button', { name: 'Faire un virement' }).click();
@@ -31,7 +39,9 @@ test.describe('Virements (démo)', () => {
     const amount = sheet.getByLabel('Montant');
     const submit = sheet.getByRole('button', { name: 'Enregistrer le virement' });
     await amount.fill('9000');
-    await expect(sheet.getByRole('alert')).toContainText(/Votre part sur ce compte est de 8\s200.*la part de vos parents ne peut pas être retirée/);
+    await expect(sheet.getByRole('alert')).toContainText(
+      /Votre part sur ce compte est de 8\s200.*la part de vos parents ne peut pas être retirée/,
+    );
     await expect(submit).toBeDisabled();
 
     await amount.fill('500');
@@ -49,8 +59,16 @@ test.describe('Virements (démo)', () => {
     await expect(accountRow(page, 'Livret A')).toContainText(/15\s200/);
   });
 
-  test('un seul formulaire : le bouton « Mouvement » propose Dépôt, Retrait, Virement et Envie ; Mouvements garde les échéances récurrentes', async ({ page }) => {
-    await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  test('un seul formulaire : le bouton « Mouvement » propose Dépôt, Retrait, Virement et Envie ; Mouvements garde les échéances récurrentes', async ({
+    page,
+  }) => {
+    await page.addInitScript(v => {
+      try {
+        localStorage.setItem('last_seen_version', v);
+      } catch {
+        /* ignoré */
+      }
+    }, LATEST_VERSION);
     await page.goto('/?demo=1&view=transfers');
     await expect(page).toHaveTitle('Comptes · Mouvements · Pécule');
     const main = page.locator('main');
@@ -66,15 +84,30 @@ test.describe('Virements (démo)', () => {
   });
 
   test('lien « Faire un virement » (?action=transfer) : la feuille s’ouvre sur Virement', async ({ page }) => {
-    await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+    await page.addInitScript(v => {
+      try {
+        localStorage.setItem('last_seen_version', v);
+      } catch {
+        /* ignoré */
+      }
+    }, LATEST_VERSION);
     await page.goto('/?demo=1&action=transfer');
     const sheet = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
     await expect(sheet.getByRole('button', { name: 'Virement', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(sheet.getByLabel("Compte d'arrivée")).toBeVisible();
   });
 
-  test('deux dépôts annulés dans l’ordre d’arrivée (le premier puis le second) ramènent le solde au départ', async ({ page, isMobile }) => {
-    await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  test('deux dépôts annulés dans l’ordre d’arrivée (le premier puis le second) ramènent le solde au départ', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.addInitScript(v => {
+      try {
+        localStorage.setItem('last_seen_version', v);
+      } catch {
+        /* ignoré */
+      }
+    }, LATEST_VERSION);
     await page.goto('/?demo=1&view=transfers');
     await expect(page).toHaveTitle('Comptes · Mouvements · Pécule');
 

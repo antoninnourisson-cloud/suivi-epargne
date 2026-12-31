@@ -25,8 +25,10 @@ const isPlainConfirmation = (t: Pick<ToastItem, 'kind' | 'action'>) => t.kind !=
  * ou un message avec action (« Annuler ») n'est jamais retiré par un autre : il part à la fin
  * de sa durée, pour ne pas faire perdre une annulation.
  */
-export const pushToast = (prev: ToastItem[], next: ToastItem): ToastItem[] =>
-  [...(next.kind === 'error' ? prev : prev.filter(t => !isPlainConfirmation(t))), next];
+export const pushToast = (prev: ToastItem[], next: ToastItem): ToastItem[] => [
+  ...(next.kind === 'error' ? prev : prev.filter(t => !isPlainConfirmation(t))),
+  next,
+];
 
 export const useToasts = () => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -46,12 +48,21 @@ export const useToasts = () => {
   return { toasts, addToast, dismiss };
 };
 
-export const ToastContainer: React.FC<{ toasts: ToastItem[]; onDismiss: (id: string) => void }> = ({ toasts, onDismiss }) => {
+export const ToastContainer: React.FC<{ toasts: ToastItem[]; onDismiss: (id: string) => void }> = ({
+  toasts,
+  onDismiss,
+}) => {
   // La zone existe toujours (même vide) : les lecteurs d'écran n'annoncent que ce qui
   // apparaît dans une zone « live » déjà présente. Sur mobile, au-dessus de la barre du bas.
   return (
-    <div role="status" aria-live="polite" className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 -translate-x-1/2 md:left-auto md:right-4 md:translate-x-0 z-60 flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none">
-      {toasts.map(t => <ToastView key={t.id} t={t} onDismiss={onDismiss} />)}
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 -translate-x-1/2 md:left-auto md:right-4 md:translate-x-0 z-60 flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none"
+    >
+      {toasts.map(t => (
+        <ToastView key={t.id} t={t} onDismiss={onDismiss} />
+      ))}
     </div>
   );
 };
@@ -86,32 +97,58 @@ const ToastView: React.FC<{ t: ToastItem; onDismiss: (id: string) => void }> = (
     const started = clockMs();
     let covered = false;
     const expire = () => {
-      if (hasAction && modalOpen()) { covered = true; timer = window.setTimeout(expire, 500); return; }
-      if (covered) { covered = false; timer = window.setTimeout(expire, AFTER_MODAL_MS); return; }
+      if (hasAction && modalOpen()) {
+        covered = true;
+        timer = window.setTimeout(expire, 500);
+        return;
+      }
+      if (covered) {
+        covered = false;
+        timer = window.setTimeout(expire, AFTER_MODAL_MS);
+        return;
+      }
       onDismiss(t.id);
     };
     let timer = window.setTimeout(expire, left);
-    return () => { window.clearTimeout(timer); remaining.current = Math.max(1500, left - (clockMs() - started)); };
+    return () => {
+      window.clearTimeout(timer);
+      remaining.current = Math.max(1500, left - (clockMs() - started));
+    };
   }, [paused, t.id, hasAction, onDismiss]);
   return (
     <div
       role={t.kind === 'error' ? 'alert' : undefined}
-      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
       // Snackbar Material 3 : surface inversée, coins de 4 px, action dans la couleur inverse.
       className="pointer-events-auto min-h-12 flex items-center gap-3 pl-4 pr-2 py-2 rounded-xs shadow-md text-sm bg-inverse-surface text-inverse-on-surface animate-fade-in"
     >
-      {t.kind === 'error' ? <AlertCircle className="w-5 h-5 shrink-0 text-inverse-error" aria-hidden="true" /> : <CheckCircle2 className="w-5 h-5 shrink-0 text-inverse-primary" aria-hidden="true" />}
+      {t.kind === 'error' ? (
+        <AlertCircle className="w-5 h-5 shrink-0 text-inverse-error" aria-hidden="true" />
+      ) : (
+        <CheckCircle2 className="w-5 h-5 shrink-0 text-inverse-primary" aria-hidden="true" />
+      )}
       <span className="flex-1">{t.message}</span>
       {t.action && (
         <button
-          onClick={() => { t.action!.onClick(); onDismiss(t.id); }}
+          onClick={() => {
+            t.action!.onClick();
+            onDismiss(t.id);
+          }}
           className="h-10 px-3 rounded-full font-medium text-inverse-primary hover:bg-inverse-primary/10 shrink-0"
         >
           {t.action.label}
         </button>
       )}
-      <button onClick={() => onDismiss(t.id)} aria-label="Fermer la notification" className="p-2 rounded-full opacity-80 hover:opacity-100 hover:bg-inverse-on-surface/10 shrink-0"><X className="w-4 h-4" aria-hidden="true" /></button>
+      <button
+        onClick={() => onDismiss(t.id)}
+        aria-label="Fermer la notification"
+        className="p-2 rounded-full opacity-80 hover:opacity-100 hover:bg-inverse-on-surface/10 shrink-0"
+      >
+        <X className="w-4 h-4" aria-hidden="true" />
+      </button>
     </div>
   );
 };
@@ -137,8 +174,20 @@ let trackingInput = false;
 const trackInputModality = () => {
   if (trackingInput || typeof window === 'undefined') return;
   trackingInput = true;
-  window.addEventListener('keydown', () => { lastInputWasKeyboard = true; }, true);
-  window.addEventListener('pointerdown', () => { lastInputWasKeyboard = false; }, true);
+  window.addEventListener(
+    'keydown',
+    () => {
+      lastInputWasKeyboard = true;
+    },
+    true,
+  );
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      lastInputWasKeyboard = false;
+    },
+    true,
+  );
 };
 
 /**
@@ -150,19 +199,25 @@ const trackInputModality = () => {
 export const useUndoableRemove = () => {
   const addToast = useContext(ToastContext);
   useEffect(() => trackInputModality(), []);
-  return useCallback(<T extends { id: string }>(list: T[], item: T, set: ListSetter<T>, message: string) => {
-    const index = list.findIndex(x => x.id === item.id);
-    set(prev => prev.filter(x => x.id !== item.id));
-    addToast?.({
-      message,
-      kind: 'success',
-      durationMs: lastInputWasKeyboard ? UNDO_TOAST_KEYBOARD_MS : UNDO_TOAST_MS,
-      action: {
-        label: 'Annuler',
-        onClick: () => set(prev => prev.some(x => x.id === item.id)
-          ? prev
-          : [...prev.slice(0, Math.max(0, index)), item, ...prev.slice(Math.max(0, index))]),
-      },
-    });
-  }, [addToast]);
+  return useCallback(
+    <T extends { id: string }>(list: T[], item: T, set: ListSetter<T>, message: string) => {
+      const index = list.findIndex(x => x.id === item.id);
+      set(prev => prev.filter(x => x.id !== item.id));
+      addToast?.({
+        message,
+        kind: 'success',
+        durationMs: lastInputWasKeyboard ? UNDO_TOAST_KEYBOARD_MS : UNDO_TOAST_MS,
+        action: {
+          label: 'Annuler',
+          onClick: () =>
+            set(prev =>
+              prev.some(x => x.id === item.id)
+                ? prev
+                : [...prev.slice(0, Math.max(0, index)), item, ...prev.slice(Math.max(0, index))],
+            ),
+        },
+      });
+    },
+    [addToast],
+  );
 };

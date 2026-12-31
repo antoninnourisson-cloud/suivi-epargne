@@ -8,13 +8,14 @@ import { simulate, type SimulatorResult } from '../lib/simulator';
 import type { BackgroundSimInput, SimulatorRequest, SimulatorResponse } from '../workers/simulator.worker';
 import { ignore } from '../lib/ignore';
 
-
 const createWorker = (): Worker | null => {
   if (typeof Worker === 'undefined') return null;
   try {
     // Forme reconnue par Vite (fichier du Worker compilé à part, précaché par le service worker).
     return new Worker(new URL('../workers/simulator.worker.ts', import.meta.url), { type: 'module' });
-  } catch (e) { return ignore('pas de Worker ici : calcul sur place', null)(e); }
+  } catch (e) {
+    return ignore('pas de Worker ici : calcul sur place', null)(e);
+  }
 };
 
 /**
@@ -22,7 +23,9 @@ const createWorker = (): Worker | null => {
  * mémoïsé : chaque nouvel objet relance un calcul. `result` reste le dernier calcul terminé
  * (éventuellement d'une demande précédente) ; `pending` dit qu'un calcul plus récent est en cours.
  */
-export const useBackgroundSimulation = (input: BackgroundSimInput): { result: SimulatorResult | null; pending: boolean } => {
+export const useBackgroundSimulation = (
+  input: BackgroundSimInput,
+): { result: SimulatorResult | null; pending: boolean } => {
   const [done, setDone] = useState<{ input: BackgroundSimInput; result: SimulatorResult } | null>(null);
   const worker = useRef<Worker | null>(null);
   /** Le Worker a échoué une fois (script bloqué, hors ligne…) : calcul sur place ensuite. */
@@ -87,10 +90,13 @@ export const useBackgroundSimulation = (input: BackgroundSimInput): { result: Si
     };
   }, [input]);
 
-  useEffect(() => () => {
-    worker.current?.terminate();
-    worker.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      worker.current?.terminate();
+      worker.current = null;
+    },
+    [],
+  );
 
   return { result: done?.result ?? null, pending: done?.input !== input };
 };

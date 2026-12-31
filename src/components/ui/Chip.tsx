@@ -8,7 +8,14 @@ interface ChipProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: React.ComponentType<{ className?: string }>;
 }
 
-export const Chip: React.FC<ChipProps> = ({ selected = false, kind = 'filter', icon: Icon, className = '', children, ...rest }) => {
+export const Chip: React.FC<ChipProps> = ({
+  selected = false,
+  kind = 'filter',
+  icon: Icon,
+  className = '',
+  children,
+  ...rest
+}) => {
   const Leading = kind === 'filter' && selected ? Check : Icon;
   return (
     <button

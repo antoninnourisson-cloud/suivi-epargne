@@ -29,9 +29,13 @@ const unseenEntries = (): ChangelogEntry[] => {
 const EntryBlock: React.FC<{ e: ChangelogEntry }> = ({ e }) => (
   <div>
     <p className="text-sm font-medium text-on-surface">{e.title}</p>
-    <p className="text-xs text-on-surface-variant mb-1">{parseISODate(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+    <p className="text-xs text-on-surface-variant mb-1">
+      {parseISODate(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+    </p>
     <ul className="list-disc pl-5 space-y-1 text-sm text-on-surface-variant">
-      {e.items.map((it, i) => <li key={i}>{it}</li>)}
+      {e.items.map((it, i) => (
+        <li key={i}>{it}</li>
+      ))}
     </ul>
   </div>
 );
@@ -39,19 +43,32 @@ const EntryBlock: React.FC<{ e: ChangelogEntry }> = ({ e }) => (
 export const WhatsNewModal: React.FC<{ isNewUser?: boolean }> = ({ isNewUser }) => {
   const [entries, setEntries] = useState<ChangelogEntry[]>(() => {
     // Tout premier lancement : rien de « nouveau » à présenter, on note la version.
-    if (isNewUser && !readSeen()) { markSeen(); return []; }
+    if (isNewUser && !readSeen()) {
+      markSeen();
+      return [];
+    }
     return unseenEntries();
   });
-  const close = () => { markSeen(); setEntries([]); };
+  const close = () => {
+    markSeen();
+    setEntries([]);
+  };
   return (
     <Modal open={entries.length > 0} onClose={close} label="Quoi de neuf" variant="sheet" className="max-w-md p-6">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-[22px] leading-7 font-normal text-on-surface flex items-center gap-2"><Sparkles className="w-5 h-5 text-primary" aria-hidden="true" /> Quoi de neuf</h2>
+        <h2 className="text-[22px] leading-7 font-normal text-on-surface flex items-center gap-2">
+          <Sparkles className="w-5 h-5 text-primary" aria-hidden="true" /> Quoi de neuf
+        </h2>
         <IconButton label="Fermer" icon={X} onClick={close} className="-my-2 -mr-2" />
       </div>
-      <div className="space-y-5">{entries.map(e => <EntryBlock key={e.version} e={e} />)}</div>
-      <Button variant="filled" className="mt-6 w-full" onClick={close}>C'est noté</Button>
+      <div className="space-y-5">
+        {entries.map(e => (
+          <EntryBlock key={e.version} e={e} />
+        ))}
+      </div>
+      <Button variant="filled" className="mt-6 w-full" onClick={close}>
+        C'est noté
+      </Button>
     </Modal>
   );
 };
-

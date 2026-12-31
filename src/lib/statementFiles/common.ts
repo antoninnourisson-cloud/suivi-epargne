@@ -23,11 +23,11 @@ export const fileBytes = (file: Blob): Promise<ArrayBuffer> =>
   typeof file.arrayBuffer === 'function'
     ? file.arrayBuffer()
     : new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(r.result as ArrayBuffer);
-      r.onerror = () => reject(r.error);
-      r.readAsArrayBuffer(file);
-    });
+        const r = new FileReader();
+        r.onload = () => resolve(r.result as ArrayBuffer);
+        r.onerror = () => reject(r.error);
+        r.readAsArrayBuffer(file);
+      });
 
 /**
  * Montant écrit à la française ou à l'anglaise : « 1 234,56 », « -12,5 € », « (45,00) »,
@@ -36,14 +36,27 @@ export const fileBytes = (file: Blob): Promise<ArrayBuffer> =>
  * (`null`), comme `parseFrenchNumber`. `null` aussi si illisible.
  */
 export const parseAmount = (raw: string): number | null => {
-  let s = raw.replace(/[\s  ]/g, '').replace(/€|eur(os?)?/gi, '').replace(/[−–]/g, '-');
+  let s = raw
+    .replace(/[\s  ]/g, '')
+    .replace(/€|eur(os?)?/gi, '')
+    .replace(/[−–]/g, '-');
   let negative = false;
-  if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1); }
-  if (s.startsWith('-')) { negative = !negative; s = s.slice(1); } else if (s.startsWith('+')) s = s.slice(1);
-  if (s.endsWith('-')) { negative = !negative; s = s.slice(0, -1); }
+  if (/^\(.*\)$/.test(s)) {
+    negative = true;
+    s = s.slice(1, -1);
+  }
+  if (s.startsWith('-')) {
+    negative = !negative;
+    s = s.slice(1);
+  } else if (s.startsWith('+')) s = s.slice(1);
+  if (s.endsWith('-')) {
+    negative = !negative;
+    s = s.slice(0, -1);
+  }
   if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return null;
 
-  const comma = s.lastIndexOf(','), dot = s.lastIndexOf('.');
+  const comma = s.lastIndexOf(','),
+    dot = s.lastIndexOf('.');
   let normalized: string;
   if (comma >= 0 && dot >= 0) {
     // Les deux : le dernier est la virgule décimale, l'autre sépare les milliers.
@@ -85,7 +98,12 @@ export const parseDate = (raw: string): string | null => {
 
 /** « 12.500 », « -1,250 € » : deux lectures possibles, que `parseAmount` refuse. */
 export const isAmbiguousAmount = (raw: string): boolean =>
-  /^[+-]?[1-9]\d{0,2}[.,]\d{3}$/.test(raw.replace(/[\s  ]/g, '').replace(/€|eur(os?)?/gi, '').replace(/[−–]/g, '-')) && parseAmount(raw) === null;
+  /^[+-]?[1-9]\d{0,2}[.,]\d{3}$/.test(
+    raw
+      .replace(/[\s  ]/g, '')
+      .replace(/€|eur(os?)?/gi, '')
+      .replace(/[−–]/g, '-'),
+  ) && parseAmount(raw) === null;
 
 /**
  * Montant d'un fichier OFX : le point y est toujours décimal (« -45.000 » vaut -45 €, « 1.250 »

@@ -6,7 +6,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { LockSection } from './LockSection';
 import { getLockDelayMs } from '../../services/appLockService';
 
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => {
+  localStorage.clear();
+});
 afterEach(cleanup);
 
 describe('LockSection : délai avant verrouillage', () => {
@@ -21,7 +23,12 @@ describe('LockSection : délai avant verrouillage', () => {
     render(<LockSection />);
     const select = screen.getByLabelText<HTMLSelectElement>('Verrouiller');
     expect(select.selectedOptions[0].textContent).toBe('Après 5 minutes');
-    expect(Array.from(select.options).map(o => o.textContent)).toEqual(['Immédiatement', 'Après 1 minute', 'Après 5 minutes', 'Après 15 minutes']);
+    expect(Array.from(select.options).map(o => o.textContent)).toEqual([
+      'Immédiatement',
+      'Après 1 minute',
+      'Après 5 minutes',
+      'Après 15 minutes',
+    ]);
     fireEvent.change(select, { target: { value: '0' } });
     expect(getLockDelayMs()).toBe(0);
     expect(select.selectedOptions[0].textContent).toBe('Immédiatement');

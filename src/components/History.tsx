@@ -38,7 +38,14 @@ const TABS: { value: Tab; label: string; icon: React.ComponentType<{ className?:
   { value: 'charges', label: 'Charges fixes', icon: Receipt },
 ];
 
-interface DeltaRow { date: string; total: number; owned: number; deltaTotal: number | null; deltaOwned: number | null; monthsGap: number }
+interface DeltaRow {
+  date: string;
+  total: number;
+  owned: number;
+  deltaTotal: number | null;
+  deltaOwned: number | null;
+  monthsGap: number;
+}
 
 // Centimes comme partout dans l'app : affichés seulement quand il y en a.
 const fmt = (n: number) => formatEUR(n);
@@ -50,12 +57,15 @@ const monthLabel = (iso: string) => MONTH_SHORT.format(parseISODate(iso));
 const monthLong = (iso: string) => MONTH_LONG.format(parseISODate(iso));
 
 /** Variation d'un mois (« — » pour le premier point), précisée quand elle couvre plusieurs mois. */
-const deltaCell = (value: number | null, monthsGap: number) => value === null
-  ? <span className="text-on-surface-variant">—</span>
-  : <>
-    <MoneyText value={value} signed tone="auto" />
-    {monthsGap > 1 && <span className="block text-xs text-on-surface-variant">sur {monthsGap} mois</span>}
-  </>;
+const deltaCell = (value: number | null, monthsGap: number) =>
+  value === null ? (
+    <span className="text-on-surface-variant">—</span>
+  ) : (
+    <>
+      <MoneyText value={value} signed tone="auto" />
+      {monthsGap > 1 && <span className="block text-xs text-on-surface-variant">sur {monthsGap} mois</span>}
+    </>
+  );
 
 // Tableau « mois par mois » : le total est masqué sur téléphone (quatre colonnes ne tiennent
 // pas dans 320 px). La variation suit la colonne visible : celle de votre part sur téléphone,
@@ -65,8 +75,20 @@ const DELTA_COLUMNS: Column<DeltaRow>[] = [
   { key: 'date', header: 'Mois', cell: r => monthLabel(r.date) },
   { key: 'total', header: 'Total', numeric: true, className: 'max-sm:hidden', cell: r => fmt(r.total) },
   { key: 'owned', header: 'Votre part', numeric: true, cell: r => fmt(r.owned) },
-  { key: 'deltaOwned', header: 'Variation tout compris', numeric: true, className: 'sm:hidden', cell: r => deltaCell(r.deltaOwned, r.monthsGap) },
-  { key: 'delta', header: 'Variation du total, tout compris', numeric: true, className: 'max-sm:hidden', cell: r => deltaCell(r.deltaTotal, r.monthsGap) },
+  {
+    key: 'deltaOwned',
+    header: 'Variation tout compris',
+    numeric: true,
+    className: 'sm:hidden',
+    cell: r => deltaCell(r.deltaOwned, r.monthsGap),
+  },
+  {
+    key: 'delta',
+    header: 'Variation du total, tout compris',
+    numeric: true,
+    className: 'max-sm:hidden',
+    cell: r => deltaCell(r.deltaTotal, r.monthsGap),
+  },
 ];
 
 /** Chiffre de synthèse serré : deux ou trois tiennent sur une ligne de téléphone, avant la courbe. */
@@ -82,10 +104,17 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   const [tab, setTab] = useState<Tab>('patrimoine');
   const sorted = useMemo(() => [...history].sort((a, b) => a.date.localeCompare(b.date)), [history]);
   // Votre part (sapin) + capital de vos parents (or), empilés : leur somme est le total.
-  const chartData = useMemo<AreaRow[]>(() => sorted.map(s => ({
-    label: monthLabel(s.date), title: monthLong(s.date), date: s.date,
-    owned: s.ownedAmount, parents: Math.max(0, s.totalAmount - s.ownedAmount),
-  })), [sorted]);
+  const chartData = useMemo<AreaRow[]>(
+    () =>
+      sorted.map(s => ({
+        label: monthLabel(s.date),
+        title: monthLong(s.date),
+        date: s.date,
+        owned: s.ownedAmount,
+        parents: Math.max(0, s.totalAmount - s.ownedAmount),
+      })),
+    [sorted],
+  );
   const wealthSeries: AreaSeries[] = [
     { key: 'owned', label: 'Votre part', color: t.brand },
     { key: 'parents', label: 'Capital de vos parents', color: t.gold },
@@ -94,12 +123,27 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   const wealthColumns: Column<PortfolioSnapshot>[] = [
     { key: 'date', header: 'Mois', cell: r => monthLong(r.date) },
     { key: 'owned', header: 'Votre part', numeric: true, cell: r => fmt(r.ownedAmount) },
-    ...(showParents ? [{ key: 'parents', header: 'Capital de vos parents', numeric: true, cell: (r: PortfolioSnapshot) => fmt(Math.max(0, r.totalAmount - r.ownedAmount)) }] : []),
+    ...(showParents
+      ? [
+          {
+            key: 'parents',
+            header: 'Capital de vos parents',
+            numeric: true,
+            cell: (r: PortfolioSnapshot) => fmt(Math.max(0, r.totalAmount - r.ownedAmount)),
+          },
+        ]
+      : []),
     { key: 'total', header: 'Total', numeric: true, cell: r => fmt(r.totalAmount) },
   ];
 
-  const expensesSorted = useMemo(() => [...expensesHistory].sort((a, b) => a.date.localeCompare(b.date)), [expensesHistory]);
-  const expensesChartData = useMemo<AreaRow[]>(() => expensesSorted.map(s => ({ label: monthLabel(s.date), title: monthLong(s.date), total: s.total })), [expensesSorted]);
+  const expensesSorted = useMemo(
+    () => [...expensesHistory].sort((a, b) => a.date.localeCompare(b.date)),
+    [expensesHistory],
+  );
+  const expensesChartData = useMemo<AreaRow[]>(
+    () => expensesSorted.map(s => ({ label: monthLabel(s.date), title: monthLong(s.date), total: s.total })),
+    [expensesSorted],
+  );
   const expensesColumns: Column<ExpenseSnapshot>[] = [
     { key: 'date', header: 'Mois', cell: r => monthLong(r.date) },
     { key: 'total', header: 'Charges fixes', numeric: true, cell: r => fmt(r.total) },
@@ -112,9 +156,21 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
       // Écart réel en mois avec le point précédent : un trou dans la série (app non
       // ouverte pendant un trimestre) n'est pas la variation d'UN mois.
       const monthsGap = prev
-        ? Math.max(1, Math.round((parseISODate(s.date).getTime() - parseISODate(prev.date).getTime()) / (1000 * 3600 * 24 * 30.4375)))
+        ? Math.max(
+            1,
+            Math.round(
+              (parseISODate(s.date).getTime() - parseISODate(prev.date).getTime()) / (1000 * 3600 * 24 * 30.4375),
+            ),
+          )
         : 1;
-      rows.push({ date: s.date, total: s.totalAmount, owned: s.ownedAmount, deltaTotal: prev ? s.totalAmount - prev.totalAmount : null, deltaOwned: prev ? s.ownedAmount - prev.ownedAmount : null, monthsGap });
+      rows.push({
+        date: s.date,
+        total: s.totalAmount,
+        owned: s.ownedAmount,
+        deltaTotal: prev ? s.totalAmount - prev.totalAmount : null,
+        deltaOwned: prev ? s.ownedAmount - prev.ownedAmount : null,
+        monthsGap,
+      });
     });
     return rows.reverse();
   }, [sorted]);
@@ -137,16 +193,21 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
 
   // Clôture et bilan annuel : en tête tant que l'année vient de finir, sous la courbe ensuite.
   const yearFirst = today.getMonth() < 2;
-  const yearCards = <>
-    {closingSlot}
-    {/* Un seul bilan annuel : « Votre année » (ses pages de motivation disparaissent quand
+  const yearCards = (
+    <>
+      {closingSlot}
+      {/* Un seul bilan annuel : « Votre année » (ses pages de motivation disparaissent quand
         « Bons mois et jalons » est désactivé). */}
-    {reviewData && <YearInReviewCard data={reviewData} />}
-  </>;
+      {reviewData && <YearInReviewCard data={reviewData} />}
+    </>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in pb-20">
-      <PageHeader title="Évolution" subtitle="L'évolution de votre patrimoine et de vos charges fixes. Un point est enregistré automatiquement chaque mois." />
+      <PageHeader
+        title="Évolution"
+        subtitle="L'évolution de votre patrimoine et de vos charges fixes. Un point est enregistré automatiquement chaque mois."
+      />
 
       {yearFirst && yearCards}
 
@@ -161,11 +222,29 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                 {/* Sans capital des parents, le total EST votre part : un seul chiffre. */}
                 <Figure label={parentsNow ? 'Total actuel' : 'Votre patrimoine'}>{fmt(latest.totalAmount)}</Figure>
                 {parentsNow && <Figure label="Votre part">{fmt(latest.ownedAmount)}</Figure>}
-                <Figure label={`${showParents ? 'Votre part depuis' : 'Depuis'} ${monthLabel(first.date)}`}><MoneyText value={ownGrowth} signed tone="auto" /></Figure>
+                <Figure label={`${showParents ? 'Votre part depuis' : 'Depuis'} ${monthLabel(first.date)}`}>
+                  <MoneyText value={ownGrowth} signed tone="auto" />
+                </Figure>
               </dl>
             )}
-            {loan && loan.ahead.length > 0 && <p className="px-1 text-base text-on-surface">Prêt étudiant : encore <b className="font-medium"><MoneyText value={loan.toPay} /></b> à prélever, jusqu'en {formatMonth(loan.endsOn.slice(0, 7), true)}.</p>}
-            {lastYear && <p className="px-1 text-base text-on-surface">Il y a un an, <MoneyText value={lastYear.then} decimals={0} /> à vous. Aujourd'hui, <b className="font-medium"><MoneyText value={lastYear.now} decimals={0} /></b>.</p>}
+            {loan && loan.ahead.length > 0 && (
+              <p className="px-1 text-base text-on-surface">
+                Prêt étudiant : encore{' '}
+                <b className="font-medium">
+                  <MoneyText value={loan.toPay} />
+                </b>{' '}
+                à prélever, jusqu'en {formatMonth(loan.endsOn.slice(0, 7), true)}.
+              </p>
+            )}
+            {lastYear && (
+              <p className="px-1 text-base text-on-surface">
+                Il y a un an, <MoneyText value={lastYear.then} decimals={0} /> à vous. Aujourd'hui,{' '}
+                <b className="font-medium">
+                  <MoneyText value={lastYear.now} decimals={0} />
+                </b>
+                .
+              </p>
+            )}
             {sorted.length < 2 || !first || !latest ? (
               <Card>
                 <EmptyState icon={LineChartIcon} title="L'historique se construit au fil des mois">
@@ -177,34 +256,74 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                 <Card title="Évolution de votre patrimoine">
                   <ChartFrame
                     chartClassName="h-72 sm:h-80"
-                    summary={<>
-                      {describeEvolution('Votre part', first.ownedAmount, latest.ownedAmount, first.date, latest.date)}
-                      {parentsNow && ` Avec le capital de vos parents, le total atteint ${fmt(latest.totalAmount)}.`}
-                    </>}
-                    legend={showParents ? <ChartLegend label={`Valeurs ${elideDe(monthLong(latest.date))}`} items={[
-                      { key: 'owned', label: 'Votre part', color: t.brand, value: fmt(latest.ownedAmount) },
-                      { key: 'parents', label: 'Capital de vos parents', color: t.gold, value: fmt(Math.max(0, latest.totalAmount - latest.ownedAmount)) },
-                    ]} /> : undefined}
-                    table={<DataTable caption="Votre patrimoine mois par mois" columns={wealthColumns} rows={sorted} rowKey={r => r.date} />}
+                    summary={
+                      <>
+                        {describeEvolution(
+                          'Votre part',
+                          first.ownedAmount,
+                          latest.ownedAmount,
+                          first.date,
+                          latest.date,
+                        )}
+                        {parentsNow && ` Avec le capital de vos parents, le total atteint ${fmt(latest.totalAmount)}.`}
+                      </>
+                    }
+                    legend={
+                      showParents ? (
+                        <ChartLegend
+                          label={`Valeurs ${elideDe(monthLong(latest.date))}`}
+                          items={[
+                            { key: 'owned', label: 'Votre part', color: t.brand, value: fmt(latest.ownedAmount) },
+                            {
+                              key: 'parents',
+                              label: 'Capital de vos parents',
+                              color: t.gold,
+                              value: fmt(Math.max(0, latest.totalAmount - latest.ownedAmount)),
+                            },
+                          ]}
+                        />
+                      ) : undefined
+                    }
+                    table={
+                      <DataTable
+                        caption="Votre patrimoine mois par mois"
+                        columns={wealthColumns}
+                        rows={sorted}
+                        rowKey={r => r.date}
+                      />
+                    }
                   >
-                    <AreaSeriesChart data={chartData} series={showParents ? wealthSeries : wealthSeries.slice(0, 1)} stacked={showParents} totalLabel={showParents ? 'Total' : undefined} marks={chartMarks} />
+                    <AreaSeriesChart
+                      data={chartData}
+                      series={showParents ? wealthSeries : wealthSeries.slice(0, 1)}
+                      stacked={showParents}
+                      totalLabel={showParents ? 'Total' : undefined}
+                      marks={chartMarks}
+                    />
                   </ChartFrame>
                   {marks.length > 0 && <CurveStory marks={marks} />}
                 </Card>
 
                 <Card title="Mois par mois">
                   <p className="mb-3 text-sm text-on-surface-variant">
-                    Tout ce qui a fait bouger votre argent dans le mois : épargne, intérêts, cours des placements, retraits. L'Accueil, lui, ne compte que l'épargne, et celle de décembre commence dès la paie de fin novembre.
+                    Tout ce qui a fait bouger votre argent dans le mois : épargne, intérêts, cours des placements,
+                    retraits. L'Accueil, lui, ne compte que l'épargne, et celle de décembre commence dès la paie de fin
+                    novembre.
                   </p>
-                  <DataTable caption="Variation de votre patrimoine mois par mois" columns={DELTA_COLUMNS} rows={deltas} rowKey={r => r.date} />
+                  <DataTable
+                    caption="Variation de votre patrimoine mois par mois"
+                    columns={DELTA_COLUMNS}
+                    rows={deltas}
+                    rowKey={r => r.date}
+                  />
                 </Card>
               </>
             )}
           </div>
         )}
 
-        {tab === 'charges' && (
-          expensesSorted.length < 2 || !oldestExpense || !newestExpense ? (
+        {tab === 'charges' &&
+          (expensesSorted.length < 2 || !oldestExpense || !newestExpense ? (
             <Card>
               <EmptyState icon={Receipt} title="L'historique des charges se construit au fil des mois">
                 Il se remplit à mesure que vous ajustez vos dépenses fixes dans le Pilotage.
@@ -214,14 +333,30 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
             <Card title="Évolution de vos charges fixes">
               <ChartFrame
                 chartClassName="h-72 sm:h-80"
-                summary={describeEvolution('Vos charges fixes', oldestExpense.total, newestExpense.total, oldestExpense.date, newestExpense.date, 'fp')}
-                table={<DataTable caption="Vos charges fixes mois par mois" columns={expensesColumns} rows={expensesSorted} rowKey={r => r.date} />}
+                summary={describeEvolution(
+                  'Vos charges fixes',
+                  oldestExpense.total,
+                  newestExpense.total,
+                  oldestExpense.date,
+                  newestExpense.date,
+                  'fp',
+                )}
+                table={
+                  <DataTable
+                    caption="Vos charges fixes mois par mois"
+                    columns={expensesColumns}
+                    rows={expensesSorted}
+                    rowKey={r => r.date}
+                  />
+                }
               >
-                <AreaSeriesChart data={expensesChartData} series={[{ key: 'total', label: 'Charges fixes', color: t.terracotta }]} />
+                <AreaSeriesChart
+                  data={expensesChartData}
+                  series={[{ key: 'total', label: 'Charges fixes', color: t.terracotta }]}
+                />
               </ChartFrame>
             </Card>
-          )
-        )}
+          ))}
       </div>
 
       {!yearFirst && yearCards}

@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { generateRecoveryCode } from './cloudBackupCrypto';
-import { pickCheckGroups, checkGroups, groupOf, normalizeGroup, recoveryCodeFileText, RECOVERY_GROUPS, backupCodeCheckDue, backupUploadProblem } from './recoveryCodeCheck';
+import {
+  pickCheckGroups,
+  checkGroups,
+  groupOf,
+  normalizeGroup,
+  recoveryCodeFileText,
+  RECOVERY_GROUPS,
+  backupCodeCheckDue,
+  backupUploadProblem,
+} from './recoveryCodeCheck';
 
 describe('vérification du code de secours noté', () => {
   it('tire deux groupes distincts, non voisins, dans l’ordre, entre 1 et 7', () => {
@@ -67,7 +76,11 @@ describe('backupUploadProblem', () => {
     expect(backupUploadProblem(e, { lastUploadAt: '2027-05-10T00:00:00Z' }, at('2027-06-01T00:00:00Z'))).toBeNull();
   });
   it('plus de 30 jours sans envoi : en retard, avec le nombre de jours', () => {
-    expect(backupUploadProblem(e, { lastUploadAt: '2027-04-28T00:00:00Z' }, at('2027-06-01T12:00:00Z'))).toEqual({ kind: 'stale', days: 34, never: false });
+    expect(backupUploadProblem(e, { lastUploadAt: '2027-04-28T00:00:00Z' }, at('2027-06-01T12:00:00Z'))).toEqual({
+      kind: 'stale',
+      days: 34,
+      never: false,
+    });
     expect(backupUploadProblem(e, { lastUploadAt: '2027-05-02T00:00:00Z' }, at('2027-06-01T12:00:00Z'))).toBeNull();
   });
   it("aucun envoi depuis l'activation : compte depuis l'activation", () => {

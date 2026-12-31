@@ -7,7 +7,15 @@
 // l'Agenda, des notifications, `lastView` d'un ancien fichier) restent valables : chacune est
 // un alias qui ouvre TOUJOURS son onglet explicite. L'onglet mémorisé d'un écran ne sert
 // qu'aux gestes de navigation (barre du bas, « Plus », menu latéral).
-import { LayoutDashboard, RefreshCcw, Wallet, ShieldCheck, LineChart, Settings as SettingsIcon, Landmark } from 'lucide-react';
+import {
+  LayoutDashboard,
+  RefreshCcw,
+  Wallet,
+  ShieldCheck,
+  LineChart,
+  Settings as SettingsIcon,
+  Landmark,
+} from 'lucide-react';
 import type { ComponentType } from 'react';
 
 // ---------------------------------------------------------------------------
@@ -15,31 +23,58 @@ import type { ComponentType } from 'react';
 // ---------------------------------------------------------------------------
 
 const SCREENS = ['dashboard', 'update', 'accounts', 'pilot', 'analyses', 'taxes', 'settings'] as const;
-export type Screen = typeof SCREENS[number];
-export const isScreen = (v: unknown): v is Screen => typeof v === 'string' && (SCREENS as readonly string[]).includes(v);
+export type Screen = (typeof SCREENS)[number];
+export const isScreen = (v: unknown): v is Screen =>
+  typeof v === 'string' && (SCREENS as readonly string[]).includes(v);
 
 /** Onglets de chaque écran à onglets, dans l'ordre d'affichage (le premier est celui par défaut). */
 export const SCREEN_TABS = {
-  accounts: [{ key: 'balances', label: 'Soldes' }, { key: 'movements', label: 'Mouvements' }, { key: 'parents', label: 'Parents' }],
-  pilot: [{ key: 'month', label: 'Ce mois' }, { key: 'subscriptions', label: 'Abonnements' }, { key: 'payslips', label: 'Fiches de paie' }, { key: 'wishes', label: 'Envies' }],
-  analyses: [{ key: 'evolution', label: 'Évolution' }, { key: 'yield', label: 'Rendement' }, { key: 'agenda', label: 'Agenda' }, { key: 'simulator', label: 'Et si…' }],
-  taxes: [{ key: 'donations', label: 'Dons et déclaration' }, { key: 'calendar', label: 'Calendrier fiscal' }],
+  accounts: [
+    { key: 'balances', label: 'Soldes' },
+    { key: 'movements', label: 'Mouvements' },
+    { key: 'parents', label: 'Parents' },
+  ],
+  pilot: [
+    { key: 'month', label: 'Ce mois' },
+    { key: 'subscriptions', label: 'Abonnements' },
+    { key: 'payslips', label: 'Fiches de paie' },
+    { key: 'wishes', label: 'Envies' },
+  ],
+  analyses: [
+    { key: 'evolution', label: 'Évolution' },
+    { key: 'yield', label: 'Rendement' },
+    { key: 'agenda', label: 'Agenda' },
+    { key: 'simulator', label: 'Et si…' },
+  ],
+  taxes: [
+    { key: 'donations', label: 'Dons et déclaration' },
+    { key: 'calendar', label: 'Calendrier fiscal' },
+  ],
 } as const;
 type TabbedScreen = keyof typeof SCREEN_TABS;
-export type ScreenTab = { [S in TabbedScreen]: typeof SCREEN_TABS[S][number]['key'] }[TabbedScreen];
+export type ScreenTab = { [S in TabbedScreen]: (typeof SCREEN_TABS)[S][number]['key'] }[TabbedScreen];
 
 const isTabbed = (s: Screen): s is TabbedScreen => s in SCREEN_TABS;
 
 /** Onglets d'un écran (vide pour un écran sans onglets). */
-export const tabsOf = (screen: Screen): readonly { key: ScreenTab; label: string }[] => (isTabbed(screen) ? SCREEN_TABS[screen] : []);
+export const tabsOf = (screen: Screen): readonly { key: ScreenTab; label: string }[] =>
+  isTabbed(screen) ? SCREEN_TABS[screen] : [];
 export const isTabOf = (screen: Screen, tab: unknown): tab is ScreenTab => tabsOf(screen).some(t => t.key === tab);
 
 /** Un endroit de l'app : un écran, et son onglet s'il en a. */
-export interface Place { screen: Screen; tab?: ScreenTab }
+export interface Place {
+  screen: Screen;
+  tab?: ScreenTab;
+}
 
 export const SCREEN_LABELS: Record<Screen, string> = {
-  dashboard: 'Accueil', update: 'Actualiser les soldes', accounts: 'Comptes', pilot: 'Pilotage',
-  analyses: 'Analyses', taxes: 'Impôts', settings: 'Paramètres',
+  dashboard: 'Accueil',
+  update: 'Actualiser les soldes',
+  accounts: 'Comptes',
+  pilot: 'Pilotage',
+  analyses: 'Analyses',
+  taxes: 'Impôts',
+  settings: 'Paramètres',
 };
 
 /** Onglet par défaut d'un écran (premier onglet), `undefined` pour un écran sans onglets. */
@@ -64,18 +99,34 @@ export const placeLabel = (p: Place): string => {
  * l'onglet par défaut de l'écran (Comptes › Parents → Comptes › Soldes).
  */
 export const visiblePlace = (p: Place, hiddenTabs: readonly ScreenTab[]): Place =>
-  (p.tab && hiddenTabs.includes(p.tab) ? placeIn(p.screen) : p);
+  p.tab && hiddenTabs.includes(p.tab) ? placeIn(p.screen) : p;
 
 // ---------------------------------------------------------------------------
 // Clés d'écran (anciennes et nouvelles) : alias vers un endroit
 // ---------------------------------------------------------------------------
 
 const VIEWS = [
-  'dashboard', 'update', 'accounts', 'transfers', 'journal', 'pilot', 'subscriptions', 'payslips',
-  'wishes', 'donations', 'yield', 'history', 'simulator', 'agenda', 'parental', 'settings', 'analyses', 'taxes',
+  'dashboard',
+  'update',
+  'accounts',
+  'transfers',
+  'journal',
+  'pilot',
+  'subscriptions',
+  'payslips',
+  'wishes',
+  'donations',
+  'yield',
+  'history',
+  'simulator',
+  'agenda',
+  'parental',
+  'settings',
+  'analyses',
+  'taxes',
 ] as const;
 /** Clé d'écran des liens (`?view=`, liens internes, notifications) : un alias vers un endroit. */
-export type View = typeof VIEWS[number];
+export type View = (typeof VIEWS)[number];
 export const isView = (v: unknown): v is View => typeof v === 'string' && (VIEWS as readonly string[]).includes(v);
 
 /** Table d'alias : chaque clé ouvre cet écran ET cet onglet, jamais l'onglet mémorisé. */
@@ -131,8 +182,13 @@ export const parsePlace = (v: unknown): Place | null => {
 
 /** Icônes des écrans (menus). */
 export const SCREEN_ICONS: Record<Screen, ComponentType<{ className?: string }>> = {
-  dashboard: LayoutDashboard, update: RefreshCcw, accounts: Wallet, pilot: ShieldCheck,
-  analyses: LineChart, taxes: Landmark, settings: SettingsIcon,
+  dashboard: LayoutDashboard,
+  update: RefreshCcw,
+  accounts: Wallet,
+  pilot: ShieldCheck,
+  analyses: LineChart,
+  taxes: Landmark,
+  settings: SettingsIcon,
 };
 
 /** Libellé court de la barre du bas (sinon le nom de l'écran). */

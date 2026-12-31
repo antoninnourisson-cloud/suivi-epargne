@@ -6,4 +6,5 @@
 // l'import() : aucun fichier demo*.js dans dist ni dans le précache (scripts/check-bundle-size.mjs
 // le vérifie).
 /** Vrai si la page est ouverte avec `?demo=1` ET que la porte est ouverte. */
-export const demoRequested = (): boolean => (import.meta.env.DEV || __E2E_DEMO__) && new URLSearchParams(window.location.search).has('demo');
+export const demoRequested = (): boolean =>
+  (import.meta.env.DEV || __E2E_DEMO__) && new URLSearchParams(window.location.search).has('demo');

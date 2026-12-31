@@ -8,20 +8,43 @@ import React from 'react';
 type SwatchShape = 'square' | 'line' | 'dashed' | 'band';
 
 /** Opacité de la pastille « fourchette » : la même que l'aire pâle du graphique. */
-const swatchStyle = (color: string, striped: boolean | undefined, shape: SwatchShape, bandOpacity: number): React.CSSProperties => {
-  if (striped) return { backgroundImage: `repeating-linear-gradient(45deg, ${color} 0 2px, transparent 2px 4px)`, boxShadow: `inset 0 0 0 1.5px ${color}` };
-  if (shape === 'dashed') return { backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 6px)` };
+const swatchStyle = (
+  color: string,
+  striped: boolean | undefined,
+  shape: SwatchShape,
+  bandOpacity: number,
+): React.CSSProperties => {
+  if (striped)
+    return {
+      backgroundImage: `repeating-linear-gradient(45deg, ${color} 0 2px, transparent 2px 4px)`,
+      boxShadow: `inset 0 0 0 1.5px ${color}`,
+    };
+  if (shape === 'dashed')
+    return { backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 6px)` };
   // Aire pâle : la couleur à l'opacité de la bande, cerclée d'un filet plus soutenu pour rester visible.
-  if (shape === 'band') return { backgroundColor: `color-mix(in srgb, ${color} ${Math.round(bandOpacity * 100)}%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 45%, transparent)` };
+  if (shape === 'band')
+    return {
+      backgroundColor: `color-mix(in srgb, ${color} ${Math.round(bandOpacity * 100)}%, transparent)`,
+      boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 45%, transparent)`,
+    };
   return { backgroundColor: color };
 };
 
 /** Pastille de couleur d'une série ; hachurée pour l'épargne bloquée ou fiscalisée. */
-const SeriesSwatch: React.FC<{ color: string; striped?: boolean; shape?: SwatchShape; bandOpacity?: number }> = ({ color, striped, shape = 'square', bandOpacity = 0.2 }) => (
+const SeriesSwatch: React.FC<{ color: string; striped?: boolean; shape?: SwatchShape; bandOpacity?: number }> = ({
+  color,
+  striped,
+  shape = 'square',
+  bandOpacity = 0.2,
+}) => (
   <span
     aria-hidden="true"
     data-shape={shape}
-    className={shape === 'line' || shape === 'dashed' ? 'inline-block w-4 h-0.5 rounded-full shrink-0' : 'inline-block w-2.5 h-2.5 rounded-[3px] shrink-0'}
+    className={
+      shape === 'line' || shape === 'dashed'
+        ? 'inline-block w-4 h-0.5 rounded-full shrink-0'
+        : 'inline-block w-2.5 h-2.5 rounded-[3px] shrink-0'
+    }
     style={swatchStyle(color, striped, shape, bandOpacity)}
   />
 );
@@ -46,7 +69,9 @@ export const ChartLegend: React.FC<{ items: LegendItem[]; label?: string }> = ({
       <li key={i.key} className="inline-flex items-center gap-1.5 min-w-0">
         <SeriesSwatch color={i.color} striped={i.striped} shape={i.shape} bandOpacity={i.bandOpacity} />
         <span className="truncate">{i.label}</span>
-        {i.value !== undefined && <span className="font-medium text-on-surface tabular-nums whitespace-nowrap">{i.value}</span>}
+        {i.value !== undefined && (
+          <span className="font-medium text-on-surface tabular-nums whitespace-nowrap">{i.value}</span>
+        )}
       </li>
     ))}
   </ul>
@@ -61,7 +86,11 @@ export interface TooltipRow {
 }
 
 /** Contenu d'infobulle : titre (date…), une ligne par série, total facultatif. */
-export const ChartTooltipCard: React.FC<{ title: string; rows: TooltipRow[]; total?: { label: string; value: string } }> = ({ title, rows, total }) => (
+export const ChartTooltipCard: React.FC<{
+  title: string;
+  rows: TooltipRow[];
+  total?: { label: string; value: string };
+}> = ({ title, rows, total }) => (
   <div className="rounded-xl bg-surface-container-high text-on-surface shadow-md px-3 py-2.5 text-xs tabular-nums min-w-40 max-w-72">
     <p className="font-medium text-on-surface-variant mb-1.5">{title}</p>
     <ul className="space-y-1">
@@ -77,7 +106,8 @@ export const ChartTooltipCard: React.FC<{ title: string; rows: TooltipRow[]; tot
     </ul>
     {total && (
       <p className="flex items-center justify-between gap-4 border-t border-outline-variant mt-1.5 pt-1.5 font-medium">
-        <span>{total.label}</span><span className="whitespace-nowrap">{total.value}</span>
+        <span>{total.label}</span>
+        <span className="whitespace-nowrap">{total.value}</span>
       </p>
     )}
   </div>

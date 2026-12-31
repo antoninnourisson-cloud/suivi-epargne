@@ -32,11 +32,21 @@ export interface JobOfferResult {
 const benefitsOf = (o: JobOffer): WorkBenefits => ({
   navigo: { active: o.transportCost > 0, basePrice: o.transportCost, refundRate: o.transportRefund },
   mutuelle: { active: o.healthCost > 0, totalCost: o.healthCost, employerRate: o.healthEmployer },
-  mealVouchers: { active: o.mealValue > 0, faceValue: o.mealValue, daysPerMonth: o.mealDays, employerRate: o.mealEmployer },
+  mealVouchers: {
+    active: o.mealValue > 0,
+    faceValue: o.mealValue,
+    daysPerMonth: o.mealDays,
+    employerRate: o.mealEmployer,
+  },
 });
 
 export const evaluateOffer = (o: JobOffer, cfg: FiscalConfig, year: number): JobOfferResult => {
-  const net = computeIncome({ grossAnnual: o.grossAnnual, extraMonthlyIncome: 0, taxRateManual: 0 }, cfg, benefitsOf(o), year).superNet;
+  const net = computeIncome(
+    { grossAnnual: o.grossAnnual, extraMonthlyIncome: 0, taxRateManual: 0 },
+    cfg,
+    benefitsOf(o),
+    year,
+  ).superNet;
   const meals = Math.max(0, o.mealValue) * Math.max(0, o.mealDays);
   const transport = Math.max(0, o.transportCost);
   return { net, meals, transport, total: net + meals - transport };
@@ -45,7 +55,11 @@ export const evaluateOffer = (o: JobOffer, cfg: FiscalConfig, year: number): Job
 /** Emploi actuel, d'après les Paramètres et le Pilotage. */
 export const currentJob = (grossAnnual: number, b: WorkBenefits): JobOffer => ({
   grossAnnual,
-  mealValue: b.mealVouchers.active ? b.mealVouchers.faceValue : 0, mealDays: b.mealVouchers.daysPerMonth, mealEmployer: b.mealVouchers.employerRate,
-  healthCost: b.mutuelle.active ? b.mutuelle.totalCost : 0, healthEmployer: b.mutuelle.employerRate,
-  transportCost: b.navigo.active ? b.navigo.basePrice : 0, transportRefund: b.navigo.refundRate,
+  mealValue: b.mealVouchers.active ? b.mealVouchers.faceValue : 0,
+  mealDays: b.mealVouchers.daysPerMonth,
+  mealEmployer: b.mealVouchers.employerRate,
+  healthCost: b.mutuelle.active ? b.mutuelle.totalCost : 0,
+  healthEmployer: b.mutuelle.employerRate,
+  transportCost: b.navigo.active ? b.navigo.basePrice : 0,
+  transportRefund: b.navigo.refundRate,
 });

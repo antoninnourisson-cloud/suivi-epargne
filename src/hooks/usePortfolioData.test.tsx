@@ -45,7 +45,13 @@ const drive = vi.hoisted(() => ({
 const schemaCalls = vi.hoisted(() => ({ canonicalize: 0 }));
 vi.mock('../lib/schema', async importOriginal => {
   const actual = await importOriginal<typeof import('../lib/schema')>();
-  return { ...actual, canonicalize: (data: unknown) => { schemaCalls.canonicalize += 1; return actual.canonicalize(data); } };
+  return {
+    ...actual,
+    canonicalize: (data: unknown) => {
+      schemaCalls.canonicalize += 1;
+      return actual.canonicalize(data);
+    },
+  };
 });
 
 const remoteWrite = (data: unknown) => {
@@ -55,22 +61,40 @@ const remoteWrite = (data: unknown) => {
 };
 
 vi.mock('../services/googleDriveService', () => {
-  class ConflictError extends Error { constructor() { super('CONFLICT'); this.name = 'ConflictError'; } }
+  class ConflictError extends Error {
+    constructor() {
+      super('CONFLICT');
+      this.name = 'ConflictError';
+    }
+  }
   class ConcurrentWriteError extends ConflictError {
-    ourRevisionId: string; otherRevisionId: string; otherContent: unknown;
+    ourRevisionId: string;
+    otherRevisionId: string;
+    otherContent: unknown;
     constructor(ours: string, other: string, content: unknown) {
-      super(); this.ourRevisionId = ours; this.otherRevisionId = other; this.otherContent = content;
+      super();
+      this.ourRevisionId = ours;
+      this.otherRevisionId = other;
+      this.otherContent = content;
     }
   }
   class ApiError extends Error {
-    status: number; reason?: string;
-    constructor(m: string, s: number, reason?: string) { super(m); this.name = 'ApiError'; this.status = s; this.reason = reason; }
+    status: number;
+    reason?: string;
+    constructor(m: string, s: number, reason?: string) {
+      super(m);
+      this.name = 'ApiError';
+      this.status = s;
+      this.reason = reason;
+    }
   }
   const copy = (x: unknown) => JSON.parse(JSON.stringify(x)) as unknown;
   const notFound = () => new ApiError('Google API 404', 404, 'notFound');
   const extraRevision = (id: string) => `${id}-r${drive.extra.get(id)!.revision}`;
   return {
-    ConflictError, ConcurrentWriteError, ApiError,
+    ConflictError,
+    ConcurrentWriteError,
+    ApiError,
     setOnAuthLost: () => {},
     // Le plus récemment modifié d'abord, comme le vrai service.
     connectedAccount: async () => null,
@@ -78,19 +102,31 @@ vi.mock('../services/googleDriveService', () => {
       drive.lists += 1;
       if (drive.listFail) throw drive.listFail;
       return [
-      ...(drive.mainMissing ? [] : [{ id: 'file-1', modifiedTime: drive.mainModified, ...(drive.listRevision ? { headRevisionId: String(drive.revision) } : {}) }]),
-      ...[...drive.extra].map(([id, f]) => ({ id, modifiedTime: f.modifiedTime })),
-    ].sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime));
+        ...(drive.mainMissing
+          ? []
+          : [
+              {
+                id: 'file-1',
+                modifiedTime: drive.mainModified,
+                ...(drive.listRevision ? { headRevisionId: String(drive.revision) } : {}),
+              },
+            ]),
+        ...[...drive.extra].map(([id, f]) => ({ id, modifiedTime: f.modifiedTime })),
+      ].sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime));
     },
     createConfigFile: async (data: unknown) => {
       const id = drive.mainMissing ? `file-new-${drive.created.length + 1}` : 'file-1';
       drive.created.push(id);
-      if (id !== 'file-1') drive.extra.set(id, { content: copy(data), modifiedTime: '2026-10-14T12:00:00.000Z', revision: 1 });
+      if (id !== 'file-1')
+        drive.extra.set(id, { content: copy(data), modifiedTime: '2026-10-14T12:00:00.000Z', revision: 1 });
       return id;
     },
     readConfigFile: async (id: string) => {
       if (drive.readFail) throw drive.readFail;
-      if (id === 'file-1') { if (drive.mainMissing) throw notFound(); return copy(drive.file); }
+      if (id === 'file-1') {
+        if (drive.mainMissing) throw notFound();
+        return copy(drive.file);
+      }
       const f = drive.extra.get(id);
       if (!f) throw notFound();
       return copy(f.content);
@@ -109,7 +145,11 @@ vi.mock('../services/googleDriveService', () => {
     // Même contrat que le vrai service : contrôle, écriture, puis vérification que la
     // révision précédant la nôtre est bien celle attendue.
     updateConfigFile: async (id: string, data: unknown, expected?: string | null) => {
-      if (drive.writeFail) { const err = drive.writeFail; drive.writeFail = null; throw err; }
+      if (drive.writeFail) {
+        const err = drive.writeFail;
+        drive.writeFail = null;
+        throw err;
+      }
       if (drive.writeGate) await drive.writeGate;
       if (id !== 'file-1') {
         const f = drive.extra.get(id);
@@ -130,13 +170,23 @@ vi.mock('../services/googleDriveService', () => {
       drive.revision += 1;
       drive.history.set(String(drive.revision), drive.file);
       const ours = String(drive.revision);
-      if (drive.loseResponse) { drive.loseResponse = false; throw new NetworkError('Failed to fetch'); }
+      if (drive.loseResponse) {
+        drive.loseResponse = false;
+        throw new NetworkError('Failed to fetch');
+      }
       if (expected != null && previous !== expected) {
-        throw new ConcurrentWriteError(ours, previous, drive.otherUnreadable ? undefined : copy(drive.history.get(previous)));
+        throw new ConcurrentWriteError(
+          ours,
+          previous,
+          drive.otherUnreadable ? undefined : copy(drive.history.get(previous)),
+        );
       }
       return ours;
     },
-    writeMonthlyBackup: async (month: string) => { drive.backups.push(month); return true; },
+    writeMonthlyBackup: async (month: string) => {
+      drive.backups.push(month);
+      return true;
+    },
     listBackups: async () => [],
   };
 });
@@ -148,18 +198,44 @@ import { NetworkError } from '../lib/networkError';
 
 const baseFile = () => ({
   schemaVersion: APP_SCHEMA_VERSION,
-  accounts: [{ id: 'a', name: 'Livret A', institution: 'B', type: 'Livret A', totalAmount: 100, ownedAmount: 100, parentalCapital: 0, movements: [] }],
-  expenses: [], history: [{ date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`, totalAmount: 100, ownedAmount: 100 }],
-  expensesHistory: [{ date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`, total: 0 }],
+  accounts: [
+    {
+      id: 'a',
+      name: 'Livret A',
+      institution: 'B',
+      type: 'Livret A',
+      totalAmount: 100,
+      ownedAmount: 100,
+      parentalCapital: 0,
+      movements: [],
+    },
+  ],
+  expenses: [],
+  history: [
+    {
+      date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`,
+      totalAmount: 100,
+      ownedAmount: 100,
+    },
+  ],
+  expensesHistory: [
+    { date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`, total: 0 },
+  ],
   config: { grossAnnual: 30000, leisureBudget: 200, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0 },
 });
 
 const load = async () => {
   const hook = renderHook(() => usePortfolioData(true));
-  await act(async () => { await hook.result.current.loadDriveData(); });
+  await act(async () => {
+    await hook.result.current.loadDriveData();
+  });
   return hook;
 };
-const flushSave = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(2600); }); };
+const flushSave = async () => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2600);
+  });
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -187,7 +263,10 @@ beforeEach(() => {
   drive.listFail = null;
 });
 // Chaque test démonte son hook (écouteurs, minuteries) avant de rendre les vraies horloges.
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('synchronisation Drive', () => {
   it("n'écrit rien à l'ouverture si rien n'a changé", async () => {
@@ -199,7 +278,10 @@ describe('synchronisation Drive', () => {
 
   it('écrit après une modification, avec la version du format et sans clé Gemini', async () => {
     const { result } = await load();
-    act(() => { result.current.setGeminiApiKey('secret-key'); result.current.patchConfig({ leisureBudget: 321 }); });
+    act(() => {
+      result.current.setGeminiApiKey('secret-key');
+      result.current.patchConfig({ leisureBudget: 321 });
+    });
     await flushSave();
     await waitFor(() => expect(drive.writes.length).toBe(1));
     const written = drive.writes[0] as { schemaVersion: number; config: Record<string, unknown> };
@@ -225,7 +307,11 @@ describe('synchronisation Drive', () => {
     act(() => result.current.setAdvances(list => [...list, { ...trip, id: 'v2', amount: 12 }]));
     await flushSave();
     await waitFor(() => expect(drive.writes.length).toBe(1));
-    expect(drive.writes[0]).toMatchObject({ bankFees: [fee], advances: [trip, { id: 'v2', amount: 12 }], wishes: [lamp] });
+    expect(drive.writes[0]).toMatchObject({
+      bankFees: [fee],
+      advances: [trip, { id: 'v2', amount: 12 }],
+      wishes: [lamp],
+    });
   });
 
   it('garde les champs inconnus du fichier', async () => {
@@ -272,7 +358,7 @@ describe('synchronisation Drive', () => {
     const theirs = () => ({ ...baseFile(), config: { ...baseFile().config, leisureBudget: 777 } });
     const budgetOf = (x: unknown) => (x as { config: { leisureBudget: number } }).config.leisureBudget;
 
-    it("lève le conflit sans rien perdre ni réécrire, puis « garder cet appareil » garde la mienne et met la sienne de côté", async () => {
+    it('lève le conflit sans rien perdre ni réécrire, puis « garder cet appareil » garde la mienne et met la sienne de côté', async () => {
       const { result } = await load();
       drive.beforeWrite = () => remoteWrite(theirs());
       act(() => result.current.patchConfig({ leisureBudget: 5 }));
@@ -293,7 +379,9 @@ describe('synchronisation Drive', () => {
       expect(drive.writes).toHaveLength(1);
 
       let outcome = '';
-      await act(async () => { outcome = await result.current.resolveConflict('local'); });
+      await act(async () => {
+        outcome = await result.current.resolveConflict('local');
+      });
       expect(outcome).toBe('done');
       expect(result.current.syncConflict).toBe(false);
       expect(budgetOf(drive.file)).toBe(5);
@@ -306,14 +394,16 @@ describe('synchronisation Drive', () => {
       expect(budgetOf(aside[0].data)).toBe(777);
     });
 
-    it("« garder la version de Drive » applique la sienne, la réécrit en tête (vérifiée) et met la mienne de côté", async () => {
+    it('« garder la version de Drive » applique la sienne, la réécrit en tête (vérifiée) et met la mienne de côté', async () => {
       const { result } = await load();
       drive.beforeWrite = () => remoteWrite(theirs());
       act(() => result.current.patchConfig({ leisureBudget: 5 }));
       await flushSave();
       await waitFor(() => expect(result.current.conflict?.remoteStatus).toBe('ready'));
 
-      await act(async () => { await result.current.resolveConflict('remote'); });
+      await act(async () => {
+        await result.current.resolveConflict('remote');
+      });
       await waitFor(() => expect(result.current.leisureBudget).toBe(777));
       expect(result.current.syncConflict).toBe(false);
       await flushSave();
@@ -334,7 +424,9 @@ describe('synchronisation Drive', () => {
       expect(result.current.leisureBudget).toBe(5);
       await waitFor(() => expect(result.current.conflict?.remote?.data.config.leisureBudget).toBe(777));
 
-      await act(async () => { await result.current.resolveConflict('remote'); });
+      await act(async () => {
+        await result.current.resolveConflict('remote');
+      });
       await waitFor(() => expect(result.current.leisureBudget).toBe(777));
       expect(result.current.syncConflict).toBe(false);
     });
@@ -349,9 +441,13 @@ describe('synchronisation Drive', () => {
       await flushSave();
       await waitFor(() => expect(result.current.conflict?.remoteStatus).toBe('error'));
       let outcome = '';
-      await act(async () => { outcome = await result.current.resolveConflict('remote'); });
+      await act(async () => {
+        outcome = await result.current.resolveConflict('remote');
+      });
       expect(outcome).toBe('unavailable');
-      await act(async () => { outcome = await result.current.resolveConflict('local'); });
+      await act(async () => {
+        outcome = await result.current.resolveConflict('local');
+      });
       expect(outcome).toBe('unavailable');
       expect(result.current.syncConflict).toBe(true);
       expect(result.current.leisureBudget).toBe(5);
@@ -376,7 +472,9 @@ describe('synchronisation Drive', () => {
       expect(result.current.conflict?.remote?.data.config.leisureBudget).toBe(300);
       expect(result.current.conflict?.remote?.savedAt).toBe(drive.mainModified);
 
-      await act(async () => { await result.current.resolveConflict('local'); });
+      await act(async () => {
+        await result.current.resolveConflict('local');
+      });
       await flushSave();
       await waitFor(() => expect(drive.writes.length).toBe(1));
       expect(budgetOfFile(drive.file)).toBe(5);
@@ -390,7 +488,9 @@ describe('synchronisation Drive', () => {
       act(() => result.current.patchConfig({ leisureBudget: 5 }));
       await flushSave();
       await waitFor(() => expect(result.current.conflict?.remoteStatus).toBe('ready'));
-      await act(async () => { await result.current.resolveConflict('remote'); });
+      await act(async () => {
+        await result.current.resolveConflict('remote');
+      });
       expect(result.current.leisureBudget).toBe(300);
       await flushSave();
       expect(drive.writes).toHaveLength(0);
@@ -403,7 +503,9 @@ describe('synchronisation Drive', () => {
       remoteWrite(withBudget(5));
       act(() => result.current.patchConfig({ leisureBudget: 5 }));
       await flushSave();
-      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
       expect(result.current.syncConflict).toBe(false);
       expect(drive.writes).toHaveLength(0);
     });
@@ -417,11 +519,15 @@ describe('synchronisation Drive', () => {
       localStorage.setItem('suivi_epargne_set_aside', 'enc1:illisible');
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       let outcome = '';
-      await act(async () => { outcome = await result.current.resolveConflict('remote'); });
+      await act(async () => {
+        outcome = await result.current.resolveConflict('remote');
+      });
       expect(outcome).toBe('copy-failed');
       expect(result.current.leisureBudget).toBe(5);
       expect(result.current.syncConflict).toBe(true);
-      await act(async () => { outcome = await result.current.resolveConflict('remote', { withoutCopy: true }); });
+      await act(async () => {
+        outcome = await result.current.resolveConflict('remote', { withoutCopy: true });
+      });
       expect(outcome).toBe('done');
       expect(result.current.leisureBudget).toBe(300);
       warn.mockRestore();
@@ -435,7 +541,9 @@ describe('synchronisation Drive', () => {
       await waitFor(() => expect(result.current.conflict?.remoteStatus).toBe('ready'));
       expect(result.current.conflict?.remoteFromNewerApp).toBe(true);
       let outcome = '';
-      await act(async () => { outcome = await result.current.resolveConflict('local'); });
+      await act(async () => {
+        outcome = await result.current.resolveConflict('local');
+      });
       expect(outcome).toBe('unavailable');
       expect(drive.writes).toHaveLength(0);
     });
@@ -465,8 +573,13 @@ describe('synchronisation Drive', () => {
     Object.defineProperty(huge, 'size', { value: 10 * 1024 * 1024 + 1 });
     const text = vi.spyOn(huge, 'text');
     let outcome: { ok: boolean; error?: string } = { ok: true };
-    await act(async () => { outcome = await result.current.importData(huge); });
-    expect(outcome).toEqual({ ok: false, error: 'Fichier trop volumineux pour une sauvegarde Pécule (10 Mo au plus).' });
+    await act(async () => {
+      outcome = await result.current.importData(huge);
+    });
+    expect(outcome).toEqual({
+      ok: false,
+      error: 'Fichier trop volumineux pour une sauvegarde Pécule (10 Mo au plus).',
+    });
     expect(text).not.toHaveBeenCalled();
   });
 
@@ -474,25 +587,54 @@ describe('synchronisation Drive', () => {
     const { result } = await load();
     const bad = new File(['{"accounts": "nope"}'], 'x.json');
     let outcome: { ok: boolean; undoId?: string } = { ok: true };
-    await act(async () => { outcome = await result.current.importData(bad); });
+    await act(async () => {
+      outcome = await result.current.importData(bad);
+    });
     expect(outcome).toEqual({ ok: false });
-    const good = new File([JSON.stringify({ ...baseFile(), config: { ...baseFile().config, leisureBudget: 444 } })], 'y.json');
-    await act(async () => { outcome = await result.current.importData(good); });
+    const good = new File(
+      [JSON.stringify({ ...baseFile(), config: { ...baseFile().config, leisureBudget: 444 } })],
+      'y.json',
+    );
+    await act(async () => {
+      outcome = await result.current.importData(good);
+    });
     expect(outcome.ok).toBe(true);
     expect(result.current.leisureBudget).toBe(444);
     // « Annuler » : la version mise de côté juste avant l'import revient.
     expect(outcome.undoId).toEqual(expect.any(String));
     let undone = false;
-    await act(async () => { undone = await result.current.recoverSetAside(outcome.undoId!); });
+    await act(async () => {
+      undone = await result.current.recoverSetAside(outcome.undoId!);
+    });
     expect(undone).toBe(true);
     expect(result.current.leisureBudget).toBe(200);
   });
 
   it('un fichier au champ illisible est repris, et ce qui est à corriger est nommé', async () => {
     const { result } = await load();
-    const file = new File([JSON.stringify({ ...baseFile(), subscriptions: [{ id: 's', name: 'Salle', amount: 30, debitAccount: 'BP', frequency: 'monthly', anchorDate: '05/01/2026', active: true }] })], 'z.json');
+    const file = new File(
+      [
+        JSON.stringify({
+          ...baseFile(),
+          subscriptions: [
+            {
+              id: 's',
+              name: 'Salle',
+              amount: 30,
+              debitAccount: 'BP',
+              frequency: 'monthly',
+              anchorDate: '05/01/2026',
+              active: true,
+            },
+          ],
+        }),
+      ],
+      'z.json',
+    );
     let outcome: { ok: boolean; unreadable?: string[] } = { ok: false };
-    await act(async () => { outcome = await result.current.importData(file); });
+    await act(async () => {
+      outcome = await result.current.importData(file);
+    });
     expect(outcome).toMatchObject({ ok: true, unreadable: ['Abonnement « Salle » : date'] });
     expect(result.current.doc.subscriptions).toMatchObject([{ name: 'Salle', anchorDate: '', active: true }]);
   });
@@ -500,18 +642,32 @@ describe('synchronisation Drive', () => {
   it("un fichier importé n'installe jamais sa clé Gemini, ni ne remplace la clé Picker réglée", async () => {
     const { result } = await load();
     act(() => result.current.patchConfig({ pickerApiKey: 'ma-cle-picker' }));
-    const trap = new File([JSON.stringify({ ...baseFile(), config: { ...baseFile().config, geminiApiKey: 'cle-d-un-tiers', pickerApiKey: 'autre-picker' } })], 'piege.json');
+    const trap = new File(
+      [
+        JSON.stringify({
+          ...baseFile(),
+          config: { ...baseFile().config, geminiApiKey: 'cle-d-un-tiers', pickerApiKey: 'autre-picker' },
+        }),
+      ],
+      'piege.json',
+    );
     let outcome: { ok: boolean } = { ok: false };
-    await act(async () => { outcome = await result.current.importData(trap); });
+    await act(async () => {
+      outcome = await result.current.importData(trap);
+    });
     expect(outcome.ok).toBe(true);
     expect(result.current.geminiApiKey).toBe('');
     expect(localStorage.getItem('gemini_api_key')).toBeNull();
     expect(result.current.config.pickerApiKey).toBe('ma-cle-picker');
   });
 
-  it("lit un ancien fichier (adresse des parents, restitution « emailed ») sans réécrire ni perdre ces champs", async () => {
+  it('lit un ancien fichier (adresse des parents, restitution « emailed ») sans réécrire ni perdre ces champs', async () => {
     const restitution = { done: { date: '2027-01-01', accounts: [], interestsOffered: [], emailed: true } };
-    drive.file = { ...baseFile(), parentalRestitution: restitution, config: { ...baseFile().config, parentsEmail: 'parents@exemple.fr' } };
+    drive.file = {
+      ...baseFile(),
+      parentalRestitution: restitution,
+      config: { ...baseFile().config, parentsEmail: 'parents@exemple.fr' },
+    };
     const { result } = await load();
     await flushSave();
     expect(drive.writes).toHaveLength(0);
@@ -545,13 +701,21 @@ describe('chargement raté', () => {
     expect(result.current.accounts).toHaveLength(0);
 
     // Ni l'envoi immédiat, ni « Réessayer » n'écrivent quoi que ce soit.
-    await act(async () => { await result.current.flushPendingChanges(); });
-    await act(async () => { result.current.retrySync(); await vi.advanceTimersByTimeAsync(10); });
+    await act(async () => {
+      await result.current.flushPendingChanges();
+    });
+    await act(async () => {
+      result.current.retrySync();
+      await vi.advanceTimersByTimeAsync(10);
+    });
     await flushSave();
     expect(drive.writes).toHaveLength(0);
 
     drive.readFail = null;
-    await act(async () => { result.current.retrySync(); await vi.advanceTimersByTimeAsync(10); });
+    await act(async () => {
+      result.current.retrySync();
+      await vi.advanceTimersByTimeAsync(10);
+    });
     await waitFor(() => expect(result.current.accounts).toHaveLength(1));
     expect(result.current.loadFailed).toBe(false);
     expect(result.current.syncError).toBe(false);
@@ -566,14 +730,21 @@ describe('chargement raté', () => {
     const { result } = await load();
     expect(result.current.loadFailed).toBe(true);
     drive.readFail = null;
-    await act(async () => { await vi.advanceTimersByTimeAsync(5500); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5500);
+    });
     await waitFor(() => expect(result.current.accounts).toHaveLength(1));
     expect(drive.writes).toHaveLength(0);
     spy.mockRestore();
   });
 
   it("un fichier à l'historique ou aux réglages abîmés se charge quand même", async () => {
-    drive.file = { ...baseFile(), history: [{}, null, { date: 1 }], fiscalConfig: { taxBrackets: 'x' }, workBenefits: { navigo: null } };
+    drive.file = {
+      ...baseFile(),
+      history: [{}, null, { date: 1 }],
+      fiscalConfig: { taxBrackets: 'x' },
+      workBenefits: { navigo: null },
+    };
     const { result } = await load();
     expect(result.current.loadFailed).toBe(false);
     expect(result.current.accounts).toHaveLength(1);
@@ -616,14 +787,16 @@ describe('réseau', () => {
     await flushSave();
     await waitFor(() => expect(result.current.isOffline).toBe(true));
     expect(drive.writes).toHaveLength(0);
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
     await flushSave();
     await waitFor(() => expect(drive.writes.length).toBe(1));
     expect(result.current.isOffline).toBe(false);
     expect(budgetOfFile(drive.file)).toBe(5);
   });
 
-  it("écriture arrivée sur Drive mais réponse perdue : pas de faux conflit, la saisie suivante part", async () => {
+  it('écriture arrivée sur Drive mais réponse perdue : pas de faux conflit, la saisie suivante part', async () => {
     const { result } = await load();
     drive.loseResponse = true;
     act(() => result.current.patchConfig({ leisureBudget: 5 }));
@@ -631,7 +804,9 @@ describe('réseau', () => {
     await waitFor(() => expect(result.current.isOffline).toBe(true));
     expect(drive.writes).toHaveLength(1); // Drive l'a reçue, l'app ne le sait pas
     act(() => result.current.patchConfig({ leisureBudget: 6 }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
     await flushSave();
     await waitFor(() => expect(drive.writes.length).toBe(2));
     expect(budgetOfFile(drive.file)).toBe(6);
@@ -649,7 +824,9 @@ describe('réseau', () => {
     await waitFor(() => expect(result.current.isOffline).toBe(true));
     remoteWrite(withBudget(300)); // l'autre appareil, après notre écriture
     act(() => result.current.patchConfig({ leisureBudget: 6 }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
     await flushSave();
     await waitFor(() => expect(result.current.syncConflict).toBe(true));
     expect(drive.writes).toHaveLength(1);
@@ -662,7 +839,9 @@ describe('réseau', () => {
     act(() => result.current.patchConfig({ leisureBudget: 5 }));
     await flushSave();
     await waitFor(() => expect(result.current.isOffline).toBe(true));
-    act(() => { window.dispatchEvent(new Event('focus')); });
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
     await flushSave();
     await waitFor(() => expect(drive.writes.length).toBe(1));
     expect(result.current.isOffline).toBe(false);
@@ -672,9 +851,12 @@ describe('réseau', () => {
 describe('plusieurs onglets', () => {
   const announce = async () => {
     await act(async () => {
-      window.dispatchEvent(new StorageEvent('storage', {
-        key: 'suivi_epargne_last_save', newValue: JSON.stringify({ fileId: 'file-1', revision: String(drive.revision), at: Date.now() }),
-      }));
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'suivi_epargne_last_save',
+          newValue: JSON.stringify({ fileId: 'file-1', revision: String(drive.revision), at: Date.now() }),
+        }),
+      );
       await vi.advanceTimersByTimeAsync(20);
     });
   };
@@ -690,13 +872,17 @@ describe('plusieurs onglets', () => {
 
   it("n'efface pas des modifications non envoyées : la prochaine écriture lève le conflit, la nôtre en quarantaine", async () => {
     const { result } = await load();
-    act(() => { window.dispatchEvent(new Event('offline')); });
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
     act(() => result.current.patchConfig({ leisureBudget: 150 }));
     remoteWrite(withBudget(300));
     await announce();
     expect(result.current.leisureBudget).toBe(150);
 
-    act(() => { window.dispatchEvent(new Event('online')); });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
     await flushSave();
     await waitFor(() => expect(result.current.syncConflict).toBe(true));
     expect(drive.writes).toHaveLength(0);
@@ -732,14 +918,22 @@ describe('copies locales', () => {
   it("garde le miroir d'une saisie faite pendant une écriture lente", async () => {
     const { result } = await load();
     let release = () => {};
-    drive.writeGate = new Promise<void>(r => { release = r; });
+    drive.writeGate = new Promise<void>(r => {
+      release = r;
+    });
     act(() => result.current.patchConfig({ leisureBudget: 150 }));
     await flushSave(); // écriture de 150 en cours, bloquée
     act(() => result.current.patchConfig({ leisureBudget: 175 }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(700); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
     await waitFor(() => expect(storedCopy(BACKUP)).not.toBeNull());
 
-    await act(async () => { drive.writeGate = null; release(); await vi.advanceTimersByTimeAsync(10); });
+    await act(async () => {
+      drive.writeGate = null;
+      release();
+      await vi.advanceTimersByTimeAsync(10);
+    });
     await waitFor(() => expect(drive.writes.length).toBe(1));
     expect(budgetOfFile(drive.file)).toBe(150);
     // 175 n'est pas encore sur Drive : son miroir reste.
@@ -751,7 +945,8 @@ describe('copies locales', () => {
   });
 
   it('au démarrage, propose la copie la plus récente même si une vieille quarantaine existe', async () => {
-    const copy = (budget: number, savedAt: string) => JSON.stringify({ savedAt, fileId: 'file-1', data: withBudget(budget) });
+    const copy = (budget: number, savedAt: string) =>
+      JSON.stringify({ savedAt, fileId: 'file-1', data: withBudget(budget) });
     localStorage.setItem(PENDING, copy(111, '2026-10-01T10:00:00.000Z'));
     localStorage.setItem(BACKUP, copy(222, '2026-10-05T10:00:00.000Z'));
     const { result } = await load();
@@ -761,7 +956,10 @@ describe('copies locales', () => {
   });
 
   it("une copie d'un autre compte n'est ni proposée ni effacée", async () => {
-    localStorage.setItem(PENDING, JSON.stringify({ savedAt: '2026-10-01T10:00:00.000Z', fileId: 'autre-fichier', data: withBudget(111) }));
+    localStorage.setItem(
+      PENDING,
+      JSON.stringify({ savedAt: '2026-10-01T10:00:00.000Z', fileId: 'autre-fichier', data: withBudget(111) }),
+    );
     const { result } = await load();
     expect(result.current.localBackup).toBeNull();
     expect(storedCopy(PENDING)).not.toBeNull();
@@ -774,7 +972,9 @@ describe('copies locales', () => {
     await waitFor(() => expect(result.current.unreadableLocalCopy).toBe('lost'));
     expect(result.current.localBackup).toBeNull();
     // « Compris » : la copie définitivement illisible est effacée, la bannière disparaît.
-    act(() => { result.current.dismissUnreadableCopy(); });
+    act(() => {
+      result.current.dismissUnreadableCopy();
+    });
     expect(result.current.unreadableLocalCopy).toBeNull();
     expect(localStorage.getItem(PENDING)).toBeNull();
     warn.mockRestore();
@@ -788,7 +988,9 @@ describe('copies locales', () => {
     // Mise à l'abri, telle quelle, avant que le miroir ne puisse réécrire sa place.
     expect(localStorage.getItem(BACKUP)).toBeNull();
     expect(JSON.parse(localStorage.getItem(HELD)!)).toEqual(['enc1:AAAA.BBBB']);
-    act(() => { result.current.dismissUnreadableCopy(); });
+    act(() => {
+      result.current.dismissUnreadableCopy();
+    });
     expect(result.current.unreadableLocalCopy).toBeNull();
     expect(JSON.parse(localStorage.getItem(HELD)!)).toEqual(['enc1:AAAA.BBBB']);
     warn.mockRestore();
@@ -802,7 +1004,9 @@ describe('copies locales', () => {
     await waitFor(() => expect(result.current.unreadableLocalCopy).toBe('unavailable'));
     // Saisie : le miroir s'écrit (en clair, faute de clé) ; puis sauvegarde réussie, miroir effacé.
     act(() => result.current.patchConfig({ leisureBudget: 160 }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(700); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
     await waitFor(() => expect(storedCopy(BACKUP)).not.toBeNull());
     await flushSave();
     await waitFor(() => expect(budgetOfFile(drive.file)).toBe(160));
@@ -829,7 +1033,9 @@ describe('copies locales', () => {
     localStorage.setItem(BACKUP, 'enc1:AAAA.BBBB');
     const { result } = await load();
     await waitFor(() => expect(localStorage.getItem(HELD)).not.toBeNull());
-    act(() => { result.current.resetData({ discardUnsynced: true }); });
+    act(() => {
+      result.current.resetData({ discardUnsynced: true });
+    });
     expect(localStorage.getItem(HELD)).toBeNull();
     warn.mockRestore();
   });
@@ -837,7 +1043,11 @@ describe('copies locales', () => {
 
 describe('retour dans l’app : relecture de Drive', () => {
   const focus = async () => {
-    await act(async () => { await vi.advanceTimersByTimeAsync(31_000); window.dispatchEvent(new Event('focus')); await vi.advanceTimersByTimeAsync(20); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(31_000);
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(20);
+    });
   };
 
   it('sans modification locale, la version de l’autre appareil est chargée en silence', async () => {
@@ -859,11 +1069,17 @@ describe('retour dans l’app : relecture de Drive', () => {
 
   it('avec une modification locale, le choix s’ouvre AVANT toute écriture', async () => {
     const { result } = await load();
-    act(() => { window.dispatchEvent(new Event('offline')); });
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
     act(() => result.current.patchConfig({ leisureBudget: 5 }));
     remoteWrite(withBudget(300));
-    act(() => { window.dispatchEvent(new Event('online')); });
-    await act(async () => { await result.current.checkRemote(); });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await act(async () => {
+      await result.current.checkRemote();
+    });
     await waitFor(() => expect(result.current.conflict?.remoteStatus).toBe('ready'));
     expect(result.current.leisureBudget).toBe(5);
     await flushSave();
@@ -873,7 +1089,11 @@ describe('retour dans l’app : relecture de Drive', () => {
   it('après une longue pause, la première touche relit Drive', async () => {
     const { result } = await load();
     remoteWrite(withBudget(300));
-    await act(async () => { await vi.advanceTimersByTimeAsync(6 * 60_000); document.dispatchEvent(new Event('pointerdown')); await vi.advanceTimersByTimeAsync(20); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
+      document.dispatchEvent(new Event('pointerdown'));
+      await vi.advanceTimersByTimeAsync(20);
+    });
     await waitFor(() => expect(result.current.leisureBudget).toBe(300));
   });
 
@@ -924,7 +1144,9 @@ describe('fichier introuvable (404) et fichiers en double', () => {
     await waitFor(() => expect(result.current.conflict?.remoteStatus).toBe('ready'));
     expect(drive.created).toHaveLength(0);
     expect(budgetOfFile(drive.extra.get('file-2')!.content)).toBe(300);
-    await act(async () => { await result.current.resolveConflict('local'); });
+    await act(async () => {
+      await result.current.resolveConflict('local');
+    });
     await flushSave();
     await waitFor(() => expect(budgetOfFile(drive.extra.get('file-2')!.content)).toBe(5));
   });
@@ -949,7 +1171,9 @@ describe('fichier introuvable (404) et fichiers en double', () => {
     await waitFor(() => expect(result.current.conflict?.remoteStatus).toBe('ready'));
     expect(result.current.conflict?.kind).toBe('duplicate');
     expect(result.current.syncConflict).toBe(false);
-    await act(async () => { await result.current.resolveConflict('remote'); });
+    await act(async () => {
+      await result.current.resolveConflict('remote');
+    });
     expect(result.current.leisureBudget).toBe(120);
     await flushSave();
     await waitFor(() => expect(budgetOfFile(drive.file)).toBe(120));
@@ -962,7 +1186,11 @@ describe('fichier introuvable (404) et fichiers en double', () => {
 describe('erreurs passagères et durables', () => {
   const apiError = async (status: number, reason?: string) => {
     const { ApiError } = await import('../services/googleDriveService');
-    return new (ApiError as unknown as new (m: string, s: number, r?: string) => Error)(`Google API ${status}`, status, reason);
+    return new (ApiError as unknown as new (m: string, s: number, r?: string) => Error)(
+      `Google API ${status}`,
+      status,
+      reason,
+    );
   };
 
   it('espace Drive plein : message clair, aucun nouvel essai automatique', async () => {
@@ -973,7 +1201,10 @@ describe('erreurs passagères et durables', () => {
     await flushSave();
     await waitFor(() => expect(result.current.syncError).toBe(true));
     expect(result.current.syncErrorInfo).toEqual({ reason: 'quota', transient: false });
-    await act(async () => { await vi.advanceTimersByTimeAsync(130_000); window.dispatchEvent(new Event('focus')); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(130_000);
+      window.dispatchEvent(new Event('focus'));
+    });
     await flushSave();
     expect(drive.writes).toHaveLength(0);
     // « Réessayer » reste possible, à la demande.
@@ -991,7 +1222,9 @@ describe('erreurs passagères et durables', () => {
     act(() => result.current.patchConfig({ leisureBudget: 5 }));
     await flushSave();
     await waitFor(() => expect(result.current.syncErrorInfo).toEqual({ reason: 'server', transient: true }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(5500); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5500);
+    });
     await flushSave();
     await waitFor(() => expect(drive.writes.length).toBe(1));
     spy.mockRestore();
@@ -1003,7 +1236,9 @@ describe('erreurs passagères et durables', () => {
     const { result } = await load();
     expect(result.current.syncErrorInfo).toEqual({ reason: 'malformed', transient: false });
     drive.readFail = null;
-    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
     expect(result.current.loadFailed).toBe(true);
     spy.mockRestore();
   });
@@ -1015,10 +1250,14 @@ describe('restauration et déconnexion', () => {
     const { result } = await load();
     act(() => result.current.dismissDuplicate());
     let undoId = '';
-    await act(async () => { undoId = await result.current.restoreDriveBackup('backup-08', "d'août 2026"); });
+    await act(async () => {
+      undoId = await result.current.restoreDriveBackup('backup-08', "d'août 2026");
+    });
     expect(result.current.leisureBudget).toBe(80);
     let ok = false;
-    await act(async () => { ok = await result.current.recoverSetAside(undoId); });
+    await act(async () => {
+      ok = await result.current.recoverSetAside(undoId);
+    });
     expect(ok).toBe(true);
     expect(result.current.leisureBudget).toBe(200);
     // La version restaurée est à son tour gardée de côté.
@@ -1029,7 +1268,9 @@ describe('restauration et déconnexion', () => {
     const { result } = await load();
     act(() => result.current.patchConfig({ leisureBudget: 5 }));
     let ok = false;
-    await act(async () => { ok = await result.current.flushPendingChanges(); });
+    await act(async () => {
+      ok = await result.current.flushPendingChanges();
+    });
     expect(ok).toBe(true);
     expect(budgetOfFile(drive.file)).toBe(5);
     expect(result.current.hasUnsyncedChanges()).toBe(false);
@@ -1038,10 +1279,14 @@ describe('restauration et déconnexion', () => {
   it('« Se déconnecter sans envoyer » efface les modifications de cet appareil', async () => {
     const first = await load();
     act(() => first.result.current.patchConfig({ leisureBudget: 321 }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(700); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
     await waitFor(() => expect(storedCopy(BACKUP)).not.toBeNull());
     act(() => first.result.current.resetData({ discardUnsynced: true }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
     expect(storedCopy(BACKUP)).toBeNull();
     expect(storedCopy(PENDING)).toBeNull();
     first.unmount();
@@ -1054,10 +1299,14 @@ describe('restauration et déconnexion', () => {
     drive.extra.set('backup-08', { content: withBudget(80), modifiedTime: '2000-01-01T00:00:00.000Z', revision: 1 });
     const { result } = await load();
     act(() => result.current.dismissDuplicate());
-    await act(async () => { await result.current.restoreDriveBackup('backup-08', "d'août 2026"); });
+    await act(async () => {
+      await result.current.restoreDriveBackup('backup-08', "d'août 2026");
+    });
     expect(await listSetAside(null)).toHaveLength(1);
     act(() => result.current.resetData());
-    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
     expect(await listSetAside(null)).toEqual([]);
     expect(localStorage.getItem('suivi_epargne_set_aside')).toBeNull();
   });
@@ -1071,13 +1320,19 @@ describe('restauration et déconnexion', () => {
     });
     const file = () => new File([JSON.stringify(withBudget(80))], 'secours.json', { type: 'application/json' });
     let failure: unknown = null;
-    await act(async () => { await result.current.importData(file(), { requireSetAside: true }).catch(e => { failure = e; }); });
+    await act(async () => {
+      await result.current.importData(file(), { requireSetAside: true }).catch(e => {
+        failure = e;
+      });
+    });
     expect((failure as Error | null)?.message).toBe('SET_ASIDE_FAILED');
     expect(result.current.leisureBudget).toBe(200);
     // Import d'un fichier (aucune promesse de copie) : il se fait quand même.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let outcome: { ok: boolean; undoId?: string } = { ok: false };
-    await act(async () => { outcome = await result.current.importData(file()); });
+    await act(async () => {
+      outcome = await result.current.importData(file());
+    });
     expect(outcome).toEqual({ ok: true, undoId: undefined }); // rien à annuler : pas de copie
     expect(result.current.leisureBudget).toBe(80);
     warn.mockRestore();
@@ -1085,11 +1340,16 @@ describe('restauration et déconnexion', () => {
   });
 
   it('« Envoyer » refusé tant qu’une sauvegarde locale attend un choix', async () => {
-    localStorage.setItem(BACKUP, JSON.stringify({ savedAt: '2026-10-05T10:00:00.000Z', fileId: 'file-1', data: withBudget(222) }));
+    localStorage.setItem(
+      BACKUP,
+      JSON.stringify({ savedAt: '2026-10-05T10:00:00.000Z', fileId: 'file-1', data: withBudget(222) }),
+    );
     const { result } = await load();
     await waitFor(() => expect(result.current.localBackup).not.toBeNull());
     let ok = true;
-    await act(async () => { ok = await result.current.flushPendingChanges(); });
+    await act(async () => {
+      ok = await result.current.flushPendingChanges();
+    });
     expect(ok).toBe(false);
     expect(drive.writes).toHaveLength(0);
   });
@@ -1110,7 +1370,9 @@ describe('démarrage rapide et hors ligne', () => {
   const setOnline = (online: boolean) => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
   };
-  afterEach(() => { delete (navigator as unknown as Record<string, unknown>).onLine; });
+  afterEach(() => {
+    delete (navigator as unknown as Record<string, unknown>).onLine;
+  });
 
   /** Un premier chargement (en ligne) laisse la copie hors ligne ; l'app est rouverte hors ligne. */
   const startOffline = async () => {
@@ -1120,12 +1382,17 @@ describe('démarrage rapide et hors ligne', () => {
     drive.lists = 0;
     setOnline(false);
     const hook = renderHook(() => usePortfolioData(true));
-    await act(async () => { await hook.result.current.loadDriveData(); });
+    await act(async () => {
+      await hook.result.current.loadDriveData();
+    });
     return hook;
   };
   const goOnline = async () => {
     setOnline(true);
-    await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(50); });
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(50);
+    });
   };
 
   it('la révision vient de la liste des fichiers : une lecture de moins, contrôle intact', async () => {
@@ -1157,7 +1424,9 @@ describe('démarrage rapide et hors ligne', () => {
   it('mode démo : aucune copie hors ligne', async () => {
     const { result } = renderHook(() => usePortfolioData(true));
     act(() => result.current.loadDemoData(baseFile()));
-    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
     expect(result.current.dataShown).toBe(true);
     expect(localStorage.getItem(OFFLINE)).toBeNull();
   });
@@ -1178,7 +1447,9 @@ describe('démarrage rapide et hors ligne', () => {
     setOnline(false);
     const { result } = renderHook(() => usePortfolioData(true));
     let loaded: boolean | undefined;
-    await act(async () => { loaded = await result.current.loadDriveData(); });
+    await act(async () => {
+      loaded = await result.current.loadDriveData();
+    });
     expect(loaded).toBe(false);
     expect(drive.lists).toBe(0);
     expect(result.current.dataShown).toBe(false);
@@ -1216,7 +1487,9 @@ describe('démarrage rapide et hors ligne', () => {
     await flushSave();
     expect(drive.writes).toHaveLength(0);
     // « Garder la version de cet appareil » : écrite par-dessus la version relue, avec contrôle.
-    await act(async () => { await result.current.resolveConflict('local'); });
+    await act(async () => {
+      await result.current.resolveConflict('local');
+    });
     await flushSave();
     await waitFor(() => expect(drive.writes.length).toBe(1));
     expect(budgetOfFile(drive.file)).toBe(5);
@@ -1239,13 +1512,17 @@ describe('démarrage rapide et hors ligne', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     drive.listFail = new NetworkError('NETWORK_TIMEOUT');
     const { result } = renderHook(() => usePortfolioData(true));
-    await act(async () => { await result.current.loadDriveData(); });
+    await act(async () => {
+      await result.current.loadDriveData();
+    });
     expect(result.current.offlineDataAt).not.toBeNull();
     expect(result.current.accounts).toHaveLength(1);
     expect(result.current.isOffline).toBe(true);
     expect(result.current.syncError).toBe(false);
     drive.listFail = null;
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
     await waitFor(() => expect(result.current.offlineDataAt).toBeNull());
     expect(result.current.isOffline).toBe(false);
     spy.mockRestore();
@@ -1257,10 +1534,14 @@ describe('démarrage rapide et hors ligne', () => {
     cleanup();
     drive.lists = 0;
     const { result } = renderHook(() => usePortfolioData(true));
-    await act(async () => { await result.current.loadDriveData({ startOffline: true }); });
+    await act(async () => {
+      await result.current.loadDriveData({ startOffline: true });
+    });
     expect(drive.lists).toBe(0);
     expect(result.current.offlineDataAt).not.toBeNull();
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
     await waitFor(() => expect(result.current.offlineDataAt).toBeNull());
     expect(drive.lists).toBe(1);
   });
@@ -1269,10 +1550,15 @@ describe('démarrage rapide et hors ligne', () => {
     await load();
     await waitFor(() => expect(localStorage.getItem(OFFLINE)).not.toBeNull());
     cleanup();
-    localStorage.setItem(BACKUP, JSON.stringify({ savedAt: new Date().toISOString(), fileId: 'file-1', data: withBudget(777) }));
+    localStorage.setItem(
+      BACKUP,
+      JSON.stringify({ savedAt: new Date().toISOString(), fileId: 'file-1', data: withBudget(777) }),
+    );
     setOnline(false);
     const { result } = renderHook(() => usePortfolioData(true));
-    await act(async () => { await result.current.loadDriveData(); });
+    await act(async () => {
+      await result.current.loadDriveData();
+    });
     expect(result.current.leisureBudget).toBe(200);
     expect(budgetOfFile(result.current.localBackup?.data)).toBe(777);
     await waitFor(() => expect(budgetOfFile(storedCopy(PENDING)?.data)).toBe(777));
@@ -1303,10 +1589,15 @@ describe('démarrage rapide et hors ligne', () => {
     await load();
     await waitFor(() => expect(localStorage.getItem(OFFLINE)).not.toBeNull());
     cleanup();
-    localStorage.setItem(PENDING, JSON.stringify({ savedAt: '2026-10-10T10:00:00.000Z', fileId: pending.fileId, data: withBudget(pending.budget) }));
+    localStorage.setItem(
+      PENDING,
+      JSON.stringify({ savedAt: '2026-10-10T10:00:00.000Z', fileId: pending.fileId, data: withBudget(pending.budget) }),
+    );
     setOnline(false);
     const hook = renderHook(() => usePortfolioData(true));
-    await act(async () => { await hook.result.current.loadDriveData(); });
+    await act(async () => {
+      await hook.result.current.loadDriveData();
+    });
     return hook;
   };
 
@@ -1325,11 +1616,17 @@ describe('démarrage rapide et hors ligne', () => {
     expect(budgetOfFile(result.current.localBackup?.data)).toBe(111); // toujours proposée
 
     // « Ignorer » la copie proposée n'efface pas la copie du conflit, qui a pris sa place.
-    await act(async () => { await result.current.dismissLocalBackup(); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    await act(async () => {
+      await result.current.dismissLocalBackup();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
     expect(budgetOfFile(storedCopy(PENDING)?.data)).toBe(5);
     // Choisir la version de Drive efface la copie du conflit (mise de côté à son tour).
-    await act(async () => { expect(await result.current.resolveConflict('remote')).toBe('done'); });
+    await act(async () => {
+      expect(await result.current.resolveConflict('remote')).toBe('done');
+    });
     await waitFor(() => expect(localStorage.getItem(PENDING)).toBeNull());
     expect((await listSetAside('file-1')).map(e => budgetOfFile(e.data)).sort()).toEqual([111, 5]);
     expect(drive.writes).toHaveLength(0);
@@ -1347,14 +1644,22 @@ describe('démarrage rapide et hors ligne', () => {
     expect(result.current.syncConflict).toBe(false);
     // La copie de file-b est proposée (et gardée de côté, visible pour ce fichier)…
     await waitFor(() => expect(budgetOfFile(result.current.localBackup?.data)).toBe(111));
-    await waitFor(async () => expect((await listSetAside('file-b')).map(e => [e.fileId, budgetOfFile(e.data)])).toEqual([['file-b', 111]]));
+    await waitFor(async () =>
+      expect((await listSetAside('file-b')).map(e => [e.fileId, budgetOfFile(e.data)])).toEqual([['file-b', 111]]),
+    );
     // … et les saisies faites sur file-1 gardent la quarantaine, rattachées à leur fichier.
-    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
     expect((storedCopy(PENDING) as { fileId?: string } | null)?.fileId).toBe('file-1');
     expect(budgetOfFile(storedCopy(PENDING)!.data)).toBe(5);
     // Ignorer la copie de file-b ne touche pas à celle de file-1.
-    await act(async () => { await result.current.dismissLocalBackup(); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    await act(async () => {
+      await result.current.dismissLocalBackup();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
     expect(budgetOfFile(storedCopy(PENDING)?.data)).toBe(5);
     await flushSave();
     expect(drive.writes).toHaveLength(0);
@@ -1373,10 +1678,17 @@ describe('démarrage rapide et hors ligne', () => {
 // pendant une écriture, déconnexion.
 describe('filets anti-perte', () => {
   const quarantine = (budget: number, fileId = 'file-1') =>
-    localStorage.setItem(PENDING, JSON.stringify({ savedAt: '2026-10-10T10:00:00.000Z', fileId, data: withBudget(budget) }));
+    localStorage.setItem(
+      PENDING,
+      JSON.stringify({ savedAt: '2026-10-10T10:00:00.000Z', fileId, data: withBudget(budget) }),
+    );
   const apiError = async (status: number, reason?: string) => {
     const { ApiError } = await import('../services/googleDriveService');
-    return new (ApiError as unknown as new (m: string, s: number, r?: string) => Error)(`Google API ${status}`, status, reason);
+    return new (ApiError as unknown as new (m: string, s: number, r?: string) => Error)(
+      `Google API ${status}`,
+      status,
+      reason,
+    );
   };
 
   it('quarantaine au démarrage : « Restaurer » la remet à l’écran, puis elle part sur Drive avec contrôle', async () => {
@@ -1388,7 +1700,9 @@ describe('filets anti-perte', () => {
     await flushSave();
     expect(drive.writes).toHaveLength(0);
 
-    await act(async () => { await result.current.restoreLocalBackup(); });
+    await act(async () => {
+      await result.current.restoreLocalBackup();
+    });
     expect(result.current.leisureBudget).toBe(111);
     expect(result.current.localBackup).toBeNull();
     await waitFor(() => expect(localStorage.getItem(PENDING)).toBeNull());
@@ -1401,7 +1715,9 @@ describe('filets anti-perte', () => {
     quarantine(111);
     const { result } = await load();
     await waitFor(() => expect(result.current.localBackup).not.toBeNull());
-    await act(async () => { await result.current.dismissLocalBackup(); });
+    await act(async () => {
+      await result.current.dismissLocalBackup();
+    });
     expect(result.current.localBackup).toBeNull();
     await waitFor(() => expect(localStorage.getItem(PENDING)).toBeNull());
     expect(result.current.leisureBudget).toBe(200);
@@ -1426,7 +1742,9 @@ describe('filets anti-perte', () => {
     expect(drive.writes).toHaveLength(0);
     expect(drive.created).toHaveLength(0);
     // Nouvel essai automatique (5 s) : l'écriture part, avec la révision attendue.
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_500); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_500);
+    });
     await waitFor(() => expect(budgetOfFile(drive.file)).toBe(5));
     expect(result.current.syncError).toBe(false);
     expect(drive.revision).toBe(2);
@@ -1460,7 +1778,9 @@ describe('filets anti-perte', () => {
     await waitFor(() => expect(result.current.sessionExpired).toBe(true));
     act(() => result.current.patchConfig({ leisureBudget: 6 }));
     await flushSave();
-    await act(async () => { await vi.advanceTimersByTimeAsync(130_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(130_000);
+    });
     expect(drive.writes).toHaveLength(0);
     expect(result.current.leisureBudget).toBe(6);
     expect(result.current.hasUnsyncedChanges()).toBe(true);
@@ -1474,7 +1794,9 @@ describe('filets anti-perte', () => {
     await flushSave();
     await waitFor(() => expect(result.current.isOffline).toBe(true));
     expect(drive.writes).toHaveLength(0);
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_500); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_500);
+    });
     await waitFor(() => expect(budgetOfFile(drive.file)).toBe(5));
     expect(result.current.isOffline).toBe(false);
   });
@@ -1495,18 +1817,27 @@ describe('filets anti-perte', () => {
   it('un autre onglet enregistre pendant notre écriture : sa version n’est pas appliquée par-dessus', async () => {
     const { result } = await load();
     let release = () => {};
-    drive.writeGate = new Promise<void>(r => { release = r; });
+    drive.writeGate = new Promise<void>(r => {
+      release = r;
+    });
     act(() => result.current.patchConfig({ leisureBudget: 150 }));
     await flushSave(); // notre écriture est en cours, bloquée
     await waitFor(() => expect(result.current.isSaving).toBe(true));
     await act(async () => {
-      window.dispatchEvent(new StorageEvent('storage', {
-        key: 'suivi_epargne_last_save', newValue: JSON.stringify({ fileId: 'file-1', revision: '7', at: Date.now() }),
-      }));
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'suivi_epargne_last_save',
+          newValue: JSON.stringify({ fileId: 'file-1', revision: '7', at: Date.now() }),
+        }),
+      );
       await vi.advanceTimersByTimeAsync(20);
     });
     expect(result.current.leisureBudget).toBe(150);
-    await act(async () => { drive.writeGate = null; release(); await vi.advanceTimersByTimeAsync(10); });
+    await act(async () => {
+      drive.writeGate = null;
+      release();
+      await vi.advanceTimersByTimeAsync(10);
+    });
     await waitFor(() => expect(budgetOfFile(drive.file)).toBe(150));
   });
 
@@ -1515,7 +1846,12 @@ describe('filets anti-perte', () => {
     remoteWrite(withBudget(300));
     await act(async () => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'suivi_epargne_last_save', newValue: '{pas du json' }));
-      window.dispatchEvent(new StorageEvent('storage', { key: 'suivi_epargne_last_save', newValue: JSON.stringify({ fileId: 'autre', revision: '9' }) }));
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'suivi_epargne_last_save',
+          newValue: JSON.stringify({ fileId: 'autre', revision: '9' }),
+        }),
+      );
       window.dispatchEvent(new StorageEvent('storage', { key: 'autre_cle', newValue: 'x' }));
       await vi.advanceTimersByTimeAsync(20);
     });
@@ -1529,7 +1865,8 @@ describe('filets anti-perte', () => {
     quarantine(111);
     act(() => result.current.patchConfig({ leisureBudget: 5 }));
     act(() => result.current.resetData({ discardUnsynced: true }));
-    for (const key of [PENDING, BACKUP, 'pecule_offline_copy', 'last_drive_backup_month']) expect(localStorage.getItem(key)).toBeNull();
+    for (const key of [PENDING, BACKUP, 'pecule_offline_copy', 'last_drive_backup_month'])
+      expect(localStorage.getItem(key)).toBeNull();
     expect(result.current.accounts).toHaveLength(0);
     await flushSave();
     expect(drive.writes).toHaveLength(0);
@@ -1546,18 +1883,50 @@ describe('façade : un état de synchronisation, des fonctions stables', () => {
     await waitFor(() => expect(drive.writes.length).toBe(1));
     expect(result.current.doc).not.toBe(before.doc);
     for (const k of [
-      'patchConfig', 'setAccounts', 'setExpenses', 'updateWorkBenefits', 'setGeminiApiKey', 'setLastView', 'currentData', 'exportData',
-      'loadDriveData', 'loadDemoData', 'retrySync', 'resolveConflict',
-      'retryConflictLoad', 'compareDuplicate', 'dismissDuplicate', 'flushPendingChanges', 'hasUnsyncedChanges', 'hasPendingEdits',
-      'forgetOfflineCopy', 'restoreLocalBackup', 'dismissLocalBackup', 'resetData', 'importData', 'listDriveBackups',
-      'restoreDriveBackup', 'listSetAsideVersions', 'recoverSetAside',
-    ] as const) expect(result.current[k], k).toBe(before[k]);
+      'patchConfig',
+      'setAccounts',
+      'setExpenses',
+      'updateWorkBenefits',
+      'setGeminiApiKey',
+      'setLastView',
+      'currentData',
+      'exportData',
+      'loadDriveData',
+      'loadDemoData',
+      'retrySync',
+      'resolveConflict',
+      'retryConflictLoad',
+      'compareDuplicate',
+      'dismissDuplicate',
+      'flushPendingChanges',
+      'hasUnsyncedChanges',
+      'hasPendingEdits',
+      'forgetOfflineCopy',
+      'restoreLocalBackup',
+      'dismissLocalBackup',
+      'resetData',
+      'importData',
+      'listDriveBackups',
+      'restoreDriveBackup',
+      'listSetAsideVersions',
+      'recoverSetAside',
+    ] as const)
+      expect(result.current[k], k).toBe(before[k]);
   });
 
   it('l’état de synchronisation est un seul objet, d’où viennent les indicateurs', async () => {
     const { result } = await load();
     const s = result.current.syncStatus;
-    expect(s).toEqual({ loading: false, saving: false, offline: false, loadFailed: false, sessionExpired: false, appOutdated: false, unprotected: false, error: null });
+    expect(s).toEqual({
+      loading: false,
+      saving: false,
+      offline: false,
+      loadFailed: false,
+      sessionExpired: false,
+      appOutdated: false,
+      unprotected: false,
+      error: null,
+    });
     expect(result.current.isLoadingData).toBe(s.loading);
     expect(result.current.syncError).toBe(false);
     drive.revision = 99; // un autre appareil a écrit
@@ -1588,10 +1957,16 @@ describe('coût d’une saisie', () => {
 
 describe('restaurer sans jamais perdre (lot 1.12)', () => {
   const PENDING = 'suivi_epargne_pending';
-  const withBudget = (leisureBudget: number) => { const d = baseFile(); return { ...d, config: { ...d.config, leisureBudget } }; };
+  const withBudget = (leisureBudget: number) => {
+    const d = baseFile();
+    return { ...d, config: { ...d.config, leisureBudget } };
+  };
   /** App ouverte avec une copie jamais envoyée, puis une saisie faite et enregistrée. */
   const proposedThenSaved = async () => {
-    localStorage.setItem(PENDING, JSON.stringify({ savedAt: '2026-10-13T10:00:00.000Z', fileId: 'file-1', base: '1', data: withBudget(111) }));
+    localStorage.setItem(
+      PENDING,
+      JSON.stringify({ savedAt: '2026-10-13T10:00:00.000Z', fileId: 'file-1', base: '1', data: withBudget(111) }),
+    );
     const hook = await load();
     expect(hook.result.current.localBackup).not.toBeNull();
     act(() => hook.result.current.patchConfig({ leisureBudget: 555 }));
@@ -1600,9 +1975,11 @@ describe('restaurer sans jamais perdre (lot 1.12)', () => {
     return hook.result;
   };
 
-  it('« Restaurer » après une saisie déjà enregistrée : choix entre les deux, Drive n\'est pas réécrit (AUDIT-DATA-07)', async () => {
+  it("« Restaurer » après une saisie déjà enregistrée : choix entre les deux, Drive n'est pas réécrit (AUDIT-DATA-07)", async () => {
     const result = await proposedThenSaved();
-    await act(async () => { await result.current.restoreLocalBackup(); });
+    await act(async () => {
+      await result.current.restoreLocalBackup();
+    });
     await flushSave();
     expect(result.current.syncConflict).toBe(true);
     expect(drive.writes).toHaveLength(1);
@@ -1610,21 +1987,31 @@ describe('restaurer sans jamais perdre (lot 1.12)', () => {
 
   it('« Ignorer » : la copie est dans les versions mises de côté (AUDIT-DATA-07)', async () => {
     const result = await proposedThenSaved();
-    await act(async () => { await result.current.dismissLocalBackup(); });
+    await act(async () => {
+      await result.current.dismissLocalBackup();
+    });
     const kept = await result.current.listSetAsideVersions();
     expect(kept.map(e => (e.data as { config: { leisureBudget: number } }).config.leisureBudget)).toContain(111);
   });
 
-  it('déconnexion pendant un envoi : la réponse n\'écrit plus rien, aucun bandeau à la reconnexion (AUDIT-DATA-13)', async () => {
+  it("déconnexion pendant un envoi : la réponse n'écrit plus rien, aucun bandeau à la reconnexion (AUDIT-DATA-13)", async () => {
     const { result } = await load();
     let release = () => {};
-    drive.writeGate = new Promise<void>(resolve => { release = resolve; });
+    drive.writeGate = new Promise<void>(resolve => {
+      release = resolve;
+    });
     act(() => result.current.patchConfig({ leisureBudget: 555 }));
     await flushSave();
     act(() => result.current.resetData({ discardUnsynced: true }));
     release();
-    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
-    expect(['suivi_epargne_backup', PENDING, 'pecule_offline_copy'].map(k => localStorage.getItem(k))).toEqual([null, null, null]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(['suivi_epargne_backup', PENDING, 'pecule_offline_copy'].map(k => localStorage.getItem(k))).toEqual([
+      null,
+      null,
+      null,
+    ]);
     drive.writeGate = null;
     cleanup();
     const again = await load();

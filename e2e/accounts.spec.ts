@@ -7,12 +7,20 @@ import { LATEST_VERSION } from '../src/changelog';
 
 const open = async (page: Page, view?: string) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto(`/?demo=1${view ? `&view=${view}` : ''}`);
 };
 
 const accountRow = (page: Page, name: string) =>
-  page.locator('tbody > tr').filter({ has: page.getByRole('button', { name: `${name} : voir les mouvements`, exact: true }) });
+  page
+    .locator('tbody > tr')
+    .filter({ has: page.getByRole('button', { name: `${name} : voir les mouvements`, exact: true }) });
 
 /** Déplie un compte ; sa fiche est la ligne juste en dessous. */
 const openAccount = async (page: Page, name: string) => {
@@ -31,7 +39,9 @@ test.describe('Comptes (démo)', () => {
     await expect(list).toBeVisible();
     const more = list.getByRole('button', { name: /^Voir tout/ });
     if (await more.count()) await more.click();
-    await expect(list.getByRole('listitem').filter({ hasText: 'Solde à vérifier : LEP (vérifié il y a 4 mois).' })).toBeVisible();
+    await expect(
+      list.getByRole('listitem').filter({ hasText: 'Solde à vérifier : LEP (vérifié il y a 4 mois).' }),
+    ).toBeVisible();
 
     await open(page, 'accounts');
     const lep = accountRow(page, 'LEP');
@@ -43,9 +53,13 @@ test.describe('Comptes (démo)', () => {
     await expect(accountRow(page, 'LEP').getByRole('button', { name: /^Confirmer/ })).toHaveCount(0);
   });
 
-  test("le placement affiche son gain et son rendement annuel ; Rendement montre l'effet de l'inflation", async ({ page }) => {
+  test("le placement affiche son gain et son rendement annuel ; Rendement montre l'effet de l'inflation", async ({
+    page,
+  }) => {
     await open(page, 'accounts');
-    await expect(await openAccount(page, 'Assurance vie')).toContainText(/Gain \+300\s€ · \+[\d,]+\s% par an depuis juin 2024/);
+    await expect(await openAccount(page, 'Assurance vie')).toContainText(
+      /Gain \+300\s€ · \+[\d,]+\s% par an depuis juin 2024/,
+    );
 
     await open(page, 'yield');
     await expect(page.getByRole('heading', { name: 'Rendement', level: 3, exact: true })).toBeVisible();
@@ -72,7 +86,10 @@ test.describe('Comptes (démo)', () => {
   test('un livret bancaire se crée avec sa règle fiscale, et compte comme disponible', async ({ page }) => {
     await open(page, 'accounts');
     await page.getByRole('button', { name: 'Ajouter un compte' }).click();
-    await page.getByRole('group', { name: 'Raccourcis de type de compte' }).getByRole('button', { name: 'Livret bancaire' }).click();
+    await page
+      .getByRole('group', { name: 'Raccourcis de type de compte' })
+      .getByRole('button', { name: 'Livret bancaire' })
+      .click();
     await expect(page.getByText(/Intérêts imposés chaque année : 12,8\s%/)).toBeVisible();
     await page.getByLabel(/^Banque/).fill('Banque Boost');
     await page.getByLabel('Solde total').fill('2000');
@@ -83,7 +100,10 @@ test.describe('Comptes (démo)', () => {
     await expect(await openAccount(page, 'Livret bancaire')).toContainText('Livret bancaire (imposé)');
   });
 
-  test('mouvements d’un compte : dans la page, sur deux niveaux, actions dans « ⋮ » sur téléphone', async ({ page, isMobile }) => {
+  test('mouvements d’un compte : dans la page, sur deux niveaux, actions dans « ⋮ » sur téléphone', async ({
+    page,
+    isMobile,
+  }) => {
     await open(page, 'accounts');
     await page.getByRole('button', { name: 'Livret A : voir les mouvements', exact: true }).click();
     const list = page.getByRole('list', { name: 'Mouvements' });
@@ -111,7 +131,9 @@ test.describe('Comptes (démo)', () => {
     }
   });
 
-  test('mouvement rapide : un montant déjà tapé n’est pas remplacé par une puce récente, et effacer la date bloque l’ajout (lot 1.5)', async ({ page }) => {
+  test('mouvement rapide : un montant déjà tapé n’est pas remplacé par une puce récente, et effacer la date bloque l’ajout (lot 1.5)', async ({
+    page,
+  }) => {
     await open(page);
     await page.getByRole('button', { name: 'Ajouter un mouvement' }).click();
     const dialog = page.getByRole('dialog', { name: 'Ajouter un mouvement' });

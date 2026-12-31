@@ -19,7 +19,13 @@ type AuthFailureCode = 'REAUTH_REQUIRED' | 'PROOF_REQUIRED' | 'PROOF_INVALID' | 
  * preuve absente ou un nonce périmé, le nonce courant pour que l'app signe et réessaie.
  */
 export class AuthFailure extends Error {
-  constructor(readonly code: AuthFailureCode, readonly nonce?: string) { super(code); this.name = 'AuthFailure'; }
+  constructor(
+    readonly code: AuthFailureCode,
+    readonly nonce?: string,
+  ) {
+    super(code);
+    this.name = 'AuthFailure';
+  }
 }
 
 /** Nonce courant à rendre avec la réponse à cette requête (en-tête X-Pecule-Nonce). */
@@ -56,7 +62,13 @@ export const requireSession = async (req: Request, env: Env): Promise<AuthedSess
   if (s.session.key) {
     const nonces = await proofNonces(env.ENCRYPTION_KEY, s.hash);
     issuedNonces.set(req, nonces[0]);
-    const check = await verifyProof(s.session.key, req.headers.get(PROOF_HEADER), req.method, new URL(req.url).pathname, nonces);
+    const check = await verifyProof(
+      s.session.key,
+      req.headers.get(PROOF_HEADER),
+      req.method,
+      new URL(req.url).pathname,
+      nonces,
+    );
     if (check === 'missing') throw new AuthFailure('PROOF_REQUIRED', nonces[0]);
     if (check === 'stale') throw new AuthFailure('PROOF_NONCE', nonces[0]);
     if (check === 'invalid') throw new AuthFailure('PROOF_INVALID');
@@ -67,7 +79,10 @@ export const requireSession = async (req: Request, env: Env): Promise<AuthedSess
 export const isEmailAllowed = (email: string | undefined, env: Env): boolean => {
   // Aucune liste configurée = personne n'est autorisé. Refuser par défaut évite qu'un
   // Worker déployé sans configuration serve de relais OAuth à n'importe quel compte.
-  const allowed = (env.ALLOWED_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  const allowed = (env.ALLOWED_EMAILS || '')
+    .split(',')
+    .map(s => s.trim().toLowerCase())
+    .filter(Boolean);
   return !!email && allowed.includes(email.toLowerCase());
 };
 
@@ -95,7 +110,9 @@ export const accessTokenFor = async (env: Env, sub: string): Promise<{ access_to
     // Aussi quand le jeton n'était lisible qu'avec l'ancienne clé : réécrit avec la courante,
     // pour que ENCRYPTION_KEY_PREVIOUS puisse ensuite être retirée.
     await writeUser(env.STORE, sub, {
-      ...user, refreshTokenEnc: await encryptString(tokens.refresh_token ?? refreshToken, env.ENCRYPTION_KEY), updatedAt: clockMs(),
+      ...user,
+      refreshTokenEnc: await encryptString(tokens.refresh_token ?? refreshToken, env.ENCRYPTION_KEY),
+      updatedAt: clockMs(),
     });
   } else {
     await touchUser(env.STORE, sub, user);
@@ -109,8 +126,17 @@ export const isInvalidGrant = (e: unknown) => e instanceof GoogleAuthError && e.
  * décide, pas le corps : une panne interne de Google arrive aussi avec un texte JSON.
  */
 export const isTransientGoogleError = (e: unknown) =>
-  (e instanceof GoogleAuthError && (['TIMEOUT', 'NETWORK', 'BAD_RESPONSE'].includes(e.code) || e.status === 429 || (e.status ?? 0) >= 500)) || e instanceof TypeError;
+  (e instanceof GoogleAuthError &&
+    (['TIMEOUT', 'NETWORK', 'BAD_RESPONSE'].includes(e.code) || e.status === 429 || (e.status ?? 0) >= 500)) ||
+  e instanceof TypeError;
 
 /** Refus qui visent le serveur (RFC 6749 § 5.2 ; « deleted_client » chez Google) : se reconnecter n'y change rien. */
-const SERVER_CONFIG_ERRORS = ['invalid_client', 'unauthorized_client', 'deleted_client', 'invalid_request', 'unsupported_grant_type'];
-export const isServerConfigError = (e: unknown) => e instanceof GoogleAuthError && SERVER_CONFIG_ERRORS.includes(e.code);
+const SERVER_CONFIG_ERRORS = [
+  'invalid_client',
+  'unauthorized_client',
+  'deleted_client',
+  'invalid_request',
+  'unsupported_grant_type',
+];
+export const isServerConfigError = (e: unknown) =>
+  e instanceof GoogleAuthError && SERVER_CONFIG_ERRORS.includes(e.code);

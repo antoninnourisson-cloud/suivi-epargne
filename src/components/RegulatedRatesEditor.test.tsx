@@ -11,11 +11,23 @@ import { RegulatedRatesEditor } from './RegulatedRatesEditor';
 afterEach(() => cleanup());
 
 const acc = (id: string, type: AccountType, interestRate: number): SavingsAccount => ({
-  id, name: id, institution: 'Banque', type, totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, movements: [], interestRate,
+  id,
+  name: id,
+  institution: 'Banque',
+  type,
+  totalAmount: 1000,
+  ownedAmount: 1000,
+  parentalCapital: 0,
+  movements: [],
+  interestRate,
 });
 
 describe('RegulatedRatesEditor', () => {
-  const accounts = [acc('Livret A', AccountType.LIVRET_A, 2.4), acc('LDDS', AccountType.LDDS, 2.4), acc('LEP', AccountType.LEP, 3.5)];
+  const accounts = [
+    acc('Livret A', AccountType.LIVRET_A, 2.4),
+    acc('LDDS', AccountType.LDDS, 2.4),
+    acc('LEP', AccountType.LEP, 3.5),
+  ];
 
   it('donne un nom distinct à chaque champ et applique le taux au groupe entier', () => {
     const onApplyRates = vi.fn(() => null);
@@ -28,7 +40,13 @@ describe('RegulatedRatesEditor', () => {
     fireEvent.change(rate, { target: { value: '1,7' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Appliquer' })[0]);
     expect(onApplyRates).toHaveBeenCalledTimes(1);
-    expect(onApplyRates).toHaveBeenCalledWith({ groups: [{ key: expect.any(String), rate: 1.7, date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }], accounts: [] }, expect.any(Function));
+    expect(onApplyRates).toHaveBeenCalledWith(
+      {
+        groups: [{ key: expect.any(String), rate: 1.7, date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }],
+        accounts: [],
+      },
+      expect.any(Function),
+    );
     expect(screen.getByRole('button', { name: 'Appliqué' })).toBeTruthy();
   });
 
@@ -44,9 +62,14 @@ describe('RegulatedRatesEditor', () => {
     expect(onApplyRates).not.toHaveBeenCalled();
   });
 
-  it('taux différents dans le groupe : chacun est écrit, et la confirmation d\'un taux inhabituel les cite', () => {
+  it("taux différents dans le groupe : chacun est écrit, et la confirmation d'un taux inhabituel les cite", () => {
     const onApplyRates = vi.fn(() => null);
-    render(<RegulatedRatesEditor accounts={[acc('Livret A', AccountType.LIVRET_A, 3.9), acc('LDDS', AccountType.LDDS, 1.7)]} onApplyRates={onApplyRates} />);
+    render(
+      <RegulatedRatesEditor
+        accounts={[acc('Livret A', AccountType.LIVRET_A, 3.9), acc('LDDS', AccountType.LDDS, 1.7)]}
+        onApplyRates={onApplyRates}
+      />,
+    );
     expect(screen.getByText(/^Actuel : Livret A 3,9\s%, LDDS 1,7\s%$/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Nouveau taux, Livret A et LDDS'), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Appliquer' }));
@@ -58,7 +81,11 @@ describe('RegulatedRatesEditor', () => {
   it('signale un taux illisible et bloque « Appliquer »', () => {
     render(<RegulatedRatesEditor accounts={accounts} onApplyRates={vi.fn(() => null)} />);
     const button = () => screen.getAllByRole('button', { name: 'Appliquer' })[1] as HTMLButtonElement;
-    for (const [typed, reason] of [['abc', 'Taux illisible'], ['25', 'Entre 0 et 20 %'], ['', 'Indiquez le nouveau taux']]) {
+    for (const [typed, reason] of [
+      ['abc', 'Taux illisible'],
+      ['25', 'Entre 0 et 20 %'],
+      ['', 'Indiquez le nouveau taux'],
+    ]) {
       fireEvent.change(screen.getByLabelText('Nouveau taux, LEP'), { target: { value: typed } });
       expect(screen.getByRole('alert').textContent).toBe(reason);
       expect(button().disabled).toBe(true);
@@ -73,7 +100,9 @@ describe('RegulatedRatesEditor', () => {
   });
 
   it("n'affiche rien sans livret réglementé", () => {
-    const { container } = render(<RegulatedRatesEditor accounts={[acc('PEA', AccountType.PEA, 0)]} onApplyRates={vi.fn(() => null)} />);
+    const { container } = render(
+      <RegulatedRatesEditor accounts={[acc('PEA', AccountType.PEA, 0)]} onApplyRates={vi.fn(() => null)} />,
+    );
     expect(container.innerHTML).toBe('');
   });
 
@@ -82,7 +111,10 @@ describe('RegulatedRatesEditor', () => {
     let live: SavingsAccount[] = [];
     let undoLast = () => {};
     const Host = () => {
-      const [list, setList] = useState([acc('Livret A', AccountType.LIVRET_A, 2.4), acc('LDDS', AccountType.LDDS, 2.4)]);
+      const [list, setList] = useState([
+        acc('Livret A', AccountType.LIVRET_A, 2.4),
+        acc('LDDS', AccountType.LDDS, 2.4),
+      ]);
       live = list;
       const applyRates = (input: RateChangesInput, onUndo?: () => void) => {
         const r = applyRateChanges({ accounts: live }, input);
@@ -91,7 +123,7 @@ describe('RegulatedRatesEditor', () => {
         undoLast = () => {
           // Le document est relu entre-temps (Drive, autre onglet) : mêmes valeurs, nouveaux objets.
           const patch = r.undo({ accounts: JSON.parse(JSON.stringify(live)) as SavingsAccount[] });
-          if (!("accounts" in patch) || !patch.accounts) throw new Error("annulation refusée");
+          if (!('accounts' in patch) || !patch.accounts) throw new Error('annulation refusée');
           setList(patch.accounts);
           onUndo?.();
         };
@@ -99,7 +131,9 @@ describe('RegulatedRatesEditor', () => {
       };
       return (
         <>
-          <button type="button" onClick={() => setList(l => [...l, acc('LEP', AccountType.LEP, 3.5)])}>Synchroniser</button>
+          <button type="button" onClick={() => setList(l => [...l, acc('LEP', AccountType.LEP, 3.5)])}>
+            Synchroniser
+          </button>
           <RegulatedRatesEditor accounts={list} onApplyRates={applyRates} />
         </>
       );
@@ -112,12 +146,20 @@ describe('RegulatedRatesEditor', () => {
     // Taux « 17 » au lieu de « 1,7 » : confirmation demandée avant d’appliquer.
     fireEvent.change(screen.getByLabelText('Nouveau taux, Livret A et LDDS'), { target: { value: '17' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Appliquer' })[0]);
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Confirmer ce taux inhabituel' })).getByRole('button', { name: 'Corriger' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Confirmer ce taux inhabituel' })).getByRole('button', {
+        name: 'Corriger',
+      }),
+    );
     expect(live.map(a => a.interestRate)).toEqual([2.4, 2.4, 3.5]);
 
     // Confirmé, puis « Annuler » : taux et historique rétablis.
     fireEvent.click(screen.getAllByRole('button', { name: 'Appliquer' })[0]);
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Confirmer ce taux inhabituel' })).getByRole('button', { name: /Appliquer 17/ }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Confirmer ce taux inhabituel' })).getByRole('button', {
+        name: /Appliquer 17/,
+      }),
+    );
     expect(live.map(a => a.interestRate)).toEqual([17, 17, 3.5]);
     expect(live[0].rateHistory?.length).toBe(1);
     act(() => undoLast());

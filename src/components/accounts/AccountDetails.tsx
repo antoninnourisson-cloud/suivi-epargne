@@ -20,22 +20,35 @@ const PerformanceLine: React.FC<{ account: SavingsAccount }> = ({ account }) => 
   const perf = accountPerformance(account);
   if (!perf) return null;
   if (!perf.measured && account.totalDeposits === undefined) {
-    return <p className="mt-1 text-xs text-on-surface-variant">Performance : actualisez la valeur du compte pour la mesurer.</p>;
+    return (
+      <p className="mt-1 text-xs text-on-surface-variant">
+        Performance : actualisez la valeur du compte pour la mesurer.
+      </p>
+    );
   }
-  const rate = perf.annualized !== null
-    ? `${pctText(perf.annualized)} par an depuis ${monthYear(perf.since)}`
-    : perf.periodReturn !== null ? `${pctText(perf.periodReturn)} depuis ${monthYear(perf.since)}` : null;
+  const rate =
+    perf.annualized !== null
+      ? `${pctText(perf.annualized)} par an depuis ${monthYear(perf.since)}`
+      : perf.periodReturn !== null
+        ? `${pctText(perf.periodReturn)} depuis ${monthYear(perf.since)}`
+        : null;
   return (
     <p className="mt-1 text-xs text-on-surface-variant flex items-center gap-1 flex-wrap">
       <TrendingUp className="w-3.5 h-3.5 shrink-0 text-primary" aria-hidden="true" />
-      <span>Gain <MoneyText value={perf.gain} signed tone="auto" className="font-medium" />{account.totalDeposits === undefined ? ' depuis son ajout' : ''}{rate ? ` · ${rate}` : ''}</span>
+      <span>
+        Gain <MoneyText value={perf.gain} signed tone="auto" className="font-medium" />
+        {account.totalDeposits === undefined ? ' depuis son ajout' : ''}
+        {rate ? ` · ${rate}` : ''}
+      </span>
     </p>
   );
 };
 
-
 /** Disponibilité (PEE) ou compte à rebours fiscal (PEA, assurance vie), sinon rien. */
-const Availability: React.FC<{ account: SavingsAccount; fiscalConfig: FiscalConfig }> = ({ account: acc, fiscalConfig }) => {
+const Availability: React.FC<{ account: SavingsAccount; fiscalConfig: FiscalConfig }> = ({
+  account: acc,
+  fiscalConfig,
+}) => {
   // PEE : déjà sans impôt sur le revenu, mais chaque versement est
   // bloqué 5 ans : on annonce le prochain déblocage.
   if (acc.type === AccountType.PEE) {
@@ -54,7 +67,8 @@ const Availability: React.FC<{ account: SavingsAccount; fiscalConfig: FiscalConf
     return (
       <div className="mt-1 text-xs font-medium text-primary flex items-center gap-1">
         <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        {release.last ? 'Disponible' : `${formatEUR(release.amount, 0)} disponibles`} dans {release.monthsRemaining} mois
+        {release.last ? 'Disponible' : `${formatEUR(release.amount, 0)} disponibles`} dans {release.monthsRemaining}{' '}
+        mois
       </div>
     );
   }
@@ -75,17 +89,31 @@ const Availability: React.FC<{ account: SavingsAccount; fiscalConfig: FiscalConf
   );
 };
 
-export const AccountDetails: React.FC<{ account: SavingsAccount; fiscalConfig: FiscalConfig }> = ({ account, fiscalConfig }) => (
+export const AccountDetails: React.FC<{ account: SavingsAccount; fiscalConfig: FiscalConfig }> = ({
+  account,
+  fiscalConfig,
+}) => (
   <div className="space-y-1">
-    <p className="text-sm text-on-surface-variant">{[account.institution, ACCOUNT_TYPE_LABELS[account.type]].filter(Boolean).join(' · ')}</p>
+    <p className="text-sm text-on-surface-variant">
+      {[account.institution, ACCOUNT_TYPE_LABELS[account.type]].filter(Boolean).join(' · ')}
+    </p>
     {account.tags && account.tags.length > 0 && (
       <p className="flex flex-wrap gap-1">
-        {account.tags.map(t => <span key={t} className="text-xs bg-secondary-container text-on-secondary-container px-2 py-0.5 rounded-sm font-medium">{t}</span>)}
+        {account.tags.map(t => (
+          <span
+            key={t}
+            className="text-xs bg-secondary-container text-on-secondary-container px-2 py-0.5 rounded-sm font-medium"
+          >
+            {t}
+          </span>
+        ))}
       </p>
     )}
     {account.parentalCapital > 0 && (
       <div className="md:hidden text-xs">
-        <span className="font-medium text-parents whitespace-nowrap">Parents : {formatEUR(account.parentalCapital)}</span>
+        <span className="font-medium text-parents whitespace-nowrap">
+          Parents : {formatEUR(account.parentalCapital)}
+        </span>
         <AccountTotal account={account} className="sm:hidden" />
       </div>
     )}

@@ -21,14 +21,29 @@ interface DataTableProps<R> {
   className?: string;
 }
 
-export const DataTable = <R,>({ caption, columns, rows, rowKey, showCaption = false, className = '' }: DataTableProps<R>) => (
+export const DataTable = <R,>({
+  caption,
+  columns,
+  rows,
+  rowKey,
+  showCaption = false,
+  className = '',
+}: DataTableProps<R>) => (
   <div className={`overflow-x-auto ${className}`}>
     <table className="w-full text-sm tabular-nums">
-      <caption className={showCaption ? 'text-left text-sm font-medium text-on-surface-variant pb-2' : 'sr-only'}>{caption}</caption>
+      <caption className={showCaption ? 'text-left text-sm font-medium text-on-surface-variant pb-2' : 'sr-only'}>
+        {caption}
+      </caption>
       <thead>
         <tr className="border-b border-outline-variant">
           {columns.map(c => (
-            <th key={c.key} scope="col" className={`py-2 px-3 first:pl-0 last:pr-0 text-xs font-medium text-on-surface-variant ${c.numeric ? 'text-right' : 'text-left'} ${c.className ?? ''}`}>{c.header}</th>
+            <th
+              key={c.key}
+              scope="col"
+              className={`py-2 px-3 first:pl-0 last:pr-0 text-xs font-medium text-on-surface-variant ${c.numeric ? 'text-right' : 'text-left'} ${c.className ?? ''}`}
+            >
+              {c.header}
+            </th>
           ))}
         </tr>
       </thead>
@@ -38,7 +53,11 @@ export const DataTable = <R,>({ caption, columns, rows, rowKey, showCaption = fa
             {columns.map((c, i) => {
               const Cell = i === 0 ? 'th' : 'td';
               return (
-                <Cell key={c.key} scope={i === 0 ? 'row' : undefined} className={`py-2.5 px-3 first:pl-0 last:pr-0 ${i === 0 ? 'font-medium text-on-surface text-left' : 'text-on-surface'} ${c.numeric ? 'text-right whitespace-nowrap' : ''} ${c.className ?? ''}`}>
+                <Cell
+                  key={c.key}
+                  scope={i === 0 ? 'row' : undefined}
+                  className={`py-2.5 px-3 first:pl-0 last:pr-0 ${i === 0 ? 'font-medium text-on-surface text-left' : 'text-on-surface'} ${c.numeric ? 'text-right whitespace-nowrap' : ''} ${c.className ?? ''}`}
+                >
                   {c.cell(r)}
                 </Cell>
               );

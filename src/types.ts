@@ -27,7 +27,7 @@ export enum AccountType {
   // Dépôt de garantie, caution : compté dans le patrimoine, jamais dans l'argent disponible.
   // `contractEndDate` : le jour où le réclamer (rappel).
   A_RECUPERER = 'Argent à récupérer',
-  AUTRE = 'Autre'
+  AUTRE = 'Autre',
 }
 
 export interface AccountMovement {
@@ -36,7 +36,7 @@ export interface AccountMovement {
   amount: number;
   label: string;
   type: 'IN' | 'OUT';
-  linkId?: string; 
+  linkId?: string;
   // 'valuation' : variation de valeur d'un placement (cours, gains) et non un versement ou
   // un retrait d'argent. Exclu du « placé ce mois-ci ».
   // 'parental' : mouvement de la PART DES PARENTS (ajout, correction, restitution). Exclu
@@ -83,8 +83,8 @@ export interface AccountMovement {
 }
 
 export interface RateChange {
-  date: string;   // date à laquelle ce taux est devenu actif
-  rate: number;   // taux (%) en vigueur à partir de cette date
+  date: string; // date à laquelle ce taux est devenu actif
+  rate: number; // taux (%) en vigueur à partir de cette date
 }
 
 export interface SavingsAccount {
@@ -154,19 +154,19 @@ export interface Expense {
 // l'utilisateur complète/corrige à la main avant de valider.
 /** Solde d'un avis d'imposition, tel qu'il est écrit sur l'avis (Pécule ne calcule rien). */
 export interface TaxNoticeBalance {
-  kind: 'due' | 'refund';  // due : reste à payer ; refund : remboursement
-  amount: number;          // en euros, positif
-  date?: string;           // AAAA-MM-JJ : date de prélèvement ou de versement écrite sur l'avis
+  kind: 'due' | 'refund'; // due : reste à payer ; refund : remboursement
+  amount: number; // en euros, positif
+  date?: string; // AAAA-MM-JJ : date de prélèvement ou de versement écrite sur l'avis
 }
 
 export interface PayslipExtractedData {
   employer?: string;
-  period?: string;        // "2026-08" par ex.
+  period?: string; // "2026-08" par ex.
   grossAmount?: number;
   // Cotisations et contributions salariales totales retenues sur le brut ce mois.
   socialCharges?: number;
-  netAmount?: number;      // Net à payer AVANT impôt sur le revenu
-  netTaxable?: number;     // Net imposable (assiette, différent du net à payer)
+  netAmount?: number; // Net à payer AVANT impôt sur le revenu
+  netTaxable?: number; // Net imposable (assiette, différent du net à payer)
   navigoRefund?: number;
   mealVouchers?: number;
   // Part salariale de la mutuelle retenue ce mois.
@@ -243,37 +243,40 @@ export interface Wish {
 // Don à une association, noté pour la déclaration de revenus (réduction d'impôt).
 export interface Donation {
   id: string;
-  date: string;          // 'YYYY-MM-DD' : l'année du don = l'année de revenus déclarée
+  date: string; // 'YYYY-MM-DD' : l'année du don = l'année de revenus déclarée
   amount: number;
   organization: string;
   // 75 : organisme d'aide aux personnes en difficulté (repas, soins, logement) ;
   // 66 : tout autre organisme d'intérêt général.
   rate: 66 | 75;
   receiptReceived: boolean;
-  receiptFileId?: string;   // reçu fiscal choisi sur le Drive (Google Picker)
+  receiptFileId?: string; // reçu fiscal choisi sur le Drive (Google Picker)
   receiptFileName?: string;
   note?: string;
 }
 
 // Virements de la paie du mois, cochés un par un (voir PayChecklist).
 export interface PayChecklistLine {
-  key: string;              // 't:<libellé>' (virement sortant) ou 's:<compte>' (épargne)
+  key: string; // 't:<libellé>' (virement sortant) ou 's:<compte>' (épargne)
   label: string;
-  amount: number;           // montant prévu
+  amount: number; // montant prévu
   kind: 'transfer' | 'saving';
-  accountId?: string;       // épargne : compte de l'app crédité
+  accountId?: string; // épargne : compte de l'app crédité
   detail?: string;
-  added?: true;             // ligne ajoutée à la main (« Autre compte »), hors plan conseillé
+  added?: true; // ligne ajoutée à la main (« Autre compte »), hors plan conseillé
 }
 export interface PayChecklist {
-  month: string;            // 'YYYY-MM' : le plan est figé pour ce mois-là
+  month: string; // 'YYYY-MM' : le plan est figé pour ce mois-là
   lines: PayChecklistLine[];
   // Virements faits : montant réel (peut différer du prévu) et mouvement enregistré ;
   // `accountId` : compte réellement crédité quand il diffère de celui de la ligne.
   // `on` : jour du virement d'une ligne sans mouvement ('YYYY-MM-DD'). `at` : instant de la coche
   // (temps universel), pour un virement du jour : comparé à celui du solde noté (lib/lowPoint).
   // Absents des coches d'avant le 31 décembre 2026.
-  done: Record<string, { amount: number; movementId?: string; alreadyRecorded?: boolean; accountId?: string; on?: string; at?: string }>;
+  done: Record<
+    string,
+    { amount: number; movementId?: string; alreadyRecorded?: boolean; accountId?: string; on?: string; at?: string }
+  >;
 }
 
 // Une paie reçue (ou un versement en plus : prime à part, deuxième employeur) et ce qu'on en
@@ -282,13 +285,13 @@ export interface PayChecklist {
 // réglages `config.payAdjustment` et les points de paie validés (schéma v3).
 export interface PayRecord {
   id: string;
-  receivedOn: string;        // 'YYYY-MM-DD' : arrivée sur le compte
-  savingsMonth: string;      // 'YYYY-MM' : savingsMonthOf(receivedOn), modifiable paie par paie
-  amount: number;            // net reçu, prime comprise
-  bonus?: number;            // dont prime ou exceptionnel (placé en entier par défaut)
-  kind?: 'extra';            // versement en plus : s'ajoute au mois en cours, n'en ouvre pas
-  nature?: ExtraNature;      // versement en plus seulement : sa nature (absente : « Autre »)
-  toSave?: number;           // ancien « À placer sur cette paie » forcé, hors prime (ex-PayAdjustment.capacity) : lu, plus écrit
+  receivedOn: string; // 'YYYY-MM-DD' : arrivée sur le compte
+  savingsMonth: string; // 'YYYY-MM' : savingsMonthOf(receivedOn), modifiable paie par paie
+  amount: number; // net reçu, prime comprise
+  bonus?: number; // dont prime ou exceptionnel (placé en entier par défaut)
+  kind?: 'extra'; // versement en plus : s'ajoute au mois en cours, n'en ouvre pas
+  nature?: ExtraNature; // versement en plus seulement : sa nature (absente : « Autre »)
+  toSave?: number; // ancien « À placer sur cette paie » forcé, hors prime (ex-PayAdjustment.capacity) : lu, plus écrit
   // Compte courant au moment de la paie : `before` = ce qui restait avant la paie (négatif :
   // découvert), compté dans la répartition ; `seen` = solde lu, paie comprise. Absent (paies
   // plus anciennes) : 0, la répartition reste celle d'avant.
@@ -298,8 +301,8 @@ export interface PayRecord {
   // dans l'objectif du mois. Absente : tout avait un compte, ou paie d'avant le 31 décembre 2026.
   unplaced?: number;
   done: PayChecklist['done']; // ce qui a été fait, lignes ajoutées comprises
-  reviewedAt?: string;       // 'YYYY-MM-DD' : bilan du mois d'épargne validé
-  payslipId?: string;        // fiche de paie liée, si importée
+  reviewedAt?: string; // 'YYYY-MM-DD' : bilan du mois d'épargne validé
+  payslipId?: string; // fiche de paie liée, si importée
   // Frais avancés remboursés avec cette paie : hors de `amount` (pas du salaire), ils restent
   // sur le compte courant. `advanceIds` : les lignes réglées (lib/advances).
   reimbursed?: number;
@@ -316,7 +319,12 @@ export interface PayRecord {
 }
 
 /** Frais pris par la banque, notés à la lecture d'un relevé (lib/statementInsights). */
-export interface BankFee { id: string; date: string; label: string; amount: number }
+export interface BankFee {
+  id: string;
+  date: string;
+  label: string;
+  amount: number;
+}
 
 // Argent avancé (lib/advances), sans effet sur les soldes : des frais pour le travail, remboursés
 // avec une paie, ou un compte avec quelqu'un (`who`, un prénom).
@@ -328,7 +336,7 @@ export interface Advance {
   iOwe?: true;
   amount: number;
   label?: string;
-  date: string;          // 'YYYY-MM-DD'
+  date: string; // 'YYYY-MM-DD'
   /** Réglée à la main ; une paie qui la rembourse la règle aussi (PayRecord.advanceIds). */
   settledOn?: string;
 }
@@ -339,7 +347,10 @@ export type ExtraNature = 'refund' | 'sale' | 'gift' | 'other';
 
 // Retrait prévu (« J'ai besoin d'argent », lib/needMoney) : `date` est le jour conseillé pour le
 // faire (jamais après `needDate`, le jour du besoin) ; chaque ligne prend sur votre part d'un compte.
-export interface PlannedWithdrawalLine { accountId: string; amount: number }
+export interface PlannedWithdrawalLine {
+  accountId: string;
+  amount: number;
+}
 export interface PlannedWithdrawal {
   id: string;
   date: string;
@@ -363,9 +374,9 @@ export interface PayBalance {
 // Ancien format (schéma v2), converti en PayRecord par migrate() puis retiré : réglages de
 // la paie en cours. Lu seulement par migrate() (lib/payAdjustment, sanitizePayAdjustment).
 export interface PayAdjustment {
-  period: string;           // 'YYYY-MM' : mois de la paie concernée (payPeriodOf)
-  capacity?: number;        // « Capacité d'épargne du mois » saisie (remplace le calcul)
-  extra?: number;           // « Somme en plus à placer » (prime, cadeau…)
+  period: string; // 'YYYY-MM' : mois de la paie concernée (payPeriodOf)
+  capacity?: number; // « Capacité d'épargne du mois » saisie (remplace le calcul)
+  extra?: number; // « Somme en plus à placer » (prime, cadeau…)
 }
 
 // Restitution du capital parental (prévue fin 2026).
@@ -374,16 +385,20 @@ export interface ParentalRestitution {
   done?: {
     /** Vos parents vous laissent leur capital : rien n'a été rendu, tout est devenu votre part. */
     kept?: true;
-    date: string;                                                     // date du retrait réel, ou du jour où il devient le vôtre
-    accounts: { accountId: string; name: string; amount: number }[];  // capital rendu par compte
-    interestsOffered: { year: number; amount: number }[];             // intérêts de leur capital, offerts
+    date: string; // date du retrait réel, ou du jour où il devient le vôtre
+    accounts: { accountId: string; name: string; amount: number }[]; // capital rendu par compte
+    interestsOffered: { year: number; amount: number }[]; // intérêts de leur capital, offerts
   };
 }
 
 /** Prêt étudiant (lib/loan) : l'échéancier part du prochain prélèvement connu, puis suit le calendrier. */
 /** Qui paie une mensualité : vos parents, votre paie, ou la somme réservée. */
 export type LoanPayer = 'parents' | 'pay' | 'reserve';
-export interface LoanPayment { date: string; amount: number; by: LoanPayer }
+export interface LoanPayment {
+  date: string;
+  amount: number;
+  by: LoanPayer;
+}
 
 export interface StudentLoan {
   /** Mensualité prélevée, assurance comprise. */
@@ -410,8 +425,8 @@ export interface StudentLoan {
 // Clôture d'une année (voir lib/yearClosing). Les étapes que l'app constate d'après les
 // données (soldes, intérêts, relevés, restitution) n'y sont pas : seules les coches à la main.
 export interface YearClosingRecord {
-  closedOn?: string;   // 'YYYY-MM-DD' : année marquée comme clôturée
-  checked?: string[];  // coches à la main (« review », « tax-return », « archive-json »…)
+  closedOn?: string; // 'YYYY-MM-DD' : année marquée comme clôturée
+  checked?: string[]; // coches à la main (« review », « tax-return », « archive-json »…)
 }
 
 export interface PayslipRecord {
@@ -497,17 +512,17 @@ export interface FiscalConfig {
 export interface WorkBenefits {
   navigo: {
     active: boolean;
-    basePrice: number;    // ex: 90.80
-    refundRate: number;   // ex: 67.24
+    basePrice: number; // ex: 90.80
+    refundRate: number; // ex: 67.24
   };
   mutuelle: {
     active: boolean;
-    totalCost: number;    // Coût total mensuel contrat
+    totalCost: number; // Coût total mensuel contrat
     employerRate: number; // % prise en charge employeur
   };
   mealVouchers: {
     active: boolean;
-    faceValue: number;    // Valeur faciale titre
+    faceValue: number; // Valeur faciale titre
     employerRate: number; // % prise en charge employeur
     daysPerMonth: number; // Nb jours moyen
   };
@@ -634,5 +649,17 @@ export interface GlobalAppData {
  * fichier, un import ou une copie locale : ces listes et réglages y sont toujours présents.
  * `GlobalAppData`, lui, décrit le fichier tel qu'il peut arriver (champs facultatifs).
  */
-export type AppDoc = GlobalAppData & Required<Pick<GlobalAppData,
-  'expensesHistory' | 'fiscalConfig' | 'workBenefits' | 'payslips' | 'recurringMovements' | 'subscriptions' | 'donations' | 'pays'>>;
+export type AppDoc = GlobalAppData &
+  Required<
+    Pick<
+      GlobalAppData,
+      | 'expensesHistory'
+      | 'fiscalConfig'
+      | 'workBenefits'
+      | 'payslips'
+      | 'recurringMovements'
+      | 'subscriptions'
+      | 'donations'
+      | 'pays'
+    >
+  >;

@@ -8,7 +8,12 @@ export const Term: React.FC<{ id: WordId; children: React.ReactNode }> = ({ id, 
   const open = useContext(GlossaryContext);
   if (!open) return <>{children}</>;
   return (
-    <button type="button" aria-haspopup="dialog" onClick={() => open(id)} className="inline text-left font-[inherit] underline decoration-dotted decoration-from-font underline-offset-4 hover:decoration-solid">
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => open(id)}
+      className="inline text-left font-[inherit] underline decoration-dotted decoration-from-font underline-offset-4 hover:decoration-solid"
+    >
       {children}
     </button>
   );

@@ -29,8 +29,7 @@ const PIN_HASH_KEY = 'app_lock_pin_hash';
 const PIN_SALT_KEY = 'app_lock_pin_salt';
 const RP_NAME = 'Pécule';
 
-const bufferToBase64 = (buf: ArrayBuffer): string =>
-  btoa(String.fromCharCode(...new Uint8Array(buf)));
+const bufferToBase64 = (buf: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(buf)));
 
 const base64ToBuffer = (b64: string): ArrayBuffer => {
   const binary = atob(b64);
@@ -46,7 +45,9 @@ export const isLockAvailable = async (): Promise<boolean> => {
   }
   try {
     return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-  } catch (e) { return ignore('navigateur sans empreinte', false)(e); }
+  } catch (e) {
+    return ignore('navigateur sans empreinte', false)(e);
+  }
 };
 
 // Lectures sans exception : un stockage bloqué ne doit pas faire planter le démarrage.
@@ -59,24 +60,24 @@ export const isLockEnabled = (): boolean => isBiometricEnabled() || isPinEnabled
 
 /** Enregistre une empreinte/Face ID pour cet appareil. Lève si l'utilisateur annule. */
 export const enableLock = async (): Promise<void> => {
-  const credential = await navigator.credentials.create({
+  const credential = (await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
       rp: { name: RP_NAME },
       user: {
         id: crypto.getRandomValues(new Uint8Array(16)),
         name: 'verrou-local',
-        displayName: 'Verrou de l\'app',
+        displayName: "Verrou de l'app",
       },
       pubKeyCredParams: [
-        { alg: -7, type: 'public-key' },   // ES256
+        { alg: -7, type: 'public-key' }, // ES256
         { alg: -257, type: 'public-key' }, // RS256 (compat élargie)
       ],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
       timeout: 60000,
       attestation: 'none',
     },
-  }) as PublicKeyCredential | null;
+  })) as PublicKeyCredential | null;
 
   if (!credential) throw new Error('LOCK_SETUP_FAILED');
   // Nouveau verrou pendant une réinitialisation (on n'atteint Paramètres qu'après la
@@ -109,7 +110,9 @@ export const verifyBiometric = async (): Promise<boolean> => {
       },
     });
     return !!assertion;
-  } catch (e) { return ignore('annulation, échec biométrique, ou credential introuvable sur cet appareil', false)(e); }
+  } catch (e) {
+    return ignore('annulation, échec biométrique, ou credential introuvable sur cet appareil', false)(e);
+  }
 };
 
 // --- PIN (repli si la biométrie n'est pas disponible, ou par préférence) ---
@@ -135,11 +138,13 @@ const legacyHashPin = async (pin: string, saltB64: string): Promise<string> => {
 };
 
 const pbkdf2Pin = async (pin: string, saltB64: string, iterations: number): Promise<string> => {
-  const keyMaterial = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const keyMaterial = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, [
+    'deriveBits',
+  ]);
   const bits = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(base64ToBuffer(saltB64)), iterations },
     keyMaterial,
-    256
+    256,
   );
   return bufferToBase64(bits);
 };
@@ -174,8 +179,7 @@ const localDay = (now: Date): string =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
 /** Le code enregistré est-il encore à l'ancien format (SHA-256 simple, sans itérations) ? */
-export const isPinLegacyFormat = (): boolean =>
-  isPinEnabled() && !(parseInt(lsGet(PIN_ITERATIONS_KEY) || '0', 10) > 0);
+export const isPinLegacyFormat = (): boolean => isPinEnabled() && !(parseInt(lsGet(PIN_ITERATIONS_KEY) || '0', 10) > 0);
 
 /** Faut-il proposer de renforcer le code ? Ancien format, et pas déjà proposé aujourd'hui. */
 export const shouldSuggestStrongerPin = (now: Date = clockDate()): boolean =>
@@ -205,7 +209,9 @@ export const getPinCooldownSeconds = (): number => {
     if (!count || count < 4) return 0;
     const waitMs = Math.min(60_000, 2 ** (count - 3) * 1000);
     return Math.max(0, Math.ceil((at + waitMs - clockMs()) / 1000));
-  } catch (e) { return ignore('compteur d\'essais illisible : pas d\'attente', 0)(e); }
+  } catch (e) {
+    return ignore("compteur d'essais illisible : pas d'attente", 0)(e);
+  }
 };
 
 /**
@@ -225,9 +231,8 @@ export const verifyPin = async (pin: string): Promise<boolean> => {
   if (getPinCooldownSeconds() > 0) return false;
 
   const storedIterations = parseInt(localStorage.getItem(PIN_ITERATIONS_KEY) || '0', 10);
-  const candidate = storedIterations > 0
-    ? await pbkdf2Pin(pin, salt, storedIterations)
-    : await legacyHashPin(pin, salt); // format d'avant la migration PBKDF2
+  const candidate =
+    storedIterations > 0 ? await pbkdf2Pin(pin, salt, storedIterations) : await legacyHashPin(pin, salt); // format d'avant la migration PBKDF2
 
   const ok = candidate === storedHash;
   if (ok) {
@@ -235,12 +240,15 @@ export const verifyPin = async (pin: string): Promise<boolean> => {
     // Migration transparente de l'ancien format au premier déverrouillage réussi.
     // Un ancien code à 4-5 chiffres ne respecte plus le format : il reste à l'ancien format.
     // Un code à moins d'itérations que le nombre actuel est renforcé de la même façon.
-    if (storedIterations < PIN_ITERATIONS && /^\d{6,8}$/.test(pin)) await storePin(pin).catch(ignore('l\'ancien format reste valable, repris au prochain déverrouillage'));
+    if (storedIterations < PIN_ITERATIONS && /^\d{6,8}$/.test(pin))
+      await storePin(pin).catch(ignore("l'ancien format reste valable, repris au prochain déverrouillage"));
   } else {
     try {
       const prev = JSON.parse(localStorage.getItem(PIN_FAILS_KEY) || '{"count":0}');
       localStorage.setItem(PIN_FAILS_KEY, JSON.stringify({ count: (prev.count || 0) + 1, at: clockMs() }));
-    } catch (e) { ignore('stockage plein : l\'attente entre deux essais ne s\'allonge pas')(e); }
+    } catch (e) {
+      ignore("stockage plein : l'attente entre deux essais ne s'allonge pas")(e);
+    }
   }
   return ok;
 };
@@ -363,7 +371,10 @@ export const isLockActive = (): boolean => isLockEnabled() && !isLockResetPendin
  * serveur), elle est gardée pour la session suivante. Lève si le stockage refuse l'écriture
  * (le verrou reste alors affiché).
  */
-export const markLockResetPending = (now: Date = clockDate(), { carryAlert = false }: { carryAlert?: boolean } = {}): void => {
+export const markLockResetPending = (
+  now: Date = clockDate(),
+  { carryAlert = false }: { carryAlert?: boolean } = {},
+): void => {
   const request = getLockResetRequest(now);
   if (!request?.ready) throw new Error('LOCK_RESET_NOT_READY');
   if (carryAlert) localStorage.setItem(RESET_ALERT_PENDING_KEY, request.requestedAt.toISOString());
@@ -403,7 +414,7 @@ const LOCK_DELAY_KEY = 'app_lock_delay';
 
 /** Délais proposés dans Paramètres, en millisecondes : dès le passage en arrière-plan, 1, 5 ou 15 minutes. */
 export const LOCK_DELAYS_MS = [0, 60_000, 300_000, 900_000] as const;
-export type LockDelayMs = typeof LOCK_DELAYS_MS[number];
+export type LockDelayMs = (typeof LOCK_DELAYS_MS)[number];
 export const DEFAULT_LOCK_DELAY_MS: LockDelayMs = 300_000;
 
 const isLockDelay = (v: number): v is LockDelayMs => (LOCK_DELAYS_MS as readonly number[]).includes(v);

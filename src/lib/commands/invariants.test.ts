@@ -16,26 +16,106 @@ import { findCancellingGroups, round2 } from '../accountOps';
 import { EPS, signedAmount } from '../money';
 import { mulberry32 } from '../simulator';
 import {
-  CommandOk, CommandResult, CommandState, isUndoError,
-  quickAdd, deleteMovement, removeCancellingMovements, saveAccount, deleteAccount,
-  recordRestitution, undoRestitution, updateBalances, linkedTransfer,
-  recordPay, uncheckPayLine, deletePay, updatePay, importStatement, recordYearClosing, recordNeedWithdrawal, toggleMovementAdjustment,
+  CommandOk,
+  CommandResult,
+  CommandState,
+  isUndoError,
+  quickAdd,
+  deleteMovement,
+  removeCancellingMovements,
+  saveAccount,
+  deleteAccount,
+  recordRestitution,
+  undoRestitution,
+  updateBalances,
+  linkedTransfer,
+  recordPay,
+  uncheckPayLine,
+  deletePay,
+  updatePay,
+  importStatement,
+  recordYearClosing,
+  recordNeedWithdrawal,
+  toggleMovementAdjustment,
 } from './index';
 import { withClosedAccounts } from '../closedAccounts';
 import { balanceAt, isInitialBalance, isSavingsAccount, ownedTotalAt, tracksDeposits } from '../finance';
 import { applyPatch } from './testHelpers';
 
 const startMoves = (id: string, owned: number, parental = 0): AccountMovement[] => [
-  ...(owned > 0 ? [{ id: `init-${id}`, date: '2026-01-01', amount: owned, label: 'Solde initial', type: 'IN' as const, tag: 'initial' as const }] : []),
-  ...(parental > 0 ? [{ id: `init-p-${id}`, date: '2026-01-01', amount: parental, label: "Part des parents à l'ajout du compte", type: 'IN' as const, kind: 'parental' as const, tag: 'initial' as const }] : []),
+  ...(owned > 0
+    ? [
+        {
+          id: `init-${id}`,
+          date: '2026-01-01',
+          amount: owned,
+          label: 'Solde initial',
+          type: 'IN' as const,
+          tag: 'initial' as const,
+        },
+      ]
+    : []),
+  ...(parental > 0
+    ? [
+        {
+          id: `init-p-${id}`,
+          date: '2026-01-01',
+          amount: parental,
+          label: "Part des parents à l'ajout du compte",
+          type: 'IN' as const,
+          kind: 'parental' as const,
+          tag: 'initial' as const,
+        },
+      ]
+    : []),
 ];
 
 const initial = (): CommandState => ({
   accounts: [
-    { id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 15200, ownedAmount: 8200, parentalCapital: 7000, interestRate: 2.4, movements: startMoves('la', 8200, 7000) },
-    { id: 'lep', name: 'LEP', institution: 'B', type: AccountType.LEP, totalAmount: 10000.37, ownedAmount: 7500.25, parentalCapital: 2500.12, interestRate: 3.5, movements: startMoves('lep', 7500.25, 2500.12) },
-    { id: 'av', name: 'AV', institution: 'A', type: AccountType.ASSURANCE_VIE, totalAmount: 4300, ownedAmount: 4300, parentalCapital: 0, totalDeposits: 4000, interestRate: 2.5, movements: startMoves('av', 4300) },
-    { id: 'cc', name: 'CC', institution: 'B', type: AccountType.COMPTE_COURANT, totalAmount: 0.1, ownedAmount: 0.1, parentalCapital: 0, movements: startMoves('cc', 0.1) },
+    {
+      id: 'la',
+      name: 'Livret A',
+      institution: 'B',
+      type: AccountType.LIVRET_A,
+      totalAmount: 15200,
+      ownedAmount: 8200,
+      parentalCapital: 7000,
+      interestRate: 2.4,
+      movements: startMoves('la', 8200, 7000),
+    },
+    {
+      id: 'lep',
+      name: 'LEP',
+      institution: 'B',
+      type: AccountType.LEP,
+      totalAmount: 10000.37,
+      ownedAmount: 7500.25,
+      parentalCapital: 2500.12,
+      interestRate: 3.5,
+      movements: startMoves('lep', 7500.25, 2500.12),
+    },
+    {
+      id: 'av',
+      name: 'AV',
+      institution: 'A',
+      type: AccountType.ASSURANCE_VIE,
+      totalAmount: 4300,
+      ownedAmount: 4300,
+      parentalCapital: 0,
+      totalDeposits: 4000,
+      interestRate: 2.5,
+      movements: startMoves('av', 4300),
+    },
+    {
+      id: 'cc',
+      name: 'CC',
+      institution: 'B',
+      type: AccountType.COMPTE_COURANT,
+      totalAmount: 0.1,
+      ownedAmount: 0.1,
+      parentalCapital: 0,
+      movements: startMoves('cc', 0.1),
+    },
   ],
   parentalRestitution: { plannedDate: '2027-01-01' },
   pays: [],
@@ -47,7 +127,14 @@ const probeDepositRoundTrip = (s: CommandState, where: string) => {
   for (const a of s.accounts) {
     if (!tracksDeposits(a.type) || a.totalDeposits === undefined) continue;
     const before = a.totalDeposits;
-    const addedIn = quickAdd(s, { accountId: a.id, amount: 123.45, type: 'IN', label: 'sonde', date: '2026-10-12', id: '__probe_in__' });
+    const addedIn = quickAdd(s, {
+      accountId: a.id,
+      amount: 123.45,
+      type: 'IN',
+      label: 'sonde',
+      date: '2026-10-12',
+      id: '__probe_in__',
+    });
     if (addedIn.ok) {
       const s1 = applyPatch(s, addedIn.next);
       const removed = deleteMovement(s1, { accountId: a.id, movementId: '__probe_in__' });
@@ -66,7 +153,14 @@ const probeDepositRoundTrip = (s: CommandState, where: string) => {
       }
     }
     if (a.ownedAmount >= 25) {
-      const addedOut = quickAdd(s, { accountId: a.id, amount: 25, type: 'OUT', label: 'sonde', date: '2026-10-12', id: '__probe_out__' });
+      const addedOut = quickAdd(s, {
+        accountId: a.id,
+        amount: 25,
+        type: 'OUT',
+        label: 'sonde',
+        date: '2026-10-12',
+        id: '__probe_out__',
+      });
       if (addedOut.ok) {
         const s1 = applyPatch(s, addedOut.next);
         const removed = deleteMovement(s1, { accountId: a.id, movementId: '__probe_out__' });
@@ -78,10 +172,24 @@ const probeDepositRoundTrip = (s: CommandState, where: string) => {
       }
     }
     if (a.ownedAmount >= 40) {
-      const p1 = quickAdd(s, { accountId: a.id, amount: 40, type: 'IN', label: 'aller', date: '2026-11-19', id: '__cancel_in__' });
+      const p1 = quickAdd(s, {
+        accountId: a.id,
+        amount: 40,
+        type: 'IN',
+        label: 'aller',
+        date: '2026-11-19',
+        id: '__cancel_in__',
+      });
       if (p1.ok) {
         const s1 = applyPatch(s, p1.next);
-        const p2 = quickAdd(s1, { accountId: a.id, amount: 40, type: 'OUT', label: 'retour', date: '2026-11-19', id: '__cancel_out__' });
+        const p2 = quickAdd(s1, {
+          accountId: a.id,
+          amount: 40,
+          type: 'OUT',
+          label: 'retour',
+          date: '2026-11-19',
+          id: '__cancel_out__',
+        });
         if (p2.ok) {
           const s2 = applyPatch(s1, p2.next);
           const group = findCancellingGroups(s2.accounts).find(g => g.accountId === a.id && g.date === '2026-11-19');
@@ -107,13 +215,15 @@ const checkInvariants = (s: CommandState, where: string, forgotten: ReadonlySet<
   const payIds = new Set((s.pays ?? []).map(p => p.id));
 
   for (const a of s.accounts) {
-    const fine = a.parentalCapital >= 0
-      && a.ownedAmount >= -EPS
-      && (a.totalDeposits === undefined || a.totalDeposits >= 0)
-      && round2(a.ownedAmount) === a.ownedAmount
-      && round2(a.parentalCapital) === a.parentalCapital
-      && a.totalAmount === round2(a.ownedAmount + a.parentalCapital);
-    if (!fine) expect.fail(`${where} — ${a.id} ${JSON.stringify({ o: a.ownedAmount, p: a.parentalCapital, t: a.totalAmount })}`);
+    const fine =
+      a.parentalCapital >= 0 &&
+      a.ownedAmount >= -EPS &&
+      (a.totalDeposits === undefined || a.totalDeposits >= 0) &&
+      round2(a.ownedAmount) === a.ownedAmount &&
+      round2(a.parentalCapital) === a.parentalCapital &&
+      a.totalAmount === round2(a.ownedAmount + a.parentalCapital);
+    if (!fine)
+      expect.fail(`${where} — ${a.id} ${JSON.stringify({ o: a.ownedAmount, p: a.parentalCapital, t: a.totalAmount })}`);
 
     // 1. Solde = départ + mouvements (les soldes de départ portent tag: 'initial'), votre part et parents.
     const ownSum = round2(a.movements.filter(m => m.kind !== 'parental').reduce((t, m) => t + signedAmount(m), 0));
@@ -124,22 +234,30 @@ const checkInvariants = (s: CommandState, where: string, forgotten: ReadonlySet<
     for (const m of a.movements) {
       if (m.linkId) byLink.set(m.linkId, [...(byLink.get(m.linkId) ?? []), { accountId: a.id, m }]);
       // 3. Chaque payId d'un mouvement pointe vers une paie présente dans l'état.
-      if (m.payId !== undefined) expect(payIds.has(m.payId), `${where} — ${a.id}/${m.id} : payId orphelin ${m.payId}`).toBe(true);
+      if (m.payId !== undefined)
+        expect(payIds.has(m.payId), `${where} — ${a.id}/${m.id} : payId orphelin ${m.payId}`).toBe(true);
     }
   }
 
   // Comptes supprimés : à 0 €, expliqués par leurs mouvements, jamais négatifs dans le passé, jamais en double.
   const closed = s.closedAccounts ?? [];
   expect(s.closedAccounts === undefined || closed.length > 0, `${where} : liste vide gardée`).toBe(true);
-  expect(new Set(withClosedAccounts(s).map(a => a.id)).size, `${where} : compte en double`).toBe(s.accounts.length + closed.length);
+  expect(new Set(withClosedAccounts(s).map(a => a.id)).size, `${where} : compte en double`).toBe(
+    s.accounts.length + closed.length,
+  );
   for (const a of closed) {
     expect([a.ownedAmount, a.parentalCapital, a.totalAmount], `${where} — ${a.id} supprimé`).toEqual([0, 0, 0]);
-    expect(round2(a.movements.filter(m => m.kind !== 'parental').reduce((t, m) => t + signedAmount(m), 0)), `${where} — ${a.id} supprimé : mouvements`).toBe(0);
+    expect(
+      round2(a.movements.filter(m => m.kind !== 'parental').reduce((t, m) => t + signedAmount(m), 0)),
+      `${where} — ${a.id} supprimé : mouvements`,
+    ).toBe(0);
     // Un compte vidé garde l'ordre de ses saisies, que l'aléa ne range pas par date : seul le résumé est borné.
     if (a.movements.some(m => m.id === `${a.id}:before` || m.id === `${a.id}:closed`)) {
-      for (const d of [...SAMPLE_DATES, ...a.movements.map(m => m.date)]) expect(balanceAt(a, d), `${where} — ${a.id} supprimé, au ${d}`).toBeGreaterThanOrEqual(0);
+      for (const d of [...SAMPLE_DATES, ...a.movements.map(m => m.date)])
+        expect(balanceAt(a, d), `${where} — ${a.id} supprimé, au ${d}`).toBeGreaterThanOrEqual(0);
     }
-    for (const m of a.movements) if (m.linkId) byLink.set(m.linkId, [...(byLink.get(m.linkId) ?? []), { accountId: a.id, m }]);
+    for (const m of a.movements)
+      if (m.linkId) byLink.set(m.linkId, [...(byLink.get(m.linkId) ?? []), { accountId: a.id, m }]);
   }
 
   // 2. Chaque virement interne (`linkId`) a exactement deux moitiés opposées sur deux comptes distincts.
@@ -158,16 +276,33 @@ const checkInvariants = (s: CommandState, where: string, forgotten: ReadonlySet<
   // « Vérifier mes données » ne trouve rien à redire à ce que les commandes ont écrit. Deux exceptions :
   // des versements cumulés retapés à la main sous le total des versements notés, et un virement oublié
   // dont le compte supprimé avait un homonyme (`forgotten`).
-  expect(auditAccounts(s).gaps.filter(g => g.kind !== 'deposits' && !(g.kind === 'transfer' && g.legs === 1 && forgotten.has(g.linkId))), `${where} : écarts`).toEqual([]);
+  expect(
+    auditAccounts(s).gaps.filter(
+      g => g.kind !== 'deposits' && !(g.kind === 'transfer' && g.legs === 1 && forgotten.has(g.linkId)),
+    ),
+    `${where} : écarts`,
+  ).toEqual([]);
 
   // 4. Solde passé : ce que l'historique n'explique pas, plus les mouvements additionnés EN AVANT.
   for (const d of SAMPLE_DATES) {
-    const forward = round2(s.accounts.reduce((t, a) => {
-      const own = a.movements.filter(m => m.kind !== 'parental');
-      if (a.openingDate && a.openingDate > d && !a.movements.some(m => m.date <= d)) return t;
-      const untraced = a.ownedAmount - own.reduce((n, m) => n + signedAmount(m), 0);
-      return t + untraced + own.filter(m => (isInitialBalance(m) ? [a.openingDate || m.date, ...a.movements.map(x => x.date)].sort()[0] : m.date) <= d).reduce((n, m) => n + signedAmount(m), 0);
-    }, 0));
+    const forward = round2(
+      s.accounts.reduce((t, a) => {
+        const own = a.movements.filter(m => m.kind !== 'parental');
+        if (a.openingDate && a.openingDate > d && !a.movements.some(m => m.date <= d)) return t;
+        const untraced = a.ownedAmount - own.reduce((n, m) => n + signedAmount(m), 0);
+        return (
+          t +
+          untraced +
+          own
+            .filter(
+              m =>
+                (isInitialBalance(m) ? [a.openingDate || m.date, ...a.movements.map(x => x.date)].sort()[0] : m.date) <=
+                d,
+            )
+            .reduce((n, m) => n + signedAmount(m), 0)
+        );
+      }, 0),
+    );
     expect(ownedTotalAt(s.accounts, d), `${where} — solde au ${d}`).toBe(forward);
   }
 };
@@ -188,7 +323,7 @@ const collectRemovedIds = (before: SavingsAccount[], after: SavingsAccount[]): S
 
 const runSequence = (seed: number, steps: number) => {
   const rnd = mulberry32(seed);
-  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)];
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)];
   const cents = (max: number) => Math.round(rnd() * max * 100) / 100;
   let s = initial();
   const stack: Entry[] = [];
@@ -234,8 +369,12 @@ const runSequence = (seed: number, steps: number) => {
         }
       }
 
-      if (idx === stack.length && entry.exact) expect(s, `${where} : annulation LIFO de ${entry.name}`).toEqual(entry.before);
-      else stack.forEach(e => { e.exact = false; });
+      if (idx === stack.length && entry.exact)
+        expect(s, `${where} : annulation LIFO de ${entry.name}`).toEqual(entry.before);
+      else
+        stack.forEach(e => {
+          e.exact = false;
+        });
       checkInvariants(s, `${where} après annulation de ${entry.name}`, forgotten);
       continue;
     }
@@ -243,11 +382,23 @@ const runSequence = (seed: number, steps: number) => {
     if (accounts.length === 0 || roll < 0.36) {
       const acc = accounts.length > 0 && rnd() < 0.9 ? pick(accounts) : undefined;
       const type = rnd() < 0.5 ? 'IN' : 'OUT';
-      const amount = type === 'OUT' && acc && acc.ownedAmount > 0 && rnd() < 0.25 ? acc.ownedAmount : cents(type === 'OUT' ? 12000 : 3000);
+      const amount =
+        type === 'OUT' && acc && acc.ownedAmount > 0 && rnd() < 0.25
+          ? acc.ownedAmount
+          : cents(type === 'OUT' ? 12000 : 3000);
       name = `quickAdd ${type} ${amount} ${acc?.id}`;
-      r = quickAdd(s, { accountId: acc?.id ?? 'disparu', amount, type, label: 'x', date: '2026-10-01', id: `m${id++}` });
+      r = quickAdd(s, {
+        accountId: acc?.id ?? 'disparu',
+        amount,
+        type,
+        label: 'x',
+        date: '2026-10-01',
+        id: `m${id++}`,
+      });
       if (acc && amount > 0) {
-        expect(r.ok, `${where} ${name} (part propre ${acc.ownedAmount})`).toBe(type === 'IN' || amount <= acc.ownedAmount + EPS);
+        expect(r.ok, `${where} ${name} (part propre ${acc.ownedAmount})`).toBe(
+          type === 'IN' || amount <= acc.ownedAmount + EPS,
+        );
       }
       if (r.ok && acc) {
         const after = applyPatch(s, r.next).accounts.find(a => a.id === acc.id)!;
@@ -258,12 +409,23 @@ const runSequence = (seed: number, steps: number) => {
       const dst = pick(accounts);
       const amount = cents(9000);
       name = `linkedTransfer ${src.id}→${dst.id} ${amount}`;
-      r = linkedTransfer(s, { sourceId: src.id, destId: dst.id, amount, date: '2026-10-02', ids: { linkId: `l${id}`, out: `m${id++}`, in: `m${id++}` } });
-      if (amount > 0) expect(r.ok, `${where} ${name} (part propre ${src.ownedAmount})`).toBe(src.id !== dst.id && amount <= src.ownedAmount + EPS);
+      r = linkedTransfer(s, {
+        sourceId: src.id,
+        destId: dst.id,
+        amount,
+        date: '2026-10-02',
+        ids: { linkId: `l${id}`, out: `m${id++}`, in: `m${id++}` },
+      });
+      if (amount > 0)
+        expect(r.ok, `${where} ${name} (part propre ${src.ownedAmount})`).toBe(
+          src.id !== dst.id && amount <= src.ownedAmount + EPS,
+        );
       if (r.ok) {
         const after = applyPatch(s, r.next);
-        for (const acc of [src, dst]) expect(after.accounts.find(a => a.id === acc.id)!.parentalCapital, where).toBe(acc.parentalCapital);
-        const own = (st: CommandState) => round2(st.accounts.filter(a => a.id === src.id || a.id === dst.id).reduce((t, a) => t + a.ownedAmount, 0));
+        for (const acc of [src, dst])
+          expect(after.accounts.find(a => a.id === acc.id)!.parentalCapital, where).toBe(acc.parentalCapital);
+        const own = (st: CommandState) =>
+          round2(st.accounts.filter(a => a.id === src.id || a.id === dst.id).reduce((t, a) => t + a.ownedAmount, 0));
         expect(own(after), where).toBe(own(s));
       }
     } else if (roll < 0.51) {
@@ -284,21 +446,46 @@ const runSequence = (seed: number, steps: number) => {
       const owned = rnd() < 0.1 ? -cents(100) - 0.01 : cents(12000);
       const interest = rnd() < 0.3 ? cents(300) : 0;
       name = `updateBalances ${acc.id} ${owned}`;
-      r = updateBalances(s, { updates: [{
-        accountId: acc.id, date: '2027-01-05', owned, parental: acc.parentalCapital, deposits: acc.totalDeposits,
-        interest, cashFlow: rnd() < 0.5 ? cents(200) : 0,
-      }] });
+      r = updateBalances(s, {
+        updates: [
+          {
+            accountId: acc.id,
+            date: '2027-01-05',
+            owned,
+            parental: acc.parentalCapital,
+            deposits: acc.totalDeposits,
+            interest,
+            cashFlow: rnd() < 0.5 ? cents(200) : 0,
+          },
+        ],
+      });
       if (owned < 0 || interest > Math.max(0, owned - acc.ownedAmount) + EPS) expect(r.ok, where).toBe(false);
     } else if (roll < 0.66) {
       const acc = pick(accounts);
       const withClosing = rnd() < 0.6;
       const total = round2(acc.parentalCapital + cents(11000));
       name = `importStatement ${acc.id}`;
-      r = importStatement(s, { items: [{
-        accountId: acc.id, date: '2027-01-08',
-        ...(withClosing ? { closingBalance: total, allowOlder: rnd() < 0.3 } : {}),
-        movements: rnd() < 0.7 ? [{ date: '2027-01-06', label: 'Virement reçu', amount: Math.max(0.01, cents(400)), type: rnd() < 0.7 ? 'IN' : 'OUT', interest: rnd() < 0.2 }] : [],
-      }] });
+      r = importStatement(s, {
+        items: [
+          {
+            accountId: acc.id,
+            date: '2027-01-08',
+            ...(withClosing ? { closingBalance: total, allowOlder: rnd() < 0.3 } : {}),
+            movements:
+              rnd() < 0.7
+                ? [
+                    {
+                      date: '2027-01-06',
+                      label: 'Virement reçu',
+                      amount: Math.max(0.01, cents(400)),
+                      type: rnd() < 0.7 ? 'IN' : 'OUT',
+                      interest: rnd() < 0.2,
+                    },
+                  ]
+                : [],
+          },
+        ],
+      });
     } else if (roll < 0.71) {
       const acc = pick(accounts);
       const interest = rnd() < 0.6 ? cents(180) : 0;
@@ -306,7 +493,17 @@ const runSequence = (seed: number, steps: number) => {
       name = `recordYearClosing ${acc.id}`;
       r = recordYearClosing(s, {
         date: '2027-01-04',
-        updates: [{ accountId: acc.id, date: '2026-12-31', owned, parental: acc.parentalCapital, deposits: acc.totalDeposits, interest, interestLabel: 'Intérêts 2026' }],
+        updates: [
+          {
+            accountId: acc.id,
+            date: '2026-12-31',
+            owned,
+            parental: acc.parentalCapital,
+            deposits: acc.totalDeposits,
+            interest,
+            interestLabel: 'Intérêts 2026',
+          },
+        ],
         rates: acc.type === AccountType.ASSURANCE_VIE ? [{ accountId: acc.id, rate: round2(rnd() * 5) }] : [],
       });
     } else if (roll < 0.76) {
@@ -323,8 +520,22 @@ const runSequence = (seed: number, steps: number) => {
       const acc = pick(accounts);
       const isNew = rnd() < 0.25;
       const edited: SavingsAccount = isNew
-        ? { id: `n${id++}`, name: 'Nouveau', institution: 'X', type: AccountType.LDDS, totalAmount: 0, ownedAmount: cents(2000), parentalCapital: 0, movements: [] }
-        : { ...acc, ownedAmount: cents(10000), parentalCapital: rnd() < 0.5 ? acc.parentalCapital : cents(5000), totalAmount: -1 };
+        ? {
+            id: `n${id++}`,
+            name: 'Nouveau',
+            institution: 'X',
+            type: AccountType.LDDS,
+            totalAmount: 0,
+            ownedAmount: cents(2000),
+            parentalCapital: 0,
+            movements: [],
+          }
+        : {
+            ...acc,
+            ownedAmount: cents(10000),
+            parentalCapital: rnd() < 0.5 ? acc.parentalCapital : cents(5000),
+            totalAmount: -1,
+          };
       name = `saveAccount ${edited.id}`;
       // Comme la fiche : seuls les champs touchés comptent (`undefined` : ancienne fiche entière).
       const fields: (AccountTouchedField[] | undefined)[] = [undefined, ['owned'], ['parental'], ['owned', 'parental']];
@@ -332,17 +543,30 @@ const runSequence = (seed: number, steps: number) => {
       // Versements cumulés retouchés sur un placement : simple correction, ou argent vraiment versé ou retiré.
       const typedDeposits = !isNew && acc.totalDeposits !== undefined && seed % 2 === 0 ? cents(6000) : undefined;
       if (typedDeposits !== undefined) edited.totalDeposits = typedDeposits;
-      const touched = picked && new Set<AccountTouchedField>([...picked, ...(typedDeposits !== undefined ? ['totalDeposits' as const] : [])]);
-      const depositsChange = typedDeposits === undefined ? undefined : step % 2 === 0 ? 'cash' as const : 'correction' as const;
-      r = saveAccount(s, { account: edited, today: '2026-10-07', ...(touched ? { touched } : {}), ...(depositsChange ? { depositsChange } : {}) });
+      const touched =
+        picked &&
+        new Set<AccountTouchedField>([...picked, ...(typedDeposits !== undefined ? ['totalDeposits' as const] : [])]);
+      const depositsChange =
+        typedDeposits === undefined ? undefined : step % 2 === 0 ? ('cash' as const) : ('correction' as const);
+      r = saveAccount(s, {
+        account: edited,
+        today: '2026-10-07',
+        ...(touched ? { touched } : {}),
+        ...(depositsChange ? { depositsChange } : {}),
+      });
       if (r.ok && depositsChange === 'correction') {
         const saved = applyPatch(s, r.next).accounts.find(a => a.id === acc.id)!;
-        expect(saved.movements.slice(acc.movements.length).filter(m => !m.kind), `${where} ${name} : une correction n'est pas un versement`).toEqual([]);
+        expect(
+          saved.movements.slice(acc.movements.length).filter(m => !m.kind),
+          `${where} ${name} : une correction n'est pas un versement`,
+        ).toEqual([]);
         expect(saved.totalDeposits, `${where} ${name}`).toBe(typedDeposits);
       }
       if (r.ok && touched && !touched.has('owned')) {
         // Part des parents seule : le total de la banque ne bouge pas.
-        expect(applyPatch(s, r.next).accounts.find(a => a.id === acc.id)!.totalAmount, `${where} ${name}`).toBe(acc.totalAmount);
+        expect(applyPatch(s, r.next).accounts.find(a => a.id === acc.id)!.totalAmount, `${where} ${name}`).toBe(
+          acc.totalAmount,
+        );
       }
     } else if (roll < 0.85) {
       const target = pick(accounts);
@@ -352,9 +576,14 @@ const runSequence = (seed: number, steps: number) => {
         const kept = new Set(r.next.closedAccounts?.find(a => a.id === target.id)?.movements.map(m => m.linkId));
         for (const m of target.movements) {
           if (!m.linkId || kept.has(m.linkId)) continue;
-          const other = withClosedAccounts(s).find(a => a.id !== target.id && a.movements.some(x => x.linkId === m.linkId));
+          const other = withClosedAccounts(s).find(
+            a => a.id !== target.id && a.movements.some(x => x.linkId === m.linkId),
+          );
           // Une moitié ne s'efface que si le virement était un versement ou un retrait (l'un des deux n'est pas de l'épargne).
-          expect(!other || !isSavingsAccount(target.type) || !isSavingsAccount(other.type), `${where} ${name} : virement interne ${m.linkId} oublié`).toBe(true);
+          expect(
+            !other || !isSavingsAccount(target.type) || !isSavingsAccount(other.type),
+            `${where} ${name} : virement interne ${m.linkId} oublié`,
+          ).toBe(true);
           forgotten.add(m.linkId);
         }
       }
@@ -363,7 +592,13 @@ const runSequence = (seed: number, steps: number) => {
       const op = pays.length === 0 ? 0 : Math.floor(rnd() * 4);
       if (op === 0) {
         const targets = [...accounts.map(a => a.id), ...(rnd() < 0.15 ? ['disparu'] : [])].filter(() => rnd() < 0.5);
-        const lines = targets.map(t => ({ key: `s:${t}`, label: t, amount: Math.max(10, cents(800)), kind: 'saving' as const, accountId: t }));
+        const lines = targets.map(t => ({
+          key: `s:${t}`,
+          label: t,
+          amount: Math.max(10, cents(800)),
+          kind: 'saving' as const,
+          accountId: t,
+        }));
         const cc = accounts.find(a => a.type === AccountType.COMPTE_COURANT);
         const withCurrent = cc && pays.length === 0 && rnd() < 0.5;
         name = `recordPay ${targets.join(',')}`;
@@ -382,7 +617,8 @@ const runSequence = (seed: number, steps: number) => {
         });
         if (r.ok) {
           const after = applyPatch(s, r.next);
-          for (const a of after.accounts) expect(a.parentalCapital, where).toBe(accounts.find(x => x.id === a.id)!.parentalCapital);
+          for (const a of after.accounts)
+            expect(a.parentalCapital, where).toBe(accounts.find(x => x.id === a.id)!.parentalCapital);
         }
       } else {
         const pay = pick(pays);
@@ -403,7 +639,11 @@ const runSequence = (seed: number, steps: number) => {
     } else if (roll < 0.97) {
       name = 'recordRestitution';
       const wasDone = !!s.parentalRestitution?.done;
-      r = recordRestitution(s, { date: pick(['2026-12-16', '2027-01-01', '2027-01-04']), today: '2027-01-31', fiscal: DEFAULT_FISCAL_CONFIG });
+      r = recordRestitution(s, {
+        date: pick(['2026-12-16', '2027-01-01', '2027-01-04']),
+        today: '2027-01-31',
+        fiscal: DEFAULT_FISCAL_CONFIG,
+      });
       if (wasDone) expect(r.ok, where).toBe(false);
       if (r.ok) {
         const after = applyPatch(s, r.next);
@@ -452,7 +692,11 @@ describe('invariants des commandes (séquences aléatoires)', () => {
   // 100 000 pas en huit parts : chacune a sa propre limite de temps, qu'une seule grande boucle
   // dépassait sur un ordinateur occupé (133 s le 30 décembre 2026) sans qu'aucun invariant ne tombe.
   const SEEDS_PER_PART = 250;
-  it.each(Array.from({ length: 8 }, (_, part) => part * SEEDS_PER_PART + 1))('tient tous les invariants sur 100 000 pas (2 000 graines × 50 pas) avec annulations tardives : 250 graines dès la n° %i', first => {
-    for (let seed = first; seed < first + SEEDS_PER_PART; seed++) runSequence(seed, 50);
-  }, 120_000);
+  it.each(Array.from({ length: 8 }, (_, part) => part * SEEDS_PER_PART + 1))(
+    'tient tous les invariants sur 100 000 pas (2 000 graines × 50 pas) avec annulations tardives : 250 graines dès la n° %i',
+    first => {
+      for (let seed = first; seed < first + SEEDS_PER_PART; seed++) runSequence(seed, 50);
+    },
+    120_000,
+  );
 });

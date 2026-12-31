@@ -2,7 +2,15 @@
 // Mise à jour de l'app restée ouverte : vérification au retour au premier plan et toutes les
 // heures, jamais plus d'une fois par quart d'heure, jamais en arrière-plan ni hors ligne.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { watchForAppUpdates, UPDATE_CHECK_INTERVAL_MS, UPDATE_CHECK_MIN_GAP_MS, createSafeReload, isBusyForReload, registerReloadBlocker, RELOAD_RETRY_MS } from './swUpdates';
+import {
+  watchForAppUpdates,
+  UPDATE_CHECK_INTERVAL_MS,
+  UPDATE_CHECK_MIN_GAP_MS,
+  createSafeReload,
+  isBusyForReload,
+  registerReloadBlocker,
+  RELOAD_RETRY_MS,
+} from './swUpdates';
 
 let visibility: DocumentVisibilityState;
 let online: boolean;
@@ -70,7 +78,9 @@ describe('watchForAppUpdates', () => {
 });
 
 describe('rechargement après une mise à jour', () => {
-  afterEach(() => { document.body.innerHTML = ''; });
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
 
   it('tout de suite si rien n’est en cours', () => {
     const reload = vi.fn();

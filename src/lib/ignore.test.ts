@@ -11,7 +11,7 @@ describe('ignore', () => {
     expect(await Promise.resolve(3).catch(ignore('hors ligne', 0))).toBe(3);
   });
 
-  it('en développement, montre la raison et l\'erreur', () => {
+  it("en développement, montre la raison et l'erreur", () => {
     const seen = vi.fn();
     const error = new Error('quota');
     watchIgnored(seen);

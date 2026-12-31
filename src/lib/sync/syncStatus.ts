@@ -45,7 +45,14 @@ export type SyncEvent =
   | { type: 'reset' };
 
 export const initialSyncStatus = (online: boolean): SyncStatus => ({
-  loading: false, saving: false, offline: !online, loadFailed: false, sessionExpired: false, appOutdated: false, unprotected: false, error: null,
+  loading: false,
+  saving: false,
+  offline: !online,
+  loadFailed: false,
+  sessionExpired: false,
+  appOutdated: false,
+  unprotected: false,
+  error: null,
 });
 
 /** Transition d'état. Renvoie le même objet quand rien ne change (pas de nouveau rendu). */
@@ -56,7 +63,9 @@ export const syncReducer = (s: SyncStatus, e: SyncEvent): SyncStatus => {
     case 'load-end':
       return s.loading ? { ...s, loading: false } : s;
     case 'load-failed':
-      return s.loadFailed && (!e.offline || s.offline) ? s : { ...s, loadFailed: true, offline: s.offline || !!e.offline };
+      return s.loadFailed && (!e.offline || s.offline)
+        ? s
+        : { ...s, loadFailed: true, offline: s.offline || !!e.offline };
     case 'offline':
       return s.offline ? s : { ...s, offline: true };
     case 'online':
@@ -100,29 +109,46 @@ export type SyncPhase =
  * confirmée. Un envoi arrêté passe avant la dernière écriture : sans cela, l'indicateur
  * resterait vert (« Synchronisé ») pendant que les saisies s'accumulent sur l'appareil.
  */
-export const syncPhase = (s: SyncStatus, o: { conflictOpen: boolean; hasLocalBackup: boolean }, lastSavedAt: Date | null): SyncPhase =>
-  s.offline ? { kind: 'offline' }
-  : s.sessionExpired ? { kind: 'blocked', reason: 'session' }
-  : s.appOutdated ? { kind: 'blocked', reason: 'outdated' }
-  : s.loadFailed ? { kind: 'blocked', reason: 'load-failed' }
-  : s.saving ? { kind: 'saving' }
-  : s.error ? { kind: 'error', info: s.error }
-  : o.conflictOpen ? { kind: 'conflict' }
-  : o.hasLocalBackup ? { kind: 'local-copy' }
-  : lastSavedAt ? { kind: 'saved', at: lastSavedAt }
-  : { kind: 'idle' };
+export const syncPhase = (
+  s: SyncStatus,
+  o: { conflictOpen: boolean; hasLocalBackup: boolean },
+  lastSavedAt: Date | null,
+): SyncPhase =>
+  s.offline
+    ? { kind: 'offline' }
+    : s.sessionExpired
+      ? { kind: 'blocked', reason: 'session' }
+      : s.appOutdated
+        ? { kind: 'blocked', reason: 'outdated' }
+        : s.loadFailed
+          ? { kind: 'blocked', reason: 'load-failed' }
+          : s.saving
+            ? { kind: 'saving' }
+            : s.error
+              ? { kind: 'error', info: s.error }
+              : o.conflictOpen
+                ? { kind: 'conflict' }
+                : o.hasLocalBackup
+                  ? { kind: 'local-copy' }
+                  : lastSavedAt
+                    ? { kind: 'saved', at: lastSavedAt }
+                    : { kind: 'idle' };
 
 /**
  * À dire à l'écran : la dernière saisie n'est gardée nulle part et aucun envoi ne la mettra à l'abri dans la
  * minute. Pendant un envoi normal, rien : elle arrive sur Drive.
  */
 export const entriesAtRisk = (s: SyncStatus, o: { conflictOpen: boolean }): boolean =>
-  s.unprotected && (s.offline || s.sessionExpired || s.appOutdated || s.loadFailed || o.conflictOpen || (!!s.error && !s.saving));
+  s.unprotected &&
+  (s.offline || s.sessionExpired || s.appOutdated || s.loadFailed || o.conflictOpen || (!!s.error && !s.saving));
 
 /** Pourquoi « Envoyer puis se déconnecter » est impossible maintenant (null : possible). */
 export type SendBlocker = 'local-backup' | 'conflict' | 'session' | 'outdated' | 'load-failed' | 'offline';
 
-export const sendBlocker = (s: SyncStatus, o: { conflictOpen: boolean; hasLocalBackup: boolean }): SendBlocker | null => {
+export const sendBlocker = (
+  s: SyncStatus,
+  o: { conflictOpen: boolean; hasLocalBackup: boolean },
+): SendBlocker | null => {
   if (o.hasLocalBackup) return 'local-backup';
   if (o.conflictOpen) return 'conflict';
   if (s.sessionExpired) return 'session';
@@ -136,6 +162,16 @@ export const sendBlocker = (s: SyncStatus, o: { conflictOpen: boolean; hasLocalB
  * Les données affichées sont celles de Drive, sans rien en suspens (ni erreur, ni choix, ni
  * copie locale ou hors ligne) : seule situation d'où part la sauvegarde de secours chiffrée.
  */
-export const isSettledOnDrive = (s: SyncStatus, o: { dataShown: boolean; offlineCopyShown: boolean; conflictOpen: boolean; hasLocalBackup: boolean }): boolean =>
-  o.dataShown && !o.offlineCopyShown && !s.loadFailed && !s.loading && !s.error && !o.conflictOpen
-  && !s.sessionExpired && !s.appOutdated && !o.hasLocalBackup;
+export const isSettledOnDrive = (
+  s: SyncStatus,
+  o: { dataShown: boolean; offlineCopyShown: boolean; conflictOpen: boolean; hasLocalBackup: boolean },
+): boolean =>
+  o.dataShown &&
+  !o.offlineCopyShown &&
+  !s.loadFailed &&
+  !s.loading &&
+  !s.error &&
+  !o.conflictOpen &&
+  !s.sessionExpired &&
+  !s.appOutdated &&
+  !o.hasLocalBackup;

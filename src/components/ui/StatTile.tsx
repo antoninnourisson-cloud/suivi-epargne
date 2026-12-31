@@ -12,11 +12,23 @@ interface StatTileProps {
   children?: React.ReactNode;
 }
 
-export const StatTile: React.FC<StatTileProps> = ({ label, value, delta, hint, size = 'md', className = '', children }) => (
+export const StatTile: React.FC<StatTileProps> = ({
+  label,
+  value,
+  delta,
+  hint,
+  size = 'md',
+  className = '',
+  children,
+}) => (
   <div className={`min-w-0 ${className}`}>
     <p className="text-sm font-medium text-on-surface-variant">{label}</p>
     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p className={`${size === 'hero' ? 'text-[44px] leading-[52px] font-normal tracking-tight' : 'text-[28px] leading-9 font-normal'} text-on-surface tabular-nums`}>{value}</p>
+      <p
+        className={`${size === 'hero' ? 'text-[44px] leading-[52px] font-normal tracking-tight' : 'text-[28px] leading-9 font-normal'} text-on-surface tabular-nums`}
+      >
+        {value}
+      </p>
       {delta}
     </div>
     {hint && <p className="mt-1 text-xs text-on-surface-variant">{hint}</p>}

@@ -1,8 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { historySeries, monthEndDates, homeSparkline, isoDaysBefore, deltaOverDays, shiftMonth, availabilityShares } from './homeSeries';
+import {
+  historySeries,
+  monthEndDates,
+  homeSparkline,
+  isoDaysBefore,
+  deltaOverDays,
+  shiftMonth,
+  availabilityShares,
+} from './homeSeries';
 
 describe('homeSeries', () => {
-  it('décale les mois, y compris au changement d\'année', () => {
+  it("décale les mois, y compris au changement d'année", () => {
     expect(shiftMonth('2026-01', -1)).toBe('2025-12');
     expect(shiftMonth('2026-10', -11)).toBe('2025-11');
     expect(shiftMonth('2025-12', 1)).toBe('2026-01');
@@ -24,21 +32,25 @@ describe('homeSeries', () => {
     expect(historySeries(history, 700, '2026-10-07')).toEqual([1000, 700]);
   });
 
-  it('liste les fins de mois puis aujourd\'hui', () => {
+  it("liste les fins de mois puis aujourd'hui", () => {
     expect(monthEndDates('2026-03-10', 4)).toEqual(['2025-12-31', '2026-01-31', '2026-02-28', '2026-03-10']);
   });
 
-  it('reconstitue la courbe par les mouvements quand l\'historique est trop court', () => {
+  it("reconstitue la courbe par les mouvements quand l'historique est trop court", () => {
     const savingsAt = (iso: string) => (iso < '2026-02-01' ? 100 : 200);
-    expect(homeSparkline({ history: [], current: 250, today: '2026-03-10', savingsAt, months: 4 })).toEqual([100, 100, 200, 250]);
+    expect(homeSparkline({ history: [], current: 250, today: '2026-03-10', savingsAt, months: 4 })).toEqual([
+      100, 100, 200, 250,
+    ]);
   });
 
-  it('préfère l\'historique dès trois points', () => {
+  it("préfère l'historique dès trois points", () => {
     const history = [
       { date: '2026-01-05', totalAmount: 0, ownedAmount: 10 },
       { date: '2026-02-05', totalAmount: 0, ownedAmount: 20 },
     ];
-    expect(homeSparkline({ history, current: 30, today: '2026-03-10', savingsAt: () => 999, months: 4 })).toEqual([10, 20, 30]);
+    expect(homeSparkline({ history, current: 30, today: '2026-03-10', savingsAt: () => 999, months: 4 })).toEqual([
+      10, 20, 30,
+    ]);
   });
 
   it('calcule la variation sur 30 jours', () => {

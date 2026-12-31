@@ -9,8 +9,15 @@ import { Subscriptions } from './Subscriptions';
 
 afterEach(cleanup);
 
-const sub = (id: string, name: string, amount: number): Subscription =>
-  ({ id, name, amount, debitAccount: '', frequency: 'monthly', anchorDate: '2026-01-05', active: true });
+const sub = (id: string, name: string, amount: number): Subscription => ({
+  id,
+  name,
+  amount,
+  debitAccount: '',
+  frequency: 'monthly',
+  anchorDate: '2026-01-05',
+  active: true,
+});
 
 const Harness: React.FC<{ initial: Subscription[] }> = ({ initial }) => {
   const [list, setList] = useState(initial);
@@ -58,7 +65,9 @@ describe('Abonnement partagé et paiement en plusieurs fois', () => {
     fill('Payé en plusieurs fois (facultatif)', '4');
     expect(screen.getByLabelText('Date du premier prélèvement')).toBeTruthy();
     submit();
-    expect(flat(screen.getAllByRole('listitem')[0].textContent)).toMatch(/4 fois, encore 4, fini le \d{2}\/\d{2}\/\d{4}/);
+    expect(flat(screen.getAllByRole('listitem')[0].textContent)).toMatch(
+      /4 fois, encore 4, fini le \d{2}\/\d{2}\/\d{4}/,
+    );
   });
 
   it('fini : « Terminé », hors du budget', () => {
@@ -70,15 +79,25 @@ describe('Abonnement partagé et paiement en plusieurs fois', () => {
 
 describe('Abonnements : app ouverte plusieurs jours, préavis', () => {
   const flat = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ');
-  const yearly = (over: Partial<Subscription>): Subscription => ({ ...sub('a', 'Assurance', 300), frequency: 'yearly', ...over });
-  afterEach(() => { vi.useRealTimers(); });
+  const yearly = (over: Partial<Subscription>): Subscription => ({
+    ...sub('a', 'Assurance', 300),
+    frequency: 'yearly',
+    ...over,
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('trois jours plus tard : la liste et la date préremplie suivent, une date choisie reste (AUDIT-TIME-07)', () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 24, 12) });
     render(<Harness initial={[{ ...sub('a', 'Musique', 10), anchorDate: '2026-11-29' }]} />);
     const date = () => (screen.getByLabelText("Date d'un prélèvement") as HTMLInputElement).value;
     const row = () => flat(screen.getAllByRole('listitem')[0].textContent);
-    const wake = (day: number) => act(() => { vi.setSystemTime(new Date(2026, 11, day, 9)); window.dispatchEvent(new Event('focus')); });
+    const wake = (day: number) =>
+      act(() => {
+        vi.setSystemTime(new Date(2026, 11, day, 9));
+        window.dispatchEvent(new Event('focus'));
+      });
     expect(row()).toContain('dans 5 jours');
     expect(date()).toBe('2026-12-24');
     wake(27);
@@ -96,18 +115,25 @@ describe('Abonnements : app ouverte plusieurs jours, préavis', () => {
     unmount();
     vi.setSystemTime(new Date(2026, 11, 12, 12));
     render(<Harness initial={[yearly({ anchorDate: '2026-01-10', noticeDays: 30 })]} />);
-    expect(flat(document.body.textContent)).toContain('Trop tard pour le prélèvement du 10/01/2027. Pour éviter le suivant : résiliez au plus tard le 11/12/2027.');
+    expect(flat(document.body.textContent)).toContain(
+      'Trop tard pour le prélèvement du 10/01/2027. Pour éviter le suivant : résiliez au plus tard le 11/12/2027.',
+    );
   });
 
   it('un préavis illisible est refusé, pas oublié', () => {
     const onUpdate = vi.fn();
     render(<Subscriptions subscriptions={[]} onUpdate={onUpdate} />);
-    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    fill("Nom de l'abonnement", 'Assurance'); fill('Montant', '300'); fill('Régularité', 'yearly');
+    const fill = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fill("Nom de l'abonnement", 'Assurance');
+    fill('Montant', '300');
+    fill('Régularité', 'yearly');
     for (const bad of ['un mois', '0', '30,5', '3000']) {
       fill('Préavis de résiliation (jours, facultatif)', bad);
       fireEvent.click(screen.getByRole('button', { name: "Ajouter l'abonnement" }));
-      expect(screen.getByRole('alert').textContent, bad).toMatch(/Préavis : indiquez un nombre de jours entre 1 et 365/);
+      expect(screen.getByRole('alert').textContent, bad).toMatch(
+        /Préavis : indiquez un nombre de jours entre 1 et 365/,
+      );
     }
     expect(onUpdate).not.toHaveBeenCalled();
     fill('Préavis de résiliation (jours, facultatif)', '30');

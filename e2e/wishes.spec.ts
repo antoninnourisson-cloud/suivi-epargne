@@ -9,7 +9,13 @@ import { goTo } from './nav';
 
 const openDemo = async (page: Page) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.locator('main h2').first()).toBeVisible();
 };
@@ -24,7 +30,10 @@ test('Envies : totaux, ajout, « Je l’achète » prérempli puis envie acheté
   await goTo(page, 'Envies', isMobile);
 
   // Onglet et totaux.
-  await expect(page.locator('main').getByRole('tab', { name: 'Envies', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('main').getByRole('tab', { name: 'Envies', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   const summary = page.getByRole('region', { name: "Vos envies et l'argent disponible" });
   await expect(summary).toBeVisible();
   expect(await flat(summary)).toContain('Vosenvies:1973€');
@@ -93,10 +102,19 @@ const todoList = async (page: Page) => {
   return list;
 };
 
-test('Envie à la volée : ajout sans prix par le raccourci, tâche de l’Accueil, prix complété, tâche disparue', async ({ page, isMobile }) => {
+test('Envie à la volée : ajout sans prix par le raccourci, tâche de l’Accueil, prix complété, tâche disparue', async ({
+  page,
+  isMobile,
+}) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1&action=quickadd');
   const dialog = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
   await expect(dialog).toBeVisible();
@@ -111,7 +129,10 @@ test('Envie à la volée : ajout sans prix par le raccourci, tâche de l’Accue
   const todo = (await todoList(page)).getByRole('listitem').filter({ hasText: 'Envies à compléter' });
   await expect(todo).toContainText('2 envies sans prix');
   await todo.getByRole('button', { name: 'Compléter' }).click();
-  await expect(page.locator('main').getByRole('tab', { name: 'Envies', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('main').getByRole('tab', { name: 'Envies', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await expect(page.getByRole('listitem').filter({ hasText: 'Sac à dos' })).toContainText('Prix à compléter');
   await expect(page.getByRole('button', { name: "Je l'achète : Sac à dos" })).toHaveCount(0);
 
@@ -131,7 +152,13 @@ test('Envie à la volée : ajout sans prix par le raccourci, tâche de l’Accue
 });
 
 test('Lien direct ?action=wish : la feuille s’ouvre sur Envie, le clavier va sur le nom', async ({ page }) => {
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1&action=wish');
   const dialog = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
   await expect(dialog).toBeVisible();

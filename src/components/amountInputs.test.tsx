@@ -12,8 +12,30 @@ import { ToastContext } from './Toast';
 afterEach(cleanup);
 
 const accounts: SavingsAccount[] = [
-  { id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 5000, ownedAmount: 5000, parentalCapital: 0, interestRate: 1.7, ceiling: 22950, movements: [] },
-  { id: 'av', name: 'Assurance vie', institution: 'B', type: AccountType.ASSURANCE_VIE, totalAmount: 4000, ownedAmount: 4000, parentalCapital: 0, interestRate: 2.6, totalDeposits: 3800, movements: [] },
+  {
+    id: 'la',
+    name: 'Livret A',
+    institution: 'B',
+    type: AccountType.LIVRET_A,
+    totalAmount: 5000,
+    ownedAmount: 5000,
+    parentalCapital: 0,
+    interestRate: 1.7,
+    ceiling: 22950,
+    movements: [],
+  },
+  {
+    id: 'av',
+    name: 'Assurance vie',
+    institution: 'B',
+    type: AccountType.ASSURANCE_VIE,
+    totalAmount: 4000,
+    ownedAmount: 4000,
+    parentalCapital: 0,
+    interestRate: 2.6,
+    totalDeposits: 3800,
+    movements: [],
+  },
 ];
 
 describe('RecurringManager : montants contrôlés (AUDIT-BUG-02)', () => {

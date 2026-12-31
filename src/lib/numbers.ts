@@ -50,7 +50,9 @@ export const ambiguousThousandsMessage = (text: string): string => {
 
 /** Message explicite avec exemple pour tout montant illisible ou ambigu. */
 export const unreadableAmountMessage = (text: string, example = '1 250'): string =>
-  isAmbiguousThousands(text) ? ambiguousThousandsMessage(text) : `Montant non reconnu : écrivez par exemple ${example}.`;
+  isAmbiguousThousands(text)
+    ? ambiguousThousandsMessage(text)
+    : `Montant non reconnu : écrivez par exemple ${example}.`;
 
 /**
  * Taux stocké en fraction (0,186) ↔ affiché en pourcentage (18,6 %). Arrondi pour effacer le

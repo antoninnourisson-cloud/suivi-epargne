@@ -22,9 +22,11 @@ export interface PeriodExport {
  */
 export const periodCsvExport = (accounts: SavingsAccount[], range: DateRange): PeriodExport | null => {
   const series = buildStackedSeries(accounts, range, { thin: false });
-  const [head] = series, tail = series.at(-1);
+  const [head] = series,
+    tail = series.at(-1);
   if (!head || !tail) return null;
-  const first = head.date, last = tail.date;
+  const first = head.date,
+    last = tail.date;
   const amount = (v: unknown) => (typeof v === 'number' ? csvAmount(v) : '');
   return {
     fileName: `pecule-evolution-${first}-au-${last}.csv`,
@@ -34,4 +36,3 @@ export const periodCsvExport = (accounts: SavingsAccount[], range: DateRange): P
     ],
   };
 };
-

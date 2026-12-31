@@ -4,7 +4,13 @@ import { clockDate } from '../clock';
 import { FiscalConfig, RateChange, AccountType, AccountMovement, SavingsAccount } from '../../types';
 import { formatISODay, parseISODate, daysBetween } from '../dates';
 import { round2, signedAmount } from '../money';
-import { computeCapitalGainsTax, socialChargesRateFor, socialChargesShareAtWithdrawal, tracksDeposits, YEARLY_TAXED_INTEREST_TYPES } from './capitalTax';
+import {
+  computeCapitalGainsTax,
+  socialChargesRateFor,
+  socialChargesShareAtWithdrawal,
+  tracksDeposits,
+  YEARLY_TAXED_INTEREST_TYPES,
+} from './capitalTax';
 import { existedAt } from './availability';
 import { balanceAt } from './balanceAt';
 import { isBalanceReading, isInitialBalance, isStartingBalance, settledMovements } from './savings';
@@ -30,7 +36,10 @@ export const REGULATED_TYPES = [AccountType.LIVRET_A, AccountType.LDDS, AccountT
  * Un compte à terme verse ses intérêts selon son contrat (souvent à l'échéance) : pas ici.
  */
 export const INTEREST_CREDITED_DEC31_TYPES: readonly AccountType[] = [
-  ...REGULATED_TYPES, AccountType.LIVRET_BANCAIRE, AccountType.CEL, AccountType.PEL,
+  ...REGULATED_TYPES,
+  AccountType.LIVRET_BANCAIRE,
+  AccountType.CEL,
+  AccountType.PEL,
 ];
 
 /**
@@ -67,7 +76,10 @@ export const rateOn = (a: Rated, day: Date): number =>
 /** Prochain changement déjà noté après le jour `day`, s'il y en a un. */
 export const nextRateChange = (a: Rated, day: Date): { rate: number; from: string } | undefined => {
   const today = formatISODay(day);
-  const from = (a.rateHistory ?? []).map(c => c.date).filter(d => d > today).sort()[0];
+  const from = (a.rateHistory ?? [])
+    .map(c => c.date)
+    .filter(d => d > today)
+    .sort()[0];
   return from === undefined ? undefined : { rate: rateOn(a, parseISODate(from)), from };
 };
 
@@ -124,7 +136,9 @@ const quinzaineStarts = (year: number): Date[] => {
  *   (retiré le 3 mars → ne rapporte plus depuis le 1er mars).
  */
 const quinzaineEffectiveDate = (d: Date, isDeposit: boolean): Date => {
-  const y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
+  const y = d.getFullYear(),
+    m = d.getMonth(),
+    day = d.getDate();
   if (isDeposit) return day < 16 ? new Date(y, m, 16) : new Date(y, m + 1, 1);
   return day >= 16 ? new Date(y, m, 16) : new Date(y, m, 1);
 };
@@ -137,17 +151,26 @@ export const isInterestEstimated = (a: Pick<SavingsAccount, 'openingDate' | 'mov
   !a.openingDate && a.movements.some(m => isStartingBalance(m) && m.date.startsWith(`${year}-`));
 
 /** Ce qui accompagne un montant isInterestEstimated, partout où il s'affiche. */
-export const ESTIMATED_NOTE = ' (estimation : date d\'ouverture inconnue)';
+export const ESTIMATED_NOTE = " (estimation : date d'ouverture inconnue)";
 
 /**
  * Vue « part des parents seule » d'un compte, pour computeAccruedInterest : leur capital
  * d'aujourd'hui et leurs mouvements, à leur date.
  */
 export const parentalInterestView = (a: {
-  type: AccountType; interestRate?: number; rateHistory?: RateChange[]; openingDate?: string;
-  totalAmount: number; ownedAmount: number; parentalCapital?: number; movements: AccountMovement[];
+  type: AccountType;
+  interestRate?: number;
+  rateHistory?: RateChange[];
+  openingDate?: string;
+  totalAmount: number;
+  ownedAmount: number;
+  parentalCapital?: number;
+  movements: AccountMovement[];
 }) => ({
-  type: a.type, interestRate: a.interestRate, rateHistory: a.rateHistory, openingDate: a.openingDate,
+  type: a.type,
+  interestRate: a.interestRate,
+  rateHistory: a.rateHistory,
+  openingDate: a.openingDate,
   totalAmount: a.parentalCapital ?? Math.max(0, a.totalAmount - a.ownedAmount),
   movements: a.movements.filter(m => m.kind === 'parental').map(m => ({ ...m, kind: undefined })),
 });
@@ -166,9 +189,16 @@ export const parentalInterestView = (a: {
  * cette date ; celle qui court n'est pas encore gagnée).
  */
 export const computeAccruedInterest = (
-  accountIn: { type: AccountType; totalAmount: number; movements: AccountMovement[]; interestRate?: number; rateHistory?: RateChange[]; openingDate?: string },
+  accountIn: {
+    type: AccountType;
+    totalAmount: number;
+    movements: AccountMovement[];
+    interestRate?: number;
+    rateHistory?: RateChange[];
+    openingDate?: string;
+  },
   year: number,
-  asOfDate: Date = clockDate()
+  asOfDate: Date = clockDate(),
 ): number => {
   // Un solde de départ (le vôtre, celui de vos parents) est l'argent présent à la création du
   // compte dans l'app : il rapporte depuis l'ouverture réelle du compte, pas depuis le jour de
@@ -183,15 +213,25 @@ export const computeAccruedInterest = (
   const opened = accountIn.openingDate;
   const untraced = opened ? accountIn.totalAmount - sumMovements(accountIn.movements) : 0;
   const hasParental = accountIn.movements.some(m => m.kind === 'parental');
-  const departDate = opened ? [opened, ...accountIn.movements.filter(m => !hasParental || m.kind === 'parental').map(m => m.date)].sort()[0] : undefined;
+  const departDate = opened
+    ? [opened, ...accountIn.movements.filter(m => !hasParental || m.kind === 'parental').map(m => m.date)].sort()[0]
+    : undefined;
   const account = {
     ...accountIn,
     movements: [
-      ...(departDate && untraced > 0.005 ? [{ id: 'depart', date: departDate, amount: untraced, label: '', type: 'IN' as const }] : []),
+      ...(departDate && untraced > 0.005
+        ? [{ id: 'depart', date: departDate, amount: untraced, label: '', type: 'IN' as const }]
+        : []),
       ...accountIn.movements.map(m => {
         if (!isStartingBalance(m)) return m;
         const addedYear = Number(m.date.slice(0, 4));
-        const date = !opened ? (year >= addedYear ? `${addedYear - 1}-12-31` : m.date) : opened <= m.date ? opened : m.date;
+        const date = !opened
+          ? year >= addedYear
+            ? `${addedYear - 1}-12-31`
+            : m.date
+          : opened <= m.date
+            ? opened
+            : m.date;
         return { ...m, date };
       }),
     ],
@@ -229,7 +269,7 @@ export const computeAccruedInterest = (
           balance += isDeposit ? m.amount : -m.amount;
         }
       }
-      if (balance > 0) interest += balance * (rateAtDate(currentRate, account.rateHistory, q) / 100) / 24;
+      if (balance > 0) interest += (balance * (rateAtDate(currentRate, account.rateHistory, q) / 100)) / 24;
     }
     return interest;
   }
@@ -248,12 +288,16 @@ export const computeAccruedInterest = (
     // daysBetween arrondit en jours calendaires entiers : une division brute par MS_PER_DAY
     // renvoie 184,04 jours sur une période traversant le passage à l'heure d'hiver.
     const days = daysBetween(from, to);
-    if (days > 0 && bal > 0) interest += bal * (rateAtDate(currentRate, account.rateHistory, from) / 100) * (days / 365);
+    if (days > 0 && bal > 0)
+      interest += bal * (rateAtDate(currentRate, account.rateHistory, from) / 100) * (days / 365);
   };
   const accrue = (from: Date, to: Date, bal: number) => {
     let start = from;
     for (const b of rateBreaks) {
-      if (b > start && b < to) { accrueSpan(start, b, bal); start = b; }
+      if (b > start && b < to) {
+        accrueSpan(start, b, bal);
+        start = b;
+      }
     }
     accrueSpan(start, to, bal);
   };
@@ -292,9 +336,16 @@ export const lastRateRevision = (asOfDate: Date = clockDate()): { key: string; d
  * fenêtre de rappel) ou si tous les comptes sont à jour.
  */
 export const findStaleRegulatedRates = (
-  accounts: { id: string; name: string; type: AccountType; interestRate?: number; rateHistory?: RateChange[]; rateReviewedAt?: string }[],
+  accounts: {
+    id: string;
+    name: string;
+    type: AccountType;
+    interestRate?: number;
+    rateHistory?: RateChange[];
+    rateReviewedAt?: string;
+  }[],
   asOfDate: Date = clockDate(),
-  reminderWindowDays = 45
+  reminderWindowDays = 45,
 ): { revision: { key: string; date: Date; label: string }; accounts: { id: string; name: string }[] } | null => {
   const revision = lastRateRevision(asOfDate);
   // Passé la fenêtre, on cesse de harceler : si l'utilisateur n'a rien changé après 45
@@ -304,8 +355,9 @@ export const findStaleRegulatedRates = (
   const stale = accounts
     .filter(a => REGULATED_TYPES.includes(a.type))
     .filter(a => {
-      const touched = (a.rateHistory || []).some(c => parseISODate(c.date) >= revision.date)
-        || (!!a.rateReviewedAt && parseISODate(a.rateReviewedAt) >= revision.date);
+      const touched =
+        (a.rateHistory || []).some(c => parseISODate(c.date) >= revision.date) ||
+        (!!a.rateReviewedAt && parseISODate(a.rateReviewedAt) >= revision.date);
       return !touched;
     })
     .map(a => ({ id: a.id, name: a.name }));
@@ -323,12 +375,14 @@ export const findStaleRegulatedRates = (
  */
 export const findAccountsAwaitingAnnualStatement = (
   accounts: SavingsAccount[],
-  asOfDate: Date = clockDate()
+  asOfDate: Date = clockDate(),
 ): SavingsAccount[] => {
   const yearStart = `${asOfDate.getFullYear()}-01-01`;
-  return accounts.filter(a =>
-    tracksDeposits(a.type) && a.totalAmount > 0 &&
-    !a.movements.some(m => m.kind === 'valuation' && m.date >= yearStart)
+  return accounts.filter(
+    a =>
+      tracksDeposits(a.type) &&
+      a.totalAmount > 0 &&
+      !a.movements.some(m => m.kind === 'valuation' && m.date >= yearStart),
   );
 };
 
@@ -337,7 +391,8 @@ export const findAccountsAwaitingAnnualStatement = (
 // ---------------------------------------------------------------------------
 
 /** Libellé qui désigne des intérêts (« Intérêts », « intérêts 2026 », « Interets »…). */
-export const isInterestLabel = (label: string | undefined) => /(^|[^\p{L}])int[ée]r[êe]ts?($|[^\p{L}])/iu.test(label || '');
+export const isInterestLabel = (label: string | undefined) =>
+  /(^|[^\p{L}])int[ée]r[êe]ts?($|[^\p{L}])/iu.test(label || '');
 
 /**
  * Mouvement d'intérêts : marqué comme tel par l'app (`tag`), ou, pour les saisies d'avant cette
@@ -353,10 +408,13 @@ export const isInterestMovement = (m: Pick<AccountMovement, 'kind' | 'label' | '
  * un crédit unique au 31 décembre. Jamais un livret réglementé, dont les intérêts s'ajoutent
  * toujours ce jour-là.
  */
-const paidDuringYear = (account: { type: AccountType; openingDate?: string; movements: AccountMovement[] }, year: number): boolean =>
-  !REGULATED_TYPES.includes(account.type)
-  && account.movements.filter(m => isInterestMovement(m) && m.date >= `${year}-04-01` && m.date < `${year}-12-31`).length
-    >= (account.openingDate && account.openingDate >= `${year}-10-01` ? 1 : 2);
+const paidDuringYear = (
+  account: { type: AccountType; openingDate?: string; movements: AccountMovement[] },
+  year: number,
+): boolean =>
+  !REGULATED_TYPES.includes(account.type) &&
+  account.movements.filter(m => isInterestMovement(m) && m.date >= `${year}-04-01` && m.date < `${year}-12-31`)
+    .length >= (account.openingDate && account.openingDate >= `${year}-10-01` ? 1 : 2);
 
 /** Les intérêts de `year` s'ajoutent à ce compte en une fois, le 31 décembre. */
 export const isCreditedAtYearEnd = (account: Parameters<typeof paidDuringYear>[0], year: number): boolean =>
@@ -380,11 +438,16 @@ const isInterestOfYear = (m: Pick<AccountMovement, 'date' | 'label'>, year: numb
 const plausibleInterest = (noted: AccountMovement[], year: number, expected: number): AccountMovement[] => {
   // Ce que la banque retient (sorties) suit les intérêts gardés.
   const withTax = (test: (m: AccountMovement) => boolean) => {
-    const kept = noted.filter(m => m.type === 'IN' && (m.date <= `${year}-12-31` || m.label.includes(String(year)) || test(m)));
+    const kept = noted.filter(
+      m => m.type === 'IN' && (m.date <= `${year}-12-31` || m.label.includes(String(year)) || test(m)),
+    );
     return kept.length > 0 ? noted.filter(m => m.type === 'OUT' || kept.includes(m)) : [];
   };
   const near = withTax(m => resemblesInterest(m.amount, expected));
-  return [noted, near].find(list => resemblesInterest(sumMovements(list), expected)) ?? withTax(m => couldBeInterest(m.amount, expected));
+  return (
+    [noted, near].find(list => resemblesInterest(sumMovements(list), expected)) ??
+    withTax(m => couldBeInterest(m.amount, expected))
+  );
 };
 
 /** Intérêts de fin d'année notés un peu en avance : dès le 20 décembre. Règle de lecture, pas une date officielle. */
@@ -402,16 +465,28 @@ const creditSeasonStart = (year: number) => `${year}-12-20`;
  * servent toutes.
  */
 export const yearEndInterestMovements = (
-  account: { type: AccountType; movements: AccountMovement[] }, year: number, todayISO: string, expected = 0,
+  account: { type: AccountType; movements: AccountMovement[] },
+  year: number,
+  todayISO: string,
+  expected = 0,
 ): { interest: AccountMovement[]; corrections: AccountMovement[]; others: AccountMovement[] } => {
   const noted = account.movements.filter(m => m.date >= creditSeasonStart(year) && m.date <= todayISO);
   const all = noted.filter(m => isInterestMovement(m) && isInterestOfYear(m, year));
-  const nextMonth = (m: AccountMovement) => !REGULATED_TYPES.includes(account.type) && m.date > `${year + 1}-01-15` && !/20\d{2}/.test(m.label);
+  const nextMonth = (m: AccountMovement) =>
+    !REGULATED_TYPES.includes(account.type) && m.date > `${year + 1}-01-15` && !/20\d{2}/.test(m.label);
   const ofSeason = all.some(m => !nextMonth(m)) ? all.filter(m => !nextMonth(m)) : all;
   const interest = expected > 0.005 ? plausibleInterest(ofSeason, year, expected) : ofSeason;
   return {
-    interest, others: all.filter(m => !interest.includes(m)),
-    corrections: noted.filter(m => m.date >= `${year}-12-31` && m.date <= creditSeasonEnd(year) && !isInterestMovement(m) && isBalanceReading(m) && !!m.kind),
+    interest,
+    others: all.filter(m => !interest.includes(m)),
+    corrections: noted.filter(
+      m =>
+        m.date >= `${year}-12-31` &&
+        m.date <= creditSeasonEnd(year) &&
+        !isInterestMovement(m) &&
+        isBalanceReading(m) &&
+        !!m.kind,
+    ),
   };
 };
 
@@ -422,25 +497,41 @@ export const yearEndInterestMovements = (
  */
 export const interestMargin = (expected: number) => Math.max(expected * 0.1, Math.min(5, expected / 2));
 /** Ce montant peut être ces intérêts, à la marge du calcul près. */
-export const resemblesInterest = (amount: number, expected: number): boolean => Math.abs(amount - expected) <= interestMargin(expected);
+export const resemblesInterest = (amount: number, expected: number): boolean =>
+  Math.abs(amount - expected) <= interestMargin(expected);
 /**
  * Un mouvement de ce montant pourrait être ces intérêts, notés sous un autre nom : la moitié en plus
  * ou en moins, 5 € au moins. Au-delà, c'est un versement, même s'il tombe juste.
  */
-export const couldBeInterest = (amount: number, expected: number): boolean => Math.abs(amount - expected) <= Math.max(expected / 2, 5);
+export const couldBeInterest = (amount: number, expected: number): boolean =>
+  Math.abs(amount - expected) <= Math.max(expected / 2, 5);
 /** Une correction de ce montant contient sans doute les intérêts attendus. */
-export const coversInterest = (corrected: number, expected: number): boolean => corrected > 0.005 && corrected >= expected - interestMargin(expected);
+export const coversInterest = (corrected: number, expected: number): boolean =>
+  corrected > 0.005 && corrected >= expected - interestMargin(expected);
 
 /**
  * Entrées notées depuis le 31 décembre `year` qui pourraient être les intérêts de l'année, sous un
  * autre nom (« Virement banque », « Correction de solde ») : ni virement entre comptes, ni versement
  * d'une paie, ni solde initial, ni mouvement déjà marqué comme intérêts.
  */
-export const interestCandidates = (account: { movements: AccountMovement[] }, year: number, todayISO: string): AccountMovement[] =>
-  account.movements.filter(m =>
-    m.type === 'IN' && !m.linkId && !m.payId && (!m.tag || m.tag === 'reading') && (!m.kind || m.kind === 'adjustment')
-    && !isInitialBalance(m) && !isInterestMovement(m)
-    && m.date >= `${year}-12-31` && m.date <= todayISO && m.date <= creditSeasonEnd(year));
+export const interestCandidates = (
+  account: { movements: AccountMovement[] },
+  year: number,
+  todayISO: string,
+): AccountMovement[] =>
+  account.movements.filter(
+    m =>
+      m.type === 'IN' &&
+      !m.linkId &&
+      !m.payId &&
+      (!m.tag || m.tag === 'reading') &&
+      (!m.kind || m.kind === 'adjustment') &&
+      !isInitialBalance(m) &&
+      !isInterestMovement(m) &&
+      m.date >= `${year}-12-31` &&
+      m.date <= todayISO &&
+      m.date <= creditSeasonEnd(year),
+  );
 
 /**
  * Parmi ces entrées, celle qui ressemble le plus à `amount` (intérêts saisis, sinon calculés), à la
@@ -449,11 +540,16 @@ export const interestCandidates = (account: { movements: AccountMovement[] }, ye
 export const likelyInterest = (candidates: AccountMovement[], year: number, amount: number): AccountMovement | null => {
   const rank = (m: AccountMovement) => (m.date === `${year}-12-31` ? 0 : 1);
   const gap = (m: AccountMovement) => Math.abs(m.amount - amount);
-  return candidates.filter(m => resemblesInterest(m.amount, amount)).sort((a, b) => rank(a) - rank(b) || gap(a) - gap(b))[0] ?? null;
+  return (
+    candidates
+      .filter(m => resemblesInterest(m.amount, amount))
+      .sort((a, b) => rank(a) - rank(b) || gap(a) - gap(b))[0] ?? null
+  );
 };
 
 /** Somme signée de mouvements, au centime. */
-export const sumMovements = (movements: AccountMovement[]): number => round2(movements.reduce((s, m) => s + signedAmount(m), 0));
+export const sumMovements = (movements: AccountMovement[]): number =>
+  round2(movements.reduce((s, m) => s + signedAmount(m), 0));
 
 /**
  * Ce qui reste de `gross` € d'intérêts de l'année une fois que la banque a retenu sa part : tout
@@ -467,19 +563,31 @@ export const sumMovements = (movements: AccountMovement[]): number => round2(mov
  * Vérifié le 2026-12-31 : https://www.economie.gouv.fr/particuliers/gerer-mon-argent/gerer-mon-budget-et-mon-epargne/quelle-est-la-fiscalite-de-lassurance-vie
  */
 export const afterBankTax = (
-  account: Parameters<typeof computeCapitalGainsTax>[0] & { heldAbroad?: boolean }, gross: number, year: number, fiscalConfig: FiscalConfig,
+  account: Parameters<typeof computeCapitalGainsTax>[0] & { heldAbroad?: boolean },
+  gross: number,
+  year: number,
+  fiscalConfig: FiscalConfig,
 ): { amount: number; taxNote: string | null; taxed: boolean } => {
   const insurance = account.type === AccountType.ASSURANCE_VIE;
-  if (!(gross > 0) || !(insurance || YEARLY_TAXED_INTEREST_TYPES.includes(account.type))) return { amount: gross, taxNote: null, taxed: false };
+  if (!(gross > 0) || !(insurance || YEARLY_TAXED_INTEREST_TYPES.includes(account.type)))
+    return { amount: gross, taxNote: null, taxed: false };
   if (account.heldAbroad) return { amount: gross, taxNote: 'avant impôt, à déclarer vous-même', taxed: false };
   if (insurance) {
-    if (account.euroFundPct === undefined) return { amount: gross, taxNote: 'avant prélèvements sociaux', taxed: false };
-    const withheld = gross * (1 - socialChargesShareAtWithdrawal(account)) * socialChargesRateFor(account, fiscalConfig, new Date(year, 11, 31));
+    if (account.euroFundPct === undefined)
+      return { amount: gross, taxNote: 'avant prélèvements sociaux', taxed: false };
+    const withheld =
+      gross *
+      (1 - socialChargesShareAtWithdrawal(account)) *
+      socialChargesRateFor(account, fiscalConfig, new Date(year, 11, 31));
     return { amount: gross - withheld, taxNote: withheld > 0 ? 'après prélèvements sociaux' : null, taxed: false };
   }
   const tax = computeCapitalGainsTax(account, gross, fiscalConfig, new Date(year, 11, 31));
   const taxed = tax.incomeTax > 0;
-  return { amount: tax.netInterest, taxNote: taxed ? 'après impôt et prélèvements sociaux' : 'après prélèvements sociaux', taxed };
+  return {
+    amount: tax.netInterest,
+    taxNote: taxed ? 'après impôt et prélèvements sociaux' : 'après prélèvements sociaux',
+    taxed,
+  };
 };
 
 /**
@@ -488,7 +596,10 @@ export const afterBankTax = (
  * (computeAccruedInterest) ne sert qu'à la déclaration et aux calculs intermédiaires.
  */
 export const computeCreditedInterest = (
-  account: Parameters<typeof computeAccruedInterest>[0] & { heldAbroad?: boolean }, year: number, fiscalConfig: FiscalConfig, asOfDate: Date = new Date(year + 1, 0, 1),
+  account: Parameters<typeof computeAccruedInterest>[0] & { heldAbroad?: boolean },
+  year: number,
+  fiscalConfig: FiscalConfig,
+  asOfDate: Date = new Date(year + 1, 0, 1),
 ) => afterBankTax(account, computeAccruedInterest(account, year, asOfDate), year, fiscalConfig);
 
 /**
@@ -500,10 +611,17 @@ export const computeCreditedInterest = (
  * l'impôt retenu : jamais plus que les intérêts du compte.
  */
 export const computeCreditedParentalInterest = (
-  accounts: (Parameters<typeof computeAccruedInterest>[0] & { ownedAmount: number; parentalCapital?: number; heldAbroad?: boolean })[],
-  year: number, fiscalConfig: FiscalConfig, asOfDate: Date = new Date(year + 1, 0, 1),
+  accounts: (Parameters<typeof computeAccruedInterest>[0] & {
+    ownedAmount: number;
+    parentalCapital?: number;
+    heldAbroad?: boolean;
+  })[],
+  year: number,
+  fiscalConfig: FiscalConfig,
+  asOfDate: Date = new Date(year + 1, 0, 1),
 ): { total: number; parental: number; own: number } => {
-  let total = 0, parental = 0;
+  let total = 0,
+    parental = 0;
   for (const a of accounts) {
     const gross = computeAccruedInterest(a, year, asOfDate);
     if (!(gross > 0)) continue;
@@ -547,9 +665,23 @@ export const suggestCreditedInterest = (
   const { interest, corrections } = yearEndInterestMovements(account, year, until, expected.amount);
   const corrected = Math.max(0, sumMovements(corrections.filter(m => m.date > `${year}-12-31`)));
   if (sumMovements(interest) > 0 || coversInterest(corrected, expected.amount)) return null;
-  if (likelyInterest(interestCandidates(account, year, until).filter(m => m.kind === 'adjustment'), year, expected.amount)) return null;
+  if (
+    likelyInterest(
+      interestCandidates(account, year, until).filter(m => m.kind === 'adjustment'),
+      year,
+      expected.amount,
+    )
+  )
+    return null;
   const amount = round2(expected.amount - corrected);
-  return amount > 0.005 ? { year, amount, ...(expected.taxNote ? { taxNote: expected.taxNote } : {}), ...(isInterestEstimated(account, year) ? { estimated: true } : {}) } : null;
+  return amount > 0.005
+    ? {
+        year,
+        amount,
+        ...(expected.taxNote ? { taxNote: expected.taxNote } : {}),
+        ...(isInterestEstimated(account, year) ? { estimated: true } : {}),
+      }
+    : null;
 };
 
 /**
@@ -560,14 +692,15 @@ export const suggestCreditedInterest = (
 export const quinzaineWithdrawalTip = (
   account: { type: AccountType; interestRate?: number; rateHistory?: RateChange[] },
   amount: number,
-  date: Date
+  date: Date,
 ): { waitUntil: string; gain: number } | null => {
   if (!REGULATED_TYPES.includes(account.type) || amount <= 0) return null;
   const day = date.getDate();
   if (day === 1 || day === 16) return null;
-  const gain = amount * (rateOn(account, date) / 100) / 24;
+  const gain = (amount * (rateOn(account, date) / 100)) / 24;
   if (gain < 0.5) return null;
-  const next = day < 16 ? new Date(date.getFullYear(), date.getMonth(), 16) : new Date(date.getFullYear(), date.getMonth() + 1, 1);
+  const next =
+    day < 16 ? new Date(date.getFullYear(), date.getMonth(), 16) : new Date(date.getFullYear(), date.getMonth() + 1, 1);
   return { waitUntil: formatISODay(next), gain };
 };
 
@@ -582,25 +715,34 @@ export const quinzaineWithdrawalTip = (
  * (`rateReviewedAt`, posé par l'Accueil comme par la clôture de l'année : une seule trace).
  */
 export const findAvRateUpdatesDue = (accounts: SavingsAccount[], asOfDate: Date = clockDate()): SavingsAccount[] => {
-  const m = asOfDate.getMonth(), d = asOfDate.getDate();
+  const m = asOfDate.getMonth(),
+    d = asOfDate.getDate();
   if (!((m === 0 && d >= 15) || m === 1 || m === 2)) return [];
   const yearStart = `${asOfDate.getFullYear()}-01-01`;
-  return accounts.filter(a =>
-    a.type === AccountType.ASSURANCE_VIE && a.totalAmount > 0 && !isRateReviewedSince(a, yearStart)
+  return accounts.filter(
+    a => a.type === AccountType.ASSURANCE_VIE && a.totalAmount > 0 && !isRateReviewedSince(a, yearStart),
   );
 };
 
 /** Taux revu depuis `fromISO` : nouveau taux daté de ce jour ou d'après, ou « taux inchangé ». */
-export const isRateReviewedSince = (a: { rateHistory?: RateChange[]; rateReviewedAt?: string }, fromISO: string): boolean =>
-  (a.rateHistory || []).some(r => r.date >= fromISO) || (!!a.rateReviewedAt && a.rateReviewedAt >= fromISO);
+export const isRateReviewedSince = (
+  a: { rateHistory?: RateChange[]; rateReviewedAt?: string },
+  fromISO: string,
+): boolean => (a.rateHistory || []).some(r => r.date >= fromISO) || (!!a.rateReviewedAt && a.rateReviewedAt >= fromISO);
 
 /**
  * « Taux inchangé » : les comptes `ids` sont notés comme revus le `todayISO` (le taux ne
  * bouge pas). Même liste rendue si rien ne change.
  */
-export const confirmRatesUnchanged = (accounts: SavingsAccount[], ids: readonly string[], todayISO: string): SavingsAccount[] => {
+export const confirmRatesUnchanged = (
+  accounts: SavingsAccount[],
+  ids: readonly string[],
+  todayISO: string,
+): SavingsAccount[] => {
   if (!accounts.some(a => ids.includes(a.id) && !(a.rateReviewedAt && a.rateReviewedAt >= todayISO))) return accounts;
-  return accounts.map(a => (ids.includes(a.id) && !(a.rateReviewedAt && a.rateReviewedAt >= todayISO) ? { ...a, rateReviewedAt: todayISO } : a));
+  return accounts.map(a =>
+    ids.includes(a.id) && !(a.rateReviewedAt && a.rateReviewedAt >= todayISO) ? { ...a, rateReviewedAt: todayISO } : a,
+  );
 };
 
 // ---------------------------------------------------------------------------
@@ -619,10 +761,12 @@ export const REGULATED_RATE_GROUPS: { key: string; label: string; types: Account
  * jusqu'à `date` ». Les entrées postérieures à la date d'effet sont remplacées (le nouveau
  * taux s'applique depuis cette date).
  */
-export const applyRateChange = <T extends { interestRate?: number; rateHistory?: RateChange[]; rateReviewedAt?: string }>(
+export const applyRateChange = <
+  T extends { interestRate?: number; rateHistory?: RateChange[]; rateReviewedAt?: string },
+>(
   account: T,
   newRate: number,
-  effectiveISO: string
+  effectiveISO: string,
 ): T => {
   const effective = parseISODate(effectiveISO);
   const before = rateAtDate(account.interestRate || 0, account.rateHistory, new Date(effective.getTime() - 1));
@@ -630,7 +774,12 @@ export const applyRateChange = <T extends { interestRate?: number; rateHistory?:
   const rateHistory = Math.abs(before - newRate) > 1e-9 ? [...kept, { date: effectiveISO, rate: before }] : kept;
   // Taux vérifié (même inchangé) : le rappel de révision est éteint.
   const reviewed = formatISODay(clockDate()) > effectiveISO ? formatISODay(clockDate()) : effectiveISO;
-  return { ...account, interestRate: newRate, rateHistory: rateHistory.length > 0 ? rateHistory : undefined, rateReviewedAt: reviewed };
+  return {
+    ...account,
+    interestRate: newRate,
+    rateHistory: rateHistory.length > 0 ? rateHistory : undefined,
+    rateReviewedAt: reviewed,
+  };
 };
 
 /**
@@ -651,5 +800,9 @@ export const applyRateFrom = <T extends { interestRate?: number; rateHistory?: R
   // L'annonce ne change plus rien si le nouveau taux est déjà le sien.
   const announced = Math.abs(next.rate - newRate) > 1e-9 ? [{ date: next.from, rate: newRate }] : [];
   const rateHistory = [...(changed.rateHistory ?? []), ...announced, ...later];
-  return { ...changed, interestRate: account.interestRate, rateHistory: rateHistory.length > 0 ? rateHistory : undefined };
+  return {
+    ...changed,
+    interestRate: account.interestRate,
+    rateHistory: rateHistory.length > 0 ? rateHistory : undefined,
+  };
 };

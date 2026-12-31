@@ -48,16 +48,27 @@ export const classifySyncError = (err: unknown): SyncFailure => {
   if (err instanceof NetworkError) return 'offline';
   return 'error';
 };
-export const failureOf = (err: unknown): FailureLike => (typeof err === 'object' && err !== null ? err as FailureLike : {});
+export const failureOf = (err: unknown): FailureLike =>
+  typeof err === 'object' && err !== null ? (err as FailureLike) : {};
 
 /** Drive a changé depuis le dernier chargement alors que la révision de référence était inconnue. */
 export class RemoteChanged extends Error {
   meta: FileMeta;
   raw: unknown;
-  constructor(meta: FileMeta, raw: unknown) { super('REMOTE_CHANGED'); this.name = 'RemoteChanged'; this.meta = meta; this.raw = raw; }
+  constructor(meta: FileMeta, raw: unknown) {
+    super('REMOTE_CHANGED');
+    this.name = 'RemoteChanged';
+    this.meta = meta;
+    this.raw = raw;
+  }
 }
 /** Écriture abandonnée avant de partir (conflit ouvert, autre fichier) : pas une panne. */
-export class SaveSkipped extends Error { constructor() { super('SAVE_SKIPPED'); this.name = 'SaveSkipped'; } }
+export class SaveSkipped extends Error {
+  constructor() {
+    super('SAVE_SKIPPED');
+    this.name = 'SaveSkipped';
+  }
+}
 
 /** « Restaurer cette sauvegarde » : `undoId` pour annuler ; `compare` : Drive a changé depuis, le choix s'ouvre. */
 export type LocalBackupOutcome =
@@ -88,7 +99,12 @@ export interface SyncConflictView {
 }
 
 /** Résultat d'un import : `undoId`, la version mise de côté juste avant (pour « Annuler »), si elle a pu l'être. */
-export interface ImportOutcome { ok: boolean; undoId?: string; /** Entrées reprises avec un champ illisible, nommées : à corriger dans leur écran. */ unreadable?: string[]; /** Raison du refus, en clair, quand elle mérite d'être dite (fichier trop volumineux). */ error?: string }
+export interface ImportOutcome {
+  ok: boolean;
+  undoId?: string;
+  /** Entrées reprises avec un champ illisible, nommées : à corriger dans leur écran. */ unreadable?: string[];
+  /** Raison du refus, en clair, quand elle mérite d'être dite (fichier trop volumineux). */ error?: string;
+}
 
 export type ConflictChoice = 'local' | 'remote';
 export type ConflictResolution = 'done' | 'copy-failed' | 'unavailable';
@@ -111,7 +127,9 @@ export type ConflictCtx = {
   /** Version qui n'est pas en tête de Drive, gardée en quarantaine jusqu'au choix (voir openConflict). */
   offDrive?: unknown;
 };
-export type ConflictInit = Omit<ConflictCtx, 'remoteStatus' | 'localSavedAt' | 'offDrive'> & { localSavedAt?: string | null };
+export type ConflictInit = Omit<ConflictCtx, 'remoteStatus' | 'localSavedAt' | 'offDrive'> & {
+  localSavedAt?: string | null;
+};
 
 export type SaveResult = 'saved' | 'nothing' | 'failed';
 export const duplicateKey = (f: DriveFileInfo) => `${f.id}@${f.modifiedTime ?? ''}`;

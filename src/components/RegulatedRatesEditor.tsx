@@ -31,11 +31,16 @@ const isUnusualRate = (rate: number, current: number | undefined): boolean =>
 
 export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }) => {
   const today = useTodayDate();
-  const groups = useMemo(() => REGULATED_RATE_GROUPS
-    .map(g => ({ ...g, accounts: accounts.filter(a => g.types.includes(a.type)) }))
-    .filter(g => g.accounts.length > 0), [accounts]);
+  const groups = useMemo(
+    () =>
+      REGULATED_RATE_GROUPS.map(g => ({ ...g, accounts: accounts.filter(a => g.types.includes(a.type)) })).filter(
+        g => g.accounts.length > 0,
+      ),
+    [accounts],
+  );
   /** Taux d'un compte un jour donné, sans « 0 » pour un taux jamais noté. */
-  const rateAt = (a: SavingsAccount | undefined, day: Date) => (a?.interestRate === undefined ? undefined : rateOn(a, day));
+  const rateAt = (a: SavingsAccount | undefined, day: Date) =>
+    a?.interestRate === undefined ? undefined : rateOn(a, day);
   const currentRate = (a: SavingsAccount) => rateAt(a, today);
   const revision = lastRateRevision(today).date;
   // Le taux de cette date, pas celui déjà annoncé pour la suivante.
@@ -44,7 +49,8 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
     date: formatISODay(revision),
   });
   const [drafts, setDrafts] = useState<Record<string, { rate: string; date: string }>>(() =>
-    Object.fromEntries(groups.map(g => [g.key, defaultDraft(g)])));
+    Object.fromEntries(groups.map(g => [g.key, defaultDraft(g)])),
+  );
   const [saved, setSaved] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<{ key: string; message: string } | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<DialogState>(emptyDialog);
@@ -80,11 +86,12 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
         open: true,
         kind: 'confirm',
         title: 'Confirmer ce taux inhabituel',
-        message: rates.size > 1
-          ? `Passer à ${formatRate(rate)} ? Taux actuels : ${groupRatesText(g.accounts, today)}.`
-          : current !== undefined
-          ? `Passer ${g.label} de ${formatRate(current)} à ${formatRate(rate)} (${names}) ?`
-          : `Appliquer un taux de ${formatRate(rate)} à ${g.label} (${names}) ?`,
+        message:
+          rates.size > 1
+            ? `Passer à ${formatRate(rate)} ? Taux actuels : ${groupRatesText(g.accounts, today)}.`
+            : current !== undefined
+              ? `Passer ${g.label} de ${formatRate(current)} à ${formatRate(rate)} (${names}) ?`
+              : `Appliquer un taux de ${formatRate(rate)} à ${g.label} (${names}) ?`,
         confirmLabel: `Appliquer ${formatRate(rate)}`,
         cancelLabel: 'Corriger',
         onConfirm: () => commitApply(key, rate, d.date),
@@ -99,31 +106,69 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
       {groups.map(g => {
         const d = drafts[g.key] ?? defaultDraft(g);
         const parsed = parseFrenchNumber(d.rate);
-        const error = d.rate.trim() === ''
-          ? 'Indiquez le nouveau taux'
-          : parsed === null || parsed < 0
-            ? 'Taux illisible'
-            : parsed > MAX_RATE
-              ? `Entre 0 et ${MAX_RATE} %`
-              : undefined;
+        const error =
+          d.rate.trim() === ''
+            ? 'Indiquez le nouveau taux'
+            : parsed === null || parsed < 0
+              ? 'Taux illisible'
+              : parsed > MAX_RATE
+                ? `Entre 0 et ${MAX_RATE} %`
+                : undefined;
         return (
-          <div key={g.key} className="flex flex-wrap items-start gap-3 p-4 rounded-xl bg-surface-container-low border border-outline-variant">
+          <div
+            key={g.key}
+            className="flex flex-wrap items-start gap-3 p-4 rounded-xl bg-surface-container-low border border-outline-variant"
+          >
             <div className="min-w-40 flex-1 basis-full sm:basis-auto">
-              <p className="font-medium text-sm text-on-surface flex items-center gap-1.5"><Percent className="w-4 h-4 text-primary" aria-hidden="true" /> {g.label}</p>
+              <p className="font-medium text-sm text-on-surface flex items-center gap-1.5">
+                <Percent className="w-4 h-4 text-primary" aria-hidden="true" /> {g.label}
+              </p>
               <p className="text-xs text-on-surface-variant">Actuel : {groupRatesText(g.accounts, today)}</p>
             </div>
-            <TextField className="w-32" label="Nouveau taux" aria-label={`Nouveau taux, ${g.label}`} suffix="%" inputMode="decimal" value={d.rate}
-              error={error} onChange={e => edit(g.key, 'rate', e.target.value)} />
-            <TextField className="w-44" label="À partir du" aria-label={`À partir du, ${g.label}`} type="date" value={d.date}
-              error={isISODay(d.date) ? undefined : 'Indiquez la date'} onChange={e => edit(g.key, 'date', e.target.value)} />
-            <Button className="sm:mt-[30px]" onClick={() => apply(g.key)} disabled={parsed === null || parsed < 0 || parsed > MAX_RATE || !isISODay(d.date)}>
-              {saved === g.key ? <><Check className="w-4 h-4" aria-hidden="true" /> Appliqué</> : 'Appliquer'}
+            <TextField
+              className="w-32"
+              label="Nouveau taux"
+              aria-label={`Nouveau taux, ${g.label}`}
+              suffix="%"
+              inputMode="decimal"
+              value={d.rate}
+              error={error}
+              onChange={e => edit(g.key, 'rate', e.target.value)}
+            />
+            <TextField
+              className="w-44"
+              label="À partir du"
+              aria-label={`À partir du, ${g.label}`}
+              type="date"
+              value={d.date}
+              error={isISODay(d.date) ? undefined : 'Indiquez la date'}
+              onChange={e => edit(g.key, 'date', e.target.value)}
+            />
+            <Button
+              className="sm:mt-[30px]"
+              onClick={() => apply(g.key)}
+              disabled={parsed === null || parsed < 0 || parsed > MAX_RATE || !isISODay(d.date)}
+            >
+              {saved === g.key ? (
+                <>
+                  <Check className="w-4 h-4" aria-hidden="true" /> Appliqué
+                </>
+              ) : (
+                'Appliquer'
+              )}
             </Button>
-            {refusal?.key === g.key && <p role="alert" className="basis-full text-sm font-medium text-error">{refusal.message}</p>}
+            {refusal?.key === g.key && (
+              <p role="alert" className="basis-full text-sm font-medium text-error">
+                {refusal.message}
+              </p>
+            )}
           </div>
         );
       })}
-      <p className="text-xs text-on-surface-variant">Les intérêts sont recalculés avec l'ancien taux avant la date d'effet et le nouveau après. Les taux réglementés changent en général le 1er février ou le 1er août.</p>
+      <p className="text-xs text-on-surface-variant">
+        Les intérêts sont recalculés avec l'ancien taux avant la date d'effet et le nouveau après. Les taux réglementés
+        changent en général le 1er février ou le 1er août.
+      </p>
       <Dialog state={confirmDialog} onClose={() => setConfirmDialog(emptyDialog)} />
     </div>
   );

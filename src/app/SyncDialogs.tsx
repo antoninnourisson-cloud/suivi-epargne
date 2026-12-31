@@ -9,15 +9,18 @@ import type { MissingFileInfo, MissingFileOutcome } from '../hooks/portfolio/mis
 import { useDialog, type AddToast } from './UiProviders';
 
 // Fichier Drive introuvable : fenêtre chargée à la demande, comme les autres fenêtres de la synchro.
-const MissingFileDialog = lazyWithRetry(() => import('../components/sync/MissingFileDialog').then(m => ({ default: m.MissingFileDialog })));
+const MissingFileDialog = lazyWithRetry(() =>
+  import('../components/sync/MissingFileDialog').then(m => ({ default: m.MissingFileDialog })),
+);
 
 /** Pourquoi « Envoyer puis se déconnecter » est grisé. */
 const CANNOT_SEND: Record<SendBlocker, string> = {
-  'local-backup': 'Une sauvegarde locale attend votre choix (bandeau en haut de l\'écran) : touchez « Annuler », puis restaurez-la ou ignorez-la avant d\'envoyer.',
-  conflict: 'Un choix entre deux versions est en attente : réglez-le d\'abord pour pouvoir envoyer.',
+  'local-backup':
+    "Une sauvegarde locale attend votre choix (bandeau en haut de l'écran) : touchez « Annuler », puis restaurez-la ou ignorez-la avant d'envoyer.",
+  conflict: "Un choix entre deux versions est en attente : réglez-le d'abord pour pouvoir envoyer.",
   session: 'Votre session Google a expiré : reconnectez-vous pour pouvoir envoyer.',
   outdated: 'Cette version de Pécule est trop ancienne pour enregistrer sur Drive : mettez-la à jour.',
-  'load-failed': 'Vos données n\'ont pas pu être chargées depuis Drive : rien ne peut être envoyé pour l\'instant.',
+  'load-failed': "Vos données n'ont pas pu être chargées depuis Drive : rien ne peut être envoyé pour l'instant.",
   offline: 'Vous êtes hors ligne ou Drive est injoignable pour le moment.',
 };
 
@@ -28,23 +31,45 @@ const CANNOT_SEND: Record<SendBlocker, string> = {
 export const useSyncDialogs = (syncConflict: boolean, hasConflictView: boolean) => {
   const [conflictOpen, setConflictOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
-  useEffect(() => { if (syncConflict) setConflictOpen(true); }, [syncConflict]);
-  useEffect(() => { if (!hasConflictView) setConflictOpen(false); }, [hasConflictView]);
+  useEffect(() => {
+    if (syncConflict) setConflictOpen(true);
+  }, [syncConflict]);
+  useEffect(() => {
+    if (!hasConflictView) setConflictOpen(false);
+  }, [hasConflictView]);
   const openConflict = useCallback(() => setConflictOpen(true), []);
   const closeConflict = useCallback(() => setConflictOpen(false), []);
   const openLogout = useCallback(() => setLogoutOpen(true), []);
   const closeLogout = useCallback(() => setLogoutOpen(false), []);
-  return useMemo(() => ({ conflictOpen, openConflict, closeConflict, logoutOpen, openLogout, closeLogout }),
-    [conflictOpen, openConflict, closeConflict, logoutOpen, openLogout, closeLogout]);
+  return useMemo(
+    () => ({ conflictOpen, openConflict, closeConflict, logoutOpen, openLogout, closeLogout }),
+    [conflictOpen, openConflict, closeConflict, logoutOpen, openLogout, closeLogout],
+  );
 };
 type SyncDialogsState = ReturnType<typeof useSyncDialogs>;
 
-type DialogData = Pick<PortfolioData,
-  'conflict' | 'syncStatus' | 'syncConflict' | 'localBackup' | 'closeDuplicateComparison' | 'resolveConflict'
-  | 'retryConflictLoad' | 'flushPendingChanges'>;
+type DialogData = Pick<
+  PortfolioData,
+  | 'conflict'
+  | 'syncStatus'
+  | 'syncConflict'
+  | 'localBackup'
+  | 'closeDuplicateComparison'
+  | 'resolveConflict'
+  | 'retryConflictLoad'
+  | 'flushPendingChanges'
+>;
 /** Fichier Drive introuvable : facultatif ici (les tests de ces fenêtres ne le fournissent pas). */
-type MissingFileData = Pick<PortfolioData, 'sessionExpired' | 'missingFile' | 'restoreMissingFromDevice' | 'startOverMissing'
-  | 'restoreMissingFromBackup' | 'retryFindMissing' | 'listDriveBackups'>;
+type MissingFileData = Pick<
+  PortfolioData,
+  | 'sessionExpired'
+  | 'missingFile'
+  | 'restoreMissingFromDevice'
+  | 'startOverMissing'
+  | 'restoreMissingFromBackup'
+  | 'retryFindMissing'
+  | 'listDriveBackups'
+>;
 
 interface SyncDialogsHostProps {
   data: DialogData & Partial<MissingFileData>;
@@ -54,9 +79,13 @@ interface SyncDialogsHostProps {
 }
 
 const doneMessage = (outcome: MissingFileOutcome, { problem, copyAt }: MissingFileInfo): string => {
-  if (outcome === 'found') return 'Votre fichier est de nouveau lisible sur Drive : il est ouvert, rien n\'a été remplacé.';
-  if (outcome === 'opened') return `Fichier vide ouvert.${copyAt ? ' La copie de cet appareil est mise de côté 30 jours (Paramètres, Sauvegardes).' : ''}`;
-  return problem === 'missing' ? 'Votre fichier Pécule a été recréé sur Drive.' : 'Votre fichier Pécule a été remis en état sur Drive.';
+  if (outcome === 'found')
+    return "Votre fichier est de nouveau lisible sur Drive : il est ouvert, rien n'a été remplacé.";
+  if (outcome === 'opened')
+    return `Fichier vide ouvert.${copyAt ? ' La copie de cet appareil est mise de côté 30 jours (Paramètres, Sauvegardes).' : ''}`;
+  return problem === 'missing'
+    ? 'Votre fichier Pécule a été recréé sur Drive.'
+    : 'Votre fichier Pécule a été remis en état sur Drive.';
 };
 
 /** Fichier Drive introuvable, illisible ou vide : le choix s'affiche tant qu'il n'est pas fait (voir missingFileActions). */
@@ -66,16 +95,18 @@ const MissingFileHost: React.FC<{ data: MissingFileData; addToast: AddToast }> =
   // Session expirée : la fenêtre s'efface, sinon elle cacherait le bandeau « Se reconnecter ». Elle revient ensuite.
   if (!info || data.sessionExpired) return null;
   return (
-    <Lazy><MissingFileDialog
-      info={info}
-      onRestoreDevice={data.restoreMissingFromDevice}
-      onStartOver={data.startOverMissing}
-      onRetryFind={data.retryFindMissing}
-      listBackups={data.listDriveBackups}
-      restoreBackup={data.restoreMissingFromBackup}
-      confirm={(t, m, ok, label) => dialog.confirm(t, m, ok, true, label)}
-      onDone={outcome => addToast({ kind: 'success', message: doneMessage(outcome, info) })}
-    /></Lazy>
+    <Lazy>
+      <MissingFileDialog
+        info={info}
+        onRestoreDevice={data.restoreMissingFromDevice}
+        onStartOver={data.startOverMissing}
+        onRetryFind={data.retryFindMissing}
+        listBackups={data.listDriveBackups}
+        restoreBackup={data.restoreMissingFromBackup}
+        confirm={(t, m, ok, label) => dialog.confirm(t, m, ok, true, label)}
+        onDone={outcome => addToast({ kind: 'success', message: doneMessage(outcome, info) })}
+      />
+    </Lazy>
   );
 };
 
@@ -85,31 +116,46 @@ export const SyncDialogsHost: React.FC<SyncDialogsHostProps> = ({ data, dialogs,
     <>
       {data.missingFile && <MissingFileHost data={data as MissingFileData} addToast={addToast} />}
       {data.conflict && (
-        <Lazy><ConflictDialog
-          open={dialogs.conflictOpen}
-          conflict={data.conflict}
-          onClose={() => { dialogs.closeConflict(); data.closeDuplicateComparison(); }}
-          onResolve={data.resolveConflict}
-          onRetry={data.retryConflictLoad}
-          onResolved={(choice, kind) => {
-            dialogs.closeConflict();
-            addToast({
-              kind: 'success',
-              message: kind === 'duplicate'
-                ? (choice === 'local' ? 'Fichier ouvert gardé.' : 'Contenu de l\'autre fichier repris. L\'ancien est mis de côté 30 jours (Paramètres, Sauvegardes).')
-                : `${choice === 'local' ? 'Version de cet appareil gardée' : 'Version de Drive gardée'}. L'autre est mise de côté 30 jours (Paramètres, Sauvegardes).`,
-            });
-          }}
-        /></Lazy>
+        <Lazy>
+          <ConflictDialog
+            open={dialogs.conflictOpen}
+            conflict={data.conflict}
+            onClose={() => {
+              dialogs.closeConflict();
+              data.closeDuplicateComparison();
+            }}
+            onResolve={data.resolveConflict}
+            onRetry={data.retryConflictLoad}
+            onResolved={(choice, kind) => {
+              dialogs.closeConflict();
+              addToast({
+                kind: 'success',
+                message:
+                  kind === 'duplicate'
+                    ? choice === 'local'
+                      ? 'Fichier ouvert gardé.'
+                      : "Contenu de l'autre fichier repris. L'ancien est mis de côté 30 jours (Paramètres, Sauvegardes)."
+                    : `${choice === 'local' ? 'Version de cet appareil gardée' : 'Version de Drive gardée'}. L'autre est mise de côté 30 jours (Paramètres, Sauvegardes).`,
+              });
+            }}
+          />
+        </Lazy>
       )}
-      {dialogs.logoutOpen && <Lazy><LogoutDialog
-        open={dialogs.logoutOpen}
-        onClose={dialogs.closeLogout}
-        canSend={blocker === null}
-        cannotSendReason={CANNOT_SEND[blocker ?? 'offline']}
-        onSend={data.flushPendingChanges}
-        onLogout={async discard => { dialogs.closeLogout(); await onLogout({ discardUnsynced: discard }); }}
-      /></Lazy>}
+      {dialogs.logoutOpen && (
+        <Lazy>
+          <LogoutDialog
+            open={dialogs.logoutOpen}
+            onClose={dialogs.closeLogout}
+            canSend={blocker === null}
+            cannotSendReason={CANNOT_SEND[blocker ?? 'offline']}
+            onSend={data.flushPendingChanges}
+            onLogout={async discard => {
+              dialogs.closeLogout();
+              await onLogout({ discardUnsynced: discard });
+            }}
+          />
+        </Lazy>
+      )}
     </>
   );
 };

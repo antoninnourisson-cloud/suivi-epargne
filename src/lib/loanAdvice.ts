@@ -34,7 +34,11 @@ export const loanAdvice = (data: GlobalAppData, today: string): LoanAdvice | nul
   const base = { payment, month, canReserve };
 
   if (payment.by === 'reserve' && !canReserve) {
-    return { ...base, advised: 'pay', text: 'Votre épargne ne couvre plus cette mensualité : choisissez « Avec ma paie ».' };
+    return {
+      ...base,
+      advised: 'pay',
+      text: 'Votre épargne ne couvre plus cette mensualité : choisissez « Avec ma paie ».',
+    };
   }
 
   // Ce que donnerait la paie qui couvre ce prélèvement si elle payait la mensualité.
@@ -43,16 +47,36 @@ export const loanAdvice = (data: GlobalAppData, today: string): LoanAdvice | nul
   const pay = (data.pays ?? []).find(p => p.kind !== 'extra' && savingsMonthOfPay(p) === savingsMonth);
   const usual = usualPayDistribution(withPay, parseISODate(today));
   const plan = pay
-    ? recommendPayDistribution(withPay, { amount: pay.amount, bonus: pay.bonus, toSave: pay.toSave, before: payBalanceBefore(pay), receivedOn: pay.receivedOn, savingsMonth })
+    ? recommendPayDistribution(withPay, {
+        amount: pay.amount,
+        bonus: pay.bonus,
+        toSave: pay.toSave,
+        before: payBalanceBefore(pay),
+        receivedOn: pay.receivedOn,
+        savingsMonth,
+      })
     : recommendPayDistribution(withPay, { amount: usual.expectedPay, receivedOn: today, savingsMonth });
   if (!(plan.allocation.received > 0)) {
-    return { ...base, text: canReserve ? 'Payée avec votre paie, elle libère le même montant de la réserve : il devient votre épargne.' : '' };
+    return {
+      ...base,
+      text: canReserve
+        ? 'Payée avec votre paie, elle libère le même montant de la réserve : il devient votre épargne.'
+        : '',
+    };
   }
 
   // L'épargne est déjà partie sans compter la mensualité : la reprendre dans la réserve la compense.
-  const placed = sumEuros(Object.entries(pay ? liveDone(pay.done, data.accounts ?? []) : {}).filter(([key]) => key.startsWith('s:')).map(([, d]) => d.amount));
+  const placed = sumEuros(
+    Object.entries(pay ? liveDone(pay.done, data.accounts ?? []) : {})
+      .filter(([key]) => key.startsWith('s:'))
+      .map(([, d]) => d.amount),
+  );
   if (canReserve && placed >= plan.toSave + 1) {
-    return { ...base, advised: 'reserve', text: `Vous avez déjà placé ${formatEUR(placed)} avec cette paie : prenez la mensualité dans la réserve.` };
+    return {
+      ...base,
+      advised: 'reserve',
+      text: `Vous avez déjà placé ${formatEUR(placed)} avec cette paie : prenez la mensualité dans la réserve.`,
+    };
   }
 
   // Serré : une fois tout payé, il ne resterait pas de quoi tenir le plaisir, les projets et le montant
@@ -63,27 +87,42 @@ export const loanAdvice = (data: GlobalAppData, today: string): LoanAdvice | nul
     const why = `Avec la paie ${pay ? 'reçue' : 'habituelle'}, il manquerait ${formatEUR(short)} à votre plan du mois.`;
     return canReserve
       ? { ...base, advised: 'reserve', text: `Mois serré : prenez-la dans la réserve. ${why}` }
-      : { ...base, advised: 'pay', text: `Mois serré. ${why} ${status.reserved > 0 ? `La réserve (${formatEUR(status.reserved)}) ne couvre pas une mensualité entière.` : ''}`.trim() };
+      : {
+          ...base,
+          advised: 'pay',
+          text: `Mois serré. ${why} ${status.reserved > 0 ? `La réserve (${formatEUR(status.reserved)}) ne couvre pas une mensualité entière.` : ''}`.trim(),
+        };
   }
   const freed = Math.min(status.monthly, status.reserved);
   return {
-    ...base, advised: 'pay',
+    ...base,
+    advised: 'pay',
     text: `Votre paie peut la payer : il reste ${formatEUR(plan.toSave)} à épargner${freed > 0 ? `, et ${formatEUR(freed)} de la réserve deviennent votre épargne` : ''}.`,
   };
 };
 
 /** Le geste à faire quand la réserve paie : la banque prélève le compte courant. */
-export const reserveTransferText = (p: LoanPayment): string => `Avant le ${frenchDay(parseISODate(p.date))}, virez ${formatEUR(p.amount)} de votre réserve vers votre compte courant.`;
+export const reserveTransferText = (p: LoanPayment): string =>
+  `Avant le ${frenchDay(parseISODate(p.date))}, virez ${formatEUR(p.amount)} de votre réserve vers votre compte courant.`;
 
 /** `before` : date à partir de laquelle il ne sert plus (absente : il reste vrai). Le texte porte des dates, jamais « aujourd'hui » : un téléphone éteint le reçoit plus tard. */
-export interface LoanReminder { key: string; title: string; body: string; before?: string }
+export interface LoanReminder {
+  key: string;
+  title: string;
+  body: string;
+  before?: string;
+}
 
 /**
  * Rappels du serveur : le relais avec vos parents (une semaine avant), le virement à faire depuis la
  * réserve (trois jours avant) et la dernière mensualité (le jour même). Rien quand la paie s'en charge.
  * `late` : jours de rattrapage si l'envoi du jour a manqué ; la clé garantit un seul envoi.
  */
-export const loanReminders = (data: Pick<GlobalAppData, 'loan' | 'accounts'>, today: string, late = 0): LoanReminder[] => {
+export const loanReminders = (
+  data: Pick<GlobalAppData, 'loan' | 'accounts'>,
+  today: string,
+  late = 0,
+): LoanReminder[] => {
   if (!data.loan) return [];
   const { ahead, reserved, monthly } = loanStatus(data.loan, today, reservableOf(data.accounts));
   const out: LoanReminder[] = [];
@@ -91,18 +130,33 @@ export const loanReminders = (data: Pick<GlobalAppData, 'loan' | 'accounts'>, to
   const relay = loanHandover(data.loan, today);
   const last = allLoanPayments(data.loan).at(-1);
   const sinceLast = last ? daysBetween(parseISODate(last.date), parseISODate(today)) : -1;
-  const within = (iso: string, days: number) => { const d = daysBetween(parseISODate(today), parseISODate(iso)); return d <= days && d >= Math.max(0, days - 1 - late); };
-  if (relay && within(relay.date, 7)) out.push({
-    key: `loan-relay:${relay.date}`, before: relay.date, title: 'Prêt étudiant : vous prenez le relais',
-    body: `${formatEUR(relay.amount)} seront prélevés le ${frenchDay(parseISODate(relay.date))} sur votre compte courant : ${reserved >= monthly ? 'avec votre paie ou avec la réserve, l\'app vous conseille' : 'votre paie doit les couvrir'}.`,
-  });
-  if (mine?.by === 'reserve' && reserved >= monthly && within(mine.date, 3)) out.push({ key: `loan-reserve:${mine.date}`, before: mine.date, title: 'Prêt étudiant : virement à faire', body: reserveTransferText(mine) });
-  if (last && sinceLast >= 0 && sinceLast <= late) out.push({
-    key: `loan-end:${last.date}`, title: 'Prêt étudiant : dernière mensualité',
-    body: `${formatEUR(last.amount)} prélevés le ${frenchDay(parseISODate(last.date))}, puis plus rien : votre prêt est remboursé.`,
-  });
+  const within = (iso: string, days: number) => {
+    const d = daysBetween(parseISODate(today), parseISODate(iso));
+    return d <= days && d >= Math.max(0, days - 1 - late);
+  };
+  if (relay && within(relay.date, 7))
+    out.push({
+      key: `loan-relay:${relay.date}`,
+      before: relay.date,
+      title: 'Prêt étudiant : vous prenez le relais',
+      body: `${formatEUR(relay.amount)} seront prélevés le ${frenchDay(parseISODate(relay.date))} sur votre compte courant : ${reserved >= monthly ? "avec votre paie ou avec la réserve, l'app vous conseille" : 'votre paie doit les couvrir'}.`,
+    });
+  if (mine?.by === 'reserve' && reserved >= monthly && within(mine.date, 3))
+    out.push({
+      key: `loan-reserve:${mine.date}`,
+      before: mine.date,
+      title: 'Prêt étudiant : virement à faire',
+      body: reserveTransferText(mine),
+    });
+  if (last && sinceLast >= 0 && sinceLast <= late)
+    out.push({
+      key: `loan-end:${last.date}`,
+      title: 'Prêt étudiant : dernière mensualité',
+      body: `${formatEUR(last.amount)} prélevés le ${frenchDay(parseISODate(last.date))}, puis plus rien : votre prêt est remboursé.`,
+    });
   return out;
 };
 
 /** « de mars », ou « de mars 2028 » une autre année. */
-export const loanMonthLabel = (month: string, today: string): string => elideDe(formatMonth(month, month.slice(0, 4) !== today.slice(0, 4)));
+export const loanMonthLabel = (month: string, today: string): string =>
+  elideDe(formatMonth(month, month.slice(0, 4) !== today.slice(0, 4)));

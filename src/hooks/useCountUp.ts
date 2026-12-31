@@ -8,17 +8,25 @@ import { prefersReducedMotion } from '../lib/reducedMotion';
 const DURATION_MS = 1000;
 /** Dernier total montré depuis l'ouverture de l'app (en mémoire seulement). */
 let lastShown: number | undefined;
-export const resetCountUp = () => { lastShown = undefined; };
+export const resetCountUp = () => {
+  lastShown = undefined;
+};
 
 /** Valeur à afficher, et si elle est en train de monter. */
 export const useCountUp = (target: number): { value: number; counting: boolean } => {
-  const start = () => (lastShown !== undefined && target - lastShown >= 1 && !isDiscreetAmounts() && !prefersReducedMotion() ? lastShown : target);
+  const start = () =>
+    lastShown !== undefined && target - lastShown >= 1 && !isDiscreetAmounts() && !prefersReducedMotion()
+      ? lastShown
+      : target;
   const [value, setValue] = useState(start);
   const frame = useRef(0);
   useEffect(() => {
     const from = start();
     lastShown = target;
-    if (from === target) { setValue(target); return; }
+    if (from === target) {
+      setValue(target);
+      return;
+    }
     const t0 = performance.now();
     const tick = (t: number) => {
       const p = Math.min(1, Math.max(0, (t - t0) / DURATION_MS));

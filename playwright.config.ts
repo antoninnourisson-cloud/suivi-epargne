@@ -33,31 +33,35 @@ export default defineConfig({
   // le format ordinateur ne garde que ce qui lui est propre (menu latéral, clavier, largeur
   // fixée), marqué `{ tag: '@ordinateur' }`.
   projects: [
-    { name: 'ordinateur', grep: /@ordinateur/, use: { ...devices['Desktop Chrome'], ...(CI ? {} : { channel: 'chrome' }) } },
+    {
+      name: 'ordinateur',
+      grep: /@ordinateur/,
+      use: { ...devices['Desktop Chrome'], ...(CI ? {} : { channel: 'chrome' }) },
+    },
     { name: 'mobile', use: { ...devices['Pixel 7'], ...(CI ? {} : { channel: 'chrome' }) } },
   ],
   webServer: E2E_DIST
     ? {
-      // Build déjà construit (CI : `dist`, le dossier que deploy.yml publie), servi tel quel.
-      command: `npx vite preview --outDir "${E2E_DIST}" --port ${PORT} --strictPort`,
-      url: `http://localhost:${PORT}`,
-      reuseExistingServer: false,
-      timeout: 60_000,
-    }
+        // Build déjà construit (CI : `dist`, le dossier que deploy.yml publie), servi tel quel.
+        command: `npx vite preview --outDir "${E2E_DIST}" --port ${PORT} --strictPort`,
+        url: `http://localhost:${PORT}`,
+        reuseExistingServer: false,
+        timeout: 60_000,
+      }
     : E2E_BUILD
-    ? {
-      // Build de production (dossier à part, mode démo compris), servi tel quel.
-      command: `npx vite build --outDir dist-e2e --emptyOutDir --logLevel warn && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort`,
-      env: { PECULE_E2E_BUILD: '1' },
-      url: `http://localhost:${PORT}`,
-      // Toujours reconstruit : un ancien build servi par erreur ferait tester autre chose.
-      reuseExistingServer: false,
-      timeout: 240_000,
-    }
-    : {
-      command: 'npm run dev',
-      url: `http://localhost:${PORT}`,
-      reuseExistingServer: !CI,
-      timeout: 120_000,
-    },
+      ? {
+          // Build de production (dossier à part, mode démo compris), servi tel quel.
+          command: `npx vite build --outDir dist-e2e --emptyOutDir --logLevel warn && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort`,
+          env: { PECULE_E2E_BUILD: '1' },
+          url: `http://localhost:${PORT}`,
+          // Toujours reconstruit : un ancien build servi par erreur ferait tester autre chose.
+          reuseExistingServer: false,
+          timeout: 240_000,
+        }
+      : {
+          command: 'npm run dev',
+          url: `http://localhost:${PORT}`,
+          reuseExistingServer: !CI,
+          timeout: 120_000,
+        },
 });

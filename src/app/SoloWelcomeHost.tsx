@@ -6,9 +6,23 @@ import { localTodayISO } from '../lib/dates';
 import { markSoloWelcomeSeen, soloWelcomePending } from '../components/soloWelcomeGate';
 import { Lazy, SoloWelcome } from './screens';
 
-export const SoloWelcomeHost: React.FC<{ restitution?: ParentalRestitution; accounts: SavingsAccount[] }> = ({ restitution, accounts }) => {
+export const SoloWelcomeHost: React.FC<{ restitution?: ParentalRestitution; accounts: SavingsAccount[] }> = ({
+  restitution,
+  accounts,
+}) => {
   const [show, setShow] = useState(() => soloWelcomePending(restitution, accounts, localTodayISO()));
   const done = restitution?.done;
   if (!show || !done) return null;
-  return <Lazy><SoloWelcome done={done} accounts={accounts} onClose={() => { markSoloWelcomeSeen(done.date); setShow(false); }} /></Lazy>;
+  return (
+    <Lazy>
+      <SoloWelcome
+        done={done}
+        accounts={accounts}
+        onClose={() => {
+          markSoloWelcomeSeen(done.date);
+          setShow(false);
+        }}
+      />
+    </Lazy>
+  );
 };

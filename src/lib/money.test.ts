@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { round2, signedAmount, sumEuros } from './money';
 
 describe('sumEuros', () => {
-  it('somme exacte en centimes, même là où l\'addition directe dérive', () => {
+  it("somme exacte en centimes, même là où l'addition directe dérive", () => {
     expect(0.1 + 0.2).not.toBe(0.3);
     expect(sumEuros([0.1, 0.2])).toBe(0.3);
     expect(sumEuros(Array.from({ length: 10_000 }, () => 0.01))).toBe(100);

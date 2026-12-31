@@ -9,11 +9,32 @@ import { QuickAddFab, QuickAddNavButton, showQuickAddFab } from './QuickAddFab';
 import { placeOf } from '../navigation';
 import { Modal } from './Modal';
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 const accounts: SavingsAccount[] = [
-  { id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 15200, ownedAmount: 8200, parentalCapital: 7000, movements: [] },
-  { id: 'ldds', name: 'LDDS', institution: 'B', type: AccountType.LDDS, totalAmount: 3000, ownedAmount: 3000, parentalCapital: 0, movements: [] },
+  {
+    id: 'la',
+    name: 'Livret A',
+    institution: 'B',
+    type: AccountType.LIVRET_A,
+    totalAmount: 15200,
+    ownedAmount: 8200,
+    parentalCapital: 7000,
+    movements: [],
+  },
+  {
+    id: 'ldds',
+    name: 'LDDS',
+    institution: 'B',
+    type: AccountType.LDDS,
+    totalAmount: 3000,
+    ownedAmount: 3000,
+    parentalCapital: 0,
+    movements: [],
+  },
 ];
 
 const setup = () => {
@@ -89,7 +110,11 @@ describe('QuickAddModal', () => {
     fireEvent.change(screen.getByLabelText('Libellé (facultatif)'), { target: { value: 'Cadeau' } });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-10-12' } });
 
-    const syncedAccounts = accounts.map(a => ({ ...a, ownedAmount: a.ownedAmount + 50, totalAmount: a.totalAmount + 50 }));
+    const syncedAccounts = accounts.map(a => ({
+      ...a,
+      ownedAmount: a.ownedAmount + 50,
+      totalAmount: a.totalAmount + 50,
+    }));
     rerender(<QuickAddModal open accounts={syncedAccounts} onClose={vi.fn()} onSubmit={onSubmit} />);
 
     expect((screen.getByLabelText('Montant') as HTMLInputElement).value.replace(/\s/g, ' ')).toBe('300');
@@ -120,7 +145,16 @@ describe('QuickAddModal, virement', () => {
     const onClose = vi.fn();
     const onSubmit = vi.fn();
     const onTransfer = vi.fn<(r: TransferRequest) => string | null>(() => null);
-    render(<QuickAddModal open accounts={accounts} onClose={onClose} onSubmit={onSubmit} onTransfer={onTransfer} {...props} />);
+    render(
+      <QuickAddModal
+        open
+        accounts={accounts}
+        onClose={onClose}
+        onSubmit={onSubmit}
+        onTransfer={onTransfer}
+        {...props}
+      />,
+    );
     return { onClose, onSubmit, onTransfer };
   };
 
@@ -135,7 +169,9 @@ describe('QuickAddModal, virement', () => {
     expect((to.querySelector('option[value="la"]') as HTMLOptionElement).disabled).toBe(true);
     const save = screen.getByRole('button', { name: 'Enregistrer le virement' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    expect(document.getElementById(save.getAttribute('aria-describedby') ?? '')?.textContent).toBe("Choisissez le compte d'arrivée pour pouvoir enregistrer.");
+    expect(document.getElementById(save.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      "Choisissez le compte d'arrivée pour pouvoir enregistrer.",
+    );
     // Le compte de départ choisi comme arrivée : l'arrivée est à rechoisir.
     fireEvent.change(to, { target: { value: 'ldds' } });
     fireEvent.change(from, { target: { value: 'ldds' } });
@@ -152,7 +188,12 @@ describe('QuickAddModal, virement', () => {
     expect(save.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '500' } });
     fireEvent.click(save);
-    expect(onTransfer).toHaveBeenCalledWith({ sourceId: 'la', destId: 'ldds', amount: 500, date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(onTransfer).toHaveBeenCalledWith({
+      sourceId: 'la',
+      destId: 'ldds',
+      amount: 500,
+      date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
     expect(onSubmit).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledOnce();
   });
@@ -189,10 +230,18 @@ describe('QuickAddModal, mode solo', () => {
 describe('Modal', () => {
   it('ferme au clic sur le voile par défaut, pas avec closeOnScrim={false}', () => {
     const onClose = vi.fn();
-    const { rerender } = render(<Modal open onClose={onClose} label="Boîte"><button type="button">Ok</button></Modal>);
+    const { rerender } = render(
+      <Modal open onClose={onClose} label="Boîte">
+        <button type="button">Ok</button>
+      </Modal>,
+    );
     fireEvent.click(screen.getByRole('dialog', { name: 'Boîte' }).parentElement!);
     expect(onClose).toHaveBeenCalledTimes(1);
-    rerender(<Modal open onClose={onClose} label="Boîte" closeOnScrim={false}><button type="button">Ok</button></Modal>);
+    rerender(
+      <Modal open onClose={onClose} label="Boîte" closeOnScrim={false}>
+        <button type="button">Ok</button>
+      </Modal>,
+    );
     fireEvent.click(screen.getByRole('dialog', { name: 'Boîte' }).parentElement!);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -200,18 +249,22 @@ describe('Modal', () => {
 
 describe('bouton d’ajout rapide', () => {
   it('masqué sur les écrans qui ont déjà leur ajout ou leur enregistrement', () => {
-    for (const v of ['update', 'subscriptions', 'donations', 'payslips', 'parental', 'settings'] as const) expect(showQuickAddFab(placeOf(v))).toBe(false);
+    for (const v of ['update', 'subscriptions', 'donations', 'payslips', 'parental', 'settings'] as const)
+      expect(showQuickAddFab(placeOf(v))).toBe(false);
     // Comptes › Mouvements (ex-Journal et ex-Virements) le garde.
-    for (const v of ['dashboard', 'accounts', 'journal', 'transfers', 'pilot', 'history', 'agenda'] as const) expect(showQuickAddFab(placeOf(v))).toBe(true);
+    for (const v of ['dashboard', 'accounts', 'journal', 'transfers', 'pilot', 'history', 'agenda'] as const)
+      expect(showQuickAddFab(placeOf(v))).toBe(true);
     expect(showQuickAddFab({ screen: 'taxes', tab: 'calendar' })).toBe(true);
   });
 
   it('téléphone : « Mouvement » visible, nom complet pour les lecteurs d’écran ; ordinateur : libellé complet', () => {
     const onClick = vi.fn();
-    render(<>
-      <QuickAddFab scrollRef={{ current: document.body }} resetKey="dashboard" onClick={onClick} />
-      <QuickAddNavButton onClick={onClick} />
-    </>);
+    render(
+      <>
+        <QuickAddFab scrollRef={{ current: document.body }} resetKey="dashboard" onClick={onClick} />
+        <QuickAddNavButton onClick={onClick} />
+      </>,
+    );
     const [fab, nav] = screen.getAllByRole('button', { name: 'Ajouter un mouvement' });
     expect(fab.textContent).toContain('Mouvement');
     expect(fab.className).toContain('md:hidden');
@@ -225,14 +278,25 @@ describe('bouton d’ajout rapide', () => {
 describe('QuickAddModal, « J’ai besoin d’argent »', () => {
   it('un lien sous Dépôt, Retrait et Virement (pas un quatrième choix) ouvre le retrait guidé', () => {
     const onOpenNeed = vi.fn();
-    render(<QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={vi.fn()} onTransfer={() => null} onOpenNeed={onOpenNeed} />);
+    render(
+      <QuickAddModal
+        open
+        accounts={accounts}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onTransfer={() => null}
+        onOpenNeed={onOpenNeed}
+      />,
+    );
     expect(screen.getByRole('group', { name: 'Type de mouvement' }).querySelectorAll('button')).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: "J'ai besoin d'argent : où le prendre ?" }));
     expect(onOpenNeed).toHaveBeenCalledTimes(1);
   });
   it('« J’ai avancé de l’argent » ouvre le pense-bête', () => {
     const onOpenAdvance = vi.fn();
-    render(<QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={vi.fn()} onOpenAdvance={onOpenAdvance} />);
+    render(
+      <QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={vi.fn()} onOpenAdvance={onOpenAdvance} />,
+    );
     fireEvent.click(screen.getByRole('button', { name: "J'ai avancé de l'argent : le noter" }));
     expect(onOpenAdvance).toHaveBeenCalledTimes(1);
   });
@@ -247,7 +311,17 @@ describe('QuickAddModal : choix Envie', () => {
     const onClose = vi.fn();
     const onSubmit = vi.fn();
     const onAddWish = vi.fn();
-    render(<QuickAddModal open accounts={accounts} onClose={onClose} onSubmit={onSubmit} onAddWish={onAddWish} wishCategories={['Maison', 'Livres']} {...props} />);
+    render(
+      <QuickAddModal
+        open
+        accounts={accounts}
+        onClose={onClose}
+        onSubmit={onSubmit}
+        onAddWish={onAddWish}
+        wishCategories={['Maison', 'Livres']}
+        {...props}
+      />,
+    );
     return { onClose, onSubmit, onAddWish };
   };
   const chooseWish = () => fireEvent.click(screen.getByRole('button', { name: 'Envie' }));
@@ -267,7 +341,8 @@ describe('QuickAddModal : choix Envie', () => {
     expect(screen.getByLabelText('Lien (facultatif)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Maison' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Livres' }).getAttribute('aria-pressed')).toBe('false');
-    for (const l of ['Compte', 'Montant', 'Date', 'Libellé (facultatif)']) expect(screen.queryByLabelText(l)).toBeNull();
+    for (const l of ['Compte', 'Montant', 'Date', 'Libellé (facultatif)'])
+      expect(screen.queryByLabelText(l)).toBeNull();
     expect(screen.queryByRole('button', { name: /besoin d'argent/ })).toBeNull();
   });
 
@@ -299,7 +374,9 @@ describe('QuickAddModal : choix Envie', () => {
     const { onAddWish } = setupWish({ initialKind: 'WISH' });
     const add = screen.getByRole('button', { name: 'Ajouter' }) as HTMLButtonElement;
     expect(add.disabled).toBe(true);
-    expect(document.getElementById(add.getAttribute('aria-describedby') ?? '')?.textContent).toBe("Donnez un nom à l'envie pour pouvoir l'ajouter.");
+    expect(document.getElementById(add.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      "Donnez un nom à l'envie pour pouvoir l'ajouter.",
+    );
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: '   ' } });
     expect(add.disabled).toBe(true);
     fireEvent.click(add);
@@ -326,7 +403,11 @@ describe('QuickAddModal : choix Envie', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Livres' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
     expect(onAddWish).toHaveBeenCalledWith({
-      id: expect.any(String), name: 'Roman', category: 'Livres', price: 12.5, url: 'https://exemple.fr/roman',
+      id: expect.any(String),
+      name: 'Roman',
+      category: 'Livres',
+      price: 12.5,
+      url: 'https://exemple.fr/roman',
       priceDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
   });

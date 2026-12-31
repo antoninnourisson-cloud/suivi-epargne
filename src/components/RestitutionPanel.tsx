@@ -6,7 +6,12 @@
 // ================================================
 import React, { useMemo, useState } from 'react';
 import { SavingsAccount, ParentalRestitution, AccountType, type FiscalConfig } from '../types';
-import { computeRestitutionPlan, monthsUntilRestitution, suggestedRestitutionDate, type RestitutionPlan } from '../lib/finance';
+import {
+  computeRestitutionPlan,
+  monthsUntilRestitution,
+  suggestedRestitutionDate,
+  type RestitutionPlan,
+} from '../lib/finance';
 import type { LoanOutflows } from '../lib/loan';
 import { monthsToPlace } from '../lib/projectionEngine';
 import { isISODay } from '../lib/statementDates';
@@ -24,7 +29,7 @@ interface RestitutionPanelProps {
   accounts: SavingsAccount[];
   fiscalConfig: FiscalConfig;
   restitution?: ParentalRestitution;
-  monthPlan?: number;          // épargne prévue par mois (rappel de paie / capacité)
+  monthPlan?: number; // épargne prévue par mois (rappel de paie / capacité)
   /** Vos mensualités de prêt étudiant à venir (lib/loan, loanOutflows) : autant de moins à placer. */
   loanOut?: LoanOutflows;
   hasCustomSplit?: boolean;
@@ -49,10 +54,23 @@ const adviceOn = (plan: RestitutionPlan, dateISO: string): string => {
   if (amountOf(year - 1) > 0) {
     return `Toute l'année ${year - 1} d'intérêts est acquise (créditée au 31 décembre).${current ? ` Ceux de ${year} s'y ajoutent jusqu'au retrait : ${current}.` : ''}`;
   }
-  return current ? `Les intérêts ${year} comptent jusqu'au retrait : ${current}.` : 'Leur capital n\'a pas encore produit d\'intérêts à cette date.';
+  return current
+    ? `Les intérêts ${year} comptent jusqu'au retrait : ${current}.`
+    : "Leur capital n'a pas encore produit d'intérêts à cette date.";
 };
 
-export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, fiscalConfig, restitution, monthPlan, loanOut, hasCustomSplit, onPlan, onRestitute, onUndo, onOpenLoan }) => {
+export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
+  accounts,
+  fiscalConfig,
+  restitution,
+  monthPlan,
+  loanOut,
+  hasCustomSplit,
+  onPlan,
+  onRestitute,
+  onUndo,
+  onOpenLoan,
+}) => {
   const today = useToday();
   const suggested = suggestedRestitutionDate(parseISODate(today)) ?? today;
   const [date, setDate] = useState(restitution?.plannedDate || suggested);
@@ -69,14 +87,35 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, fi
   // Date effacée ou à moitié tapée : le tableau garde la date conseillée, et le bouton dit pourquoi il attend.
   const dateOk = isISODay(date);
   const shownDate = dateOk ? date : suggested;
-  const plan = useMemo(() => computeRestitutionPlan(accounts, shownDate, fiscalConfig), [accounts, shownDate, fiscalConfig]);
-  const withdrawError = !isISODay(withdrawDate) ? 'Indiquez le jour du retrait.'
-    : withdrawDate > today ? 'Ce jour n\'est pas encore arrivé : enregistrez la restitution une fois l\'argent rendu.' : undefined;
+  const plan = useMemo(
+    () => computeRestitutionPlan(accounts, shownDate, fiscalConfig),
+    [accounts, shownDate, fiscalConfig],
+  );
+  const withdrawError = !isISODay(withdrawDate)
+    ? 'Indiquez le jour du retrait.'
+    : withdrawDate > today
+      ? "Ce jour n'est pas encore arrivé : enregistrez la restitution une fois l'argent rendu."
+      : undefined;
 
   // Place libérée sur les livrets plafonnés : le plan de paie la remplira en priorité.
-  const freedRoom = useMemo(() => plan.rows
-    .filter(r => [AccountType.LEP, AccountType.LIVRET_A, AccountType.LDDS].includes(r.type))
-    .map(r => ({ ...r, months: monthPlan && monthPlan > 0 ? monthsToPlace(r.amount, monthPlan, loanOut, monthsUntilRestitution({ plannedDate: shownDate }, parseISODate(today))) : null })), [plan, monthPlan, loanOut, today, shownDate]);
+  const freedRoom = useMemo(
+    () =>
+      plan.rows
+        .filter(r => [AccountType.LEP, AccountType.LIVRET_A, AccountType.LDDS].includes(r.type))
+        .map(r => ({
+          ...r,
+          months:
+            monthPlan && monthPlan > 0
+              ? monthsToPlace(
+                  r.amount,
+                  monthPlan,
+                  loanOut,
+                  monthsUntilRestitution({ plannedDate: shownDate }, parseISODate(today)),
+                )
+              : null,
+        })),
+    [plan, monthPlan, loanOut, today, shownDate],
+  );
 
   const done = restitution?.done;
   if (done?.kept) return <KeptParentalMoney done={done} onUndo={onUndo} onOpenLoan={onOpenLoan} />;
@@ -84,18 +123,24 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, fi
     const total = done.accounts.reduce((s, a) => s + a.amount, 0);
     const restored = done.accounts.filter(a => a.amount > 0);
     // Un seul compte : on le nomme (ex. « … sur le compte « Livret A » »).
-    const restoredWhere = restored.length > 1 ? `${restored.length} comptes` : restored[0] ? `le compte « ${restored[0].name} »` : 'le compte';
+    const restoredWhere =
+      restored.length > 1
+        ? `${restored.length} comptes`
+        : restored[0]
+          ? `le compte « ${restored[0].name} »`
+          : 'le compte';
     // Relevé pour les parents, au format d'Excel en français (voir lib/csv).
-    const exportCsv = () => downloadCsv(`restitution-parents-${done.date}.csv`, [
-      ['Relevé de restitution du capital parental', done.date],
-      [],
-      ['Compte', 'Capital rendu (€)'],
-      ...done.accounts.map(a => [a.name, csvAmount(a.amount)]),
-      ['Total', csvAmount(total)],
-      [],
-      ['Année', 'Intérêts produits par ce capital et offerts (€)'],
-      ...done.interestsOffered.map(i => [i.year, csvAmount(i.amount)]),
-    ]);
+    const exportCsv = () =>
+      downloadCsv(`restitution-parents-${done.date}.csv`, [
+        ['Relevé de restitution du capital parental', done.date],
+        [],
+        ['Compte', 'Capital rendu (€)'],
+        ...done.accounts.map(a => [a.name, csvAmount(a.amount)]),
+        ['Total', csvAmount(total)],
+        [],
+        ['Année', 'Intérêts produits par ce capital et offerts (€)'],
+        ...done.interestsOffered.map(i => [i.year, csvAmount(i.amount)]),
+      ]);
     return (
       <Card title={`Restitution effectuée le ${dayLabel(done.date)}`} icon={CheckCircle2}>
         <div className="space-y-3">
@@ -110,17 +155,22 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, fi
           </ul>
           {done.interestsOffered.length > 0 && (
             <p className="text-xs text-on-surface-variant">
-              Intérêts de leur capital qu'ils vous ont offerts : {done.interestsOffered.map(i => `${i.year} : ${fmt(i.amount)}`).join(' · ')}.
+              Intérêts de leur capital qu'ils vous ont offerts :{' '}
+              {done.interestsOffered.map(i => `${i.year} : ${fmt(i.amount)}`).join(' · ')}.
             </p>
           )}
           <div className="pt-1">
-            <Button variant="tonal" onClick={exportCsv}><FileDown className="w-4 h-4" aria-hidden="true" /> Exporter le relevé (CSV)</Button>
+            <Button variant="tonal" onClick={exportCsv}>
+              <FileDown className="w-4 h-4" aria-hidden="true" /> Exporter le relevé (CSV)
+            </Button>
           </div>
           {/* Annulation : à l'écart de l'export, et toujours confirmée (elle remet le capital
               des parents sur les comptes et efface le relevé). */}
           <div className="mt-2 pt-3 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-on-surface-variant">Enregistrée par erreur ?</p>
-            <Button variant="text" onClick={() => setConfirmingUndo(true)}><RotateCcw className="w-4 h-4" aria-hidden="true" /> Annuler la restitution</Button>
+            <Button variant="text" onClick={() => setConfirmingUndo(true)}>
+              <RotateCcw className="w-4 h-4" aria-hidden="true" /> Annuler la restitution
+            </Button>
           </div>
         </div>
         <Dialog
@@ -151,23 +201,45 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, fi
   return (
     <Card title="Restitution du capital" icon={HandCoins}>
       <div className="space-y-5">
-        <p className="text-sm text-on-surface-variant -mt-2">Votre part ne bouge pas : seul l'argent de vos parents est retiré.</p>
+        <p className="text-sm text-on-surface-variant -mt-2">
+          Votre part ne bouge pas : seul l'argent de vos parents est retiré.
+        </p>
 
         <div className="flex flex-wrap items-end gap-3">
-          <TextField label="Date de retrait prévue" type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full sm:w-56"
-            error={dateOk ? undefined : 'Choisissez une date : les rappels partent de ce jour-là.'} />
-          <Button variant={plannedHere || due || confirming ? 'tonal' : 'filled'} disabled={!dateOk} onClick={() => onPlan(plannedHere ? undefined : date)} className="h-14 max-sm:w-full">
-            <CalendarCheck className="w-4 h-4" aria-hidden="true" /> {plannedHere ? 'Retirer les rappels' : isPlanned ? 'Changer la date' : 'Planifier (rappels)'}
+          <TextField
+            label="Date de retrait prévue"
+            type="date"
+            value={date}
+            onChange={e => setDate(e.target.value)}
+            className="w-full sm:w-56"
+            error={dateOk ? undefined : 'Choisissez une date : les rappels partent de ce jour-là.'}
+          />
+          <Button
+            variant={plannedHere || due || confirming ? 'tonal' : 'filled'}
+            disabled={!dateOk}
+            onClick={() => onPlan(plannedHere ? undefined : date)}
+            className="h-14 max-sm:w-full"
+          >
+            <CalendarCheck className="w-4 h-4" aria-hidden="true" />{' '}
+            {plannedHere ? 'Retirer les rappels' : isPlanned ? 'Changer la date' : 'Planifier (rappels)'}
           </Button>
           {plan.bestDate && date !== plan.bestDate && (
-            <Button variant="text" onClick={() => setDate(plan.bestDate!)} className="h-14 max-sm:h-12">Utiliser la date conseillée ({dayLabel(plan.bestDate)})</Button>
+            <Button variant="text" onClick={() => setDate(plan.bestDate!)} className="h-14 max-sm:h-12">
+              Utiliser la date conseillée ({dayLabel(plan.bestDate)})
+            </Button>
           )}
         </div>
-        {isPlanned && <p className="text-xs text-on-surface-variant -mt-2">{due
-          ? `Retrait prévu le ${dayLabel(restitution!.plannedDate!)} : enregistrez-le une fois l'argent rendu.`
-          : `Rappels prévus : début décembre, puis le ${dayLabel(restitution!.plannedDate!)}.`}</p>}
+        {isPlanned && (
+          <p className="text-xs text-on-surface-variant -mt-2">
+            {due
+              ? `Retrait prévu le ${dayLabel(restitution!.plannedDate!)} : enregistrez-le une fois l'argent rendu.`
+              : `Rappels prévus : début décembre, puis le ${dayLabel(restitution!.plannedDate!)}.`}
+          </p>
+        )}
 
-        <p className={`text-sm rounded-xl p-3 flex items-start gap-2 ${early ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-primary-container text-on-primary-container'}`}>
+        <p
+          className={`text-sm rounded-xl p-3 flex items-start gap-2 ${early ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-primary-container text-on-primary-container'}`}
+        >
           <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           {adviceOn(plan, shownDate)}
         </p>
@@ -177,50 +249,106 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({ accounts, fi
             <caption className="sr-only">Capital à rendre à vos parents, compte par compte</caption>
             <thead>
               <tr className="border-b border-outline-variant text-xs font-medium text-on-surface-variant">
-                <th scope="col" className="text-left py-2 pr-3">Compte</th>
-                <th scope="col" className="text-right py-2 px-3">À rendre</th>
-                <th scope="col" className="text-right py-2 pl-3">Intérêts {interestYears.length === 1 ? `${interestYears[0]} ` : ''}offerts</th>
+                <th scope="col" className="text-left py-2 pr-3">
+                  Compte
+                </th>
+                <th scope="col" className="text-right py-2 px-3">
+                  À rendre
+                </th>
+                <th scope="col" className="text-right py-2 pl-3">
+                  Intérêts {interestYears.length === 1 ? `${interestYears[0]} ` : ''}offerts
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant">
               {plan.rows.map(r => (
                 <tr key={r.accountId}>
                   <td className="py-2.5 pr-3 font-medium text-on-surface">{r.name}</td>
-                  <td className="py-2.5 px-3 text-right font-medium text-tertiary whitespace-nowrap">{fmt(r.amount)}</td>
-                  <td className="py-2.5 pl-3 text-right text-on-surface-variant whitespace-nowrap">≈ {approxEUR(r.interest)}</td>
+                  <td className="py-2.5 px-3 text-right font-medium text-tertiary whitespace-nowrap">
+                    {fmt(r.amount)}
+                  </td>
+                  <td className="py-2.5 pl-3 text-right text-on-surface-variant whitespace-nowrap">
+                    ≈ {approxEUR(r.interest)}
+                  </td>
                 </tr>
               ))}
               <tr className="font-medium">
                 <td className="py-2.5 pr-3 text-on-surface">Total</td>
                 <td className="py-2.5 px-3 text-right text-tertiary whitespace-nowrap">{fmt(plan.total)}</td>
-                <td className="py-2.5 pl-3 text-right text-on-surface whitespace-nowrap">≈ {approxEUR(plan.totalInterest)}</td>
+                <td className="py-2.5 pl-3 text-right text-on-surface whitespace-nowrap">
+                  ≈ {approxEUR(plan.totalInterest)}
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-on-surface-variant -mt-2">{interestYears.length > 1 && `${plan.interests.map(i => `${i.year} : ${approxEUR(i.amount)}`).join(' · ')}. `}Les intérêts produits par leur capital restent à vous, comme convenu : ils sont crédités sur vos livrets au 31 décembre.</p>
+        <p className="text-xs text-on-surface-variant -mt-2">
+          {interestYears.length > 1 && `${plan.interests.map(i => `${i.year} : ${approxEUR(i.amount)}`).join(' · ')}. `}
+          Les intérêts produits par leur capital restent à vous, comme convenu : ils sont crédités sur vos livrets au 31
+          décembre.
+        </p>
 
         {freedRoom.length > 0 && (
           <div className="p-4 rounded-xl bg-surface-container text-sm text-on-surface space-y-1.5">
             <p className="font-medium">Après la restitution</p>
             {freedRoom.map(r => (
               <p key={r.accountId} className="text-sm text-on-surface-variant">
-                {r.name} retrouve {fmt(r.amount)} de place.{hasCustomSplit ? ' Votre répartition personnalisée s\'appliquera : ce livret ne sera rempli que s\'il en fait partie.' : r.months !== null && ` Le plan du jour de paie le remplira en priorité : environ ${r.months} mois à ${fmt(monthPlan!)} par mois${loanOut ? ', mensualités de prêt déduites' : ''}.`}
+                {r.name} retrouve {fmt(r.amount)} de place.
+                {hasCustomSplit
+                  ? " Votre répartition personnalisée s'appliquera : ce livret ne sera rempli que s'il en fait partie."
+                  : r.months !== null &&
+                    ` Le plan du jour de paie le remplira en priorité : environ ${r.months} mois à ${fmt(monthPlan!)} par mois${loanOut ? ', mensualités de prêt déduites' : ''}.`}
               </p>
             ))}
-            <p className="text-xs text-on-surface-variant flex items-start gap-1.5 pt-1"><Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /> Votre épargne nette ne change pas : c'était leur argent. Leur rendre leur capital n'est pas un don, il n'y a rien à déclarer.</p>
+            <p className="text-xs text-on-surface-variant flex items-start gap-1.5 pt-1">
+              <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /> Votre épargne nette ne change pas :
+              c'était leur argent. Leur rendre leur capital n'est pas un don, il n'y a rien à déclarer.
+            </p>
           </div>
         )}
 
         {!confirming ? (
-          <Button variant={due ? 'filled' : 'tonal'} onClick={() => { setWithdrawDate(defaultWithdrawDate()); setConfirming(true); }} className="w-full max-sm:h-12">J'ai rendu l'argent : enregistrer la restitution</Button>
+          <Button
+            variant={due ? 'filled' : 'tonal'}
+            onClick={() => {
+              setWithdrawDate(defaultWithdrawDate());
+              setConfirming(true);
+            }}
+            className="w-full max-sm:h-12"
+          >
+            J'ai rendu l'argent : enregistrer la restitution
+          </Button>
         ) : (
           <div className="p-4 rounded-xl bg-tertiary-container text-on-tertiary-container space-y-4">
-            <p className="text-sm font-medium">La part de vos parents ({fmt(plan.total)}) sera retirée de chaque compte. Votre part ne change pas.</p>
-            <TextField label="Date du retrait réel" type="date" max={today} value={withdrawDate} error={withdrawError} onChange={e => setWithdrawDate(e.target.value)} className="w-full sm:w-56 [&_label]:text-on-tertiary-container [&_input]:text-on-tertiary-container [&_input]:border-on-tertiary-container/60" />
+            <p className="text-sm font-medium">
+              La part de vos parents ({fmt(plan.total)}) sera retirée de chaque compte. Votre part ne change pas.
+            </p>
+            <TextField
+              label="Date du retrait réel"
+              type="date"
+              max={today}
+              value={withdrawDate}
+              error={withdrawError}
+              onChange={e => setWithdrawDate(e.target.value)}
+              className="w-full sm:w-56 [&_label]:text-on-tertiary-container [&_input]:text-on-tertiary-container [&_input]:border-on-tertiary-container/60"
+            />
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="text" onClick={() => setConfirming(false)} className="text-on-tertiary-container! enabled:hover:bg-on-tertiary-container/8! max-sm:h-12">Annuler</Button>
-              <Button disabled={!!withdrawError} onClick={() => { if (onRestitute(withdrawDate)) setConfirming(false); }} className="max-sm:h-12">Confirmer la restitution</Button>
+              <Button
+                variant="text"
+                onClick={() => setConfirming(false)}
+                className="text-on-tertiary-container! enabled:hover:bg-on-tertiary-container/8! max-sm:h-12"
+              >
+                Annuler
+              </Button>
+              <Button
+                disabled={!!withdrawError}
+                onClick={() => {
+                  if (onRestitute(withdrawDate)) setConfirming(false);
+                }}
+                className="max-sm:h-12"
+              >
+                Confirmer la restitution
+              </Button>
             </div>
           </div>
         )}

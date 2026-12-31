@@ -20,11 +20,26 @@
 // Fonction pure, partagée par l'app et le serveur.
 // ================================================
 import { clockDate } from './clock';
-import { AccountType, type ExtraNature, type GlobalAppData, type PayBalance, type PayBalanceSource, type PayChecklistLine, type PayRecord, type SavingsAccount } from '../types';
+import {
+  AccountType,
+  type ExtraNature,
+  type GlobalAppData,
+  type PayBalance,
+  type PayBalanceSource,
+  type PayChecklistLine,
+  type PayRecord,
+  type SavingsAccount,
+} from '../types';
 import { CURRENT_ACCOUNT_FRESH_DAYS, lastBalanceCheck } from './freshness';
 import {
-  activeSavingsSplit, buildPayLines, unplacedSavings, computeMonthlyPay, computePayTransfers, computePlacementStrategy,
-  PayTransfer, PlacementStep,
+  activeSavingsSplit,
+  buildPayLines,
+  unplacedSavings,
+  computeMonthlyPay,
+  computePayTransfers,
+  computePlacementStrategy,
+  PayTransfer,
+  PlacementStep,
 } from './finance';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
@@ -36,7 +51,8 @@ import { EPS, round2 } from './money';
 /** Écart (en euros) en dessous duquel un montant ne mérite pas d'être signalé. */
 const TOLERANCE = 0.5;
 
-const finite = (v: number | undefined): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const finite = (v: number | undefined): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 const toCents = (v: number | undefined): number => Math.round(Number(((finite(v) ?? 0) * 100).toPrecision(15)));
 const fromCents = (c: number): number => (c === 0 ? 0 : c / 100);
 
@@ -132,10 +148,30 @@ export const allocatePay = (input: AllocatePayInput): PayAllocation => {
     const S = forced !== undefined ? Math.min(P, Math.max(0, toCents(forced))) : input.nature === 'refund' ? 0 : P;
     const v = fromCents;
     return {
-      kind: 'extra', ...(input.nature ? { nature: input.nature } : {}), received: v(P), bonus: 0, before: 0, available: v(P), expectedPay: 0, gap: 0,
-      startBalance: 0, floor: 0, computedTarget: 0, target: v(S), ...(forced !== undefined ? { fixedSavings: v(S) } : {}),
-      plannedLeisure: 0, fixed: 0, plannedProjects: 0, projects: 0, savings: v(S), bonusPlaced: 0, leisure: v(P - S),
-      surplus: 0, cuts: { leisure: 0, projects: 0, savings: 0, bonus: 0 }, missingFixed: 0, belowFloor: 0,
+      kind: 'extra',
+      ...(input.nature ? { nature: input.nature } : {}),
+      received: v(P),
+      bonus: 0,
+      before: 0,
+      available: v(P),
+      expectedPay: 0,
+      gap: 0,
+      startBalance: 0,
+      floor: 0,
+      computedTarget: 0,
+      target: v(S),
+      ...(forced !== undefined ? { fixedSavings: v(S) } : {}),
+      plannedLeisure: 0,
+      fixed: 0,
+      plannedProjects: 0,
+      projects: 0,
+      savings: v(S),
+      bonusPlaced: 0,
+      leisure: v(P - S),
+      surplus: 0,
+      cuts: { leisure: 0, projects: 0, savings: 0, bonus: 0 },
+      missingFixed: 0,
+      belowFloor: 0,
     };
   }
   const B = Math.min(P, Math.max(0, toCents(input.bonus)));
@@ -153,14 +189,16 @@ export const allocatePay = (input: AllocatePayInput): PayAllocation => {
   const A = P + x;
 
   let projects = Pr;
-  let base = S0;   // épargne hors prime
-  let bonus = B;   // prime placée
+  let base = S0; // épargne hors prime
+  let bonus = B; // prime placée
   let L: number;
   let surplus = 0;
   let missingFixed = 0;
   if (A < F) {
     // Les virements fixes passent quand même : il manque la différence.
-    projects = 0; base = 0; bonus = 0;
+    projects = 0;
+    base = 0;
+    bonus = 0;
     L = A - F;
     missingFixed = F - A;
   } else {
@@ -171,20 +209,44 @@ export const allocatePay = (input: AllocatePayInput): PayAllocation => {
       L = T;
     } else if (L < m) {
       // Le plaisir est descendu à son plancher : on coupe les projets, puis l'épargne hors prime.
-      const cP = Math.min(projects, m - L); projects -= cP; L += cP;
-      const cS = Math.min(base, m - L); base -= cS; L += cS;
+      const cP = Math.min(projects, m - L);
+      projects -= cP;
+      L += cP;
+      const cS = Math.min(base, m - L);
+      base -= cS;
+      L += cS;
       // La prime n'est entamée que pour ne pas laisser le compte à découvert.
-      if (L < 0) { const cB = Math.min(bonus, -L); bonus -= cB; L += cB; }
+      if (L < 0) {
+        const cB = Math.min(bonus, -L);
+        bonus -= cB;
+        L += cB;
+      }
     }
   }
   const S = base + bonus;
   const v = fromCents;
   return {
-    kind: 'pay', received: v(P), bonus: v(B), before: v(x), available: v(A), expectedPay: v(E), gap: v(P - B - E),
-    startBalance: v(y), floor: v(m), computedTarget: v(computed), target: v(S0),
+    kind: 'pay',
+    received: v(P),
+    bonus: v(B),
+    before: v(x),
+    available: v(A),
+    expectedPay: v(E),
+    gap: v(P - B - E),
+    startBalance: v(y),
+    floor: v(m),
+    computedTarget: v(computed),
+    target: v(S0),
     ...(forced !== undefined ? { fixedSavings: v(S0) } : {}),
-    plannedLeisure: v(T), fixed: v(F), ...(toCents(input.loan) > 0 ? { loan: v(toCents(input.loan)) } : {}), plannedProjects: v(Pr), projects: v(projects), savings: v(S), bonusPlaced: v(bonus),
-    leisure: v(L), surplus: v(surplus),
+    plannedLeisure: v(T),
+    fixed: v(F),
+    ...(toCents(input.loan) > 0 ? { loan: v(toCents(input.loan)) } : {}),
+    plannedProjects: v(Pr),
+    projects: v(projects),
+    savings: v(S),
+    bonusPlaced: v(bonus),
+    leisure: v(L),
+    surplus: v(surplus),
     cuts: {
       leisure: v(Math.max(0, T - Math.max(0, L))),
       projects: v(Pr - projects),
@@ -258,14 +320,19 @@ export const payBalanceBefore = (pay: Pick<PayRecord, 'balance' | 'kind'> | unde
  * paie, ce qui restait avant la paie suit (solde lu − nouveau montant) ; sinon rien ne bouge.
  * Les montants sont ceux ARRIVÉS sur le compte, frais remboursés compris (receivedTotal).
  */
-export const balanceForAmount = (b: PayBalance | undefined, oldReceived: number, newReceived: number): PayBalance | undefined => {
+export const balanceForAmount = (
+  b: PayBalance | undefined,
+  oldReceived: number,
+  newReceived: number,
+): PayBalance | undefined => {
   if (!b || b.source === 'unknown' || b.seen === undefined) return b;
   const included = b.withPay ?? (Math.abs(b.seen - b.before - oldReceived) < EPS && balanceIncludesPay(b));
   return included ? { ...b, before: beforePay(b.seen, newReceived, b.debited) } : b;
 };
 
 /** Tout ce que la paie a déposé sur le compte courant : salaire et frais remboursés. */
-export const receivedTotal = (p: Pick<PayRecord, 'amount' | 'reimbursed'>): number => round2(p.amount + (p.reimbursed ?? 0));
+export const receivedTotal = (p: Pick<PayRecord, 'amount' | 'reimbursed'>): number =>
+  round2(p.amount + (p.reimbursed ?? 0));
 
 /** Ce qui restait avant la paie : solde lu, moins la paie s'il la comprend (`received`, 0 sinon), plus ce qui a été prélevé depuis. */
 export const beforePay = (seen: number, received: number, debited = 0): number => round2(seen - received + debited);
@@ -316,9 +383,15 @@ export const currentAccountPrefill = (
 };
 
 /** Virements fixes de la paie (charges saisies, abonnements, prêt étudiant), dans l'ordre des virements. */
-const fixedTransfersOf = (data: GlobalAppData, loan: number, asOf: Date): PayTransfer[] => computePayTransfers({
-  expenses: data.expenses || [], subscriptions: data.subscriptions || [], leisureBudget: 0, projectSavings: 0, loan, asOf,
-});
+const fixedTransfersOf = (data: GlobalAppData, loan: number, asOf: Date): PayTransfer[] =>
+  computePayTransfers({
+    expenses: data.expenses || [],
+    subscriptions: data.subscriptions || [],
+    leisureBudget: 0,
+    projectSavings: 0,
+    loan,
+    asOf,
+  });
 
 export const recommendPayDistribution = (data: GlobalAppData, input: PayDistributionInput): PayDistribution => {
   const c = data.config || ({} as GlobalAppData['config']);
@@ -328,20 +401,43 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
   const estimated = computeMonthlyPay(data, payYearOf(c.paydayDay, formatISODay(asOf)));
   const expectedPay = Number.isFinite(estimated) ? round2(Math.max(0, estimated)) : 0;
   const extra = input.kind === 'extra';
-  const loan = loanChargeOf(data.loan, input.savingsMonth ?? savingsMonthOf(formatISODay(asOf), c.paydayDay), { paydayDay: c.paydayDay, payslips: data.payslips, pays: data.pays });
+  const loan = loanChargeOf(data.loan, input.savingsMonth ?? savingsMonthOf(formatISODay(asOf), c.paydayDay), {
+    paydayDay: c.paydayDay,
+    payslips: data.payslips,
+    pays: data.pays,
+  });
   const fixedTransfers = extra ? [] : fixedTransfersOf(data, loan, asOf);
   const fixed = round2(fixedTransfers.reduce((s, t) => s + t.amount, 0));
   const allocation = allocatePay({
-    received: input.amount, bonus: input.bonus, before: input.before, expectedPay,
-    fixed, ...(extra ? {} : { loan }), projects: c.projectSavings ?? 0, startBalance: c.leisureBudget ?? 0,
+    received: input.amount,
+    bonus: input.bonus,
+    before: input.before,
+    expectedPay,
+    fixed,
+    ...(extra ? {} : { loan }),
+    projects: c.projectSavings ?? 0,
+    startBalance: c.leisureBudget ?? 0,
     fixedSavings: finite(input.toSave) ?? (extra ? undefined : finite(c.paydayAmount)),
-    kind: input.kind, ...(extra && input.nature ? { nature: input.nature } : {}),
+    kind: input.kind,
+    ...(extra && input.nature ? { nature: input.nature } : {}),
   });
-  const transfers = extra ? [] : computePayTransfers({
-    expenses: data.expenses || [], subscriptions: data.subscriptions || [],
-    leisureBudget: Math.max(0, allocation.leisure), projectSavings: allocation.projects, loan, asOf,
-  });
-  const steps = computePlacementStrategy(allocation.savings, data.accounts || [], data.fiscalConfig || DEFAULT_FISCAL_CONFIG, split, asOf);
+  const transfers = extra
+    ? []
+    : computePayTransfers({
+        expenses: data.expenses || [],
+        subscriptions: data.subscriptions || [],
+        leisureBudget: Math.max(0, allocation.leisure),
+        projectSavings: allocation.projects,
+        loan,
+        asOf,
+      });
+  const steps = computePlacementStrategy(
+    allocation.savings,
+    data.accounts || [],
+    data.fiscalConfig || DEFAULT_FISCAL_CONFIG,
+    split,
+    asOf,
+  );
   return {
     expectedPay,
     plannedSpending: extra ? 0 : round2(fixed + allocation.plannedProjects + allocation.startBalance),
@@ -350,7 +446,8 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
     bonus: allocation.bonus,
     toSave: allocation.savings,
     shortfall: allocation.missingFixed,
-    transfers, steps,
+    transfers,
+    steps,
     lines: buildPayLines(transfers, steps),
     unplaced: unplacedSavings(steps),
     customSplit: !!split,
@@ -363,7 +460,10 @@ export const usualPayDistribution = (data: GlobalAppData, asOf: Date = clockDate
   recommendPayDistribution(data, {
     amount: Math.max(0, finite(computeMonthlyPay(data, payYearOf(data.config?.paydayDay, formatISODay(asOf)))) ?? 0),
     receivedOn: formatISODay(asOf),
-    savingsMonth: currentSavingsMonth({ paydayDay: data.config?.paydayDay, payslips: data.payslips, pays: data.pays }, formatISODay(asOf)).key,
+    savingsMonth: currentSavingsMonth(
+      { paydayDay: data.config?.paydayDay, payslips: data.payslips, pays: data.pays },
+      formatISODay(asOf),
+    ).key,
   });
 
 // ---------------------------------------------------------------------------
@@ -372,7 +472,8 @@ export const usualPayDistribution = (data: GlobalAppData, asOf: Date = clockDate
 
 const eur = (n: number) => formatEUR(n);
 /** Ce qu'on lit sur le compte courant juste après les virements : le plaisir, et la mensualité qui attend son prélèvement. */
-const startsAt = (a: PayAllocation, leisure: number): string => (a.loan ? `${eur(round2(leisure + a.loan))} (dont ${eur(a.loan)} pour le prêt)` : eur(leisure));
+const startsAt = (a: PayAllocation, leisure: number): string =>
+  a.loan ? `${eur(round2(leisure + a.loan))} (dont ${eur(a.loan)} pour le prêt)` : eur(leisure);
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -391,20 +492,39 @@ export const allocationSentence = (a: PayAllocation): string | undefined => {
   const cut = a.cuts.leisure >= TOLERANCE || a.cuts.projects > 0 || a.cuts.savings > 0 || a.cuts.bonus > 0;
   if (cut) {
     const why: string[] = [];
-    if (lower) why.push(`Paie inférieure de ${eur(-a.gap)} à l'habitude${leftover ? `, en partie compensée par les ${eur(a.before)} restants` : ''}`);
+    if (lower)
+      why.push(
+        `Paie inférieure de ${eur(-a.gap)} à l'habitude${leftover ? `, en partie compensée par les ${eur(a.before)} restants` : ''}`,
+      );
     if (overdraft) why.push(`${lower ? 'compte' : 'Compte'} à découvert de ${eur(-a.before)} avant la paie`);
-    if (why.length === 0) why.push(a.fixedSavings !== undefined && a.fixedSavings >= a.computedTarget + TOLERANCE ? 'Votre montant fixe d\'épargne dépasse le calcul' : 'Vos dépenses prévues dépassent la paie');
+    if (why.length === 0)
+      why.push(
+        a.fixedSavings !== undefined && a.fixedSavings >= a.computedTarget + TOLERANCE
+          ? "Votre montant fixe d'épargne dépasse le calcul"
+          : 'Vos dépenses prévues dépassent la paie',
+      );
     const effects: string[] = [];
     const L = Math.max(0, a.leisure);
     if (a.belowFloor > 0) effects.push(`le plaisir descend à ${eur(L)}, sous son minimum de ${eur(a.floor)}`);
-    else if (Math.abs(L - a.floor) < TOLERANCE && a.floor < a.plannedLeisure) effects.push(`le plaisir descend à son minimum (${eur(a.floor)})`);
-    else if (a.cuts.leisure >= TOLERANCE) effects.push(`le plaisir passe à ${eur(L)} au lieu de ${eur(a.plannedLeisure)} (minimum ${eur(a.floor)})`);
-    if (a.cuts.projects > 0) effects.push(a.projects === 0 ? 'l\'épargne projets est suspendue ce mois-ci' : `l'épargne projets baisse de ${eur(a.cuts.projects)}`);
+    else if (Math.abs(L - a.floor) < TOLERANCE && a.floor < a.plannedLeisure)
+      effects.push(`le plaisir descend à son minimum (${eur(a.floor)})`);
+    else if (a.cuts.leisure >= TOLERANCE)
+      effects.push(`le plaisir passe à ${eur(L)} au lieu de ${eur(a.plannedLeisure)} (minimum ${eur(a.floor)})`);
+    if (a.cuts.projects > 0)
+      effects.push(
+        a.projects === 0
+          ? "l'épargne projets est suspendue ce mois-ci"
+          : `l'épargne projets baisse de ${eur(a.cuts.projects)}`,
+      );
     if (a.cuts.savings > 0) effects.push(`l'épargne baisse de ${eur(a.cuts.savings)}`);
-    if (a.cuts.bonus > 0) effects.push(`la prime n'est placée qu'en partie (${eur(a.bonusPlaced)} sur ${eur(a.bonus)})`);
-    const kept = a.cuts.projects > 0 || a.cuts.savings > 0
-      ? ' Les virements fixes sont tenus.'
-      : a.plannedProjects > 0 ? ' Épargne et projets tenus.' : ' Épargne tenue.';
+    if (a.cuts.bonus > 0)
+      effects.push(`la prime n'est placée qu'en partie (${eur(a.bonusPlaced)} sur ${eur(a.bonus)})`);
+    const kept =
+      a.cuts.projects > 0 || a.cuts.savings > 0
+        ? ' Les virements fixes sont tenus.'
+        : a.plannedProjects > 0
+          ? ' Épargne et projets tenus.'
+          : ' Épargne tenue.';
     return `${why.join(' et ')} : ${listFr(effects)}.${kept}`;
   }
   if (a.surplus >= TOLERANCE) {
@@ -413,7 +533,8 @@ export const allocationSentence = (a: PayAllocation): string | undefined => {
     if (a.gap >= TOLERANCE) why.push(`paie supérieure de ${eur(a.gap)} à l'habitude`);
     if (lower) why.push(`paie inférieure de ${eur(-a.gap)}`);
     if (overdraft) why.push(`découvert de ${eur(-a.before)} avant la paie`);
-    if (a.fixedSavings !== undefined && a.plannedLeisure > a.startBalance && why.length === 0) why.push('montant fixe plus bas que le calcul');
+    if (a.fixedSavings !== undefined && a.plannedLeisure > a.startBalance && why.length === 0)
+      why.push('montant fixe plus bas que le calcul');
     return `Le compte courant démarre à ${startsAt(a, a.plannedLeisure)} : ${eur(a.surplus)} de plus vont à l'épargne${why.length ? ` (${why.join(', ')})` : ''}.`;
   }
   if (leftover || overdraft || Math.abs(a.gap) >= TOLERANCE) {

@@ -4,16 +4,34 @@ import { renameMovement, revertRateChange, toggleMovementAdjustment } from './ed
 import { applyPatch } from './testHelpers';
 
 const account = (id: string, type: AccountType, extra: Partial<SavingsAccount> = {}): SavingsAccount => ({
-  id, name: id, institution: 'Banque', type, totalAmount: 100, ownedAmount: 100, parentalCapital: 0, movements: [], ...extra,
+  id,
+  name: id,
+  institution: 'Banque',
+  type,
+  totalAmount: 100,
+  ownedAmount: 100,
+  parentalCapital: 0,
+  movements: [],
+  ...extra,
 });
 
 describe('renommer un mouvement', () => {
-  const accounts = [account('a', AccountType.LIVRET_A, {
-    movements: [
-      { id: 'm1', date: '2026-01-05', amount: 10, label: 'Ancien', type: 'IN' },
-      { id: 'r1', date: '2027-01-01', amount: 50, label: 'Restitution aux parents', type: 'OUT', kind: 'parental', tag: 'restitution' },
-    ],
-  })];
+  const accounts = [
+    account('a', AccountType.LIVRET_A, {
+      movements: [
+        { id: 'm1', date: '2026-01-05', amount: 10, label: 'Ancien', type: 'IN' },
+        {
+          id: 'r1',
+          date: '2027-01-01',
+          amount: 50,
+          label: 'Restitution aux parents',
+          type: 'OUT',
+          kind: 'parental',
+          tag: 'restitution',
+        },
+      ],
+    }),
+  ];
   it('change seulement le libellé du mouvement visé', () => {
     const next = renameMovement(accounts, 'a', 'm1', 'Nouveau');
     expect(next[0].movements![0]).toEqual({ ...accounts[0].movements![0], label: 'Nouveau' });
@@ -28,12 +46,15 @@ describe('renommer un mouvement', () => {
 
 describe('marquer un mouvement comme ajustement', () => {
   it('pose puis retire la marque, sans toucher aux autres mouvements', () => {
-    const accounts = [account('a', AccountType.LIVRET_A, {
-      movements: [
-        { id: 'm1', date: '2026-01-05', amount: 10, label: 'Intérêts', type: 'IN' },
-        { id: 'm2', date: '2026-01-06', amount: 5, label: 'Autre', type: 'IN' },
-      ],
-    }), account('b', AccountType.LDDS)];
+    const accounts = [
+      account('a', AccountType.LIVRET_A, {
+        movements: [
+          { id: 'm1', date: '2026-01-05', amount: 10, label: 'Intérêts', type: 'IN' },
+          { id: 'm2', date: '2026-01-06', amount: 5, label: 'Autre', type: 'IN' },
+        ],
+      }),
+      account('b', AccountType.LDDS),
+    ];
     const marked = toggleMovementAdjustment(accounts, 'a', 'm1');
     expect(marked[0].movements![0].kind).toBe('adjustment');
     expect(marked[0].movements![1].kind).toBeUndefined();
@@ -42,13 +63,23 @@ describe('marquer un mouvement comme ajustement', () => {
   });
 
   it('un solde relu et sa reprise par la clôture changent ensemble : seuls, ils inventeraient un mouvement', () => {
-    const accounts = [account('a', AccountType.LIVRET_A, {
-      movements: [
-        { id: 'r', date: '2027-01-05', amount: 150, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
-        { id: 'b', date: '2027-01-05', amount: 150, label: 'Reprise sur le solde relu (-)', type: 'OUT', tag: 'reread', rereadOf: ['r'] },
-        { id: 'v', date: '2027-01-05', amount: 40, label: 'Virement', type: 'IN' },
-      ],
-    })];
+    const accounts = [
+      account('a', AccountType.LIVRET_A, {
+        movements: [
+          { id: 'r', date: '2027-01-05', amount: 150, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
+          {
+            id: 'b',
+            date: '2027-01-05',
+            amount: 150,
+            label: 'Reprise sur le solde relu (-)',
+            type: 'OUT',
+            tag: 'reread',
+            rereadOf: ['r'],
+          },
+          { id: 'v', date: '2027-01-05', amount: 40, label: 'Virement', type: 'IN' },
+        ],
+      }),
+    ];
     const kinds = (list: SavingsAccount[]) => list[0].movements!.map(m => m.kind ?? null);
     const marked = toggleMovementAdjustment(accounts, 'a', 'r');
     expect(kinds(marked)).toEqual(['adjustment', 'adjustment', null]);
@@ -57,30 +88,66 @@ describe('marquer un mouvement comme ajustement', () => {
   });
 
   it('solde relu deux fois le même jour : les deux lectures suivent, la marque ne coupe jamais le groupe', () => {
-    const accounts = [account('a', AccountType.LIVRET_A, {
-      movements: [
-        { id: 'r1', date: '2027-01-05', amount: 100, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
-        { id: 'r2', date: '2027-01-05', amount: 50, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
-        { id: 'b', date: '2027-01-05', amount: 150, label: 'Reprise sur le solde relu (-)', type: 'OUT', tag: 'reread', rereadOf: ['r1', 'r2'] },
-        // Relu une troisième fois, après la clôture : une lecture à part.
-        { id: 'r3', date: '2027-01-05', amount: 30, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
-      ],
-    })];
+    const accounts = [
+      account('a', AccountType.LIVRET_A, {
+        movements: [
+          { id: 'r1', date: '2027-01-05', amount: 100, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
+          { id: 'r2', date: '2027-01-05', amount: 50, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
+          {
+            id: 'b',
+            date: '2027-01-05',
+            amount: 150,
+            label: 'Reprise sur le solde relu (-)',
+            type: 'OUT',
+            tag: 'reread',
+            rereadOf: ['r1', 'r2'],
+          },
+          // Relu une troisième fois, après la clôture : une lecture à part.
+          { id: 'r3', date: '2027-01-05', amount: 30, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
+        ],
+      }),
+    ];
     const kinds = (id: string) => toggleMovementAdjustment(accounts, 'a', id)[0].movements.map(m => m.kind);
-    for (const id of ['r1', 'r2', 'b']) expect(kinds(id)).toEqual(['adjustment', 'adjustment', 'adjustment', undefined]);
+    for (const id of ['r1', 'r2', 'b'])
+      expect(kinds(id)).toEqual(['adjustment', 'adjustment', 'adjustment', undefined]);
     expect(kinds('r3')).toEqual([undefined, undefined, undefined, 'adjustment']);
   });
 
   it('retirer la marque retire aussi celle des intérêts ; les autres marques restent', () => {
-    const accounts = [account('a', AccountType.LIVRET_A, {
-      movements: [
-        { id: 'm1', date: '2026-01-05', amount: 10, label: 'Banque', type: 'IN', kind: 'adjustment', tag: 'interest' },
-        { id: 'm2', date: '2026-01-06', amount: 5, label: 'Ouverture', type: 'IN', kind: 'adjustment', tag: 'initial' },
-      ],
-    })];
+    const accounts = [
+      account('a', AccountType.LIVRET_A, {
+        movements: [
+          {
+            id: 'm1',
+            date: '2026-01-05',
+            amount: 10,
+            label: 'Banque',
+            type: 'IN',
+            kind: 'adjustment',
+            tag: 'interest',
+          },
+          {
+            id: 'm2',
+            date: '2026-01-06',
+            amount: 5,
+            label: 'Ouverture',
+            type: 'IN',
+            kind: 'adjustment',
+            tag: 'initial',
+          },
+        ],
+      }),
+    ];
     const [a] = toggleMovementAdjustment(toggleMovementAdjustment(accounts, 'a', 'm1'), 'a', 'm2');
     expect(a.movements![0]).toEqual({ id: 'm1', date: '2026-01-05', amount: 10, label: 'Banque', type: 'IN' });
-    expect(a.movements![1]).toEqual({ id: 'm2', date: '2026-01-06', amount: 5, label: 'Ouverture', type: 'IN', tag: 'initial' });
+    expect(a.movements![1]).toEqual({
+      id: 'm2',
+      date: '2026-01-06',
+      amount: 5,
+      label: 'Ouverture',
+      type: 'IN',
+      tag: 'initial',
+    });
   });
 });
 
@@ -88,8 +155,19 @@ describe('annuler un changement de taux', () => {
   const change = '2026-08-01';
   const state = () => ({
     accounts: [
-      account('la', AccountType.LIVRET_A, { interestRate: 1.7, rateHistory: [{ date: '2026-02-01', rate: 2.4 }, { date: change, rate: 2.4 }], rateReviewedAt: '2026-08-02' }),
-      account('ldds', AccountType.LDDS, { interestRate: 1.7, rateHistory: [{ date: change, rate: 2.4 }], rateReviewedAt: '2026-07-01' }),
+      account('la', AccountType.LIVRET_A, {
+        interestRate: 1.7,
+        rateHistory: [
+          { date: '2026-02-01', rate: 2.4 },
+          { date: change, rate: 2.4 },
+        ],
+        rateReviewedAt: '2026-08-02',
+      }),
+      account('ldds', AccountType.LDDS, {
+        interestRate: 1.7,
+        rateHistory: [{ date: change, rate: 2.4 }],
+        rateReviewedAt: '2026-07-01',
+      }),
       account('lep', AccountType.LEP, { interestRate: 2.7, rateHistory: [{ date: change, rate: 3.5 }] }),
     ],
   });
@@ -117,8 +195,11 @@ describe('annuler un changement de taux', () => {
     for (const id of ['la', 'ldds']) {
       const a = restored.accounts.find(x => x.id === id)!;
       const b = before.accounts.find(x => x.id === id)!;
-      expect({ rate: a.interestRate, history: a.rateHistory, reviewed: a.rateReviewedAt })
-        .toEqual({ rate: b.interestRate, history: b.rateHistory, reviewed: b.rateReviewedAt });
+      expect({ rate: a.interestRate, history: a.rateHistory, reviewed: a.rateReviewedAt }).toEqual({
+        rate: b.interestRate,
+        history: b.rateHistory,
+        reviewed: b.rateReviewedAt,
+      });
     }
   });
 

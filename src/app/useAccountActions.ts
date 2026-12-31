@@ -6,7 +6,15 @@
 // Les actions ont une identité stable (elles lisent l'état le plus récent dans une réf) : les
 // écrans mémoïsés ne sont pas re-rendus quand seul App change.
 import { useMemo, useRef } from 'react';
-import type { AppDoc, PayChecklistLine, PayslipRecord, PlannedWithdrawal, PlannedWithdrawalLine, RecurringMovement, SavingsAccount } from '../types';
+import type {
+  AppDoc,
+  PayChecklistLine,
+  PayslipRecord,
+  PlannedWithdrawal,
+  PlannedWithdrawalLine,
+  RecurringMovement,
+  SavingsAccount,
+} from '../types';
 import type { PortfolioData } from '../hooks/usePortfolioData';
 import { revertFiscal } from '../lib/fiscalUndo';
 import type { FiscalProposal } from '../lib/fiscalWatch';
@@ -15,24 +23,77 @@ import { isRestitutionMovement } from '../lib/accountOps';
 import { localTodayISO, parseISODate } from '../lib/dates';
 import { elideDe, formatEUR, formatMonth, frenchDay, plainEUR } from '../lib/format';
 import { computeMonthlyPay } from '../lib/finance';
-import { liveDone, openPay, payForPayslipPeriod, payMovements, payslipPeriodOf, withPayReviewed } from '../lib/payRecords';
-import { balanceForAmount, payAccountOf, payBalanceBefore, receivedTotal, recommendPayDistribution } from '../lib/payDistribution';
+import {
+  liveDone,
+  openPay,
+  payForPayslipPeriod,
+  payMovements,
+  payslipPeriodOf,
+  withPayReviewed,
+} from '../lib/payRecords';
+import {
+  balanceForAmount,
+  payAccountOf,
+  payBalanceBefore,
+  receivedTotal,
+  recommendPayDistribution,
+} from '../lib/payDistribution';
 import { clockDate } from '../lib/clock';
 import { validRespites } from '../lib/motivation';
 import { savingsMonthOfPay } from '../lib/payCalendar';
 import {
-  type AccountTouchedField, type BalanceUpdate, type CommandError, type CommandOk, type CommandPatch, type CommandState, type DepositsChange,
-  isUndoError, saveAccount, deleteAccount, quickAdd, linkedTransfer, planMovementDeletion, deleteMovement, removeCancellingMovements,
-  keepParentalMoney, recordRestitution, undoRestitution, revertRateChange, renameMovement, toggleMovementAdjustment,
-  importStatement, type StatementImportItem, updateBalances,
-  recordPay, uncheckPayLine, updatePay, deletePay, type RecordPayInput, type UpdatePayInput,
-  recordNeedWithdrawal, applyRateChanges, type RateChangesInput, recordYearClosing, yearClosingSummary, type YearClosingInput, repairGaps,
+  type AccountTouchedField,
+  type BalanceUpdate,
+  type CommandError,
+  type CommandOk,
+  type CommandPatch,
+  type CommandState,
+  type DepositsChange,
+  isUndoError,
+  saveAccount,
+  deleteAccount,
+  quickAdd,
+  linkedTransfer,
+  planMovementDeletion,
+  deleteMovement,
+  removeCancellingMovements,
+  keepParentalMoney,
+  recordRestitution,
+  undoRestitution,
+  revertRateChange,
+  renameMovement,
+  toggleMovementAdjustment,
+  importStatement,
+  type StatementImportItem,
+  updateBalances,
+  recordPay,
+  uncheckPayLine,
+  updatePay,
+  deletePay,
+  type RecordPayInput,
+  type UpdatePayInput,
+  recordNeedWithdrawal,
+  applyRateChanges,
+  type RateChangesInput,
+  recordYearClosing,
+  yearClosingSummary,
+  type YearClosingInput,
+  repairGaps,
 } from '../lib/commands';
 import { addClosingChecks, noInterestCheck, setClosingCheck } from '../lib/closingChecks';
 import type { AddToast, DialogApi } from './UiProviders';
 
-type Setters = Pick<PortfolioData,
-  'setAccounts' | 'setClosedAccounts' | 'setPays' | 'setParentalRestitution' | 'setActivePayslipId' | 'setFiscalConfig' | 'patchConfig' | 'exportData'>;
+type Setters = Pick<
+  PortfolioData,
+  | 'setAccounts'
+  | 'setClosedAccounts'
+  | 'setPays'
+  | 'setParentalRestitution'
+  | 'setActivePayslipId'
+  | 'setFiscalConfig'
+  | 'patchConfig'
+  | 'exportData'
+>;
 
 // Ce que la suppression d'un compte efface : son solde et ses mouvements (rangés dans le compte).
 const deletionStake = (acc: SavingsAccount): string => {
@@ -47,7 +108,12 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
   const docRef = useRef(doc);
   docRef.current = doc;
   const commandStateRef = useRef<CommandState>(doc);
-  commandStateRef.current = { accounts: doc.accounts, closedAccounts: doc.closedAccounts, parentalRestitution: doc.parentalRestitution, pays: doc.pays };
+  commandStateRef.current = {
+    accounts: doc.accounts,
+    closedAccounts: doc.closedAccounts,
+    parentalRestitution: doc.parentalRestitution,
+    pays: doc.pays,
+  };
   const deps = useRef({ setters, addToast, dialog });
   deps.current = { setters, addToast, dialog };
 
@@ -70,15 +136,31 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       commit(patch);
       return true;
     };
-    const undoAction = (r: CommandOk, label = 'Annuler') => ({ label, onClick: () => { applyUndo(r); } });
+    const undoAction = (r: CommandOk, label = 'Annuler') => ({
+      label,
+      onClick: () => {
+        applyUndo(r);
+      },
+    });
     // Compte ou mouvement disparu entre-temps : rien à signaler.
-    const showCommandError = (e: CommandError) => { if (e.code !== 'not-found') toast({ message: e.error, kind: 'error' }); };
+    const showCommandError = (e: CommandError) => {
+      if (e.code !== 'not-found') toast({ message: e.error, kind: 'error' });
+    };
 
     /** Ajout rapide ; renvoie l'id du mouvement créé. */
-    const addMovement = (accountId: string, amount: number, type: 'IN' | 'OUT', label: string, date: string): string | undefined => {
+    const addMovement = (
+      accountId: string,
+      amount: number,
+      type: 'IN' | 'OUT',
+      label: string,
+      date: string,
+    ): string | undefined => {
       // Garde-fou dans la commande : un retrait ne peut pas entamer la part des parents.
       const r = quickAdd(commandStateRef.current, { accountId, amount, type, label, date });
-      if (!r.ok) { showCommandError(r); return undefined; }
+      if (!r.ok) {
+        showCommandError(r);
+        return undefined;
+      }
       commit(r.next);
       // « Annuler » comme pour toutes les autres opérations : une faute de frappe sur le
       // montant (affiché dans le message) se corrige sans aller chercher le mouvement.
@@ -121,7 +203,17 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
        * seulement, le capital des parents n'est pas mobilisable ; annulable des deux côtés.
        * Renvoie le refus à afficher dans la feuille, `null` si le virement est enregistré.
        */
-      transfer: ({ sourceId, destId, amount, date }: { sourceId: string; destId: string; amount: number; date: string }): string | null => {
+      transfer: ({
+        sourceId,
+        destId,
+        amount,
+        date,
+      }: {
+        sourceId: string;
+        destId: string;
+        amount: number;
+        date: string;
+      }): string | null => {
         const r = linkedTransfer(commandStateRef.current, { sourceId, destId, amount, date });
         if (!r.ok) return r.code === 'not-found' ? "Le compte de départ ou d'arrivée est introuvable." : r.error;
         commit(r.next);
@@ -135,7 +227,11 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
        * simple retrait), en une fois, avec un seul « Annuler ». Refus renvoyé, sinon `null`.
        */
       recordNeed: (lines: PlannedWithdrawalLine[], date: string): string | null => {
-        const r = recordNeedWithdrawal(commandStateRef.current, { lines, date, destId: payAccountOf(docRef.current)?.id });
+        const r = recordNeedWithdrawal(commandStateRef.current, {
+          lines,
+          date,
+          destId: payAccountOf(docRef.current)?.id,
+        });
         if (!r.ok) return r.error;
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
@@ -145,7 +241,8 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       planNeed: (plan: PlannedWithdrawal) => {
         s().patchConfig({ plannedWithdrawals: [...(docRef.current.config.plannedWithdrawals ?? []), plan] });
         toast({
-          message: `Retrait prévu le ${frenchDay(parseISODate(plan.date))} : Pécule vous le rappellera sur l'Accueil`, kind: 'success',
+          message: `Retrait prévu le ${frenchDay(parseISODate(plan.date))} : Pécule vous le rappellera sur l'Accueil`,
+          kind: 'success',
           action: { label: 'Annuler', onClick: () => removePlanned(plan.id) },
         });
       },
@@ -153,15 +250,29 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       recordPlannedWithdrawal: (id: string) => {
         const plan = (docRef.current.config.plannedWithdrawals ?? []).find(p => p.id === id);
         if (!plan) return;
-        const r = recordNeedWithdrawal(commandStateRef.current, { lines: plan.lines, date: localTodayISO(), destId: payAccountOf(docRef.current)?.id });
+        const r = recordNeedWithdrawal(commandStateRef.current, {
+          lines: plan.lines,
+          date: localTodayISO(),
+          destId: payAccountOf(docRef.current)?.id,
+        });
         if (!r.ok) {
-          if (r.code === 'not-found') toast({ message: "Ce compte n'existe plus : supprimez ce retrait prévu.", kind: 'error' });
+          if (r.code === 'not-found')
+            toast({ message: "Ce compte n'existe plus : supprimez ce retrait prévu.", kind: 'error' });
           else showCommandError(r);
           return;
         }
         commit(r.next);
         removePlanned(id);
-        toast({ message: r.message, kind: 'success', action: { label: 'Annuler', onClick: () => { if (applyUndo(r)) restorePlanned(plan); } } });
+        toast({
+          message: r.message,
+          kind: 'success',
+          action: {
+            label: 'Annuler',
+            onClick: () => {
+              if (applyUndo(r)) restorePlanned(plan);
+            },
+          },
+        });
       },
       /** Tâche de l'Accueil : « Supprimer » (avec « Annuler »). */
       deletePlannedWithdrawal: (id: string) => {
@@ -178,14 +289,33 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
        * et une ligne d'épargne crée son versement, daté du jour et rattaché à la paie. Pas de
        * « Annuler » ici : c'est en décochant la ligne qu'on annule. false si c'est refusé.
        */
-      checkPayLine: (lines: PayChecklistLine[], line: PayChecklistLine, amount: number, alreadyRecorded = false, unplaced?: number): boolean => {
+      checkPayLine: (
+        lines: PayChecklistLine[],
+        line: PayChecklistLine,
+        amount: number,
+        alreadyRecorded = false,
+        unplaced?: number,
+      ): boolean => {
         const { window, pay } = currentOpenPay();
         const estimated = computeMonthlyPay(docRef.current, Number(window.start.slice(0, 4)));
         const r = recordPay(commandStateRef.current, {
-          pay: pay ? { id: pay.id } : { receivedOn: window.start, savingsMonth: window.key, amount: Number.isFinite(estimated) ? Math.max(0, estimated) : 0 },
-          lines, unplaced, done: [{ key: line.key, amount, alreadyRecorded }], transferDate: localTodayISO(), tickedAt: now(),
+          pay: pay
+            ? { id: pay.id }
+            : {
+                receivedOn: window.start,
+                savingsMonth: window.key,
+                amount: Number.isFinite(estimated) ? Math.max(0, estimated) : 0,
+              },
+          lines,
+          unplaced,
+          done: [{ key: line.key, amount, alreadyRecorded }],
+          transferDate: localTodayISO(),
+          tickedAt: now(),
         });
-        if (!r.ok) { showCommandError(r); return false; }
+        if (!r.ok) {
+          showCommandError(r);
+          return false;
+        }
         commit(r.next);
         if (r.movementIds.length > 0 || r.verifyCurrent) toast({ message: r.message, kind: 'success' });
         return true;
@@ -195,7 +325,10 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         const { pay } = currentOpenPay();
         if (!pay) return;
         const r = uncheckPayLine(commandStateRef.current, { payId: pay.id, key: line.key });
-        if (!r.ok) { showCommandError(r); return; }
+        if (!r.ok) {
+          showCommandError(r);
+          return;
+        }
         commit(r.next);
         // Compte courant relu depuis : il n'a pas été ajusté, il faut le dire.
         if (r.verifyCurrent) toast({ message: r.message, kind: 'success' });
@@ -212,7 +345,10 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
        * en une fois, avec un seul « Annuler ». Renvoie le refus (affiché dans la feuille), sinon `null`.
        */
       recordPay: (input: RecordPayInput): string | null => {
-        const r = recordPay(commandStateRef.current, { ...input, ...(input.transferDate === localTodayISO() ? { tickedAt: now() } : {}) });
+        const r = recordPay(commandStateRef.current, {
+          ...input,
+          ...(input.transferDate === localTodayISO() ? { tickedAt: now() } : {}),
+        });
         if (!r.ok) return r.error;
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
@@ -235,14 +371,20 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         if (!pay) return;
         const run = (withMovements: boolean) => {
           const r = deletePay(commandStateRef.current, { payId, withMovements });
-          if (!r.ok) { showCommandError(r); return; }
+          if (!r.ok) {
+            showCommandError(r);
+            return;
+          }
           commit(r.next);
           toast({ message: r.message, action: undoAction(r) });
         };
         const count = payMovements(pay, commandStateRef.current.accounts).length;
         if (count === 0) {
           deps.current.dialog.open({
-            kind: 'confirm', danger: true, confirmLabel: 'Supprimer', title: 'Supprimer cette paie',
+            kind: 'confirm',
+            danger: true,
+            confirmLabel: 'Supprimer',
+            title: 'Supprimer cette paie',
             message: 'La paie et ses coches seront supprimées.',
             onConfirm: () => run(false),
           });
@@ -250,11 +392,16 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         }
         const them = count === 1 ? 'le versement enregistré' : `les ${count} versements enregistrés`;
         deps.current.dialog.open({
-          kind: 'confirm', danger: true, title: 'Supprimer cette paie',
+          kind: 'confirm',
+          danger: true,
+          title: 'Supprimer cette paie',
           message: `Elle a créé ${count === 1 ? 'un versement' : `${count} versements`} sur vos comptes. Supprimer aussi ${them}, ou les garder comme versements ordinaires ?`,
           confirmLabel: count === 1 ? 'Supprimer aussi le versement' : 'Supprimer aussi les versements',
           onConfirm: () => run(true),
-          alternative: { label: count === 1 ? 'Garder le versement' : 'Garder les versements', onClick: () => run(false) },
+          alternative: {
+            label: count === 1 ? 'Garder le versement' : 'Garder les versements',
+            onClick: () => run(false),
+          },
         });
       },
 
@@ -274,35 +421,69 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         if (net === undefined || !Number.isFinite(net) || net < 0 || Math.abs(net - pay.amount) < 0.5) return;
         const month = savingsMonthOfPay(pay);
         deps.current.dialog.open({
-          kind: 'confirm', confirmLabel: `Ajuster à ${plainEUR(net)}`,
+          kind: 'confirm',
+          confirmLabel: `Ajuster à ${plainEUR(net)}`,
           title: 'Ajuster la paie reçue ?',
           message: `La paie enregistrée pour l'épargne ${elideDe(formatMonth(month))} est de ${plainEUR(pay.amount)} ; la fiche ${elideDe(formatMonth(payslipPeriodOf(month)))} indique un net payé de ${plainEUR(net)}.`,
           onConfirm: () => {
             const current = (commandStateRef.current.pays ?? []).find(p => p.id === pay.id);
             if (!current) return;
             // Plan pas encore figé : il suit le nouveau montant (updatePay ne le remplace que si rien n'est fait).
-            const plan = current.lines.length > 0
-              ? recommendPayDistribution(docRef.current, { amount: net, bonus: current.bonus, toSave: current.toSave, kind: current.kind, before: payBalanceBefore({ kind: current.kind, balance: balanceForAmount(current.balance, receivedTotal(current), receivedTotal({ ...current, amount: net })) }), savingsMonth: savingsMonthOfPay(current), receivedOn: current.receivedOn })
-              : undefined;
-            const r = updatePay(commandStateRef.current, { payId: pay.id, amount: net, ...(plan ? { lines: plan.lines, unplaced: plan.unplaced } : {}) });
-            if (!r.ok) { showCommandError(r); return; }
+            const plan =
+              current.lines.length > 0
+                ? recommendPayDistribution(docRef.current, {
+                    amount: net,
+                    bonus: current.bonus,
+                    toSave: current.toSave,
+                    kind: current.kind,
+                    before: payBalanceBefore({
+                      kind: current.kind,
+                      balance: balanceForAmount(
+                        current.balance,
+                        receivedTotal(current),
+                        receivedTotal({ ...current, amount: net }),
+                      ),
+                    }),
+                    savingsMonth: savingsMonthOfPay(current),
+                    receivedOn: current.receivedOn,
+                  })
+                : undefined;
+            const r = updatePay(commandStateRef.current, {
+              payId: pay.id,
+              amount: net,
+              ...(plan ? { lines: plan.lines, unplaced: plan.unplaced } : {}),
+            });
+            if (!r.ok) {
+              showCommandError(r);
+              return;
+            }
             commit(r.next);
             toast({ message: r.message, kind: 'success', action: undoAction(r) });
           },
         });
       },
 
-      recordRecurring: (r: RecurringMovement, date: string) => { addMovement(r.accountId, r.amount, r.type, r.label, date); },
+      recordRecurring: (r: RecurringMovement, date: string) => {
+        addMovement(r.accountId, r.amount, r.type, r.label, date);
+      },
 
       /** Enregistre un compte ; false si la commande le refuse (le formulaire reste ouvert). */
-      saveAccount: (acc: SavingsAccount, meta?: { touched: ReadonlySet<AccountTouchedField>; rateEffectiveDate: string; depositsChange: DepositsChange }): boolean => {
+      saveAccount: (
+        acc: SavingsAccount,
+        meta?: { touched: ReadonlySet<AccountTouchedField>; rateEffectiveDate: string; depositsChange: DepositsChange },
+      ): boolean => {
         const r = saveAccount(commandStateRef.current, {
           account: acc,
           today: localTodayISO(),
           notedAt: now(),
-          ...(meta ? { touched: meta.touched, rateEffectiveDate: meta.rateEffectiveDate, depositsChange: meta.depositsChange } : {}),
+          ...(meta
+            ? { touched: meta.touched, rateEffectiveDate: meta.rateEffectiveDate, depositsChange: meta.depositsChange }
+            : {}),
         });
-        if (!r.ok) { showCommandError(r); return false; }
+        if (!r.ok) {
+          showCommandError(r);
+          return false;
+        }
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
         return true;
@@ -311,10 +492,15 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       deleteAccount: (acc: SavingsAccount) => {
         const input = { accountId: acc.id, today: localTodayISO() };
         const plan = deleteAccount(commandStateRef.current, input);
-        if (!plan.ok) { showCommandError(plan); return; }
+        if (!plan.ok) {
+          showCommandError(plan);
+          return;
+        }
         const isEmpty = acc.totalAmount === 0;
         deps.current.dialog.open({
-          kind: 'confirm', danger: true, confirmLabel: 'Supprimer',
+          kind: 'confirm',
+          danger: true,
+          confirmLabel: 'Supprimer',
           title: `Supprimer « ${acc.name} »`,
           message: isEmpty
             ? `Ce compte est vide : il disparaît de vos écrans.${acc.movements.length > 0 ? ' Ses mouvements passés restent comptés dans vos bilans.' : ''}`
@@ -322,7 +508,10 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
           onConfirm: () => {
             // L'annulation remet le compte à sa place d'origine (voir deleteAccount).
             const r = deleteAccount(commandStateRef.current, input);
-            if (!r.ok) { showCommandError(r); return; }
+            if (!r.ok) {
+              showCommandError(r);
+              return;
+            }
             commit(r.next);
             toast({ message: r.message, action: undoAction(r) });
           },
@@ -330,23 +519,41 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       },
 
       deleteMovement: (accountId: string, movementId: string) => {
-        const plan = planMovementDeletion(commandStateRef.current.accounts, accountId, movementId, commandStateRef.current.closedAccounts);
-        if (!plan.ok) { showCommandError(plan); return; }
+        const plan = planMovementDeletion(
+          commandStateRef.current.accounts,
+          accountId,
+          movementId,
+          commandStateRef.current.closedAccounts,
+        );
+        if (!plan.ok) {
+          showCommandError(plan);
+          return;
+        }
         const { movement, legs, isTransfer, isGroup, isCorrected, balance, depositsLost } = plan;
         deps.current.dialog.open({
-          kind: 'confirm', danger: true, confirmLabel: 'Supprimer',
+          kind: 'confirm',
+          danger: true,
+          confirmLabel: 'Supprimer',
           title: isTransfer ? 'Supprimer le virement' : 'Supprimer le mouvement',
-          message: `${isTransfer
-            ? `« ${movement.label} » est un virement interne : les ${legs.length} lignes liées seront supprimées ensemble.`
-            : balance
-            ? `« ${movement.label} » ${isCorrected ? 'a été corrigé à la clôture' : 'est un solde relu, que la clôture a complété le même jour'} : ${legs.length === 2 ? 'les deux lignes' : `les ${legs.length} lignes`} seront supprimées ensemble. Le solde de ${balance.name} passera à ${formatEUR(balance.amount, 2)}.`
-            : isGroup
-            ? `« ${movement.label} » a été noté à la clôture avec ${legs.length === 2 ? 'une autre ligne qui le compense' : `${legs.length - 1} autres lignes qui le compensent`} : elles seront supprimées ensemble, et votre solde ne changera pas.`
-            : `« ${movement.label} » sera supprimé.`}${depositsLost === undefined ? ''
-            : ` Pécule ne peut pas retrouver les versements cumulés d'avant ce retrait sur ${depositsLost} : vous les ressaisirez dans sa fiche, d'après votre relevé.`}`,
+          message: `${
+            isTransfer
+              ? `« ${movement.label} » est un virement interne : les ${legs.length} lignes liées seront supprimées ensemble.`
+              : balance
+                ? `« ${movement.label} » ${isCorrected ? 'a été corrigé à la clôture' : 'est un solde relu, que la clôture a complété le même jour'} : ${legs.length === 2 ? 'les deux lignes' : `les ${legs.length} lignes`} seront supprimées ensemble. Le solde de ${balance.name} passera à ${formatEUR(balance.amount, 2)}.`
+                : isGroup
+                  ? `« ${movement.label} » a été noté à la clôture avec ${legs.length === 2 ? 'une autre ligne qui le compense' : `${legs.length - 1} autres lignes qui le compensent`} : elles seront supprimées ensemble, et votre solde ne changera pas.`
+                  : `« ${movement.label} » sera supprimé.`
+          }${
+            depositsLost === undefined
+              ? ''
+              : ` Pécule ne peut pas retrouver les versements cumulés d'avant ce retrait sur ${depositsLost} : vous les ressaisirez dans sa fiche, d'après votre relevé.`
+          }`,
           onConfirm: () => {
             const r = deleteMovement(commandStateRef.current, { accountId, movementId });
-            if (!r.ok) { showCommandError(r); return; }
+            if (!r.ok) {
+              showCommandError(r);
+              return;
+            }
             commit(r.next);
             toast({ message: r.message, action: undoAction(r) });
           },
@@ -354,11 +561,18 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       },
 
       renameMovement: (accountId: string, movementId: string, currentLabel: string) => {
-        const m = commandStateRef.current.accounts.find(a => a.id === accountId)?.movements.find(x => x.id === movementId);
+        const m = commandStateRef.current.accounts
+          .find(a => a.id === accountId)
+          ?.movements.find(x => x.id === movementId);
         if (m && isRestitutionMovement(m)) return;
         deps.current.dialog.open({
-          kind: 'prompt', title: 'Renommer le mouvement', defaultValue: currentLabel, confirmLabel: 'Renommer',
-          onConfirm: newLabel => { if (newLabel) s().setAccounts(prev => renameMovement(prev, accountId, movementId, newLabel)); },
+          kind: 'prompt',
+          title: 'Renommer le mouvement',
+          defaultValue: currentLabel,
+          confirmLabel: 'Renommer',
+          onConfirm: newLabel => {
+            if (newLabel) s().setAccounts(prev => renameMovement(prev, accountId, movementId, newLabel));
+          },
         });
       },
 
@@ -368,7 +582,10 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       /** Annule un changement de taux (tout le groupe Livret A / LDDS), avec « Rétablir ». */
       revertRate: (accountId: string, entryDate: string) => {
         const r = revertRateChange(commandStateRef.current, { accountId, entryDate });
-        if (!r.ok) { showCommandError(r); return; }
+        if (!r.ok) {
+          showCommandError(r);
+          return;
+        }
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r, 'Rétablir') });
       },
@@ -376,24 +593,38 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       removeCancelling: (groups: CancellingGroup[]) => {
         // Mouvements qui s'annulent : leur somme est nulle, les soldes ne bougent pas.
         const r = removeCancellingMovements(commandStateRef.current, groups);
-        if (!r.ok) { showCommandError(r); return; }
+        if (!r.ok) {
+          showCommandError(r);
+          return;
+        }
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
       },
 
       // --- RESTITUTION DU CAPITAL PARENTAL (lib/commands/restitution) ---
-      planRestitution: (date: string | undefined) => s().setParentalRestitution(prev => ({ ...prev, plannedDate: date })),
+      planRestitution: (date: string | undefined) =>
+        s().setParentalRestitution(prev => ({ ...prev, plannedDate: date })),
       /** Vrai si la restitution est enregistrée ; sinon le message dit pourquoi, et l'écran garde la saisie. */
       restitute: (date: string): boolean => {
-        const r = recordRestitution(commandStateRef.current, { date, today: localTodayISO(), fiscal: docRef.current.fiscalConfig });
-        if (!r.ok) { showCommandError(r); return false; }
+        const r = recordRestitution(commandStateRef.current, {
+          date,
+          today: localTodayISO(),
+          fiscal: docRef.current.fiscalConfig,
+        });
+        if (!r.ok) {
+          showCommandError(r);
+          return false;
+        }
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
         return true;
       },
       /** Vos parents vous laissent leur part (confirmé dans KeepParentalCard). */
       keepParentalMoney: () => {
-        const r = keepParentalMoney(commandStateRef.current, { today: localTodayISO(), fiscal: docRef.current.fiscalConfig });
+        const r = keepParentalMoney(commandStateRef.current, {
+          today: localTodayISO(),
+          fiscal: docRef.current.fiscalConfig,
+        });
         if (!r.ok) return showCommandError(r);
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
@@ -412,8 +643,11 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         const prev = docRef.current.config.trackingStartDate;
         s().patchConfig({ trackingStartDate: date });
         toast({
-          message: date ? `Suivi de l'épargne reparti du ${parseISODate(date).toLocaleDateString('fr-FR')}` : 'Point de départ retiré',
-          kind: 'success', action: { label: 'Annuler', onClick: () => s().patchConfig({ trackingStartDate: prev }) },
+          message: date
+            ? `Suivi de l'épargne reparti du ${parseISODate(date).toLocaleDateString('fr-FR')}`
+            : 'Point de départ retiré',
+          kind: 'success',
+          action: { label: 'Annuler', onClick: () => s().patchConfig({ trackingStartDate: prev }) },
         });
       },
 
@@ -424,7 +658,8 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         if (p.extracted.grossAmount === undefined) return;
         const estimate = Math.round(p.extracted.grossAmount * 12);
         deps.current.dialog.open({
-          kind: 'confirm', confirmLabel: 'Appliquer',
+          kind: 'confirm',
+          confirmLabel: 'Appliquer',
           title: 'Utiliser les chiffres réels de cette fiche',
           message: `Le Pilotage budgétaire affichera les montants exacts de la fiche de ${p.extracted.period || 'cette fiche'} (brut, charges, impôt réellement prélevé…) à la place de la formule théorique. Le brut annuel sera aussi mis à jour (${plainEUR(estimate)}, extrapolé), à la place de ${plainEUR(docRef.current.config.grossAnnual)} actuellement.`,
           onConfirm: () => {
@@ -436,7 +671,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       },
       clearActivePayslip: () => {
         s().setActivePayslipId(undefined);
-        toast({ message: 'Retour à l\'estimation théorique', kind: 'success' });
+        toast({ message: "Retour à l'estimation théorique", kind: 'success' });
       },
 
       /**
@@ -444,34 +679,60 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
        * l'objectif de l'année qui commence (réglages), avec un seul « Annuler » pour le tout.
        * Refus renvoyé, sinon `null`.
        */
-      recordYearClosing: (input: YearClosingInput, goal: { year: number; amount: number | null } | null): string | null => {
+      recordYearClosing: (
+        input: YearClosingInput,
+        goal: { year: number; amount: number | null } | null,
+      ): string | null => {
         const none = input.noInterest;
-        const r = input.updates.length > 0 || input.rates.length > 0 ? recordYearClosing(commandStateRef.current, input) : null;
+        const r =
+          input.updates.length > 0 || input.rates.length > 0 ? recordYearClosing(commandStateRef.current, input) : null;
         if (r && !r.ok && !(r.code === 'nothing-to-do' && (goal || none))) return r.error;
         if (!r?.ok && !goal && !none) return 'Rien à enregistrer.';
         const goalsBefore = docRef.current.config.yearGoals;
         if (r?.ok) commit(r.next);
         // « La banque n'a rien crédité » : une réponse gardée, sans mouvement.
-        if (none) s().patchConfig({ yearClosings: addClosingChecks(docRef.current.config.yearClosings, none.year, none.accountIds.map(noInterestCheck)) });
+        if (none)
+          s().patchConfig({
+            yearClosings: addClosingChecks(
+              docRef.current.config.yearClosings,
+              none.year,
+              none.accountIds.map(noInterestCheck),
+            ),
+          });
         if (goal) {
           const next = { ...(goalsBefore ?? {}) };
-          if (goal.amount === null) delete next[String(goal.year)]; else next[String(goal.year)] = goal.amount;
+          if (goal.amount === null) delete next[String(goal.year)];
+          else next[String(goal.year)] = goal.amount;
           s().patchConfig({ yearGoals: Object.keys(next).length > 0 ? next : undefined });
         }
-        const goalMessage = goal ? (goal.amount === null ? `Objectif ${goal.year} retiré` : `Objectif ${goal.year} : ${plainEUR(goal.amount)}`) : null;
+        const goalMessage = goal
+          ? goal.amount === null
+            ? `Objectif ${goal.year} retiré`
+            : `Objectif ${goal.year} : ${plainEUR(goal.amount)}`
+          : null;
         const noneMessage = none ? yearClosingSummary({ updates: [], rates: [], noInterest: none }) : null;
         // Soldes déjà à jour, retapés à l'identique : rien n'a changé, rien à annuler.
         const changed = !!goal || !!none || (r?.ok && r.accountIds.length > 0);
         toast({
-          message: [r?.ok ? r.message : null, noneMessage, goalMessage].filter(Boolean).join(' · '), kind: 'success',
-          action: !changed ? undefined : {
-            label: 'Annuler', onClick: () => {
-              if (r?.ok && !applyUndo(r)) return;
-              if (goal) s().patchConfig({ yearGoals: goalsBefore });
-              // Seules ces réponses sont retirées : ce qui a été coché depuis reste.
-              if (none) s().patchConfig({ yearClosings: none.accountIds.reduce((all, id) => setClosingCheck(all, none.year, noInterestCheck(id), false), docRef.current.config.yearClosings ?? {}) });
-            },
-          },
+          message: [r?.ok ? r.message : null, noneMessage, goalMessage].filter(Boolean).join(' · '),
+          kind: 'success',
+          action: !changed
+            ? undefined
+            : {
+                label: 'Annuler',
+                onClick: () => {
+                  if (r?.ok && !applyUndo(r)) return;
+                  if (goal) s().patchConfig({ yearGoals: goalsBefore });
+                  // Seules ces réponses sont retirées : ce qui a été coché depuis reste.
+                  if (none)
+                    s().patchConfig({
+                      yearClosings: none.accountIds.reduce(
+                        (all, id) => setClosingCheck(all, none.year, noInterestCheck(id), false),
+                        docRef.current.config.yearClosings ?? {},
+                      ),
+                    });
+                },
+              },
         });
         return null;
       },
@@ -484,14 +745,26 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         const r = applyRateChanges(commandStateRef.current, input);
         if (!r.ok) return r.error;
         commit(r.next);
-        toast({ message: r.message, kind: 'success', action: { label: 'Annuler', onClick: () => { if (applyUndo(r)) onUndo?.(); } } });
+        toast({
+          message: r.message,
+          kind: 'success',
+          action: {
+            label: 'Annuler',
+            onClick: () => {
+              if (applyUndo(r)) onUndo?.();
+            },
+          },
+        });
         return null;
       },
 
       /** « Vérifier mes données » : écarts corrigés sans changer un solde ; `false` si rien n'a été fait. */
       repairData: (keys: readonly string[]): boolean => {
         const r = repairGaps(commandStateRef.current, { keys });
-        if (!r.ok) { showCommandError(r); return false; }
+        if (!r.ok) {
+          showCommandError(r);
+          return false;
+        }
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
         return true;
@@ -504,13 +777,25 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         s().setFiscalConfig(next.fiscal);
         if (next.accounts !== accounts) s().setAccounts(next.accounts);
         toast({
-          message: `${p.label} mis à jour`, kind: 'success',
+          message: `${p.label} mis à jour`,
+          kind: 'success',
           // Une proposition ne touche que les réglages : les comptes suivent d'eux-mêmes, à l'aller comme au retour.
-          ...(next.accounts === accounts ? { action: { label: 'Annuler', onClick: () => {
-            const back = revertFiscal(docRef.current.fiscalConfig, fiscalConfig, next.fiscal);
-            if (back) s().setFiscalConfig(back);
-            else toast({ message: 'Annulation impossible : ce réglage a changé depuis. Corrigez-le dans Paramètres.', kind: 'error' });
-          } } } : {}),
+          ...(next.accounts === accounts
+            ? {
+                action: {
+                  label: 'Annuler',
+                  onClick: () => {
+                    const back = revertFiscal(docRef.current.fiscalConfig, fiscalConfig, next.fiscal);
+                    if (back) s().setFiscalConfig(back);
+                    else
+                      toast({
+                        message: 'Annulation impossible : ce réglage a changé depuis. Corrigez-le dans Paramètres.',
+                        kind: 'error',
+                      });
+                  },
+                },
+              }
+            : {}),
         });
       },
 
@@ -543,7 +828,9 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       // Les 24 derniers suffisent : un point de paie ne revient jamais sur une paie plus ancienne.
       // La paie du mois validé, si elle est déclarée, le note aussi (reviewedAt).
       validatePayReview: (key: string) => {
-        s().patchConfig({ payReviewsDone: [...(docRef.current.config.payReviewsDone ?? []).filter(k => k !== key), key].slice(-24) });
+        s().patchConfig({
+          payReviewsDone: [...(docRef.current.config.payReviewsDone ?? []).filter(k => k !== key), key].slice(-24),
+        });
         const pays = commandStateRef.current.pays ?? [];
         const next = withPayReviewed(pays, key, localTodayISO());
         if (next !== pays) commit({ pays: next });

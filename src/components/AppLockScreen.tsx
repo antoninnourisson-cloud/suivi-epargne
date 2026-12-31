@@ -12,8 +12,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Fingerprint, Loader2, AlertTriangle, Delete, LockKeyhole, Clock } from 'lucide-react';
 import {
-  isBiometricEnabled, isPinEnabled, verifyBiometric, verifyPin, getPinCooldownSeconds, enablePin,
-  shouldSuggestStrongerPin, markStrongerPinSuggested, PIN_MIN_DIGITS, type LockResetRequest,
+  isBiometricEnabled,
+  isPinEnabled,
+  verifyBiometric,
+  verifyPin,
+  getPinCooldownSeconds,
+  enablePin,
+  shouldSuggestStrongerPin,
+  markStrongerPinSuggested,
+  PIN_MIN_DIGITS,
+  type LockResetRequest,
 } from '../services/appLockService';
 import { Button } from './ui';
 import { ignore } from '../lib/ignore';
@@ -53,10 +61,16 @@ const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const digitsStatus = (n: number) =>
   n === 0 ? 'Aucun chiffre saisi.' : `${n} chiffre${n > 1 ? 's' : ''} saisi${n > 1 ? 's' : ''}.`;
 
-const keyClass = 'h-14 rounded-2xl bg-surface-container-high text-on-surface text-xl font-medium hover:bg-surface-container-highest aria-disabled:opacity-50 aria-disabled:cursor-not-allowed transition-colors';
+const keyClass =
+  'h-14 rounded-2xl bg-surface-container-high text-on-surface text-xl font-medium hover:bg-surface-container-highest aria-disabled:opacity-50 aria-disabled:cursor-not-allowed transition-colors';
 
 export const AppLockScreen: React.FC<AppLockScreenProps> = ({
-  onUnlock, onForgot, hasUnsyncedChanges = false, resetRequest = null, onRequestReset, onCancelRequest,
+  onUnlock,
+  onForgot,
+  hasUnsyncedChanges = false,
+  resetRequest = null,
+  onRequestReset,
+  onCancelRequest,
 }) => {
   const biometricOn = isBiometricEnabled();
   const pinOn = isPinEnabled();
@@ -103,10 +117,17 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     if (checkingBiometric) return;
     setCheckingBiometric(true);
     setAlert('');
-    const ok = await verifyBiometric().catch(ignore('empreinte refusée ou annulée : l\'écran reste verrouillé', false));
+    const ok = await verifyBiometric().catch(ignore("empreinte refusée ou annulée : l'écran reste verrouillé", false));
     setCheckingBiometric(false);
-    if (ok) { onUnlock(); return; }
-    setAlert(pinOn ? 'Vérification annulée ou refusée. Réessayez, ou saisissez votre code.' : 'Vérification annulée ou refusée. Réessayez.');
+    if (ok) {
+      onUnlock();
+      return;
+    }
+    setAlert(
+      pinOn
+        ? 'Vérification annulée ou refusée. Réessayez, ou saisissez votre code.'
+        : 'Vérification annulée ou refusée. Réessayez.',
+    );
   };
 
   // Tentative automatique à l'affichage si la biométrie est configurée : Face ID/Touch ID
@@ -132,14 +153,19 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     }
     setCheckingPin(true);
     setInfo('');
-    const ok = await verifyPin(value).catch(ignore('vérification impossible : le code compte comme faux, jamais comme bon', false));
+    const ok = await verifyPin(value).catch(
+      ignore('vérification impossible : le code compte comme faux, jamais comme bon', false),
+    );
     setCheckingPin(false);
     if (ok) {
       // Ancien code court : on propose, une fois par jour au plus, d'en choisir un plus long
       // avant d'ouvrir l'app (le verrou reste affiché pendant ce temps).
       if (shouldSuggestStrongerPin()) {
         markStrongerPinSuggested();
-        setPin(''); setNewPin(''); setAlert(''); setInfo('');
+        setPin('');
+        setNewPin('');
+        setAlert('');
+        setInfo('');
         setStage('strengthen');
         return;
       }
@@ -149,7 +175,9 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     const next = getPinCooldownSeconds();
     setCooldown(next);
     setPin('');
-    setAlert(next > 0 ? `Code incorrect. Réessayez dans ${next} seconde${next > 1 ? 's' : ''}.` : 'Code incorrect. Réessayez.');
+    setAlert(
+      next > 0 ? `Code incorrect. Réessayez dans ${next} seconde${next > 1 ? 's' : ''}.` : 'Code incorrect. Réessayez.',
+    );
   };
 
   // Décompte visible du délai anti-essais (voir appLockService.getPinCooldownSeconds). La
@@ -168,7 +196,9 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     if (checkingPin) return;
     setPin(p => (p.length >= PIN_MAX_LENGTH ? p : p + d));
   };
-  const pressBackspace = () => { if (!checkingPin) setPin(p => p.slice(0, -1)); };
+  const pressBackspace = () => {
+    if (!checkingPin) setPin(p => p.slice(0, -1));
+  };
   const canValidate = pin.length >= PIN_MIN_LENGTH && !checkingPin && cooldown <= 0;
   const pressValidate = () => {
     const value = pinRef.current;
@@ -185,17 +215,35 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
-      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pressDigit(e.key); }
-      else if (e.key === 'Backspace') { e.preventDefault(); pressBackspace(); }
-      else if (e.key === 'Enter' && tag !== 'BUTTON' && tag !== 'A') { e.preventDefault(); pressValidate(); }
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        pressDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        pressBackspace();
+      } else if (e.key === 'Enter' && tag !== 'BUTTON' && tag !== 'A') {
+        e.preventDefault();
+        pressValidate();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const openForgot = () => { setAlert(''); setInfo(''); setStage('request'); };
-  const openConfirm = () => { setAlert(''); setInfo(''); setStage('confirm'); };
-  const closeForgot = () => { setAlert(''); setStage('unlock'); };
+  const openForgot = () => {
+    setAlert('');
+    setInfo('');
+    setStage('request');
+  };
+  const openConfirm = () => {
+    setAlert('');
+    setInfo('');
+    setStage('confirm');
+  };
+  const closeForgot = () => {
+    setAlert('');
+    setStage('unlock');
+  };
 
   const submitStrongerPin = async () => {
     if (savingPin) return;
@@ -220,7 +268,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
       onRequestReset?.();
       setStage('unlock');
     } catch {
-      setAlert('La demande n\'a pas pu être enregistrée sur cet appareil. Réessayez, ou rechargez Pécule.');
+      setAlert("La demande n'a pas pu être enregistrée sur cet appareil. Réessayez, ou rechargez Pécule.");
     }
   };
 
@@ -238,12 +286,14 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
       await onForgot({ discardUnsynced: hasUnsyncedChanges && discardUnsynced });
     } catch (e) {
       const reason = e instanceof Error ? e.message : '';
-      setAlert(reason === 'NOT_READY'
-        ? 'Le retrait du verrou n\'est pas encore possible : le verrou reste en place.'
-        // Les autres appareils doivent être prévenus avant tout retrait (useAppLock).
-        : reason === 'ALERT_NOT_SENT'
-          ? 'Vos autres appareils n\'ont pas pu être prévenus : connectez cet appareil à Internet, puis réessayez. Le verrou reste en place.'
-          : 'La session de cet appareil n\'a pas pu être fermée : le verrou reste en place. Réessayez, ou rechargez Pécule.');
+      setAlert(
+        reason === 'NOT_READY'
+          ? "Le retrait du verrou n'est pas encore possible : le verrou reste en place."
+          : // Les autres appareils doivent être prévenus avant tout retrait (useAppLock).
+            reason === 'ALERT_NOT_SENT'
+            ? "Vos autres appareils n'ont pas pu être prévenus : connectez cet appareil à Internet, puis réessayez. Le verrou reste en place."
+            : "La session de cet appareil n'a pas pu être fermée : le verrou reste en place. Réessayez, ou rechargez Pécule.",
+      );
       setForgetting(false);
     }
   };
@@ -254,39 +304,86 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
         <div className="w-16 h-16 bg-sapin rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg">
           <LockKeyhole className="w-8 h-8 text-white" aria-hidden="true" />
         </div>
-        <h1 id="lock-title" ref={titleRef} tabIndex={-1} className="text-2xl font-bold text-on-surface mb-2 outline-none">Pécule verrouillé</h1>
+        <h1
+          id="lock-title"
+          ref={titleRef}
+          tabIndex={-1}
+          className="text-2xl font-bold text-on-surface mb-2 outline-none"
+        >
+          Pécule verrouillé
+        </h1>
         <p className="text-on-surface-variant mb-4">Vérifiez votre identité pour accéder à vos données.</p>
 
         {/* Toujours présente dans la page : un lecteur d'écran annonce chaque nouveau message. */}
         <p role="alert" className="min-h-5 mb-4 text-sm font-medium text-error flex items-center justify-center gap-2">
-          {alert && <><AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" /> {alert}</>}
+          {alert && (
+            <>
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" /> {alert}
+            </>
+          )}
         </p>
-        <p role="status" className="sr-only">{info}</p>
+        <p role="status" className="sr-only">
+          {info}
+        </p>
 
         {stage === 'strengthen' ? (
           <section aria-labelledby="lock-strengthen-title" className="text-left">
-            <h2 id="lock-strengthen-title" ref={forgotTitleRef} tabIndex={-1} className="text-lg font-medium text-on-surface mb-2 outline-none">
+            <h2
+              id="lock-strengthen-title"
+              ref={forgotTitleRef}
+              tabIndex={-1}
+              className="text-lg font-medium text-on-surface mb-2 outline-none"
+            >
               Renforcez votre code : 6 chiffres au moins
             </h2>
             <p className="text-sm text-on-surface-variant mb-3">
-              Votre code actuel est court : il se devine vite si quelqu'un copie les données de ce téléphone. Choisissez-en un de 6 à 8 chiffres ; l'ancien est alors effacé. Vous pouvez aussi le faire plus tard dans les Paramètres.
+              Votre code actuel est court : il se devine vite si quelqu'un copie les données de ce téléphone.
+              Choisissez-en un de 6 à 8 chiffres ; l'ancien est alors effacé. Vous pouvez aussi le faire plus tard dans
+              les Paramètres.
             </p>
-            <form onSubmit={e => { e.preventDefault(); void submitStrongerPin(); }}>
-              <label htmlFor="lock-new-pin" className="block text-sm font-medium text-on-surface-variant mb-1.5">Nouveau code (6 à 8 chiffres)</label>
-              <input id="lock-new-pin" type="password" inputMode="numeric" pattern="[0-9]*" maxLength={8} autoComplete="new-password"
-                value={newPin} onChange={e => setNewPin(e.target.value.replace(/\D/g, ''))}
-                className="w-full h-12 px-4 rounded-xs bg-transparent border border-outline text-base text-on-surface tracking-widest" />
+            <form
+              onSubmit={e => {
+                e.preventDefault();
+                void submitStrongerPin();
+              }}
+            >
+              <label htmlFor="lock-new-pin" className="block text-sm font-medium text-on-surface-variant mb-1.5">
+                Nouveau code (6 à 8 chiffres)
+              </label>
+              <input
+                id="lock-new-pin"
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={8}
+                autoComplete="new-password"
+                value={newPin}
+                onChange={e => setNewPin(e.target.value.replace(/\D/g, ''))}
+                className="w-full h-12 px-4 rounded-xs bg-transparent border border-outline text-base text-on-surface tracking-widest"
+              />
               <div className="mt-4 flex flex-wrap justify-end gap-2">
-                <Button type="button" variant="text" onClick={() => onUnlock()}>Plus tard</Button>
-                <Button type="submit" isLoading={savingPin} disabled={newPin.length < PIN_MIN_DIGITS}>Changer le code</Button>
+                <Button type="button" variant="text" onClick={() => onUnlock()}>
+                  Plus tard
+                </Button>
+                <Button type="submit" isLoading={savingPin} disabled={newPin.length < PIN_MIN_DIGITS}>
+                  Changer le code
+                </Button>
               </div>
             </form>
           </section>
         ) : stage === 'unlock' ? (
           <>
             {resetRequest && (
-              <section aria-labelledby="lock-request-title" className="text-left rounded-2xl bg-secondary-container text-on-secondary-container p-4 mb-6 text-sm">
-                <h2 id="lock-request-title" ref={requestTitleRef} tabIndex={-1} className="font-medium mb-1 flex items-center gap-2 outline-none">
+              <section
+                aria-labelledby="lock-request-title"
+                className="text-left rounded-2xl bg-secondary-container text-on-secondary-container p-4 mb-6 text-sm"
+              >
+                <h2
+                  id="lock-request-title"
+                  ref={requestTitleRef}
+                  tabIndex={-1}
+                  className="font-medium mb-1 flex items-center gap-2 outline-none"
+                >
                   <Clock className="w-4 h-4 shrink-0" aria-hidden="true" /> Retrait du verrou demandé
                 </h2>
                 <p className="mb-1">Demandé le {formatWhen(resetRequest.requestedAt)}.</p>
@@ -297,8 +394,14 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 </p>
                 <p className="mb-2">Ce n'est pas vous ? Déverrouillez Pécule normalement : la demande sera annulée.</p>
                 <div className="flex flex-wrap gap-2 -ml-1">
-                  {resetRequest.ready && <Button variant="tonal" onClick={openConfirm}>Retirer le verrou</Button>}
-                  <Button variant="text" onClick={cancelRequest}>Annuler la demande</Button>
+                  {resetRequest.ready && (
+                    <Button variant="tonal" onClick={openConfirm}>
+                      Retirer le verrou
+                    </Button>
+                  )}
+                  <Button variant="text" onClick={cancelRequest}>
+                    Annuler la demande
+                  </Button>
                 </div>
               </section>
             )}
@@ -307,12 +410,20 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               <Button
                 variant="filled"
                 className="w-full h-14!"
-                onClick={() => { void attemptBiometric(); }}
+                onClick={() => {
+                  void attemptBiometric();
+                }}
                 aria-busy={checkingBiometric || undefined}
               >
-                {checkingBiometric
-                  ? <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Vérification…</>
-                  : <><Fingerprint className="w-4 h-4" aria-hidden="true" /> Déverrouiller</>}
+                {checkingBiometric ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Vérification…
+                  </>
+                ) : (
+                  <>
+                    <Fingerprint className="w-4 h-4" aria-hidden="true" /> Déverrouiller
+                  </>
+                )}
               </Button>
             )}
 
@@ -326,31 +437,70 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
 
             {pinOn && (
               <div>
-                <p id="lock-pin-label" className="sr-only">Code PIN : tapez les chiffres au clavier ou avec les touches ci-dessous, puis validez.</p>
+                <p id="lock-pin-label" className="sr-only">
+                  Code PIN : tapez les chiffres au clavier ou avec les touches ci-dessous, puis validez.
+                </p>
                 <div className="flex justify-center gap-2 mb-2" aria-hidden="true">
                   {Array.from({ length: Math.max(PIN_MIN_LENGTH, pin.length) }).map((_, i) => (
-                    <div key={i} className={`w-3 h-3 rounded-full ${i < pin.length ? 'bg-primary' : 'bg-surface-container-highest'}`} />
+                    <div
+                      key={i}
+                      className={`w-3 h-3 rounded-full ${i < pin.length ? 'bg-primary' : 'bg-surface-container-highest'}`}
+                    />
                   ))}
                 </div>
-                <p role="status" className="sr-only">{digitsStatus(pin.length)}</p>
+                <p role="status" className="sr-only">
+                  {digitsStatus(pin.length)}
+                </p>
                 <p className="min-h-5 mb-2 text-xs text-on-surface-variant" aria-hidden="true">
                   {cooldown > 0 ? `Nouvel essai possible dans ${cooldown} s.` : ''}
                 </p>
-                <div role="group" aria-labelledby="lock-pin-label" className="grid grid-cols-3 gap-2 max-w-[240px] mx-auto">
+                <div
+                  role="group"
+                  aria-labelledby="lock-pin-label"
+                  className="grid grid-cols-3 gap-2 max-w-[240px] mx-auto"
+                >
                   {DIGITS.map(d => (
-                    <button key={d} type="button" onClick={() => pressDigit(d)} aria-disabled={checkingPin || undefined} className={keyClass}>{d}</button>
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => pressDigit(d)}
+                      aria-disabled={checkingPin || undefined}
+                      className={keyClass}
+                    >
+                      {d}
+                    </button>
                   ))}
-                  <button type="button" onClick={pressBackspace} aria-label="Effacer le dernier chiffre" aria-disabled={checkingPin || pin.length === 0 || undefined} className={`${keyClass} flex items-center justify-center text-on-surface-variant`}>
+                  <button
+                    type="button"
+                    onClick={pressBackspace}
+                    aria-label="Effacer le dernier chiffre"
+                    aria-disabled={checkingPin || pin.length === 0 || undefined}
+                    className={`${keyClass} flex items-center justify-center text-on-surface-variant`}
+                  >
                     <Delete className="w-5 h-5" aria-hidden="true" />
                   </button>
-                  <button type="button" onClick={() => pressDigit('0')} aria-disabled={checkingPin || undefined} className={keyClass}>0</button>
+                  <button
+                    type="button"
+                    onClick={() => pressDigit('0')}
+                    aria-disabled={checkingPin || undefined}
+                    className={keyClass}
+                  >
+                    0
+                  </button>
                   <button
                     type="button"
                     onClick={pressValidate}
                     aria-disabled={!canValidate || undefined}
                     className="h-14 rounded-2xl bg-primary text-on-primary font-medium aria-disabled:opacity-40 aria-disabled:cursor-not-allowed flex items-center justify-center"
                   >
-                    {checkingPin ? <><Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /><span className="sr-only">Vérification…</span></> : 'OK'}
+                    {checkingPin ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                        <span className="sr-only">Vérification…</span>
+                      </>
+                    ) : (
+                      'OK'
+                    )}
                   </button>
                 </div>
               </div>
@@ -371,59 +521,125 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           </>
         ) : stage === 'request' ? (
           <section aria-labelledby="lock-forgot-title" className="text-left">
-            <h2 id="lock-forgot-title" ref={forgotTitleRef} tabIndex={-1} className="text-lg font-medium text-on-surface mb-2 outline-none">
+            <h2
+              id="lock-forgot-title"
+              ref={forgotTitleRef}
+              tabIndex={-1}
+              className="text-lg font-medium text-on-surface mb-2 outline-none"
+            >
               Code oublié ou biométrie indisponible
             </h2>
             <p className="text-sm text-on-surface-variant mb-3">
               Pour protéger vos données, le verrou n'est jamais retiré sur place. Voici comment faire :
             </p>
             <ol className="list-decimal pl-5 space-y-1.5 text-sm text-on-surface mb-3">
-              <li>Vous demandez le retrait. Il sera possible dans 24 heures, et pendant 7 jours. Vos autres appareils qui reçoivent les notifications de Pécule en sont prévenus. Si quelqu'un d'autre le demande à votre place, il suffit de déverrouiller Pécule pour l'annuler.</li>
-              <li>Le moment venu, avec une connexion Internet (vos autres appareils doivent avoir été prévenus), Pécule ferme la session de cet appareil et efface ce qu'il y garde (clé Gemini, préférences d'affichage).</li>
+              <li>
+                Vous demandez le retrait. Il sera possible dans 24 heures, et pendant 7 jours. Vos autres appareils qui
+                reçoivent les notifications de Pécule en sont prévenus. Si quelqu'un d'autre le demande à votre place,
+                il suffit de déverrouiller Pécule pour l'annuler.
+              </li>
+              <li>
+                Le moment venu, avec une connexion Internet (vos autres appareils doivent avoir été prévenus), Pécule
+                ferme la session de cet appareil et efface ce qu'il y garde (clé Gemini, préférences d'affichage).
+              </li>
               <li>Vous vous reconnectez avec Google : il faudra choisir votre compte et redonner votre accord.</li>
-              <li>Une fois vos données chargées depuis Drive, le verrou est retiré. Vous pourrez en définir un nouveau dans Paramètres.</li>
+              <li>
+                Une fois vos données chargées depuis Drive, le verrou est retiré. Vous pourrez en définir un nouveau
+                dans Paramètres.
+              </li>
             </ol>
             <p className="text-sm text-on-surface-variant mb-4">Vos données restent intactes sur votre Drive.</p>
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="text" onClick={closeForgot}>Annuler</Button>
-              <Button variant="filled" onClick={submitRequest}>Demander le retrait</Button>
+              <Button variant="text" onClick={closeForgot}>
+                Annuler
+              </Button>
+              <Button variant="filled" onClick={submitRequest}>
+                Demander le retrait
+              </Button>
             </div>
           </section>
         ) : (
           <section aria-labelledby="lock-forgot-title" className="text-left">
-            <h2 id="lock-forgot-title" ref={forgotTitleRef} tabIndex={-1} className="text-lg font-medium text-on-surface mb-2 outline-none">
+            <h2
+              id="lock-forgot-title"
+              ref={forgotTitleRef}
+              tabIndex={-1}
+              className="text-lg font-medium text-on-surface mb-2 outline-none"
+            >
               Retirer le verrou
             </h2>
-            <p className="text-sm text-on-surface-variant mb-3">
-              Voici ce qui va se passer :
-            </p>
+            <p className="text-sm text-on-surface-variant mb-3">Voici ce qui va se passer :</p>
             <ol className="list-decimal pl-5 space-y-1.5 text-sm text-on-surface mb-3">
-              <li>Pécule ferme la session de cet appareil et efface ce qu'il y garde (clé Gemini, préférences d'affichage).</li>
+              <li>
+                Pécule ferme la session de cet appareil et efface ce qu'il y garde (clé Gemini, préférences
+                d'affichage).
+              </li>
               <li>Vous vous reconnectez avec Google : il faudra choisir votre compte et redonner votre accord.</li>
-              <li>Une fois vos données chargées depuis Drive, le verrou est retiré. Vous pourrez en définir un nouveau dans Paramètres.</li>
+              <li>
+                Une fois vos données chargées depuis Drive, le verrou est retiré. Vous pourrez en définir un nouveau
+                dans Paramètres.
+              </li>
             </ol>
             <p className="text-sm text-on-surface-variant mb-4">Vos données restent intactes sur votre Drive.</p>
 
             {hasUnsyncedChanges && (
-              <div role="radiogroup" aria-labelledby="lock-unsynced-title" className="mb-4 rounded-2xl bg-tertiary-container text-on-tertiary-container p-4 text-sm">
+              <div
+                role="radiogroup"
+                aria-labelledby="lock-unsynced-title"
+                className="mb-4 rounded-2xl bg-tertiary-container text-on-tertiary-container p-4 text-sm"
+              >
                 <p id="lock-unsynced-title" className="font-medium mb-3 flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
                   Des modifications faites sur cet appareil ne sont pas encore sur Drive.
                 </p>
                 <label className="flex items-start gap-3 mb-2 cursor-pointer">
-                  <input type="radio" name="lock-unsynced" className="mt-1 accent-current" checked={!discardUnsynced} onChange={() => setDiscardUnsynced(false)} />
-                  <span><span className="font-medium">Les garder sur cet appareil</span><br />Dans une copie chiffrée, proposée après votre reconnexion avec ce compte Google.</span>
+                  <input
+                    type="radio"
+                    name="lock-unsynced"
+                    className="mt-1 accent-current"
+                    checked={!discardUnsynced}
+                    onChange={() => setDiscardUnsynced(false)}
+                  />
+                  <span>
+                    <span className="font-medium">Les garder sur cet appareil</span>
+                    <br />
+                    Dans une copie chiffrée, proposée après votre reconnexion avec ce compte Google.
+                  </span>
                 </label>
                 <label className="flex items-start gap-3 cursor-pointer">
-                  <input type="radio" name="lock-unsynced" className="mt-1 accent-current" checked={discardUnsynced} onChange={() => setDiscardUnsynced(true)} />
-                  <span><span className="font-medium">Les effacer</span><br />Elles seront perdues.</span>
+                  <input
+                    type="radio"
+                    name="lock-unsynced"
+                    className="mt-1 accent-current"
+                    checked={discardUnsynced}
+                    onChange={() => setDiscardUnsynced(true)}
+                  />
+                  <span>
+                    <span className="font-medium">Les effacer</span>
+                    <br />
+                    Elles seront perdues.
+                  </span>
                 </label>
               </div>
             )}
 
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="text" onClick={() => { if (!forgetting) closeForgot(); }} aria-disabled={forgetting || undefined}>Annuler</Button>
-              <Button variant="danger" onClick={() => { void confirmForgot(); }} aria-busy={forgetting || undefined}>
+              <Button
+                variant="text"
+                onClick={() => {
+                  if (!forgetting) closeForgot();
+                }}
+                aria-disabled={forgetting || undefined}
+              >
+                Annuler
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  void confirmForgot();
+                }}
+                aria-busy={forgetting || undefined}
+              >
                 {forgetting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 {hasUnsyncedChanges && discardUnsynced ? 'Effacer et me déconnecter' : 'Me déconnecter'}
               </Button>

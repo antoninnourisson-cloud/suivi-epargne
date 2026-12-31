@@ -4,7 +4,12 @@
 // ================================================
 import { parseISODate } from './dates';
 
-const EUR_CENTS = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const EUR_CENTS = new Intl.NumberFormat('fr-FR', {
+  style: 'currency',
+  currency: 'EUR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 const EUR_ROUND = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
 /**
@@ -17,7 +22,9 @@ const EUR_ROUND = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 
 // Espace insécable : jamais « •••• » en fin de ligne et « € » à la suivante.
 export const DISCREET_AMOUNT = '•••• €';
 let discreetAmounts = false;
-export const setDiscreetAmounts = (on: boolean): void => { discreetAmounts = on; };
+export const setDiscreetAmounts = (on: boolean): void => {
+  discreetAmounts = on;
+};
 export const isDiscreetAmounts = (): boolean => discreetAmounts;
 
 /**
@@ -28,7 +35,11 @@ export const isDiscreetAmounts = (): boolean => discreetAmounts;
 export const withClearAmounts = <T>(build: () => T): T => {
   const before = discreetAmounts;
   discreetAmounts = false;
-  try { return build(); } finally { discreetAmounts = before; }
+  try {
+    return build();
+  } finally {
+    discreetAmounts = before;
+  }
 };
 
 /**
@@ -54,7 +65,8 @@ export const formatSignedEUR = (n: number, decimals: 'auto' | 0 | 2 = 'auto'): s
  * Arrondi à l'euro, en texte simple (« 1 250 € », espace ordinaire avant le symbole) :
  * phrases générées par les calculs (conseils, propositions de la veille fiscale).
  */
-export const plainEUR = (n: number): string => (discreetAmounts ? DISCREET_AMOUNT : `${Math.round(n).toLocaleString('fr-FR')} €`);
+export const plainEUR = (n: number): string =>
+  discreetAmounts ? DISCREET_AMOUNT : `${Math.round(n).toLocaleString('fr-FR')} €`;
 
 /** Montant fixé par la loi (plafond, seuil, abattement) : public, donc lisible même en mode discret. */
 export const legalEUR = (n: number): string => withClearAmounts(() => formatEUR(n));
@@ -64,8 +76,7 @@ export const toInputAmount = (n: number): string =>
   Math.round(n * 100) % 100 === 0 ? String(Math.round(n)) : n.toFixed(2).replace('.', ',');
 
 /** Taux en pourcentage, à la française : « 2,5 % ». */
-export const formatRate = (pct: number): string =>
-  `${pct.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
+export const formatRate = (pct: number): string => `${pct.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
 
 /** Fraction en pourcentage, au dixième : 0,186 → « 18,6 % ». */
 export const formatFraction = (fraction: number): string => formatRate(Math.round(fraction * 1000) / 10);
@@ -105,7 +116,8 @@ export const elideDe = (word: string): string => (startsWithVowel(word) ? `d'${w
 /** « l'Assurance vie », « le Livret A ». */
 export const elideLe = (word: string): string => (startsWithVowel(word) ? `l'${word}` : `le ${word}`);
 /** « Livret A », « Livret A et LDDS », « Livret A, LDDS et LEP ». */
-export const listFr = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}`);
+export const listFr = (xs: string[]): string =>
+  xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}`;
 
 /** « de l'Assurance vie », « du Livret A ». */
 export const elideDu = (word: string): string => (startsWithVowel(word) ? `de l'${word}` : `du ${word}`);
@@ -117,5 +129,8 @@ export const elideDu = (word: string): string => (startsWithVowel(word) ? `de l'
 export const formatMonth = (key: string, withYear = false): string => {
   const m = /^(\d{4})-(\d{2})$/.exec(key.trim());
   if (!m) return key;
-  return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString('fr-FR', withYear ? { month: 'long', year: 'numeric' } : { month: 'long' });
+  return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString(
+    'fr-FR',
+    withYear ? { month: 'long', year: 'numeric' } : { month: 'long' },
+  );
 };

@@ -19,8 +19,18 @@ import type { BackupEnrollment } from '../lib/recoveryCodeCheck';
 import { lsDel, lsGetJSON, lsSetJSON } from '../lib/storage';
 import { canonicalize, validateImport, withoutDeviceOnlyFields } from '../lib/schema';
 import {
-  CloudBackupError, b64urlDecode, b64urlEncode, decryptBackup, deriveBackupKey, encryptBackup, newSalt,
-  parseBackupBlob, parseRecoveryCode, sha256b64url, shouldAutoUpload, type CloudBackupBlobV1,
+  CloudBackupError,
+  b64urlDecode,
+  b64urlEncode,
+  decryptBackup,
+  deriveBackupKey,
+  encryptBackup,
+  newSalt,
+  parseBackupBlob,
+  parseRecoveryCode,
+  sha256b64url,
+  shouldAutoUpload,
+  type CloudBackupBlobV1,
 } from '../lib/cloudBackupCrypto';
 import { backendFetch, hasBackendSession, isBackendEnabled } from './backendService';
 import { NetworkError } from '../lib/networkError';
@@ -40,7 +50,13 @@ const STATUS_KEY = 'cloud_backup_status';
  * `codeCheckedAt` : dernière fois que le code de secours a été retapé juste sur cet appareil
  * (vérification annuelle, voir verifyRecoveryCode). Absent : jamais depuis l'activation.
  */
-interface StoredKey { key: CryptoKey; salt: string; kcv: string; enabledAt: string; codeCheckedAt?: string }
+interface StoredKey {
+  key: CryptoKey;
+  salt: string;
+  kcv: string;
+  enabledAt: string;
+  codeCheckedAt?: string;
+}
 
 export interface CloudBackupStatus {
   lastUploadAt?: string;
@@ -58,21 +74,41 @@ export interface CloudBackupStatus {
   lastErrorAt?: string;
 }
 
-type CloudBackupFailure = 'SESSION_EXPIRED' | 'OFFLINE' | 'TOO_LARGE' | 'RATE_LIMITED' | 'SERVER' | 'NOT_ENABLED' | 'NO_BACKUP'
-  | 'INVALID_CODE' | 'TYPO' | 'WRONG_CODE' | 'CORRUPTED' | 'UNSUPPORTED_FORMAT' | 'UNSUPPORTED_VERSION';
+type CloudBackupFailure =
+  | 'SESSION_EXPIRED'
+  | 'OFFLINE'
+  | 'TOO_LARGE'
+  | 'RATE_LIMITED'
+  | 'SERVER'
+  | 'NOT_ENABLED'
+  | 'NO_BACKUP'
+  | 'INVALID_CODE'
+  | 'TYPO'
+  | 'WRONG_CODE'
+  | 'CORRUPTED'
+  | 'UNSUPPORTED_FORMAT'
+  | 'UNSUPPORTED_VERSION';
 
 class CloudBackupFailureError extends Error {
-  constructor(public readonly code: CloudBackupFailure) { super(code); this.name = 'CloudBackupFailureError'; }
+  constructor(public readonly code: CloudBackupFailure) {
+    super(code);
+    this.name = 'CloudBackupFailureError';
+  }
 }
 
-const fail = (code: CloudBackupFailure): never => { throw new CloudBackupFailureError(code); };
+const fail = (code: CloudBackupFailure): never => {
+  throw new CloudBackupFailureError(code);
+};
 
 /** Code d'échec lisible par l'interface, quelle que soit l'erreur levée. */
 export const failureCode = (e: unknown): CloudBackupFailure =>
-  e instanceof CloudBackupFailureError ? e.code
-    : e instanceof CloudBackupError ? e.code
-    : e instanceof NetworkError ? 'OFFLINE'
-    : 'SERVER';
+  e instanceof CloudBackupFailureError
+    ? e.code
+    : e instanceof CloudBackupError
+      ? e.code
+      : e instanceof NetworkError
+        ? 'OFFLINE'
+        : 'SERVER';
 
 export const FAILURE_MESSAGES: Record<CloudBackupFailure, string> = {
   SESSION_EXPIRED: 'Session serveur expirée : reconnectez-vous.',
@@ -87,7 +123,7 @@ export const FAILURE_MESSAGES: Record<CloudBackupFailure, string> = {
   WRONG_CODE: 'Ce code ne correspond pas à cette copie.',
   CORRUPTED: 'Copie abîmée ou modifiée : elle ne peut pas être déchiffrée.',
   UNSUPPORTED_FORMAT: 'Format de copie inconnu.',
-  UNSUPPORTED_VERSION: 'Copie créée par une version plus récente de Pécule : mettez l\'app à jour.',
+  UNSUPPORTED_VERSION: "Copie créée par une version plus récente de Pécule : mettez l'app à jour.",
 };
 
 // ---------- Disponibilité ----------
@@ -103,14 +139,15 @@ const clearStatus = (): void => lsDel(STATUS_KEY);
 
 // ---------- Clé sur l'appareil (IndexedDB) ----------
 
-const openDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
-  const req = indexedDB.open(DB_NAME, 1);
-  req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-  req.onsuccess = () => resolve(req.result);
-  req.onerror = () => reject(req.error);
-});
+const openDb = (): Promise<IDBDatabase> =>
+  new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
 
-const idb = async <T,>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest): Promise<T> => {
+const idb = async <T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest): Promise<T> => {
   const db = await openDb();
   try {
     return await new Promise<T>((resolve, reject) => {
@@ -120,12 +157,18 @@ const idb = async <T,>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDB
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
     });
-  } finally { db.close(); }
+  } finally {
+    db.close();
+  }
 };
 
 const loadKey = async (): Promise<StoredKey | null> => {
   if (typeof indexedDB === 'undefined') return null;
-  try { return (await idb<StoredKey | undefined>('readonly', s => s.get(KEY_ID))) ?? null; } catch (e) { return ignore('clé illisible : le code de secours sera redemandé', null)(e); }
+  try {
+    return (await idb<StoredKey | undefined>('readonly', s => s.get(KEY_ID))) ?? null;
+  } catch (e) {
+    return ignore('clé illisible : le code de secours sera redemandé', null)(e);
+  }
 };
 const saveKey = (k: StoredKey) => idb<unknown>('readwrite', s => s.put(k, KEY_ID));
 const deleteKey = async () => {
@@ -159,7 +202,10 @@ const api = async (path: string, init: RequestInit = {}): Promise<Response> => {
 };
 
 /** Effacement des copies programmé sur le serveur (7 jours après la demande, annulable). */
-export interface ServerDeletion { requestedAt: string; purgeAt: string }
+export interface ServerDeletion {
+  requestedAt: string;
+  purgeAt: string;
+}
 interface ServerBackups {
   /** Dates (AAAA-MM-JJ) des copies gardées, la plus récente d'abord. */
   dates: string[];
@@ -171,10 +217,12 @@ const isDeletion = (v: unknown): v is ServerDeletion =>
 
 /** Copies gardées par le serveur, et l'effacement programmé s'il y en a un. */
 export const getServerBackups = async (): Promise<ServerBackups> => {
-  const body = await (await api('/backup')).json() as { dates?: unknown; deletion?: unknown };
+  const body = (await (await api('/backup')).json()) as { dates?: unknown; deletion?: unknown };
   return {
     dates: Array.isArray(body.dates) ? body.dates.filter((d): d is string => typeof d === 'string') : [],
-    deletion: isDeletion(body.deletion) ? { requestedAt: body.deletion.requestedAt, purgeAt: body.deletion.purgeAt } : null,
+    deletion: isDeletion(body.deletion)
+      ? { requestedAt: body.deletion.requestedAt, purgeAt: body.deletion.purgeAt }
+      : null,
   };
 };
 
@@ -186,7 +234,7 @@ export const listServerBackups = async (): Promise<string[]> => (await getServer
  * ouverture de l'app (BackupDeletionNotice), pour qu'il reste visible même sans notification.
  */
 export const getServerDeletion = async (): Promise<ServerDeletion | null> => {
-  const body = await (await api('/backup/deletion')).json() as { deletion?: unknown };
+  const body = (await (await api('/backup/deletion')).json()) as { deletion?: unknown };
   return isDeletion(body.deletion) ? { requestedAt: body.deletion.requestedAt, purgeAt: body.deletion.purgeAt } : null;
 };
 
@@ -264,8 +312,12 @@ export const uploadNow = (data: GlobalAppData): Promise<void> => {
       await api('/backup', { method: 'PUT', body });
       const { intactAt, openedAt } = readStatus();
       writeStatus({
-        lastUploadAt: clockDate().toISOString(), lastHash: hash, sentAt: blob.createdAt, sentPrint: await sha256b64url(blob.ct),
-        ...(intactAt ? { intactAt } : {}), ...(openedAt ? { openedAt } : {}),
+        lastUploadAt: clockDate().toISOString(),
+        lastHash: hash,
+        sentAt: blob.createdAt,
+        sentPrint: await sha256b64url(blob.ct),
+        ...(intactAt ? { intactAt } : {}),
+        ...(openedAt ? { openedAt } : {}),
       });
     } catch (e) {
       writeStatus({ ...readStatus(), lastError: failureCode(e), lastErrorAt: clockDate().toISOString() });
@@ -292,7 +344,9 @@ export const maybeAutoUpload = async (data: GlobalAppData, now = clockDate()): P
     if (!shouldAutoUpload(readStatus(), hash, now)) return false;
     await uploadNow(data);
     return true;
-  } catch (e) { return ignore('noté par uploadNow et dit sur l\'Accueil', false)(e); }
+  } catch (e) {
+    return ignore("noté par uploadNow et dit sur l'Accueil", false)(e);
+  }
 };
 
 // ---------- Contrôles ----------
@@ -300,7 +354,10 @@ export const maybeAutoUpload = async (data: GlobalAppData, now = clockDate()): P
 const DAY_MS = 24 * 3600 * 1000;
 const CHECK_INTERVAL_MS = 30 * DAY_MS;
 /** Date illisible ou absente : il y a une éternité. */
-const elapsed = (iso: string | undefined, now: Date): number => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) ? now.getTime() - t : Infinity; };
+const elapsed = (iso: string | undefined, now: Date): number => {
+  const t = Date.parse(iso ?? '');
+  return Number.isFinite(t) ? now.getTime() - t : Infinity;
+};
 
 /**
  * Contrôle mensuel (le premier, le lendemain d'un envoi : le serveur met jusqu'à une minute à montrer
@@ -313,13 +370,18 @@ export const checkServerCopy = async (now = clockDate()): Promise<boolean> => {
   try {
     const s = readStatus();
     if (!isCloudBackupAvailable() || inFlight || !s.sentPrint || !(await loadKey())) return false;
-    if (elapsed(s.intactAt, now) < CHECK_INTERVAL_MS || elapsed(s.sentAt, now) < DAY_MS || elapsed(s.triedAt, now) < DAY_MS) return false;
+    if (
+      elapsed(s.intactAt, now) < CHECK_INTERVAL_MS ||
+      elapsed(s.sentAt, now) < DAY_MS ||
+      elapsed(s.triedAt, now) < DAY_MS
+    )
+      return false;
     writeStatus({ ...s, triedAt: now.toISOString() });
     const [latest] = await listServerBackups();
     if (!latest) return fail('NO_BACKUP');
     const blob = await fetchBlob(latest);
     if (blob.createdAt !== s.sentAt) return false;
-    if (await sha256b64url(blob.ct) !== s.sentPrint) return fail('CORRUPTED');
+    if ((await sha256b64url(blob.ct)) !== s.sentPrint) return fail('CORRUPTED');
     writeStatus({ ...readStatus(), intactAt: now.toISOString() });
     return true;
   } catch (e) {
@@ -333,7 +395,11 @@ export const checkServerCopy = async (now = clockDate()): Promise<boolean> => {
   }
 };
 
-export interface BackupTrial { date: string; accounts: number; /** Mêmes données qu'à l'écran. */ same: boolean }
+export interface BackupTrial {
+  date: string;
+  accounts: number;
+  /** Mêmes données qu'à l'écran. */ same: boolean;
+}
 
 /**
  * Essai réel : la dernière copie du serveur est ouverte avec le code retapé, relue comme pour une
@@ -343,11 +409,18 @@ export const tryBackup = async (code: string, data: GlobalAppData, now = clockDa
   const [date] = await listServerBackups();
   if (!date) return fail('NO_BACKUP');
   let copy: GlobalAppData;
-  try { copy = JSON.parse(await decryptServerBackup(date, code)) as GlobalAppData; }
-  catch (e) { throw e instanceof SyntaxError ? new CloudBackupFailureError('CORRUPTED') : e; }
+  try {
+    copy = JSON.parse(await decryptServerBackup(date, code)) as GlobalAppData;
+  } catch (e) {
+    throw e instanceof SyntaxError ? new CloudBackupFailureError('CORRUPTED') : e;
+  }
   if (validateImport(copy).length > 0) return fail('CORRUPTED');
   writeStatus({ ...readStatus(), openedAt: now.toISOString() });
-  return { date, accounts: copy.accounts.length, same: canonicalize(withoutDeviceOnlyFields(copy)) === canonicalize(withoutDeviceOnlyFields(data)) };
+  return {
+    date,
+    accounts: copy.accounts.length,
+    same: canonicalize(withoutDeviceOnlyFields(copy)) === canonicalize(withoutDeviceOnlyFields(data)),
+  };
 };
 
 // ---------- Restauration ----------
@@ -371,7 +444,7 @@ export const decryptServerBackup = async (date: string, code: string): Promise<s
  * nombre de copies et la date d'effacement (`null` s'il n'y avait aucune copie).
  */
 export const disableAndScheduleDeletion = async (): Promise<{ copies: number; purgeAt: string | null }> => {
-  const body = await (await api('/backup', { method: 'DELETE' })).json() as { copies?: number; purgeAt?: string };
+  const body = (await (await api('/backup', { method: 'DELETE' })).json()) as { copies?: number; purgeAt?: string };
   await deleteKey();
   clearStatus();
   return { copies: body.copies ?? 0, purgeAt: typeof body.purgeAt === 'string' ? body.purgeAt : null };
@@ -379,6 +452,6 @@ export const disableAndScheduleDeletion = async (): Promise<{ copies: number; pu
 
 /** Annule l'effacement programmé des copies. Renvoie `true` s'il y en avait un. */
 export const cancelServerDeletion = async (): Promise<boolean> => {
-  const { cancelled } = await (await api('/backup/deletion', { method: 'DELETE' })).json() as { cancelled?: boolean };
+  const { cancelled } = (await (await api('/backup/deletion', { method: 'DELETE' })).json()) as { cancelled?: boolean };
   return !!cancelled;
 };

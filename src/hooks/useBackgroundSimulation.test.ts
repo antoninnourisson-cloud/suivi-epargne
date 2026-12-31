@@ -13,14 +13,50 @@ import type { BackgroundSimInput } from '../workers/simulator.worker';
 import type { SimulatorRequest } from '../workers/simulator.worker';
 
 const accounts: SavingsAccount[] = [
-  { id: 'cc', name: 'Compte courant', institution: 'B', type: AccountType.COMPTE_COURANT, totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, movements: [] },
-  { id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 8000, ownedAmount: 5000, parentalCapital: 3000, interestRate: 1.7, movements: [] },
-  { id: 'av', name: 'AV', institution: 'B', type: AccountType.ASSURANCE_VIE, totalAmount: 2000, ownedAmount: 2000, parentalCapital: 0, interestRate: 2.5, movements: [] },
+  {
+    id: 'cc',
+    name: 'Compte courant',
+    institution: 'B',
+    type: AccountType.COMPTE_COURANT,
+    totalAmount: 1000,
+    ownedAmount: 1000,
+    parentalCapital: 0,
+    movements: [],
+  },
+  {
+    id: 'la',
+    name: 'Livret A',
+    institution: 'B',
+    type: AccountType.LIVRET_A,
+    totalAmount: 8000,
+    ownedAmount: 5000,
+    parentalCapital: 3000,
+    interestRate: 1.7,
+    movements: [],
+  },
+  {
+    id: 'av',
+    name: 'AV',
+    institution: 'B',
+    type: AccountType.ASSURANCE_VIE,
+    totalAmount: 2000,
+    ownedAmount: 2000,
+    parentalCapital: 0,
+    interestRate: 2.5,
+    movements: [],
+  },
 ];
 const makeInput = (horizon = 24): BackgroundSimInput => ({
-  accounts, fiscal: CFG, monthlyPlan: 500, horizon, today: '2026-10-14', history: [200, 450, 500, 600, 900, -100, 520],
-  restitution: { plannedDate: '2027-01-01' }, scenarios: [{ kind: 'purchase', id: 'p', amount: 3000, month: 6 }],
-  seed: 2026, runs: 60,
+  accounts,
+  fiscal: CFG,
+  monthlyPlan: 500,
+  horizon,
+  today: '2026-10-14',
+  history: [200, 450, 500, 600, 900, -100, 520],
+  restitution: { plannedDate: '2027-01-01' },
+  scenarios: [{ kind: 'purchase', id: 'p', amount: 3000, month: 6 }],
+  seed: 2026,
+  runs: 60,
 });
 
 /** Worker factice : garde les demandes (copiées comme le ferait le navigateur) et répond à la demande. */
@@ -28,12 +64,19 @@ class FakeWorker extends EventTarget {
   static instances: FakeWorker[] = [];
   posted: SimulatorRequest[] = [];
   terminated = false;
-  constructor(public url: URL | string, public options?: WorkerOptions) {
+  constructor(
+    public url: URL | string,
+    public options?: WorkerOptions,
+  ) {
     super();
     FakeWorker.instances.push(this);
   }
-  postMessage(data: SimulatorRequest) { this.posted.push(structuredClone(data)); }
-  terminate() { this.terminated = true; }
+  postMessage(data: SimulatorRequest) {
+    this.posted.push(structuredClone(data));
+  }
+  terminate() {
+    this.terminated = true;
+  }
   respond(i = this.posted.length - 1) {
     const req = this.posted[i];
     this.dispatchEvent(new MessageEvent('message', { data: { id: req.id, result: simulate(req.input) } }));
@@ -73,7 +116,9 @@ describe('useBackgroundSimulation', () => {
   it('une demande dépassée est abandonnée : Worker arrêté, seule la dernière réponse compte', () => {
     vi.stubGlobal('Worker', FakeWorker);
     const first = makeInput(24);
-    const { result, rerender } = renderHook(({ input }) => useBackgroundSimulation(input), { initialProps: { input: first } });
+    const { result, rerender } = renderHook(({ input }) => useBackgroundSimulation(input), {
+      initialProps: { input: first },
+    });
     const w1 = FakeWorker.instances[0];
     const second = makeInput(60);
     rerender({ input: second });
@@ -100,7 +145,9 @@ describe('useBackgroundSimulation', () => {
     const input = makeInput();
     const { result, rerender } = renderHook(({ i }) => useBackgroundSimulation(i), { initialProps: { i: input } });
     const w = FakeWorker.instances[0];
-    act(() => { w.dispatchEvent(new Event('error', { cancelable: true })); });
+    act(() => {
+      w.dispatchEvent(new Event('error', { cancelable: true }));
+    });
     expect(w.terminated).toBe(true);
     expect(result.current.result).toEqual(simulate(input));
     const next = makeInput(12);
@@ -114,11 +161,13 @@ describe('useBackgroundSimulation', () => {
     const input = makeInput();
     const { result } = renderHook(() => useBackgroundSimulation(input));
     const w = FakeWorker.instances[0];
-    act(() => { w.dispatchEvent(new MessageEvent('message', { data: { id: w.posted[0].id, error: 'boom' } })); });
+    act(() => {
+      w.dispatchEvent(new MessageEvent('message', { data: { id: w.posted[0].id, error: 'boom' } }));
+    });
     expect(result.current.result).toEqual(simulate(input));
   });
 
-  it('Worker arrêté quand l\'écran se ferme', () => {
+  it("Worker arrêté quand l'écran se ferme", () => {
     vi.stubGlobal('Worker', FakeWorker);
     const input = makeInput();
     const { unmount } = renderHook(() => useBackgroundSimulation(input));
@@ -135,11 +184,15 @@ describe('Worker du simulateur', () => {
     expect(html).toMatch(/worker-src 'self';/);
   });
 
-  it('répond avec simulate(input), ou avec l\'erreur', async () => {
+  it("répond avec simulate(input), ou avec l'erreur", async () => {
     const posted: unknown[] = [];
-    const fakeSelf: { onmessage: ((e: { data: SimulatorRequest }) => void) | null; postMessage: (m: unknown) => void } = {
-      onmessage: null, postMessage: m => { posted.push(m); },
-    };
+    const fakeSelf: { onmessage: ((e: { data: SimulatorRequest }) => void) | null; postMessage: (m: unknown) => void } =
+      {
+        onmessage: null,
+        postMessage: m => {
+          posted.push(m);
+        },
+      };
     vi.stubGlobal('self', fakeSelf);
     await import('../workers/simulator.worker');
     const input = makeInput();

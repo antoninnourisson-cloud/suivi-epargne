@@ -55,9 +55,33 @@ import { isOriginAcceptable, clearOAuthCookie, BodyTooLargeError } from './secur
 import { NONCE_HEADER } from './deviceProof';
 import { corsHeaders, HSTS, json, htmlPage, rateLimited } from './handlers/http';
 import { AuthFailure, issuedNonces } from './handlers/session';
-import { handleAuthStart, handleAuthCallback, handleExchange, handleBind, handleSessions, handleRevokeSession, handleToken, handleLogout, handleLogoutAll, handleAccountDelete } from './handlers/auth';
-import { handleSubscribe, handleUnsubscribe, handleDevices, handleRemoveDevice, handleTestPush, handleLockResetAlert } from './handlers/push';
-import { handleFiscalSources, handleFiscalWatch, handleFiscalWatchRun, handleHealth, handleStatus } from './handlers/status';
+import {
+  handleAuthStart,
+  handleAuthCallback,
+  handleExchange,
+  handleBind,
+  handleSessions,
+  handleRevokeSession,
+  handleToken,
+  handleLogout,
+  handleLogoutAll,
+  handleAccountDelete,
+} from './handlers/auth';
+import {
+  handleSubscribe,
+  handleUnsubscribe,
+  handleDevices,
+  handleRemoveDevice,
+  handleTestPush,
+  handleLockResetAlert,
+} from './handlers/push';
+import {
+  handleFiscalSources,
+  handleFiscalWatch,
+  handleFiscalWatchRun,
+  handleHealth,
+  handleStatus,
+} from './handlers/status';
 import { backupRoute } from './handlers/backup';
 import { handleSnooze } from './handlers/snooze';
 import { runDailyReminders, runScheduledFiscalWatch, retryFiscalWatchIfFailed } from './handlers/cron';
@@ -65,20 +89,20 @@ import { runDailyReminders, runScheduledFiscalWatch, retryFiscalWatchIfFailed } 
 export interface Env {
   STORE: KVNamespace;
   GOOGLE_CLIENT_ID: string;
-  GOOGLE_CLIENT_SECRET: string;  // secret
-  ENCRYPTION_KEY: string;        // secret — 32 octets base64url (sert aussi, via HKDF, à signer le state OAuth)
+  GOOGLE_CLIENT_SECRET: string; // secret
+  ENCRYPTION_KEY: string; // secret — 32 octets base64url (sert aussi, via HKDF, à signer le state OAuth)
   ENCRYPTION_KEY_PREVIOUS?: string; // secret, facultatif — ancienne clé, le temps d'un changement de ENCRYPTION_KEY (MAINTENANCE.md)
-  VAPID_PUBLIC_KEY: string;      // secret — point P-256 non compressé, base64url
-  VAPID_PRIVATE_KEY: string;     // secret — scalaire d, base64url
+  VAPID_PUBLIC_KEY: string; // secret — point P-256 non compressé, base64url
+  VAPID_PRIVATE_KEY: string; // secret — scalaire d, base64url
   VAPID_SUBJECT: string;
-  APP_URL: string;               // ex : https://pecule-app.com/
-  API_URL?: string;               // adresse publique de ce serveur, pour le bouton « Me le rappeler demain » (absent : pas de bouton)
-  LEGACY_APP_URL?: string;       // ancienne adresse, acceptée pendant le déménagement
-  EXTRA_ORIGINS?: string;        // origines supplémentaires autorisées (dev local uniquement, [env.dev])
-  ALLOWED_EMAILS?: string;       // secret — comptes Google autorisés, séparés par des virgules
-  AUTH_LIMITER?: RateLimit;      // binding [[ratelimits]] — /auth/*, /account/delete
-  API_LIMITER?: RateLimit;       // binding [[ratelimits]] — /token et le reste de l'API
-  AI?: AiRunner;                 // binding [ai] — Workers AI, pour la veille fiscale
+  APP_URL: string; // ex : https://pecule-app.com/
+  API_URL?: string; // adresse publique de ce serveur, pour le bouton « Me le rappeler demain » (absent : pas de bouton)
+  LEGACY_APP_URL?: string; // ancienne adresse, acceptée pendant le déménagement
+  EXTRA_ORIGINS?: string; // origines supplémentaires autorisées (dev local uniquement, [env.dev])
+  ALLOWED_EMAILS?: string; // secret — comptes Google autorisés, séparés par des virgules
+  AUTH_LIMITER?: RateLimit; // binding [[ratelimits]] — /auth/*, /account/delete
+  API_LIMITER?: RateLimit; // binding [[ratelimits]] — /token et le reste de l'API
+  AI?: AiRunner; // binding [ai] — Workers AI, pour la veille fiscale
 }
 
 /** Routes ouvertes par navigation (redirection OAuth), exemptées du contrôle d'origine. Les
@@ -89,41 +113,68 @@ const route = async (req: Request, env: Env, url: URL, r: string): Promise<Respo
   const backup = await backupRoute(req, env, url);
   if (backup) return backup;
   switch (r) {
-    case 'GET /health': return handleHealth(req, env);
-    case 'GET /status': return handleStatus(req, env);
-    case 'GET /fiscal-sources': return handleFiscalSources(req, env);
-    case 'GET /fiscal-watch': return handleFiscalWatch(req, env);
-    case 'POST /fiscal-watch/run': return handleFiscalWatchRun(req, env);
-    case 'GET /auth/start': return handleAuthStart(env, url);
+    case 'GET /health':
+      return handleHealth(req, env);
+    case 'GET /status':
+      return handleStatus(req, env);
+    case 'GET /fiscal-sources':
+      return handleFiscalSources(req, env);
+    case 'GET /fiscal-watch':
+      return handleFiscalWatch(req, env);
+    case 'POST /fiscal-watch/run':
+      return handleFiscalWatchRun(req, env);
+    case 'GET /auth/start':
+      return handleAuthStart(env, url);
     case 'GET /auth/callback': {
       const res = await handleAuthCallback(req, env, url);
       res.headers.append('Set-Cookie', clearOAuthCookie());
       return res;
     }
-    case 'POST /auth/exchange': return handleExchange(req, env);
-    case 'POST /auth/bind': return handleBind(req, env);
-    case 'GET /auth/sessions': return handleSessions(req, env);
-    case 'POST /auth/sessions/revoke': return handleRevokeSession(req, env);
-    case 'POST /alert/lock-reset': return handleLockResetAlert(req, env);
-    case 'POST /auth/logout': return handleLogout(req, env);
-    case 'POST /auth/logout-all': return handleLogoutAll(req, env);
-    case 'POST /account/delete': return handleAccountDelete(req, env);
-    case 'POST /token': return handleToken(req, env);
-    case 'GET /push/vapid-public-key': return json(req, env, { key: env.VAPID_PUBLIC_KEY });
-    case 'POST /push/subscribe': return handleSubscribe(req, env);
-    case 'POST /push/unsubscribe': return handleUnsubscribe(req, env);
-    case 'GET /push/devices': return handleDevices(req, env);
-    case 'POST /push/remove': return handleRemoveDevice(req, env);
-    case 'POST /push/test': return handleTestPush(req, env);
-    case 'POST /push/snooze': return handleSnooze(req, env);
-    default: return json(req, env, { error: 'NOT_FOUND' }, 404);
+    case 'POST /auth/exchange':
+      return handleExchange(req, env);
+    case 'POST /auth/bind':
+      return handleBind(req, env);
+    case 'GET /auth/sessions':
+      return handleSessions(req, env);
+    case 'POST /auth/sessions/revoke':
+      return handleRevokeSession(req, env);
+    case 'POST /alert/lock-reset':
+      return handleLockResetAlert(req, env);
+    case 'POST /auth/logout':
+      return handleLogout(req, env);
+    case 'POST /auth/logout-all':
+      return handleLogoutAll(req, env);
+    case 'POST /account/delete':
+      return handleAccountDelete(req, env);
+    case 'POST /token':
+      return handleToken(req, env);
+    case 'GET /push/vapid-public-key':
+      return json(req, env, { key: env.VAPID_PUBLIC_KEY });
+    case 'POST /push/subscribe':
+      return handleSubscribe(req, env);
+    case 'POST /push/unsubscribe':
+      return handleUnsubscribe(req, env);
+    case 'GET /push/devices':
+      return handleDevices(req, env);
+    case 'POST /push/remove':
+      return handleRemoveDevice(req, env);
+    case 'POST /push/test':
+      return handleTestPush(req, env);
+    case 'POST /push/snooze':
+      return handleSnooze(req, env);
+    default:
+      return json(req, env, { error: 'NOT_FOUND' }, 404);
   }
 };
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Strict-Transport-Security': HSTS, ...corsHeaders(req, env) } });
+    if (req.method === 'OPTIONS')
+      return new Response(null, {
+        status: 204,
+        headers: { 'Strict-Transport-Security': HSTS, ...corsHeaders(req, env) },
+      });
     const r = `${req.method} ${url.pathname}`;
 
     // Origine refusée : réponse immédiate, sans lecture ni écriture KV.
@@ -149,7 +200,13 @@ export default {
       if (e instanceof BodyTooLargeError) return json(req, env, { error: 'BODY_TOO_LARGE' }, 413);
       // Preuve absente ou nonce périmé : le nonce courant, pour que l'app signe et réessaie.
       if (e instanceof AuthFailure) {
-        return json(req, env, { error: e.code, ...(e.nonce ? { nonce: e.nonce } : {}) }, 401, e.nonce ? { [NONCE_HEADER]: e.nonce } : {});
+        return json(
+          req,
+          env,
+          { error: e.code, ...(e.nonce ? { nonce: e.nonce } : {}) },
+          401,
+          e.nonce ? { [NONCE_HEADER]: e.nonce } : {},
+        );
       }
       console.error('unhandled', e);
       return json(req, env, { error: 'INTERNAL' }, 500);
@@ -166,4 +223,3 @@ export default {
     ctx.waitUntil(runDailyReminders(env).finally(() => retryFiscalWatchIfFailed(env)));
   },
 };
-

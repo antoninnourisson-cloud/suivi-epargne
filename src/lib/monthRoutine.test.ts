@@ -5,12 +5,33 @@ import { AccountType, type PayRecord, type PayslipRecord, type SavingsAccount } 
 // 29 octobre 2026, paie le 27 : mois d'épargne de novembre (paie du 27 octobre, fiche d'octobre).
 const NOW = new Date(2026, 9, 29, 12);
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
-  id: 'a', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'B', totalAmount: 100, ownedAmount: 100, parentalCapital: 0, movements: [], ...over,
+  id: 'a',
+  name: 'Livret A',
+  type: AccountType.LIVRET_A,
+  institution: 'B',
+  totalAmount: 100,
+  ownedAmount: 100,
+  parentalCapital: 0,
+  movements: [],
+  ...over,
 });
-const slip = (period: string): PayslipRecord => ({ id: period, fileId: 'f', fileName: 'fiche.pdf', addedAt: '2026-10-28', extracted: { period }, reviewed: true });
+const slip = (period: string): PayslipRecord => ({
+  id: period,
+  fileId: 'f',
+  fileName: 'fiche.pdf',
+  addedAt: '2026-10-28',
+  extracted: { period },
+  reviewed: true,
+});
 const pay = (done: string[], over: Partial<PayRecord> = {}): PayRecord => ({
-  id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2400,
-  lines: [{ key: 't:Loyer', label: 'Loyer', amount: 700, kind: 'transfer' }, { key: 's:a', label: 'Livret A', amount: 300, kind: 'saving', accountId: 'a' }],
+  id: 'pay-2026-11',
+  receivedOn: '2026-10-27',
+  savingsMonth: '2026-11',
+  amount: 2400,
+  lines: [
+    { key: 't:Loyer', label: 'Loyer', amount: 700, kind: 'transfer' },
+    { key: 's:a', label: 'Livret A', amount: 300, kind: 'saving', accountId: 'a' },
+  ],
   done: Object.fromEntries(done.map(k => [k, { amount: 1 }])),
   ...over,
 });
@@ -27,10 +48,19 @@ const base = {
 
 describe('routine du mois', () => {
   it("la ligne Plaisir n'est pas une case : ni comptée, ni attendue", () => {
-    const leisure = { key: 't:leisure', label: 'Argent plaisir (reste sur le compte courant)', amount: 400, kind: 'transfer' as const };
+    const leisure = {
+      key: 't:leisure',
+      label: 'Argent plaisir (reste sur le compte courant)',
+      amount: 400,
+      kind: 'transfer' as const,
+    };
     const withLeisure = (done: string[]) => {
       const p = pay(done);
-      return computeMonthRoutine({ ...base, payReviewsDone: ['2026-10'], pays: [{ ...p, lines: [...p.lines, leisure] }] })!.steps[0];
+      return computeMonthRoutine({
+        ...base,
+        payReviewsDone: ['2026-10'],
+        pays: [{ ...p, lines: [...p.lines, leisure] }],
+      })!.steps[0];
     };
     expect(withLeisure(['t:Loyer'])).toMatchObject({ done: false, detail: '1 sur 2 faits' });
     expect(withLeisure(['t:Loyer', 's:a'])).toMatchObject({ done: true, detail: 'Reçue le 27 octobre' });
@@ -41,7 +71,11 @@ describe('routine du mois', () => {
     expect(r.periodKey).toBe('2026-11');
     expect(r.monthName).toBe('novembre');
     expect(r.payDeclared).toBe(false);
-    expect(r.steps.map(s => s.label)).toEqual(['Paie reçue et répartie', 'Fiche de paie d\'octobre 2026', 'Soldes actualisés']);
+    expect(r.steps.map(s => s.label)).toEqual([
+      'Paie reçue et répartie',
+      "Fiche de paie d'octobre 2026",
+      'Soldes actualisés',
+    ]);
     // Avant le 27 : encore l'épargne d'octobre (paie du 27 septembre, fiche de septembre).
     const before = computeMonthRoutine({ ...base, now: new Date(2026, 9, 20, 12) })!;
     expect(before.periodKey).toBe('2026-10');
@@ -51,7 +85,12 @@ describe('routine du mois', () => {
   it('paie reçue et répartie : déclarée, virements faits, bilan du mois précédent validé', () => {
     // Pas déclarée, bilan à valider : le rituel s'ouvre sur le bilan.
     let step = computeMonthRoutine(base)!.steps[0];
-    expect(step).toMatchObject({ key: 'pay', done: false, detail: "Bilan d'octobre à valider, puis paie à déclarer", action: "J'ai reçu ma paie" });
+    expect(step).toMatchObject({
+      key: 'pay',
+      done: false,
+      detail: "Bilan d'octobre à valider, puis paie à déclarer",
+      action: "J'ai reçu ma paie",
+    });
     step = computeMonthRoutine({ ...base, payReviewsDone: ['2026-10'] })!.steps[0];
     expect(step).toMatchObject({ done: false, detail: 'Pas encore déclarée', action: "J'ai reçu ma paie" });
 
@@ -65,7 +104,12 @@ describe('routine du mois', () => {
     expect(r.steps[0]).toMatchObject({ done: false, detail: "Bilan d'octobre à valider", action: 'Voir le bilan' });
 
     // Tout fait, bilan validé dans le rituel (reviewedAt de la paie du mois précédent) ou sur l'Accueil.
-    const previous = pay([], { id: 'pay-2026-10', receivedOn: '2026-09-27', savingsMonth: '2026-10', reviewedAt: '2026-10-27' });
+    const previous = pay([], {
+      id: 'pay-2026-10',
+      receivedOn: '2026-09-27',
+      savingsMonth: '2026-10',
+      reviewedAt: '2026-10-27',
+    });
     r = computeMonthRoutine({ ...base, payslips: [slip('2026-10')], pays: [previous, pay(['t:Loyer', 's:a'])] })!;
     expect(r.steps[0]).toMatchObject({ done: true, detail: 'Reçue le 27 octobre' });
     expect(r.steps.every(s => s.done)).toBe(true);
@@ -78,7 +122,7 @@ describe('routine du mois', () => {
     expect(r.steps[0].detail).toBe('1 sur 2 faits');
   });
 
-  it("la fiche de paie liée à la paie compte, même rangée sous une autre période", () => {
+  it('la fiche de paie liée à la paie compte, même rangée sous une autre période', () => {
     const linked = { ...slip('2026-09'), id: 'fiche' };
     const r = computeMonthRoutine({ ...base, payslips: [linked], pays: [pay([], { payslipId: 'fiche' })] })!;
     expect(r.steps.find(s => s.key === 'payslip')).toMatchObject({ done: true, detail: 'Importée' });
@@ -89,17 +133,31 @@ describe('routine du mois', () => {
     let r = computeMonthRoutine({ ...base, accounts: [acc({ balanceCheckedAt: '2026-10-20' })] })!;
     expect(r.steps.find(s => s.key === 'balances')).toMatchObject({ done: false, detail: '1 compte à actualiser' });
     // Paie reçue en avance le 25 : vérifié le 26, c'est à jour.
-    r = computeMonthRoutine({ ...base, accounts: [acc({ balanceCheckedAt: '2026-10-26' })], pays: [pay([], { receivedOn: '2026-10-25' })] })!;
+    r = computeMonthRoutine({
+      ...base,
+      accounts: [acc({ balanceCheckedAt: '2026-10-26' })],
+      pays: [pay([], { receivedOn: '2026-10-25' })],
+    })!;
     expect(r.steps.find(s => s.key === 'balances')!.done).toBe(true);
     // Assurance vie vérifiée il y a deux mois : pas un rappel mensuel ; un compte vide est ignoré.
-    r = computeMonthRoutine({ ...base, accounts: [
-      acc({ balanceCheckedAt: '2026-10-28' }),
-      acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, balanceCheckedAt: '2026-08-15' }),
-      acc({ id: 'vide', name: 'Vide', totalAmount: 0 }),
-    ] })!;
+    r = computeMonthRoutine({
+      ...base,
+      accounts: [
+        acc({ balanceCheckedAt: '2026-10-28' }),
+        acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, balanceCheckedAt: '2026-08-15' }),
+        acc({ id: 'vide', name: 'Vide', totalAmount: 0 }),
+      ],
+    })!;
     expect(r.steps.find(s => s.key === 'balances')!.done).toBe(true);
     // Assurance vie jamais vérifiée : en retard, donc à actualiser.
-    r = computeMonthRoutine({ ...base, accounts: [acc({ balanceCheckedAt: '2026-10-28' }), acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE }), acc({ id: 'cc', name: 'CC', type: AccountType.COMPTE_COURANT })] })!;
+    r = computeMonthRoutine({
+      ...base,
+      accounts: [
+        acc({ balanceCheckedAt: '2026-10-28' }),
+        acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE }),
+        acc({ id: 'cc', name: 'CC', type: AccountType.COMPTE_COURANT }),
+      ],
+    })!;
     expect(r.steps.find(s => s.key === 'balances')!.detail).toBe('2 comptes à actualiser');
   });
 
@@ -108,7 +166,15 @@ describe('routine du mois', () => {
     expect(r.steps.map(s => s.key)).toEqual(['pay', 'balances']);
     expect(computeMonthRoutine({ ...base, payslips: [], payReviewKey: undefined, monthlyPay: 0 })).toBeNull();
     // Sans paie au Pilotage mais avec une paie déclarée : l'étape reste.
-    expect(computeMonthRoutine({ ...base, payslips: [], payReviewKey: undefined, monthlyPay: 0, pays: [pay([])] })!.steps.map(s => s.key)).toEqual(['pay', 'balances']);
+    expect(
+      computeMonthRoutine({
+        ...base,
+        payslips: [],
+        payReviewKey: undefined,
+        monthlyPay: 0,
+        pays: [pay([])],
+      })!.steps.map(s => s.key),
+    ).toEqual(['pay', 'balances']);
     expect(computeMonthRoutine({ ...base, accounts: [] })).toBeNull();
   });
 });

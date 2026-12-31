@@ -6,23 +6,39 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AccountType, type AccountMovement, type SavingsAccount } from '../types';
 import { QuickAddModal, recentLabels } from './QuickAddModal';
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
-const mv = (id: string, date: string, label: string, amount: number, extra: Partial<AccountMovement> = {}): AccountMovement =>
-  ({ id, date, label, amount, type: 'IN', ...extra });
+const mv = (
+  id: string,
+  date: string,
+  label: string,
+  amount: number,
+  extra: Partial<AccountMovement> = {},
+): AccountMovement => ({ id, date, label, amount, type: 'IN', ...extra });
 const base = { institution: 'B', parentalCapital: 0 };
 const accounts: SavingsAccount[] = [
-  { ...base, id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, totalAmount: 1000, ownedAmount: 1000, movements: [
-    mv('1', '2026-01-05', 'Paie', 300),
-    mv('2', '2026-02-05', 'Cadeau mamie', 50),
-    mv('3', '2026-03-05', 'paie', 450),
-    mv('4', '2026-03-06', 'Intérêts versés', 12, { kind: 'adjustment' }),
-    mv('5', '2026-03-07', 'Virement vers LDDS', 100, { linkId: 'x' }),
-    mv('6', '2026-04-05', 'Épargne du mois', 200),
-    mv('7', '2026-04-06', 'Cadeau', 20),
-    mv('8', '2026-04-07', 'Courses', 40),
-    mv('9', '2026-04-08', 'Retrait loyer', 600, { type: 'OUT' }),
-  ] },
+  {
+    ...base,
+    id: 'la',
+    name: 'Livret A',
+    type: AccountType.LIVRET_A,
+    totalAmount: 1000,
+    ownedAmount: 1000,
+    movements: [
+      mv('1', '2026-01-05', 'Paie', 300),
+      mv('2', '2026-02-05', 'Cadeau mamie', 50),
+      mv('3', '2026-03-05', 'paie', 450),
+      mv('4', '2026-03-06', 'Intérêts versés', 12, { kind: 'adjustment' }),
+      mv('5', '2026-03-07', 'Virement vers LDDS', 100, { linkId: 'x' }),
+      mv('6', '2026-04-05', 'Épargne du mois', 200),
+      mv('7', '2026-04-06', 'Cadeau', 20),
+      mv('8', '2026-04-07', 'Courses', 40),
+      mv('9', '2026-04-08', 'Retrait loyer', 600, { type: 'OUT' }),
+    ],
+  },
   { ...base, id: 'ldds', name: 'LDDS', type: AccountType.LDDS, totalAmount: 500, ownedAmount: 500, movements: [] },
 ];
 
@@ -36,7 +52,9 @@ const chipNames = (group: HTMLElement) => Array.from(group.querySelectorAll('but
 describe('recentLabels', () => {
   it('distincts sans tenir compte des majuscules, du plus récent au plus ancien, avec le dernier montant', () => {
     expect(recentLabels(accounts[0], 'IN')).toEqual([
-      { label: 'Courses', amount: 40 }, { label: 'Cadeau', amount: 20 }, { label: 'Épargne du mois', amount: 200 },
+      { label: 'Courses', amount: 40 },
+      { label: 'Cadeau', amount: 20 },
+      { label: 'Épargne du mois', amount: 200 },
     ]);
     expect(recentLabels(accounts[0], 'OUT')).toEqual([{ label: 'Retrait loyer', amount: 600 }]);
     expect(recentLabels(undefined, 'IN')).toEqual([]);

@@ -25,8 +25,17 @@ const deletion = { requestedAt: '2026-10-20T10:00:00.000Z', purgeAt: '2026-10-27
 const setup = (active = true) => {
   const toast = vi.fn();
   const onOpenSettings = vi.fn();
-  const view = render(<ToastContext.Provider value={toast}><BackupDeletionNotice active={active} onOpenSettings={onOpenSettings} /></ToastContext.Provider>);
-  const rerender = (a: boolean) => view.rerender(<ToastContext.Provider value={toast}><BackupDeletionNotice active={a} onOpenSettings={onOpenSettings} /></ToastContext.Provider>);
+  const view = render(
+    <ToastContext.Provider value={toast}>
+      <BackupDeletionNotice active={active} onOpenSettings={onOpenSettings} />
+    </ToastContext.Provider>,
+  );
+  const rerender = (a: boolean) =>
+    view.rerender(
+      <ToastContext.Provider value={toast}>
+        <BackupDeletionNotice active={a} onOpenSettings={onOpenSettings} />
+      </ToastContext.Provider>,
+    );
   return { toast, onOpenSettings, rerender };
 };
 
@@ -54,7 +63,7 @@ describe('BackupDeletionNotice', () => {
 
   it('« Annuler l’effacement » : annulé sur le serveur, le bandeau disparaît', async () => {
     const { toast } = setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'Annuler l\'effacement' }));
+    fireEvent.click(await screen.findByRole('button', { name: "Annuler l'effacement" }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(cloud.cancelServerDeletion).toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' }));
@@ -63,7 +72,7 @@ describe('BackupDeletionNotice', () => {
   it('serveur injoignable à l’annulation : message, le bandeau reste', async () => {
     cloud.cancelServerDeletion.mockRejectedValue(new TypeError('Failed to fetch'));
     setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'Annuler l\'effacement' }));
+    fireEvent.click(await screen.findByRole('button', { name: "Annuler l'effacement" }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/n'est pas annulé/));
   });
 
@@ -77,7 +86,9 @@ describe('BackupDeletionNotice', () => {
   it('aucun effacement, pas de serveur ou pas de session : rien n’est affiché', async () => {
     cloud.getServerDeletion.mockResolvedValue(null);
     setup();
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(screen.queryByRole('alert')).toBeNull();
     cleanup();
     state.session = false;

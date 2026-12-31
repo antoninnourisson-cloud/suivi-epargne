@@ -7,7 +7,13 @@ import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
 
 const openDemo = async (page: Page) => {
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
 };
@@ -46,7 +52,10 @@ test.describe('En-tête : état de la synchronisation (démo)', () => {
 });
 
 test.describe('Déconnexion avec des modifications non envoyées (démo)', () => {
-  test('deux choix clairs ; un envoi raté laisse connecté ; « sans envoyer » déconnecte', async ({ page, isMobile }) => {
+  test('deux choix clairs ; un envoi raté laisse connecté ; « sans envoyer » déconnecte', async ({
+    page,
+    isMobile,
+  }) => {
     await openDemo(page);
     await addDeposit(page);
 

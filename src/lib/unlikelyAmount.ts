@@ -28,8 +28,11 @@ export interface OddAmount {
 }
 
 /** Textes de la question : titre, une ligne par montant, et les deux réponses. */
-export const oddAmountsQuestion = (odd: OddAmount[]): { title: string; message: string; cancelLabel: string; confirmLabel: string } => ({
-  title: odd.length === 1 ? `Vraiment ${formatEUR(must(odd[0], 'le montant douteux').amount)} ?` : 'Vraiment ces montants ?',
+export const oddAmountsQuestion = (
+  odd: OddAmount[],
+): { title: string; message: string; cancelLabel: string; confirmLabel: string } => ({
+  title:
+    odd.length === 1 ? `Vraiment ${formatEUR(must(odd[0], 'le montant douteux').amount)} ?` : 'Vraiment ces montants ?',
   message: odd.map(o => `${o.name} : ${formatEUR(o.amount)}. ${o.known}`).join('\n'),
   cancelLabel: 'Corriger',
   confirmLabel: "Oui, c'est juste",

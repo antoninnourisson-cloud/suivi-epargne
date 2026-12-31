@@ -11,12 +11,20 @@ describe('contrôle avant commit', () => {
     expect(await unformatted(Object.keys(files), f => files[f])).toEqual(['src/lib/faux.ts']);
   });
 
-  it('laisse les fichiers écrits par un outil, les exemples d\'époque et les textes', async () => {
-    const kept = ['src/theme/m3.css', 'src/lib/__fixtures__/v1.json', 'docs/ROADMAP.md', 'index.html', 'public/icone.png'];
+  it("laisse les fichiers écrits par un outil, les exemples d'époque et les textes", async () => {
+    const kept = [
+      'src/theme/m3.css',
+      'src/lib/__fixtures__/v1.json',
+      'docs/ROADMAP.md',
+      'index.html',
+      'public/icone.png',
+    ];
     expect(await unformatted(kept, () => '{"a":1}   ')).toEqual([]);
   });
 
   it('passe au lint le code, pas le reste', () => {
-    expect(['src/App.tsx', 'worker/src/index.ts', 'scripts/a.mjs', 'src/index.css', 'package.json'].filter(isLinted)).toEqual(['src/App.tsx', 'worker/src/index.ts', 'scripts/a.mjs']);
+    expect(
+      ['src/App.tsx', 'worker/src/index.ts', 'scripts/a.mjs', 'src/index.css', 'package.json'].filter(isLinted),
+    ).toEqual(['src/App.tsx', 'worker/src/index.ts', 'scripts/a.mjs']);
   });
 });

@@ -4,7 +4,13 @@ import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
 
 const openDemo = async (page: Page, view?: string) => {
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto(`/?demo=1${view ? `&view=${view}` : ''}`);
   await expect(page.locator('main h2').first()).toBeAttached();
 };
@@ -17,9 +23,14 @@ const drag = async (page: Page, from: [number, number], to: [number, number]) =>
   const began = Date.now() / 1000 - 0.2;
   let sent = 0;
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: [number, number]) =>
-    cdp.send('Input.dispatchTouchEvent', { type, timestamp: began + 0.02 * Math.min(sent++, 9), touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      timestamp: began + 0.02 * Math.min(sent++, 9),
+      touchPoints: at ? [{ x: at[0], y: at[1] }] : [],
+    });
   await send('touchStart', from);
-  for (let i = 1; i <= 8; i++) await send('touchMove', [from[0] + (to[0] - from[0]) * i / 8, from[1] + (to[1] - from[1]) * i / 8]);
+  for (let i = 1; i <= 8; i++)
+    await send('touchMove', [from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]);
   await send('touchEnd');
   await cdp.detach();
 };
@@ -61,7 +72,14 @@ test.describe('Gestes et affichage (démo, téléphone)', () => {
     // L'ouverture glisse vers le haut : attendre qu'elle soit posée.
     const top = async () => Math.round((await kinds.boundingBox())!.y);
     let last = -1;
-    await expect.poll(async () => { const now = await top(); const same = now === last; last = now; return same; }).toBe(true);
+    await expect
+      .poll(async () => {
+        const now = await top();
+        const same = now === last;
+        last = now;
+        return same;
+      })
+      .toBe(true);
     for (const kind of ['Virement', 'Envie', 'Retrait']) {
       await kinds.getByRole('button', { name: kind, exact: true }).click();
       expect(await top()).toBe(last);
@@ -71,7 +89,8 @@ test.describe('Gestes et affichage (démo, téléphone)', () => {
 
   test('la couleur et le contraste changent l’app et restent au rechargement', async ({ page }) => {
     await openDemo(page, 'settings&section=display');
-    const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--md-primary').trim());
+    const primary = () =>
+      page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--md-primary').trim());
     const green = await primary();
     expect(green).not.toBe('');
     await page.getByText('Violet', { exact: true }).click();

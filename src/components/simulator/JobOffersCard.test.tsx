@@ -5,8 +5,16 @@ import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../../constants';
 import { JobOffersCard } from './JobOffersCard';
 
 afterEach(cleanup);
-const show = () => render(<JobOffersCard grossAnnual={32000} workBenefits={DEFAULT_WORK_BENEFITS} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
-const type = (label: string, value: string) => { const f = screen.getByLabelText(label); fireEvent.focus(f); fireEvent.change(f, { target: { value } }); fireEvent.blur(f); };
+const show = () =>
+  render(
+    <JobOffersCard grossAnnual={32000} workBenefits={DEFAULT_WORK_BENEFITS} fiscalConfig={DEFAULT_FISCAL_CONFIG} />,
+  );
+const type = (label: string, value: string) => {
+  const f = screen.getByLabelText(label);
+  fireEvent.focus(f);
+  fireEvent.change(f, { target: { value } });
+  fireEvent.blur(f);
+};
 const said = () => screen.getByRole('status').textContent!.replace(/\s/g, ' ');
 
 describe('comparer deux emplois', () => {
@@ -20,7 +28,9 @@ describe('comparer deux emplois', () => {
     type('Salaire brut par an, primes comprises', '38000');
     expect(said()).toMatch(/^L'offre laisse \d[\d ]* € de plus par mois, soit \d[\d ]* € sur l'année\.$/);
     fireEvent.click(screen.getByRole('button', { name: 'Emploi actuel' }));
-    expect((screen.getByLabelText('Salaire brut par an, primes comprises') as HTMLInputElement).value.replace(/\s/g, ' ')).toBe('32 000');
+    expect(
+      (screen.getByLabelText('Salaire brut par an, primes comprises') as HTMLInputElement).value.replace(/\s/g, ' '),
+    ).toBe('32 000');
   });
 
   it('à salaire égal, un transport plus cher laisse moins', () => {

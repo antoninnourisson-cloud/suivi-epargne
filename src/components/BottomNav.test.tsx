@@ -10,12 +10,22 @@ import type { Place, Screen } from '../navigation';
 
 afterEach(cleanup);
 
-const Harness: React.FC<{ place?: Place; onOpenScreen?: (s: Screen) => void; onAsk?: () => void }> = ({ place = { screen: 'dashboard' }, onOpenScreen = vi.fn(), onAsk }) => {
+const Harness: React.FC<{ place?: Place; onOpenScreen?: (s: Screen) => void; onAsk?: () => void }> = ({
+  place = { screen: 'dashboard' },
+  onOpenScreen = vi.fn(),
+  onAsk,
+}) => {
   const [moreOpen, setMoreOpen] = useState(false);
-  return <BottomNav place={place} onOpenScreen={onOpenScreen} moreOpen={moreOpen} setMoreOpen={setMoreOpen} onAsk={onAsk} />;
+  return (
+    <BottomNav place={place} onOpenScreen={onOpenScreen} moreOpen={moreOpen} setMoreOpen={setMoreOpen} onAsk={onAsk} />
+  );
 };
 
-const current = () => screen.getAllByRole('button').filter(b => b.getAttribute('aria-current') === 'page').map(b => b.textContent);
+const current = () =>
+  screen
+    .getAllByRole('button')
+    .filter(b => b.getAttribute('aria-current') === 'page')
+    .map(b => b.textContent);
 
 describe('BottomNav', () => {
   it('« Plus » : ouvre la feuille et le dit aux lecteurs d’écran', () => {
@@ -47,7 +57,13 @@ describe('BottomNav', () => {
   it('barre : Accueil, Actualiser, Comptes, Pilotage, Plus ; « Plus » : Demander à Pécule et trois écrans', () => {
     render(<Harness onAsk={() => {}} />);
     const bar = screen.getByRole('navigation', { name: 'Navigation principale' });
-    expect([...bar.querySelectorAll('button')].map(b => b.textContent)).toEqual(['Accueil', 'Actualiser', 'Comptes', 'Pilotage', 'Plus']);
+    expect([...bar.querySelectorAll('button')].map(b => b.textContent)).toEqual([
+      'Accueil',
+      'Actualiser',
+      'Comptes',
+      'Pilotage',
+      'Plus',
+    ]);
     fireEvent.click(screen.getByRole('button', { name: 'Plus' }));
     const sheet = screen.getByRole('dialog', { name: "Plus d'écrans" });
     const entries = [...sheet.querySelectorAll('button')].map(b => b.textContent?.trim()).filter(t => t !== '');
@@ -61,7 +77,11 @@ describe('BottomNav', () => {
     expect(onOpenScreen).toHaveBeenCalledWith('pilot');
     fireEvent.click(screen.getByRole('button', { name: 'Actualiser' }));
     expect(onOpenScreen).toHaveBeenLastCalledWith('update');
-    for (const [name, key] of [['Analyses', 'analyses'], ['Impôts', 'taxes'], ['Paramètres', 'settings']]) {
+    for (const [name, key] of [
+      ['Analyses', 'analyses'],
+      ['Impôts', 'taxes'],
+      ['Paramètres', 'settings'],
+    ]) {
       fireEvent.click(screen.getByRole('button', { name: 'Plus' }));
       fireEvent.click(screen.getByRole('button', { name }));
       expect(onOpenScreen).toHaveBeenLastCalledWith(key);
@@ -74,7 +94,11 @@ describe('BottomNav', () => {
     expect(current()).toEqual(['Pilotage']);
     rerender(<Harness place={{ screen: 'accounts', tab: 'movements' }} />);
     expect(current()).toEqual(['Comptes']);
-    for (const place of [{ screen: 'analyses', tab: 'agenda' }, { screen: 'taxes', tab: 'calendar' }, { screen: 'settings' }] as Place[]) {
+    for (const place of [
+      { screen: 'analyses', tab: 'agenda' },
+      { screen: 'taxes', tab: 'calendar' },
+      { screen: 'settings' },
+    ] as Place[]) {
       rerender(<Harness place={place} />);
       expect(current()).toEqual([]);
       const pill = screen.getByRole('button', { name: 'Plus' }).querySelector('span');

@@ -32,7 +32,10 @@ export const AccountMovementList: React.FC<AccountMovementListProps> = ({ moveme
   if (movements.length === 0) return null;
   return (
     <>
-      <ul aria-label="Mouvements" className="rounded-xl border border-outline-variant divide-y divide-outline-variant bg-surface-container-lowest dark:bg-surface-container-low">
+      <ul
+        aria-label="Mouvements"
+        className="rounded-xl border border-outline-variant divide-y divide-outline-variant bg-surface-container-lowest dark:bg-surface-container-low"
+      >
         {shown.map(m => {
           const editable = !m.grouped && !isRestitutionMovement(m);
           return (
@@ -40,11 +43,16 @@ export const AccountMovementList: React.FC<AccountMovementListProps> = ({ moveme
               <div className="flex-1 min-w-0 py-1.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-medium text-on-surface break-words min-w-0">{m.label}</span>
-                  <span className={`shrink-0 tabular-nums whitespace-nowrap text-sm font-medium ${m.type === 'IN' ? 'text-gain' : 'text-loss'}`}>
-                    {m.type === 'IN' ? '+' : '−'}{formatEUR(m.amount)}
+                  <span
+                    className={`shrink-0 tabular-nums whitespace-nowrap text-sm font-medium ${m.type === 'IN' ? 'text-gain' : 'text-loss'}`}
+                  >
+                    {m.type === 'IN' ? '+' : '−'}
+                    {formatEUR(m.amount)}
                   </span>
                 </div>
-                <time dateTime={m.date} className="block text-xs text-on-surface-variant">{shortDay(m.date)}</time>
+                <time dateTime={m.date} className="block text-xs text-on-surface-variant">
+                  {shortDay(m.date)}
+                </time>
               </div>
               {editable ? (
                 <>
@@ -57,8 +65,17 @@ export const AccountMovementList: React.FC<AccountMovementListProps> = ({ moveme
                     ]}
                   />
                   <span className="max-md:hidden flex shrink-0">
-                    <IconButton icon={Pencil} label={`Renommer « ${m.label} »`} onClick={() => onRename(m.id, m.label)} />
-                    <IconButton icon={Trash2} tone="danger" label={`Supprimer « ${m.label} »`} onClick={() => onDelete(m.id)} />
+                    <IconButton
+                      icon={Pencil}
+                      label={`Renommer « ${m.label} »`}
+                      onClick={() => onRename(m.id, m.label)}
+                    />
+                    <IconButton
+                      icon={Trash2}
+                      tone="danger"
+                      label={`Supprimer « ${m.label} »`}
+                      onClick={() => onDelete(m.id)}
+                    />
                   </span>
                 </>
               ) : (
@@ -71,7 +88,10 @@ export const AccountMovementList: React.FC<AccountMovementListProps> = ({ moveme
       </ul>
       {rest > 0 && (
         <Button variant="text" onClick={() => setLimit(l => l + MOVEMENTS_PAGE)} className="-ml-3">
-          Voir plus{' '}<span className="text-on-surface-variant font-normal">({rest} autre{rest > 1 ? 's' : ''})</span>
+          Voir plus{' '}
+          <span className="text-on-surface-variant font-normal">
+            ({rest} autre{rest > 1 ? 's' : ''})
+          </span>
         </Button>
       )}
     </>

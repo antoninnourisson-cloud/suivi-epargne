@@ -15,14 +15,22 @@ import { localMonthKey } from './syncShared';
  * chaque chargement réussi : les points sont recalculés après chacun, y compris quand les
  * saisies faites hors ligne restent affichées. `isLoaded` et `setDoc` doivent être stables.
  */
-export const useMonthlySnapshots = (doc: AppDoc, setDoc: Dispatch<SetStateAction<AppDoc>>, isLoaded: () => boolean, loadCount: number) => {
+export const useMonthlySnapshots = (
+  doc: AppDoc,
+  setDoc: Dispatch<SetStateAction<AppDoc>>,
+  isLoaded: () => boolean,
+  loadCount: number,
+) => {
   // Réveil périodique : les points mensuels s'ouvrent sur le nouveau mois même sans saisie.
   const [monthTick, setMonthTick] = useState(() => localMonthKey(clockDate()));
   useEffect(() => {
     const sync = () => setMonthTick(localMonthKey(clockDate()));
     const timer = setInterval(sync, 60 * 60 * 1000);
     document.addEventListener('visibilitychange', sync);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', sync); };
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', sync);
+    };
   }, []);
 
   useEffect(() => {

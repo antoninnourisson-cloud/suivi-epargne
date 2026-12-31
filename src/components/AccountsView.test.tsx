@@ -11,18 +11,39 @@ import { localTodayISO } from '../lib/dates';
 
 afterEach(cleanup);
 
-const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const daysAgo = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
-  id: 'a', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'Banque', totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, movements: [], ...over,
+  id: 'a',
+  name: 'Livret A',
+  type: AccountType.LIVRET_A,
+  institution: 'Banque',
+  totalAmount: 1000,
+  ownedAmount: 1000,
+  parentalCapital: 0,
+  movements: [],
+  ...over,
 });
 
 const setup = (accounts: SavingsAccount[], opened?: string) => {
   const handleSaveAccount = vi.fn();
   render(
     <AccountsView
-      accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} onApplyRates={vi.fn(() => null)} setView={vi.fn()}
-      editingAccount={accounts.find(a => a.id === opened)} setEditingAccount={vi.fn()} showForm={false} setShowForm={vi.fn()}
-      handleSaveAccount={handleSaveAccount} handleDeleteAccount={vi.fn()} handleDeleteMovement={vi.fn()} handleRenameMovement={vi.fn()}
+      accounts={accounts}
+      fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      onApplyRates={vi.fn(() => null)}
+      setView={vi.fn()}
+      editingAccount={accounts.find(a => a.id === opened)}
+      setEditingAccount={vi.fn()}
+      showForm={false}
+      setShowForm={vi.fn()}
+      handleSaveAccount={handleSaveAccount}
+      handleDeleteAccount={vi.fn()}
+      handleDeleteMovement={vi.fn()}
+      handleRenameMovement={vi.fn()}
       hasParental={false}
     />,
   );
@@ -42,14 +63,26 @@ describe('Mes comptes', () => {
     const lep = within(rowOf('LEP'));
     expect(lep.getByText(/Solde vérifié il y a 4 mois/)).toBeTruthy();
     fireEvent.click(lep.getByRole('button', { name: /Confirmer le solde/ }));
-    expect(handleSaveAccount).toHaveBeenCalledWith(expect.objectContaining({ id: 'lep', balanceCheckedAt: localTodayISO() }));
+    expect(handleSaveAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'lep', balanceCheckedAt: localTodayISO() }),
+    );
     const cc = within(rowOf('Compte courant'));
     expect(cc.getByText('Solde vérifié il y a 2 jours')).toBeTruthy();
     expect(cc.queryByRole('button', { name: /Confirmer le solde/ })).toBeNull();
   });
 
   it('compte partagé avec les parents : on confirme le total que la banque affiche, visible aussi sur téléphone', () => {
-    const { handleSaveAccount } = setup([acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, ownedAmount: 7500, parentalCapital: 2500, totalAmount: 10000, balanceCheckedAt: daysAgo(120) })]);
+    const { handleSaveAccount } = setup([
+      acc({
+        id: 'lep',
+        name: 'LEP',
+        type: AccountType.LEP,
+        ownedAmount: 7500,
+        parentalCapital: 2500,
+        totalAmount: 10000,
+        balanceCheckedAt: daysAgo(120),
+      }),
+    ]);
     const lep = within(rowOf('LEP'));
     expect(lep.getByText(/10\s000\s€ à la banque/).closest('[class*="max-sm:hidden"]')).toBeNull();
     fireEvent.click(lep.getByRole('button', { name: /^Confirmer 10\s000\s€ de LEP/ }));
@@ -57,11 +90,15 @@ describe('Mes comptes', () => {
   });
 
   it('compte courant vérifié il y a 20 jours : « Confirmer le solde » proposé (l’argent qui dort n’est chiffré que sur 15 jours)', () => {
-    const { handleSaveAccount } = setup([acc({ id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT, balanceCheckedAt: daysAgo(20) })]);
+    const { handleSaveAccount } = setup([
+      acc({ id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT, balanceCheckedAt: daysAgo(20) }),
+    ]);
     const cc = within(rowOf('Compte courant'));
     expect(cc.getByText('Solde vérifié il y a 20 jours').className).not.toMatch(/text-tertiary/);
     fireEvent.click(cc.getByRole('button', { name: /Confirmer le solde/ }));
-    expect(handleSaveAccount).toHaveBeenCalledWith(expect.objectContaining({ id: 'cc', balanceCheckedAt: localTodayISO() }));
+    expect(handleSaveAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'cc', balanceCheckedAt: localTodayISO() }),
+    );
   });
 
   it('étiquette choisie : total du projet, et retirer ou supprimer la dernière étiquette filtrée réaffiche toute la liste (AUDIT-BUG-28)', () => {
@@ -74,19 +111,35 @@ describe('Mes comptes', () => {
       const [showForm, setShowForm] = useState(false);
       return (
         <AccountsView
-          accounts={list} fiscalConfig={DEFAULT_FISCAL_CONFIG} onApplyRates={vi.fn(() => null)} setView={vi.fn()}
-          editingAccount={editing} setEditingAccount={setEditing} showForm={showForm} setShowForm={setShowForm}
-          handleSaveAccount={saved => { setList(prev => prev.map(a => (a.id === saved.id ? saved : a))); setShowForm(false); setEditing(undefined); }}
+          accounts={list}
+          fiscalConfig={DEFAULT_FISCAL_CONFIG}
+          onApplyRates={vi.fn(() => null)}
+          setView={vi.fn()}
+          editingAccount={editing}
+          setEditingAccount={setEditing}
+          showForm={showForm}
+          setShowForm={setShowForm}
+          handleSaveAccount={saved => {
+            setList(prev => prev.map(a => (a.id === saved.id ? saved : a)));
+            setShowForm(false);
+            setEditing(undefined);
+          }}
           handleDeleteAccount={removed => setList(prev => prev.filter(a => a.id !== removed.id))}
-          handleDeleteMovement={vi.fn()} handleRenameMovement={vi.fn()} hasParental={false}
+          handleDeleteMovement={vi.fn()}
+          handleRenameMovement={vi.fn()}
+          hasParental={false}
         />
       );
     };
 
     // 1. Retirer l'étiquette via le formulaire réaffiche tous les comptes.
     render(<Host />);
-    fireEvent.click(within(screen.getByRole('group', { name: 'Filtrer par étiquette' })).getByRole('button', { name: 'Voyage' }));
-    expect(screen.getByText(/Total « Voyage »/).textContent).toMatch(/Total « Voyage » : 800\s€ de votre part, sur 1 compte\./);
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Filtrer par étiquette' })).getByRole('button', { name: 'Voyage' }),
+    );
+    expect(screen.getByText(/Total « Voyage »/).textContent).toMatch(
+      /Total « Voyage » : 800\s€ de votre part, sur 1 compte\./,
+    );
     expect(screen.queryByRole('button', { name: 'LDDS : voir les mouvements' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions pour Livret A' }));
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Modifier' }));
@@ -98,7 +151,9 @@ describe('Mes comptes', () => {
 
     // 2. Supprimer le seul compte portant l'étiquette filtrée réaffiche le reste.
     render(<Host />);
-    fireEvent.click(within(screen.getByRole('group', { name: 'Filtrer par étiquette' })).getByRole('button', { name: 'Voyage' }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Filtrer par étiquette' })).getByRole('button', { name: 'Voyage' }),
+    );
     expect(screen.queryByRole('button', { name: 'LDDS : voir les mouvements' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions pour Livret A' }));
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Supprimer' }));
@@ -108,21 +163,35 @@ describe('Mes comptes', () => {
   it('placement : gain et rendement annuel, ou invitation à actualiser la valeur', () => {
     const both = [
       acc({
-        id: 'pea', name: 'PEA', type: AccountType.PEA, totalAmount: 1100, ownedAmount: 1100, totalDeposits: 1000,
+        id: 'pea',
+        name: 'PEA',
+        type: AccountType.PEA,
+        totalAmount: 1100,
+        ownedAmount: 1100,
+        totalDeposits: 1000,
         movements: [
           { id: 'i', date: '2024-01-01', amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' },
           { id: 'v', date: '2025-01-01', amount: 100, label: 'Valorisation (+)', type: 'IN', kind: 'valuation' },
         ],
       }),
-      acc({ id: 'c', name: 'Crypto', type: AccountType.CRYPTO, movements: [{ id: 'i', date: daysAgo(30), amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' }] }),
+      acc({
+        id: 'c',
+        name: 'Crypto',
+        type: AccountType.CRYPTO,
+        movements: [{ id: 'i', date: daysAgo(30), amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' }],
+      }),
     ];
     setup(both, 'pea');
     // Ligne repliée : le nom, le montant, l'état ; le reste est dans la fiche.
     expect(rowOf('PEA').textContent).not.toMatch(/Gain/);
-    expect(within(detailsOf('PEA')).getByText(/Gain/).textContent).toMatch(/Gain \+100\s€ · \+[\d,]+\s% par an depuis janvier 2024/);
+    expect(within(detailsOf('PEA')).getByText(/Gain/).textContent).toMatch(
+      /Gain \+100\s€ · \+[\d,]+\s% par an depuis janvier 2024/,
+    );
     cleanup();
     setup(both, 'c');
-    expect(within(detailsOf('Crypto')).getByText('Performance : actualisez la valeur du compte pour la mesurer.')).toBeTruthy();
+    expect(
+      within(detailsOf('Crypto')).getByText('Performance : actualisez la valeur du compte pour la mesurer.'),
+    ).toBeTruthy();
   });
 });
 
@@ -131,24 +200,42 @@ describe('Mes comptes : actions d’un compte', () => {
     setup([acc({ id: 'la', name: 'Livret A' })]);
     expect(screen.queryByRole('button', { name: /^(Modifier|Supprimer)/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions pour Livret A' }));
-    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Modifier', 'Supprimer']);
+    expect(
+      within(screen.getByRole('menu'))
+        .getAllByRole('menuitem')
+        .map(i => i.textContent),
+    ).toEqual(['Modifier', 'Supprimer']);
   });
 });
 
 describe('Mes comptes : mouvements d’un compte', () => {
   const many = acc({
-    id: 'la', name: 'Livret A',
+    id: 'la',
+    name: 'Livret A',
     movements: Array.from({ length: 25 }, (_, i) => ({
-      id: `m${i}`, date: `2026-09-${String(i + 1).padStart(2, '0')}`, amount: 10 + i, label: `Épargne ${i + 1}`, type: 'IN' as const,
+      id: `m${i}`,
+      date: `2026-09-${String(i + 1).padStart(2, '0')}`,
+      amount: 10 + i,
+      label: `Épargne ${i + 1}`,
+      type: 'IN' as const,
     })),
   });
   const openList = (onDelete = vi.fn(), onRename = vi.fn()) => {
     const setEditingAccount = vi.fn();
     render(
       <AccountsView
-        accounts={[many]} fiscalConfig={DEFAULT_FISCAL_CONFIG} onApplyRates={vi.fn(() => null)} setView={vi.fn()}
-        editingAccount={many} setEditingAccount={setEditingAccount} showForm={false} setShowForm={vi.fn()}
-        handleSaveAccount={vi.fn()} handleDeleteAccount={vi.fn()} handleDeleteMovement={onDelete} handleRenameMovement={onRename}
+        accounts={[many]}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        onApplyRates={vi.fn(() => null)}
+        setView={vi.fn()}
+        editingAccount={many}
+        setEditingAccount={setEditingAccount}
+        showForm={false}
+        setShowForm={vi.fn()}
+        handleSaveAccount={vi.fn()}
+        handleDeleteAccount={vi.fn()}
+        handleDeleteMovement={onDelete}
+        handleRenameMovement={onRename}
         hasParental={false}
       />,
     );

@@ -36,30 +36,42 @@ const KEY = storageKey('errorJournal');
 const SOURCES: readonly ErrorSource[] = ['affichage', 'script', 'promesse', 'chargement', 'synchronisation'];
 const isEntry = (v: unknown): v is ErrorEntry => {
   const e = v as ErrorEntry;
-  return !!e && typeof e === 'object' && typeof e.at === 'string' && typeof e.version === 'string'
-    && SOURCES.includes(e.source) && typeof e.message === 'string';
+  return (
+    !!e &&
+    typeof e === 'object' &&
+    typeof e.at === 'string' &&
+    typeof e.version === 'string' &&
+    SOURCES.includes(e.source) &&
+    typeof e.message === 'string'
+  );
 };
 const isJournal = (v: unknown): v is ErrorEntry[] => Array.isArray(v) && v.every(isEntry);
 
 const truncate = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
 /** Dernier élément d'une adresse, sans paramètres : « assets/Agenda-x.js?v=1 » → « Agenda-x.js ». */
-const fileOf = (url: string) => url.replace(/[?#].*$/, '').split('/').filter(Boolean).pop() || '';
+const fileOf = (url: string) =>
+  url
+    .replace(/[?#].*$/, '')
+    .split('/')
+    .filter(Boolean)
+    .pop() || '';
 
 /**
  * Message sans données personnelles : adresses réduites au nom de fichier, adresses mail,
  * textes entre guillemets et nombres masqués, première ligne seulement, tronqué.
  */
-export const sanitizeMessage = (text: string): string => truncate(
-  (text.split('\n')[0] ?? '')
-    .replace(/\b(?:https?|blob|data|file):[^\s)'"]*/gi, m => fileOf(m) || 'adresse')
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[courriel]')
-    .replace(/"[^"]*"|'[^']*'|«[^»]*»|`[^`]*`|“[^”]*”/g, '"…"')
-    .replace(/\b\d+(?:[.,\s  ]\d+)*\b/g, '#')
-    .replace(/\s+/g, ' ')
-    .trim(),
-  MAX_MESSAGE,
-);
+export const sanitizeMessage = (text: string): string =>
+  truncate(
+    (text.split('\n')[0] ?? '')
+      .replace(/\b(?:https?|blob|data|file):[^\s)'"]*/gi, m => fileOf(m) || 'adresse')
+      .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[courriel]')
+      .replace(/"[^"]*"|'[^']*'|«[^»]*»|`[^`]*`|“[^”]*”/g, '"…"')
+      .replace(/\b\d+(?:[.,\s  ]\d+)*\b/g, '#')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    MAX_MESSAGE,
+  );
 
 /** Noms des composants d'une pile de composants React (« at Foo (…) » ou « in Foo »), du plus proche au plus loin. */
 export const componentNames = (componentStack: string): string[] => {
@@ -77,7 +89,8 @@ export const stackFrames = (stack: string): string[] => {
   const frames: string[] = [];
   for (const line of stack.split('\n')) {
     // Chrome : « at fn (url:1:2) » ou « at url:1:2 » ; Firefox, Safari : « fn@url:1:2 ».
-    const m = /^\s*at\s+(?:(\S+)\s+\()?(.+?):(\d+):(\d+)\)?\s*$/.exec(line) ?? /^\s*([^@\s]*)@(.+?):(\d+):(\d+)\s*$/.exec(line);
+    const m =
+      /^\s*at\s+(?:(\S+)\s+\()?(.+?):(\d+):(\d+)\)?\s*$/.exec(line) ?? /^\s*([^@\s]*)@(.+?):(\d+):(\d+)\s*$/.exec(line);
     const url = m?.[2];
     if (!m || url === undefined) continue;
     frames.push(`${m[1] || '?'} (${fileOf(url)}:${m[3]}:${m[4]})`);
@@ -87,18 +100,42 @@ export const stackFrames = (stack: string): string[] => {
 };
 
 /** Entrée du journal pour une erreur quelconque (Error, texte, objet rejeté). */
-export const toEntry = (source: ErrorSource, error: unknown, componentStack?: string | null, now: Date = clockDate()): ErrorEntry => {
+export const toEntry = (
+  source: ErrorSource,
+  error: unknown,
+  componentStack?: string | null,
+  now: Date = clockDate(),
+): ErrorEntry => {
   const err = error instanceof Error ? error : null;
-  const raw = err ? `${err.name}: ${err.message}` : typeof error === 'string' ? error : `Valeur rejetée (${error === null ? 'null' : typeof error})`;
-  const where = componentStack ? componentNames(componentStack).slice(0, 6).join(' < ')
-    : err?.stack ? stackFrames(err.stack).join(' < ') : '';
-  return { at: now.toISOString(), version: APP_VERSION, source, message: sanitizeMessage(raw), ...(where ? { where: truncate(where, MAX_WHERE) } : {}) };
+  const raw = err
+    ? `${err.name}: ${err.message}`
+    : typeof error === 'string'
+      ? error
+      : `Valeur rejetée (${error === null ? 'null' : typeof error})`;
+  const where = componentStack
+    ? componentNames(componentStack).slice(0, 6).join(' < ')
+    : err?.stack
+      ? stackFrames(err.stack).join(' < ')
+      : '';
+  return {
+    at: now.toISOString(),
+    version: APP_VERSION,
+    source,
+    message: sanitizeMessage(raw),
+    ...(where ? { where: truncate(where, MAX_WHERE) } : {}),
+  };
 };
 
 /** Ajoute une entrée en tête ; la même erreur répétée aussitôt est comptée au lieu d'être ajoutée. */
 export const appendEntry = (journal: ErrorEntry[], entry: ErrorEntry): ErrorEntry[] => {
   const last = journal[0];
-  if (last && last.message === entry.message && last.where === entry.where && last.source === entry.source && last.version === entry.version) {
+  if (
+    last &&
+    last.message === entry.message &&
+    last.where === entry.where &&
+    last.source === entry.source &&
+    last.version === entry.version
+  ) {
     return [{ ...last, at: entry.at, count: (last.count ?? 1) + 1 }, ...journal.slice(1)];
   }
   return [entry, ...journal].slice(0, MAX_ENTRIES);
@@ -111,21 +148,32 @@ export const clearErrorJournal = (): void => lsDel(KEY);
 
 /** Note une erreur. Ne lève jamais : le journal ne doit pas devenir une source de pannes. */
 export const recordError = (source: ErrorSource, error: unknown, componentStack?: string | null): void => {
-  try { lsSetJSON(KEY, appendEntry(readErrorJournal(), toEntry(source, error, componentStack))); } catch (e) { ignore('stockage plein : l\'erreur reste dans la console')(e); }
+  try {
+    lsSetJSON(KEY, appendEntry(readErrorJournal(), toEntry(source, error, componentStack)));
+  } catch (e) {
+    ignore("stockage plein : l'erreur reste dans la console")(e);
+  }
 };
 
 /** Texte à copier (une erreur par paragraphe). */
-export const formatErrorJournal = (journal: ErrorEntry[]): string => journal.map(e => [
-  `${e.at} · version ${e.version} · ${e.source}${e.count && e.count > 1 ? ` · ×${e.count}` : ''}`,
-  e.message,
-  ...(e.where ? [`Où : ${e.where}`] : []),
-].join('\n')).join('\n\n');
+export const formatErrorJournal = (journal: ErrorEntry[]): string =>
+  journal
+    .map(e =>
+      [
+        `${e.at} · version ${e.version} · ${e.source}${e.count && e.count > 1 ? ` · ×${e.count}` : ''}`,
+        e.message,
+        ...(e.where ? [`Où : ${e.where}`] : []),
+      ].join('\n'),
+    )
+    .join('\n\n');
 
 /**
  * Écoute les erreurs que rien n'a rattrapées (script, promesse rejetée). Rend la fonction qui
  * arrête l'écoute.
  */
-export const installErrorJournal = (target: Pick<Window, 'addEventListener' | 'removeEventListener'> = window): (() => void) => {
+export const installErrorJournal = (
+  target: Pick<Window, 'addEventListener' | 'removeEventListener'> = window,
+): (() => void) => {
   const onError = (e: ErrorEvent) => recordError('script', e.error ?? e.message);
   const onRejection = (e: PromiseRejectionEvent) => recordError('promesse', e.reason);
   target.addEventListener('error', onError);

@@ -8,7 +8,10 @@ const pushState = vi.hoisted(() => vi.fn<() => Promise<string>>(() => Promise.re
 vi.mock('../services/backendService', () => ({ isBackendEnabled: () => true }));
 vi.mock('../services/pushService', () => ({
   getPushState: () => pushState(),
-  enablePush: vi.fn(), disablePush: vi.fn(), sendTestPush: vi.fn(), isIosOutsideHomeScreen: () => false,
+  enablePush: vi.fn(),
+  disablePush: vi.fn(),
+  sendTestPush: vi.fn(),
+  isIosOutsideHomeScreen: () => false,
 }));
 
 import { NotificationSettings } from './NotificationSettings';
@@ -28,12 +31,12 @@ describe('NotificationSettings', () => {
     expect(screen.queryByText(/n'a pas pu être lu/)).toBeNull();
   });
 
-  it('propose le type « Capital des parents » tant qu\'il en reste, plus en mode solo', () => {
+  it("propose le type « Capital des parents » tant qu'il en reste, plus en mode solo", () => {
     const { rerender } = render(<NotificationSettings prefs={{}} onChangePrefs={() => {}} />);
     expect(screen.getByRole('checkbox', { name: PARENTS })).toBeTruthy();
     rerender(<NotificationSettings prefs={{}} onChangePrefs={() => {}} hasParental={false} />);
     expect(screen.queryByRole('checkbox', { name: PARENTS })).toBeNull();
-    expect(screen.getByRole('checkbox', { name: 'Clôture et bilan de l\'année (janvier)' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: "Clôture et bilan de l'année (janvier)" })).toBeTruthy();
   });
 
   it('rappel du jour de paie : dit le jour (ou « pas de jour fixe ») et mène à Paie habituelle', () => {
@@ -43,6 +46,8 @@ describe('NotificationSettings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Modifier : Pilotage › Paie habituelle' }));
     expect(open).toHaveBeenCalledTimes(1);
     rerender(<NotificationSettings onOpenPayday={open} />);
-    expect(screen.getByText(/^Rappel du jour de paie/).textContent).toBe('Rappel du jour de paie : aucun (pas de jour fixe)');
+    expect(screen.getByText(/^Rappel du jour de paie/).textContent).toBe(
+      'Rappel du jour de paie : aucun (pas de jour fixe)',
+    );
   });
 });

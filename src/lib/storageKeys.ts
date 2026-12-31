@@ -127,14 +127,22 @@ export const storageKey = (name: StorageKeyName): string => STORAGE_KEYS[name].k
 
 /** Clés d'une nature donnée. */
 export const keysOfKind = (kind: StorageKeyKind): string[] =>
-  Object.values(STORAGE_KEYS).filter(k => k.kind === kind).map(k => k.key);
+  Object.values(STORAGE_KEYS)
+    .filter(k => k.kind === kind)
+    .map(k => k.key);
 
 /**
  * Clés d'anciennes versions de l'app, devenues inutiles : effacées une fois au démarrage.
  * Les clés datées d'avant `home_marks` (une par mois, par année ou par fiche de paie) y sont
  * reprises avant d'être effacées.
  */
-export const OBSOLETE_KEYS = ['auth_timestamp', 'financing_insurance', 'financing_interest', 'goal_prompt', 'dashboard_todo_open'];
+export const OBSOLETE_KEYS = [
+  'auth_timestamp',
+  'financing_insurance',
+  'financing_interest',
+  'goal_prompt',
+  'dashboard_todo_open',
+];
 const LEGACY_SKIPPED = /^skipped_recurring_(\d{4}-\d{2})$/;
 const LEGACY_AV_RATE = /^av_rate_checked_(\d{4})$/;
 const LEGACY_PAY_RAISE = /^pay_raise_seen_(.+)$/;
@@ -149,7 +157,10 @@ export type Marks = Record<string, string>;
 const MARK_RETENTION_DAYS = 400;
 
 const isMarks = (v: unknown): v is Marks =>
-  !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v as Record<string, unknown>).every(x => typeof x === 'string');
+  !!v &&
+  typeof v === 'object' &&
+  !Array.isArray(v) &&
+  Object.values(v as Record<string, unknown>).every(x => typeof x === 'string');
 
 /**
  * Repères jamais élagués par l'âge : la hausse de salaire vue pour une fiche de paie. La
@@ -163,11 +174,13 @@ const isPermanentMark = (id: string): boolean => PERMANENT_MARK_PREFIXES.some(p 
 /** Repères encore utiles à la date `today` (AAAA-MM-JJ) ; les dates illisibles sont retirées. */
 export const pruneMarks = (marks: Marks, today: string): Marks => {
   const limit = Date.parse(today) - MARK_RETENTION_DAYS * 86_400_000;
-  return Object.fromEntries(Object.entries(marks).filter(([id, at]) => {
-    if (isPermanentMark(id)) return true;
-    const t = Date.parse(at);
-    return Number.isFinite(t) && t >= limit;
-  }));
+  return Object.fromEntries(
+    Object.entries(marks).filter(([id, at]) => {
+      if (isPermanentMark(id)) return true;
+      const t = Date.parse(at);
+      return Number.isFinite(t) && t >= limit;
+    }),
+  );
 };
 
 export const readMarks = (): Marks => lsGetJSON<Marks>(STORAGE_KEYS.homeMarks.key, {}, isMarks);
@@ -192,7 +205,11 @@ export const MARK = {
 /** Échéances récurrentes écartées (« Pas ce mois-ci ») pour le mois `month` (AAAA-MM). */
 export const skippedRecurringIds = (marks: Marks, month: string): Set<string> => {
   const prefix = MARK.skippedRecurring(month, '');
-  return new Set(Object.keys(marks).filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length)));
+  return new Set(
+    Object.keys(marks)
+      .filter(k => k.startsWith(prefix))
+      .map(k => k.slice(prefix.length)),
+  );
 };
 
 /** Alertes « Plus tard » dont le report est fini : retirées (elles s'accumulaient sans fin). */
@@ -210,7 +227,10 @@ export const pruneSnoozed = (snoozed: Record<string, number>, now: number): Reco
 export const cleanUpStorage = (storage: Storage, today: string, now: number = clockMs()): void => {
   try {
     const keys: string[] = [];
-    for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k) keys.push(k); }
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (k) keys.push(k);
+    }
     const marks: Marks = {};
     for (const k of keys) {
       const skipped = LEGACY_SKIPPED.exec(k);
@@ -220,15 +240,23 @@ export const cleanUpStorage = (storage: Storage, today: string, now: number = cl
         try {
           const ids: unknown = JSON.parse(storage.getItem(k) || '[]');
           const month = must(skipped[1], 'le mois de la clé');
-          if (Array.isArray(ids)) for (const id of ids) if (typeof id === 'string') marks[MARK.skippedRecurring(month, id)] = `${month}-01`;
-        } catch (e) { ignore('illisible : simplement effacée')(e); }
+          if (Array.isArray(ids))
+            for (const id of ids) if (typeof id === 'string') marks[MARK.skippedRecurring(month, id)] = `${month}-01`;
+        } catch (e) {
+          ignore('illisible : simplement effacée')(e);
+        }
       } else if (av) marks[MARK.avRateChecked(Number(av[1]))] = `${av[1]}-01-01`;
       else if (raise) marks[MARK.payRaiseSeen(must(raise[1], 'la suite de la clé'))] = today;
       if (skipped || av || raise || OBSOLETE_KEYS.includes(k)) storage.removeItem(k);
     }
     const homeMarks = STORAGE_KEYS.homeMarks.key;
     let current: Marks = {};
-    try { const raw: unknown = JSON.parse(storage.getItem(homeMarks) || '{}'); if (isMarks(raw)) current = raw; } catch (e) { ignore('repris à zéro')(e); }
+    try {
+      const raw: unknown = JSON.parse(storage.getItem(homeMarks) || '{}');
+      if (isMarks(raw)) current = raw;
+    } catch (e) {
+      ignore('repris à zéro')(e);
+    }
     const merged = pruneMarks({ ...marks, ...current }, today);
     if (Object.keys(merged).length > 0) storage.setItem(homeMarks, JSON.stringify(merged));
     else storage.removeItem(homeMarks);
@@ -239,10 +267,15 @@ export const cleanUpStorage = (storage: Storage, today: string, now: number = cl
       try {
         const parsed: unknown = JSON.parse(rawSnoozed);
         const kept = parsed && typeof parsed === 'object' ? pruneSnoozed(parsed as Record<string, number>, now) : {};
-        if (Object.keys(kept).length > 0) storage.setItem(snoozeKey, JSON.stringify(kept)); else storage.removeItem(snoozeKey);
-      } catch { storage.removeItem(snoozeKey); }
+        if (Object.keys(kept).length > 0) storage.setItem(snoozeKey, JSON.stringify(kept));
+        else storage.removeItem(snoozeKey);
+      } catch {
+        storage.removeItem(snoozeKey);
+      }
     }
-  } catch (e) { ignore('stockage bloqué : rien à faire')(e); }
+  } catch (e) {
+    ignore('stockage bloqué : rien à faire')(e);
+  }
 };
 
 /**
@@ -258,6 +291,10 @@ export const cleanUpStorage = (storage: Storage, today: string, now: number = cl
 export const clearTraces = (): void => {
   const permanent = Object.fromEntries(Object.entries(readMarks()).filter(([id]) => isPermanentMark(id)));
   for (const key of keysOfKind('trace')) lsDel(key);
-  try { for (const key of keysOfKind('trace')) sessionStorage.removeItem(key); } catch (e) { ignore('stockage bloqué')(e); }
+  try {
+    for (const key of keysOfKind('trace')) sessionStorage.removeItem(key);
+  } catch (e) {
+    ignore('stockage bloqué')(e);
+  }
   if (Object.keys(permanent).length > 0) lsSetJSON(STORAGE_KEYS.homeMarks.key, permanent);
 };

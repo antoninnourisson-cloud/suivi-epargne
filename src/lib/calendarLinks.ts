@@ -22,9 +22,12 @@ const KINDS: AgendaKind[] = ['restitution', 'review', 'fiscal', 'maturity', 'lep
 export const calendarDates = (data: GlobalAppData, today: Date): CalendarDate[] => {
   const { events, later } = buildAgenda(data, today);
   const iso = formatISODay(today);
-  const dates: CalendarDate[] = [...events, ...later].filter(e => KINDS.includes(e.kind)).map(e => ({ date: e.date, title: e.title, view: e.view }));
+  const dates: CalendarDate[] = [...events, ...later]
+    .filter(e => KINDS.includes(e.kind))
+    .map(e => ({ date: e.date, title: e.title, view: e.view }));
   for (const r of reviewSubscriptions(data.subscriptions ?? [], 0, today)) {
-    if (r.cancel) dates.push({ date: r.cancel.by, title: `Dernier jour pour résilier : ${r.sub.name}`, view: 'subscriptions' });
+    if (r.cancel)
+      dates.push({ date: r.cancel.by, title: `Dernier jour pour résilier : ${r.sub.name}`, view: 'subscriptions' });
   }
   dates.sort((a, b) => a.date.localeCompare(b.date));
   const payday = validPayday(data.config?.paydayDay);
@@ -32,8 +35,15 @@ export const calendarDates = (data: GlobalAppData, today: Date): CalendarDate[] 
     // Un 27 dimanche est payé le 24 : passé le 24, le prochain jour de paie est celui du mois suivant.
     const thisMonth = localMonthKey(today);
     const month = expectedPayDate(payday, thisMonth) >= iso ? thisMonth : shiftMonth(thisMonth, 1);
-    const usual = usualPayDate(payday, month), next = expectedPayDate(payday, month);
-    dates.unshift({ date: usual, title: 'Jour de paie', view: 'pilot', everyMonthOn: payday, ...(next !== usual ? { nextOn: next } : {}) });
+    const usual = usualPayDate(payday, month),
+      next = expectedPayDate(payday, month);
+    dates.unshift({
+      date: usual,
+      title: 'Jour de paie',
+      view: 'pilot',
+      everyMonthOn: payday,
+      ...(next !== usual ? { nextOn: next } : {}),
+    });
   }
   return dates;
 };
@@ -46,7 +56,12 @@ const monthlyRule = (day: number) =>
 export const googleCalendarUrl = (d: CalendarDate): string => {
   const start = parseISODate(d.date);
   const end = formatISODay(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1));
-  const q = new URLSearchParams({ action: 'TEMPLATE', text: d.title, dates: `${compact(d.date)}/${compact(end)}`, details: `Ouvrir Pécule : https://pecule-app.com/${d.view ? `?view=${d.view}` : ''}` });
+  const q = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: d.title,
+    dates: `${compact(d.date)}/${compact(end)}`,
+    details: `Ouvrir Pécule : https://pecule-app.com/${d.view ? `?view=${d.view}` : ''}`,
+  });
   if (d.everyMonthOn) q.set('recur', monthlyRule(d.everyMonthOn));
   return `https://calendar.google.com/calendar/render?${q}`;
 };

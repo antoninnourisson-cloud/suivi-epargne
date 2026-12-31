@@ -2,7 +2,16 @@
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate } from '../clock';
 import { FiscalConfig, TaxBracket, AccountMovement } from '../../types';
-import { DEFAULT_STANDARD_ALLOWANCE_CAP, DEFAULT_STANDARD_ALLOWANCE_MIN, DEFAULT_DECOTE, SOCIAL_CHARGES_LIFE_INSURANCE, DEFAULT_FISCAL_CONFIG, TAX_SCALES, LATEST_TAX_SCALE, TaxScale } from '../../constants';
+import {
+  DEFAULT_STANDARD_ALLOWANCE_CAP,
+  DEFAULT_STANDARD_ALLOWANCE_MIN,
+  DEFAULT_DECOTE,
+  SOCIAL_CHARGES_LIFE_INSURANCE,
+  DEFAULT_FISCAL_CONFIG,
+  TAX_SCALES,
+  LATEST_TAX_SCALE,
+  TaxScale,
+} from '../../constants';
 import { formatISODay } from '../dates';
 
 // ---------------------------------------------------------------------------
@@ -13,10 +22,12 @@ import { formatISODay } from '../dates';
  * Tranche « sans limite » : Infinity, `null` une fois passé par le JSON du fichier Drive, ou l'ancien
  * nombre (999 999 999) qu'on demandait de saisir.
  */
-export const isUnlimited = (limit: number | null | undefined): boolean => limit === null || limit === undefined || limit >= 999_999_999;
+export const isUnlimited = (limit: number | null | undefined): boolean =>
+  limit === null || limit === undefined || limit >= 999_999_999;
 const bracketLimit = (b: TaxBracket) => (isUnlimited(b.limit) ? Infinity : b.limit);
 export const sameTaxBrackets = (a: TaxBracket[], b: TaxBracket[]) =>
-  a.length === b.length && a.every((x, i) => {
+  a.length === b.length &&
+  a.every((x, i) => {
     const y = b[i];
     return y !== undefined && bracketLimit(x) === bracketLimit(y) && Math.abs(x.rate - y.rate) < 1e-9;
   });
@@ -26,15 +37,18 @@ export const identifyTaxScale = (brackets: TaxBracket[]): TaxScale | undefined =
   TAX_SCALES.find(sc => sameTaxBrackets(sc.brackets, brackets));
 
 export interface FiscalReview {
-  newScale?: TaxScale;      // barème officiel plus récent que celui utilisé
-  annualCheckDue: boolean;  // janvier à mars : paramètres de l'année pas encore vérifiés
+  newScale?: TaxScale; // barème officiel plus récent que celui utilisé
+  annualCheckDue: boolean; // janvier à mars : paramètres de l'année pas encore vérifiés
 }
 
 export const findFiscalReview = (cfg: FiscalConfig, asOfDate: Date = clockDate()): FiscalReview => {
   const current = identifyTaxScale(cfg.taxBrackets);
   const usedYear = current?.year ?? cfg.taxScaleYear;
-  const newScale = !sameTaxBrackets(cfg.taxBrackets, LATEST_TAX_SCALE.brackets) && (usedYear === undefined || usedYear < LATEST_TAX_SCALE.year)
-    ? LATEST_TAX_SCALE : undefined;
+  const newScale =
+    !sameTaxBrackets(cfg.taxBrackets, LATEST_TAX_SCALE.brackets) &&
+    (usedYear === undefined || usedYear < LATEST_TAX_SCALE.year)
+      ? LATEST_TAX_SCALE
+      : undefined;
   const annualCheckDue = asOfDate.getMonth() <= 2 && (cfg.paramsReviewedYear ?? 0) < asOfDate.getFullYear();
   return { newScale, annualCheckDue };
 };
@@ -43,10 +57,14 @@ export const findFiscalReview = (cfg: FiscalConfig, asOfDate: Date = clockDate()
  * En début d'année, le barème de l'année n'est pas encore connu de Pécule (loi de finances, puis
  * mise à jour de l'app) : « barème 2026, en attendant celui de 2027 ». `undefined` le reste du temps.
  */
-export const pendingTaxScale = (cfg: Pick<FiscalConfig, 'taxBrackets'>, asOfDate: Date = clockDate()): string | undefined => {
+export const pendingTaxScale = (
+  cfg: Pick<FiscalConfig, 'taxBrackets'>,
+  asOfDate: Date = clockDate(),
+): string | undefined => {
   const year = asOfDate.getFullYear();
   return LATEST_TAX_SCALE.year < year && sameTaxBrackets(cfg.taxBrackets, LATEST_TAX_SCALE.brackets)
-    ? `barème ${LATEST_TAX_SCALE.year}, en attendant celui de ${year}` : undefined;
+    ? `barème ${LATEST_TAX_SCALE.year}, en attendant celui de ${year}`
+    : undefined;
 };
 
 /** Applique un barème officiel en gardant l'ancien dans l'historique. */
@@ -59,7 +77,11 @@ export const applyTaxScale = (cfg: FiscalConfig, scale: TaxScale, asOfDate: Date
   ...(scale.allowanceMin ? { standardAllowanceMin: scale.allowanceMin } : {}),
   taxBracketsHistory: [
     ...(cfg.taxBracketsHistory || []),
-    { year: identifyTaxScale(cfg.taxBrackets)?.year ?? cfg.taxScaleYear, replacedOn: formatISODay(asOfDate), brackets: cfg.taxBrackets },
+    {
+      year: identifyTaxScale(cfg.taxBrackets)?.year ?? cfg.taxScaleYear,
+      replacedOn: formatISODay(asOfDate),
+      brackets: cfg.taxBrackets,
+    },
   ],
 });
 
@@ -77,7 +99,8 @@ export const migrateFiscalConfig = (cfg: FiscalConfig): FiscalConfig => {
   const out: FiscalConfig = { ...cfg };
   if (out.socialChargesLifeInsurance === undefined) {
     out.socialChargesLifeInsurance = SOCIAL_CHARGES_LIFE_INSURANCE;
-    if (Math.abs(out.socialChargesCapital - 0.172) < 1e-9) out.socialChargesCapital = DEFAULT_FISCAL_CONFIG.socialChargesCapital;
+    if (Math.abs(out.socialChargesCapital - 0.172) < 1e-9)
+      out.socialChargesCapital = DEFAULT_FISCAL_CONFIG.socialChargesCapital;
   }
   if (!out.decote) out.decote = { ...DEFAULT_DECOTE };
   if (out.standardAllowanceMin === undefined) out.standardAllowanceMin = DEFAULT_STANDARD_ALLOWANCE_MIN;
@@ -94,8 +117,15 @@ export const migrateFiscalConfig = (cfg: FiscalConfig): FiscalConfig => {
 const cleanLabel = (s: string | undefined) => (s || '').trim().replace(/\s+/g, ' ');
 
 /** Noms et établissements sans espaces superflus (« BPVF » et « BPVF  » feraient deux banques). */
-export const normalizeAccounts = <T extends { name: string; institution: string; movements?: AccountMovement[] }>(accounts: T[]): T[] =>
-  accounts.map(a => ({ ...a, name: cleanLabel(a.name), institution: cleanLabel(a.institution), movements: a.movements || [] }));
+export const normalizeAccounts = <T extends { name: string; institution: string; movements?: AccountMovement[] }>(
+  accounts: T[],
+): T[] =>
+  accounts.map(a => ({
+    ...a,
+    name: cleanLabel(a.name),
+    institution: cleanLabel(a.institution),
+    movements: a.movements || [],
+  }));
 
 /**
  * Un seul point par mois (le plus récent) : d'anciennes versions en enregistraient

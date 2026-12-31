@@ -5,14 +5,18 @@
 // l'active pas sur l'ordinateur, et inversement.
 // ================================================
 import {
-  isBackendEnabled, getVapidPublicKey, registerPushSubscription, unregisterPushSubscription, sendTestPush,
+  isBackendEnabled,
+  getVapidPublicKey,
+  registerPushSubscription,
+  unregisterPushSubscription,
+  sendTestPush,
 } from './backendService';
 import { ignore } from '../lib/ignore';
 
 export type PushState =
-  | 'unavailable'   // pas de serveur configuré
-  | 'unsupported'   // navigateur sans Push API (ou iPhone hors écran d'accueil)
-  | 'denied'        // l'utilisateur a bloqué les notifications pour ce site
+  | 'unavailable' // pas de serveur configuré
+  | 'unsupported' // navigateur sans Push API (ou iPhone hors écran d'accueil)
+  | 'denied' // l'utilisateur a bloqué les notifications pour ce site
   | 'enabled'
   | 'disabled';
 
@@ -30,12 +34,12 @@ const sameBytes = (a: ArrayBuffer | null | undefined, b: Uint8Array): boolean =>
   return x.length === b.length && x.every((v, i) => v === b[i]);
 };
 
-const isSupported = () =>
-  'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 /** Sur iPhone, la Push API n'existe que dans l'app installée sur l'écran d'accueil. */
 export const isIosOutsideHomeScreen = (): boolean =>
-  /iPhone|iPad|iPod/.test(navigator.userAgent) && !(window.navigator as Navigator & { standalone?: boolean }).standalone;
+  /iPhone|iPad|iPod/.test(navigator.userAgent) &&
+  !(window.navigator as Navigator & { standalone?: boolean }).standalone;
 
 const getRegistration = async (): Promise<ServiceWorkerRegistration | undefined> => {
   // `serviceWorker.ready` ne se résout JAMAIS sans service worker (ex. `npm run dev`) :
@@ -84,7 +88,9 @@ export const refreshPushRegistration = async (): Promise<boolean> => {
     if (!subscription) return false;
     await registerPushSubscription(subscription.toJSON());
     return true;
-  } catch (e) { return ignore('hors ligne : repris à la prochaine ouverture', false)(e); }
+  } catch (e) {
+    return ignore('hors ligne : repris à la prochaine ouverture', false)(e);
+  }
 };
 
 export const disablePush = async (): Promise<void> => {
@@ -93,7 +99,9 @@ export const disablePush = async (): Promise<void> => {
   if (!subscription) return;
   // Côté serveur d'abord : même si la désinscription locale échoue, le serveur n'enverra
   // plus rien à cet appareil.
-  await unregisterPushSubscription(subscription.endpoint).catch(ignore('hors ligne : le serveur retire les abonnements morts'));
+  await unregisterPushSubscription(subscription.endpoint).catch(
+    ignore('hors ligne : le serveur retire les abonnements morts'),
+  );
   await subscription.unsubscribe();
 };
 

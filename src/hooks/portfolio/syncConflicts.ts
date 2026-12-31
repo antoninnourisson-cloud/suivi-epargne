@@ -6,7 +6,16 @@ import { readWriteStamp, stampDevice } from '../../lib/writeStamp';
 import { setAsideVersion } from '../../services/setAsideVersions';
 import { fetchRevisionContent, getFileMeta, readConfigFile } from '../../services/googleDriveService';
 import { DUPLICATE_DISMISSED_KEY } from './keys';
-import { canonicalDoc, classifySyncError, duplicateKey, type ConflictChoice, type ConflictCtx, type ConflictInit, type ConflictResolution, type LocalBackupOutcome } from './syncShared';
+import {
+  canonicalDoc,
+  classifySyncError,
+  duplicateKey,
+  type ConflictChoice,
+  type ConflictCtx,
+  type ConflictInit,
+  type ConflictResolution,
+  type LocalBackupOutcome,
+} from './syncShared';
 import { DIVERGED_BASE, SessionClosed } from '../../lib/sync/engine';
 import { dropLostCopies, setAsideUnsent, type Mirror, type PendingStore, type UnreadableCopy } from './localCopies';
 import type { SyncContext } from './syncContext';
@@ -18,14 +27,28 @@ interface ConflictDeps extends SyncContext {
   secureShown: () => Promise<boolean>;
 }
 
-export const createSyncConflicts = ({ engine, ui, retries, docState, status, otherFiles, localEditedAt, pending, mirror, secureShown }: ConflictDeps) => {
+export const createSyncConflicts = ({
+  engine,
+  ui,
+  retries,
+  docState,
+  status,
+  otherFiles,
+  localEditedAt,
+  pending,
+  mirror,
+  secureShown,
+}: ConflictDeps) => {
   const { currentData, docRef } = docState;
   const { dispatch } = ui;
 
   // Conflit ouvert : lu par le code asynchrone, et montré par React (setConflictState), toujours ensemble.
   let open: ConflictCtx | null = null;
   const current = (): ConflictCtx | null => open;
-  const setConflict = (c: ConflictCtx | null) => { open = c; ui.setConflictState(c); };
+  const setConflict = (c: ConflictCtx | null) => {
+    open = c;
+    ui.setConflictState(c);
+  };
   const conflictOpen = () => open?.kind === 'conflict';
 
   // --- CONFLITS ---
@@ -34,9 +57,14 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
     engine.adopt({ fileId: c.fileId, revision: c.headRevision, content: c.remoteRaw, savedAt: c.remoteSavedAt });
 
   /** Efface de la quarantaine une copie qui est ailleurs. Au pire (stockage bloqué), elle sera proposée de nouveau. */
-  const dropNow = (data: unknown) => pending.dropIf(data).catch(err => { console.warn('Copie en quarantaine non effacée', err); });
+  const dropNow = (data: unknown) =>
+    pending.dropIf(data).catch(err => {
+      console.warn('Copie en quarantaine non effacée', err);
+    });
   /** Même chose pour une copie devenue l'état affiché : seulement une fois celui-ci à l'abri. */
-  const dropOnceSecured = async (data: unknown) => { if (await secureShown()) await dropNow(data); };
+  const dropOnceSecured = async (data: unknown) => {
+    if (await secureShown()) await dropNow(data);
+  };
 
   /**
    * Les deux versions sont en fait identiques (même écriture faite des deux côtés, ou
@@ -55,8 +83,13 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
     // envoyée depuis la même révision de référence, donc un ancêtre de l'état affiché. Ce
     // n'est pas un autre appareil : elle devient la référence, et la sauvegarde auto envoie
     // la suite, avec contrôle de révision (comme « Garder la version de cet appareil »).
-    const ownWrite = c.headIs === 'remote' && !!c.headRevision && !c.source.revisionId && c.source.fileId === c.fileId
-      && c.fileId === engine.drive.fileId && engine.wroteItself(remote);
+    const ownWrite =
+      c.headIs === 'remote' &&
+      !!c.headRevision &&
+      !c.source.revisionId &&
+      c.source.fileId === c.fileId &&
+      c.fileId === engine.drive.fileId &&
+      engine.wroteItself(remote);
     if (ownWrite) {
       adoptRemote(c);
       if (c.offDrive !== undefined) void dropOnceSecured(c.offDrive);
@@ -85,9 +118,14 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
       if (!loaded.raw) throw new Error('EMPTY_FILE');
       // Date de Drive seulement : la signature, elle, peut être périmée (voir lib/writeStamp).
       const ready: ConflictCtx = {
-        ...c, remoteRaw: loaded.raw, remoteStatus: 'ready',
+        ...c,
+        remoteRaw: loaded.raw,
+        remoteStatus: 'ready',
         remoteSavedAt: loaded.meta?.modifiedTime ?? c.remoteSavedAt,
-        headRevision: loaded.meta && c.headIs === 'remote' && source.fileId === c.fileId ? loaded.meta.headRevisionId : c.headRevision,
+        headRevision:
+          loaded.meta && c.headIs === 'remote' && source.fileId === c.fileId
+            ? loaded.meta.headRevisionId
+            : c.headRevision,
       };
       if (!settleIfSame(ready)) setConflict(ready);
     } catch (err) {
@@ -122,7 +160,10 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
    * `withoutCopy` (choix explicite). Jamais de choix à l'aveugle : l'autre version doit avoir
    * été relue ('unavailable' sinon), et une version d'une app plus récente n'est pas écrasée.
    */
-  const resolveConflict = async (choice: ConflictChoice, opts?: { withoutCopy?: boolean }): Promise<ConflictResolution> => {
+  const resolveConflict = async (
+    choice: ConflictChoice,
+    opts?: { withoutCopy?: boolean },
+  ): Promise<ConflictResolution> => {
     const c = current();
     if (!c) return 'done';
     if (c.remoteStatus !== 'ready') return 'unavailable';
@@ -132,11 +173,27 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
     const duplicate = c.kind === 'duplicate';
     // « Garder le fichier ouvert » ne remplace rien : rien à mettre de côté.
     if (!(duplicate && choice === 'local')) {
-      const entry = choice === 'local'
-        ? { data: c.remoteRaw, savedAt: c.remoteSavedAt ?? remoteStamp?.at ?? null, label: `Version de Drive écartée${remoteDevice ? ` (${remoteDevice})` : ''}` }
-        : { data: currentData(), savedAt: c.localSavedAt, label: duplicate ? 'Fichier ouvert remplacé par l\'autre fichier' : 'Version de cet appareil écartée' };
+      const entry =
+        choice === 'local'
+          ? {
+              data: c.remoteRaw,
+              savedAt: c.remoteSavedAt ?? remoteStamp?.at ?? null,
+              label: `Version de Drive écartée${remoteDevice ? ` (${remoteDevice})` : ''}`,
+            }
+          : {
+              data: currentData(),
+              savedAt: c.localSavedAt,
+              label: duplicate ? "Fichier ouvert remplacé par l'autre fichier" : 'Version de cet appareil écartée',
+            };
       try {
-        await setAsideVersion({ reason: 'conflict', label: entry.label, savedAt: entry.savedAt, fileId: c.fileId, account: engine.drive.account ?? undefined, data: entry.data });
+        await setAsideVersion({
+          reason: 'conflict',
+          label: entry.label,
+          savedAt: entry.savedAt,
+          fileId: c.fileId,
+          account: engine.drive.account ?? undefined,
+          data: entry.data,
+        });
       } catch (err) {
         console.warn('Version écartée non mise de côté', err);
         if (!opts?.withoutCopy) return 'copy-failed';
@@ -145,7 +202,11 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
     if (current() !== c) return 'unavailable'; // autre conflit entre-temps : nouveau choix
     const dismissThisDuplicate = () => {
       const other = otherFiles().find(f => f.id === c.source.fileId);
-      if (other) lsSetJSON(DUPLICATE_DISMISSED_KEY, [...lsGetJSON<string[]>(DUPLICATE_DISMISSED_KEY, []), duplicateKey(other)].slice(-20));
+      if (other)
+        lsSetJSON(
+          DUPLICATE_DISMISSED_KEY,
+          [...lsGetJSON<string[]>(DUPLICATE_DISMISSED_KEY, []), duplicateKey(other)].slice(-20),
+        );
       ui.setOtherFiles(prev => prev.filter(f => f.id !== c.source.fileId));
     };
     if (choice === 'local') {
@@ -180,8 +241,13 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
     const { fileId, revision, savedAt } = engine.drive;
     if (!other || !fileId || current()) return;
     openConflict({
-      kind: 'duplicate', fileId, headRevision: revision, headIs: 'local',
-      source: { fileId: other.id }, remoteRaw: undefined, remoteSavedAt: other.modifiedTime ?? null,
+      kind: 'duplicate',
+      fileId,
+      headRevision: revision,
+      headIs: 'local',
+      source: { fileId: other.id },
+      remoteRaw: undefined,
+      remoteSavedAt: other.modifiedTime ?? null,
       localSavedAt: savedAt,
     });
   };
@@ -193,7 +259,10 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
   const dismissDuplicate = () => {
     const other = otherFiles()[0];
     if (!other) return;
-    lsSetJSON(DUPLICATE_DISMISSED_KEY, [...lsGetJSON<string[]>(DUPLICATE_DISMISSED_KEY, []), duplicateKey(other)].slice(-20));
+    lsSetJSON(
+      DUPLICATE_DISMISSED_KEY,
+      [...lsGetJSON<string[]>(DUPLICATE_DISMISSED_KEY, []), duplicateKey(other)].slice(-20),
+    );
     ui.setOtherFiles(prev => prev.slice(1));
   };
 
@@ -211,10 +280,15 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
     // Copie hors ligne affichée : l'autre version est sur Drive, impossible à comparer pour l'instant.
     if (changed && engine.offline) return { ok: false, why: 'offline-changed' };
     // Rien d'affiché qui ne soit déjà sur Drive : l'écran de choix gardera lui-même la version écartée.
-    if (changed && fileId && !engine.hasLocalEdits()) { engine.markDiverged(); engine.showChosen(backup.data); }
-    else {
+    if (changed && fileId && !engine.hasLocalEdits()) {
+      engine.markDiverged();
+      engine.showChosen(backup.data);
+    } else {
       try {
-        const done = await engine.replace(backup.data, { reason: 'restore', label: 'Vos données avant la reprise d\'une sauvegarde de cet appareil' });
+        const done = await engine.replace(backup.data, {
+          reason: 'restore',
+          label: "Vos données avant la reprise d'une sauvegarde de cet appareil",
+        });
         if (!done.ok) return done;
         if (!changed || !fileId) {
           ui.setLocalBackup(prev => (prev === backup ? null : prev));
@@ -228,10 +302,19 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
       }
     }
     ui.setLocalBackup(null);
-    openConflict({
-      kind: 'conflict', fileId, headRevision: revision, headIs: 'remote', source: { fileId },
-      remoteRaw: undefined, remoteSavedAt: savedAt, localSavedAt: backup.savedAt,
-    }, backup.data);
+    openConflict(
+      {
+        kind: 'conflict',
+        fileId,
+        headRevision: revision,
+        headIs: 'remote',
+        source: { fileId },
+        remoteRaw: undefined,
+        remoteSavedAt: savedAt,
+        localSavedAt: backup.savedAt,
+      },
+      backup.data,
+    );
     return { ok: true, compare: true };
   };
   /**
@@ -244,7 +327,10 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
     ui.setLocalBackup(null);
     const mine = engine.session;
     try {
-      await setAsideUnsent({ ...backup, fileId: backup.fileId ?? engine.drive.fileId ?? undefined }, () => mine === engine.session);
+      await setAsideUnsent(
+        { ...backup, fileId: backup.fileId ?? engine.drive.fileId ?? undefined },
+        () => mine === engine.session,
+      );
     } catch (err) {
       console.warn('Copie ignorée non mise de côté', err);
       if (mine === engine.session) ui.setLocalBackup(backup);
@@ -255,11 +341,24 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
   };
 
   /** « Compris » sur la bannière : les copies définitivement illisibles sont effacées. */
-  const dismissUnreadableCopies = (copies: UnreadableCopy[]) => { dropLostCopies(copies); ui.setUnreadableCopies([]); };
+  const dismissUnreadableCopies = (copies: UnreadableCopy[]) => {
+    dropLostCopies(copies);
+    ui.setUnreadableCopies([]);
+  };
 
   return {
-    current, setConflict, conflictOpen, openConflict, loadConflictRemote, resolveConflict,
-    compareDuplicate, closeDuplicateComparison, dismissDuplicate, restoreLocalBackup, dismissLocalBackup, dismissUnreadableCopies,
+    current,
+    setConflict,
+    conflictOpen,
+    openConflict,
+    loadConflictRemote,
+    resolveConflict,
+    compareDuplicate,
+    closeDuplicateComparison,
+    dismissDuplicate,
+    restoreLocalBackup,
+    dismissLocalBackup,
+    dismissUnreadableCopies,
   };
 };
 export type SyncConflicts = ReturnType<typeof createSyncConflicts>;

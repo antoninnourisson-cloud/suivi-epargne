@@ -6,7 +6,15 @@ import { buildLepIncomeYears } from './lep';
 import type { PayslipRecord } from '../types';
 
 // Fiche française cohérente : 3 000 € brut, 660 € de charges, Navigo 43,15 €.
-const ok = { grossAmount: 3000, socialCharges: 660, netAmount: 2383.15, netTaxable: 2450.4, incomeTaxWithheld: 120.5, netPaid: 2262.65, navigoRefund: 43.15 };
+const ok = {
+  grossAmount: 3000,
+  socialCharges: 660,
+  netAmount: 2383.15,
+  netTaxable: 2450.4,
+  incomeTaxWithheld: 120.5,
+  netPaid: 2262.65,
+  navigoRefund: 43.15,
+};
 const ids = (f: Parameters<typeof payslipConsistency>[0]) => payslipConsistency(f).map(w => w.id);
 
 describe('contrôle croisé d’une fiche de paie', () => {
@@ -43,14 +51,44 @@ describe('contrôle croisé d’une fiche de paie', () => {
   });
   it('ne lève jamais sur des montants quelconques', () => {
     const amount = fc.option(fc.double({ min: 0, max: 500000, noNaN: true }), { nil: undefined });
-    fc.assert(fc.property(fc.record({ grossAmount: amount, socialCharges: amount, netAmount: amount, netTaxable: amount, incomeTaxWithheld: amount, netPaid: amount, navigoRefund: amount }),
-      f => { expect(Array.isArray(payslipConsistency(f))).toBe(true); }));
+    fc.assert(
+      fc.property(
+        fc.record({
+          grossAmount: amount,
+          socialCharges: amount,
+          netAmount: amount,
+          netTaxable: amount,
+          incomeTaxWithheld: amount,
+          netPaid: amount,
+          navigoRefund: amount,
+        }),
+        f => {
+          expect(Array.isArray(payslipConsistency(f))).toBe(true);
+        },
+      ),
+    );
   });
 });
 
-const slip = (id: string, period: string, netTaxable: number, extra: Partial<PayslipRecord> = {}, withheld = 100): PayslipRecord =>
-  ({ id, fileId: '', fileName: `${id}.pdf`, addedAt: `2026-01-01T00:00:0${id.length % 10}Z`, reviewed: true, extracted: { period, netTaxable, incomeTaxWithheld: withheld }, ...extra });
-const year = (y: number, netTaxable = 2000) => Array.from({ length: 12 }, (_, i) => slip(`m${i}`, `${y}-${String(i + 1).padStart(2, '0')}`, netTaxable, { addedAt: '2026-01-01T00:00:00Z' }));
+const slip = (
+  id: string,
+  period: string,
+  netTaxable: number,
+  extra: Partial<PayslipRecord> = {},
+  withheld = 100,
+): PayslipRecord => ({
+  id,
+  fileId: '',
+  fileName: `${id}.pdf`,
+  addedAt: `2026-01-01T00:00:0${id.length % 10}Z`,
+  reviewed: true,
+  extracted: { period, netTaxable, incomeTaxWithheld: withheld },
+  ...extra,
+});
+const year = (y: number, netTaxable = 2000) =>
+  Array.from({ length: 12 }, (_, i) =>
+    slip(`m${i}`, `${y}-${String(i + 1).padStart(2, '0')}`, netTaxable, { addedAt: '2026-01-01T00:00:00Z' }),
+  );
 
 describe('fiches du même mois : remplace ou s’ajoute', () => {
   it('sans marquage, la fiche la plus récente du mois remplace les autres', () => {
@@ -63,7 +101,11 @@ describe('fiches du même mois : remplace ou s’ajoute', () => {
     const a = slip('a', '2025-03', 2000);
     const b = slip('b', '2025-03', 500, { addsToPeriod: true });
     const c = { ...slip('c', '', 0), extracted: {} };
-    expect(countedPayslips([a, b, c]).map(p => p.id).sort()).toEqual(['a', 'b', 'c']);
+    expect(
+      countedPayslips([a, b, c])
+        .map(p => p.id)
+        .sort(),
+    ).toEqual(['a', 'b', 'c']);
   });
 
   it('déclaration : une fiche rectificative ne gonfle ni 1AJ ni 8HV', () => {
@@ -72,7 +114,11 @@ describe('fiches du même mois : remplace ou s’ajoute', () => {
     const salary = lines.find(l => l.id === 'salary')!;
     expect(salary).toMatchObject({ box: '1AJ', amount: 2000 * 11 + 2200, confidence: 'exact' });
     expect(salary.note).toMatch(/vos 12 fiches/);
-    expect(lines.find(l => l.id === 'withheld')).toMatchObject({ box: '8HV', amount: 100 * 11 + 150, confidence: 'exact' });
+    expect(lines.find(l => l.id === 'withheld')).toMatchObject({
+      box: '8HV',
+      amount: 100 * 11 + 150,
+      confidence: 'exact',
+    });
   });
   it('déclaration : un deuxième employeur (« s’ajoute ») est additionné', () => {
     const second = slip('second', '2025-06', 800, { addsToPeriod: true, addedAt: '2026-03-01T00:00:00Z' }, 40);
@@ -88,23 +134,47 @@ describe('fiches du même mois : remplace ou s’ajoute', () => {
     const base = buildLepIncomeYears({ payslips: year(2025), config: {} } as never, NOW).find(y => y.year === 2025)!;
     expect(base).toEqual({ year: 2025, rfr: 21600, source: 'fiches' });
     const dup = slip('dup', '2025-06', 2000, { addedAt: '2026-03-01T00:00:00Z' });
-    expect(buildLepIncomeYears({ payslips: [...year(2025), dup], config: {} } as never, NOW).find(y => y.year === 2025)!.rfr).toBe(21600);
+    expect(
+      buildLepIncomeYears({ payslips: [...year(2025), dup], config: {} } as never, NOW).find(y => y.year === 2025)!.rfr,
+    ).toBe(21600);
     const extra = { ...dup, addsToPeriod: true };
-    expect(buildLepIncomeYears({ payslips: [...year(2025), extra], config: {} } as never, NOW).find(y => y.year === 2025)!.rfr).toBe(Math.round((24000 + 2000) * 0.9));
+    expect(
+      buildLepIncomeYears({ payslips: [...year(2025), extra], config: {} } as never, NOW).find(y => y.year === 2025)!
+        .rfr,
+    ).toBe(Math.round((24000 + 2000) * 0.9));
   });
 });
 
 describe('fiches mois par mois (AUDIT-FIN-31)', () => {
   const f = (id: string, period: string, netPaid: number | undefined, over: Partial<PayslipRecord> = {}) =>
-    ({ id, fileId: '', fileName: id, addedAt: '2026-10-28T00:00:00Z', reviewed: true, extracted: { period, netPaid }, ...over }) as PayslipRecord;
+    ({
+      id,
+      fileId: '',
+      fileName: id,
+      addedAt: '2026-10-28T00:00:00Z',
+      reviewed: true,
+      extracted: { period, netPaid },
+      ...over,
+    }) as PayslipRecord;
 
   it('un rappel de salaire s’ajoute à la fiche du mois, la principale d’abord ; mois dans l’ordre', () => {
-    const months = payslipMonths([f('rappel', '2026-10', 420.1, { addsToPeriod: true }), f('oct', '2026-10', 2500.2), f('sep', '2026-09', 2500)]);
-    expect(months.map(m => [m.period, m.slips.map(s => s.id), m.sum(e => e.netPaid)])).toEqual([['2026-09', ['sep'], 2500], ['2026-10', ['oct', 'rappel'], 2920.3]]);
+    const months = payslipMonths([
+      f('rappel', '2026-10', 420.1, { addsToPeriod: true }),
+      f('oct', '2026-10', 2500.2),
+      f('sep', '2026-09', 2500),
+    ]);
+    expect(months.map(m => [m.period, m.slips.map(s => s.id), m.sum(e => e.netPaid)])).toEqual([
+      ['2026-09', ['sep'], 2500],
+      ['2026-10', ['oct', 'rappel'], 2920.3],
+    ]);
   });
 
   it('un montant absent d’une fiche : pas de total partiel ; fiche au mois illisible écartée', () => {
-    const [m, ...rest] = payslipMonths([f('oct', '2026-10', 2500), f('rappel', '2026-10', undefined, { addsToPeriod: true }), f('x', 'octobre', 1)]);
+    const [m, ...rest] = payslipMonths([
+      f('oct', '2026-10', 2500),
+      f('rappel', '2026-10', undefined, { addsToPeriod: true }),
+      f('x', 'octobre', 1),
+    ]);
     expect(rest).toEqual([]);
     expect(m.sum(e => e.netPaid)).toBeUndefined();
     expect(payslipMonths([])).toEqual([]);

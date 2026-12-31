@@ -5,7 +5,13 @@ import { goTo } from './nav';
 import { LATEST_VERSION } from '../src/changelog';
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
 });
 // Image d'un pixel : la lecture est fictive en démo.
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -14,7 +20,12 @@ const shareImage = async (page: Page) => {
   await page.evaluate(async b64 => {
     const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     const cache = await caches.open('pecule-partage');
-    await cache.put(new URL('partage/fichier', location.href).href, new Response(bytes, { headers: { 'Content-Type': 'image/png', 'X-Pecule-Nom': 'capture.png', 'X-Pecule-Recu': String(Date.now()) } }));
+    await cache.put(
+      new URL('partage/fichier', location.href).href,
+      new Response(bytes, {
+        headers: { 'Content-Type': 'image/png', 'X-Pecule-Nom': 'capture.png', 'X-Pecule-Recu': String(Date.now()) },
+      }),
+    );
   }, PIXEL);
 };
 
@@ -24,11 +35,14 @@ test.describe('Relevés et documents (démo)', () => {
     await page.goto('/?demo=1&view=update');
     await page.getByRole('button', { name: 'Lire un relevé' }).click({ timeout: 20_000 });
     const dialog = page.getByRole('dialog', { name: 'Lire un relevé' });
-    const line = (day: string, amount: string, name: string) => `<STMTTRN><DTPOSTED>${day}<TRNAMT>${amount}<FITID>${name}<NAME>${name}</STMTTRN>`;
+    const line = (day: string, amount: string, name: string) =>
+      `<STMTTRN><DTPOSTED>${day}<TRNAMT>${amount}<FITID>${name}<NAME>${name}</STMTTRN>`;
     const ofx = `<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR<BANKACCTFROM><ACCTID>0001234567<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST>
 ${line('20261103', '-29.90', 'PRLV SALLE DE SPORT')}${line('20261103', '-45.00', 'COTISATION CARTE VISA')}${line('20261104', '4321.00', 'VIR SALAIRE NOVEMBRE')}
 </BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
-    await dialog.getByTestId('statement-file').setInputFiles({ name: 'releve.ofx', mimeType: 'application/x-ofx', buffer: Buffer.from(ofx) });
+    await dialog
+      .getByTestId('statement-file')
+      .setInputFiles({ name: 'releve.ofx', mimeType: 'application/x-ofx', buffer: Buffer.from(ofx) });
     const found = dialog.getByTestId('statement-insights');
     await found.getByRole('button', { name: /Suivre cet abonnement/ }).click();
     await found.getByRole('button', { name: /Ajouter au total de 2026/ }).click();
@@ -38,16 +52,26 @@ ${line('20261103', '-29.90', 'PRLV SALLE DE SPORT')}${line('20261103', '-45.00',
     // Le rituel commence par le bilan du mois qui s'achève, à la date de la paie du relevé.
     const pay = page.getByRole('dialog', { name: "J'ai reçu ma paie" });
     await expect(pay.getByLabel('Paie reçue le')).toHaveValue('2026-11-04', { timeout: 20_000 });
-    if (await pay.getByRole('heading', { name: /^Bilan/ }).count()) await pay.getByRole('button', { name: 'Continuer' }).click();
+    if (await pay.getByRole('heading', { name: /^Bilan/ }).count())
+      await pay.getByRole('button', { name: 'Continuer' }).click();
     await expect(pay.getByLabel('Montant reçu')).toHaveValue(/^4\s?321$/);
   });
 
-  test('relevé sans rien à importer : ce qui est appliqué reste, avec le total des frais', async ({ page, isMobile }) => {
+  test('relevé sans rien à importer : ce qui est appliqué reste, avec le total des frais', async ({
+    page,
+    isMobile,
+  }) => {
     await page.clock.setFixedTime(new Date('2026-11-05T10:00:00'));
     await page.goto('/?demo=1&view=update');
     await page.getByRole('button', { name: 'Lire un relevé' }).click({ timeout: 20_000 });
     const dialog = page.getByRole('dialog', { name: 'Lire un relevé' });
-    await dialog.getByTestId('statement-file').setInputFiles({ name: 'releve.csv', mimeType: 'text/csv', buffer: Buffer.from('Date;Libellé;Montant\n03/11/2026;PRLV SALLE DE SPORT;-29,90\n03/11/2026;COTISATION CARTE VISA;-45,00\n') });
+    await dialog.getByTestId('statement-file').setInputFiles({
+      name: 'releve.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        'Date;Libellé;Montant\n03/11/2026;PRLV SALLE DE SPORT;-29,90\n03/11/2026;COTISATION CARTE VISA;-45,00\n',
+      ),
+    });
     const found = dialog.getByTestId('statement-insights');
     await found.getByRole('button', { name: /Suivre cet abonnement : Salle de sport/ }).click();
     await found.getByRole('button', { name: /Ajouter au total de 2026/ }).click();
@@ -77,8 +101,15 @@ ${line('20261103', '-29.90', 'PRLV SALLE DE SPORT')}${line('20261103', '-45.00',
     await page.getByRole('button', { name: 'Remplir avec une facture' }).click({ timeout: 20_000 });
     const sheet = page.getByRole('dialog', { name: 'Lire une facture' });
     // La feuille touche le bas de l'écran, même ouverte depuis une colonne espacée.
-    await expect.poll(async () => { const b = (await sheet.boundingBox())!; return Math.round(b.y + b.height); }).toBeGreaterThanOrEqual(page.viewportSize()!.height - 1);
-    await sheet.getByTestId('capture-file').setInputFiles({ name: 'facture.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await expect
+      .poll(async () => {
+        const b = (await sheet.boundingBox())!;
+        return Math.round(b.y + b.height);
+      })
+      .toBeGreaterThanOrEqual(page.viewportSize()!.height - 1);
+    await sheet
+      .getByTestId('capture-file')
+      .setInputFiles({ name: 'facture.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
     await sheet.getByRole('button', { name: 'Lire le document' }).click();
     await expect(sheet).toBeHidden();
     await expect(page.getByLabel("Nom de l'abonnement")).toHaveValue('Internet Démo');

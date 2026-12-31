@@ -4,19 +4,35 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { ToastContainer, ToastContext, pushToast, toastDurationMs, useUndoableRemove, UNDO_TOAST_KEYBOARD_MS, UNDO_TOAST_MS, type ToastItem } from './Toast';
+import {
+  ToastContainer,
+  ToastContext,
+  pushToast,
+  toastDurationMs,
+  useUndoableRemove,
+  UNDO_TOAST_KEYBOARD_MS,
+  UNDO_TOAST_MS,
+  type ToastItem,
+} from './Toast';
 
 afterEach(cleanup);
 
 type Item = { id: string; name: string };
 
 const List: React.FC = () => {
-  const [items, setItems] = useState<Item[]>([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]);
+  const [items, setItems] = useState<Item[]>([
+    { id: 'a', name: 'A' },
+    { id: 'b', name: 'B' },
+    { id: 'c', name: 'C' },
+  ]);
   const removeWithUndo = useUndoableRemove();
   return (
     <ul>
       {items.map(i => (
-        <li key={i.id}>{i.name}<button onClick={() => removeWithUndo(items, i, setItems, `${i.name} supprimé`)}>Supprimer {i.name}</button></li>
+        <li key={i.id}>
+          {i.name}
+          <button onClick={() => removeWithUndo(items, i, setItems, `${i.name} supprimé`)}>Supprimer {i.name}</button>
+        </li>
       ))}
     </ul>
   );
@@ -24,8 +40,15 @@ const List: React.FC = () => {
 
 const setup = () => {
   const toasts: Omit<ToastItem, 'id'>[] = [];
-  const addToast = vi.fn((t: Omit<ToastItem, 'id'>) => { toasts.push(t); return String(toasts.length); });
-  render(<ToastContext.Provider value={addToast}><List /></ToastContext.Provider>);
+  const addToast = vi.fn((t: Omit<ToastItem, 'id'>) => {
+    toasts.push(t);
+    return String(toasts.length);
+  });
+  render(
+    <ToastContext.Provider value={addToast}>
+      <List />
+    </ToastContext.Provider>,
+  );
   return toasts;
 };
 
@@ -79,16 +102,24 @@ describe('ToastContainer : durée réelle', () => {
   };
   it('confirmation courte : fermée après 3 s', () => {
     const onDismiss = mount({ message: 'Enregistré', kind: 'success' });
-    act(() => { vi.advanceTimersByTime(2999); });
+    act(() => {
+      vi.advanceTimersByTime(2999);
+    });
     expect(onDismiss).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(2); });
+    act(() => {
+      vi.advanceTimersByTime(2);
+    });
     expect(onDismiss).toHaveBeenCalledWith('t1');
   });
   it('erreur : toujours là après 9 s, fermée après 10 s', () => {
     const onDismiss = mount({ message: 'Échec de l’envoi', kind: 'error' });
-    act(() => { vi.advanceTimersByTime(9000); });
+    act(() => {
+      vi.advanceTimersByTime(9000);
+    });
     expect(onDismiss).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(1100); });
+    act(() => {
+      vi.advanceTimersByTime(1100);
+    });
     expect(onDismiss).toHaveBeenCalledWith('t1');
   });
   it('« Annuler » caché par une fenêtre : attend qu’elle se ferme, puis reste encore 5 s', () => {
@@ -97,17 +128,25 @@ describe('ToastContainer : durée réelle', () => {
     dialog.setAttribute('aria-modal', 'true');
     document.body.append(dialog);
     const onDismiss = mount({ message: 'Paie notée', kind: 'success', action: { label: 'Annuler', onClick: vi.fn() } });
-    act(() => { vi.advanceTimersByTime(60_000); });
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
     expect(onDismiss).not.toHaveBeenCalled();
     dialog.remove();
-    act(() => { vi.advanceTimersByTime(4900); });
+    act(() => {
+      vi.advanceTimersByTime(4900);
+    });
     expect(onDismiss).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(700); });
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
     expect(onDismiss).toHaveBeenCalledWith('t1');
   });
   it('erreur longue : jamais fermée toute seule', () => {
     const onDismiss = mount({ message: 'x'.repeat(120), kind: 'error' });
-    act(() => { vi.advanceTimersByTime(10 * 60_000); });
+    act(() => {
+      vi.advanceTimersByTime(10 * 60_000);
+    });
     expect(onDismiss).not.toHaveBeenCalled();
   });
 });

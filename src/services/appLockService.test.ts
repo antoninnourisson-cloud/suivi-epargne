@@ -3,11 +3,31 @@
 // échecs, biométrie (WebAuthn simulé) et « Code oublié » : demande, délai de 24 heures, puis réinitialisation en deux temps.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  enablePin, verifyPin, disablePin, isPinEnabled, isLockEnabled, isBiometricEnabled, getPinCooldownSeconds,
-  resetAllLocks, enableLock, verifyBiometric, disableBiometric, isLockActive, isLockResetPending,
-  markLockResetPending, cancelLockReset, completeLockReset, getLastLockReset,
-  requestLockReset, getLockResetRequest, cancelLockResetRequest, LOCK_RESET_DELAY_MS, markLockResetAlertSent,
-  isPinLegacyFormat, shouldSuggestStrongerPin, markStrongerPinSuggested,
+  enablePin,
+  verifyPin,
+  disablePin,
+  isPinEnabled,
+  isLockEnabled,
+  isBiometricEnabled,
+  getPinCooldownSeconds,
+  resetAllLocks,
+  enableLock,
+  verifyBiometric,
+  disableBiometric,
+  isLockActive,
+  isLockResetPending,
+  markLockResetPending,
+  cancelLockReset,
+  completeLockReset,
+  getLastLockReset,
+  requestLockReset,
+  getLockResetRequest,
+  cancelLockResetRequest,
+  LOCK_RESET_DELAY_MS,
+  markLockResetAlertSent,
+  isPinLegacyFormat,
+  shouldSuggestStrongerPin,
+  markStrongerPinSuggested,
 } from './appLockService';
 
 const HASH = 'app_lock_pin_hash';
@@ -24,8 +44,13 @@ const legacyHash = async (pin: string, salt: string) =>
 
 const setFails = (count: number, at = Date.now()) => localStorage.setItem(FAILS, JSON.stringify({ count, at }));
 
-beforeEach(() => { localStorage.clear(); });
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+beforeEach(() => {
+  localStorage.clear();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe('code PIN', () => {
   it('refuse un code hors format (6 à 8 chiffres)', async () => {
@@ -72,7 +97,11 @@ describe('code enregistré avec moins de tours', () => {
   /** Dérivé PBKDF2 comme l'app le faisait avant 600 000 tours (310 000). */
   const oldDerived = async (pin: string, salt: string, iterations: number) => {
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array.from(atob(salt), c => c.charCodeAt(0)), iterations }, key, 256);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array.from(atob(salt), c => c.charCodeAt(0)), iterations },
+      key,
+      256,
+    );
     return b64(bits);
   };
 
@@ -167,16 +196,27 @@ describe('ancien code court : renforcement proposé une fois par jour', () => {
 });
 
 describe('délai après des échecs', () => {
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW); });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
 
   it('aucun délai pendant les 3 premiers échecs, puis 2, 4, 8 s… plafonné à 60 s', () => {
     expect(getPinCooldownSeconds()).toBe(0);
-    for (const n of [1, 2, 3]) { setFails(n); expect(getPinCooldownSeconds()).toBe(0); }
-    setFails(4); expect(getPinCooldownSeconds()).toBe(2);
-    setFails(5); expect(getPinCooldownSeconds()).toBe(4);
-    setFails(6); expect(getPinCooldownSeconds()).toBe(8);
-    setFails(9); expect(getPinCooldownSeconds()).toBe(60);
-    setFails(40); expect(getPinCooldownSeconds()).toBe(60);
+    for (const n of [1, 2, 3]) {
+      setFails(n);
+      expect(getPinCooldownSeconds()).toBe(0);
+    }
+    setFails(4);
+    expect(getPinCooldownSeconds()).toBe(2);
+    setFails(5);
+    expect(getPinCooldownSeconds()).toBe(4);
+    setFails(6);
+    expect(getPinCooldownSeconds()).toBe(8);
+    setFails(9);
+    expect(getPinCooldownSeconds()).toBe(60);
+    setFails(40);
+    expect(getPinCooldownSeconds()).toBe(60);
   });
 
   it('le délai s’écoule avec le temps, sans jamais bloquer définitivement', () => {
@@ -222,7 +262,10 @@ describe('biométrie (WebAuthn)', () => {
     expect(localStorage.getItem(CRED)).toBe('AQID');
     expect(isBiometricEnabled()).toBe(true);
     const opts = credentials.create.mock.calls[0][0].publicKey;
-    expect(opts.authenticatorSelection).toMatchObject({ authenticatorAttachment: 'platform', userVerification: 'required' });
+    expect(opts.authenticatorSelection).toMatchObject({
+      authenticatorAttachment: 'platform',
+      userVerification: 'required',
+    });
   });
 
   it('activation annulée : erreur, rien n’est enregistré', async () => {
@@ -280,9 +323,13 @@ describe('« Code oublié » : demande, délai, puis réinitialisation en deux t
     // Horloge reculée depuis la demande : ignorée plutôt que d'attendre sans fin.
     expect(getLockResetRequest(new Date('2026-10-14T09:00:00Z'))).toBeNull();
     // Redemander ne repousse pas le délai.
-    expect(requestLockReset(new Date('2026-10-14T20:00:00Z')).availableAt.toISOString()).toBe('2026-10-15T10:00:00.000Z');
+    expect(requestLockReset(new Date('2026-10-14T20:00:00Z')).availableAt.toISOString()).toBe(
+      '2026-10-15T10:00:00.000Z',
+    );
     // Une demande expirée est remplacée par une nouvelle.
-    expect(requestLockReset(new Date('2026-10-22T10:00:00Z')).availableAt.toISOString()).toBe('2026-10-23T10:00:00.000Z');
+    expect(requestLockReset(new Date('2026-10-22T10:00:00Z')).availableAt.toISOString()).toBe(
+      '2026-10-23T10:00:00.000Z',
+    );
   });
 
   it('annuler la demande (déverrouillage réussi) renvoie celle qui était en cours', () => {
@@ -342,7 +389,9 @@ describe('« Code oublié » : demande, délai, puis réinitialisation en deux t
 
   it('stockage qui refuse l’écriture : ni demande ni suspension (le verrou reste affiché)', () => {
     readyRequest();
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
     expect(() => markLockResetPending()).toThrow();
     expect(isLockActive()).toBe(true);
     localStorage.removeItem('app_lock_reset_requested');
@@ -351,7 +400,9 @@ describe('« Code oublié » : demande, délai, puis réinitialisation en deux t
   });
 
   it('stockage illisible : lectures sans exception', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('SecurityError'); });
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
     expect(isLockEnabled()).toBe(false);
     expect(isLockResetPending()).toBe(false);
     expect(getLockResetRequest()).toBeNull();

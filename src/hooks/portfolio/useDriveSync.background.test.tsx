@@ -21,9 +21,15 @@ vi.mock('../../services/googleDriveService', () => {
     createConfigFile: async () => 'file-1',
     readConfigFile: async () => copy(drive.file),
     getFileRevision: async () => '1',
-    getFileMeta: async () => { drive.metaCalls += 1; return { headRevisionId: '1', modifiedTime: '2026-10-14T08:00:00.000Z' }; },
+    getFileMeta: async () => {
+      drive.metaCalls += 1;
+      return { headRevisionId: '1', modifiedTime: '2026-10-14T08:00:00.000Z' };
+    },
     fetchRevisionContent: async () => copy(drive.file),
-    updateConfigFile: async () => { drive.writes += 1; return '2'; },
+    updateConfigFile: async () => {
+      drive.writes += 1;
+      return '2';
+    },
     writeMonthlyBackup: async () => true,
     listBackups: async () => [],
   };
@@ -36,8 +42,21 @@ import { APP_SCHEMA_VERSION } from '../../lib/schema';
 const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
 const baseFile = () => ({
   schemaVersion: APP_SCHEMA_VERSION,
-  accounts: [{ id: 'a', name: 'Livret A', institution: 'B', type: 'Livret A', totalAmount: 100, ownedAmount: 100, parentalCapital: 0, movements: [] }],
-  expenses: [], history: [{ date: `${month}-01`, totalAmount: 100, ownedAmount: 100 }], expensesHistory: [{ date: `${month}-01`, total: 0 }],
+  accounts: [
+    {
+      id: 'a',
+      name: 'Livret A',
+      institution: 'B',
+      type: 'Livret A',
+      totalAmount: 100,
+      ownedAmount: 100,
+      parentalCapital: 0,
+      movements: [],
+    },
+  ],
+  expenses: [],
+  history: [{ date: `${month}-01`, totalAmount: 100, ownedAmount: 100 }],
+  expensesHistory: [{ date: `${month}-01`, total: 0 }],
   config: { grossAnnual: 30000, leisureBudget: 200, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0 },
 });
 
@@ -55,7 +74,9 @@ const setVisibility = (state: 'hidden' | 'visible') => {
 
 const load = async () => {
   const hook = renderHook(() => usePortfolioData(true));
-  await act(async () => { await hook.result.current.loadDriveData(); });
+  await act(async () => {
+    await hook.result.current.loadDriveData();
+  });
   return hook;
 };
 
@@ -85,15 +106,21 @@ describe('copie locale en passant en arrière-plan', () => {
   it('fermeture de la page (pagehide) avec une saisie en attente : copie écrite', async () => {
     const { result } = await load();
     act(() => result.current.patchConfig({ leisureBudget: 222 }));
-    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
     await waitFor(() => expect(storedCopy()?.data.config.leisureBudget).toBe(222));
   });
 
   it('aucune saisie en attente : ni document caché ni pagehide ne créent de copie', async () => {
     await load();
     act(() => setVisibility('hidden'));
-    act(() => { window.dispatchEvent(new Event('pagehide')); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(700); });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
     expect(storedCopy()).toBeNull();
     expect(drive.writes).toBe(0);
   });
@@ -105,7 +132,9 @@ describe('copie locale en passant en arrière-plan', () => {
     await waitFor(() => expect(storedCopy()?.data.config.leisureBudget).toBe(321));
     const metaBefore = drive.metaCalls;
     act(() => setVisibility('visible'));
-    await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20);
+    });
     expect(drive.metaCalls).toBe(metaBefore);
     expect(result.current.syncConflict).toBe(false);
   });

@@ -13,7 +13,11 @@ import type { RecordPayInput } from '../../lib/commands';
 
 vi.mock('../../services/googleDriveService', () => ({ openDrivePicker: vi.fn(), downloadFileAsBase64: vi.fn() }));
 vi.mock('../../services/geminiService', () => ({
-  extractPayslipData: vi.fn(), fileToBase64: vi.fn(), GeminiError: class GeminiError extends Error { code = 'OTHER'; },
+  extractPayslipData: vi.fn(),
+  fileToBase64: vi.fn(),
+  GeminiError: class GeminiError extends Error {
+    code = 'OTHER';
+  },
 }));
 
 // Le 30 octobre 2026, paie le 27 : la paie du 27 octobre finance l'épargne de novembre.
@@ -21,33 +25,67 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 9, 30, 12));
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const account = (id: string, name: string, type: AccountType, over: Partial<SavingsAccount> = {}): SavingsAccount => ({
-  id, name, type, institution: 'B', totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, movements: [], ...over,
+  id,
+  name,
+  type,
+  institution: 'B',
+  totalAmount: 1000,
+  ownedAmount: 1000,
+  parentalCapital: 0,
+  movements: [],
+  ...over,
 });
 
 const makeDoc = (over: Partial<GlobalAppData> = {}): GlobalAppData => {
   const d = emptyData();
   return {
     ...d,
-    accounts: [account('la', 'Livret A', AccountType.LIVRET_A, { interestRate: 1.7, ceiling: 22950 }), account('av', 'Assurance vie', AccountType.ASSURANCE_VIE)],
+    accounts: [
+      account('la', 'Livret A', AccountType.LIVRET_A, { interestRate: 1.7, ceiling: 22950 }),
+      account('av', 'Assurance vie', AccountType.ASSURANCE_VIE),
+    ],
     expenses: [{ id: 'e', name: 'Loyer', amount: 800 }],
     // Motivation coupée par défaut : pas de bilan (étape 0) sauf dans son test.
-    config: { ...d.config, grossAnnual: 36000, leisureBudget: 200, projectSavings: 0, paydayDay: 27, gamification: false },
+    config: {
+      ...d.config,
+      grossAnnual: 36000,
+      leisureBudget: 200,
+      projectSavings: 0,
+      paydayDay: 27,
+      gamification: false,
+    },
     ...over,
   };
 };
 
 const slip = (period: string, netPaid: number): PayslipRecord => ({
-  id: `ps-${period}`, fileId: '', fileName: `${period}.pdf`, addedAt: `${period}-27T09:00:00.000Z`, reviewed: true, extracted: { period, netPaid },
+  id: `ps-${period}`,
+  fileId: '',
+  fileName: `${period}.pdf`,
+  addedAt: `${period}-27T09:00:00.000Z`,
+  reviewed: true,
+  extracted: { period, netPaid },
 });
 
 const setup = (doc: GlobalAppData, patch: Partial<PayRitualProps> & { editPayId?: string } = {}) => {
   const onRecordPay = vi.fn((_: RecordPayInput) => null as string | null);
   const onClose = vi.fn();
   const props = {
-    doc, geminiApiKey: '', pickerApiKey: '', onRecordPay, onDeletePay: vi.fn(), onValidateReview: vi.fn(), onSavePayslip: vi.fn(), onClose, ...patch,
+    doc,
+    geminiApiKey: '',
+    pickerApiKey: '',
+    onRecordPay,
+    onDeletePay: vi.fn(),
+    onValidateReview: vi.fn(),
+    onSavePayslip: vi.fn(),
+    onClose,
+    ...patch,
   };
   render(<PayReceivedSheet {...props} />);
   return props as typeof props & { onRecordPay: typeof onRecordPay };
@@ -57,7 +95,12 @@ const amountField = () => screen.getByLabelText('Montant reçu') as HTMLInputEle
 /** Espaces insécables (formateurs) remis en espaces simples. */
 const nbsp = (s: string | null | undefined) => (s ?? '').replace(/[\u00a0\u202f]/g, ' ').trim();
 const toPlan = () => fireEvent.click(screen.getByRole('button', { name: 'Voir la répartition' }));
-const toSaveValue = () => Number((screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }) as HTMLInputElement).value.replace(/\s/g, '').replace(',', '.'));
+const toSaveValue = () =>
+  Number(
+    (screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }) as HTMLInputElement).value
+      .replace(/\s/g, '')
+      .replace(',', '.'),
+  );
 
 describe('Rituel « J’ai reçu ma paie » : prêt étudiant', () => {
   it('mensualité comptée dans les virements fixes, sans case ni montant à corriger ; « Tout marquer fait » ne laisse rien à faire', () => {
@@ -66,7 +109,9 @@ describe('Rituel « J’ai reçu ma paie » : prêt étudiant', () => {
     toPlan();
     expect(screen.getByRole('checkbox', { name: 'Loyer' })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /Prêt/ })).toBeNull();
-    expect(nbsp(screen.getByText(/de prêt étudiant : rien à virer/).textContent)).toBe('Dont 310,45 € de prêt étudiant : rien à virer, la banque les prélève sur le compte courant.');
+    expect(nbsp(screen.getByText(/de prêt étudiant : rien à virer/).textContent)).toBe(
+      'Dont 310,45 € de prêt étudiant : rien à virer, la banque les prélève sur le compte courant.',
+    );
     expect(nbsp(screen.getByRole('heading', { name: /Virements fixes/ }).textContent)).toMatch(/1 110,45 €$/);
     fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
     const input = onRecordPay.mock.lastCall![0];
@@ -81,7 +126,10 @@ describe('Rituel « J’ai reçu ma paie » : votre paie', () => {
     setup(doc);
     expect(screen.getByRole('dialog', { name: "J'ai reçu ma paie" })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Votre paie' })).toBeTruthy();
-    expect(Number(amountField().value.replace(',', '.'))).toBeCloseTo(Math.round(computeMonthlyPay(doc) * 100) / 100, 2);
+    expect(Number(amountField().value.replace(',', '.'))).toBeCloseTo(
+      Math.round(computeMonthlyPay(doc) * 100) / 100,
+      2,
+    );
     expect((screen.getByLabelText('Reçue le') as HTMLInputElement).value).toBe('2026-10-27');
     expect(screen.getByText('Épargne de novembre')).toBeTruthy();
     // Paie reçue le 3 novembre : épargne de novembre aussi ; « Changer » propose un autre mois.
@@ -100,7 +148,11 @@ describe('Rituel « J’ai reçu ma paie » : votre paie', () => {
     const gap = Math.round(3000 - computeMonthlyPay(doc));
     const section = screen.getByRole('region', { name: "Fiche de paie d'octobre" });
     expect(section.textContent).toMatch(/Net payé : 3\s000\s€/);
-    expect(section.textContent).toMatch(new RegExp(`${String(Math.abs(gap)).replace(/\B(?=(\d{3})+(?!\d))/g, '\\s')}\\s€ de ${gap > 0 ? 'plus' : 'moins'} que prévu`));
+    expect(section.textContent).toMatch(
+      new RegExp(
+        `${String(Math.abs(gap)).replace(/\B(?=(\d{3})+(?!\d))/g, '\\s')}\\s€ de ${gap > 0 ? 'plus' : 'moins'} que prévu`,
+      ),
+    );
   });
 
   it('montant illisible ou prime plus grande que la paie : on ne passe pas à la répartition', () => {
@@ -111,7 +163,9 @@ describe('Rituel « J’ai reçu ma paie » : votre paie', () => {
     expect((screen.getByRole('button', { name: 'Voir la répartition' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(amountField(), { target: { value: '2000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Dont prime ou exceptionnel' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Dont prime ou exceptionnel' }), { target: { value: '2500' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Dont prime ou exceptionnel' }), {
+      target: { value: '2500' },
+    });
     expect(screen.getByText('La prime ne peut pas dépasser le montant reçu.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Voir la répartition' }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -121,7 +175,9 @@ describe('Rituel « J’ai reçu ma paie » : votre paie', () => {
     const props = setup(doc);
     const section = screen.getByRole('region', { name: "Fiche de paie d'octobre" });
     expect(within(section).getByText(/Sans clé Gemini, saisissez ses montants à la main/)).toBeTruthy();
-    expect((within(section).getByRole('button', { name: 'Importer depuis Drive' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(section).getByRole('button', { name: 'Importer depuis Drive' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     fireEvent.click(within(section).getByRole('button', { name: 'Saisir à la main' }));
     // Le mois de la fiche est proposé : celui qui précède le mois d'épargne.
     expect((screen.getByLabelText('Mois de la paie (AAAA-MM)') as HTMLInputElement).value).toBe('2026-10');
@@ -159,12 +215,17 @@ describe('Rituel : répartition et enregistrement', () => {
     // Dernier écran : les trois montants, qui font la paie entière, et l'année à ce rythme.
     expect(props.onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Paie répartie' })).toBeTruthy();
-    const sum = (kinds: (l: typeof input.lines[number]) => boolean) => input.lines.filter(kinds).reduce((s, l) => s + l.amount, 0);
+    const sum = (kinds: (l: (typeof input.lines)[number]) => boolean) =>
+      input.lines.filter(kinds).reduce((s, l) => s + l.amount, 0);
     const placed = sum(l => l.kind === 'saving' || l.key === 't:projects');
-    const shown = screen.getAllByRole('definition').map(x => Number(x.textContent!.replace(/[^\d,]/g, '').replace(',', '.')));
+    const shown = screen
+      .getAllByRole('definition')
+      .map(x => Number(x.textContent!.replace(/[^\d,]/g, '').replace(',', '.')));
     expect(shown[0]).toBeCloseTo(placed, 2);
     expect(shown.reduce((s, x) => s + x, 0)).toBeCloseTo(2500, 2);
-    expect(screen.getByText(/^Avec la même paie chaque mois, vous mettriez environ/).textContent).toMatch(/C'est une estimation\.$/);
+    expect(screen.getByText(/^Avec la même paie chaque mois, vous mettriez environ/).textContent).toMatch(
+      /C'est une estimation\.$/,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));
     expect(props.onClose).toHaveBeenCalled();
   });
@@ -172,14 +233,38 @@ describe('Rituel : répartition et enregistrement', () => {
   it('dernier écran : la fenêtre garde son nom une fois la paie dans le document', () => {
     const doc = makeDoc();
     const props = {
-      doc, geminiApiKey: '', pickerApiKey: '', onRecordPay: vi.fn((_: RecordPayInput) => null as string | null), onDeletePay: vi.fn(), onValidateReview: vi.fn(), onSavePayslip: vi.fn(), onClose: vi.fn(),
+      doc,
+      geminiApiKey: '',
+      pickerApiKey: '',
+      onRecordPay: vi.fn((_: RecordPayInput) => null as string | null),
+      onDeletePay: vi.fn(),
+      onValidateReview: vi.fn(),
+      onSavePayslip: vi.fn(),
+      onClose: vi.fn(),
     };
     const { rerender } = render(<PayReceivedSheet {...props} />);
     toPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
     const { pay, lines, done } = props.onRecordPay.mock.calls[0][0];
-    rerender(<PayReceivedSheet {...props} doc={{ ...doc, pays: [{ ...pay, id: 'p1', lines, done: Object.fromEntries(done.map(d => [d.key, { amount: d.amount }])) } as NonNullable<GlobalAppData['pays']>[number]] }} />);
-    expect(within(screen.getByRole('dialog', { name: "J'ai reçu ma paie" })).getByRole('heading', { name: 'Paie répartie' })).toBeTruthy();
+    rerender(
+      <PayReceivedSheet
+        {...props}
+        doc={{
+          ...doc,
+          pays: [
+            {
+              ...pay,
+              id: 'p1',
+              lines,
+              done: Object.fromEntries(done.map(d => [d.key, { amount: d.amount }])),
+            } as NonNullable<GlobalAppData['pays']>[number],
+          ],
+        }}
+      />,
+    );
+    expect(
+      within(screen.getByRole('dialog', { name: "J'ai reçu ma paie" })).getByRole('heading', { name: 'Paie répartie' }),
+    ).toBeTruthy();
   });
 
   it('« Enregistrer » : seulement la case cochée, avec son montant et son compte corrigés', () => {
@@ -188,8 +273,12 @@ describe('Rituel : répartition et enregistrement', () => {
     toPlan();
     const box = screen.getByRole('checkbox', { name: /^Livret A/ });
     fireEvent.click(box);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), { target: { value: '321,5' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Compte crédité pour Livret A' }), { target: { value: 'av' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), {
+      target: { value: '321,5' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Compte crédité pour Livret A' }), {
+      target: { value: 'av' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
     const input = props.onRecordPay.mock.calls[0][0];
     expect(input.done).toEqual([{ key: 's:la', amount: 321.5, accountId: 'av' }]);
@@ -201,7 +290,9 @@ describe('Rituel : répartition et enregistrement', () => {
     const props = setup(makeDoc());
     toPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Autre compte' }));
-    fireEvent.change(screen.getByRole('textbox', { name: "Montant versé sur l'autre compte" }), { target: { value: '50' } });
+    fireEvent.change(screen.getByRole('textbox', { name: "Montant versé sur l'autre compte" }), {
+      target: { value: '50' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
     const input = props.onRecordPay.mock.calls[0][0];
     const added = input.lines.find(l => l.added);
@@ -220,18 +311,30 @@ describe('Rituel : répartition et enregistrement', () => {
     fireEvent.change(amountField(), { target: { value: String(expected - 50).replace('.', ',') } });
     toPlan();
     expect(toSaveValue()).toBeCloseTo(base, 2);
-    expect(screen.getByText(/^Paie inférieure de 50\s€ à l'habitude : le plaisir passe à 150\s€ au lieu de 200\s€ \(minimum 133\s€\)\. Épargne tenue\.$/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^Paie inférieure de 50\s€ à l'habitude : le plaisir passe à 150\s€ au lieu de 200\s€ \(minimum 133\s€\)\. Épargne tenue\.$/,
+      ),
+    ).toBeTruthy();
     // 100 € de moins : le plaisir à son minimum, l'épargne baisse des 33 € qui manquent.
     fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
     fireEvent.change(amountField(), { target: { value: String(expected - 100).replace('.', ',') } });
     toPlan();
     expect(toSaveValue()).toBeCloseTo(base - 33, 2);
-    expect(screen.getByText(/^Paie inférieure de 100\s€ à l'habitude : le plaisir descend à son minimum \(133\s€\) et l'épargne baisse de 33\s€\./)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^Paie inférieure de 100\s€ à l'habitude : le plaisir descend à son minimum \(133\s€\) et l'épargne baisse de 33\s€\./,
+      ),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
     fireEvent.change(amountField(), { target: { value: String(expected + 150).replace('.', ',') } });
     toPlan();
     expect(toSaveValue()).toBeCloseTo(base + 150, 2);
-    expect(screen.getByText(/^Le compte courant démarre à 200\s€ : 150\s€ de plus vont à l'épargne \(paie supérieure de 150\s€ à l'habitude\)\.$/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^Le compte courant démarre à 200\s€ : 150\s€ de plus vont à l'épargne \(paie supérieure de 150\s€ à l'habitude\)\.$/,
+      ),
+    ).toBeTruthy();
   });
 
   it('montants modifiables : le plaisir est la ligne d’équilibre (sans case), la barre suit, « Rétablir les montants conseillés »', () => {
@@ -245,7 +348,9 @@ describe('Rituel : répartition et enregistrement', () => {
     expect(screen.queryByRole('button', { name: 'Rétablir les montants conseillés' })).toBeNull();
     expect(screen.getByText(/^Le compte courant démarre à 200/)).toBeTruthy();
     const bar = screen.getByRole('img');
-    expect(nbsp(bar.getAttribute('aria-label'))).toMatch(/^Répartition de 2 500 € : virements fixes 800 €, épargne [\d ,]+ €, plaisir 200 €\.$/);
+    expect(nbsp(bar.getAttribute('aria-label'))).toMatch(
+      /^Répartition de 2 500 € : virements fixes 800 €, épargne [\d ,]+ €, plaisir 200 €\.$/,
+    );
     // 100 € de plus sur le Livret A : le plaisir passe à 100 €, sous son minimum (2/3 de 200 €).
     const field = screen.getByRole('textbox', { name: 'Montant fait pour Livret A' });
     fireEvent.change(field, { target: { value: String(base + 100).replace('.', ',') } });
@@ -259,8 +364,12 @@ describe('Rituel : répartition et enregistrement', () => {
     expect(toSaveValue()).toBeCloseTo(base, 2);
     expect(screen.queryByRole('button', { name: 'Rétablir les montants conseillés' })).toBeNull();
     // 300 € de plus : l'épargne dépasse de 100 € ; la paie, elle, suffit aux virements fixes (AUDIT-FIN-29).
-    fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), { target: { value: String(base + 300).replace('.', ',') } });
-    expect(nbsp(within(leisure()).getByRole('status').textContent)).toBe('Vous répartissez 100 € de plus que les 2 500 € disponibles : baissez l\'épargne.');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), {
+      target: { value: String(base + 300).replace('.', ',') },
+    });
+    expect(nbsp(within(leisure()).getByRole('status').textContent)).toBe(
+      "Vous répartissez 100 € de plus que les 2 500 € disponibles : baissez l'épargne.",
+    );
     expect(nbsp(screen.getByRole('img').getAttribute('aria-label'))).toMatch(/plaisir 0 € \(prévu 200 €\)\.$/);
     // Un geste : l'épargne revient au maximum possible, il ne reste rien pour le plaisir, rien ne manque.
     fireEvent.click(within(leisure()).getByRole('button', { name: /^Ramener l'épargne à/ }));
@@ -268,7 +377,9 @@ describe('Rituel : répartition et enregistrement', () => {
     expect(nbsp(leisure().textContent)).toMatch(/courant0 €/);
     expect(screen.queryByText(/^Vous répartissez/)).toBeNull();
     // Montant raisonnable, puis « Enregistrer » : seulement la case cochée, le plaisir n'est pas fait.
-    fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), { target: { value: String(base + 50).replace('.', ',') } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), {
+      target: { value: String(base + 50).replace('.', ',') },
+    });
     fireEvent.click(screen.getByRole('checkbox', { name: /^Livret A/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
     const partial = props.onRecordPay.mock.calls[0][0];
@@ -281,7 +392,9 @@ describe('Rituel : répartition et enregistrement', () => {
     fireEvent.change(amountField(), { target: { value: '2500' } });
     toPlan();
     const base = toSaveValue();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), { target: { value: String(base + 50).replace('.', ',') } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), {
+      target: { value: String(base + 50).replace('.', ',') },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
     const all = props.onRecordPay.mock.calls[0][0];
     expect(all.done.find(d => d.key === 't:leisure')).toEqual({ key: 't:leisure', amount: 150 });
@@ -289,7 +402,9 @@ describe('Rituel : répartition et enregistrement', () => {
   });
 
   it('refus de la commande : affiché dans la feuille, qui reste ouverte', () => {
-    const props = setup(makeDoc(), { onRecordPay: vi.fn(() => 'Le compte « Livret A » n\'existe plus : choisissez-en un autre.') });
+    const props = setup(makeDoc(), {
+      onRecordPay: vi.fn(() => "Le compte « Livret A » n'existe plus : choisissez-en un autre."),
+    });
     toPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
     expect(screen.getByRole('alert').textContent).toMatch(/n'existe plus/);
@@ -299,12 +414,14 @@ describe('Rituel : répartition et enregistrement', () => {
 
 describe('Rituel : bilan, deuxième paie, modification', () => {
   it('bilan du mois précédent non validé : étape 0, « Continuer » le valide', () => {
-    const accounts = [account('la', 'Livret A', AccountType.LIVRET_A, {
-      movements: [
-        { id: 'm1', date: '2026-08-28', amount: 600, label: 'Épargne', type: 'IN' },
-        { id: 'm2', date: '2026-09-28', amount: 650, label: 'Épargne', type: 'IN' },
-      ],
-    })];
+    const accounts = [
+      account('la', 'Livret A', AccountType.LIVRET_A, {
+        movements: [
+          { id: 'm1', date: '2026-08-28', amount: 600, label: 'Épargne', type: 'IN' },
+          { id: 'm2', date: '2026-09-28', amount: 650, label: 'Épargne', type: 'IN' },
+        ],
+      }),
+    ];
     const doc = makeDoc({ accounts });
     doc.config = { ...doc.config, gamification: undefined };
     const props = setup(doc);
@@ -326,7 +443,9 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
     ].filter(m => m.date <= `2026-12-${String(day).padStart(2, '0')}`);
     const doc = makeDoc({
       accounts: [account('la', 'Livret A', AccountType.LIVRET_A, { movements })],
-      pays: [{ id: 'pay-2026-12', receivedOn: '2026-11-27', savingsMonth: '2026-12', amount: 2500, lines: [], done: {} }],
+      pays: [
+        { id: 'pay-2026-12', receivedOn: '2026-11-27', savingsMonth: '2026-12', amount: 2500, lines: [], done: {} },
+      ],
     });
     doc.config = { ...doc.config, gamification: undefined, payReviewsDone: ['2026-11'], ...over };
     return doc;
@@ -372,7 +491,12 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^Remboursement/ }));
     toPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
-    expect(props.onRecordPay.mock.calls[0][0].pay).toMatchObject({ kind: 'extra', nature: 'refund', amount: 40, receivedOn: '2026-12-24' });
+    expect(props.onRecordPay.mock.calls[0][0].pay).toMatchObject({
+      kind: 'extra',
+      nature: 'refund',
+      amount: 40,
+      receivedOn: '2026-12-24',
+    });
     expect(props.onValidateReview).not.toHaveBeenCalled();
   });
 
@@ -387,7 +511,9 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
   });
 
   it('une paie déjà déclarée ce mois-ci : proposée comme versement en plus, placé en entier', () => {
-    const pays: PayRecord[] = [{ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} }];
+    const pays: PayRecord[] = [
+      { id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} },
+    ];
     const props = setup(makeDoc({ pays }));
     expect(screen.getByRole('radio', { name: /Versement en plus/ })).toHaveProperty('checked', true);
     fireEvent.change(amountField(), { target: { value: '300' } });
@@ -401,11 +527,18 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
   });
 
   it('argent reçu en plus : la nature se choisit en premier ; un remboursement reste sur le compte courant', () => {
-    const pays: PayRecord[] = [{ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} }];
+    const pays: PayRecord[] = [
+      { id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} },
+    ];
     const props = setup(makeDoc({ pays }));
     expect(screen.getByRole('dialog', { name: 'Argent reçu' })).toBeTruthy();
     const natures = within(screen.getByRole('group', { name: 'Quel argent avez-vous reçu ?' })).getAllByRole('radio');
-    expect(natures.map(r => nbsp(r.closest('label')?.querySelector('span span')?.textContent))).toEqual(['Remboursement', 'Vente', 'Cadeau', 'Autre']);
+    expect(natures.map(r => nbsp(r.closest('label')?.querySelector('span span')?.textContent))).toEqual([
+      'Remboursement',
+      'Vente',
+      'Cadeau',
+      'Autre',
+    ]);
     // Montant vide (pas la paie estimée) ; sans nature, pas de répartition.
     expect(amountField().value).toBe('');
     fireEvent.change(amountField(), { target: { value: '40' } });
@@ -415,13 +548,19 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
     expect(screen.getByText(/il reste sur le compte courant, c'est de l'argent plaisir/)).toBeTruthy();
     toPlan();
     expect(screen.getByRole('heading', { level: 2, name: 'Que faire de ce remboursement' })).toBeTruthy();
-    expect(nbsp(screen.getByText(/remboursés :/).textContent)).toBe('40 € remboursés : conseillé de les laisser sur le compte courant');
+    expect(nbsp(screen.getByText(/remboursés :/).textContent)).toBe(
+      '40 € remboursés : conseillé de les laisser sur le compte courant',
+    );
     expect(screen.queryByRole('textbox', { name: 'Montant fait pour Livret A' })).toBeNull();
     expect(screen.getByText(/^Rien à placer : un remboursement/)).toBeTruthy();
-    expect(nbsp(screen.getByText(/^Reste sur le compte courant \(argent plaisir\)/).textContent)).toBe('Reste sur le compte courant (argent plaisir) : 40 €.');
+    expect(nbsp(screen.getByText(/^Reste sur le compte courant \(argent plaisir\)/).textContent)).toBe(
+      'Reste sur le compte courant (argent plaisir) : 40 €.',
+    );
     // On peut quand même en placer une partie : « Autre compte ».
     fireEvent.click(screen.getByRole('button', { name: 'Autre compte' }));
-    fireEvent.change(screen.getByRole('textbox', { name: "Montant versé sur l'autre compte" }), { target: { value: '15' } });
+    fireEvent.change(screen.getByRole('textbox', { name: "Montant versé sur l'autre compte" }), {
+      target: { value: '15' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
     const input = props.onRecordPay.mock.calls[0][0];
     expect(input.pay).toMatchObject({ kind: 'extra', nature: 'refund', amount: 40 });
@@ -429,18 +568,28 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
   });
 
   it('cadeau : « Pour une occasion ? » dit en une phrase s’il faut le déclarer, sans chiffre inventé', () => {
-    const pays: PayRecord[] = [{ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} }];
+    const pays: PayRecord[] = [
+      { id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} },
+    ];
     const props = setup(makeDoc({ pays }));
     expect(screen.queryByRole('group', { name: /Pour une occasion/ })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: /^Cadeau/ }));
     expect(screen.getByRole('heading', { level: 2, name: 'Cadeau reçu' })).toBeTruthy();
     const occasion = screen.getByRole('group', { name: 'Pour une occasion (anniversaire, fêtes, mariage) ?' });
     fireEvent.click(within(occasion).getByRole('radio', { name: 'Oui' }));
-    expect(within(occasion).getByRole('status').textContent).toBe("C'est un présent d'usage : rien à déclarer s'il reste raisonnable par rapport aux moyens de la personne qui donne.");
+    expect(within(occasion).getByRole('status').textContent).toBe(
+      "C'est un présent d'usage : rien à déclarer s'il reste raisonnable par rapport aux moyens de la personne qui donne.",
+    );
     fireEvent.click(within(occasion).getByRole('radio', { name: 'Non' }));
     const sentence = within(occasion).getByRole('status');
-    expect(sentence.textContent).toMatch(/^Un don d'argent se déclare en ligne par la personne qui le reçoit, même sans impôt à payer\./);
-    expect(within(sentence).getByRole('link', { name: /Don manuel sur impots\.gouv\.fr/ }).getAttribute('href')).toBe('https://www.impots.gouv.fr/particulier/don-manuel');
+    expect(sentence.textContent).toMatch(
+      /^Un don d'argent se déclare en ligne par la personne qui le reçoit, même sans impôt à payer\./,
+    );
+    expect(
+      within(sentence)
+        .getByRole('link', { name: /Don manuel sur impots\.gouv\.fr/ })
+        .getAttribute('href'),
+    ).toBe('https://www.impots.gouv.fr/particulier/don-manuel');
     expect(sentence.textContent).not.toMatch(/\d/);
     fireEvent.change(amountField(), { target: { value: '150' } });
     toPlan();
@@ -453,7 +602,15 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
   it('ancien versement en plus sans nature : rouvert en « Autre », modifiable', () => {
     const pays: PayRecord[] = [
       { id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} },
-      { id: 'pay-2026-11-2', receivedOn: '2026-10-29', savingsMonth: '2026-11', amount: 300, kind: 'extra', lines: [], done: {} },
+      {
+        id: 'pay-2026-11-2',
+        receivedOn: '2026-10-29',
+        savingsMonth: '2026-11',
+        amount: 300,
+        kind: 'extra',
+        lines: [],
+        done: {},
+      },
     ];
     setup(makeDoc({ pays }), { editPayId: 'pay-2026-11-2' });
     expect(screen.getByRole('dialog', { name: "Modifier l'argent reçu" })).toBeTruthy();
@@ -463,11 +620,20 @@ describe('Rituel : bilan, deuxième paie, modification', () => {
   });
 
   it('modifier une paie : lignes déjà faites gardées, montant à placer remis au calcul, suppression', () => {
-    const pays: PayRecord[] = [{
-      id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, toSave: 500,
-      lines: [{ key: 's:la', label: 'Livret A', amount: 500, kind: 'saving', accountId: 'la' }, { key: 't:Loyer', label: 'Loyer', amount: 800, kind: 'transfer' }],
-      done: { 't:Loyer': { amount: 800 } },
-    }];
+    const pays: PayRecord[] = [
+      {
+        id: 'pay-2026-11',
+        receivedOn: '2026-10-27',
+        savingsMonth: '2026-11',
+        amount: 2500,
+        toSave: 500,
+        lines: [
+          { key: 's:la', label: 'Livret A', amount: 500, kind: 'saving', accountId: 'la' },
+          { key: 't:Loyer', label: 'Loyer', amount: 800, kind: 'transfer' },
+        ],
+        done: { 't:Loyer': { amount: 800 } },
+      },
+    ];
     const doc = makeDoc({ pays });
     const props = setup(doc, { editPayId: 'pay-2026-11' });
     expect(screen.getByRole('dialog', { name: 'Modifier la paie' })).toBeTruthy();
@@ -495,7 +661,18 @@ describe('Rituel : le compte courant', () => {
   // Compte courant « Boursorama » à 430 €, constaté le 25 octobre (il y a 5 jours).
   const withCurrent = (over: Partial<SavingsAccount> = {}) => {
     const doc = makeDoc();
-    return { ...doc, accounts: [...doc.accounts, account('cc', 'Boursorama', AccountType.COMPTE_COURANT, { totalAmount: 430, ownedAmount: 430, balanceCheckedAt: '2026-10-25', ...over })] };
+    return {
+      ...doc,
+      accounts: [
+        ...doc.accounts,
+        account('cc', 'Boursorama', AccountType.COMPTE_COURANT, {
+          totalAmount: 430,
+          ownedAmount: 430,
+          balanceCheckedAt: '2026-10-25',
+          ...over,
+        }),
+      ],
+    };
   };
   const balanceField = () => screen.getByLabelText('Solde maintenant, paie comprise') as HTMLInputElement;
   const region = () => screen.getByRole('region', { name: 'Compte courant · Boursorama' });
@@ -504,7 +681,9 @@ describe('Rituel : le compte courant', () => {
     setup(withCurrent());
     fireEvent.change(amountField(), { target: { value: '2000' } });
     expect(balanceField().value).toBe('2430');
-    expect(nbsp(region().textContent)).toMatch(/Estimation : 430 € le 25 octobre \(il y a 5 jours\), plus votre paie\. Vérifiez dans votre banque\./);
+    expect(nbsp(region().textContent)).toMatch(
+      /Estimation : 430 € le 25 octobre \(il y a 5 jours\), plus votre paie\. Vérifiez dans votre banque\./,
+    );
     expect(nbsp(within(region()).getByRole('status').textContent)).toBe('Il restait 430 € du mois dernier.');
   });
 
@@ -526,7 +705,13 @@ describe('Rituel : le compte courant', () => {
     fireEvent.change(balanceField(), { target: { value: '2 030' } });
     expect(nbsp(within(region()).getByRole('status').textContent)).toBe('Il restait 30 € du mois dernier.');
     toPlan();
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && /^2 000 € de paie \+ 30 € déjà sur le compte = 2 030 € à répartir$/.test(nbsp(el.textContent)))).toBeTruthy();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === 'P' &&
+          /^2 000 € de paie \+ 30 € déjà sur le compte = 2 030 € à répartir$/.test(nbsp(el.textContent)),
+      ),
+    ).toBeTruthy();
     expect(nbsp(screen.getByRole('img').getAttribute('aria-label'))).toMatch(/^Répartition de 2 030 €/);
     fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
     const input = props.onRecordPay.mock.calls[0][0];
@@ -547,7 +732,9 @@ describe('Rituel : le compte courant', () => {
     const placed = input.done.filter(d => d.key.startsWith('s:')).reduce((s, d) => s + d.amount, 0);
     expect(placed).toBeCloseTo(4000, 2);
     expect(screen.getByText(/qui attendaient sur votre compte courant/).textContent).toMatch(/^Dont 3\s000\s€/);
-    expect(screen.getByText(/^Avec la même paie chaque mois/).textContent).toMatch(/environ 12\s000\s€ de côté en un an/);
+    expect(screen.getByText(/^Avec la même paie chaque mois/).textContent).toMatch(
+      /environ 12\s000\s€ de côté en un an/,
+    );
   });
 
   it('paie pas encore dans le solde, découvert : « Découvert de 50 € avant la paie »', () => {
@@ -557,7 +744,13 @@ describe('Rituel : le compte courant', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ma paie apparaît déjà dans ce solde' }));
     expect(nbsp(within(region()).getByRole('status').textContent)).toBe('Découvert de 50 € avant la paie.');
     toPlan();
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && /^2 000 € de paie − 50 € de découvert = 1 950 € à répartir$/.test(nbsp(el.textContent)))).toBeTruthy();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === 'P' &&
+          /^2 000 € de paie − 50 € de découvert = 1 950 € à répartir$/.test(nbsp(el.textContent)),
+      ),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
     const input = props.onRecordPay.mock.calls[0][0];
     expect(input.pay.balance).toEqual({ seen: -50, before: -50, source: 'typed', withPay: false });
@@ -569,10 +762,14 @@ describe('Rituel : le compte courant', () => {
     const props = setup(withCurrent());
     fireEvent.click(screen.getByRole('button', { name: 'Je ne sais pas' }));
     expect(balanceField().value).toBe('');
-    expect(region().textContent).toMatch(/Sans votre solde, Pécule suppose que le compte courant était vide avant la paie\./);
+    expect(region().textContent).toMatch(
+      /Sans votre solde, Pécule suppose que le compte courant était vide avant la paie\./,
+    );
     expect(screen.queryByRole('button', { name: 'Je ne sais pas' })).toBeNull();
     toPlan();
-    expect(screen.getByText('Sans votre solde, Pécule suppose que le compte courant était vide avant la paie.')).toBeTruthy();
+    expect(
+      screen.getByText('Sans votre solde, Pécule suppose que le compte courant était vide avant la paie.'),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
     const input = props.onRecordPay.mock.calls[0][0];
     expect(input.pay.balance).toEqual({ before: 0, source: 'unknown' });
@@ -585,25 +782,55 @@ describe('Rituel : le compte courant', () => {
     expect(screen.getByText('Montant non reconnu (exemple : 430,50 ou −50).')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Voir la répartition' }) as HTMLButtonElement).disabled).toBe(true);
     cleanup();
-    const pays: PayRecord[] = [{ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} }];
+    const pays: PayRecord[] = [
+      { id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} },
+    ];
     setup({ ...withCurrent(), pays });
     expect(screen.queryByLabelText('Solde maintenant, paie comprise')).toBeNull();
   });
 
   it('modifier une paie : son solde est repris (et non le solde connu)', () => {
-    const pays: PayRecord[] = [{ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2000, balance: { seen: 30, before: 30, source: 'typed' }, lines: [], done: {} }];
+    const pays: PayRecord[] = [
+      {
+        id: 'pay-2026-11',
+        receivedOn: '2026-10-27',
+        savingsMonth: '2026-11',
+        amount: 2000,
+        balance: { seen: 30, before: 30, source: 'typed' },
+        lines: [],
+        done: {},
+      },
+    ];
     const props = setup({ ...withCurrent(), pays }, { editPayId: 'pay-2026-11' });
     expect(balanceField().value).toBe('30');
-    expect((screen.getByRole('checkbox', { name: 'Ma paie apparaît déjà dans ce solde' }) as HTMLInputElement).checked).toBe(false);
+    expect(
+      (screen.getByRole('checkbox', { name: 'Ma paie apparaît déjà dans ce solde' }) as HTMLInputElement).checked,
+    ).toBe(false);
     toPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
-    expect(props.onRecordPay.mock.calls[0][0].pay.balance).toEqual({ seen: 30, before: 30, source: 'typed', withPay: false });
+    expect(props.onRecordPay.mock.calls[0][0].pay.balance).toEqual({
+      seen: 30,
+      before: 30,
+      source: 'typed',
+      withPay: false,
+    });
   });
 
   // Paie du 27 octobre, abonnement de 40 € et mensualité de 310,45 € prélevés le 28, solde lu le 30.
   const debitedDoc = () => ({
-    ...withCurrent(), loan: { monthly: 310.45, nextOn: '2026-10-28', count: 6 },
-    subscriptions: [{ id: 's', name: 'Assurance', amount: 40, frequency: 'monthly' as const, anchorDate: '2026-01-28', active: true, debitAccount: '' }],
+    ...withCurrent(),
+    loan: { monthly: 310.45, nextOn: '2026-10-28', count: 6 },
+    subscriptions: [
+      {
+        id: 's',
+        name: 'Assurance',
+        amount: 40,
+        frequency: 'monthly' as const,
+        anchorDate: '2026-01-28',
+        active: true,
+        debitAccount: '',
+      },
+    ],
   });
   const enter = (seen: string) => {
     fireEvent.change(screen.getByLabelText('Reçue le'), { target: { value: '2026-10-27' } });
@@ -615,16 +842,34 @@ describe('Rituel : le compte courant', () => {
     const props = setup(debitedDoc());
     enter('1679,55');
     expect(nbsp(within(region()).getByRole('status').textContent)).toBe('Il restait 30 € du mois dernier.');
-    expect(nbsp(region().textContent)).toMatch(/350,45 € déjà prélevés depuis votre paie \(Assurance, Prêt étudiant\) : ils comptent dans ses virements fixes, pas dans ce reste\./);
+    expect(nbsp(region().textContent)).toMatch(
+      /350,45 € déjà prélevés depuis votre paie \(Assurance, Prêt étudiant\) : ils comptent dans ses virements fixes, pas dans ce reste\./,
+    );
     toPlan();
     expect(nbsp(screen.getByRole('img').getAttribute('aria-label'))).toMatch(/^Répartition de 2 030 €/);
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
-    expect(props.onRecordPay.mock.calls[0][0].pay.balance).toEqual({ seen: 1679.55, before: 30, source: 'typed', withPay: true, debited: 350.45 });
+    expect(props.onRecordPay.mock.calls[0][0].pay.balance).toEqual({
+      seen: 1679.55,
+      before: 30,
+      source: 'typed',
+      withPay: true,
+      debited: 350.45,
+    });
   });
 
   it('paie rouverte plus tard : le reste enregistré ne bouge pas avec les prélèvements suivants', () => {
     const balance = { seen: 2030, before: 30, source: 'typed' as const, withPay: true };
-    const pays: PayRecord[] = [{ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2000, balance, lines: [], done: {} }];
+    const pays: PayRecord[] = [
+      {
+        id: 'pay-2026-11',
+        receivedOn: '2026-10-27',
+        savingsMonth: '2026-11',
+        amount: 2000,
+        balance,
+        lines: [],
+        done: {},
+      },
+    ];
     const props = setup({ ...debitedDoc(), pays }, { editPayId: 'pay-2026-11' });
     expect(nbsp(within(region()).getByRole('status').textContent)).toBe('Il restait 30 € du mois dernier.');
     expect(region().textContent).not.toMatch(/déjà prélevés/);
@@ -646,7 +891,9 @@ describe('Frais avancés remboursés avec la paie', () => {
     expect(box.checked).toBe(false);
     expect(nbsp(screen.getByText(/Votre paie dépasse l'habituelle/).textContent)).toContain('87 €');
     fireEvent.click(box);
-    expect(nbsp(screen.getByText(/remboursés restent sur votre compte courant/).textContent)).toMatch(/Les 87 € remboursés/);
+    expect(nbsp(screen.getByText(/remboursés restent sur votre compte courant/).textContent)).toMatch(
+      /Les 87 € remboursés/,
+    );
     toPlan();
     fireEvent.click(screen.getByRole('button', { name: /Tout est fait|Tout marquer fait/ }));
     const input = props.onRecordPay.mock.calls[0][0];
@@ -655,7 +902,16 @@ describe('Frais avancés remboursés avec la paie', () => {
   });
 
   it('modifier la paie : le montant arrivé, frais compris, et la case déjà cochée', () => {
-    const paid: PayRecord = { id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2000, reimbursed: 87, advanceIds: ['train'], lines: [], done: {} };
+    const paid: PayRecord = {
+      id: 'p',
+      receivedOn: '2026-10-27',
+      savingsMonth: '2026-11',
+      amount: 2000,
+      reimbursed: 87,
+      advanceIds: ['train'],
+      lines: [],
+      done: {},
+    };
     setup(makeDoc({ advances, pays: [paid] }), { editPayId: 'p' });
     expect(amountField().value.replace(/\s/g, '')).toMatch(/^2087/);
     expect((screen.getByRole('checkbox', { name: /Train/ }) as HTMLInputElement).checked).toBe(true);

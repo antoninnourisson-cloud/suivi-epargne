@@ -20,13 +20,18 @@ export const savingsOn = (accounts: SavingsAccount[], today: string): number =>
  * Votre part un jour passé, pour DIRE UNE VARIATION (tendance, « + 200 € en 30 jours ») : celle
  * d'aujourd'hui moins ce qui a bougé depuis. Un compte ajouté hier y est déjà : ce n'est pas une hausse.
  */
-export const savingsBefore = (accounts: SavingsAccount[], today: string) => (iso: string): number =>
-  round2(savingsOn(accounts, today) - ownedChange(accounts, iso, today));
+export const savingsBefore =
+  (accounts: SavingsAccount[], today: string) =>
+  (iso: string): number =>
+    round2(savingsOn(accounts, today) - ownedChange(accounts, iso, today));
 
 /** Évolution de votre part depuis le point mensuel du mois précédent (null sans point). */
 export const monthDelta = (history: PortfolioSnapshot[], current: number, today: string): number | null => {
   const monthStart = `${today.slice(0, 7)}-01`;
-  const prev = history.filter(h => h.date < monthStart).sort((a, b) => a.date.localeCompare(b.date)).pop();
+  const prev = history
+    .filter(h => h.date < monthStart)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .pop();
   return prev && prev.ownedAmount !== undefined ? current - prev.ownedAmount : null;
 };
 
@@ -34,18 +39,31 @@ export const monthDelta = (history: PortfolioSnapshot[], current: number, today:
 // Signaux de l'Accueil
 // ---------------------------------------------------------------------------
 
-export interface CeilingAlert { id: string; name: string; pct: number; remaining: number }
+export interface CeilingAlert {
+  id: string;
+  name: string;
+  pct: number;
+  remaining: number;
+}
 
 /**
  * Livrets et épargne logement presque pleins (90 à 100 % du plafond), le plus rempli d'abord.
  * Un livret déjà plein n'appelle aucune action (le plan de placement l'ignore) : il n'est pas rappelé.
  */
-export const findCeilingAlerts = (accounts: SavingsAccount[], fiscalConfig: Pick<FiscalConfig, 'ceilings'>): CeilingAlert[] => {
+export const findCeilingAlerts = (
+  accounts: SavingsAccount[],
+  fiscalConfig: Pick<FiscalConfig, 'ceilings'>,
+): CeilingAlert[] => {
   return accounts
     .map(a => ({ a, ceiling: accountCeiling(a, fiscalConfig) }))
     .filter(({ ceiling }) => ceiling > 0)
     .map(({ a, ceiling }) => ({ a, ceiling, remaining: depositRoom(a, fiscalConfig) }))
-    .map(({ a, ceiling, remaining }) => ({ id: a.id, name: a.name, pct: ((ceiling - remaining) / ceiling) * 100, remaining }))
+    .map(({ a, ceiling, remaining }) => ({
+      id: a.id,
+      name: a.name,
+      pct: ((ceiling - remaining) / ceiling) * 100,
+      remaining,
+    }))
     .filter(x => x.pct >= 90 && x.pct < 100)
     .sort((x, y) => y.pct - x.pct);
 };
@@ -67,9 +85,10 @@ export const findInactiveEmptyAccounts = (accounts: SavingsAccount[], now: Date)
 export const daysSinceLastMovement = (accounts: SavingsAccount[], now: Date): number | null => {
   const today = formatISODay(now);
   let latest: string | null = null;
-  for (const a of accounts) for (const m of a.movements) {
-    if (m.date <= today && (!latest || m.date > latest)) latest = m.date;
-  }
+  for (const a of accounts)
+    for (const m of a.movements) {
+      if (m.date <= today && (!latest || m.date > latest)) latest = m.date;
+    }
   return latest ? Math.floor((now.getTime() - parseISODate(latest).getTime()) / MS_PER_DAY) : null;
 };
 
@@ -87,4 +106,3 @@ export const parentalYearEndInterest = (accounts: SavingsAccount[], fiscal: Fisc
 /** Placements dont l'argent n'est pas disponible tout de suite (zones hachurées de la courbe). */
 export const isConstrainedAccount = (type: AccountType): boolean =>
   [AccountType.ASSURANCE_VIE, AccountType.PEA, AccountType.PEE, AccountType.PER].includes(type);
-

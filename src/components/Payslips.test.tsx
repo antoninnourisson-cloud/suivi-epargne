@@ -14,7 +14,9 @@ vi.mock('../services/googleDriveService', () => ({
 vi.mock('../services/geminiService', () => ({
   extractPayslipData: vi.fn(),
   fileToBase64: vi.fn(async () => 'QkFTRTY0'),
-  GeminiError: class GeminiError extends Error { code = 'OTHER'; },
+  GeminiError: class GeminiError extends Error {
+    code = 'OTHER';
+  },
 }));
 
 import { Payslips } from './Payslips';
@@ -22,14 +24,36 @@ import { Payslips } from './Payslips';
 afterEach(cleanup);
 
 const slip = (id: string, period: string, net: number, gross?: number): PayslipRecord => ({
-  id, fileId: `f-${id}`, fileName: `${id}.pdf`, addedAt: '2026-10-01T00:00:00Z', reviewed: true,
+  id,
+  fileId: `f-${id}`,
+  fileName: `${id}.pdf`,
+  addedAt: '2026-10-01T00:00:00Z',
+  reviewed: true,
   extracted: { period, netPaid: net, grossAmount: gross, employer: 'ACME' },
 });
 
-const Harness: React.FC<{ initial: PayslipRecord[]; picker?: string; gemini?: string; activeId?: string; onApply?: (p: PayslipRecord) => void; onClear?: () => void; spy?: (p: PayslipRecord[]) => void }> = ({ initial, picker = '', gemini = '', activeId, onApply = () => {}, onClear = () => {}, spy }) => {
+const Harness: React.FC<{
+  initial: PayslipRecord[];
+  picker?: string;
+  gemini?: string;
+  activeId?: string;
+  onApply?: (p: PayslipRecord) => void;
+  onClear?: () => void;
+  spy?: (p: PayslipRecord[]) => void;
+}> = ({ initial, picker = '', gemini = '', activeId, onApply = () => {}, onClear = () => {}, spy }) => {
   const [list, setList] = useState(initial);
   spy?.(list);
-  return <Payslips payslips={list} onUpdatePayslips={setList} geminiApiKey={gemini} pickerApiKey={picker} onApplyToPilotage={onApply} activePayslipId={activeId} onClearActivePayslip={onClear} />;
+  return (
+    <Payslips
+      payslips={list}
+      onUpdatePayslips={setList}
+      geminiApiKey={gemini}
+      pickerApiKey={picker}
+      onApplyToPilotage={onApply}
+      activePayslipId={activeId}
+      onClearActivePayslip={onClear}
+    />
+  );
 };
 
 describe('Fiches de paie', () => {
@@ -45,7 +69,17 @@ describe('Fiches de paie', () => {
 
   it('clé manquante : un bouton mène aux Paramètres, rubrique « Clés et services »', () => {
     const onOpenKeys = vi.fn();
-    render(<Payslips payslips={[]} onUpdatePayslips={() => {}} geminiApiKey="" pickerApiKey="pk" onApplyToPilotage={() => {}} onClearActivePayslip={() => {}} onOpenKeys={onOpenKeys} />);
+    render(
+      <Payslips
+        payslips={[]}
+        onUpdatePayslips={() => {}}
+        geminiApiKey=""
+        pickerApiKey="pk"
+        onApplyToPilotage={() => {}}
+        onClearActivePayslip={() => {}}
+        onOpenKeys={onOpenKeys}
+      />,
+    );
     expect(screen.getByText(/Ajoutez une clé Gemini/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir « Clés et services »' }));
     expect(onOpenKeys).toHaveBeenCalled();
@@ -53,8 +87,18 @@ describe('Fiches de paie', () => {
 
   it('sans clé Gemini : saisie à la main, montant illisible signalé, fiche enregistrée', async () => {
     let latest: PayslipRecord[] = [];
-    render(<Harness initial={[]} picker="pk" spy={l => { latest = l; }} />);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' })); });
+    render(
+      <Harness
+        initial={[]}
+        picker="pk"
+        spy={l => {
+          latest = l;
+        }}
+      />,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' }));
+    });
     expect(screen.getByRole('heading', { name: 'paie-aout.pdf' })).toBeTruthy();
     const analyse = screen.getByRole('button', { name: "Analyser avec l'IA" }) as HTMLButtonElement;
     expect(analyse.disabled).toBe(true);
@@ -72,13 +116,20 @@ describe('Fiches de paie', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la fiche' }));
 
     expect(latest).toHaveLength(1);
-    expect(latest[0]).toMatchObject({ fileId: 'file-1', fileName: 'paie-aout.pdf', reviewed: true, extracted: { period: '2026-08', grossAmount: 2230.5, netPaid: 1744.12 } });
+    expect(latest[0]).toMatchObject({
+      fileId: 'file-1',
+      fileName: 'paie-aout.pdf',
+      reviewed: true,
+      extracted: { period: '2026-08', grossAmount: 2230.5, netPaid: 1744.12 },
+    });
     expect(screen.getByRole('button', { name: "Retirer la fiche d'août 2026 de la liste" })).toBeTruthy();
   });
 
   it('une fiche du même mois est signalée avant d’enregistrer', async () => {
     render(<Harness initial={[slip('a', '2026-08', 1700, 2200)]} picker="pk" />);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' }));
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Saisir à la main' }));
     fireEvent.change(screen.getByLabelText('Mois de la paie (AAAA-MM)'), { target: { value: '2026-08' } });
     expect(screen.getByText(/Une fiche existe déjà pour août 2026/)).toBeTruthy();
@@ -90,7 +141,9 @@ describe('Fiches de paie', () => {
   });
 
   const importManualFor = async (period: string) => {
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' }));
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Saisir à la main' }));
     fireEvent.change(screen.getByLabelText('Mois de la paie (AAAA-MM)'), { target: { value: period } });
     fireEvent.blur(screen.getByLabelText('Net payé'), { target: { value: '1 900' } });
@@ -99,7 +152,17 @@ describe('Fiches de paie', () => {
   it('« Remplacer » : l’ancienne fiche du mois disparaît ; référence du Pilotage relâchée', async () => {
     let latest: PayslipRecord[] = [];
     const onClear = vi.fn();
-    render(<Harness initial={[slip('a', '2026-08', 1700, 2200), slip('b', '2026-07', 1700)]} picker="pk" activeId="a" onClear={onClear} spy={l => { latest = l; }} />);
+    render(
+      <Harness
+        initial={[slip('a', '2026-08', 1700, 2200), slip('b', '2026-07', 1700)]}
+        picker="pk"
+        activeId="a"
+        onClear={onClear}
+        spy={l => {
+          latest = l;
+        }}
+      />,
+    );
     await importManualFor('2026-08');
     fireEvent.click(screen.getByRole('button', { name: "Remplacer la fiche d'août 2026" }));
     expect(latest.map(p => p.id)).not.toContain('a');
@@ -112,7 +175,17 @@ describe('Fiches de paie', () => {
   it('« Ajouter » : les deux fiches restent, la nouvelle est marquée « s’ajoute »', async () => {
     let latest: PayslipRecord[] = [];
     const onClear = vi.fn();
-    render(<Harness initial={[slip('a', '2026-08', 1700, 2200)]} picker="pk" activeId="a" onClear={onClear} spy={l => { latest = l; }} />);
+    render(
+      <Harness
+        initial={[slip('a', '2026-08', 1700, 2200)]}
+        picker="pk"
+        activeId="a"
+        onClear={onClear}
+        spy={l => {
+          latest = l;
+        }}
+      />,
+    );
     await importManualFor('2026-08');
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter (deux fiches ce mois-ci)' }));
     expect(latest.map(p => p.id)).toContain('a');
@@ -123,8 +196,18 @@ describe('Fiches de paie', () => {
 
   it('montants qui ne se recoupent pas : avertissement, champs signalés, enregistrement possible', async () => {
     let latest: PayslipRecord[] = [];
-    render(<Harness initial={[]} picker="pk" spy={l => { latest = l; }} />);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' })); });
+    render(
+      <Harness
+        initial={[]}
+        picker="pk"
+        spy={l => {
+          latest = l;
+        }}
+      />,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' }));
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Saisir à la main' }));
     fireEvent.change(screen.getByLabelText('Mois de la paie (AAAA-MM)'), { target: { value: '2026-08' } });
     fireEvent.blur(screen.getByLabelText('Net à payer avant impôt'), { target: { value: '2 400' } });
@@ -133,7 +216,9 @@ describe('Fiches de paie', () => {
     fireEvent.blur(screen.getByLabelText('Net payé'), { target: { value: '2 400' } });
     expect(screen.getByText(/ne se recoupent pas/)).toBeTruthy();
     expect(screen.getByText(/écart de 100,00/)).toBeTruthy();
-    expect(document.getElementById(screen.getByLabelText('Net payé').getAttribute('aria-describedby')!)?.textContent).toMatch(/À relire/);
+    expect(
+      document.getElementById(screen.getByLabelText('Net payé').getAttribute('aria-describedby')!)?.textContent,
+    ).toMatch(/À relire/);
     fireEvent.blur(screen.getByLabelText('Net payé'), { target: { value: '2 300' } });
     expect(screen.queryByText(/ne se recoupent pas/)).toBeNull();
     fireEvent.blur(screen.getByLabelText('Net payé'), { target: { value: '2 000' } });
@@ -148,7 +233,15 @@ describe('Fiches de paie', () => {
     vi.mocked(gemini.fileToBase64).mockClear();
     vi.mocked(drive.openDrivePicker).mockClear();
     let latest: PayslipRecord[] = [];
-    render(<Harness initial={[]} gemini="g" spy={l => { latest = l; }} />);
+    render(
+      <Harness
+        initial={[]}
+        gemini="g"
+        spy={l => {
+          latest = l;
+        }}
+      />,
+    );
     const device = screen.getByRole('button', { name: "Choisir sur l'appareil" }) as HTMLButtonElement;
     expect(device.disabled).toBe(false);
     const input = screen.getByTestId('payslip-file') as HTMLInputElement;
@@ -158,7 +251,9 @@ describe('Fiches de paie', () => {
     expect(screen.getByRole('heading', { name: 'Paie septembre.pdf' })).toBeTruthy();
     expect(screen.getByText(/pas copiée sur votre Drive/)).toBeTruthy();
     expect(gemini.fileToBase64).not.toHaveBeenCalled();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" }));
+    });
     expect(gemini.fileToBase64).toHaveBeenCalledWith(file);
     expect(drive.openDrivePicker).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: /Enregistrer la fiche/ }));
@@ -169,7 +264,9 @@ describe('Fiches de paie', () => {
     const gemini = await import('../services/geminiService');
     vi.mocked(gemini.fileToBase64).mockClear();
     render(<Harness initial={[]} gemini="g" />);
-    fireEvent.change(screen.getByTestId('payslip-file'), { target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] } });
+    fireEvent.change(screen.getByTestId('payslip-file'), {
+      target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] },
+    });
     expect(screen.getByRole('alert').textContent).toMatch(/ne lit que les PDF et les images/);
     fireEvent.click(screen.getByRole('button', { name: "Fermer l'import" }));
     const big = new File(['%PDF'], 'lourd.pdf', { type: 'application/pdf' });
@@ -197,9 +294,20 @@ describe('Fiches de paie', () => {
 
   it('courbe : deux fiches du même mois font un seul point, un net avant impôt n’est pas mélangé au net payé (AUDIT-FIN-31)', () => {
     const before: PayslipRecord = { ...slip('juin', '2026-06', 0), extracted: { period: '2026-06', netAmount: 2100 } };
-    render(<Harness initial={[slip('a', '2026-07', 1800, 2300), slip('b', '2026-08', 1810, 2300), { ...slip('rappel', '2026-08', 420.5, 500), addsToPeriod: true }, before]} />);
+    render(
+      <Harness
+        initial={[
+          slip('a', '2026-07', 1800, 2300),
+          slip('b', '2026-08', 1810, 2300),
+          { ...slip('rappel', '2026-08', 420.5, 500), addsToPeriod: true },
+          before,
+        ]}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Voir les données' }));
-    const cells = [...screen.getByRole('table', { name: 'Net payé et brut, mois par mois' }).querySelectorAll('tbody tr')].map(r => (r.textContent ?? '').replace(/[\u00a0\u202f]/g, ' '));
+    const cells = [
+      ...screen.getByRole('table', { name: 'Net payé et brut, mois par mois' }).querySelectorAll('tbody tr'),
+    ].map(r => (r.textContent ?? '').replace(/[\u00a0\u202f]/g, ' '));
     expect(cells).toHaveLength(2);
     expect(cells[1]).toMatch(/2 230,50 €/);
     expect(cells[1]).toMatch(/2 800/);
@@ -211,7 +319,11 @@ describe('Fiches de paie', () => {
     render(<Harness initial={[slip('a', '2026-09', 1800), slip('b', '2026-08', 1750)]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Retirer la fiche de septembre 2026 de la liste' }));
     expect(screen.queryByText('septembre 2026')).toBeNull();
-    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe("Ouvrir la fiche d'août 2026 sur Drive (nouvel onglet)"));
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('aria-label')).toBe(
+        "Ouvrir la fiche d'août 2026 sur Drive (nouvel onglet)",
+      ),
+    );
   });
 
   // « Importer depuis Drive » désactivé sans clé Picker : le focus va sur « Choisir sur
@@ -220,13 +332,17 @@ describe('Fiches de paie', () => {
     render(<Harness initial={[slip('a', '2026-09', 1800)]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Retirer la fiche de septembre 2026 de la liste' }));
     expect(screen.getByText("Aucune fiche de paie pour l'instant")).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: "Choisir sur l'appareil" })));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: "Choisir sur l'appareil" })),
+    );
   });
 
   it('retrait de la dernière fiche avec clé Picker : le focus va sur « Importer depuis Drive »', async () => {
     render(<Harness initial={[slip('a', '2026-09', 1800)]} picker="pk" />);
     fireEvent.click(screen.getByRole('button', { name: 'Retirer la fiche de septembre 2026 de la liste' }));
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Importer depuis Drive' })));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Importer depuis Drive' })),
+    );
   });
 
   it('fiche partagée vers Pécule : lue depuis l’appareil, enregistrée sans lien Drive', async () => {
@@ -239,41 +355,77 @@ describe('Fiches de paie', () => {
     const Shared = () => {
       const [list, setList] = useState<PayslipRecord[]>([]);
       latest = list;
-      return <Payslips payslips={list} onUpdatePayslips={setList} geminiApiKey="g" pickerApiKey="" onApplyToPilotage={() => {}} onClearActivePayslip={() => {}}
-        sharedFile={shared} onSharedFileTaken={taken} />;
+      return (
+        <Payslips
+          payslips={list}
+          onUpdatePayslips={setList}
+          geminiApiKey="g"
+          pickerApiKey=""
+          onApplyToPilotage={() => {}}
+          onClearActivePayslip={() => {}}
+          sharedFile={shared}
+          onSharedFileTaken={taken}
+        />
+      );
     };
     render(<Shared />);
     expect(screen.getByRole('heading', { name: 'Bulletin octobre.pdf' })).toBeTruthy();
     expect(taken).toHaveBeenCalled();
     expect(screen.getByText(/pas copiée sur votre Drive/)).toBeTruthy();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" }));
+    });
     expect(gemini.fileToBase64).toHaveBeenCalledWith(shared);
     expect(drive.downloadFileAsBase64).not.toHaveBeenCalled();
     expect(gemini.extractPayslipData).toHaveBeenCalledWith('g', 'QkFTRTY0', 'application/pdf');
     fireEvent.click(await screen.findByRole('button', { name: /Enregistrer la fiche/ }));
     expect(latest[0]).toMatchObject({ fileId: '', fileName: 'Bulletin octobre.pdf', extracted: { netPaid: 2100 } });
     expect(screen.queryByRole('link', { name: /sur Drive/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /Retirer la fiche/ }).hasAttribute('data-focus-after-removal')).toBe(true);
+    expect(screen.getByRole('button', { name: /Retirer la fiche/ }).hasAttribute('data-focus-after-removal')).toBe(
+      true,
+    );
   });
 
   it('fiche partagée illisible : erreur de lecture, nouvel essai proposé', async () => {
     const gemini = await import('../services/geminiService');
     vi.mocked(gemini.fileToBase64).mockRejectedValueOnce(new Error('lecture'));
     const shared = new File(['%PDF'], 'b.pdf', { type: '' });
-    render(<Payslips payslips={[]} onUpdatePayslips={() => {}} geminiApiKey="g" pickerApiKey="" onApplyToPilotage={() => {}} onClearActivePayslip={() => {}} sharedFile={shared} />);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" })); });
+    render(
+      <Payslips
+        payslips={[]}
+        onUpdatePayslips={() => {}}
+        geminiApiKey="g"
+        pickerApiKey=""
+        onApplyToPilotage={() => {}}
+        onClearActivePayslip={() => {}}
+        sharedFile={shared}
+      />,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" }));
+    });
     expect(await screen.findByText('La lecture du fichier a échoué.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Réessayer l'analyse/ })).toBeTruthy();
   });
 
   it('normalise « 08/2026 » et « août 2026 », détecte les doublons, bloque mois vide ou montant illisible et signale les fiches au mois illisible (AUDIT-DATA-18)', async () => {
     let latest: PayslipRecord[] = [];
-    render(<Harness initial={[slip('a', '2026-08', 1700), slip('bad', 'inconnu', 1500)]} picker="pk" spy={l => { latest = l; }} />);
+    render(
+      <Harness
+        initial={[slip('a', '2026-08', 1700), slip('bad', 'inconnu', 1500)]}
+        picker="pk"
+        spy={l => {
+          latest = l;
+        }}
+      />,
+    );
     // Une fiche existante au mois illisible est signalée avec possibilité de la corriger.
     expect(screen.getByText('Non comptée : corrigez le mois')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Corriger le mois' })).toBeTruthy();
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' }));
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Saisir à la main' }));
 
     // Mois vide : bouton bloqué avec raison écrite.
@@ -305,8 +457,21 @@ describe('Fiches de paie', () => {
   it('« Corriger le mois » : la même fiche, toujours référence du Pilotage, à sa place, avec sa date d’ajout (relecture du lot 1.6)', () => {
     let latest: PayslipRecord[] = [];
     const onClear = vi.fn();
-    const ref: PayslipRecord = { ...slip('ref', '0026-10', 1900, 2600), addedAt: '2026-10-27T18:00:00.000Z', addsToPeriod: true };
-    render(<Harness initial={[slip('a', '2026-08', 1700), ref]} activeId="ref" onClear={onClear} spy={l => { latest = l; }} />);
+    const ref: PayslipRecord = {
+      ...slip('ref', '0026-10', 1900, 2600),
+      addedAt: '2026-10-27T18:00:00.000Z',
+      addsToPeriod: true,
+    };
+    render(
+      <Harness
+        initial={[slip('a', '2026-08', 1700), ref]}
+        activeId="ref"
+        onClear={onClear}
+        spy={l => {
+          latest = l;
+        }}
+      />,
+    );
     // Année impossible : signalée, et jamais lue « octobre 1926 ».
     expect(screen.getByText('Non comptée : corrigez le mois')).toBeTruthy();
     expect(screen.queryByText(/1926/)).toBeNull();
@@ -318,7 +483,11 @@ describe('Fiches de paie', () => {
     fireEvent.change(screen.getByLabelText('Mois de la paie (AAAA-MM)'), { target: { value: '10/2026' } });
     fireEvent.click(save());
     expect(latest.map(p => p.id)).toEqual(['a', 'ref']);
-    expect(latest[1]).toMatchObject({ addedAt: '2026-10-27T18:00:00.000Z', addsToPeriod: true, extracted: { period: '2026-10', netPaid: 1900 } });
+    expect(latest[1]).toMatchObject({
+      addedAt: '2026-10-27T18:00:00.000Z',
+      addsToPeriod: true,
+      extracted: { period: '2026-10', netPaid: 1900 },
+    });
     expect(onClear).not.toHaveBeenCalled();
     expect(screen.getByText('Référence du Pilotage')).toBeTruthy();
   });

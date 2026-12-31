@@ -6,9 +6,19 @@
 import { clockDate } from './clock';
 import { AccountType, FiscalConfig, GlobalAppData, SavingsAccount, PayslipRecord } from '../types';
 import {
-  SavingsSplit, payslipSuperNet, computePayTransfers, findDueRecurring, isPayTodoLine,
-  findStaleRegulatedRates, findFiscalReview, findAvRateUpdatesDue, socialChargesRateFor,
-  accountAgeYears, computeMaturityCountdown, PFU_INCOME_TAX_RATE, isHousingSavingsIncomeTaxExempt,
+  SavingsSplit,
+  payslipSuperNet,
+  computePayTransfers,
+  findDueRecurring,
+  isPayTodoLine,
+  findStaleRegulatedRates,
+  findFiscalReview,
+  findAvRateUpdatesDue,
+  socialChargesRateFor,
+  accountAgeYears,
+  computeMaturityCountdown,
+  PFU_INCOME_TAX_RATE,
+  isHousingSavingsIncomeTaxExempt,
 } from './finance';
 import { parseISODate } from './dates';
 import { liveDone, openPay } from './payRecords';
@@ -26,13 +36,19 @@ import { DEFAULT_FISCAL_CONFIG } from '../constants';
 const TAX_FREE = [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP];
 
 /** Part « impôt sur le revenu » retenue dans le taux net, selon le régime à `asOfDate`. */
-const incomeTaxShare = (account: { type: AccountType; openingDate?: string }, fiscalConfig: FiscalConfig, asOfDate: Date): number => {
+const incomeTaxShare = (
+  account: { type: AccountType; openingDate?: string },
+  fiscalConfig: FiscalConfig,
+  asOfDate: Date,
+): number => {
   // Ancienneté inconnue : jamais d'exonération non prouvée (comme computeCapitalGainsTax).
   const age = account.openingDate ? accountAgeYears(account.openingDate, asOfDate) : 0;
   switch (account.type) {
-    case AccountType.PEA: return age >= fiscalConfig.legalMaturity.pea ? 0 : PFU_INCOME_TAX_RATE;
+    case AccountType.PEA:
+      return age >= fiscalConfig.legalMaturity.pea ? 0 : PFU_INCOME_TAX_RATE;
     // Après 8 ans : gains annuels supposés sous l'abattement de 4 600 €.
-    case AccountType.ASSURANCE_VIE: return age >= fiscalConfig.legalMaturity.assuranceVie ? 0 : PFU_INCOME_TAX_RATE;
+    case AccountType.ASSURANCE_VIE:
+      return age >= fiscalConfig.legalMaturity.assuranceVie ? 0 : PFU_INCOME_TAX_RATE;
     // Plus-values de crypto et de compte-titres : PFU quelle que soit la durée de détention
     // (art. 150 VH bis du CGI pour la crypto). Livret bancaire, compte à terme, compte
     // rémunéré (« Autre », compte courant) : intérêts imposés chaque année au PFU.
@@ -49,7 +65,8 @@ const incomeTaxShare = (account: { type: AccountType; openingDate?: string }, fi
       return isHousingSavingsIncomeTaxExempt(account, asOfDate) ? 0 : PFU_INCOME_TAX_RATE;
     // PEE : toujours exonéré d'impôt sur le revenu. PER et immobilier : régime de sortie trop
     // particulier, seuls les prélèvements sociaux sont retenus.
-    default: return 0;
+    default:
+      return 0;
   }
 };
 
@@ -69,12 +86,15 @@ const incomeTaxShare = (account: { type: AccountType; openingDate?: string }, fi
 export const netAnnualRate = (
   account: { type: AccountType; interestRate?: number; managementFee?: number; openingDate?: string },
   fiscalConfig: FiscalConfig,
-  asOfDate: Date = clockDate()
+  asOfDate: Date = clockDate(),
 ): number => {
   const rate = account.interestRate || 0;
   if (TAX_FREE.includes(account.type)) return rate;
   const afterFees = Math.max(0, rate - (account.managementFee || 0));
-  return afterFees * (1 - socialChargesRateFor(account, fiscalConfig, asOfDate) - incomeTaxShare(account, fiscalConfig, asOfDate));
+  return (
+    afterFees *
+    (1 - socialChargesRateFor(account, fiscalConfig, asOfDate) - incomeTaxShare(account, fiscalConfig, asOfDate))
+  );
 };
 
 /**
@@ -86,7 +106,7 @@ export const netAnnualRate = (
 export const netMonthlyRateSchedule = (
   account: { type: AccountType; interestRate?: number; managementFee?: number; openingDate?: string },
   fiscalConfig: FiscalConfig,
-  start: Date
+  start: Date,
 ): ((m: number) => number) => {
   const before = netAnnualRate(account, fiscalConfig, start) / 100 / 12;
   const maturity = computeMaturityCountdown({ ...account, totalAmount: 0 }, fiscalConfig, start);
@@ -140,20 +160,33 @@ export const projectSavings = (
   asOfDate: Date = clockDate(),
   assumedRates?: Readonly<Record<string, number>>,
   /** Mensualités de votre prêt étudiant, par mois (loanOutflows de ./loan). */
-  loanOut?: LoanOutflows
+  loanOut?: LoanOutflows,
 ): ProjectionResult => {
   // Les plafonds se vérifient sur le solde RÉEL (part des parents comprise) ; le résultat
   // ne compte que votre part. Les intérêts du capital parental vous reviennent (accord
   // familial) : ils s'ajoutent à votre part.
   // Rendement observé : déjà net des frais du contrat (ils ne sont pas retirés une seconde fois).
-  const setup = prepareProjection(accounts, asOfDate, a => netMonthlyRateSchedule(growthView(a, assumedRates), fiscalConfig, asOfDate));
+  const setup = prepareProjection(accounts, asOfDate, a =>
+    netMonthlyRateSchedule(growthView(a, assumedRates), fiscalConfig, asOfDate),
+  );
   const start = setup.base.reduce((s, a) => s + a.ownedAmount, 0);
   const months = years * 12;
   // Restitution au mois R (0 : ce mois-ci, avant tout intérêt), comme dans le simulateur.
-  const state = runProjection(setup, fiscalConfig, { months, deposit: () => monthly, split, restitutionMonth: restitutionInMonths, loanOut });
+  const state = runProjection(setup, fiscalConfig, {
+    months,
+    deposit: () => monthly,
+    split,
+    restitutionMonth: restitutionInMonths,
+    loanOut,
+  });
   const total = projectedTotal(state);
   return {
-    total, deposited: state.deposited, interest: total - start - state.deposited + state.taxes, tax: state.taxes, closedPeas: state.closedPeas, unplaced: state.unplaced,
+    total,
+    deposited: state.deposited,
+    interest: total - start - state.deposited + state.taxes,
+    tax: state.taxes,
+    closedPeas: state.closedPeas,
+    unplaced: state.unplaced,
     byAccount: state.accounts.filter(a => a.own >= 0.5).map(a => ({ accountId: a.id, name: a.name, amount: a.own })),
   };
 };
@@ -168,13 +201,16 @@ export const projectSavings = (
  * de 420 € ne se répète pas, le proposer comme une hausse ferait épargner chaque mois un argent
  * reçu une fois. Il compte dans le total du mois (payslipMonths), pas ici.
  */
-export const detectPayRaise = (payslips: PayslipRecord[]): { latest: PayslipRecord; previousNet: number; latestNet: number; delta: number } | null => {
+export const detectPayRaise = (
+  payslips: PayslipRecord[],
+): { latest: PayslipRecord; previousNet: number; latestNet: number; delta: number } | null => {
   const dated = payslipMonths(payslips).flatMap(({ slips: [p] }) => {
     if (!p) return []; // un mois sans fiche n'a pas de net à comparer
     const net = p.addsToPeriod ? undefined : payslipSuperNet(p.extracted);
     return net === undefined ? [] : [{ p, net }];
   });
-  const last = dated.at(-1), prev = dated.at(-2);
+  const last = dated.at(-1),
+    prev = dated.at(-2);
   if (!last || !prev) return null;
   const delta = last.net - prev.net;
   return delta >= 20 ? { latest: last.p, previousNet: prev.net, latestNet: last.net, delta } : null;
@@ -201,7 +237,13 @@ export const computeBadgeCount = (data: GlobalAppData, asOfDate: Date = clockDat
     count += pay.lines.filter(l => isPayTodoLine(l) && !done[l.key]).length;
   } else if (data.config?.paydayDay) {
     // Même objectif que le Pilotage et l'Accueil (lib/payAdjustment) : rien à répartir, rien à faire.
-    const transfers = computePayTransfers({ expenses: data.expenses || [], subscriptions: data.subscriptions, leisureBudget: data.config.leisureBudget ?? 0, projectSavings: data.config.projectSavings ?? 0, asOf: asOfDate });
+    const transfers = computePayTransfers({
+      expenses: data.expenses || [],
+      subscriptions: data.subscriptions,
+      leisureBudget: data.config.leisureBudget ?? 0,
+      projectSavings: data.config.projectSavings ?? 0,
+      asOf: asOfDate,
+    });
     if (transfers.some(isPayTodoLine) || computeMonthTarget(data, asOfDate).total > 0) count += 1;
   }
   count += findDueRecurring(data.recurringMovements || [], accounts, asOfDate).length;

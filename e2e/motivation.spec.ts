@@ -5,7 +5,13 @@ import { goTo } from './nav';
 
 const openDemo = async (page: Page) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
 };
@@ -13,12 +19,13 @@ const openDemo = async (page: Page) => {
 /** Ouvre une carte des Paramètres (repliées par défaut). */
 const openCard = async (page: Page, name: string) => {
   const button = page.locator('main').getByRole('button', { name, exact: true });
-  if (await button.getAttribute('aria-expanded') !== 'true') await button.click();
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
 };
 
 /** Carte et jauge du mois d'épargne en cours (« Épargne de novembre »), pas « Épargne de précaution ». */
-const SAVINGS_MONTH = /^Épargne (de |d')(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)$/;
+const SAVINGS_MONTH =
+  /^Épargne (de |d')(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)$/;
 
 test.describe('Motivation (démo)', () => {
   test('la carte « Bons mois » montre la série, la paie en cours est sur la jauge unique', async ({ page }) => {
@@ -34,7 +41,10 @@ test.describe('Motivation (démo)', () => {
     // La carte porte le nom du mois d'épargne ; son début (la paie) est rappelé dessous.
     const savings = page.getByRole('region', { name: SAVINGS_MONTH });
     await expect(savings).toContainText(/Depuis la paie du/);
-    await expect(savings.getByRole('progressbar', { name: SAVINGS_MONTH })).toHaveAttribute('aria-valuetext', /bon mois dès 500\s€/);
+    await expect(savings.getByRole('progressbar', { name: SAVINGS_MONTH })).toHaveAttribute(
+      'aria-valuetext',
+      /bon mois dès 500\s€/,
+    );
     await expect(savings).toContainText(/Bon mois (dès 500\s€|acquis)/);
     // Le taux d'épargne lit la même fenêtre (la paie), plus le mois civil.
     await expect(savings).toContainText(/Cette paie \d+ %/);
@@ -54,7 +64,7 @@ test.describe('Motivation (démo)', () => {
     await expect(review).toHaveCount(0);
   });
 
-  test('la feuille des jalons s\'ouvre et liste les jalons', async ({ page }) => {
+  test("la feuille des jalons s'ouvre et liste les jalons", async ({ page }) => {
     await openDemo(page);
     await page.getByRole('button', { name: 'Voir vos jalons' }).click();
     const sheet = page.getByRole('dialog', { name: 'Vos jalons' });

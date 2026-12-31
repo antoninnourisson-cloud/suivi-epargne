@@ -11,11 +11,17 @@ const createReader = () => {
     async read<T>(load: () => Promise<T>, show: (r: Loaded<T>) => void): Promise<Loaded<T>> {
       const mine = ++latest;
       let result: Loaded<T>;
-      try { result = { state: 'ready', value: await load() }; } catch (error) { result = { state: 'failed', error }; }
+      try {
+        result = { state: 'ready', value: await load() };
+      } catch (error) {
+        result = { state: 'failed', error };
+      }
       if (mine === latest) show(result);
       return result;
     },
-    stop() { latest += 1; },
+    stop() {
+      latest += 1;
+    },
   };
 };
 
@@ -24,11 +30,14 @@ const createReader = () => {
  * pendant la relecture (après une action) ; `retry` remontre l'attente (bouton « Réessayer »). Les deux
  * renvoient le résultat.
  */
-export const useLoaded = <T,>(load: () => Promise<T>, enabled = true) => {
+export const useLoaded = <T>(load: () => Promise<T>, enabled = true) => {
   const [result, setResult] = useState<Loaded<T>>({ state: 'loading' });
   const [reader] = useState(createReader);
   const reload = useCallback(() => reader.read(load, setResult), [reader, load]);
-  const retry = useCallback(() => { setResult({ state: 'loading' }); return reload(); }, [reload]);
+  const retry = useCallback(() => {
+    setResult({ state: 'loading' });
+    return reload();
+  }, [reload]);
   useEffect(() => {
     if (enabled) void reload();
     return () => reader.stop();

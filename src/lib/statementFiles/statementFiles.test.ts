@@ -69,7 +69,7 @@ describe('parseAmount', () => {
     expect(parseAmount('−8,20')).toBe(-8.2);
     expect(parseAmount('+3')).toBe(3);
   });
-  it('refuse ce qui n\'est pas un montant', () => {
+  it("refuse ce qui n'est pas un montant", () => {
     for (const v of ['', 'abc', '--', '1,2,3', '12.50.1', '1.2,3.4', '€']) expect(parseAmount(v), v).toBeNull();
   });
 });
@@ -124,7 +124,7 @@ describe('parseOfx', () => {
     expect(d.accounts[0].name).toBe('Compte courant ···1234');
   });
 
-  it('refuse une devise autre que l\'euro, un fichier qui n\'est pas OFX, un OFX sans relevé', () => {
+  it("refuse une devise autre que l'euro, un fichier qui n'est pas OFX, un OFX sans relevé", () => {
     expect(() => parseOfx(utf8(OFX_XML.replace('<CURDEF>EUR', '<CURDEF>USD')))).toThrow(/USD.*euros/);
     expect(() => parseOfx(utf8('bonjour'))).toThrow(StatementFileError);
     expect(() => parseOfx(utf8('<OFX><SIGNONMSGSRSV1></SIGNONMSGSRSV1></OFX>'))).toThrow(/Aucun compte/);
@@ -148,10 +148,13 @@ describe('CSV : détection', () => {
     expect(detectSeparator('a,b,c\n1,2,3')).toBe(',');
     expect(detectSeparator('a\tb\tc\n1\t2\t3')).toBe('\t');
     expect(detectSeparator('"a;b",c,d\n"1;2",3,4')).toBe(',');
-    expect(parseDelimited('a,"b,""c""",d\n1,2,3', ',')).toEqual([['a', 'b,"c"', 'd'], ['1', '2', '3']]);
+    expect(parseDelimited('a,"b,""c""",d\n1,2,3', ',')).toEqual([
+      ['a', 'b,"c"', 'd'],
+      ['1', '2', '3'],
+    ]);
   });
 
-  it('; avec débit et crédit, lignes de banque avant l\'en-tête, windows-1252 accentué', async () => {
+  it("; avec débit et crédit, lignes de banque avant l'en-tête, windows-1252 accentué", async () => {
     const r = await readLocalStatement(fileOf('releve-septembre.csv', latin1(CSV_FR)));
     expect(r.kind).toBe('statement');
     if (r.kind !== 'statement') return;
@@ -169,7 +172,8 @@ describe('CSV : détection', () => {
   });
 
   it(', avec montant signé et date AAAA-MM-JJ', async () => {
-    const csv = 'Date,Description,Montant (EUR)\n2026-10-01,"Café, croissant",-3.40\n2026-10-02,Virement reçu,"1,500.00"\n';
+    const csv =
+      'Date,Description,Montant (EUR)\n2026-10-01,"Café, croissant",-3.40\n2026-10-02,Virement reçu,"1,500.00"\n';
     const r = await readLocalStatement(fileOf('compte.csv', utf8(csv)));
     expect(r.kind).toBe('statement');
     if (r.kind === 'statement') {
@@ -180,7 +184,7 @@ describe('CSV : détection', () => {
     }
   });
 
-  it('colonne Solde : solde de la ligne la plus récente, quel que soit l\'ordre du fichier', () => {
+  it("colonne Solde : solde de la ligne la plus récente, quel que soit l'ordre du fichier", () => {
     const asc = 'Date;Libellé;Montant;Solde\n01/10/2026;A;-10,00;990,00\n02/10/2026;B;-5,00;985,00\n';
     const desc = 'Date;Libellé;Montant;Solde\n02/10/2026;B;-5,00;985,00\n01/10/2026;A;-10,00;990,00\n';
     for (const text of [asc, desc]) {
@@ -193,7 +197,9 @@ describe('CSV : détection', () => {
     // Deux lignes le même jour : la dernière du fichier si les dates montent, la première si elles descendent.
     const sameAsc = guessCsv('Date;Libellé;Montant;Solde\n02/10/2026;A;-10,00;990,00\n02/10/2026;B;-5,00;985,00\n');
     expect(buildCsvStatement(sameAsc.table, sameAsc.mapping, 'x.csv').accounts[0].closingBalance).toBe(985);
-    const sameDesc = guessCsv('Date;Libellé;Montant;Solde\n02/10/2026;B;-5,00;985,00\n02/10/2026;A;-10,00;990,00\n01/10/2026;Z;-10,00;1000,00\n');
+    const sameDesc = guessCsv(
+      'Date;Libellé;Montant;Solde\n02/10/2026;B;-5,00;985,00\n02/10/2026;A;-10,00;990,00\n01/10/2026;Z;-10,00;1000,00\n',
+    );
     expect(buildCsvStatement(sameDesc.table, sameDesc.mapping, 'x.csv').accounts[0].closingBalance).toBe(985);
   });
 
@@ -209,11 +215,15 @@ describe('CSV : détection', () => {
     // Colonnes choisies à la main.
     const m = { ...r.mapping, amount: 2 };
     expect(mappingIsComplete(m)).toBe(true);
-    expect(buildCsvStatement(r.table, m, 'x.csv').accounts[0].movements).toEqual([{ date: '2026-10-01', label: 'A', amount: 5, type: 'IN' }]);
+    expect(buildCsvStatement(r.table, m, 'x.csv').accounts[0].movements).toEqual([
+      { date: '2026-10-01', label: 'A', amount: 5, type: 'IN' },
+    ]);
   });
 
   it('un débit sans signe est négatif ; un crédit positif reste une entrée, un crédit négatif reste une sortie (AUDIT-BUG-07)', () => {
-    const g = guessCsv('Date;Libellé;Débit;Crédit\n01/10/2026;A;10,00;\n02/10/2026;B;;20,00\n03/10/2026;C;;\nnon;D;1,00;\n04/10/2026;Remise annulée;;-12,50\n05/10/2026;Débit signé;-8,00;\n');
+    const g = guessCsv(
+      'Date;Libellé;Débit;Crédit\n01/10/2026;A;10,00;\n02/10/2026;B;;20,00\n03/10/2026;C;;\nnon;D;1,00;\n04/10/2026;Remise annulée;;-12,50\n05/10/2026;Débit signé;-8,00;\n',
+    );
     const a = buildCsvStatement(g.table, g.mapping, 'x.csv').accounts[0];
     expect(a.movements.map(m => [m.label, m.type, m.amount])).toEqual([
       ['A', 'OUT', 10],
@@ -226,25 +236,33 @@ describe('CSV : détection', () => {
 
   it('trois ordres d’opérations du même jour : croissant, décroissant et incohérent marqué à vérifier (AUDIT-BUG-07)', () => {
     // 1. Chronologique (du plus ancien au plus récent) : 590 -> -10 (580) -> -20 (560)
-    const sameDayAsc = guessCsv('Date;Libellé;Montant;Solde\n05/12/2026;Café;-10,00;580,00\n05/12/2026;Courses;-20,00;560,00\n');
+    const sameDayAsc = guessCsv(
+      'Date;Libellé;Montant;Solde\n05/12/2026;Café;-10,00;580,00\n05/12/2026;Courses;-20,00;560,00\n',
+    );
     const accAsc = buildCsvStatement(sameDayAsc.table, sameDayAsc.mapping, 'x.csv').accounts[0];
     expect(accAsc.closingBalance).toBe(560);
     expect(accAsc.balanceUncertain).toBeUndefined();
 
     // 2. Antéchronologique (du plus récent au plus ancien) : 560 en haut, 580 en bas -> 560 retenu
-    const sameDayDesc = guessCsv('Date;Libellé;Montant;Solde\n05/12/2026;Courses;-20,00;560,00\n05/12/2026;Café;-10,00;580,00\n');
+    const sameDayDesc = guessCsv(
+      'Date;Libellé;Montant;Solde\n05/12/2026;Courses;-20,00;560,00\n05/12/2026;Café;-10,00;580,00\n',
+    );
     const accDesc = buildCsvStatement(sameDayDesc.table, sameDayDesc.mapping, 'x.csv').accounts[0];
     expect(accDesc.closingBalance).toBe(560);
     expect(accDesc.balanceUncertain).toBeUndefined();
 
     // 3. Ordre mélangé / soldes incohérents le même jour : ni croissant ni décroissant ne s'additionne
-    const sameDayShuffled = guessCsv('Date;Libellé;Montant;Solde\n05/12/2026;A;-10,00;580,00\n05/12/2026;B;-30,00;530,00\n05/12/2026;C;-20,00;560,00\n');
+    const sameDayShuffled = guessCsv(
+      'Date;Libellé;Montant;Solde\n05/12/2026;A;-10,00;580,00\n05/12/2026;B;-30,00;530,00\n05/12/2026;C;-20,00;560,00\n',
+    );
     const accShuffled = buildCsvStatement(sameDayShuffled.table, sameDayShuffled.mapping, 'x.csv').accounts[0];
     expect(accShuffled.closingBalance).toBeUndefined();
     expect(accShuffled.balanceUncertain).toBe(true);
 
     // Soldes incohérents sur plusieurs jours : dernier jour unique gardé mais marqué à vérifier
-    const multiDayBroken = guessCsv('Date;Libellé;Montant;Solde\n01/12/2026;A;-10,00;580,00\n05/12/2026;B;-20,00;500,00\n');
+    const multiDayBroken = guessCsv(
+      'Date;Libellé;Montant;Solde\n01/12/2026;A;-10,00;580,00\n05/12/2026;B;-20,00;500,00\n',
+    );
     const accBroken = buildCsvStatement(multiDayBroken.table, multiDayBroken.mapping, 'x.csv').accounts[0];
     expect(accBroken.closingBalance).toBe(500);
     expect(accBroken.balanceUncertain).toBe(true);
@@ -256,22 +274,56 @@ describe('CSV : détection', () => {
       const a = buildCsvStatement(g.table, g.mapping, 'x.csv').accounts[0];
       return [a.closingBalance, a.closingDate, a.balanceUncertain];
     };
-    const perDay = ['01/12/2026;A;-10,00;', '01/12/2026;B;-20,00;970,00', '05/12/2026;C;-5,00;', '05/12/2026;D;-15,00;950,00'];
+    const perDay = [
+      '01/12/2026;A;-10,00;',
+      '01/12/2026;B;-20,00;970,00',
+      '05/12/2026;C;-5,00;',
+      '05/12/2026;D;-15,00;950,00',
+    ];
     expect(closing(perDay)).toEqual([950, '2026-12-05', undefined]);
     expect(closing([...perDay].reverse())).toEqual([950, '2026-12-05', undefined]);
     // Solde de départ et solde final sur leurs propres lignes, sans montant.
-    expect(closing(['01/12/2026;SOLDE AU 01/12;;1000,00', '03/12/2026;A;-30,00;', '05/12/2026;B;-20,00;', '05/12/2026;SOLDE AU 05/12;;950,00'])).toEqual([950, '2026-12-05', undefined]);
+    expect(
+      closing([
+        '01/12/2026;SOLDE AU 01/12;;1000,00',
+        '03/12/2026;A;-30,00;',
+        '05/12/2026;B;-20,00;',
+        '05/12/2026;SOLDE AU 05/12;;950,00',
+      ]),
+    ).toEqual([950, '2026-12-05', undefined]);
     // Le même solde, celui du compte, sur toutes les lignes.
-    expect(closing(['01/12/2026;A;-10,00;950,00', '05/12/2026;B;-20,00;950,00', '05/12/2026;C;-5,00;950,00'])).toEqual([950, '2026-12-05', undefined]);
+    expect(closing(['01/12/2026;A;-10,00;950,00', '05/12/2026;B;-20,00;950,00', '05/12/2026;C;-5,00;950,00'])).toEqual([
+      950,
+      '2026-12-05',
+      undefined,
+    ]);
     // Dates d'opération dans le désordre, soldes qui s'additionnent quand même.
-    expect(closing(['03/12/2026;A;-10,00;990,00', '01/12/2026;B;-20,00;970,00', '05/12/2026;C;-20,00;950,00'])).toEqual([950, '2026-12-05', undefined]);
+    expect(closing(['03/12/2026;A;-10,00;990,00', '01/12/2026;B;-20,00;970,00', '05/12/2026;C;-20,00;950,00'])).toEqual(
+      [950, '2026-12-05', undefined],
+    );
     // Opérations après le dernier solde écrit : elles comptent.
-    expect(closing(['01/12/2026;A;-10,00;990,00', '02/12/2026;B;-20,00;970,00', '05/12/2026;C;-20,00;'])).toEqual([950, '2026-12-05', undefined]);
+    expect(closing(['01/12/2026;A;-10,00;990,00', '02/12/2026;B;-20,00;970,00', '05/12/2026;C;-20,00;'])).toEqual([
+      950,
+      '2026-12-05',
+      undefined,
+    ]);
     // Un montant illisible au milieu casse la chaîne : à vérifier.
-    expect(closing(['01/12/2026;A;-10,00;990,00', '02/12/2026;B;??;970,00', '05/12/2026;C;-20,00;950,00'])).toEqual([950, '2026-12-05', true]);
+    expect(closing(['01/12/2026;A;-10,00;990,00', '02/12/2026;B;??;970,00', '05/12/2026;C;-20,00;950,00'])).toEqual([
+      950,
+      '2026-12-05',
+      true,
+    ]);
     // Deux sens possibles, soldes de fin différents : les dates départagent.
-    expect(closing(['01/12/2026;A;10,00;1010,00', '05/12/2026;B;-10,00;1000,00'])).toEqual([1000, '2026-12-05', undefined]);
-    expect(closing(['05/12/2026;A;10,00;1010,00', '01/12/2026;B;-10,00;1000,00'])).toEqual([1010, '2026-12-05', undefined]);
+    expect(closing(['01/12/2026;A;10,00;1010,00', '05/12/2026;B;-10,00;1000,00'])).toEqual([
+      1000,
+      '2026-12-05',
+      undefined,
+    ]);
+    expect(closing(['05/12/2026;A;10,00;1010,00', '01/12/2026;B;-10,00;1000,00'])).toEqual([
+      1010,
+      '2026-12-05',
+      undefined,
+    ]);
   });
 
   it('numéros longs masqués dans les libellés', () => {
@@ -305,9 +357,10 @@ describe('readLocalStatement', () => {
 });
 
 describe('montants ambigus et détection OFX (audit)', () => {
-  const ofx = (amount: string) => `OFXHEADER:100\nDATA:OFXSGML\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR<BANKACCTFROM><ACCTID>00012345678<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST><STMTTRN><DTPOSTED>20260903<TRNAMT>${amount}<NAME>TEST</STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>1.250<DTASOF>20260930</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+  const ofx = (amount: string) =>
+    `OFXHEADER:100\nDATA:OFXSGML\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR<BANKACCTFROM><ACCTID>00012345678<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST><STMTTRN><DTPOSTED>20260903<TRNAMT>${amount}<NAME>TEST</STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>1.250<DTASOF>20260930</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
 
-  it("OFX : le point est toujours décimal, une virgule seule aussi", () => {
+  it('OFX : le point est toujours décimal, une virgule seule aussi', () => {
     const a = parseOfx(utf8(ofx('-45.000'))).accounts[0];
     expect(a.movements[0].amount).toBe(45);
     expect(a.closingBalance).toBe(1.25);
@@ -324,7 +377,7 @@ describe('montants ambigus et détection OFX (audit)', () => {
     expect(ok.ambiguous).toBe(false);
   });
 
-  it("un OFX nommé « document » est reconnu à son contenu", async () => {
+  it('un OFX nommé « document » est reconnu à son contenu', async () => {
     const r = await readLocalStatement(fileOf('document', utf8(ofx('-4.50'))));
     expect(r.kind).toBe('statement');
   });

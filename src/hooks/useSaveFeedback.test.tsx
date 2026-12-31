@@ -6,22 +6,38 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LastSave } from './portfolio/syncContext';
 import { LastSaveContext, useSaveFeedback } from './useSaveFeedback';
 
-const save = (second: number, complete = true): LastSave => ({ at: new Date(2026, 9, 14, 9, 0, second), complete, quiet: false });
+const save = (second: number, complete = true): LastSave => ({
+  at: new Date(2026, 9, 14, 9, 0, second),
+  complete,
+  quiet: false,
+});
 
 /** Le bouton, avec la dernière écriture confirmée que l'app lui donne. */
 const button = () => {
   let current: LastSave | null = null;
-  const wrapper = ({ children }: { children: ReactNode }) => <LastSaveContext.Provider value={current}>{children}</LastSaveContext.Provider>;
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <LastSaveContext.Provider value={current}>{children}</LastSaveContext.Provider>
+  );
   const hook = renderHook(() => useSaveFeedback(), { wrapper });
   return {
     status: () => hook.result.current.status,
-    click: () => { act(() => hook.result.current.markPending()); },
-    confirmed: (s: LastSave) => { current = s; hook.rerender(); },
+    click: () => {
+      act(() => hook.result.current.markPending());
+    },
+    confirmed: (s: LastSave) => {
+      current = s;
+      hook.rerender();
+    },
   };
 };
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('useSaveFeedback', () => {
   it('deux enregistrements rapprochés : la réponse du premier ne vaut pas pour le second', () => {
@@ -32,7 +48,9 @@ describe('useSaveFeedback', () => {
     expect(b.status()).toBe('pending');
     b.confirmed(save(2));
     expect(b.status()).toBe('saved');
-    act(() => { vi.advanceTimersByTime(3000); });
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
     expect(b.status()).toBe('idle');
   });
 

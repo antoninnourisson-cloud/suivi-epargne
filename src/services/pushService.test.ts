@@ -31,7 +31,8 @@ type Sub = ReturnType<typeof makeSubscription>;
 
 let subscription: Sub;
 let current: Sub | null;
-let registration: { pushManager: { getSubscription: () => Promise<Sub | null>; subscribe: ReturnType<typeof vi.fn> } } | undefined;
+let registration:
+  { pushManager: { getSubscription: () => Promise<Sub | null>; subscribe: ReturnType<typeof vi.fn> } } | undefined;
 const subscribe = vi.fn();
 
 beforeEach(() => {
@@ -48,13 +49,17 @@ beforeEach(() => {
   subscribe.mockImplementation(async () => subscription);
   registration = { pushManager: { getSubscription: async () => current, subscribe } };
   vi.stubGlobal('Notification', { permission: 'granted', requestPermission: vi.fn(async () => 'granted') });
-  vi.stubGlobal('PushManager', function PushManager() { /* présent */ });
+  vi.stubGlobal('PushManager', function PushManager() {
+    /* présent */
+  });
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
     value: { getRegistration: async () => registration },
   });
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('refreshPushRegistration', () => {
   it('notifications activées ici : abonnement renvoyé au serveur avec la nouvelle session', async () => {
@@ -160,8 +165,13 @@ describe('enablePush', () => {
 describe('disablePush', () => {
   it("désinscription : le serveur est prévenu d'abord, puis l'abonnement local est supprimé", async () => {
     const order: string[] = [];
-    backend.unregister.mockImplementation(async () => { order.push('serveur'); });
-    subscription.unsubscribe.mockImplementation(async () => { order.push('local'); return true; });
+    backend.unregister.mockImplementation(async () => {
+      order.push('serveur');
+    });
+    subscription.unsubscribe.mockImplementation(async () => {
+      order.push('local');
+      return true;
+    });
     await disablePush();
     expect(backend.unregister).toHaveBeenCalledWith(endpoint);
     expect(order).toEqual(['serveur', 'local']);

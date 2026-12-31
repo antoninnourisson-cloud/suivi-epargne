@@ -6,11 +6,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 type Vault = typeof import('./localVault');
 // Un module neuf = un onglet (la clé est mise en cache dans le module).
-const newTab = async (): Promise<Vault> => { vi.resetModules(); return import('./localVault'); };
+const newTab = async (): Promise<Vault> => {
+  vi.resetModules();
+  return import('./localVault');
+};
 const sample = { savedAt: '2026-10-20T10:00:00.000Z', data: { accounts: [{ id: 'a', totalAmount: 42 }] } };
 
-beforeEach(() => { vi.stubGlobal('indexedDB', new IDBFactory()); });
-afterEach(() => { vi.unstubAllGlobals(); });
+beforeEach(() => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('coffre local : première clé', () => {
   it('two tabs creating the key at once end up sharing one key', async () => {

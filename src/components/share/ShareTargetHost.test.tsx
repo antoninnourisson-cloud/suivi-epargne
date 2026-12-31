@@ -15,14 +15,23 @@ vi.mock('../../services/sharedFile', async importOriginal => ({
 }));
 const stubProps: Record<string, Record<string, unknown>> = {};
 vi.mock('../StatementImport', () => ({
-  StatementImport: (p: Record<string, unknown>) => { stubProps.StatementImport = p; return <div data-testid="statement" />; },
+  StatementImport: (p: Record<string, unknown>) => {
+    stubProps.StatementImport = p;
+    return <div data-testid="statement" />;
+  },
 }));
 vi.mock('../TaxNoticePanel', () => ({
-  TaxNoticePanel: (p: Record<string, unknown>) => { stubProps.TaxNoticePanel = p; return <div data-testid="tax" />; },
+  TaxNoticePanel: (p: Record<string, unknown>) => {
+    stubProps.TaxNoticePanel = p;
+    return <div data-testid="tax" />;
+  },
 }));
 
 vi.mock('../capture/CaptureReader', () => ({
-  CaptureReader: (p: Record<string, unknown>) => { stubProps.CaptureReader = p; return <div data-testid="capture" />; },
+  CaptureReader: (p: Record<string, unknown>) => {
+    stubProps.CaptureReader = p;
+    return <div data-testid="capture" />;
+  },
 }));
 
 import { ShareTargetHost, describeFileSize, describeReceivedAt, type ShareTargetHostProps } from './ShareTargetHost';
@@ -32,9 +41,15 @@ const pdf = new File(['%PDF'], 'Bulletin octobre.pdf', { type: 'application/pdf'
 const setup = (over: Partial<ShareTargetHostProps> = {}) => {
   const doc = emptyData();
   const props: ShareTargetHostProps = {
-    marker: '1', ready: true,
+    marker: '1',
+    ready: true,
     data: { doc, geminiApiKey: 'cle', patchConfig: vi.fn(), setFiscalConfig: vi.fn() },
-    onImportStatement: vi.fn(() => null), onBalances: vi.fn(() => null), onBill: vi.fn(), onPayslip: vi.fn(), onOpenKeys: vi.fn(), onDone: vi.fn(),
+    onImportStatement: vi.fn(() => null),
+    onBalances: vi.fn(() => null),
+    onBill: vi.fn(),
+    onPayslip: vi.fn(),
+    onOpenKeys: vi.fn(),
+    onDone: vi.fn(),
     ...over,
   };
   return { props, ...render(<ShareTargetHost {...props} />) };
@@ -70,7 +85,9 @@ describe('Partager vers Pécule', () => {
 
   it('avant toute lecture : nom, taille, heure de réception et « Vous n’avez rien partagé ? »', async () => {
     const at = new Date(2026, 9, 29, 14, 32).getTime();
-    take.mockResolvedValue(new File([new Uint8Array(2500)], 'inconnu.pdf', { type: 'application/pdf', lastModified: at }));
+    take.mockResolvedValue(
+      new File([new Uint8Array(2500)], 'inconnu.pdf', { type: 'application/pdf', lastModified: at }),
+    );
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 29, 14, 40) });
     try {
       const { props } = setup();
@@ -155,7 +172,9 @@ describe('Partager vers Pécule', () => {
   });
 
   it('sans clé Gemini : le dire, mener aux Paramètres, fichier abandonné', async () => {
-    const { props } = setup({ data: { doc: emptyData(), geminiApiKey: '', patchConfig: vi.fn(), setFiscalConfig: vi.fn() } });
+    const { props } = setup({
+      data: { doc: emptyData(), geminiApiKey: '', patchConfig: vi.fn(), setFiscalConfig: vi.fn() },
+    });
     const dialog = await screen.findByRole('dialog', { name: 'Fichier non importé' });
     expect(dialog.textContent).toMatch(/clé Gemini/);
     expect(dialog.textContent).toMatch(/Le fichier reçu a été effacé/);

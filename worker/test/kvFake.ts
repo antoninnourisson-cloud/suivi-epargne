@@ -9,7 +9,10 @@ export class MemoryKV {
   private live(key: string) {
     const e = this.data.get(key);
     if (!e) return undefined;
-    if (e.expiresAt !== undefined && Date.now() >= e.expiresAt) { this.data.delete(key); return undefined; }
+    if (e.expiresAt !== undefined && Date.now() >= e.expiresAt) {
+      this.data.delete(key);
+      return undefined;
+    }
     return e;
   }
 
@@ -30,15 +33,24 @@ export class MemoryKV {
   }
 
   async put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> {
-    if (opts?.expirationTtl !== undefined && opts.expirationTtl < 60) throw new Error(`KV: expirationTtl ${opts.expirationTtl} < 60`);
+    if (opts?.expirationTtl !== undefined && opts.expirationTtl < 60)
+      throw new Error(`KV: expirationTtl ${opts.expirationTtl} < 60`);
     this.writes++;
     this.data.set(key, { value, expiresAt: opts?.expirationTtl ? Date.now() + opts.expirationTtl * 1000 : undefined });
   }
 
-  async delete(key: string): Promise<void> { this.writes++; this.data.delete(key); }
+  async delete(key: string): Promise<void> {
+    this.writes++;
+    this.data.delete(key);
+  }
 
-  async list(opts: { prefix?: string; cursor?: string } = {}): Promise<{ keys: { name: string }[]; list_complete: true; cursor: string }> {
-    const keys = [...this.data.keys()].filter(k => this.live(k) && k.startsWith(opts.prefix || '')).sort().map(name => ({ name }));
+  async list(
+    opts: { prefix?: string; cursor?: string } = {},
+  ): Promise<{ keys: { name: string }[]; list_complete: true; cursor: string }> {
+    const keys = [...this.data.keys()]
+      .filter(k => this.live(k) && k.startsWith(opts.prefix || ''))
+      .sort()
+      .map(name => ({ name }));
     return { keys, list_complete: true, cursor: '' };
   }
 
@@ -46,7 +58,9 @@ export class MemoryKV {
     return [...this.data.keys()].filter(k => this.live(k) && k.startsWith(prefix)).sort();
   }
 
-  asKV(): KVNamespace { return this as unknown as KVNamespace; }
+  asKV(): KVNamespace {
+    return this as unknown as KVNamespace;
+  }
 }
 
 /** Exporte une clé Web Crypto au format JWK (sans conversion forcée : Workers typent un retour union). */

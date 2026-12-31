@@ -23,7 +23,7 @@ beforeEach(() => {
   svc.isCloudBackupAvailable.mockReturnValue(true);
 });
 
-describe("rappel annuel du code de secours (Accueil)", () => {
+describe('rappel annuel du code de secours (Accueil)', () => {
   it('activée depuis plus d’un an, code jamais retapé : rappel', async () => {
     svc.getDeviceEnrollment.mockResolvedValue({ enabledAt: yearsAgo(1) });
     const { result } = renderHook(() => useBackupCodeCheckDue());
@@ -43,9 +43,18 @@ describe("rappel annuel du code de secours (Accueil)", () => {
     svc.readStatus.mockReturnValue({ lastUploadAt: new Date(now - 34 * 86_400_000).toISOString() });
     const stale = renderHook(() => useBackupCodeCheckDue());
     await waitFor(() => expect(stale.result.current.uploadProblem).toMatchObject({ kind: 'stale', days: 34 }));
-    svc.readStatus.mockReturnValue({ lastUploadAt: new Date(now - 2 * 86_400_000).toISOString(), lastError: 'OFFLINE', lastErrorAt: new Date(now - 86_400_000).toISOString() });
+    svc.readStatus.mockReturnValue({
+      lastUploadAt: new Date(now - 2 * 86_400_000).toISOString(),
+      lastError: 'OFFLINE',
+      lastErrorAt: new Date(now - 86_400_000).toISOString(),
+    });
     const failed = renderHook(() => useBackupCodeCheckDue());
-    await waitFor(() => expect(failed.result.current.uploadProblem).toMatchObject({ kind: 'error', reason: 'Serveur injoignable (hors ligne ?).' }));
+    await waitFor(() =>
+      expect(failed.result.current.uploadProblem).toMatchObject({
+        kind: 'error',
+        reason: 'Serveur injoignable (hors ligne ?).',
+      }),
+    );
     svc.readStatus.mockReturnValue({});
   });
 

@@ -38,10 +38,17 @@ export const readUser = (store: KVNamespace, sub: string): Promise<UserRecord | 
 
 /** Écrit le compte avec une durée de vie neuve. */
 export const writeUser = (store: KVNamespace, sub: string, record: UserRecord, nowMs = clockMs()): Promise<void> =>
-  store.put(userKey(sub), JSON.stringify({ ...record, touchedAt: nowMs } satisfies UserRecord), { expirationTtl: USER_TTL });
+  store.put(userKey(sub), JSON.stringify({ ...record, touchedAt: nowMs } satisfies UserRecord), {
+    expirationTtl: USER_TTL,
+  });
 
 /** Prolonge la durée de vie après un usage, au plus une écriture par jour (quota KV). */
-export const touchUser = async (store: KVNamespace, sub: string, record: UserRecord, nowMs = clockMs()): Promise<void> => {
+export const touchUser = async (
+  store: KVNamespace,
+  sub: string,
+  record: UserRecord,
+  nowMs = clockMs(),
+): Promise<void> => {
   if (record.touchedAt !== undefined && nowMs - record.touchedAt < DAY * 1000) return;
   await writeUser(store, sub, record, nowMs);
 };
@@ -54,7 +61,7 @@ export const isUserInUse = async (store: KVNamespace, sub: string, nowMs = clock
   if ((await readSessionIndex(store, sub, nowMs)).length > 0) return true;
   const subs = readStoredList(await store.get(`push:${sub}`, 'json'));
   for (const s of subs) {
-    if (!s.sessionHash || await sessionExists(store, s.sessionHash, nowMs)) return true;
+    if (!s.sessionHash || (await sessionExists(store, s.sessionHash, nowMs))) return true;
   }
   return false;
 };
@@ -72,7 +79,10 @@ export const RECENT_WRITE_GRACE_MS = 10 * 60 * 1000;
  * besoin : la connexion crée sa session AVANT d'écrire le compte (handleAuthCallback).
  */
 export const releaseUserIfUnused = async (
-  store: KVNamespace, sub: string, nowMs = clockMs(), opts: { graceMs?: number } = {},
+  store: KVNamespace,
+  sub: string,
+  nowMs = clockMs(),
+  opts: { graceMs?: number } = {},
 ): Promise<boolean> => {
   if (await isUserInUse(store, sub, nowMs)) return false;
   if (opts.graceMs) {

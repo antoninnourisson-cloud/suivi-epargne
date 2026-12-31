@@ -15,7 +15,14 @@ interface ListItemProps {
   className?: string;
 }
 
-export const ListItem: React.FC<ListItemProps> = ({ headline, supporting, leading, trailing, actions, className = '' }) => (
+export const ListItem: React.FC<ListItemProps> = ({
+  headline,
+  supporting,
+  leading,
+  trailing,
+  actions,
+  className = '',
+}) => (
   <li className={`flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 py-3 ${className}`}>
     {leading && <span className="shrink-0">{leading}</span>}
     <div className="min-w-0 flex-1">
@@ -25,6 +32,8 @@ export const ListItem: React.FC<ListItemProps> = ({ headline, supporting, leadin
     {trailing !== undefined && trailing !== null && trailing !== false && (
       <div className="shrink-0 text-sm font-medium text-right">{trailing}</div>
     )}
-    {actions && <div className="w-full sm:w-auto shrink-0 flex flex-wrap items-center justify-end gap-1 -my-1">{actions}</div>}
+    {actions && (
+      <div className="w-full sm:w-auto shrink-0 flex flex-wrap items-center justify-end gap-1 -my-1">{actions}</div>
+    )}
   </li>
 );

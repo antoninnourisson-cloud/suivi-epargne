@@ -30,7 +30,9 @@ describe('Avis d’imposition partagé', () => {
   it('trop lourd : refusé sans rien envoyer', () => {
     vi.mocked(extractTaxNotice).mockClear();
     const gros = new File([new Uint8Array(15 * 1024 * 1024 + 1)], 'avis.pdf', { type: 'application/pdf' });
-    render(<TaxNoticePanel geminiApiKey="g" rfrByYear={{}} onSave={() => {}} onSetParts={() => {}} initialFile={gros} />);
+    render(
+      <TaxNoticePanel geminiApiKey="g" rfrByYear={{}} onSave={() => {}} onSetParts={() => {}} initialFile={gros} />,
+    );
     expect(screen.getByRole('alert').textContent).toMatch(/15 Mo/);
     expect(extractTaxNotice).not.toHaveBeenCalled();
   });

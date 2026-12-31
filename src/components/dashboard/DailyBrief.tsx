@@ -13,7 +13,9 @@ export const setDailyBrief = (on: boolean): void => lsSet(OFF_KEY, on ? '0' : '1
 
 export const DailyBrief: React.FC<{ today: string; text: string }> = ({ today, text }) => {
   const [open, setOpen] = useState(() => dailyBriefOn() && lsGet(SHOWN_KEY) !== today);
-  useEffect(() => { if (open) lsSet(SHOWN_KEY, today); }, [open, today]);
+  useEffect(() => {
+    if (open) lsSet(SHOWN_KEY, today);
+  }, [open, today]);
   if (!open) return null;
   return (
     <div className="flex items-center gap-2 rounded-2xl bg-secondary-container text-on-secondary-container pl-4 pr-1 py-1">

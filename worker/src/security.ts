@@ -9,16 +9,26 @@ import { clockMs } from '../../src/lib/clock';
 import { b64urlDecode, b64urlEncode, randomToken, utf8 } from './crypto';
 import { ignore } from '../../src/lib/ignore';
 
-interface OriginConfig { APP_URL: string; LEGACY_APP_URL?: string; EXTRA_ORIGINS?: string }
+interface OriginConfig {
+  APP_URL: string;
+  LEGACY_APP_URL?: string;
+  EXTRA_ORIGINS?: string;
+}
 
 const extraOrigins = (env: OriginConfig): string[] =>
-  (env.EXTRA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  (env.EXTRA_ORIGINS || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
 
 /** L'app, puis son ancienne adresse pendant le déménagement (origine ET chemin, comme APP_URL). */
 const appUrls = (env: OriginConfig): URL[] =>
   [env.APP_URL, env.LEGACY_APP_URL].filter((u): u is string => !!u).map(u => new URL(u));
 
-export const allowedOrigins = (env: OriginConfig): string[] => [...appUrls(env).map(u => u.origin), ...extraOrigins(env)];
+export const allowedOrigins = (env: OriginConfig): string[] => [
+  ...appUrls(env).map(u => u.origin),
+  ...extraOrigins(env),
+];
 
 /** `true` si l'en-tête Origin est absent (client non navigateur) ou autorisé. */
 export const isOriginAcceptable = (origin: string | null, env: OriginConfig): boolean =>
@@ -43,12 +53,15 @@ export const safeReturnUrl = (candidate: string | null, env: OriginConfig): stri
   try {
     const u = new URL(candidate);
     if (u.username || u.password) return env.APP_URL;
-    const ok = returnBases(env).some(b =>
-      u.origin === b.origin && (u.pathname.startsWith(b.prefix) || `${u.pathname}/` === b.prefix));
+    const ok = returnBases(env).some(
+      b => u.origin === b.origin && (u.pathname.startsWith(b.prefix) || `${u.pathname}/` === b.prefix),
+    );
     if (!ok) return env.APP_URL;
     u.hash = '';
     return u.toString();
-  } catch (e) { return ignore('adresse de retour illisible : retour à l\'app', env.APP_URL)(e); }
+  } catch (e) {
+    return ignore("adresse de retour illisible : retour à l'app", env.APP_URL)(e);
+  }
 };
 
 // ---------- State OAuth signé ----------
@@ -59,17 +72,27 @@ const STATE_KEY_INFO = 'pecule/oauth-state/hmac/v1';
 export const STATE_TTL_MS = 10 * 60 * 1000;
 export const OAUTH_COOKIE = '__Host-pecule_oauth';
 
-interface OAuthState { returnUrl: string; exp: number; nonce: string }
+interface OAuthState {
+  returnUrl: string;
+  exp: number;
+  nonce: string;
+}
 
 export const deriveStateKey = async (encryptionKeyB64url: string): Promise<CryptoKey> => {
   const ikm = await crypto.subtle.importKey('raw', b64urlDecode(encryptionKeyB64url), 'HKDF', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(
-    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: utf8(STATE_KEY_INFO) }, ikm, 256);
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: utf8(STATE_KEY_INFO) },
+    ikm,
+    256,
+  );
   return crypto.subtle.importKey('raw', bits, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 };
 
-export const newOAuthState = (returnUrl: string, nowMs = clockMs()): OAuthState =>
-  ({ returnUrl, exp: nowMs + STATE_TTL_MS, nonce: randomToken(16) });
+export const newOAuthState = (returnUrl: string, nowMs = clockMs()): OAuthState => ({
+  returnUrl,
+  exp: nowMs + STATE_TTL_MS,
+  nonce: randomToken(16),
+});
 
 export const signState = async (state: OAuthState, key: CryptoKey): Promise<string> => {
   const payload = b64urlEncode(utf8(JSON.stringify(state)));
@@ -78,19 +101,27 @@ export const signState = async (state: OAuthState, key: CryptoKey): Promise<stri
 };
 
 /** State valide (signature + expiration), ou `null`. La comparaison est faite par WebCrypto. */
-export const verifyState = async (token: string | null, key: CryptoKey, nowMs = clockMs()): Promise<OAuthState | null> => {
+export const verifyState = async (
+  token: string | null,
+  key: CryptoKey,
+  nowMs = clockMs(),
+): Promise<OAuthState | null> => {
   if (!token || token.length > 2048) return null;
   const m = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(token);
-  const payload = m?.[1], signature = m?.[2];
+  const payload = m?.[1],
+    signature = m?.[2];
   if (payload === undefined || signature === undefined) return null;
   try {
     const ok = await crypto.subtle.verify('HMAC', key, b64urlDecode(signature), utf8(payload));
     if (!ok) return null;
     const state = JSON.parse(new TextDecoder().decode(b64urlDecode(payload))) as OAuthState;
-    if (typeof state.returnUrl !== 'string' || typeof state.nonce !== 'string' || typeof state.exp !== 'number') return null;
+    if (typeof state.returnUrl !== 'string' || typeof state.nonce !== 'string' || typeof state.exp !== 'number')
+      return null;
     if (nowMs > state.exp) return null;
     return state;
-  } catch (e) { return ignore('adresse illisible : refusée', null)(e); }
+  } catch (e) {
+    return ignore('adresse illisible : refusée', null)(e);
+  }
 };
 
 export const readCookie = (req: Request, name: string): string | null => {
@@ -103,8 +134,7 @@ export const readCookie = (req: Request, name: string): string | null => {
 
 export const oauthCookie = (nonce: string): string =>
   `${OAUTH_COOKIE}=${nonce}; Path=/; Max-Age=${STATE_TTL_MS / 1000}; HttpOnly; Secure; SameSite=Lax`;
-export const clearOAuthCookie = (): string =>
-  `${OAUTH_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+export const clearOAuthCookie = (): string => `${OAUTH_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 
 export const timingSafeEqual = (a: string, b: string): boolean => {
   if (a.length !== b.length) return false;
@@ -117,7 +147,11 @@ export const timingSafeEqual = (a: string, b: string): boolean => {
 
 const MAX_BODY_BYTES = 4096;
 
-export class BodyTooLargeError extends Error { constructor() { super('BODY_TOO_LARGE'); } }
+export class BodyTooLargeError extends Error {
+  constructor() {
+    super('BODY_TOO_LARGE');
+  }
+}
 
 /**
  * Corps lu en flux, octet par octet compté : abandonné dès que `max` est dépassé, sans
@@ -142,7 +176,10 @@ export const readBodyText = async (req: Request, max = MAX_BODY_BYTES): Promise<
   }
   const bytes = new Uint8Array(total);
   let offset = 0;
-  for (const c of chunks) { bytes.set(c, offset); offset += c.byteLength; }
+  for (const c of chunks) {
+    bytes.set(c, offset);
+    offset += c.byteLength;
+  }
   return new TextDecoder().decode(bytes);
 };
 
@@ -153,5 +190,7 @@ export const readJsonBody = async (req: Request, max = MAX_BODY_BYTES): Promise<
   try {
     const v = JSON.parse(text);
     return v && typeof v === 'object' ? v : {};
-  } catch (e) { return ignore('JSON illisible : comme un corps vide, refusé par la route', {})(e); }
+  } catch (e) {
+    return ignore('JSON illisible : comme un corps vide, refusé par la route', {})(e);
+  }
 };

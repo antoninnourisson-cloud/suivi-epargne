@@ -33,43 +33,66 @@ const BLOCKED_LABEL: Record<SyncBlockReason, readonly [string, string]> = {
 /** Libellé de l'indicateur : complet (barre latérale) ou court (en-tête mobile). */
 export const syncLabel = (phase: SyncPhase, variant: 'full' | 'short'): string => {
   switch (phase.kind) {
-    case 'offline': return 'Hors ligne';
-    case 'blocked': return BLOCKED_LABEL[phase.reason][variant === 'full' ? 0 : 1];
-    case 'saving': return 'Sauvegarde…';
-    case 'error': return variant === 'full' ? 'Erreur sync' : 'Erreur';
-    case 'conflict': return 'Conflit';
-    case 'local-copy': return variant === 'full' ? 'Copie à vérifier' : 'À vérifier';
-    case 'saved': return variant === 'full' ? `Sur Drive à ${timeHM(phase.at)}` : timeHM(phase.at);
-    case 'idle': return variant === 'full' ? 'Synchronisé' : 'À jour';
+    case 'offline':
+      return 'Hors ligne';
+    case 'blocked':
+      return BLOCKED_LABEL[phase.reason][variant === 'full' ? 0 : 1];
+    case 'saving':
+      return 'Sauvegarde…';
+    case 'error':
+      return variant === 'full' ? 'Erreur sync' : 'Erreur';
+    case 'conflict':
+      return 'Conflit';
+    case 'local-copy':
+      return variant === 'full' ? 'Copie à vérifier' : 'À vérifier';
+    case 'saved':
+      return variant === 'full' ? `Sur Drive à ${timeHM(phase.at)}` : timeHM(phase.at);
+    case 'idle':
+      return variant === 'full' ? 'Synchronisé' : 'À jour';
   }
 };
 
 /** Mémoire de l'appareil pleine ou bloquée : la saisie n'existe que dans l'app ouverte. */
-export const AT_RISK_TEXT = "Votre dernière saisie n'est pas encore protégée, car ce téléphone ou ce navigateur n'a plus de place pour la garder. Laissez Pécule ouvert jusqu'à son enregistrement sur Drive.";
+export const AT_RISK_TEXT =
+  "Votre dernière saisie n'est pas encore protégée, car ce téléphone ou ce navigateur n'a plus de place pour la garder. Laissez Pécule ouvert jusqu'à son enregistrement sur Drive.";
 
 /** Infobulle : la dernière écriture confirmée, et si rien n'est envoyé pour l'instant. */
 export const syncTitle = (phase: SyncPhase, lastSavedAt: Date | null, atRisk = false): string | undefined => {
-  const last = lastSavedAt ? `Dernière écriture confirmée sur Drive : ${lastSavedAt.toLocaleTimeString('fr-FR')}` : undefined;
+  const last = lastSavedAt
+    ? `Dernière écriture confirmée sur Drive : ${lastSavedAt.toLocaleTimeString('fr-FR')}`
+    : undefined;
   if (phase.kind !== 'blocked') return last;
-  const now = atRisk ? AT_RISK_TEXT : 'Vos modifications restent sur cet appareil : rien n\'est envoyé sur Drive pour l\'instant.';
+  const now = atRisk
+    ? AT_RISK_TEXT
+    : "Vos modifications restent sur cet appareil : rien n'est envoyé sur Drive pour l'instant.";
   return last ? `${now} ${last}` : now;
 };
 
 /** Phrase d'état de la feuille de détail. */
 export const syncHeadline = (phase: SyncPhase, pending: boolean, atRisk = false): string => {
   switch (phase.kind) {
-    case 'offline': return atRisk ? 'Hors ligne : rien ne part sur Drive pour l\'instant.' : 'Hors ligne : vos modifications restent sur cet appareil et partiront au retour du réseau.';
+    case 'offline':
+      return atRisk
+        ? "Hors ligne : rien ne part sur Drive pour l'instant."
+        : 'Hors ligne : vos modifications restent sur cet appareil et partiront au retour du réseau.';
     case 'blocked':
-      return phase.reason === 'session' ? 'Reconnexion à Google nécessaire : rien n\'est envoyé sur Drive pour l\'instant.'
-        : phase.reason === 'outdated' ? 'Votre fichier a été écrit par une version plus récente de Pécule : mettez l\'app à jour pour envoyer vos modifications.'
-        : 'Le chargement depuis Drive a échoué : rien n\'est envoyé tant qu\'il n\'a pas réussi.';
-    case 'saving': return 'Envoi sur Drive en cours…';
+      return phase.reason === 'session'
+        ? "Reconnexion à Google nécessaire : rien n'est envoyé sur Drive pour l'instant."
+        : phase.reason === 'outdated'
+          ? "Votre fichier a été écrit par une version plus récente de Pécule : mettez l'app à jour pour envoyer vos modifications."
+          : "Le chargement depuis Drive a échoué : rien n'est envoyé tant qu'il n'a pas réussi.";
+    case 'saving':
+      return 'Envoi sur Drive en cours…';
     // La même phrase que le bandeau : elle dit si un nouvel essai part tout seul, ou ce qu'il faut faire.
-    case 'error': return syncErrorText('save', phase.info.reason);
-    case 'conflict': return 'Vos modifications et celles d\'un autre appareil se croisent : un choix vous attend.';
-    case 'local-copy': return 'Une copie de cet appareil, jamais envoyée sur Drive, attend votre choix : elle est annoncée en haut de l\'écran.';
+    case 'error':
+      return syncErrorText('save', phase.info.reason);
+    case 'conflict':
+      return "Vos modifications et celles d'un autre appareil se croisent : un choix vous attend.";
+    case 'local-copy':
+      return "Une copie de cet appareil, jamais envoyée sur Drive, attend votre choix : elle est annoncée en haut de l'écran.";
     case 'saved':
-    case 'idle': return pending ? 'Des modifications sont en attente d\'envoi.' : 'À jour : vos données sont sur votre Drive.';
+    case 'idle':
+      return pending ? "Des modifications sont en attente d'envoi." : 'À jour : vos données sont sur votre Drive.';
   }
 };
 
@@ -79,9 +102,10 @@ const formatWhen = (d: Date) =>
 
 /** « Réessayer » : envoi en échec, hors ligne, chargement raté, ou modifications en attente. */
 export const canRetrySync = (phase: SyncPhase, pending: boolean): boolean =>
-  phase.kind === 'error' || phase.kind === 'offline'
-  || (phase.kind === 'blocked' && phase.reason === 'load-failed')
-  || (pending && (phase.kind === 'saved' || phase.kind === 'idle'));
+  phase.kind === 'error' ||
+  phase.kind === 'offline' ||
+  (phase.kind === 'blocked' && phase.reason === 'load-failed') ||
+  (pending && (phase.kind === 'saved' || phase.kind === 'idle'));
 
 interface SyncStatusProps {
   phase: SyncPhase;
@@ -100,11 +124,20 @@ export const SyncStatus: React.FC<SyncStatusProps> = ({ phase, lastSavedAt, atRi
   // dire « À jour » à la commande vocale. Le libellé complet suit quand il apporte plus.
   const spoken = full.includes(label) ? full : `${label} (${full.toLocaleLowerCase('fr-FR')})`;
   return (
-    <button type="button" onClick={onOpen} title={syncTitle(phase, lastSavedAt, atRisk)} aria-haspopup="dialog"
+    <button
+      type="button"
+      onClick={onOpen}
+      title={syncTitle(phase, lastSavedAt, atRisk)}
+      aria-haspopup="dialog"
       aria-label={`Synchronisation : ${spoken}. Voir le détail`}
-      className={`touch-target flex items-center rounded-full hover:bg-on-surface/8 ${variant === 'full' ? 'gap-2 -mx-2 px-2 h-8' : 'gap-1.5 px-2 h-10'}`}>
+      className={`touch-target flex items-center rounded-full hover:bg-on-surface/8 ${variant === 'full' ? 'gap-2 -mx-2 px-2 h-8' : 'gap-1.5 px-2 h-10'}`}
+    >
       <span className={`w-2 h-2 rounded-full shrink-0 ${DOT[phase.kind]}`} aria-hidden="true"></span>
-      {variant === 'full' ? label : <span className="text-xs font-medium text-on-surface-variant @max-[18rem]:sr-only">{label}</span>}
+      {variant === 'full' ? (
+        label
+      ) : (
+        <span className="text-xs font-medium text-on-surface-variant @max-[18rem]:sr-only">{label}</span>
+      )}
     </button>
   );
 };
@@ -127,7 +160,16 @@ interface SyncDetailSheetProps {
  * Détail de la synchronisation, en feuille. Rendue hors de l'en-tête (AppShell) : l'en-tête
  * collant forme son propre plan, sous la barre du bas.
  */
-export const SyncDetailSheet: React.FC<SyncDetailSheetProps> = ({ open, onClose, phase, lastSavedAt, pending, atRisk, onRetry, onReconnect }) => {
+export const SyncDetailSheet: React.FC<SyncDetailSheetProps> = ({
+  open,
+  onClose,
+  phase,
+  lastSavedAt,
+  pending,
+  atRisk,
+  onRetry,
+  onReconnect,
+}) => {
   const retry = canRetrySync(phase, pending);
   const reconnect = phase.kind === 'blocked' && phase.reason === 'session';
   return (
@@ -137,21 +179,50 @@ export const SyncDetailSheet: React.FC<SyncDetailSheetProps> = ({ open, onClose,
         <span className={`w-2.5 h-2.5 mt-1.5 rounded-full shrink-0 ${DOT[phase.kind]}`} aria-hidden="true"></span>
         {syncHeadline(phase, pending, atRisk)}
       </p>
-      {atRisk && <p className="mt-3 rounded-2xl bg-error-container p-3 text-sm font-medium text-on-error-container">{AT_RISK_TEXT}</p>}
+      {atRisk && (
+        <p className="mt-3 rounded-2xl bg-error-container p-3 text-sm font-medium text-on-error-container">
+          {AT_RISK_TEXT}
+        </p>
+      )}
       <dl className="mt-4 space-y-2 text-sm">
         <div>
           <dt className="text-on-surface-variant">Dernière écriture sur votre Drive</dt>
-          <dd className="text-on-surface font-medium">{lastSavedAt ? formatWhen(lastSavedAt) : 'Aucune depuis l\'ouverture de Pécule'}</dd>
+          <dd className="text-on-surface font-medium">
+            {lastSavedAt ? formatWhen(lastSavedAt) : "Aucune depuis l'ouverture de Pécule"}
+          </dd>
         </div>
         <div>
           <dt className="text-on-surface-variant">Modifications en attente</dt>
-          <dd className="text-on-surface font-medium">{atRisk ? 'Oui, dans l\'app ouverte seulement' : pending ? 'Oui, sur cet appareil' : phase.kind === 'local-copy' ? 'Une copie attend votre choix' : 'Aucune'}</dd>
+          <dd className="text-on-surface font-medium">
+            {atRisk
+              ? "Oui, dans l'app ouverte seulement"
+              : pending
+                ? 'Oui, sur cet appareil'
+                : phase.kind === 'local-copy'
+                  ? 'Une copie attend votre choix'
+                  : 'Aucune'}
+          </dd>
         </div>
       </dl>
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="text" onClick={onClose}>Fermer</Button>
-        {reconnect && <Button onClick={() => { onClose(); onReconnect(); }}>Se reconnecter</Button>}
-        {retry && <Button variant="tonal" onClick={() => onRetry()}><RefreshCw className="w-4 h-4" aria-hidden="true" /> Réessayer</Button>}
+        <Button variant="text" onClick={onClose}>
+          Fermer
+        </Button>
+        {reconnect && (
+          <Button
+            onClick={() => {
+              onClose();
+              onReconnect();
+            }}
+          >
+            Se reconnecter
+          </Button>
+        )}
+        {retry && (
+          <Button variant="tonal" onClick={() => onRetry()}>
+            <RefreshCw className="w-4 h-4" aria-hidden="true" /> Réessayer
+          </Button>
+        )}
       </div>
     </Modal>
   );

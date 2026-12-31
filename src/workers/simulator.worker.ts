@@ -6,7 +6,10 @@ import { simulate, type SimulatorInput, type SimulatorResult } from '../lib/simu
 
 /** Ce qui traverse vers le Worker : tout sauf `rng` (une fonction ne se copie pas). */
 export type BackgroundSimInput = Omit<SimulatorInput, 'rng'>;
-export interface SimulatorRequest { id: number; input: BackgroundSimInput }
+export interface SimulatorRequest {
+  id: number;
+  input: BackgroundSimInput;
+}
 export type SimulatorResponse = { id: number; result: SimulatorResult } | { id: number; error: string };
 
 const scope = self as unknown as {

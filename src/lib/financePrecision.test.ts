@@ -4,15 +4,34 @@
 // argent qui dort et projections partagées. Valeurs attendues écrites en dur.
 import { describe, it, expect } from 'vitest';
 import {
-  computeAccruedInterest, computeCapitalGainsTax, computeWithdrawalTax, computeGainsWithdrawal,
-  socialChargesShareAtWithdrawal, cryptoDisposalsOfYear, compareProgressiveOption, adviseProgressiveOption,
-  computeDonationSummary, splitTransportRefund, transportExemptShare, transportExemptUntil, computeIncome,
-  monthsUntilRestitution, salaryTaxEstimate, applyDecote, computeIncomeTax,
+  computeAccruedInterest,
+  computeCapitalGainsTax,
+  computeWithdrawalTax,
+  computeGainsWithdrawal,
+  socialChargesShareAtWithdrawal,
+  cryptoDisposalsOfYear,
+  compareProgressiveOption,
+  adviseProgressiveOption,
+  computeDonationSummary,
+  splitTransportRefund,
+  transportExemptShare,
+  transportExemptUntil,
+  computeIncome,
+  monthsUntilRestitution,
+  salaryTaxEstimate,
+  applyDecote,
+  computeIncomeTax,
 } from './finance';
 import { buildTaxReturnChecklist } from './taxReturn';
 import { diffFiscalWatch, isOfficialSource } from './fiscalWatch';
 import { FISCAL_WATCH_PROMPT, buildSourcesPrompt } from '../services/fiscalWatchGemini';
-import { computeIdleCash, currentAccountBuffer, describeIdleDestinations, idleDestinations, lepStillEligible } from './idleCash';
+import {
+  computeIdleCash,
+  currentAccountBuffer,
+  describeIdleDestinations,
+  idleDestinations,
+  lepStillEligible,
+} from './idleCash';
 import { computeEmergencyFund, emergencySavingsOf, buildSoloPlan } from './planning';
 import { projectSavings } from './projection';
 import { simulate } from './simulator';
@@ -20,9 +39,24 @@ import { DEFAULT_FISCAL_CONFIG as CFG, DEFAULT_WORK_BENEFITS } from '../constant
 import { AccountType, type AccountMovement, type Donation, type SavingsAccount } from '../types';
 
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
-  id: 'a', name: 'Compte', type: AccountType.LIVRET_A, institution: 'Banque', totalAmount: 0, ownedAmount: 0, parentalCapital: 0, movements: [], ...over,
+  id: 'a',
+  name: 'Compte',
+  type: AccountType.LIVRET_A,
+  institution: 'Banque',
+  totalAmount: 0,
+  ownedAmount: 0,
+  parentalCapital: 0,
+  movements: [],
+  ...over,
 });
-const mv = (over: Partial<AccountMovement>): AccountMovement => ({ id: Math.random().toString(36).slice(2), date: '2026-01-01', amount: 0, label: 'Retrait', type: 'OUT', ...over });
+const mv = (over: Partial<AccountMovement>): AccountMovement => ({
+  id: Math.random().toString(36).slice(2),
+  date: '2026-01-01',
+  amount: 0,
+  label: 'Retrait',
+  type: 'OUT',
+  ...over,
+});
 
 // ---------------------------------------------------------------------------
 // Une quinzaine n'est acquise qu'une fois terminée
@@ -50,9 +84,15 @@ describe('intérêts acquis : quinzaines terminées seulement', () => {
 // Assurance vie, prélèvements sociaux du fonds euros et part de gains
 // ---------------------------------------------------------------------------
 describe('assurance vie : « Si vous retiriez vos gains »', () => {
-  const av = (over: Partial<SavingsAccount> = {}) => acc({
-    type: AccountType.ASSURANCE_VIE, openingDate: '2022-01-01', totalAmount: 10250, ownedAmount: 10250, euroFundPct: 100, ...over,
-  });
+  const av = (over: Partial<SavingsAccount> = {}) =>
+    acc({
+      type: AccountType.ASSURANCE_VIE,
+      openingDate: '2022-01-01',
+      totalAmount: 10250,
+      ownedAmount: 10250,
+      euroFundPct: 100,
+      ...over,
+    });
   const asOf = new Date(2026, 9, 22);
 
   it('fonds euros à 100 % : aucun prélèvement social au retrait (déjà payés chaque année)', () => {
@@ -95,7 +135,9 @@ describe('assurance vie : « Si vous retiriez vos gains »', () => {
     // Livret exonéré : rien d'imposable.
     const la = computeGainsWithdrawal(acc({ totalAmount: 1000 }), 10, CFG, asOf);
     expect(la.taxableGain).toBe(0);
-    expect(computeGainsWithdrawal(acc({ type: AccountType.PER, totalAmount: 1000 }), 10, CFG, asOf).proRata).toBe(false);
+    expect(computeGainsWithdrawal(acc({ type: AccountType.PER, totalAmount: 1000 }), 10, CFG, asOf).proRata).toBe(
+      false,
+    );
   });
 });
 
@@ -103,7 +145,14 @@ describe('assurance vie : « Si vous retiriez vos gains »', () => {
 // Dons 2025, 1 000 € jusqu'au 13 octobre, 2 000 € au total sur l'année
 // ---------------------------------------------------------------------------
 describe('dons à 75 % : plafond selon la date du don', () => {
-  const don = (date: string, amount: number, rate: 66 | 75 = 75): Donation => ({ id: `${date}-${amount}`, date, amount, organization: 'Restos', rate, receiptReceived: true });
+  const don = (date: string, amount: number, rate: 66 | 75 = 75): Donation => ({
+    id: `${date}-${amount}`,
+    date,
+    amount,
+    organization: 'Restos',
+    rate,
+    receiptReceived: true,
+  });
 
   it('1 500 € le 10 mars 2025 : 1 000 € à 75 %, 500 € à 66 % (réduction 1 080 €)', () => {
     const s = computeDonationSummary([don('2025-03-10', 1500)], 2025);
@@ -117,12 +166,20 @@ describe('dons à 75 % : plafond selon la date du don', () => {
     const s = computeDonationSummary([don('2025-05-01', 800), don('2025-10-14', 1500)], 2025);
     expect(s.total75).toBe(2000);
     expect(s.total66).toBe(300);
-    expect(s.boxes75.map(b => [b.box, b.amount])).toEqual([['7UD', 800], ['7UQ', 1200]]);
+    expect(s.boxes75.map(b => [b.box, b.amount])).toEqual([
+      ['7UD', 800],
+      ['7UQ', 1200],
+    ]);
     const t = computeDonationSummary([don('2025-10-13', 1500), don('2025-12-01', 1000)], 2025);
-    expect(t.boxes75.map(b => [b.box, b.amount])).toEqual([['7UD', 1000], ['7UQ', 1000]]);
+    expect(t.boxes75.map(b => [b.box, b.amount])).toEqual([
+      ['7UD', 1000],
+      ['7UQ', 1000],
+    ]);
     expect(t.total66).toBe(500);
     // Seulement des dons de fin d'année : 2 000 € en 7UQ.
-    expect(computeDonationSummary([don('2025-11-02', 2500)], 2025).boxes75).toEqual([{ box: '7UQ', amount: 2000, period: 'du 14 octobre au 31 décembre 2025' }]);
+    expect(computeDonationSummary([don('2025-11-02', 2500)], 2025).boxes75).toEqual([
+      { box: '7UQ', amount: 2000, period: 'du 14 octobre au 31 décembre 2025' },
+    ]);
   });
 
   it('2024 : 1 000 € ; 2026 : 2 000 € (réglage de la veille)', () => {
@@ -134,7 +191,10 @@ describe('dons à 75 % : plafond selon la date du don', () => {
   });
 
   it('aide à la déclaration 2025 : deux lignes, 7UD et 7UQ', () => {
-    const lines = buildTaxReturnChecklist({ accounts: [], payslips: [], donations: [don('2025-03-10', 600), don('2025-11-20', 900)] } as never, 2025);
+    const lines = buildTaxReturnChecklist(
+      { accounts: [], payslips: [], donations: [don('2025-03-10', 600), don('2025-11-20', 900)] } as never,
+      2025,
+    );
     const ud = lines.find(l => l.box === '7UD')!;
     const uq = lines.find(l => l.box === '7UQ')!;
     expect(ud.amount).toBe(600);
@@ -186,7 +246,11 @@ describe('remboursement transport : régime temporaire', () => {
     const of2026 = salaryTaxEstimate(input, CFG, benefits, 2026);
     const of2027 = salaryTaxEstimate(input, CFG, benefits, 2027);
     const pilot2026 = computeIncome(input, CFG, benefits, 2026);
-    expect(of2026).toEqual({ taxDue: pilot2026.taxAmount, taxableIncome: pilot2026.netTaxableYear, beforeAllowance: pilot2026.netTaxableBeforeAllowance });
+    expect(of2026).toEqual({
+      taxDue: pilot2026.taxAmount,
+      taxableIncome: pilot2026.netTaxableYear,
+      beforeAllowance: pilot2026.netTaxableBeforeAllowance,
+    });
     // 15,65 € par mois de plus dans les salaires de 2027 seulement : 187,85 € sur l'année.
     expect(of2027.beforeAllowance - of2026.beforeAllowance).toBeCloseTo(187.85, 2);
     expect(of2027.taxDue).toBeGreaterThan(of2026.taxDue);
@@ -215,13 +279,31 @@ describe('veille fiscale : plafonds légaux', () => {
   it('une baisse du plafond des dons n’est proposée que sur une source officielle ; une hausse, toujours', () => {
     const fiscal = { ...CFG, donation75Ceiling: 2000 };
     const keys = (r: Parameters<typeof diffFiscalWatch>[0]) => diffFiscalWatch(r, fiscal, []).map(p => p.key);
-    expect(keys({ donation75Ceiling: { value: 1000, source: 'https://www.exemple.fr/dons' } })).not.toContain('donation75Ceiling');
+    expect(keys({ donation75Ceiling: { value: 1000, source: 'https://www.exemple.fr/dons' } })).not.toContain(
+      'donation75Ceiling',
+    );
     expect(keys({ donation75Ceiling: { value: 1000 } })).not.toContain('donation75Ceiling');
-    expect(keys({ donation75Ceiling: { value: 2500, source: 'https://www.exemple.fr/dons' } })).toContain('donation75Ceiling');
+    expect(keys({ donation75Ceiling: { value: 2500, source: 'https://www.exemple.fr/dons' } })).toContain(
+      'donation75Ceiling',
+    );
     // Une baisse sous 2 000 € annoncée officiellement, en vigueur après le relèvement : proposée.
-    expect(keys({ donation75Ceiling: { value: 1500, effectiveDate: '2027-01-01', source: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F426' } })).toContain('donation75Ceiling');
+    expect(
+      keys({
+        donation75Ceiling: {
+          value: 1500,
+          effectiveDate: '2027-01-01',
+          source: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F426',
+        },
+      }),
+    ).toContain('donation75Ceiling');
     // Retour d'un plafond relevé (2 500 €) à 2 000 € sur une source officielle : proposé.
-    expect(diffFiscalWatch({ donation75Ceiling: { value: 2000, source: 'https://www.service-public.gouv.fr/x' } }, { ...CFG, donation75Ceiling: 2500 }, []).map(p => p.key)).toContain('donation75Ceiling');
+    expect(
+      diffFiscalWatch(
+        { donation75Ceiling: { value: 2000, source: 'https://www.service-public.gouv.fr/x' } },
+        { ...CFG, donation75Ceiling: 2500 },
+        [],
+      ).map(p => p.key),
+    ).toContain('donation75Ceiling');
   });
 
   it('dons : l’ancien plafond de 1 000 €, même lu sur service-public, n’est pas proposé', () => {
@@ -230,21 +312,36 @@ describe('veille fiscale : plafonds légaux', () => {
     const F426 = 'https://www.service-public.gouv.fr/particuliers/vosdroits/F426';
     // La page cite les deux plafonds : 1 000 € (dons d'avant le 14 octobre 2025) et 2 000 €.
     expect(keys({ donation75Ceiling: { value: 1000, source: F426 } })).not.toContain('donation75Ceiling');
-    expect(keys({ donation75Ceiling: { value: 1000, effectiveDate: '2020-01-01', source: F426 } })).not.toContain('donation75Ceiling');
-    expect(keys({ donation75Ceiling: { value: 1000, effectiveDate: '2025-10-14', source: F426 } })).not.toContain('donation75Ceiling');
-    expect(keys({ donation75Ceiling: { value: 1000, effectiveDate: 'bientôt', source: F426 } })).not.toContain('donation75Ceiling');
+    expect(keys({ donation75Ceiling: { value: 1000, effectiveDate: '2020-01-01', source: F426 } })).not.toContain(
+      'donation75Ceiling',
+    );
+    expect(keys({ donation75Ceiling: { value: 1000, effectiveDate: '2025-10-14', source: F426 } })).not.toContain(
+      'donation75Ceiling',
+    );
+    expect(keys({ donation75Ceiling: { value: 1000, effectiveDate: 'bientôt', source: F426 } })).not.toContain(
+      'donation75Ceiling',
+    );
     // La consigne du relevé sur pages officielles précise « pour un don fait aujourd'hui ».
-    expect(buildSourcesPrompt([])).toContain('"donation75Ceiling" = plafond des dons ouvrant droit à 75 % pour un don fait aujourd\'hui');
+    expect(buildSourcesPrompt([])).toContain(
+      '"donation75Ceiling" = plafond des dons ouvrant droit à 75 % pour un don fait aujourd\'hui',
+    );
     // Même règle pour les plafonds des livrets.
-    expect(keys({ livretACeiling: { value: 15000, source: 'https://www.exemple.fr/' } })).not.toContain('ceiling.livretA');
+    expect(keys({ livretACeiling: { value: 15000, source: 'https://www.exemple.fr/' } })).not.toContain(
+      'ceiling.livretA',
+    );
   });
 
   it('remboursement transport : seule une prorogation sourcée officiellement est proposée', () => {
-    const keys = (source?: string, value = 2027) => diffFiscalWatch({ transportExemptUntil: { value, source } }, CFG, []).map(p => p.key);
+    const keys = (source?: string, value = 2027) =>
+      diffFiscalWatch({ transportExemptUntil: { value, source } }, CFG, []).map(p => p.key);
     expect(keys('https://www.service-public.gouv.fr/particuliers/vosdroits/F19846')).toContain('transportExemptUntil');
     expect(keys('https://www.exemple.fr/')).not.toContain('transportExemptUntil');
     expect(keys('https://www.service-public.gouv.fr/', 2026)).not.toContain('transportExemptUntil');
-    const p = diffFiscalWatch({ transportExemptUntil: { value: 2027, source: 'https://www.service-public.gouv.fr/x' } }, CFG, [])[0];
+    const p = diffFiscalWatch(
+      { transportExemptUntil: { value: 2027, source: 'https://www.service-public.gouv.fr/x' } },
+      CFG,
+      [],
+    )[0];
     expect(p.apply({ fiscal: CFG } as never).fiscal.transportExemptUntil).toBe(2027);
   });
 });
@@ -253,7 +350,8 @@ describe('veille fiscale : plafonds légaux', () => {
 // Crypto, seuil de 305 € sur le total des ventes de l'année
 // ---------------------------------------------------------------------------
 describe('crypto : exonération sur le total annuel des ventes', () => {
-  const wallet = (movements: AccountMovement[] = []) => acc({ type: AccountType.CRYPTO, totalAmount: 900, ownedAmount: 900, totalDeposits: 300, movements });
+  const wallet = (movements: AccountMovement[] = []) =>
+    acc({ type: AccountType.CRYPTO, totalAmount: 900, ownedAmount: 900, totalDeposits: 300, movements });
   const asOf = new Date(2026, 9, 22);
 
   it('ventes de l’année : retraits de votre part seulement, année civile, avant une date', () => {
@@ -285,9 +383,13 @@ describe('crypto : exonération sur le total annuel des ventes', () => {
   });
 
   it('ventes de l’année déjà au-delà de 305 € : signalé comme déjà dépassé ; gros retrait seul : imposé, sans mention', () => {
-    expect(computeWithdrawalTax(wallet(), 50, CFG, asOf, { cryptoDisposalsThisYear: 400 }).cryptoThreshold).toBe('already-past');
+    expect(computeWithdrawalTax(wallet(), 50, CFG, asOf, { cryptoDisposalsThisYear: 400 }).cryptoThreshold).toBe(
+      'already-past',
+    );
     // 305 € pile déjà vendus : pas encore dépassé, c'est ce retrait qui le fait.
-    expect(computeWithdrawalTax(wallet(), 50, CFG, asOf, { cryptoDisposalsThisYear: 305 }).cryptoThreshold).toBe('with-this-sale');
+    expect(computeWithdrawalTax(wallet(), 50, CFG, asOf, { cryptoDisposalsThisYear: 305 }).cryptoThreshold).toBe(
+      'with-this-sale',
+    );
     const alone = computeWithdrawalTax(wallet(), 600, CFG, asOf);
     // 600 € cédés sur 900 € (300 € versés) : 400 € de plus-value, impôt à 12,8 %.
     expect(alone.incomeTax).toBeCloseTo(51.2, 6);
@@ -297,7 +399,9 @@ describe('crypto : exonération sur le total annuel des ventes', () => {
   it('l’écran Rendement et le simulateur reçoivent le même indicateur', () => {
     const g = computeGainsWithdrawal(wallet(), 300, CFG, asOf, { cryptoDisposalsThisYear: 100 });
     expect(g.cryptoThreshold).toBe('with-this-sale');
-    expect(computeGainsWithdrawal(wallet(), 300, CFG, asOf, { cryptoDisposalsThisYear: 400 }).cryptoThreshold).toBe('already-past');
+    expect(computeGainsWithdrawal(wallet(), 300, CFG, asOf, { cryptoDisposalsThisYear: 400 }).cryptoThreshold).toBe(
+      'already-past',
+    );
     expect(g.proRata).toBe(true);
   });
 });
@@ -307,8 +411,16 @@ describe('crypto : exonération sur le total annuel des ventes', () => {
 // ---------------------------------------------------------------------------
 describe('option pour le barème', () => {
   it('tranche à 11 % : 1 000 € de gains coûtent 110 € au lieu de 128 €', () => {
-    expect(compareProgressiveOption([{ incomeTax: 128, taxableGain: 1000 }], 0.11)).toEqual({ flat: 128, progressive: 110, saving: 18 });
-    expect(compareProgressiveOption([{ incomeTax: 128, taxableGain: 1000 }], 0)).toEqual({ flat: 128, progressive: 0, saving: 128 });
+    expect(compareProgressiveOption([{ incomeTax: 128, taxableGain: 1000 }], 0.11)).toEqual({
+      flat: 128,
+      progressive: 110,
+      saving: 18,
+    });
+    expect(compareProgressiveOption([{ incomeTax: 128, taxableGain: 1000 }], 0)).toEqual({
+      flat: 128,
+      progressive: 0,
+      saving: 128,
+    });
   });
   it('tranche à 30 % ou plus, ou rien à gagner : pas de suggestion', () => {
     expect(compareProgressiveOption([{ incomeTax: 128, taxableGain: 1000 }], 0.3)).toBeNull();
@@ -339,7 +451,7 @@ describe('option pour le barème', () => {
     if (expected < 127.5) expect(exact!.securities!.progressive).toBeCloseTo(expected, 6);
     else expect(exact).toBeNull();
     // Revenu à 0 % juste sous la tranche à 11 % : la part qui déborde est imposée (et non 0 €).
-    const low = CFG.taxBrackets.find(b => b.rate === 0)!.limit as number - 200;
+    const low = (CFG.taxBrackets.find(b => b.rate === 0)!.limit as number) - 200;
     const spill = adviseProgressiveOption(items, 0, { taxableIncome: low, fiscalConfig: CFG })!;
     expect(spill.securities!.progressive).toBeCloseTo(tax(low + 1000) - tax(low), 6);
     expect(spill.securities!.progressive).toBeGreaterThanOrEqual(0);
@@ -348,7 +460,9 @@ describe('option pour le barème', () => {
     const inDecote = adviseProgressiveOption(items, 0.11, { taxableIncome: mid, fiscalConfig: CFG });
     const extra = tax(mid + 1000) - tax(mid);
     expect(extra).toBeGreaterThan(110);
-    expect(inDecote?.securities ?? null).toEqual(extra <= 127.5 ? { flat: 128, progressive: extra, saving: 128 - extra } : null);
+    expect(inDecote?.securities ?? null).toEqual(
+      extra <= 127.5 ? { flat: 128, progressive: extra, saving: 128 - extra } : null,
+    );
   });
 });
 
@@ -357,9 +471,19 @@ describe('option pour le barème', () => {
 // ---------------------------------------------------------------------------
 describe('argent qui dort : même calcul pour l’Accueil et Rendement', () => {
   const today = new Date(2026, 9, 7);
-  const cc = (amount: number, checked = '2026-10-04') => acc({ id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT, totalAmount: amount, ownedAmount: amount, balanceCheckedAt: checked });
-  const la = (amount: number) => acc({ id: 'la', name: 'Livret A', totalAmount: amount, ownedAmount: amount, interestRate: 1.7 });
-  const lep = (amount: number) => acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, totalAmount: amount, ownedAmount: amount, interestRate: 2.5 });
+  const cc = (amount: number, checked = '2026-10-04') =>
+    acc({
+      id: 'cc',
+      name: 'Compte courant',
+      type: AccountType.COMPTE_COURANT,
+      totalAmount: amount,
+      ownedAmount: amount,
+      balanceCheckedAt: checked,
+    });
+  const la = (amount: number) =>
+    acc({ id: 'la', name: 'Livret A', totalAmount: amount, ownedAmount: amount, interestRate: 1.7 });
+  const lep = (amount: number) =>
+    acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, totalAmount: amount, ownedAmount: amount, interestRate: 2.5 });
 
   it('3 800 € sur le compte courant, 1 000 € de dépenses : 1 500 € gardés, 2 300 € placés, environ 39 € par an', () => {
     const idle = computeIdleCash({ accounts: [cc(3800), la(10000)], fiscalConfig: CFG, today, monthlySpending: 1000 })!;
@@ -374,22 +498,49 @@ describe('argent qui dort : même calcul pour l’Accueil et Rendement', () => {
 
   it('plafond du livret respecté : le reste va vers un LDDS à ouvrir', () => {
     const idle = computeIdleCash({ accounts: [cc(9000), la(22000)], fiscalConfig: CFG, today, monthlySpending: 1000 })!;
-    expect(idle.steps.map(s => [s.accountId, s.fillAmount])).toEqual([['la', 950], [undefined, 6550]]);
+    expect(idle.steps.map(s => [s.accountId, s.fillAmount])).toEqual([
+      ['la', 950],
+      [undefined, 6550],
+    ]);
     expect(idle.placed).toBe(7500);
     expect(describeIdleDestinations(idle)).toBe('le Livret A et un LDDS à ouvrir');
     expect(describeIdleDestinations({ steps: [] })).toBe('');
   });
 
   it('un CEL ou un livret bancaire avec de la place ne remplace pas le LDDS à ouvrir (intérêts imposés)', () => {
-    const cel = acc({ id: 'cel', name: 'CEL', type: AccountType.CEL, totalAmount: 1000, ownedAmount: 1000, interestRate: 1 });
-    const idle = computeIdleCash({ accounts: [cc(9000), la(22000), cel], fiscalConfig: CFG, today, monthlySpending: 1000 })!;
-    expect(idle.steps.map(s => [s.accountId, s.fillAmount])).toEqual([['la', 950], [undefined, 6550]]);
+    const cel = acc({
+      id: 'cel',
+      name: 'CEL',
+      type: AccountType.CEL,
+      totalAmount: 1000,
+      ownedAmount: 1000,
+      interestRate: 1,
+    });
+    const idle = computeIdleCash({
+      accounts: [cc(9000), la(22000), cel],
+      fiscalConfig: CFG,
+      today,
+      monthlySpending: 1000,
+    })!;
+    expect(idle.steps.map(s => [s.accountId, s.fillAmount])).toEqual([
+      ['la', 950],
+      [undefined, 6550],
+    ]);
   });
 
   it('rien sans dépenses connues, avec un solde ancien, ou sous 300 €', () => {
     expect(computeIdleCash({ accounts: [cc(3800), la(10000)], fiscalConfig: CFG, today })).toBeNull();
-    expect(computeIdleCash({ accounts: [cc(3800, '2026-09-01'), la(10000)], fiscalConfig: CFG, today, monthlySpending: 1000 })).toBeNull();
-    expect(computeIdleCash({ accounts: [cc(1700), la(10000)], fiscalConfig: CFG, today, monthlySpending: 1000 })).toBeNull();
+    expect(
+      computeIdleCash({
+        accounts: [cc(3800, '2026-09-01'), la(10000)],
+        fiscalConfig: CFG,
+        today,
+        monthlySpending: 1000,
+      }),
+    ).toBeNull();
+    expect(
+      computeIdleCash({ accounts: [cc(1700), la(10000)], fiscalConfig: CFG, today, monthlySpending: 1000 }),
+    ).toBeNull();
   });
 
   it('LEP écarté s’il va fermer', () => {
@@ -398,9 +549,20 @@ describe('argent qui dort : même calcul pour l’Accueil et Rendement', () => {
     expect(lepStillEligible({ status: 'closing' })).toBe(false);
     expect(lepStillEligible({ status: 'closed-due' })).toBe(false);
     expect(idleDestinations([la(1), lep(1)], false).map(a => a.id)).toEqual(['la']);
-    const withLep = computeIdleCash({ accounts: [cc(3800), la(10000), lep(1000)], fiscalConfig: CFG, today, monthlySpending: 1000 })!;
+    const withLep = computeIdleCash({
+      accounts: [cc(3800), la(10000), lep(1000)],
+      fiscalConfig: CFG,
+      today,
+      monthlySpending: 1000,
+    })!;
     expect(withLep.steps[0].accountId).toBe('lep');
-    const noLep = computeIdleCash({ accounts: [cc(3800), la(10000), lep(1000)], fiscalConfig: CFG, today, monthlySpending: 1000, lepEligible: false })!;
+    const noLep = computeIdleCash({
+      accounts: [cc(3800), la(10000), lep(1000)],
+      fiscalConfig: CFG,
+      today,
+      monthlySpending: 1000,
+      lepEligible: false,
+    })!;
     expect(noLep.steps.map(s => s.accountId)).toEqual(['la']);
   });
 
@@ -418,8 +580,13 @@ describe('argent qui dort : même calcul pour l’Accueil et Rendement', () => {
 
   it('plan solo : l’étape « précaution atteinte » applique le même coussin', () => {
     const accounts = [cc(2000), la(500)];
-    const milestone = (cashBuffer?: number) => buildSoloPlan(accounts, CFG, 500, '2027-01-01', { years: 1, emergencyTarget: 3000, cashBuffer, now: new Date(2027, 0, 1) })
-      .milestones.find(m => m.label === 'Épargne de précaution atteinte')?.date;
+    const milestone = (cashBuffer?: number) =>
+      buildSoloPlan(accounts, CFG, 500, '2027-01-01', {
+        years: 1,
+        emergencyTarget: 3000,
+        cashBuffer,
+        now: new Date(2027, 0, 1),
+      }).milestones.find(m => m.label === 'Épargne de précaution atteinte')?.date;
     // Sans coussin : 2 500 € + 500 € dès le premier mois. Avec 1 500 € gardés : 1 000 € + 500 € par mois, atteint en avril.
     expect(milestone()).toBe('2027-01-01');
     expect(milestone(1500)).toBe('2027-04-01');
@@ -428,8 +595,25 @@ describe('argent qui dort : même calcul pour l’Accueil et Rendement', () => {
 
 describe('projections « selon votre plan » : un seul moteur', () => {
   const accounts = [
-    acc({ id: 'la', name: 'Livret A', totalAmount: 5000, ownedAmount: 5000, interestRate: 1.7, openingDate: '2020-01-01', movements: [mv({ type: 'IN', date: '2020-01-01', amount: 5000, label: 'Solde initial', tag: 'initial' })] }),
-    acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, totalAmount: 2000, ownedAmount: 2000, interestRate: 2.5, openingDate: '2015-01-01', totalDeposits: 1800 }),
+    acc({
+      id: 'la',
+      name: 'Livret A',
+      totalAmount: 5000,
+      ownedAmount: 5000,
+      interestRate: 1.7,
+      openingDate: '2020-01-01',
+      movements: [mv({ type: 'IN', date: '2020-01-01', amount: 5000, label: 'Solde initial', tag: 'initial' })],
+    }),
+    acc({
+      id: 'av',
+      name: 'AV',
+      type: AccountType.ASSURANCE_VIE,
+      totalAmount: 2000,
+      ownedAmount: 2000,
+      interestRate: 2.5,
+      openingDate: '2015-01-01',
+      totalDeposits: 1800,
+    }),
   ];
 
   it('Rendement, simulateur et plan solo donnent le même solde au même mois', () => {
@@ -438,31 +622,82 @@ describe('projections « selon votre plan » : un seul moteur', () => {
     const solo = buildSoloPlan(accounts, CFG, 300, '2026-03-01', { years: 2, now: new Date(2026, 2, 1) });
     expect(sim.baselineEnd).toBeCloseTo(projected, 6);
     // Fin 2026 et fin 2027 : dixième et vingt-deuxième mois du simulateur.
-    expect(solo.years.map(y => [y.year, y.total])).toEqual([[2026, Math.round(sim.points[10].baseline)], [2027, Math.round(sim.points[22].baseline)]]);
+    expect(solo.years.map(y => [y.year, y.total])).toEqual([
+      [2026, Math.round(sim.points[10].baseline)],
+      [2027, Math.round(sim.points[22].baseline)],
+    ]);
   });
 
-  it('avec un prêt étudiant : les trois retirent les mêmes mensualités, même quand elles dépassent l\'épargne du mois', () => {
+  it("avec un prêt étudiant : les trois retirent les mêmes mensualités, même quand elles dépassent l'épargne du mois", () => {
     const until = '2026-08-05';
-    for (const loanOut of [{ pay: [0, 0, 250, 250, 250], reserve: [], until }, { pay: [0, 0, 0, 640.2, 640.2], reserve: [0, 0, 0, 0, 0, 640.2], until }]) {
-      const projected = projectSavings(accounts, CFG, 300, 2, undefined, undefined, new Date(2026, 2, 1), undefined, loanOut).total;
-      const sim = simulate({ accounts, fiscal: CFG, monthlyPlan: 300, horizon: 24, today: '2026-03-01', band: false, loanOut });
+    for (const loanOut of [
+      { pay: [0, 0, 250, 250, 250], reserve: [], until },
+      { pay: [0, 0, 0, 640.2, 640.2], reserve: [0, 0, 0, 0, 0, 640.2], until },
+    ]) {
+      const projected = projectSavings(
+        accounts,
+        CFG,
+        300,
+        2,
+        undefined,
+        undefined,
+        new Date(2026, 2, 1),
+        undefined,
+        loanOut,
+      ).total;
+      const sim = simulate({
+        accounts,
+        fiscal: CFG,
+        monthlyPlan: 300,
+        horizon: 24,
+        today: '2026-03-01',
+        band: false,
+        loanOut,
+      });
       const solo = buildSoloPlan(accounts, CFG, 300, '2026-03-01', { years: 2, now: new Date(2026, 2, 1), loanOut });
       expect(sim.baselineEnd).toBeCloseTo(projected, 6);
-      expect(solo.years.map(y => [y.year, y.total])).toEqual([[2026, Math.round(sim.points[10].baseline)], [2027, Math.round(sim.points[22].baseline)]]);
+      expect(solo.years.map(y => [y.year, y.total])).toEqual([
+        [2026, Math.round(sim.points[10].baseline)],
+        [2027, Math.round(sim.points[22].baseline)],
+      ]);
     }
   });
 
   // Livret A presque plein à cause du capital des parents (12 000 € sur 20 000 €) : la
   // restitution libère de la place sous le plafond de 22 950 €, le reste va à l'assurance vie.
   const withParents = [
-    acc({ id: 'la', name: 'Livret A', totalAmount: 20000, ownedAmount: 8000, parentalCapital: 12000, interestRate: 1.7 }),
-    acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, totalAmount: 2000, ownedAmount: 2000, interestRate: 2.5, openingDate: '2015-01-01', totalDeposits: 1800 }),
+    acc({
+      id: 'la',
+      name: 'Livret A',
+      totalAmount: 20000,
+      ownedAmount: 8000,
+      parentalCapital: 12000,
+      interestRate: 1.7,
+    }),
+    acc({
+      id: 'av',
+      name: 'AV',
+      type: AccountType.ASSURANCE_VIE,
+      totalAmount: 2000,
+      ownedAmount: 2000,
+      interestRate: 2.5,
+      openingDate: '2015-01-01',
+      totalDeposits: 1800,
+    }),
   ];
   const asOf = new Date(2026, 2, 10);
   const both = (plannedDate: string) => {
     const months = monthsUntilRestitution({ plannedDate }, asOf);
     const projected = projectSavings(withParents, CFG, 800, 2, undefined, months, asOf).total;
-    const sim = simulate({ accounts: withParents, fiscal: CFG, monthlyPlan: 800, horizon: 24, today: '2026-03-10', band: false, restitution: { plannedDate } });
+    const sim = simulate({
+      accounts: withParents,
+      fiscal: CFG,
+      monthlyPlan: 800,
+      horizon: 24,
+      today: '2026-03-10',
+      band: false,
+      restitution: { plannedDate },
+    });
     return { months, projected, sim: sim.baselineEnd };
   };
 

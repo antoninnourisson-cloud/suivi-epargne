@@ -33,13 +33,19 @@ export const YearClosingCard: React.FC<YearClosingCardProps> = ({ data, onOpen, 
     : `${done} étape${done > 1 ? 's' : ''} sur ${total} faite${done > 1 ? 's' : ''}`;
 
   return (
-    <section id="year-closing" aria-labelledby="year-closing-title" className="rounded-2xl p-5 sm:p-6 bg-surface-container-lowest dark:bg-surface-container-low border border-outline-variant text-on-surface">
+    <section
+      id="year-closing"
+      aria-labelledby="year-closing-title"
+      className="rounded-2xl p-5 sm:p-6 bg-surface-container-lowest dark:bg-surface-container-low border border-outline-variant text-on-surface"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 id="year-closing-title" className="text-base font-medium flex items-center gap-2">
             <CalendarCheck className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" /> Clôture de l'année {year}
           </h3>
-          <p className="mt-1 text-sm text-on-surface-variant" aria-live="polite">{summary}</p>
+          <p className="mt-1 text-sm text-on-surface-variant" aria-live="polite">
+            {summary}
+          </p>
         </div>
         <Button variant={closing.closedOn ? 'text' : 'tonal'} className="max-sm:h-12" onClick={onOpen}>
           {closing.closedOn ? 'Voir la clôture' : 'Ouvrir la clôture'}

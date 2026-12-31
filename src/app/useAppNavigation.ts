@@ -4,8 +4,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import {
-  encodePlace, isTabOf, isView, parsePlace, placeIn, placeLabel, placeOf, samePlace,
-  type Place, type Screen, type ScreenTab, type View,
+  encodePlace,
+  isTabOf,
+  isView,
+  parsePlace,
+  placeIn,
+  placeLabel,
+  placeOf,
+  samePlace,
+  type Place,
+  type Screen,
+  type ScreenTab,
+  type View,
 } from '../navigation';
 import { isSettingsSection, openSettingsSection } from '../components/settings/sections';
 import { requestPaySheet } from '../components/pilot/paySheetRequest';
@@ -76,11 +86,23 @@ export const useViewState = (lastView: string, setLastView: (v: string) => void)
   }, []);
   const navigate = useCallback((v: View, tab?: string) => go(placeOf(v, tab)), [go]);
   /** Endroit ouvert par un lien direct : le dernier endroit enregistré ne le remplace plus. */
-  const openLinkedView = useCallback((v: View, tab?: string) => { deepLinkedRef.current = true; navigate(v, tab); }, [navigate]);
+  const openLinkedView = useCallback(
+    (v: View, tab?: string) => {
+      deepLinkedRef.current = true;
+      navigate(v, tab);
+    },
+    [navigate],
+  );
   const openScreen = useCallback((screen: Screen) => go(rememberedPlace(screen)), [go]);
-  const selectTab = useCallback((tab: ScreenTab) => setState(s => (
-    isTabOf(s.place.screen, tab) && s.place.tab !== tab ? { place: { screen: s.place.screen, tab }, seq: s.seq } : s
-  )), []);
+  const selectTab = useCallback(
+    (tab: ScreenTab) =>
+      setState(s =>
+        isTabOf(s.place.screen, tab) && s.place.tab !== tab
+          ? { place: { screen: s.place.screen, tab }, seq: s.seq }
+          : s,
+      ),
+    [],
+  );
   useEffect(() => {
     initNavDepth();
     return registerNav(state => {
@@ -99,7 +121,9 @@ export const useViewState = (lastView: string, setLastView: (v: string) => void)
   useEffect(() => {
     const saved = parsePlace(lastView);
     if (!saved || deepLinkedRef.current) return;
-    setState(s => (s.place.screen === 'dashboard' && !samePlace(s.place, saved) ? { place: saved, seq: s.seq + 1 } : s));
+    setState(s =>
+      s.place.screen === 'dashboard' && !samePlace(s.place, saved) ? { place: saved, seq: s.seq + 1 } : s,
+    );
   }, [lastView]);
   useEffect(() => {
     currentRef.current = place;
@@ -126,13 +150,19 @@ export const useViewState = (lastView: string, setLastView: (v: string) => void)
  *   après, l'ouvre ;
  * - message `open-view` du service worker : app déjà ouverte au clic sur une notification.
  */
-export const useDeepLinks = (ready: boolean, openLinkedView: (v: View, tab?: string) => void, openQuickAdd: (kind?: 'TRANSFER' | 'WISH') => void) => {
+export const useDeepLinks = (
+  ready: boolean,
+  openLinkedView: (v: View, tab?: string) => void,
+  openQuickAdd: (kind?: 'TRANSFER' | 'WISH') => void,
+) => {
   useEffect(() => {
     if (!ready) return;
     const params = new URLSearchParams(window.location.search);
     const action = params.get('action');
     if (action === 'quickadd' || action === 'transfer' || action === 'wish') {
-      if (action === 'transfer') openQuickAdd('TRANSFER'); else if (action === 'wish') openQuickAdd('WISH'); else openQuickAdd();
+      if (action === 'transfer') openQuickAdd('TRANSFER');
+      else if (action === 'wish') openQuickAdd('WISH');
+      else openQuickAdd();
       stripParam('action');
     }
     const target = params.get('view');
@@ -144,7 +174,8 @@ export const useDeepLinks = (ready: boolean, openLinkedView: (v: View, tab?: str
     if (isView(target)) {
       // Le rituel de paie vit dans Pilotage › Ce mois : un lien de paie l'ouvre toujours.
       const tab = params.get('action') === 'pay' && placeOf(target).screen === 'pilot' ? null : params.get('tab');
-      if (tab) openLinkedView(target, tab); else openLinkedView(target);
+      if (tab) openLinkedView(target, tab);
+      else openLinkedView(target);
       stripParam('view');
       stripParam('tab');
     }
@@ -168,7 +199,8 @@ export const useDeepLinks = (ready: boolean, openLinkedView: (v: View, tab?: str
       // Notification de paie : le rituel « J'ai reçu ma paie » s'ouvre avec Pilotage › Ce mois.
       const pay = target === 'pilot' && e.data.action === 'pay';
       if (pay) requestPaySheet();
-      if (!pay && typeof e.data.tab === 'string') openLinkedView(target, e.data.tab); else openLinkedView(target);
+      if (!pay && typeof e.data.tab === 'string') openLinkedView(target, e.data.tab);
+      else openLinkedView(target);
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
@@ -181,7 +213,12 @@ export const useDeepLinks = (ready: boolean, openLinkedView: (v: View, tab?: str
  * l'écran (annoncé par les lecteurs d'écran), pas au tout premier affichage ; un onglet
  * touché garde le focus sur l'onglet.
  */
-export const useViewFocus = (place: Place, seq: number, isAuthenticated: boolean, mainRef: RefObject<HTMLElement | null>) => {
+export const useViewFocus = (
+  place: Place,
+  seq: number,
+  isAuthenticated: boolean,
+  mainRef: RefObject<HTMLElement | null>,
+) => {
   const label = placeLabel(place);
   useEffect(() => {
     document.title = isAuthenticated ? `${label} · Pécule` : 'Pécule';
@@ -194,7 +231,10 @@ export const useViewFocus = (place: Place, seq: number, isAuthenticated: boolean
     // Au téléphone, c'est la page entière qui défile, pas <main> : sans cette ligne, on arrivait
     // sur le nouvel écran à la hauteur où l'on avait laissé le précédent.
     document.scrollingElement?.scrollTo?.({ top: 0 });
-    if (firstViewRef.current) { firstViewRef.current = false; return; }
+    if (firstViewRef.current) {
+      firstViewRef.current = false;
+      return;
+    }
     // Le titre de l'écran (h1 ou h2) ; à défaut, la zone principale elle-même. On essaie tout
     // de suite (écran déjà chargé), puis on réessaie si le chargement à la demande n'est pas
     // terminé (1,5 s au plus), sans jamais reprendre le focus déjà placé dans le nouvel écran.

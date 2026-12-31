@@ -14,5 +14,18 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 // Modèle choisi dans Paramètres (sur cet appareil) : permet de remplacer un modèle retiré
 // par Google sans attendre une mise à jour de l'app.
 const MODEL_OVERRIDE_KEY = storageKey('geminiModel');
-export const getGeminiModelOverride = (): string => { try { return localStorage.getItem(MODEL_OVERRIDE_KEY) || ''; } catch (e) { return ignore('stockage bloqué : modèle par défaut', '')(e); } };
-export const setGeminiModelOverride = (m: string) => { try { if (m.trim()) localStorage.setItem(MODEL_OVERRIDE_KEY, m.trim()); else localStorage.removeItem(MODEL_OVERRIDE_KEY); } catch (e) { ignore('non mémorisé')(e); } };
+export const getGeminiModelOverride = (): string => {
+  try {
+    return localStorage.getItem(MODEL_OVERRIDE_KEY) || '';
+  } catch (e) {
+    return ignore('stockage bloqué : modèle par défaut', '')(e);
+  }
+};
+export const setGeminiModelOverride = (m: string) => {
+  try {
+    if (m.trim()) localStorage.setItem(MODEL_OVERRIDE_KEY, m.trim());
+    else localStorage.removeItem(MODEL_OVERRIDE_KEY);
+  } catch (e) {
+    ignore('non mémorisé')(e);
+  }
+};

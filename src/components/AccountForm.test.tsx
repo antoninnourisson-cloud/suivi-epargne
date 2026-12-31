@@ -12,7 +12,15 @@ import { buildTaxReturnChecklist } from '../lib/taxReturn';
 afterEach(cleanup);
 
 const existing = (over: Partial<SavingsAccount>): SavingsAccount => ({
-  id: 'a1', name: 'Compte', type: AccountType.COMPTE_COURANT, institution: 'Banque', totalAmount: 100, ownedAmount: 100, parentalCapital: 0, movements: [], ...over,
+  id: 'a1',
+  name: 'Compte',
+  type: AccountType.COMPTE_COURANT,
+  institution: 'Banque',
+  totalAmount: 100,
+  ownedAmount: 100,
+  parentalCapital: 0,
+  movements: [],
+  ...over,
 });
 
 const submit = (initialData?: SavingsAccount) => {
@@ -28,13 +36,21 @@ const submit = (initialData?: SavingsAccount) => {
   };
 };
 
-describe('AccountForm : la part des parents ne sert jamais de variable d\'ajustement', () => {
+describe("AccountForm : la part des parents ne sert jamais de variable d'ajustement", () => {
   const open = (initialData: SavingsAccount, showParental = true) => {
     const onSave = vi.fn();
-    render(<AccountForm onSave={onSave} initialData={initialData} fiscalConfig={DEFAULT_FISCAL_CONFIG} showParental={showParental} />);
+    render(
+      <AccountForm
+        onSave={onSave}
+        initialData={initialData}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        showParental={showParental}
+      />,
+    );
     const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
     return {
-      field, type: (label: string, value: string) => fireEvent.change(field(label), { target: { value } }),
+      field,
+      type: (label: string, value: string) => fireEvent.change(field(label), { target: { value } }),
       saved: (): SavingsAccount => {
         fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
         const confirm = screen.queryByRole('button', { name: "Oui, c'est juste" });
@@ -44,7 +60,13 @@ describe('AccountForm : la part des parents ne sert jamais de variable d\'ajuste
       onSave,
     };
   };
-  const livret = (owned: number, parental: number) => existing({ type: AccountType.LIVRET_A, ownedAmount: owned, parentalCapital: parental, totalAmount: owned + parental });
+  const livret = (owned: number, parental: number) =>
+    existing({
+      type: AccountType.LIVRET_A,
+      ownedAmount: owned,
+      parentalCapital: parental,
+      totalAmount: owned + parental,
+    });
 
   it('en solo : un seul champ « Solde », et rien ne redevient aux parents', () => {
     const f = open(livret(1000, 0), false);
@@ -61,7 +83,7 @@ describe('AccountForm : la part des parents ne sert jamais de variable d\'ajuste
     expect(f.saved()).toMatchObject({ totalAmount: 1000, ownedAmount: 700, parentalCapital: 300 });
   });
 
-  it('total inférieur à la part des parents : entrer puis sortir de « Votre part » sans rien taper n\'efface pas l\'alerte', () => {
+  it("total inférieur à la part des parents : entrer puis sortir de « Votre part » sans rien taper n'efface pas l'alerte", () => {
     const f = open(livret(7500, 2500));
     fireEvent.focus(f.field('Solde total'));
     f.type('Solde total', '1000');
@@ -75,14 +97,23 @@ describe('AccountForm : la part des parents ne sert jamais de variable d\'ajuste
   });
 
   it('aucune saisie dans « Votre part » ou « Solde total » ne change la part des parents ; le total reste la somme', () => {
-    fc.assert(fc.property(fc.array(fc.tuple(fc.constantFrom('Votre part', 'Solde total'), fc.integer({ min: 30000, max: 9_000_000 })), { minLength: 1, maxLength: 4 }), edits => {
-      const f = open(livret(700, 300));
-      for (const [label, cents] of edits) f.type(label, (cents / 100).toFixed(2).replace('.', ','));
-      const a = f.saved();
-      cleanup();
-      expect(a.parentalCapital).toBe(300);
-      expect(Math.round(a.totalAmount * 100)).toBe(Math.round(a.ownedAmount * 100) + 30000);
-    }), { numRuns: 20 });
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.constantFrom('Votre part', 'Solde total'), fc.integer({ min: 30000, max: 9_000_000 })), {
+          minLength: 1,
+          maxLength: 4,
+        }),
+        edits => {
+          const f = open(livret(700, 300));
+          for (const [label, cents] of edits) f.type(label, (cents / 100).toFixed(2).replace('.', ','));
+          const a = f.saved();
+          cleanup();
+          expect(a.parentalCapital).toBe(300);
+          expect(Math.round(a.totalAmount * 100)).toBe(Math.round(a.ownedAmount * 100) + 30000);
+        },
+      ),
+      { numRuns: 20 },
+    );
   });
 });
 
@@ -107,7 +138,10 @@ describe('AccountForm : compte détenu à l’étranger', () => {
     f.save();
     const created = f.saved();
     expect(created.heldAbroad).toBeUndefined();
-    const lines = buildTaxReturnChecklist({ accounts: [created], payslips: [], donations: [] }, new Date().getFullYear());
+    const lines = buildTaxReturnChecklist(
+      { accounts: [created], payslips: [], donations: [] },
+      new Date().getFullYear(),
+    );
     expect(lines.some(l => l.id === `abroad-check-${created.id}`)).toBe(true);
     cleanup();
 
@@ -158,18 +192,36 @@ describe('AccountForm : versements cumulés changés (AUDIT-FIN-22)', () => {
   const question = () => screen.queryByRole('group', { name: 'Ce changement' });
   const open = (over: Partial<SavingsAccount> = {}) => {
     const onSave = vi.fn();
-    render(<AccountForm onSave={onSave} initialData={existing({ type: AccountType.PEA, ownedAmount: 10000, totalAmount: 10000, totalDeposits: 8000, ...over })} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
+    render(
+      <AccountForm
+        onSave={onSave}
+        initialData={existing({
+          type: AccountType.PEA,
+          ownedAmount: 10000,
+          totalAmount: 10000,
+          totalDeposits: 8000,
+          ...over,
+        })}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      />,
+    );
     return onSave;
   };
 
-  it('demande si c\'est une correction ou un vrai versement, et dit l\'effet avant d\'enregistrer', () => {
+  it("demande si c'est une correction ou un vrai versement, et dit l'effet avant d'enregistrer", () => {
     const onSave = open();
     expect(question()).toBeNull();
     type('8200');
-    expect(within(question()!).getByRole('button', { name: 'Correction du chiffre' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText(/Ce chiffre est seulement corrigé : rien n'est ajouté à votre épargne, ni retiré/)).toBeTruthy();
+    expect(
+      within(question()!).getByRole('button', { name: 'Correction du chiffre' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      screen.getByText(/Ce chiffre est seulement corrigé : rien n'est ajouté à votre épargne, ni retiré/),
+    ).toBeTruthy();
     fireEvent.click(within(question()!).getByRole('button', { name: 'Vrai versement' }));
-    expect(screen.getByText(/Un versement de 200,00\s€ sera noté aujourd'hui et compté dans votre épargne/)).toBeTruthy();
+    expect(
+      screen.getByText(/Un versement de 200,00\s€ sera noté aujourd'hui et compté dans votre épargne/),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(onSave.mock.calls[0][0].totalDeposits).toBe(8200);
     expect(onSave.mock.calls[0][1].depositsChange).toBe('cash');
@@ -180,7 +232,11 @@ describe('AccountForm : versements cumulés changés (AUDIT-FIN-22)', () => {
     type('7900');
     fireEvent.click(within(question()!).getByRole('button', { name: 'Vrai retrait' }));
     // 100 € de versements en moins, sur un PEA qui vaut 10 000 € pour 8 000 € versés : 125 € sont sortis.
-    expect(screen.getByText(/Un retrait de 125,00\s€ sera noté aujourd'hui et déduit de votre épargne : il emporte aussi sa part de gains\. Avec le solde écrit plus haut, le placement aura gagné 125,00\s€\./)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Un retrait de 125,00\s€ sera noté aujourd'hui et déduit de votre épargne : il emporte aussi sa part de gains\. Avec le solde écrit plus haut, le placement aura gagné 125,00\s€\./,
+      ),
+    ).toBeTruthy();
     type('8000');
     expect(question()).toBeNull();
     type('8100');

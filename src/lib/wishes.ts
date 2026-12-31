@@ -19,7 +19,8 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Jour 'AAAA-MM-JJ' qui existe vraiment (pas de 31 février). */
-export const isValidDay = (v: unknown): v is string => typeof v === 'string' && ISO_DAY.test(v) && formatISODay(parseISODate(v)) === v;
+export const isValidDay = (v: unknown): v is string =>
+  typeof v === 'string' && ISO_DAY.test(v) && formatISODay(parseISODate(v)) === v;
 
 // ---------------------------------------------------------------------------
 // Liens
@@ -33,7 +34,9 @@ export const safeWishUrl = (raw: unknown): string | undefined => {
   try {
     const u = new URL(text);
     return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname ? text : undefined;
-  } catch (e) { return ignore('adresse illisible : pas de lien', undefined)(e); }
+  } catch (e) {
+    return ignore('adresse illisible : pas de lien', undefined)(e);
+  }
 };
 
 /** Saisie d'un lien : « exemple.fr/livre » devient « https://exemple.fr/livre » ; un autre schéma est refusé. */
@@ -64,10 +67,13 @@ export const sanitizeWishCategories = (raw: unknown): string[] | undefined => {
 
 /** Catégories à afficher : celles du fichier, sinon celles par défaut. */
 export const wishCategoriesOf = (stored: readonly string[] | undefined): string[] =>
-  (stored && stored.length > 0 ? [...stored] : [...DEFAULT_WISH_CATEGORIES]);
+  stored && stored.length > 0 ? [...stored] : [...DEFAULT_WISH_CATEGORIES];
 
 /** Ajoute une catégorie : refus (texte) si le nom est vide ou déjà pris. */
-export const addWishCategory = (categories: readonly string[], name: string): { ok: true; categories: string[] } | { ok: false; error: string } => {
+export const addWishCategory = (
+  categories: readonly string[],
+  name: string,
+): { ok: true; categories: string[] } | { ok: false; error: string } => {
   const n = name.trim();
   if (!n) return { ok: false, error: 'Donnez un nom à la catégorie.' };
   if (categories.some(c => sameName(c, n))) return { ok: false, error: 'Cette catégorie existe déjà.' };
@@ -75,7 +81,11 @@ export const addWishCategory = (categories: readonly string[], name: string): { 
 };
 
 /** Renomme une catégorie (et seulement elle) ; refus si le nouveau nom est vide ou pris par une autre. */
-export const renameWishCategory = (categories: readonly string[], from: string, to: string): { ok: true; categories: string[] } | { ok: false; error: string } => {
+export const renameWishCategory = (
+  categories: readonly string[],
+  from: string,
+  to: string,
+): { ok: true; categories: string[] } | { ok: false; error: string } => {
   const n = to.trim();
   if (!n) return { ok: false, error: 'Donnez un nom à la catégorie.' };
   if (categories.some(c => c !== from && sameName(c, n))) return { ok: false, error: 'Cette catégorie existe déjà.' };
@@ -83,7 +93,8 @@ export const renameWishCategory = (categories: readonly string[], from: string, 
 };
 
 /** Envies d'une catégorie (achetées comprises) : elle ne peut pas être retirée tant qu'il en reste. */
-export const wishCountIn = (wishes: readonly Wish[], category: string): number => wishes.filter(w => w.category === category).length;
+export const wishCountIn = (wishes: readonly Wish[], category: string): number =>
+  wishes.filter(w => w.category === category).length;
 
 /** Déplace toutes les envies d'une catégorie vers une autre (renommage ou retrait avec déplacement). */
 export const moveWishes = (wishes: Wish[], from: string, to: string): Wish[] =>
@@ -110,12 +121,27 @@ export const sanitizeWishes = (raw: unknown): Wish[] | undefined => {
     seen.add(e.id);
     const priced = typeof e.price === 'number' && Number.isFinite(e.price) && e.price >= 0 && isValidDay(e.priceDate);
     const price = priced ? round2(e.price as number) : undefined;
-    const { url: _url, note: _note, boughtAt: _boughtAt, boughtPrice: _boughtPrice, price: _price, priceDate: _priceDate, addedAt: _addedAt, stillWantedAt: _stillWantedAt, ...rest } = e;
+    const {
+      url: _url,
+      note: _note,
+      boughtAt: _boughtAt,
+      boughtPrice: _boughtPrice,
+      price: _price,
+      priceDate: _priceDate,
+      addedAt: _addedAt,
+      stillWantedAt: _stillWantedAt,
+      ...rest
+    } = e;
     const wish: Wish = {
-      ...(rest as unknown as Wish), id: e.id, name,
+      ...(rest as unknown as Wish),
+      id: e.id,
+      name,
       category: typeof e.category === 'string' && e.category.trim() ? e.category.trim() : FALLBACK_WISH_CATEGORY,
     };
-    if (price !== undefined) { wish.price = price; wish.priceDate = e.priceDate as string; }
+    if (price !== undefined) {
+      wish.price = price;
+      wish.priceDate = e.priceDate as string;
+    }
     const url = safeWishUrl(e.url);
     if (url) wish.url = url;
     if (typeof e.note === 'string' && e.note.trim()) wish.note = e.note.trim();
@@ -123,7 +149,10 @@ export const sanitizeWishes = (raw: unknown): Wish[] | undefined => {
     if (isValidDay(e.stillWantedAt)) wish.stillWantedAt = e.stillWantedAt;
     if (isValidDay(e.boughtAt)) {
       wish.boughtAt = e.boughtAt;
-      const paid = typeof e.boughtPrice === 'number' && Number.isFinite(e.boughtPrice) && e.boughtPrice >= 0 ? round2(e.boughtPrice) : price;
+      const paid =
+        typeof e.boughtPrice === 'number' && Number.isFinite(e.boughtPrice) && e.boughtPrice >= 0
+          ? round2(e.boughtPrice)
+          : price;
       if (paid !== undefined) wish.boughtPrice = paid;
     }
     return [wish];
@@ -158,7 +187,10 @@ export const workTime = (price: number | undefined, monthlyPay: number): string 
 
 /** « Encore envie ? » : une seule fois, à partir d'une semaine après avoir noté l'envie. */
 export const isStillWantedDue = (w: Wish, today: Date): boolean =>
-  !isBought(w) && isValidDay(w.addedAt) && !isValidDay(w.stillWantedAt) && daysBetween(parseISODate(w.addedAt), today) >= 7;
+  !isBought(w) &&
+  isValidDay(w.addedAt) &&
+  !isValidDay(w.stillWantedAt) &&
+  daysBetween(parseISODate(w.addedAt), today) >= 7;
 
 const isBought = (w: Wish): boolean => w.boughtAt !== undefined;
 export const openWishes = (wishes: readonly Wish[]): Wish[] => wishes.filter(w => !isBought(w));
@@ -170,9 +202,14 @@ export const boughtWishes = (wishes: readonly Wish[]): Wish[] =>
 export const wishesTotal = (wishes: readonly Wish[]): number => round2(wishes.reduce((s, w) => s + (w.price ?? 0), 0));
 
 /** Envies à acheter dont le prix reste à compléter (notées à la volée). */
-export const wishesToComplete = (wishes: readonly Wish[]): number => openWishes(wishes).filter(w => w.price === undefined).length;
+export const wishesToComplete = (wishes: readonly Wish[]): number =>
+  openWishes(wishes).filter(w => w.price === undefined).length;
 
-export interface WishGroup { category: string; wishes: Wish[]; total: number }
+export interface WishGroup {
+  category: string;
+  wishes: Wish[];
+  total: number;
+}
 
 /**
  * Envies à acheter, groupées par catégorie : dans l'ordre des catégories, puis celles que
@@ -181,7 +218,11 @@ export interface WishGroup { category: string; wishes: Wish[]; total: number }
  * d'abord), ou le prix (la moins chère d'abord, les envies sans prix à la fin).
  */
 export type WishSort = 'age' | 'price';
-export const groupWishes = (wishes: readonly Wish[], categories: readonly string[], sort: WishSort = 'age'): WishGroup[] => {
+export const groupWishes = (
+  wishes: readonly Wish[],
+  categories: readonly string[],
+  sort: WishSort = 'age',
+): WishGroup[] => {
   const open = openWishes(wishes);
   const names = [...categories];
   for (const w of open) if (!names.includes(w.category)) names.push(w.category);
@@ -211,7 +252,7 @@ export const isPriceStale = (priceDate: string | undefined, today: Date): boolea
 
 /** « prix du 6 août : à revérifier », ou `null` tant que le prix est récent. */
 export const stalePriceNote = (priceDate: string | undefined, today: Date): string | null =>
-  (priceDate && isPriceStale(priceDate, today) ? `prix du ${frenchDay(parseISODate(priceDate))} : à revérifier` : null);
+  priceDate && isPriceStale(priceDate, today) ? `prix du ${frenchDay(parseISODate(priceDate))} : à revérifier` : null;
 
 // ---------------------------------------------------------------------------
 // Opérations sur la liste
@@ -238,9 +279,13 @@ export const restoreWish = (wishes: Wish[], id: string): Wish[] =>
  * (`moveTo`, une autre catégorie de la liste) ; la dernière catégorie ne se retire pas.
  */
 export const removeWishCategory = (
-  categories: readonly string[], name: string, count: number, moveTo?: string,
+  categories: readonly string[],
+  name: string,
+  count: number,
+  moveTo?: string,
 ): { ok: true; categories: string[] } | { ok: false; error: string } => {
   if (categories.length <= 1) return { ok: false, error: 'Gardez au moins une catégorie.' };
-  if (count > 0 && (!moveTo || moveTo === name || !categories.includes(moveTo))) return { ok: false, error: 'Choisissez où ranger ses envies.' };
+  if (count > 0 && (!moveTo || moveTo === name || !categories.includes(moveTo)))
+    return { ok: false, error: 'Choisissez où ranger ses envies.' };
   return { ok: true, categories: categories.filter(c => c !== name) };
 };

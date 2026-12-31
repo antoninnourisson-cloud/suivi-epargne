@@ -14,9 +14,7 @@ import { useDriveSync } from './portfolio/useDriveSync';
 import { useMonthlySnapshots } from './portfolio/useMonthlySnapshots';
 import { entriesAtRisk } from '../lib/sync/syncStatus';
 
-export type {
-  ConflictVersion, SyncConflictView, ConflictChoice, ConflictResolution,
-} from './portfolio/syncShared';
+export type { ConflictVersion, SyncConflictView, ConflictChoice, ConflictResolution } from './portfolio/syncShared';
 
 export const usePortfolioData = (isAuthenticated: boolean) => {
   const docState = useDocument();
@@ -27,24 +25,27 @@ export const usePortfolioData = (isAuthenticated: boolean) => {
   const c = doc.config;
   const s = sync.status;
   // Champs du document lus par les écrans (déjà normalisés par migrate()).
-  const fields = useMemo(() => ({
-    accounts: doc.accounts,
-    expenses: doc.expenses,
-    history: doc.history,
-    expensesHistory: doc.expensesHistory,
-    payslips: doc.payslips,
-    recurringMovements: doc.recurringMovements,
-    subscriptions: doc.subscriptions,
-    donations: doc.donations,
-    pays: doc.pays,
-    parentalRestitution: doc.parentalRestitution,
-    activePayslipId: doc.activePayslipId,
-    fiscalConfig: doc.fiscalConfig,
-    workBenefits: doc.workBenefits,
-    config: c,
-    leisureBudget: c.leisureBudget,
-    pickerApiKey: c.pickerApiKey ?? '',
-  }), [doc, c]);
+  const fields = useMemo(
+    () => ({
+      accounts: doc.accounts,
+      expenses: doc.expenses,
+      history: doc.history,
+      expensesHistory: doc.expensesHistory,
+      payslips: doc.payslips,
+      recurringMovements: doc.recurringMovements,
+      subscriptions: doc.subscriptions,
+      donations: doc.donations,
+      pays: doc.pays,
+      parentalRestitution: doc.parentalRestitution,
+      activePayslipId: doc.activePayslipId,
+      fiscalConfig: doc.fiscalConfig,
+      workBenefits: doc.workBenefits,
+      config: c,
+      leisureBudget: c.leisureBudget,
+      pickerApiKey: c.pickerApiKey ?? '',
+    }),
+    [doc, c],
+  );
 
   return {
     // Données
@@ -73,7 +74,12 @@ export const usePortfolioData = (isAuthenticated: boolean) => {
     appOutdated: s.appOutdated,
     localBackup: sync.localBackup,
     /** Copie jamais envoyée illisible : 'lost' (définitivement), 'unavailable' (pour l'instant), sinon null. */
-    unreadableLocalCopy: sync.unreadableCopies.length === 0 ? null : sync.unreadableCopies.some(u => u.lost) ? 'lost' as const : 'unavailable' as const,
+    unreadableLocalCopy:
+      sync.unreadableCopies.length === 0
+        ? null
+        : sync.unreadableCopies.some(u => u.lost)
+          ? ('lost' as const)
+          : ('unavailable' as const),
     lastSave: sync.lastSave,
     lastSavedAt: sync.lastSave?.at ?? null,
     isOffline: s.offline,

@@ -20,9 +20,8 @@ import { must } from '../must';
 
 /** « Super net » réel d'une fiche de paie : net payé, sinon net avant impôt − impôt prélevé. */
 export const payslipSuperNet = (e: PayslipExtractedData): number | undefined =>
-  e.netPaid ?? (e.netAmount !== undefined && e.incomeTaxWithheld !== undefined
-    ? e.netAmount - e.incomeTaxWithheld
-    : undefined);
+  e.netPaid ??
+  (e.netAmount !== undefined && e.incomeTaxWithheld !== undefined ? e.netAmount - e.incomeTaxWithheld : undefined);
 
 /**
  * Capacité d'épargne mensuelle théorique : super net − charges fixes − loisirs − projets.
@@ -62,7 +61,9 @@ const formatEUR2 = (n: number) => formatEUR(n, 0);
 
 /** Le compte après un versement : son solde, et ses versements cumulés s'ils sont connus. */
 const withDeposit = (a: SavingsAccount, amount: number): SavingsAccount => ({
-  ...a, totalAmount: a.totalAmount + amount, ...(a.totalDeposits !== undefined ? { totalDeposits: a.totalDeposits + amount } : {}),
+  ...a,
+  totalAmount: a.totalAmount + amount,
+  ...(a.totalDeposits !== undefined ? { totalDeposits: a.totalDeposits + amount } : {}),
 });
 
 /** Comptes qui peuvent recevoir automatiquement le surplus une fois les livrets pleins. */
@@ -77,7 +78,7 @@ const SURPLUS_TYPES: readonly AccountType[] = [AccountType.ASSURANCE_VIE, Accoun
 const AVAILABLE_TAXED_TYPES: readonly AccountType[] = [AccountType.CEL, AccountType.LIVRET_BANCAIRE];
 
 export interface PlacementStep {
-  accountId?: string;     // absent quand le compte est à ouvrir
+  accountId?: string; // absent quand le compte est à ouvrir
   accountName: string;
   type: AccountType;
   rate?: number;
@@ -97,7 +98,7 @@ export type SavingsSplit = { accountId: string; pct: number }[];
 /** Répartition personnalisée en vigueur à cette date, sinon `undefined` (plan automatique). */
 export const activeSavingsSplit = (
   config: { savingsSplit?: SavingsSplit; savingsSplitFrom?: string } | undefined,
-  asOfDate: Date = clockDate()
+  asOfDate: Date = clockDate(),
 ): SavingsSplit | undefined => {
   const split = (config?.savingsSplit || []).filter(s => s.pct > 0);
   if (split.length === 0) return undefined;
@@ -112,15 +113,23 @@ export const activeSavingsSplit = (
  * Les parts sont calculées au centime dès le départ, le centime restant va à la plus grosse (100 €
  * en trois tiers : 33,34 + 33,33 + 33,33) : arrondies après coup, elles dépassaient la place d'un compte.
  */
-const splitPlacement = (totalToInvest: number, accounts: SavingsAccount[], fiscalConfig: FiscalConfig, split: SavingsSplit, asOf: Date): PlacementStep[] | null => {
+const splitPlacement = (
+  totalToInvest: number,
+  accounts: SavingsAccount[],
+  fiscalConfig: FiscalConfig,
+  split: SavingsSplit,
+  asOf: Date,
+): PlacementStep[] | null => {
   // Un même compte présent sur deux lignes : parts additionnées (sinon la seconde écraserait
   // la première et le plafond serait vérifié deux fois sur le même solde).
   const merged = new Map<string, number>();
-  for (const row of split) if (row.pct > 0 && accounts.some(a => a.id === row.accountId)) merged.set(row.accountId, (merged.get(row.accountId) || 0) + row.pct);
+  for (const row of split)
+    if (row.pct > 0 && accounts.some(a => a.id === row.accountId))
+      merged.set(row.accountId, (merged.get(row.accountId) || 0) + row.pct);
   const valid = [...merged.entries()].map(([accountId, pct]) => ({ accountId, pct }));
   const sum = valid.reduce((t, s) => t + s.pct, 0);
   if (sum <= 0) return null;
-  const shares = valid.map(s => round2(totalToInvest * s.pct / sum));
+  const shares = valid.map(s => round2((totalToInvest * s.pct) / sum));
   const largest = valid.reduce((best, s, i) => (s.pct > must(valid[best], 'part la plus grosse').pct ? i : best), 0);
   shares[largest] = round2(must(shares[largest], 'part la plus grosse') + totalToInvest - sumEuros(shares));
   const byId = new Map<string, PlacementStep>();
@@ -131,23 +140,57 @@ const splitPlacement = (totalToInvest: number, accounts: SavingsAccount[], fisca
     const share = must(shares[i], 'part du compte');
     const room = depositRoom(a, fiscalConfig);
     const take = Math.min(share, room);
-    if (share - take > 0.005) { overflow = round2(overflow + share - take); overflowFrom.push(a.name); }
-    if (take > 0.005) byId.set(a.id, { accountId: a.id, accountName: a.name, type: a.type, rate: a.interestRate, fillAmount: take, isFullAfter: take >= room, isLiquid: accountCeiling(a, fiscalConfig) > 0 });
+    if (share - take > 0.005) {
+      overflow = round2(overflow + share - take);
+      overflowFrom.push(a.name);
+    }
+    if (take > 0.005)
+      byId.set(a.id, {
+        accountId: a.id,
+        accountName: a.name,
+        type: a.type,
+        rate: a.interestRate,
+        fillAmount: take,
+        isFullAfter: take >= room,
+        isLiquid: accountCeiling(a, fiscalConfig) > 0,
+      });
   }
   const steps = () => [...byId.values()];
   if (overflow > 0.005) {
-    const target = valid.map(s => accounts.find(x => x.id === s.accountId)!)
-      .find(a => accountCeiling(a, fiscalConfig) === 0 && depositRoom(a, fiscalConfig) - (byId.get(a.id)?.fillAmount ?? 0) >= overflow - EPS);
+    const target = valid
+      .map(s => accounts.find(x => x.id === s.accountId)!)
+      .find(
+        a =>
+          accountCeiling(a, fiscalConfig) === 0 &&
+          depositRoom(a, fiscalConfig) - (byId.get(a.id)?.fillAmount ?? 0) >= overflow - EPS,
+      );
     let where = target ? `vont sur ${target.name}` : 'vont sur les autres comptes';
     if (target) {
       const cur = byId.get(target.id);
-      byId.set(target.id, cur ? { ...cur, fillAmount: round2(cur.fillAmount + overflow) } : { accountId: target.id, accountName: target.name, type: target.type, rate: target.interestRate, fillAmount: overflow, isFullAfter: false, isLiquid: false });
+      byId.set(
+        target.id,
+        cur
+          ? { ...cur, fillAmount: round2(cur.fillAmount + overflow) }
+          : {
+              accountId: target.id,
+              accountName: target.name,
+              type: target.type,
+              rate: target.interestRate,
+              fillAmount: overflow,
+              isFullAfter: false,
+              isLiquid: false,
+            },
+      );
     } else {
-      const after = accounts.map(a => { const st = byId.get(a.id); return st ? withDeposit(a, st.fillAmount) : a; });
+      const after = accounts.map(a => {
+        const st = byId.get(a.id);
+        return st ? withDeposit(a, st.fillAmount) : a;
+      });
       const rest = computePlacementStrategy(overflow, after, fiscalConfig, undefined, asOf);
       const placed = rest.filter(st => !st.infoOnly);
       if (placed.every(st => !st.accountId)) where = 'restent sur votre compte courant';
-      else if (placed.some(st => !st.accountId)) where = 'vont sur les autres comptes, ou restent sur votre compte courant';
+      else if (placed.some(st => !st.accountId))
+        where = 'vont sur les autres comptes, ou restent sur votre compte courant';
       for (const st of rest) {
         const cur = st.accountId ? byId.get(st.accountId) : undefined;
         if (cur) byId.set(cur.accountId!, { ...cur, fillAmount: round2(cur.fillAmount + st.fillAmount) });
@@ -155,7 +198,13 @@ const splitPlacement = (totalToInvest: number, accounts: SavingsAccount[], fisca
       }
     }
     const info: PlacementStep = {
-      accountName: 'Répartition', type: AccountType.AUTRE, fillAmount: overflow, isFullAfter: false, isLiquid: false, alert: true, infoOnly: true,
+      accountName: 'Répartition',
+      type: AccountType.AUTRE,
+      fillAmount: overflow,
+      isFullAfter: false,
+      isLiquid: false,
+      alert: true,
+      infoOnly: true,
       hint: `${overflowFrom.join(', ')} ${overflowFrom.length > 1 ? 'sont pleins' : 'est plein'} : ${formatEUR2(overflow)} de votre répartition ${where}.`,
     };
     return [...steps(), info];
@@ -194,11 +243,19 @@ export const computePlacementStrategy = (
   // PEE et PER (bloqués), crypto (volatile), immobilier et « Autre » ne reçoivent de
   // l'argent que si la répartition personnalisée les cite.
   const userOtherAccounts = accounts.filter(a => SURPLUS_TYPES.includes(a.type));
-  const skipped = accounts.filter(a => !liquidTypes.includes(a.type) && !SURPLUS_TYPES.includes(a.type)
-    && !AVAILABLE_TAXED_TYPES.includes(a.type) && a.type !== AccountType.COMPTE_COURANT);
+  const skipped = accounts.filter(
+    a =>
+      !liquidTypes.includes(a.type) &&
+      !SURPLUS_TYPES.includes(a.type) &&
+      !AVAILABLE_TAXED_TYPES.includes(a.type) &&
+      a.type !== AccountType.COMPTE_COURANT,
+  );
 
   const priority: Partial<Record<AccountType, number>> = {
-    [AccountType.LEP]: 3, [AccountType.LIVRET_A]: 2, [AccountType.LDDS]: 1, [AccountType.CEL]: 1,
+    [AccountType.LEP]: 3,
+    [AccountType.LIVRET_A]: 2,
+    [AccountType.LDDS]: 1,
+    [AccountType.CEL]: 1,
   };
   const sortAccounts = (a: SavingsAccount, b: SavingsAccount) => {
     const rateA = a.interestRate || 0;
@@ -217,7 +274,15 @@ export const computePlacementStrategy = (
       const room = depositRoom(acc, fiscalConfig);
       if (room <= 0) continue;
       const fillAmount = Math.min(remainingMoney, room);
-      steps.push({ accountId: acc.id, accountName: acc.name, type: acc.type, rate: acc.interestRate, fillAmount, isFullAfter: fillAmount >= room, isLiquid: !SURPLUS_TYPES.includes(acc.type) });
+      steps.push({
+        accountId: acc.id,
+        accountName: acc.name,
+        type: acc.type,
+        rate: acc.interestRate,
+        fillAmount,
+        isFullAfter: fillAmount >= room,
+        isLiquid: !SURPLUS_TYPES.includes(acc.type),
+      });
       remainingMoney = round2(remainingMoney - fillAmount);
     }
   };
@@ -226,7 +291,11 @@ export const computePlacementStrategy = (
   // Le reste, dans l'ordre : CEL et livrets bancaires plafonnés, Assurance Vie et PEA, puis un
   // livret bancaire sans plafond.
   const uncapped = (a: SavingsAccount) => accountCeiling(a, fiscalConfig) === 0;
-  const destinations = [...availableAccounts.filter(a => !uncapped(a)), ...userOtherAccounts, ...availableAccounts.filter(uncapped)];
+  const destinations = [
+    ...availableAccounts.filter(a => !uncapped(a)),
+    ...userOtherAccounts,
+    ...availableAccounts.filter(uncapped),
+  ];
 
   // Livrets existants pleins et pas de LDDS : en ouvrir un garderait le surplus disponible
   // à tout moment, sans impôt (12 000 €, même taux que le Livret A).
@@ -238,8 +307,14 @@ export const computePlacementStrategy = (
     const hasDestination = missing <= EPS;
     const amount = Math.min(hasDestination ? remainingMoney : missing, legalCeiling(AccountType.LDDS, fiscalConfig));
     ldds = {
-      accountName: 'Ouvrir un LDDS', type: AccountType.LDDS, rate: livretA?.interestRate, fillAmount: amount,
-      isFullAfter: false, isLiquid: true, alert: true, infoOnly: hasDestination,
+      accountName: 'Ouvrir un LDDS',
+      type: AccountType.LDDS,
+      rate: livretA?.interestRate,
+      fillAmount: amount,
+      isFullAfter: false,
+      isLiquid: true,
+      alert: true,
+      infoOnly: hasDestination,
       hint: `Vos livrets sont pleins : ouvrez un LDDS (même taux que le Livret A, disponible à tout moment, sans impôt) pour y placer ${formatEUR2(amount)}.`,
     };
     steps.push(ldds);
@@ -251,18 +326,30 @@ export const computePlacementStrategy = (
   if (remainingMoney > EPS) {
     // Rien de disponible : l'argent reste sur le compte courant (suggestion sans compte
     // réel derrière, donc aucun virement à cocher).
-    const why = skipped.length > 0
-      ? ` ${skipped.map(a => a.name).join(', ')} ${skipped.length > 1 ? 'ne sont pas choisis' : 'n\'est pas choisi'} automatiquement (argent bloqué ou risqué) : ajoutez-${skipped.length > 1 ? 'les' : 'le'} à votre répartition si vous le souhaitez.`
-      : '';
+    const why =
+      skipped.length > 0
+        ? ` ${skipped.map(a => a.name).join(', ')} ${skipped.length > 1 ? 'ne sont pas choisis' : "n'est pas choisi"} automatiquement (argent bloqué ou risqué) : ajoutez-${skipped.length > 1 ? 'les' : 'le'} à votre répartition si vous le souhaitez.`
+        : '';
     // Un seul PEA par personne : s'il est plein, il reste l'Assurance Vie.
     const hasPea = userOtherAccounts.some(a => a.type === AccountType.PEA);
-    steps.push({ accountName: hasPea ? 'Ouvrir une Assurance Vie' : 'Ouvrir un PEA/AV', type: AccountType.AUTRE, rate: 0, fillAmount: remainingMoney, isFullAfter: false, isLiquid: false, alert: true,
-      hint: `${formatEUR2(remainingMoney)} de plus que ${hasPea ? 'vos comptes' : 'vos livrets'} ne peuvent accueillir : en attendant, ils restent sur votre compte courant. Ouvrez ${hasPea ? '' : 'un PEA ou '}une Assurance Vie.${why}` });
+    steps.push({
+      accountName: hasPea ? 'Ouvrir une Assurance Vie' : 'Ouvrir un PEA/AV',
+      type: AccountType.AUTRE,
+      rate: 0,
+      fillAmount: remainingMoney,
+      isFullAfter: false,
+      isLiquid: false,
+      alert: true,
+      hint: `${formatEUR2(remainingMoney)} de plus que ${hasPea ? 'vos comptes' : 'vos livrets'} ne peuvent accueillir : en attendant, ils restent sur votre compte courant. Ouvrez ${hasPea ? '' : 'un PEA ou '}une Assurance Vie.${why}`,
+    });
   }
 
   // LDDS seulement conseillé : dire où va l'argent en attendant (comptes remplis après lui).
   if (ldds?.infoOnly) {
-    const names = steps.slice(steps.indexOf(ldds) + 1).filter(st => st.accountId).map(st => st.accountName);
+    const names = steps
+      .slice(steps.indexOf(ldds) + 1)
+      .filter(st => st.accountId)
+      .map(st => st.accountName);
     ldds.hint = `Vos livrets sont pleins : un LDDS (même taux que le Livret A, disponible à tout moment, sans impôt) accueillerait ${formatEUR2(ldds.fillAmount)} sans les bloquer. En attendant, ce surplus va sur ${listFr(names)}.`;
   }
   return steps;

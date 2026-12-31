@@ -10,7 +10,9 @@ afterEach(cleanup);
 
 const Harness = ({ locked, onClose }: { locked: boolean; onClose: () => void }) => (
   <div {...(locked ? { inert: true } : {})}>
-    <Modal open onClose={onClose} label="Fenêtre"><input aria-label="Champ" /></Modal>
+    <Modal open onClose={onClose} label="Fenêtre">
+      <input aria-label="Champ" />
+    </Modal>
   </div>
 );
 
@@ -28,7 +30,11 @@ describe('Modal sous le verrou', () => {
 
 describe('Feuille du bas : poignée', () => {
   it('posée avant le contenu, avec un espace fixe en dessous (pas de marge négative vers le titre)', () => {
-    const { container } = render(<Modal open onClose={() => {}} label="Feuille" variant="sheet" className="p-4"><h2>Titre</h2></Modal>);
+    const { container } = render(
+      <Modal open onClose={() => {}} label="Feuille" variant="sheet" className="p-4">
+        <h2>Titre</h2>
+      </Modal>,
+    );
     const dialog = container.ownerDocument.querySelector('[role="dialog"]')!;
     const handle = dialog.querySelector('[data-sheet-handle]')!;
     expect(handle).toBe(dialog.firstElementChild);
@@ -37,22 +43,39 @@ describe('Feuille du bas : poignée', () => {
   });
 
   it('une boîte de dialogue n’a pas de poignée', () => {
-    render(<Modal open onClose={() => {}} label="Boîte"><p>Contenu</p></Modal>);
+    render(
+      <Modal open onClose={() => {}} label="Boîte">
+        <p>Contenu</p>
+      </Modal>,
+    );
     expect(document.querySelector('[data-sheet-handle]')).toBeNull();
   });
 });
 
 describe('Fenêtres empilées', () => {
-  const Stack = ({ withDialog, onCloseSheet, onCloseDialog }: { withDialog: boolean; onCloseSheet: () => void; onCloseDialog: () => void }) => (
+  const Stack = ({
+    withDialog,
+    onCloseSheet,
+    onCloseDialog,
+  }: {
+    withDialog: boolean;
+    onCloseSheet: () => void;
+    onCloseDialog: () => void;
+  }) => (
     <>
-      <div data-testid="app"><Modal open onClose={onCloseSheet} label="Feuille" variant="sheet"><button>Dans la feuille</button></Modal></div>
+      <div data-testid="app">
+        <Modal open onClose={onCloseSheet} label="Feuille" variant="sheet">
+          <button>Dans la feuille</button>
+        </Modal>
+      </div>
       <Dialog state={{ open: withDialog, kind: 'confirm', title: 'Confirmer ?' }} onClose={onCloseDialog} />
       <div role="status" data-testid="toasts" />
     </>
   );
 
   it('Échap ne ferme que la confirmation posée sur la feuille', () => {
-    const sheet = vi.fn(), dialog = vi.fn();
+    const sheet = vi.fn(),
+      dialog = vi.fn();
     const { rerender } = render(<Stack withDialog={false} onCloseSheet={sheet} onCloseDialog={dialog} />);
     rerender(<Stack withDialog onCloseSheet={sheet} onCloseDialog={dialog} />);
     fireEvent.keyDown(document, { key: 'Escape' });

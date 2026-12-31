@@ -13,16 +13,44 @@ import { ServerSessionsList } from './ServerSessionsList';
 import { ToastContext } from '../Toast';
 
 const sessions = [
-  { id: 'moi', device: 'téléphone Android (Chrome)', createdAt: '2026-10-01T08:00:00.000Z', lastUsedAt: '2026-10-20T08:00:00.000Z', bound: true, current: true },
-  { id: 'inconnu', device: null, createdAt: null, lastUsedAt: '2026-10-19T08:00:00.000Z', bound: false, current: false },
-  { id: 'ancienne', device: 'iPhone (Safari)', createdAt: '2026-09-01T08:00:00.000Z', lastUsedAt: '2026-10-01T08:00:00.000Z', bound: false, legacy: true, current: false },
+  {
+    id: 'moi',
+    device: 'téléphone Android (Chrome)',
+    createdAt: '2026-10-01T08:00:00.000Z',
+    lastUsedAt: '2026-10-20T08:00:00.000Z',
+    bound: true,
+    current: true,
+  },
+  {
+    id: 'inconnu',
+    device: null,
+    createdAt: null,
+    lastUsedAt: '2026-10-19T08:00:00.000Z',
+    bound: false,
+    current: false,
+  },
+  {
+    id: 'ancienne',
+    device: 'iPhone (Safari)',
+    createdAt: '2026-09-01T08:00:00.000Z',
+    lastUsedAt: '2026-10-01T08:00:00.000Z',
+    bound: false,
+    legacy: true,
+    current: false,
+  },
 ];
 
 const setup = () => {
-  const confirm = vi.fn((_t: string, _m: string, ok: () => void | Promise<void>) => { void ok(); });
+  const confirm = vi.fn((_t: string, _m: string, ok: () => void | Promise<void>) => {
+    void ok();
+  });
   const onSignedOut = vi.fn();
   const toast = vi.fn();
-  render(<ToastContext.Provider value={toast}><ServerSessionsList confirm={confirm} onSignedOut={onSignedOut} /></ToastContext.Provider>);
+  render(
+    <ToastContext.Provider value={toast}>
+      <ServerSessionsList confirm={confirm} onSignedOut={onSignedOut} />
+    </ToastContext.Provider>,
+  );
   return { confirm, onSignedOut, toast };
 };
 
@@ -73,6 +101,8 @@ describe('Appareils connectés', () => {
     backend.revokeServerSession.mockRejectedValueOnce(new Error('BACKEND_500'));
     const { toast } = setup();
     fireEvent.click(await screen.findByRole('button', { name: "Déconnecter l'appareil inconnu" }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith({ message: 'Serveur injoignable, réessayez.', kind: 'error' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({ message: 'Serveur injoignable, réessayez.', kind: 'error' }),
+    );
   });
 });

@@ -11,11 +11,17 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { APP_COLORS, CONTRASTS, DEFAULT_COLOR } from '../src/lib/appearance.ts';
 import {
-  argbFromHex, hexFromArgb, Blend, Hct, SchemeFidelity, MaterialDynamicColors, TonalPalette,
+  argbFromHex,
+  hexFromArgb,
+  Blend,
+  Hct,
+  SchemeFidelity,
+  MaterialDynamicColors,
+  TonalPalette,
 } from '@material/material-color-utilities';
 
-const SEED = APP_COLORS[DEFAULT_COLOR].seed;   // vert sapin Pécule
-const GOLD = '#fbbf24';   // or Pécule (part des parents, accents)
+const SEED = APP_COLORS[DEFAULT_COLOR].seed; // vert sapin Pécule
+const GOLD = '#fbbf24'; // or Pécule (part des parents, accents)
 // Couleurs de sens (« couleurs personnalisées » de Material 3), rapprochées du vert sapin
 // (Blend.harmonize) pour rester dans la même famille : gain (vert), perte (rouge).
 const GAIN = '#059669';
@@ -31,12 +37,35 @@ const soft = palette => TonalPalette.fromHueAndChroma(palette.hue, Math.min(pale
 const hex = (palette, tone) => hexFromArgb(palette.tone(tone));
 
 const ROLES = [
-  'primary', 'onPrimary', 'primaryContainer', 'onPrimaryContainer', 'inversePrimary',
-  'secondary', 'onSecondary', 'secondaryContainer', 'onSecondaryContainer',
-  'error', 'onError', 'errorContainer', 'onErrorContainer',
-  'surface', 'surfaceDim', 'surfaceBright', 'onSurface', 'onSurfaceVariant',
-  'surfaceContainerLowest', 'surfaceContainerLow', 'surfaceContainer', 'surfaceContainerHigh', 'surfaceContainerHighest',
-  'outline', 'outlineVariant', 'inverseSurface', 'inverseOnSurface', 'scrim', 'shadow',
+  'primary',
+  'onPrimary',
+  'primaryContainer',
+  'onPrimaryContainer',
+  'inversePrimary',
+  'secondary',
+  'onSecondary',
+  'secondaryContainer',
+  'onSecondaryContainer',
+  'error',
+  'onError',
+  'errorContainer',
+  'onErrorContainer',
+  'surface',
+  'surfaceDim',
+  'surfaceBright',
+  'onSurface',
+  'onSurfaceVariant',
+  'surfaceContainerLowest',
+  'surfaceContainerLow',
+  'surfaceContainer',
+  'surfaceContainerHigh',
+  'surfaceContainerHighest',
+  'outline',
+  'outlineVariant',
+  'inverseSurface',
+  'inverseOnSurface',
+  'scrim',
+  'shadow',
 ];
 const kebab = s => s.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
 const roleVars = scheme => ROLES.map(r => `  --md-${kebab(r)}: ${hexFromArgb(mdc[r]().getArgb(scheme))};`).join('\n');
@@ -51,12 +80,13 @@ const TONES = {
 // - gain / loss : montant en hausse ou en baisse ;
 // - parents : la part des parents (même or que le rôle « tertiaire » de Pécule).
 const SEMANTIC = { gain, loss, parents: gold };
-const toneVars = (name, p, box, [c, on, container, onContainer]) => [
-  `  --md-${name}: ${hex(p, c)};`,
-  `  --md-on-${name}: ${hex(p, on)};`,
-  `  --md-${name}-container: ${hex(box, container)};`,
-  `  --md-on-${name}-container: ${hex(box, onContainer)};`,
-].join('\n');
+const toneVars = (name, p, box, [c, on, container, onContainer]) =>
+  [
+    `  --md-${name}: ${hex(p, c)};`,
+    `  --md-on-${name}: ${hex(p, on)};`,
+    `  --md-${name}-container: ${hex(box, container)};`,
+    `  --md-on-${name}-container: ${hex(box, onContainer)};`,
+  ].join('\n');
 
 /** Toutes les variables d'un thème (clair ou sombre) pour une couleur et un contraste. */
 const themeVars = (seedHex, contrast, isDark) => {
@@ -74,12 +104,16 @@ const themeVars = (seedHex, contrast, isDark) => {
     ...Object.entries(SEMANTIC).map(([name, p]) => toneVars(name, p, name === 'parents' ? p : soft(p), tones)),
   ].join('\n');
 };
-const semanticTheme = Object.keys(SEMANTIC).map(name => [
-  `  --color-${name}: var(--md-${name});`,
-  `  --color-on-${name}: var(--md-on-${name});`,
-  `  --color-${name}-container: var(--md-${name}-container);`,
-  `  --color-on-${name}-container: var(--md-on-${name}-container);`,
-].join('\n')).join('\n');
+const semanticTheme = Object.keys(SEMANTIC)
+  .map(name =>
+    [
+      `  --color-${name}: var(--md-${name});`,
+      `  --color-on-${name}: var(--md-on-${name});`,
+      `  --color-${name}-container: var(--md-${name}-container);`,
+      `  --color-on-${name}-container: var(--md-on-${name}-container);`,
+    ].join('\n'),
+  )
+  .join('\n');
 
 const css = `/* Généré par scripts/m3-theme.mjs (npm run theme) : ne pas modifier à la main. */
 
@@ -118,14 +152,17 @@ let count = 0;
 for (const [color, { seed }] of Object.entries(APP_COLORS)) {
   for (const contrast of Object.keys(CONTRASTS)) {
     if (color === DEFAULT_COLOR && contrast === 'normal') continue;
-    writeFileSync(`public/themes/${color}-${contrast}.css`, `/* Généré par scripts/m3-theme.mjs (npm run theme). */
+    writeFileSync(
+      `public/themes/${color}-${contrast}.css`,
+      `/* Généré par scripts/m3-theme.mjs (npm run theme). */
 :root:root {
 ${themeVars(seed, contrast, false)}
 }
 html.dark.dark {
 ${themeVars(seed, contrast, true)}
 }
-`);
+`,
+    );
     count += 1;
   }
 }

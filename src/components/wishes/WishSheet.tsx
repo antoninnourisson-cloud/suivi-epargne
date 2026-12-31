@@ -51,10 +51,22 @@ export const WishSheet: React.FC<WishSheetProps> = ({ wish, categories, defaultC
     if (priceUnreadable) found.price = 'Corrigez ce prix pour enregistrer.';
     else if (!(price > 0)) found.price = 'Saisissez un prix supérieur à 0.';
     if (!isValidDay(priceDate)) found.priceDate = 'Indiquez le jour où ce prix a été relevé.';
-    if (Object.keys(found).length > 0) { setErrors(found); return; }
-    const saved: Wish = { ...wish, id: wish?.id ?? crypto.randomUUID(), name: cleanName, price, priceDate, category: category || categories[0] || '' };
-    if (cleanUrl) saved.url = cleanUrl; else delete saved.url;
-    if (note.trim()) saved.note = note.trim(); else delete saved.note;
+    if (Object.keys(found).length > 0) {
+      setErrors(found);
+      return;
+    }
+    const saved: Wish = {
+      ...wish,
+      id: wish?.id ?? crypto.randomUUID(),
+      name: cleanName,
+      price,
+      priceDate,
+      category: category || categories[0] || '',
+    };
+    if (cleanUrl) saved.url = cleanUrl;
+    else delete saved.url;
+    if (note.trim()) saved.note = note.trim();
+    else delete saved.note;
     onSave(saved);
   };
 
@@ -67,24 +79,88 @@ export const WishSheet: React.FC<WishSheetProps> = ({ wish, categories, defaultC
         <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
       </div>
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <TextField label="Nom" value={name} onChange={e => { setName(e.target.value); setErrors(x => ({ ...x, name: undefined })); }}
-          placeholder="Aspirateur robot, un roman…" autoComplete="off" error={errors.name} />
-        <TextField label="Prix" error={errors.price} render={p => (
-          <NumberInput id={p.id} describedBy={p.describedBy} invalid={p.invalid} value={price} onChange={changePrice} onUnreadableChange={bad => { setPriceUnreadable(bad); if (!bad) setErrors(x => ({ ...x, price: undefined })); }} min={0} suffix="€" placeholder="0,00" className={`${p.className} tabular-nums`} />
-        )} />
-        <TextField label="Prix relevé le" type="date" value={priceDate} onChange={e => { setChosenDate(e.target.value); setErrors(x => ({ ...x, priceDate: undefined })); }}
-          error={errors.priceDate} supporting="Aujourd'hui quand vous changez le prix." />
-        <TextField label="Catégorie" render={p => (
-          <select id={p.id} className={p.className} value={category} onChange={e => setCategory(e.target.value)}>
-            {options.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-        )} />
-        <TextField label="Lien (facultatif)" type="url" inputMode="url" value={url} onChange={e => { setUrl(e.target.value); setErrors(x => ({ ...x, url: undefined })); }}
-          placeholder="https://…" autoComplete="off" error={errors.url} />
-        <TextField label="Note (facultative)" value={note} onChange={e => setNote(e.target.value)} placeholder="Couleur, taille, où l'acheter…" autoComplete="off" />
+        <TextField
+          label="Nom"
+          value={name}
+          onChange={e => {
+            setName(e.target.value);
+            setErrors(x => ({ ...x, name: undefined }));
+          }}
+          placeholder="Aspirateur robot, un roman…"
+          autoComplete="off"
+          error={errors.name}
+        />
+        <TextField
+          label="Prix"
+          error={errors.price}
+          render={p => (
+            <NumberInput
+              id={p.id}
+              describedBy={p.describedBy}
+              invalid={p.invalid}
+              value={price}
+              onChange={changePrice}
+              onUnreadableChange={bad => {
+                setPriceUnreadable(bad);
+                if (!bad) setErrors(x => ({ ...x, price: undefined }));
+              }}
+              min={0}
+              suffix="€"
+              placeholder="0,00"
+              className={`${p.className} tabular-nums`}
+            />
+          )}
+        />
+        <TextField
+          label="Prix relevé le"
+          type="date"
+          value={priceDate}
+          onChange={e => {
+            setChosenDate(e.target.value);
+            setErrors(x => ({ ...x, priceDate: undefined }));
+          }}
+          error={errors.priceDate}
+          supporting="Aujourd'hui quand vous changez le prix."
+        />
+        <TextField
+          label="Catégorie"
+          render={p => (
+            <select id={p.id} className={p.className} value={category} onChange={e => setCategory(e.target.value)}>
+              {options.map(c => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          )}
+        />
+        <TextField
+          label="Lien (facultatif)"
+          type="url"
+          inputMode="url"
+          value={url}
+          onChange={e => {
+            setUrl(e.target.value);
+            setErrors(x => ({ ...x, url: undefined }));
+          }}
+          placeholder="https://…"
+          autoComplete="off"
+          error={errors.url}
+        />
+        <TextField
+          label="Note (facultative)"
+          value={note}
+          onChange={e => setNote(e.target.value)}
+          placeholder="Couleur, taille, où l'acheter…"
+          autoComplete="off"
+        />
         <SheetFooter>
-          <Button variant="text" onClick={onClose} className="max-sm:h-12">Annuler</Button>
-          <Button type="submit" className="max-sm:h-12">{wish ? 'Enregistrer' : "Ajouter l'envie"}</Button>
+          <Button variant="text" onClick={onClose} className="max-sm:h-12">
+            Annuler
+          </Button>
+          <Button type="submit" className="max-sm:h-12">
+            {wish ? 'Enregistrer' : "Ajouter l'envie"}
+          </Button>
         </SheetFooter>
       </form>
     </Modal>

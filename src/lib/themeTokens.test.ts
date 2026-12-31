@@ -18,7 +18,8 @@ const block = (selector: string): Record<string, string> => {
 };
 
 const luminance = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const [r, g, b] = [1, 3, 5]
+    .map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
@@ -28,20 +29,33 @@ const contrast = (a: string, b: string) => {
 };
 
 const ROLES = ['gain', 'loss', 'parents'] as const;
-const THEMES: [string, string][] = [['clair', ':root'], ['sombre', 'html.dark']];
+const THEMES: [string, string][] = [
+  ['clair', ':root'],
+  ['sombre', 'html.dark'],
+];
 
 describe.each(THEMES)('rôles de sens, thème %s', (_label, selector) => {
   const v = block(selector);
 
   it.each(ROLES)('« %s » : couleur, conteneur et textes sont déclarés', role => {
-    for (const key of [role, `on-${role}`, `${role}-container`, `on-${role}-container`]) expect(v[key], key).toMatch(/^#[0-9a-f]{6}$/);
+    for (const key of [role, `on-${role}`, `${role}-container`, `on-${role}-container`])
+      expect(v[key], key).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   it.each(ROLES)('« %s » : lisible sur son conteneur et sur les surfaces des cartes', role => {
     expect(contrast(v[`on-${role}`], v[role]), 'texte sur la couleur').toBeGreaterThanOrEqual(4.5);
-    expect(contrast(v[`on-${role}-container`], v[`${role}-container`]), 'texte sur le conteneur').toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrast(v[`on-${role}-container`], v[`${role}-container`]),
+      'texte sur le conteneur',
+    ).toBeGreaterThanOrEqual(4.5);
     // Un montant en text-gain / text-loss / text-parents sur le fond de page et sur chaque niveau de carte.
-    for (const surface of ['surface', 'surface-container-lowest', 'surface-container-low', 'surface-container', 'surface-container-high']) {
+    for (const surface of [
+      'surface',
+      'surface-container-lowest',
+      'surface-container-low',
+      'surface-container',
+      'surface-container-high',
+    ]) {
       expect(contrast(v[role], v[surface]), `${role} sur ${surface}`).toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -61,7 +75,10 @@ describe.each(THEMES)('rôles de sens, thème %s', (_label, selector) => {
   // inversée, bouton plein « Enregistrer » en inverse-surface sur inverse-primary.
   it('la surface inversée (barre d’enregistrement, notifications) reste lisible', () => {
     expect(contrast(v['inverse-on-surface'], v['inverse-surface']), 'texte').toBeGreaterThanOrEqual(4.5);
-    expect(contrast(v['inverse-primary'], v['inverse-surface']), 'boutons « Abandonner » et « Enregistrer »').toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrast(v['inverse-primary'], v['inverse-surface']),
+      'boutons « Abandonner » et « Enregistrer »',
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });
 

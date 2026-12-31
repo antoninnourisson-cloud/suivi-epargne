@@ -110,7 +110,12 @@ export const cspFromHtml = (html: string): string | null => {
   return null;
 };
 
-const withSecurityHeaders = (res: Response, pathname: string, body: BodyInit | null = res.body, csp: string | null = null): Response => {
+const withSecurityHeaders = (
+  res: Response,
+  pathname: string,
+  body: BodyInit | null = res.body,
+  csp: string | null = null,
+): Response => {
   // Les en-têtes d'une réponse fetch() sont immuables : copie (hors CSP, le corps est relayé
   // en flux, sans être lu ni modifié).
   const out = new Response(body, res);
@@ -143,23 +148,33 @@ const blockedSite = (raw: unknown): string => {
   try {
     const u = new URL(raw);
     return ['http:', 'https:', 'ws:', 'wss:'].includes(u.protocol) ? u.origin : u.protocol.slice(0, -1).slice(0, 20);
-  } catch (e) { return ignore('adresse illisible', 'inconnu')(e); }
+  } catch (e) {
+    return ignore('adresse illisible', 'inconnu')(e);
+  }
 };
 
 const pathOf = (raw: unknown): string => {
   if (typeof raw !== 'string') return 'inconnu';
-  try { return new URL(raw).pathname.slice(0, 100); } catch (e) { return ignore('adresse illisible', 'inconnu')(e); }
+  try {
+    return new URL(raw).pathname.slice(0, 100);
+  } catch (e) {
+    return ignore('adresse illisible', 'inconnu')(e);
+  }
 };
 
 const directiveOf = (raw: unknown): string => {
-  const first = typeof raw === 'string' ? raw.trim().split(/\s+/)[0] ?? '' : '';
+  const first = typeof raw === 'string' ? (raw.trim().split(/\s+/)[0] ?? '') : '';
   return /^[a-z-]{1,40}$/.test(first) ? first : 'inconnu';
 };
 
 const logViolation = (v: Record<string, unknown>): void => {
-  const directive = directiveOf(v['effective-directive'] ?? v.effectiveDirective ?? v['violated-directive'] ?? v.violatedDirective);
+  const directive = directiveOf(
+    v['effective-directive'] ?? v.effectiveDirective ?? v['violated-directive'] ?? v.violatedDirective,
+  );
   const disposition = v.disposition === 'report' ? 'report' : 'enforce';
-  console.warn(`csp-violation directive=${directive} blocked=${blockedSite(v['blocked-uri'] ?? v.blockedURL)} page=${pathOf(v['document-uri'] ?? v.documentURL)} disposition=${disposition}`);
+  console.warn(
+    `csp-violation directive=${directive} blocked=${blockedSite(v['blocked-uri'] ?? v.blockedURL)} page=${pathOf(v['document-uri'] ?? v.documentURL)} disposition=${disposition}`,
+  );
 };
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -167,7 +182,8 @@ const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'obj
 const handleCspReport = async (request: Request): Promise<Response> => {
   const [mime = ''] = (request.headers.get('Content-Type') || '').split(';');
   const type = mime.trim().toLowerCase();
-  if (type !== 'application/csp-report' && type !== 'application/reports+json') return new Response(null, { status: 415 });
+  if (type !== 'application/csp-report' && type !== 'application/reports+json')
+    return new Response(null, { status: 415 });
   if (Number(request.headers.get('Content-Length')) > CSP_REPORT_MAX_BYTES) return new Response(null, { status: 413 });
   const raw = await request.arrayBuffer();
   if (raw.byteLength > CSP_REPORT_MAX_BYTES) return new Response(null, { status: 413 });
@@ -180,7 +196,9 @@ const handleCspReport = async (request: Request): Promise<Response> => {
         if (isRecord(entry) && entry.type === 'csp-violation' && isRecord(entry.body)) logViolation(entry.body);
       }
     }
-  } catch (e) { ignore('JSON illisible : rien à noter.')(e); }
+  } catch (e) {
+    ignore('JSON illisible : rien à noter.')(e);
+  }
   return new Response(null, { status: 204 });
 };
 
@@ -208,9 +226,15 @@ export default {
     // Service worker et manifeste : jamais pris dans le cache de Cloudflare non plus (il
     // gardait sw.js 10 minutes, la durée donnée par GitHub Pages, et retardait d'autant la
     // mise à jour des apps installées, 30 octobre 2026).
-    const upstream = ALWAYS_FRESH.has(url.pathname) ? await fetch(request, { cache: 'no-store' }) : await fetch(request);
+    const upstream = ALWAYS_FRESH.has(url.pathname)
+      ? await fetch(request, { cache: 'no-store' })
+      : await fetch(request);
     // Page HTML en 200 : lue en entier pour recopier la CSP de sa balise <meta> (quelques ko).
-    if (request.method === 'GET' && upstream.status === 200 && (upstream.headers.get('Content-Type') || '').toLowerCase().startsWith('text/html')) {
+    if (
+      request.method === 'GET' &&
+      upstream.status === 200 &&
+      (upstream.headers.get('Content-Type') || '').toLowerCase().startsWith('text/html')
+    ) {
       const text = await upstream.text();
       return withSecurityHeaders(upstream, url.pathname, text, cspFromHtml(text));
     }

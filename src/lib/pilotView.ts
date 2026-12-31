@@ -41,24 +41,52 @@ export interface PayBar {
  */
 export const payBarParts = (a: PayAllocation): PayBar => {
   const cutOf = (amount: number, planned: number) => (planned - amount >= 0.005 ? { planned } : {});
-  const parts: PayBarPart[] = a.kind === 'extra'
-    ? [
-        { key: 'savings', label: 'Épargne', amount: a.savings },
-        ...(a.leisure > 0 ? [{ key: 'leisure' as const, label: 'Reste sur le compte courant', amount: a.leisure }] : []),
-      ]
-    : [
-        { key: 'fixed', label: 'Virements fixes', amount: a.fixed },
-        { key: 'savings', label: 'Épargne', amount: a.savings, ...cutOf(a.savings - a.surplus, a.target + a.bonus) },
-        ...(a.plannedProjects > 0 ? [{ key: 'projects' as const, label: 'Épargne projets', amount: a.projects, ...cutOf(a.projects, a.plannedProjects) }] : []),
-        { key: 'leisure', label: 'Plaisir', amount: Math.max(0, a.leisure), ...cutOf(Math.max(0, a.leisure), a.plannedLeisure) },
-      ];
-  return { parts, total: a.available, missingFixed: a.missingFixed, over: 0, label: barLabel(parts, a.available, a.missingFixed) };
+  const parts: PayBarPart[] =
+    a.kind === 'extra'
+      ? [
+          { key: 'savings', label: 'Épargne', amount: a.savings },
+          ...(a.leisure > 0
+            ? [{ key: 'leisure' as const, label: 'Reste sur le compte courant', amount: a.leisure }]
+            : []),
+        ]
+      : [
+          { key: 'fixed', label: 'Virements fixes', amount: a.fixed },
+          { key: 'savings', label: 'Épargne', amount: a.savings, ...cutOf(a.savings - a.surplus, a.target + a.bonus) },
+          ...(a.plannedProjects > 0
+            ? [
+                {
+                  key: 'projects' as const,
+                  label: 'Épargne projets',
+                  amount: a.projects,
+                  ...cutOf(a.projects, a.plannedProjects),
+                },
+              ]
+            : []),
+          {
+            key: 'leisure',
+            label: 'Plaisir',
+            amount: Math.max(0, a.leisure),
+            ...cutOf(Math.max(0, a.leisure), a.plannedLeisure),
+          },
+        ];
+  return {
+    parts,
+    total: a.available,
+    missingFixed: a.missingFixed,
+    over: 0,
+    label: barLabel(parts, a.available, a.missingFixed),
+  };
 };
 
 const barLabel = (parts: PayBarPart[], total: number, missingFixed: number): string => {
-  const described = parts.map(p => `${p.label.toLowerCase()} ${formatEUR(p.amount)}${p.planned !== undefined ? ` (prévu ${formatEUR(p.planned)})` : ''}`);
-  return `Répartition de ${formatEUR(total)} : ${described.join(', ')}.`
-    + (missingFixed > 0 ? ` Il manque ${formatEUR(missingFixed)} pour les virements fixes.` : '');
+  const described = parts.map(
+    p =>
+      `${p.label.toLowerCase()} ${formatEUR(p.amount)}${p.planned !== undefined ? ` (prévu ${formatEUR(p.planned)})` : ''}`,
+  );
+  return (
+    `Répartition de ${formatEUR(total)} : ${described.join(', ')}.` +
+    (missingFixed > 0 ? ` Il manque ${formatEUR(missingFixed)} pour les virements fixes.` : '')
+  );
 };
 
 /**
@@ -90,7 +118,10 @@ export const livePayBar = (advised: PayBar, amounts: Partial<Record<PayBarKey, n
 };
 
 /** Trop réparti : la phrase, ou rien. `settled` : tout est déjà viré, il n'y a plus rien à baisser. */
-export const overSentence = (bar: Pick<PayBar, 'total' | 'over' | 'missingFixed'>, settled = false): string | undefined => {
+export const overSentence = (
+  bar: Pick<PayBar, 'total' | 'over' | 'missingFixed'>,
+  settled = false,
+): string | undefined => {
   if (bar.over <= 0) return undefined;
   if (settled) return `Vous avez placé ${formatEUR(bar.over)} de plus que l'argent disponible.`;
   if (bar.missingFixed > 0) return `Rien ne reste pour l'épargne : baissez-la de ${formatEUR(bar.over)}.`;
@@ -101,12 +132,18 @@ export const overSentence = (bar: Pick<PayBar, 'total' | 'over' | 'missingFixed'
  * L'épargne ramenée au maximum possible : `over` euros retirés en partant de la dernière ligne (la
  * première est le compte à remplir d'abord). Rend les nouveaux montants des seules lignes changées.
  */
-export const lowerSavings = (rows: readonly { key: string; amount: number }[], over: number): Record<string, number> => {
+export const lowerSavings = (
+  rows: readonly { key: string; amount: number }[],
+  over: number,
+): Record<string, number> => {
   let left = cents(over);
   const out: Record<string, number> = {};
   for (const r of [...rows].reverse()) {
     const cut = Math.min(left, Math.max(0, cents(r.amount)));
-    if (cut > 0) { out[r.key] = (cents(r.amount) - cut) / 100; left -= cut; }
+    if (cut > 0) {
+      out[r.key] = (cents(r.amount) - cut) / 100;
+      left -= cut;
+    }
   }
   return out;
 };
@@ -116,8 +153,9 @@ export const lowerSavings = (rows: readonly { key: string; amount: number }[], o
  * (les parts tombent juste de tête sur le total).
  */
 export const barDecimals = (bar: Pick<PayBar, 'parts' | 'total'>): 0 | 2 =>
-  [bar.total, ...bar.parts.flatMap(p => [p.amount, p.planned ?? 0])]
-    .every(n => Math.round(n * 100) % 100 === 0) ? 0 : 2;
+  [bar.total, ...bar.parts.flatMap(p => [p.amount, p.planned ?? 0])].every(n => Math.round(n * 100) % 100 === 0)
+    ? 0
+    : 2;
 
 /**
  * Ce que l'épargne contient de plus que l'épargne visée, calculé sur le résultat : reste du
@@ -126,18 +164,24 @@ export const barDecimals = (bar: Pick<PayBar, 'parts' | 'total'>): 0 | 2 =>
  */
 export const savingsNoteOf = (a: PayAllocation): string | undefined => {
   if (a.kind === 'extra') return undefined;
-  return [
-    ...(a.surplus >= 0.5
-      ? [Math.abs(a.surplus - a.before) < 0.5
-          ? `dont ${formatEUR(a.surplus)} de reste du mois dernier`
-          : `dont ${formatEUR(a.surplus)} en plus de l'épargne visée`]
-      : []),
-    ...(a.bonus > 0
-      ? [a.cuts.bonus > 0
-          ? `prime placée en partie (${formatEUR(a.bonusPlaced)} sur ${formatEUR(a.bonus)})`
-          : `dont prime ${formatEUR(a.bonus)}`]
-      : []),
-  ].join(', ') || undefined;
+  return (
+    [
+      ...(a.surplus >= 0.5
+        ? [
+            Math.abs(a.surplus - a.before) < 0.5
+              ? `dont ${formatEUR(a.surplus)} de reste du mois dernier`
+              : `dont ${formatEUR(a.surplus)} en plus de l'épargne visée`,
+          ]
+        : []),
+      ...(a.bonus > 0
+        ? [
+            a.cuts.bonus > 0
+              ? `prime placée en partie (${formatEUR(a.bonusPlaced)} sur ${formatEUR(a.bonus)})`
+              : `dont prime ${formatEUR(a.bonus)}`,
+          ]
+        : []),
+    ].join(', ') || undefined
+  );
 };
 
 /**
@@ -153,9 +197,11 @@ export const fixedSavingsNote = (a: PayAllocation): string | undefined => {
   }
   const L = Math.max(0, a.leisure);
   const effects = [`il resterait ${formatEUR(L)} de plaisir au lieu de ${formatEUR(a.startBalance)}`];
-  if (a.cuts.projects > 0) effects.push(`l'épargne projets serait réduite de ${formatEUR(a.cuts.projects)} chaque mois`);
+  if (a.cuts.projects > 0)
+    effects.push(`l'épargne projets serait réduite de ${formatEUR(a.cuts.projects)} chaque mois`);
   if (a.cuts.savings > 0) effects.push(`seuls ${formatEUR(a.savings)} seraient placés`);
-  const floor = a.cuts.projects > 0 || a.cuts.savings > 0 ? ` (le plaisir ne descend pas sous ${formatEUR(a.floor)})` : '';
+  const floor =
+    a.cuts.projects > 0 || a.cuts.savings > 0 ? ` (le plaisir ne descend pas sous ${formatEUR(a.floor)})` : '';
   return `Plus haut que le calcul (${formatEUR(computed, 0)}) : ${effects.join(', ')}${floor}.`;
 };
 
@@ -185,38 +231,99 @@ const EPS = 0.005;
 export const howItsComputed = (a: PayAllocation, payLabel = 'Paie habituelle'): WaterfallRow[] => {
   if (a.kind === 'extra') {
     return [
-      { key: 'received', label: a.nature ? EXTRA_NATURE_TITLE[a.nature] : 'Versement en plus', amount: a.received, kind: 'start',
-        note: a.nature === 'refund' ? "Il reste sur le compte courant : c'est de l'argent plaisir." : "Rien à virer : tout va à l'épargne." },
+      {
+        key: 'received',
+        label: a.nature ? EXTRA_NATURE_TITLE[a.nature] : 'Versement en plus',
+        amount: a.received,
+        kind: 'start',
+        note:
+          a.nature === 'refund'
+            ? "Il reste sur le compte courant : c'est de l'argent plaisir."
+            : "Rien à virer : tout va à l'épargne.",
+      },
       { key: 'total', label: 'Épargne de ce versement', amount: a.savings, kind: 'total' },
     ];
   }
   const rows: WaterfallRow[] = [
     { key: 'pay', label: payLabel, amount: a.expectedPay, kind: 'start' },
-    { key: 'fixed', label: 'Virements fixes', amount: a.fixed, kind: 'minus', note: a.loan ? 'Charges, commun, abonnements et prêt étudiant.' : 'Charges, commun et abonnements.' },
+    {
+      key: 'fixed',
+      label: 'Virements fixes',
+      amount: a.fixed,
+      kind: 'minus',
+      note: a.loan ? 'Charges, commun, abonnements et prêt étudiant.' : 'Charges, commun et abonnements.',
+    },
   ];
-  if (a.plannedProjects !== 0) rows.push({ key: 'projects', label: 'Épargne projets', amount: a.plannedProjects, kind: 'minus' });
-  if (a.startBalance !== 0) rows.push({ key: 'start', label: 'Solde de départ du mois', amount: a.startBalance, kind: 'minus' });
+  if (a.plannedProjects !== 0)
+    rows.push({ key: 'projects', label: 'Épargne projets', amount: a.plannedProjects, kind: 'minus' });
+  if (a.startBalance !== 0)
+    rows.push({ key: 'start', label: 'Solde de départ du mois', amount: a.startBalance, kind: 'minus' });
   rows.push({
-    key: 'target', label: 'Épargne visée', amount: Math.max(0, a.computedTarget), kind: 'subtotal',
+    key: 'target',
+    label: 'Épargne visée',
+    amount: Math.max(0, a.computedTarget),
+    kind: 'subtotal',
     note: a.computedTarget < 0 ? `Ramenée à 0 € : il manque ${formatEUR(-a.computedTarget)}.` : undefined,
   });
   if (a.fixedSavings !== undefined) {
-    rows.push({ key: 'fixedSavings', label: 'Épargne visée : montant fixe', amount: a.fixedSavings, kind: 'replace', note: `Remplace le calcul (${formatEUR(Math.max(0, a.computedTarget))}).` });
+    rows.push({
+      key: 'fixedSavings',
+      label: 'Épargne visée : montant fixe',
+      amount: a.fixedSavings,
+      kind: 'replace',
+      note: `Remplace le calcul (${formatEUR(Math.max(0, a.computedTarget))}).`,
+    });
   }
   const declared = Math.abs(a.received - a.expectedPay) >= EPS || a.before !== 0 || a.bonus !== 0;
   if (!declared && Math.abs(a.savings - a.target) < EPS) return rows;
-  if (a.before !== 0) rows.push({ key: 'before', label: a.before > 0 ? 'Reste du mois dernier' : 'Découvert avant la paie', amount: a.before, kind: 'adjust' });
-  if (a.bonus !== 0) rows.push({ key: 'bonus', label: 'Prime', amount: a.bonus, kind: 'adjust', note: a.cuts.bonus > 0 ? undefined : 'Placée en entier.' });
+  if (a.before !== 0)
+    rows.push({
+      key: 'before',
+      label: a.before > 0 ? 'Reste du mois dernier' : 'Découvert avant la paie',
+      amount: a.before,
+      kind: 'adjust',
+    });
+  if (a.bonus !== 0)
+    rows.push({
+      key: 'bonus',
+      label: 'Prime',
+      amount: a.bonus,
+      kind: 'adjust',
+      note: a.cuts.bonus > 0 ? undefined : 'Placée en entier.',
+    });
   if (Math.abs(a.gap) >= EPS) rows.push({ key: 'gap', label: 'Écart de paie', amount: a.gap, kind: 'adjust' });
   // Ce que le plaisir (puis les projets) absorbe ou rend : les lignes tombent juste.
   const base = a.fixedSavings ?? Math.max(0, a.computedTarget);
   const balance = Math.round((a.savings - base - a.before - a.bonus - a.gap) * 100) / 100;
   if (Math.abs(balance) >= EPS) {
-    rows.push(a.missingFixed > 0
-      ? { key: 'leisure', label: 'Plaisir et projets à zéro', amount: balance, kind: 'adjust', note: `Il manque ${formatEUR(a.missingFixed)} pour les virements fixes.` }
-      : { key: 'leisure', label: balance > 0 ? (a.cuts.projects > 0 ? 'Pris sur le plaisir et les projets' : 'Pris sur le plaisir') : 'Laissé au plaisir', amount: balance, kind: 'adjust' });
+    rows.push(
+      a.missingFixed > 0
+        ? {
+            key: 'leisure',
+            label: 'Plaisir et projets à zéro',
+            amount: balance,
+            kind: 'adjust',
+            note: `Il manque ${formatEUR(a.missingFixed)} pour les virements fixes.`,
+          }
+        : {
+            key: 'leisure',
+            label:
+              balance > 0
+                ? a.cuts.projects > 0
+                  ? 'Pris sur le plaisir et les projets'
+                  : 'Pris sur le plaisir'
+                : 'Laissé au plaisir',
+            amount: balance,
+            kind: 'adjust',
+          },
+    );
   }
-  rows.push({ key: 'total', label: declared ? 'Épargne de cette paie' : 'Épargne de la paie', amount: a.savings, kind: 'total' });
+  rows.push({
+    key: 'total',
+    label: declared ? 'Épargne de cette paie' : 'Épargne de la paie',
+    amount: a.savings,
+    kind: 'total',
+  });
   return rows;
 };
 
@@ -226,7 +333,8 @@ export const payRuleSentence = (a: Pick<PayAllocation, 'floor'>): string =>
 
 /** D'où vient l'épargne du plan habituel, en une phrase. */
 export const planSentence = (a: PayAllocation): string => {
-  if (a.fixedSavings !== undefined) return `Votre montant fixe d'épargne (le calcul donne ${formatEUR(Math.max(0, a.computedTarget), 0)}).`;
+  if (a.fixedSavings !== undefined)
+    return `Votre montant fixe d'épargne (le calcul donne ${formatEUR(Math.max(0, a.computedTarget), 0)}).`;
   if (a.savings <= 0 && a.computedTarget < 0) {
     return `Rien à placer ce mois-ci : vos virements fixes, l'épargne projets et le solde de départ du mois dépassent votre paie de ${formatEUR(-a.computedTarget, 0)}.`;
   }

@@ -13,21 +13,25 @@ import { clearErrorJournal, formatErrorJournal, readErrorJournal, type ErrorEntr
 const PERSIST_TEXT: Record<PersistState, { label: string; detail: string }> = {
   granted: {
     label: 'Stockage protégé',
-    detail: "Le navigateur ne l'effacera pas pour faire de la place : vos saisies pas encore envoyées sur Drive, la copie hors ligne et le verrou restent sur cet appareil.",
+    detail:
+      "Le navigateur ne l'effacera pas pour faire de la place : vos saisies pas encore envoyées sur Drive, la copie hors ligne et le verrou restent sur cet appareil.",
   },
   'not-granted': {
     label: 'Stockage ordinaire',
-    detail: "C'est le réglage habituel d'un site web. Sur un appareil presque plein, le navigateur peut effacer d'un coup ce que Pécule garde ici (saisies pas encore envoyées, copie hors ligne, verrou). Vos données sur Drive ne sont pas concernées. Le navigateur accorde la protection plus volontiers à une app installée et souvent ouverte.",
+    detail:
+      "C'est le réglage habituel d'un site web. Sur un appareil presque plein, le navigateur peut effacer d'un coup ce que Pécule garde ici (saisies pas encore envoyées, copie hors ligne, verrou). Vos données sur Drive ne sont pas concernées. Le navigateur accorde la protection plus volontiers à une app installée et souvent ouverte.",
   },
   unsupported: {
     label: 'Protection non proposée',
-    detail: "Ce navigateur ne permet pas de protéger le stockage de l'app. Vos données sur Drive ne sont pas concernées.",
+    detail:
+      "Ce navigateur ne permet pas de protéger le stockage de l'app. Vos données sur Drive ne sont pas concernées.",
   },
 };
 
 const when = (iso: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso
+  return Number.isNaN(d.getTime())
+    ? iso
     : d.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 
@@ -36,8 +40,12 @@ export const DeviceSection: React.FC = () => {
   const [asking, setAsking] = useState(false);
   useEffect(() => {
     let alive = true;
-    void getPersistState().then(s => { if (alive) setPersist(s); });
-    return () => { alive = false; };
+    void getPersistState().then(s => {
+      if (alive) setPersist(s);
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
   const ask = async () => {
     setAsking(true);
@@ -52,24 +60,40 @@ export const DeviceSection: React.FC = () => {
     try {
       await navigator.clipboard.writeText(formatErrorJournal(journal));
       setCopyMsg('Journal copié.');
-    } catch { setCopyMsg('Copie impossible sur ce navigateur.'); }
+    } catch {
+      setCopyMsg('Copie impossible sur ce navigateur.');
+    }
   };
-  const clear = () => { clearErrorJournal(); setCopyMsg(null); refresh(); };
+  const clear = () => {
+    clearErrorJournal();
+    setCopyMsg(null);
+    refresh();
+  };
 
-  useCardSummary('device', [
-    persist ? PERSIST_TEXT[persist].label : null,
-    journal.length === 0 ? 'aucune erreur notée' : `${journal.length} erreur${journal.length > 1 ? 's' : ''} notée${journal.length > 1 ? 's' : ''}`,
-  ].filter(Boolean).join(' · '));
+  useCardSummary(
+    'device',
+    [
+      persist ? PERSIST_TEXT[persist].label : null,
+      journal.length === 0
+        ? 'aucune erreur notée'
+        : `${journal.length} erreur${journal.length > 1 ? 's' : ''} notée${journal.length > 1 ? 's' : ''}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
 
   const PersistIcon = persist === 'granted' ? ShieldCheck : ShieldAlert;
   return (
     <div className="space-y-6">
       <section aria-label="Stockage de cet appareil" className="space-y-2">
-        <CardSubheading icon={PersistIcon}>{persist ? PERSIST_TEXT[persist].label : 'Stockage de cet appareil'}</CardSubheading>
+        <CardSubheading icon={PersistIcon}>
+          {persist ? PERSIST_TEXT[persist].label : 'Stockage de cet appareil'}
+        </CardSubheading>
         {persist && <Hint>{PERSIST_TEXT[persist].detail}</Hint>}
         {persist === 'not-granted' && (
           <Button variant="tonal" onClick={ask} disabled={asking}>
-            <ShieldCheck className="w-4 h-4" aria-hidden="true" /> {asking ? 'Demande en cours…' : 'Demander la protection'}
+            <ShieldCheck className="w-4 h-4" aria-hidden="true" />{' '}
+            {asking ? 'Demande en cours…' : 'Demander la protection'}
           </Button>
         )}
       </section>
@@ -86,9 +110,13 @@ export const DeviceSection: React.FC = () => {
           <>
             <ol className="space-y-2 max-h-72 overflow-y-auto" aria-label="Erreurs notées">
               {journal.map((e, i) => (
-                <li key={`${e.at}-${i}`} className="rounded-xl bg-surface-container p-3 text-xs text-on-surface-variant">
+                <li
+                  key={`${e.at}-${i}`}
+                  className="rounded-xl bg-surface-container p-3 text-xs text-on-surface-variant"
+                >
                   <p className="tabular-nums">
-                    {when(e.at)} · version {e.version} · {e.source}{e.count && e.count > 1 ? ` · ×${e.count}` : ''}
+                    {when(e.at)} · version {e.version} · {e.source}
+                    {e.count && e.count > 1 ? ` · ×${e.count}` : ''}
                   </p>
                   <p className="mt-1 text-sm text-on-surface break-words">{e.message}</p>
                   {e.where && <p className="mt-1 break-words">Où : {e.where}</p>}
@@ -96,12 +124,20 @@ export const DeviceSection: React.FC = () => {
               ))}
             </ol>
             <div className="flex flex-wrap gap-2">
-              <Button variant="tonal" onClick={copy}><Copy className="w-4 h-4" aria-hidden="true" /> Copier</Button>
-              <Button variant="text" onClick={clear}><Trash2 className="w-4 h-4" aria-hidden="true" /> Effacer</Button>
+              <Button variant="tonal" onClick={copy}>
+                <Copy className="w-4 h-4" aria-hidden="true" /> Copier
+              </Button>
+              <Button variant="text" onClick={clear}>
+                <Trash2 className="w-4 h-4" aria-hidden="true" /> Effacer
+              </Button>
             </div>
           </>
         )}
-        {copyMsg && <p role="status" className="text-sm text-on-surface-variant">{copyMsg}</p>}
+        {copyMsg && (
+          <p role="status" className="text-sm text-on-surface-variant">
+            {copyMsg}
+          </p>
+        )}
       </section>
     </div>
   );

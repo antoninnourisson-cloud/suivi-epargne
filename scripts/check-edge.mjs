@@ -13,17 +13,27 @@ export const SITE_URL = 'https://pecule-app.com/';
 /** Verdict sur la réponse de la page d'accueil (code HTTP et en-tête CSP, ou null). */
 export const edgeVerdict = (url, { status, csp }) => {
   if (status !== 200) return { ok: false, message: `Site ${url} : code HTTP ${status}.` };
-  if (!csp || !csp.trim()) return { ok: false, message: `Site ${url} : l'en-tête Content-Security-Policy est absent (le Worker des en-têtes ne répond pas devant le site).` };
+  if (!csp || !csp.trim())
+    return {
+      ok: false,
+      message: `Site ${url} : l'en-tête Content-Security-Policy est absent (le Worker des en-têtes ne répond pas devant le site).`,
+    };
   return { ok: true, message: `Site ${url} : Content-Security-Policy présent.` };
 };
 
 /** Contrôle complet avec quelques essais espacés. Ne lève pas. `fetchImpl` remplaçable pour les tests. */
-export const checkEdge = async (url = SITE_URL, { fetchImpl = fetch, attempts = 5, delayMs = 10000, timeoutMs = 20000 } = {}) => {
+export const checkEdge = async (
+  url = SITE_URL,
+  { fetchImpl = fetch, attempts = 5, delayMs = 10000, timeoutMs = 20000 } = {},
+) => {
   let last = { ok: false, message: `Site ${url} : aucune réponse.` };
   for (let i = 0; i < attempts; i++) {
     if (i > 0) await new Promise(r => setTimeout(r, delayMs));
     try {
-      const res = await fetchImpl(url, { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetchImpl(url, {
+        headers: { 'Cache-Control': 'no-cache' },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
       last = edgeVerdict(url, { status: res.status, csp: res.headers.get('Content-Security-Policy') });
       if (last.ok) return last;
     } catch (e) {

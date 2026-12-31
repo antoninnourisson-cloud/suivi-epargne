@@ -13,7 +13,13 @@ const NOW = new Date('2026-11-04T12:00:00');
 const openDemo = async (page: Page) => {
   await page.clock.setFixedTime(NOW);
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.locator('main h2').first()).toBeVisible();
 };
@@ -22,7 +28,12 @@ const openDemo = async (page: Page) => {
 const openNeed = async (page: Page) => {
   await page.getByRole('button', { name: 'Ajouter un mouvement' }).click();
   const quick = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
-  await expect(quick.getByRole('group', { name: 'Type de mouvement' }).getByRole('button')).toHaveText(['Dépôt', 'Retrait', 'Virement', 'Envie']);
+  await expect(quick.getByRole('group', { name: 'Type de mouvement' }).getByRole('button')).toHaveText([
+    'Dépôt',
+    'Retrait',
+    'Virement',
+    'Envie',
+  ]);
   await quick.getByRole('button', { name: "J'ai besoin d'argent : où le prendre ?" }).click();
   await expect(quick).toBeHidden();
   const sheet = page.getByRole('dialog', { name: "J'ai besoin d'argent" });
@@ -36,9 +47,13 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe('J’ai besoin d’argent (démo, téléphone)', () => {
-  test.beforeEach(({ isMobile }) => { test.skip(!isMobile, 'format téléphone seulement'); });
+  test.beforeEach(({ isMobile }) => {
+    test.skip(!isMobile, 'format téléphone seulement');
+  });
 
-  test('besoin immédiat : le livret le moins cher, son coût, enregistré puis annulé d’un seul geste', async ({ page }) => {
+  test('besoin immédiat : le livret le moins cher, son coût, enregistré puis annulé d’un seul geste', async ({
+    page,
+  }) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await openDemo(page);
@@ -68,13 +83,17 @@ test.describe('J’ai besoin d’argent (démo, téléphone)', () => {
     await sheet.getByRole('button', { name: 'Voir où le prendre' }).click();
     await sheet.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(sheet).toBeHidden();
-    const status = page.getByRole('status').filter({ hasText: /Retrait de 800\s€ sur le Livret A, viré sur Compte courant/ });
+    const status = page
+      .getByRole('status')
+      .filter({ hasText: /Retrait de 800\s€ sur le Livret A, viré sur Compte courant/ });
     await expect(status).toBeVisible();
 
     // Un seul « Annuler » : le Livret A revient à 15 200 €, le compte courant à son solde.
     await status.getByRole('button', { name: 'Annuler' }).click();
     await goTo(page, 'Mes comptes', true);
-    const row = page.locator('tbody > tr').filter({ has: page.getByRole('button', { name: 'Livret A : voir les mouvements', exact: true }) });
+    const row = page
+      .locator('tbody > tr')
+      .filter({ has: page.getByRole('button', { name: 'Livret A : voir les mouvements', exact: true }) });
     await expect(row).toContainText(/15\s200/);
     expect(errors).toEqual([]);
   });
@@ -97,13 +116,17 @@ test.describe('J’ai besoin d’argent (démo, téléphone)', () => {
     // Le 16 novembre : l'app reprise au premier plan relit la date du jour.
     await page.clock.setFixedTime(new Date('2026-11-16T09:00:00'));
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    const task = page.locator('li').filter({ hasText: /^Retrait prévu : prendre 2\s400\s€ sur le Livret A, pour le 20 novembre\./ });
+    const task = page
+      .locator('li')
+      .filter({ hasText: /^Retrait prévu : prendre 2\s400\s€ sur le Livret A, pour le 20 novembre\./ });
     await expect(task).toBeVisible();
     await expect(task).toContainText('garde les intérêts de la quinzaine');
     await task.scrollIntoViewIfNeeded();
     await shot(page, 'r2-tache-accueil');
     await task.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByRole('status').filter({ hasText: /Retrait de 2\s400\s€ sur le Livret A, viré sur Compte courant/ })).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: /Retrait de 2\s400\s€ sur le Livret A, viré sur Compte courant/ }),
+    ).toBeVisible();
     await expect(task).toHaveCount(0);
     expect(errors).toEqual([]);
   });

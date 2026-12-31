@@ -10,7 +10,13 @@ vi.mock('../services/googleDriveService', () => ({ hasStoredSession: () => sessi
 
 import { useAppLock, LockResetError, shouldCompleteLockReset, useLockResetCompletion } from './useAppLock';
 import {
-  isLockEnabled, isLockResetPending, setLockDelayMs, getLastLockReset, getLockResetRequest, requestLockReset, LOCK_RESET_DELAY_MS,
+  isLockEnabled,
+  isLockResetPending,
+  setLockDelayMs,
+  getLastLockReset,
+  getLockResetRequest,
+  requestLockReset,
+  LOCK_RESET_DELAY_MS,
 } from '../services/appLockService';
 
 const setPin = () => {
@@ -21,7 +27,9 @@ const setPin = () => {
 };
 
 // Demande de retrait faite il y a plus de 24 heures : le retrait est possible.
-const readyRequest = () => { requestLockReset(new Date(Date.now() - LOCK_RESET_DELAY_MS - 1000)); };
+const readyRequest = () => {
+  requestLockReset(new Date(Date.now() - LOCK_RESET_DELAY_MS - 1000));
+};
 
 const hide = () => {
   Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
@@ -47,7 +55,9 @@ describe('useAppLock', () => {
     setLockDelayMs(0);
     const { result } = renderHook(() => useAppLock());
     expect(result.current.locked).toBe(true);
-    act(() => { result.current.unlock(); });
+    act(() => {
+      result.current.unlock();
+    });
     expect(result.current.locked).toBe(false);
     act(() => hide());
     expect(result.current.locked).toBe(true);
@@ -60,7 +70,10 @@ describe('useAppLock', () => {
     const order: string[] = [];
     const { result } = renderHook(() => useAppLock());
     await act(async () => {
-      await result.current.forgetCode(async () => { order.push('wipe'); session.open = false; });
+      await result.current.forgetCode(async () => {
+        order.push('wipe');
+        session.open = false;
+      });
     });
     order.push(isLockResetPending() ? 'pending' : 'not-pending');
     expect(order).toEqual(['wipe', 'pending']);
@@ -89,7 +102,11 @@ describe('useAppLock', () => {
     readyRequest();
     const { result } = renderHook(() => useAppLock());
     await act(async () => {
-      await expect(result.current.forgetCode(async () => { throw new Error('stockage bloqué'); })).rejects.toThrow('stockage bloqué');
+      await expect(
+        result.current.forgetCode(async () => {
+          throw new Error('stockage bloqué');
+        }),
+      ).rejects.toThrow('stockage bloqué');
     });
     expect(result.current.locked).toBe(true);
     expect(isLockResetPending()).toBe(false);
@@ -99,7 +116,9 @@ describe('useAppLock', () => {
     setPin();
     readyRequest();
     const { result } = renderHook(() => useAppLock());
-    await act(async () => { await result.current.forgetCode(async () => undefined); });
+    await act(async () => {
+      await result.current.forgetCode(async () => undefined);
+    });
     act(() => result.current.cancelReset());
     expect(result.current.locked).toBe(true);
     expect(result.current.resetPending).toBe(false);
@@ -111,9 +130,13 @@ describe('useAppLock', () => {
     const { result } = renderHook(() => useAppLock());
     expect(result.current.completeReset()).toBe(false); // rien en attente
     readyRequest();
-    await act(async () => { await result.current.forgetCode(async () => undefined); });
+    await act(async () => {
+      await result.current.forgetCode(async () => undefined);
+    });
     let done = false;
-    act(() => { done = result.current.completeReset(); });
+    act(() => {
+      done = result.current.completeReset();
+    });
     expect(done).toBe(true);
     expect(result.current.resetPending).toBe(false);
     expect(isLockEnabled()).toBe(false);
@@ -122,18 +145,25 @@ describe('useAppLock', () => {
 });
 
 describe('useAppLock : demande de retrait (« Code oublié »)', () => {
-  afterEach(() => { vi.useRealTimers(); });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('demande pas encore utilisable : rien n’est effacé, le verrou reste', async () => {
     setPin();
     const wipe = vi.fn(async () => undefined);
     const { result } = renderHook(() => useAppLock());
     expect(result.current.resetRequest).toBeNull();
-    act(() => { result.current.requestReset(); });
+    act(() => {
+      result.current.requestReset();
+    });
     expect(result.current.resetRequest?.ready).toBe(false);
     expect(result.current.locked).toBe(true);
     await act(async () => {
-      await expect(result.current.forgetCode(wipe)).rejects.toMatchObject({ name: 'LockResetError', reason: 'NOT_READY' });
+      await expect(result.current.forgetCode(wipe)).rejects.toMatchObject({
+        name: 'LockResetError',
+        reason: 'NOT_READY',
+      });
     });
     expect(wipe).not.toHaveBeenCalled();
     expect(result.current.locked).toBe(true);
@@ -144,21 +174,29 @@ describe('useAppLock : demande de retrait (« Code oublié »)', () => {
     setPin();
     const { result } = renderHook(() => useAppLock());
     let cancelled: ReturnType<typeof result.current.unlock> = null;
-    act(() => { result.current.requestReset(); });
-    act(() => { cancelled = result.current.unlock(); });
+    act(() => {
+      result.current.requestReset();
+    });
+    act(() => {
+      cancelled = result.current.unlock();
+    });
     expect(cancelled).not.toBeNull();
     expect(result.current.locked).toBe(false);
     expect(result.current.resetRequest).toBeNull();
     expect(getLockResetRequest()).toBeNull();
     act(() => hide());
-    act(() => { cancelled = result.current.unlock(); });
+    act(() => {
+      cancelled = result.current.unlock();
+    });
     expect(cancelled).toBeNull(); // rien en cours : pas d'avertissement
   });
 
   it('annulation explicite de la demande', () => {
     setPin();
     const { result } = renderHook(() => useAppLock());
-    act(() => { result.current.requestReset(); });
+    act(() => {
+      result.current.requestReset();
+    });
     act(() => result.current.cancelResetRequest());
     expect(result.current.resetRequest).toBeNull();
     expect(result.current.locked).toBe(true);
@@ -168,11 +206,17 @@ describe('useAppLock : demande de retrait (« Code oublié »)', () => {
     vi.useFakeTimers({ now: new Date('2026-10-14T10:00:00Z') });
     setPin();
     const { result } = renderHook(() => useAppLock());
-    act(() => { result.current.requestReset(); });
+    act(() => {
+      result.current.requestReset();
+    });
     expect(result.current.resetRequest?.ready).toBe(false);
-    act(() => { vi.advanceTimersByTime(LOCK_RESET_DELAY_MS + 2000); });
+    act(() => {
+      vi.advanceTimersByTime(LOCK_RESET_DELAY_MS + 2000);
+    });
     expect(result.current.resetRequest?.ready).toBe(true);
-    act(() => { vi.advanceTimersByTime(6 * LOCK_RESET_DELAY_MS + 2000); });
+    act(() => {
+      vi.advanceTimersByTime(6 * LOCK_RESET_DELAY_MS + 2000);
+    });
     expect(result.current.resetRequest).toBeNull();
   });
 });
@@ -200,12 +244,17 @@ describe('useLockResetCompletion : branchement dans App', () => {
     setPin();
     readyRequest();
     const onCompleted = vi.fn();
-    const { result, rerender } = renderHook((p: Props) => {
-      const lock = useAppLock();
-      useLockResetCompletion(p, lock.completeReset, onCompleted);
-      return lock;
-    }, { initialProps: start });
-    await act(async () => { await result.current.forgetCode(async () => undefined); });
+    const { result, rerender } = renderHook(
+      (p: Props) => {
+        const lock = useAppLock();
+        useLockResetCompletion(p, lock.completeReset, onCompleted);
+        return lock;
+      },
+      { initialProps: start },
+    );
+    await act(async () => {
+      await result.current.forgetCode(async () => undefined);
+    });
     expect(result.current.resetPending).toBe(true);
     return { result, rerender, onCompleted };
   };

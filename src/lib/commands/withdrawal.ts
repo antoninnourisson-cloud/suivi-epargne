@@ -17,22 +17,37 @@ export interface NeedWithdrawalInput {
   date: string;
 }
 
-export const recordNeedWithdrawal = (state: CommandState, input: NeedWithdrawalInput): CommandResult<{ movementIds: string[] }> => {
+export const recordNeedWithdrawal = (
+  state: CommandState,
+  input: NeedWithdrawalInput,
+): CommandResult<{ movementIds: string[] }> => {
   if (!isISODay(input.date)) return fail('invalid', 'Date invalide.');
   const lines = input.lines.filter(l => l.amount > 0);
   if (lines.length === 0) return fail('nothing-to-do', 'Aucun montant à retirer.');
-  if (input.destId && lines.some(l => l.accountId === input.destId)) return fail('invalid', 'Le compte courant ne peut pas être aussi le compte où puiser.');
+  if (input.destId && lines.some(l => l.accountId === input.destId))
+    return fail('invalid', 'Le compte courant ne peut pas être aussi le compte où puiser.');
   let accounts = state.accounts;
   const created: string[] = [];
   for (const l of lines) {
     const step = { ...state, accounts };
     if (input.destId) {
-      const r = linkedTransfer(step, { sourceId: l.accountId, destId: input.destId, amount: l.amount, date: input.date });
+      const r = linkedTransfer(step, {
+        sourceId: l.accountId,
+        destId: input.destId,
+        amount: l.amount,
+        date: input.date,
+      });
       if (!r.ok) return r;
       accounts = r.next.accounts!;
       created.push(...r.movementIds);
     } else {
-      const r = quickAdd(step, { accountId: l.accountId, amount: l.amount, type: 'OUT', label: 'Retrait', date: input.date });
+      const r = quickAdd(step, {
+        accountId: l.accountId,
+        amount: l.amount,
+        type: 'OUT',
+        label: 'Retrait',
+        date: input.date,
+      });
       if (!r.ok) return r;
       accounts = r.next.accounts!;
       created.push(r.movementId);
@@ -43,8 +58,10 @@ export const recordNeedWithdrawal = (state: CommandState, input: NeedWithdrawalI
   const [only, ...others] = lines;
   const one = only && others.length === 0 ? state.accounts.find(a => a.id === only.accountId) : undefined;
   // Le montant figure dans le message : une faute de frappe se voit (et s'annule) tout de suite.
-  const message = (one ? `Retrait de ${formatEUR(total)} sur ${elideLe(one.name)}` : `${lines.length} retraits, ${formatEUR(total)} au total`)
-    + (dest ? `, viré sur ${dest.name}` : '');
+  const message =
+    (one
+      ? `Retrait de ${formatEUR(total)} sur ${elideLe(one.name)}`
+      : `${lines.length} retraits, ${formatEUR(total)} au total`) + (dest ? `, viré sur ${dest.name}` : '');
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,

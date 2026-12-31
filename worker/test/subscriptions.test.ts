@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
-  isAllowedPushEndpoint, parseSubscription, upsertSubscription, describeDevices, deviceId, MAX_SUBSCRIPTIONS, StoredSubscription,
+  isAllowedPushEndpoint,
+  parseSubscription,
+  upsertSubscription,
+  describeDevices,
+  deviceId,
+  MAX_SUBSCRIPTIONS,
+  StoredSubscription,
 } from '../src/subscriptions';
 import { b64urlEncode } from '../src/crypto';
 import { makeKeys } from './kvFake';
@@ -15,16 +21,16 @@ describe('hôtes de push autorisés', () => {
   ])('accepte %s', url => expect(isAllowedPushEndpoint(url)).toBe(true));
 
   it.each([
-    'http://fcm.googleapis.com/fcm/send/abc',           // pas https
-    'https://fcm.googleapis.com:8443/fcm/send/abc',     // port
+    'http://fcm.googleapis.com/fcm/send/abc', // pas https
+    'https://fcm.googleapis.com:8443/fcm/send/abc', // port
     'https://evil.example/fcm.googleapis.com',
     'https://fcm.googleapis.com.evil.example/x',
-    'https://evilpush.apple.com/x',                     // suffixe sans point
-    'https://push.apple.com/x',                         // suffixe nu
+    'https://evilpush.apple.com/x', // suffixe sans point
+    'https://push.apple.com/x', // suffixe nu
     'https://user:pw@fcm.googleapis.com/x',
     'https://169.254.169.254/latest',
     'pas une url',
-    `https://fcm.googleapis.com/${'a'.repeat(1100)}`,   // > 1024
+    `https://fcm.googleapis.com/${'a'.repeat(1100)}`, // > 1024
   ])('refuse %s', url => expect(isAllowedPushEndpoint(url)).toBe(false));
 
   it('refuse un endpoint qui n’est pas une chaîne', () => expect(isAllowedPushEndpoint(42)).toBe(false));
@@ -34,7 +40,10 @@ describe('parseSubscription', () => {
   it('reconstruit exactement {endpoint, keys:{p256dh, auth}} et ignore le reste', async () => {
     const keys = await makeKeys();
     const parsed = parseSubscription({
-      endpoint: 'https://fcm.googleapis.com/fcm/send/abc', expirationTime: null, keys: { ...keys, extra: 'x' }, evil: { a: 1 },
+      endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+      expirationTime: null,
+      keys: { ...keys, extra: 'x' },
+      evil: { a: 1 },
     });
     expect(parsed).toEqual({ endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys });
     expect(Object.keys(parsed!)).toEqual(['endpoint', 'keys']);
@@ -56,7 +65,10 @@ describe('parseSubscription', () => {
 });
 
 describe('upsertSubscription', () => {
-  const sub = (i: number, keys: { p256dh: string; auth: string }) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${i}`, keys });
+  const sub = (i: number, keys: { p256dh: string; auth: string }) => ({
+    endpoint: `https://fcm.googleapis.com/fcm/send/${i}`,
+    keys,
+  });
 
   it('rattache à la session, garde la date de création, et remplace le même endpoint', async () => {
     const keys = await makeKeys();
@@ -88,8 +100,18 @@ describe('upsertSubscription', () => {
     ];
     const d = await describeDevices(list, 'me');
     expect(d).toEqual([
-      { id: await deviceId(sub(1, keys).endpoint), host: 'fcm.googleapis.com', createdAt: '2026-10-01T00:00:00.000Z', current: true },
-      { id: await deviceId('https://web.push.apple.com/xyz'), host: 'web.push.apple.com', createdAt: null, current: false },
+      {
+        id: await deviceId(sub(1, keys).endpoint),
+        host: 'fcm.googleapis.com',
+        createdAt: '2026-10-01T00:00:00.000Z',
+        current: true,
+      },
+      {
+        id: await deviceId('https://web.push.apple.com/xyz'),
+        host: 'web.push.apple.com',
+        createdAt: null,
+        current: false,
+      },
     ]);
     expect(JSON.stringify(d)).not.toContain('/fcm/send/');
   });

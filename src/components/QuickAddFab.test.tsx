@@ -7,10 +7,11 @@ import { QuickAddFab } from './QuickAddFab';
 
 afterEach(cleanup);
 
-const scrollTo = (el: HTMLElement, y: number) => act(() => {
-  (el as unknown as { scrollTop: number }).scrollTop = y;
-  el.dispatchEvent(new Event('scroll'));
-});
+const scrollTo = (el: HTMLElement, y: number) =>
+  act(() => {
+    (el as unknown as { scrollTop: number }).scrollTop = y;
+    el.dispatchEvent(new Event('scroll'));
+  });
 
 describe('QuickAddFab', () => {
   it('replié : inert, masqué aux lecteurs d’écran, hors tabulation ; déplié : de nouveau actif', () => {

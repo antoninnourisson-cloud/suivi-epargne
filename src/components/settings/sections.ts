@@ -7,12 +7,21 @@ import { storageKey } from '../../lib/storageKeys';
 import { ignore } from '../../lib/ignore';
 
 const SETTINGS_SECTIONS = [
-  'benefits', 'fiscal', 'tax-notice', 'fiscal-watch',
-  'display', 'motivation', 'notifications', 'keys',
-  'lock', 'data', 'account', 'device',
+  'benefits',
+  'fiscal',
+  'tax-notice',
+  'fiscal-watch',
+  'display',
+  'motivation',
+  'notifications',
+  'keys',
+  'lock',
+  'data',
+  'account',
+  'device',
   'about',
 ] as const;
-export type SettingsSection = typeof SETTINGS_SECTIONS[number];
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export const isSettingsSection = (v: unknown): v is SettingsSection =>
   typeof v === 'string' && (SETTINGS_SECTIONS as readonly string[]).includes(v);
 
@@ -35,7 +44,9 @@ const urlSection = (): SettingsSection | null => {
   try {
     const s = new URLSearchParams(window.location.search).get('section');
     return isSettingsSection(s) ? s : null;
-  } catch (e) { return ignore('adresse illisible : aucune carte visée', null)(e); }
+  } catch (e) {
+    return ignore('adresse illisible : aucune carte visée', null)(e);
+  }
 };
 
 /** Carte demandée (lien interne, sinon `?section=` de l'adresse), sans la consommer. */
@@ -49,8 +60,14 @@ export const clearRequestedSection = () => {
     if (!params.has('section')) return;
     params.delete('section');
     const rest = params.toString();
-    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
-  } catch (e) { ignore('adresse inchangée')(e); }
+    window.history.replaceState(
+      window.history.state,
+      '',
+      window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash,
+    );
+  } catch (e) {
+    ignore('adresse inchangée')(e);
+  }
 };
 
 /** Cartes ouvertes la dernière fois (préférence de cet appareil). */
@@ -58,9 +75,15 @@ export const readOpenSections = (): SettingsSection[] => {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(OPEN_KEY) || '[]');
     return Array.isArray(raw) ? raw.filter(isSettingsSection) : [];
-  } catch (e) { return ignore('préférence illisible ou stockage bloqué : tout fermé', [])(e); }
+  } catch (e) {
+    return ignore('préférence illisible ou stockage bloqué : tout fermé', [])(e);
+  }
 };
 
 export const writeOpenSections = (ids: SettingsSection[]) => {
-  try { localStorage.setItem(OPEN_KEY, JSON.stringify(ids)); } catch (e) { ignore('préférence non mémorisée')(e); }
+  try {
+    localStorage.setItem(OPEN_KEY, JSON.stringify(ids));
+  } catch (e) {
+    ignore('préférence non mémorisée')(e);
+  }
 };

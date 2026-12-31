@@ -10,8 +10,16 @@
 //   appNotAuthorizedToFile, domainPolicy…
 
 export type SyncErrorReason =
-  | 'network' | 'server' | 'rate-limit'
-  | 'permission' | 'other-account' | 'quota' | 'rejected' | 'malformed' | 'unexpected' | 'unknown';
+  | 'network'
+  | 'server'
+  | 'rate-limit'
+  | 'permission'
+  | 'other-account'
+  | 'quota'
+  | 'rejected'
+  | 'malformed'
+  | 'unexpected'
+  | 'unknown';
 
 export interface SyncErrorInfo {
   reason: SyncErrorReason;
@@ -27,8 +35,17 @@ export interface FailureLike {
   message?: string;
 }
 
-const RATE_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'sharingRateLimitExceeded']);
-const QUOTA_REASONS = new Set(['storageQuotaExceeded', 'activeItemCreationLimitExceeded', 'teamDriveFileLimitExceeded']);
+const RATE_REASONS = new Set([
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+  'dailyLimitExceeded',
+  'sharingRateLimitExceeded',
+]);
+const QUOTA_REASONS = new Set([
+  'storageQuotaExceeded',
+  'activeItemCreationLimitExceeded',
+  'teamDriveFileLimitExceeded',
+]);
 
 /** Classe un échec. Inconnu = passager : on préfère réessayer que d'abandonner des données. */
 export const classifySyncFailure = (f: FailureLike): SyncErrorInfo => {
@@ -48,7 +65,8 @@ export const classifySyncFailure = (f: FailureLike): SyncErrorInfo => {
   // Contenu reçu mais illisible (JSON abîmé, fichier vide) : réessayer ne le réparera pas.
   if (f.name === 'SyntaxError' || f.message === 'EMPTY_FILE') return { reason: 'malformed', transient: false };
   if (f.message === 'OTHER_ACCOUNT') return { reason: 'other-account', transient: false };
-  if (f.message === 'TOKEN_REQUEST_TIMEOUT' || f.message === 'REVISION_UNAVAILABLE') return { reason: 'network', transient: true };
+  if (f.message === 'TOKEN_REQUEST_TIMEOUT' || f.message === 'REVISION_UNAVAILABLE')
+    return { reason: 'network', transient: true };
   return { reason: 'unknown', transient: true };
 };
 
@@ -57,22 +75,29 @@ export const SYNC_ERROR_MESSAGES: Record<SyncErrorReason, string> = {
   network: 'Drive est injoignable pour le moment. Nouvel essai automatique.',
   server: 'Drive ne répond pas correctement pour le moment. Nouvel essai automatique.',
   'rate-limit': 'Drive demande de patienter un peu. Nouvel essai automatique.',
-  permission: 'Pécule n\'a plus le droit de modifier votre fichier sur Drive. Déconnectez-vous puis reconnectez-vous pour redonner l\'accès.',
-  'other-account': 'Pécule est maintenant connecté à un autre compte Google que celui de ces données. Reconnectez-vous avec le bon compte.',
+  permission:
+    "Pécule n'a plus le droit de modifier votre fichier sur Drive. Déconnectez-vous puis reconnectez-vous pour redonner l'accès.",
+  'other-account':
+    'Pécule est maintenant connecté à un autre compte Google que celui de ces données. Reconnectez-vous avec le bon compte.',
   quota: 'Votre espace Google Drive est plein. Libérez de la place, puis touchez « Réessayer ».',
-  rejected: 'Drive a refusé l\'enregistrement. Touchez « Réessayer » ; si cela continue, exportez vos données depuis Paramètres.',
+  rejected:
+    "Drive a refusé l'enregistrement. Touchez « Réessayer » ; si cela continue, exportez vos données depuis Paramètres.",
   malformed: 'Le contenu de votre fichier sur Drive est illisible.',
-  unexpected: 'Une erreur inattendue s\'est produite dans Pécule. Touchez « Réessayer » ; si cela continue, exportez vos données depuis Paramètres.',
+  unexpected:
+    "Une erreur inattendue s'est produite dans Pécule. Touchez « Réessayer » ; si cela continue, exportez vos données depuis Paramètres.",
   unknown: 'Nouvel essai automatique.',
 };
 
 /** Même chose après un CHARGEMENT raté (rien n'a été enregistré : pas de mot « enregistrement »). */
 export const SYNC_LOAD_ERROR_MESSAGES: Record<SyncErrorReason, string> = {
   ...SYNC_ERROR_MESSAGES,
-  permission: 'Pécule n\'a plus accès à votre fichier sur Drive. Déconnectez-vous puis reconnectez-vous pour redonner l\'accès.',
-  rejected: 'Drive a refusé la demande. Touchez « Réessayer » ; si cela continue, déconnectez-vous puis reconnectez-vous.',
+  permission:
+    "Pécule n'a plus accès à votre fichier sur Drive. Déconnectez-vous puis reconnectez-vous pour redonner l'accès.",
+  rejected:
+    'Drive a refusé la demande. Touchez « Réessayer » ; si cela continue, déconnectez-vous puis reconnectez-vous.',
   malformed: 'Le contenu de votre fichier est abîmé : choisissez la version à remettre à sa place.',
-  unexpected: 'Une erreur inattendue s\'est produite dans Pécule. Touchez « Réessayer » ; si cela continue, fermez puis rouvrez l\'app.',
+  unexpected:
+    "Une erreur inattendue s'est produite dans Pécule. Touchez « Réessayer » ; si cela continue, fermez puis rouvrez l'app.",
 };
 
 /** Phrase complète du bandeau d'erreur, selon que le chargement ou l'enregistrement a échoué. */

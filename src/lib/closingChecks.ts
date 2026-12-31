@@ -18,7 +18,11 @@ export const CLOSING_CHECKS = {
 } as const;
 
 /** Une année modifiée ; les autres années et les champs inconnus sont gardés. */
-export const withClosingRecord = (closings: YearClosings | undefined, year: number, update: (r: YearClosingRecord) => YearClosingRecord): YearClosings => {
+export const withClosingRecord = (
+  closings: YearClosings | undefined,
+  year: number,
+  update: (r: YearClosingRecord) => YearClosingRecord,
+): YearClosings => {
   const key = String(year);
   const next = update({ ...(closings?.[key] ?? {}) });
   if (next.checked && next.checked.length === 0) delete next.checked;
@@ -27,7 +31,12 @@ export const withClosingRecord = (closings: YearClosings | undefined, year: numb
 };
 
 /** Coche (ou décoche) à la main ; les autres années et les champs inconnus sont gardés. */
-export const setClosingCheck = (closings: YearClosings | undefined, year: number, check: string, checked = true): YearClosings =>
+export const setClosingCheck = (
+  closings: YearClosings | undefined,
+  year: number,
+  check: string,
+  checked = true,
+): YearClosings =>
   withClosingRecord(closings, year, r => {
     const rest = (r.checked ?? []).filter(c => c !== check);
     return { ...r, checked: checked ? [...rest, check] : rest };

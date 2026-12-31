@@ -20,7 +20,15 @@ interface ChartFrameProps {
   compact?: boolean;
 }
 
-export const ChartFrame: React.FC<ChartFrameProps> = ({ summary, legend, table, children, fill = false, chartClassName = 'h-72', compact = false }) => {
+export const ChartFrame: React.FC<ChartFrameProps> = ({
+  summary,
+  legend,
+  table,
+  children,
+  fill = false,
+  chartClassName = 'h-72',
+  compact = false,
+}) => {
   const [showData, setShowData] = useState(false);
   const tableId = useId();
   const swapped = fill && showData;
@@ -36,9 +44,15 @@ export const ChartFrame: React.FC<ChartFrameProps> = ({ summary, legend, table, 
       // Bouton texte compact (12 px) : il accompagne le graphique sans lui voler la place.
       className={`text-xs ${compact ? 'h-7! px-2! -mr-2' : '-ml-3'}`}
     >
-      {fill && showData
-        ? <><ChartArea className="w-4 h-4" aria-hidden="true" /> Revenir au graphique</>
-        : <><Table2 className="w-4 h-4" aria-hidden="true" /> {showData ? 'Masquer les données' : 'Voir les données'}</>}
+      {fill && showData ? (
+        <>
+          <ChartArea className="w-4 h-4" aria-hidden="true" /> Revenir au graphique
+        </>
+      ) : (
+        <>
+          <Table2 className="w-4 h-4" aria-hidden="true" /> {showData ? 'Masquer les données' : 'Voir les données'}
+        </>
+      )}
     </Button>
   );
 
@@ -50,7 +64,9 @@ export const ChartFrame: React.FC<ChartFrameProps> = ({ summary, legend, table, 
           <p className="text-xs text-on-surface-variant pt-1.5">{summary}</p>
           <div className="shrink-0">{toggle}</div>
         </div>
-      ) : <p className="text-sm text-on-surface-variant">{summary}</p>}
+      ) : (
+        <p className="text-sm text-on-surface-variant">{summary}</p>
+      )}
       {!swapped && legend}
       {!swapped && (
         <div aria-hidden="true" className={fill ? 'flex-1 min-h-0' : chartClassName}>

@@ -30,17 +30,27 @@ describe('règle fiscale en mots simples', () => {
   });
 
   it('épargne logement : régime selon la date d’ouverture, 17,2 % de prélèvements sociaux', () => {
-    expect(describeAccountTax({ type: AccountType.PEL, openingDate: '2016-05-01' }, CFG, NOW)).toMatch(/Ouvert avant 2018 : intérêts sans impôt sur le revenu pendant 12 ans\. Prélèvements sociaux : 17,2\s%/);
-    expect(describeAccountTax({ type: AccountType.PEL, openingDate: '2019-05-01' }, CFG, NOW)).toMatch(/^Intérêts imposés chaque année : 12,8\s%/);
+    expect(describeAccountTax({ type: AccountType.PEL, openingDate: '2016-05-01' }, CFG, NOW)).toMatch(
+      /Ouvert avant 2018 : intérêts sans impôt sur le revenu pendant 12 ans\. Prélèvements sociaux : 17,2\s%/,
+    );
+    expect(describeAccountTax({ type: AccountType.PEL, openingDate: '2019-05-01' }, CFG, NOW)).toMatch(
+      /^Intérêts imposés chaque année : 12,8\s%/,
+    );
     expect(describeAccountTax({ type: AccountType.PEL }, CFG, NOW)).toMatch(/Date d'ouverture inconnue/);
-    expect(describeAccountTax({ type: AccountType.CEL, openingDate: '2010-01-01' }, CFG, NOW)).toMatch(/sans impôt sur le revenu\. .*Retraits libres/);
+    expect(describeAccountTax({ type: AccountType.CEL, openingDate: '2010-01-01' }, CFG, NOW)).toMatch(
+      /sans impôt sur le revenu\. .*Retraits libres/,
+    );
   });
 
   it('compte-titres : dividendes imposés chaque année, plus-values à la vente ; crypto : à la vente seulement', () => {
     const cto = describeAccountTax({ type: AccountType.CTO }, CFG, NOW);
-    expect(cto).toMatch(/^Dividendes et intérêts imposés chaque année : 12,8\s% d'impôt \(retenus à l'avance par la banque\) et 18,6\s%/);
+    expect(cto).toMatch(
+      /^Dividendes et intérêts imposés chaque année : 12,8\s% d'impôt \(retenus à l'avance par la banque\) et 18,6\s%/,
+    );
     expect(cto).toMatch(/Plus-values imposées seulement quand vous vendez/);
-    expect(describeAccountTax({ type: AccountType.CRYPTO }, CFG, NOW)).toMatch(/^Gains imposés seulement quand vous vendez/);
+    expect(describeAccountTax({ type: AccountType.CRYPTO }, CFG, NOW)).toMatch(
+      /^Gains imposés seulement quand vous vendez/,
+    );
   });
 
   it('durées lues dans les paramètres fiscaux', () => {

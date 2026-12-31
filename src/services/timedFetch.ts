@@ -15,7 +15,8 @@ const SEND_BYTES_PER_MS = 25;
 const sizeOf = (body: RequestInit['body']): number => {
   if (typeof body === 'string') return body.length;
   if (body instanceof Blob) return body.size;
-  if (body instanceof FormData) return [...body.values()].reduce<number>((n, v) => n + (typeof v === 'string' ? v.length : v.size), 0);
+  if (body instanceof FormData)
+    return [...body.values()].reduce<number>((n, v) => n + (typeof v === 'string' ? v.length : v.size), 0);
   return 0;
 };
 
@@ -23,8 +24,10 @@ const sizeOf = (body: RequestInit['body']): number => {
 const readWhole = async (res: Response, signal: AbortSignal, onChunk: () => void): Promise<Response> => {
   if (!res.body) return res;
   const reader = res.body.getReader();
-  const aborted = new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
-  aborted.catch(ignore('la réponse est peut-être déjà lue : plus personne n\'attend'));
+  const aborted = new Promise<never>((_, reject) =>
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+  );
+  aborted.catch(ignore("la réponse est peut-être déjà lue : plus personne n'attend"));
   const chunks: BlobPart[] = [];
   try {
     for (;;) {
@@ -37,7 +40,11 @@ const readWhole = async (res: Response, signal: AbortSignal, onChunk: () => void
     void reader.cancel().catch(ignore('connexion déjà coupée'));
     throw err;
   }
-  return new Response(await new Blob(chunks).arrayBuffer(), { status: res.status, statusText: res.statusText, headers: res.headers });
+  return new Response(await new Blob(chunks).arrayBuffer(), {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
 };
 
 /**
@@ -45,7 +52,12 @@ const readWhole = async (res: Response, signal: AbortSignal, onChunk: () => void
  * une NetworkError, seule erreur classée « hors ligne ». Un contenu bien reçu mais illisible n'en est pas
  * une : c'est l'appelant qui le découvre en le lisant.
  */
-export const timedFetch = async (url: string, init: RequestInit = {}, silenceMs = 30_000, timeoutMessage = 'NETWORK_TIMEOUT'): Promise<Response> => {
+export const timedFetch = async (
+  url: string,
+  init: RequestInit = {},
+  silenceMs = 30_000,
+  timeoutMessage = 'NETWORK_TIMEOUT',
+): Promise<Response> => {
   const controller = new AbortController();
   const abort = () => controller.abort();
   const sending = Math.ceil(sizeOf(init.body) / SEND_BYTES_PER_MS);
@@ -53,7 +65,10 @@ export const timedFetch = async (url: string, init: RequestInit = {}, silenceMs 
   const total = setTimeout(abort, MAX_TOTAL_MS + sending);
   try {
     const res = await fetch(url, { ...init, signal: controller.signal });
-    return await readWhole(res, controller.signal, () => { clearTimeout(silence); silence = setTimeout(abort, silenceMs); });
+    return await readWhole(res, controller.signal, () => {
+      clearTimeout(silence);
+      silence = setTimeout(abort, silenceMs);
+    });
   } catch (err) {
     if (controller.signal.aborted) throw new NetworkError(timeoutMessage, { cause: err });
     throw asNetworkError(err);

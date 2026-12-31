@@ -5,7 +5,13 @@ import { LATEST_VERSION } from '../src/changelog';
 
 test.describe('Historique (démo)', () => {
   test('courbe du patrimoine, tableau des données et variations mois par mois', async ({ page }) => {
-    await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+    await page.addInitScript(v => {
+      try {
+        localStorage.setItem('last_seen_version', v);
+      } catch {
+        /* ignoré */
+      }
+    }, LATEST_VERSION);
     await page.goto('/?demo=1&view=history');
     // Ancienne adresse : Analyses › Évolution.
     await expect(page).toHaveTitle('Analyses · Évolution · Pécule');
@@ -32,7 +38,9 @@ test.describe('Historique (démo)', () => {
     // celle du total, à côté de la colonne Total.
     const narrow = page.viewportSize()!.width < 640;
     await expect(deltas.getByRole('columnheader', { name: 'Variation tout compris' })).toBeVisible({ visible: narrow });
-    await expect(deltas.getByRole('columnheader', { name: 'Variation du total, tout compris' })).toBeVisible({ visible: !narrow });
+    await expect(deltas.getByRole('columnheader', { name: 'Variation du total, tout compris' })).toBeVisible({
+      visible: !narrow,
+    });
     await expect(deltas.getByRole('columnheader', { name: 'Total', exact: true })).toBeVisible({ visible: !narrow });
   });
 });

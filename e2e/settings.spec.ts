@@ -5,7 +5,13 @@ import { LATEST_VERSION } from '../src/changelog';
 
 const openSettings = async (page: Page, query = '') => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto(`/?demo=1&view=settings${query}`);
   await expect(page.getByRole('heading', { name: 'Paramètres', level: 2 })).toBeVisible();
 };
@@ -23,7 +29,7 @@ test.describe('Paramètres (démo)', () => {
     await expect(cardButton(page, 'À propos')).toHaveAccessibleDescription(`Version ${LATEST_VERSION}`);
   });
 
-  test('une carte s\'ouvre et se ferme au clavier', async ({ page }) => {
+  test("une carte s'ouvre et se ferme au clavier", async ({ page }) => {
     await openSettings(page);
     const button = cardButton(page, 'Clés et services');
     const region = cardRegion(page, 'Clés et services');
@@ -63,7 +69,7 @@ test.describe('Paramètres (démo)', () => {
     await expect(field).toHaveValue('gemini-test');
   });
 
-  test('un lien direct ouvre la bonne carte et l\'amène à l\'écran', async ({ page }) => {
+  test("un lien direct ouvre la bonne carte et l'amène à l'écran", async ({ page }) => {
     await openSettings(page, '&section=tax-notice');
     const button = cardButton(page, "Avis d'imposition (LEP)");
     await expect(button).toHaveAttribute('aria-expanded', 'true');
@@ -78,10 +84,19 @@ test.describe('Paramètres (démo)', () => {
 
   test('la version dans la barre latérale ouvre « À propos »', { tag: '@ordinateur' }, async ({ page, isMobile }) => {
     test.skip(isMobile, 'barre latérale affichée sur ordinateur seulement');
-    await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+    await page.addInitScript(v => {
+      try {
+        localStorage.setItem('last_seen_version', v);
+      } catch {
+        /* ignoré */
+      }
+    }, LATEST_VERSION);
     await page.goto('/?demo=1');
     await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
-    await page.locator('aside').getByRole('button', { name: new RegExp(`version ${LATEST_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).click();
+    await page
+      .locator('aside')
+      .getByRole('button', { name: new RegExp(`version ${LATEST_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })
+      .click();
     await expect(cardButton(page, 'À propos')).toHaveAttribute('aria-expanded', 'true');
     // L'en-tête de la carte est amené à l'écran (son contenu peut dépasser vers le bas).
     await expect(cardButton(page, 'À propos')).toBeInViewport();

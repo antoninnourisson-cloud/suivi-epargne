@@ -5,7 +5,13 @@ import { LATEST_VERSION } from '../src/changelog';
 import { goTo } from './nav';
 
 const openDemo = async (page: Page) => {
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
 };
@@ -19,13 +25,22 @@ const openSalaryDetail = async (page: Page) => {
   return page.getByRole('region', { name: /^Paie habituelle/ });
 };
 
-test('un autre salaire se règle dans le Pilotage et compte dans la paie nette après impôt', async ({ page, isMobile }) => {
+test('un autre salaire se règle dans le Pilotage et compte dans la paie nette après impôt', async ({
+  page,
+  isMobile,
+}) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await openDemo(page);
   await goTo(page, 'Pilotage', isMobile);
   const income = await openSalaryDetail(page);
-  const restToLive = async () => euros(await income.getByText('Paie nette après impôt', { exact: true }).locator('xpath=following-sibling::p[1]').textContent());
+  const restToLive = async () =>
+    euros(
+      await income
+        .getByText('Paie nette après impôt', { exact: true })
+        .locator('xpath=following-sibling::p[1]')
+        .textContent(),
+    );
   const before = await restToLive();
   expect(before).toBeGreaterThan(0);
 

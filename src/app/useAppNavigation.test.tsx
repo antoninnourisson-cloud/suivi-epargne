@@ -6,10 +6,18 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { useViewFocus, useViewState, stripParam } from './useAppNavigation';
 
 const settle = () => new Promise<void>(r => setTimeout(r, 30));
-afterEach(async () => { cleanup(); await settle(); localStorage.clear(); });
+afterEach(async () => {
+  cleanup();
+  await settle();
+  localStorage.clear();
+});
 
 const setup = () => renderHook(() => useViewState('dashboard', () => {}));
-const back = () => act(async () => { window.history.back(); await settle(); });
+const back = () =>
+  act(async () => {
+    window.history.back();
+    await settle();
+  });
 
 describe('Retour entre les écrans', () => {
   it("changer d'écran puis Retour revient à l'écran précédent", async () => {

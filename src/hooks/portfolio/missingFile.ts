@@ -18,7 +18,10 @@ export interface MissingFileInfo {
 }
 
 /** Fichier à remplacer (illisible ou vide), tel qu'il a été vu : une autre révision n'est jamais écrasée. */
-export interface ReplaceTarget { fileId: string; revision: string | null }
+export interface ReplaceTarget {
+  fileId: string;
+  revision: string | null;
+}
 
 /**
  * Résultat d'une action de la fenêtre de choix. 'found' : un fichier lisible est réapparu, il est ouvert et
@@ -28,7 +31,8 @@ export interface ReplaceTarget { fileId: string; revision: string | null }
 /** « Chercher à nouveau » : fichier ouvert ; toujours le même problème ; Drive n'a pas pu être consulté (rien n'est su). */
 export type FindOutcome = 'found' | 'still' | 'unreachable';
 
-export type MissingFileOutcome = 'done' | 'found' | 'opened' | 'failed' | 'set-aside-failed' | 'invalid' | 'backup-invalid';
+export type MissingFileOutcome =
+  'done' | 'found' | 'opened' | 'failed' | 'set-aside-failed' | 'invalid' | 'backup-invalid';
 
 /** Magasin lisible par React (useSyncExternalStore) : identité stable, `getSnapshot` change seulement si l'affichage change. */
 export const createMissingFileStore = () => {
@@ -39,15 +43,26 @@ export const createMissingFileStore = () => {
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach(l => l());
   return {
-    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     getSnapshot: (): MissingFileInfo | null => info,
     /** `newest` : copie la plus récente de l'appareil, si lisible ; `replaces` : fichier à remplacer, s'il y en a un. */
-    show(problem: FileProblem, newest: StoredSnapshot | null, unreadable: boolean, replaces: ReplaceTarget | null = null) {
+    show(
+      problem: FileProblem,
+      newest: StoredSnapshot | null,
+      unreadable: boolean,
+      replaces: ReplaceTarget | null = null,
+    ) {
       copy = newest;
       target = replaces;
       asked += 1;
       const next = { problem, copyAt: newest?.savedAt ?? null, unreadable };
-      if (info && info.problem === problem && info.copyAt === next.copyAt && info.unreadable === next.unreadable) return;
+      if (info && info.problem === problem && info.copyAt === next.copyAt && info.unreadable === next.unreadable)
+        return;
       info = next;
       notify();
     },

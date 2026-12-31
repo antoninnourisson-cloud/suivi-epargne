@@ -43,23 +43,35 @@ export interface StatementImportItem {
   movements: StatementImportMovement[];
 }
 
-
 /** Compte après l'import, mouvements créés ; ou message d'erreur ; `null` si rien ne change. */
-const planItem = (acc: SavingsAccount, item: StatementImportItem): { account: SavingsAccount; created: string[] } | { error: string; code: 'invalid' | 'forbidden' } | null => {
+const planItem = (
+  acc: SavingsAccount,
+  item: StatementImportItem,
+): { account: SavingsAccount; created: string[] } | { error: string; code: 'invalid' | 'forbidden' } | null => {
   const name = acc.name;
   if (!isISODay(item.date)) return { code: 'invalid', error: `${name} : date du relevé invalide.` };
   // Ordre du relevé ; le même jour, les entrées d'abord (un virement reçu puis dépensé).
-  const moves = [...item.movements].sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? 0 : a.type === 'IN' ? -1 : 1));
+  const moves = [...item.movements].sort(
+    (a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? 0 : a.type === 'IN' ? -1 : 1),
+  );
   let current = acc;
   const created: string[] = [];
   for (const m of moves) {
     const amount = round2(m.amount);
-    if (!isISODay(m.date) || !Number.isFinite(amount) || amount <= 0) return { code: 'invalid', error: `${name} : opération illisible (« ${m.label} »).` };
+    if (!isISODay(m.date) || !Number.isFinite(amount) || amount <= 0)
+      return { code: 'invalid', error: `${name} : opération illisible (« ${m.label} »).` };
     if (m.type === 'OUT' && !canWithdrawOwn(current, amount)) {
-      return { code: 'forbidden', error: `${name} : le retrait « ${m.label} » du ${slashDay(m.date)} (${formatEUR(amount, 2)}) dépasserait votre part. La part de vos parents ne peut pas être retirée : vérifiez le compte choisi.` };
+      return {
+        code: 'forbidden',
+        error: `${name} : le retrait « ${m.label} » du ${slashDay(m.date)} (${formatEUR(amount, 2)}) dépasserait votre part. La part de vos parents ne peut pas être retirée : vérifiez le compte choisi.`,
+      };
     }
     const movement: AccountMovement = {
-      id: crypto.randomUUID(), date: m.date, amount, label: m.label.trim() || 'Opération', type: m.type,
+      id: crypto.randomUUID(),
+      date: m.date,
+      amount,
+      label: m.label.trim() || 'Opération',
+      type: m.type,
       ...(m.interest ? { kind: 'adjustment' as const, tag: 'interest' as const } : {}),
     };
     current = applyMovement(current, movement, 1, { trackDeposits: true });
@@ -74,28 +86,38 @@ const planItem = (acc: SavingsAccount, item: StatementImportItem): { account: Sa
     if (older && Math.abs(total - current.totalAmount) > EPS) {
       return {
         code: 'invalid',
-        error: older.reason === 'checked'
-          ? `${name} : ce relevé (${slashDay(item.date)}) est plus ancien que votre dernier solde vérifié (${slashDay(older.since)}) : son solde n'est pas repris.`
-          : `${name} : ce relevé (${slashDay(item.date)}) est plus ancien qu'un mouvement déjà enregistré (${slashDay(older.since)}) : son solde n'est pas repris.`,
+        error:
+          older.reason === 'checked'
+            ? `${name} : ce relevé (${slashDay(item.date)}) est plus ancien que votre dernier solde vérifié (${slashDay(older.since)}) : son solde n'est pas repris.`
+            : `${name} : ce relevé (${slashDay(item.date)}) est plus ancien qu'un mouvement déjà enregistré (${slashDay(older.since)}) : son solde n'est pas repris.`,
       };
     }
     if (total < current.parentalCapital - EPS) {
       return {
         code: 'forbidden',
-        error: current.parentalCapital > 0
-          ? `${name} : le solde du relevé (${formatEUR(total, 2)}) est inférieur à la part de vos parents (${formatEUR(current.parentalCapital, 2)}). Elle ne peut pas être retirée : vérifiez le compte choisi.`
-          : `${name} : le solde du relevé est négatif (${formatEUR(total, 2)}) : il ne peut pas être enregistré.`,
+        error:
+          current.parentalCapital > 0
+            ? `${name} : le solde du relevé (${formatEUR(total, 2)}) est inférieur à la part de vos parents (${formatEUR(current.parentalCapital, 2)}). Elle ne peut pas être retirée : vérifiez le compte choisi.`
+            : `${name} : le solde du relevé est négatif (${formatEUR(total, 2)}) : il ne peut pas être enregistré.`,
       };
     }
     // Même calcul qu'Actualiser : écart restant ventilé, date du constat posée.
     const plan = planBalanceUpdate(current, {
-      accountId: acc.id, date: item.date, owned: Math.max(0, round2(total - current.parentalCapital)), parental: current.parentalCapital,
-      deposits: current.totalDeposits, cashFlow: 0,
+      accountId: acc.id,
+      date: item.date,
+      owned: Math.max(0, round2(total - current.parentalCapital)),
+      parental: current.parentalCapital,
+      deposits: current.totalDeposits,
+      cashFlow: 0,
     });
     if (plan && 'error' in plan) return { code: 'invalid', error: plan.error };
-    if (plan) { current = plan.account; created.push(...plan.created.map(m => m.id)); }
+    if (plan) {
+      current = plan.account;
+      created.push(...plan.created.map(m => m.id));
+    }
     // Solde identique : seule la date du constat avance (jamais reculée par un relevé plus ancien).
-    else if (laterDay(current.balanceCheckedAt, item.date) !== current.balanceCheckedAt) current = withBalanceCheck(current, item.date);
+    else if (laterDay(current.balanceCheckedAt, item.date) !== current.balanceCheckedAt)
+      current = withBalanceCheck(current, item.date);
   }
   if (current === acc) return null;
   return { account: current, created };
@@ -105,7 +127,10 @@ const planItem = (acc: SavingsAccount, item: StatementImportItem): { account: Sa
  * Enregistre un relevé validé. Refus global si un seul compte est refusé (rien n'est
  * enregistré à moitié) ; un compte disparu entre-temps est ignoré.
  */
-export const importStatement = (state: CommandState, input: { items: StatementImportItem[] }): CommandResult<{ changedIds: string[]; createdIds: string[]; added: number }> => {
+export const importStatement = (
+  state: CommandState,
+  input: { items: StatementImportItem[] },
+): CommandResult<{ changedIds: string[]; createdIds: string[]; added: number }> => {
   const planned = new Map<string, SavingsAccount>();
   const createdIds: string[] = [];
   let added = 0;

@@ -19,7 +19,9 @@ const appVersionPlugin = (): Plugin => {
   let isBuild = false;
   return {
     name: 'app-version',
-    configResolved(config) { isBuild = config.command === 'build'; },
+    configResolved(config) {
+      isBuild = config.command === 'build';
+    },
     resolveId: source => (source === id ? resolvedId : undefined),
     load(source) {
       if (source !== resolvedId) return undefined;
@@ -44,16 +46,22 @@ const backendOriginPlugin = (): Plugin => {
     // build, .env/.env.local en dev), comme les voit le code de l'app.
     configResolved(config) {
       const raw = config.env.VITE_BACKEND_URL || '';
-      try { origin = raw ? new URL(raw).origin : ''; } catch { origin = ''; }
+      try {
+        origin = raw ? new URL(raw).origin : '';
+      } catch {
+        origin = '';
+      }
       isBuild = config.command === 'build';
     },
     // En production, les connexions au serveur de développement local (ws://localhost)
     // n'ont rien à faire dans la CSP.
     transformIndexHtml: html => {
-      const out = html.replace('__BACKEND_ORIGIN__', origin).replace(
-        '<!--__BACKEND_PRECONNECT__-->',
-        origin ? `<link rel="preconnect" href="${origin}" crossorigin />` : '',
-      );
+      const out = html
+        .replace('__BACKEND_ORIGIN__', origin)
+        .replace(
+          '<!--__BACKEND_PRECONNECT__-->',
+          origin ? `<link rel="preconnect" href="${origin}" crossorigin />` : '',
+        );
       return isBuild ? out.replace(/ ws:\/\/localhost:5173 ws:\/\/127\.0\.0\.1:5173/, '') : out;
     },
   };
@@ -102,7 +110,8 @@ export default defineConfig({
       manifest: {
         name: 'Pécule',
         short_name: 'Pécule',
-        description: 'Faites pousser votre épargne : comptes, paie, intérêts et fiscalité, données sur votre Google Drive',
+        description:
+          'Faites pousser votre épargne : comptes, paie, intérêts et fiscalité, données sur votre Google Drive',
         // Surfaces Material 3 (src/theme/m3.css) : barre de titre et écran de lancement.
         theme_color: '#ecefe9',
         background_color: '#f8faf4',
@@ -129,7 +138,22 @@ export default defineConfig({
             // Types MIME seulement (le filtre d'intention Android n'en connaît pas d'autres).
             // Relevés OFX et CSV : souvent sans type précis sur Android (octet-stream) ; le
             // service worker les reconnaît à leur extension et refuse le reste (public/share-sw.js).
-            files: [{ name: 'fichiers', accept: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'text/csv', 'text/comma-separated-values', 'application/x-ofx', 'application/vnd.intu.qfx', 'application/octet-stream'] }],
+            files: [
+              {
+                name: 'fichiers',
+                accept: [
+                  'application/pdf',
+                  'image/png',
+                  'image/jpeg',
+                  'image/webp',
+                  'text/csv',
+                  'text/comma-separated-values',
+                  'application/x-ofx',
+                  'application/vnd.intu.qfx',
+                  'application/octet-stream',
+                ],
+              },
+            ],
           },
         },
         // Appui long sur l'icône de l'app -> action directe, sans repasser par la nav.
@@ -141,43 +165,43 @@ export default defineConfig({
             short_name: 'Ajouter',
             description: "Enregistrer rapidement un dépôt, un retrait, un virement ou une envie d'achat",
             url: './?action=quickadd',
-            icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }]
+            icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
           },
           {
             name: 'Actualiser les soldes',
             short_name: 'Actualiser',
             description: 'Saisir les nouveaux soldes des comptes',
             url: './?view=update',
-            icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }]
+            icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
           },
           {
             name: "J'ai reçu ma paie",
             short_name: 'Paie',
             description: 'Déclarer la paie reçue et la répartir sur vos comptes',
             url: './?view=pilot&action=pay',
-            icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }]
-          }
+            icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
         ],
         icons: [
           {
             src: 'pwa-192x192.png',
             sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
+            type: 'image/png',
           },
           {
             src: 'pwa-512x512.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any maskable'
-          }
-        ]
-      }
-    })
+          },
+          {
+            src: 'pwa-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
+        ],
+      },
+    }),
   ],
   build: {
     rolldownOptions: {
@@ -212,7 +236,10 @@ export default defineConfig({
             // raison. Il reste CHARGÉ À LA DEMANDE : l'app n'utilise aucune de ces dépendances en
             // dehors de recharts, et le démarrage ne l'importe pas (scripts/check-bundle-size.mjs le
             // vérifie).
-            { name: 'charts', test: /[\\/]node_modules[\\/](?:recharts|victory-vendor|d3-[^\\/]+|internmap|@reduxjs|redux|redux-thunk|reselect|immer|react-redux|use-sync-external-store|decimal\.js-light|eventemitter3|es-toolkit|tiny-invariant|clsx)[\\/]/ },
+            {
+              name: 'charts',
+              test: /[\\/]node_modules[\\/](?:recharts|victory-vendor|d3-[^\\/]+|internmap|@reduxjs|redux|redux-thunk|reselect|immer|react-redux|use-sync-external-store|decimal\.js-light|eventemitter3|es-toolkit|tiny-invariant|clsx)[\\/]/,
+            },
             { name: 'icons', test: /[\\/]node_modules[\\/]lucide-react[\\/]/ },
             { name: 'ui', test: /[\\/]src[\\/]components[\\/]ui[\\/]/ },
           ],

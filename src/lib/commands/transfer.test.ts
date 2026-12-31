@@ -8,9 +8,37 @@ import { applyPatch } from './testHelpers';
 const ids = { linkId: 'l1', out: 'out1', in: 'in1' };
 const state = (): CommandState => ({
   accounts: [
-    { id: 'a', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 1000, ownedAmount: 300, parentalCapital: 700, movements: [] },
-    { id: 'b', name: 'LDDS', institution: 'B', type: AccountType.LDDS, totalAmount: 0, ownedAmount: 0, parentalCapital: 0, movements: [] },
-    { id: 'av', name: 'Assurance vie', institution: 'A', type: AccountType.ASSURANCE_VIE, totalAmount: 4300, ownedAmount: 4300, parentalCapital: 0, totalDeposits: 4000, movements: [] },
+    {
+      id: 'a',
+      name: 'Livret A',
+      institution: 'B',
+      type: AccountType.LIVRET_A,
+      totalAmount: 1000,
+      ownedAmount: 300,
+      parentalCapital: 700,
+      movements: [],
+    },
+    {
+      id: 'b',
+      name: 'LDDS',
+      institution: 'B',
+      type: AccountType.LDDS,
+      totalAmount: 0,
+      ownedAmount: 0,
+      parentalCapital: 0,
+      movements: [],
+    },
+    {
+      id: 'av',
+      name: 'Assurance vie',
+      institution: 'A',
+      type: AccountType.ASSURANCE_VIE,
+      totalAmount: 4300,
+      ownedAmount: 4300,
+      parentalCapital: 0,
+      totalDeposits: 4000,
+      movements: [],
+    },
   ],
 });
 const byId = (s: CommandState, id: string): SavingsAccount => s.accounts.find(a => a.id === id)!;
@@ -23,8 +51,12 @@ describe('linkedTransfer', () => {
     const after = applyPatch(s, r.next);
     expect(byId(after, 'a')).toMatchObject({ ownedAmount: 0, parentalCapital: 700, totalAmount: 700 });
     expect(byId(after, 'b')).toMatchObject({ ownedAmount: 300, parentalCapital: 0, totalAmount: 300 });
-    expect(byId(after, 'a').movements).toEqual([{ id: 'out1', date: '2026-10-02', amount: 300, label: 'Virement vers LDDS', type: 'OUT', linkId: 'l1' }]);
-    expect(byId(after, 'b').movements).toEqual([{ id: 'in1', date: '2026-10-02', amount: 300, label: 'Virement de Livret A', type: 'IN', linkId: 'l1' }]);
+    expect(byId(after, 'a').movements).toEqual([
+      { id: 'out1', date: '2026-10-02', amount: 300, label: 'Virement vers LDDS', type: 'OUT', linkId: 'l1' },
+    ]);
+    expect(byId(after, 'b').movements).toEqual([
+      { id: 'in1', date: '2026-10-02', amount: 300, label: 'Virement de Livret A', type: 'IN', linkId: 'l1' },
+    ]);
     expect(r).toMatchObject({ linkId: 'l1', movementIds: ['out1', 'in1'] });
     expect(r.message).toMatch(/^Virement de 300,00\s€ : Livret A → LDDS$/);
     // Entrée intacte (commande pure).
@@ -36,11 +68,26 @@ describe('linkedTransfer', () => {
     const tooMuch = linkedTransfer(s, { sourceId: 'a', destId: 'b', amount: 300.01, date: '2026-10-02' });
     expect(tooMuch).toMatchObject({ ok: false, code: 'forbidden' });
     expect(!tooMuch.ok && tooMuch.error).toMatch(/Fonds insuffisants : votre part sur Livret A/);
-    expect(linkedTransfer(s, { sourceId: 'a', destId: 'a', amount: 10, date: '2026-10-02' })).toMatchObject({ ok: false, code: 'invalid' });
-    expect(linkedTransfer(s, { sourceId: 'a', destId: 'b', amount: 0, date: '2026-10-02' })).toMatchObject({ ok: false, code: 'invalid' });
-    expect(linkedTransfer(s, { sourceId: 'a', destId: 'b', amount: Number.NaN, date: '2026-10-02' })).toMatchObject({ ok: false, code: 'invalid' });
-    expect(linkedTransfer(s, { sourceId: 'a', destId: 'zz', amount: 10, date: '2026-10-02' })).toMatchObject({ ok: false, code: 'not-found' });
-    expect(linkedTransfer(s, { sourceId: 'zz', destId: 'b', amount: 10, date: '2026-10-02' })).toMatchObject({ ok: false, code: 'not-found' });
+    expect(linkedTransfer(s, { sourceId: 'a', destId: 'a', amount: 10, date: '2026-10-02' })).toMatchObject({
+      ok: false,
+      code: 'invalid',
+    });
+    expect(linkedTransfer(s, { sourceId: 'a', destId: 'b', amount: 0, date: '2026-10-02' })).toMatchObject({
+      ok: false,
+      code: 'invalid',
+    });
+    expect(linkedTransfer(s, { sourceId: 'a', destId: 'b', amount: Number.NaN, date: '2026-10-02' })).toMatchObject({
+      ok: false,
+      code: 'invalid',
+    });
+    expect(linkedTransfer(s, { sourceId: 'a', destId: 'zz', amount: 10, date: '2026-10-02' })).toMatchObject({
+      ok: false,
+      code: 'not-found',
+    });
+    expect(linkedTransfer(s, { sourceId: 'zz', destId: 'b', amount: 10, date: '2026-10-02' })).toMatchObject({
+      ok: false,
+      code: 'not-found',
+    });
   });
 
   it('arrondit le montant au centime : mouvements et soldes restent d’accord', () => {
@@ -59,11 +106,23 @@ describe('linkedTransfer', () => {
     if (!r.ok) throw new Error(r.error);
     // Retrait sur l'assurance vie (4 300 € dont 4 000 € versés) : les versements baissent au
     // prorata (une part des 500 € est du gain), 4 000 × 3 800 / 4 300 = 3 534,88 €.
-    expect(byId(applyPatch(s, r.next), 'av')).toMatchObject({ ownedAmount: 3800, totalAmount: 3800, totalDeposits: 3534.88 });
+    expect(byId(applyPatch(s, r.next), 'av')).toMatchObject({
+      ownedAmount: 3800,
+      totalAmount: 3800,
+      totalDeposits: 3534.88,
+    });
     // Et sur le compte d'arrivée qui les suit, ils augmentent du montant reçu.
-    const back = linkedTransfer(applyPatch(s, r.next), { sourceId: 'b', destId: 'av', amount: 200, date: '2026-10-03' });
+    const back = linkedTransfer(applyPatch(s, r.next), {
+      sourceId: 'b',
+      destId: 'av',
+      amount: 200,
+      date: '2026-10-03',
+    });
     if (!back.ok) throw new Error(back.error);
-    expect(byId(applyPatch(applyPatch(s, r.next), back.next), 'av')).toMatchObject({ ownedAmount: 4000, totalDeposits: 3734.88 });
+    expect(byId(applyPatch(applyPatch(s, r.next), back.next), 'av')).toMatchObject({
+      ownedAmount: 4000,
+      totalDeposits: 3734.88,
+    });
   });
 
   it('« Annuler » rend les deux comptes à l’identique, et garde ce qui a été fait depuis', () => {
@@ -74,7 +133,14 @@ describe('linkedTransfer', () => {
     expect(applyPatch(after, r.undo(after))).toEqual(s);
 
     // Un dépôt fait entre-temps sur le compte d'arrivée reste après l'annulation.
-    const dep = quickAdd(after, { accountId: 'b', amount: 50, type: 'IN', label: 'Dépôt', date: '2026-10-03', id: 'd1' });
+    const dep = quickAdd(after, {
+      accountId: 'b',
+      amount: 50,
+      type: 'IN',
+      label: 'Dépôt',
+      date: '2026-10-03',
+      id: 'd1',
+    });
     if (!dep.ok) throw new Error(dep.error);
     const later = applyPatch(after, dep.next);
     const undone = applyPatch(later, r.undo(later));

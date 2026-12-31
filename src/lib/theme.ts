@@ -16,7 +16,11 @@ export const resolveDark = (preference: ThemePreference, systemDark: boolean): b
  * choix (on revient à « Automatique ») ; une valeur différente en est très probablement un.
  * `choice` (nouvelle clé) l'emporte toujours.
  */
-export const initialPreference = (choice: string | null, legacy: string | null, systemDark: boolean): ThemePreference => {
+export const initialPreference = (
+  choice: string | null,
+  legacy: string | null,
+  systemDark: boolean,
+): ThemePreference => {
   if (choice === 'light' || choice === 'dark') return choice;
   if (legacy === 'light' || legacy === 'dark') return (legacy === 'dark') === systemDark ? 'system' : legacy;
   return 'system';

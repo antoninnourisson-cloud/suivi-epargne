@@ -54,17 +54,42 @@ type Phase =
   | { kind: 'refused'; reason: Exclude<ShareMarker, 'received'> };
 
 const REFUSED_TEXT: Record<Exclude<ShareMarker, 'received'>, string> = {
-  type: 'Pécule ne lit que les PDF, les images (PNG, JPEG, WebP) et les relevés OFX ou CSV. Le fichier partagé n\'a pas été gardé.',
-  size: 'Ce fichier est trop lourd : 15 Mo au plus. Il n\'a pas été gardé.',
-  failed: 'Le fichier partagé n\'a pas pu être reçu. Partagez-le à nouveau.',
+  type: "Pécule ne lit que les PDF, les images (PNG, JPEG, WebP) et les relevés OFX ou CSV. Le fichier partagé n'a pas été gardé.",
+  size: "Ce fichier est trop lourd : 15 Mo au plus. Il n'a pas été gardé.",
+  failed: "Le fichier partagé n'a pas pu être reçu. Partagez-le à nouveau.",
 };
 
 const CHOICES = [
-  { key: 'payslip', icon: FileText, label: 'Fiche de paie', supporting: 'L\'IA en lit les montants, vous les vérifiez. Le fichier n\'est pas copié sur votre Drive.' },
-  { key: 'statement', icon: Landmark, label: 'Relevé bancaire', supporting: 'Nouveaux soldes et opérations, compte par compte, avant votre validation.' },
-  { key: 'balances', icon: Smartphone, label: 'Soldes de mes comptes', supporting: 'Une capture de l\'app de la banque : Actualiser se remplit, vous relisez et validez.' },
-  { key: 'bill', icon: Repeat, label: 'Facture d\'un abonnement', supporting: 'Nom, montant et régularité : l\'abonnement est prêt à valider.' },
-  { key: 'tax', icon: ReceiptText, label: 'Avis d\'imposition', supporting: 'Revenu fiscal de référence, pour l\'éligibilité au LEP.' },
+  {
+    key: 'payslip',
+    icon: FileText,
+    label: 'Fiche de paie',
+    supporting: "L'IA en lit les montants, vous les vérifiez. Le fichier n'est pas copié sur votre Drive.",
+  },
+  {
+    key: 'statement',
+    icon: Landmark,
+    label: 'Relevé bancaire',
+    supporting: 'Nouveaux soldes et opérations, compte par compte, avant votre validation.',
+  },
+  {
+    key: 'balances',
+    icon: Smartphone,
+    label: 'Soldes de mes comptes',
+    supporting: "Une capture de l'app de la banque : Actualiser se remplit, vous relisez et validez.",
+  },
+  {
+    key: 'bill',
+    icon: Repeat,
+    label: "Facture d'un abonnement",
+    supporting: "Nom, montant et régularité : l'abonnement est prêt à valider.",
+  },
+  {
+    key: 'tax',
+    icon: ReceiptText,
+    label: "Avis d'imposition",
+    supporting: "Revenu fiscal de référence, pour l'éligibilité au LEP.",
+  },
 ] as const;
 type Choice = (typeof CHOICES)[number]['key'];
 
@@ -99,7 +124,7 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
     stripParam('partage');
     const parsed = parseShareMarker(marker) ?? 'failed';
     if (parsed !== 'received') {
-      void discardSharedFile().catch(ignore('cache absent : il n\'y a rien à jeter'));
+      void discardSharedFile().catch(ignore("cache absent : il n'y a rien à jeter"));
       setPhase({ kind: 'refused', reason: parsed });
       return;
     }
@@ -113,42 +138,89 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
       else if (!canRead) setPhase({ kind: 'no-key' });
       else setPhase({ kind: 'choose', file });
     });
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [ready, marker, canRead]);
 
   const choose = (file: File, choice: Choice) => {
-    if (choice === 'payslip') { props.onPayslip(file); onDone(); }
-    else if (choice === 'bill') { props.onBill(file); onDone(); }
-    else setPhase({ kind: choice, file });
+    if (choice === 'payslip') {
+      props.onPayslip(file);
+      onDone();
+    } else if (choice === 'bill') {
+      props.onBill(file);
+      onDone();
+    } else setPhase({ kind: choice, file });
   };
 
   if (phase.kind === 'loading') return null;
 
   if (phase.kind === 'statement') {
-    return <StatementImport accounts={doc.accounts} geminiApiKey={geminiApiKey} initialFile={phase.file}
-      onClose={onDone} onImport={props.onImportStatement} onOpenKeys={props.onOpenKeys} insights={props.insights} />;
+    return (
+      <StatementImport
+        accounts={doc.accounts}
+        geminiApiKey={geminiApiKey}
+        initialFile={phase.file}
+        onClose={onDone}
+        onImport={props.onImportStatement}
+        onOpenKeys={props.onOpenKeys}
+        insights={props.insights}
+      />
+    );
   }
 
   if (phase.kind === 'balances') {
-    return <CaptureReader title="Soldes de mes comptes" file={phase.file} accept="image/*" geminiApiKey={geminiApiKey} read={readBalances}
-      intro="Pécule lit les soldes affichés et remplit Actualiser. Rien n'est enregistré avant votre validation."
-      privacy="Ce qui reste de l'image part chez Google Gemini avec votre clé. Coupez votre nom et votre IBAN s'ils sont visibles."
-      onRead={d => { const problem = props.onBalances(d); if (!problem) onDone(); return problem; }}
-      onClose={onDone} onOpenKeys={props.onOpenKeys} />;
+    return (
+      <CaptureReader
+        title="Soldes de mes comptes"
+        file={phase.file}
+        accept="image/*"
+        geminiApiKey={geminiApiKey}
+        read={readBalances}
+        intro="Pécule lit les soldes affichés et remplit Actualiser. Rien n'est enregistré avant votre validation."
+        privacy="Ce qui reste de l'image part chez Google Gemini avec votre clé. Coupez votre nom et votre IBAN s'ils sont visibles."
+        onRead={d => {
+          const problem = props.onBalances(d);
+          if (!problem) onDone();
+          return problem;
+        }}
+        onClose={onDone}
+        onOpenKeys={props.onOpenKeys}
+      />
+    );
   }
 
   if (phase.kind === 'tax') {
     const rfrByYear = doc.config.rfrByYear || {};
     return (
-      <Modal open onClose={onDone} label="Avis d'imposition" variant="sheet" className="max-w-2xl p-4 sm:p-6" closeOnScrim={false}>
+      <Modal
+        open
+        onClose={onDone}
+        label="Avis d'imposition"
+        variant="sheet"
+        className="max-w-2xl p-4 sm:p-6"
+        closeOnScrim={false}
+      >
         <div className="flex justify-end -mt-2 -mr-1 sm:-mr-3">
           <IconButton icon={X} label="Fermer" onClick={onDone} />
         </div>
-        <TaxNoticePanel geminiApiKey={geminiApiKey} rfrByYear={rfrByYear} householdParts={doc.fiscalConfig.lepHouseholdParts}
+        <TaxNoticePanel
+          geminiApiKey={geminiApiKey}
+          rfrByYear={rfrByYear}
+          householdParts={doc.fiscalConfig.lepHouseholdParts}
           onSave={(y, v) => data.patchConfig({ rfrByYear: { ...rfrByYear, [String(y)]: v } })}
-          balances={doc.config.taxNoticeBalances} onSaveBalance={(y, b) => data.patchConfig({ taxNoticeBalances: withTaxNoticeBalance(doc.config.taxNoticeBalances, y, b) })}
-          onSetParts={parts => data.setFiscalConfig(prev => ({ ...prev, lepHouseholdParts: parts }))} initialFile={phase.file} />
-        <div className="mt-4 flex justify-end"><Button variant="text" onClick={onDone}>Fermer</Button></div>
+          balances={doc.config.taxNoticeBalances}
+          onSaveBalance={(y, b) =>
+            data.patchConfig({ taxNoticeBalances: withTaxNoticeBalance(doc.config.taxNoticeBalances, y, b) })
+          }
+          onSetParts={parts => data.setFiscalConfig(prev => ({ ...prev, lepHouseholdParts: parts }))}
+          initialFile={phase.file}
+        />
+        <div className="mt-4 flex justify-end">
+          <Button variant="text" onClick={onDone}>
+            Fermer
+          </Button>
+        </div>
       </Modal>
     );
   }
@@ -161,21 +233,26 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
         {/* N'importe quel site peut envoyer un fichier sur `partager` : nom, taille et heure
             permettent de reconnaître (ou non) son propre partage avant toute lecture. */}
         <p className="mt-2 text-sm font-medium text-on-surface break-all">{file.name}</p>
-        <p className="mt-0.5 text-sm text-on-surface-variant">{describeFileSize(file.size)} · {describeReceivedAt(file.lastModified)}</p>
+        <p className="mt-0.5 text-sm text-on-surface-variant">
+          {describeFileSize(file.size)} · {describeReceivedAt(file.lastModified)}
+        </p>
         <p className="mt-3 rounded-xl bg-tertiary-container text-on-tertiary-container p-3 text-sm flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>Vous n'avez rien partagé ? Annulez : le fichier sera effacé sans être lu.</span>
         </p>
         <p className="mt-3 text-xs text-on-surface-variant">
           {isDemoSession()
-            ? 'Mode démo : rien n\'est envoyé.'
-            : 'Le fichier reste sur cet appareil le temps de l\'import. Il n\'est envoyé à Google Gemini, avec votre clé, qu\'après votre choix.'}
+            ? "Mode démo : rien n'est envoyé."
+            : "Le fichier reste sur cet appareil le temps de l'import. Il n'est envoyé à Google Gemini, avec votre clé, qu'après votre choix."}
         </p>
         <ul className="mt-4 space-y-2">
           {CHOICES.filter(c => c.key !== 'balances' || file.type.startsWith('image/')).map(c => (
             <li key={c.key}>
-              <button type="button" onClick={() => choose(file, c.key)}
-                className="w-full min-h-16 flex items-start gap-4 rounded-2xl bg-surface-container-low hover:bg-on-surface/8 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary">
+              <button
+                type="button"
+                onClick={() => choose(file, c.key)}
+                className="w-full min-h-16 flex items-start gap-4 rounded-2xl bg-surface-container-low hover:bg-on-surface/8 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary"
+              >
                 <c.icon className="w-6 h-6 mt-0.5 shrink-0 text-primary" aria-hidden="true" />
                 <span className="min-w-0">
                   <span className="block text-base font-medium text-on-surface">{c.label}</span>
@@ -186,7 +263,9 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
           ))}
         </ul>
         <div className="mt-6 flex justify-end">
-          <Button variant="text" onClick={onDone}>Annuler</Button>
+          <Button variant="text" onClick={onDone}>
+            Annuler
+          </Button>
         </div>
       </Modal>
     );
@@ -195,20 +274,36 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
   // Fichier refusé, introuvable, ou clé manquante : un message, et le fichier n'existe plus.
   const noKey = phase.kind === 'no-key';
   const text = noKey
-    ? 'Pour lire ce document, Pécule a besoin d\'une clé Gemini. Ajoutez-la dans Paramètres, rubrique « Clés et services », puis partagez le fichier à nouveau. Le fichier reçu a été effacé.'
+    ? "Pour lire ce document, Pécule a besoin d'une clé Gemini. Ajoutez-la dans Paramètres, rubrique « Clés et services », puis partagez le fichier à nouveau. Le fichier reçu a été effacé."
     : phase.kind === 'missing'
-      ? 'Le fichier partagé n\'est plus disponible : il est effacé dès sa lecture, et au bout de 10 minutes s\'il n\'a pas été ouvert. Partagez-le à nouveau.'
+      ? "Le fichier partagé n'est plus disponible : il est effacé dès sa lecture, et au bout de 10 minutes s'il n'a pas été ouvert. Partagez-le à nouveau."
       : REFUSED_TEXT[phase.reason];
   return (
     <Modal open onClose={onDone} label="Fichier non importé" variant="sheet" className="max-w-lg p-6">
       <h2 className="text-2xl font-normal text-on-surface flex items-center gap-3">
-        {noKey ? <KeyRound className="w-6 h-6 shrink-0 text-primary" aria-hidden="true" /> : <AlertTriangle className="w-6 h-6 shrink-0 text-tertiary" aria-hidden="true" />}
+        {noKey ? (
+          <KeyRound className="w-6 h-6 shrink-0 text-primary" aria-hidden="true" />
+        ) : (
+          <AlertTriangle className="w-6 h-6 shrink-0 text-tertiary" aria-hidden="true" />
+        )}
         Fichier non importé
       </h2>
       <p className="mt-3 text-sm text-on-surface-variant">{text}</p>
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        {noKey && <Button variant="tonal" onClick={() => { onDone(); props.onOpenKeys(); }}>Ouvrir « Clés et services »</Button>}
-        <Button variant={noKey ? 'text' : 'filled'} onClick={onDone}>Fermer</Button>
+        {noKey && (
+          <Button
+            variant="tonal"
+            onClick={() => {
+              onDone();
+              props.onOpenKeys();
+            }}
+          >
+            Ouvrir « Clés et services »
+          </Button>
+        )}
+        <Button variant={noKey ? 'text' : 'filled'} onClick={onDone}>
+          Fermer
+        </Button>
       </div>
     </Modal>
   );

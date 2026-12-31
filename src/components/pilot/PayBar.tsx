@@ -64,14 +64,18 @@ export const PayBar: React.FC<PayBarProps> = ({ bar, notes = {}, decimals, settl
             </dt>
             <dd className="ml-5 text-on-surface">
               <MoneyText value={p.amount} decimals={decimals} className="font-medium" />
-              {p.planned !== undefined && <span className="text-on-surface-variant"> (prévu {formatEUR(p.planned, decimals)})</span>}
+              {p.planned !== undefined && (
+                <span className="text-on-surface-variant"> (prévu {formatEUR(p.planned, decimals)})</span>
+              )}
               {notes[p.key] && <span className="block text-xs text-on-surface-variant">{notes[p.key]}</span>}
             </dd>
           </div>
         ))}
       </dl>
       {bar.missingFixed > 0 && (
-        <p className="mt-2 text-sm font-medium text-error">Il manque {formatEUR(bar.missingFixed)} pour les virements fixes.</p>
+        <p className="mt-2 text-sm font-medium text-error">
+          Il manque {formatEUR(bar.missingFixed)} pour les virements fixes.
+        </p>
       )}
       {over && <p className="mt-2 text-sm font-medium text-error">{over}</p>}
     </div>

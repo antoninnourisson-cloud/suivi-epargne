@@ -9,7 +9,13 @@ const NOW = new Date('2027-01-10T10:00:00');
 
 const openDemo = async (page: Page) => {
   await page.clock.setFixedTime(NOW);
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
 };
@@ -42,7 +48,9 @@ const setAmount = async (input: ReturnType<Page['locator']>, text: string) => {
 };
 
 test.describe("Clôture de l'année : la feuille (démo, téléphone)", () => {
-  test.beforeEach(({ isMobile }) => { test.skip(!isMobile, 'format téléphone seulement'); });
+  test.beforeEach(({ isMobile }) => {
+    test.skip(!isMobile, 'format téléphone seulement');
+  });
 
   test('écart des intérêts, un seul « Annuler », objectif 2027 sur l’Accueil', async ({ page }) => {
     const errors: string[] = [];
@@ -66,14 +74,18 @@ test.describe("Clôture de l'année : la feuille (démo, téléphone)", () => {
     await expect(interest).toContainText(/2,30\s€ de moins que prévu\./);
     await expect(interest).not.toContainText('Causes possibles');
     await setAmount(credited, field(computed - 8));
-    await expect(interest).toContainText(/8,00\s€ de moins que prévu\. Causes possibles : un retrait en milieu de quinzaine/);
+    await expect(interest).toContainText(
+      /8,00\s€ de moins que prévu\. Causes possibles : un retrait en milieu de quinzaine/,
+    );
     await interest.scrollIntoViewIfNeeded();
     await shot(page, 'r4-feuille-interets');
 
     // Restitution : capital des parents compte par compte, intérêts qui vous restent ; objectif.
     const restitution = sheet.locator('[data-step="restitution"]');
     await expect(restitution).toContainText(/Total à rendre : 9\s500\s€/);
-    await expect(restitution).toContainText(/Les intérêts 2026 vous restent, y compris les \d+\s€ produits par le capital de vos parents\./);
+    await expect(restitution).toContainText(
+      /Les intérêts 2026 vous restent, y compris les \d+\s€ produits par le capital de vos parents\./,
+    );
     await expect(restitution.getByRole('button', { name: 'Préparer la restitution' })).toBeVisible();
     const goal = sheet.getByLabel('Objectif 2027');
     await setAmount(goal, '9000');
@@ -92,7 +104,10 @@ test.describe("Clôture de l'année : la feuille (démo, téléphone)", () => {
     await status.getByRole('button', { name: 'Annuler' }).click();
     await expect(goalLine).toHaveCount(0);
     sheet = await openSheet(page);
-    const creditedAgain = sheet.locator('[data-step="interest"]').getByLabel(/^Crédité par la banque, /).first();
+    const creditedAgain = sheet
+      .locator('[data-step="interest"]')
+      .getByLabel(/^Crédité par la banque, /)
+      .first();
     await expect.poll(async () => euros(await creditedAgain.inputValue())).toBeCloseTo(computed, 2);
     await expect(sheet.getByLabel('Objectif 2027')).not.toHaveValue(/^9\s?000$/);
 

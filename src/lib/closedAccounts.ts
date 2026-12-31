@@ -11,7 +11,7 @@ type WithClosed = Partial<Pick<GlobalAppData, 'accounts' | 'closedAccounts'>>;
 
 /** Comptes d'aujourd'hui et comptes supprimés : pour l'épargne d'un mois passé, un solde passé, une série. */
 export const withClosedAccounts = ({ accounts = [], closedAccounts }: WithClosed): SavingsAccount[] =>
-  (closedAccounts && closedAccounts.length > 0 ? [...accounts, ...closedAccounts] : accounts);
+  closedAccounts && closedAccounts.length > 0 ? [...accounts, ...closedAccounts] : accounts;
 
 /**
  * Ce qu'on garde d'un compte qu'on supprime, à 0 €, ou `null` s'il n'y a rien à garder.
@@ -22,23 +22,46 @@ export const withClosedAccounts = ({ accounts = [], closedAccounts }: WithClosed
  *   Seulement d'un compte d'épargne à un autre : un virement entre un livret et le compte courant EST
  *   un versement ou un retrait, il s'efface avec le livret et ne gêne pas les bilans de l'autre côté.
  */
-export const closedRecord = (account: SavingsAccount, others: readonly SavingsAccount[], today: string): SavingsAccount | null => {
+export const closedRecord = (
+  account: SavingsAccount,
+  others: readonly SavingsAccount[],
+  today: string,
+): SavingsAccount | null => {
   if (account.movements.length === 0) return null;
   if (Math.abs(account.ownedAmount) < EPS && Math.abs(account.parentalCapital) < EPS) return account;
   if (!isSavingsAccount(account.type)) return null;
-  const links = new Set(others.filter(a => isSavingsAccount(a.type)).flatMap(a => a.movements.flatMap(m => (m.linkId ? [m.linkId] : []))));
-  const legs = account.movements.filter(m => m.linkId && links.has(m.linkId)).sort((a, b) => a.date.localeCompare(b.date));
+  const links = new Set(
+    others.filter(a => isSavingsAccount(a.type)).flatMap(a => a.movements.flatMap(m => (m.linkId ? [m.linkId] : []))),
+  );
+  const legs = account.movements
+    .filter(m => m.linkId && links.has(m.linkId))
+    .sort((a, b) => a.date.localeCompare(b.date));
   const [firstLeg] = legs;
   if (!firstLeg) return null;
-  let sum = 0, lowest = 0;
-  for (const m of legs) { sum = round2(sum + signedAmount(m)); lowest = Math.min(lowest, sum); }
+  let sum = 0,
+    lowest = 0;
+  for (const m of legs) {
+    sum = round2(sum + signedAmount(m));
+    lowest = Math.min(lowest, sum);
+  }
   const left = round2(sum - lowest);
-  const firstDay = accountStart(account) ?? account.movements.reduce((first, m) => (m.date < first ? m.date : first), firstLeg.date);
-  const line = (id: string, date: string, amount: number, over: Pick<AccountMovement, 'label' | 'type'> & Partial<AccountMovement>): AccountMovement[] =>
-    (amount < EPS ? [] : [{ id: `${account.id}:${id}`, date, amount, ...over }]);
+  const firstDay =
+    accountStart(account) ?? account.movements.reduce((first, m) => (m.date < first ? m.date : first), firstLeg.date);
+  const line = (
+    id: string,
+    date: string,
+    amount: number,
+    over: Pick<AccountMovement, 'label' | 'type'> & Partial<AccountMovement>,
+  ): AccountMovement[] => (amount < EPS ? [] : [{ id: `${account.id}:${id}`, date, amount, ...over }]);
   return {
-    id: account.id, name: account.name, type: account.type, institution: account.institution, openingDate: firstDay,
-    totalAmount: 0, ownedAmount: 0, parentalCapital: 0,
+    id: account.id,
+    name: account.name,
+    type: account.type,
+    institution: account.institution,
+    openingDate: firstDay,
+    totalAmount: 0,
+    ownedAmount: 0,
+    parentalCapital: 0,
     movements: [
       ...line('before', firstDay, -lowest, { label: 'Solde avant ces virements', type: 'IN', tag: 'initial' }),
       ...legs,

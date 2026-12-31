@@ -7,13 +7,26 @@
 // ================================================
 
 export {
-  setOnAuthLost, initGoogleApi, handleAuthClick, hasStoredSession,
-  resumeSession, ApiError, driveErrorReason, handleSignOut,
+  setOnAuthLost,
+  initGoogleApi,
+  handleAuthClick,
+  hasStoredSession,
+  resumeSession,
+  ApiError,
+  driveErrorReason,
+  handleSignOut,
 } from './drive/session';
 
 export {
-  findConfigFiles, readConfigFile, getFileRevision, getFileMeta, createConfigFile, ConflictError, ConcurrentWriteError,
-  fetchRevisionContent, updateConfigFile,
+  findConfigFiles,
+  readConfigFile,
+  getFileRevision,
+  getFileMeta,
+  createConfigFile,
+  ConflictError,
+  ConcurrentWriteError,
+  fetchRevisionContent,
+  updateConfigFile,
 } from './drive/dataFile';
 export type { DriveFileInfo, FileMeta } from './drive/dataFile';
 

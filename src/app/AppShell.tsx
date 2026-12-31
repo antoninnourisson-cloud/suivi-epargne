@@ -22,11 +22,26 @@ const themeLabel = (isDark: boolean) => (isDark ? 'Passer en thème clair' : 'Pa
 // Mode discret : un bouton à bascule (aria-pressed), libellé fixe ; l'icône montre l'état
 // (œil barré quand les montants sont masqués). Aussi dans Paramètres › Affichage.
 const DiscreetButton = ({ discreet, onToggle }: { discreet: boolean; onToggle: () => void }) => (
-  <IconButton onClick={onToggle} label="Masquer les montants" aria-pressed={discreet} icon={discreet ? EyeOff : Eye}
-    title={discreet ? 'Montants masqués : cliquer pour les afficher' : 'Masquer les montants'} />
+  <IconButton
+    onClick={onToggle}
+    label="Masquer les montants"
+    aria-pressed={discreet}
+    icon={discreet ? EyeOff : Eye}
+    title={discreet ? 'Montants masqués : cliquer pour les afficher' : 'Masquer les montants'}
+  />
 );
 
-const NavButton = ({ active, onClick, icon: Icon, label }: { active: boolean; onClick: () => void; icon: React.ComponentType<{ className?: string }>; label: string }) => (
+const NavButton = ({
+  active,
+  onClick,
+  icon: Icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+}) => (
   <button
     onClick={onClick}
     aria-current={active ? 'page' : undefined}
@@ -43,8 +58,22 @@ const NavButton = ({ active, onClick, icon: Icon, label }: { active: boolean; on
  * une fenêtre, un toast ou l'indicateur de sauvegarde. Chaque entrée rouvre le dernier onglet
  * de son écran.
  */
-const SideNav = React.memo(function SideNav({ place, onOpenScreen }: { place: Place; onOpenScreen: (s: Screen) => void }) {
-  const button = (s: Screen) => <NavButton key={s} active={place.screen === s} onClick={() => onOpenScreen(s)} icon={SCREEN_ICONS[s]} label={SCREEN_LABELS[s]} />;
+const SideNav = React.memo(function SideNav({
+  place,
+  onOpenScreen,
+}: {
+  place: Place;
+  onOpenScreen: (s: Screen) => void;
+}) {
+  const button = (s: Screen) => (
+    <NavButton
+      key={s}
+      active={place.screen === s}
+      onClick={() => onOpenScreen(s)}
+      icon={SCREEN_ICONS[s]}
+      label={SCREEN_LABELS[s]}
+    />
+  );
   return (
     <nav aria-label="Navigation principale" className="flex-1 min-h-0 px-3 pb-3 overflow-y-auto space-y-0.5">
       {SIDE_SCREENS.map(button)}
@@ -87,22 +116,61 @@ interface AppShellProps {
   navAction?: React.ReactNode;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScreen, syncPhase, lastSavedAt, hasPendingEdits, entriesAtRisk, onRetrySync, onReconnect, isDark, onToggleTheme, discreet, onToggleDiscreet, onSearch, onPullSync, onRequestLogout, mainRef, children, overlays, navAction }) => {
+export const AppShell: React.FC<AppShellProps> = ({
+  place,
+  onNavigate,
+  onOpenScreen,
+  syncPhase,
+  lastSavedAt,
+  hasPendingEdits,
+  entriesAtRisk,
+  onRetrySync,
+  onReconnect,
+  isDark,
+  onToggleTheme,
+  discreet,
+  onToggleDiscreet,
+  onSearch,
+  onPullSync,
+  onRequestLogout,
+  mainRef,
+  children,
+  overlays,
+  navAction,
+}) => {
   const [syncOpen, setSyncOpen] = useState(false);
   const openSync = () => setSyncOpen(true);
   return (
     <div className="min-h-screen bg-surface flex flex-col md:flex-row font-sans text-on-surface">
-      <a href="#contenu" onClick={e => { e.preventDefault(); mainRef.current?.focus(); }}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-100 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-surface-container-lowest focus:text-on-surface focus:font-medium focus:shadow-lg">
+      <a
+        href="#contenu"
+        onClick={e => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-100 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-surface-container-lowest focus:text-on-surface focus:font-medium focus:shadow-lg"
+      >
         Aller au contenu
       </a>
       {/* Menu collé à l'écran, à hauteur de fenêtre : seul le contenu (main) défile, et la liste
           des écrans défile à part si la fenêtre est basse. Entrées resserrées sous 900 px de haut. */}
       <aside className="hidden md:flex md:sticky md:top-0 md:h-dvh bg-surface-container-low text-on-surface w-full md:w-72 shrink-0 flex-col">
         <div className="px-7 pt-6 pb-3">
-          <h1 className="text-2xl font-bold text-primary dark:text-on-surface flex items-center gap-3"><span className="relative"><Logo className="w-9 h-9" /><SeasonMark /></span> Pécule</h1>
+          <h1 className="text-2xl font-bold text-primary dark:text-on-surface flex items-center gap-3">
+            <span className="relative">
+              <Logo className="w-9 h-9" />
+              <SeasonMark />
+            </span>{' '}
+            Pécule
+          </h1>
           <div className="mt-3 text-xs text-on-surface-variant font-medium flex items-center justify-between gap-2">
-            <SyncStatus phase={syncPhase} lastSavedAt={lastSavedAt} atRisk={entriesAtRisk} variant="full" onOpen={openSync} />
+            <SyncStatus
+              phase={syncPhase}
+              lastSavedAt={lastSavedAt}
+              atRisk={entriesAtRisk}
+              variant="full"
+              onOpen={openSync}
+            />
             <div className="flex items-center -my-3 -mr-3">
               <DiscreetButton discreet={discreet} onToggle={onToggleDiscreet} />
               <IconButton onClick={onToggleTheme} label={themeLabel(isDark)} icon={isDark ? Sun : Moon} />
@@ -113,8 +181,23 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
         {navAction && <div className="px-3 pt-1 pb-4">{navAction}</div>}
         <SideNav place={place} onOpenScreen={onOpenScreen} />
         <div className="px-3 py-3 border-t border-outline-variant">
-          <button onClick={() => onRequestLogout(false)} className="w-full h-12 flex items-center gap-3 px-4 text-error hover:bg-error/8 rounded-full font-medium text-sm transition-colors"><LogOut className="w-5 h-5" aria-hidden="true" /> Déconnexion</button>
-          <button onClick={() => { openSettingsSection('about'); onNavigate('settings'); }} className="w-full mt-1 px-4 text-left text-xs font-medium text-on-surface-variant hover:text-on-surface" title="Historique des mises à jour dans Paramètres">Pécule · version {APP_VERSION}{typeof __BUILD_SHA__ !== "undefined" && __BUILD_SHA__ !== "dev" ? ` · ${__BUILD_SHA__}` : ""}</button>
+          <button
+            onClick={() => onRequestLogout(false)}
+            className="w-full h-12 flex items-center gap-3 px-4 text-error hover:bg-error/8 rounded-full font-medium text-sm transition-colors"
+          >
+            <LogOut className="w-5 h-5" aria-hidden="true" /> Déconnexion
+          </button>
+          <button
+            onClick={() => {
+              openSettingsSection('about');
+              onNavigate('settings');
+            }}
+            className="w-full mt-1 px-4 text-left text-xs font-medium text-on-surface-variant hover:text-on-surface"
+            title="Historique des mises à jour dans Paramètres"
+          >
+            Pécule · version {APP_VERSION}
+            {typeof __BUILD_SHA__ !== 'undefined' && __BUILD_SHA__ !== 'dev' ? ` · ${__BUILD_SHA__}` : ''}
+          </button>
         </div>
       </aside>
 
@@ -125,25 +208,53 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
           lecteurs d'écran), sous 14 rem le nom aussi (lu quand même). Au texte normal, un écran d'au
           moins 320 px offre 20 rem : rien ne change. */}
       <header className="@container md:hidden sticky top-0 z-30 bg-surface-container text-on-surface px-4 h-16 flex items-center justify-between">
-        <h1 className="text-[22px] font-bold text-primary dark:text-on-surface flex items-center gap-2"><span className="relative"><Logo className="w-8 h-8" /><SeasonMark /></span> <span className="@max-[14rem]:sr-only">Pécule</span></h1>
+        <h1 className="text-[22px] font-bold text-primary dark:text-on-surface flex items-center gap-2">
+          <span className="relative">
+            <Logo className="w-8 h-8" />
+            <SeasonMark />
+          </span>{' '}
+          <span className="@max-[14rem]:sr-only">Pécule</span>
+        </h1>
         <div className="flex items-center gap-1 -mr-3">
-          <SyncStatus phase={syncPhase} lastSavedAt={lastSavedAt} atRisk={entriesAtRisk} variant="short" onOpen={openSync} />
+          <SyncStatus
+            phase={syncPhase}
+            lastSavedAt={lastSavedAt}
+            atRisk={entriesAtRisk}
+            variant="short"
+            onOpen={openSync}
+          />
           <IconButton onClick={onSearch} label="Rechercher" icon={Search} />
           <DiscreetButton discreet={discreet} onToggle={onToggleDiscreet} />
           {/* Quatre boutons ne tiennent qu'à partir de 23 rem : le thème reste dans Paramètres › Affichage. */}
-          <IconButton onClick={onToggleTheme} label={themeLabel(isDark)} icon={isDark ? Sun : Moon} className="@max-[23rem]:hidden" />
+          <IconButton
+            onClick={onToggleTheme}
+            label={themeLabel(isDark)}
+            icon={isDark ? Sun : Moon}
+            className="@max-[23rem]:hidden"
+          />
         </div>
       </header>
 
       {place.screen === 'dashboard' && <PullToSync scrollRef={mainRef} onSync={onPullSync} />}
-      <main ref={mainRef} id="contenu" tabIndex={-1} className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto relative h-dvh pb-40 md:pb-24">
-        <div className="max-w-7xl mx-auto pb-20">
-          {children}
-        </div>
+      <main
+        ref={mainRef}
+        id="contenu"
+        tabIndex={-1}
+        className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto relative h-dvh pb-40 md:pb-24"
+      >
+        <div className="max-w-7xl mx-auto pb-20">{children}</div>
       </main>
       {overlays}
-      <SyncDetailSheet open={syncOpen} onClose={() => setSyncOpen(false)} phase={syncPhase} lastSavedAt={lastSavedAt}
-        pending={hasPendingEdits} atRisk={entriesAtRisk} onRetry={onRetrySync} onReconnect={onReconnect} />
+      <SyncDetailSheet
+        open={syncOpen}
+        onClose={() => setSyncOpen(false)}
+        phase={syncPhase}
+        lastSavedAt={lastSavedAt}
+        pending={hasPendingEdits}
+        atRisk={entriesAtRisk}
+        onRetry={onRetrySync}
+        onReconnect={onReconnect}
+      />
     </div>
   );
 };

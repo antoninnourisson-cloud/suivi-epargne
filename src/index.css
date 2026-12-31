@@ -11,16 +11,22 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 1000;
-  src: url('../node_modules/@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-wght-normal.woff2') format('woff2-variations');
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+  src: url('../node_modules/@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'Google Sans Flex';
   font-style: normal;
   font-display: swap;
   font-weight: 100 1000;
-  src: url('../node_modules/@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-ext-wght-normal.woff2') format('woff2-variations');
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+  src: url('../node_modules/@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-ext-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 /* Palettes numérotées de Tailwind (slate, gray, indigo…) retirées du thème : une classe brute
@@ -29,15 +35,32 @@
    black, white et transparent restent. Liste vérifiée par src/components/paletteGuard.test.ts
    contre la version installée de Tailwind. */
 @theme {
-  --color-slate-*: initial; --color-gray-*: initial; --color-zinc-*: initial;
-  --color-neutral-*: initial; --color-stone-*: initial; --color-mauve-*: initial;
-  --color-mist-*: initial; --color-olive-*: initial; --color-taupe-*: initial;
-  --color-red-*: initial; --color-orange-*: initial; --color-amber-*: initial;
-  --color-yellow-*: initial; --color-lime-*: initial; --color-green-*: initial;
-  --color-emerald-*: initial; --color-teal-*: initial; --color-cyan-*: initial;
-  --color-sky-*: initial; --color-blue-*: initial; --color-indigo-*: initial;
-  --color-violet-*: initial; --color-purple-*: initial; --color-fuchsia-*: initial;
-  --color-pink-*: initial; --color-rose-*: initial;
+  --color-slate-*: initial;
+  --color-gray-*: initial;
+  --color-zinc-*: initial;
+  --color-neutral-*: initial;
+  --color-stone-*: initial;
+  --color-mauve-*: initial;
+  --color-mist-*: initial;
+  --color-olive-*: initial;
+  --color-taupe-*: initial;
+  --color-red-*: initial;
+  --color-orange-*: initial;
+  --color-amber-*: initial;
+  --color-yellow-*: initial;
+  --color-lime-*: initial;
+  --color-green-*: initial;
+  --color-emerald-*: initial;
+  --color-teal-*: initial;
+  --color-cyan-*: initial;
+  --color-sky-*: initial;
+  --color-blue-*: initial;
+  --color-indigo-*: initial;
+  --color-violet-*: initial;
+  --color-purple-*: initial;
+  --color-fuchsia-*: initial;
+  --color-pink-*: initial;
+  --color-rose-*: initial;
 }
 
 /* Material 3 Expressive. Les couleurs viennent de src/theme/m3.css (généré) ; ici, la
@@ -107,12 +130,17 @@
 
 /* Focus clavier toujours visible, y compris sur les champs qui retirent le contour
    natif (`outline-none`) : sélecteur plus précis que la classe utilitaire. */
-html :focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+html :focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
 
 /* Titre d'écran : il reçoit le focus à chaque changement d'écran (pour les lecteurs d'écran),
    mais ce n'est pas un contrôle. Pas d'anneau, qui ressemblait à un bug et cachait le
    sous-titre (ouverture depuis une notification, navigation au clavier). */
-:is(h1, h2)[tabindex="-1"]:focus-visible { outline: none; }
+:is(h1, h2)[tabindex='-1']:focus-visible {
+  outline: none;
+}
 
 /* Cible tactile Material : 48 px au moins, même quand le contrôle paraît plus petit (puce de
    32 px, bouton-icône de 40 px). La zone sensible déborde sans changer la mise en page. */
@@ -136,8 +164,10 @@ html :focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px;
    l'entourer d'un <label> qui couvre toute la ligne. */
 @layer components {
   @media (pointer: coarse) {
-    :where(button, [role="button"], [role="switch"], [role="tab"], [role="checkbox"], [role="radio"], summary) { position: relative; }
-    :where(button, [role="button"], [role="switch"], [role="tab"], [role="checkbox"], [role="radio"], summary)::before {
+    :where(button, [role='button'], [role='switch'], [role='tab'], [role='checkbox'], [role='radio'], summary) {
+      position: relative;
+    }
+    :where(button, [role='button'], [role='switch'], [role='tab'], [role='checkbox'], [role='radio'], summary)::before {
       content: '';
       position: absolute;
       left: 50%;
@@ -150,8 +180,12 @@ html :focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px;
 }
 
 /* Contrôles natifs (barres de défilement, champs date…) accordés au thème. */
-:root { color-scheme: light; }
-html.dark { color-scheme: dark; }
+:root {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
 
 /* Chiffres à chasse fixe partout : les montants s'alignent en colonne et ne « dansent »
    pas quand ils changent. */
@@ -160,13 +194,19 @@ html.dark { color-scheme: dark; }
    Vers le bas, `contain` retire le rechargement de Chrome (remplacé par PullToSync). Sur la page
    entière seulement : sur <main>, qui ne défile pas lui-même au téléphone, Chrome bloquerait tout
    défilement au doigt (e2e/scroll.spec.ts). */
-html { overscroll-behavior: none contain; }
+html {
+  overscroll-behavior: none contain;
+}
 
-body { font-variant-numeric: tabular-nums; }
+body {
+  font-variant-numeric: tabular-nums;
+}
 
 /* Mouvement réduit : animations et transitions quasi instantanées. */
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after {
+  *,
+  ::before,
+  ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -183,12 +223,23 @@ html[data-calme] :is(*, ::before, ::after) {
 
 /* ---------- Material 3 : réglages globaux ---------- */
 
-body { background: var(--md-surface); color: var(--md-on-surface); }
-::selection { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+body {
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+}
+::selection {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
 
 /* Libellés : Material les écrit en minuscules (casse de phrase), pas en capitales. */
-.uppercase { text-transform: none; letter-spacing: 0.01em; }
+.uppercase {
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
 
 /* Verrou posé par-dessus l'app (App.tsx) : le Google Picker, ajouté par Google à la fin de la
    page et au-dessus de tout, est masqué tant que le verrou est affiché (noms de fichiers). */
-body:has([data-app-lock]) :is(.picker-dialog, .picker-dialog-bg) { visibility: hidden !important; }
+body:has([data-app-lock]) :is(.picker-dialog, .picker-dialog-bg) {
+  visibility: hidden !important;
+}

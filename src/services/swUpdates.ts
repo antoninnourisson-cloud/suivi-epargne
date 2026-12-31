@@ -32,7 +32,7 @@ export const watchForAppUpdates = (sw: Registrations, now: () => number = Date.n
     sw.getRegistration()
       .then(reg => reg?.update())
       // Hors ligne, serveur injoignable : on réessaiera au prochain retour ou à l'heure suivante.
-      .catch(ignore('hors ligne : nouvel essai au retour ou à l\'heure suivante'));
+      .catch(ignore("hors ligne : nouvel essai au retour ou à l'heure suivante"));
   };
   document.addEventListener('visibilitychange', check);
   const timer = setInterval(check, UPDATE_CHECK_INTERVAL_MS);
@@ -54,7 +54,9 @@ const reloadBlockers = new Set<() => boolean>();
 /** Ajoute une raison de repousser le rechargement (ex. saisies pas encore sur Drive). Renvoie de quoi la retirer. */
 export const registerReloadBlocker = (blocked: () => boolean): (() => void) => {
   reloadBlockers.add(blocked);
-  return () => { reloadBlockers.delete(blocked); };
+  return () => {
+    reloadBlockers.delete(blocked);
+  };
 };
 
 const EDITABLE = /^(INPUT|TEXTAREA|SELECT)$/;
@@ -65,7 +67,11 @@ export const isBusyForReload = (doc: Document = document): boolean => {
   const el = doc.activeElement as HTMLElement | null;
   if (el && (el.isContentEditable || EDITABLE.test(el.tagName))) return true; // saisie en cours
   for (const blocked of reloadBlockers) {
-    try { if (blocked()) return true; } catch (e) { ignore('une vérification en échec ne bloque pas')(e); }
+    try {
+      if (blocked()) return true;
+    } catch (e) {
+      ignore('une vérification en échec ne bloque pas')(e);
+    }
   }
   return false;
 };

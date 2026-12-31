@@ -19,19 +19,31 @@ vi.mock('../services/pushService', () => ({ disablePush: vi.fn(async () => undef
 vi.mock('./screens', () => ({ preloadStartView: vi.fn() }));
 
 const setup = () => {
-  const setGeminiApiKey = vi.fn((k: string) => { if (k) localStorage.setItem('gemini_api_key', k); else localStorage.removeItem('gemini_api_key'); });
+  const setGeminiApiKey = vi.fn((k: string) => {
+    if (k) localStorage.setItem('gemini_api_key', k);
+    else localStorage.removeItem('gemini_api_key');
+  });
   const resetData = vi.fn();
   const addToast = vi.fn();
-  const hook = renderHook(() => useAuthSession({
-    isAuthenticated: true, setIsAuthenticated: vi.fn(),
-    data: {
-      loadDriveData: vi.fn(async () => true), loadDemoData: vi.fn(), resetData, forgetOfflineCopy: vi.fn(),
-      hasUnsyncedChanges: () => false, sessionExpired: false, setGeminiApiKey,
-    } as unknown as Parameters<typeof useAuthSession>[0]['data'],
-    lock: { locked: false, resetPending: false }, addToast,
-    dialog: { open: vi.fn(), confirm: vi.fn() } as unknown as Parameters<typeof useAuthSession>[0]['dialog'],
-    openLogoutDialog: vi.fn(),
-  }));
+  const hook = renderHook(() =>
+    useAuthSession({
+      isAuthenticated: true,
+      setIsAuthenticated: vi.fn(),
+      data: {
+        loadDriveData: vi.fn(async () => true),
+        loadDemoData: vi.fn(),
+        resetData,
+        forgetOfflineCopy: vi.fn(),
+        hasUnsyncedChanges: () => false,
+        sessionExpired: false,
+        setGeminiApiKey,
+      } as unknown as Parameters<typeof useAuthSession>[0]['data'],
+      lock: { locked: false, resetPending: false },
+      addToast,
+      dialog: { open: vi.fn(), confirm: vi.fn() } as unknown as Parameters<typeof useAuthSession>[0]['dialog'],
+      openLogoutDialog: vi.fn(),
+    }),
+  );
   return { ...hook, setGeminiApiKey, resetData, addToast };
 };
 
@@ -44,7 +56,9 @@ describe('déconnexion et clé Gemini', () => {
 
   it('« Se déconnecter » efface la clé Gemini et le modèle choisi', async () => {
     const { result, setGeminiApiKey, resetData } = setup();
-    await act(async () => { await result.current.logout(); });
+    await act(async () => {
+      await result.current.logout();
+    });
     expect(resetData).toHaveBeenCalled();
     expect(setGeminiApiKey).toHaveBeenCalledWith('');
     expect(localStorage.getItem('gemini_api_key')).toBeNull();
@@ -74,7 +88,8 @@ describe('déconnexion et traces d’usage', () => {
     localStorage.setItem(STORAGE_KEYS.deviceId.key, 'appareil-1');
   };
   const expectTracesGone = () => {
-    for (const key of keysOfKind('trace')) if (key !== STORAGE_KEYS.homeMarks.key) expect(localStorage.getItem(key), key).toBeNull();
+    for (const key of keysOfKind('trace'))
+      if (key !== STORAGE_KEYS.homeMarks.key) expect(localStorage.getItem(key), key).toBeNull();
     expect(sessionStorage.getItem(STORAGE_KEYS.updateDrafts.key)).toBeNull();
     // Seul repère gardé : la hausse de salaire déjà traitée (sinon proposée et ajoutée deux fois).
     expect(readMarks()).toEqual({ [MARK.payRaiseSeen('fiche-1')]: '2026-10-01' });
@@ -86,7 +101,9 @@ describe('déconnexion et traces d’usage', () => {
   it('« Se déconnecter » les efface, après avoir vidé les données', async () => {
     seedTraces();
     const { result, resetData } = setup();
-    await act(async () => { await result.current.logout(); });
+    await act(async () => {
+      await result.current.logout();
+    });
     expect(resetData).toHaveBeenCalled();
     expectTracesGone();
   });

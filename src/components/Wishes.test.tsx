@@ -16,12 +16,31 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 10, 5, 12));
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
-const wish = (id: string, name: string, price: number, over: Partial<Wish> = {}): Wish =>
-  ({ id, name, price, priceDate: '2026-10-20', category: 'Maison', ...over });
+const wish = (id: string, name: string, price: number, over: Partial<Wish> = {}): Wish => ({
+  id,
+  name,
+  price,
+  priceDate: '2026-10-20',
+  category: 'Maison',
+  ...over,
+});
 
-const emergency = (current: number, target = 5000) => ({ target, current, cashBuffer: 0, months: 3, monthlySpending: 1500, missing: Math.max(0, target - current), pct: 100, reached: current >= target }) as EmergencyFund;
+const emergency = (current: number, target = 5000) =>
+  ({
+    target,
+    current,
+    cashBuffer: 0,
+    months: 3,
+    monthlySpending: 1500,
+    missing: Math.max(0, target - current),
+    pct: 100,
+    reached: current >= target,
+  }) as EmergencyFund;
 
 // Espaces insécables et fines de formatEUR : on compare sans espaces.
 const flat = (el: Element | null) => (el?.textContent ?? '').replace(/\s/g, '');
@@ -34,12 +53,35 @@ interface HarnessProps {
   toasts?: Omit<ToastItem, 'id'>[];
   onCategories?: (c: string[]) => void;
 }
-const Harness: React.FC<HarnessProps> = ({ initial = [], categories, emergencyFund = emergency(7300), onBuy = () => {}, toasts = [], onCategories }) => {
+const Harness: React.FC<HarnessProps> = ({
+  initial = [],
+  categories,
+  emergencyFund = emergency(7300),
+  onBuy = () => {},
+  toasts = [],
+  onCategories,
+}) => {
   const [list, setList] = useState(initial);
   const [cats, setCats] = useState(categories);
   return (
-    <ToastContext.Provider value={t => { toasts.push(t); return 'toast'; }}>
-      <Wishes wishes={list} categories={cats} onUpdateWishes={setList} onUpdateCategories={c => { setCats(c); onCategories?.(c); }} emergency={emergencyFund} monthlyPay={2000} onBuy={onBuy} />
+    <ToastContext.Provider
+      value={t => {
+        toasts.push(t);
+        return 'toast';
+      }}
+    >
+      <Wishes
+        wishes={list}
+        categories={cats}
+        onUpdateWishes={setList}
+        onUpdateCategories={c => {
+          setCats(c);
+          onCategories?.(c);
+        }}
+        emergency={emergencyFund}
+        monthlyPay={2000}
+        onBuy={onBuy}
+      />
     </ToastContext.Provider>
   );
 };
@@ -63,7 +105,10 @@ describe('Envies : tri et envies à portée', () => {
   it('tri par prix : la moins chère d’abord, les envies sans prix à la fin', () => {
     const { price: _p, ...unpriced } = wish('z', 'Rideaux', 0);
     render(<Harness initial={[unpriced, ...SAMPLE]} />);
-    const names = () => within(screen.getByRole('list', { name: 'Envies : Maison' })).getAllByRole('button', { name: /^Modifier/ }).map(b => b.getAttribute('aria-label'));
+    const names = () =>
+      within(screen.getByRole('list', { name: 'Envies : Maison' }))
+        .getAllByRole('button', { name: /^Modifier/ })
+        .map(b => b.getAttribute('aria-label'));
     expect(names()).toEqual(['Modifier Rideaux', 'Modifier Aspirateur robot', 'Modifier Lampe']);
     fireEvent.click(screen.getByRole('button', { name: 'Par prix' }));
     expect(names()).toEqual(['Modifier Lampe', 'Modifier Aspirateur robot', 'Modifier Rideaux']);
@@ -79,7 +124,15 @@ describe('Envies', () => {
   });
 
   it('envie sans prix : « Prix à compléter », hors des totaux, sans « Je l’achète » ; la phrase le dit', () => {
-    render(<Harness initial={[...SAMPLE, { id: 'z', name: 'Valise cabine', category: 'Loisirs' }, { id: 'y', name: 'Tente', category: 'Loisirs' }]} />);
+    render(
+      <Harness
+        initial={[
+          ...SAMPLE,
+          { id: 'z', name: 'Valise cabine', category: 'Loisirs' },
+          { id: 'y', name: 'Tente', category: 'Loisirs' },
+        ]}
+      />,
+    );
     const loisirs = screen.getByRole('region', { name: 'Loisirs' });
     expect(within(loisirs).getAllByText('Prix à compléter')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: "Je l'achète : Valise cabine" })).toBeNull();
@@ -170,7 +223,11 @@ describe('Envies', () => {
     expect(livres.textContent).toContain('Roman');
     expect(livres.textContent).toContain('Poche');
     expect(flat(livres)).toContain('12,50€');
-    expect(within(livres).getByRole('link', { name: /exemple\.fr/ }).getAttribute('href')).toBe('https://exemple.fr/roman');
+    expect(
+      within(livres)
+        .getByRole('link', { name: /exemple\.fr/ })
+        .getAttribute('href'),
+    ).toBe('https://exemple.fr/roman');
   });
 
   it('modification : le prix change, sa date repasse à aujourd’hui ; sans changement de prix, la date reste', () => {
@@ -239,7 +296,15 @@ describe('Envies', () => {
 
   it('achetées : « Remettre en envie » et « Supprimer »', () => {
     const toasts: Omit<ToastItem, 'id'>[] = [];
-    render(<Harness initial={[wish('a', 'Casque', 199, { category: 'Tech', boughtAt: '2026-10-10', boughtPrice: 189 }), wish('b', 'Lampe', 89)]} toasts={toasts} />);
+    render(
+      <Harness
+        initial={[
+          wish('a', 'Casque', 199, { category: 'Tech', boughtAt: '2026-10-10', boughtPrice: 189 }),
+          wish('b', 'Lampe', 89),
+        ]}
+        toasts={toasts}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Achetées (1)' }));
     expect(flat(screen.getByRole('list', { name: 'Envies achetées' }))).toContain('189€');
     // Total des envies : sans l'achetée.
@@ -247,7 +312,9 @@ describe('Envies', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remettre en envie : Casque' }));
     expect(screen.queryByRole('button', { name: /Achetées/ })).toBeNull();
     expect(flat(screen.getByRole('region', { name: 'Tech' }))).toContain('199€');
-    expect(flat(screen.getByRole('region', { name: "Vos envies et l'argent disponible" }))).toContain('Vosenvies:288€.');
+    expect(flat(screen.getByRole('region', { name: "Vos envies et l'argent disponible" }))).toContain(
+      'Vosenvies:288€.',
+    );
   });
 
   it('catégories : ajout, renommage (les envies suivent), retrait avec déplacement', async () => {
@@ -255,7 +322,11 @@ describe('Envies', () => {
     render(<Harness initial={SAMPLE} onCategories={c => saved.push(c)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Catégories' }));
     const sheet = screen.getByRole('dialog', { name: 'Catégories des envies' });
-    expect(within(sheet).getAllByRole('listitem').map(li => li.querySelector('p')?.textContent)).toEqual(['Maison', 'Livres', 'Gros projets', 'Loisirs', 'Tech']);
+    expect(
+      within(sheet)
+        .getAllByRole('listitem')
+        .map(li => li.querySelector('p')?.textContent),
+    ).toEqual(['Maison', 'Livres', 'Gros projets', 'Loisirs', 'Tech']);
     // Ajout, refus d'un doublon.
     fireEvent.change(within(sheet).getByLabelText('Nouvelle catégorie'), { target: { value: 'maison' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Ajouter' }));
@@ -291,7 +362,15 @@ describe('Envies', () => {
 describe('Temps de travail et « Encore envie ? »', () => {
   it('« Toujours » éteint la question ; « Plus vraiment » retire l’envie, avec « Annuler »', () => {
     const toasts: Omit<ToastItem, 'id'>[] = [];
-    render(<Harness toasts={toasts} initial={[wish('a', 'Casque', 480, { addedAt: '2026-01-05' }), wish('b', 'Lampe', 89, { addedAt: '2026-01-05' })]} />);
+    render(
+      <Harness
+        toasts={toasts}
+        initial={[
+          wish('a', 'Casque', 480, { addedAt: '2026-01-05' }),
+          wish('b', 'Lampe', 89, { addedAt: '2026-01-05' }),
+        ]}
+      />,
+    );
     expect(screen.getByText('Environ une semaine de travail')).toBeTruthy();
     const ask = (name: string) => screen.queryByRole('group', { name: `Encore envie de ${name} ?` });
     fireEvent.click(within(ask('Casque')!).getByRole('button', { name: 'Toujours' }));

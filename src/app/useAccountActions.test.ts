@@ -11,7 +11,15 @@ import { useAccountActions } from './useAccountActions';
 import type { AddToast, DialogApi } from './UiProviders';
 
 const account = (id: string, extra: Partial<SavingsAccount> = {}): SavingsAccount => ({
-  id, name: id, institution: 'Banque', type: AccountType.LIVRET_A, totalAmount: 100, ownedAmount: 100, parentalCapital: 0, movements: [], ...extra,
+  id,
+  name: id,
+  institution: 'Banque',
+  type: AccountType.LIVRET_A,
+  totalAmount: 100,
+  ownedAmount: 100,
+  parentalCapital: 0,
+  movements: [],
+  ...extra,
 });
 const withAccounts = (...accounts: SavingsAccount[]): AppDoc => ({ ...emptyData(), accounts });
 
@@ -19,8 +27,14 @@ type ToastArg = Parameters<AddToast>[0] & { action?: { label: string; onClick: (
 
 const setup = (doc: AppDoc) => {
   const setters = {
-    setAccounts: vi.fn(), setClosedAccounts: vi.fn(), setPays: vi.fn(), setParentalRestitution: vi.fn(), setActivePayslipId: vi.fn(), setFiscalConfig: vi.fn(),
-    patchConfig: vi.fn(), exportData: vi.fn(),
+    setAccounts: vi.fn(),
+    setClosedAccounts: vi.fn(),
+    setPays: vi.fn(),
+    setParentalRestitution: vi.fn(),
+    setActivePayslipId: vi.fn(),
+    setFiscalConfig: vi.fn(),
+    patchConfig: vi.fn(),
+    exportData: vi.fn(),
   };
   const addToast = vi.fn<AddToast>(() => 'id');
   const dialog = { open: vi.fn<DialogApi['open']>(), confirm: vi.fn<DialogApi['confirm']>() };
@@ -32,10 +46,14 @@ const setup = (doc: AppDoc) => {
 
 describe('refus des commandes', () => {
   it('ajout rapide refusé : message d’erreur, rien d’écrit, pas d’id', () => {
-    const { result, setters, lastToast } = setup(withAccounts(account('a', { totalAmount: 150, ownedAmount: 50, parentalCapital: 100 })));
+    const { result, setters, lastToast } = setup(
+      withAccounts(account('a', { totalAmount: 150, ownedAmount: 50, parentalCapital: 100 })),
+    );
     let id: string | undefined = 'x';
     // Retrait plus grand que votre part : la part des parents ne se retire pas.
-    act(() => { id = result.current.quickAdd('a', 80, 'OUT', 'Achat', '2026-10-01'); });
+    act(() => {
+      id = result.current.quickAdd('a', 80, 'OUT', 'Achat', '2026-10-01');
+    });
     expect(id).toBeUndefined();
     expect(setters.setAccounts).not.toHaveBeenCalled();
     expect(lastToast()).toMatchObject({ kind: 'error', message: expect.stringContaining('Retrait impossible') });
@@ -43,8 +61,12 @@ describe('refus des commandes', () => {
 
   it('compte disparu entre-temps : rien à signaler (ni toast ni écriture)', () => {
     const { result, setters, addToast } = setup(withAccounts(account('a')));
-    act(() => { result.current.quickAdd('disparu', 10, 'IN', 'x', '2026-10-01'); });
-    act(() => result.current.uncheckPayLine({ key: 's:disparu', label: 'x', amount: 1, kind: 'saving', accountId: 'disparu' }));
+    act(() => {
+      result.current.quickAdd('disparu', 10, 'IN', 'x', '2026-10-01');
+    });
+    act(() =>
+      result.current.uncheckPayLine({ key: 's:disparu', label: 'x', amount: 1, kind: 'saving', accountId: 'disparu' }),
+    );
     act(() => result.current.revertRate('disparu', '2026-08-01'));
     act(() => result.current.deleteMovement('a', 'disparu'));
     expect(addToast).not.toHaveBeenCalled();
@@ -52,10 +74,16 @@ describe('refus des commandes', () => {
   });
 
   it('supprimer un mouvement qui rendrait un solde négatif : refus affiché, aucune fenêtre', () => {
-    const doc = withAccounts(account('a', { totalAmount: 0, ownedAmount: 0, movements: [
-      { id: 'in', date: '2026-10-01', amount: 50, label: 'Versement', type: 'IN' },
-      { id: 'out', date: '2026-10-02', amount: 50, label: 'Retrait', type: 'OUT' },
-    ] }));
+    const doc = withAccounts(
+      account('a', {
+        totalAmount: 0,
+        ownedAmount: 0,
+        movements: [
+          { id: 'in', date: '2026-10-01', amount: 50, label: 'Versement', type: 'IN' },
+          { id: 'out', date: '2026-10-02', amount: 50, label: 'Retrait', type: 'OUT' },
+        ],
+      }),
+    );
     const { result, dialog, lastToast } = setup(doc);
     act(() => result.current.deleteMovement('a', 'in'));
     expect(dialog.open).not.toHaveBeenCalled();
@@ -63,7 +91,13 @@ describe('refus des commandes', () => {
   });
 
   it('confirmation tardive sur un mouvement déjà supprimé ailleurs : rien ne se passe', () => {
-    const doc = withAccounts(account('a', { totalAmount: 150, ownedAmount: 150, movements: [{ id: 'm', date: '2026-10-01', amount: 50, label: 'Versement', type: 'IN' }] }));
+    const doc = withAccounts(
+      account('a', {
+        totalAmount: 150,
+        ownedAmount: 150,
+        movements: [{ id: 'm', date: '2026-10-01', amount: 50, label: 'Versement', type: 'IN' }],
+      }),
+    );
     const { result, rerender, setters, addToast, dialog } = setup(doc);
     act(() => result.current.deleteMovement('a', 'm'));
     // Entre l'ouverture de la fenêtre et la confirmation, l'état a changé (autre appareil...).
@@ -78,12 +112,16 @@ describe('comptes', () => {
   it('enregistrer : true et écrit ; refusé : false, message, rien d’écrit', () => {
     const { result, setters, lastToast } = setup(withAccounts(account('a')));
     let ok = false;
-    act(() => { ok = result.current.saveAccount(account('b', { totalAmount: 10, ownedAmount: 10 })); });
+    act(() => {
+      ok = result.current.saveAccount(account('b', { totalAmount: 10, ownedAmount: 10 }));
+    });
     expect(ok).toBe(true);
     expect(setters.setAccounts).toHaveBeenCalledTimes(1);
     // Une fiche enregistrée s'annule, comme les autres opérations.
     expect(lastToast()).toMatchObject({ kind: 'success', message: '« b » ajouté', action: { label: 'Annuler' } });
-    act(() => { ok = result.current.saveAccount(account('c', { totalAmount: 10, ownedAmount: 10, parentalCapital: -5 })); });
+    act(() => {
+      ok = result.current.saveAccount(account('c', { totalAmount: 10, ownedAmount: 10, parentalCapital: -5 }));
+    });
     expect(ok).toBe(false);
     expect(setters.setAccounts).toHaveBeenCalledTimes(1);
     expect(lastToast()).toMatchObject({ kind: 'error' });
@@ -93,13 +131,30 @@ describe('comptes', () => {
     const doc = withAccounts(account('a'), account('vide', { totalAmount: 0, ownedAmount: 0 }), account('c'));
     const { result, dialog, lastToast, accountsWritten } = setup(doc);
     act(() => result.current.deleteAccount(doc.accounts[1]));
-    expect(dialog.open.mock.calls[0][0]).toMatchObject({ danger: true, title: 'Supprimer « vide »', message: 'Ce compte est vide : il disparaît de vos écrans.' });
+    expect(dialog.open.mock.calls[0][0]).toMatchObject({
+      danger: true,
+      title: 'Supprimer « vide »',
+      message: 'Ce compte est vide : il disparaît de vos écrans.',
+    });
     act(() => result.current.deleteAccount(doc.accounts[0]));
     expect(dialog.open.mock.calls[1][0].message).toMatch(/^a : 100 € seront effacés/);
-    const withMoves = account('m', { totalAmount: 4200, ownedAmount: 4200, name: 'Livret A', movements: Array.from({ length: 37 }, (_, i) => ({ id: `m${i}`, date: '2026-10-01', amount: 10, label: 'V', type: 'IN' as const })) });
+    const withMoves = account('m', {
+      totalAmount: 4200,
+      ownedAmount: 4200,
+      name: 'Livret A',
+      movements: Array.from({ length: 37 }, (_, i) => ({
+        id: `m${i}`,
+        date: '2026-10-01',
+        amount: 10,
+        label: 'V',
+        type: 'IN' as const,
+      })),
+    });
     const full = setup(withAccounts(withMoves));
     act(() => full.result.current.deleteAccount(withMoves));
-    expect(full.dialog.open.mock.calls[0][0].message).toMatch(/^Livret A : 4.200 € et 37 mouvements seront effacés de Pécule, bilans compris\. Compte fermé à la banque \? Notez d'abord /);
+    expect(full.dialog.open.mock.calls[0][0].message).toMatch(
+      /^Livret A : 4.200 € et 37 mouvements seront effacés de Pécule, bilans compris\. Compte fermé à la banque \? Notez d'abord /,
+    );
 
     act(() => dialog.open.mock.calls[0][0].onConfirm!());
     expect(accountsWritten(0).map(a => a.id)).toEqual(['a', 'c']);
@@ -109,11 +164,16 @@ describe('comptes', () => {
   });
 
   it('supprimer un livret vidé : ses mouvements restent dans les bilans, et « Annuler » les en retire', () => {
-    const moves = [{ id: 'i', date: '2026-10-01', amount: 100, label: 'x', type: 'IN' as const }, { id: 'o', date: '2026-10-02', amount: 100, label: 'x', type: 'OUT' as const }];
+    const moves = [
+      { id: 'i', date: '2026-10-01', amount: 100, label: 'x', type: 'IN' as const },
+      { id: 'o', date: '2026-10-02', amount: 100, label: 'x', type: 'OUT' as const },
+    ];
     const doc = withAccounts(account('a'), account('vide', { totalAmount: 0, ownedAmount: 0, movements: moves }));
     const { result, dialog, lastToast, setters } = setup(doc);
     act(() => result.current.deleteAccount(doc.accounts[1]));
-    expect(dialog.open.mock.calls[0][0].message).toBe('Ce compte est vide : il disparaît de vos écrans. Ses mouvements passés restent comptés dans vos bilans.');
+    expect(dialog.open.mock.calls[0][0].message).toBe(
+      'Ce compte est vide : il disparaît de vos écrans. Ses mouvements passés restent comptés dans vos bilans.',
+    );
     act(() => dialog.open.mock.calls[0][0].onConfirm!());
     expect(setters.setClosedAccounts).toHaveBeenLastCalledWith([doc.accounts[1]]);
     act(() => lastToast().action!.onClick());
@@ -121,12 +181,18 @@ describe('comptes', () => {
   });
 
   it('mouvement à venir sur un compte vidé : la raison du refus, sans ouvrir de confirmation', () => {
-    const moves = [{ id: 'i', date: '2026-10-01', amount: 100, label: 'x', type: 'IN' as const }, { id: 'o', date: '2099-01-05', amount: 100, label: 'x', type: 'OUT' as const }];
+    const moves = [
+      { id: 'i', date: '2026-10-01', amount: 100, label: 'x', type: 'IN' as const },
+      { id: 'o', date: '2099-01-05', amount: 100, label: 'x', type: 'OUT' as const },
+    ];
     const doc = withAccounts(account('vide', { totalAmount: 0, ownedAmount: 0, movements: moves }));
     const { result, dialog, lastToast } = setup(doc);
     act(() => result.current.deleteAccount(doc.accounts[0]));
     expect(dialog.open).not.toHaveBeenCalled();
-    expect(lastToast()).toMatchObject({ kind: 'error', message: expect.stringMatching(/a un mouvement daté du 5 janvier 2099/) });
+    expect(lastToast()).toMatchObject({
+      kind: 'error',
+      message: expect.stringMatching(/a un mouvement daté du 5 janvier 2099/),
+    });
   });
 
   it('confirmation de suppression d’un compte déjà disparu : sans effet', () => {
@@ -141,16 +207,28 @@ describe('comptes', () => {
 
 describe('vérifier mes données', () => {
   it('corrige l’historique, garde le solde, et « Annuler » le rend ; un écart disparu est dit', () => {
-    const la = account('la', { movements: [{ id: 'i', date: '2026-01-05', amount: 90, label: 'Solde initial', type: 'IN', tag: 'initial' }] });
+    const la = account('la', {
+      movements: [{ id: 'i', date: '2026-01-05', amount: 90, label: 'Solde initial', type: 'IN', tag: 'initial' }],
+    });
     const { result, accountsWritten, lastToast, setters } = setup(withAccounts(la));
     let done = false;
-    act(() => { done = result.current.repairData(['balance:la:own']); });
+    act(() => {
+      done = result.current.repairData(['balance:la:own']);
+    });
     expect(done).toBe(true);
-    expect(accountsWritten(0)[0]).toMatchObject({ ownedAmount: 100, totalAmount: 100, movements: [{ id: 'i', amount: 100 }] });
+    expect(accountsWritten(0)[0]).toMatchObject({
+      ownedAmount: 100,
+      totalAmount: 100,
+      movements: [{ id: 'i', amount: 100 }],
+    });
     expect(lastToast().message).toBe("Écart corrigé, vos soldes n'ont pas bougé");
-    act(() => { lastToast().action?.onClick(); });
+    act(() => {
+      lastToast().action?.onClick();
+    });
     expect(accountsWritten(1)).toEqual([la]);
-    act(() => { done = result.current.repairData(['balance:disparu:own']); });
+    act(() => {
+      done = result.current.repairData(['balance:disparu:own']);
+    });
     expect(done).toBe(false);
     expect(lastToast()).toMatchObject({ kind: 'error', message: "Cet écart n'existe plus : rien à corriger." });
     expect(setters.setAccounts).toHaveBeenCalledTimes(2);
@@ -164,16 +242,26 @@ describe('mouvements', () => {
     const { result, setters, lastToast, accountsWritten, addToast } = setup(withAccounts(la, ldds));
     let refused: string | null = null;
     // Le capital des parents n'est pas mobilisable : refus renvoyé à la feuille, rien d'écrit.
-    act(() => { refused = result.current.transfer({ sourceId: 'la', destId: 'ldds', amount: 9000, date: '2026-10-02' }); });
+    act(() => {
+      refused = result.current.transfer({ sourceId: 'la', destId: 'ldds', amount: 9000, date: '2026-10-02' });
+    });
     expect(refused).toMatch(/Fonds insuffisants : votre part sur Livret A/);
-    act(() => { refused = result.current.transfer({ sourceId: 'disparu', destId: 'ldds', amount: 10, date: '2026-10-02' }); });
+    act(() => {
+      refused = result.current.transfer({ sourceId: 'disparu', destId: 'ldds', amount: 10, date: '2026-10-02' });
+    });
     expect(refused).toMatch(/introuvable/);
     expect(setters.setAccounts).not.toHaveBeenCalled();
     expect(addToast).not.toHaveBeenCalled();
-    act(() => { refused = result.current.transfer({ sourceId: 'la', destId: 'ldds', amount: 500, date: '2026-10-02' }); });
+    act(() => {
+      refused = result.current.transfer({ sourceId: 'la', destId: 'ldds', amount: 500, date: '2026-10-02' });
+    });
     expect(refused).toBeNull();
     // 500 € quittent votre part du Livret A (le capital des parents reste) et arrivent sur le LDDS.
-    expect(accountsWritten(0).find(a => a.id === 'la')).toMatchObject({ ownedAmount: 7700, parentalCapital: 7000, totalAmount: 14700 });
+    expect(accountsWritten(0).find(a => a.id === 'la')).toMatchObject({
+      ownedAmount: 7700,
+      parentalCapital: 7000,
+      totalAmount: 14700,
+    });
     expect(accountsWritten(0).find(a => a.id === 'ldds')).toMatchObject({ ownedAmount: 3500, totalAmount: 3500 });
     expect(lastToast().message).toMatch(/^Virement de 500,00\s€ : Livret A → LDDS$/);
     act(() => lastToast().action!.onClick());
@@ -182,31 +270,66 @@ describe('mouvements', () => {
 
   it('virement interne : la fenêtre annonce les lignes liées, supprimées ensemble', () => {
     const doc = withAccounts(
-      account('a', { totalAmount: 70, ownedAmount: 70, movements: [{ id: 'o', date: '2026-10-01', amount: 30, label: 'Virement', type: 'OUT', linkId: 'L' }] }),
-      account('b', { totalAmount: 130, ownedAmount: 130, movements: [{ id: 'i', date: '2026-10-01', amount: 30, label: 'Virement', type: 'IN', linkId: 'L' }] }),
+      account('a', {
+        totalAmount: 70,
+        ownedAmount: 70,
+        movements: [{ id: 'o', date: '2026-10-01', amount: 30, label: 'Virement', type: 'OUT', linkId: 'L' }],
+      }),
+      account('b', {
+        totalAmount: 130,
+        ownedAmount: 130,
+        movements: [{ id: 'i', date: '2026-10-01', amount: 30, label: 'Virement', type: 'IN', linkId: 'L' }],
+      }),
     );
     const { result, dialog, accountsWritten } = setup(doc);
     act(() => result.current.deleteMovement('a', 'o'));
     const asked = dialog.open.mock.calls[0][0];
-    expect(asked).toMatchObject({ title: 'Supprimer le virement', message: expect.stringContaining('les 2 lignes liées') });
+    expect(asked).toMatchObject({
+      title: 'Supprimer le virement',
+      message: expect.stringContaining('les 2 lignes liées'),
+    });
     act(() => asked.onConfirm!());
-    expect(accountsWritten(0).map(a => [a.totalAmount, a.movements?.length])).toEqual([[100, 0], [100, 0]]);
+    expect(accountsWritten(0).map(a => [a.totalAmount, a.movements?.length])).toEqual([
+      [100, 0],
+      [100, 0],
+    ]);
   });
 
   it('retrait dont l’effet sur les versements cumulés est introuvable : la confirmation le dit', () => {
-    const emptied = (depositsDelta?: number) => withAccounts(account('PEA', { type: AccountType.PEA, totalAmount: 0, ownedAmount: 0, totalDeposits: 0,
-      movements: [{ id: 'r', date: '2026-10-01', amount: 1000, label: 'Retrait', type: 'OUT', ...(depositsDelta !== undefined ? { depositsDelta } : {}) }] }));
+    const emptied = (depositsDelta?: number) =>
+      withAccounts(
+        account('PEA', {
+          type: AccountType.PEA,
+          totalAmount: 0,
+          ownedAmount: 0,
+          totalDeposits: 0,
+          movements: [
+            {
+              id: 'r',
+              date: '2026-10-01',
+              amount: 1000,
+              label: 'Retrait',
+              type: 'OUT',
+              ...(depositsDelta !== undefined ? { depositsDelta } : {}),
+            },
+          ],
+        }),
+      );
     const asked = (doc: AppDoc) => {
       const { result, dialog } = setup(doc);
       act(() => result.current.deleteMovement('PEA', 'r'));
       return dialog.open.mock.calls[0][0].message;
     };
-    expect(asked(emptied())).toBe("« Retrait » sera supprimé. Pécule ne peut pas retrouver les versements cumulés d'avant ce retrait sur PEA : vous les ressaisirez dans sa fiche, d'après votre relevé.");
+    expect(asked(emptied())).toBe(
+      "« Retrait » sera supprimé. Pécule ne peut pas retrouver les versements cumulés d'avant ce retrait sur PEA : vous les ressaisirez dans sa fiche, d'après votre relevé.",
+    );
     expect(asked(emptied(-800))).toBe('« Retrait » sera supprimé.');
   });
 
   it('renommer avec un libellé vide : rien d’écrit', () => {
-    const doc = withAccounts(account('a', { movements: [{ id: 'm', date: '2026-10-01', amount: 5, label: 'Ancien', type: 'IN' }] }));
+    const doc = withAccounts(
+      account('a', { movements: [{ id: 'm', date: '2026-10-01', amount: 5, label: 'Ancien', type: 'IN' }] }),
+    );
     const { result, setters, dialog } = setup(doc);
     act(() => result.current.renameMovement('a', 'm', 'Ancien'));
     act(() => dialog.open.mock.calls[0][0].onConfirm!(''));
@@ -214,7 +337,9 @@ describe('mouvements', () => {
   });
 
   it('marquer comme correction : bascule appliquée à l’état du moment', () => {
-    const doc = withAccounts(account('a', { movements: [{ id: 'm', date: '2026-10-01', amount: 5, label: 'Intérêts', type: 'IN' }] }));
+    const doc = withAccounts(
+      account('a', { movements: [{ id: 'm', date: '2026-10-01', amount: 5, label: 'Intérêts', type: 'IN' }] }),
+    );
     const { result, setters } = setup(doc);
     act(() => result.current.toggleAdjustment('a', 'm'));
     const update = setters.setAccounts.mock.calls[0][0] as (prev: SavingsAccount[]) => SavingsAccount[];
@@ -234,20 +359,30 @@ describe('mouvements', () => {
     act(() => lastToast().action!.onClick());
     expect(accountsWritten(1)[0].movements).toHaveLength(2);
 
-    act(() => result.current.removeCancelling([{ accountId: 'a', accountName: 'a', date: '2026-10-01', movements: [movements[0]] }]));
-    expect(lastToast()).toMatchObject({ kind: 'error', message: expect.stringContaining('ne s\'annulent pas') });
+    act(() =>
+      result.current.removeCancelling([
+        { accountId: 'a', accountName: 'a', date: '2026-10-01', movements: [movements[0]] },
+      ]),
+    );
+    expect(lastToast()).toMatchObject({ kind: 'error', message: expect.stringContaining("ne s'annulent pas") });
   });
 });
 
 describe('restitution du capital des parents', () => {
   const doc = withAccounts(account('a', { totalAmount: 1100, ownedAmount: 100, parentalCapital: 1000 }));
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 2, 10) }); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 2, 10) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('retrait daté de demain : refusé, rien d’écrit, et l’écran le sait (il garde la saisie)', () => {
     const { result, setters, lastToast } = setup(doc);
     let ok = true;
-    act(() => { ok = result.current.restitute('2027-01-03'); });
+    act(() => {
+      ok = result.current.restitute('2027-01-03');
+    });
     expect(ok).toBe(false);
     expect(lastToast()).toMatchObject({ kind: 'error' });
     expect(setters.setAccounts).not.toHaveBeenCalled();
@@ -263,9 +398,13 @@ describe('restitution du capital des parents', () => {
 
   it('restituer puis annuler, avec « Rétablir »', () => {
     const { result, setters, lastToast, accountsWritten } = setup(doc);
-    act(() => { result.current.restitute('2027-01-01'); });
+    act(() => {
+      result.current.restitute('2027-01-01');
+    });
     expect(accountsWritten(0)[0]).toMatchObject({ parentalCapital: 0, ownedAmount: 100, totalAmount: 100 });
-    expect(setters.setParentalRestitution).toHaveBeenCalledWith(expect.objectContaining({ done: expect.objectContaining({ date: '2027-01-01' }) }));
+    expect(setters.setParentalRestitution).toHaveBeenCalledWith(
+      expect.objectContaining({ done: expect.objectContaining({ date: '2027-01-01' }) }),
+    );
     expect(lastToast()).toMatchObject({ kind: 'success', action: { label: 'Annuler' } });
 
     // Annulation après coup (l'état de la commande suit les écritures, sans attendre un rendu).
@@ -292,7 +431,9 @@ describe('restitution du capital des parents', () => {
   it('argent gardé puis dépensé : l’annulation est refusée avec sa raison, rien n’est écrit', () => {
     const { result, setters, lastToast } = setup(doc);
     act(() => result.current.keepParentalMoney());
-    act(() => { result.current.quickAdd('a', 800, 'OUT', 'Achat', '2027-01-02'); });
+    act(() => {
+      result.current.quickAdd('a', 800, 'OUT', 'Achat', '2027-01-02');
+    });
     const writes = setters.setAccounts.mock.calls.length;
     act(() => result.current.undoRestitution());
     expect(lastToast()).toMatchObject({ kind: 'error' });
@@ -301,7 +442,9 @@ describe('restitution du capital des parents', () => {
 
   it('rien à rendre : refus affiché ; rien à annuler : silence', () => {
     const { result, setters, addToast, lastToast } = setup(withAccounts(account('a')));
-    act(() => { result.current.restitute('2027-01-01'); });
+    act(() => {
+      result.current.restitute('2027-01-01');
+    });
     expect(lastToast()).toMatchObject({ kind: 'error' });
     addToast.mockClear();
     act(() => result.current.undoRestitution());
@@ -333,13 +476,19 @@ describe('Pilotage, veille fiscale, relevés', () => {
     const { result, setters, lastToast } = setup(emptyData());
     act(() => result.current.clearActivePayslip());
     expect(setters.setActivePayslipId).toHaveBeenCalledWith(undefined);
-    expect(lastToast()).toMatchObject({ kind: 'success', message: 'Retour à l\'estimation théorique' });
+    expect(lastToast()).toMatchObject({ kind: 'success', message: "Retour à l'estimation théorique" });
   });
 
   it('plafond légal accepté : « Annuler » le remet, ou dit pourquoi c’est impossible', () => {
     const doc = withAccounts(account('a', {}));
     const raised = { ...doc.fiscalConfig, ceilings: { ...doc.fiscalConfig.ceilings, livretA: 25000 } };
-    const p: FiscalProposal = { key: 'ceilings.livretA', label: 'Plafond du Livret A', current: '1', proposed: '2', apply: s => ({ ...s, fiscal: raised }) };
+    const p: FiscalProposal = {
+      key: 'ceilings.livretA',
+      label: 'Plafond du Livret A',
+      current: '1',
+      proposed: '2',
+      apply: s => ({ ...s, fiscal: raised }),
+    };
     const first = setup(doc);
     act(() => first.result.current.applyFiscalProposal(p));
     first.rerender({ d: { ...doc, fiscalConfig: raised } });
@@ -350,14 +499,20 @@ describe('Pilotage, veille fiscale, relevés', () => {
     act(() => first.result.current.applyFiscalProposal(p));
     act(() => first.lastToast().action?.onClick());
     expect(first.setters.setFiscalConfig).toHaveBeenCalledTimes(1);
-    expect(first.lastToast()).toMatchObject({ kind: 'error', message: 'Annulation impossible : ce réglage a changé depuis. Corrigez-le dans Paramètres.' });
+    expect(first.lastToast()).toMatchObject({
+      kind: 'error',
+      message: 'Annulation impossible : ce réglage a changé depuis. Corrigez-le dans Paramètres.',
+    });
   });
 
   it('proposition de la veille fiscale : paramètres écrits, comptes seulement s’ils changent', () => {
     const doc = withAccounts(account('a', { interestRate: 1.7 }));
     const { result, setters, lastToast } = setup(doc);
     const fiscalOnly: FiscalProposal = {
-      key: 'k', label: 'Plafond', current: '1', proposed: '2',
+      key: 'k',
+      label: 'Plafond',
+      current: '1',
+      proposed: '2',
       apply: ({ fiscal, accounts }) => ({ fiscal: { ...fiscal }, accounts }),
     };
     act(() => result.current.applyFiscalProposal(fiscalOnly));
@@ -366,7 +521,8 @@ describe('Pilotage, veille fiscale, relevés', () => {
     expect(lastToast().message).toBe('Plafond mis à jour');
 
     const withRate: FiscalProposal = {
-      ...fiscalOnly, label: 'Taux du Livret A',
+      ...fiscalOnly,
+      label: 'Taux du Livret A',
       apply: ({ fiscal, accounts }) => ({ fiscal, accounts: accounts.map(a => ({ ...a, interestRate: 1.5 })) }),
     };
     act(() => result.current.applyFiscalProposal(withRate));
@@ -377,28 +533,55 @@ describe('Pilotage, veille fiscale, relevés', () => {
     const doc = withAccounts(account('a'));
     const { result, lastToast, accountsWritten } = setup(doc);
     let refusal: string | null = 'x';
-    act(() => { refusal = result.current.importStatement([{ accountId: 'a', date: '2026-10-15', movements: [{ date: '2026-10-10', label: 'Versement', amount: 25, type: 'IN' }] }]); });
+    act(() => {
+      refusal = result.current.importStatement([
+        {
+          accountId: 'a',
+          date: '2026-10-15',
+          movements: [{ date: '2026-10-10', label: 'Versement', amount: 25, type: 'IN' }],
+        },
+      ]);
+    });
     expect(refusal).toBeNull();
     expect(accountsWritten(0)[0].totalAmount).toBe(125);
     expect(lastToast()).toMatchObject({ kind: 'success', action: { label: 'Annuler' } });
     act(() => lastToast().action!.onClick());
     expect(accountsWritten(1)[0].totalAmount).toBe(100);
 
-    act(() => { refusal = result.current.importStatement([{ accountId: 'a', date: 'pas une date', movements: [] }]); });
+    act(() => {
+      refusal = result.current.importStatement([{ accountId: 'a', date: 'pas une date', movements: [] }]);
+    });
     expect(refusal).toMatch(/date du relevé invalide/);
-    act(() => { refusal = result.current.importStatement([{ accountId: 'disparu', date: '2026-10-15', movements: [{ date: '2026-10-10', label: 'V', amount: 5, type: 'IN' }] }]); });
+    act(() => {
+      refusal = result.current.importStatement([
+        {
+          accountId: 'disparu',
+          date: '2026-10-15',
+          movements: [{ date: '2026-10-10', label: 'V', amount: 5, type: 'IN' }],
+        },
+      ]);
+    });
     expect(refusal).toBe('Rien à importer.');
   });
 });
 
 describe('paie reçue (commandes de la paie)', () => {
-  const line = (id: string, amount = 30) => ({ key: `s:${id}`, label: id, amount, kind: 'saving' as const, accountId: id });
-  const paysWritten = (setters: { setPays: ReturnType<typeof vi.fn> }, i: number) => setters.setPays.mock.calls[i][0] as AppDoc['pays'];
+  const line = (id: string, amount = 30) => ({
+    key: `s:${id}`,
+    label: id,
+    amount,
+    kind: 'saving' as const,
+    accountId: id,
+  });
+  const paysWritten = (setters: { setPays: ReturnType<typeof vi.fn> }, i: number) =>
+    setters.setPays.mock.calls[i][0] as AppDoc['pays'];
 
   it('cocher une ligne d’un compte supprimé : rien d’écrit, rien à signaler, false', () => {
     const { result, setters, addToast } = setup(withAccounts(account('a')));
     let ok = true;
-    act(() => { ok = result.current.checkPayLine([line('disparu')], line('disparu'), 30); });
+    act(() => {
+      ok = result.current.checkPayLine([line('disparu')], line('disparu'), 30);
+    });
     expect(ok).toBe(false);
     expect(setters.setPays).not.toHaveBeenCalled();
     expect(addToast).not.toHaveBeenCalled();
@@ -408,7 +591,9 @@ describe('paie reçue (commandes de la paie)', () => {
     const doc = withAccounts(account('a'));
     const { result, rerender, setters, addToast } = setup(doc);
     const loyer = { key: 't:loyer', label: 'Loyer', amount: 800, kind: 'transfer' as const };
-    act(() => { result.current.checkPayLine([loyer, line('a')], loyer, 800); });
+    act(() => {
+      result.current.checkPayLine([loyer, line('a')], loyer, 800);
+    });
     expect(setters.setAccounts).not.toHaveBeenCalled();
     expect(addToast).not.toHaveBeenCalled();
     const pays = paysWritten(setters, 0);
@@ -426,12 +611,24 @@ describe('paie reçue (commandes de la paie)', () => {
   it('solde du compte courant noté ce matin, virement coché ce soir : la coche garde son instant (AUDIT-FIN-18)', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 28, 20) });
     const loyer = { key: 't:loyer', label: 'Loyer', amount: 800, kind: 'transfer' as const };
-    const current = (checked: string): SavingsAccount => ({ ...account('cc'), type: AccountType.COMPTE_COURANT, totalAmount: 1900, ownedAmount: 1900, balanceCheckedAt: checked });
+    const current = (checked: string): SavingsAccount => ({
+      ...account('cc'),
+      type: AccountType.COMPTE_COURANT,
+      totalAmount: 1900,
+      ownedAmount: 1900,
+      balanceCheckedAt: checked,
+    });
     const record = (checked: string, how: 'coche' | 'rituel' | 'hier') => {
       const { result, setters } = setup(withAccounts(current(checked)));
       act(() => {
         if (how === 'coche') result.current.checkPayLine([loyer], loyer, 800);
-        else result.current.recordPay({ pay: { receivedOn: '2026-10-27', amount: 2000 }, lines: [loyer], done: [{ key: loyer.key, amount: 800 }], transferDate: how === 'hier' ? '2026-10-27' : '2026-10-28' });
+        else
+          result.current.recordPay({
+            pay: { receivedOn: '2026-10-27', amount: 2000 },
+            lines: [loyer],
+            done: [{ key: loyer.key, amount: 800 }],
+            transferDate: how === 'hier' ? '2026-10-27' : '2026-10-28',
+          });
       });
       return paysWritten(setters, 0)![0].done['t:loyer'];
     };
@@ -448,10 +645,20 @@ describe('paie reçue (commandes de la paie)', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 2, 10) });
     const cc: SavingsAccount = { ...account('cc'), type: AccountType.COMPTE_COURANT, balanceCheckedAt: '2026-10-30' };
     const loyer = { key: 't:loyer', label: 'Loyer', amount: 800, kind: 'transfer' as const };
-    const doc: AppDoc = { ...withAccounts(cc), pays: [{
-      id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [loyer], done: { 't:loyer': { amount: 800 } },
-      currentReading: { accountId: 'cc', date: '2026-10-28', stays: 1700 },
-    }] };
+    const doc: AppDoc = {
+      ...withAccounts(cc),
+      pays: [
+        {
+          id: 'pay-2026-11',
+          receivedOn: '2026-10-27',
+          savingsMonth: '2026-11',
+          amount: 2500,
+          lines: [loyer],
+          done: { 't:loyer': { amount: 800 } },
+          currentReading: { accountId: 'cc', date: '2026-10-28', stays: 1700 },
+        },
+      ],
+    };
     const { result, setters, lastToast } = setup(doc);
     act(() => result.current.uncheckPayLine(loyer));
     expect(setters.setAccounts).not.toHaveBeenCalled();
@@ -464,7 +671,14 @@ describe('paie reçue (commandes de la paie)', () => {
     const doc = withAccounts(account('a'));
     const { result, setters, lastToast, accountsWritten } = setup(doc);
     let refusal: string | null = 'x';
-    act(() => { refusal = result.current.recordPay({ pay: { receivedOn: '2026-10-27', amount: 2500 }, lines: [line('a', 300)], done: [{ key: 's:a', amount: 300 }], transferDate: '2026-10-28' }); });
+    act(() => {
+      refusal = result.current.recordPay({
+        pay: { receivedOn: '2026-10-27', amount: 2500 },
+        lines: [line('a', 300)],
+        done: [{ key: 's:a', amount: 300 }],
+        transferDate: '2026-10-28',
+      });
+    });
     expect(refusal).toBeNull();
     expect(accountsWritten(0)[0].totalAmount).toBe(400);
     expect(paysWritten(setters, 0)).toHaveLength(1);
@@ -472,7 +686,14 @@ describe('paie reçue (commandes de la paie)', () => {
     act(() => lastToast().action!.onClick());
     expect(accountsWritten(1)[0].totalAmount).toBe(100);
     expect(paysWritten(setters, 1)).toEqual([]);
-    act(() => { refusal = result.current.recordPay({ pay: { receivedOn: '2026-10-27', amount: 2500 }, lines: [line('b')], done: [{ key: 's:b', amount: 30 }], transferDate: '2026-10-28' }); });
+    act(() => {
+      refusal = result.current.recordPay({
+        pay: { receivedOn: '2026-10-27', amount: 2500 },
+        lines: [line('b')],
+        done: [{ key: 's:b', amount: 30 }],
+        transferDate: '2026-10-28',
+      });
+    });
     expect(refusal).toMatch(/n'existe plus/);
   });
 
@@ -480,19 +701,38 @@ describe('paie reçue (commandes de la paie)', () => {
     const pay = { id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} };
     const { result, setters, lastToast } = setup({ ...withAccounts(account('a')), pays: [pay] });
     let refusal: string | null = 'x';
-    act(() => { refusal = result.current.updatePay({ payId: 'p', amount: 2600 }); });
+    act(() => {
+      refusal = result.current.updatePay({ payId: 'p', amount: 2600 });
+    });
     expect(refusal).toBeNull();
     expect(paysWritten(setters, 0)[0].amount).toBe(2600);
     act(() => lastToast().action!.onClick());
     expect(paysWritten(setters, 1)).toEqual([pay]);
-    act(() => { refusal = result.current.updatePay({ payId: 'autre' }); });
+    act(() => {
+      refusal = result.current.updatePay({ payId: 'autre' });
+    });
     expect(refusal).toBe('Paie introuvable.');
   });
 
   it('fiche au net différent : la paie est ajustée après accord, son plan pas encore figé suit, « Annuler » remet tout', () => {
-    const pay = { id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [line('a', 2500)], done: {} };
+    const pay = {
+      id: 'p',
+      receivedOn: '2026-10-27',
+      savingsMonth: '2026-11',
+      amount: 2500,
+      lines: [line('a', 2500)],
+      done: {},
+    };
     const { result, setters, dialog, lastToast } = setup({ ...withAccounts(account('a')), pays: [pay] });
-    const slip = (netPaid?: number, over: Partial<PayslipRecord> = {}): PayslipRecord => ({ id: 's', fileId: '', fileName: 'fiche.pdf', addedAt: '2026-10-28', reviewed: true, extracted: { period: '2026-10', ...(netPaid === undefined ? {} : { netPaid }) }, ...over });
+    const slip = (netPaid?: number, over: Partial<PayslipRecord> = {}): PayslipRecord => ({
+      id: 's',
+      fileId: '',
+      fileName: 'fiche.pdf',
+      addedAt: '2026-10-28',
+      reviewed: true,
+      extracted: { period: '2026-10', ...(netPaid === undefined ? {} : { netPaid }) },
+      ...over,
+    });
     // Rappel d'un autre employeur, fiche d'un autre mois, net absent ou égal : aucune question.
     act(() => result.current.attachPayslip(slip(2400, { addsToPeriod: true })));
     act(() => result.current.attachPayslip(slip(2400, { extracted: { period: '2026-08', netPaid: 2400 } })));
@@ -507,7 +747,10 @@ describe('paie reçue (commandes de la paie)', () => {
     expect(written).toMatchObject({ amount: 2400, payslipId: 's' });
     expect(written.lines.reduce((s, l) => s + l.amount, 0)).toBe(2400);
     act(() => lastToast().action!.onClick());
-    expect(paysWritten(setters, setters.setPays.mock.calls.length - 1)![0]).toMatchObject({ amount: 2500, lines: [line('a', 2500)] });
+    expect(paysWritten(setters, setters.setPays.mock.calls.length - 1)![0]).toMatchObject({
+      amount: 2500,
+      lines: [line('a', 2500)],
+    });
     // Paie supprimée entre la question et la réponse : rien à ajuster.
     act(() => result.current.attachPayslip(slip(2300)));
     const late = dialog.open.mock.calls[1][0];
@@ -519,11 +762,27 @@ describe('paie reçue (commandes de la paie)', () => {
   });
 
   it('paie ajustée après coup : la mensualité du prêt retirée est celle de son mois, pas du mois en cours', () => {
-    const pay = { id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [line('a', 2500)], done: {} };
+    const pay = {
+      id: 'p',
+      receivedOn: '2026-10-27',
+      savingsMonth: '2026-11',
+      amount: 2500,
+      lines: [line('a', 2500)],
+      done: {},
+    };
     const adjusted = (nextOn: string) => {
       const doc = { ...withAccounts(account('a')), pays: [pay], loan: { monthly: 310.45, nextOn, count: 1 } };
       const { result, setters, dialog } = setup({ ...doc, config: { ...doc.config, paydayDay: 27 } });
-      act(() => result.current.attachPayslip({ id: 's', fileId: '', fileName: 'fiche.pdf', addedAt: '2026-10-28', reviewed: true, extracted: { period: '2026-10', netPaid: 2400 } }));
+      act(() =>
+        result.current.attachPayslip({
+          id: 's',
+          fileId: '',
+          fileName: 'fiche.pdf',
+          addedAt: '2026-10-28',
+          reviewed: true,
+          extracted: { period: '2026-10', netPaid: 2400 },
+        }),
+      );
       act(() => dialog.open.mock.calls[0][0].onConfirm!());
       const { lines } = paysWritten(setters, setters.setPays.mock.calls.length - 1)![0];
       expect(lines.some(l => l.key === 't:loan')).toBe(false);
@@ -548,12 +807,26 @@ describe('paie reçue (commandes de la paie)', () => {
   });
 
   it('supprimer une paie qui a créé des versements : supprimer aussi, ou les garder', () => {
-    const a = account('a', { totalAmount: 130, ownedAmount: 130, movements: [{ id: 'm', date: '2026-10-28', amount: 30, label: 'Virement de paie', type: 'IN', payId: 'p' }] });
-    const pay = { id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [line('a')], done: { 's:a': { amount: 30, movementId: 'm' } } };
+    const a = account('a', {
+      totalAmount: 130,
+      ownedAmount: 130,
+      movements: [{ id: 'm', date: '2026-10-28', amount: 30, label: 'Virement de paie', type: 'IN', payId: 'p' }],
+    });
+    const pay = {
+      id: 'p',
+      receivedOn: '2026-10-27',
+      savingsMonth: '2026-11',
+      amount: 2500,
+      lines: [line('a')],
+      done: { 's:a': { amount: 30, movementId: 'm' } },
+    };
     const { result, setters, dialog, lastToast, accountsWritten } = setup({ ...withAccounts(a), pays: [pay] });
     act(() => result.current.deletePay('p'));
     const asked = dialog.open.mock.calls[0][0];
-    expect(asked).toMatchObject({ confirmLabel: 'Supprimer aussi le versement', alternative: { label: 'Garder le versement' } });
+    expect(asked).toMatchObject({
+      confirmLabel: 'Supprimer aussi le versement',
+      alternative: { label: 'Garder le versement' },
+    });
     expect(asked.message).toMatch(/Elle a créé un versement sur vos comptes\. Supprimer aussi le versement enregistré/);
     act(() => asked.onConfirm!());
     expect(accountsWritten(0)[0]).toMatchObject({ totalAmount: 100, movements: [] });
@@ -569,12 +842,17 @@ describe('paie reçue (commandes de la paie)', () => {
 
 describe('rituels : retraits prévus, taux, clôture de l’année', () => {
   const plan = { id: 'p1', date: '2026-11-16', needDate: '2026-11-20', lines: [{ accountId: 'a', amount: 40 }] };
-  const withPlans = (...plans: typeof plan[]): AppDoc => ({ ...withAccounts(account('a')), config: { ...emptyData().config, plannedWithdrawals: plans } });
+  const withPlans = (...plans: (typeof plan)[]): AppDoc => ({
+    ...withAccounts(account('a')),
+    config: { ...emptyData().config, plannedWithdrawals: plans },
+  });
 
   it('besoin d’aujourd’hui refusé : le message revient, rien d’écrit', () => {
     const { result, setters } = setup(withAccounts(account('a')));
     let err: string | null = null;
-    act(() => { err = result.current.recordNeed([{ accountId: 'a', amount: 0 }], '2026-11-04'); });
+    act(() => {
+      err = result.current.recordNeed([{ accountId: 'a', amount: 0 }], '2026-11-04');
+    });
     expect(err).toBe('Aucun montant à retirer.');
     expect(setters.setAccounts).not.toHaveBeenCalled();
   });
@@ -582,7 +860,9 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
   it('besoin d’aujourd’hui sans compte courant : simple retrait, « Annuler » remet le solde', () => {
     const { result, accountsWritten, lastToast } = setup(withAccounts(account('a')));
     let err: string | null = 'x';
-    act(() => { err = result.current.recordNeed([{ accountId: 'a', amount: 40 }], '2026-11-04'); });
+    act(() => {
+      err = result.current.recordNeed([{ accountId: 'a', amount: 40 }], '2026-11-04');
+    });
     expect(err).toBeNull();
     expect(accountsWritten(0)[0]).toMatchObject({ totalAmount: 60 });
     act(() => lastToast().action!.onClick());
@@ -623,7 +903,10 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
     const gone = { ...plan, lines: [{ accountId: 'parti', amount: 10 }] };
     const { result, setters, lastToast } = setup(withPlans(gone));
     act(() => result.current.recordPlannedWithdrawal('p1'));
-    expect(lastToast()).toMatchObject({ kind: 'error', message: "Ce compte n'existe plus : supprimez ce retrait prévu." });
+    expect(lastToast()).toMatchObject({
+      kind: 'error',
+      message: "Ce compte n'existe plus : supprimez ce retrait prévu.",
+    });
     expect(setters.patchConfig).not.toHaveBeenCalled();
   });
 
@@ -640,11 +923,18 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
     const av = account('av', { type: AccountType.ASSURANCE_VIE, interestRate: 2.6 });
     const { result, setters, lastToast, accountsWritten } = setup(withAccounts(av));
     let err: string | null = null;
-    act(() => { err = result.current.applyRates({ groups: [], accounts: [{ accountId: 'av', rate: 99, date: '2026-11-04' }] }); });
+    act(() => {
+      err = result.current.applyRates({ groups: [], accounts: [{ accountId: 'av', rate: 99, date: '2026-11-04' }] });
+    });
     expect(err).toEqual(expect.any(String));
     expect(setters.setAccounts).not.toHaveBeenCalled();
     const onUndo = vi.fn();
-    act(() => { err = result.current.applyRates({ groups: [], accounts: [{ accountId: 'av', rate: 3, date: '2026-11-04' }] }, onUndo); });
+    act(() => {
+      err = result.current.applyRates(
+        { groups: [], accounts: [{ accountId: 'av', rate: 3, date: '2026-11-04' }] },
+        onUndo,
+      );
+    });
     expect(err).toBeNull();
     expect(accountsWritten(0)[0]).toMatchObject({ interestRate: 3 });
     act(() => lastToast().action!.onClick());
@@ -659,7 +949,9 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
     it('rien saisi et pas d’objectif : « Rien à enregistrer. »', () => {
       const { result, addToast } = setup(withAccounts(av));
       let err: string | null = null;
-      act(() => { err = result.current.recordYearClosing(noInput, null); });
+      act(() => {
+        err = result.current.recordYearClosing(noInput, null);
+      });
       expect(err).toBe('Rien à enregistrer.');
       expect(addToast).not.toHaveBeenCalled();
     });
@@ -667,7 +959,12 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
     it('taux illisible : le refus revient', () => {
       const { result, setters } = setup(withAccounts(av));
       let err: string | null = null;
-      act(() => { err = result.current.recordYearClosing({ ...noInput, rates: [{ accountId: 'av', rate: 50 }] }, { year: 2027, amount: 9000 }); });
+      act(() => {
+        err = result.current.recordYearClosing(
+          { ...noInput, rates: [{ accountId: 'av', rate: 50 }] },
+          { year: 2027, amount: 9000 },
+        );
+      });
       expect(err).toBe('Un taux doit être compris entre 0 et 20 %.');
       expect(setters.setAccounts).not.toHaveBeenCalled();
       expect(setters.patchConfig).not.toHaveBeenCalled();
@@ -677,7 +974,9 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
       const doc = { ...withAccounts(av), config: { ...emptyData().config, yearGoals: { '2026': 8000 } } };
       const { result, setters, lastToast } = setup(doc);
       let err: string | null = 'x';
-      act(() => { err = result.current.recordYearClosing(noInput, { year: 2027, amount: 9000 }); });
+      act(() => {
+        err = result.current.recordYearClosing(noInput, { year: 2027, amount: 9000 });
+      });
       expect(err).toBeNull();
       expect(setters.patchConfig).toHaveBeenLastCalledWith({ yearGoals: { '2026': 8000, '2027': 9000 } });
       expect(lastToast().message).toMatch(/^Objectif 2027 : 9\s000 €$/);
@@ -689,7 +988,12 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
     it('« Taux inchangé » et objectif retiré : une seule annonce, un seul « Annuler »', () => {
       const doc = { ...withAccounts(av), config: { ...emptyData().config, yearGoals: { '2027': 9000 } } };
       const { result, setters, lastToast, accountsWritten } = setup(doc);
-      act(() => { result.current.recordYearClosing({ ...noInput, rates: [{ accountId: 'av', rate: 2.6 }] }, { year: 2027, amount: null }); });
+      act(() => {
+        result.current.recordYearClosing(
+          { ...noInput, rates: [{ accountId: 'av', rate: 2.6 }] },
+          { year: 2027, amount: null },
+        );
+      });
       expect(accountsWritten(0)[0]).toMatchObject({ rateReviewedAt: '2027-01-10' });
       expect(setters.patchConfig).toHaveBeenLastCalledWith({ yearGoals: undefined });
       expect(lastToast().message).toContain('Objectif 2027 retiré');
@@ -699,25 +1003,44 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
     });
 
     it('0 € crédité seul : la réponse est gardée ; « Annuler » ne retire qu’elle', () => {
-      const doc = { ...withAccounts(account('la')), config: { ...emptyData().config, yearClosings: { '2026': { checked: ['review'] } } } };
+      const doc = {
+        ...withAccounts(account('la')),
+        config: { ...emptyData().config, yearClosings: { '2026': { checked: ['review'] } } },
+      };
       const { result, setters, lastToast, rerender } = setup(doc);
       let err: string | null = 'x';
-      act(() => { err = result.current.recordYearClosing({ ...noInput, noInterest: { year: 2026, accountIds: ['la'] } }, null); });
+      act(() => {
+        err = result.current.recordYearClosing({ ...noInput, noInterest: { year: 2026, accountIds: ['la'] } }, null);
+      });
       expect(err).toBeNull();
       expect(setters.setAccounts).not.toHaveBeenCalled();
-      expect(setters.patchConfig).toHaveBeenLastCalledWith({ yearClosings: { '2026': { checked: ['review', 'no-interest:la'] } } });
+      expect(setters.patchConfig).toHaveBeenLastCalledWith({
+        yearClosings: { '2026': { checked: ['review', 'no-interest:la'] } },
+      });
       expect(lastToast().message).toBe('Aucun intérêt crédité sur 1 compte');
       // Une autre étape est cochée avant « Annuler » : elle reste.
-      rerender({ d: { ...doc, config: { ...doc.config, yearClosings: { '2026': { checked: ['review', 'no-interest:la', 'tax-return'] } } } } });
+      rerender({
+        d: {
+          ...doc,
+          config: { ...doc.config, yearClosings: { '2026': { checked: ['review', 'no-interest:la', 'tax-return'] } } },
+        },
+      });
       act(() => lastToast().action!.onClick());
-      expect(setters.patchConfig).toHaveBeenLastCalledWith({ yearClosings: { '2026': { checked: ['review', 'tax-return'] } } });
+      expect(setters.patchConfig).toHaveBeenLastCalledWith({
+        yearClosings: { '2026': { checked: ['review', 'tax-return'] } },
+      });
     });
 
-    it('solde déjà à jour, retapé à l\'identique : accepté, rien à annuler', () => {
+    it("solde déjà à jour, retapé à l'identique : accepté, rien à annuler", () => {
       const same = account('la', { balanceCheckedAt: '2027-01-05' });
       const { result, setters, lastToast } = setup(withAccounts(same));
       let err: string | null = 'x';
-      act(() => { err = result.current.recordYearClosing({ ...noInput, updates: [{ accountId: 'la', date: '2026-12-31', owned: 100, parental: 0, confirm: true }] }, null); });
+      act(() => {
+        err = result.current.recordYearClosing(
+          { ...noInput, updates: [{ accountId: 'la', date: '2026-12-31', owned: 100, parental: 0, confirm: true }] },
+          null,
+        );
+      });
       expect(err).toBeNull();
       expect(setters.setAccounts).not.toHaveBeenCalled();
       expect(lastToast()).toMatchObject({ message: 'Solde déjà à jour', kind: 'success' });
@@ -725,16 +1048,40 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
     });
 
     it('supprimer un solde relu que la clôture a complété : la fenêtre annonce le nouveau solde', () => {
-      const la = account('Livret A', { totalAmount: 290, ownedAmount: 290, movements: [
-        { id: 'i', date: '2020-01-01', amount: 100, label: 'Solde initial', type: 'IN', tag: 'initial' },
-        { id: 'c', date: '2026-12-31', amount: 150, label: 'Intérêts 2026', type: 'IN', kind: 'adjustment', tag: 'interest', groupId: 'g' },
-        { id: 'r', date: '2027-01-05', amount: 190, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
-        { id: 'b', date: '2027-01-05', amount: 150, label: 'Reprise sur le solde relu (-)', type: 'OUT', tag: 'reread', groupId: 'g', rereadOf: ['r'] },
-      ] });
+      const la = account('Livret A', {
+        totalAmount: 290,
+        ownedAmount: 290,
+        movements: [
+          { id: 'i', date: '2020-01-01', amount: 100, label: 'Solde initial', type: 'IN', tag: 'initial' },
+          {
+            id: 'c',
+            date: '2026-12-31',
+            amount: 150,
+            label: 'Intérêts 2026',
+            type: 'IN',
+            kind: 'adjustment',
+            tag: 'interest',
+            groupId: 'g',
+          },
+          { id: 'r', date: '2027-01-05', amount: 190, label: 'Actualisation (+)', type: 'IN', tag: 'reading' },
+          {
+            id: 'b',
+            date: '2027-01-05',
+            amount: 150,
+            label: 'Reprise sur le solde relu (-)',
+            type: 'OUT',
+            tag: 'reread',
+            groupId: 'g',
+            rereadOf: ['r'],
+          },
+        ],
+      });
       const { result, dialog, lastToast, accountsWritten } = setup(withAccounts(la));
       act(() => result.current.deleteMovement('Livret A', 'r'));
       const asked = dialog.open.mock.calls[0][0];
-      expect(asked.message).toMatch(/^« Actualisation \(\+\) » est un solde relu, que la clôture a complété le même jour : les deux lignes seront supprimées ensemble\. Le solde de Livret A passera à 250,00\s€\.$/);
+      expect(asked.message).toMatch(
+        /^« Actualisation \(\+\) » est un solde relu, que la clôture a complété le même jour : les deux lignes seront supprimées ensemble\. Le solde de Livret A passera à 250,00\s€\.$/,
+      );
       act(() => asked.onConfirm!());
       expect(accountsWritten(0)[0]).toMatchObject({ totalAmount: 250 });
       expect(lastToast().message).toMatch(/^Mouvement supprimé \(2 lignes, solde : 250,00\s€\)$/);
@@ -744,7 +1091,9 @@ describe('rituels : retraits prévus, taux, clôture de l’année', () => {
 
     it('saisies sans objectif : le message de la commande seul', () => {
       const { result, setters, lastToast } = setup(withAccounts(av));
-      act(() => { result.current.recordYearClosing({ ...noInput, rates: [{ accountId: 'av', rate: 3 }] }, null); });
+      act(() => {
+        result.current.recordYearClosing({ ...noInput, rates: [{ accountId: 'av', rate: 3 }] }, null);
+      });
       expect(lastToast().message).not.toContain('Objectif');
       expect(setters.patchConfig).not.toHaveBeenCalled();
     });

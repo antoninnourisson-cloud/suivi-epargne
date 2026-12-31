@@ -30,14 +30,27 @@ const endpoint = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`
 let kv: MemoryKV;
 let env: Env;
 
-const call = (path: string, token?: string, init: RequestInit = {}) => worker.fetch(new Request(`${W}${path}`, {
-  ...init, headers: { Origin: ORIGIN, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-}), env);
-const post = (path: string, token: string, body: unknown = {}) => call(path, token, { method: 'POST', body: JSON.stringify(body) });
+const call = (path: string, token?: string, init: RequestInit = {}) =>
+  worker.fetch(
+    new Request(`${W}${path}`, {
+      ...init,
+      headers: { Origin: ORIGIN, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    }),
+    env,
+  );
+const post = (path: string, token: string, body: unknown = {}) =>
+  call(path, token, { method: 'POST', body: JSON.stringify(body) });
 
-const seedUser = async (refreshToken: string, key = env.ENCRYPTION_KEY) => kv.put('user:u1', JSON.stringify({
-  email: 'me@example.com', refreshTokenEnc: await encryptString(refreshToken, key), updatedAt: 0, touchedAt: 0,
-}));
+const seedUser = async (refreshToken: string, key = env.ENCRYPTION_KEY) =>
+  kv.put(
+    'user:u1',
+    JSON.stringify({
+      email: 'me@example.com',
+      refreshTokenEnc: await encryptString(refreshToken, key),
+      updatedAt: 0,
+      touchedAt: 0,
+    }),
+  );
 
 let refreshSeen: string[];
 let files: { id: string; modifiedTime: string; content: unknown }[];
@@ -48,7 +61,9 @@ const fakeGoogle = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
     return new Response(JSON.stringify({ access_token: 'ya29.fresh', expires_in: 3599 }), { status: 200 });
   }
   if (url.startsWith('https://www.googleapis.com/drive/v3/files?')) {
-    return new Response(JSON.stringify({ files: files.map(f => ({ id: f.id, modifiedTime: f.modifiedTime })) }), { status: 200 });
+    return new Response(JSON.stringify({ files: files.map(f => ({ id: f.id, modifiedTime: f.modifiedTime })) }), {
+      status: 200,
+    });
   }
   const m = url.match(/^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/([^?]+)\?alt=media$/);
   if (m) return new Response(JSON.stringify(files.find(x => x.id === m[1])?.content), { status: 200 });
@@ -57,22 +72,43 @@ const fakeGoogle = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
 
 beforeEach(async () => {
   kv = new MemoryKV();
-  const vapid = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']) as CryptoKeyPair;
+  const vapid = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    'sign',
+  ])) as CryptoKeyPair;
   env = {
-    STORE: kv.asKV(), GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret', ENCRYPTION_KEY: newKey(),
-    VAPID_PUBLIC_KEY: b64urlEncode(new Uint8Array(await crypto.subtle.exportKey('raw', vapid.publicKey) as ArrayBuffer)),
+    STORE: kv.asKV(),
+    GOOGLE_CLIENT_ID: 'client',
+    GOOGLE_CLIENT_SECRET: 'secret',
+    ENCRYPTION_KEY: newKey(),
+    VAPID_PUBLIC_KEY: b64urlEncode(
+      new Uint8Array((await crypto.subtle.exportKey('raw', vapid.publicKey)) as ArrayBuffer),
+    ),
     VAPID_PRIVATE_KEY: (await exportJwk(vapid.privateKey)).d ?? '',
-    VAPID_SUBJECT: APP, APP_URL: APP, ALLOWED_EMAILS: 'me@example.com',
+    VAPID_SUBJECT: APP,
+    APP_URL: APP,
+    ALLOWED_EMAILS: 'me@example.com',
   };
-  refreshSeen = []; files = [];
-  push.sent = []; push.status = 201; push.byEndpoint = {};
+  refreshSeen = [];
+  files = [];
+  push.sent = [];
+  push.status = 201;
+  push.byEndpoint = {};
   vi.stubGlobal('fetch', fakeGoogle);
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks(); fakeGoogle.mockClear(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  fakeGoogle.mockClear();
+});
 
 const runCron = async () => {
   let p: Promise<unknown> = Promise.resolve();
-  await worker.scheduled({ cron: '0 7 * * *' } as ScheduledEvent, env, { waitUntil: (x: Promise<unknown>) => { p = x; } } as ExecutionContext);
+  await worker.scheduled({ cron: '0 7 * * *' } as ScheduledEvent, env, {
+    waitUntil: (x: Promise<unknown>) => {
+      p = x;
+    },
+  } as ExecutionContext);
   await p;
 };
 
@@ -80,21 +116,36 @@ const runCron = async () => {
 
 describe('envois de notifications dans /status', () => {
   const livret = {
-    id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'B', totalAmount: 1000, ownedAmount: 1000,
-    parentalCapital: 0, interestRate: 3, balanceCheckedAt: '2026-09-20',
+    id: 'la',
+    name: 'Livret A',
+    type: AccountType.LIVRET_A,
+    institution: 'B',
+    totalAmount: 1000,
+    ownedAmount: 1000,
+    parentalCapital: 0,
+    interestRate: 3,
+    balanceCheckedAt: '2026-09-20',
     movements: [{ id: 'm', date: '2026-09-20', amount: 10, label: 'x', type: 'IN' as const }],
   };
   const dataFile = {
-    accounts: [livret], expenses: [], history: [],
-    recurringMovements: [{ id: 'r1', accountId: 'la', amount: 200, type: 'IN', label: 'Épargne auto', dayOfMonth: 5, active: true }],
+    accounts: [livret],
+    expenses: [],
+    history: [],
+    recurringMovements: [
+      { id: 'r1', accountId: 'la', amount: 200, type: 'IN', label: 'Épargne auto', dayOfMonth: 5, active: true },
+    ],
     config: { grossAnnual: 0, leisureBudget: 0, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0 },
   };
-  const status = async () => (await call('/status')).json() as Promise<{
-    notifications: { attempted: number; delivered: number; failed: number } | null;
-    history: { cron: string; ok: boolean; errors?: string[]; notifications?: { failed: number } }[];
-  }>;
-  const subscribe = async (...names: string[]) => kv.put('push:u1', JSON.stringify(
-    await Promise.all(names.map(async n => ({ endpoint: endpoint(n), keys: await makeKeys() })))));
+  const status = async () =>
+    (await call('/status')).json() as Promise<{
+      notifications: { attempted: number; delivered: number; failed: number } | null;
+      history: { cron: string; ok: boolean; errors?: string[]; notifications?: { failed: number } }[];
+    }>;
+  const subscribe = async (...names: string[]) =>
+    kv.put(
+      'push:u1',
+      JSON.stringify(await Promise.all(names.map(async n => ({ endpoint: endpoint(n), keys: await makeKeys() })))),
+    );
 
   beforeEach(async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -132,7 +183,11 @@ describe('envois de notifications dans /status', () => {
     push.status = 403;
     await runCron();
     expect(push.sent.length).toBeGreaterThan(0);
-    expect((await status()).notifications).toEqual({ attempted: push.sent.length, delivered: 0, failed: push.sent.length });
+    expect((await status()).notifications).toEqual({
+      attempted: push.sent.length,
+      delivered: 0,
+      failed: push.sent.length,
+    });
   });
 
   it('un appareil disparu (410) n’est ni un envoi réussi ni un échec', async () => {
@@ -162,7 +217,10 @@ describe('envois de notifications dans /status', () => {
   it('l’historique garde le bilan de chaque passage quotidien (3 passages de suite visibles)', async () => {
     for (let i = 1; i <= 4; i++) {
       await appendCronLog(kv.asKV(), {
-        at: `2026-10-0${i}T07:00:00.000Z`, cron: 'daily', ok: true, errors: ['notification'],
+        at: `2026-10-0${i}T07:00:00.000Z`,
+        cron: 'daily',
+        ok: true,
+        errors: ['notification'],
         notifications: { attempted: 2, delivered: 1, failed: 1 },
       });
     }
@@ -281,7 +339,9 @@ describe('en-têtes de sécurité', () => {
     const res = await worker.fetch(new Request(`${W}/auth/callback`), env);
     expect(res.headers.get('Content-Type')).toContain('text/html');
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
-    expect(res.headers.get('Content-Security-Policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    expect(res.headers.get('Content-Security-Policy')).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+    );
     expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
     // La page n'utilise que des styles en attribut : ni script, ni feuille de style, ni image.
     const html = await res.text();
@@ -290,15 +350,20 @@ describe('en-têtes de sécurité', () => {
 
   it('toutes les réponses du serveur imposent HTTPS (Strict-Transport-Security, comme le site)', async () => {
     const HSTS = 'max-age=31536000; includeSubDomains';
-    expect((await call('/status')).headers.get('Strict-Transport-Security')).toBe(HSTS);   // JSON
-    expect((await call('/inconnu')).headers.get('Strict-Transport-Security')).toBe(HSTS);  // JSON, erreur
-    expect((await worker.fetch(new Request(`${W}/auth/callback`), env)).headers.get('Strict-Transport-Security')).toBe(HSTS); // page HTML
-    const options = await worker.fetch(new Request(`${W}/status`, { method: 'OPTIONS', headers: { Origin: ORIGIN } }), env);
+    expect((await call('/status')).headers.get('Strict-Transport-Security')).toBe(HSTS); // JSON
+    expect((await call('/inconnu')).headers.get('Strict-Transport-Security')).toBe(HSTS); // JSON, erreur
+    expect((await worker.fetch(new Request(`${W}/auth/callback`), env)).headers.get('Strict-Transport-Security')).toBe(
+      HSTS,
+    ); // page HTML
+    const options = await worker.fetch(
+      new Request(`${W}/status`, { method: 'OPTIONS', headers: { Origin: ORIGIN } }),
+      env,
+    );
     expect(options.status).toBe(204);
-    expect(options.headers.get('Strict-Transport-Security')).toBe(HSTS);                    // préparation CORS
+    expect(options.headers.get('Strict-Transport-Security')).toBe(HSTS); // préparation CORS
     const start = await worker.fetch(new Request(`${W}/auth/start?return=${encodeURIComponent(APP)}`), env);
     expect(start.status).toBe(302);
-    expect(start.headers.get('Strict-Transport-Security')).toBe(HSTS);                      // redirection
+    expect(start.headers.get('Strict-Transport-Security')).toBe(HSTS); // redirection
   });
 });
 
@@ -307,7 +372,12 @@ describe('en-têtes de sécurité', () => {
 describe('écritures plafonnées par compte', () => {
   const makeLimiter = (denied: string[]) => {
     const keys: string[] = [];
-    const limiter = { limit: async ({ key }: { key: string }) => { keys.push(key); return { success: !denied.some(d => key.startsWith(d)) }; } };
+    const limiter = {
+      limit: async ({ key }: { key: string }) => {
+        keys.push(key);
+        return { success: !denied.some(d => key.startsWith(d)) };
+      },
+    };
     return { limiter: limiter as unknown as RateLimit, keys };
   };
   const goodSub = async () => ({ endpoint: endpoint('moi'), keys: await makeKeys() });
@@ -318,7 +388,9 @@ describe('écritures plafonnées par compte', () => {
     env.API_LIMITER = limiter;
     const writes = kv.writes;
     for (const [path, body] of [
-      ['/push/subscribe', { subscription: await goodSub() }], ['/push/remove', { endpoint: endpoint('moi') }], ['/alert/lock-reset', {}],
+      ['/push/subscribe', { subscription: await goodSub() }],
+      ['/push/remove', { endpoint: endpoint('moi') }],
+      ['/alert/lock-reset', {}],
     ] as const) {
       const res = await post(path, token, body);
       expect(res.status, path).toBe(429);
@@ -334,7 +406,10 @@ describe('écritures plafonnées par compte', () => {
     expect((await post('/push/subscribe', token, { subscription: await goodSub() })).status).toBe(200);
     // Endpoint inconnu : réponse normale, aucune écriture dans KV.
     const before = kv.writes;
-    expect(await (await post('/push/unsubscribe', token, { endpoint: endpoint('inconnu') })).json()).toEqual({ ok: true, devices: 1 });
+    expect(await (await post('/push/unsubscribe', token, { endpoint: endpoint('inconnu') })).json()).toEqual({
+      ok: true,
+      devices: 1,
+    });
     expect(kv.writes).toBe(before);
     const { limiter, keys } = makeLimiter(['unsubscribe:']);
     env.API_LIMITER = limiter;
@@ -371,7 +446,10 @@ describe('écritures plafonnées par compte', () => {
     expect(kv.writes).toBe(writes);
     expect(await kv.get('push:u1')).toBe(before);
     // Autre appareil : écrit.
-    expect((await post('/push/subscribe', token, { subscription: { endpoint: endpoint('autre'), keys: await makeKeys() } })).status).toBe(200);
+    expect(
+      (await post('/push/subscribe', token, { subscription: { endpoint: endpoint('autre'), keys: await makeKeys() } }))
+        .status,
+    ).toBe(200);
     expect(kv.writes).toBeGreaterThan(writes);
     expect(JSON.parse((await kv.get('push:u1'))!)).toHaveLength(2);
   });

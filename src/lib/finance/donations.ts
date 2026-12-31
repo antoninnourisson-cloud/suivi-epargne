@@ -42,15 +42,15 @@ export interface DonationSummary {
   year: number;
   count: number;
   total: number;
-  total66: number;        // à déclarer au taux de 66 % (y compris l'excédent des dons à 75 %)
-  total75: number;        // à déclarer au taux de 75 % (plafonné)
+  total66: number; // à déclarer au taux de 66 % (y compris l'excédent des dons à 75 %)
+  total75: number; // à déclarer au taux de 75 % (plafonné)
   /** Détail des dons à 75 % par case : une seule (7UD) sauf en 2025 (7UD puis 7UQ). */
   boxes75: Donation75Box[];
   /** Plafond des dons à 75 % retenu pour l'année (2025 : 1 000 € avant le 14 octobre, 2 000 € au total). */
   ceiling75: number;
-  reduction: number;      // réduction d'impôt réellement utilisable (plafonnée à l'impôt dû si connu)
+  reduction: number; // réduction d'impôt réellement utilisable (plafonnée à l'impôt dû si connu)
   reductionUncapped: number; // réduction théorique, avant plafonnement
-  cappedByTax: boolean;   // la réduction dépasse l'impôt dû : l'excédent est perdu (non remboursable)
+  cappedByTax: boolean; // la réduction dépasse l'impôt dû : l'excédent est perdu (non remboursable)
   missingReceipts: Donation[];
 }
 
@@ -60,21 +60,33 @@ export interface DonationSummary {
  * 1 000 € pour les dons jusqu'au 13 octobre, 2 000 € au total. Depuis : `ceiling` (2 000 €
  * par défaut, réglage de la veille fiscale) sur le total de l'année.
  */
-const cap75 = (ofYear75: Donation[], year: number, ceiling: number): { total75: number; boxes75: Donation75Box[]; ceiling75: number } => {
+const cap75 = (
+  ofYear75: Donation[],
+  year: number,
+  ceiling: number,
+): { total75: number; boxes75: Donation75Box[]; ceiling75: number } => {
   const raiseYear = Number(DONATION_75_RAISE_DATE.slice(0, 4));
   const sum = (ds: Donation[]) => ds.reduce((s, d) => s + d.amount, 0);
   if (year < raiseYear) {
     const total75 = Math.min(sum(ofYear75), DONATION_75_CEILING_BEFORE_RAISE);
-    return { total75, boxes75: total75 > 0 ? [{ box: '7UD', amount: total75 }] : [], ceiling75: DONATION_75_CEILING_BEFORE_RAISE };
+    return {
+      total75,
+      boxes75: total75 > 0 ? [{ box: '7UD', amount: total75 }] : [],
+      ceiling75: DONATION_75_CEILING_BEFORE_RAISE,
+    };
   }
   if (year === raiseYear) {
-    const early = Math.min(sum(ofYear75.filter(d => d.date < DONATION_75_RAISE_DATE)), DONATION_75_CEILING_BEFORE_RAISE);
+    const early = Math.min(
+      sum(ofYear75.filter(d => d.date < DONATION_75_RAISE_DATE)),
+      DONATION_75_CEILING_BEFORE_RAISE,
+    );
     const late = sum(ofYear75.filter(d => d.date >= DONATION_75_RAISE_DATE));
     const yearCeiling = DONATION_75_CEILING;
     const total75 = Math.min(early + late, yearCeiling);
     const boxes75: Donation75Box[] = [];
     if (early > 0) boxes75.push({ box: '7UD', amount: early, period: `du 1er janvier au 13 octobre ${year}` });
-    if (total75 - early > 0) boxes75.push({ box: '7UQ', amount: total75 - early, period: `du 14 octobre au 31 décembre ${year}` });
+    if (total75 - early > 0)
+      boxes75.push({ box: '7UQ', amount: total75 - early, period: `du 14 octobre au 31 décembre ${year}` });
     return { total75, boxes75, ceiling75: yearCeiling };
   }
   const total75 = Math.min(sum(ofYear75), ceiling);
@@ -87,8 +99,9 @@ const cap75 = (ofYear75: Donation[], year: number, ceiling: number): { total75: 
  * reste se reporte sur 5 ans), et jamais plus que l'impôt dû (réduction non remboursable).
  */
 export const computeDonationSummary = (
-  donations: Donation[], year: number,
-  opts: { taxDue?: number; taxableIncome?: number; ceiling75?: number } = {}
+  donations: Donation[],
+  year: number,
+  opts: { taxDue?: number; taxableIncome?: number; ceiling75?: number } = {},
 ): DonationSummary => {
   const ofYear = donations.filter(d => d.date.startsWith(`${year}-`) && d.amount > 0);
   const ofYear75 = ofYear.filter(d => d.rate === 75);
@@ -96,7 +109,7 @@ export const computeDonationSummary = (
   const raw66 = ofYear.filter(d => d.rate !== 75).reduce((sum, d) => sum + d.amount, 0);
   const { total75, boxes75, ceiling75 } = cap75(ofYear75, year, opts.ceiling75 ?? DONATION_75_CEILING);
   let total66 = raw66 + (raw75 - total75);
-  if (opts.taxableIncome !== undefined && opts.taxableIncome > 0) total66 = Math.min(total66, opts.taxableIncome * 0.20);
+  if (opts.taxableIncome !== undefined && opts.taxableIncome > 0) total66 = Math.min(total66, opts.taxableIncome * 0.2);
   const reductionUncapped = total75 * 0.75 + total66 * 0.66;
   const cappedByTax = opts.taxDue !== undefined && reductionUncapped > opts.taxDue;
   return {

@@ -7,4 +7,5 @@ import { round2 } from './money';
 export const ownShare = (total: number, parental: number): number => round2(total - parental);
 
 /** Total affiché par la banque. */
-export const bankTotal = (a: { ownedAmount: number; parentalCapital: number }): number => round2(a.ownedAmount + a.parentalCapital);
+export const bankTotal = (a: { ownedAmount: number; parentalCapital: number }): number =>
+  round2(a.ownedAmount + a.parentalCapital);

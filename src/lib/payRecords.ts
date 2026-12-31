@@ -23,15 +23,17 @@ export type PayData = Pick<GlobalAppData, 'pays' | 'payslips'> & {
 
 /** Ce que la règle du mois d'épargne lit dans les données. */
 export const payCalendarOf = (data: PayData): PayCalendarData => ({
-  paydayDay: data.config?.paydayDay, payslips: data.payslips, pays: data.pays,
+  paydayDay: data.config?.paydayDay,
+  payslips: data.payslips,
+  pays: data.pays,
 });
 
 /** Mois d'épargne en cours et sa paie déclarée (hors versement en plus), s'il y en a une. */
 export const openPay = (data: PayData, asOf: Date = clockDate()): { window: PayWindow; pay?: PayRecord } => {
   const window = currentSavingsMonth(payCalendarOf(data), formatISODay(asOf));
   const pays = data.pays ?? [];
-  const pay = pays.find(p => p.id === window.payId)
-    ?? pays.find(p => p.kind !== 'extra' && savingsMonthOfPay(p) === window.key);
+  const pay =
+    pays.find(p => p.id === window.payId) ?? pays.find(p => p.kind !== 'extra' && savingsMonthOfPay(p) === window.key);
   return { window, pay };
 };
 
@@ -46,8 +48,14 @@ export const newPayId = (pays: Pick<PayRecord, 'id'>[], savingsMonth: string): s
  * Une deuxième paie sur un mois d'épargne qui en a déjà une est proposée comme « versement en
  * plus » (prime à part, deuxième employeur) : elle n'ouvre pas de nouveau mois.
  */
-export const suggestedPayKind = (pays: PayRecord[] = [], savingsMonth: string, exceptId?: string): 'extra' | undefined =>
-  pays.some(p => p.id !== exceptId && p.kind !== 'extra' && savingsMonthOfPay(p) === savingsMonth) ? 'extra' : undefined;
+export const suggestedPayKind = (
+  pays: PayRecord[] = [],
+  savingsMonth: string,
+  exceptId?: string,
+): 'extra' | undefined =>
+  pays.some(p => p.id !== exceptId && p.kind !== 'extra' && savingsMonthOfPay(p) === savingsMonth)
+    ? 'extra'
+    : undefined;
 
 // ---------------------------------------------------------------------------
 // Versements rattachés à une paie
@@ -56,7 +64,10 @@ export const suggestedPayKind = (pays: PayRecord[] = [], savingsMonth: string, e
 type MovementHolder = Pick<SavingsAccount, 'id' | 'movements'>;
 
 /** Mouvement d'un des comptes, s'il existe encore (avec son compte). */
-export const findMovement = (accounts: MovementHolder[], movementId: string): { accountId: string; movement: AccountMovement } | undefined => {
+export const findMovement = (
+  accounts: MovementHolder[],
+  movementId: string,
+): { accountId: string; movement: AccountMovement } | undefined => {
   for (const a of accounts) {
     const movement = (a.movements ?? []).find(m => m.id === movementId);
     if (movement) return { accountId: a.id, movement };
@@ -80,7 +91,10 @@ export const payMovements = (pay: Pick<PayRecord, 'done'>, accounts: MovementHol
   });
 
 /** Vrai si aucun solde plus récent n'a été constaté sur le compte courant depuis `cr`. */
-export const isCurrentReadingLive = (accounts: SavingsAccount[], cr: NonNullable<PayRecord['currentReading']>): boolean => {
+export const isCurrentReadingLive = (
+  accounts: SavingsAccount[],
+  cr: NonNullable<PayRecord['currentReading']>,
+): boolean => {
   const cc = accounts.find(a => a.id === cr.accountId);
   if (!cc) return false;
   if (cc.balanceCheckedAt && cc.balanceCheckedAt > cr.date) return false;
@@ -104,7 +118,11 @@ export const isCurrentReadingLive = (accounts: SavingsAccount[], cr: NonNullable
 export const payChecklistOf = (data: PayData, asOf: Date = clockDate()): PayChecklist | undefined => {
   const { window, pay } = openPay(data, asOf);
   if (!pay || pay.lines.length === 0) return undefined;
-  return { month: window.payMonth, lines: pay.lines, done: data.accounts ? liveDone(pay.done, data.accounts) : pay.done };
+  return {
+    month: window.payMonth,
+    lines: pay.lines,
+    done: data.accounts ? liveDone(pay.done, data.accounts) : pay.done,
+  };
 };
 
 /**
@@ -123,10 +141,19 @@ export const depositLeftThisMonth = (data: PayData, asOf: Date = clockDate()): n
  * Épargne conseillée par la paie d'un mois d'épargne, telle que figée avec elle : versements en plus
  * compris, comptes à ouvrir aussi, mais pas les lignes ajoutées à la main. `undefined` : paie pas déclarée, ou sans plan figé.
  */
-export const frozenSavings = (pays: (Pick<PayRecord, 'receivedOn' | 'savingsMonth'> & Partial<Pick<PayRecord, 'kind' | 'lines' | 'unplaced'>>)[] = [], month: string): number | undefined => {
+export const frozenSavings = (
+  pays: (Pick<PayRecord, 'receivedOn' | 'savingsMonth'> &
+    Partial<Pick<PayRecord, 'kind' | 'lines' | 'unplaced'>>)[] = [],
+  month: string,
+): number | undefined => {
   const ofMonth = pays.filter(p => savingsMonthOfPay(p) === month);
   if (!ofMonth.some(p => p.kind !== 'extra' && p.lines && p.lines.length > 0)) return undefined;
-  return sumEuros(ofMonth.flatMap(p => [p.unplaced ?? 0, ...(p.lines ?? []).filter(l => l.kind === 'saving' && !l.added).map(l => l.amount)]));
+  return sumEuros(
+    ofMonth.flatMap(p => [
+      p.unplaced ?? 0,
+      ...(p.lines ?? []).filter(l => l.kind === 'saving' && !l.added).map(l => l.amount),
+    ]),
+  );
 };
 
 // ---------------------------------------------------------------------------
@@ -151,7 +178,11 @@ export const payForPayslipPeriod = (pays: PayRecord[] = [], period: string | und
  * Fiche de paie d'une paie : celle qui lui est liée, sinon la plus récente du mois
  * correspondant (une fiche « qui s'ajoute », deuxième employeur, ne la remplace pas).
  */
-export const payslipForMonth = (payslips: PayslipRecord[] = [], savingsMonth: string, payslipId?: string): PayslipRecord | undefined => {
+export const payslipForMonth = (
+  payslips: PayslipRecord[] = [],
+  savingsMonth: string,
+  payslipId?: string,
+): PayslipRecord | undefined => {
   const linked = payslipId ? payslips.find(p => p.id === payslipId) : undefined;
   if (linked) return linked;
   const period = payslipPeriodOf(savingsMonth);

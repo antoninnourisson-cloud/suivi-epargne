@@ -7,7 +7,13 @@ import { screenReady } from './nav';
 
 const openDemo = async (page: Page, view?: string) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto(`/?demo=1${view ? `&view=${view}` : ''}`);
   await expect(page.locator('main h2').first()).toBeAttached();
 };
@@ -21,8 +27,10 @@ const openDisplayCard = async (page: Page) => {
 };
 
 const isDark = (page: Page) => page.evaluate(() => document.documentElement.classList.contains('dark'));
-const themeColors = (page: Page) => page.evaluate(() =>
-  Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')).map(m => m.content));
+const themeColors = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')).map(m => m.content),
+  );
 
 test.describe('Affichage (démo)', () => {
   test('le thème suit l’appareil, sauf choix explicite, et la barre d’état suit le thème affiché', async ({ page }) => {
@@ -78,31 +86,50 @@ test.describe('Affichage (démo)', () => {
   });
 
   for (const height of [800, 720]) {
-    test(`sur ordinateur (1280×${height}), seul le contenu défile : le menu latéral reste en place`, { tag: '@ordinateur' }, async ({ page, isMobile }) => {
-      test.skip(isMobile, 'menu latéral sur ordinateur seulement');
-      await page.setViewportSize({ width: 1280, height });
-      await openDemo(page);
-      const aside = page.locator('aside');
-      // La page elle-même ne déborde pas : le menu tient dans la fenêtre.
-      const sizes = await page.evaluate(() => ({ doc: document.documentElement.scrollHeight, win: window.innerHeight, aside: document.querySelector('aside')!.getBoundingClientRect().height }));
-      expect(sizes.doc).toBeLessThanOrEqual(sizes.win);
-      expect(sizes.aside).toBeLessThanOrEqual(sizes.win);
-      // Toutes les entrées du menu latéral tiennent sans faire défiler la liste des écrans.
-      const sideNav = aside.getByRole('navigation', { name: 'Navigation principale' });
-      await expect(sideNav.getByRole('button')).toHaveText(['Accueil', 'Actualiser les soldes', 'Comptes', 'Pilotage', 'Analyses', 'Impôts', 'Paramètres']);
-      expect(await sideNav.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
-      for (const name of ['Demander à Pécule', 'Paramètres', 'Déconnexion']) await expect(aside.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
-      // Molette sur le contenu : main défile, la page non ; l'action principale et la déconnexion restent visibles.
-      await page.locator('main').hover();
-      await page.mouse.wheel(0, 1500);
-      await expect.poll(() => page.locator('main').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      await expect(aside.getByRole('button', { name: 'Ajouter un mouvement' })).toBeInViewport();
-      await expect(aside.getByRole('button', { name: 'Déconnexion' })).toBeInViewport();
-    });
+    test(
+      `sur ordinateur (1280×${height}), seul le contenu défile : le menu latéral reste en place`,
+      { tag: '@ordinateur' },
+      async ({ page, isMobile }) => {
+        test.skip(isMobile, 'menu latéral sur ordinateur seulement');
+        await page.setViewportSize({ width: 1280, height });
+        await openDemo(page);
+        const aside = page.locator('aside');
+        // La page elle-même ne déborde pas : le menu tient dans la fenêtre.
+        const sizes = await page.evaluate(() => ({
+          doc: document.documentElement.scrollHeight,
+          win: window.innerHeight,
+          aside: document.querySelector('aside')!.getBoundingClientRect().height,
+        }));
+        expect(sizes.doc).toBeLessThanOrEqual(sizes.win);
+        expect(sizes.aside).toBeLessThanOrEqual(sizes.win);
+        // Toutes les entrées du menu latéral tiennent sans faire défiler la liste des écrans.
+        const sideNav = aside.getByRole('navigation', { name: 'Navigation principale' });
+        await expect(sideNav.getByRole('button')).toHaveText([
+          'Accueil',
+          'Actualiser les soldes',
+          'Comptes',
+          'Pilotage',
+          'Analyses',
+          'Impôts',
+          'Paramètres',
+        ]);
+        expect(await sideNav.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+        for (const name of ['Demander à Pécule', 'Paramètres', 'Déconnexion'])
+          await expect(aside.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+        // Molette sur le contenu : main défile, la page non ; l'action principale et la déconnexion restent visibles.
+        await page.locator('main').hover();
+        await page.mouse.wheel(0, 1500);
+        await expect.poll(() => page.locator('main').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        await expect(aside.getByRole('button', { name: 'Ajouter un mouvement' })).toBeInViewport();
+        await expect(aside.getByRole('button', { name: 'Déconnexion' })).toBeInViewport();
+      },
+    );
   }
 
-  test('le mode discret masque les montants partout, est gardé sur l’appareil et se coupe dans Paramètres', async ({ page }) => {
+  test('le mode discret masque les montants partout, est gardé sur l’appareil et se coupe dans Paramètres', async ({
+    page,
+  }) => {
     await openDemo(page);
     const main = page.locator('main');
     // Désactivé par défaut : les montants sont lisibles.
@@ -122,7 +149,10 @@ test.describe('Affichage (démo)', () => {
     // Gardé au rechargement, et appliqué aux autres écrans (Pilotage, graduations des graphiques).
     await page.reload();
     await expect(page.locator('main h2').first()).toBeAttached();
-    await expect(page.getByRole('button', { name: 'Masquer les montants' }).filter({ visible: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Masquer les montants' }).filter({ visible: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     for (const view of ['pilot', 'history']) {
       await page.goto(`/?demo=1&view=${view}`);
       await screenReady(page);
@@ -142,7 +172,10 @@ test.describe('Affichage (démo)', () => {
     await expect.poll(async () => amountInDigits.test(await main.innerText())).toBe(true);
   });
 
-  test('sur téléphone, chaque contrôle de l’Accueil et des Paramètres a un nom et une zone de toucher de 48 px', async ({ page, isMobile }) => {
+  test('sur téléphone, chaque contrôle de l’Accueil et des Paramètres a un nom et une zone de toucher de 48 px', async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(!isMobile, 'écran tactile seulement');
     for (const view of ['dashboard', 'settings']) {
       await openDemo(page, view === 'dashboard' ? undefined : view);
@@ -154,18 +187,32 @@ test.describe('Affichage (démo)', () => {
       await page.waitForTimeout(500); // contenus chargés à la demande
       const small = await page.evaluate(() => {
         const interactive = 'button, a[href], [role="button"], [role="switch"], [role="tab"], summary, label';
-        return Array.from(document.querySelectorAll<HTMLElement>('main :is(button, [role="button"], [role="switch"], [role="tab"], summary)'))
+        return Array.from(
+          document.querySelectorAll<HTMLElement>(
+            'main :is(button, [role="button"], [role="switch"], [role="tab"], summary)',
+          ),
+        )
           .filter(el => el.getBoundingClientRect().width > 0 && !el.closest('[hidden]'))
           .flatMap(el => {
             el.scrollIntoView({ block: 'center' });
             const r = el.getBoundingClientRect();
-            const labelledBy = (el.getAttribute('aria-labelledby') ?? '').split(' ').map(id => document.getElementById(id)?.textContent?.trim() ?? '').join(' ').trim();
-            const labels = Array.from((el as HTMLButtonElement).labels ?? []).map(l => l.textContent?.trim() ?? '').join(' ').trim();
+            const labelledBy = (el.getAttribute('aria-labelledby') ?? '')
+              .split(' ')
+              .map(id => document.getElementById(id)?.textContent?.trim() ?? '')
+              .join(' ')
+              .trim();
+            const labels = Array.from((el as HTMLButtonElement).labels ?? [])
+              .map(l => l.textContent?.trim() ?? '')
+              .join(' ')
+              .trim();
             const name = el.getAttribute('aria-label') || labelledBy || labels || el.textContent?.trim() || '';
             // Zone de toucher réelle : un point 24 px au-dessus et au-dessous du centre doit
             // toucher ce contrôle (ou un autre contrôle voisin), pas le fond de la page.
             const x = r.left + r.width / 2;
-            const reach = (y: number) => { const hit = document.elementFromPoint(x, y); return !!hit && (el.contains(hit) || !!hit.closest(interactive)); };
+            const reach = (y: number) => {
+              const hit = document.elementFromPoint(x, y);
+              return !!hit && (el.contains(hit) || !!hit.closest(interactive));
+            };
             const cy = r.top + r.height / 2;
             const ok = reach(cy - 23) && reach(cy + 23);
             return !name || !ok ? [`${Math.round(r.width)}×${Math.round(r.height)} « ${name.slice(0, 40)} »`] : [];
@@ -177,19 +224,40 @@ test.describe('Affichage (démo)', () => {
 
   // Texte agrandi dans les réglages d'Android (jusqu'à 200 %, html { font-size: 200% }) : rien ne
   // doit sortir de l'écran de 412 px, ni la barre du bas, ni l'en-tête, ni le choix du mouvement.
-  for (const [scale, size] of [['normal', '100%'], ['agrandi à 200 %', '200%']] as const) {
-    test(`sur téléphone (412 px), texte ${scale} : barre du bas, en-tête et mouvement rapide tiennent sans défilement horizontal`, async ({ page, isMobile }) => {
+  for (const [scale, size] of [
+    ['normal', '100%'],
+    ['agrandi à 200 %', '200%'],
+  ] as const) {
+    test(`sur téléphone (412 px), texte ${scale} : barre du bas, en-tête et mouvement rapide tiennent sans défilement horizontal`, async ({
+      page,
+      isMobile,
+    }) => {
       test.skip(!isMobile, 'écran de téléphone seulement');
       await page.setViewportSize({ width: 412, height: 915 });
-      await page.addInitScript(f => { try { localStorage.setItem('last_seen_version', f.v); } catch { /* ignoré */ } }, { v: LATEST_VERSION });
+      await page.addInitScript(
+        f => {
+          try {
+            localStorage.setItem('last_seen_version', f.v);
+          } catch {
+            /* ignoré */
+          }
+        },
+        { v: LATEST_VERSION },
+      );
       await page.goto('/?demo=1');
       await page.addStyleTag({ content: `html { font-size: ${size} }` });
       await expect(page.locator('main h2').first()).toBeAttached();
       await page.waitForTimeout(1500); // en-tête et bandeaux en place (le libellé de synchronisation arrive après)
       // Éléments dont un bord sort de l'écran (page, barre du bas, bouton du thème).
-      const outside = (sel: string) => page.locator(sel).evaluateAll(els => els
-        .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > window.innerWidth + 1); })
-        .map(el => `${el.tagName} ${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}`));
+      const outside = (sel: string) =>
+        page.locator(sel).evaluateAll(els =>
+          els
+            .filter(el => {
+              const r = el.getBoundingClientRect();
+              return r.width > 0 && (r.left < -1 || r.right > window.innerWidth + 1);
+            })
+            .map(el => `${el.tagName} ${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}`),
+        );
       const pageOverflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
       const nav = page.getByRole('navigation', { name: 'Navigation principale' }).filter({ visible: true });
@@ -204,7 +272,10 @@ test.describe('Affichage (démo)', () => {
       const sheet = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
       await expect(sheet.getByRole('group', { name: 'Type de mouvement' })).toBeVisible();
       const choices = await sheet.getByRole('group', { name: 'Type de mouvement' }).evaluate(el => ({
-        outside: Array.from(el.querySelectorAll('button')).filter(b => { const r = b.getBoundingClientRect(); return r.left < -1 || r.right > window.innerWidth + 1; }).length,
+        outside: Array.from(el.querySelectorAll('button')).filter(b => {
+          const r = b.getBoundingClientRect();
+          return r.left < -1 || r.right > window.innerWidth + 1;
+        }).length,
         scroll: el.scrollWidth - el.clientWidth,
       }));
       expect(choices, 'choix du mouvement').toEqual({ outside: 0, scroll: 0 });

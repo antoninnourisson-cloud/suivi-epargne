@@ -8,30 +8,36 @@ import { must } from './lib/must';
 // `limit` = borne HAUTE de la tranche. Source : service-public.fr. En ajouter un chaque
 // année : l'app propose alors de l'appliquer (voir findFiscalReview).
 export interface TaxScale {
-  year: number; label: string; brackets: TaxBracket[];
+  year: number;
+  label: string;
+  brackets: TaxBracket[];
   // Paramètres publiés avec le barème (appliqués avec lui).
   decote?: { single: number; rate: number; threshold: number };
-  allowanceCap?: number; allowanceMin?: number;
+  allowanceCap?: number;
+  allowanceMin?: number;
 }
 export const TAX_SCALES: TaxScale[] = [
   {
-    year: 2024, label: 'Barème 2024 (revenus 2023)',
+    year: 2024,
+    label: 'Barème 2024 (revenus 2023)',
     brackets: [
       { limit: 11294, rate: 0 },
       { limit: 28797, rate: 0.11 },
-      { limit: 82341, rate: 0.30 },
+      { limit: 82341, rate: 0.3 },
       { limit: 177106, rate: 0.41 },
       { limit: Infinity, rate: 0.45 },
     ],
   },
   {
-    year: 2026, label: 'Barème 2026 (revenus 2025)',
+    year: 2026,
+    label: 'Barème 2026 (revenus 2025)',
     decote: { single: 897, rate: 0.4525, threshold: 1982 },
-    allowanceCap: 14555, allowanceMin: 509,
+    allowanceCap: 14555,
+    allowanceMin: 509,
     brackets: [
       { limit: 11600, rate: 0 },
       { limit: 29579, rate: 0.11 },
-      { limit: 84577, rate: 0.30 },
+      { limit: 84577, rate: 0.3 },
       { limit: 181917, rate: 0.41 },
       { limit: Infinity, rate: 0.45 },
     ],
@@ -59,7 +65,7 @@ export const DEFAULT_FISCAL_CONFIG: FiscalConfig = {
   salaryChargesRate: 0.2232,
   socialChargesCapital: SOCIAL_CHARGES_2026,
   socialChargesLifeInsurance: SOCIAL_CHARGES_LIFE_INSURANCE,
-  standardAllowance: 0.10,
+  standardAllowance: 0.1,
   standardAllowanceCap: DEFAULT_STANDARD_ALLOWANCE_CAP,
   standardAllowanceMin: DEFAULT_STANDARD_ALLOWANCE_MIN,
   decote: DEFAULT_DECOTE,
@@ -70,13 +76,13 @@ export const DEFAULT_FISCAL_CONFIG: FiscalConfig = {
   ceilings: {
     livretA: 22950,
     ldds: 12000,
-    lep: 10000
+    lep: 10000,
   },
-  
+
   legalMaturity: {
     pea: 5,
     assuranceVie: 8,
-    pee: 5
+    pee: 5,
   },
   // Plafond RFR LEP 2026 pour 1 part (métropole), plus 6 149 € par demi-part. À réviser
   // chaque année : le montant est publié avec la loi de finances.
@@ -91,18 +97,18 @@ export const DEFAULT_FISCAL_CONFIG: FiscalConfig = {
 export const DEFAULT_WORK_BENEFITS: WorkBenefits = {
   navigo: {
     active: true,
-    basePrice: 90.80,
-    refundRate: 67.24
+    basePrice: 90.8,
+    refundRate: 67.24,
   },
   mutuelle: {
     active: true,
-    totalCost: 50.00,
-    employerRate: 50.00
+    totalCost: 50.0,
+    employerRate: 50.0,
   },
   mealVouchers: {
     active: true,
-    faceValue: 10.00,
-    employerRate: 60.00,
-    daysPerMonth: 20
-  }
+    faceValue: 10.0,
+    employerRate: 60.0,
+    daysPerMonth: 20,
+  },
 };

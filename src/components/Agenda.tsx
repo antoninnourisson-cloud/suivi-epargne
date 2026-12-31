@@ -10,7 +10,23 @@ import { buildAgenda, AgendaEvent, AgendaKind } from '../lib/agenda';
 import { frenchDay } from '../lib/format';
 import { parseISODate, daysBetween } from '../lib/dates';
 import { useTodayDate } from '../hooks/useToday';
-import { CalendarDays, CalendarPlus, Wallet, CalendarClock, Repeat, Percent, HandCoins, Landmark, FileText, HandHeart, Sparkles, Hourglass, ChevronRight, ShieldAlert, GraduationCap } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarPlus,
+  Wallet,
+  CalendarClock,
+  Repeat,
+  Percent,
+  HandCoins,
+  Landmark,
+  FileText,
+  HandHeart,
+  Sparkles,
+  Hourglass,
+  ChevronRight,
+  ShieldAlert,
+  GraduationCap,
+} from 'lucide-react';
 import { Button, Card, EmptyState, MoneyText, PageHeader } from './ui';
 import { CalendarSheet } from './agenda/CalendarSheet';
 
@@ -20,8 +36,18 @@ interface AgendaProps {
 }
 
 const ICONS: Record<AgendaKind, React.ComponentType<{ className?: string }>> = {
-  lep: ShieldAlert, payday: Wallet, subscription: CalendarClock, recurring: Repeat, rates: Percent, restitution: HandCoins,
-  fiscal: Landmark, statement: FileText, donations: HandHeart, review: Sparkles, maturity: Hourglass, loan: GraduationCap,
+  lep: ShieldAlert,
+  payday: Wallet,
+  subscription: CalendarClock,
+  recurring: Repeat,
+  rates: Percent,
+  restitution: HandCoins,
+  fiscal: Landmark,
+  statement: FileText,
+  donations: HandHeart,
+  review: Sparkles,
+  maturity: Hourglass,
+  loan: GraduationCap,
 };
 
 // Quatre familles de couleur (rôles Material 3) au lieu d'une teinte par sorte d'événement :
@@ -33,8 +59,16 @@ const TONE = {
   alert: 'bg-error-container text-on-error-container',
 };
 const TONES: Record<AgendaKind, string> = {
-  payday: TONE.money, recurring: TONE.money, maturity: TONE.money, review: TONE.money,
-  subscription: TONE.admin, rates: TONE.admin, fiscal: TONE.admin, statement: TONE.admin, donations: TONE.admin, loan: TONE.admin,
+  payday: TONE.money,
+  recurring: TONE.money,
+  maturity: TONE.money,
+  review: TONE.money,
+  subscription: TONE.admin,
+  rates: TONE.admin,
+  fiscal: TONE.admin,
+  statement: TONE.admin,
+  donations: TONE.admin,
+  loan: TONE.admin,
   restitution: TONE.parents,
   lep: TONE.alert,
 };
@@ -82,11 +116,17 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
   const rowShell = (key: string, e: { view?: string }, content: React.ReactNode) => (
     <li key={key}>
       {e.view ? (
-        <button type="button" onClick={() => onOpen(e.view!)} className={`${rowClass} transition-colors hover:bg-on-surface/8`}>
+        <button
+          type="button"
+          onClick={() => onOpen(e.view!)}
+          className={`${rowClass} transition-colors hover:bg-on-surface/8`}
+        >
           {content}
           <ChevronRight className="w-5 h-5 shrink-0 text-on-surface-variant" aria-hidden="true" />
         </button>
-      ) : <div className={rowClass}>{content}</div>}
+      ) : (
+        <div className={rowClass}>{content}</div>
+      )}
     </li>
   );
 
@@ -94,23 +134,32 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
     const Icon = ICONS[e.kind];
     const d = parseISODate(e.date);
     const amount = amountOf(e);
-    return rowShell(key, e, <>
-      <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${TONES[e.kind]}`}><Icon className="w-5 h-5" aria-hidden="true" /></span>
-      <span className="flex-1 min-w-0">
-        {/* Montant sur la ligne du titre : la date et le détail ont toute la largeur en dessous
+    return rowShell(
+      key,
+      e,
+      <>
+        <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${TONES[e.kind]}`}>
+          <Icon className="w-5 h-5" aria-hidden="true" />
+        </span>
+        <span className="flex-1 min-w-0">
+          {/* Montant sur la ligne du titre : la date et le détail ont toute la largeur en dessous
             (à 320 px, une colonne de montant les cassait en trois lignes). */}
-        <span className="flex items-baseline justify-between gap-x-3">
-          <span className="min-w-0 text-sm font-medium text-on-surface break-words">{e.title}</span>
-          {amount && <span className="shrink-0 text-sm font-medium">{amount}</span>}
+          <span className="flex items-baseline justify-between gap-x-3">
+            <span className="min-w-0 text-sm font-medium text-on-surface break-words">{e.title}</span>
+            {amount && <span className="shrink-0 text-sm font-medium">{amount}</span>}
+          </span>
+          {/* « 14 oct. · dans 5 jours » sous le titre, sans couper la date. */}
+          <span className="block text-xs text-on-surface-variant">
+            <time dateTime={e.date} className="whitespace-nowrap">
+              {frenchDay(d).split(' ')[0]} {SHORT_MONTH.format(d)}
+            </time>
+            {' · '}
+            <span className="whitespace-nowrap">{when(e.date)}</span>
+            {e.detail && <> · {e.detail}</>}
+          </span>
         </span>
-        {/* « 14 oct. · dans 5 jours » sous le titre, sans couper la date. */}
-        <span className="block text-xs text-on-surface-variant">
-          <time dateTime={e.date} className="whitespace-nowrap">{frenchDay(d).split(' ')[0]} {SHORT_MONTH.format(d)}</time>
-          {' · '}<span className="whitespace-nowrap">{when(e.date)}</span>
-          {e.detail && <> · {e.detail}</>}
-        </span>
-      </span>
-    </>);
+      </>,
+    );
   };
 
   return (
@@ -118,12 +167,20 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
       <PageHeader
         title="Agenda"
         subtitle="Les douze prochains mois : paies, prélèvements, révisions de taux et rendez-vous fiscaux. Les abonnements mensuels sont affichés sur deux mois."
-        actions={<Button variant="tonal" aria-haspopup="dialog" onClick={() => setCalendarOpen(true)}><CalendarPlus className="w-4 h-4" aria-hidden="true" /> Mettre dans Google Agenda</Button>}
+        actions={
+          <Button variant="tonal" aria-haspopup="dialog" onClick={() => setCalendarOpen(true)}>
+            <CalendarPlus className="w-4 h-4" aria-hidden="true" /> Mettre dans Google Agenda
+          </Button>
+        }
       />
       {calendarOpen && <CalendarSheet data={data} today={today} onClose={() => setCalendarOpen(false)} />}
 
       {groups.length === 0 && later.length === 0 && (
-        <Card><EmptyState icon={CalendarDays} title="Rien de prévu">Ajoutez vos abonnements ou votre jour de paie pour voir arriver vos échéances.</EmptyState></Card>
+        <Card>
+          <EmptyState icon={CalendarDays} title="Rien de prévu">
+            Ajoutez vos abonnements ou votre jour de paie pour voir arriver vos échéances.
+          </EmptyState>
+        </Card>
       )}
 
       {groups.map(([month, list]) => (
@@ -137,13 +194,21 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
       {later.length > 0 && (
         <Card padding="none" title="Plus tard" className="pb-2">
           <ul className="divide-y divide-outline-variant">
-            {later.map((e, i) => rowShell(`later-${i}`, e, <>
-              <span className="flex-1 min-w-0">
-                <span className="block text-sm font-medium text-on-surface break-words">{e.title}</span>
-                {e.detail && <span className="block text-xs text-on-surface-variant">{e.detail}</span>}
-              </span>
-              <time dateTime={e.date} className="text-xs font-medium text-on-surface-variant shrink-0">{DAY.format(parseISODate(e.date))}</time>
-            </>))}
+            {later.map((e, i) =>
+              rowShell(
+                `later-${i}`,
+                e,
+                <>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-medium text-on-surface break-words">{e.title}</span>
+                    {e.detail && <span className="block text-xs text-on-surface-variant">{e.detail}</span>}
+                  </span>
+                  <time dateTime={e.date} className="text-xs font-medium text-on-surface-variant shrink-0">
+                    {DAY.format(parseISODate(e.date))}
+                  </time>
+                </>,
+              ),
+            )}
           </ul>
         </Card>
       )}

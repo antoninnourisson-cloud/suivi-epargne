@@ -22,13 +22,18 @@ const isVaultUnavailable = (err: unknown) => err instanceof Error && err.message
 // À qui est cette copie ?
 // ---------------------------------------------------------------------------
 /** Session en cours : compte Google (empreinte, ou null si inconnu) et fichiers de données qu'il a sur Drive (null : Drive n'a pas été consulté). */
-export interface Session { account: string | null; files: readonly string[] | null }
+export interface Session {
+  account: string | null;
+  files: readonly string[] | null;
+}
 type Tagged = { fileId?: string; account?: string };
 
 /** Copie d'un autre compte Google que celui de la session, de façon certaine. */
-export const isOtherAccount = (copy: Tagged, session: Session): boolean => !!copy.account && !!session.account && copy.account !== session.account;
+export const isOtherAccount = (copy: Tagged, session: Session): boolean =>
+  !!copy.account && !!session.account && copy.account !== session.account;
 /** Copie du compte Google de la session, de façon certaine. */
-export const sameAccount = (copy: Tagged, session: Session): boolean => !!copy.account && copy.account === session.account;
+export const sameAccount = (copy: Tagged, session: Session): boolean =>
+  !!copy.account && copy.account === session.account;
 /**
  * - 'here' : elle va au fichier ouvert (`fileId`), ou à un fichier disparu du même compte ;
  * - 'elsewhere' : elle est d'un autre compte, ou d'un autre fichier toujours sur ce Drive. Ni proposée, ni signalée, ni effacée ;
@@ -55,7 +60,10 @@ const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every(
 export const readHeldCopies = (): string[] => lsGetJSON<string[]>(HELD_KEY, [], isStringList);
 /** Écrit la liste ; false si le stockage l'a refusée (plein, bloqué). */
 const writeHeld = (list: string[]): boolean => {
-  if (list.length === 0) { void dropCopy(HELD_KEY); return true; }
+  if (list.length === 0) {
+    void dropCopy(HELD_KEY);
+    return true;
+  }
   const json = JSON.stringify(list);
   lsSet(HELD_KEY, json);
   return lsGet(HELD_KEY) === json;
@@ -82,7 +90,9 @@ export const discardUnsent = async (session: Session): Promise<void> => {
   for (const [key, stored] of [...[PENDING_KEY, BACKUP_KEY].map(k => [k, lsGet(k)] as const), ...heldCopies()]) {
     if (!stored) continue;
     if (session.account !== null) {
-      const copy = await openJSON<Tagged | null>(stored).catch(ignore('illisible : aucun autre compte ne pourra la relire', null));
+      const copy = await openJSON<Tagged | null>(stored).catch(
+        ignore('illisible : aucun autre compte ne pourra la relire', null),
+      );
       if (copy && isOtherAccount(copy, session)) continue;
     }
     removeStoredCopy(key, stored);
@@ -101,9 +111,18 @@ export const hasAccounts = (data: unknown): boolean =>
 export const setAsideUnsent = async (snap: StoredSnapshot, stillWanted: () => boolean = () => true) => {
   const kept = await listSetAside(snap.fileId);
   if (kept.some(e => sameCopy(e, snap)) || !stillWanted()) return;
-  const at = snap.savedAt && !Number.isNaN(Date.parse(snap.savedAt))
-    ? ` (du ${new Date(snap.savedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })})` : '';
-  await setAsideVersion({ reason: 'unsent', label: `Modifications jamais envoyées sur Drive${at}`, savedAt: snap.savedAt ?? null, fileId: snap.fileId, account: snap.account, data: snap.data });
+  const at =
+    snap.savedAt && !Number.isNaN(Date.parse(snap.savedAt))
+      ? ` (du ${new Date(snap.savedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })})`
+      : '';
+  await setAsideVersion({
+    reason: 'unsent',
+    label: `Modifications jamais envoyées sur Drive${at}`,
+    savedAt: snap.savedAt ?? null,
+    fileId: snap.fileId,
+    account: snap.account,
+    data: snap.data,
+  });
 };
 
 /**
@@ -113,9 +132,9 @@ export const setAsideUnsent = async (snap: StoredSnapshot, stillWanted: () => bo
  */
 export const createPendingStore = (sessionGen: () => number, account: () => string | null = () => null) => {
   let chain: Promise<unknown> = Promise.resolve();
-  const pendingOp = <T,>(fn: () => Promise<T>): Promise<T> => {
+  const pendingOp = <T>(fn: () => Promise<T>): Promise<T> => {
     const next = chain.then(fn, fn);
-    chain = next.catch(ignore('l\'échec est rendu à celui qui a demandé l\'écriture'));
+    chain = next.catch(ignore("l'échec est rendu à celui qui a demandé l'écriture"));
     return next;
   };
   /**
@@ -128,7 +147,9 @@ export const createPendingStore = (sessionGen: () => number, account: () => stri
     try {
       const snap = await openJSON<StoredSnapshot>(stored);
       return { stored, snap: snap && typeof snap === 'object' && snap.data ? snap : null };
-    } catch (err) { return { stored, snap: null, unavailable: isVaultUnavailable(err) }; }
+    } catch (err) {
+      return { stored, snap: null, unavailable: isVaultUnavailable(err) };
+    }
   };
   /**
    * Écrit `snap` dans la quarantaine. Une autre copie qui s'y trouve (autres données, ou autre
@@ -152,29 +173,42 @@ export const createPendingStore = (sessionGen: () => number, account: () => stri
         try {
           await setAsideUnsent(keepPrev ? snap : prev, () => gen === sessionGen());
           if (keepPrev) return true;
-        } catch (err) { console.warn('Copie jamais envoyée non mise de côté', err); }
+        } catch (err) {
+          console.warn('Copie jamais envoyée non mise de côté', err);
+        }
         if (gen !== sessionGen()) return false;
       }
-      return await storeUnsent(PENDING_KEY, sealed, {
-        stillWanted: () => gen === sessionGen(),
-        // Un autre onglet a pu y ranger la sienne depuis la lecture : mise à l'abri, jamais écrasée.
-        mayReplace: there => there === current?.stored || holdCopy(there),
-      }) !== null;
+      return (
+        (await storeUnsent(PENDING_KEY, sealed, {
+          stillWanted: () => gen === sessionGen(),
+          // Un autre onglet a pu y ranger la sienne depuis la lecture : mise à l'abri, jamais écrasée.
+          mayReplace: there => there === current?.stored || holdCopy(there),
+        })) !== null
+      );
     });
   };
   /** Efface la quarantaine si elle contient encore `data` : une autre copie, elle, y reste. */
-  const dropIf = (data: unknown): Promise<void> => pendingOp(async () => {
-    const prev = await read();
-    if (!prev?.snap || canonicalize(prev.snap.data) !== canonicalize(data)) return;
-    if (lsGet(PENDING_KEY) === prev.stored) await dropCopy(PENDING_KEY);
-  });
+  const dropIf = (data: unknown): Promise<void> =>
+    pendingOp(async () => {
+      const prev = await read();
+      if (!prev?.snap || canonicalize(prev.snap.data) !== canonicalize(data)) return;
+      if (lsGet(PENDING_KEY) === prev.stored) await dropCopy(PENDING_KEY);
+    });
   /**
    * Copie chiffrée d'une version qui n'est pas en tête de Drive, gardée jusqu'au choix de l'utilisateur.
    * Si l'app est fermée avant, elle sera comparée à Drive, jamais remise d'office par-dessus.
    */
   const keep = (fileId: string, data: unknown) => {
-    replace({ savedAt: clockDate().toISOString(), fileId, account: account() ?? undefined, base: DIVERGED_BASE, data: data as GlobalAppData }, fileId)
-      .catch(ignore('reste en mémoire et dans le miroir'));
+    replace(
+      {
+        savedAt: clockDate().toISOString(),
+        fileId,
+        account: account() ?? undefined,
+        base: DIVERGED_BASE,
+        data: data as GlobalAppData,
+      },
+      fileId,
+    ).catch(ignore('reste en mémoire et dans le miroir'));
   };
   return { read, replace, dropIf, keep };
 };
@@ -190,13 +224,16 @@ export type PendingStore = ReturnType<typeof createPendingStore>;
  * l'abri avant de céder la place. `report` : dit si la dernière saisie est gardée quelque part.
  */
 export const createMirror = (
-  from: () => { fileId: string | null; account?: string | null; base: string | null }, settled: (canon: string) => boolean, report: (kept: boolean) => void = () => {},
+  from: () => { fileId: string | null; account?: string | null; base: string | null },
+  settled: (canon: string) => boolean,
+  report: (kept: boolean) => void = () => {},
 ) => {
   let seq = 0;
   let last: Promise<boolean> = Promise.resolve(false);
   // Dernière copie rangée par cet onglet. Le fichier ouvert a changé (autre compte Google) ? Elle n'est plus à lui.
   let mine: { stored: string; fileId: string | null } | null = null;
-  const owned = (fileId: string | null): string | null => (mine && (mine.fileId === null || mine.fileId === fileId) ? mine.stored : null);
+  const owned = (fileId: string | null): string | null =>
+    mine && (mine.fileId === null || mine.fileId === fileId) ? mine.stored : null;
   return {
     /**
      * `canon` : forme canonique de `data`, si l'appelant la connaît déjà (sinon calculée une fois). Résout à
@@ -206,10 +243,19 @@ export const createMirror = (
       const request = ++seq;
       const { fileId, account, base } = from();
       // Sans fichier Drive (démo, session fermée), la copie serait proposée à n'importe quel compte.
-      if (!fileId) { last = Promise.resolve(false); return last; }
-      const snapshot: StoredSnapshot = { savedAt: clockDate().toISOString(), fileId, account: account ?? undefined, base: base ?? undefined, data };
+      if (!fileId) {
+        last = Promise.resolve(false);
+        return last;
+      }
+      const snapshot: StoredSnapshot = {
+        savedAt: clockDate().toISOString(),
+        fileId,
+        account: account ?? undefined,
+        base: base ?? undefined,
+        data,
+      };
       let canonical = canon;
-      const onDrive = () => settled(canonical ??= canonicalize(data));
+      const onDrive = () => settled((canonical ??= canonicalize(data)));
       const wanted = () => request === seq && !onDrive();
       const protect = async (): Promise<boolean> => {
         const sealed = await sealJSON(snapshot);
@@ -235,11 +281,17 @@ export const createMirror = (
         report(kept);
         return kept;
       };
-      last = protect().then(answer, err => { console.warn('Copie des saisies impossible', err); return answer(false); });
+      last = protect().then(answer, err => {
+        console.warn('Copie des saisies impossible', err);
+        return answer(false);
+      });
       return last;
     },
     /** Une copie en cours de chiffrement ne doit plus rien écrire. */
-    cancel() { seq += 1; last = Promise.resolve(false); },
+    cancel() {
+      seq += 1;
+      last = Promise.resolve(false);
+    },
     /** Plus rien à garder (Drive a tout, ou l'utilisateur a choisi l'autre version) : la copie de cet onglet est effacée. */
     clear() {
       seq += 1;
@@ -250,7 +302,9 @@ export const createMirror = (
       report(true);
     },
     /** Cette copie, trouvée à l'ouverture, vient d'être examinée (proposée, ou déjà sur Drive) : sa place peut être reprise. */
-    examined(stored: string) { if (lsGet(BACKUP_KEY) === stored) mine = { stored, fileId: from().fileId }; },
+    examined(stored: string) {
+      if (lsGet(BACKUP_KEY) === stored) mine = { stored, fileId: from().fileId };
+    },
   };
 };
 export type Mirror = ReturnType<typeof createMirror>;
@@ -262,11 +316,19 @@ export const createOfflineStore = (sessionGen: () => number) => {
     remember(fileId: string, data: unknown, revision: string | null, account: string | null = null) {
       const mine = ++seq;
       const gen = sessionGen();
-      const copy: OfflineCopy = { savedAt: clockDate().toISOString(), fileId, account: account ?? undefined, revision: revision ?? undefined, data };
+      const copy: OfflineCopy = {
+        savedAt: clockDate().toISOString(),
+        fileId,
+        account: account ?? undefined,
+        revision: revision ?? undefined,
+        data,
+      };
       const wanted = () => mine === seq && gen === sessionGen();
-      sealJSON(copy, { encryptedOnly: true }).then(async sealed => {
-        if (wanted()) await writeCopy(OFFLINE_KEY, sealed, { stillWanted: wanted });
-      }).catch(ignore('pas de copie hors ligne : l\'app attendra le réseau'));
+      sealJSON(copy, { encryptedOnly: true })
+        .then(async sealed => {
+          if (wanted()) await writeCopy(OFFLINE_KEY, sealed, { stillWanted: wanted });
+        })
+        .catch(ignore("pas de copie hors ligne : l'app attendra le réseau"));
     },
     /** Oublie la copie (une copie en cours de chiffrement n'écrit plus rien). */
     forget() {
@@ -278,8 +340,19 @@ export const createOfflineStore = (sessionGen: () => number) => {
       const stored = lsGet(OFFLINE_KEY);
       if (!stored) return null;
       let copy: OfflineCopy;
-      try { copy = await openJSON<OfflineCopy>(stored); } catch (e) { return ignore('illisible : comme sans copie hors ligne', null)(e); }
-      if (!copy || typeof copy.fileId !== 'string' || typeof copy.savedAt !== 'string' || !copy.data || typeof copy.data !== 'object') return null;
+      try {
+        copy = await openJSON<OfflineCopy>(stored);
+      } catch (e) {
+        return ignore('illisible : comme sans copie hors ligne', null)(e);
+      }
+      if (
+        !copy ||
+        typeof copy.fileId !== 'string' ||
+        typeof copy.savedAt !== 'string' ||
+        !copy.data ||
+        typeof copy.data !== 'object'
+      )
+        return null;
       return copy;
     },
   };
@@ -294,10 +367,18 @@ export type StoredCopies = (readonly [string, string | null])[];
  * l'appareil a changé ou la copie est abîmée) ; sinon, le stockage protégé du navigateur est
  * indisponible pour l'instant (la copie est mise à l'abri et sera relue plus tard).
  */
-export interface UnreadableCopy { key: string; stored: string; lost: boolean }
+export interface UnreadableCopy {
+  key: string;
+  stored: string;
+  lost: boolean;
+}
 
 /** Copie du miroir ou de l'abri, lisible, différente de Drive et qui va au fichier ouvert. */
-interface WaitingCopy { key: string; stored: string; snap: StoredSnapshot }
+interface WaitingCopy {
+  key: string;
+  stored: string;
+  snap: StoredSnapshot;
+}
 
 /**
  * Copies locales jamais envoyées (quarantaine, miroir, abri) qui diffèrent de `reference`
@@ -310,9 +391,19 @@ interface WaitingCopy { key: string; stored: string; snap: StoredSnapshot }
  * peuvent pas être proposées). `waiting` : copies du miroir et de l'abri, à ranger ensuite (voir releaseCopies).
  */
 export const newestUnsyncedCopy = async (
-  fileId: string, reference: string, candidates: StoredSnapshot[], storedCopies: StoredCopies, clearSynced: boolean, driveHasAccounts: boolean,
+  fileId: string,
+  reference: string,
+  candidates: StoredSnapshot[],
+  storedCopies: StoredCopies,
+  clearSynced: boolean,
+  driveHasAccounts: boolean,
   session: Session = { account: null, files: [] },
-): Promise<{ newest: StoredSnapshot | null; unreadable: UnreadableCopy[]; waiting: WaitingCopy[]; /** Copies de ce fichier, lues ou définitivement perdues. */ examined: string[] }> => {
+): Promise<{
+  newest: StoredSnapshot | null;
+  unreadable: UnreadableCopy[];
+  waiting: WaitingCopy[];
+  /** Copies de ce fichier, lues ou définitivement perdues. */ examined: string[];
+}> => {
   const found = [...candidates];
   const unreadable: UnreadableCopy[] = [];
   const waiting: WaitingCopy[] = [];
@@ -320,7 +411,9 @@ export const newestUnsyncedCopy = async (
   const month = localMonthKey(clockDate());
   let referenceWithoutPoints: string | undefined;
   // Le point du mois, ajouté par l'app, n'est pas une saisie : une copie qui n'a que cela de plus n'a rien à rendre.
-  const onDrive = (canon: string) => canon === reference || withoutMonthPoints(canon, month) === (referenceWithoutPoints ??= withoutMonthPoints(reference, month));
+  const onDrive = (canon: string) =>
+    canon === reference ||
+    withoutMonthPoints(canon, month) === (referenceWithoutPoints ??= withoutMonthPoints(reference, month));
   for (const [key, stored] of storedCopies) {
     if (!stored) continue;
     let snap: StoredSnapshot;
@@ -348,7 +441,10 @@ export const newestUnsyncedCopy = async (
     found.push(snap);
     if (key !== PENDING_KEY) waiting.push({ key, stored, snap }); // la quarantaine range elle-même ce qu'elle remplace
   }
-  const newest = found.reduce<StoredSnapshot | null>((best, s) => (!best || (s.savedAt || '') > (best.savedAt || '') ? s : best), null);
+  const newest = found.reduce<StoredSnapshot | null>(
+    (best, s) => (!best || (s.savedAt || '') > (best.savedAt || '') ? s : best),
+    null,
+  );
   return { newest, unreadable, waiting, examined };
 };
 
@@ -357,11 +453,12 @@ export const newestUnsyncedCopy = async (
  * à l'abri AVANT que le miroir ou la quarantaine ne les réécrivent. Renvoie les copies avec leur
  * nouvelle place. Si le stockage refuse (plein), la copie reste où elle est.
  */
-export const holdUnavailableCopies = (copies: UnreadableCopy[]): UnreadableCopy[] => copies.map(c => {
-  if (c.lost || c.key === HELD_KEY || lsGet(c.key) !== c.stored || !holdCopy(c.stored)) return c;
-  void dropCopy(c.key);
-  return { ...c, key: HELD_KEY };
-});
+export const holdUnavailableCopies = (copies: UnreadableCopy[]): UnreadableCopy[] =>
+  copies.map(c => {
+    if (c.lost || c.key === HELD_KEY || lsGet(c.key) !== c.stored || !holdCopy(c.stored)) return c;
+    void dropCopy(c.key);
+    return { ...c, key: HELD_KEY };
+  });
 
 /**
  * Copies du miroir et de l'abri qui vont au fichier ouvert : la plus récente de toutes (`newest`) est passée en
@@ -369,14 +466,29 @@ export const holdUnavailableCopies = (copies: UnreadableCopy[]): UnreadableCopy[
  * mises de côté (« Versions mises de côté », 30 jours). Elles quittent alors l'abri ; en cas d'échec, elles
  * restent où elles sont et seront relues au prochain chargement. Rend celles qui doivent rester.
  */
-export const releaseCopies = async (waiting: WaitingCopy[], newest: StoredSnapshot | null, newestKept: boolean, fileId: string): Promise<Set<string>> => {
+export const releaseCopies = async (
+  waiting: WaitingCopy[],
+  newest: StoredSnapshot | null,
+  newestKept: boolean,
+  fileId: string,
+): Promise<Set<string>> => {
   const stay = new Set<string>();
   const said = newest ? canonicalize(newest.data) : null;
   for (const { key, stored, snap } of waiting) {
-    if (snap === newest) { if (!newestKept) { stay.add(stored); continue; } }
-    else if (canonicalize(snap.data) !== said) {
+    if (snap === newest) {
+      if (!newestKept) {
+        stay.add(stored);
+        continue;
+      }
+    } else if (canonicalize(snap.data) !== said) {
       // Rattachée au fichier ouvert : le sien a pu disparaître, elle ne serait plus jamais montrée.
-      try { await setAsideUnsent({ ...snap, fileId }); } catch (err) { console.warn('Copie jamais envoyée non mise de côté', err); stay.add(stored); continue; }
+      try {
+        await setAsideUnsent({ ...snap, fileId });
+      } catch (err) {
+        console.warn('Copie jamais envoyée non mise de côté', err);
+        stay.add(stored);
+        continue;
+      }
     }
     if (key === HELD_KEY) removeStoredCopy(HELD_KEY, stored);
   }
@@ -399,9 +511,18 @@ export const dropLostCopies = (copies: UnreadableCopy[]): void => {
  * fichier n'existe, elle est proposée (rien ne serait écrasé) ; sinon seulement si c'est celle que la copie hors
  * ligne désigne (oubliée à chaque connexion : elle est du compte ouvert).
  */
-interface DeviceTrace { found: boolean; newest: StoredSnapshot | null; unreadable: boolean }
+interface DeviceTrace {
+  found: boolean;
+  newest: StoredSnapshot | null;
+  unreadable: boolean;
+}
 export const findDeviceTrace = async (
-  offlineStore: OfflineStore, storedCopies: StoredCopies, shown: StoredSnapshot | null, known: Tagged, replacing: string | null, session: Session,
+  offlineStore: OfflineStore,
+  storedCopies: StoredCopies,
+  shown: StoredSnapshot | null,
+  known: Tagged,
+  replacing: string | null,
+  session: Session,
 ): Promise<DeviceTrace> => {
   const offlineRaw = lsGet(OFFLINE_KEY);
   let found = !!known.fileId && !isOtherAccount(known, session);
@@ -411,21 +532,34 @@ export const findDeviceTrace = async (
   const consider = (s: StoredSnapshot) => {
     const place = placeOf(s, session, replacing);
     if (place !== 'elsewhere') found = true;
-    if (place === 'here' || (place === 'unknown' && (replacing === null || s.fileId === offline?.fileId))) candidates.push(s);
+    if (place === 'here' || (place === 'unknown' && (replacing === null || s.fileId === offline?.fileId)))
+      candidates.push(s);
   };
   if (shown) consider(shown);
-  if (offline) consider({ savedAt: offline.savedAt, fileId: offline.fileId, account: offline.account, data: offline.data as GlobalAppData });
+  if (offline)
+    consider({
+      savedAt: offline.savedAt,
+      fileId: offline.fileId,
+      account: offline.account,
+      data: offline.data as GlobalAppData,
+    });
   else if (offlineRaw) found = unreadable = true;
   for (const [, stored] of storedCopies) {
     if (!stored) continue;
     try {
       const snap = await openJSON<StoredSnapshot>(stored);
-      if (!snap || typeof snap !== 'object' || !snap.data || typeof snap.data !== 'object') throw new Error('COPY_DAMAGED');
+      if (!snap || typeof snap !== 'object' || !snap.data || typeof snap.data !== 'object')
+        throw new Error('COPY_DAMAGED');
       consider(snap);
-    } catch { found = unreadable = true; } // à qui elle est, on ne sait pas : on ne conclut pas « rien »
+    } catch {
+      found = unreadable = true;
+    } // à qui elle est, on ne sait pas : on ne conclut pas « rien »
   }
   // Une copie avec des comptes passe avant une copie vide, même plus récente.
   const useful = candidates.some(s => hasAccounts(s.data)) ? candidates.filter(s => hasAccounts(s.data)) : candidates;
-  const newest = useful.reduce<StoredSnapshot | null>((best, s) => (!best || (s.savedAt || '') > (best.savedAt || '') ? s : best), null);
+  const newest = useful.reduce<StoredSnapshot | null>(
+    (best, s) => (!best || (s.savedAt || '') > (best.savedAt || '') ? s : best),
+    null,
+  );
   return { found, newest, unreadable };
 };

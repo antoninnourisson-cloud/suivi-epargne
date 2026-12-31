@@ -28,7 +28,8 @@ interface ModalProps {
   closeOnScrim?: boolean;
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // Fenêtres ouvertes, de la plus ancienne à la plus haute : seule la dernière réagit à Échap et
 // à Tab (une confirmation posée sur une feuille ne referme pas la feuille avec elle).
@@ -62,7 +63,10 @@ const isolate = (overlay: HTMLElement): (() => void) => {
   return () => {
     for (const el of mine) {
       const count = (inertCounts.get(el) ?? 1) - 1;
-      if (count > 0) { inertCounts.set(el, count); continue; }
+      if (count > 0) {
+        inertCounts.set(el, count);
+        continue;
+      }
       inertCounts.delete(el);
       // Verrou posé entre-temps : l'app y reste inerte (App.tsx la rouvre au déverrouillage).
       if (!document.querySelector('[data-app-lock]')) el.removeAttribute('inert');
@@ -70,7 +74,16 @@ const isolate = (overlay: HTMLElement): (() => void) => {
   };
 };
 
-export const Modal: React.FC<ModalProps> = ({ open, onClose, label, children, variant = 'center', className = '', initialFocusRef, closeOnScrim = true }) => {
+export const Modal: React.FC<ModalProps> = ({
+  open,
+  onClose,
+  label,
+  children,
+  variant = 'center',
+  className = '',
+  initialFocusRef,
+  closeOnScrim = true,
+}) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -90,10 +103,19 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, label, children, va
     const unregister = registerModal(() => {
       popped = true;
       // Sous le verrou (fenêtre inerte) ou voile « sans fermeture » : on reste, l'entrée revient.
-      if (!closeOnScrimRef.current || panelRef.current?.closest('[inert]')) { popped = false; pushModalEntry(); return; }
+      if (!closeOnScrimRef.current || panelRef.current?.closest('[inert]')) {
+        popped = false;
+        pushModalEntry();
+        return;
+      }
       onCloseRef.current();
       // La fenêtre est toujours là (confirmation d'abandon, par exemple) : l'entrée revient.
-      timer = setTimeout(() => { if (popped) { popped = false; pushModalEntry(); } }, 60);
+      timer = setTimeout(() => {
+        if (popped) {
+          popped = false;
+          pushModalEntry();
+        }
+      }, 60);
     });
     return () => {
       clearTimeout(timer);
@@ -128,7 +150,10 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, label, children, va
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
-    const first = initialFocusRef?.current ?? panel?.querySelector<HTMLElement>('input:not([disabled]), select, textarea') ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
+    const first =
+      initialFocusRef?.current ??
+      panel?.querySelector<HTMLElement>('input:not([disabled]), select, textarea') ??
+      panel?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? panel)?.focus();
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -143,13 +168,26 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, label, children, va
       // Verrou posé par-dessus l'app (App.tsx) : la fenêtre, restée ouverte derrière, ne
       // réagit pas aux touches (Échap ou Tab tapés sur l'écran de verrouillage).
       if (panel?.closest('[inert]')) return;
-      if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); return; }
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
       if (e.key !== 'Tab' || !panel) return;
       const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(el => el.offsetParent !== null);
-      const firstEl = items[0], lastEl = items.at(-1);
-      if (!firstEl || !lastEl) { e.preventDefault(); return; }
-      if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
-      else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
+      const firstEl = items[0],
+        lastEl = items.at(-1);
+      if (!firstEl || !lastEl) {
+        e.preventDefault();
+        return;
+      }
+      if (e.shiftKey && document.activeElement === firstEl) {
+        e.preventDefault();
+        lastEl.focus();
+      } else if (!e.shiftKey && document.activeElement === lastEl) {
+        e.preventDefault();
+        firstEl.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => {
@@ -185,7 +223,11 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, label, children, va
       >
         {/* Poignée remontée dans le rembourrage du haut, puis 8 px fixes avant le contenu,
             quel que soit le rembourrage passé (p-4 ou p-6) : elle ne touche jamais le titre. */}
-        {sheet && <div data-sheet-handle className="sm:hidden flex justify-center -mt-2 mb-2" aria-hidden="true"><span className="h-1 w-8 rounded-full bg-on-surface-variant/40" /></div>}
+        {sheet && (
+          <div data-sheet-handle className="sm:hidden flex justify-center -mt-2 mb-2" aria-hidden="true">
+            <span className="h-1 w-8 rounded-full bg-on-surface-variant/40" />
+          </div>
+        )}
         {children}
       </div>
     </div>

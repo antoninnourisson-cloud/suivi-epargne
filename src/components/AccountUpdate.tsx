@@ -12,8 +12,16 @@ import { Button } from './Button';
 import { Card, EmptyState, PageHeader } from './ui';
 import { AccountUpdateRow } from './update/AccountUpdateRow';
 import {
-  DEFAULT_ADJUST, breakdownDraft, clearStoredDrafts, draftToUpdate, loadStoredDrafts, parseDeposits, saveStoredDrafts,
-  type Adjust, type Draft, type DraftField,
+  DEFAULT_ADJUST,
+  breakdownDraft,
+  clearStoredDrafts,
+  draftToUpdate,
+  loadStoredDrafts,
+  parseDeposits,
+  saveStoredDrafts,
+  type Adjust,
+  type Draft,
+  type DraftField,
 } from './update/draft';
 import { CheckCheck, Save, Wallet, CheckCircle, FileText, Percent } from 'lucide-react';
 import { useSaveFeedback } from '../hooks/useSaveFeedback';
@@ -44,8 +52,19 @@ interface AccountUpdateProps {
   onRateChanged?: () => void;
 }
 
-const FIELDS: readonly DraftField[] = ['owned', 'parental', 'date', 'deposits', 'cashFlow', 'bankTotal', 'interest', 'cash'];
-const copyField = <K extends DraftField>(to: Draft, from: Draft, k: K) => { to[k] = from[k]; };
+const FIELDS: readonly DraftField[] = [
+  'owned',
+  'parental',
+  'date',
+  'deposits',
+  'cashFlow',
+  'bankTotal',
+  'interest',
+  'cash',
+];
+const copyField = <K extends DraftField>(to: Draft, from: Draft, k: K) => {
+  to[k] = from[k];
+};
 /** Brouillon frais d'un compte, sur lequel on reporte les champs saisis (`touched`) d'un ancien. */
 const mergeDraft = (fresh: Draft, d: Draft | undefined): Draft => {
   if (!d?.touched?.length) return fresh;
@@ -54,7 +73,15 @@ const mergeDraft = (fresh: Draft, d: Draft | undefined): Draft => {
   return merged;
 };
 
-export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalConfig, yearClosings, onSave, onAddAccount, onReadStatement, onRateChanged }) => {
+export const AccountUpdate: React.FC<AccountUpdateProps> = ({
+  accounts,
+  fiscalConfig,
+  yearClosings,
+  onSave,
+  onAddAccount,
+  onReadStatement,
+  onRateChanged,
+}) => {
   const today = localTodayISO();
   // Le succès n'est annoncé qu'après une écriture Drive CONFIRMÉE (voir useSaveFeedback).
   const { status: saveStatus, markPending } = useSaveFeedback();
@@ -76,7 +103,9 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
     const stored = loadStoredDrafts();
     return Object.fromEntries(accounts.map(a => [a.id, mergeDraft(draftFrom(a), stored[a.id])]));
   });
-  useEffect(() => { saveStoredDrafts(updates); }, [updates]);
+  useEffect(() => {
+    saveStoredDrafts(updates);
+  }, [updates]);
   // Toute modification passe par ici : on retient CHAMP PAR CHAMP ce que l'utilisateur a
   // saisi. Les champs non touchés suivent les comptes en direct (changer seulement la date
   // n'empêche plus un ajout rapide d'être pris en compte).
@@ -97,16 +126,23 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
 
   // Lignes dépliées (plusieurs à la fois possibles). Avec un seul compte, il est ouvert ;
   // une saisie restaurée l'est aussi.
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(accounts.length === 1 ? accounts.map(a => a.id) : restoredIds));
-  const toggle = (id: string) => setExpanded(prev => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
+  const [expanded, setExpanded] = useState<Set<string>>(
+    () => new Set(accounts.length === 1 ? accounts.map(a => a.id) : restoredIds),
+  );
+  const toggle = (id: string) =>
+    setExpanded(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   // Le plus ancien solde en tête. L'ordre se décide à l'ouverture de l'écran : une ligne ne se
   // déplace jamais sous le doigt, même une fois enregistrée. Un compte ajouté entre-temps suit.
   const [order] = useState(() => oldestCheckFirst(accounts, parseISODate(today)).map(a => a.id));
-  const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
+  const rank = (id: string) => {
+    const i = order.indexOf(id);
+    return i < 0 ? order.length : i;
+  };
   const listed = [...accounts].sort((a, b) => rank(a.id) - rank(b.id));
   const [saveError, setSaveError] = useState<string | null>(null);
   const [question, setQuestion] = useState<DialogState>(emptyDialog);
@@ -117,14 +153,21 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
     setSaveError(null);
     setConfirmed(prev => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };
 
   /** Saisie en cours d'un compte ; à défaut, son brouillon frais (comme à l'affichage). */
   const draftOf = (drafts: Record<string, Draft>, id: string): Draft =>
-    drafts[id] ?? draftFrom(must(accounts.find(a => a.id === id), 'compte du brouillon'));
+    drafts[id] ??
+    draftFrom(
+      must(
+        accounts.find(a => a.id === id),
+        'compte du brouillon',
+      ),
+    );
   const patchDraft = (id: string, patch: Partial<Draft>) => {
     setSaveError(null);
     setUpdates(prev => ({ ...prev, [id]: { ...draftOf(prev, id), ...patch } }));
@@ -154,37 +197,57 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
     const a = adjustFor(id);
     const amount = parseFrenchNumber(a.amount);
     if (amount === null || amount <= 0) {
-      setAdjustErrors(prev => ({ ...prev, [id]: a.amount.trim() === '' || amount !== null ? 'Saisissez un montant supérieur à 0.' : unreadableAmountMessage(a.amount, '250') }));
+      setAdjustErrors(prev => ({
+        ...prev,
+        [id]:
+          a.amount.trim() === '' || amount !== null
+            ? 'Saisissez un montant supérieur à 0.'
+            : unreadableAmountMessage(a.amount, '250'),
+      }));
       return;
     }
     const current = parseFrenchNumber(draftOf(updates, id)[a.target]);
-    if (current === null) { setAdjustErrors(prev => ({ ...prev, [id]: 'Corrigez d\'abord le montant saisi plus haut.' })); return; }
+    if (current === null) {
+      setAdjustErrors(prev => ({ ...prev, [id]: "Corrigez d'abord le montant saisi plus haut." }));
+      return;
+    }
     const next = Math.round((current + a.sign * amount) * 100) / 100;
     if (next < 0) {
-      setAdjustErrors(prev => ({ ...prev, [id]: `Impossible : ${a.target === 'owned' ? 'votre part' : 'la part des parents'} deviendrait négative (${formatEUR(next)}).` }));
+      setAdjustErrors(prev => ({
+        ...prev,
+        [id]: `Impossible : ${a.target === 'owned' ? 'votre part' : 'la part des parents'} deviendrait négative (${formatEUR(next)}).`,
+      }));
       return;
     }
     const account = accounts.find(acc => acc.id === id);
     const draft = draftOf(updates, id);
     const deposits = parseDeposits(draft.deposits);
-    const tracksCash = !!account && tracksDeposits(account.type) && typeof deposits === 'number' && a.isCash && a.target === 'owned';
+    const tracksCash =
+      !!account && tracksDeposits(account.type) && typeof deposits === 'number' && a.isCash && a.target === 'owned';
     const valueBefore = (parseFrenchNumber(draft.owned) ?? 0) + (parseFrenchNumber(draft.parental) ?? 0);
     setUpdates(prev => ({
       ...prev,
       [id]: {
         ...draftOf(prev, id),
         [a.target]: toInputAmount(next),
-        ...(tracksCash ? {
-          cashFlow: draftOf(prev, id).cashFlow + a.sign * amount,
-          cash: undefined,
-          deposits: toInputAmount(Math.round((a.sign > 0 ? deposits + amount : depositsAfterWithdrawal(deposits, valueBefore, amount)) * 100) / 100),
-        } : {}),
+        ...(tracksCash
+          ? {
+              cashFlow: draftOf(prev, id).cashFlow + a.sign * amount,
+              cash: undefined,
+              deposits: toInputAmount(
+                Math.round(
+                  (a.sign > 0 ? deposits + amount : depositsAfterWithdrawal(deposits, valueBefore, amount)) * 100,
+                ) / 100,
+              ),
+            }
+          : {}),
       },
     }));
     patchAdjust(id, { amount: '' });
   };
 
-  const computeBreakdown = (account: SavingsAccount) => breakdownDraft(account, updates[account.id] ?? draftFrom(account), fiscalConfig, { today, yearClosings });
+  const computeBreakdown = (account: SavingsAccount) =>
+    breakdownDraft(account, updates[account.id] ?? draftFrom(account), fiscalConfig, { today, yearClosings });
   const breakdowns = new Map(accounts.map(account => [account.id, computeBreakdown(account)]));
   const breakdownOf = (account: SavingsAccount) => breakdowns.get(account.id) ?? computeBreakdown(account);
   const changedCount = accounts.filter(account => breakdownOf(account).changed).length;
@@ -192,8 +255,13 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
   const confirmedCount = accounts.filter(account => confirmed.has(account.id) && !breakdownOf(account).changed).length;
   const pendingCount = changedCount + confirmedCount;
   // « Tout est inchangé » : les comptes qui restent à confirmer, sans ceux déjà modifiés.
-  const unconfirmed = accounts.filter(a => !confirmed.has(a.id) && !breakdownOf(a).changed && canConfirmInBulk(a, parseISODate(today)));
-  const confirmRest = () => { setSaveError(null); setConfirmed(prev => new Set([...prev, ...unconfirmed.map(a => a.id)])); };
+  const unconfirmed = accounts.filter(
+    a => !confirmed.has(a.id) && !breakdownOf(a).changed && canConfirmInBulk(a, parseISODate(today)),
+  );
+  const confirmRest = () => {
+    setSaveError(null);
+    setConfirmed(prev => new Set([...prev, ...unconfirmed.map(a => a.id)]));
+  };
 
   // Saisie directe du total affiché par la banque : la part propre en est déduite, le
   // capital parental (qui ne bouge pas) restant tel quel.
@@ -230,15 +298,22 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
       return;
     }
     // Faute de frappe probable (un chiffre en trop) : une question avant d'enregistrer.
-    const odd = rows.filter(r => r.b.owned !== null && isUnlikelyBalance(r.account.type, r.account.ownedAmount, r.b.owned));
+    const odd = rows.filter(
+      r => r.b.owned !== null && isUnlikelyBalance(r.account.type, r.account.ownedAmount, r.b.owned),
+    );
     if (odd.length > 0) {
-      const doubt = withClearAmounts(() => oddAmountsQuestion(odd.map(({ account, b }) => {
-        const { days } = balanceFreshness(account, parseISODate(today));
-        return {
-          name: `${account.name}${account.parentalCapital > 0 ? ', votre part' : ''}`, amount: b.owned ?? 0,
-          known: `Il y avait ${formatEUR(account.ownedAmount)}${days === null ? '' : ` (${describeCheckAge(days)})`}.`,
-        };
-      })));
+      const doubt = withClearAmounts(() =>
+        oddAmountsQuestion(
+          odd.map(({ account, b }) => {
+            const { days } = balanceFreshness(account, parseISODate(today));
+            return {
+              name: `${account.name}${account.parentalCapital > 0 ? ', votre part' : ''}`,
+              amount: b.owned ?? 0,
+              known: `Il y avait ${formatEUR(account.ownedAmount)}${days === null ? '' : ` (${describeCheckAge(days)})`}.`,
+            };
+          }),
+        ),
+      );
       if (asked === undefined) {
         setExpanded(prev => new Set([...prev, ...odd.map(r => r.account.id)]));
         // « Oui » enregistre sur les comptes du moment : un versement synchronisé entre-temps n'est pas perdu.
@@ -250,13 +325,28 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
         return;
       }
     }
-    const error = onSave(rows.map(x => ({ ...draftToUpdate(x.account, x.draft, x.b), ...(confirmed.has(x.account.id) ? { confirm: true } : {}) })));
-    if (error) { setSaveError(error); return; }
+    const error = onSave(
+      rows.map(x => ({
+        ...draftToUpdate(x.account, x.draft, x.b),
+        ...(confirmed.has(x.account.id) ? { confirm: true } : {}),
+      })),
+    );
+    if (error) {
+      setSaveError(error);
+      return;
+    }
     setSaveError(null);
     markPending();
     // Brouillons remis à zéro : un second « Enregistrer » ne rejoue pas les versements
     // (le flux d'argent `cashFlow` aurait été compté deux fois).
-    setUpdatesRaw(prev => Object.fromEntries(Object.entries(prev).map(([id, d]) => [id, { ...d, cashFlow: 0, interest: undefined, cash: undefined, touched: [] }])));
+    setUpdatesRaw(prev =>
+      Object.fromEntries(
+        Object.entries(prev).map(([id, d]) => [
+          id,
+          { ...d, cashFlow: 0, interest: undefined, cash: undefined, touched: [] },
+        ]),
+      ),
+    );
     setConfirmed(new Set());
     setRestoredIds([]);
     clearStoredDrafts();
@@ -282,9 +372,13 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
   }
 
   const changedLabel = [
-    changedCount > 0 && `${changedCount} compte${changedCount > 1 ? 's' : ''} modifié${changedCount > 1 ? 's' : ''}${restoredIds.length > 0 ? ' (saisie restaurée)' : ''}`,
-    confirmedCount > 0 && `${confirmedCount} solde${confirmedCount > 1 ? 's' : ''} confirmé${confirmedCount > 1 ? 's' : ''}`,
-  ].filter(Boolean).join(' · ');
+    changedCount > 0 &&
+      `${changedCount} compte${changedCount > 1 ? 's' : ''} modifié${changedCount > 1 ? 's' : ''}${restoredIds.length > 0 ? ' (saisie restaurée)' : ''}`,
+    confirmedCount > 0 &&
+      `${confirmedCount} solde${confirmedCount > 1 ? 's' : ''} confirmé${confirmedCount > 1 ? 's' : ''}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const saved = saveStatus === 'saved' && (
     <span role="status" className="text-sm font-medium text-primary flex items-center gap-1">
       <CheckCircle className="w-4 h-4" aria-hidden="true" /> Enregistré sur Drive
@@ -296,30 +390,44 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
       <PageHeader
         title="Actualiser les soldes"
         subtitle="Indiquez vos nouveaux soldes et la date du constat. Vos graphiques s'adapteront automatiquement."
-        actions={<>
-          {saved}
-          {onReadStatement && (
-            <Button variant="tonal" onClick={onReadStatement}>
-              <FileText className="w-4 h-4" aria-hidden="true" /> Lire un relevé
+        actions={
+          <>
+            {saved}
+            {onReadStatement && (
+              <Button variant="tonal" onClick={onReadStatement}>
+                <FileText className="w-4 h-4" aria-hidden="true" /> Lire un relevé
+              </Button>
+            )}
+            {/* Bouton désactivé : on dit pourquoi (Button, état désactivé Material 3). */}
+            {pendingCount === 0 && saveStatus === 'idle' && (
+              <span id="update-save-why" className="text-sm text-on-surface-variant">
+                Aucun solde modifié ni confirmé
+              </span>
+            )}
+            <Button
+              onClick={() => handleSaveAll()}
+              isLoading={saveStatus === 'pending'}
+              disabled={pendingCount === 0}
+              aria-describedby={pendingCount === 0 && saveStatus === 'idle' ? 'update-save-why' : undefined}
+            >
+              <Save className="w-4 h-4" aria-hidden="true" /> Tout enregistrer
             </Button>
-          )}
-          {/* Bouton désactivé : on dit pourquoi (Button, état désactivé Material 3). */}
-          {pendingCount === 0 && saveStatus === 'idle' && <span id="update-save-why" className="text-sm text-on-surface-variant">Aucun solde modifié ni confirmé</span>}
-          <Button onClick={() => handleSaveAll()} isLoading={saveStatus === 'pending'} disabled={pendingCount === 0} aria-describedby={pendingCount === 0 && saveStatus === 'idle' ? 'update-save-why' : undefined}>
-            <Save className="w-4 h-4" aria-hidden="true" /> Tout enregistrer
-          </Button>
-        </>}
+          </>
+        }
       />
 
       {saveError && (
-        <p role="alert" className="mb-4 rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium">{saveError}</p>
+        <p role="alert" className="mb-4 rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium">
+          {saveError}
+        </p>
       )}
 
       <Dialog state={question} onClose={() => setQuestion(emptyDialog)} />
 
       {unconfirmed.length > 1 && (
         <Button variant="tonal" onClick={confirmRest} className="mb-4 max-sm:w-full max-sm:h-12">
-          <CheckCheck className="w-4 h-4" aria-hidden="true" /> {pendingCount > 0 ? 'Le reste est inchangé' : 'Tout est inchangé'}
+          <CheckCheck className="w-4 h-4" aria-hidden="true" />{' '}
+          {pendingCount > 0 ? 'Le reste est inchangé' : 'Tout est inchangé'}
         </Button>
       )}
 
@@ -362,8 +470,18 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
         <div className="fixed left-4 right-4 bottom-20 md:bottom-6 md:left-auto md:right-8 md:w-[28rem] z-30 flex items-center justify-between gap-2 p-3 pl-5 rounded-2xl bg-inverse-surface text-inverse-on-surface shadow-lg">
           <span className="text-sm font-medium">{changedLabel}</span>
           <span className="flex items-center gap-1 shrink-0">
-            <Button variant="text" onClick={resetDrafts} className="text-inverse-primary! enabled:hover:bg-inverse-primary/10!">Abandonner</Button>
-            <Button onClick={() => handleSaveAll()} isLoading={saveStatus === 'pending'} className="bg-inverse-primary! text-inverse-surface!">
+            <Button
+              variant="text"
+              onClick={resetDrafts}
+              className="text-inverse-primary! enabled:hover:bg-inverse-primary/10!"
+            >
+              Abandonner
+            </Button>
+            <Button
+              onClick={() => handleSaveAll()}
+              isLoading={saveStatus === 'pending'}
+              className="bg-inverse-primary! text-inverse-surface!"
+            >
               <Save className="w-4 h-4" aria-hidden="true" /> Enregistrer
             </Button>
           </span>

@@ -8,20 +8,40 @@ type Listener = (e: { matches: boolean }) => void;
 /** Système simulé : clair ou sombre, avec bascule en direct. */
 const fakeSystem = (dark: boolean) => {
   const listeners: Listener[] = [];
-  const mq = { matches: dark, addEventListener: (_: string, l: Listener) => { listeners.push(l); } };
-  vi.stubGlobal('matchMedia', vi.fn(() => mq));
-  return { flip: (next: boolean) => { mq.matches = next; listeners.forEach(l => l({ matches: next })); } };
+  const mq = {
+    matches: dark,
+    addEventListener: (_: string, l: Listener) => {
+      listeners.push(l);
+    },
+  };
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => mq),
+  );
+  return {
+    flip: (next: boolean) => {
+      mq.matches = next;
+      listeners.forEach(l => l({ matches: next }));
+    },
+  };
 };
 
-const metaColors = () => Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')).map(m => [m.content, m.getAttribute('media')]);
+const metaColors = () =>
+  Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')).map(m => [
+    m.content,
+    m.getAttribute('media'),
+  ]);
 
 beforeEach(() => {
   localStorage.clear();
   resetThemeForTests();
   document.documentElement.className = '';
-  document.head.innerHTML = '<meta name="theme-color" content="#ecefe9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1d201d" media="(prefers-color-scheme: dark)">';
+  document.head.innerHTML =
+    '<meta name="theme-color" content="#ecefe9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1d201d" media="(prefers-color-scheme: dark)">';
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('useTheme', () => {
   it('suit le système sans rien enregistrer, et le suit en direct', () => {

@@ -30,9 +30,9 @@ interface NumberInputProps {
   className?: string;
   placeholder?: string;
   suffix?: string; // ex: '€'
-  min?: number;    // borne basse appliquée à la validation (ex: 0 pour un montant)
+  min?: number; // borne basse appliquée à la validation (ex: 0 pour un montant)
   minMessage?: string;
-  max?: number;    // borne haute appliquée à la validation (ex: 20 pour un taux)
+  max?: number; // borne haute appliquée à la validation (ex: 20 pour un taux)
   maxMessage?: string;
   /** Exemple affiché dans l'erreur `proposal` quand le texte est illisible (ex: « 2,5 »). */
   unreadableExample?: string;
@@ -49,9 +49,11 @@ interface NumberInputProps {
   decimals?: number;
 }
 
-const fmt = (n: number, decimals: number) => (isNaN(n) ? '' : n.toLocaleString('fr-FR', { maximumFractionDigits: decimals }));
+const fmt = (n: number, decimals: number) =>
+  isNaN(n) ? '' : n.toLocaleString('fr-FR', { maximumFractionDigits: decimals });
 /** Valeur brute à la française pour la saisie : « 0,186 », jamais « 0.186 ». */
-const rawFrench = (n: number | undefined | null): string => (n === undefined || n === null || isNaN(n) ? '' : String(n).replace('.', ','));
+const rawFrench = (n: number | undefined | null): string =>
+  n === undefined || n === null || isNaN(n) ? '' : String(n).replace('.', ',');
 const roundDecimals = (n: number, decimals: number): number => {
   if (!Number.isFinite(n)) return n;
   const factor = 10 ** decimals;
@@ -59,7 +61,7 @@ const roundDecimals = (n: number, decimals: number): number => {
 };
 const UNREADABLE_KEPT = 'Montant non reconnu : la valeur précédente est conservée.';
 const UNREADABLE_PENDING = 'Montant non reconnu : corrigez-le, ou videz le champ.';
-const NEGATIVE = 'Un montant négatif n\'est pas possible ici.';
+const NEGATIVE = "Un montant négatif n'est pas possible ici.";
 
 /**
  * Champ numérique au format français : séparateurs de milliers hors saisie, valeur brute
@@ -72,8 +74,28 @@ const NEGATIVE = 'Un montant négatif n\'est pas possible ici.';
  * fautif reste à l'écran avec son message : on voit ce qu'on a tapé, et on le corrige.
  */
 export const NumberInput: React.FC<NumberInputProps> = ({
-  value, onChange, proposal, emptyBehavior = 'zero', onUnreadableChange, aside, className, placeholder,
-  suffix, min, minMessage, max, maxMessage, unreadableExample, unreadableMessage, customError, onKeyDown, id, inputRef, describedBy, invalid, decimals = 2,
+  value,
+  onChange,
+  proposal,
+  emptyBehavior = 'zero',
+  onUnreadableChange,
+  aside,
+  className,
+  placeholder,
+  suffix,
+  min,
+  minMessage,
+  max,
+  maxMessage,
+  unreadableExample,
+  unreadableMessage,
+  customError,
+  onKeyDown,
+  id,
+  inputRef,
+  describedBy,
+  invalid,
+  decimals = 2,
 }) => {
   const [focused, setFocused] = useState(false);
   /** Ce que vaut un champ vidé. */
@@ -90,21 +112,27 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   const errorId = useId();
   const reported = useRef(false);
   const notify = useRef(onUnreadableChange);
-  useEffect(() => { notify.current = onUnreadableChange; });
+  useEffect(() => {
+    notify.current = onUnreadableChange;
+  });
   const reportUnreadable = (bad: boolean) => {
     reported.current = bad;
     notify.current?.(bad);
   };
   // Champ retiré de l'écran (type de compte changé) : son erreur ne bloque plus rien.
-  useEffect(() => () => {
-    if (!reported.current) return;
-    reported.current = false;
-    notify.current?.(false);
-  }, []);
+  useEffect(
+    () => () => {
+      if (!reported.current) return;
+      reported.current = false;
+      notify.current?.(false);
+    },
+    [],
+  );
 
   const outOfBoundsMsg = (n: number): string | null => {
     if (min !== undefined && n < min) return minMessage ?? NEGATIVE;
-    if (max !== undefined && n > max) return maxMessage ?? `Maximum : ${fmt(max, decimals)}${suffix ? ` ${suffix}` : ''}.`;
+    if (max !== undefined && n > max)
+      return maxMessage ?? `Maximum : ${fmt(max, decimals)}${suffix ? ` ${suffix}` : ''}.`;
     return null;
   };
 
@@ -174,7 +202,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         inputMode="decimal"
         aria-invalid={invalid || !!error || undefined}
         aria-describedby={[describedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined}
-        value={focused || badInput !== null ? raw : pending ?? fmt(value, decimals)}
+        value={focused || badInput !== null ? raw : (pending ?? fmt(value, decimals))}
         placeholder={placeholder}
         onFocus={() => {
           setFocused(true);
@@ -182,14 +210,20 @@ export const NumberInput: React.FC<NumberInputProps> = ({
           valueAtFocus.current = value;
           emittedSinceFocus.current = false;
           known.current = shown;
-          if (badInput === null) setRaw(pending ?? (value || emptyBehavior === 'none' || proposal?.typed ? rawFrench(value) : ''));
+          if (badInput === null)
+            setRaw(pending ?? (value || emptyBehavior === 'none' || proposal?.typed ? rawFrench(value) : ''));
         }}
         // Coller le montant déjà proposé ne change pas le texte (React ne le signale pas) : c'est une saisie.
-        onInput={e => { if (e.currentTarget.value === raw) takeProposal(raw); }}
+        onInput={e => {
+          if (e.currentTarget.value === raw) takeProposal(raw);
+        }}
         onChange={e => {
           const next = e.target.value;
           setRaw(next);
-          if (proposal) { takeProposal(next); return; }
+          if (proposal) {
+            takeProposal(next);
+            return;
+          }
           const parsed = parseFrenchNumber(next);
           const boundsErr = parsed !== null ? outOfBoundsMsg(parsed) : null;
           if (parsed !== null && !boundsErr) {
@@ -224,9 +258,12 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         onKeyDown={e => {
           if (e.key === 'Enter' && raw.trim() !== '') {
             const parsed = parseFrenchNumber(raw);
-            const err = parsed === null
-              ? (isAmbiguousThousands(raw) ? ambiguousThousandsMessage(raw) : UNREADABLE_KEPT)
-              : outOfBoundsMsg(parsed);
+            const err =
+              parsed === null
+                ? isAmbiguousThousands(raw)
+                  ? ambiguousThousandsMessage(raw)
+                  : UNREADABLE_KEPT
+                : outOfBoundsMsg(parsed);
             if (err) {
               e.preventDefault();
               e.stopPropagation();
@@ -282,15 +319,27 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         className={`${className ?? ''} ${suffix ? 'pr-8' : ''}`}
       />
       {suffix ? (
-        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-on-surface-variant text-sm font-medium">{suffix}</span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-on-surface-variant text-sm font-medium"
+        >
+          {suffix}
+        </span>
       ) : null}
     </div>
   );
   return (
     <div>
       {/* Même structure avec ou sans `aside` : le champ n'est jamais recréé (il perdrait la frappe en cours). */}
-      <div className={aside ? 'flex items-center gap-3' : undefined}>{field}{aside}</div>
-      {error && <p id={errorId} role="alert" className="text-xs font-medium text-error mt-1">{error}</p>}
+      <div className={aside ? 'flex items-center gap-3' : undefined}>
+        {field}
+        {aside}
+      </div>
+      {error && (
+        <p id={errorId} role="alert" className="text-xs font-medium text-error mt-1">
+          {error}
+        </p>
+      )}
     </div>
   );
 };

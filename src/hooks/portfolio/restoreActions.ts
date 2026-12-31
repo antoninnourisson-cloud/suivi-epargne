@@ -38,11 +38,17 @@ export const createRestoreActions = ({ engine, docState, secureShown }: RestoreD
     try {
       const parsed: unknown = JSON.parse(await file.text());
       const errors = validateImport(parsed);
-      if (errors.length > 0) { console.error('Import refusé', errors); return { ok: false }; }
+      if (errors.length > 0) {
+        console.error('Import refusé', errors);
+        return { ok: false };
+      }
       // La clé Gemini d'un fichier importé n'est jamais reprise non plus (voir applyData).
-      const done = await engine.replace(withPickerKey(parsed, docState.docRef.current.config.pickerApiKey), opts?.requireSetAside
-        ? { reason: 'restore', label: 'Vos données avant le retour à une copie de secours' }
-        : { reason: 'import', label: 'Vos données avant un import', optional: true });
+      const done = await engine.replace(
+        withPickerKey(parsed, docState.docRef.current.config.pickerApiKey),
+        opts?.requireSetAside
+          ? { reason: 'restore', label: 'Vos données avant le retour à une copie de secours' }
+          : { reason: 'import', label: 'Vos données avant un import', optional: true },
+      );
       if (!done.ok) {
         if (done.why === 'not-loaded') return { ok: false, error: NOT_LOADED_MESSAGE };
         throw new Error('SET_ASIDE_FAILED');
@@ -66,7 +72,10 @@ export const createRestoreActions = ({ engine, docState, secureShown }: RestoreD
   const restoreDriveBackup = async (id: string, label?: string): Promise<string> => {
     const raw: unknown = await readConfigFile(id);
     if (validateImport(raw).length > 0) throw new Error('BACKUP_INVALID');
-    const done = await engine.replace(raw, { reason: 'restore', label: `Vos données avant le retour à la copie${label ? ` ${label}` : ''}` });
+    const done = await engine.replace(raw, {
+      reason: 'restore',
+      label: `Vos données avant le retour à la copie${label ? ` ${label}` : ''}`,
+    });
     if (!done.ok) throw new Error(done.why === 'not-loaded' ? 'NOT_LOADED' : 'SET_ASIDE_FAILED');
     return done.undoId ?? '';
   };
@@ -83,12 +92,26 @@ export const createRestoreActions = ({ engine, docState, secureShown }: RestoreD
   const recoverSetAside = async (entryId: string): Promise<boolean> => {
     const entry = await getSetAside(entryId);
     if (!entry || validateImport(entry.data).length > 0) return false;
-    const done = await engine.replace(entry.data, { reason: 'recover', label: "Vos données avant la récupération d'une version mise de côté" });
+    const done = await engine.replace(entry.data, {
+      reason: 'recover',
+      label: "Vos données avant la récupération d'une version mise de côté",
+    });
     if (!done.ok) return false;
     // Elle ne quitte la liste qu'une fois à l'abri ailleurs (sinon elle y reste, en double : sans conséquence).
-    try { if (await secureShown()) await removeSetAside(entryId); } catch (err) { console.warn('Version récupérée, encore dans la liste', err); }
+    try {
+      if (await secureShown()) await removeSetAside(entryId);
+    } catch (err) {
+      console.warn('Version récupérée, encore dans la liste', err);
+    }
     return true;
   };
 
-  return { importData, listDriveBackups, restoreDriveBackup, listSetAsideVersions, clearSetAsideVersions, recoverSetAside };
+  return {
+    importData,
+    listDriveBackups,
+    restoreDriveBackup,
+    listSetAsideVersions,
+    clearSetAsideVersions,
+    recoverSetAside,
+  };
 };

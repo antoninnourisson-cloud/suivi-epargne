@@ -1,12 +1,28 @@
 import { describe, it, expect } from 'vitest';
 import {
-  generateRecoveryCode, formatRecoveryCode, parseRecoveryCode, deriveBackupKey, newSalt, encryptBackup, decryptBackup,
-  parseBackupBlob, b64urlEncode, b64urlDecode, CloudBackupError, shouldAutoUpload, AUTO_UPLOAD_INTERVAL_MS,
+  generateRecoveryCode,
+  formatRecoveryCode,
+  parseRecoveryCode,
+  deriveBackupKey,
+  newSalt,
+  encryptBackup,
+  decryptBackup,
+  parseBackupBlob,
+  b64urlEncode,
+  b64urlDecode,
+  CloudBackupError,
+  shouldAutoUpload,
+  AUTO_UPLOAD_INTERVAL_MS,
   type CloudBackupBlobV1,
 } from './cloudBackupCrypto';
 
 const errorCode = async (p: Promise<unknown>) => {
-  try { await p; return 'no error'; } catch (e) { return e instanceof CloudBackupError ? e.code : `other: ${String(e)}`; }
+  try {
+    await p;
+    return 'no error';
+  } catch (e) {
+    return e instanceof CloudBackupError ? e.code : `other: ${String(e)}`;
+  }
 };
 
 const setup = async (zip?: 'gzip' | 'none') => {
@@ -55,7 +71,14 @@ describe('copie chiffrée v1', () => {
   it('aller-retour : chiffrée puis déchiffrée avec le code (gzip et sans compression)', async () => {
     for (const zip of ['gzip', 'none'] as const) {
       const { bytes, blob, data } = await setup(zip);
-      expect(blob).toMatchObject({ format: 'pecule-backup', v: 1, kdf: 'HKDF-SHA256', cipher: 'AES-256-GCM', zip, createdAt: '2026-10-07T10:00:00.000Z' });
+      expect(blob).toMatchObject({
+        format: 'pecule-backup',
+        v: 1,
+        kdf: 'HKDF-SHA256',
+        cipher: 'AES-256-GCM',
+        zip,
+        createdAt: '2026-10-07T10:00:00.000Z',
+      });
       expect(blob.ct).not.toContain('Livret');
       expect(await decryptBackup(JSON.parse(JSON.stringify(blob)), bytes)).toBe(data);
     }
@@ -115,7 +138,9 @@ describe('copie chiffrée v1', () => {
 describe('envoi automatique', () => {
   const now = new Date('2026-10-07T12:00:00Z');
   const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
-  it('envoie la première fois', () => { expect(shouldAutoUpload(null, 'h', now)).toBe(true); });
+  it('envoie la première fois', () => {
+    expect(shouldAutoUpload(null, 'h', now)).toBe(true);
+  });
   it("n'envoie pas si rien n'a changé, même après une semaine", () => {
     expect(shouldAutoUpload({ lastUploadAt: ago(30 * 86_400_000), lastHash: 'h' }, 'h', now)).toBe(false);
   });

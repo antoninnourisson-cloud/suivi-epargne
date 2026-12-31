@@ -14,11 +14,20 @@ import type { ConflictCtx, ConflictVersion, SyncConflictView } from './syncShare
  * version « locale » est le fichier ouvert : son appareil vient de sa signature (`headStamp`).
  */
 export const buildConflictView = (
-  ctx: ConflictCtx, localData: GlobalAppData, headStamp: WriteStamp | null, thisDevice: string, deviceId: string,
+  ctx: ConflictCtx,
+  localData: GlobalAppData,
+  headStamp: WriteStamp | null,
+  thisDevice: string,
+  deviceId: string,
 ): SyncConflictView => {
   const duplicate = ctx.kind === 'duplicate';
   const local: ConflictVersion = duplicate
-    ? { data: localData, savedAt: ctx.localSavedAt, device: stampDevice(headStamp, ctx.localSavedAt), fromThisDevice: false }
+    ? {
+        data: localData,
+        savedAt: ctx.localSavedAt,
+        device: stampDevice(headStamp, ctx.localSavedAt),
+        fromThisDevice: false,
+      }
     : { data: localData, savedAt: ctx.localSavedAt, device: thisDevice, fromThisDevice: true };
   let remote: ConflictVersion | null = null;
   if (ctx.remoteStatus === 'ready') {
@@ -31,7 +40,10 @@ export const buildConflictView = (
     };
   }
   return {
-    kind: ctx.kind, local, remote, remoteStatus: ctx.remoteStatus,
+    kind: ctx.kind,
+    local,
+    remote,
+    remoteStatus: ctx.remoteStatus,
     remoteFromNewerApp: ctx.remoteStatus === 'ready' && isFromNewerApp(ctx.remoteRaw),
   };
 };
@@ -43,11 +55,17 @@ export const useDeviceIdentity = () => {
   const deviceId = useCallback(() => {
     if (!deviceIdRef.current) {
       let id = lsGet(DEVICE_ID_KEY);
-      if (!id) { id = crypto.randomUUID(); lsSet(DEVICE_ID_KEY, id); }
+      if (!id) {
+        id = crypto.randomUUID();
+        lsSet(DEVICE_ID_KEY, id);
+      }
       deviceIdRef.current = id;
     }
     return deviceIdRef.current;
   }, []);
-  const makeStamp = useCallback((): WriteStamp => ({ at: clockDate().toISOString(), device: thisDevice, deviceId: deviceId() }), [thisDevice, deviceId]);
+  const makeStamp = useCallback(
+    (): WriteStamp => ({ at: clockDate().toISOString(), device: thisDevice, deviceId: deviceId() }),
+    [thisDevice, deviceId],
+  );
   return { thisDevice, deviceId, makeStamp };
 };

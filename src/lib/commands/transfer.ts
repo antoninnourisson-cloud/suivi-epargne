@@ -22,7 +22,10 @@ export interface LinkedTransferInput {
  * versements cumulés des placements qui les suivent bougent avec (argent réellement déplacé).
  * Annulation exacte : les deux moitiés partent ensemble, ou l'annulation est refusée en entier.
  */
-export const linkedTransfer = (state: CommandState, input: LinkedTransferInput): CommandResult<{ linkId: string; movementIds: [string, string] }> => {
+export const linkedTransfer = (
+  state: CommandState,
+  input: LinkedTransferInput,
+): CommandResult<{ linkId: string; movementIds: [string, string] }> => {
   if (!isISODay(input.date)) return fail('invalid', 'Date invalide.');
   if (input.sourceId === input.destId) return fail('invalid', 'Source et destination doivent être différentes.');
   const source = state.accounts.find(a => a.id === input.sourceId);
@@ -31,13 +34,36 @@ export const linkedTransfer = (state: CommandState, input: LinkedTransferInput):
   const amount = round2(input.amount);
   if (!Number.isFinite(amount) || amount <= 0) return fail('invalid', 'Montant invalide.');
   if (!canWithdrawOwn(source, amount)) {
-    return fail('forbidden', `Fonds insuffisants : votre part sur ${source.name} n'est que de ${formatEUR(source.ownedAmount)}.`);
+    return fail(
+      'forbidden',
+      `Fonds insuffisants : votre part sur ${source.name} n'est que de ${formatEUR(source.ownedAmount)}.`,
+    );
   }
   const ids = input.ids ?? { linkId: crypto.randomUUID(), out: crypto.randomUUID(), in: crypto.randomUUID() };
-  const moveOut: AccountMovement = { id: ids.out, date: input.date, amount, label: `Virement vers ${dest.name}`, type: 'OUT', linkId: ids.linkId };
-  const moveIn: AccountMovement = { id: ids.in, date: input.date, amount, label: `Virement ${elideDe(source.name)}`, type: 'IN', linkId: ids.linkId, ...(source.type === AccountType.PER && dest.type === AccountType.PER ? { fromPer: true } : {}) };
-  const accounts = state.accounts.map(a => (a.id === source.id ? applyMovement(a, moveOut, 1, { trackDeposits: true })
-    : a.id === dest.id ? applyMovement(a, moveIn, 1, { trackDeposits: true }) : a));
+  const moveOut: AccountMovement = {
+    id: ids.out,
+    date: input.date,
+    amount,
+    label: `Virement vers ${dest.name}`,
+    type: 'OUT',
+    linkId: ids.linkId,
+  };
+  const moveIn: AccountMovement = {
+    id: ids.in,
+    date: input.date,
+    amount,
+    label: `Virement ${elideDe(source.name)}`,
+    type: 'IN',
+    linkId: ids.linkId,
+    ...(source.type === AccountType.PER && dest.type === AccountType.PER ? { fromPer: true } : {}),
+  };
+  const accounts = state.accounts.map(a =>
+    a.id === source.id
+      ? applyMovement(a, moveOut, 1, { trackDeposits: true })
+      : a.id === dest.id
+        ? applyMovement(a, moveIn, 1, { trackDeposits: true })
+        : a,
+  );
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,

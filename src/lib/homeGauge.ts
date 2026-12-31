@@ -74,7 +74,10 @@ export const payPeriodSavings = (opts: {
   const byPay = current.source !== 'calendar';
   // Fin de la fenêtre en cours : la prochaine paie attendue (bornée au dernier jour du mois),
   // sinon le 1er du mois suivant ; d'après une fiche seule, 30 jours.
-  const end = paydayDay || current.source === 'calendar' ? expectedPayDate(paydayDay, shiftMonth(current.payMonth, 1)) : current.end;
+  const end =
+    paydayDay || current.source === 'calendar'
+      ? expectedPayDate(paydayDay, shiftMonth(current.payMonth, 1))
+      : current.end;
   const startDay = frenchDay(parseISODate(current.start));
   const latest = must(history.at(-1), 'mois en cours');
   return {
@@ -93,7 +96,11 @@ export const payPeriodSavings = (opts: {
 };
 
 /** Repère tracé sur la jauge quand l'objectif et le seuil « bon mois » diffèrent. */
-export interface GaugeTick { kind: 'goal' | 'threshold'; amount: number; pct: number }
+export interface GaugeTick {
+  kind: 'goal' | 'threshold';
+  amount: number;
+  pct: number;
+}
 
 export interface SavingsGauge {
   /** « Épargne de novembre » (mois d'épargne) ou « Placé depuis le 1er octobre » (mois civil). */
@@ -144,9 +151,12 @@ export const savingsGauge = (opts: {
   const threshold = Math.max(0, round2(fullThreshold - loan));
   const max = Math.max(plan, threshold);
   const pctOf = (n: number) => (max > 0 ? Math.max(0, Math.min(100, (n / max) * 100)) : 0);
-  const smaller = plan > 0 && threshold > 0 && Math.abs(plan - threshold) >= 0.5
-    ? (plan < threshold ? { kind: 'goal' as const, amount: plan } : { kind: 'threshold' as const, amount: threshold })
-    : null;
+  const smaller =
+    plan > 0 && threshold > 0 && Math.abs(plan - threshold) >= 0.5
+      ? plan < threshold
+        ? { kind: 'goal' as const, amount: plan }
+        : { kind: 'threshold' as const, amount: threshold }
+      : null;
   return {
     title: period.byPay && period.key ? `Épargne ${elideDe(formatMonth(period.key))}` : `Placé ${period.since}`,
     since: period.byPay && period.key ? period.since.charAt(0).toUpperCase() + period.since.slice(1) : null,
@@ -163,4 +173,3 @@ export const savingsGauge = (opts: {
     until: period.byPay ? 'la prochaine paie' : 'la fin du mois',
   };
 };
-

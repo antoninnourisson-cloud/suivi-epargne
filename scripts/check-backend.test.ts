@@ -5,19 +5,26 @@ import { APP_ORIGIN, backendOriginFrom, checkBackend, statusVerdict } from './ch
 
 const ENV = 'VITE_BACKEND_URL=https://api.pecule-app.com\n';
 const reply = (status: number, body: unknown, allowOrigin: string | null = APP_ORIGIN) =>
-  new Response(JSON.stringify(body), { status, headers: allowOrigin ? { 'Access-Control-Allow-Origin': allowOrigin } : {} });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: allowOrigin ? { 'Access-Control-Allow-Origin': allowOrigin } : {},
+  });
 const fast = { delayMs: 0 };
 
 describe('check-backend', () => {
   it("lit l'origine du serveur (https seulement, chemin et barre finale ignorés)", () => {
-    expect(backendOriginFrom('# commentaire\nVITE_BACKEND_URL=https://api.pecule-app.com/\r\n')).toBe('https://api.pecule-app.com');
+    expect(backendOriginFrom('# commentaire\nVITE_BACKEND_URL=https://api.pecule-app.com/\r\n')).toBe(
+      'https://api.pecule-app.com',
+    );
     expect(backendOriginFrom('VITE_BACKEND_URL=http://api.pecule-app.com')).toBeNull();
     expect(backendOriginFrom('VITE_BACKEND_URL=')).toBeNull();
     expect(backendOriginFrom('AUTRE=1')).toBeNull();
   });
 
   it('vise bien le serveur du build publié (.env.production)', () => {
-    expect(backendOriginFrom(readFileSync(new URL('../.env.production', import.meta.url), 'utf8'))).toMatch(/^https:\/\//);
+    expect(backendOriginFrom(readFileSync(new URL('../.env.production', import.meta.url), 'utf8'))).toMatch(
+      /^https:\/\//,
+    );
   });
 
   it('exige 200, ok: true et le CORS de l’app', () => {
@@ -39,7 +46,9 @@ describe('check-backend', () => {
   });
 
   it('domaine inexistant : échec après les nouveaux essais, message qui dit quoi vérifier', async () => {
-    const fetchImpl = vi.fn(async () => { throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } }); });
+    const fetchImpl = vi.fn(async () => {
+      throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } });
+    });
     const v = await checkBackend(ENV, { fetchImpl, attempts: 3, ...fast });
     expect(v.ok).toBe(false);
     expect(v.message).toMatch(/ENOTFOUND/);
@@ -48,7 +57,8 @@ describe('check-backend', () => {
   });
 
   it('un raté passager puis une réponse correcte : succès', async () => {
-    const fetchImpl = vi.fn()
+    const fetchImpl = vi
+      .fn()
       .mockResolvedValueOnce(reply(522, { error: 'x' }))
       .mockResolvedValueOnce(reply(200, { ok: true }));
     expect((await checkBackend(ENV, { fetchImpl, ...fast })).ok).toBe(true);

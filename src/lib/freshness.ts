@@ -21,7 +21,8 @@ import { isBalanceReading, isStartingBalance } from './finance';
  */
 export const freshnessLimitDays = (type: AccountType): number | null => {
   switch (type) {
-    case AccountType.COMPTE_COURANT: return 30;
+    case AccountType.COMPTE_COURANT:
+      return 30;
     case AccountType.ASSURANCE_VIE:
     case AccountType.PEA:
     case AccountType.CTO:
@@ -31,8 +32,10 @@ export const freshnessLimitDays = (type: AccountType): number | null => {
     case AccountType.COMPTE_A_TERME:
       return 400;
     case AccountType.IMMOBILIER:
-    case AccountType.A_RECUPERER: return null;
-    default: return 90;
+    case AccountType.A_RECUPERER:
+      return null;
+    default:
+      return 90;
   }
 };
 
@@ -45,8 +48,15 @@ export const freshnessLimitDays = (type: AccountType): number | null => {
 const isObservation = (m: AccountMovement): boolean => isStartingBalance(m) || isBalanceReading(m);
 
 /** Dernier solde constaté ('YYYY-MM-DD', jamais après `todayISO`), ou `undefined` s'il n'y en a aucun. */
-export const lastBalanceCheck = (account: Pick<SavingsAccount, 'balanceCheckedAt' | 'movements'>, todayISO: string): string | undefined => {
-  let latest = account.balanceCheckedAt ? (account.balanceCheckedAt > todayISO ? todayISO : account.balanceCheckedAt) : undefined;
+export const lastBalanceCheck = (
+  account: Pick<SavingsAccount, 'balanceCheckedAt' | 'movements'>,
+  todayISO: string,
+): string | undefined => {
+  let latest = account.balanceCheckedAt
+    ? account.balanceCheckedAt > todayISO
+      ? todayISO
+      : account.balanceCheckedAt
+    : undefined;
   for (const m of account.movements) {
     if (m.date <= todayISO && isObservation(m) && (!latest || m.date > latest)) latest = m.date;
   }
@@ -66,7 +76,9 @@ export interface BalanceFreshness {
 export const balanceFreshness = (account: SavingsAccount, now: Date = clockDate()): BalanceFreshness => {
   const today = formatISODay(now);
   const checkedOn = lastBalanceCheck(account, today);
-  const days = checkedOn ? Math.round((parseISODate(today).getTime() - parseISODate(checkedOn).getTime()) / MS_PER_DAY) : null;
+  const days = checkedOn
+    ? Math.round((parseISODate(today).getTime() - parseISODate(checkedOn).getTime()) / MS_PER_DAY)
+    : null;
   const limit = freshnessLimitDays(account.type);
   return { checkedOn, days, limit, stale: limit !== null && (days === null || days >= limit) };
 };
@@ -87,8 +99,11 @@ export const findStaleBalances = (accounts: SavingsAccount[], now: Date = clockD
     .filter(a => a.totalAmount > 0.005)
     .map(a => ({ id: a.id, name: a.name, type: a.type, ...balanceFreshness(a, now) }))
     .filter(s => s.stale)
-    .sort((x, y) => (y.days === null ? Infinity : y.days - (y.limit ?? 0)) - (x.days === null ? Infinity : x.days - (x.limit ?? 0))
-      || x.name.localeCompare(y.name));
+    .sort(
+      (x, y) =>
+        (y.days === null ? Infinity : y.days - (y.limit ?? 0)) -
+          (x.days === null ? Infinity : x.days - (x.limit ?? 0)) || x.name.localeCompare(y.name),
+    );
 
 /** « vérifié aujourd'hui », « vérifié il y a 41 jours », « vérifié il y a 14 mois », « jamais vérifié ». */
 export const describeCheckAge = (days: number | null): string => {
@@ -105,11 +120,19 @@ export const describeCheckAge = (days: number | null): string => {
  * ou `null` s'il n'y en a aucun. `checked` : comment dire le dernier constat (un message lu plus tard donne
  * une date plutôt qu'un âge).
  */
-export const describeStaleBalances = (stale: StaleBalance[], checked = (s: StaleBalance) => describeCheckAge(s.days)): string | null => {
+export const describeStaleBalances = (
+  stale: StaleBalance[],
+  checked = (s: StaleBalance) => describeCheckAge(s.days),
+): string | null => {
   if (stale.length === 0) return null;
   const shown = stale.slice(0, 3).map(s => `${s.name} (${checked(s)})`);
   const rest = stale.length - shown.length;
-  const list = rest > 0 ? `${shown.join(', ')} et ${rest} autre${rest > 1 ? 's' : ''}` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} et ${shown[shown.length - 1]}` : shown[0];
+  const list =
+    rest > 0
+      ? `${shown.join(', ')} et ${rest} autre${rest > 1 ? 's' : ''}`
+      : shown.length > 1
+        ? `${shown.slice(0, -1).join(', ')} et ${shown[shown.length - 1]}`
+        : shown[0];
   return `${stale.length > 1 ? 'Soldes à vérifier' : 'Solde à vérifier'} : ${list}.`;
 };
 
@@ -133,7 +156,9 @@ export const offersBalanceCheck = (type: AccountType, f: Pick<BalanceFreshness, 
  * vérifié en tête), les comptes vides à la fin ; à égalité, l'ordre de l'utilisateur.
  */
 export const oldestCheckFirst = (accounts: SavingsAccount[], now: Date = clockDate()): SavingsAccount[] => {
-  const age = new Map(accounts.map(a => [a.id, a.totalAmount > 0.005 ? balanceFreshness(a, now).days ?? Infinity : -1]));
+  const age = new Map(
+    accounts.map(a => [a.id, a.totalAmount > 0.005 ? (balanceFreshness(a, now).days ?? Infinity) : -1]),
+  );
   return [...accounts].sort((a, b) => (age.get(a.id) === age.get(b.id) ? 0 : age.get(b.id)! - age.get(a.id)!));
 };
 
@@ -150,8 +175,14 @@ export const canConfirmInBulk = (account: SavingsAccount, now: Date = clockDate(
 };
 
 /** Solde constaté il y a `maxDays` jours au plus. */
-export const isRecentlyChecked = (account: Pick<SavingsAccount, 'balanceCheckedAt' | 'movements'>, maxDays: number, now: Date = clockDate()): boolean => {
+export const isRecentlyChecked = (
+  account: Pick<SavingsAccount, 'balanceCheckedAt' | 'movements'>,
+  maxDays: number,
+  now: Date = clockDate(),
+): boolean => {
   const today = formatISODay(now);
   const checked = lastBalanceCheck(account, today);
-  return !!checked && Math.round((parseISODate(today).getTime() - parseISODate(checked).getTime()) / MS_PER_DAY) <= maxDays;
+  return (
+    !!checked && Math.round((parseISODate(today).getTime() - parseISODate(checked).getTime()) / MS_PER_DAY) <= maxDays
+  );
 };

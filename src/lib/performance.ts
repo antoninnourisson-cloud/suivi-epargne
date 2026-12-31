@@ -14,7 +14,10 @@ import { round2, signedAmount } from './money';
 import { must } from './must';
 
 /** Flux du point de vue de l'épargnant : argent versé négatif, argent retiré ou valeur finale positifs. */
-export interface CashFlow { date: string; amount: number }
+export interface CashFlow {
+  date: string;
+  amount: number;
+}
 
 const DAYS_PER_YEAR = 365;
 
@@ -37,7 +40,8 @@ export const xirr = (flows: CashFlow[]): number | null => {
   const t0 = Math.min(...valid.map(f => dayNumber(f.date)));
   const points = valid.map(f => ({ t: (dayNumber(f.date) - t0) / DAYS_PER_YEAR, a: f.amount }));
   const npv = (r: number) => points.reduce((s, p) => s + p.a / Math.pow(1 + r, p.t), 0);
-  let lo = -0.9999, hi = 100;
+  let lo = -0.9999,
+    hi = 100;
   let fLo = npv(lo);
   const fHi = npv(hi);
   if (!Number.isFinite(fLo) || !Number.isFinite(fHi) || fLo * fHi > 0) return null;
@@ -45,7 +49,12 @@ export const xirr = (flows: CashFlow[]): number | null => {
     const mid = (lo + hi) / 2;
     const fMid = npv(mid);
     if (fMid === 0) return mid;
-    if (fMid * fLo < 0) { hi = mid; } else { lo = mid; fLo = fMid; }
+    if (fMid * fLo < 0) {
+      hi = mid;
+    } else {
+      lo = mid;
+      fLo = fMid;
+    }
   }
   return (lo + hi) / 2;
 };
@@ -72,7 +81,8 @@ export interface AccountPerformance {
 }
 
 /** Variation de valeur (cours, intérêts crédités, correction) : fait partie du rendement, ce n'est pas de l'argent versé, ni celui de vos parents que vous gardez. */
-const isReturnMovement = (m: AccountMovement) => m.kind === 'valuation' || (m.kind === 'adjustment' && m.tag !== 'kept');
+const isReturnMovement = (m: AccountMovement) =>
+  m.kind === 'valuation' || (m.kind === 'adjustment' && m.tag !== 'kept');
 
 /**
  * Performance d'un compte à `asOf` d'après ses mouvements :
@@ -110,7 +120,10 @@ export const accountPerformance = (account: SavingsAccount, asOf: Date = clockDa
   const rate = measured && years >= 7 / DAYS_PER_YEAR ? xirr(flows) : null;
   const periodReturn = rate === null ? null : Math.pow(1 + rate, years) - 1;
   return {
-    value, since, years, contributions,
+    value,
+    since,
+    years,
+    contributions,
     totalDeposits: account.totalDeposits,
     gain: round2(value - (account.totalDeposits ?? contributions)),
     measured,
@@ -166,8 +179,10 @@ export const livretAHistoryWithOfficial = (rateHistory: RateChange[] | undefined
   const oldest = own.reduce<string | null>((min, c) => (min === null || c.date < min ? c.date : min), null);
   const official: RateChange[] = [];
   for (let i = 1; i < LIVRET_A_OFFICIAL_RATES.length; i++) {
-    const before = LIVRET_A_OFFICIAL_RATES[i - 1], change = LIVRET_A_OFFICIAL_RATES[i];
-    if (before && change && (oldest === null || change.date < oldest)) official.push({ date: change.date, rate: before.rate });
+    const before = LIVRET_A_OFFICIAL_RATES[i - 1],
+      change = LIVRET_A_OFFICIAL_RATES[i];
+    if (before && change && (oldest === null || change.date < oldest))
+      official.push({ date: change.date, rate: before.rate });
   }
   return [...official, ...own];
 };
@@ -188,9 +203,13 @@ export const livretAOverPeriod = (
   if (!livretA) return null;
   if (!(livretA.interestRate && livretA.interestRate > 0)) return null;
   const history = livretAHistoryWithOfficial(livretA.rateHistory);
-  const annualRate = averageRateBetween({ interestRate: livretA.interestRate, rateHistory: history }, perf.since, formatISODay(asOf));
+  const annualRate = averageRateBetween(
+    { interestRate: livretA.interestRate, rateHistory: history },
+    perf.since,
+    formatISODay(asOf),
+  );
   if (!(annualRate > 0)) return null;
-  return { annualRate, periodReturn: annualRate / 100 * perf.years };
+  return { annualRate, periodReturn: (annualRate / 100) * perf.years };
 };
 
 /** Placement dont la valeur bouge avec les marchés : on y mesure une performance. */
@@ -231,7 +250,8 @@ export interface AssumedRate {
  */
 export const assumedAnnualRate = (account: SavingsAccount, asOf: Date = clockDate()): AssumedRate => {
   if (!isMarketAccount(account)) return { rate: account.interestRate ?? 0, source: 'entered' };
-  if (account.interestRate !== undefined && account.interestRate !== 0) return { rate: account.interestRate, source: 'entered' };
+  if (account.interestRate !== undefined && account.interestRate !== 0)
+    return { rate: account.interestRate, source: 'entered' };
   const perf = accountPerformance(account, asOf);
   if (!perf || perf.annualized === null) return { rate: 0, source: 'missing' };
   if (account.type === AccountType.CRYPTO) return { rate: 0, source: 'missing', reason: 'volatile' };
@@ -258,13 +278,24 @@ export interface ProjectionAssumption {
  * changent pas, donc le plan de placement (qui classe les comptes selon leur taux SAISI)
  * reste celui du Pilotage. `assumptions` liste ces hypothèses et les placements « à renseigner ».
  */
-export const withAssumedRates = (accounts: SavingsAccount[], asOf: Date = clockDate()): { rates: Record<string, number>; assumptions: ProjectionAssumption[] } => {
+export const withAssumedRates = (
+  accounts: SavingsAccount[],
+  asOf: Date = clockDate(),
+): { rates: Record<string, number>; assumptions: ProjectionAssumption[] } => {
   const assumptions: ProjectionAssumption[] = [];
   const rates: Record<string, number> = {};
   for (const a of accounts) {
     const r = assumedAnnualRate(a, asOf);
     if (r.source === 'entered') continue;
-    assumptions.push({ id: a.id, name: a.name, rate: r.rate, source: r.source, since: r.since, observedRate: r.observedRate, reason: r.reason });
+    assumptions.push({
+      id: a.id,
+      name: a.name,
+      rate: r.rate,
+      source: r.source,
+      since: r.since,
+      observedRate: r.observedRate,
+      reason: r.reason,
+    });
     if (r.source === 'observed') rates[a.id] = r.rate;
   }
   return { rates, assumptions };
@@ -281,7 +312,10 @@ export type ProjectionHypotheses = ReturnType<typeof withAssumedRates>;
  * Rendement, simulateur « Et si… », plan solo et alertes l'appliquent tous : même compte,
  * même croissance partout.
  */
-export const growthView = (account: SavingsAccount, assumedRates?: Readonly<Record<string, number>>): SavingsAccount => {
+export const growthView = (
+  account: SavingsAccount,
+  assumedRates?: Readonly<Record<string, number>>,
+): SavingsAccount => {
   const assumed = assumedRates?.[account.id];
   return assumed === undefined ? account : { ...account, interestRate: assumed, managementFee: undefined };
 };

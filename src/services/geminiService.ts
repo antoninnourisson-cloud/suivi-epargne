@@ -34,12 +34,13 @@ const modelChain = (): string[] => {
 };
 
 /** Contenu d'un fichier de l'appareil en base64 (sans l'en-tête `data:`), tel que l'attend Gemini. */
-export const fileToBase64 = (file: Blob) => new Promise<string>((resolve, reject) => {
-  const r = new FileReader();
-  r.onload = () => resolve(String(r.result).split(',')[1] || '');
-  r.onerror = () => reject(r.error);
-  r.readAsDataURL(file);
-});
+export const fileToBase64 = (file: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
 
 // Statuts qui justifient de réessayer : surcharge / quota momentané / erreur passagère.
 // 400 (requête invalide), 401/403 (clé refusée) ne changeront pas en réessayant.
@@ -49,7 +50,13 @@ export class GeminiError extends Error {
   // 'OVERLOADED' : tous les modèles étaient saturés malgré les nouvelles tentatives —
   // l'UI invite alors à réessayer plus tard plutôt que d'évoquer un problème de clé.
   // 'AUTH' : clé absente ou refusée ; 'LEAKED' : clé bloquée par Google parce qu'elle a été publiée.
-  constructor(message: string, public code?: 'OVERLOADED' | 'AUTH' | 'LEAKED') { super(message); this.name = 'GeminiError'; }
+  constructor(
+    message: string,
+    public code?: 'OVERLOADED' | 'AUTH' | 'LEAKED',
+  ) {
+    super(message);
+    this.name = 'GeminiError';
+  }
 }
 
 /**
@@ -65,7 +72,8 @@ const keyErrorOf = (status: number, body: string): 'AUTH' | 'LEAKED' | undefined
 /** Clé refusée ou bloquée : message en clair, le même partout. `null` pour toute autre erreur. */
 export const describeKeyError = (e: unknown): string | null => {
   const code = e instanceof GeminiError ? e.code : undefined;
-  if (code === 'LEAKED') return 'Google a bloqué votre clé Gemini, trouvée dans un endroit public. Elle ne marchera plus : créez-en une nouvelle, puis collez-la dans Paramètres › Clés et services.';
+  if (code === 'LEAKED')
+    return 'Google a bloqué votre clé Gemini, trouvée dans un endroit public. Elle ne marchera plus : créez-en une nouvelle, puis collez-la dans Paramètres › Clés et services.';
   if (code === 'AUTH') return 'Gemini refuse la clé API : vérifiez-la dans Paramètres › Clés et services.';
   return null;
 };
@@ -90,16 +98,21 @@ const DOCUMENT_THINKING = 'low';
 const withThinking = (body: string, model: string, level: string | undefined): string => {
   if (!level || !/^gemini-3/.test(model)) return body;
   const parsed = JSON.parse(body) as { generationConfig?: Record<string, unknown> };
-  return JSON.stringify({ ...parsed, generationConfig: { ...parsed.generationConfig, thinkingConfig: { thinkingLevel: level } } });
+  return JSON.stringify({
+    ...parsed,
+    generationConfig: { ...parsed.generationConfig, thinkingConfig: { thinkingLevel: level } },
+  });
 };
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /** Corps illisible : `fallback`. Délai dépassé pendant la lecture : l'erreur remonte. */
-const unlessAborted = <T>(fallback: T) => (e: unknown): T => {
-  if ((e as { name?: string } | null)?.name === 'AbortError') throw e;
-  return fallback;
-};
+const unlessAborted =
+  <T>(fallback: T) =>
+  (e: unknown): T => {
+    if ((e as { name?: string } | null)?.name === 'AbortError') throw e;
+    return fallback;
+  };
 
 type ModelReply = { ok: true; data: unknown } | { ok: false; status: number; text: string };
 
@@ -122,10 +135,10 @@ const callModel = async (model: string, apiKey: string, body: string, timeoutMs:
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         signal: controller.signal,
         body,
-      }
+      },
     );
     return r.ok
-      ? { ok: true, data: await r.json().catch(unlessAborted(null)) as unknown }
+      ? { ok: true, data: (await r.json().catch(unlessAborted(null))) as unknown }
       : { ok: false, status: r.status, text: await r.text().catch(unlessAborted('')) };
   } finally {
     clearTimeout(timer);
@@ -137,7 +150,10 @@ const responseText = (data: unknown): string => {
   const parts = (data as { candidates?: { content?: { parts?: unknown } }[] } | null)?.candidates?.[0]?.content?.parts;
   if (!Array.isArray(parts)) return '';
   return parts
-    .filter((p): p is { text?: unknown; thought?: unknown } => !!p && typeof p === 'object' && !(p as { thought?: unknown }).thought)
+    .filter(
+      (p): p is { text?: unknown; thought?: unknown } =>
+        !!p && typeof p === 'object' && !(p as { thought?: unknown }).thought,
+    )
     .map(p => (typeof p.text === 'string' ? p.text : ''))
     .join('');
 };
@@ -152,7 +168,10 @@ const responseText = (data: unknown): string => {
  * sans réponse. Renvoie le texte de la réponse (jamais vide).
  */
 const generate = async (
-  apiKey: string, body: string, retryDelays: number[], timeoutMs: number,
+  apiKey: string,
+  body: string,
+  retryDelays: number[],
+  timeoutMs: number,
   extra: { thinkingLevel?: string; deadlineMs?: number } = {},
 ): Promise<string> => {
   if (!apiKey) throw new GeminiError('GEMINI_API_KEY_MISSING', 'AUTH');
@@ -166,12 +185,18 @@ const generate = async (
       if (attempt > 0) await sleep(delay);
       // Moins de 5 s avant la limite totale : inutile de lancer une requête de plus.
       const remaining = deadline - clockMs();
-      if (remaining < 5_000) { lastFailure ||= 'durée maximale atteinte'; break outer; }
+      if (remaining < 5_000) {
+        lastFailure ||= 'durée maximale atteinte';
+        break outer;
+      }
       let r: ModelReply;
       try {
         r = await callModel(model, apiKey, modelBody, Math.min(timeoutMs, remaining));
       } catch (e: unknown) {
-        if ((e as { name?: string } | null)?.name === 'AbortError') { lastFailure = `${model} : délai dépassé`; continue outer; }
+        if ((e as { name?: string } | null)?.name === 'AbortError') {
+          lastFailure = `${model} : délai dépassé`;
+          continue outer;
+        }
         throw e; // réseau coupé : inutile d'insister
       }
       if (r.ok) {
@@ -187,39 +212,64 @@ const generate = async (
       }
     }
   }
-  throw new GeminiError(`Gemini indisponible après plusieurs tentatives sur ${models.length} modèles (dernier échec : ${lastFailure})`, 'OVERLOADED');
+  throw new GeminiError(
+    `Gemini indisponible après plusieurs tentatives sur ${models.length} modèles (dernier échec : ${lastFailure})`,
+    'OVERLOADED',
+  );
 };
 
 /** Réponse JSON (sortie structurée) : un objet, sinon RÉPONSE_GEMINI_ILLISIBLE. */
 const parseObject = (text: string): Record<string, unknown> => {
   // Certains modèles entourent encore le JSON d'une clôture Markdown malgré la consigne.
-  const bare = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const bare = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
   let parsed: unknown;
-  try { parsed = JSON.parse(bare); } catch { throw new GeminiError('RÉPONSE_GEMINI_ILLISIBLE'); }
+  try {
+    parsed = JSON.parse(bare);
+  } catch {
+    throw new GeminiError('RÉPONSE_GEMINI_ILLISIBLE');
+  }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new GeminiError('RÉPONSE_GEMINI_ILLISIBLE');
   return parsed as Record<string, unknown>;
 };
 
 /** Corps d'une requête « document + consigne → JSON de ce schéma ». */
-const documentRequest = (prompt: string, base64Data: string, mimeType: string, schema: object) => JSON.stringify({
-  contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
-  generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
-});
+const documentRequest = (prompt: string, base64Data: string, mimeType: string, schema: object) =>
+  JSON.stringify({
+    contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
+  });
 
 // Filtrage défensif : nombres finis seulement (un montant en texte « 2 050,00 » est refusé,
 // pas deviné), chaînes non vides et raccourcies.
 const finite = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
-const text = (v: unknown, max = 120): string | undefined => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+const text = (v: unknown, max = 120): string | undefined =>
+  typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
 const inRange = (v: unknown, min: number, max: number): number | undefined => {
   const n = finite(v);
   return n !== undefined && n >= min && n <= max ? n : undefined;
 };
 
 /** Document lu avec un schéma, réponse brute à filtrer par l'appelant (services/captureReader). */
-export const readDocument = async (apiKey: string, prompt: string, base64Data: string, mimeType: string, schema: object, options: ExtractOptions = {}): Promise<Record<string, unknown>> =>
-  parseObject(await generate(apiKey, documentRequest(prompt, base64Data, mimeType, schema),
-    options.retryDelaysMs ?? [2_000, 6_000], options.requestTimeoutMs ?? 60_000,
-    { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 150_000 }));
+export const readDocument = async (
+  apiKey: string,
+  prompt: string,
+  base64Data: string,
+  mimeType: string,
+  schema: object,
+  options: ExtractOptions = {},
+): Promise<Record<string, unknown>> =>
+  parseObject(
+    await generate(
+      apiKey,
+      documentRequest(prompt, base64Data, mimeType, schema),
+      options.retryDelaysMs ?? [2_000, 6_000],
+      options.requestTimeoutMs ?? 60_000,
+      { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 150_000 },
+    ),
+  );
 
 // --- Fiches de paie ---
 
@@ -232,14 +282,35 @@ const RESPONSE_SCHEMA = {
     employer: { type: 'STRING', description: "Nom de l'employeur" },
     period: { type: 'STRING', description: 'Période de paie au format AAAA-MM' },
     grossAmount: { type: 'NUMBER', description: 'Salaire brut du mois, en euros' },
-    socialCharges: { type: 'NUMBER', description: 'Total des cotisations et contributions salariales retenues sur le brut ce mois, en euros' },
-    netAmount: { type: 'NUMBER', description: "Net à payer AVANT impôt sur le revenu, en euros (ligne généralement intitulée « Net à payer avant impôt sur le revenu »)" },
-    netTaxable: { type: 'NUMBER', description: 'Net imposable du mois, en euros (assiette fiscale, différente du net à payer)' },
+    socialCharges: {
+      type: 'NUMBER',
+      description: 'Total des cotisations et contributions salariales retenues sur le brut ce mois, en euros',
+    },
+    netAmount: {
+      type: 'NUMBER',
+      description:
+        'Net à payer AVANT impôt sur le revenu, en euros (ligne généralement intitulée « Net à payer avant impôt sur le revenu »)',
+    },
+    netTaxable: {
+      type: 'NUMBER',
+      description: 'Net imposable du mois, en euros (assiette fiscale, différente du net à payer)',
+    },
     navigoRefund: { type: 'NUMBER', description: 'Remboursement transport (Navigo), en euros' },
-    mealVouchers: { type: 'NUMBER', description: 'Part SALARIALE des titres-restaurant retenue sur la paie ce mois (montant déduit du salaire), en euros' },
+    mealVouchers: {
+      type: 'NUMBER',
+      description:
+        'Part SALARIALE des titres-restaurant retenue sur la paie ce mois (montant déduit du salaire), en euros',
+    },
     mutuelleCost: { type: 'NUMBER', description: 'Part salariale de la mutuelle retenue ce mois, en euros' },
-    incomeTaxWithheld: { type: 'NUMBER', description: 'Prélèvement à la source (impôt sur le revenu) réellement retenu ce mois, en euros' },
-    netPaid: { type: 'NUMBER', description: 'Net payé / net versé : le montant réellement viré sur le compte bancaire ce mois, APRÈS impôt sur le revenu, en euros' },
+    incomeTaxWithheld: {
+      type: 'NUMBER',
+      description: 'Prélèvement à la source (impôt sur le revenu) réellement retenu ce mois, en euros',
+    },
+    netPaid: {
+      type: 'NUMBER',
+      description:
+        'Net payé / net versé : le montant réellement viré sur le compte bancaire ce mois, APRÈS impôt sur le revenu, en euros',
+    },
   },
 };
 
@@ -293,11 +364,15 @@ export const extractPayslipData = async (
   apiKey: string,
   base64Data: string,
   mimeType: string,
-  options: ExtractOptions = {}
+  options: ExtractOptions = {},
 ): Promise<PayslipExtractedData> => {
-  const answer = await generate(apiKey, documentRequest(PROMPT, base64Data, mimeType, RESPONSE_SCHEMA),
-    options.retryDelaysMs ?? [2_000, 6_000], options.requestTimeoutMs ?? 60_000,
-    { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 150_000 });
+  const answer = await generate(
+    apiKey,
+    documentRequest(PROMPT, base64Data, mimeType, RESPONSE_SCHEMA),
+    options.retryDelaysMs ?? [2_000, 6_000],
+    options.requestTimeoutMs ?? 60_000,
+    { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 150_000 },
+  );
   return sanitizePayslip(parseObject(answer));
 };
 
@@ -305,33 +380,58 @@ export const extractPayslipData = async (
  * Question libre à Gemini avec la recherche Google activée (veille fiscale). Renvoie le
  * texte de la réponse. Même chaîne de modèles et mêmes reprises que l'extraction.
  */
-export const askGeminiWithSearch = async (apiKey: string, prompt: string, timeoutMs = 90_000, useSearch = true, options: Pick<ExtractOptions, 'retryDelaysMs'> = {}): Promise<string> => {
+export const askGeminiWithSearch = async (
+  apiKey: string,
+  prompt: string,
+  timeoutMs = 90_000,
+  useSearch = true,
+  options: Pick<ExtractOptions, 'retryDelaysMs'> = {},
+): Promise<string> => {
   // La recherche Google n'est pas incluse dans la clé gratuite : sans elle, Gemini lit
   // seulement le texte fourni dans la question.
-  const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], ...(useSearch ? { tools: [{ google_search: {} }] } : {}) });
+  const body = JSON.stringify({
+    contents: [{ parts: [{ text: prompt }] }],
+    ...(useSearch ? { tools: [{ google_search: {} }] } : {}),
+  });
   return generate(apiKey, body, options.retryDelaysMs ?? [4_000], timeoutMs);
 };
 
 // --- Avis d'imposition ---
 
 export interface TaxNoticeData {
-  incomeYear?: number;   // année des revenus (avis 2026 = revenus 2025)
-  rfr?: number;          // revenu fiscal de référence
-  parts?: number;        // nombre de parts
-  netTax?: number;       // impôt net
+  incomeYear?: number; // année des revenus (avis 2026 = revenus 2025)
+  rfr?: number; // revenu fiscal de référence
+  parts?: number; // nombre de parts
+  netTax?: number; // impôt net
   balance?: TaxNoticeBalance; // reste à payer ou remboursement, tel qu'écrit sur l'avis
 }
 
 const TAX_NOTICE_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    incomeYear: { type: 'INTEGER', description: "Année des REVENUS déclarés (ex. un avis 2026 porte sur les revenus 2025)" },
+    incomeYear: {
+      type: 'INTEGER',
+      description: 'Année des REVENUS déclarés (ex. un avis 2026 porte sur les revenus 2025)',
+    },
     rfr: { type: 'NUMBER', description: 'Revenu fiscal de référence, en euros' },
     parts: { type: 'NUMBER', description: 'Nombre de parts du foyer fiscal' },
-    netTax: { type: 'NUMBER', description: "Impôt sur le revenu net à payer (ou 0), en euros" },
-    balanceKind: { type: 'STRING', enum: ['A_PAYER', 'REMBOURSEMENT', 'NUL'], description: "Solde écrit sur l'avis : A_PAYER (« reste à payer » / « montant à payer »), REMBOURSEMENT (« remboursement » / « restitution »), NUL (rien à payer ni à recevoir)" },
-    balanceAmount: { type: 'NUMBER', description: "Montant du solde (reste à payer ou remboursement), en euros, toujours positif, tel qu'écrit sur l'avis" },
-    balanceDate: { type: 'STRING', description: "Date écrite sur l'avis à laquelle la somme sera prélevée (reste à payer) ou versée (remboursement), au format AAAA-MM-JJ ; à omettre si l'avis n'en donne pas" },
+    netTax: { type: 'NUMBER', description: 'Impôt sur le revenu net à payer (ou 0), en euros' },
+    balanceKind: {
+      type: 'STRING',
+      enum: ['A_PAYER', 'REMBOURSEMENT', 'NUL'],
+      description:
+        "Solde écrit sur l'avis : A_PAYER (« reste à payer » / « montant à payer »), REMBOURSEMENT (« remboursement » / « restitution »), NUL (rien à payer ni à recevoir)",
+    },
+    balanceAmount: {
+      type: 'NUMBER',
+      description:
+        "Montant du solde (reste à payer ou remboursement), en euros, toujours positif, tel qu'écrit sur l'avis",
+    },
+    balanceDate: {
+      type: 'STRING',
+      description:
+        "Date écrite sur l'avis à laquelle la somme sera prélevée (reste à payer) ou versée (remboursement), au format AAAA-MM-JJ ; à omettre si l'avis n'en donne pas",
+    },
   },
 };
 
@@ -373,20 +473,33 @@ export const sanitizeTaxNotice = (parsed: Record<string, unknown>, now = clockDa
   const balanceDate = validIsoDay(parsed.balanceDate, now.getFullYear() - 1, now.getFullYear() + 1);
   return {
     // Année des revenus : entière, jamais dans le futur (un avis porte sur l'année passée).
-    incomeYear: year !== undefined && Number.isInteger(year) && year >= 2000 && year <= now.getFullYear() ? year : undefined,
+    incomeYear:
+      year !== undefined && Number.isInteger(year) && year >= 2000 && year <= now.getFullYear() ? year : undefined,
     rfr: rfr === undefined ? undefined : Math.round(rfr),
     parts: validTaxParts(parsed.parts),
     netTax: netTax === undefined ? undefined : round2(netTax),
     // Solde : seulement une nature connue ET un montant positif ; la date reste facultative.
-    balance: kind && amount !== undefined && round2(amount) > 0 ? { kind, amount: round2(amount), ...(balanceDate ? { date: balanceDate } : {}) } : undefined,
+    balance:
+      kind && amount !== undefined && round2(amount) > 0
+        ? { kind, amount: round2(amount), ...(balanceDate ? { date: balanceDate } : {}) }
+        : undefined,
   };
 };
 
 /** Lit un avis d'imposition (PDF ou photo). Même chaîne de modèles et reprises que les fiches de paie. */
-export const extractTaxNotice = async (apiKey: string, base64Data: string, mimeType: string, options: ExtractOptions = {}): Promise<TaxNoticeData> => {
-  const answer = await generate(apiKey, documentRequest(TAX_NOTICE_PROMPT, base64Data, mimeType, TAX_NOTICE_SCHEMA),
-    options.retryDelaysMs ?? [3_000, 6_000], options.requestTimeoutMs ?? 60_000,
-    { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 150_000 });
+export const extractTaxNotice = async (
+  apiKey: string,
+  base64Data: string,
+  mimeType: string,
+  options: ExtractOptions = {},
+): Promise<TaxNoticeData> => {
+  const answer = await generate(
+    apiKey,
+    documentRequest(TAX_NOTICE_PROMPT, base64Data, mimeType, TAX_NOTICE_SCHEMA),
+    options.retryDelaysMs ?? [3_000, 6_000],
+    options.requestTimeoutMs ?? 60_000,
+    { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 150_000 },
+  );
   return sanitizeTaxNotice(parseObject(answer));
 };
 
@@ -395,9 +508,13 @@ export const extractTaxNotice = async (apiKey: string, base64Data: string, mimeT
 const ANNUAL_STATEMENT_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    year: { type: 'INTEGER', description: "Année du relevé (celle du 31 décembre de la valeur indiquée)" },
+    year: { type: 'INTEGER', description: 'Année du relevé (celle du 31 décembre de la valeur indiquée)' },
     valueAtYearEnd: { type: 'NUMBER', description: 'Valeur du contrat ou du compte au 31 décembre, en euros' },
-    deposits: { type: 'NUMBER', description: "Total des versements de l'année (cotisations, dépôts), en euros, hors intérêts, sans en déduire les retraits" },
+    deposits: {
+      type: 'NUMBER',
+      description:
+        "Total des versements de l'année (cotisations, dépôts), en euros, hors intérêts, sans en déduire les retraits",
+    },
     rate: { type: 'NUMBER', description: "Taux de rendement servi sur l'année, en pourcentage (2,6 pour 2,6 %)" },
     interest: { type: 'NUMBER', description: "Intérêts ou gains crédités sur l'année, en euros" },
   },
@@ -415,11 +532,17 @@ const ANNUAL_MAX_AMOUNT = 100_000_000;
  */
 export const sanitizeAnnualStatement = (parsed: Record<string, unknown>, now = clockDate()): AnnualStatementData => {
   const year = finite(parsed.year);
-  const money = (v: unknown) => { const n = inRange(v, 0, ANNUAL_MAX_AMOUNT); return n === undefined ? undefined : round2(n); };
+  const money = (v: unknown) => {
+    const n = inRange(v, 0, ANNUAL_MAX_AMOUNT);
+    return n === undefined ? undefined : round2(n);
+  };
   const rate = inRange(parsed.rate, -100, 100);
   return {
     year: year !== undefined && Number.isInteger(year) && year >= 2000 && year <= now.getFullYear() ? year : undefined,
-    valueAtYearEnd: (() => { const n = finite(parsed.valueAtYearEnd); return n !== undefined && Math.abs(n) <= ANNUAL_MAX_AMOUNT ? round2(n) : undefined; })(),
+    valueAtYearEnd: (() => {
+      const n = finite(parsed.valueAtYearEnd);
+      return n !== undefined && Math.abs(n) <= ANNUAL_MAX_AMOUNT ? round2(n) : undefined;
+    })(),
     deposits: money(parsed.deposits),
     rate: rate === undefined ? undefined : Math.round(rate * 1000) / 1000,
     interest: money(parsed.interest),
@@ -427,10 +550,19 @@ export const sanitizeAnnualStatement = (parsed: Record<string, unknown>, now = c
 };
 
 /** Lit le relevé annuel d'un placement (PDF ou photo). Rien n'est enregistré ici : la feuille de clôture préremplit, l'utilisateur valide. */
-export const extractAnnualStatement = async (apiKey: string, base64Data: string, mimeType: string, options: ExtractOptions = {}): Promise<AnnualStatementData> => {
-  const answer = await generate(apiKey, documentRequest(ANNUAL_STATEMENT_PROMPT, base64Data, mimeType, ANNUAL_STATEMENT_SCHEMA),
-    options.retryDelaysMs ?? [2_000, 6_000], options.requestTimeoutMs ?? 90_000,
-    { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 180_000 });
+export const extractAnnualStatement = async (
+  apiKey: string,
+  base64Data: string,
+  mimeType: string,
+  options: ExtractOptions = {},
+): Promise<AnnualStatementData> => {
+  const answer = await generate(
+    apiKey,
+    documentRequest(ANNUAL_STATEMENT_PROMPT, base64Data, mimeType, ANNUAL_STATEMENT_SCHEMA),
+    options.retryDelaysMs ?? [2_000, 6_000],
+    options.requestTimeoutMs ?? 90_000,
+    { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 180_000 },
+  );
   return sanitizeAnnualStatement(parseObject(answer));
 };
 
@@ -448,20 +580,39 @@ const STATEMENT_SCHEMA = {
       items: {
         type: 'OBJECT',
         properties: {
-          name: { type: 'STRING', description: "Intitulé du compte tel qu'il est écrit (ex. « Livret A », « Compte de dépôt »)" },
-          numberEnd: { type: 'STRING', description: 'Les 4 DERNIERS chiffres du numéro de compte seulement (jamais le numéro complet ni l\'IBAN)' },
-          openingBalance: { type: 'NUMBER', description: 'Ancien solde (début de période), en euros, négatif si le compte est débiteur' },
-          closingBalance: { type: 'NUMBER', description: 'Nouveau solde (fin de période), en euros, négatif si le compte est débiteur' },
+          name: {
+            type: 'STRING',
+            description: "Intitulé du compte tel qu'il est écrit (ex. « Livret A », « Compte de dépôt »)",
+          },
+          numberEnd: {
+            type: 'STRING',
+            description: "Les 4 DERNIERS chiffres du numéro de compte seulement (jamais le numéro complet ni l'IBAN)",
+          },
+          openingBalance: {
+            type: 'NUMBER',
+            description: 'Ancien solde (début de période), en euros, négatif si le compte est débiteur',
+          },
+          closingBalance: {
+            type: 'NUMBER',
+            description: 'Nouveau solde (fin de période), en euros, négatif si le compte est débiteur',
+          },
           closingDate: { type: 'STRING', description: 'Date du nouveau solde, au format AAAA-MM-JJ' },
           movements: {
             type: 'ARRAY',
             items: {
               type: 'OBJECT',
               properties: {
-                date: { type: 'STRING', description: "Date de l'opération (pas la date de valeur), au format AAAA-MM-JJ" },
+                date: {
+                  type: 'STRING',
+                  description: "Date de l'opération (pas la date de valeur), au format AAAA-MM-JJ",
+                },
                 label: { type: 'STRING', description: "Libellé de l'opération" },
                 amount: { type: 'NUMBER', description: 'Montant en euros, toujours positif' },
-                direction: { type: 'STRING', enum: ['CREDIT', 'DEBIT'], description: 'CREDIT : argent reçu (colonne Crédit) ; DEBIT : argent sorti (colonne Débit)' },
+                direction: {
+                  type: 'STRING',
+                  enum: ['CREDIT', 'DEBIT'],
+                  description: 'CREDIT : argent reçu (colonne Crédit) ; DEBIT : argent sorti (colonne Débit)',
+                },
               },
               required: ['date', 'amount', 'direction'],
             },
@@ -483,18 +634,30 @@ Utilise la date d'opération, pas la date de valeur. Ignore les lignes de total,
  * filtrés (dates valides, montants plausibles, numéros réduits aux 4 derniers chiffres). Rien
  * n'est enregistré ici : l'écran de relecture propose, l'utilisateur valide.
  */
-export const extractBankStatement = async (apiKey: string, base64Data: string, mimeType: string, options: ExtractOptions = {}): Promise<StatementData> => {
-  const answer = await generate(apiKey, documentRequest(STATEMENT_PROMPT, base64Data, mimeType, STATEMENT_SCHEMA),
+export const extractBankStatement = async (
+  apiKey: string,
+  base64Data: string,
+  mimeType: string,
+  options: ExtractOptions = {},
+): Promise<StatementData> => {
+  const answer = await generate(
+    apiKey,
+    documentRequest(STATEMENT_PROMPT, base64Data, mimeType, STATEMENT_SCHEMA),
     // Relevé de plusieurs pages : réponse plus longue que pour une fiche de paie.
-    options.retryDelaysMs ?? [2_000, 6_000], options.requestTimeoutMs ?? 120_000,
-    { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 240_000 });
+    options.retryDelaysMs ?? [2_000, 6_000],
+    options.requestTimeoutMs ?? 120_000,
+    { thinkingLevel: DOCUMENT_THINKING, deadlineMs: options.deadlineMs ?? 240_000 },
+  );
   return sanitizeStatement(parseObject(answer));
 };
 
 // --- Demander à Pécule ---
 
 /** Un échange de la conversation : question (`user`) ou réponse (`model`). */
-export interface ChatTurn { role: 'user' | 'model'; text: string }
+export interface ChatTurn {
+  role: 'user' | 'model';
+  text: string;
+}
 
 /**
  * Conversation : consigne système (avec le résumé des données) puis les échanges, la dernière
@@ -503,12 +666,23 @@ export interface ChatTurn { role: 'user' | 'model'; text: string }
  * Un modèle qui refuse cet outil (400, ex. modèle choisi dans Paramètres) est réinterrogé
  * sans. Même chaîne de modèles et mêmes reprises que le reste.
  */
-export const askGeminiChat = async (apiKey: string, systemText: string, turns: ChatTurn[], options: ExtractOptions = {}): Promise<string> => {
-  const request = (withCode: boolean) => generate(apiKey, JSON.stringify({
-    system_instruction: { parts: [{ text: systemText }] },
-    contents: turns.map(t => ({ role: t.role, parts: [{ text: t.text }] })),
-    ...(withCode ? { tools: [{ code_execution: {} }] } : {}),
-  }), options.retryDelaysMs ?? [2_000, 6_000], options.requestTimeoutMs ?? 90_000);
+export const askGeminiChat = async (
+  apiKey: string,
+  systemText: string,
+  turns: ChatTurn[],
+  options: ExtractOptions = {},
+): Promise<string> => {
+  const request = (withCode: boolean) =>
+    generate(
+      apiKey,
+      JSON.stringify({
+        system_instruction: { parts: [{ text: systemText }] },
+        contents: turns.map(t => ({ role: t.role, parts: [{ text: t.text }] })),
+        ...(withCode ? { tools: [{ code_execution: {} }] } : {}),
+      }),
+      options.retryDelaysMs ?? [2_000, 6_000],
+      options.requestTimeoutMs ?? 90_000,
+    );
   try {
     return (await request(true)).trim();
   } catch (e) {

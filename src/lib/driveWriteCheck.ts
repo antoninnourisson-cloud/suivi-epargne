@@ -10,7 +10,10 @@
 
 import { must } from './must';
 
-export interface RevisionEntry { id: string; modifiedTime?: string }
+export interface RevisionEntry {
+  id: string;
+  modifiedTime?: string;
+}
 
 export type WriteVerdict =
   /** Exactement une écriture (la nôtre) depuis la révision attendue. */
@@ -27,9 +30,10 @@ export type WriteVerdict =
  */
 export const orderRevisions = (revisions: RevisionEntry[]): string[] => {
   const indexed = revisions.map((r, i) => ({ r, i }));
-  const allDated = revisions.length > 0 && revisions.every(r => !!r.modifiedTime && !Number.isNaN(Date.parse(r.modifiedTime)));
+  const allDated =
+    revisions.length > 0 && revisions.every(r => !!r.modifiedTime && !Number.isNaN(Date.parse(r.modifiedTime)));
   if (allDated) {
-    indexed.sort((a, b) => (Date.parse(a.r.modifiedTime!) - Date.parse(b.r.modifiedTime!)) || (a.i - b.i));
+    indexed.sort((a, b) => Date.parse(a.r.modifiedTime!) - Date.parse(b.r.modifiedTime!) || a.i - b.i);
   }
   return indexed.map(x => x.r.id);
 };
@@ -56,6 +60,7 @@ export const verifyWriteChain = (revisions: RevisionEntry[], expected: string, o
   // Notre révision n'apparaît pas encore (liste en retard). Si des révisions suivent déjà
   // `expected`, ce ne sont pas les nôtres : quelqu'un d'autre a écrit.
   const e = ids.indexOf(expected);
-  if (e >= 0 && e < ids.length - 1) return { kind: 'intervened', otherRevisionId: must(ids.at(-1), 'dernière révision') };
+  if (e >= 0 && e < ids.length - 1)
+    return { kind: 'intervened', otherRevisionId: must(ids.at(-1), 'dernière révision') };
   return { kind: 'unknown' };
 };

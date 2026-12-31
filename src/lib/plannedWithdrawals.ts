@@ -11,9 +11,22 @@ export const sanitizePlannedWithdrawals = (raw: unknown): PlannedWithdrawal[] | 
   if (!Array.isArray(raw)) return undefined;
   const out = raw.flatMap((p): PlannedWithdrawal[] => {
     if (!isObj(p) || typeof p.id !== 'string' || !p.id) return [];
-    if (typeof p.date !== 'string' || !ISO_DAY.test(p.date) || typeof p.needDate !== 'string' || !ISO_DAY.test(p.needDate)) return [];
-    const lines = (Array.isArray(p.lines) ? p.lines : []).filter((l): l is PlannedWithdrawalLine =>
-      isObj(l) && typeof l.accountId === 'string' && !!l.accountId && typeof l.amount === 'number' && Number.isFinite(l.amount) && l.amount > 0);
+    if (
+      typeof p.date !== 'string' ||
+      !ISO_DAY.test(p.date) ||
+      typeof p.needDate !== 'string' ||
+      !ISO_DAY.test(p.needDate)
+    )
+      return [];
+    const lines = (Array.isArray(p.lines) ? p.lines : []).filter(
+      (l): l is PlannedWithdrawalLine =>
+        isObj(l) &&
+        typeof l.accountId === 'string' &&
+        !!l.accountId &&
+        typeof l.amount === 'number' &&
+        Number.isFinite(l.amount) &&
+        l.amount > 0,
+    );
     return lines.length > 0 ? [{ ...p, lines } as PlannedWithdrawal] : [];
   });
   return out.length > 0 ? out : undefined;

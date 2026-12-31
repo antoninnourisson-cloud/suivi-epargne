@@ -17,13 +17,17 @@ const fingerprint = async (id: string): Promise<string> => {
 /** Empreinte du compte connecté, ou null si Drive ne l'a pas dite. Ne lève jamais : les copies sont alors reconnues à leur seul fichier. */
 export const connectedAccount = async (): Promise<string | null> => {
   try {
-    const res = await authedFetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId)', {}, SILENCE_MS);
+    const res = await authedFetch(
+      'https://www.googleapis.com/drive/v3/about?fields=user(permissionId)',
+      {},
+      SILENCE_MS,
+    );
     const body: unknown = await res.json();
     const user = body && typeof body === 'object' && 'user' in body ? body.user : null;
     const id = user && typeof user === 'object' && 'permissionId' in user ? user.permissionId : null;
     return typeof id === 'string' && id ? await fingerprint(id) : null;
   } catch (err) {
-    console.warn('Compte Google non identifié : les copies de l\'appareil sont reconnues à leur fichier', err);
+    console.warn("Compte Google non identifié : les copies de l'appareil sont reconnues à leur fichier", err);
     return null;
   }
 };

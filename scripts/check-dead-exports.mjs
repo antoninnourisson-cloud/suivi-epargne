@@ -14,7 +14,14 @@ const READERS = [...SOURCES, 'worker/test', 'edge/test', 'e2e', 'scripts'];
 const CONFIGS = ['vite.config.ts', 'vitest.config.ts', 'playwright.config.ts'];
 const isTest = file => /(\.(test|spec)|[tT]estHelpers)\.tsx?$/.test(file) || /(^|\/)(test|e2e|dev)\//.test(file);
 
-const parse = (file, text) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+const parse = (file, text) =>
+  ts.createSourceFile(
+    file,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
 const isExported = node => (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Export) !== 0;
 
 /** Noms exportés par un fichier, et ceux qu'il ne fait que relayer d'un autre. */
@@ -24,11 +31,21 @@ const exportsOf = source => {
     if (ts.isVariableStatement(node) && node.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) {
       for (const d of node.declarationList.declarations) {
         if (ts.isIdentifier(d.name)) names.set(d.name.text, false);
-        else for (const e of d.name.elements) if (ts.isBindingElement(e) && ts.isIdentifier(e.name)) names.set(e.name.text, false);
+        else
+          for (const e of d.name.elements)
+            if (ts.isBindingElement(e) && ts.isIdentifier(e.name)) names.set(e.name.text, false);
       }
     } else if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
       for (const e of node.exportClause.elements) names.set(e.name.text, true);
-    } else if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node)) && node.name && isExported(node)) {
+    } else if (
+      (ts.isFunctionDeclaration(node) ||
+        ts.isClassDeclaration(node) ||
+        ts.isInterfaceDeclaration(node) ||
+        ts.isTypeAliasDeclaration(node) ||
+        ts.isEnumDeclaration(node)) &&
+      node.name &&
+      isExported(node)
+    ) {
       if (!node.modifiers?.some(m => m.kind === ts.SyntaxKind.DefaultKeyword)) names.set(node.name.text, false);
     }
   }
@@ -38,14 +55,28 @@ const exportsOf = source => {
 /** Ce qu'un fichier prend aux autres : `use(cible, nom)`, nom « * » pour le module entier. */
 const readImports = (source, use) => {
   const visit = node => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
       const from = node.moduleSpecifier.text;
       const clause = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
-      if (clause && (ts.isNamedImports(clause) || ts.isNamedExports(clause))) for (const e of clause.elements) use(from, (e.propertyName ?? e.name).text);
+      if (clause && (ts.isNamedImports(clause) || ts.isNamedExports(clause)))
+        for (const e of clause.elements) use(from, (e.propertyName ?? e.name).text);
       else if (clause || ts.isExportDeclaration(node)) use(from, '*');
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) {
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments[0] &&
+      ts.isStringLiteral(node.arguments[0])
+    ) {
       use(node.arguments[0].text, '*');
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      ts.isStringLiteral(node.argument.literal)
+    ) {
       use(node.argument.literal.text, node.qualifier && ts.isIdentifier(node.qualifier) ? node.qualifier.text : '*');
     } else if (ts.isStringLiteral(node) && ts.isNewExpression(node.parent) && node.text.startsWith('.')) {
       use(node.text, '*'); // new URL('./calcul.worker.ts', import.meta.url)
@@ -94,22 +125,26 @@ export const findDeadExports = files => {
       const users = [...(usedBy.get(`${file}#${name}`) ?? []), ...(usedBy.get(`${file}#*`) ?? [])];
       if (users.some(u => !isTest(u))) continue;
       const at = `${file} : ${name}`;
-      if (!relayed && (seen.get(name) ?? 0) > 1) { if (users.length === 0) result.local.push(at); }
-      else (users.length > 0 ? result.testOnly : result.dead).push(at);
+      if (!relayed && (seen.get(name) ?? 0) > 1) {
+        if (users.length === 0) result.local.push(at);
+      } else (users.length > 0 ? result.testOnly : result.dead).push(at);
     }
   }
   return result;
 };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const walk = dir => readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap(e => {
-  const file = `${dir}/${e.name}`;
-  if (e.isDirectory()) return e.name === 'node_modules' ? [] : walk(file);
-  return /\.tsx?$/.test(e.name) ? [file] : [];
-});
+const walk = dir =>
+  readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap(e => {
+    const file = `${dir}/${e.name}`;
+    if (e.isDirectory()) return e.name === 'node_modules' ? [] : walk(file);
+    return /\.tsx?$/.test(e.name) ? [file] : [];
+  });
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { dead, testOnly, local } = findDeadExports(new Map([...CONFIGS, ...READERS.flatMap(walk)].map(f => [f, readFileSync(path.join(ROOT, f), 'utf8')])));
+  const { dead, testOnly, local } = findDeadExports(
+    new Map([...CONFIGS, ...READERS.flatMap(walk)].map(f => [f, readFileSync(path.join(ROOT, f), 'utf8')])),
+  );
   const show = (title, list) => console.log(`${title} : ${list.length}${list.map(x => `\n  ${x}`).join('')}`);
   show('Exports morts', dead);
   show('Exports lus par les seuls tests', testOnly);

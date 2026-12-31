@@ -1,7 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import {
-  safeReturnUrl, isOriginAcceptable, deriveStateKey, newOAuthState, signState, verifyState, readJsonBody,
-  BodyTooLargeError, readCookie, STATE_TTL_MS,
+  safeReturnUrl,
+  isOriginAcceptable,
+  deriveStateKey,
+  newOAuthState,
+  signState,
+  verifyState,
+  readJsonBody,
+  BodyTooLargeError,
+  readCookie,
+  STATE_TTL_MS,
 } from '../src/security';
 import { b64urlEncode, b64urlDecode } from '../src/crypto';
 import { verifyIdTokenClaims } from '../src/google';
@@ -12,11 +20,13 @@ const devEnv = { ...env, EXTRA_ORIGINS: 'http://localhost:5173' };
 describe('safeReturnUrl', () => {
   it("accepte l'app, son sous-chemin et sa query, sans fragment", () => {
     expect(safeReturnUrl('https://owner.github.io/suivi-epargne/', env)).toBe('https://owner.github.io/suivi-epargne/');
-    expect(safeReturnUrl('https://owner.github.io/suivi-epargne/index.html?x=1#frag', env)).toBe('https://owner.github.io/suivi-epargne/index.html?x=1');
+    expect(safeReturnUrl('https://owner.github.io/suivi-epargne/index.html?x=1#frag', env)).toBe(
+      'https://owner.github.io/suivi-epargne/index.html?x=1',
+    );
     expect(safeReturnUrl('https://owner.github.io/suivi-epargne', env)).toBe('https://owner.github.io/suivi-epargne');
   });
 
-  it("refuse un autre dépôt de la même origine github.io", () => {
+  it('refuse un autre dépôt de la même origine github.io', () => {
     expect(safeReturnUrl('https://owner.github.io/autre-projet/', env)).toBe(env.APP_URL);
     expect(safeReturnUrl('https://owner.github.io/suivi-epargne-pirate/', env)).toBe(env.APP_URL);
     expect(safeReturnUrl('https://owner.github.io/', env)).toBe(env.APP_URL);
@@ -49,7 +59,9 @@ describe('déménagement vers un domaine propre (LEGACY_APP_URL)', () => {
 
   it("accepte la nouvelle adresse et l'ancienne, avec son chemin", () => {
     expect(safeReturnUrl('https://pecule.example/?x=1', moved)).toBe('https://pecule.example/?x=1');
-    expect(safeReturnUrl('https://owner.github.io/suivi-epargne/', moved)).toBe('https://owner.github.io/suivi-epargne/');
+    expect(safeReturnUrl('https://owner.github.io/suivi-epargne/', moved)).toBe(
+      'https://owner.github.io/suivi-epargne/',
+    );
     expect(isOriginAcceptable('https://pecule.example', moved)).toBe(true);
     expect(isOriginAcceptable('https://owner.github.io', moved)).toBe(true);
   });
@@ -99,8 +111,10 @@ describe('state OAuth signé', () => {
     expect(await verifyState(null, key, 1)).toBeNull();
   });
 
-  it("dérive une clé distincte de la clé de chiffrement (HKDF), pas la clé brute", async () => {
-    const raw = await crypto.subtle.importKey('raw', b64urlDecode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  it('dérive une clé distincte de la clé de chiffrement (HKDF), pas la clé brute', async () => {
+    const raw = await crypto.subtle.importKey('raw', b64urlDecode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
+      'sign',
+    ]);
     const st = newOAuthState('u', 0);
     const withRaw = await signState(st, raw);
     expect(await verifyState(withRaw, await deriveStateKey(secret), 1)).toBeNull();
@@ -126,13 +140,20 @@ describe('utilitaires HTTP', () => {
 describe("vérification de l'id_token", () => {
   const CLIENT = 'client-123.apps.googleusercontent.com';
   const now = 1_800_000_000;
-  const good = { sub: '42', email: 'a@b.c', email_verified: true, aud: CLIENT, iss: 'https://accounts.google.com', exp: now + 3600 };
+  const good = {
+    sub: '42',
+    email: 'a@b.c',
+    email_verified: true,
+    aud: CLIENT,
+    iss: 'https://accounts.google.com',
+    exp: now + 3600,
+  };
 
   it('accepte un jeton Google émis pour ce client', () => {
     expect(verifyIdTokenClaims(good, CLIENT, now)).toBe(true);
     expect(verifyIdTokenClaims({ ...good, iss: 'accounts.google.com' }, CLIENT, now)).toBe(true);
   });
-  it("refuse une autre audience, un autre émetteur ou un jeton expiré", () => {
+  it('refuse une autre audience, un autre émetteur ou un jeton expiré', () => {
     expect(verifyIdTokenClaims({ ...good, aud: 'autre-client' }, CLIENT, now)).toBe(false);
     expect(verifyIdTokenClaims({ ...good, iss: 'https://evil.example' }, CLIENT, now)).toBe(false);
     expect(verifyIdTokenClaims({ ...good, iss: undefined }, CLIENT, now)).toBe(false);

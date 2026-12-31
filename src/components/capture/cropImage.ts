@@ -5,7 +5,8 @@ export const cropImage = async (file: File, img: HTMLImageElement, top: number, 
   const { naturalWidth: w, naturalHeight: h } = img;
   const height = Math.round(h * (1 - top - bottom));
   const canvas = document.createElement('canvas');
-  canvas.width = w; canvas.height = height;
+  canvas.width = w;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx || w === 0 || height < 1) throw new Error("Cette image n'a pas pu être recadrée.");
   ctx.drawImage(img, 0, Math.round(h * top), w, height, 0, 0, w, height);

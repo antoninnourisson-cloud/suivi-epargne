@@ -35,12 +35,35 @@ export const usePrefersReducedMotion = (): boolean => {
 };
 
 /** Palette de comptes (clair) : sapin, or, bleu, terracotta, violet, rose, bleu canard, olive, indigo, framboise. */
-const ACCOUNT_PALETTE: readonly [string, string, string, string, ...string[]] = ['#21804a', '#c08b00', '#2f6fb5', '#c0532e', '#6b55b8', '#c2456f', '#008aa8', '#7a8a1e', '#3a4a9e', '#a3274a'];
+const ACCOUNT_PALETTE: readonly [string, string, string, string, ...string[]] = [
+  '#21804a',
+  '#c08b00',
+  '#2f6fb5',
+  '#c0532e',
+  '#6b55b8',
+  '#c2456f',
+  '#008aa8',
+  '#7a8a1e',
+  '#3a4a9e',
+  '#a3274a',
+];
 /** Mêmes teintes, éclaircies pour la surface sombre (même ordre). */
-const ACCOUNT_PALETTE_DARK: readonly [string, string, string, string, ...string[]] = ['#2d8f62', '#bd8a00', '#4a86cc', '#d0623a', '#8b78d8', '#d05c86', '#1e98b2', '#8a9a2c', '#6a7ad0', '#c0405f'];
+const ACCOUNT_PALETTE_DARK: readonly [string, string, string, string, ...string[]] = [
+  '#2d8f62',
+  '#bd8a00',
+  '#4a86cc',
+  '#d0623a',
+  '#8b78d8',
+  '#d05c86',
+  '#1e98b2',
+  '#8a9a2c',
+  '#6a7ad0',
+  '#c0405f',
+];
 
 /** Couleur stable d'un compte : selon son rang dans la liste (deux comptes n'ont jamais la même tant qu'il y en a ≤ 10). */
-export const accountColor = (ids: string[], id: string): string => must(ACCOUNT_PALETTE[Math.max(0, ids.indexOf(id)) % ACCOUNT_PALETTE.length], 'couleur du compte');
+export const accountColor = (ids: string[], id: string): string =>
+  must(ACCOUNT_PALETTE[Math.max(0, ids.indexOf(id)) % ACCOUNT_PALETTE.length], 'couleur du compte');
 
 /** Version sombre d'une couleur de la palette de comptes (inchangée si elle n'en fait pas partie). */
 export const themedSeriesColor = (color: string, dark: boolean): string => {
@@ -69,18 +92,30 @@ export interface ChartTheme {
 }
 
 const LIGHT: ChartTheme = {
-  grid: '#e1e3dd', tick: '#404941', text: '#191c19', surface: '#ffffff', cursor: '#717970',
-  brand: ACCOUNT_PALETTE[0], gold: ACCOUNT_PALETTE[1], terracotta: ACCOUNT_PALETTE[3],
+  grid: '#e1e3dd',
+  tick: '#404941',
+  text: '#191c19',
+  surface: '#ffffff',
+  cursor: '#717970',
+  brand: ACCOUNT_PALETTE[0],
+  gold: ACCOUNT_PALETTE[1],
+  terracotta: ACCOUNT_PALETTE[3],
 };
 const DARK: ChartTheme = {
-  grid: '#323632', tick: '#c0c9be', text: '#e1e3dd', surface: '#191c19', cursor: '#8a9389',
-  brand: ACCOUNT_PALETTE_DARK[0], gold: ACCOUNT_PALETTE_DARK[1], terracotta: ACCOUNT_PALETTE_DARK[3],
+  grid: '#323632',
+  tick: '#c0c9be',
+  text: '#e1e3dd',
+  surface: '#191c19',
+  cursor: '#8a9389',
+  brand: ACCOUNT_PALETTE_DARK[0],
+  gold: ACCOUNT_PALETTE_DARK[1],
+  terracotta: ACCOUNT_PALETTE_DARK[3],
 };
 
 /** Couleur de l'app choisie, posée sur <html> par useAppearance. */
 const appColor = (): AppColor => {
   const c = typeof document === 'undefined' ? undefined : document.documentElement.dataset.couleur;
-  return c && c in APP_COLORS ? c as AppColor : DEFAULT_COLOR;
+  return c && c in APP_COLORS ? (c as AppColor) : DEFAULT_COLOR;
 };
 export const chartTheme = (dark: boolean): ChartTheme => {
   const base = dark ? DARK : LIGHT;
@@ -89,4 +124,8 @@ export const chartTheme = (dark: boolean): ChartTheme => {
 };
 
 /** Style commun des graduations : 12 px, on-surface-variant, chiffres tabulaires. */
-export const axisTick = (t: ChartTheme) => ({ fontSize: 12, fill: t.tick, fontVariantNumeric: 'tabular-nums' as const });
+export const axisTick = (t: ChartTheme) => ({
+  fontSize: 12,
+  fill: t.tick,
+  fontVariantNumeric: 'tabular-nums' as const,
+});

@@ -23,17 +23,31 @@ const Harness = () => {
   if (!shown) return null;
   return (
     <>
-    <button onClick={() => setShown(false)}>quitter-ecran</button>
-    <Settings config={fiscal} workBenefits={benefits} geminiApiKey="" pickerApiKey={picker}
-      onUpdateFiscal={setFiscal} onUpdateBenefits={setBenefits} onSaveGeminiKey={() => {}} onSavePickerKey={setPicker}
-      onExport={() => {}} onImport={async () => ({ ok: true })}
-      fiscalWatchSlot={<button onClick={() => setFiscal(p => ({ ...p, lepIncomeCeiling: 99999 }))}>veille-appliquer</button>}
-      taxNoticeSlot={<button onClick={() => setFiscal(p => ({ ...p, lepHouseholdParts: 2 }))}>avis-parts-2</button>} />
+      <button onClick={() => setShown(false)}>quitter-ecran</button>
+      <Settings
+        config={fiscal}
+        workBenefits={benefits}
+        geminiApiKey=""
+        pickerApiKey={picker}
+        onUpdateFiscal={setFiscal}
+        onUpdateBenefits={setBenefits}
+        onSaveGeminiKey={() => {}}
+        onSavePickerKey={setPicker}
+        onExport={() => {}}
+        onImport={async () => ({ ok: true })}
+        fiscalWatchSlot={
+          <button onClick={() => setFiscal(p => ({ ...p, lepIncomeCeiling: 99999 }))}>veille-appliquer</button>
+        }
+        taxNoticeSlot={<button onClick={() => setFiscal(p => ({ ...p, lepHouseholdParts: 2 }))}>avis-parts-2</button>}
+      />
     </>
   );
 };
 
-const waitDebounce = () => act(async () => { await new Promise(r => setTimeout(r, 900)); });
+const waitDebounce = () =>
+  act(async () => {
+    await new Promise(r => setTimeout(r, 900));
+  });
 
 afterEach(() => cleanup());
 
@@ -48,11 +62,19 @@ describe('Paramètres : enregistrement champ par champ', () => {
     expect(latest.fiscal.lepIncomeCeiling).toBe(99999);
   });
 
-  it('plafonds : ceux du Livret A, du LDDS et du LEP ; vidé ou à 0 €, l\'ancien est gardé', async () => {
+  it("plafonds : ceux du Livret A, du LDDS et du LEP ; vidé ou à 0 €, l'ancien est gardé", async () => {
     render(<Harness />);
     const field = (name: string) => screen.getByLabelText(`Plafond du ${name}`);
-    expect(['Livret A', 'LDDS', 'LEP'].map(n => (field(n) as HTMLInputElement).value.replace(/\s/g, ''))).toEqual(['22950', '12000', '10000']);
-    const type = (name: string, value: string) => { fireEvent.focus(field(name)); fireEvent.change(field(name), { target: { value } }); fireEvent.blur(field(name)); };
+    expect(['Livret A', 'LDDS', 'LEP'].map(n => (field(n) as HTMLInputElement).value.replace(/\s/g, ''))).toEqual([
+      '22950',
+      '12000',
+      '10000',
+    ]);
+    const type = (name: string, value: string) => {
+      fireEvent.focus(field(name));
+      fireEvent.change(field(name), { target: { value } });
+      fireEvent.blur(field(name));
+    };
     type('LDDS', '12500');
     type('Livret A', '');
     type('LEP', '0');
@@ -85,9 +107,19 @@ describe('Paramètres : import de fichier', () => {
     const onUndoImport = vi.fn(async (_id: string) => true);
     render(
       <ToastContext.Provider value={toast}>
-        <Settings config={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS} geminiApiKey="" pickerApiKey=""
-          onUpdateFiscal={() => {}} onUpdateBenefits={() => {}} onSaveGeminiKey={() => {}} onSavePickerKey={() => {}}
-          onExport={() => {}} onImport={onImport} onUndoImport={onUndoImport} />
+        <Settings
+          config={DEFAULT_FISCAL_CONFIG}
+          workBenefits={DEFAULT_WORK_BENEFITS}
+          geminiApiKey=""
+          pickerApiKey=""
+          onUpdateFiscal={() => {}}
+          onUpdateBenefits={() => {}}
+          onSaveGeminiKey={() => {}}
+          onSavePickerKey={() => {}}
+          onExport={() => {}}
+          onImport={onImport}
+          onUndoImport={onUndoImport}
+        />
       </ToastContext.Provider>,
     );
     fireEvent.click(screen.getByRole('button', { name: /Sauvegardes et données/ }));
@@ -95,39 +127,68 @@ describe('Paramètres : import de fichier', () => {
     fireEvent.change(screen.getByLabelText(/Importer un fichier/), { target: { files: [file] } });
     // La confirmation dit que l'import pourra être annulé juste après.
     expect(screen.getByText(/vous pourrez\s+annuler juste après/)).toBeTruthy();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Remplacer mes données' })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Remplacer mes données' }));
+    });
     expect(onImport).toHaveBeenCalledWith(file);
     const shown = toast.mock.calls[0][0] as { message: string; action?: { label: string; onClick: () => void } };
     expect(shown.message).toBe('Données importées (sauvegarde en cours)');
     expect(shown.action?.label).toBe('Annuler');
-    await act(async () => { shown.action!.onClick(); });
+    await act(async () => {
+      shown.action!.onClick();
+    });
     expect(onUndoImport).toHaveBeenCalledWith('avant-import');
-    expect(toast).toHaveBeenLastCalledWith({ message: 'Import annulé : vos données d\'avant sont revenues', kind: 'success' });
+    expect(toast).toHaveBeenLastCalledWith({
+      message: "Import annulé : vos données d'avant sont revenues",
+      kind: 'success',
+    });
   });
 
   it('nomme les entrées reprises sans leur date ou leur montant, cinq au plus', async () => {
     const unreadable = Array.from({ length: 7 }, (_, i) => `Don « Asso ${i + 1} » : date`);
     render(
       <ToastContext.Provider value={vi.fn()}>
-        <Settings config={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS} geminiApiKey="" pickerApiKey=""
-          onUpdateFiscal={() => {}} onUpdateBenefits={() => {}} onSaveGeminiKey={() => {}} onSavePickerKey={() => {}}
-          onExport={() => {}} onImport={async () => ({ ok: true, undoId: 'avant', unreadable })} onUndoImport={async () => true} />
+        <Settings
+          config={DEFAULT_FISCAL_CONFIG}
+          workBenefits={DEFAULT_WORK_BENEFITS}
+          geminiApiKey=""
+          pickerApiKey=""
+          onUpdateFiscal={() => {}}
+          onUpdateBenefits={() => {}}
+          onSaveGeminiKey={() => {}}
+          onSavePickerKey={() => {}}
+          onExport={() => {}}
+          onImport={async () => ({ ok: true, undoId: 'avant', unreadable })}
+          onUndoImport={async () => true}
+        />
       </ToastContext.Provider>,
     );
     const card = screen.getByRole('button', { name: /Sauvegardes et données/ });
     if (card.getAttribute('aria-expanded') !== 'true') fireEvent.click(card); // la carte garde son état d'un écran à l'autre
     fireEvent.change(screen.getByLabelText(/Importer un fichier/), { target: { files: [new File(['{}'], 'p.json')] } });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Remplacer mes données' })); });
-    expect(screen.getByText(/^Données importées\. À corriger/).textContent)
-      .toBe(`Données importées. À corriger dans vos données : ${unreadable.slice(0, 5).join(' ; ')} ; et 2 de plus.`);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Remplacer mes données' }));
+    });
+    expect(screen.getByText(/^Données importées\. À corriger/).textContent).toBe(
+      `Données importées. À corriger dans vos données : ${unreadable.slice(0, 5).join(' ; ')} ; et 2 de plus.`,
+    );
   });
 
   it('refuse un fichier de plus de 10 Mo sans le lire ni demander de confirmation', () => {
     const onImport = vi.fn(async (_f: File) => ({ ok: true }));
     render(
-      <Settings config={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS} geminiApiKey="" pickerApiKey=""
-        onUpdateFiscal={() => {}} onUpdateBenefits={() => {}} onSaveGeminiKey={() => {}} onSavePickerKey={() => {}}
-        onExport={() => {}} onImport={onImport} />,
+      <Settings
+        config={DEFAULT_FISCAL_CONFIG}
+        workBenefits={DEFAULT_WORK_BENEFITS}
+        geminiApiKey=""
+        pickerApiKey=""
+        onUpdateFiscal={() => {}}
+        onUpdateBenefits={() => {}}
+        onSaveGeminiKey={() => {}}
+        onSavePickerKey={() => {}}
+        onExport={() => {}}
+        onImport={onImport}
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Sauvegardes et données/ }));
     const file = new File(['{}'], 'enorme.json', { type: 'application/json' });
@@ -188,7 +249,11 @@ describe('Paramètres : affichage des taux et du thème', () => {
     fireEvent.click(within(group).getByRole('button', { name: /Sombre/ }));
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     fireEvent.click(within(group).getByRole('button', { name: /Automatique/ }));
-    expect(within(group).getByRole('button', { name: /Automatique/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(
+      within(group)
+        .getByRole('button', { name: /Automatique/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 });
 
@@ -197,9 +262,19 @@ describe('Paramètres : déconnexion', () => {
     const onRequestLogout = vi.fn();
     render(
       <ToastContext.Provider value={vi.fn()}>
-        <Settings config={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS} geminiApiKey="" pickerApiKey=""
-          onUpdateFiscal={() => {}} onUpdateBenefits={() => {}} onSaveGeminiKey={() => {}} onSavePickerKey={() => {}}
-          onExport={() => {}} onImport={async () => ({ ok: true })} onRequestLogout={onRequestLogout} />
+        <Settings
+          config={DEFAULT_FISCAL_CONFIG}
+          workBenefits={DEFAULT_WORK_BENEFITS}
+          geminiApiKey=""
+          pickerApiKey=""
+          onUpdateFiscal={() => {}}
+          onUpdateBenefits={() => {}}
+          onSaveGeminiKey={() => {}}
+          onSavePickerKey={() => {}}
+          onExport={() => {}}
+          onImport={async () => ({ ok: true })}
+          onRequestLogout={onRequestLogout}
+        />
       </ToastContext.Provider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));

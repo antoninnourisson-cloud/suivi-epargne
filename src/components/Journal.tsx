@@ -80,7 +80,18 @@ const day = (iso: string) => DAY.format(parseISODate(iso));
 
 const PAGE = 150;
 
-export const Journal: React.FC<Props> = ({ accounts, closedAccounts, restitution, onDeleteMovement, onRevertRate, onRemoveCancelling, trackingStartDate, onSetTrackingStart, onToggleAdjustment, toolsSlot }) => {
+export const Journal: React.FC<Props> = ({
+  accounts,
+  closedAccounts,
+  restitution,
+  onDeleteMovement,
+  onRevertRate,
+  onRemoveCancelling,
+  trackingStartDate,
+  onSetTrackingStart,
+  onToggleAdjustment,
+  toolsSlot,
+}) => {
   // Les parents n'apparaissent (filtre, sous-titre) que s'ils ont compté : capital, mouvements ou restitution.
   const withParents = useMemo(() => hasParentalHistory(accounts, restitution), [accounts, restitution]);
   const [filter, setFilter] = useState<Filter>('all');
@@ -96,8 +107,14 @@ export const Journal: React.FC<Props> = ({ accounts, closedAccounts, restitution
   }
   const addToast = useToast();
   const exportMovements = () => {
-    downloadCsv(`pecule-mouvements-${formatISODayLocal(clockDate())}.csv`, movementsCsvRows({ accounts, closedAccounts }));
-    addToast?.({ message: "Fichier créé pour Excel ou Google Sheets. Il n'est pas chiffré : gardez-le à l'abri.", kind: 'success' });
+    downloadCsv(
+      `pecule-mouvements-${formatISODayLocal(clockDate())}.csv`,
+      movementsCsvRows({ accounts, closedAccounts }),
+    );
+    addToast?.({
+      message: "Fichier créé pour Excel ou Google Sheets. Il n'est pas chiffré : gardez-le à l'abri.",
+      kind: 'success',
+    });
   };
   const cancelling = useMemo(() => findCancellingGroups(accounts), [accounts]);
   const cancellingCount = cancelling.reduce((n, g) => n + g.movements.length, 0);
@@ -106,20 +123,42 @@ export const Journal: React.FC<Props> = ({ accounts, closedAccounts, restitution
     const out: Entry[] = [];
     for (const a of accounts) {
       for (const m of a.movements) {
-        const kind: Entry['kind'] = m.kind === 'parental' ? 'parental' : m.kind === 'valuation' ? 'valuation' : m.kind === 'adjustment' ? 'adjustment' : isInitialBalance(m) ? 'initial' : 'own';
+        const kind: Entry['kind'] =
+          m.kind === 'parental'
+            ? 'parental'
+            : m.kind === 'valuation'
+              ? 'valuation'
+              : m.kind === 'adjustment'
+                ? 'adjustment'
+                : isInitialBalance(m)
+                  ? 'initial'
+                  : 'own';
         // Les mouvements de restitution s'annulent depuis Part parentale (sinon le relevé
         // de restitution resterait affiché alors que le capital serait rétabli).
         const isRestitution = isRestitutionMovement(m);
-        out.push({ key: `m-${a.id}-${m.id}`, date: m.date, account: a, kind, title: m.label, amount: signedAmount(m), movementId: isRestitution ? undefined : m.id, neutral: isRestitution });
+        out.push({
+          key: `m-${a.id}-${m.id}`,
+          date: m.date,
+          account: a,
+          kind,
+          title: m.label,
+          amount: signedAmount(m),
+          movementId: isRestitution ? undefined : m.id,
+          neutral: isRestitution,
+        });
       }
       // Historique des taux : une entrée { date, rate } = « rate » courait jusqu'à « date ».
       const hist = [...(a.rateHistory || [])].sort((x, y) => x.date.localeCompare(y.date));
       hist.forEach((h, i) => {
         const next = hist[i + 1]?.rate ?? a.interestRate ?? 0;
         out.push({
-          key: `r-${a.id}-${h.date}`, date: h.date, account: a, kind: 'rate',
+          key: `r-${a.id}-${h.date}`,
+          date: h.date,
+          account: a,
+          kind: 'rate',
           title: `Taux : ${formatRate(h.rate)} → ${formatRate(next)}`,
-          rateEntryDate: h.date, canRevertRate: i === hist.length - 1,
+          rateEntryDate: h.date,
+          canRevertRate: i === hist.length - 1,
         });
       });
     }
@@ -127,18 +166,27 @@ export const Journal: React.FC<Props> = ({ accounts, closedAccounts, restitution
     // (ancien fichier, ou comptes supprimés depuis).
     if (restitution?.done && !accounts.some(a => a.movements.some(isRestitutionMovement))) {
       const total = restitution.done.accounts.reduce((s, x) => s + x.amount, 0);
-      out.push({ key: 'restitution', date: restitution.done.date, kind: 'restitution', title: restitution.done.kept ? KEPT_LABEL : 'Restitution du capital de vos parents', amount: restitution.done.kept ? total : -total, neutral: true });
+      out.push({
+        key: 'restitution',
+        date: restitution.done.date,
+        kind: 'restitution',
+        title: restitution.done.kept ? KEPT_LABEL : 'Restitution du capital de vos parents',
+        amount: restitution.done.kept ? total : -total,
+        neutral: true,
+      });
     }
     return out.sort((x, y) => y.date.localeCompare(x.date) || x.key.localeCompare(y.key));
   }, [accounts, restitution]);
 
-  const shown = entries.filter(e =>
-    (!accountId || e.account?.id === accountId) &&
-    (filter === 'all'
-      || (filter === 'own' && (e.kind === 'own' || e.kind === 'initial' || e.kind === 'adjustment'))
-      || (filter === 'parental' && (e.kind === 'parental' || e.kind === 'restitution'))
-      || (filter === 'valuation' && e.kind === 'valuation')
-      || (filter === 'rates' && e.kind === 'rate')));
+  const shown = entries.filter(
+    e =>
+      (!accountId || e.account?.id === accountId) &&
+      (filter === 'all' ||
+        (filter === 'own' && (e.kind === 'own' || e.kind === 'initial' || e.kind === 'adjustment')) ||
+        (filter === 'parental' && (e.kind === 'parental' || e.kind === 'restitution')) ||
+        (filter === 'valuation' && e.kind === 'valuation') ||
+        (filter === 'rates' && e.kind === 'rate')),
+  );
 
   return (
     <div className="space-y-6 animate-fade-in pb-20">
@@ -151,38 +199,82 @@ export const Journal: React.FC<Props> = ({ accounts, closedAccounts, restitution
 
       {entries.length > 0 && <MovementSearch accounts={accounts} />}
 
-      <details className="group rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low" open={!!trackingStartDate}>
+      <details
+        className="group rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low"
+        open={!!trackingStartDate}
+      >
         <summary className="list-none cursor-pointer min-h-12 px-4 py-3 flex items-center justify-between gap-3 text-sm font-medium text-on-surface [&::-webkit-details-marker]:hidden">
-          {trackingStartDate ? `Suivi de l'épargne reparti du ${day(trackingStartDate)}` : "Repartir de zéro pour le suivi de l'épargne"}
-          <ChevronDown className="w-5 h-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180" aria-hidden="true" />
+          {trackingStartDate
+            ? `Suivi de l'épargne reparti du ${day(trackingStartDate)}`
+            : "Repartir de zéro pour le suivi de l'épargne"}
+          <ChevronDown
+            className="w-5 h-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
         </summary>
         <div className="px-4 pb-4 space-y-3 text-sm text-on-surface-variant">
-          <p>Seuls les mouvements à partir de cette date comptent dans « Placé depuis la paie », le taux d'épargne et les bilans. Vos soldes, leur historique et les intérêts ne changent pas, et rien n'est effacé.</p>
+          <p>
+            Seuls les mouvements à partir de cette date comptent dans « Placé depuis la paie », le taux d'épargne et les
+            bilans. Vos soldes, leur historique et les intérêts ne changent pas, et rien n'est effacé.
+          </p>
           <div className="flex flex-wrap items-end gap-3">
-            <TextField label="Point de départ du suivi" type="date" value={trackingDraft} onChange={e => setTrackingDraft(e.target.value)} className="w-full sm:w-60" />
-            <Button variant="tonal" className="max-sm:h-12" onClick={() => { if (trackingDraft) onSetTrackingStart(trackingDraft); }}>
+            <TextField
+              label="Point de départ du suivi"
+              type="date"
+              value={trackingDraft}
+              onChange={e => setTrackingDraft(e.target.value)}
+              className="w-full sm:w-60"
+            />
+            <Button
+              variant="tonal"
+              className="max-sm:h-12"
+              onClick={() => {
+                if (trackingDraft) onSetTrackingStart(trackingDraft);
+              }}
+            >
               {trackingStartDate ? 'Changer la date' : 'Repartir de cette date'}
             </Button>
-            {trackingStartDate && <Button variant="text" className="max-sm:h-12" onClick={() => onSetTrackingStart(undefined)}>Retirer le point de départ</Button>}
+            {trackingStartDate && (
+              <Button variant="text" className="max-sm:h-12" onClick={() => onSetTrackingStart(undefined)}>
+                Retirer le point de départ
+              </Button>
+            )}
           </div>
-          <p className="text-xs">Pour un seul mouvement qui n'était pas de l'épargne (correction, intérêts, argent en transit), utilisez plutôt « Pas de l'épargne » sur sa ligne.</p>
+          <p className="text-xs">
+            Pour un seul mouvement qui n'était pas de l'épargne (correction, intérêts, argent en transit), utilisez
+            plutôt « Pas de l'épargne » sur sa ligne.
+          </p>
         </div>
       </details>
 
       {cancellingCount > 0 && (
         <section className="p-4 rounded-2xl bg-tertiary-container text-on-tertiary-container space-y-3">
           <p className="text-sm font-medium">
-            {cancellingCount} mouvements s'annulent entre eux (même compte, même jour) : sans effet sur vos soldes, sans doute des tests.
+            {cancellingCount} mouvements s'annulent entre eux (même compte, même jour) : sans effet sur vos soldes, sans
+            doute des tests.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outlined" className="max-sm:h-12" aria-expanded={showCleanup} onClick={() => setShowCleanup(v => !v)}>{showCleanup ? 'Masquer' : 'Voir'}</Button>
-            <Button variant="filled" className="max-sm:h-12" onClick={() => onRemoveCancelling(cancelling)}>Les supprimer</Button>
+            <Button
+              variant="outlined"
+              className="max-sm:h-12"
+              aria-expanded={showCleanup}
+              onClick={() => setShowCleanup(v => !v)}
+            >
+              {showCleanup ? 'Masquer' : 'Voir'}
+            </Button>
+            <Button variant="filled" className="max-sm:h-12" onClick={() => onRemoveCancelling(cancelling)}>
+              Les supprimer
+            </Button>
           </div>
           {showCleanup && (
             <ul className="text-sm space-y-1">
               {cancelling.map(g => (
                 <li key={g.accountId + g.date}>
-                  <b className="font-medium">{day(g.date)} · {g.accountName}</b> : {g.movements.map(m => `${m.label} (${m.type === 'IN' ? '+' : '−'}${formatEUR(m.amount)})`).join(', ')}
+                  <b className="font-medium">
+                    {day(g.date)} · {g.accountName}
+                  </b>{' '}
+                  :{' '}
+                  {g.movements.map(m => `${m.label} (${m.type === 'IN' ? '+' : '−'}${formatEUR(m.amount)})`).join(', ')}
                 </li>
               ))}
             </ul>
@@ -193,30 +285,59 @@ export const Journal: React.FC<Props> = ({ accounts, closedAccounts, restitution
       <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
         <div role="group" aria-label="Filtrer par type" className="flex flex-wrap gap-x-2 gap-y-4 py-2">
           {FILTERS.filter(f => withParents || f.value !== 'parental').map(f => (
-            <Chip key={f.value} selected={filter === f.value} className={CHIP_TARGET} onClick={() => { setFilter(f.value); setLimit(PAGE); }}>{f.label}</Chip>
+            <Chip
+              key={f.value}
+              selected={filter === f.value}
+              className={CHIP_TARGET}
+              onClick={() => {
+                setFilter(f.value);
+                setLimit(PAGE);
+              }}
+            >
+              {f.label}
+            </Chip>
           ))}
         </div>
         <TextField
-          label="Compte" className="w-full sm:w-64"
+          label="Compte"
+          className="w-full sm:w-64"
           render={p => (
-            <select id={p.id} className={p.className} value={accountId} onChange={e => { setAccountId(e.target.value); setLimit(PAGE); }}>
+            <select
+              id={p.id}
+              className={p.className}
+              value={accountId}
+              onChange={e => {
+                setAccountId(e.target.value);
+                setLimit(PAGE);
+              }}
+            >
               <option value="">Tous les comptes</option>
-              {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {accounts.map(a => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
             </select>
           )}
         />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <p className="text-sm text-on-surface-variant" aria-live="polite">{shown.length} entrée{shown.length > 1 ? 's' : ''}</p>
+        <p className="text-sm text-on-surface-variant" aria-live="polite">
+          {shown.length} entrée{shown.length > 1 ? 's' : ''}
+        </p>
         {accounts.some(a => a.movements.length > 0) && (
-          <Button variant="text" className="-mr-3 max-sm:h-12" onClick={exportMovements}><FileSpreadsheet className="w-4 h-4" aria-hidden="true" /> Vers un tableur</Button>
+          <Button variant="text" className="-mr-3 max-sm:h-12" onClick={exportMovements}>
+            <FileSpreadsheet className="w-4 h-4" aria-hidden="true" /> Vers un tableur
+          </Button>
         )}
       </div>
 
       <Card padding="none">
         {shown.length === 0 ? (
           <EmptyState icon={History} title="Rien à afficher">
-            {entries.length === 0 ? 'Vos mouvements apparaîtront ici dès le premier dépôt.' : 'Aucune entrée ne correspond à ces filtres.'}
+            {entries.length === 0
+              ? 'Vos mouvements apparaîtront ici dès le premier dépôt.'
+              : 'Aucune entrée ne correspond à ces filtres.'}
           </EmptyState>
         ) : (
           <ul className="divide-y divide-outline-variant">
@@ -233,21 +354,55 @@ export const Journal: React.FC<Props> = ({ accounts, closedAccounts, restitution
                   supporting={
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <time dateTime={e.date}>{day(e.date)}</time>
-                      <span className={`inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium ${BADGE[e.kind].cls}`}>{BADGE[e.kind].label}</span>
+                      <span
+                        className={`inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium ${BADGE[e.kind].cls}`}
+                      >
+                        {BADGE[e.kind].label}
+                      </span>
                       {acc && <span>{acc.name}</span>}
                     </span>
                   }
-                  trailing={e.amount !== undefined ? <MoneyText value={e.amount} signed tone={e.neutral ? 'neutral' : 'auto'} /> : undefined}
-                  actions={(canToggle || canDelete || canRevert) ? <>
-                    {canToggle && (
-                      <Button variant="text" className="max-sm:h-12 px-3! text-on-surface-variant!" onClick={() => onToggleAdjustment(acc!.id, e.movementId!)}
-                        title={e.kind === 'adjustment' ? "Compter de nouveau comme de l'épargne" : "Ce n'est pas de l'épargne (correction) : reste dans les soldes, sort de « Placé » et des bilans"}>
-                        {e.kind === 'adjustment' ? 'Compter comme épargne' : "Pas de l'épargne"}
-                      </Button>
-                    )}
-                    {canDelete && <IconButton icon={Trash2} tone="danger" label={`Supprimer « ${e.title} »`} onClick={() => onDeleteMovement(acc!.id, e.movementId!)} />}
-                    {canRevert && <IconButton icon={Undo2} label="Annuler ce changement de taux" title="Revenir au taux précédent" onClick={() => onRevertRate(acc!.id, e.rateEntryDate!)} />}
-                  </> : undefined}
+                  trailing={
+                    e.amount !== undefined ? (
+                      <MoneyText value={e.amount} signed tone={e.neutral ? 'neutral' : 'auto'} />
+                    ) : undefined
+                  }
+                  actions={
+                    canToggle || canDelete || canRevert ? (
+                      <>
+                        {canToggle && (
+                          <Button
+                            variant="text"
+                            className="max-sm:h-12 px-3! text-on-surface-variant!"
+                            onClick={() => onToggleAdjustment(acc!.id, e.movementId!)}
+                            title={
+                              e.kind === 'adjustment'
+                                ? "Compter de nouveau comme de l'épargne"
+                                : "Ce n'est pas de l'épargne (correction) : reste dans les soldes, sort de « Placé » et des bilans"
+                            }
+                          >
+                            {e.kind === 'adjustment' ? 'Compter comme épargne' : "Pas de l'épargne"}
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <IconButton
+                            icon={Trash2}
+                            tone="danger"
+                            label={`Supprimer « ${e.title} »`}
+                            onClick={() => onDeleteMovement(acc!.id, e.movementId!)}
+                          />
+                        )}
+                        {canRevert && (
+                          <IconButton
+                            icon={Undo2}
+                            label="Annuler ce changement de taux"
+                            title="Revenir au taux précédent"
+                            onClick={() => onRevertRate(acc!.id, e.rateEntryDate!)}
+                          />
+                        )}
+                      </>
+                    ) : undefined
+                  }
                 />
               );
             })}
@@ -255,7 +410,9 @@ export const Journal: React.FC<Props> = ({ accounts, closedAccounts, restitution
         )}
       </Card>
       {shown.length > limit && (
-        <Button variant="outlined" className="w-full max-sm:h-12" onClick={() => setLimit(l => l + PAGE)}>Afficher plus ({shown.length - limit} restante{shown.length - limit > 1 ? 's' : ''})</Button>
+        <Button variant="outlined" className="w-full max-sm:h-12" onClick={() => setLimit(l => l + PAGE)}>
+          Afficher plus ({shown.length - limit} restante{shown.length - limit > 1 ? 's' : ''})
+        </Button>
       )}
     </div>
   );

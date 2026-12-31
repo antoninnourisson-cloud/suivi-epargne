@@ -24,7 +24,13 @@ export interface DialogApi {
    * Confirmation simple. `confirmLabel` : dire ce que fait le bouton (« Remplacer par la copie
    * d'août 2026 ») plutôt qu'un « Confirmer » neutre, surtout quand des données sont remplacées.
    */
-  confirm: (title: string, message: string, onConfirm: () => void | Promise<void>, danger?: boolean, confirmLabel?: string) => void;
+  confirm: (
+    title: string,
+    message: string,
+    onConfirm: () => void | Promise<void>,
+    danger?: boolean,
+    confirmLabel?: string,
+  ) => void;
 }
 
 const DialogContext = createContext<DialogApi | null>(null);
@@ -41,18 +47,33 @@ export const useDialog = (): DialogApi => {
 export const useMainUiShown = (shown: boolean) => {
   const setShown = useContext(ShownContext);
   if (!setShown) throw new Error('useMainUiShown hors de UiProviders');
-  useLayoutEffect(() => { setShown(shown); }, [setShown, shown]);
+  useLayoutEffect(() => {
+    setShown(shown);
+  }, [setShown, shown]);
 };
 
 export const UiProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { toasts, addToast, dismiss } = useToasts();
   const [dialog, setDialog] = useState<DialogState>(emptyDialog);
   const [shown, setShown] = useState(false);
-  const api = useMemo<DialogApi>(() => ({
-    open: state => setDialog({ ...state, open: true }),
-    confirm: (title, message, onConfirm, danger = false, confirmLabel = 'Confirmer') =>
-      setDialog({ open: true, kind: 'confirm', title, message, danger, confirmLabel, onConfirm: () => { void onConfirm(); } }),
-  }), []);
+  const api = useMemo<DialogApi>(
+    () => ({
+      open: state => setDialog({ ...state, open: true }),
+      confirm: (title, message, onConfirm, danger = false, confirmLabel = 'Confirmer') =>
+        setDialog({
+          open: true,
+          kind: 'confirm',
+          title,
+          message,
+          danger,
+          confirmLabel,
+          onConfirm: () => {
+            void onConfirm();
+          },
+        }),
+    }),
+    [],
+  );
   const close = useCallback(() => setDialog(emptyDialog), []);
   return (
     <ToastContext.Provider value={addToast}>

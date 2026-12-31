@@ -7,11 +7,26 @@
 import { useToday } from '../hooks/useToday';
 import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FlaskConical, Plus, Info, Wallet, Loader2 } from 'lucide-react';
-import type { FiscalConfig, ParentalRestitution, PayRecord, PayslipRecord, SavingsAccount, StudentLoan } from '../types';
+import type {
+  FiscalConfig,
+  ParentalRestitution,
+  PayRecord,
+  PayslipRecord,
+  SavingsAccount,
+  StudentLoan,
+} from '../types';
 import { withClosedAccounts } from '../lib/closedAccounts';
 import { REGULATED_TYPES, type SavingsSplit } from '../lib/finance';
 import { closedPeaText, type KeptPea } from '../lib/projectionEngine';
-import { simulate, pastMonthlySavings, monthDate, positionInBand, Scenario, ScenarioKind, SimulatorResult } from '../lib/simulator';
+import {
+  simulate,
+  pastMonthlySavings,
+  monthDate,
+  positionInBand,
+  Scenario,
+  ScenarioKind,
+  SimulatorResult,
+} from '../lib/simulator';
 import { useBackgroundSimulation } from '../hooks/useBackgroundSimulation';
 import { withAssumedRates, type ProjectionHypotheses } from '../lib/performance';
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
@@ -20,7 +35,19 @@ import { formatEUR, formatSignedEUR, listFr } from '../lib/format';
 import { loanOutText, loanStatus, type LoanOutflows } from '../lib/loan';
 import { prepayTexts } from '../lib/loanPrepay';
 import { hasLoanTerms, loanMonthlyCosts } from '../lib/loanTerms';
-import { Card, Chip, DataTable, type Column, DeltaBadge, EmptyState, MoneyText, PageHeader, SegmentedButton, StatTile, TextField } from './ui';
+import {
+  Card,
+  Chip,
+  DataTable,
+  type Column,
+  DeltaBadge,
+  EmptyState,
+  MoneyText,
+  PageHeader,
+  SegmentedButton,
+  StatTile,
+  TextField,
+} from './ui';
 import { NumberInput } from './NumberInput';
 import { ChartFrame } from './charts/ChartFrame';
 import { ChartLegend, type LegendItem } from './charts/ChartParts';
@@ -68,15 +95,22 @@ const useDebounced = <T,>(value: T, ms: number): T => {
   }, [value, ms]);
   return settled;
 };
-type Horizon = typeof HORIZONS[number];
+type Horizon = (typeof HORIZONS)[number];
 
 /** Pourquoi un PEA n'a pas servi alors qu'il fallait encore de l'argent. */
 const keptPeaNote = (kept: KeptPea[], years: number): string => {
   const names = (dateMissing: boolean) => kept.filter(k => k.dateMissing === dateMissing).map(k => k.name);
-  const young = names(false), undated = names(true);
+  const young = names(false),
+    undated = names(true);
   return [
-    ...(young.length > 0 ? [`${listFr(young)} : pas compté, un retrait avant ses ${years} ans le fermerait et tout son gain serait imposé.`] : []),
-    ...(undated.length > 0 ? [`${listFr(undated)} : pas compté, renseignez sa date d'ouverture dans la fiche du compte.`] : []),
+    ...(young.length > 0
+      ? [
+          `${listFr(young)} : pas compté, un retrait avant ses ${years} ans le fermerait et tout son gain serait imposé.`,
+        ]
+      : []),
+    ...(undated.length > 0
+      ? [`${listFr(undated)} : pas compté, renseignez sa date d'ouverture dans la fiche du compte.`]
+      : []),
   ].join(' ');
 };
 
@@ -84,7 +118,11 @@ const keptPeaNote = (kept: KeptPea[], years: number): string => {
  *  plutôt que tout le bloc de résultat relu à chaque frappe. */
 const LiveSummary: React.FC<{ text: string }> = ({ text }) => {
   const settled = useDebounced(text, ANNOUNCE_DELAY_MS);
-  return <p className="sr-only" aria-live="polite" aria-atomic="true">{settled}</p>;
+  return (
+    <p className="sr-only" aria-live="polite" aria-atomic="true">
+      {settled}
+    </p>
+  );
 };
 
 // Formateurs créés une fois : toLocaleDateString en recrée un à chaque appel (61 mois × 2
@@ -93,14 +131,28 @@ const MONTH_SHORT = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: '2-
 const MONTH_LONG = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
 const monthShort = (iso: string) => MONTH_SHORT.format(parseISODate(iso));
 const monthLong = (iso: string) => MONTH_LONG.format(parseISODate(iso));
-const inMonths = (m: number) => (m === 0 ? 'dès aujourd\'hui' : `dans ${m} mois`);
+const inMonths = (m: number) => (m === 0 ? "dès aujourd'hui" : `dans ${m} mois`);
 const eur = (n: number) => formatEUR(n, 0);
 
 /** Une ligne par mois jusqu'à 24 mois, sinon un trimestre sur trois (et le dernier mois). */
-const tableRows = (r: SimulatorResult) => r.points.filter(p => r.horizon <= 24 || p.month % 3 === 0 || p.month === r.horizon);
+const tableRows = (r: SimulatorResult) =>
+  r.points.filter(p => r.horizon <= 24 || p.month % 3 === 0 || p.month === r.horizon);
 
 export const Simulator: React.FC<SimulatorProps> = ({
-  accounts, closedAccounts, fiscalConfig, monthPlan, savingsSplit, paydayDay, payslips = NO_PAYSLIPS, trackingStartDate, parentalRestitution, hypotheses, loan, loanOut, pays, fixedSavings,
+  accounts,
+  closedAccounts,
+  fiscalConfig,
+  monthPlan,
+  savingsSplit,
+  paydayDay,
+  payslips = NO_PAYSLIPS,
+  trackingStartDate,
+  parentalRestitution,
+  hypotheses,
+  loan,
+  loanOut,
+  pays,
+  fixedSavings,
 }) => {
   const today = useToday();
   const [horizon, setHorizon] = useState<Horizon>('24');
@@ -118,7 +170,17 @@ export const Simulator: React.FC<SimulatorProps> = ({
   const h = Number(horizon);
 
   const history = useMemo(
-    () => pastMonthlySavings({ accounts: withClosedAccounts({ accounts, closedAccounts }), today, paydayDay, payslips, pays, trackingStartDate, loan, fixedSavings }),
+    () =>
+      pastMonthlySavings({
+        accounts: withClosedAccounts({ accounts, closedAccounts }),
+        today,
+        paydayDay,
+        payslips,
+        pays,
+        trackingStartDate,
+        loan,
+        fixedSavings,
+      }),
     [accounts, closedAccounts, today, paydayDay, payslips, pays, trackingStartDate, loan, fixedSavings],
   );
 
@@ -128,23 +190,54 @@ export const Simulator: React.FC<SimulatorProps> = ({
   const bandInputs = useDebounced(inputs, BAND_DELAY_MS);
   // Même hypothèse de rendement qu'au Rendement et dans le plan solo pour un placement sans taux saisi.
   const projection = useMemo(() => hypotheses ?? withAssumedRates(accounts), [hypotheses, accounts]);
-  const common = useMemo(() => ({
-    accounts, assumedRates: projection.rates, fiscal: fiscalConfig, monthlyPlan: plan, today, split: savingsSplit, history: history.amounts, loanOut, loan,
-    restitution: parentalRestitution ? { plannedDate: parentalRestitution.plannedDate, done: !!parentalRestitution.done } : undefined,
-  }), [accounts, projection.rates, fiscalConfig, plan, today, savingsSplit, history.amounts, parentalRestitution, loanOut, loan]);
+  const common = useMemo(
+    () => ({
+      accounts,
+      assumedRates: projection.rates,
+      fiscal: fiscalConfig,
+      monthlyPlan: plan,
+      today,
+      split: savingsSplit,
+      history: history.amounts,
+      loanOut,
+      loan,
+      restitution: parentalRestitution
+        ? { plannedDate: parentalRestitution.plannedDate, done: !!parentalRestitution.done }
+        : undefined,
+    }),
+    [
+      accounts,
+      projection.rates,
+      fiscalConfig,
+      plan,
+      today,
+      savingsSplit,
+      history.amounts,
+      parentalRestitution,
+      loanOut,
+      loan,
+    ],
+  );
   const lines = useMemo(
     () => simulate({ ...common, horizon: inputs.h, scenarios: inputs.scenarios, target: inputs.target, band: false }),
     [common, inputs],
   );
   const bandRequest = useMemo(
-    () => ({ ...common, horizon: bandInputs.h, scenarios: bandInputs.scenarios, target: bandInputs.target, seed: BAND_SEED }),
+    () => ({
+      ...common,
+      horizon: bandInputs.h,
+      scenarios: bandInputs.scenarios,
+      target: bandInputs.target,
+      seed: BAND_SEED,
+    }),
     [common, bandInputs],
   );
   const { result: banded, pending: bandPending } = useBackgroundSimulation(bandRequest);
   const result = useMemo((): SimulatorResult => {
     const fresh = bandInputs === inputs && !bandPending;
     // Fourchette d'un instant plus tôt gardée pendant la saisie (même horizon seulement).
-    if (!banded?.band || banded.horizon !== lines.horizon) return { ...lines, band: null, bandUnavailable: banded?.bandUnavailable };
+    if (!banded?.band || banded.horizon !== lines.horizon)
+      return { ...lines, band: null, bandUnavailable: banded?.bandUnavailable };
     return {
       ...lines,
       points: lines.points.map((p, i) => {
@@ -152,7 +245,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
         return { ...p, p10: b?.p10, p50: b?.p50, p90: b?.p90 };
       }),
       band: banded.band,
-      goal: lines.goal && { ...lines.goal, p50Month: fresh ? banded.goal?.p50Month ?? null : null },
+      goal: lines.goal && { ...lines.goal, p50Month: fresh ? (banded.goal?.p50Month ?? null) : null },
     };
   }, [lines, banded, bandPending, bandInputs, inputs]);
   // Fourchette en cours de calcul (pause de saisie ou Worker au travail) ; rien à attendre
@@ -162,23 +255,32 @@ export const Simulator: React.FC<SimulatorProps> = ({
   // Données du graphique mémoïsées, puis différées : la saisie s'affiche d'abord, le
   // graphique (le plus long à dessiner) suit sans bloquer la frappe suivante.
   const withScenario = scenarios.length > 0;
-  const chart = useMemo(() => ({
-    showScenario: withScenario,
-    rows: result.points.map((p): SimChartRow => ({
-      label: monthShort(p.date), title: p.month === 0 ? 'Aujourd\'hui' : monthLong(p.date),
-      baseline: Math.round(p.baseline), scenario: Math.round(p.scenario),
-      band: p.p10 !== undefined && p.p90 !== undefined ? [Math.round(p.p10), Math.round(p.p90)] : undefined,
-    })),
-  }), [result, withScenario]);
+  const chart = useMemo(
+    () => ({
+      showScenario: withScenario,
+      rows: result.points.map((p): SimChartRow => ({
+        label: monthShort(p.date),
+        title: p.month === 0 ? "Aujourd'hui" : monthLong(p.date),
+        baseline: Math.round(p.baseline),
+        scenario: Math.round(p.scenario),
+        band: p.p10 !== undefined && p.p90 !== undefined ? [Math.round(p.p10), Math.round(p.p90)] : undefined,
+      })),
+    }),
+    [result, withScenario],
+  );
   const deferredChart = useDeferredValue(chart);
   const hasRegulated = accounts.some(a => REGULATED_TYPES.includes(a.type));
 
   const add = (kind: ScenarioKind) => {
     const id = `s${nextId.current++}`;
-    const s: Scenario = kind === 'purchase' || kind === 'prepay' ? { kind, id, amount: 0, month: kind === 'prepay' ? 1 : Math.min(6, h) }
-      : kind === 'pause' ? { kind, id, month: 1, months: 3 }
-        : kind === 'monthly' ? { kind, id, amount: plan }
-          : { kind, id, date: monthDate(parentalRestitution?.plannedDate ?? today, 6) };
+    const s: Scenario =
+      kind === 'purchase' || kind === 'prepay'
+        ? { kind, id, amount: 0, month: kind === 'prepay' ? 1 : Math.min(6, h) }
+        : kind === 'pause'
+          ? { kind, id, month: 1, months: 3 }
+          : kind === 'monthly'
+            ? { kind, id, amount: plan }
+            : { kind, id, date: monthDate(parentalRestitution?.plannedDate ?? today, 6) };
     setScenarios(list => [...list, s]);
   };
   const update = (s: Scenario) => setScenarios(list => list.map(x => (x.id === s.id ? s : x)));
@@ -189,7 +291,9 @@ export const Simulator: React.FC<SimulatorProps> = ({
     return (
       <div>
         <PageHeader title="Et si…" />
-        <EmptyState icon={Wallet} title="Aucun compte pour l'instant">Ajoutez vos comptes pour simuler votre épargne.</EmptyState>
+        <EmptyState icon={Wallet} title="Aucun compte pour l'instant">
+          Ajoutez vos comptes pour simuler votre épargne.
+        </EmptyState>
       </div>
     );
   }
@@ -205,32 +309,83 @@ export const Simulator: React.FC<SimulatorProps> = ({
   const legend: LegendItem[] = [
     // Pastilles à l'image du graphique : trait pour les courbes (pointillé pour le plan à
     // côté d'un scénario), aire pâle pour la fourchette.
-    ...(withScenario ? [{ key: 'scenario', label: 'Scénario', color: colors.scenario, value: eur(result.scenarioEnd), shape: 'line' as const }] : []),
-    { key: 'baseline', label: 'Plan actuel', color: colors.baseline, value: eur(result.baselineEnd), shape: withScenario ? 'dashed' as const : 'line' as const },
+    ...(withScenario
+      ? [
+          {
+            key: 'scenario',
+            label: 'Scénario',
+            color: colors.scenario,
+            value: eur(result.scenarioEnd),
+            shape: 'line' as const,
+          },
+        ]
+      : []),
+    {
+      key: 'baseline',
+      label: 'Plan actuel',
+      color: colors.baseline,
+      value: eur(result.baselineEnd),
+      shape: withScenario ? ('dashed' as const) : ('line' as const),
+    },
     ...(last.p10 !== undefined && last.p90 !== undefined
-      ? [{ key: 'band', label: 'Fourchette (8 cas sur 10)', color: colors.band, value: `${eur(last.p10)} à ${eur(last.p90)}`, shape: 'band' as const, bandOpacity: simulatorBandOpacity(dark) }]
+      ? [
+          {
+            key: 'band',
+            label: 'Fourchette (8 cas sur 10)',
+            color: colors.band,
+            value: `${eur(last.p10)} à ${eur(last.p90)}`,
+            shape: 'band' as const,
+            bandOpacity: simulatorBandOpacity(dark),
+          },
+        ]
       : []),
   ];
 
   const columns: Column<SimulatorResult['points'][number]>[] = [
-    { key: 'm', header: 'Mois', cell: p => (p.month === 0 ? 'Aujourd\'hui' : monthLong(p.date)) },
+    { key: 'm', header: 'Mois', cell: p => (p.month === 0 ? "Aujourd'hui" : monthLong(p.date)) },
     { key: 'b', header: 'Plan actuel', numeric: true, cell: p => eur(p.baseline) },
-    ...(withScenario ? [
-      { key: 's', header: 'Scénario', numeric: true, cell: (p: SimulatorResult['points'][number]) => eur(p.scenario) },
-      { key: 'g', header: 'Écart', numeric: true, cell: (p: SimulatorResult['points'][number]) => formatSignedEUR(Math.round(p.scenario) - Math.round(p.baseline), 0) },
-    ] : []),
-    ...(result.band ? [
-      { key: 'lo', header: 'Fourchette basse', numeric: true, cell: (p: SimulatorResult['points'][number]) => (p.p10 !== undefined ? eur(p.p10) : '—') },
-      { key: 'hi', header: 'Fourchette haute', numeric: true, cell: (p: SimulatorResult['points'][number]) => (p.p90 !== undefined ? eur(p.p90) : '—') },
-    ] : []),
+    ...(withScenario
+      ? [
+          {
+            key: 's',
+            header: 'Scénario',
+            numeric: true,
+            cell: (p: SimulatorResult['points'][number]) => eur(p.scenario),
+          },
+          {
+            key: 'g',
+            header: 'Écart',
+            numeric: true,
+            cell: (p: SimulatorResult['points'][number]) =>
+              formatSignedEUR(Math.round(p.scenario) - Math.round(p.baseline), 0),
+          },
+        ]
+      : []),
+    ...(result.band
+      ? [
+          {
+            key: 'lo',
+            header: 'Fourchette basse',
+            numeric: true,
+            cell: (p: SimulatorResult['points'][number]) => (p.p10 !== undefined ? eur(p.p10) : '—'),
+          },
+          {
+            key: 'hi',
+            header: 'Fourchette haute',
+            numeric: true,
+            cell: (p: SimulatorResult['points'][number]) => (p.p90 !== undefined ? eur(p.p90) : '—'),
+          },
+        ]
+      : []),
   ];
 
   const summary = withScenario
     ? `Dans ${result.horizon} mois, votre épargne passerait de ${eur(result.start)} aujourd'hui à ${eur(result.scenarioEnd)} avec ce scénario, contre ${eur(result.baselineEnd)} avec votre plan actuel (écart ${formatSignedEUR(Math.round(result.gap), 0)}).`
     : `Avec votre plan actuel (${eur(plan)} par mois), votre épargne passerait de ${eur(result.start)} aujourd'hui à ${eur(result.baselineEnd)} dans ${result.horizon} mois.`;
-  const bandSentence = last.p10 !== undefined && last.p90 !== undefined
-    ? ` Si vos prochains mois ressemblent à vos ${result.band?.historyMonths} derniers, vous seriez plutôt entre ${eur(last.p10)} et ${eur(last.p90)}.`
-    : '';
+  const bandSentence =
+    last.p10 !== undefined && last.p90 !== undefined
+      ? ` Si vos prochains mois ressemblent à vos ${result.band?.historyMonths} derniers, vous seriez plutôt entre ${eur(last.p10)} et ${eur(last.p90)}.`
+      : '';
 
   // Le chiffre mis en avant suit le plan à la lettre ; la fourchette, elle, suit le rythme
   // réel des mois passés. On dit où il se place par rapport à elle, pour ne pas laisser un
@@ -244,9 +399,12 @@ export const Simulator: React.FC<SimulatorProps> = ({
     ...(loanOpen && has('prepay') ? [SCENARIO_META.prepay.label] : []),
   ];
   const goalMonth = goal ? (withScenario ? goal.scenarioMonth : goal.baselineMonth) : null;
-  const goalSentence = !goal ? ''
+  const goalSentence = !goal
+    ? ''
     : ` Objectif de ${eur(goal.target)} : ${goalMonth !== null ? `atteint ${inMonths(goalMonth)}` : `pas atteint en ${result.horizon} mois`}.`;
-  const shortfall = result.purchases.some(p => p.shortfall > 0.5) ? ' Attention : votre part ne suffit pas pour un achat.' : '';
+  const shortfall = result.purchases.some(p => p.shortfall > 0.5)
+    ? ' Attention : votre part ne suffit pas pour un achat.'
+    : '';
 
   const repay = scenarios.find(s => s.kind === 'prepay');
   const prepaid = result.prepay && prepayTexts(result.prepay, result.horizon);
@@ -256,27 +414,66 @@ export const Simulator: React.FC<SimulatorProps> = ({
 
   return (
     <div>
-      <PageHeader title="Et si…" subtitle={`Comparez votre épargne avec et sans un achat, une pause ou un autre rythme.${hasParental ? " Seule votre part compte : le capital de vos parents n'est jamais utilisé." : ''}`} />
+      <PageHeader
+        title="Et si…"
+        subtitle={`Comparez votre épargne avec et sans un achat, une pause ou un autre rythme.${hasParental ? " Seule votre part compte : le capital de vos parents n'est jamais utilisé." : ''}`}
+      />
 
       {/* grid-cols-1 (minmax(0, 1fr)) : sur téléphone, la colonne ne s'élargit jamais au-delà de l'écran. */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start">
         <Card title="Scénarios" icon={FlaskConical}>
           <div className="space-y-5">
             <div>
-              <p id={`${resultId}-add`} className="text-sm text-on-surface-variant mb-2">Ajouter :</p>
+              <p id={`${resultId}-add`} className="text-sm text-on-surface-variant mb-2">
+                Ajouter :
+              </p>
               <div role="group" aria-labelledby={`${resultId}-add`} className="flex flex-wrap gap-2">
-                <Chip kind="suggestion" icon={Plus} onClick={() => add('purchase')}>{SCENARIO_META.purchase.label}</Chip>
-                <Chip kind="suggestion" icon={Plus} onClick={() => add('pause')}>{SCENARIO_META.pause.label}</Chip>
-                <Chip kind="suggestion" icon={Plus} onClick={() => add('monthly')} disabled={has('monthly')} aria-describedby={has('monthly') ? `${resultId}-why` : undefined} className="disabled:opacity-40 disabled:pointer-events-none">{SCENARIO_META.monthly.label}</Chip>
+                <Chip kind="suggestion" icon={Plus} onClick={() => add('purchase')}>
+                  {SCENARIO_META.purchase.label}
+                </Chip>
+                <Chip kind="suggestion" icon={Plus} onClick={() => add('pause')}>
+                  {SCENARIO_META.pause.label}
+                </Chip>
+                <Chip
+                  kind="suggestion"
+                  icon={Plus}
+                  onClick={() => add('monthly')}
+                  disabled={has('monthly')}
+                  aria-describedby={has('monthly') ? `${resultId}-why` : undefined}
+                  className="disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  {SCENARIO_META.monthly.label}
+                </Chip>
                 {restitutionOpen && (
-                  <Chip kind="suggestion" icon={Plus} onClick={() => add('restitution')} disabled={has('restitution')} aria-describedby={has('restitution') ? `${resultId}-why` : undefined} className="disabled:opacity-40 disabled:pointer-events-none">{SCENARIO_META.restitution.label}</Chip>
+                  <Chip
+                    kind="suggestion"
+                    icon={Plus}
+                    onClick={() => add('restitution')}
+                    disabled={has('restitution')}
+                    aria-describedby={has('restitution') ? `${resultId}-why` : undefined}
+                    className="disabled:opacity-40 disabled:pointer-events-none"
+                  >
+                    {SCENARIO_META.restitution.label}
+                  </Chip>
                 )}
                 {loanOpen && (
-                  <Chip kind="suggestion" icon={Plus} onClick={() => add('prepay')} disabled={!loanTerms || has('prepay')} aria-describedby={!loanTerms ? `${resultId}-loan` : has('prepay') ? `${resultId}-why` : undefined} className="disabled:opacity-40 disabled:pointer-events-none">{SCENARIO_META.prepay.label}</Chip>
+                  <Chip
+                    kind="suggestion"
+                    icon={Plus}
+                    onClick={() => add('prepay')}
+                    disabled={!loanTerms || has('prepay')}
+                    aria-describedby={!loanTerms ? `${resultId}-loan` : has('prepay') ? `${resultId}-why` : undefined}
+                    className="disabled:opacity-40 disabled:pointer-events-none"
+                  >
+                    {SCENARIO_META.prepay.label}
+                  </Chip>
                 )}
               </div>
               {loanOpen && !loanTerms && (
-                <p id={`${resultId}-loan`} className="mt-2 text-xs text-on-surface-variant">{SCENARIO_META.prepay.label} : notez d'abord le capital restant et le taux dans la fiche du prêt (Pilotage).</p>
+                <p id={`${resultId}-loan`} className="mt-2 text-xs text-on-surface-variant">
+                  {SCENARIO_META.prepay.label} : notez d'abord le capital restant et le taux dans la fiche du prêt
+                  (Pilotage).
+                </p>
               )}
               {unavailable.length > 0 && (
                 <p id={`${resultId}-why`} className="mt-2 text-xs text-on-surface-variant">
@@ -288,25 +485,68 @@ export const Simulator: React.FC<SimulatorProps> = ({
             {scenarios.length > 0 ? (
               <ul aria-label="Scénarios choisis" className="space-y-3">
                 {scenarios.map(s => (
-                  <ScenarioEditor key={s.id} scenario={s} horizon={h} rank={rank(s)} minRestitutionDate={today}
-                    onChange={update} onRemove={() => remove(s.id)} withParents={hasParental} />
+                  <ScenarioEditor
+                    key={s.id}
+                    scenario={s}
+                    horizon={h}
+                    rank={rank(s)}
+                    minRestitutionDate={today}
+                    onChange={update}
+                    onRemove={() => remove(s.id)}
+                    withParents={hasParental}
+                  />
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-on-surface-variant">Aucun scénario : la courbe montre votre plan actuel, {eur(plan)} mis de côté chaque mois.</p>
+              <p className="text-sm text-on-surface-variant">
+                Aucun scénario : la courbe montre votre plan actuel, {eur(plan)} mis de côté chaque mois.
+              </p>
             )}
             {loanOut && <p className="text-sm text-on-surface-variant">Dans ces courbes, {loanOutText(loanOut)}.</p>}
 
             <div className="space-y-2">
               {/* Sur téléphone, « mois » passe dans le titre : quatre « 12 mois » ne tiennent pas
                   sur 320 px. Les lecteurs d'écran entendent toujours « 12 mois ». */}
-              <p className="text-sm font-medium text-on-surface-variant">Horizon<span className="sm:hidden" aria-hidden="true"> (en mois)</span></p>
-              <SegmentedButton<Horizon> label="Horizon" value={horizon} onChange={setHorizon} className="w-full [&>button]:flex-1 [&>button]:px-1.5 [&>button]:gap-1 [&>button]:whitespace-nowrap"
-                options={HORIZONS.map(v => ({ value: v, label: <>{v}<span className="max-sm:sr-only"> mois</span></> }))} />
+              <p className="text-sm font-medium text-on-surface-variant">
+                Horizon
+                <span className="sm:hidden" aria-hidden="true">
+                  {' '}
+                  (en mois)
+                </span>
+              </p>
+              <SegmentedButton<Horizon>
+                label="Horizon"
+                value={horizon}
+                onChange={setHorizon}
+                className="w-full [&>button]:flex-1 [&>button]:px-1.5 [&>button]:gap-1 [&>button]:whitespace-nowrap"
+                options={HORIZONS.map(v => ({
+                  value: v,
+                  label: (
+                    <>
+                      {v}
+                      <span className="max-sm:sr-only"> mois</span>
+                    </>
+                  ),
+                }))}
+              />
             </div>
 
-            <TextField label="Objectif (facultatif)" supporting="Le mois où vous l'atteindriez s'affiche avec le résultat."
-              render={p => <NumberInput id={p.id} className={p.className} describedBy={p.describedBy} invalid={p.invalid} value={target} onChange={setTarget} min={0} suffix="€" />} />
+            <TextField
+              label="Objectif (facultatif)"
+              supporting="Le mois où vous l'atteindriez s'affiche avec le résultat."
+              render={p => (
+                <NumberInput
+                  id={p.id}
+                  className={p.className}
+                  describedBy={p.describedBy}
+                  invalid={p.invalid}
+                  value={target}
+                  onChange={setTarget}
+                  min={0}
+                  suffix="€"
+                />
+              )}
+            />
           </div>
         </Card>
 
@@ -314,53 +554,116 @@ export const Simulator: React.FC<SimulatorProps> = ({
           <Card>
             <LiveSummary text={summary + goalSentence + shortfall} />
             <div className="space-y-4">
-              <StatTile size="hero" label={`Dans ${result.horizon} mois`} value={eur(result.scenarioEnd)}
+              <StatTile
+                size="hero"
+                label={`Dans ${result.horizon} mois`}
+                value={eur(result.scenarioEnd)}
                 delta={<DeltaBadge value={fromToday} period="par rapport à aujourd'hui" />}
-                hint={withScenario ? `Plan actuel : ${eur(result.baselineEnd)}` : `Plan actuel : ${eur(plan)} par mois`} />
+                hint={withScenario ? `Plan actuel : ${eur(result.baselineEnd)}` : `Plan actuel : ${eur(plan)} par mois`}
+              />
               {bandPosition && last.p10 !== undefined && last.p90 !== undefined && (
                 <p className="text-sm text-on-surface">
                   À votre rythme des {result.band?.historyMonths} derniers mois : plutôt{' '}
-                  <span className="font-medium tabular-nums whitespace-nowrap">{eur(last.p50 ?? (last.p10 + last.p90) / 2)}</span>,
-                  entre <span className="tabular-nums whitespace-nowrap">{eur(last.p10)}</span> et <span className="tabular-nums whitespace-nowrap">{eur(last.p90)}</span> dans 8 cas sur 10.
+                  <span className="font-medium tabular-nums whitespace-nowrap">
+                    {eur(last.p50 ?? (last.p10 + last.p90) / 2)}
+                  </span>
+                  , entre <span className="tabular-nums whitespace-nowrap">{eur(last.p10)}</span> et{' '}
+                  <span className="tabular-nums whitespace-nowrap">{eur(last.p90)}</span> dans 8 cas sur 10.
                   {bandPosition !== 'inside' && (
                     <span className="block text-on-surface-variant">
-                      {withScenario ? 'Le chiffre ci-dessus suppose que vous suivez ce scénario à la lettre' : `Le chiffre ci-dessus suppose ${eur(plan)} mis de côté chaque mois`} : il est {bandPosition === 'above' ? 'au-dessus' : 'en dessous'} de cette fourchette.
+                      {withScenario
+                        ? 'Le chiffre ci-dessus suppose que vous suivez ce scénario à la lettre'
+                        : `Le chiffre ci-dessus suppose ${eur(plan)} mis de côté chaque mois`}{' '}
+                      : il est {bandPosition === 'above' ? 'au-dessus' : 'en dessous'} de cette fourchette.
                     </span>
                   )}
                 </p>
               )}
               {withScenario && (
                 <p className="text-sm text-on-surface">
-                  Écart avec votre plan actuel : <MoneyText value={Math.round(result.gap)} decimals={0} signed tone="auto" className="font-medium" />
+                  Écart avec votre plan actuel :{' '}
+                  <MoneyText value={Math.round(result.gap)} decimals={0} signed tone="auto" className="font-medium" />
                 </p>
               )}
-              {result.closedPeas.length > 0 && <p className="text-sm rounded-xl p-3 bg-tertiary-container text-on-tertiary-container">{closedPeaText(result.closedPeas)}</p>}
+              {result.closedPeas.length > 0 && (
+                <p className="text-sm rounded-xl p-3 bg-tertiary-container text-on-tertiary-container">
+                  {closedPeaText(result.closedPeas)}
+                </p>
+              )}
               {result.purchases.map(p => (
                 <p key={p.id} className="text-sm text-on-surface-variant">
-                  Achat de {eur(p.amount)} {inMonths(p.month)} : pris sur {p.takenFrom.map(t => `${t.name} (${eur(t.amount)})`).join(', ') || 'rien'}{p.tax > 0.5 ? `, dont ${eur(p.tax)} d'impôt sur les gains` : ''}.
-                  {p.shortfall > 0.5 && <span className="block text-error font-medium">Il manquerait {eur(p.shortfall)} : {hasParental ? "votre part ne suffit pas (celle des parents n'est pas utilisable)" : 'votre épargne disponible ne suffit pas'}.</span>}
-                  {p.keptPeas.length > 0 && <span className="block">{keptPeaNote(p.keptPeas, fiscalConfig.legalMaturity.pea)}</span>}
+                  Achat de {eur(p.amount)} {inMonths(p.month)} : pris sur{' '}
+                  {p.takenFrom.map(t => `${t.name} (${eur(t.amount)})`).join(', ') || 'rien'}
+                  {p.tax > 0.5 ? `, dont ${eur(p.tax)} d'impôt sur les gains` : ''}.
+                  {p.shortfall > 0.5 && (
+                    <span className="block text-error font-medium">
+                      Il manquerait {eur(p.shortfall)} :{' '}
+                      {hasParental
+                        ? "votre part ne suffit pas (celle des parents n'est pas utilisable)"
+                        : 'votre épargne disponible ne suffit pas'}
+                      .
+                    </span>
+                  )}
+                  {p.keptPeas.length > 0 && (
+                    <span className="block">{keptPeaNote(p.keptPeas, fiscalConfig.legalMaturity.pea)}</span>
+                  )}
                 </p>
               ))}
-              {repay && repay.amount > 0 && (prepaid
-                ? <div className="space-y-1 text-sm text-on-surface-variant">
+              {repay &&
+                repay.amount > 0 &&
+                (prepaid ? (
+                  <div className="space-y-1 text-sm text-on-surface-variant">
                     <p>{prepaid.effect}</p>
                     {prepaid.gap && <p className="text-on-surface">{prepaid.gap}</p>}
-                    {prepaid.notes.map(n => <p key={n}>{n}</p>)}
-                    {!!result.prepay && result.prepay.keptPeas.length > 0 && <p>{keptPeaNote(result.prepay.keptPeas, fiscalConfig.legalMaturity.pea)}</p>}
-                    {missing > 0.5 && <p className="text-error font-medium">Il manquerait {eur(missing)} : seul l'argent disponible est remboursé.</p>}
+                    {prepaid.notes.map(n => (
+                      <p key={n}>{n}</p>
+                    ))}
+                    {!!result.prepay && result.prepay.keptPeas.length > 0 && (
+                      <p>{keptPeaNote(result.prepay.keptPeas, fiscalConfig.legalMaturity.pea)}</p>
+                    )}
+                    {missing > 0.5 && (
+                      <p className="text-error font-medium">
+                        Il manquerait {eur(missing)} : seul l'argent disponible est remboursé.
+                      </p>
+                    )}
                   </div>
-                : <p className="text-sm text-on-surface-variant">Le prêt sera déjà fini à cette date : rien à rembourser d'avance.</p>)}
+                ) : (
+                  <p className="text-sm text-on-surface-variant">
+                    Le prêt sera déjà fini à cette date : rien à rembourser d'avance.
+                  </p>
+                ))}
               {result.restitution.scenarioIgnored && (
-                <p className="text-sm text-on-surface-variant">La restitution est déjà faite : changer sa date ne change rien.</p>
+                <p className="text-sm text-on-surface-variant">
+                  La restitution est déjà faite : changer sa date ne change rien.
+                </p>
               )}
               {goal && (
                 <p className="text-sm text-on-surface">
                   Objectif de {eur(goal.target)} :{' '}
-                  {withScenario
-                    ? <>scénario {goal.scenarioMonth !== null ? inMonths(goal.scenarioMonth) : `pas atteint en ${result.horizon} mois`}, plan actuel {goal.baselineMonth !== null ? inMonths(goal.baselineMonth) : `pas atteint en ${result.horizon} mois`}.</>
-                    : <>{goal.baselineMonth !== null ? `atteint ${inMonths(goal.baselineMonth)}` : `pas atteint en ${result.horizon} mois`}.</>}
-                  {goal.p50Month !== null && goal.p50Month !== (withScenario ? goal.scenarioMonth : goal.baselineMonth) && <> D'après vos mois passés : plutôt {inMonths(goal.p50Month)}.</>}
+                  {withScenario ? (
+                    <>
+                      scénario{' '}
+                      {goal.scenarioMonth !== null
+                        ? inMonths(goal.scenarioMonth)
+                        : `pas atteint en ${result.horizon} mois`}
+                      , plan actuel{' '}
+                      {goal.baselineMonth !== null
+                        ? inMonths(goal.baselineMonth)
+                        : `pas atteint en ${result.horizon} mois`}
+                      .
+                    </>
+                  ) : (
+                    <>
+                      {goal.baselineMonth !== null
+                        ? `atteint ${inMonths(goal.baselineMonth)}`
+                        : `pas atteint en ${result.horizon} mois`}
+                      .
+                    </>
+                  )}
+                  {goal.p50Month !== null &&
+                    goal.p50Month !== (withScenario ? goal.scenarioMonth : goal.baselineMonth) && (
+                      <> D'après vos mois passés : plutôt {inMonths(goal.p50Month)}.</>
+                    )}
                 </p>
               )}
             </div>
@@ -370,7 +673,14 @@ export const Simulator: React.FC<SimulatorProps> = ({
             <ChartFrame
               summary={summary + bandSentence}
               legend={<ChartLegend items={legend} />}
-              table={<DataTable caption={`Votre épargne sur ${result.horizon} mois${withScenario ? ', plan actuel et scénario' : ''}`} columns={columns} rows={tableRows(result)} rowKey={p => String(p.month)} />}
+              table={
+                <DataTable
+                  caption={`Votre épargne sur ${result.horizon} mois${withScenario ? ', plan actuel et scénario' : ''}`}
+                  columns={columns}
+                  rows={tableRows(result)}
+                  rowKey={p => String(p.month)}
+                />
+              }
             >
               <div className="relative h-full">
                 <SimulatorChart data={deferredChart.rows} showScenario={deferredChart.showScenario} />
@@ -388,14 +698,33 @@ export const Simulator: React.FC<SimulatorProps> = ({
             <p className="mt-4 flex items-start gap-2 text-xs text-on-surface-variant">
               <Info className="w-4 h-4 shrink-0 mt-px" aria-hidden="true" />
               <span>
-                {result.band
-                  ? <>Fourchette tirée de vos propres mois passés : elle suit votre rythme d'épargne, pas les variations des marchés (PEA, crypto…). Ce n'est pas une prévision garantie. ({result.band.historyMonths} {history.source === 'payday' ? 'mois de paie' : 'mois'}, {result.band.runs.toLocaleString('fr-FR')} tirages.)</>
-                  : result.bandUnavailable
-                    ? <>Pas de fourchette : {result.bandUnavailable.replace(/^./, c => c.toLowerCase())}</>
-                    : <>Fourchette en cours de calcul…</>}
-                {' '}Taux nets d'aujourd'hui, versements répartis comme dans le Pilotage.
-                {hasRegulated && <> Les intérêts du Livret A, du LDDS et du LEP s'ajoutent au solde chaque 31 décembre, comme à la banque.</>}
-                {pendingLivret >= 1 && <> Dans {result.horizon} mois, {eur(pendingLivret)} d'intérêts déjà gagnés sur ces livrets attendront le 31 décembre suivant : ils ne sont pas comptés dans les montants ci-dessus.</>}
+                {result.band ? (
+                  <>
+                    Fourchette tirée de vos propres mois passés : elle suit votre rythme d'épargne, pas les variations
+                    des marchés (PEA, crypto…). Ce n'est pas une prévision garantie. ({result.band.historyMonths}{' '}
+                    {history.source === 'payday' ? 'mois de paie' : 'mois'}, {result.band.runs.toLocaleString('fr-FR')}{' '}
+                    tirages.)
+                  </>
+                ) : result.bandUnavailable ? (
+                  <>Pas de fourchette : {result.bandUnavailable.replace(/^./, c => c.toLowerCase())}</>
+                ) : (
+                  <>Fourchette en cours de calcul…</>
+                )}{' '}
+                Taux nets d'aujourd'hui, versements répartis comme dans le Pilotage.
+                {hasRegulated && (
+                  <>
+                    {' '}
+                    Les intérêts du Livret A, du LDDS et du LEP s'ajoutent au solde chaque 31 décembre, comme à la
+                    banque.
+                  </>
+                )}
+                {pendingLivret >= 1 && (
+                  <>
+                    {' '}
+                    Dans {result.horizon} mois, {eur(pendingLivret)} d'intérêts déjà gagnés sur ces livrets attendront
+                    le 31 décembre suivant : ils ne sont pas comptés dans les montants ci-dessus.
+                  </>
+                )}
               </span>
             </p>
             <ProjectionAssumptionsNote assumptions={projection.assumptions} className="mt-4" />

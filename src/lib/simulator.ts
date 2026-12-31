@@ -22,20 +22,45 @@
 // La fourchette ne tire au sort que vos montants mis de côté : elle ne reflète PAS les
 // variations des marchés (PEA, crypto, unités de compte gardent leur taux net fixe).
 // ================================================
-import { AccountType, FiscalConfig, PayRecord, PayslipRecord, SavingsAccount, AccountMovement, StudentLoan } from '../types';
+import {
+  AccountType,
+  FiscalConfig,
+  PayRecord,
+  PayslipRecord,
+  SavingsAccount,
+  AccountMovement,
+  StudentLoan,
+} from '../types';
 import { cryptoDisposalsOfYear, SavingsSplit } from './finance';
 import { must } from './must';
 import { netAnnualRate, netMonthlyRateSchedule } from './projection';
 import { loanPayments, type LoanOutflows } from './loan';
 import { prepayLoan, type LoanPrepay } from './loanPrepay';
 import { hasLoanTerms, type LoanWithTerms } from './loanTerms';
-import { loanRepaid, loanReserveMoves, payAttribution, recentPayWindows, savedBetween, trackedWindows } from './motivation';
+import {
+  loanRepaid,
+  loanReserveMoves,
+  payAttribution,
+  recentPayWindows,
+  savedBetween,
+  trackedWindows,
+} from './motivation';
 import { round2 } from './money';
 import { parseISODate, formatISODay } from './dates';
 import { pendingInterest } from './yearlyInterest';
 import { growthView } from './performance';
 import {
-  ProjectionSetup, accrueMonth, idleAccount, prepareProjection, projectedTotal, restituteParentalCapital, settleMonth, startProjection, withdrawFromProjection, type ClosedPea, type SimulatedWithdrawal,
+  ProjectionSetup,
+  accrueMonth,
+  idleAccount,
+  prepareProjection,
+  projectedTotal,
+  restituteParentalCapital,
+  settleMonth,
+  startProjection,
+  withdrawFromProjection,
+  type ClosedPea,
+  type SimulatedWithdrawal,
 } from './projectionEngine';
 
 const MIN_HORIZON = 6;
@@ -52,7 +77,7 @@ const MIN_HISTORY_MONTHS = 3;
 export const mulberry32 = (seed: number): (() => number) => {
   let s = seed | 0;
   return () => {
-    s = (s + 0x6D2B79F5) | 0;
+    s = (s + 0x6d2b79f5) | 0;
     let t = Math.imul(s ^ (s >>> 15), 1 | s);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -64,16 +89,40 @@ export const mulberry32 = (seed: number): (() => number) => {
 // ---------------------------------------------------------------------------
 
 /** Dépense ponctuelle de `amount` € au mois `month` (1 = le mois prochain). */
-export interface PurchaseScenario { kind: 'purchase'; id: string; amount: number; month: number; label?: string }
+export interface PurchaseScenario {
+  kind: 'purchase';
+  id: string;
+  amount: number;
+  month: number;
+  label?: string;
+}
 /** Aucun versement pendant `months` mois à partir du mois `month`. */
-export interface PauseScenario { kind: 'pause'; id: string; month: number; months: number }
+export interface PauseScenario {
+  kind: 'pause';
+  id: string;
+  month: number;
+  months: number;
+}
 /** Autre montant mis de côté chaque mois. */
-export interface MonthlyScenario { kind: 'monthly'; id: string; amount: number }
+export interface MonthlyScenario {
+  kind: 'monthly';
+  id: string;
+  amount: number;
+}
 /** Autre date de restitution du capital des parents (sans effet une fois la restitution faite). */
-export interface RestitutionScenario { kind: 'restitution'; id: string; date: string }
+export interface RestitutionScenario {
+  kind: 'restitution';
+  id: string;
+  date: string;
+}
 
 /** Rembourser d'avance `amount` € du prêt étudiant au mois `month` : les dernières mensualités disparaissent. */
-export interface PrepayScenario { kind: 'prepay'; id: string; amount: number; month: number }
+export interface PrepayScenario {
+  kind: 'prepay';
+  id: string;
+  amount: number;
+  month: number;
+}
 
 export type Scenario = PurchaseScenario | PauseScenario | MonthlyScenario | RestitutionScenario | PrepayScenario;
 export type ScenarioKind = Scenario['kind'];
@@ -110,14 +159,19 @@ export const pastMonthlySavings = (input: {
 }): PastSavings => {
   const { accounts, today, paydayDay, payslips = [], pays, trackingStartDate, loan, fixedSavings, count = 12 } = input;
   const moves = loanReserveMoves(loan, accounts, today, trackingStartDate);
-  const repaid = (w: { start: string; end: string }) => { const r = loanRepaid(loan, moves, w, today); return r.reserve + (fixedSavings ? 0 : r.pay); };
+  const repaid = (w: { start: string; end: string }) => {
+    const r = loanRepaid(loan, moves, w, today);
+    return r.reserve + (fixedSavings ? 0 : r.pay);
+  };
   const windows = recentPayWindows(today, paydayDay, payslips, count + 1, pays)
     .filter(w => w.end <= today)
     .filter(w => !trackingStartDate || w.start >= trackingStartDate)
     .filter(trackedWindows(accounts, trackingStartDate, pays))
     .slice(-count);
   return {
-    amounts: windows.map(w => round2(savedBetween(accounts, w.start, w.end, today, trackingStartDate, payAttribution(w.key, pays)) + repaid(w))),
+    amounts: windows.map(w =>
+      round2(savedBetween(accounts, w.start, w.end, today, trackingStartDate, payAttribution(w.key, pays)) + repaid(w)),
+    ),
     source: paydayDay ? 'payday' : 'calendar',
   };
 };
@@ -176,14 +230,21 @@ export interface SimPoint {
  * (à 50 centimes près) ; null sans fourchette. Sert à dire franchement quand le plan
  * mis en avant sort du résultat probable.
  */
-export const positionInBand = (value: number, point: Pick<SimPoint, 'p10' | 'p90'>): 'below' | 'inside' | 'above' | null => {
+export const positionInBand = (
+  value: number,
+  point: Pick<SimPoint, 'p10' | 'p90'>,
+): 'below' | 'inside' | 'above' | null => {
   if (point.p10 === undefined || point.p90 === undefined) return null;
   if (value > point.p90 + 0.5) return 'above';
   if (value < point.p10 - 0.5) return 'below';
   return 'inside';
 };
 
-export interface PurchaseOutcome extends SimulatedWithdrawal { id: string; month: number; amount: number }
+export interface PurchaseOutcome extends SimulatedWithdrawal {
+  id: string;
+  month: number;
+  amount: number;
+}
 
 /** Rembourser d'avance, comparé à garder l'argent placé (lib/loanPrepay). Un écart, pas un conseil. */
 export interface PrepayOutcome extends SimulatedWithdrawal, LoanPrepay {
@@ -221,7 +282,8 @@ export interface SimulatorResult {
 
 /** Mois entre aujourd'hui et `iso` (même mois = 0). */
 export const monthIndex = (todayISO: string, iso: string): number => {
-  const a = parseISODate(todayISO), b = parseISODate(iso);
+  const a = parseISODate(todayISO),
+    b = parseISODate(iso);
   return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
 };
 
@@ -231,7 +293,8 @@ export const monthDate = (todayISO: string, m: number): string => {
   return formatISODay(new Date(t.getFullYear(), t.getMonth() + m, 1));
 };
 
-const clampHorizon = (h: number) => Math.min(MAX_HORIZON, Math.max(MIN_HORIZON, Math.round(Number.isFinite(h) ? h : 24)));
+const clampHorizon = (h: number) =>
+  Math.min(MAX_HORIZON, Math.max(MIN_HORIZON, Math.round(Number.isFinite(h) ? h : 24)));
 
 interface PathPlan {
   /** Versement du mois m (1…horizon). Négatif = retrait. */
@@ -257,7 +320,12 @@ interface PathContext {
 }
 
 /** Solde (part propre) au début de chaque mois, et intérêts de livrets pas encore versés à la fin. */
-interface PathResult { series: number[]; pending: number; closedPeas: ClosedPea[]; prepay?: SimulatedWithdrawal & LoanPrepay }
+interface PathResult {
+  series: number[];
+  pending: number;
+  closedPeas: ClosedPea[];
+  prepay?: SimulatedWithdrawal & LoanPrepay;
+}
 
 /**
  * Une trajectoire : les étapes du moteur partagé (intérêts du mois, restitution, versement),
@@ -284,7 +352,14 @@ const runPath = (ctx: PathContext, plan: PathPlan, record?: PurchaseOutcome[]): 
     // tous à vous (ceux du capital des parents vous sont offerts).
     accrueMonth(state, m);
     if (plan.restitutionMonth === m) restituteParentalCapital(state);
-    settleMonth(state, m, plan.deposit(m), { rates: ctx.rates, fiscal: ctx.fiscal, split: ctx.split, loanOut: ctx.loanOut, cryptoSold, relief: relief.get(m) });
+    settleMonth(state, m, plan.deposit(m), {
+      rates: ctx.rates,
+      fiscal: ctx.fiscal,
+      split: ctx.split,
+      loanOut: ctx.loanOut,
+      cryptoSold,
+      relief: relief.get(m),
+    });
     for (const p of plan.purchases) {
       if (p.month !== m || !(p.amount > 0)) continue;
       const r = withdrawFromProjection(state, ctx.rates, p.amount, ctx.fiscal, at(m), cryptoSold);
@@ -296,7 +371,7 @@ const runPath = (ctx: PathContext, plan: PathPlan, record?: PurchaseOutcome[]): 
       if (asked) {
         const r = withdrawFromProjection(state, ctx.rates, asked.repaid, ctx.fiscal, at(m), cryptoSold);
         // On ne rembourse que l'argent qu'on a.
-        const done = r.shortfall >= 0.005 ? prepayLoan(ctx.loan, day, asked.repaid - r.shortfall) ?? asked : asked;
+        const done = r.shortfall >= 0.005 ? (prepayLoan(ctx.loan, day, asked.repaid - r.shortfall) ?? asked) : asked;
         for (const p of done.relief) {
           const index = monthIndex(ctx.today, p.date) + 1;
           relief.set(index, (relief.get(index) ?? 0) + p.amount);
@@ -311,7 +386,8 @@ const runPath = (ctx: PathContext, plan: PathPlan, record?: PurchaseOutcome[]): 
 
 const quantile = (sorted: number[], q: number) => {
   const pos = (sorted.length - 1) * q;
-  const lo = Math.floor(pos), hi = Math.ceil(pos);
+  const lo = Math.floor(pos),
+    hi = Math.ceil(pos);
   const low = must(sorted[lo], 'un tirage sous le quantile');
   return low + (must(sorted[hi], 'un tirage au-dessus du quantile') - low) * (pos - lo);
 };
@@ -330,16 +406,22 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
   const setup = prepareProjection(input.accounts, start, a => netMonthlyRateSchedule(grow(a), input.fiscal, start));
   const base = setup.base;
   const ctx: PathContext = {
-    setup, fiscal: input.fiscal, split: input.split, horizon, today: input.today,
+    setup,
+    fiscal: input.fiscal,
+    split: input.split,
+    horizon,
+    today: input.today,
     rates: new Map(base.map(a => [a.id, netAnnualRate(grow(a), input.fiscal, start) / 100 / 12])),
-    cryptoSoldThisYear: cryptoDisposalsOfYear(base, start.getFullYear(), input.today), loanOut: input.loanOut,
+    cryptoSoldThisYear: cryptoDisposalsOfYear(base, start.getFullYear(), input.today),
+    loanOut: input.loanOut,
     ...(hasLoanTerms(input.loan) ? { loan: input.loan } : {}),
   };
 
   // Restitution : rien à simuler si elle est faite ou s'il n'y a plus de part parentale.
   const hasParental = base.some(a => a.parentalCapital > 0);
   const done = !!input.restitution?.done || !hasParental;
-  const plannedMonth = !done && input.restitution?.plannedDate ? monthIndex(input.today, input.restitution.plannedDate) : undefined;
+  const plannedMonth =
+    !done && input.restitution?.plannedDate ? monthIndex(input.today, input.restitution.plannedDate) : undefined;
   const restScenario = [...scenarios].reverse().find((s): s is RestitutionScenario => s.kind === 'restitution');
   const scenarioRestMonth = done ? undefined : restScenario ? monthIndex(input.today, restScenario.date) : plannedMonth;
 
@@ -387,28 +469,39 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
   if (input.band === false) {
     // Courbes seules : la fourchette est calculée à part (écran : après une pause de saisie).
   } else if (history.length < MIN_HISTORY_MONTHS) {
-    bandUnavailable = history.length === 0
-      ? 'Pas encore de mois terminé dans votre suivi : la fourchette apparaîtra après 3 mois.'
-      : `Seulement ${history.length} mois terminé${history.length > 1 ? 's' : ''} dans votre suivi : il en faut au moins ${MIN_HISTORY_MONTHS} pour tirer une fourchette.`;
+    bandUnavailable =
+      history.length === 0
+        ? 'Pas encore de mois terminé dans votre suivi : la fourchette apparaîtra après 3 mois.'
+        : `Seulement ${history.length} mois terminé${history.length > 1 ? 's' : ''} dans votre suivi : il en faut au moins ${MIN_HISTORY_MONTHS} pour tirer une fourchette.`;
   } else {
     const rng = input.rng ?? mulberry32(input.seed ?? 1);
     const shift = scenarioMonthly - planMonthly;
     const byMonth: number[][] = Array.from({ length: horizon + 1 }, () => []);
     for (let r = 0; r < runs; r++) {
-      const draws = Array.from({ length: horizon + 1 }, () => must(history[Math.min(history.length - 1, Math.floor(rng() * history.length))], 'un mois passé tiré'));
-      const path = runPath(ctx, { ...scenarioPlan, deposit: m => (paused(m) ? 0 : must(draws[m], 'le tirage du mois') + shift) }).series;
+      const draws = Array.from({ length: horizon + 1 }, () =>
+        must(history[Math.min(history.length - 1, Math.floor(rng() * history.length))], 'un mois passé tiré'),
+      );
+      const path = runPath(ctx, {
+        ...scenarioPlan,
+        deposit: m => (paused(m) ? 0 : must(draws[m], 'le tirage du mois') + shift),
+      }).series;
       path.forEach((v, m) => must(byMonth[m], 'les tirages du mois').push(v));
     }
     bands = { p10: [], p50: [], p90: [] };
     for (const vals of byMonth) {
       vals.sort((a, b) => a - b);
-      bands.p10.push(quantile(vals, 0.1)); bands.p50.push(quantile(vals, 0.5)); bands.p90.push(quantile(vals, 0.9));
+      bands.p10.push(quantile(vals, 0.1));
+      bands.p50.push(quantile(vals, 0.5));
+      bands.p90.push(quantile(vals, 0.9));
     }
   }
 
   const scenarioAt = (m: number) => must(scenario[m], 'le total du scénario');
   const points: SimPoint[] = baseline.map((b, m) => ({
-    month: m, date: monthDate(input.today, m), baseline: b, scenario: scenarioAt(m),
+    month: m,
+    date: monthDate(input.today, m),
+    baseline: b,
+    scenario: scenarioAt(m),
     ...(bands ? { p10: bands.p10[m], p50: bands.p50[m], p90: bands.p90[m] } : {}),
   }));
   const target = input.target && input.target > 0 ? input.target : undefined;
@@ -425,16 +518,23 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
     scenarioEnd,
     gap: scenarioEnd - baselineEnd,
     monthly: { baseline: planMonthly, scenario: scenarioMonthly },
-    restitution: { done, baselineMonth: inHorizon(plannedMonth), scenarioMonth: inHorizon(scenarioRestMonth), scenarioIgnored: done && !!restScenario },
+    restitution: {
+      done,
+      baselineMonth: inHorizon(plannedMonth),
+      scenarioMonth: inHorizon(scenarioRestMonth),
+      scenarioIgnored: done && !!restScenario,
+    },
     purchases: outcomes,
     closedPeas: scenarioPath.closedPeas,
     prepay: prepayOutcome(),
-    goal: target ? {
-      target,
-      baselineMonth: firstReach(baseline, target),
-      scenarioMonth: firstReach(scenario, target),
-      p50Month: bands ? firstReach(bands.p50, target) : null,
-    } : undefined,
+    goal: target
+      ? {
+          target,
+          baselineMonth: firstReach(baseline, target),
+          scenarioMonth: firstReach(scenario, target),
+          p50Month: bands ? firstReach(bands.p50, target) : null,
+        }
+      : undefined,
     band: bands ? { runs, historyMonths: history.length } : null,
     bandUnavailable,
     pendingInterest: { baseline: baselinePath.pending, scenario: scenarioPath.pending },

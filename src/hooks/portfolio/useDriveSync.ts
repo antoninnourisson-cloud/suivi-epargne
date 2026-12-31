@@ -6,7 +6,14 @@ import { useState, useRef, useEffect, useMemo, useReducer } from 'react';
 import { initialSyncStatus, syncReducer } from '../../lib/sync/syncStatus';
 import { setOnAuthLost, type DriveFileInfo } from '../../services/googleDriveService';
 import { LAST_SAVE_KEY } from './keys';
-import { browserOnline, canonicalDoc, type ConflictChoice, type ConflictCtx, type StoredSnapshot, type SyncConflictView } from './syncShared';
+import {
+  browserOnline,
+  canonicalDoc,
+  type ConflictChoice,
+  type ConflictCtx,
+  type StoredSnapshot,
+  type SyncConflictView,
+} from './syncShared';
 import type { UnreadableCopy } from './localCopies';
 import { buildConflictView, useDeviceIdentity } from './conflictView';
 import type { LastSave, StatusSnapshot } from './syncContext';
@@ -49,21 +56,42 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
   const { thisDevice, deviceId, makeStamp } = useDeviceIdentity();
 
   // Dernier rendu, lu par le code asynchrone et les écouteurs sans les réabonner.
-  const rendered = useRef<{ status: StatusSnapshot; otherFiles: DriveFileInfo[] }>({ status: { ...status, syncConflict, localBackup, isAuthenticated }, otherFiles });
+  const rendered = useRef<{ status: StatusSnapshot; otherFiles: DriveFileInfo[] }>({
+    status: { ...status, syncConflict, localBackup, isAuthenticated },
+    otherFiles,
+  });
   rendered.current = { status: { ...status, syncConflict, localBackup, isAuthenticated }, otherFiles };
   // Heure du dernier changement de l'état affiché (montrée en cas de conflit, où elle est
   // celle de la dernière modification faite ici). Sans comparaison coûteuse à chaque saisie.
   const localEditedAt = useRef<string | null>(null);
-  useEffect(() => { localEditedAt.current = clockDate().toISOString(); }, [doc]);
+  useEffect(() => {
+    localEditedAt.current = clockDate().toISOString();
+  }, [doc]);
 
-  const [controller] = useState(() => createSyncController({
-    docState, makeStamp, deviceId,
-    status: () => rendered.current.status, otherFiles: () => rendered.current.otherFiles, localEditedAt: () => localEditedAt.current,
-    ui: {
-      dispatch, setDriveFileId, setLastSave, setLocalBackup, setUnreadableCopies, setRemoteUpdatedAt, setOtherFiles, setDataShown,
-      setOfflineDataAt, setLoadCount, setRetryTick, setConflictState,
-    },
-  }));
+  const [controller] = useState(() =>
+    createSyncController({
+      docState,
+      makeStamp,
+      deviceId,
+      status: () => rendered.current.status,
+      otherFiles: () => rendered.current.otherFiles,
+      localEditedAt: () => localEditedAt.current,
+      ui: {
+        dispatch,
+        setDriveFileId,
+        setLastSave,
+        setLocalBackup,
+        setUnreadableCopies,
+        setRemoteUpdatedAt,
+        setOtherFiles,
+        setDataShown,
+        setOfflineDataAt,
+        setLoadCount,
+        setRetryTick,
+        setConflictState,
+      },
+    }),
+  );
   const { engine, mirror } = controller;
 
   useEffect(() => {
@@ -74,8 +102,13 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
   // Réseau, autres onglets, retour au premier plan, passage en arrière-plan.
   useEffect(() => {
     const offline = () => dispatch({ type: 'offline' });
-    const announced = (e: StorageEvent) => { if (e.key === LAST_SAVE_KEY) void controller.applyAnnouncedSave(e.newValue); };
-    const visibility = () => { if (document.visibilityState === 'hidden') controller.secureEdits(); else controller.wake(); };
+    const announced = (e: StorageEvent) => {
+      if (e.key === LAST_SAVE_KEY) void controller.applyAnnouncedSave(e.newValue);
+    };
+    const visibility = () => {
+      if (document.visibilityState === 'hidden') controller.secureEdits();
+      else controller.wake();
+    };
     window.addEventListener('online', controller.backOnline);
     window.addEventListener('offline', offline);
     window.addEventListener('storage', announced);
@@ -102,7 +135,10 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
     if (!engine.hasData) return;
     const timer = setTimeout(() => {
       const canon = canonicalDoc(doc);
-      if (engine.nothingToKeep(canon)) { mirror.clear(); return; }
+      if (engine.nothingToKeep(canon)) {
+        mirror.clear();
+        return;
+      }
       // Chiffrée (voir localVault) ; réécrite seulement si Drive n'a pas rattrapé entre-temps.
       void mirror.write(buildData(), canon);
     }, MIRROR_DELAY_MS);
@@ -113,7 +149,8 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
 
   // Ce que l'écran de choix affiche : la version de cet appareil est toujours l'état courant.
   const conflict = useMemo<SyncConflictView | null>(
-    () => (conflictCtx ? buildConflictView(conflictCtx, buildData(), engine.drive.stamp, thisDevice, deviceId()) : null),
+    () =>
+      conflictCtx ? buildConflictView(conflictCtx, buildData(), engine.drive.stamp, thisDevice, deviceId()) : null,
     [conflictCtx, buildData, thisDevice, deviceId, engine],
   );
 
@@ -126,9 +163,12 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
     return {
       loadDriveData: loading.loadDriveData,
       loadDemoData: loading.loadDemoData,
-      resolveConflict: (choice: ConflictChoice, opts?: { withoutCopy?: boolean }) => conflicts.resolveConflict(choice, opts),
+      resolveConflict: (choice: ConflictChoice, opts?: { withoutCopy?: boolean }) =>
+        conflicts.resolveConflict(choice, opts),
       /** Relance la lecture de l'autre version (bouton « Réessayer » de l'écran de choix). */
-      retryConflictLoad: () => { void conflicts.loadConflictRemote(); },
+      retryConflictLoad: () => {
+        void conflicts.loadConflictRemote();
+      },
       compareDuplicate: conflicts.compareDuplicate,
       closeDuplicateComparison: conflicts.closeDuplicateComparison,
       dismissDuplicate: conflicts.dismissDuplicate,

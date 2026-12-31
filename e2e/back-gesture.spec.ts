@@ -5,14 +5,20 @@ import { LATEST_VERSION } from '../src/changelog';
 import { placeTitle } from './nav';
 
 const openDemo = async (page: Page) => {
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
   await page.setViewportSize({ width: 412, height: 800 });
 };
 
 test.describe('Geste Retour', () => {
-  test('Retour ferme la feuille, l\'app reste ouverte ; changer d\'écran, Retour revient', async ({ page }) => {
+  test("Retour ferme la feuille, l'app reste ouverte ; changer d'écran, Retour revient", async ({ page }) => {
     await openDemo(page);
 
     // Une feuille : Retour la ferme et l'app reste là.
@@ -38,13 +44,20 @@ test.describe('Geste Retour', () => {
     expect(page.url()).toContain('demo=1');
   });
 
-  test('changer d\'écran après avoir défilé : le nouvel écran s\'ouvre en haut, bouton « Mouvement » visible', async ({ page }) => {
+  test("changer d'écran après avoir défilé : le nouvel écran s'ouvre en haut, bouton « Mouvement » visible", async ({
+    page,
+  }) => {
     await openDemo(page);
     const scrolled = () => page.evaluate(() => document.scrollingElement?.scrollTop ?? 0);
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
     for (const name of ['Pilotage', 'Accueil']) {
       // Écran chargé à la demande : la page n'est pas tout de suite assez longue pour défiler.
-      await expect.poll(async () => { await page.evaluate(() => window.scrollTo(0, 600)); return scrolled(); }).toBeGreaterThan(200);
+      await expect
+        .poll(async () => {
+          await page.evaluate(() => window.scrollTo(0, 600));
+          return scrolled();
+        })
+        .toBeGreaterThan(200);
       await nav.getByRole('button', { name, exact: true }).click();
       await expect(page).toHaveTitle(placeTitle(name));
       await expect.poll(scrolled).toBe(0);

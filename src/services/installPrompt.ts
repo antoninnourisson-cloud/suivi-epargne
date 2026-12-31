@@ -11,16 +11,24 @@ let deferred: InstallEvent | null = null;
 const listeners = new Set<() => void>();
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('beforeinstallprompt', (e) => {
+  window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault(); // on affiche notre propre invitation, au bon moment
     deferred = e as InstallEvent;
     listeners.forEach(l => l());
   });
-  window.addEventListener('appinstalled', () => { deferred = null; listeners.forEach(l => l()); });
+  window.addEventListener('appinstalled', () => {
+    deferred = null;
+    listeners.forEach(l => l());
+  });
 }
 
 export const canPromptInstall = () => deferred !== null;
-export const onInstallAvailabilityChange = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
+export const onInstallAvailabilityChange = (cb: () => void) => {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+};
 
 export const promptInstall = async (): Promise<boolean> => {
   if (!deferred) return false;
@@ -33,7 +41,8 @@ export const promptInstall = async (): Promise<boolean> => {
 };
 
 export const isStandalone = () =>
-  window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  window.matchMedia?.('(display-mode: standalone)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 export const mobilePlatform = (): 'ios' | 'android' | null => {
   const ua = navigator.userAgent;

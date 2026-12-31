@@ -2,14 +2,43 @@
 // notifications, `lastView` d'un ancien fichier), forme enregistrée, menus.
 import { describe, it, expect } from 'vitest';
 import {
-  BAR_SCREENS, encodePlace, isScreen, isView, MORE_SCREENS, parsePlace, placeIn, placeLabel, placeOf,
-  SCREEN_LABELS, SCREEN_SHORT_LABELS, SCREEN_TABS, SIDE_SCREENS, tabsOf, VIEW_ALIASES, visiblePlace, type Place, type View,
+  BAR_SCREENS,
+  encodePlace,
+  isScreen,
+  isView,
+  MORE_SCREENS,
+  parsePlace,
+  placeIn,
+  placeLabel,
+  placeOf,
+  SCREEN_LABELS,
+  SCREEN_SHORT_LABELS,
+  SCREEN_TABS,
+  SIDE_SCREENS,
+  tabsOf,
+  VIEW_ALIASES,
+  visiblePlace,
+  type Place,
+  type View,
 } from './navigation';
 
 // Les 15 clés d'écran d'avant les onglets : chacune doit garder une destination explicite.
 const OLD_VIEWS = [
-  'dashboard', 'update', 'accounts', 'transfers', 'journal', 'pilot', 'subscriptions', 'payslips',
-  'donations', 'yield', 'history', 'simulator', 'agenda', 'parental', 'settings',
+  'dashboard',
+  'update',
+  'accounts',
+  'transfers',
+  'journal',
+  'pilot',
+  'subscriptions',
+  'payslips',
+  'donations',
+  'yield',
+  'history',
+  'simulator',
+  'agenda',
+  'parental',
+  'settings',
 ] as const;
 
 describe('écrans et onglets', () => {
@@ -25,7 +54,9 @@ describe('écrans et onglets', () => {
   });
 
   it('clés d’onglet uniques d’un écran à l’autre', () => {
-    const keys = Object.values(SCREEN_TABS).flat().map(t => t.key);
+    const keys = Object.values(SCREEN_TABS)
+      .flat()
+      .map(t => t.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
@@ -44,7 +75,10 @@ describe('écrans et onglets', () => {
   });
 
   it('onglet masqué (mode solo) : retombe sur l’onglet par défaut', () => {
-    expect(visiblePlace({ screen: 'accounts', tab: 'parents' }, ['parents'])).toEqual({ screen: 'accounts', tab: 'balances' });
+    expect(visiblePlace({ screen: 'accounts', tab: 'parents' }, ['parents'])).toEqual({
+      screen: 'accounts',
+      tab: 'balances',
+    });
     expect(visiblePlace({ screen: 'accounts', tab: 'parents' }, [])).toEqual({ screen: 'accounts', tab: 'parents' });
   });
 });
@@ -114,18 +148,31 @@ describe('`lastView` enregistré', () => {
   });
 
   it('valeur abîmée ou inconnue : rien', () => {
-    for (const v of ['pilot/agenda', 'inconnu/x', 'pilot/month/x', 'ecran-futur', '', null, 42]) expect(parsePlace(v)).toBeNull();
+    for (const v of ['pilot/agenda', 'inconnu/x', 'pilot/month/x', 'ecran-futur', '', null, 42])
+      expect(parsePlace(v)).toBeNull();
   });
 });
 
 describe('menus', () => {
   it('barre du bas : Accueil, Actualiser, Comptes, Pilotage (puis « Plus »)', () => {
-    expect(BAR_SCREENS.map(s => SCREEN_SHORT_LABELS[s] ?? SCREEN_LABELS[s])).toEqual(['Accueil', 'Actualiser', 'Comptes', 'Pilotage']);
+    expect(BAR_SCREENS.map(s => SCREEN_SHORT_LABELS[s] ?? SCREEN_LABELS[s])).toEqual([
+      'Accueil',
+      'Actualiser',
+      'Comptes',
+      'Pilotage',
+    ]);
   });
 
   it('« Plus » : Analyses, Impôts, Paramètres ; menu latéral : six écrans puis Paramètres', () => {
     expect(MORE_SCREENS.map(s => SCREEN_LABELS[s])).toEqual(['Analyses', 'Impôts', 'Paramètres']);
-    expect(SIDE_SCREENS.map(s => SCREEN_LABELS[s])).toEqual(['Accueil', 'Actualiser les soldes', 'Comptes', 'Pilotage', 'Analyses', 'Impôts']);
+    expect(SIDE_SCREENS.map(s => SCREEN_LABELS[s])).toEqual([
+      'Accueil',
+      'Actualiser les soldes',
+      'Comptes',
+      'Pilotage',
+      'Analyses',
+      'Impôts',
+    ]);
   });
 
   it('chaque écran a une place dans les deux menus, et une seule', () => {

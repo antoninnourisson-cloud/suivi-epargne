@@ -14,8 +14,11 @@ describe('check-edge', () => {
     expect(edgeVerdict(SITE_URL, { status: 503, csp: "default-src 'self'" }).message).toMatch(/503/);
   });
 
-  it('réussit dès qu\'un essai passe (en-têtes pas encore propagés au premier)', async () => {
-    const fetchImpl = vi.fn().mockResolvedValueOnce(reply(200, null)).mockResolvedValue(reply(200, "default-src 'self'"));
+  it("réussit dès qu'un essai passe (en-têtes pas encore propagés au premier)", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply(200, null))
+      .mockResolvedValue(reply(200, "default-src 'self'"));
     expect((await checkEdge(SITE_URL, { fetchImpl, ...fast })).ok).toBe(true);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });

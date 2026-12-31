@@ -28,27 +28,34 @@ export const groupOf = (code: string, n: number): string => code.split('-')[n - 
 
 /** Les groupes recopiés correspondent-ils au code ? */
 export const checkGroups = (code: string, groups: readonly number[], inputs: readonly string[]): boolean =>
-  groups.length > 0 && groups.length === inputs.length
-  && groups.every((g, i) => groupOf(code, g).length === 4 && normalizeGroup(inputs[i] ?? '') === normalizeGroup(groupOf(code, g)));
+  groups.length > 0 &&
+  groups.length === inputs.length &&
+  groups.every(
+    (g, i) => groupOf(code, g).length === 4 && normalizeGroup(inputs[i] ?? '') === normalizeGroup(groupOf(code, g)),
+  );
 
 /** Contenu du fichier texte proposé au téléchargement (à ranger hors de l'appareil). */
-export const recoveryCodeFileText = (code: string, createdAt: Date): string => [
-  'Pécule : code de secours de la sauvegarde chiffrée',
-  `Créé le ${createdAt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
-  '',
-  code,
-  '',
-  'Rangez ce fichier hors de cet appareil (gestionnaire de mots de passe, clé USB, papier).',
-  'Sans ce code, les copies de secours sont illisibles, pour vous comme pour le serveur.',
-  '',
-].join('\n');
+export const recoveryCodeFileText = (code: string, createdAt: Date): string =>
+  [
+    'Pécule : code de secours de la sauvegarde chiffrée',
+    `Créé le ${createdAt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
+    '',
+    code,
+    '',
+    'Rangez ce fichier hors de cet appareil (gestionnaire de mots de passe, clé USB, papier).',
+    'Sans ce code, les copies de secours sont illisibles, pour vous comme pour le serveur.',
+    '',
+  ].join('\n');
 
 // ---------------------------------------------------------------------------
 // Vérification annuelle (sauvegarde déjà activée)
 // ---------------------------------------------------------------------------
 
 /** Sauvegarde de secours activée sur cet appareil : depuis quand, et code retapé juste quand. */
-export interface BackupEnrollment { enabledAt: string; codeCheckedAt?: string }
+export interface BackupEnrollment {
+  enabledAt: string;
+  codeCheckedAt?: string;
+}
 
 /** Un an entre deux vérifications du code de secours. */
 const BACKUP_CODE_CHECK_DAYS = 365;
@@ -71,7 +78,11 @@ export const backupCodeCheckDue = (enrollment: BackupEnrollment | null | undefin
 // ---------------------------------------------------------------------------
 
 /** Ce que dit l'état local de la sauvegarde (services/cloudBackup, `readStatus`). */
-export interface BackupUploadStatus { lastUploadAt?: string; lastError?: string; lastErrorAt?: string }
+export interface BackupUploadStatus {
+  lastUploadAt?: string;
+  lastError?: string;
+  lastErrorAt?: string;
+}
 
 export type BackupUploadProblem =
   | { kind: 'stale'; days: number; /** Aucun envoi réussi depuis l'activation. */ never: boolean }
@@ -87,13 +98,16 @@ const BACKUP_ERROR_RECENT_DAYS = 7;
  * efface l'erreur et rajeunit la date : la tâche disparaît d'elle-même. Dates illisibles : rien.
  */
 export const backupUploadProblem = (
-  enrollment: BackupEnrollment | null | undefined, status: BackupUploadStatus, now: Date,
+  enrollment: BackupEnrollment | null | undefined,
+  status: BackupUploadStatus,
+  now: Date,
 ): BackupUploadProblem | null => {
   if (!enrollment) return null;
   const DAY = 86_400_000;
   if (status.lastError) {
     const at = Date.parse(status.lastErrorAt ?? '');
-    if (Number.isFinite(at) && now.getTime() - at <= BACKUP_ERROR_RECENT_DAYS * DAY) return { kind: 'error', code: status.lastError };
+    if (Number.isFinite(at) && now.getTime() - at <= BACKUP_ERROR_RECENT_DAYS * DAY)
+      return { kind: 'error', code: status.lastError };
   }
   const since = Date.parse(status.lastUploadAt ?? enrollment.enabledAt);
   if (!Number.isFinite(since)) return null;

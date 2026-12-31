@@ -4,7 +4,13 @@
 // - gardée : elle devient la vôtre (« kept »), le total de chaque compte ne bouge pas.
 import type { AccountMovement, FiscalConfig, ParentalRestitution, SavingsAccount } from '../../types';
 import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo, round2 } from '../accountOps';
-import { computeRestitutionPlan, KEPT_END_LABEL, KEPT_LABEL, RESTITUTION_LABEL, type RestitutionPlan } from '../finance';
+import {
+  computeRestitutionPlan,
+  KEPT_END_LABEL,
+  KEPT_LABEL,
+  RESTITUTION_LABEL,
+  type RestitutionPlan,
+} from '../finance';
 import { isISODay } from '../statementDates';
 import { formatEUR, slashDay } from '../format';
 import { CommandResult, CommandState, fail } from './types';
@@ -12,15 +18,28 @@ import { CommandResult, CommandState, fail } from './types';
 /** Id stable du mouvement de restitution d'un compte (un seul par compte et par date). */
 const restitutionMovementId = (dateISO: string, accountId: string) => `restitution-${dateISO}-${accountId}`;
 
-const alreadyDone = ({ kept, date }: NonNullable<ParentalRestitution['done']>) => fail('already-done', kept
-  ? `Cet argent est déjà le vôtre (depuis le ${slashDay(date)}).`
-  : `La restitution est déjà enregistrée (le ${slashDay(date)}).`);
+const alreadyDone = ({ kept, date }: NonNullable<ParentalRestitution['done']>) =>
+  fail(
+    'already-done',
+    kept
+      ? `Cet argent est déjà le vôtre (depuis le ${slashDay(date)}).`
+      : `La restitution est déjà enregistrée (le ${slashDay(date)}).`,
+  );
 
 /** Enregistre l'issue choisie : comptes, relevé et annulation. */
-const finish = (state: CommandState, plan: RestitutionPlan, date: string, kept: boolean, linesOf: (a: SavingsAccount) => AccountMovement[], message: string): CommandResult<{ total: number }> => {
+const finish = (
+  state: CommandState,
+  plan: RestitutionPlan,
+  date: string,
+  kept: boolean,
+  linesOf: (a: SavingsAccount) => AccountMovement[],
+  message: string,
+): CommandResult<{ total: number }> => {
   const previous = state.parentalRestitution;
   const ids = new Set(plan.rows.map(r => r.accountId));
-  const accounts = state.accounts.map(a => (ids.has(a.id) ? linesOf(a).reduce((cur, m) => applyMovement(cur, m, 1), a) : a));
+  const accounts = state.accounts.map(a =>
+    ids.has(a.id) ? linesOf(a).reduce((cur, m) => applyMovement(cur, m, 1), a) : a,
+  );
   const doneRecord: NonNullable<ParentalRestitution['done']> = {
     ...(kept ? { kept: true as const } : {}),
     date,
@@ -36,17 +55,28 @@ const finish = (state: CommandState, plan: RestitutionPlan, date: string, kept: 
     message,
     undo: current => {
       if (current.parentalRestitution?.done !== doneRecord) {
-        return fail('forbidden', kept
-          ? 'Annulation impossible : la part de vos parents a été modifiée depuis.'
-          : 'Annulation impossible : la restitution a déjà été modifiée ou annulée depuis.');
+        return fail(
+          'forbidden',
+          kept
+            ? 'Annulation impossible : la part de vos parents a été modifiée depuis.'
+            : 'Annulation impossible : la restitution a déjà été modifiée ou annulée depuis.',
+        );
       }
       const spent = kept ? alreadySpent(current.accounts, doneRecord) : undefined;
       if (spent) return spent;
       const r = undoAccounts(current.accounts, livePayIdsOf(current));
       if (!r.ok) return r;
-      const nextRestitution = previous === undefined
-        ? (current.parentalRestitution.plannedDate ? { plannedDate: current.parentalRestitution.plannedDate } : undefined)
-        : { ...previous, ...(current.parentalRestitution.plannedDate !== parentalRestitution.plannedDate ? { plannedDate: current.parentalRestitution.plannedDate } : {}) };
+      const nextRestitution =
+        previous === undefined
+          ? current.parentalRestitution.plannedDate
+            ? { plannedDate: current.parentalRestitution.plannedDate }
+            : undefined
+          : {
+              ...previous,
+              ...(current.parentalRestitution.plannedDate !== parentalRestitution.plannedDate
+                ? { plannedDate: current.parentalRestitution.plannedDate }
+                : {}),
+            };
       return { accounts: r.accounts, parentalRestitution: nextRestitution };
     },
   };
@@ -58,7 +88,13 @@ const alreadySpent = (accounts: SavingsAccount[], done: NonNullable<ParentalRest
     const account = accounts.find(a => a.id === row.accountId);
     return account && round2(account.ownedAmount - row.amount) < 0;
   });
-  return short && fail('forbidden', `Annulation impossible : il ne reste plus ${formatEUR(short.amount, 2)} à vous sur ${short.name}.`);
+  return (
+    short &&
+    fail(
+      'forbidden',
+      `Annulation impossible : il ne reste plus ${formatEUR(short.amount, 2)} à vous sur ${short.name}.`,
+    )
+  );
 };
 
 /**
@@ -71,18 +107,39 @@ const alreadySpent = (accounts: SavingsAccount[], done: NonNullable<ParentalRest
  * Refusée si elle est déjà enregistrée, s'il n'y a rien à rendre, ou si le retrait n'a pas encore eu
  * lieu : l'argent est toujours sur les comptes.
  */
-export const recordRestitution = (state: CommandState, input: { date: string; today: string; fiscal: FiscalConfig }): CommandResult<{ total: number }> => {
+export const recordRestitution = (
+  state: CommandState,
+  input: { date: string; today: string; fiscal: FiscalConfig },
+): CommandResult<{ total: number }> => {
   const { date, today, fiscal } = input;
   if (state.parentalRestitution?.done) return alreadyDone(state.parentalRestitution.done);
   if (!isISODay(date)) return fail('invalid', 'Date de retrait invalide.');
-  if (date > today) return fail('invalid', 'La date du retrait est dans le futur : enregistrez la restitution une fois l\'argent rendu.');
+  if (date > today)
+    return fail(
+      'invalid',
+      "La date du retrait est dans le futur : enregistrez la restitution une fois l'argent rendu.",
+    );
   const plan = computeRestitutionPlan(state.accounts, date, fiscal);
   if (plan.total <= 0) return fail('nothing-to-do', 'Aucune part parentale à rendre.');
 
-  return finish(state, plan, date, false, a => [{
-    id: restitutionMovementId(date, a.id), date, amount: round2(a.parentalCapital),
-    label: RESTITUTION_LABEL, type: 'OUT', kind: 'parental', tag: 'restitution',
-  }], `Restitution enregistrée : ${formatEUR(plan.total)}`);
+  return finish(
+    state,
+    plan,
+    date,
+    false,
+    a => [
+      {
+        id: restitutionMovementId(date, a.id),
+        date,
+        amount: round2(a.parentalCapital),
+        label: RESTITUTION_LABEL,
+        type: 'OUT',
+        kind: 'parental',
+        tag: 'restitution',
+      },
+    ],
+    `Restitution enregistrée : ${formatEUR(plan.total)}`,
+  );
 };
 
 /**
@@ -91,19 +148,29 @@ export const recordRestitution = (state: CommandState, input: { date: string; to
  * n'est ni un versement ni un gain (deux lignes « kept », hors épargne). La restitution prévue et ses
  * rappels s'arrêtent d'eux-mêmes, sur le téléphone comme sur le serveur.
  */
-export const keepParentalMoney = (state: CommandState, input: { today: string; fiscal: FiscalConfig }): CommandResult<{ total: number }> => {
+export const keepParentalMoney = (
+  state: CommandState,
+  input: { today: string; fiscal: FiscalConfig },
+): CommandResult<{ total: number }> => {
   const { today, fiscal } = input;
   if (state.parentalRestitution?.done) return alreadyDone(state.parentalRestitution.done);
   if (!isISODay(today)) return fail('invalid', 'Date invalide.');
   const plan = computeRestitutionPlan(state.accounts, today, fiscal);
   if (plan.total <= 0) return fail('nothing-to-do', 'Aucun argent de vos parents sur vos comptes.');
-  return finish(state, plan, today, true, a => {
-    const line = { date: today, amount: round2(a.parentalCapital), tag: 'kept' as const };
-    return [
-      { ...line, id: `kept-${today}-${a.id}-parents`, label: KEPT_END_LABEL, type: 'OUT', kind: 'parental' },
-      { ...line, id: `kept-${today}-${a.id}-moi`, label: KEPT_LABEL, type: 'IN', kind: 'adjustment' },
-    ];
-  }, `${formatEUR(plan.total)} de vos parents sont maintenant à vous`);
+  return finish(
+    state,
+    plan,
+    today,
+    true,
+    a => {
+      const line = { date: today, amount: round2(a.parentalCapital), tag: 'kept' as const };
+      return [
+        { ...line, id: `kept-${today}-${a.id}-parents`, label: KEPT_END_LABEL, type: 'OUT', kind: 'parental' },
+        { ...line, id: `kept-${today}-${a.id}-moi`, label: KEPT_LABEL, type: 'IN', kind: 'adjustment' },
+      ];
+    },
+    `${formatEUR(plan.total)} de vos parents sont maintenant à vous`,
+  );
 };
 
 /**
@@ -116,26 +183,43 @@ export const undoRestitution = (state: CommandState): CommandResult => {
   const previous = state.parentalRestitution;
   if (!previous?.done) return fail('nothing-to-do', 'Aucune restitution à annuler.');
   const { kept } = previous.done;
-  const gone = previous.done.accounts.find(row => row.amount > 0 && !state.accounts.some(a => a.id === row.accountId && a.movements.some(isRestitutionMovement)));
-  if (gone) return fail('forbidden', `Annulation impossible : ${gone.name}, ou sa ligne du ${slashDay(previous.done.date)}, n'est plus dans l'app.`);
+  const gone = previous.done.accounts.find(
+    row =>
+      row.amount > 0 && !state.accounts.some(a => a.id === row.accountId && a.movements.some(isRestitutionMovement)),
+  );
+  if (gone)
+    return fail(
+      'forbidden',
+      `Annulation impossible : ${gone.name}, ou sa ligne du ${slashDay(previous.done.date)}, n'est plus dans l'app.`,
+    );
   const spent = kept ? alreadySpent(state.accounts, previous.done) : undefined;
   if (spent) return spent;
-  const accounts = state.accounts.map(a => a.movements
-    .filter(isRestitutionMovement)
-    .reduce((cur, m) => applyMovement(cur, m, -1), a));
+  const accounts = state.accounts.map(a =>
+    a.movements.filter(isRestitutionMovement).reduce((cur, m) => applyMovement(cur, m, -1), a),
+  );
   const { done: _done, ...rest } = previous;
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,
     next: { accounts, parentalRestitution: rest },
-    message: kept ? 'Annulé : la part de vos parents est rétablie' : 'Restitution annulée : la part de vos parents est rétablie',
+    message: kept
+      ? 'Annulé : la part de vos parents est rétablie'
+      : 'Restitution annulée : la part de vos parents est rétablie',
     undo: current => {
       if (current.parentalRestitution?.done) {
         return fail('forbidden', 'Annulation impossible : une restitution a été enregistrée à nouveau depuis.');
       }
       const r = undoAccounts(current.accounts, livePayIdsOf(current));
       if (!r.ok) return r;
-      return { accounts: r.accounts, parentalRestitution: { ...previous, ...(current.parentalRestitution?.plannedDate !== rest.plannedDate ? { plannedDate: current.parentalRestitution?.plannedDate } : {}) } };
+      return {
+        accounts: r.accounts,
+        parentalRestitution: {
+          ...previous,
+          ...(current.parentalRestitution?.plannedDate !== rest.plannedDate
+            ? { plannedDate: current.parentalRestitution?.plannedDate }
+            : {}),
+        },
+      };
     },
   };
 };

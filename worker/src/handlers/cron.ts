@@ -39,7 +39,11 @@ const SESSION_EXPIRY_WARNING = 7 * DAY;
 const SESSION_EXPIRY_NOTICE_DAYS = 10;
 
 export interface CronHealth {
-  lastRunAt: string; ok: boolean; error?: string; usersProcessed: number; notifications?: NotificationTally;
+  lastRunAt: string;
+  ok: boolean;
+  error?: string;
+  usersProcessed: number;
+  notifications?: NotificationTally;
   /** Dernière tournée sans erreur : sert au rattrapage des rappels manqués. */
   lastOkAt?: string;
   /** Jours sans tournée réussie que celle-ci a rattrapés. */
@@ -47,58 +51,81 @@ export interface CronHealth {
 }
 
 /** Jours entiers sans tournée réussie avant `now` (0 : celle d'hier est passée ; première fois : 0). */
-export const missedDaysSince = (previous: Pick<CronHealth, 'lastRunAt' | 'ok' | 'lastOkAt'> | null, now: Date): number => {
+export const missedDaysSince = (
+  previous: Pick<CronHealth, 'lastRunAt' | 'ok' | 'lastOkAt'> | null,
+  now: Date,
+): number => {
   const last = Date.parse(previous?.lastOkAt ?? (previous?.ok ? previous.lastRunAt : ''));
   return Number.isNaN(last) ? 0 : Math.max(0, Math.round((now.getTime() - last) / (DAY * 1000)) - 1);
 };
 
 const RECONNECT_MESSAGE = (env: Env): PushMessage => ({
-  title: 'Pécule', body: 'Reconnectez-vous à Pécule pour garder vos rappels.', url: env.APP_URL, tag: 'reconnect',
+  title: 'Pécule',
+  body: 'Reconnectez-vous à Pécule pour garder vos rappels.',
+  url: env.APP_URL,
+  tag: 'reconnect',
 });
 /** Google refuse le serveur lui-même (secret client changé ou supprimé) : demander une reconnexion serait faux. */
 const SERVER_CONFIG_MESSAGE = (env: Env): PushMessage => ({
   title: 'Pécule : rappels en pause',
-  body: 'Google refuse le serveur de Pécule, à cause d\'un réglage du serveur : vous reconnecter n\'y changerait rien. Vos données ne sont pas touchées.',
-  url: env.APP_URL, tag: 'server-config',
+  body: "Google refuse le serveur de Pécule, à cause d'un réglage du serveur : vous reconnecter n'y changerait rien. Vos données ne sont pas touchées.",
+  url: env.APP_URL,
+  tag: 'server-config',
 });
 const MONITOR_SILENT_MESSAGE = (env: Env, since: string): PushMessage => ({
   title: 'Surveillance de Pécule : un contrôle manque',
   // GitHub saute parfois un jour : on dit ce qu'on sait, une date, pas que tout est arrêté.
   body: `Dernier contrôle automatique : le ${parisDay(Date.parse(since))}. GitHub saute parfois un jour. Si cela dure, une panne ne serait plus signalée : sur GitHub, Actions, Surveillance, « Enable workflow » ou « Run workflow ».`,
-  url: env.APP_URL, tag: 'monitor-silent',
+  url: env.APP_URL,
+  tag: 'monitor-silent',
 });
 
 /** Seule une nouvelle connexion Google crée une session neuve : l'ouvrir ne suffit pas. */
 const SESSION_EXPIRY_MESSAGE = (env: Env, expiresAtMs: number): PushMessage => ({
   title: 'Pécule',
   body: `Votre connexion à Pécule se termine le ${parisDay(expiresAtMs)}. Avant cette date, déconnectez-vous puis reconnectez-vous avec Google dans l'app, sinon vos rappels s'arrêteront.`,
-  url: env.APP_URL, tag: 'session-expiry',
+  url: env.APP_URL,
+  tag: 'session-expiry',
 });
 
 interface Round {
-  now: Date; errors: CronErrors; missedDays: number;
+  now: Date;
+  errors: CronErrors;
+  missedDays: number;
   /** Dernier passage de la surveillance GitHub, si elle est muette. */
   monitorSilent: string | null;
 }
 interface Outgoing {
-  message: PushMessage; sentKey: string;
+  message: PushMessage;
+  sentKey: string;
   /** Durée (secondes) pendant laquelle le même envoi ne repart pas. */
   silence: number;
   /** Jours pendant lesquels le message reste utile, aujourd'hui compris. */
   usefulDays: number;
-  legacyKeys?: string[]; targets?: StoredSubscription[];
+  legacyKeys?: string[];
+  targets?: StoredSubscription[];
 }
 
 const remindUser = async (env: Env, sub: string, { now, errors, missedDays, monitorSilent }: Round): Promise<void> => {
   const stored = await readPushList(env, sub);
   let subs = await pruneOrphanSubscriptions(env, stored);
-  const persist = async () => { if (subs.length !== stored.length) await writePushList(env, sub, subs); };
-  if (subs.length === 0) { await persist(); return; }
+  const persist = async () => {
+    if (subs.length !== stored.length) await writePushList(env, sub, subs);
+  };
+  if (subs.length === 0) {
+    await persist();
+    return;
+  }
 
   const send = async ({ message, sentKey, silence, usefulDays, legacyKeys = [], targets = subs }: Outgoing) => {
     if (await env.STORE.get(sentKey)) return;
     for (const k of legacyKeys) if ((await env.STORE.get(k)) === LEGACY_SENT_MARK) return;
-    const { delivered, gone, tally } = await deliver(env, targets, { ...message, ...await snoozeButton(env, sentKey, usefulDays) }, usefulDays);
+    const { delivered, gone, tally } = await deliver(
+      env,
+      targets,
+      { ...message, ...(await snoozeButton(env, sentKey, usefulDays)) },
+      usefulDays,
+    );
     errors.addNotifications(tally);
     if (gone.length) subs = subs.filter(x => !gone.includes(x.endpoint));
     // Marqué « envoyé » seulement si un service push l'a pris en charge : sinon on réessaie demain. Pris en
@@ -116,12 +143,24 @@ const remindUser = async (env: Env, sub: string, { now, errors, missedDays, moni
     const expiresAt = session.createdAt + SESSION_MAX_AGE * 1000;
     if (expiresAt - nowMs > SESSION_EXPIRY_WARNING * 1000) continue;
     await send({
-      message: SESSION_EXPIRY_MESSAGE(env, expiresAt), sentKey: `sent:${sub}:session-expiry:${await sessionPublicId(hash)}`,
-      silence: SESSION_EXPIRY_NOTICE_DAYS * DAY, usefulDays: Math.ceil((expiresAt - nowMs) / (DAY * 1000)), targets,
+      message: SESSION_EXPIRY_MESSAGE(env, expiresAt),
+      sentKey: `sent:${sub}:session-expiry:${await sessionPublicId(hash)}`,
+      silence: SESSION_EXPIRY_NOTICE_DAYS * DAY,
+      usefulDays: Math.ceil((expiresAt - nowMs) / (DAY * 1000)),
+      targets,
     });
   }
-  if (monitorSilent) await send({ message: MONITOR_SILENT_MESSAGE(env, monitorSilent), sentKey: `sent:${sub}:monitor-silent`, silence: MONITOR_NOTICE_DAYS * DAY, usefulDays: MONITOR_NOTICE_DAYS });
-  if (subs.length === 0) { await persist(); return; }
+  if (monitorSilent)
+    await send({
+      message: MONITOR_SILENT_MESSAGE(env, monitorSilent),
+      sentKey: `sent:${sub}:monitor-silent`,
+      silence: MONITOR_NOTICE_DAYS * DAY,
+      usefulDays: MONITOR_NOTICE_DAYS,
+    });
+  if (subs.length === 0) {
+    await persist();
+    return;
+  }
 
   let accessToken: string;
   try {
@@ -140,21 +179,27 @@ const remindUser = async (env: Env, sub: string, { now, errors, missedDays, moni
     // Incident passager chez Google (délai dépassé, erreur 5xx ou 429, réseau) : rien à demander à
     // l'utilisateur, la tournée de demain réessaiera. « Reconnectez-vous » seulement pour un refus qui le vise.
     const notice = { silence: RECONNECT_NOTICE_DAYS * DAY, usefulDays: RECONNECT_NOTICE_DAYS };
-    if (isServerConfigError(e)) await send({ message: SERVER_CONFIG_MESSAGE(env), sentKey: `sent:${sub}:server-config`, ...notice });
-    else if (!isTransientGoogleError(e)) await send({ message: RECONNECT_MESSAGE(env), sentKey: `sent:${sub}:reconnect`, ...notice });
+    if (isServerConfigError(e))
+      await send({ message: SERVER_CONFIG_MESSAGE(env), sentKey: `sent:${sub}:server-config`, ...notice });
+    else if (!isTransientGoogleError(e))
+      await send({ message: RECONNECT_MESSAGE(env), sentKey: `sent:${sub}:reconnect`, ...notice });
     await persist();
     return;
   }
   try {
     const data = await readDataFile(accessToken);
     if (!data) return;
-    let reminders = computeReminders(data, parisCivilDate(now), env.APP_URL, missedDays)
-      .filter(r => isReminderEnabled(r.key, data.config?.notificationPrefs));
+    let reminders = computeReminders(data, parisCivilDate(now), env.APP_URL, missedDays).filter(r =>
+      isReminderEnabled(r.key, data.config?.notificationPrefs),
+    );
     if (isDiscreet(data)) reminders = applyDiscreetMode(reminders);
     for (const reminder of reminders) {
       if (subs.length === 0) break;
       await send({
-        message: reminder.message, sentKey: `sent:${sub}:${reminder.key}`, silence: SENT_TTL, usefulDays: reminder.usefulDays,
+        message: reminder.message,
+        sentKey: `sent:${sub}:${reminder.key}`,
+        silence: SENT_TTL,
+        usefulDays: reminder.usefulDays,
         legacyKeys: (reminder.legacyKeys ?? []).map(k => `sent:${sub}:${k}`),
       });
     }
@@ -186,7 +231,10 @@ const sweepUserRecords = async (env: Env, errors: CronErrors): Promise<void> => 
           await accessTokenFor(env, sub);
         } catch (e) {
           if (isInvalidGrant(e)) await purgeUser(env.STORE, sub, undefined);
-          else { console.error('cannot refresh token during retention check', e); errors.add(e); }
+          else {
+            console.error('cannot refresh token during retention check', e);
+            errors.add(e);
+          }
         }
       } catch (e) {
         console.error('retention check failed', e);
@@ -201,17 +249,26 @@ export const runDailyReminders = async (env: Env): Promise<void> => {
   const now = clockDate();
   let usersProcessed = 0;
   const errors = new CronErrors();
-  const previous = await env.STORE.get<CronHealth>('health:cron', 'json').catch(ignore('état précédent illisible : pas de rattrapage', null));
+  const previous = await env.STORE.get<CronHealth>('health:cron', 'json').catch(
+    ignore('état précédent illisible : pas de rattrapage', null),
+  );
   const missedDays = missedDaysSince(previous, now);
-  const monitorSilent = await monitorSilentSince(env.STORE, now).catch(e => { console.error('monitor check failed', e); return null; });
+  const monitorSilent = await monitorSilentSince(env.STORE, now).catch(e => {
+    console.error('monitor check failed', e);
+    return null;
+  });
   try {
     let cursor: string | undefined;
     do {
       const page = await env.STORE.list({ prefix: 'push:', cursor });
       for (const k of page.keys) {
         usersProcessed++;
-        try { await remindUser(env, k.name.slice('push:'.length), { now, errors, missedDays, monitorSilent }); }
-        catch (e) { console.error('reminders failed', e); errors.add(e); }
+        try {
+          await remindUser(env, k.name.slice('push:'.length), { now, errors, missedDays, monitorSilent });
+        } catch (e) {
+          console.error('reminders failed', e);
+          errors.add(e);
+        }
       }
       cursor = page.list_complete ? undefined : page.cursor;
     } while (cursor);
@@ -221,17 +278,26 @@ export const runDailyReminders = async (env: Env): Promise<void> => {
     errors.add(e);
   } finally {
     const health: CronHealth = {
-      lastRunAt: now.toISOString(), ok: errors.count === 0, usersProcessed,
+      lastRunAt: now.toISOString(),
+      ok: errors.count === 0,
+      usersProcessed,
       ...(errors.count ? { error: `${errors.count} échec(s) : ${errors.messages[0]}`.slice(0, 300) } : {}),
       notifications: { ...errors.notifications },
       ...(missedDays > 0 ? { caughtUpDays: missedDays } : {}),
     };
-    const lastOkAt = health.ok ? health.lastRunAt : previous?.lastOkAt ?? (previous?.ok ? previous.lastRunAt : undefined);
+    const lastOkAt = health.ok
+      ? health.lastRunAt
+      : (previous?.lastOkAt ?? (previous?.ok ? previous.lastRunAt : undefined));
     if (lastOkAt) health.lastOkAt = lastOkAt;
     await env.STORE.put('health:cron', JSON.stringify(health));
     // Historique public de /status : catégories d'erreur seulement, jamais le message.
-    await appendCronLog(env.STORE, { at: health.lastRunAt, cron: 'daily', ok: health.ok, errors: errors.categories, notifications: errors.notifications })
-      .catch(e => console.error('cron log failed', e));
+    await appendCronLog(env.STORE, {
+      at: health.lastRunAt,
+      cron: 'daily',
+      ok: health.ok,
+      errors: errors.categories,
+      notifications: errors.notifications,
+    }).catch(e => console.error('cron log failed', e));
   }
 };
 
@@ -245,7 +311,14 @@ export const runScheduledFiscalWatch = async (env: Env): Promise<void> => {
   try {
     const r = await runAndStoreFiscalWatch(env.STORE, env.AI);
     ok = r.ok;
-    console.log('fiscal watch', r.ok, Object.keys(r.values).length, 'values', r.neuronsUsed ?? r.neuronsEstimate, 'neurons');
+    console.log(
+      'fiscal watch',
+      r.ok,
+      Object.keys(r.values).length,
+      'values',
+      r.neuronsUsed ?? r.neuronsEstimate,
+      'neurons',
+    );
   } catch (e) {
     console.error('fiscal watch failed', e);
   }

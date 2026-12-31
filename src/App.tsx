@@ -36,7 +36,18 @@ import { useAccountActions } from './app/useAccountActions';
 import { useAppBadge, useCloudBackup, usePersistentStorage } from './app/useBackgroundTasks';
 import type { NeedPrefill } from './components/need/NeedMoneySheet';
 import { knownPeople } from './lib/advances';
-import { AdvanceSheet, AppLockScreen, AskPeculeSheet, GlossarySheet, Lazy, NeedMoneySheet, QuickAddModal, SearchSheet, WhatsNewModal, usePreloadScreens } from './app/screens';
+import {
+  AdvanceSheet,
+  AppLockScreen,
+  AskPeculeSheet,
+  GlossarySheet,
+  Lazy,
+  NeedMoneySheet,
+  QuickAddModal,
+  SearchSheet,
+  WhatsNewModal,
+  usePreloadScreens,
+} from './app/screens';
 import { openSettingsSection } from './components/settings/sections';
 import { requestPaySheet } from './components/pilot/paySheetRequest';
 import type { SearchTarget } from './lib/searchIndex';
@@ -86,27 +97,55 @@ const AppRoot: React.FC = () => {
   const openTransfer = useCallback(() => setQuickAddKind('TRANSFER'), []);
   // Envie notée à la volée (choix « Envie » de la feuille) : « Annuler » la retire.
   const { setWishes } = data;
-  const addWish = useCallback((wish: Wish) => {
-    setWishes(list => [...list, { ...wish, addedAt: localTodayISO() }]);
-    addToast({ message: 'Envie ajoutée', kind: 'success', action: { label: 'Annuler', onClick: () => setWishes(list => list.filter(w => w.id !== wish.id)) } });
-  }, [setWishes, addToast]);
+  const addWish = useCallback(
+    (wish: Wish) => {
+      setWishes(list => [...list, { ...wish, addedAt: localTodayISO() }]);
+      addToast({
+        message: 'Envie ajoutée',
+        kind: 'success',
+        action: { label: 'Annuler', onClick: () => setWishes(list => list.filter(w => w.id !== wish.id)) },
+      });
+    },
+    [setWishes, addToast],
+  );
   // « J'ai avancé de l'argent » (bouton « Mouvement ») : un pense-bête, visible dans Comptes.
   const [advanceOpen, setAdvanceOpen] = useState(false);
-  const openAdvance = useCallback(() => { setQuickAddKind(null); setAdvanceOpen(true); }, []);
+  const openAdvance = useCallback(() => {
+    setQuickAddKind(null);
+    setAdvanceOpen(true);
+  }, []);
   const { setAdvances } = data;
-  const addAdvance = useCallback((advance: Advance) => {
-    setAdvances(list => [...list, advance]);
-    setAdvanceOpen(false);
-    addToast({ message: 'Noté, à retrouver dans Comptes', kind: 'success', action: { label: 'Annuler', onClick: () => setAdvances(list => list.filter(a => a.id !== advance.id)) } });
-  }, [setAdvances, addToast]);
+  const addAdvance = useCallback(
+    (advance: Advance) => {
+      setAdvances(list => [...list, advance]);
+      setAdvanceOpen(false);
+      addToast({
+        message: 'Noté, à retrouver dans Comptes',
+        kind: 'success',
+        action: { label: 'Annuler', onClick: () => setAdvances(list => list.filter(a => a.id !== advance.id)) },
+      });
+    },
+    [setAdvances, addToast],
+  );
   const closeQuickAdd = useCallback(() => setQuickAddKind(null), []);
   // « J'ai besoin d'argent : où le prendre ? » (lien du bouton « Mouvement » et de Comptes › Mouvements).
   const [needOpen, setNeedOpen] = useState(false);
   // « Je l'achète » (Pilotage › Envies) ouvre le même parcours, prérempli ; le bouton simple l'ouvre vide.
   const [needPrefill, setNeedPrefill] = useState<NeedPrefill | null>(null);
-  const openNeed = useCallback(() => { setQuickAddKind(null); setNeedPrefill(null); setNeedOpen(true); }, []);
-  const openNeedFor = useCallback((prefill: NeedPrefill) => { setQuickAddKind(null); setNeedPrefill(prefill); setNeedOpen(true); }, []);
-  const closeNeed = useCallback(() => { setNeedOpen(false); setNeedPrefill(null); }, []);
+  const openNeed = useCallback(() => {
+    setQuickAddKind(null);
+    setNeedPrefill(null);
+    setNeedOpen(true);
+  }, []);
+  const openNeedFor = useCallback((prefill: NeedPrefill) => {
+    setQuickAddKind(null);
+    setNeedPrefill(prefill);
+    setNeedOpen(true);
+  }, []);
+  const closeNeed = useCallback(() => {
+    setNeedOpen(false);
+    setNeedPrefill(null);
+  }, []);
   // « Demander à Pécule » depuis la navigation : la fenêtre (et sa conversation) est retirée à
   // la déconnexion, et ne se rouvre pas d'elle-même ensuite. Le verrou, posé par-dessus, la
   // laisse en place comme les autres fenêtres.
@@ -116,11 +155,22 @@ const AppRoot: React.FC = () => {
   const closeAsk = useCallback(() => setAskOpen(false), []);
 
   const syncDialogs = useSyncDialogs(data.syncConflict, !!data.conflict);
-  const auth = useAuthSession({ isAuthenticated, setIsAuthenticated, data, lock, addToast, dialog, openLogoutDialog: syncDialogs.openLogout });
+  const auth = useAuthSession({
+    isAuthenticated,
+    setIsAuthenticated,
+    data,
+    lock,
+    addToast,
+    dialog,
+    openLogoutDialog: syncDialogs.openLogout,
+  });
   const nav = useViewState(data.lastView, data.setLastView);
   const { navigate: setView, openLinkedView, openScreen, selectTab, seq } = nav;
   // Accueil tiré vers le bas : reprend un envoi en échec, puis relit Drive.
-  const syncNow = async () => { data.retrySync(); await data.checkRemote(); };
+  const syncNow = async () => {
+    data.retrySync();
+    await data.checkRemote();
+  };
   // Loupe de l'en-tête : la feuille se ferme, puis l'endroit trouvé s'ouvre.
   const [searchOpen, setSearchOpen] = useState(false);
   if (searchOpen && !isAuthenticated) setSearchOpen(false);
@@ -131,14 +181,24 @@ const AppRoot: React.FC = () => {
   const goTo = (t: SearchTarget) => {
     setSearchOpen(false);
     if (t.kind === 'view') setView(t.view);
-    else if (t.kind === 'section') { openSettingsSection(t.section); setView('settings'); }
-    else if (t.kind === 'word') setWord(t.word);
-    else if (t.action === 'pay') { requestPaySheet(); setView('pilot'); }
-    else ({ quickadd: () => openQuickAdd(), transfer: openTransfer, need: openNeed, advance: openAdvance, ask: openAsk })[t.action]();
+    else if (t.kind === 'section') {
+      openSettingsSection(t.section);
+      setView('settings');
+    } else if (t.kind === 'word') setWord(t.word);
+    else if (t.action === 'pay') {
+      requestPaySheet();
+      setView('pilot');
+    } else
+      ({ quickadd: () => openQuickAdd(), transfer: openTransfer, need: openNeed, advance: openAdvance, ask: openAsk })[
+        t.action
+      ]();
   };
   const lockFlow = useLockFlow({
-    lock, load: { isLoading: data.isLoadingData, isAuthenticated, loadFailed: data.loadFailed },
-    addToast, setView, logout: auth.logout,
+    lock,
+    load: { isLoading: data.isLoadingData, isAuthenticated, loadFailed: data.loadFailed },
+    addToast,
+    setView,
+    logout: auth.logout,
   });
   useDeepLinks(isAuthenticated && !locked, openLinkedView, openQuickAdd);
   const mainRef = useRef<HTMLElement>(null);
@@ -153,20 +213,41 @@ const AppRoot: React.FC = () => {
   const actions = useAccountActions(data.doc, data, addToast, dialog);
   const accountForm = useAccountForm();
   // Veille fiscale hebdomadaire (serveur + Workers AI, sinon Gemini) : propositions à valider.
-  const fiscalWatch = useFiscalWatch(data.geminiApiKey, data.fiscalConfig, data.accounts, isAuthenticated && data.dataShown && !data.isLoadingData && !locked);
-  useAppBadge(fullData, isAuthenticated && !data.isLoadingData && data.dataShown, !isAuthenticated && !auth.sessionPending);
+  const fiscalWatch = useFiscalWatch(
+    data.geminiApiKey,
+    data.fiscalConfig,
+    data.accounts,
+    isAuthenticated && data.dataShown && !data.isLoadingData && !locked,
+  );
+  useAppBadge(
+    fullData,
+    isAuthenticated && !data.isLoadingData && data.dataShown,
+    !isAuthenticated && !auth.sessionPending,
+  );
   usePersistentStorage(isAuthenticated && data.dataShown);
-  useCloudBackup(fullData, isAuthenticated && !locked && isSettledOnDrive(data.syncStatus, {
-    dataShown: data.dataShown, offlineCopyShown: !!data.offlineDataAt, conflictOpen: data.syncConflict, hasLocalBackup: !!data.localBackup,
-  }));
+  useCloudBackup(
+    fullData,
+    isAuthenticated &&
+      !locked &&
+      isSettledOnDrive(data.syncStatus, {
+        dataShown: data.dataShown,
+        offlineCopyShown: !!data.offlineDataAt,
+        conflictOpen: data.syncConflict,
+        hasLocalBackup: !!data.localBackup,
+      }),
+  );
 
   // Données pas encore là (ou rechargées depuis Drive) : la structure de l'app avec des cartes
   // en attente. La copie hors ligne, elle, reste affichée pendant qu'on rejoint Drive.
   // Fichier Drive inutilisable : la fenêtre de choix reste ouverte pendant « Chercher à nouveau ».
   const choosingFile = useSyncExternalStore(data.missingFile.subscribe, data.missingFile.getSnapshot) !== null;
-  const booting = !choosingFile && ((data.isLoadingData && !data.offlineDataAt) || (!data.dataShown && !data.loadFailed));
+  const booting =
+    !choosingFile && ((data.isLoadingData && !data.offlineDataAt) || (!data.dataShown && !data.loadFailed));
   // Onglet masqué (mode solo : « Parents ») : l'endroit retombe sur l'onglet par défaut.
-  const hiddenTabs = useMemo<ScreenTab[]>(() => (derived.showParentalScreen ? [] : ['parents']), [derived.showParentalScreen]);
+  const hiddenTabs = useMemo<ScreenTab[]>(
+    () => (derived.showParentalScreen ? [] : ['parents']),
+    [derived.showParentalScreen],
+  );
   const place = useMemo(() => visiblePlace(nav.place, hiddenTabs), [nav.place, hiddenTabs]);
   useViewFocus(place, seq, isAuthenticated, mainRef);
   // Toasts et confirmations seulement par-dessus l'app ouverte (jamais sur le verrou).
@@ -175,9 +256,14 @@ const AppRoot: React.FC = () => {
   // Pendant le chargement du verrou : une surface vide, rien des données ni de la session.
   const lockScreen = locked && (
     <React.Suspense fallback={<div className="min-h-screen bg-surface" aria-busy="true" />}>
-      <AppLockScreen onUnlock={lockFlow.unlock} hasUnsyncedChanges={data.hasUnsyncedChanges()}
-        resetRequest={lock.resetRequest} onRequestReset={lock.requestReset} onCancelRequest={lock.cancelResetRequest}
-        onForgot={lockFlow.forgotCode} />
+      <AppLockScreen
+        onUnlock={lockFlow.unlock}
+        hasUnsyncedChanges={data.hasUnsyncedChanges()}
+        resetRequest={lock.resetRequest}
+        onRequestReset={lock.requestReset}
+        onCancelRequest={lock.cancelResetRequest}
+        onForgot={lockFlow.forgotCode}
+      />
     </React.Suspense>
   );
   // Verrou à l'ouverture : en tout premier, seul, avant même de décider s'il faut afficher
@@ -193,8 +279,14 @@ const AppRoot: React.FC = () => {
   // non : React ne démonte rien en passant de l'un à l'autre.
   return (
     <>
-      <div inert={locked} aria-hidden={locked || undefined}>{renderApp()}</div>
-      {locked && <div className="fixed inset-0 z-200 overflow-y-auto overscroll-contain bg-sapin" data-app-lock>{lockScreen}</div>}
+      <div inert={locked} aria-hidden={locked || undefined}>
+        {renderApp()}
+      </div>
+      {locked && (
+        <div className="fixed inset-0 z-200 overflow-y-auto overscroll-contain bg-sapin" data-app-lock>
+          {lockScreen}
+        </div>
+      )}
     </>
   );
 
@@ -202,59 +294,212 @@ const AppRoot: React.FC = () => {
     // Session enregistrée en cours de vérification : la structure de l'app tout de suite.
     if (!isAuthenticated && auth.sessionPending) return <BootSkeleton message="Ouverture de votre session…" />;
     if (!isAuthenticated) {
-      return <LoginScreen ready={auth.isApiLoaded} apiError={auth.apiError} lockResetPending={lock.resetPending} onCancelLockReset={lock.cancelReset} onLogin={() => void auth.login()} />;
+      return (
+        <LoginScreen
+          ready={auth.isApiLoaded}
+          apiError={auth.apiError}
+          lockResetPending={lock.resetPending}
+          onCancelLockReset={lock.cancelReset}
+          onLogin={() => void auth.login()}
+        />
+      );
     }
     if (booting) return <BootSkeleton />;
 
     return (
       <LastSaveContext.Provider value={data.lastSave}>
         <GlossaryContext.Provider value={setWord}>
-        <AppShell
-          place={place} onNavigate={setView} onOpenScreen={openScreen}
-          syncPhase={syncPhase(data.syncStatus, { conflictOpen: data.syncConflict, hasLocalBackup: !!data.localBackup }, data.lastSavedAt)} lastSavedAt={data.lastSavedAt}
-          hasPendingEdits={hasPendingEdits()} entriesAtRisk={data.entriesAtRisk} onRetrySync={data.retrySync} onReconnect={() => void auth.reconnect()}
-          isDark={isDark} onToggleTheme={toggleTheme} discreet={discreet} onToggleDiscreet={toggleDiscreet} onRequestLogout={auth.requestLogout} onSearch={openSearch} onPullSync={syncNow} mainRef={mainRef}
-          navAction={<>{data.accounts.length > 0 && <QuickAddNavButton onClick={() => openQuickAdd()} />}<AskNavButton onClick={openAsk} className={data.accounts.length > 0 ? 'mt-3' : ''} /></>}
-          overlays={<>
-            {/* Ajout rapide flottant (téléphone), masqué là où l'écran a déjà son propre ajout ou
-                sa barre d'enregistrement (voir showQuickAddFab). Sur ordinateur : navAction. */}
-            {data.accounts.length > 0 && showQuickAddFab(place) && (
-              <QuickAddFab scrollRef={mainRef} resetKey={encodePlace(place)} small={place.screen !== 'dashboard'} onClick={() => openQuickAdd()} />
+          <AppShell
+            place={place}
+            onNavigate={setView}
+            onOpenScreen={openScreen}
+            syncPhase={syncPhase(
+              data.syncStatus,
+              { conflictOpen: data.syncConflict, hasLocalBackup: !!data.localBackup },
+              data.lastSavedAt,
             )}
-            {quickAddKind && <Lazy><QuickAddModal open accounts={data.accounts} initialKind={quickAddKind} onClose={closeQuickAdd} onSubmit={actions.quickAdd} onTransfer={actions.transfer} onOpenNeed={openNeed}
-              onOpenAdvance={openAdvance} onAddWish={addWish} wishCategories={wishCategoriesOf(data.doc.config.wishCategories)} /></Lazy>}
-            {advanceOpen && <Lazy><AdvanceSheet people={knownPeople(data.doc.advances)} onSave={addAdvance} onClose={() => setAdvanceOpen(false)} /></Lazy>}
-            {needOpen && <Lazy><NeedMoneySheet accounts={data.accounts} config={data.doc.config} fiscalConfig={data.fiscalConfig} emergency={derived.emergency} loanReserve={derived.loanReserve}
-              onClose={closeNeed} onRecord={actions.recordNeed} onPlan={actions.planNeed} prefill={needPrefill ?? undefined} /></Lazy>}
-            <StableBottomNav place={place} onOpenScreen={openScreen} moreOpen={moreNavOpen} setMoreOpen={setMoreNavOpen} onAsk={openAsk} />
-            {searchOpen && <Lazy><SearchSheet accounts={data.accounts} hasParental={!hiddenTabs.includes('parents')} onClose={() => setSearchOpen(false)} onGo={goTo}
-              onOpenAccount={a => { setSearchOpen(false); accountForm.setShowForm(false); accountForm.setEditingAccount(a); setView('accounts'); }} /></Lazy>}
-            {word && <Lazy><GlossarySheet wordId={word} onClose={() => setWord(null)} data={fullData} taxEstimate={derived.taxEstimate} emergency={derived.emergency} /></Lazy>}
-            {askOpen && <Lazy><AskPeculeSheet data={fullData} geminiApiKey={data.geminiApiKey} taxEstimate={derived.taxEstimate} monthPlan={derived.monthPlan}
-              onClose={closeAsk} onOpenSettings={section => { openSettingsSection(section); setView('settings'); }} /></Lazy>}
-            {/* Une fois après chaque mise à jour : ce qui a changé. */}
-            {showWhatsNew && <Lazy><WhatsNewModal isNewUser={data.accounts.length === 0} /></Lazy>}
-            {/* Première ouverture après la restitution aux parents : une page à lire, une seule fois. */}
-            {!showWhatsNew && data.dataShown && !data.isLoadingData && <SoloWelcomeHost restitution={data.doc.parentalRestitution} accounts={data.accounts} />}
-            <MovedNotice />
-            <SyncDialogsHost data={data} dialogs={syncDialogs} addToast={addToast} onLogout={auth.logout} />
-          </>}
-        >
-          <SyncBanners data={data} shown={fullData} onReconnect={() => void auth.reconnect()} onOpenConflict={syncDialogs.openConflict} />
-          <BackupDeletionNotice active={data.dataShown && !data.isLoadingData} onOpenSettings={() => setView('settings')} />
-          {/* Rien n'a pu être chargé : aucun écran sur un document vide (il se remplirait, s'exporterait
+            lastSavedAt={data.lastSavedAt}
+            hasPendingEdits={hasPendingEdits()}
+            entriesAtRisk={data.entriesAtRisk}
+            onRetrySync={data.retrySync}
+            onReconnect={() => void auth.reconnect()}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            discreet={discreet}
+            onToggleDiscreet={toggleDiscreet}
+            onRequestLogout={auth.requestLogout}
+            onSearch={openSearch}
+            onPullSync={syncNow}
+            mainRef={mainRef}
+            navAction={
+              <>
+                {data.accounts.length > 0 && <QuickAddNavButton onClick={() => openQuickAdd()} />}
+                <AskNavButton onClick={openAsk} className={data.accounts.length > 0 ? 'mt-3' : ''} />
+              </>
+            }
+            overlays={
+              <>
+                {/* Ajout rapide flottant (téléphone), masqué là où l'écran a déjà son propre ajout ou
+                sa barre d'enregistrement (voir showQuickAddFab). Sur ordinateur : navAction. */}
+                {data.accounts.length > 0 && showQuickAddFab(place) && (
+                  <QuickAddFab
+                    scrollRef={mainRef}
+                    resetKey={encodePlace(place)}
+                    small={place.screen !== 'dashboard'}
+                    onClick={() => openQuickAdd()}
+                  />
+                )}
+                {quickAddKind && (
+                  <Lazy>
+                    <QuickAddModal
+                      open
+                      accounts={data.accounts}
+                      initialKind={quickAddKind}
+                      onClose={closeQuickAdd}
+                      onSubmit={actions.quickAdd}
+                      onTransfer={actions.transfer}
+                      onOpenNeed={openNeed}
+                      onOpenAdvance={openAdvance}
+                      onAddWish={addWish}
+                      wishCategories={wishCategoriesOf(data.doc.config.wishCategories)}
+                    />
+                  </Lazy>
+                )}
+                {advanceOpen && (
+                  <Lazy>
+                    <AdvanceSheet
+                      people={knownPeople(data.doc.advances)}
+                      onSave={addAdvance}
+                      onClose={() => setAdvanceOpen(false)}
+                    />
+                  </Lazy>
+                )}
+                {needOpen && (
+                  <Lazy>
+                    <NeedMoneySheet
+                      accounts={data.accounts}
+                      config={data.doc.config}
+                      fiscalConfig={data.fiscalConfig}
+                      emergency={derived.emergency}
+                      loanReserve={derived.loanReserve}
+                      onClose={closeNeed}
+                      onRecord={actions.recordNeed}
+                      onPlan={actions.planNeed}
+                      prefill={needPrefill ?? undefined}
+                    />
+                  </Lazy>
+                )}
+                <StableBottomNav
+                  place={place}
+                  onOpenScreen={openScreen}
+                  moreOpen={moreNavOpen}
+                  setMoreOpen={setMoreNavOpen}
+                  onAsk={openAsk}
+                />
+                {searchOpen && (
+                  <Lazy>
+                    <SearchSheet
+                      accounts={data.accounts}
+                      hasParental={!hiddenTabs.includes('parents')}
+                      onClose={() => setSearchOpen(false)}
+                      onGo={goTo}
+                      onOpenAccount={a => {
+                        setSearchOpen(false);
+                        accountForm.setShowForm(false);
+                        accountForm.setEditingAccount(a);
+                        setView('accounts');
+                      }}
+                    />
+                  </Lazy>
+                )}
+                {word && (
+                  <Lazy>
+                    <GlossarySheet
+                      wordId={word}
+                      onClose={() => setWord(null)}
+                      data={fullData}
+                      taxEstimate={derived.taxEstimate}
+                      emergency={derived.emergency}
+                    />
+                  </Lazy>
+                )}
+                {askOpen && (
+                  <Lazy>
+                    <AskPeculeSheet
+                      data={fullData}
+                      geminiApiKey={data.geminiApiKey}
+                      taxEstimate={derived.taxEstimate}
+                      monthPlan={derived.monthPlan}
+                      onClose={closeAsk}
+                      onOpenSettings={section => {
+                        openSettingsSection(section);
+                        setView('settings');
+                      }}
+                    />
+                  </Lazy>
+                )}
+                {/* Une fois après chaque mise à jour : ce qui a changé. */}
+                {showWhatsNew && (
+                  <Lazy>
+                    <WhatsNewModal isNewUser={data.accounts.length === 0} />
+                  </Lazy>
+                )}
+                {/* Première ouverture après la restitution aux parents : une page à lire, une seule fois. */}
+                {!showWhatsNew && data.dataShown && !data.isLoadingData && (
+                  <SoloWelcomeHost restitution={data.doc.parentalRestitution} accounts={data.accounts} />
+                )}
+                <MovedNotice />
+                <SyncDialogsHost data={data} dialogs={syncDialogs} addToast={addToast} onLogout={auth.logout} />
+              </>
+            }
+          >
+            <SyncBanners
+              data={data}
+              shown={fullData}
+              onReconnect={() => void auth.reconnect()}
+              onOpenConflict={syncDialogs.openConflict}
+            />
+            <BackupDeletionNotice
+              active={data.dataShown && !data.isLoadingData}
+              onOpenSettings={() => setView('settings')}
+            />
+            {/* Rien n'a pu être chargé : aucun écran sur un document vide (il se remplirait, s'exporterait
               ou partirait en sauvegarde comme si c'étaient vos données). */}
-          {!data.dataShown ? <NoDataScreen /> :
-          <ScreenRouter key={discreet ? 'montants-masques' : 'montants'} place={place} setView={setView} onSelectTab={selectTab} hiddenTabs={hiddenTabs} data={screenData} derived={derived} actions={actions}
-            fiscalWatch={fiscalWatch} accountForm={accountForm} onSignedOutEverywhere={auth.signedOutEverywhere} onRequestLogout={auth.requestLogout}
-            shareMarker={shareMarker} shareReady={data.dataShown && !data.isLoadingData} onShareDone={endShare} onOpenTransfer={openTransfer} onOpenNeed={openNeed} onBuyWish={openNeedFor} />}
-        </AppShell>
+            {!data.dataShown ? (
+              <NoDataScreen />
+            ) : (
+              <ScreenRouter
+                key={discreet ? 'montants-masques' : 'montants'}
+                place={place}
+                setView={setView}
+                onSelectTab={selectTab}
+                hiddenTabs={hiddenTabs}
+                data={screenData}
+                derived={derived}
+                actions={actions}
+                fiscalWatch={fiscalWatch}
+                accountForm={accountForm}
+                onSignedOutEverywhere={auth.signedOutEverywhere}
+                onRequestLogout={auth.requestLogout}
+                shareMarker={shareMarker}
+                shareReady={data.dataShown && !data.isLoadingData}
+                onShareDone={endShare}
+                onOpenTransfer={openTransfer}
+                onOpenNeed={openNeed}
+                onBuyWish={openNeedFor}
+              />
+            )}
+          </AppShell>
         </GlossaryContext.Provider>
       </LastSaveContext.Provider>
     );
   }
 };
 
-const App: React.FC = () => <UiProviders><AppRoot /></UiProviders>;
+const App: React.FC = () => (
+  <UiProviders>
+    <AppRoot />
+  </UiProviders>
+);
 
 export default App;

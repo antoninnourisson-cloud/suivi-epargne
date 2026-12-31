@@ -12,7 +12,7 @@ import { GEMINI_KEY, LAST_VIEW_KEY } from './keys';
 
 type Config = AppDoc['config'];
 type Updater<T> = T | ((prev: T) => T);
-const resolve = <T,>(u: Updater<T>, prev: T): T => (typeof u === 'function' ? (u as (p: T) => T)(prev) : u);
+const resolve = <T>(u: Updater<T>, prev: T): T => (typeof u === 'function' ? (u as (p: T) => T)(prev) : u);
 
 export const useDocument = () => {
   const [doc, setDoc] = useState<AppDoc>(emptyData);
@@ -23,7 +23,8 @@ export const useDocument = () => {
   const [geminiApiKey, setGeminiKeyState] = useState<string>(() => lsGet(GEMINI_KEY) || '');
   const setGeminiApiKey = useCallback((k: string) => {
     setGeminiKeyState(k);
-    if (k) lsSet(GEMINI_KEY, k); else lsDel(GEMINI_KEY);
+    if (k) lsSet(GEMINI_KEY, k);
+    else lsDel(GEMINI_KEY);
   }, []);
 
   const [lastView, setLastViewState] = useState<string>(() => lsGet(LAST_VIEW_KEY) || 'dashboard');
@@ -42,24 +43,40 @@ export const useDocument = () => {
    * pas. Jamais depuis un fichier importé ou une copie : un fichier piégé ferait sinon
    * envoyer les documents suivants (fiches de paie, relevés) au projet Gemini d'un tiers.
    */
-  const applyData = useCallback((raw: unknown, opts?: { adoptLegacyGeminiKey?: boolean }) => {
-    const k = (raw as { config?: { geminiApiKey?: unknown } } | null)?.config?.geminiApiKey;
-    if (opts?.adoptLegacyGeminiKey && typeof k === 'string' && k && !lsGet(GEMINI_KEY)) setGeminiApiKey(k);
-    setDoc(withoutDeviceOnlyFields(migrate(raw)));
-  }, [setGeminiApiKey]);
+  const applyData = useCallback(
+    (raw: unknown, opts?: { adoptLegacyGeminiKey?: boolean }) => {
+      const k = (raw as { config?: { geminiApiKey?: unknown } } | null)?.config?.geminiApiKey;
+      if (opts?.adoptLegacyGeminiKey && typeof k === 'string' && k && !lsGet(GEMINI_KEY)) setGeminiApiKey(k);
+      setDoc(withoutDeviceOnlyFields(migrate(raw)));
+    },
+    [setGeminiApiKey],
+  );
 
   // Ce qui part sur Drive : le document, sans secret d'appareil, avec la vue courante.
-  const buildData = useCallback((): AppDoc => ({
-    ...withoutDeviceOnlyFields(doc), schemaVersion: APP_SCHEMA_VERSION, lastView: lastViewRef.current,
-  }), [doc]);
+  const buildData = useCallback(
+    (): AppDoc => ({
+      ...withoutDeviceOnlyFields(doc),
+      schemaVersion: APP_SCHEMA_VERSION,
+      lastView: lastViewRef.current,
+    }),
+    [doc],
+  );
   /** Même chose, pour l'état le plus récent (écouteurs, fin d'écriture, déconnexion). */
-  const currentData = useCallback((): AppDoc => ({
-    ...withoutDeviceOnlyFields(docRef.current), schemaVersion: APP_SCHEMA_VERSION, lastView: lastViewRef.current,
-  }), []);
+  const currentData = useCallback(
+    (): AppDoc => ({
+      ...withoutDeviceOnlyFields(docRef.current),
+      schemaVersion: APP_SCHEMA_VERSION,
+      lastView: lastViewRef.current,
+    }),
+    [],
+  );
 
   // --- SETTERS (stables) ---
   const setters = useMemo(() => {
-    const top = <K extends keyof AppDoc>(k: K) => (u: Updater<AppDoc[K]>) => setDoc(d => ({ ...d, [k]: resolve(u, d[k]) }));
+    const top =
+      <K extends keyof AppDoc>(k: K) =>
+      (u: Updater<AppDoc[K]>) =>
+        setDoc(d => ({ ...d, [k]: resolve(u, d[k]) }));
     return {
       setAccounts: top('accounts'),
       setClosedAccounts: top('closedAccounts'),
@@ -78,7 +95,8 @@ export const useDocument = () => {
       setActivePayslipId: top('activePayslipId'),
       setFiscalConfig: top('fiscalConfig'),
       /** Modifie les avantages à partir de leur état le plus récent (seuls les champs touchés changent). */
-      updateWorkBenefits: (update: (prev: WorkBenefits) => WorkBenefits) => setDoc(d => ({ ...d, workBenefits: update(d.workBenefits) })),
+      updateWorkBenefits: (update: (prev: WorkBenefits) => WorkBenefits) =>
+        setDoc(d => ({ ...d, workBenefits: update(d.workBenefits) })),
       /** Modifie un ou plusieurs réglages (les autres restent tels quels). */
       patchConfig: (patch: Partial<Config>) => setDoc(d => ({ ...d, config: { ...d.config, ...patch } })),
     };
@@ -89,9 +107,18 @@ export const useDocument = () => {
   }, [currentData]);
 
   return {
-    doc, setDoc, docRef, applyData, buildData, currentData,
-    geminiApiKey, setGeminiApiKey, lastView, setLastView,
-    setters, exportData,
+    doc,
+    setDoc,
+    docRef,
+    applyData,
+    buildData,
+    currentData,
+    geminiApiKey,
+    setGeminiApiKey,
+    lastView,
+    setLastView,
+    setters,
+    exportData,
   };
 };
 

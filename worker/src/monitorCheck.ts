@@ -11,7 +11,13 @@ const HOUR_MS = 3_600_000;
 
 export const readMonitorSeen = async (store: KVNamespace): Promise<string | null> => {
   const raw = await store.get<unknown>(KEY, 'json');
-  return raw && typeof raw === 'object' && 'seenAt' in raw && typeof raw.seenAt === 'string' && !Number.isNaN(Date.parse(raw.seenAt)) ? raw.seenAt : null;
+  return raw &&
+    typeof raw === 'object' &&
+    'seenAt' in raw &&
+    typeof raw.seenAt === 'string' &&
+    !Number.isNaN(Date.parse(raw.seenAt))
+    ? raw.seenAt
+    : null;
 };
 
 const hoursSince = (iso: string, now: Date): number => (now.getTime() - Date.parse(iso)) / HOUR_MS;
@@ -30,6 +36,9 @@ export const isMonitorSilent = (seenAt: string, now: Date): boolean => hoursSinc
  */
 export const monitorSilentSince = async (store: KVNamespace, now: Date): Promise<string | null> => {
   const seen = await readMonitorSeen(store);
-  if (seen === null) { await noteMonitor(store, now); return null; }
+  if (seen === null) {
+    await noteMonitor(store, now);
+    return null;
+  }
   return isMonitorSilent(seen, now) ? seen : null;
 };

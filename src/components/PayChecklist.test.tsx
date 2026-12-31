@@ -35,9 +35,24 @@ const plan = allocatePay({ received: 2000, expectedPay: 2000, fixed: 1050, proje
 
 // Paie déclarée : 2 000 € + 30 € déjà sur le compte ; virements fixes 800 €, solde de départ
 // 900 € : épargne 300 € + 30 € de reste.
-const declaredAllocation = allocatePay({ received: 2000, before: 30, expectedPay: 2000, fixed: 800, projects: 0, startBalance: 900 });
+const declaredAllocation = allocatePay({
+  received: 2000,
+  before: 30,
+  expectedPay: 2000,
+  fixed: 800,
+  projects: 0,
+  startBalance: 900,
+});
 const steps: PlacementStep[] = [
-  { accountId: 'la', accountName: 'Livret A', type: AccountType.LIVRET_A, rate: 1.7, fillAmount: 330, isFullAfter: false, isLiquid: true },
+  {
+    accountId: 'la',
+    accountName: 'Livret A',
+    type: AccountType.LIVRET_A,
+    rate: 1.7,
+    fillAmount: 330,
+    isFullAfter: false,
+    isLiquid: true,
+  },
 ];
 const transfers = [
   { key: 't:loyer', label: 'Revolut commun', amount: 800 },
@@ -45,17 +60,32 @@ const transfers = [
 ];
 const received = { allocation: declaredAllocation, transfers, steps, customSplit: false } as unknown as PayDistribution;
 const pay: PayRecord = {
-  id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2000, balance: { seen: 2030, before: 30, source: 'typed' }, lines: [], done: {},
+  id: 'p',
+  receivedOn: '2026-10-27',
+  savingsMonth: '2026-11',
+  amount: 2000,
+  balance: { seen: 2030, before: 30, source: 'typed' },
+  lines: [],
+  done: {},
 };
 
 const ritual = (patch: Partial<PayRitualProps> = {}): PayRitualProps => ({
-  doc: emptyData(), geminiApiKey: '', pickerApiKey: '',
-  onRecordPay: vi.fn(() => null), onDeletePay: vi.fn(), onValidateReview: vi.fn(), onSavePayslip: vi.fn(), ...patch,
+  doc: emptyData(),
+  geminiApiKey: '',
+  pickerApiKey: '',
+  onRecordPay: vi.fn(() => null),
+  onDeletePay: vi.fn(),
+  onValidateReview: vi.fn(),
+  onSavePayslip: vi.fn(),
+  ...patch,
 });
 
 // Les commandes de la paie (lib/commands/pay) sont testées à part : ici, une liste en mémoire
 // qui fait la même chose (fige les lignes, coche, décoche, défige).
-const Harness: React.FC<{ onRecord: (id: string, amount: number) => string | undefined; initial?: PayChecklistData }> = ({ onRecord, initial }) => {
+const Harness: React.FC<{
+  onRecord: (id: string, amount: number) => string | undefined;
+  initial?: PayChecklistData;
+}> = ({ onRecord, initial }) => {
   const [list, setList] = useState<PayChecklistData | undefined>(initial);
   const onCheck = (lines: PayChecklistLine[], l: PayChecklistLine, amount: number, alreadyRecorded: boolean) => {
     let movementId: string | undefined;
@@ -63,15 +93,28 @@ const Harness: React.FC<{ onRecord: (id: string, amount: number) => string | und
       movementId = onRecord(l.accountId, amount);
       if (!movementId) return false;
     }
-    setList(prev => ({ month: MONTH, lines, done: { ...prev?.done, [l.key]: { amount, movementId, alreadyRecorded: alreadyRecorded || undefined } } }));
+    setList(prev => ({
+      month: MONTH,
+      lines,
+      done: { ...prev?.done, [l.key]: { amount, movementId, alreadyRecorded: alreadyRecorded || undefined } },
+    }));
     return true;
   };
   const onUncheck = (l: PayChecklistLine) => {
-    setList(prev => prev && ({ ...prev, done: Object.fromEntries(Object.entries(prev.done).filter(([k]) => k !== l.key)) }));
+    setList(
+      prev => prev && { ...prev, done: Object.fromEntries(Object.entries(prev.done).filter(([k]) => k !== l.key)) },
+    );
   };
   return (
-    <PayChecklist plan={plan} pay={pay} received={received}
-      checklist={list} onCheck={onCheck} onUncheck={onUncheck} onReset={() => setList(undefined)} />
+    <PayChecklist
+      plan={plan}
+      pay={pay}
+      received={received}
+      checklist={list}
+      onCheck={onCheck}
+      onUncheck={onUncheck}
+      onReset={() => setList(undefined)}
+    />
   );
 };
 
@@ -81,9 +124,13 @@ const openDetail = () => fireEvent.click(screen.getByRole('button', { name: /^Vo
 describe('Carte « Ma paie » : avant la paie', () => {
   it('paie attendue, barre du plan habituel et sa légende, « J’ai reçu ma paie » ; rien à cocher, pas de pastille', () => {
     render(<PayChecklist {...base} paydayDay={27} ritual={ritual()} />);
-    expect(nb(screen.getByText(/^Paie attendue vers le/).textContent)).toBe('Paie attendue vers le 27 octobre · environ 2 000 €');
+    expect(nb(screen.getByText(/^Paie attendue vers le/).textContent)).toBe(
+      'Paie attendue vers le 27 octobre · environ 2 000 €',
+    );
     const bar = screen.getByRole('img');
-    expect(nb(bar.getAttribute('aria-label'))).toBe('Répartition de 2 000 € : virements fixes 1 050 €, épargne 450 €, épargne projets 100 €, plaisir 400 €.');
+    expect(nb(bar.getAttribute('aria-label'))).toBe(
+      'Répartition de 2 000 € : virements fixes 1 050 €, épargne 450 €, épargne projets 100 €, plaisir 400 €.',
+    );
     // Légende lisible : une paire dt/dd par part, dans l'ordre des priorités.
     const legend = Array.from(document.querySelectorAll('dl > div')).map(d => nb(d.textContent));
     expect(legend).toEqual(['Virements fixes1 050 €', 'Épargne450 €', 'Épargne projets100 €', 'Plaisir400 €']);
@@ -96,7 +143,9 @@ describe('Carte « Ma paie » : avant la paie', () => {
 
   it('sans jour de paie : « Paie pas encore déclarée » ; sans rituel : pas de bouton', () => {
     render(<PayChecklist {...base} />);
-    expect(nb(screen.getByText(/^Paie pas encore déclarée/).textContent)).toBe('Paie pas encore déclarée · environ 2 000 €');
+    expect(nb(screen.getByText(/^Paie pas encore déclarée/).textContent)).toBe(
+      'Paie pas encore déclarée · environ 2 000 €',
+    );
     expect(screen.queryByRole('button', { name: "J'ai reçu ma paie" })).toBeNull();
   });
 
@@ -115,7 +164,16 @@ describe('Carte « Ma paie » : avant la paie', () => {
   });
 
   it('conseils du plan (ouvrir un LDDS…) sous la barre', () => {
-    const hint: PlacementStep = { accountName: 'LDDS', type: AccountType.LDDS, rate: 1.7, fillAmount: 0, isFullAfter: false, isLiquid: true, alert: true, hint: 'Ouvrez un LDDS : 12 000 € de plafond en plus.' };
+    const hint: PlacementStep = {
+      accountName: 'LDDS',
+      type: AccountType.LDDS,
+      rate: 1.7,
+      fillAmount: 0,
+      isFullAfter: false,
+      isLiquid: true,
+      alert: true,
+      hint: 'Ouvrez un LDDS : 12 000 € de plafond en plus.',
+    };
     render(<PayChecklist {...base} planSteps={[hint]} />);
     expect(screen.getByText('Ouvrez un LDDS : 12 000 € de plafond en plus.')).toBeTruthy();
   });
@@ -131,12 +189,20 @@ describe('Carte « Ma paie » : avant la paie', () => {
 describe('Carte « Ma paie » : paie déclarée', () => {
   it('paie reçue, reste du compte, mois d’épargne ; « À faire » dans l’ordre des virements, sans la ligne Plaisir', () => {
     render(<PayChecklist {...base} pay={pay} received={received} ritual={ritual()} />);
-    expect(nb(screen.getByText(/^Paie reçue le/).textContent)).toBe('Paie reçue le 27 octobre : 2 000 € + 30 € déjà sur le compte · Épargne de novembre');
+    expect(nb(screen.getByText(/^Paie reçue le/).textContent)).toBe(
+      'Paie reçue le 27 octobre : 2 000 € + 30 € déjà sur le compte · Épargne de novembre',
+    );
     const todo = screen.getByRole('region', { name: 'À faire' });
-    expect(within(todo).getAllByRole('checkbox').map(b => b.getAttribute('aria-label'))).toEqual(['Revolut commun', 'Livret A']);
+    expect(
+      within(todo)
+        .getAllByRole('checkbox')
+        .map(b => b.getAttribute('aria-label')),
+    ).toEqual(['Revolut commun', 'Livret A']);
     expect(screen.queryByRole('checkbox', { name: /plaisir/i })).toBeNull();
     expect(screen.getByText('0/2 faits')).toBeTruthy();
-    expect(nb(screen.getByRole('img').getAttribute('aria-label'))).toBe('Répartition de 2 030 € : virements fixes 800 €, épargne 330 €, plaisir 900 €.');
+    expect(nb(screen.getByRole('img').getAttribute('aria-label'))).toBe(
+      'Répartition de 2 030 € : virements fixes 800 €, épargne 330 €, plaisir 900 €.',
+    );
     expect(nb(screen.getByText(/^dont 30 € de reste/).textContent)).toBe('dont 30 € de reste du mois dernier');
     expect(screen.getByRole('button', { name: 'Modifier la paie' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Autre argent reçu' })).toBeTruthy();
@@ -145,16 +211,32 @@ describe('Carte « Ma paie » : paie déclarée', () => {
 
   it('prêt étudiant : dit et compté, jamais à cocher, et il suit le choix paie ou réserve même plan figé', () => {
     const loanLine = { key: 't:loan', label: 'Prêt étudiant (prélevé sur le compte courant)', amount: 310 };
-    const withLoan = { ...received, transfers: [transfers[0], loanLine, { ...transfers[1], amount: 590 }], allocation: { ...declaredAllocation, fixed: 1110, loan: 310, leisure: 590, plannedLeisure: 590 } } as PayDistribution;
+    const withLoan = {
+      ...received,
+      transfers: [transfers[0], loanLine, { ...transfers[1], amount: 590 }],
+      allocation: { ...declaredAllocation, fixed: 1110, loan: 310, leisure: 590, plannedLeisure: 590 },
+    } as PayDistribution;
     const saving = { key: 's:la', label: 'Livret A', amount: 330, kind: 'saving' as const, accountId: 'la' };
-    const frozenLines = [{ ...transfers[0], kind: 'transfer' as const }, saving, { ...transfers[1], kind: 'transfer' as const }];
-    const checklist = { month: MONTH, lines: frozenLines, done: { 't:loyer': { amount: 800 }, 's:la': { amount: 330, alreadyRecorded: true } } };
+    const frozenLines = [
+      { ...transfers[0], kind: 'transfer' as const },
+      saving,
+      { ...transfers[1], kind: 'transfer' as const },
+    ];
+    const checklist = {
+      month: MONTH,
+      lines: frozenLines,
+      done: { 't:loyer': { amount: 800 }, 's:la': { amount: 330, alreadyRecorded: true } },
+    };
     const bar = () => nb(screen.getByRole('img').getAttribute('aria-label'));
     // Avec la paie : 310 € attendent leur prélèvement sur le compte courant.
     const { rerender } = render(<PayChecklist {...base} pay={pay} received={withLoan} checklist={checklist} />);
     expect(bar()).toBe('Répartition de 2 030 € : virements fixes 1 110 €, épargne 330 €, plaisir 590 €.');
-    expect(nb(screen.getByText(/^Tout est fait ·/).textContent)).toBe('Tout est fait · 330 € placés · le compte courant démarre à 900 €, dont 310 € pour le prêt');
-    expect(nb(screen.getByText(/^Virements fixes : dont/).textContent)).toBe('Virements fixes : dont 310 € de prêt étudiant, à laisser sur le compte courant. La banque les prélève.');
+    expect(nb(screen.getByText(/^Tout est fait ·/).textContent)).toBe(
+      'Tout est fait · 330 € placés · le compte courant démarre à 900 €, dont 310 € pour le prêt',
+    );
+    expect(nb(screen.getByText(/^Virements fixes : dont/).textContent)).toBe(
+      'Virements fixes : dont 310 € de prêt étudiant, à laisser sur le compte courant. La banque les prélève.',
+    );
     expect(screen.queryByRole('checkbox', { name: /Prêt/ })).toBeNull();
     // Avec la réserve, sur le même plan figé : la mensualité quitte la paie.
     rerender(<PayChecklist {...base} pay={pay} received={received} checklist={checklist} />);
@@ -164,24 +246,69 @@ describe('Carte « Ma paie » : paie déclarée', () => {
 
   it('découvert avant la paie, et élision du mois d’épargne', () => {
     vi.setSystemTime(new Date(2026, 2, 30, 12));
-    const overdraft = allocatePay({ received: 2000, before: -50, expectedPay: 2000, fixed: 800, projects: 0, startBalance: 900 });
-    render(<PayChecklist {...base} pay={{ ...pay, receivedOn: '2026-03-27', savingsMonth: '2026-04', balance: { before: -50, source: 'typed' } }}
-      received={{ ...received, allocation: overdraft } as PayDistribution} />);
-    expect(nb(screen.getByText(/^Paie reçue le/).textContent)).toBe('Paie reçue le 27 mars : 2 000 € · découvert de 50 € avant la paie · Épargne d\'avril');
+    const overdraft = allocatePay({
+      received: 2000,
+      before: -50,
+      expectedPay: 2000,
+      fixed: 800,
+      projects: 0,
+      startBalance: 900,
+    });
+    render(
+      <PayChecklist
+        {...base}
+        pay={{ ...pay, receivedOn: '2026-03-27', savingsMonth: '2026-04', balance: { before: -50, source: 'typed' } }}
+        received={{ ...received, allocation: overdraft } as PayDistribution}
+      />,
+    );
+    expect(nb(screen.getByText(/^Paie reçue le/).textContent)).toBe(
+      "Paie reçue le 27 mars : 2 000 € · découvert de 50 € avant la paie · Épargne d'avril",
+    );
   });
 
   it('prime placée en entier : dite sous l’épargne de la barre', () => {
-    const withBonus = allocatePay({ received: 2500, bonus: 500, expectedPay: 2000, fixed: 800, projects: 0, startBalance: 900 });
-    render(<PayChecklist {...base} pay={{ ...pay, amount: 2500, bonus: 500, balance: undefined }} received={{ ...received, allocation: withBonus, steps: [{ ...steps[0], fillAmount: 800 }] } as PayDistribution} />);
+    const withBonus = allocatePay({
+      received: 2500,
+      bonus: 500,
+      expectedPay: 2000,
+      fixed: 800,
+      projects: 0,
+      startBalance: 900,
+    });
+    render(
+      <PayChecklist
+        {...base}
+        pay={{ ...pay, amount: 2500, bonus: 500, balance: undefined }}
+        received={{ ...received, allocation: withBonus, steps: [{ ...steps[0], fillAmount: 800 }] } as PayDistribution}
+      />,
+    );
     expect(nb(screen.getByText(/dont prime/).textContent)).toBe('dont prime 500 €');
   });
 
   it('« Voir le détail » montre l’argent reçu en plus du mois, avec sa nature (ancien versement : « Autre »)', () => {
-    const extra = (id: string, over: Partial<PayRecord>): PayRecord => ({ id, receivedOn: '2026-10-29', savingsMonth: '2026-11', amount: 40, kind: 'extra', lines: [], done: {}, ...over });
-    const pays = [pay,
+    const extra = (id: string, over: Partial<PayRecord>): PayRecord => ({
+      id,
+      receivedOn: '2026-10-29',
+      savingsMonth: '2026-11',
+      amount: 40,
+      kind: 'extra',
+      lines: [],
+      done: {},
+      ...over,
+    });
+    const pays = [
+      pay,
       extra('r', { nature: 'refund' }),
-      extra('g', { nature: 'gift', amount: 150, lines: [{ key: 's:la', label: 'Livret A', amount: 150, kind: 'saving', accountId: 'la' }], done: { 's:la': { amount: 150 } } }),
-      extra('o', { amount: 300, lines: [{ key: 's:la', label: 'Livret A', amount: 300, kind: 'saving', accountId: 'la' }] }),
+      extra('g', {
+        nature: 'gift',
+        amount: 150,
+        lines: [{ key: 's:la', label: 'Livret A', amount: 150, kind: 'saving', accountId: 'la' }],
+        done: { 's:la': { amount: 150 } },
+      }),
+      extra('o', {
+        amount: 300,
+        lines: [{ key: 's:la', label: 'Livret A', amount: 300, kind: 'saving', accountId: 'la' }],
+      }),
       extra('old', { savingsMonth: '2026-10', receivedOn: '2026-10-02' }),
     ];
     render(<PayChecklist {...base} pay={pay} received={received} ritual={ritual({ doc: { ...emptyData(), pays } })} />);
@@ -189,7 +316,11 @@ describe('Carte « Ma paie » : paie déclarée', () => {
     expect(nb(toggle.textContent)).toMatch(/3 versements en plus/);
     fireEvent.click(toggle);
     const list = screen.getByRole('list', { name: 'Argent reçu en plus' });
-    expect(within(list).getAllByRole('listitem').map(li => nb(li.textContent).replace(/Modifier.*$/, ''))).toEqual([
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map(li => nb(li.textContent).replace(/Modifier.*$/, '')),
+    ).toEqual([
       'Remboursement reçu le 29 octobre : 40 €Resté sur le compte courant',
       'Cadeau reçu le 29 octobre : 150 €150 € placés',
       "Autre argent reçu le 29 octobre : 300 €Rien de placé pour l'instant",
@@ -220,11 +351,15 @@ describe('Carte « Ma paie » : cocher', () => {
     const box = screen.getByRole('checkbox', { name: 'Livret A' }) as HTMLInputElement;
     // La case est dans un <label> qui englobe le nom : cible de toute la ligne.
     expect(box.closest('label')?.textContent).toContain('Livret A');
-    expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent).toMatch(/Cocher enregistre le versement/);
+    expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent).toMatch(
+      /Cocher enregistre le versement/,
+    );
     fireEvent.click(screen.getByText('Livret A'));
     expect(onRecord).toHaveBeenCalledWith('la', 330);
     expect(screen.getByText('1/2 faits')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'À faire' })).queryByRole('checkbox', { name: 'Livret A' })).toBeNull();
+    expect(
+      within(screen.getByRole('region', { name: 'À faire' })).queryByRole('checkbox', { name: 'Livret A' }),
+    ).toBeNull();
     openDetail();
     const detail = screen.getByRole('region', { name: /^Voir le détail/ });
     expect((within(detail).getByRole('checkbox', { name: 'Livret A' }) as HTMLInputElement).checked).toBe(true);
@@ -246,7 +381,9 @@ describe('Carte « Ma paie » : cocher', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Revolut commun' }));
     expect(onRecord).not.toHaveBeenCalled();
     expect(screen.getAllByText('Tout est fait')[0].closest('span')?.className).not.toMatch(/emerald/);
-    expect(nb(screen.getByText(/^Tout est fait ·/).textContent)).toBe('Tout est fait · 330 € placés · le compte courant démarre à 900 €');
+    expect(nb(screen.getByText(/^Tout est fait ·/).textContent)).toBe(
+      'Tout est fait · 330 € placés · le compte courant démarre à 900 €',
+    );
     expect(screen.queryByRole('region', { name: 'À faire' })).toBeNull();
     expect(screen.getByRole('button', { name: /^Voir le détail/ })).toBeTruthy();
   });
@@ -255,13 +392,21 @@ describe('Carte « Ma paie » : cocher', () => {
     render(<Harness onRecord={vi.fn(() => 'm')} />);
     fireEvent.change(screen.getByLabelText(/^Montant réel de Livret A/), { target: { value: '400' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Livret A' }));
-    expect(nb(screen.getByRole('img').getAttribute('aria-label'))).toBe('Répartition de 2 030 € : virements fixes 800 €, épargne 400 €, plaisir 830 € (prévu 900 €).');
+    expect(nb(screen.getByRole('img').getAttribute('aria-label'))).toBe(
+      'Répartition de 2 030 € : virements fixes 800 €, épargne 400 €, plaisir 830 € (prévu 900 €).',
+    );
     openDetail();
-    expect(nb(screen.getByText(/^Versement enregistré :/).textContent)).toBe('Versement enregistré : 400 € (prévu 330 €)');
+    expect(nb(screen.getByText(/^Versement enregistré :/).textContent)).toBe(
+      'Versement enregistré : 400 € (prévu 330 €)',
+    );
   });
 
   it('plan figé sans virement coché : « Recalculer le plan » le libère', () => {
-    const frozen: PayChecklistData = { month: MONTH, lines: [{ key: 's:la', label: 'Livret A', amount: 250, kind: 'saving', accountId: 'la' }], done: {} };
+    const frozen: PayChecklistData = {
+      month: MONTH,
+      lines: [{ key: 's:la', label: 'Livret A', amount: 250, kind: 'saving', accountId: 'la' }],
+      done: {},
+    };
     render(<Harness onRecord={vi.fn()} initial={frozen} />);
     expect(screen.getByLabelText(/^Montant réel de Livret A/)).toHaveProperty('value', '250');
     fireEvent.click(screen.getByRole('button', { name: 'Recalculer le plan sur les soldes actuels' }));
@@ -283,7 +428,15 @@ describe('Carte « Ma paie » : branchement des commandes', () => {
   it('cocher transmet le plan affiché (figé) et le montant saisi ; refusé, la ligne reste à faire', () => {
     const frozenLines = [{ key: 's:la', label: 'Livret A', amount: 250, kind: 'saving' as const, accountId: 'la' }];
     const onCheck = vi.fn(() => false);
-    render(<PayChecklist {...base} pay={pay} received={received} checklist={{ month: MONTH, lines: frozenLines, done: {} }} onCheck={onCheck} />);
+    render(
+      <PayChecklist
+        {...base}
+        pay={pay}
+        received={received}
+        checklist={{ month: MONTH, lines: frozenLines, done: {} }}
+        onCheck={onCheck}
+      />,
+    );
     fireEvent.change(screen.getByLabelText(/^Montant réel de Livret A/), { target: { value: '240,5' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Livret A' }));
     // Plan déjà figé : son épargne sans compte l'est aussi, elle n'est pas recalculée.
@@ -291,7 +444,7 @@ describe('Carte « Ma paie » : branchement des commandes', () => {
     expect((screen.getByRole('checkbox', { name: 'Livret A' }) as HTMLInputElement).checked).toBe(false);
   });
 
-  it('plan pas encore figé : l\'épargne conseillée sans compte part avec les lignes', () => {
+  it("plan pas encore figé : l'épargne conseillée sans compte part avec les lignes", () => {
     const onCheck = vi.fn(() => true);
     render(<PayChecklist {...base} pay={pay} received={{ ...received, unplaced: 700 }} onCheck={onCheck} />);
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
@@ -299,10 +452,18 @@ describe('Carte « Ma paie » : branchement des commandes', () => {
   });
 
   it('décocher (dans « Voir le détail ») appelle la commande et remet le montant fait dans le champ', () => {
-    const lines = [{ key: 's:la', label: 'Livret A', amount: 250, kind: 'saving' as const, accountId: 'la' }, { key: 't:loyer', label: 'Revolut commun', amount: 800, kind: 'transfer' as const }];
+    const lines = [
+      { key: 's:la', label: 'Livret A', amount: 250, kind: 'saving' as const, accountId: 'la' },
+      { key: 't:loyer', label: 'Revolut commun', amount: 800, kind: 'transfer' as const },
+    ];
     const onUncheck = vi.fn();
     const props = { ...base, pay, received, onUncheck };
-    const { rerender } = render(<PayChecklist {...props} checklist={{ month: MONTH, lines, done: { 's:la': { amount: 240, movementId: 'm' } } }} />);
+    const { rerender } = render(
+      <PayChecklist
+        {...props}
+        checklist={{ month: MONTH, lines, done: { 's:la': { amount: 240, movementId: 'm' } } }}
+      />,
+    );
     openDetail();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Livret A' }));
     expect(onUncheck).toHaveBeenCalledWith(lines[0]);
@@ -314,10 +475,21 @@ describe('Carte « Ma paie » : branchement des commandes', () => {
     const lines = [{ key: 's:la', label: 'Livret A', amount: 330, kind: 'saving' as const, accountId: 'la' }];
     const accounts = [
       { id: 'la', name: 'Livret A', movements: [] },
-      { id: 'ldds', name: 'LDDS', movements: [{ id: 'm', date: '2026-10-28', amount: 330, label: 'Paie', type: 'IN' as const }] },
+      {
+        id: 'ldds',
+        name: 'LDDS',
+        movements: [{ id: 'm', date: '2026-10-28', amount: 330, label: 'Paie', type: 'IN' as const }],
+      },
     ];
-    render(<PayChecklist {...base} pay={pay} received={received} accounts={accounts}
-      checklist={{ month: MONTH, lines, done: { 's:la': { amount: 330, movementId: 'm', accountId: 'ldds' } } }} />);
+    render(
+      <PayChecklist
+        {...base}
+        pay={pay}
+        received={received}
+        accounts={accounts}
+        checklist={{ month: MONTH, lines, done: { 's:la': { amount: 330, movementId: 'm', accountId: 'ldds' } } }}
+      />,
+    );
     openDetail();
     expect(screen.getByText('sur LDDS · le 28 octobre')).toBeTruthy();
   });
@@ -326,7 +498,11 @@ describe('Carte « Ma paie » : branchement des commandes', () => {
 describe('Carte « Ma paie » : montants saisis (AUDIT-BUG-15, FIN-29)', () => {
   const box = () => screen.getByRole('checkbox', { name: 'Livret A' });
   const field = () => screen.getByLabelText(/^Montant réel de Livret A/);
-  const frozen: PayChecklistData = { month: MONTH, lines: [{ key: 's:la', label: 'Livret A', amount: 250, kind: 'saving', accountId: 'la' }], done: {} };
+  const frozen: PayChecklistData = {
+    month: MONTH,
+    lines: [{ key: 's:la', label: 'Livret A', amount: 250, kind: 'saving', accountId: 'la' }],
+    done: {},
+  };
 
   it('cocher puis décocher sans rien changer : le champ suit de nouveau le plan, même recalculé', () => {
     render(<Harness onRecord={vi.fn(() => 'm')} initial={frozen} />);
@@ -359,11 +535,15 @@ describe('Carte « Ma paie » : montants saisis (AUDIT-BUG-15, FIN-29)', () => {
   it('épargne saisie trop haute : la barre suit la saisie, et dit de combien la baisser', () => {
     render(<Harness onRecord={vi.fn(() => 'm')} />);
     fireEvent.change(field(), { target: { value: '1330' } });
-    expect(nb(screen.getByText(/^Vous répartissez/).textContent)).toBe('Vous répartissez 100 € de plus que les 2 030 € disponibles : baissez l\'épargne.');
+    expect(nb(screen.getByText(/^Vous répartissez/).textContent)).toBe(
+      "Vous répartissez 100 € de plus que les 2 030 € disponibles : baissez l'épargne.",
+    );
     expect(screen.queryByText(/pour les virements fixes\.$/)).toBeNull();
     // Déjà viré : il n'y a plus rien à baisser, la phrase constate.
     fireEvent.click(box());
     fireEvent.click(screen.getByRole('checkbox', { name: 'Revolut commun' }));
-    expect(nb(screen.getByText(/^Vous avez placé/).textContent)).toBe('Vous avez placé 100 € de plus que l\'argent disponible.');
+    expect(nb(screen.getByText(/^Vous avez placé/).textContent)).toBe(
+      "Vous avez placé 100 € de plus que l'argent disponible.",
+    );
   });
 });

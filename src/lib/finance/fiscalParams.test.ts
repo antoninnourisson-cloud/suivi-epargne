@@ -6,7 +6,7 @@ import { pendingTaxScale } from './fiscalParams';
 const { year } = LATEST_TAX_SCALE;
 
 describe('pendingTaxScale', () => {
-  it("année du barème connu : rien à signaler ; dès le 1er janvier suivant, le barème utilisé est daté", () => {
+  it('année du barème connu : rien à signaler ; dès le 1er janvier suivant, le barème utilisé est daté', () => {
     expect(pendingTaxScale(CFG, new Date(year, 11, 31))).toBeUndefined();
     expect(pendingTaxScale(CFG, new Date(year + 1, 0, 1))).toBe(`barème ${year}, en attendant celui de ${year + 1}`);
   });

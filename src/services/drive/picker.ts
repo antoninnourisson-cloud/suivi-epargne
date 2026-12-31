@@ -3,7 +3,17 @@
 // Sélecteur de fichiers Google (Picker) et téléchargement d'un fichier choisi.
 // Découpé de googleDriveService.ts sans changement de comportement.
 // ================================================
-import { CLIENT_ID, PickerCallbackData, PickerApi, googleWindow, GAPI_SRC, loadScript, waitFor, getAccessToken, authedFetch } from './session';
+import {
+  CLIENT_ID,
+  PickerCallbackData,
+  PickerApi,
+  googleWindow,
+  GAPI_SRC,
+  loadScript,
+  waitFor,
+  getAccessToken,
+  authedFetch,
+} from './session';
 import { must } from '../../lib/must';
 
 // --- GOOGLE PICKER (sélection de fichiers existants sur le Drive de l'utilisateur) ---

@@ -6,20 +6,37 @@
 // l'app peut aussi les faire lire par Gemini en secours (GET /fiscal-sources). Liste fixe :
 // aucune adresse ne vient de l'extérieur.
 
-export interface FiscalSource { url: string; topic: string; text: string; ok: boolean }
+export interface FiscalSource {
+  url: string;
+  topic: string;
+  text: string;
+  ok: boolean;
+}
 
 export const FISCAL_SOURCE_URLS: { url: string; topic: string }[] = [
   { url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2365', topic: 'Livret A : taux et plafond' },
   { url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2368', topic: 'LDDS : taux et plafond' },
-  { url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2367', topic: 'LEP : taux, plafond, plafonds de revenus' },
+  {
+    url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2367',
+    topic: 'LEP : taux, plafond, plafonds de revenus',
+  },
   { url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F1419', topic: "Barème de l'impôt sur le revenu" },
   { url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F34328', topic: "Calcul de l'impôt et décote" },
-  { url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F1989', topic: 'Abattement de 10 % pour frais professionnels' },
-  { url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F426', topic: 'Réduction d\'impôt pour les dons' },
-  { url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2329', topic: 'Prélèvements sociaux sur les revenus du patrimoine et des placements' },
+  {
+    url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F1989',
+    topic: 'Abattement de 10 % pour frais professionnels',
+  },
+  { url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F426', topic: "Réduction d'impôt pour les dons" },
+  {
+    url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2329',
+    topic: 'Prélèvements sociaux sur les revenus du patrimoine et des placements',
+  },
   // Remboursement de l'abonnement de transport par l'employeur : exonéré jusqu'à 75 % du prix
   // « pour l'année 2026 » (mesure temporaire) ; une prorogation se lit ici.
-  { url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F19846', topic: "Prise en charge des frais de transport par l'employeur" },
+  {
+    url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F19846',
+    topic: "Prise en charge des frais de transport par l'employeur",
+  },
   // Série annuelle de l'inflation (INSEE) : rendement après inflation de l'écran Rendement.
   { url: 'https://www.insee.fr/fr/statistiques/4268033', topic: "L'essentiel sur l'inflation (INSEE)" },
 ];
@@ -27,8 +44,17 @@ export const FISCAL_SOURCE_URLS: { url: string; topic: string }[] = [
 const MAX_CHARS = 20000;
 
 const HTML_ENTITIES: Record<string, string> = {
-  nbsp: ' ', euro: '€', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", rsquo: "'",
-  eacute: 'é', egrave: 'è', agrave: 'à',
+  nbsp: ' ',
+  euro: '€',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  rsquo: "'",
+  eacute: 'é',
+  egrave: 'è',
+  agrave: 'à',
 };
 
 /** Texte lisible d'une page HTML : sans scripts, styles, menus ni pieds de page. */
@@ -48,21 +74,30 @@ export const htmlToText = (html: string, maxChars = MAX_CHARS): string => {
     }
     return HTML_ENTITIES[e.toLowerCase()] ?? m;
   });
-  return h.replace(/[ \t  ]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, maxChars);
+  return h
+    .replace(/[ \t  ]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n')
+    .trim()
+    .slice(0, maxChars);
 };
 
 /** `maxChars` : longueur gardée par page (20 000 caractères pour l'app ; la veille du serveur en garde davantage, car la décote et les dons sont en fin de page). */
-export const fetchFiscalSources = async (fetcher: typeof fetch = fetch, maxChars = MAX_CHARS): Promise<FiscalSource[]> =>
-  Promise.all(FISCAL_SOURCE_URLS.map(async ({ url, topic }) => {
-    try {
-      const res = await fetcher(url, {
-        headers: { 'User-Agent': 'Pecule/1.0 (veille fiscale personnelle)', Accept: 'text/html' },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(12_000),
-      });
-      if (!res.ok) return { url, topic, text: '', ok: false };
-      return { url, topic, text: htmlToText(await res.text(), maxChars), ok: true };
-    } catch {
-      return { url, topic, text: '', ok: false };
-    }
-  }));
+export const fetchFiscalSources = async (
+  fetcher: typeof fetch = fetch,
+  maxChars = MAX_CHARS,
+): Promise<FiscalSource[]> =>
+  Promise.all(
+    FISCAL_SOURCE_URLS.map(async ({ url, topic }) => {
+      try {
+        const res = await fetcher(url, {
+          headers: { 'User-Agent': 'Pecule/1.0 (veille fiscale personnelle)', Accept: 'text/html' },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (!res.ok) return { url, topic, text: '', ok: false };
+        return { url, topic, text: htmlToText(await res.text(), maxChars), ok: true };
+      } catch {
+        return { url, topic, text: '', ok: false };
+      }
+    }),
+  );

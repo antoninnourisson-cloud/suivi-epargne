@@ -6,10 +6,16 @@ import type { PushMessage } from '../src/webpush';
 
 // Les notifications envoyées sont capturées en clair (le vrai chiffrement est testé dans
 // webpush.test.ts) ; le code HTTP du service push est piloté par le test.
-const push = vi.hoisted(() => ({ sent: [] as { endpoint: string; message: PushMessage; usefulDays: number }[], status: 201 }));
+const push = vi.hoisted(() => ({
+  sent: [] as { endpoint: string; message: PushMessage; usefulDays: number }[],
+  status: 201,
+}));
 vi.mock('../src/webpush', async importOriginal => ({
   ...(await importOriginal<typeof import('../src/webpush')>()),
-  sendPush: async (sub: { endpoint: string }, message: PushMessage, _vapid: unknown, usefulDays: number) => { push.sent.push({ endpoint: sub.endpoint, message, usefulDays }); return push.status; },
+  sendPush: async (sub: { endpoint: string }, message: PushMessage, _vapid: unknown, usefulDays: number) => {
+    push.sent.push({ endpoint: sub.endpoint, message, usefulDays });
+    return push.status;
+  },
 }));
 
 import worker, { Env } from '../src/index';
@@ -28,33 +34,63 @@ const DAY = 86_400_000;
 let kv: MemoryKV;
 let env: Env;
 
-const post = (path: string, token: string) => worker.fetch(new Request(`${W}${path}`, {
-  method: 'POST', headers: { Origin: ORIGIN, Authorization: `Bearer ${token}` },
-}), env);
+const post = (path: string, token: string) =>
+  worker.fetch(
+    new Request(`${W}${path}`, {
+      method: 'POST',
+      headers: { Origin: ORIGIN, Authorization: `Bearer ${token}` },
+    }),
+    env,
+  );
 
-const seedUser = async (refreshToken: string) => kv.put('user:u1', JSON.stringify({
-  email: 'me@example.com', refreshTokenEnc: await encryptString(refreshToken, env.ENCRYPTION_KEY), updatedAt: 0, touchedAt: 0,
-}));
-const storedRefreshToken = async () => decryptString((await kv.json<UserRecord>('user:u1')).refreshTokenEnc, env.ENCRYPTION_KEY);
+const seedUser = async (refreshToken: string) =>
+  kv.put(
+    'user:u1',
+    JSON.stringify({
+      email: 'me@example.com',
+      refreshTokenEnc: await encryptString(refreshToken, env.ENCRYPTION_KEY),
+      updatedAt: 0,
+      touchedAt: 0,
+    }),
+  );
+const storedRefreshToken = async () =>
+  decryptString((await kv.json<UserRecord>('user:u1')).refreshTokenEnc, env.ENCRYPTION_KEY);
 
 // Google : jeton (avec rotation éventuelle du refresh token) et un fichier de données sur Drive.
-interface GoogleFake { refreshSeen: string[]; rotateTo: string | null; tokenStatus: number; tokenError: string; files: { id: string; modifiedTime: string; content: unknown }[]; listQueries: string[] }
+interface GoogleFake {
+  refreshSeen: string[];
+  rotateTo: string | null;
+  tokenStatus: number;
+  tokenError: string;
+  files: { id: string; modifiedTime: string; content: unknown }[];
+  listQueries: string[];
+}
 let google: GoogleFake;
 const fakeGoogle = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
   if (url.startsWith('https://oauth2.googleapis.com/token')) {
     google.refreshSeen.push(new URLSearchParams(String(init?.body)).get('refresh_token') ?? '');
-    if (google.tokenStatus !== 200) return new Response(JSON.stringify({ error: google.tokenError }), { status: google.tokenStatus });
-    return new Response(JSON.stringify({
-      access_token: 'ya29.fresh', expires_in: 3599, ...(google.rotateTo ? { refresh_token: google.rotateTo } : {}),
-    }), { status: 200 });
+    if (google.tokenStatus !== 200)
+      return new Response(JSON.stringify({ error: google.tokenError }), { status: google.tokenStatus });
+    return new Response(
+      JSON.stringify({
+        access_token: 'ya29.fresh',
+        expires_in: 3599,
+        ...(google.rotateTo ? { refresh_token: google.rotateTo } : {}),
+      }),
+      { status: 200 },
+    );
   }
   if (url.startsWith('https://www.googleapis.com/drive/v3/files?')) {
     google.listQueries.push(decodeURIComponent(url));
     // Comme Drive : l'ordre demandé est respecté.
     const byModified = url.includes(encodeURIComponent('modifiedTime desc')) || url.includes('modifiedTime%20desc');
-    const files = byModified ? [...google.files].sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime)) : google.files;
-    return new Response(JSON.stringify({ files: files.map(f => ({ id: f.id, modifiedTime: f.modifiedTime })) }), { status: 200 });
+    const files = byModified
+      ? [...google.files].sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime))
+      : google.files;
+    return new Response(JSON.stringify({ files: files.map(f => ({ id: f.id, modifiedTime: f.modifiedTime })) }), {
+      status: 200,
+    });
   }
   const m = url.match(/^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/([^?]+)\?alt=media$/);
   if (m) {
@@ -66,20 +102,40 @@ const fakeGoogle = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
 
 beforeEach(async () => {
   kv = new MemoryKV();
-  const vapid = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']) as CryptoKeyPair;
+  const vapid = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    'sign',
+  ])) as CryptoKeyPair;
   env = {
-    STORE: kv.asKV(), GOOGLE_CLIENT_ID: 'client-123.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'secret',
+    STORE: kv.asKV(),
+    GOOGLE_CLIENT_ID: 'client-123.apps.googleusercontent.com',
+    GOOGLE_CLIENT_SECRET: 'secret',
     ENCRYPTION_KEY: b64urlEncode(crypto.getRandomValues(new Uint8Array(32))),
-    VAPID_PUBLIC_KEY: b64urlEncode(new Uint8Array(await crypto.subtle.exportKey('raw', vapid.publicKey) as ArrayBuffer)),
+    VAPID_PUBLIC_KEY: b64urlEncode(
+      new Uint8Array((await crypto.subtle.exportKey('raw', vapid.publicKey)) as ArrayBuffer),
+    ),
     VAPID_PRIVATE_KEY: (await exportJwk(vapid.privateKey)).d ?? '',
-    VAPID_SUBJECT: APP, APP_URL: APP, API_URL: API, ALLOWED_EMAILS: 'me@example.com',
+    VAPID_SUBJECT: APP,
+    APP_URL: APP,
+    API_URL: API,
+    ALLOWED_EMAILS: 'me@example.com',
   };
-  google = { refreshSeen: [], rotateTo: null, tokenStatus: 200, tokenError: 'internal_failure', files: [], listQueries: [] };
+  google = {
+    refreshSeen: [],
+    rotateTo: null,
+    tokenStatus: 200,
+    tokenError: 'internal_failure',
+    files: [],
+    listQueries: [],
+  };
   push.sent = [];
   push.status = 201;
   vi.stubGlobal('fetch', fakeGoogle);
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); fakeGoogle.mockClear(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  fakeGoogle.mockClear();
+});
 
 describe('POST /token', () => {
   it('renvoie un jeton d’accès frais et prolonge la session (au plus une écriture par jour)', async () => {
@@ -134,19 +190,41 @@ describe('POST /token', () => {
 
 describe('tournée quotidienne des rappels', () => {
   const livret = {
-    id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'B',
-    totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, interestRate: 3,
+    id: 'la',
+    name: 'Livret A',
+    type: AccountType.LIVRET_A,
+    institution: 'B',
+    totalAmount: 1000,
+    ownedAmount: 1000,
+    parentalCapital: 0,
+    interestRate: 3,
     movements: [{ id: 'm', date: '2026-09-20', amount: 10, label: 'x', type: 'IN' as const }],
     balanceCheckedAt: '2026-09-20',
   };
   const dataFile = (config: Record<string, unknown> = {}) => ({
-    accounts: [livret], expenses: [], history: [],
-    recurringMovements: [{ id: 'r1', accountId: 'la', amount: 200, type: 'IN', label: 'Épargne auto', dayOfMonth: 5, active: true }],
-    config: { grossAnnual: 0, leisureBudget: 0, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0, rfrByYear: { '2025': 10000 }, ...config },
+    accounts: [livret],
+    expenses: [],
+    history: [],
+    recurringMovements: [
+      { id: 'r1', accountId: 'la', amount: 200, type: 'IN', label: 'Épargne auto', dayOfMonth: 5, active: true },
+    ],
+    config: {
+      grossAnnual: 0,
+      leisureBudget: 0,
+      projectSavings: 0,
+      taxRateManual: 0,
+      extraMonthlyIncome: 0,
+      rfrByYear: { '2025': 10000 },
+      ...config,
+    },
   });
   const runCron = async () => {
     let p: Promise<unknown> = Promise.resolve();
-    await worker.scheduled({ cron: '0 7 * * *' } as ScheduledEvent, env, { waitUntil: (x: Promise<unknown>) => { p = x; } } as ExecutionContext);
+    await worker.scheduled({ cron: '0 7 * * *' } as ScheduledEvent, env, {
+      waitUntil: (x: Promise<unknown>) => {
+        p = x;
+      },
+    } as ExecutionContext);
     await p;
   };
   const subscribeDevice = async () => {
@@ -164,9 +242,21 @@ describe('tournée quotidienne des rappels', () => {
   it('note la dernière tournée réussie, et combien de jours une panne a fait manquer', async () => {
     await subscribeDevice();
     google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile() }];
-    await kv.put('health:cron', JSON.stringify({ lastRunAt: '2026-09-27T07:00:20Z', ok: false, lastOkAt: '2026-09-23T07:00:10Z', usersProcessed: 1 }));
+    await kv.put(
+      'health:cron',
+      JSON.stringify({
+        lastRunAt: '2026-09-27T07:00:20Z',
+        ok: false,
+        lastOkAt: '2026-09-23T07:00:10Z',
+        usersProcessed: 1,
+      }),
+    );
     await runCron();
-    expect(await kv.get('health:cron', 'json')).toMatchObject({ ok: true, caughtUpDays: 4, lastOkAt: '2026-09-28T07:00:00.000Z' });
+    expect(await kv.get('health:cron', 'json')).toMatchObject({
+      ok: true,
+      caughtUpDays: 4,
+      lastOkAt: '2026-09-28T07:00:00.000Z',
+    });
     await runCron(); // même jour : plus rien à rattraper
     expect(await kv.get('health:cron', 'json')).not.toHaveProperty('caughtUpDays');
   });
@@ -187,7 +277,9 @@ describe('tournée quotidienne des rappels', () => {
 
   it('mode discret : aucun montant ni nom de compte sur l’écran verrouillé', async () => {
     await subscribeDevice();
-    google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile({ discreetNotifications: true }) }];
+    google.files = [
+      { id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile({ discreetNotifications: true }) },
+    ];
     await runCron();
     expect(push.sent).toHaveLength(1);
     const { title, body } = push.sent[0].message;
@@ -197,7 +289,13 @@ describe('tournée quotidienne des rappels', () => {
 
   it('rappel désactivé dans les préférences : rien n’est envoyé', async () => {
     await subscribeDevice();
-    google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile({ notificationPrefs: { recurring: false } }) }];
+    google.files = [
+      {
+        id: 'f1',
+        modifiedTime: '2026-09-27T10:00:00Z',
+        content: dataFile({ notificationPrefs: { recurring: false } }),
+      },
+    ];
     await runCron();
     expect(push.sent).toHaveLength(0);
     expect(kv.keysWithPrefix('sent:')).toEqual([]);
@@ -207,27 +305,79 @@ describe('tournée quotidienne des rappels', () => {
   describe('jeton Google refusé ou muet', () => {
     const health = () => kv.get('health:cron', 'json');
     const titles = () => push.sent.map(x => x.message.tag);
-    const silent = () => vi.stubGlobal('fetch', vi.fn(async () => { throw new DOMException('trop long', 'TimeoutError'); }));
+    const silent = () =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw new DOMException('trop long', 'TimeoutError');
+        }),
+      );
     beforeEach(async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
-      await kv.put('health:cron', JSON.stringify({ lastRunAt: '2026-09-27T07:00:00.000Z', ok: true, lastOkAt: '2026-09-27T07:00:00.000Z', usersProcessed: 1 }));
+      await kv.put(
+        'health:cron',
+        JSON.stringify({
+          lastRunAt: '2026-09-27T07:00:00.000Z',
+          ok: true,
+          lastOkAt: '2026-09-27T07:00:00.000Z',
+          usersProcessed: 1,
+        }),
+      );
       google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile() }];
     });
-    afterEach(() => { vi.restoreAllMocks(); });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
 
     it.each([
       ['délai dépassé', silent],
-      ['réseau coupé', () => vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }))],
-      ['503 avec un texte JSON', () => { google.tokenStatus = 503; }],
-      ['500 « internal_failure »', () => { google.tokenStatus = 500; }],
-      ['429, trop de demandes', () => { google.tokenStatus = 429; google.tokenError = 'rate_limit_exceeded'; }],
-      ['réponse 200 sans jeton', () => vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))],
+      [
+        'réseau coupé',
+        () =>
+          vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => {
+              throw new TypeError('fetch failed');
+            }),
+          ),
+      ],
+      [
+        '503 avec un texte JSON',
+        () => {
+          google.tokenStatus = 503;
+        },
+      ],
+      [
+        '500 « internal_failure »',
+        () => {
+          google.tokenStatus = 500;
+        },
+      ],
+      [
+        '429, trop de demandes',
+        () => {
+          google.tokenStatus = 429;
+          google.tokenError = 'rate_limit_exceeded';
+        },
+      ],
+      [
+        'réponse 200 sans jeton',
+        () =>
+          vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response('{}', { status: 200 })),
+          ),
+      ],
     ])('%s : tournée en échec, et jamais « Reconnectez-vous »', async (_label, breakGoogle) => {
       await subscribeDevice();
       breakGoogle();
       await runCron();
       expect(await health()).toMatchObject({ ok: false, usersProcessed: 1, lastOkAt: '2026-09-27T07:00:00.000Z' });
-      expect((await kv.json<unknown[]>('health:cron-log'))[0]).toMatchObject({ cron: 'daily', ok: false, errors: ['token'] });
+      expect((await kv.json<unknown[]>('health:cron-log'))[0]).toMatchObject({
+        cron: 'daily',
+        ok: false,
+        errors: ['token'],
+      });
       expect(push.sent).toEqual([]);
       expect(kv.keysWithPrefix('user:')).toEqual(['user:u1']);
       expect(kv.keysWithPrefix('push:')).toEqual(['push:u1']);
@@ -242,18 +392,20 @@ describe('tournée quotidienne des rappels', () => {
       expect(kv.keysWithPrefix('user:')).toEqual(['user:u1']);
     });
 
-    it('le serveur refusé par Google (invalid_client) : dit que ce n\'est pas à l\'utilisateur d\'agir', async () => {
+    it("le serveur refusé par Google (invalid_client) : dit que ce n'est pas à l'utilisateur d'agir", async () => {
       await subscribeDevice();
-      google.tokenStatus = 401; google.tokenError = 'invalid_client';
+      google.tokenStatus = 401;
+      google.tokenError = 'invalid_client';
       await runCron();
       expect(await health()).toMatchObject({ ok: false });
       expect(titles()).toEqual(['server-config']);
-      expect(push.sent[0].message.body).toContain('vous reconnecter n\'y changerait rien');
+      expect(push.sent[0].message.body).toContain("vous reconnecter n'y changerait rien");
     });
 
     it('un refus qui vise le compte : « Reconnectez-vous », une fois tous les 3 jours', async () => {
       await subscribeDevice();
-      google.tokenStatus = 400; google.tokenError = 'invalid_scope';
+      google.tokenStatus = 400;
+      google.tokenError = 'invalid_scope';
       await runCron();
       await runCron();
       expect(titles()).toEqual(['reconnect']);
@@ -261,10 +413,30 @@ describe('tournée quotidienne des rappels', () => {
       expect(await health()).toMatchObject({ ok: false });
     });
 
-    it('trois jours de panne puis reprise : la relance de paie, qui n\'avait que trois jours pour partir, part quand même', async () => {
+    it("trois jours de panne puis reprise : la relance de paie, qui n'avait que trois jours pour partir, part quand même", async () => {
       await subscribeDevice();
       const monthly = { ...dataFile(), recurringMovements: [] };
-      google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: { ...monthly, config: { ...monthly.config, paydayDay: 27, paydayAmount: 300 }, payslips: [{ id: 'ref', fileId: 'f', fileName: 'fiche.pdf', addedAt: '2026-01-01', reviewed: true, extracted: { netPaid: 300 } }], activePayslipId: 'ref' } }];
+      google.files = [
+        {
+          id: 'f1',
+          modifiedTime: '2026-09-27T10:00:00Z',
+          content: {
+            ...monthly,
+            config: { ...monthly.config, paydayDay: 27, paydayAmount: 300 },
+            payslips: [
+              {
+                id: 'ref',
+                fileId: 'f',
+                fileName: 'fiche.pdf',
+                addedAt: '2026-01-01',
+                reviewed: true,
+                extracted: { netPaid: 300 },
+              },
+            ],
+            activePayslipId: 'ref',
+          },
+        },
+      ];
       google.tokenStatus = 503;
       // La relance de paie du 25 septembre (le 27 est un dimanche) part du 28 au 30 ; le serveur est en panne jusqu'au 1er octobre.
       for (const day of ['2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01']) {
@@ -284,9 +456,18 @@ describe('tournée quotidienne des rappels', () => {
   describe('surveillance GitHub muette', () => {
     const seen = (at: string) => kv.put('health:monitor', JSON.stringify({ seenAt: at }));
     const alerts = () => push.sent.filter(x => x.message.tag === 'monitor-silent');
-    beforeEach(async () => { await subscribeDevice(); google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: { ...dataFile(), recurringMovements: [] } }]; });
+    beforeEach(async () => {
+      await subscribeDevice();
+      google.files = [
+        { id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: { ...dataFile(), recurringMovements: [] } },
+      ];
+    });
 
-    it.each([[20, 0], [36, 0], [50, 1]])('dernier passage il y a %i heures : %i alerte', async (hours, count) => {
+    it.each([
+      [20, 0],
+      [36, 0],
+      [50, 1],
+    ])('dernier passage il y a %i heures : %i alerte', async (hours, count) => {
       await seen(new Date(Date.parse('2026-09-28T07:00:00Z') - hours * 3_600_000).toISOString());
       await runCron();
       expect(alerts()).toHaveLength(count);
@@ -301,11 +482,13 @@ describe('tournée quotidienne des rappels', () => {
       vi.setSystemTime(new Date('2026-09-29T07:00:00Z'));
       await runCron();
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0].message.body).toMatch(/^Dernier contrôle automatique : le 26 septembre\..*« Enable workflow »/);
+      expect(alerts()[0].message.body).toMatch(
+        /^Dernier contrôle automatique : le 26 septembre\..*« Enable workflow »/,
+      );
       vi.restoreAllMocks();
     });
 
-    it('jamais vue : le compte part d\'aujourd\'hui, et l\'alerte vient si elle ne passe toujours pas', async () => {
+    it("jamais vue : le compte part d'aujourd'hui, et l'alerte vient si elle ne passe toujours pas", async () => {
       await runCron();
       expect(alerts()).toEqual([]);
       expect(await kv.get('health:monitor', 'json')).toEqual({ seenAt: '2026-09-28T07:00:00.000Z' });
@@ -355,8 +538,19 @@ describe('tournée quotidienne des rappels', () => {
     const payTitles = () => push.sent.map(x => x.message.title).filter(t => t.startsWith('Paie reçue'));
     // Paie habituelle de 300 € (fiche de référence) : de quoi placer les 300 € fixés.
     const withPayday = () => ({
-      ...dataFile({ paydayDay: 27, paydayAmount: 300 }), recurringMovements: [],
-      payslips: [{ id: 'ref', fileId: 'f', fileName: 'fiche.pdf', addedAt: '2026-01-01', reviewed: true, extracted: { netPaid: 300 } }], activePayslipId: 'ref',
+      ...dataFile({ paydayDay: 27, paydayAmount: 300 }),
+      recurringMovements: [],
+      payslips: [
+        {
+          id: 'ref',
+          fileId: 'f',
+          fileName: 'fiche.pdf',
+          addedAt: '2026-01-01',
+          reviewed: true,
+          extracted: { netPaid: 300 },
+        },
+      ],
+      activePayslipId: 'ref',
     });
 
     it('rappel déjà parti sous l’ancienne clé (mois de versement) : pas de doublon le lendemain', async () => {
@@ -376,7 +570,9 @@ describe('tournée quotidienne des rappels', () => {
       vi.setSystemTime(new Date('2026-10-28T07:00:00Z'));
       await runCron();
       expect(payTitles()).toHaveLength(1);
-      expect(push.sent.find(x => x.message.title.startsWith('Paie reçue'))?.message.url).toBe(`${APP}?view=pilot&action=pay`);
+      expect(push.sent.find(x => x.message.title.startsWith('Paie reçue'))?.message.url).toBe(
+        `${APP}?view=pilot&action=pay`,
+      );
       expect(await kv.get('sent:u1:payday:2026-11')).toBe('2');
       vi.setSystemTime(new Date('2026-10-29T07:00:00Z'));
       await runCron();
@@ -384,9 +580,15 @@ describe('tournée quotidienne des rappels', () => {
     });
 
     it('« Me le rappeler demain » : renvoyé le lendemain une seule fois, et rien si la paie est déclarée', async () => {
-      const snooze = (token: unknown, origin = ORIGIN) => worker.fetch(new Request(`${W}/push/snooze`, {
-        method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
-      }), env);
+      const snooze = (token: unknown, origin = ORIGIN) =>
+        worker.fetch(
+          new Request(`${W}/push/snooze`, {
+            method: 'POST',
+            headers: { Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token }),
+          }),
+          env,
+        );
       await subscribeDevice();
       google.files = [{ id: 'f1', modifiedTime: '2026-10-27T10:00:00Z', content: withPayday() }];
       vi.setSystemTime(new Date('2026-10-27T07:00:00Z'));
@@ -407,7 +609,8 @@ describe('tournée quotidienne des rappels', () => {
       expect(await (await snooze('A'.repeat(22))).json()).toEqual({ ok: true, snoozed: false });
       expect(await (await snooze('sent:u1:payday:2026-11')).json()).toEqual({ ok: true, snoozed: false });
       // Un autre texte chiffré par le serveur n'ouvre rien non plus.
-      for (const other of ['sent:u1:recurring:r1', JSON.stringify({ snooze: 'user:u1', until: Date.now() + DAY })]) await snooze(await encryptString(other, env.ENCRYPTION_KEY));
+      for (const other of ['sent:u1:recurring:r1', JSON.stringify({ snooze: 'user:u1', until: Date.now() + DAY })])
+        await snooze(await encryptString(other, env.ENCRYPTION_KEY));
       expect(await kv.get('user:u1')).toBeTruthy();
       expect((await snooze(first.snooze, 'https://ailleurs.example')).status).toBe(403);
       expect(await kv.get('sent:u1:payday:2026-11')).toBe('2');
@@ -425,14 +628,17 @@ describe('tournée quotidienne des rappels', () => {
       const second = push.sent.filter(x => x.message.title.startsWith('Paie reçue'))[1].message;
       vi.setSystemTime(new Date('2026-10-28T18:00:00Z'));
       expect(await (await snooze(second.snooze)).json()).toEqual({ ok: true, snoozed: true });
-      const paid = { ...withPayday(), pays: [{ id: 'p1', receivedOn: '2026-10-28', savingsMonth: '2026-11', amount: 300, lines: [], done: {} }] };
+      const paid = {
+        ...withPayday(),
+        pays: [{ id: 'p1', receivedOn: '2026-10-28', savingsMonth: '2026-11', amount: 300, lines: [], done: {} }],
+      };
       google.files = [{ id: 'f1', modifiedTime: '2026-10-28T10:00:00Z', content: paid }];
       vi.setSystemTime(new Date('2026-10-29T07:00:00Z'));
       await runCron();
       expect(payTitles()).toHaveLength(2);
     });
 
-    it('le bouton n\'existe que si la tournée de demain renverrait le rappel', async () => {
+    it("le bouton n'existe que si la tournée de demain renverrait le rappel", async () => {
       await subscribeDevice();
       google.files = [{ id: 'f1', modifiedTime: '2026-10-27T10:00:00Z', content: withPayday() }];
       vi.setSystemTime(new Date('2026-10-29T07:00:00Z')); // dernier jour de la fenêtre
@@ -459,7 +665,14 @@ describe('tournée quotidienne des rappels', () => {
       await runCron();
       env.ENCRYPTION_KEY_PREVIOUS = env.ENCRYPTION_KEY;
       env.ENCRYPTION_KEY = b64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
-      const res = await worker.fetch(new Request(`${W}/push/snooze`, { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: push.sent[0].message.snooze }) }), env);
+      const res = await worker.fetch(
+        new Request(`${W}/push/snooze`, {
+          method: 'POST',
+          headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: push.sent[0].message.snooze }),
+        }),
+        env,
+      );
       expect(await res.json()).toEqual({ ok: true, snoozed: true });
       expect(kv.keysWithPrefix('sent:u1:payday')).toEqual([]);
     });
@@ -487,7 +700,9 @@ describe('tournée quotidienne des rappels', () => {
     const subscribeSession = async (hash: string, endpoint = 'https://fcm.googleapis.com/fcm/send/device-1') => {
       await kv.put('push:u1', JSON.stringify([{ endpoint, keys: await makeKeys(), sessionHash: hash }]));
     };
-    const withFile = () => { google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile() }]; };
+    const withFile = () => {
+      google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile() }];
+    };
     const expiryNotices = () => push.sent.filter(x => x.message.tag === 'session-expiry');
 
     it('session qui expire dans 7 jours ou moins : prévenu une seule fois, avec la date et le geste à faire', async () => {
@@ -499,7 +714,8 @@ describe('tournée quotidienne des rappels', () => {
       const notices = expiryNotices();
       expect(notices).toHaveLength(1);
       expect(notices[0].message.body).toBe(
-        "Votre connexion à Pécule se termine le 3 octobre. Avant cette date, déconnectez-vous puis reconnectez-vous avec Google dans l'app, sinon vos rappels s'arrêteront.");
+        "Votre connexion à Pécule se termine le 3 octobre. Avant cette date, déconnectez-vous puis reconnectez-vous avec Google dans l'app, sinon vos rappels s'arrêteront.",
+      );
       expect(kv.keysWithPrefix('sent:u1:session-expiry:')).toHaveLength(1);
       await runCron();
       vi.setSystemTime(new Date(now + DAY));
@@ -544,14 +760,25 @@ describe('tournée quotidienne des rappels', () => {
 
     it('lecture Drive hors délai : classée « drive », la tournée continue avec les autres comptes et les étapes suivantes', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
-      await kv.put('user:u2', await kv.get('user:u1') as string);
-      await kv.put('push:u1', JSON.stringify([{ endpoint: 'https://fcm.googleapis.com/fcm/send/device-1', keys: await makeKeys() }]));
-      await kv.put('push:u2', JSON.stringify([{ endpoint: 'https://fcm.googleapis.com/fcm/send/device-2', keys: await makeKeys() }]));
+      await kv.put('user:u2', (await kv.get('user:u1')) as string);
+      await kv.put(
+        'push:u1',
+        JSON.stringify([{ endpoint: 'https://fcm.googleapis.com/fcm/send/device-1', keys: await makeKeys() }]),
+      );
+      await kv.put(
+        'push:u2',
+        JSON.stringify([{ endpoint: 'https://fcm.googleapis.com/fcm/send/device-2', keys: await makeKeys() }]),
+      );
       google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile() }];
       let first = true;
-      fakeGoogle.mockImplementationOnce(async () => new Response(JSON.stringify({ access_token: 'ya29.fresh', expires_in: 3599 }), { status: 200 }));
+      fakeGoogle.mockImplementationOnce(
+        async () => new Response(JSON.stringify({ access_token: 'ya29.fresh', expires_in: 3599 }), { status: 200 }),
+      );
       fakeGoogle.mockImplementationOnce(async () => {
-        if (first) { first = false; throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); }
+        if (first) {
+          first = false;
+          throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+        }
         throw new Error('inattendu');
       });
       await runCron();
@@ -564,7 +791,9 @@ describe('tournée quotidienne des rappels', () => {
     it('/token hors délai : erreur « jeton », pas un invalid_grant (rien n’est purgé)', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await subscribeDevice();
-      fakeGoogle.mockImplementationOnce(async () => { throw new DOMException('timeout', 'TimeoutError'); });
+      fakeGoogle.mockImplementationOnce(async () => {
+        throw new DOMException('timeout', 'TimeoutError');
+      });
       await runCron();
       expect(await kv.get('user:u1')).not.toBeNull();
       // Incident passager : pas de « Reconnectez-vous », la tournée de demain réessaiera.
@@ -583,7 +812,9 @@ describe('tournée quotidienne des rappels', () => {
     it('/token refusé autrement (erreur 400 de Google) : « Reconnectez-vous »', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await subscribeDevice();
-      fakeGoogle.mockImplementationOnce(async () => new Response(JSON.stringify({ error: 'invalid_scope' }), { status: 400 }));
+      fakeGoogle.mockImplementationOnce(
+        async () => new Response(JSON.stringify({ error: 'invalid_scope' }), { status: 400 }),
+      );
       await runCron();
       expect(await kv.get('user:u1')).not.toBeNull();
       expect(push.sent[0].message.tag).toBe('reconnect');

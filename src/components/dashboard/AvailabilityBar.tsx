@@ -24,16 +24,29 @@ const HATCH: Record<'light' | 'dense', string> = {
 
 const pct = (n: number) => `${Math.round(n)} %`;
 
-export const AvailabilityBar: React.FC<{ segments: AvailabilitySegment[]; children?: React.ReactNode }> = ({ segments, children }) => {
+export const AvailabilityBar: React.FC<{ segments: AvailabilitySegment[]; children?: React.ReactNode }> = ({
+  segments,
+  children,
+}) => {
   const shares = availabilityShares(segments.map(s => s.amount));
   const shareOf = (i: number) => must(shares[i], 'part du segment');
   return (
     <div>
       <p className="text-sm font-medium text-on-surface-variant mb-2">Disponibilité</p>
-      <div className="flex h-3 w-full gap-0.5 rounded-full overflow-hidden bg-surface-container-highest" aria-hidden="true">
-        {segments.map((s, i) => shareOf(i) > 0 && (
-          <div key={s.key} className={`h-full ${s.color}`} style={{ width: `${shareOf(i)}%`, backgroundImage: s.hatch ? HATCH[s.hatch] : undefined }} />
-        ))}
+      <div
+        className="flex h-3 w-full gap-0.5 rounded-full overflow-hidden bg-surface-container-highest"
+        aria-hidden="true"
+      >
+        {segments.map(
+          (s, i) =>
+            shareOf(i) > 0 && (
+              <div
+                key={s.key}
+                className={`h-full ${s.color}`}
+                style={{ width: `${shareOf(i)}%`, backgroundImage: s.hatch ? HATCH[s.hatch] : undefined }}
+              />
+            ),
+        )}
       </div>
       <dl className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-3">
         {/* dt et dd directement dans un <div> enfant du <dl> (seule structure valide) : le
@@ -41,7 +54,11 @@ export const AvailabilityBar: React.FC<{ segments: AvailabilitySegment[]; childr
         {segments.map((s, i) => (
           <div key={s.key} className="min-w-0 relative pl-5">
             <dt className="text-sm text-on-surface-variant">
-              <span className={`absolute left-0 top-1 w-3 h-3 rounded-xs ${s.color}`} style={{ backgroundImage: s.hatch ? HATCH[s.hatch] : undefined }} aria-hidden="true" />
+              <span
+                className={`absolute left-0 top-1 w-3 h-3 rounded-xs ${s.color}`}
+                style={{ backgroundImage: s.hatch ? HATCH[s.hatch] : undefined }}
+                aria-hidden="true"
+              />
               {s.label}
             </dt>
             <dd className="text-base font-medium text-on-surface">

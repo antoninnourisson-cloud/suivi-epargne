@@ -7,8 +7,16 @@ import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { AccountType, type AccountMovement, type SavingsAccount } from '../types';
 import { applyMovement, depositsEffect, findCancellingGroups } from './accountOps';
 import {
-  deleteMovement, isUndoError, linkedTransfer, planMovementDeletion, quickAdd, removeCancellingMovements, saveAccount,
-  toggleMovementAdjustment, updateBalances, type CommandState,
+  deleteMovement,
+  isUndoError,
+  linkedTransfer,
+  planMovementDeletion,
+  quickAdd,
+  removeCancellingMovements,
+  saveAccount,
+  toggleMovementAdjustment,
+  updateBalances,
+  type CommandState,
 } from './commands';
 import { applyPatch } from './commands/testHelpers';
 import { computeWithdrawalTax } from './finance';
@@ -16,18 +24,43 @@ import { migrate } from './schema';
 
 const DAY = '2026-12-30';
 const pea = (value: number, deposits: number | undefined, over: Partial<SavingsAccount> = {}): SavingsAccount => ({
-  id: 'pea', name: 'PEA', type: AccountType.PEA, institution: 'B', totalAmount: value, ownedAmount: value, parentalCapital: 0,
-  ...(deposits !== undefined ? { totalDeposits: deposits } : {}), movements: [], ...over,
+  id: 'pea',
+  name: 'PEA',
+  type: AccountType.PEA,
+  institution: 'B',
+  totalAmount: value,
+  ownedAmount: value,
+  parentalCapital: 0,
+  ...(deposits !== undefined ? { totalDeposits: deposits } : {}),
+  movements: [],
+  ...over,
 });
-const mv = (over: Partial<AccountMovement>): AccountMovement => ({ id: 'm', date: '2026-09-01', amount: 100, label: 'x', type: 'IN', ...over });
-const ok = <T extends { ok: boolean }>(r: T) => { if (!r.ok) throw new Error(JSON.stringify(r)); return r as Extract<T, { ok: true }>; };
+const mv = (over: Partial<AccountMovement>): AccountMovement => ({
+  id: 'm',
+  date: '2026-09-01',
+  amount: 100,
+  label: 'x',
+  type: 'IN',
+  ...over,
+});
+const ok = <T extends { ok: boolean }>(r: T) => {
+  if (!r.ok) throw new Error(JSON.stringify(r));
+  return r as Extract<T, { ok: true }>;
+};
 const only = (s: CommandState) => s.accounts.find(a => a.id === 'pea')!;
 const add = (s: CommandState, id: string, amount: number, date = DAY): CommandState =>
-  applyPatch(s, ok(quickAdd(s, { accountId: 'pea', amount: Math.abs(amount), type: amount > 0 ? 'IN' : 'OUT', label: id, date, id })).next);
-const remove = (s: CommandState, movementId: string, accountId = 'pea'): CommandState => applyPatch(s, ok(deleteMovement(s, { accountId, movementId })).next);
+  applyPatch(
+    s,
+    ok(
+      quickAdd(s, { accountId: 'pea', amount: Math.abs(amount), type: amount > 0 ? 'IN' : 'OUT', label: id, date, id }),
+    ).next,
+  );
+const remove = (s: CommandState, movementId: string, accountId = 'pea'): CommandState =>
+  applyPatch(s, ok(deleteMovement(s, { accountId, movementId })).next);
 /** Le même mouvement tel que l'enregistrait l'app avant la note (29 décembre 2026). */
 const unnoted = (s: CommandState): CommandState => ({
-  ...s, accounts: s.accounts.map(a => ({ ...a, movements: a.movements.map(({ depositsDelta: _noted, ...m }) => m) })),
+  ...s,
+  accounts: s.accounts.map(a => ({ ...a, movements: a.movements.map(({ depositsDelta: _noted, ...m }) => m) })),
 });
 
 describe('supprimer un retrait rend les versements cumulés d’avant (AUDIT-FIN-12)', () => {
@@ -78,15 +111,20 @@ describe('supprimer un retrait rend les versements cumulés d’avant (AUDIT-FIN
   });
 
   it('pour tout montant, toute valeur et tous versements : exactement le chiffre d’avant', () => {
-    fc.assert(fc.property(
-      fc.integer({ min: 1, max: 50_000_000 }), fc.integer({ min: 0, max: 50_000_000 }), fc.double({ min: 0, max: 1, noNaN: true }),
-      (valueCents, depositCents, part) => {
-        const a = pea(valueCents / 100, depositCents / 100);
-        const out = mv({ type: 'OUT', amount: Math.max(1, Math.round(valueCents * part)) / 100 });
-        const after = applyMovement(a, out, 1, { trackDeposits: true });
-        expect(applyMovement(after, after.movements[0], -1, { trackDeposits: true })).toEqual(a);
-      },
-    ), { numRuns: 2000 });
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 50_000_000 }),
+        fc.integer({ min: 0, max: 50_000_000 }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        (valueCents, depositCents, part) => {
+          const a = pea(valueCents / 100, depositCents / 100);
+          const out = mv({ type: 'OUT', amount: Math.max(1, Math.round(valueCents * part)) / 100 });
+          const after = applyMovement(a, out, 1, { trackDeposits: true });
+          expect(applyMovement(after, after.movements[0], -1, { trackDeposits: true })).toEqual(a);
+        },
+      ),
+      { numRuns: 2000 },
+    );
   });
 });
 
@@ -106,7 +144,14 @@ describe('retraits d’avant la note : leur part se retrouve en remontant ce qui
   });
 
   it('nettoyer un aller-retour ancien, malgré un cours passé depuis', () => {
-    const up = { id: 'c', date: '2026-10-09', amount: 2000, label: 'Valorisation', type: 'IN', kind: 'valuation' } as const;
+    const up = {
+      id: 'c',
+      date: '2026-10-09',
+      amount: 2000,
+      label: 'Valorisation',
+      type: 'IN',
+      kind: 'valuation',
+    } as const;
     const moved = add(add({ accounts: [pea(10000, 8000)] }, 'plus', 1000, '2026-10-05'), 'moins', -1000, '2026-10-05');
     const s = unnoted({ accounts: [applyMovement(only(moved), up, 1, { trackDeposits: true })] });
     const cleaned = applyPatch(s, ok(removeCancellingMovements(s, findCancellingGroups(s.accounts))).next);
@@ -146,7 +191,10 @@ describe('nature changée après coup : l’effet sur les versements suit le mou
     const s0: CommandState = { accounts: [pea(9000, 8000)] };
     const s1 = add(s0, 'v', 1000);
     const marked: CommandState = { accounts: toggleMovementAdjustment(s1.accounts, 'pea', 'v') };
-    expect(only(marked)).toMatchObject({ totalDeposits: 9000, movements: [{ kind: 'adjustment', depositsDelta: 1000 }] });
+    expect(only(marked)).toMatchObject({
+      totalDeposits: 9000,
+      movements: [{ kind: 'adjustment', depositsDelta: 1000 }],
+    });
     expect(only(remove(marked, 'v')).totalDeposits).toBe(8000);
     // Marquer puis démarquer rend le mouvement d'origine, sans champ en trop.
     expect(toggleMovementAdjustment(marked.accounts, 'pea', 'v')).toEqual(s1.accounts);
@@ -163,12 +211,13 @@ describe('nature changée après coup : l’effet sur les versements suit le mou
   });
 
   it('intérêts comptés comme épargne puis supprimés : ils n’avaient jamais augmenté les versements', () => {
-    const a = applyMovement(pea(4300, 4000), mv({ id: 'i', kind: 'adjustment', tag: 'interest' }), 1, { trackDeposits: true });
+    const a = applyMovement(pea(4300, 4000), mv({ id: 'i', kind: 'adjustment', tag: 'interest' }), 1, {
+      trackDeposits: true,
+    });
     expect(a.totalDeposits).toBe(4000);
     const counted: CommandState = { accounts: toggleMovementAdjustment([a], 'pea', 'i') };
     expect(only(remove(counted, 'i'))).toMatchObject({ totalAmount: 4300, totalDeposits: 4000 });
   });
-
 });
 
 describe('dans n’importe quel ordre, même en passant par 0 €', () => {
@@ -178,7 +227,11 @@ describe('dans n’importe quel ordre, même en passant par 0 €', () => {
     expect(only(s2).totalDeposits).toBe(1923.08);
     const s3 = remove(s2, 'v');
     // Les 3 000 € n'ont jamais été là : le retrait a emporté les 2 000 € versés, pas 3 076,92 €.
-    expect(only(s3)).toMatchObject({ totalAmount: 2000, totalDeposits: 0, movements: [{ id: 'r', depositsDelta: -2000 }] });
+    expect(only(s3)).toMatchObject({
+      totalAmount: 2000,
+      totalDeposits: 0,
+      movements: [{ id: 'r', depositsDelta: -2000 }],
+    });
     expect(remove(s3, 'r')).toEqual(s0);
     expect(remove(remove(s2, 'r'), 'v')).toEqual(s0);
   });
@@ -187,14 +240,20 @@ describe('dans n’importe quel ordre, même en passant par 0 €', () => {
     const s0: CommandState = { accounts: [pea(10000, 2000)] };
     const deposit = ok(quickAdd(s0, { accountId: 'pea', amount: 3000, type: 'IN', label: 'v', date: DAY, id: 'v' }));
     const s1 = applyPatch(s0, deposit.next);
-    const withdrawal = ok(quickAdd(s1, { accountId: 'pea', amount: 8000, type: 'OUT', label: 'r', date: DAY, id: 'r' }));
+    const withdrawal = ok(
+      quickAdd(s1, { accountId: 'pea', amount: 8000, type: 'OUT', label: 'r', date: DAY, id: 'r' }),
+    );
     const s2 = applyPatch(s1, withdrawal.next);
     const undo = (s: CommandState, r: { undo: (c: CommandState) => ReturnType<typeof deposit.undo> }) => {
       const patch = r.undo(s);
       if (isUndoError(patch)) throw new Error(patch.error);
       return applyPatch(s, patch);
     };
-    expect(only(undo(undo(s2, deposit), withdrawal))).toMatchObject({ totalAmount: 10000, totalDeposits: 2000, movements: [] });
+    expect(only(undo(undo(s2, deposit), withdrawal))).toMatchObject({
+      totalAmount: 10000,
+      totalDeposits: 2000,
+      movements: [],
+    });
     // Suppression annulée alors qu'un versement de 100 € est venu depuis : tout reste d'aplomb.
     const deleted = ok(deleteMovement(s2, { accountId: 'pea', movementId: 'v' }));
     const back = undo(add(applyPatch(s2, deleted.next), 'plus', 100), deleted);
@@ -204,31 +263,56 @@ describe('dans n’importe quel ordre, même en passant par 0 €', () => {
   });
 
   it('au hasard : versements, retraits et cours, supprimés dans un ordre quelconque, rendent le départ', () => {
-    fc.assert(fc.property(
-      fc.integer({ min: 100, max: 2_000_000 }), fc.integer({ min: 0, max: 2_000_000 }),
-      fc.array(fc.tuple(fc.constantFrom('in', 'out', 'value'), fc.integer({ min: 1, max: 1_000_000 }), fc.nat()), { minLength: 1, maxLength: 7 }),
-      (value, deposits, steps) => {
-        const start = pea(value / 100, deposits / 100);
-        let a = start;
-        steps.forEach(([what, cents], i) => {
-          const amount = what === 'out' ? Math.min(cents / 100, a.ownedAmount) : cents / 100;
-          if (amount <= 0) return;
-          a = applyMovement(a, mv({ id: String(i), amount, type: what === 'out' ? 'OUT' : 'IN', ...(what === 'value' ? { kind: 'valuation' as const } : {}) }), 1, { trackDeposits: true });
-        });
-        const order = [...a.movements].sort((x, y) => steps[Number(x.id)][2] - steps[Number(y.id)][2]);
-        for (const m of order) a = applyMovement(a, a.movements.find(x => x.id === m.id)!, -1, { trackDeposits: true });
-        expect(a).toEqual(start);
-      },
-    ), { numRuns: 3000 });
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 100, max: 2_000_000 }),
+        fc.integer({ min: 0, max: 2_000_000 }),
+        fc.array(fc.tuple(fc.constantFrom('in', 'out', 'value'), fc.integer({ min: 1, max: 1_000_000 }), fc.nat()), {
+          minLength: 1,
+          maxLength: 7,
+        }),
+        (value, deposits, steps) => {
+          const start = pea(value / 100, deposits / 100);
+          let a = start;
+          steps.forEach(([what, cents], i) => {
+            const amount = what === 'out' ? Math.min(cents / 100, a.ownedAmount) : cents / 100;
+            if (amount <= 0) return;
+            a = applyMovement(
+              a,
+              mv({
+                id: String(i),
+                amount,
+                type: what === 'out' ? 'OUT' : 'IN',
+                ...(what === 'value' ? { kind: 'valuation' as const } : {}),
+              }),
+              1,
+              { trackDeposits: true },
+            );
+          });
+          const order = [...a.movements].sort((x, y) => steps[Number(x.id)][2] - steps[Number(y.id)][2]);
+          for (const m of order)
+            a = applyMovement(
+              a,
+              a.movements.find(x => x.id === m.id)!,
+              -1,
+              { trackDeposits: true },
+            );
+          expect(a).toEqual(start);
+        },
+      ),
+      { numRuns: 3000 },
+    );
   });
 });
 
 describe('lignes supprimées ensemble : la dernière saisie d’abord', () => {
   it('versement et sa correction, sur un compte vide', () => {
-    const a = pea(300, 300, { movements: [
-      mv({ id: 'v', amount: 500 }),
-      mv({ id: 'c', amount: 200, type: 'OUT', tag: 'deposit-correction', correctionOf: 'v' }),
-    ] });
+    const a = pea(300, 300, {
+      movements: [
+        mv({ id: 'v', amount: 500 }),
+        mv({ id: 'c', amount: 200, type: 'OUT', tag: 'deposit-correction', correctionOf: 'v' }),
+      ],
+    });
     expect(only(remove({ accounts: [a] }, 'v'))).toMatchObject({ totalAmount: 0, totalDeposits: 0, movements: [] });
   });
 
@@ -245,7 +329,14 @@ describe('lignes supprimées ensemble : la dernière saisie d’abord', () => {
 describe('retraits notés par Actualiser et par la fiche', () => {
   it('Actualiser : la ligne « Retrait » porte sa part de versements', () => {
     const s0: CommandState = { accounts: [pea(10000, 8000)] };
-    const s1 = applyPatch(s0, ok(updateBalances(s0, { updates: [{ accountId: 'pea', owned: 9500, parental: 0, date: DAY, cashFlow: -1000, deposits: 8000 }] })).next);
+    const s1 = applyPatch(
+      s0,
+      ok(
+        updateBalances(s0, {
+          updates: [{ accountId: 'pea', owned: 9500, parental: 0, date: DAY, cashFlow: -1000, deposits: 8000 }],
+        }),
+      ).next,
+    );
     const out = only(s1).movements.find(m => m.type === 'OUT')!;
     expect(only(s1).totalDeposits).toBe(7200);
     expect(out).toMatchObject({ amount: 1000, depositsDelta: -800 });
@@ -254,13 +345,37 @@ describe('retraits notés par Actualiser et par la fiche', () => {
 
   it('versements relevés à la main en même temps, plus haut qu’avant : aucune note trompeuse', () => {
     const s0: CommandState = { accounts: [pea(10000, 8000)] };
-    const s1 = applyPatch(s0, ok(updateBalances(s0, { updates: [{ accountId: 'pea', owned: 9000, parental: 0, date: DAY, cashFlow: -1000, deposits: 8500 }] })).next);
+    const s1 = applyPatch(
+      s0,
+      ok(
+        updateBalances(s0, {
+          updates: [{ accountId: 'pea', owned: 9000, parental: 0, date: DAY, cashFlow: -1000, deposits: 8500 }],
+        }),
+      ).next,
+    );
     expect(only(s1).movements.find(m => m.type === 'OUT')).not.toHaveProperty('depositsDelta');
   });
 
   it('correction de clôture arrêtée à 0 € : elle note ce qu’elle a retiré, supprimée elle le rend', () => {
     const s0: CommandState = { accounts: [pea(5000, 300, { movements: [mv({ id: 'v', amount: 1000 })] })] };
-    const s1 = applyPatch(s0, ok(updateBalances(s0, { updates: [{ accountId: 'pea', owned: 4500, parental: 0, date: DAY, cashFlow: -500, deposits: 0, depositCorrections: [{ amount: -500, date: DAY, of: 'v' }] }] })).next);
+    const s1 = applyPatch(
+      s0,
+      ok(
+        updateBalances(s0, {
+          updates: [
+            {
+              accountId: 'pea',
+              owned: 4500,
+              parental: 0,
+              date: DAY,
+              cashFlow: -500,
+              deposits: 0,
+              depositCorrections: [{ amount: -500, date: DAY, of: 'v' }],
+            },
+          ],
+        }),
+      ).next,
+    );
     const line = only(s1).movements.find(m => m.tag === 'deposit-correction')!;
     expect(line).toMatchObject({ amount: 500, depositsDelta: -300 });
     expect(only(remove(s1, line.id)).totalDeposits).toBe(300);
@@ -277,7 +392,10 @@ describe('retraits notés par Actualiser et par la fiche', () => {
 
   it('fiche, « vrai retrait » : supprimé, les versements reviennent', () => {
     const s0: CommandState = { accounts: [pea(4300, 4000)] };
-    const s1 = applyPatch(s0, ok(saveAccount(s0, { account: { ...only(s0), totalDeposits: 3800 }, today: DAY, depositsChange: 'cash' })).next);
+    const s1 = applyPatch(
+      s0,
+      ok(saveAccount(s0, { account: { ...only(s0), totalDeposits: 3800 }, today: DAY, depositsChange: 'cash' })).next,
+    );
     const out = only(s1).movements.find(m => m.type === 'OUT')!;
     expect(out).toMatchObject({ amount: 215, depositsDelta: -200 });
     expect(only(remove(s1, out.id)).totalDeposits).toBe(4000);

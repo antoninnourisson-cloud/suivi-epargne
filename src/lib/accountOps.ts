@@ -26,13 +26,34 @@ export const balanceChangeMovements = (
   old: SavingsAccount,
   next: SavingsAccount,
   date: string,
-  opts: { ownLabel: string; ownKind?: 'adjustment'; cashFlow?: number; splitValuation?: boolean; /** Baisse des versements cumulés due au retrait. */ depositsDelta?: number },
+  opts: {
+    ownLabel: string;
+    ownKind?: 'adjustment';
+    cashFlow?: number;
+    splitValuation?: boolean;
+    /** Baisse des versements cumulés due au retrait. */ depositsDelta?: number;
+  },
 ): AccountMovement[] => {
   const out: AccountMovement[] = [];
-  const push = (amount: number, label: string, kind?: AccountMovement['kind'], tag?: AccountMovement['tag'], depositsDelta?: number) => {
+  const push = (
+    amount: number,
+    label: string,
+    kind?: AccountMovement['kind'],
+    tag?: AccountMovement['tag'],
+    depositsDelta?: number,
+  ) => {
     const a = round2(amount);
     if (Math.abs(a) <= 0.001) return;
-    out.push({ id: crypto.randomUUID(), date, amount: Math.abs(a), label: `${label} (${a > 0 ? '+' : '-'})`, type: a > 0 ? 'IN' : 'OUT', ...(kind ? { kind } : {}), ...(tag ? { tag } : {}), ...(depositsDelta !== undefined ? { depositsDelta } : {}) });
+    out.push({
+      id: crypto.randomUUID(),
+      date,
+      amount: Math.abs(a),
+      label: `${label} (${a > 0 ? '+' : '-'})`,
+      type: a > 0 ? 'IN' : 'OUT',
+      ...(kind ? { kind } : {}),
+      ...(tag ? { tag } : {}),
+      ...(depositsDelta !== undefined ? { depositsDelta } : {}),
+    });
   };
   const ownDiff = next.ownedAmount - old.ownedAmount;
   if (opts.splitValuation) {
@@ -60,7 +81,9 @@ export const canWithdrawOwn = (acc: Pick<SavingsAccount, 'ownedAmount'>, amount:
 
 /** Vrai pour le premier mouvement « Solde initial » entrant : déjà inclus dans les versements cumulés saisis. */
 const isFirstOpeningIn = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement): boolean =>
-  isInitialBalance(m) && m.type === 'IN' && (acc.movements.find(x => isInitialBalance(x) && x.type === 'IN')?.id ?? m.id) === m.id;
+  isInitialBalance(m) &&
+  m.type === 'IN' &&
+  (acc.movements.find(x => isInitialBalance(x) && x.type === 'IN')?.id ?? m.id) === m.id;
 
 /**
  * Effet sur les versements cumulés quand la nature du mouvement suffit à le donner ; `null` pour
@@ -73,13 +96,17 @@ const plainDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountM
 
 /** Effet noté, sinon celui que dit la nature du mouvement ; `null` : ni l'un ni l'autre. */
 const knownDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement): number | null =>
-  (m.depositsDelta !== undefined ? m.depositsDelta : plainDepositsEffect(acc, m));
+  m.depositsDelta !== undefined ? m.depositsDelta : plainDepositsEffect(acc, m);
 
 /**
  * `m` avec son effet réel, noté quand sa nature ne le dit pas : toujours pour un retrait, pour
  * qu'un retrait sans note soit reconnu comme antérieur à cette règle.
  */
-const withDepositsEffect = (acc: Pick<SavingsAccount, 'movements'>, m: AccountMovement, effect: number): AccountMovement => {
+const withDepositsEffect = (
+  acc: Pick<SavingsAccount, 'movements'>,
+  m: AccountMovement,
+  effect: number,
+): AccountMovement => {
   const { depositsDelta: _noted, ...bare } = m;
   const plain = plainDepositsEffect(acc, m);
   return plain !== null && Math.abs(plain - effect) < EPS ? bare : { ...bare, depositsDelta: effect };
@@ -98,7 +125,8 @@ export const depositsEffect = (acc: SavingsAccount, m: AccountMovement): number 
   const at = acc.movements.findIndex(x => x.id === m.id);
   for (const x of at < 0 ? [] : acc.movements.slice(at + 1).reverse()) {
     const flow = signedAmount(x);
-    const effect = knownDepositsEffect(acc, x) ?? (x.depositsDelta !== null && value >= EPS ? (deposits * flow) / value : undefined);
+    const effect =
+      knownDepositsEffect(acc, x) ?? (x.depositsDelta !== null && value >= EPS ? (deposits * flow) / value : undefined);
     if (effect === undefined) return undefined;
     deposits = Math.max(0, round2(deposits - effect));
     value = round2(value - flow);
@@ -121,7 +149,11 @@ export const keepDepositsEffect = (acc: SavingsAccount, m: AccountMovement, next
  * baisse d'autant. Un versement et le retrait qui l'a suivi se suppriment ainsi dans n'importe quel
  * ordre. `acc` : le compte d'avant, où se lisent ces effets.
  */
-const settleDeposits = (acc: SavingsAccount, movements: AccountMovement[], total: number): { totalDeposits: number; movements: AccountMovement[] } => {
+const settleDeposits = (
+  acc: SavingsAccount,
+  movements: AccountMovement[],
+  total: number,
+): { totalDeposits: number; movements: AccountMovement[] } => {
   let short = round2(-total);
   if (short <= 0) return { totalDeposits: total, movements };
   const next = [...movements];
@@ -151,7 +183,7 @@ export const applyMovement = (
   acc: SavingsAccount,
   m: AccountMovement,
   sign: 1 | -1,
-  opts: { trackDeposits?: boolean } = {}
+  opts: { trackDeposits?: boolean } = {},
 ): SavingsAccount => {
   const flow = signedAmount(m) * sign;
   let ownedAmount = acc.ownedAmount;
@@ -161,7 +193,8 @@ export const applyMovement = (
   // `acc` est le compte d'avant l'opération : valeur d'avant un retrait ajouté, ou d'après un retrait supprimé.
   if (opts.trackDeposits && totalDeposits !== undefined && tracksDeposits(acc.type)) {
     if (sign > 0) {
-      const effect = knownDepositsEffect(acc, m) ?? round2((depositsAfterCashFlow(acc, flow) ?? totalDeposits) - totalDeposits);
+      const effect =
+        knownDepositsEffect(acc, m) ?? round2((depositsAfterCashFlow(acc, flow) ?? totalDeposits) - totalDeposits);
       const next = Math.max(0, round2(totalDeposits + effect));
       movements = [...acc.movements, withDepositsEffect(acc, m, round2(next - totalDeposits))];
       totalDeposits = next;
@@ -176,12 +209,21 @@ export const applyMovement = (
   } else {
     ownedAmount = round2(ownedAmount + flow);
   }
-  return { ...acc, ownedAmount, parentalCapital, totalAmount: round2(ownedAmount + parentalCapital), totalDeposits, movements };
+  return {
+    ...acc,
+    ownedAmount,
+    parentalCapital,
+    totalAmount: round2(ownedAmount + parentalCapital),
+    totalDeposits,
+    movements,
+  };
 };
 
 /** Retire ces mouvements, le dernier saisi d'abord : un retrait d'avant la note se lit ainsi sur le compte qui l'a suivi. */
 export const removeMovements = (acc: SavingsAccount, ids: ReadonlySet<string>): SavingsAccount =>
-  [...acc.movements].reverse().filter(m => ids.has(m.id))
+  [...acc.movements]
+    .reverse()
+    .filter(m => ids.has(m.id))
     .reduce((cur, m) => applyMovement(cur, m, -1, { trackDeposits: true }), acc);
 
 // ---------------------------------------------------------------------------
@@ -198,8 +240,17 @@ const stripDeadPayId = (m: AccountMovement, livePayIds?: ReadonlySet<string>): A
   return rest;
 };
 
-const withLivePayIdsOn = (acc: SavingsAccount, onlyIds: ReadonlySet<string>, livePayIds?: ReadonlySet<string>): SavingsAccount => {
-  if (!livePayIds || onlyIds.size === 0 || !acc.movements.some(m => onlyIds.has(m.id) && m.payId !== undefined && !livePayIds.has(m.payId))) return acc;
+const withLivePayIdsOn = (
+  acc: SavingsAccount,
+  onlyIds: ReadonlySet<string>,
+  livePayIds?: ReadonlySet<string>,
+): SavingsAccount => {
+  if (
+    !livePayIds ||
+    onlyIds.size === 0 ||
+    !acc.movements.some(m => onlyIds.has(m.id) && m.payId !== undefined && !livePayIds.has(m.payId))
+  )
+    return acc;
   return { ...acc, movements: acc.movements.map(m => (onlyIds.has(m.id) ? stripDeadPayId(m, livePayIds) : m)) };
 };
 
@@ -208,10 +259,30 @@ const withLivePayIdsOn = (acc: SavingsAccount, onlyIds: ReadonlySet<string>, liv
  * champ de SavingsAccount y manque (soldes, mouvements et versements cumulés ont leurs propres règles).
  */
 const ACCOUNT_FIELDS = {
-  name: true, institution: true, type: true, interestRate: true, rateHistory: true, rateReviewedAt: true,
-  balanceCheckedAt: true, balanceNotedAt: true, openingDate: true, contractEndDate: true, ceiling: true, blocked: true, tags: true,
-  isTaxable: true, euroFundPct: true, managementFee: true, heldAbroad: true,
-} satisfies Record<Exclude<keyof SavingsAccount, 'id' | 'ownedAmount' | 'parentalCapital' | 'totalAmount' | 'totalDeposits' | 'movements'>, true>;
+  name: true,
+  institution: true,
+  type: true,
+  interestRate: true,
+  rateHistory: true,
+  rateReviewedAt: true,
+  balanceCheckedAt: true,
+  balanceNotedAt: true,
+  openingDate: true,
+  contractEndDate: true,
+  ceiling: true,
+  blocked: true,
+  tags: true,
+  isTaxable: true,
+  euroFundPct: true,
+  managementFee: true,
+  heldAbroad: true,
+} satisfies Record<
+  Exclude<
+    keyof SavingsAccount,
+    'id' | 'ownedAmount' | 'parentalCapital' | 'totalAmount' | 'totalDeposits' | 'movements'
+  >,
+  true
+>;
 const ACCOUNT_FIELD_KEYS = Object.keys(ACCOUNT_FIELDS) as (keyof typeof ACCOUNT_FIELDS)[];
 
 /** Compte d'avant, sans les champs présents mais vides : comme il se relit depuis le fichier. */
@@ -224,13 +295,22 @@ const withoutEmptyFields = (acc: SavingsAccount): SavingsAccount => {
 };
 
 /** Versements cumulés de `base` une fois rejoués les mouvements ajoutés sur `cur` depuis `known`. */
-const depositsReplayed = (base: SavingsAccount, cur: SavingsAccount, known: readonly AccountMovement[]): number | undefined => {
+const depositsReplayed = (
+  base: SavingsAccount,
+  cur: SavingsAccount,
+  known: readonly AccountMovement[],
+): number | undefined => {
   const ids = new Set(known.map(m => m.id));
-  return cur.movements.filter(m => !ids.has(m.id)).reduce((acc, m) => applyMovement(acc, m, 1, { trackDeposits: true }), base).totalDeposits;
+  return cur.movements
+    .filter(m => !ids.has(m.id))
+    .reduce((acc, m) => applyMovement(acc, m, 1, { trackDeposits: true }), base).totalDeposits;
 };
 
 /** Annulation prête : comptes du moment → comptes sans l'opération, ou refus sans rien changer. */
-export type AccountsUndo = (currentAccounts: SavingsAccount[], livePayIds?: ReadonlySet<string>) => { ok: true; accounts: SavingsAccount[] } | CommandError;
+export type AccountsUndo = (
+  currentAccounts: SavingsAccount[],
+  livePayIds?: ReadonlySet<string>,
+) => { ok: true; accounts: SavingsAccount[] } | CommandError;
 
 const undoFailure = (error: string): CommandError => ({ ok: false, code: 'forbidden', error });
 
@@ -245,11 +325,16 @@ const undoFailure = (error: string): CommandError => ({ ok: false, code: 'forbid
  *   casserait une opération plus récente ou changerait un solde relu à la banque depuis (il fait
  *   foi, il ne bouge pas), renvoie un `CommandError` sans rien modifier.
  */
-export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccounts: SavingsAccount[]): AccountsUndo => {
+export const prepareAccountsUndo = (
+  beforeAccounts: SavingsAccount[],
+  afterAccounts: SavingsAccount[],
+): AccountsUndo => {
   const beforeMap = new Map(beforeAccounts.map(a => [a.id, a]));
   const afterMap = new Map(afterAccounts.map(a => [a.id, a]));
   const addedAccounts = afterAccounts.filter(a => !beforeMap.has(a.id));
-  const removedAccounts = beforeAccounts.map((account, index) => ({ account, index })).filter(({ account }) => !afterMap.has(account.id));
+  const removedAccounts = beforeAccounts
+    .map((account, index) => ({ account, index }))
+    .filter(({ account }) => !afterMap.has(account.id));
   const changedAccounts = beforeAccounts
     .map(before => {
       const after = afterMap.get(before.id);
@@ -280,7 +365,11 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
         }),
       };
     }
-    if (addedAccounts.length === 0 && removedAccounts.length === 0 && changedAccounts.every(({ before, after }) => curMap.get(before.id) === after)) {
+    if (
+      addedAccounts.length === 0 &&
+      removedAccounts.length === 0 &&
+      changedAccounts.every(({ before, after }) => curMap.get(before.id) === after)
+    ) {
       return {
         ok: true,
         accounts: currentAccounts.map(a => {
@@ -297,7 +386,9 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
       if (!cur) continue;
       const initIds = new Set(added.movements.map(m => m.id));
       if (cur.movements.some(m => !initIds.has(m.id))) {
-        return undoFailure(`Annulation impossible : des opérations ont été enregistrées sur « ${cur.name} » depuis sa création.`);
+        return undoFailure(
+          `Annulation impossible : des opérations ont été enregistrées sur « ${cur.name} » depuis sa création.`,
+        );
       }
       dropAccountIds.add(added.id);
     }
@@ -312,10 +403,14 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
         const peers = currentAccounts.flatMap(a => a.movements.filter(x => x.linkId === m.linkId));
         const [peer, ...extra] = peers;
         if (extra.length > 0 || (peer && (peer.type === m.type || peer.amount !== m.amount || peer.date !== m.date))) {
-          return undoFailure(`Annulation impossible : un virement lié à « ${rem.name} » a changé depuis sa suppression.`);
+          return undoFailure(
+            `Annulation impossible : un virement lié à « ${rem.name} » a changé depuis sa suppression.`,
+          );
         }
         if (peers.length === 0 && peerCur) {
-          return undoFailure(`Annulation impossible : l'autre moitié d'un virement lié à « ${rem.name} » a été supprimée depuis.`);
+          return undoFailure(
+            `Annulation impossible : l'autre moitié d'un virement lié à « ${rem.name} » a été supprimée depuis.`,
+          );
         }
       }
     }
@@ -365,14 +460,22 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
       const curById = new Map(cur.movements.map(m => [m.id, m]));
       const created = after.movements.filter(m => !beforeById.has(m.id));
       const removed = before.movements.map((m, idx) => ({ m, idx })).filter(({ m }) => !afterById.has(m.id));
-      const edited = before.movements.filter(m => { const a = afterById.get(m.id); return a !== undefined && a !== m; });
+      const edited = before.movements.filter(m => {
+        const a = afterById.get(m.id);
+        return a !== undefined && a !== m;
+      });
 
       const toRemoveIds = new Set(created.filter(m => curById.has(m.id)).map(m => m.id));
-      const dependent = cur.movements.some(m => !toRemoveIds.has(m.id)
-        && ((m.correctionOf !== undefined && toRemoveIds.has(m.correctionOf))
-          || (m.rereadOf?.some(id => toRemoveIds.has(id)) ?? false)));
+      const dependent = cur.movements.some(
+        m =>
+          !toRemoveIds.has(m.id) &&
+          ((m.correctionOf !== undefined && toRemoveIds.has(m.correctionOf)) ||
+            (m.rereadOf?.some(id => toRemoveIds.has(id)) ?? false)),
+      );
       if (dependent) {
-        return undoFailure(`Annulation impossible : une saisie plus récente sur ${cur.name} s'appuie sur cette opération.`);
+        return undoFailure(
+          `Annulation impossible : une saisie plus récente sur ${cur.name} s'appuie sur cette opération.`,
+        );
       }
 
       let owned = cur.ownedAmount;
@@ -397,43 +500,55 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
 
       if (edited.length > 0) {
         const editedById = new Map(edited.map(m => [m.id, m]));
-        list = list.map(curM => {
-          const b = editedById.get(curM.id);
-          if (!b) return curM;
-          const a = afterById.get(b.id)!;
-          let nextM: AccountMovement = { ...curM };
-          // Montant déplacé (constat du compte courant d'une paie) : seul l'écart de la commande est rendu.
-          const back = round2(signedAmount(b) - signedAmount(a));
-          if (Math.abs(back) >= EPS) {
-            const signed = round2(signedAmount(curM) + back);
-            nextM = { ...nextM, amount: Math.abs(signed), type: signed < 0 ? 'OUT' : 'IN' };
-            if (curM.kind === 'parental') parental = round2(parental + back);
-            else owned = round2(owned + back);
-          }
-          if (b.date !== a.date && curM.date === a.date) nextM = { ...nextM, date: b.date };
-          if ((b.kind !== a.kind || b.tag !== a.tag) && curM.kind === a.kind && curM.tag === a.tag) {
-            const { kind: _k, tag: _t, ...base } = nextM;
-            nextM = { ...base, ...(b.kind ? { kind: b.kind } : {}), ...(b.tag ? { tag: b.tag } : {}) };
-          }
-          if (b.payId !== a.payId && curM.payId === a.payId) {
-            const { payId: _p, ...base } = nextM;
-            nextM = b.payId && (!livePayIds || livePayIds.has(b.payId)) ? { ...base, payId: b.payId } : base;
-          }
-          // Effet sur les versements cumulés changé par la commande : le même écart est rendu.
-          if (b.depositsDelta !== a.depositsDelta) {
-            const [now, was, set] = [depositsEffect(cur, curM), depositsEffect(before, b), depositsEffect(after, a)];
-            const { depositsDelta: _set, ...base } = nextM;
-            nextM = now !== undefined && was !== undefined && set !== undefined ? withDepositsEffect(cur, base, round2(now + was - set))
-              : b.depositsDelta === undefined ? base : { ...base, depositsDelta: b.depositsDelta };
-          }
-          return nextM;
-        }).filter(m => !editedById.has(m.id) || m.amount >= EPS);
+        list = list
+          .map(curM => {
+            const b = editedById.get(curM.id);
+            if (!b) return curM;
+            const a = afterById.get(b.id)!;
+            let nextM: AccountMovement = { ...curM };
+            // Montant déplacé (constat du compte courant d'une paie) : seul l'écart de la commande est rendu.
+            const back = round2(signedAmount(b) - signedAmount(a));
+            if (Math.abs(back) >= EPS) {
+              const signed = round2(signedAmount(curM) + back);
+              nextM = { ...nextM, amount: Math.abs(signed), type: signed < 0 ? 'OUT' : 'IN' };
+              if (curM.kind === 'parental') parental = round2(parental + back);
+              else owned = round2(owned + back);
+            }
+            if (b.date !== a.date && curM.date === a.date) nextM = { ...nextM, date: b.date };
+            if ((b.kind !== a.kind || b.tag !== a.tag) && curM.kind === a.kind && curM.tag === a.tag) {
+              const { kind: _k, tag: _t, ...base } = nextM;
+              nextM = { ...base, ...(b.kind ? { kind: b.kind } : {}), ...(b.tag ? { tag: b.tag } : {}) };
+            }
+            if (b.payId !== a.payId && curM.payId === a.payId) {
+              const { payId: _p, ...base } = nextM;
+              nextM = b.payId && (!livePayIds || livePayIds.has(b.payId)) ? { ...base, payId: b.payId } : base;
+            }
+            // Effet sur les versements cumulés changé par la commande : le même écart est rendu.
+            if (b.depositsDelta !== a.depositsDelta) {
+              const [now, was, set] = [depositsEffect(cur, curM), depositsEffect(before, b), depositsEffect(after, a)];
+              const { depositsDelta: _set, ...base } = nextM;
+              nextM =
+                now !== undefined && was !== undefined && set !== undefined
+                  ? withDepositsEffect(cur, base, round2(now + was - set))
+                  : b.depositsDelta === undefined
+                    ? base
+                    : { ...base, depositsDelta: b.depositsDelta };
+            }
+            return nextM;
+          })
+          .filter(m => !editedById.has(m.id) || m.amount >= EPS);
       }
 
-      const checkedSince = cur.balanceCheckedAt !== undefined && cur.balanceCheckedAt > (after.balanceCheckedAt ?? '')
-        || cur.movements.some(m => !afterById.has(m.id) && !beforeById.has(m.id) && isBalanceReading(m));
-      if (checkedSince && (Math.abs(owned - cur.ownedAmount) >= EPS || Math.abs(parental - cur.parentalCapital) >= EPS)) {
-        return undoFailure(`Annulation impossible : le solde de ${cur.name} a été relu depuis, c'est lui qui fait foi.`);
+      const checkedSince =
+        (cur.balanceCheckedAt !== undefined && cur.balanceCheckedAt > (after.balanceCheckedAt ?? '')) ||
+        cur.movements.some(m => !afterById.has(m.id) && !beforeById.has(m.id) && isBalanceReading(m));
+      if (
+        checkedSince &&
+        (Math.abs(owned - cur.ownedAmount) >= EPS || Math.abs(parental - cur.parentalCapital) >= EPS)
+      ) {
+        return undoFailure(
+          `Annulation impossible : le solde de ${cur.name} a été relu depuis, c'est lui qui fait foi.`,
+        );
       }
 
       if (owned < -EPS && cur.ownedAmount >= -EPS) {
@@ -450,7 +565,9 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
       } else {
         if (before.totalDeposits === undefined) {
           // Inconnus avant la commande : ils le redeviennent, sauf s'ils ont été saisis depuis.
-          totalDeposits = sameContent(cur.totalDeposits, depositsReplayed(after, cur, after.movements)) ? undefined : cur.totalDeposits;
+          totalDeposits = sameContent(cur.totalDeposits, depositsReplayed(after, cur, after.movements))
+            ? undefined
+            : cur.totalDeposits;
         } else if (after.totalDeposits === undefined && cur.totalDeposits === undefined) {
           // Perdus par la commande (type changé) : ceux d'avant, plus les versements faits depuis.
           totalDeposits = depositsReplayed(before, cur, [...before.movements, ...after.movements]);
@@ -459,10 +576,12 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
           const allRemovedAbsent = removed.every(r => !curById.has(r.m.id));
           if (allCreatedPresent && allRemovedAbsent && after.totalDeposits !== undefined) {
             // Effet réel de la commande aujourd'hui : la note d'un retrait a pu baisser depuis (settleDeposits).
-            const moved = round2(created.reduce((s, c) => {
-              const [now, then] = [depositsEffect(cur, curById.get(c.id) ?? c), depositsEffect(after, c)];
-              return now !== undefined && then !== undefined ? s + now - then : s;
-            }, 0));
+            const moved = round2(
+              created.reduce((s, c) => {
+                const [now, then] = [depositsEffect(cur, curById.get(c.id) ?? c), depositsEffect(after, c)];
+                return now !== undefined && then !== undefined ? s + now - then : s;
+              }, 0),
+            );
             const cmdDelta = round2(after.totalDeposits - before.totalDeposits + moved);
             totalDeposits = round2(cur.totalDeposits - cmdDelta);
           } else {
@@ -472,7 +591,8 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
               if (m) d = round2(d - (depositsEffect({ ...cur, totalDeposits: d }, m) ?? signedAmount(m)));
             }
             for (const { m } of removed) {
-              if (!curById.has(m.id)) d = round2(d + (depositsEffect({ ...cur, totalDeposits: d }, m) ?? signedAmount(m)));
+              if (!curById.has(m.id))
+                d = round2(d + (depositsEffect({ ...cur, totalDeposits: d }, m) ?? signedAmount(m)));
             }
             totalDeposits = d;
           }
@@ -490,9 +610,7 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
       });
     }
 
-    let out = currentAccounts
-      .filter(a => !dropAccountIds.has(a.id))
-      .map(a => replacements.get(a.id) ?? a);
+    let out = currentAccounts.filter(a => !dropAccountIds.has(a.id)).map(a => replacements.get(a.id) ?? a);
     for (const { account: rem, index } of removedAccounts) {
       const clean = withLivePayIdsOn(rem, new Set(rem.movements.map(m => m.id)), livePayIds);
       const copy = [...out];

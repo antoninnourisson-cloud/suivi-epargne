@@ -37,7 +37,11 @@ export interface SetAsideVersion {
  */
 export class SetAsideUnreadable extends Error {
   lost: boolean;
-  constructor(lost: boolean, cause: unknown) { super('SET_ASIDE_UNREADABLE', { cause }); this.name = 'SetAsideUnreadable'; this.lost = lost; }
+  constructor(lost: boolean, cause: unknown) {
+    super('SET_ASIDE_UNREADABLE', { cause });
+    this.name = 'SetAsideUnreadable';
+    this.lost = lost;
+  }
 }
 
 const KEY = storageKey('setAside');
@@ -48,20 +52,27 @@ const DAY_MS = 86_400_000;
 
 const isEntry = (v: unknown): v is SetAsideVersion => {
   const e = v as Partial<SetAsideVersion> | null;
-  return !!e && typeof e.id === 'string' && typeof e.setAsideAt === 'string' && !Number.isNaN(Date.parse(e.setAsideAt)) && typeof e.label === 'string';
+  return (
+    !!e &&
+    typeof e.id === 'string' &&
+    typeof e.setAsideAt === 'string' &&
+    !Number.isNaN(Date.parse(e.setAsideAt)) &&
+    typeof e.label === 'string'
+  );
 };
 
 /** Garde les versions de moins de 30 jours, les plus récentes d'abord, au plus 6. */
 export const pruneSetAside = (list: SetAsideVersion[], nowMs: number): SetAsideVersion[] =>
-  list.filter(e => nowMs - Date.parse(e.setAsideAt) < SET_ASIDE_DAYS * DAY_MS)
+  list
+    .filter(e => nowMs - Date.parse(e.setAsideAt) < SET_ASIDE_DAYS * DAY_MS)
     .sort((a, b) => b.setAsideAt.localeCompare(a.setAsideAt))
     .slice(0, SET_ASIDE_MAX);
 
 // Une seule lecture-écriture à la fois dans cet onglet (le chiffrement est asynchrone).
 let chain: Promise<unknown> = Promise.resolve();
-const exclusive = <T,>(fn: () => Promise<T>): Promise<T> => {
+const exclusive = <T>(fn: () => Promise<T>): Promise<T> => {
   const next = chain.then(fn, fn);
-  chain = next.catch(ignore('l\'échec est rendu à celui qui a demandé l\'écriture'));
+  chain = next.catch(ignore("l'échec est rendu à celui qui a demandé l'écriture"));
   return next;
 };
 
@@ -75,10 +86,13 @@ const readAll = async (): Promise<SetAsideVersion[]> => {
 
 /** Écrit la liste ; si la place manque, abandonne les plus anciennes. Renvoie ce qui a été gardé. */
 const writeAll = async (list: SetAsideVersion[]): Promise<SetAsideVersion[]> => {
-  if (list.length === 0) { await dropCopy(KEY); return []; }
+  if (list.length === 0) {
+    await dropCopy(KEY);
+    return [];
+  }
   // Stockage plein : on retire la plus ancienne, et on réessaie.
   for (let kept = list; kept.length > 0; kept = kept.slice(0, -1)) {
-    if (await writeCopy(KEY, await sealJSON(kept)) !== null) return kept;
+    if ((await writeCopy(KEY, await sealJSON(kept))) !== null) return kept;
   }
   // Rien n'a pu être écrit : la liste déjà enregistrée reste telle quelle.
   return [];
@@ -88,10 +102,17 @@ const writeAll = async (list: SetAsideVersion[]): Promise<SetAsideVersion[]> => 
  * Met une version de côté. Renvoie son identifiant, ou lève si elle n'a pas pu être gardée
  * (stockage bloqué ou plein) : l'appelant ne doit alors rien remplacer sans le dire.
  */
-export const setAsideVersion = (entry: Omit<SetAsideVersion, 'id' | 'setAsideAt'>, nowMs = clockMs()): Promise<string> =>
+export const setAsideVersion = (
+  entry: Omit<SetAsideVersion, 'id' | 'setAsideAt'>,
+  nowMs = clockMs(),
+): Promise<string> =>
   exclusive(async () => {
     let existing: SetAsideVersion[];
-    try { existing = await readAll(); } catch { throw new Error('SET_ASIDE_UNREADABLE'); }
+    try {
+      existing = await readAll();
+    } catch {
+      throw new Error('SET_ASIDE_UNREADABLE');
+    }
     const id = crypto.randomUUID();
     const added: SetAsideVersion = { ...entry, id, setAsideAt: new Date(nowMs).toISOString() };
     const kept = await writeAll(pruneSetAside([added, ...existing], nowMs));
@@ -105,12 +126,20 @@ export const setAsideVersion = (entry: Omit<SetAsideVersion, 'id' | 'setAsideAt'
  */
 export const listSetAside = async (fileId?: string | null, nowMs = clockMs()): Promise<SetAsideVersion[]> => {
   let all: SetAsideVersion[];
-  try { all = await readAll(); } catch (err) { throw new SetAsideUnreadable(!(err instanceof Error && err.message === 'VAULT_UNAVAILABLE'), err); }
+  try {
+    all = await readAll();
+  } catch (err) {
+    throw new SetAsideUnreadable(!(err instanceof Error && err.message === 'VAULT_UNAVAILABLE'), err);
+  }
   return pruneSetAside(all, nowMs).filter(e => !fileId || !e.fileId || e.fileId === fileId);
 };
 
 export const getSetAside = async (id: string): Promise<SetAsideVersion | null> => {
-  try { return (await readAll()).find(e => e.id === id) ?? null; } catch (e) { return ignore('liste illisible : dit par le panneau des versions', null)(e); }
+  try {
+    return (await readAll()).find(e => e.id === id) ?? null;
+  } catch (e) {
+    return ignore('liste illisible : dit par le panneau des versions', null)(e);
+  }
 };
 
 /**
@@ -121,7 +150,8 @@ export const getSetAside = async (id: string): Promise<SetAsideVersion | null> =
 export const clearSetAside = (account: string | null = null): Promise<void> => {
   if (account === null) void dropCopy(KEY);
   return exclusive(async () => {
-    const all = account === null ? [] : await readAll().catch(ignore('illisibles : à qui elles sont, on ne sait pas', []));
+    const all =
+      account === null ? [] : await readAll().catch(ignore('illisibles : à qui elles sont, on ne sait pas', []));
     const others = all.filter(e => e.account && e.account !== account);
     if ((await writeAll(others)).length === 0) await dropCopy(KEY);
   });
@@ -129,7 +159,9 @@ export const clearSetAside = (account: string | null = null): Promise<void> => {
 
 /** Rattache une version à son fichier Drive, connu seulement après la mise de côté (fichier recréé). */
 export const attachSetAside = (id: string, fileId: string): Promise<void> =>
-  exclusive(async () => { await writeAll((await readAll()).map(e => (e.id === id ? { ...e, fileId } : e))); });
+  exclusive(async () => {
+    await writeAll((await readAll()).map(e => (e.id === id ? { ...e, fileId } : e)));
+  });
 
 /**
  * Session expirée d'elle-même : les versions restent leurs 30 jours, chacune visible seulement avec son
@@ -138,7 +170,11 @@ export const attachSetAside = (id: string, fileId: string): Promise<void> =>
 export const dropUnattachedSetAside = (): Promise<void> =>
   exclusive(async () => {
     let all: SetAsideVersion[];
-    try { all = await readAll(); } catch (e) { return ignore('illisibles : personne ne les verra')(e); }
+    try {
+      all = await readAll();
+    } catch (e) {
+      return ignore('illisibles : personne ne les verra')(e);
+    }
     if (all.some(e => !e.fileId)) await writeAll(all.filter(e => e.fileId));
   });
 
@@ -149,7 +185,11 @@ export const dropUnattachedSetAside = (): Promise<void> =>
 const inPlaceOfSetAside = (attempt: () => Promise<string | null>): Promise<string | null> =>
   exclusive(async () => {
     let all: SetAsideVersion[];
-    try { all = await readAll(); } catch (e) { return ignore('illisibles : jamais effacées', null)(e); }
+    try {
+      all = await readAll();
+    } catch (e) {
+      return ignore('illisibles : jamais effacées', null)(e);
+    }
     if (all.length === 0) return null;
     const newestFirst = [...all].sort((a, b) => b.setAsideAt.localeCompare(a.setAsideAt));
     await dropCopy(KEY);
@@ -180,6 +220,10 @@ export const storeUnsent = async (key: string, sealed: string, options: WriteOpt
 export const removeSetAside = (id: string): Promise<void> =>
   exclusive(async () => {
     let all: SetAsideVersion[];
-    try { all = await readAll(); } catch (e) { return ignore('liste illisible : rien n\'est effacé')(e); }
+    try {
+      all = await readAll();
+    } catch (e) {
+      return ignore("liste illisible : rien n'est effacé")(e);
+    }
     await writeAll(all.filter(e => e.id !== id));
   });

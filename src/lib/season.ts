@@ -19,11 +19,14 @@ export const seasonOf = (now: Date): Season | null => {
 export const seasonTouchOn = (): boolean => lsGet(KEY) !== 'off';
 
 export const setSeasonTouch = (on: boolean) => {
-  if (on) lsDel(KEY); else lsSet(KEY, 'off');
+  if (on) lsDel(KEY);
+  else lsSet(KEY, 'off');
   listeners.forEach(l => l());
 };
 
 export const onSeasonTouchChange = (listener: () => void) => {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 };

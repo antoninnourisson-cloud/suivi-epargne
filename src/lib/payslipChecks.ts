@@ -46,28 +46,45 @@ export const payslipConsistency = (f: PayslipExtractedData): PayslipWarning[] =>
   if (has(net) && has(tax) && has(netPaid)) {
     const gap = net - tax - netPaid;
     if (Math.abs(gap) > NET_AFTER_TAX_TOLERANCE) {
-      out.push({ id: 'net-after-tax', fields: ['netAmount', 'incomeTaxWithheld', 'netPaid'],
-        message: `Net avant impôt (${eur(net)}) moins impôt prélevé (${eur(tax)}) donne ${eur(net - tax)}, pas le net payé (${eur(netPaid)}) : écart de ${eur(Math.abs(gap))}. Vérifiez ces trois montants (un acompte ou une retenue sur salaire peut aussi l'expliquer).` });
+      out.push({
+        id: 'net-after-tax',
+        fields: ['netAmount', 'incomeTaxWithheld', 'netPaid'],
+        message: `Net avant impôt (${eur(net)}) moins impôt prélevé (${eur(tax)}) donne ${eur(net - tax)}, pas le net payé (${eur(netPaid)}) : écart de ${eur(Math.abs(gap))}. Vérifiez ces trois montants (un acompte ou une retenue sur salaire peut aussi l'expliquer).`,
+      });
     }
   }
   if (has(gross) && gross > 0) {
     if (has(netTaxable) && netTaxable > gross) {
-      out.push({ id: 'net-taxable-above-gross', fields: ['netTaxable', 'grossAmount'],
-        message: `Le net imposable (${eur(netTaxable)}) dépasse le brut (${eur(gross)}) : l'un des deux a sans doute été mal lu.` });
+      out.push({
+        id: 'net-taxable-above-gross',
+        fields: ['netTaxable', 'grossAmount'],
+        message: `Le net imposable (${eur(netTaxable)}) dépasse le brut (${eur(gross)}) : l'un des deux a sans doute été mal lu.`,
+      });
     }
     // Navigo remboursé : non soumis à cotisations, il s'ajoute après le brut.
     const ceiling = gross + (f.navigoRefund ?? 0) + NET_AFTER_TAX_TOLERANCE;
-    const above = ([['netAmount', net], ['netPaid', netPaid]] as const).filter(([, v]) => has(v) && v > ceiling);
+    const above = (
+      [
+        ['netAmount', net],
+        ['netPaid', netPaid],
+      ] as const
+    ).filter(([, v]) => has(v) && v > ceiling);
     const [firstAbove] = above;
     if (firstAbove) {
-      out.push({ id: 'net-above-gross', fields: [...above.map(([k]) => k), 'grossAmount'],
-        message: `Le net ${above.length > 1 ? 'avant impôt et le net payé dépassent' : firstAbove[0] === 'netAmount' ? 'avant impôt dépasse' : 'payé dépasse'} le brut (${eur(gross)}) : vérifiez ces montants.` });
+      out.push({
+        id: 'net-above-gross',
+        fields: [...above.map(([k]) => k), 'grossAmount'],
+        message: `Le net ${above.length > 1 ? 'avant impôt et le net payé dépassent' : firstAbove[0] === 'netAmount' ? 'avant impôt dépasse' : 'payé dépasse'} le brut (${eur(gross)}) : vérifiez ces montants.`,
+      });
     }
     if (has(charges) && has(net)) {
       const expected = gross - charges + (f.navigoRefund ?? 0);
       if (Math.abs(expected - net) > gross * GROSS_MINUS_CHARGES_SHARE) {
-        out.push({ id: 'gross-minus-charges', fields: ['grossAmount', 'socialCharges', 'netAmount'],
-          message: `Brut moins charges salariales donne ${eur(expected)}, loin du net avant impôt (${eur(net)}) : les charges lues sont peut-être les charges patronales.` });
+        out.push({
+          id: 'gross-minus-charges',
+          fields: ['grossAmount', 'socialCharges', 'netAmount'],
+          message: `Brut moins charges salariales donne ${eur(expected)}, loin du net avant impôt (${eur(net)}) : les charges lues sont peut-être les charges patronales.`,
+        });
       }
     }
   }
@@ -80,12 +97,17 @@ export const payslipConsistency = (f: PayslipExtractedData): PayslipWarning[] =>
  * rectificative, même fiche importée deux fois), sauf celles enregistrées comme
  * « s'ajoute » (deuxième employeur, rappel de salaire), toujours comptées.
  */
-export const countedPayslips = <T extends Pick<PayslipRecord, 'addedAt' | 'addsToPeriod' | 'extracted'>>(slips: T[]): T[] => {
+export const countedPayslips = <T extends Pick<PayslipRecord, 'addedAt' | 'addsToPeriod' | 'extracted'>>(
+  slips: T[],
+): T[] => {
   const latest = new Map<string, T>();
   const kept: T[] = [];
   for (const p of slips) {
     const period = p.extracted?.period;
-    if (!period || p.addsToPeriod) { kept.push(p); continue; }
+    if (!period || p.addsToPeriod) {
+      kept.push(p);
+      continue;
+    }
     const prev = latest.get(period);
     if (!prev || (p.addedAt || '') > (prev.addedAt || '')) latest.set(period, p);
   }
@@ -105,17 +127,22 @@ export interface PayslipMonth<T> {
  * Un rappel de salaire ou un deuxième employeur (« s'ajoute ») s'additionne à la fiche du mois ; lu
  * seul, il passait pour une chute ou une hausse de salaire. Une fiche au mois illisible est écartée.
  */
-export const payslipMonths = <T extends Pick<PayslipRecord, 'addedAt' | 'addsToPeriod' | 'extracted'>>(slips: T[]): PayslipMonth<T>[] => {
+export const payslipMonths = <T extends Pick<PayslipRecord, 'addedAt' | 'addsToPeriod' | 'extracted'>>(
+  slips: T[],
+): PayslipMonth<T>[] => {
   const months = new Map<string, T[]>();
   for (const p of countedPayslips(slips.filter(s => isValidPayslipPeriod(s.extracted?.period)))) {
     const period = p.extracted.period!;
     months.set(period, p.addsToPeriod ? [...(months.get(period) ?? []), p] : [p, ...(months.get(period) ?? [])]);
   }
-  return [...months].sort(([a], [b]) => a.localeCompare(b)).map(([period, list]) => ({
-    period, slips: list,
-    sum: amountOf => {
-      const amounts = list.map(p => amountOf(p.extracted));
-      return amounts.every(has) ? sumEuros(amounts) : undefined;
-    },
-  }));
+  return [...months]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([period, list]) => ({
+      period,
+      slips: list,
+      sum: amountOf => {
+        const amounts = list.map(p => amountOf(p.extracted));
+        return amounts.every(has) ? sumEuros(amounts) : undefined;
+      },
+    }));
 };

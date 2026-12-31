@@ -18,7 +18,9 @@ export default class FlakyReporter {
     this.summaryFile = options.summaryFile ?? process.env.GITHUB_STEP_SUMMARY;
   }
 
-  printsToStdio() { return false; }
+  printsToStdio() {
+    return false;
+  }
 
   onTestEnd(test, result) {
     // Réussi après au moins un échec : c'est le dernier résultat, passé, avec retry > 0.
@@ -32,7 +34,9 @@ export default class FlakyReporter {
   onEnd() {
     if (!this.flaky.length) return;
     for (const t of this.flaky) {
-      this.write(`::warning title=${escapeProperty('Test instable')},file=${escapeProperty(t.file)},line=${t.line}::${escapeData(`${t.title} : réussi seulement au ${t.attempts}e essai.`)}`);
+      this.write(
+        `::warning title=${escapeProperty('Test instable')},file=${escapeProperty(t.file)},line=${t.line}::${escapeData(`${t.title} : réussi seulement au ${t.attempts}e essai.`)}`,
+      );
     }
     if (!this.summaryFile) return;
     const lines = [
@@ -43,6 +47,10 @@ export default class FlakyReporter {
       ...this.flaky.map(t => `- \`${t.file}:${t.line}\` — ${t.title}`),
       '',
     ];
-    try { appendFileSync(this.summaryFile, lines.join('\n')); } catch { /* résumé facultatif */ }
+    try {
+      appendFileSync(this.summaryFile, lines.join('\n'));
+    } catch {
+      /* résumé facultatif */
+    }
   }
 }

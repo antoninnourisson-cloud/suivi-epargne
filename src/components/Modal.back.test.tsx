@@ -17,13 +17,21 @@ const entryState = () => window.history.state as { pecModal?: boolean } | null;
 
 describe('Geste Retour', () => {
   // La fenêtre retire elle-même son entrée en se fermant : la servir avant le test suivant.
-  afterEach(async () => { cleanup(); await vi.waitFor(() => expect(entryState()?.pecModal).toBeFalsy()); await settle(); });
+  afterEach(async () => {
+    cleanup();
+    await vi.waitFor(() => expect(entryState()?.pecModal).toBeFalsy());
+    await settle();
+  });
 
   it("ouvrir pose une entrée ; Retour ferme la fenêtre sans changer l'adresse", async () => {
     window.history.replaceState(null, '', '/?partage=1');
     const onClose = vi.fn();
     const before = window.history.length;
-    render(<Modal open onClose={onClose} label="Feuille" variant="sheet"><button>Ok</button></Modal>);
+    render(
+      <Modal open onClose={onClose} label="Feuille" variant="sheet">
+        <button>Ok</button>
+      </Modal>,
+    );
     expect(window.history.length).toBe(before + 1);
     expect(entryState()?.pecModal).toBe(true);
     await goBack();
@@ -33,7 +41,11 @@ describe('Geste Retour', () => {
 
   it("fermée par Échap puis retirée : l'entrée est retirée, sans second appel", async () => {
     const onClose = vi.fn();
-    const Host = ({ open }: { open: boolean }) => <Modal open={open} onClose={onClose} label="Feuille"><button>Ok</button></Modal>;
+    const Host = ({ open }: { open: boolean }) => (
+      <Modal open={open} onClose={onClose} label="Feuille">
+        <button>Ok</button>
+      </Modal>
+    );
     const { rerender } = render(<Host open />);
     expect(entryState()?.pecModal).toBe(true);
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -45,11 +57,18 @@ describe('Geste Retour', () => {
   });
 
   it('fenêtres empilées : un Retour ferme la plus haute seulement', async () => {
-    const low = vi.fn(), high = vi.fn();
-    const Both = ({ withHigh }: { withHigh: boolean }) => (<>
-      <Modal open onClose={low} label="Dessous"><button>A</button></Modal>
-      <Modal open={withHigh} onClose={high} label="Dessus"><button>B</button></Modal>
-    </>);
+    const low = vi.fn(),
+      high = vi.fn();
+    const Both = ({ withHigh }: { withHigh: boolean }) => (
+      <>
+        <Modal open onClose={low} label="Dessous">
+          <button>A</button>
+        </Modal>
+        <Modal open={withHigh} onClose={high} label="Dessus">
+          <button>B</button>
+        </Modal>
+      </>
+    );
     const { rerender } = render(<Both withHigh={false} />);
     rerender(<Both withHigh />);
     await goBack();
@@ -59,7 +78,11 @@ describe('Geste Retour', () => {
 
   it("voile qui ne ferme pas : Retour laisse la fenêtre ouverte et remet l'entrée", async () => {
     const onClose = vi.fn();
-    render(<Modal open onClose={onClose} label="Parcours" variant="page" closeOnScrim={false}><button>Ok</button></Modal>);
+    render(
+      <Modal open onClose={onClose} label="Parcours" variant="page" closeOnScrim={false}>
+        <button>Ok</button>
+      </Modal>,
+    );
     await goBack();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'Parcours' })).toBeTruthy();
@@ -69,7 +92,11 @@ describe('Geste Retour', () => {
   });
 
   it("fenêtre qui reste ouverte après Retour (confirmation d'abandon) : l'entrée revient", async () => {
-    render(<Modal open onClose={() => {}} label="Reste"><button>Ok</button></Modal>);
+    render(
+      <Modal open onClose={() => {}} label="Reste">
+        <button>Ok</button>
+      </Modal>,
+    );
     window.history.back();
     await new Promise(r => setTimeout(r, 150));
     expect(entryState()?.pecModal).toBe(true);
@@ -77,7 +104,13 @@ describe('Geste Retour', () => {
 
   it('sous le verrou (fenêtre inerte) : Retour ne ferme pas', async () => {
     const onClose = vi.fn();
-    render(<div {...{ inert: true }}><Modal open onClose={onClose} label="Fenêtre"><input aria-label="Champ" /></Modal></div>);
+    render(
+      <div {...{ inert: true }}>
+        <Modal open onClose={onClose} label="Fenêtre">
+          <input aria-label="Champ" />
+        </Modal>
+      </div>,
+    );
     await goBack();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -87,11 +120,13 @@ describe('Feuille du bas et clavier', () => {
   type FakeVV = EventTarget & { height: number; offsetTop: number; scale: number };
   const fakeViewport = (height: number): FakeVV => Object.assign(new EventTarget(), { height, offsetTop: 0, scale: 1 });
   const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
-  const install = (vv: FakeVV | undefined) => Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+  const install = (vv: FakeVV | undefined) =>
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
   afterEach(async () => {
     cleanup();
     await settle();
-    if (original) Object.defineProperty(window, 'visualViewport', original); else delete (window as unknown as Record<string, unknown>).visualViewport;
+    if (original) Object.defineProperty(window, 'visualViewport', original);
+    else delete (window as unknown as Record<string, unknown>).visualViewport;
   });
   const overlayOf = () => screen.getByRole('dialog').parentElement!;
 
@@ -99,7 +134,11 @@ describe('Feuille du bas et clavier', () => {
     Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
     const vv = fakeViewport(800);
     install(vv);
-    render(<Modal open onClose={() => {}} label="Feuille" variant="sheet"><input aria-label="Champ" /></Modal>);
+    render(
+      <Modal open onClose={() => {}} label="Feuille" variant="sheet">
+        <input aria-label="Champ" />
+      </Modal>,
+    );
     expect(overlayOf().style.getPropertyValue('--kb-inset')).toBe('0px');
     vv.height = 500;
     vv.dispatchEvent(new Event('resize'));
@@ -114,17 +153,29 @@ describe('Feuille du bas et clavier', () => {
     const vv = fakeViewport(400);
     vv.scale = 2;
     install(vv);
-    render(<Modal open onClose={() => {}} label="Feuille" variant="sheet"><p>Texte</p></Modal>);
+    render(
+      <Modal open onClose={() => {}} label="Feuille" variant="sheet">
+        <p>Texte</p>
+      </Modal>,
+    );
     expect(overlayOf().style.getPropertyValue('--kb-inset')).toBe('0px');
   });
 
   it('boîte centrée ou sans viewport visuel : rien ne change', () => {
     install(fakeViewport(400));
-    const { unmount } = render(<Modal open onClose={() => {}} label="Boîte"><p>Texte</p></Modal>);
+    const { unmount } = render(
+      <Modal open onClose={() => {}} label="Boîte">
+        <p>Texte</p>
+      </Modal>,
+    );
     expect(overlayOf().style.getPropertyValue('--kb-inset')).toBe('');
     unmount();
     install(undefined);
-    render(<Modal open onClose={() => {}} label="Feuille" variant="sheet"><p>Texte</p></Modal>);
+    render(
+      <Modal open onClose={() => {}} label="Feuille" variant="sheet">
+        <p>Texte</p>
+      </Modal>,
+    );
     expect(overlayOf().style.getPropertyValue('--kb-inset')).toBe('');
   });
 });

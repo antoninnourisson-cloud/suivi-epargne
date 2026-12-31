@@ -12,7 +12,13 @@ const YEAR = FIXED_NOW.getFullYear();
 const openDemo = async (page: Page, query = '') => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
   await page.clock.setFixedTime(FIXED_NOW);
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto(`/?demo=1${query}`);
 };
 
@@ -31,12 +37,12 @@ const openYearSheet = async (page: Page) => {
 /** Ouvre une carte des Paramètres (repliées par défaut). */
 const openCard = async (page: Page, name: string) => {
   const button = page.locator('main').getByRole('button', { name, exact: true });
-  if (await button.getAttribute('aria-expanded') !== 'true') await button.click();
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
 };
 
 test.describe('Votre année (démo)', () => {
-  test('l\'Historique propose « Votre année » et ses pages', async ({ page, isMobile }) => {
+  test("l'Historique propose « Votre année » et ses pages", async ({ page, isMobile }) => {
     await openDemo(page);
     await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
     await goTo(page, 'Historique', isMobile);

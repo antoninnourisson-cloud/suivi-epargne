@@ -10,11 +10,17 @@ import { formatEUR } from '../lib/format';
 const hasTwoShares = (a: { ownedAmount: number; parentalCapital: number }) =>
   a.ownedAmount > 0 && a.parentalCapital > 0;
 
-export const AccountTotal: React.FC<{ account: { ownedAmount: number; parentalCapital: number }; className?: string }> = ({ account, className }) =>
+export const AccountTotal: React.FC<{
+  account: { ownedAmount: number; parentalCapital: number };
+  className?: string;
+}> = ({ account, className }) =>
   hasTwoShares(account) ? (
     // Sur un écran étroit, le montant passe sous « Total banque : » plutôt que d'élargir
     // la colonne ; il n'est jamais coupé.
-    <div className={`text-xs text-on-surface-variant ${className ?? ''}`} title="Montant affiché par la banque (votre part + celle de vos parents)">
+    <div
+      className={`text-xs text-on-surface-variant ${className ?? ''}`}
+      title="Montant affiché par la banque (votre part + celle de vos parents)"
+    >
       Total banque : <span className="whitespace-nowrap">{formatEUR(bankTotal(account), 2)}</span>
     </div>
   ) : null;

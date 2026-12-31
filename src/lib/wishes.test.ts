@@ -2,12 +2,38 @@
 import { describe, it, expect } from 'vitest';
 import type { Wish } from '../types';
 import {
-  addWishCategory, boughtWishes, DEFAULT_WISH_CATEGORIES, groupWishes, isPriceStale, markWishBought, moveWishes, normalizeWishUrl, openWishes,
-  removeWishCategory, renameWishCategory, restoreWish, safeWishUrl, sanitizeWishCategories, sanitizeWishes, stalePriceNote, wishCategoriesOf,
-  wishCountIn, wishesToComplete, wishesTotal, isStillWantedDue, workTime,
+  addWishCategory,
+  boughtWishes,
+  DEFAULT_WISH_CATEGORIES,
+  groupWishes,
+  isPriceStale,
+  markWishBought,
+  moveWishes,
+  normalizeWishUrl,
+  openWishes,
+  removeWishCategory,
+  renameWishCategory,
+  restoreWish,
+  safeWishUrl,
+  sanitizeWishCategories,
+  sanitizeWishes,
+  stalePriceNote,
+  wishCategoriesOf,
+  wishCountIn,
+  wishesToComplete,
+  wishesTotal,
+  isStillWantedDue,
+  workTime,
 } from './wishes';
 
-const wish = (id: string, over: Partial<Wish> = {}): Wish => ({ id, name: `Envie ${id}`, price: 100, priceDate: '2026-11-01', category: 'Maison', ...over });
+const wish = (id: string, over: Partial<Wish> = {}): Wish => ({
+  id,
+  name: `Envie ${id}`,
+  price: 100,
+  priceDate: '2026-11-01',
+  category: 'Maison',
+  ...over,
+});
 
 describe('sanitizeWishes', () => {
   it('écarte les entrées illisibles : nom vide, identifiant absent ou en double', () => {
@@ -16,7 +42,9 @@ describe('sanitizeWishes', () => {
       wish('a', { name: '   ' }),
       { name: 'sans id', price: 5, priceDate: '2026-11-01', category: 'Maison' },
       { ...wish('ok'), name: 'doublon' },
-      null, 'texte', 42,
+      null,
+      'texte',
+      42,
     ]);
     expect(out?.map(w => w.id)).toEqual(['ok']);
   });
@@ -32,7 +60,10 @@ describe('sanitizeWishes', () => {
       wish('ok', { price: 0 }),
     ])!;
     expect(out.map(w => w.id)).toEqual(['sans', 'b', 'c', 'd', 'e', 'f', 'ok']);
-    for (const w of out.slice(0, 6)) { expect('price' in w).toBe(false); expect('priceDate' in w).toBe(false); }
+    for (const w of out.slice(0, 6)) {
+      expect('price' in w).toBe(false);
+      expect('priceDate' in w).toBe(false);
+    }
     expect(out[6]).toMatchObject({ price: 0, priceDate: '2026-11-01' });
   });
 
@@ -44,7 +75,13 @@ describe('sanitizeWishes', () => {
       wish('d', { url: 'http://exemple.fr' }),
       wish('e', { url: 42 as unknown as string }),
     ])!;
-    expect(out.map(w => w.url)).toEqual([undefined, undefined, 'https://exemple.fr/livre', 'http://exemple.fr', undefined]);
+    expect(out.map(w => w.url)).toEqual([
+      undefined,
+      undefined,
+      'https://exemple.fr/livre',
+      'http://exemple.fr',
+      undefined,
+    ]);
     expect(out).toHaveLength(5);
   });
 
@@ -75,7 +112,10 @@ describe('sanitizeWishes', () => {
   });
 
   it('est stable : nettoyer deux fois donne le même résultat', () => {
-    const once = sanitizeWishes([wish('a', { url: ' https://exemple.fr ', note: ' n ' }), wish('b', { boughtAt: '2026-10-10' })])!;
+    const once = sanitizeWishes([
+      wish('a', { url: ' https://exemple.fr ', note: ' n ' }),
+      wish('b', { boughtAt: '2026-10-10' }),
+    ])!;
     expect(sanitizeWishes(once)).toEqual(once);
   });
 });
@@ -84,7 +124,18 @@ describe('liens', () => {
   it('safeWishUrl : http et https seulement', () => {
     expect(safeWishUrl('https://exemple.fr/a?b=1')).toBe('https://exemple.fr/a?b=1');
     expect(safeWishUrl('HTTP://exemple.fr')).toBe('HTTP://exemple.fr');
-    for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'ftp://x.fr', 'exemple.fr', '', 'https://', undefined, null, 3]) expect(safeWishUrl(bad)).toBeUndefined();
+    for (const bad of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      'ftp://x.fr',
+      'exemple.fr',
+      '',
+      'https://',
+      undefined,
+      null,
+      3,
+    ])
+      expect(safeWishUrl(bad)).toBeUndefined();
   });
   it('normalizeWishUrl : ajoute https:// à une saisie sans schéma, refuse un autre schéma', () => {
     expect(normalizeWishUrl('exemple.fr/livre')).toBe('https://exemple.fr/livre');
@@ -113,9 +164,15 @@ describe('catégories', () => {
     expect(addWishCategory(['Maison'], 'MAISON')).toMatchObject({ ok: false });
   });
   it('renommage : change le nom à sa place, refuse un nom pris par une autre', () => {
-    expect(renameWishCategory(['Maison', 'Livres'], 'Livres', 'Lecture')).toEqual({ ok: true, categories: ['Maison', 'Lecture'] });
+    expect(renameWishCategory(['Maison', 'Livres'], 'Livres', 'Lecture')).toEqual({
+      ok: true,
+      categories: ['Maison', 'Lecture'],
+    });
     expect(renameWishCategory(['Maison', 'Livres'], 'Livres', 'maison')).toMatchObject({ ok: false });
-    expect(renameWishCategory(['Maison', 'Livres'], 'Livres', 'livres')).toEqual({ ok: true, categories: ['Maison', 'livres'] });
+    expect(renameWishCategory(['Maison', 'Livres'], 'Livres', 'livres')).toEqual({
+      ok: true,
+      categories: ['Maison', 'livres'],
+    });
     expect(renameWishCategory(['Maison'], 'Maison', ' ')).toMatchObject({ ok: false });
   });
   it('retrait : sans envie direct ; avec envies, seulement en les déplaçant ; jamais la dernière', () => {
@@ -123,11 +180,18 @@ describe('catégories', () => {
     expect(removeWishCategory(['Maison', 'Livres'], 'Livres', 2)).toMatchObject({ ok: false });
     expect(removeWishCategory(['Maison', 'Livres'], 'Livres', 2, 'Livres')).toMatchObject({ ok: false });
     expect(removeWishCategory(['Maison', 'Livres'], 'Livres', 2, 'Inconnue')).toMatchObject({ ok: false });
-    expect(removeWishCategory(['Maison', 'Livres'], 'Livres', 2, 'Maison')).toEqual({ ok: true, categories: ['Maison'] });
+    expect(removeWishCategory(['Maison', 'Livres'], 'Livres', 2, 'Maison')).toEqual({
+      ok: true,
+      categories: ['Maison'],
+    });
     expect(removeWishCategory(['Maison'], 'Maison', 0)).toMatchObject({ ok: false });
   });
   it('déplacement et compte, achetées comprises', () => {
-    const list = [wish('a'), wish('b', { category: 'Livres' }), wish('c', { category: 'Livres', boughtAt: '2026-10-10' })];
+    const list = [
+      wish('a'),
+      wish('b', { category: 'Livres' }),
+      wish('c', { category: 'Livres', boughtAt: '2026-10-10' }),
+    ];
     expect(wishCountIn(list, 'Livres')).toBe(2);
     expect(moveWishes(list, 'Livres', 'Maison').map(w => w.category)).toEqual(['Maison', 'Maison', 'Maison']);
   });
@@ -143,7 +207,11 @@ describe('regroupement et totaux', () => {
   ];
   it("groupe dans l'ordre des catégories, avec totaux exacts, sans catégorie vide ni envie achetée", () => {
     const groups = groupWishes(list, ['Livres', 'Maison', 'Tech']);
-    expect(groups.map(g => [g.category, g.total, g.wishes.length])).toEqual([['Livres', 45, 1], ['Maison', 360, 2], ['Vieille catégorie', 20, 1]]);
+    expect(groups.map(g => [g.category, g.total, g.wishes.length])).toEqual([
+      ['Livres', 45, 1],
+      ['Maison', 360, 2],
+      ['Vieille catégorie', 20, 1],
+    ]);
   });
   it('total général : seulement ce qui reste à acheter', () => {
     expect(wishesTotal(openWishes(list))).toBe(425);
@@ -212,8 +280,14 @@ describe('achat et retour en envie', () => {
 describe('temps de travail et « Encore envie ? »', () => {
   it('un prix en temps de travail, d’après la paie nette du mois', () => {
     expect([10, 60, 100, 260, 480, 900, 2000, 6000].map(p => workTime(p, 2000))).toEqual([
-      "moins d'une heure de travail", 'environ 5 h de travail', 'environ une journée de travail', 'environ 3 jours de travail',
-      'environ une semaine de travail', 'environ 2 semaines de travail', 'environ un mois de travail', 'environ 3 mois de travail',
+      "moins d'une heure de travail",
+      'environ 5 h de travail',
+      'environ une journée de travail',
+      'environ 3 jours de travail',
+      'environ une semaine de travail',
+      'environ 2 semaines de travail',
+      'environ un mois de travail',
+      'environ 3 mois de travail',
     ]);
     expect(workTime(undefined, 2000)).toBeNull();
     expect(workTime(480, 0)).toBeNull();

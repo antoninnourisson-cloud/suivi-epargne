@@ -11,19 +11,43 @@ import { Journal } from './Journal';
 
 afterEach(cleanup);
 
-const accounts: SavingsAccount[] = [{
-  id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 1000, ownedAmount: 800, parentalCapital: 200,
-  interestRate: 1.7, rateHistory: [{ date: '2026-08-01', rate: 2.4 }],
-  movements: [
-    { id: 'm1', date: '2026-09-15', amount: 250, label: 'Épargne du mois', type: 'IN' },
-    { id: 'm2', date: '2026-09-10', amount: 200, label: 'Versement des parents', type: 'IN', kind: 'parental' },
-  ],
-}, { id: 'ldds', name: 'LDDS', institution: 'B', type: AccountType.LDDS, totalAmount: 0, ownedAmount: 0, parentalCapital: 0, movements: [] }];
+const accounts: SavingsAccount[] = [
+  {
+    id: 'la',
+    name: 'Livret A',
+    institution: 'B',
+    type: AccountType.LIVRET_A,
+    totalAmount: 1000,
+    ownedAmount: 800,
+    parentalCapital: 200,
+    interestRate: 1.7,
+    rateHistory: [{ date: '2026-08-01', rate: 2.4 }],
+    movements: [
+      { id: 'm1', date: '2026-09-15', amount: 250, label: 'Épargne du mois', type: 'IN' },
+      { id: 'm2', date: '2026-09-10', amount: 200, label: 'Versement des parents', type: 'IN', kind: 'parental' },
+    ],
+  },
+  {
+    id: 'ldds',
+    name: 'LDDS',
+    institution: 'B',
+    type: AccountType.LDDS,
+    totalAmount: 0,
+    ownedAmount: 0,
+    parentalCapital: 0,
+    movements: [],
+  },
+];
 
 const setup = (trackingStartDate?: string) => {
   const props = {
-    accounts, onDeleteMovement: vi.fn(), onRevertRate: vi.fn(), onRemoveCancelling: vi.fn(),
-    onSetTrackingStart: vi.fn(), onToggleAdjustment: vi.fn(), trackingStartDate,
+    accounts,
+    onDeleteMovement: vi.fn(),
+    onRevertRate: vi.fn(),
+    onRemoveCancelling: vi.fn(),
+    onSetTrackingStart: vi.fn(),
+    onToggleAdjustment: vi.fn(),
+    trackingStartDate,
   };
   const view = render(<Journal {...props} />);
   return { ...props, ...view };
@@ -46,11 +70,22 @@ describe('Journal', () => {
       { ...accounts[0], ownedAmount: 800, parentalCapital: 7000, totalAmount: 7800, movements: [] },
       { ...accounts[1], id: 'lep', name: 'LEP', ownedAmount: 0, parentalCapital: 2500, totalAmount: 2500 },
     ];
-    const r = recordRestitution({ accounts: shared }, { date: '2027-01-02', today: '2027-01-02', fiscal: DEFAULT_FISCAL_CONFIG });
+    const r = recordRestitution(
+      { accounts: shared },
+      { date: '2027-01-02', today: '2027-01-02', fiscal: DEFAULT_FISCAL_CONFIG },
+    );
     if (!r.ok) throw new Error(r.error);
-    const props = { onDeleteMovement: vi.fn(), onRevertRate: vi.fn(), onRemoveCancelling: vi.fn(), onSetTrackingStart: vi.fn(), onToggleAdjustment: vi.fn() };
+    const props = {
+      onDeleteMovement: vi.fn(),
+      onRevertRate: vi.fn(),
+      onRemoveCancelling: vi.fn(),
+      onSetTrackingStart: vi.fn(),
+      onToggleAdjustment: vi.fn(),
+    };
     const out = (from: SavingsAccount[]) => {
-      const { container, unmount } = render(<Journal {...props} accounts={from} restitution={r.next.parentalRestitution} />);
+      const { container, unmount } = render(
+        <Journal {...props} accounts={from} restitution={r.next.parentalRestitution} />,
+      );
       const lines = Array.from(container.querySelectorAll('li')).filter(li => li.textContent!.includes('Restitution'));
       expect(lines.map(li => li.innerHTML).join('')).not.toContain('text-loss');
       const amounts = lines.map(li => li.textContent!.replace(/\s/g, '').match(/−(\d+)/)?.[1]);

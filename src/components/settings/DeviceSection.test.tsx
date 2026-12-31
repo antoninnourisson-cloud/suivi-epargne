@@ -7,15 +7,26 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 const persist = vi.hoisted(() => ({ state: 'not-granted' as string, next: 'granted' as string, request: vi.fn() }));
 vi.mock('../../services/persistentStorage', () => ({
   getPersistState: async () => persist.state,
-  requestPersist: async () => { persist.request(); return persist.next; },
+  requestPersist: async () => {
+    persist.request();
+    return persist.next;
+  },
 }));
 
 import { DeviceSection } from './DeviceSection';
 import { clearErrorJournal, readErrorJournal, recordError } from '../../lib/errorJournal';
 
 describe('DeviceSection', () => {
-  beforeEach(() => { localStorage.clear(); persist.state = 'not-granted'; persist.next = 'granted'; persist.request.mockReset(); });
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  beforeEach(() => {
+    localStorage.clear();
+    persist.state = 'not-granted';
+    persist.next = 'granted';
+    persist.request.mockReset();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it('stockage ordinaire : explique, puis redemande la protection', async () => {
     render(<DeviceSection />);
@@ -56,7 +67,9 @@ describe('DeviceSection', () => {
     expect(screen.getByText('Error: Solde # € introuvable')).toBeTruthy();
     expect(screen.getByText('Où : Dashboard')).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Copier/ })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copier/ }));
+    });
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Error: réseau'));
     expect(screen.getByRole('status').textContent).toBe('Journal copié.');
     fireEvent.click(screen.getByRole('button', { name: /Effacer/ }));
@@ -66,9 +79,18 @@ describe('DeviceSection', () => {
 
   it('copie refusée : le dit', async () => {
     recordError('script', new Error('x'));
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async () => { throw new Error('refus'); } } });
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: {
+        writeText: async () => {
+          throw new Error('refus');
+        },
+      },
+    });
     render(<DeviceSection />);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Copier/ })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copier/ }));
+    });
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Copie impossible sur ce navigateur.'));
     clearErrorJournal();
   });

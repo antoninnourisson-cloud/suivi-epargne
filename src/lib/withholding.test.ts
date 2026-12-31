@@ -4,8 +4,19 @@ import type { Donation, PayslipRecord } from '../types';
 import { incomeTaxOnSalaries } from './finance';
 import { isFullCheck, withholdingCheck, withholdingSeason, type WithholdingCheck } from './withholding';
 
-const slip = (period: string, netTaxable: number | undefined, incomeTaxWithheld: number | undefined, extra: Partial<PayslipRecord> = {}): PayslipRecord => ({
-  id: `${period}-${netTaxable}`, fileId: '', fileName: '', addedAt: `${period}-28`, reviewed: true, extracted: { period, netTaxable, incomeTaxWithheld }, ...extra,
+const slip = (
+  period: string,
+  netTaxable: number | undefined,
+  incomeTaxWithheld: number | undefined,
+  extra: Partial<PayslipRecord> = {},
+): PayslipRecord => ({
+  id: `${period}-${netTaxable}`,
+  fileId: '',
+  fileName: '',
+  addedAt: `${period}-28`,
+  reviewed: true,
+  extracted: { period, netTaxable, incomeTaxWithheld },
+  ...extra,
 });
 const year = (from: number, to: number, taxable: number, tax: number) =>
   Array.from({ length: to - from + 1 }, (_, k) => slip(`2026-${String(from + k).padStart(2, '0')}`, taxable, tax));
@@ -63,7 +74,17 @@ describe('impôt à la source', () => {
   });
 
   it('moins de trois mois lisibles, ou une autre année : pas d’estimation, le nombre de mois est dit', () => {
-    const c = withholdingCheck([...year(1, 2, 2200, 50), slip('2026-03', undefined, 50), slip('2026-04', 2200, undefined), slip('2025-12', 2200, 50)], [], DEFAULT_FISCAL_CONFIG, 2026);
+    const c = withholdingCheck(
+      [
+        ...year(1, 2, 2200, 50),
+        slip('2026-03', undefined, 50),
+        slip('2026-04', 2200, undefined),
+        slip('2025-12', 2200, 50),
+      ],
+      [],
+      DEFAULT_FISCAL_CONFIG,
+      2026,
+    );
     expect(isFullCheck(c)).toBe(false);
     expect(c.months).toBe(2);
   });

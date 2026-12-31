@@ -58,7 +58,8 @@ export const accountAgeYears = (openingISO: string, asOfDate: Date = clockDate()
   let full = today.getFullYear() - o.getFullYear();
   const anniversary = (years: number) => new Date(o.getFullYear() + years, o.getMonth(), o.getDate());
   if (today < anniversary(full)) full -= 1;
-  const last = anniversary(full), next = anniversary(full + 1);
+  const last = anniversary(full),
+    next = anniversary(full + 1);
   return full + (today.getTime() - last.getTime()) / (next.getTime() - last.getTime());
 };
 
@@ -76,7 +77,10 @@ const OLD_PEL_EXEMPT_YEARS = 12;
  *   https://www.service-public.gouv.fr/particuliers/vosdroits/F16136
  * Date d'ouverture inconnue : jamais d'exonération non prouvée (imposé, par prudence).
  */
-export const isHousingSavingsIncomeTaxExempt = (account: { type: AccountType; openingDate?: string }, asOfDate: Date = clockDate()): boolean => {
+export const isHousingSavingsIncomeTaxExempt = (
+  account: { type: AccountType; openingDate?: string },
+  asOfDate: Date = clockDate(),
+): boolean => {
   if (!account.openingDate || account.openingDate >= HOUSING_SAVINGS_REFORM) return false;
   if (account.type === AccountType.CEL) return true;
   if (account.type === AccountType.PEL) return accountAgeYears(account.openingDate, asOfDate) < OLD_PEL_EXEMPT_YEARS;
@@ -98,12 +102,13 @@ export const isHousingSavingsIncomeTaxExempt = (account: { type: AccountType; op
 export const socialChargesRateFor = (
   account: { type: AccountType; openingDate?: string },
   cfg: FiscalConfig,
-  asOfDate: Date = clockDate()
+  asOfDate: Date = clockDate(),
 ): number => {
   // Les paramètres n'ont que leur valeur du moment : une année d'avant la hausse garde l'ancien taux.
   if (asOfDate.getFullYear() < SOCIAL_CHARGES_RISE_YEAR) return SOCIAL_CHARGES_BEFORE_2026;
   return account.type === AccountType.ASSURANCE_VIE || isHousingSavingsIncomeTaxExempt(account, asOfDate)
-    ? (cfg.socialChargesLifeInsurance ?? SOCIAL_CHARGES_LIFE_INSURANCE) : cfg.socialChargesCapital;
+    ? (cfg.socialChargesLifeInsurance ?? SOCIAL_CHARGES_LIFE_INSURANCE)
+    : cfg.socialChargesCapital;
 };
 
 /**
@@ -112,12 +117,19 @@ export const socialChargesRateFor = (
  * l'acompte de 12,8 % au versement des intérêts.
  */
 export const YEARLY_TAXED_INTEREST_TYPES: readonly AccountType[] = [
-  AccountType.LIVRET_BANCAIRE, AccountType.COMPTE_A_TERME, AccountType.PEL, AccountType.CEL, AccountType.COMPTE_COURANT, AccountType.AUTRE,
+  AccountType.LIVRET_BANCAIRE,
+  AccountType.COMPTE_A_TERME,
+  AccountType.PEL,
+  AccountType.CEL,
+  AccountType.COMPTE_COURANT,
+  AccountType.AUTRE,
 ];
 
 /** Intérêts de l'année soumis à l'impôt sur le revenu (PFU) : type imposé chaque année, hors exonération d'épargne logement. */
-export const hasTaxableYearlyInterest = (account: { type: AccountType; openingDate?: string }, asOfDate: Date = clockDate()): boolean =>
-  YEARLY_TAXED_INTEREST_TYPES.includes(account.type) && !isHousingSavingsIncomeTaxExempt(account, asOfDate);
+export const hasTaxableYearlyInterest = (
+  account: { type: AccountType; openingDate?: string },
+  asOfDate: Date = clockDate(),
+): boolean => YEARLY_TAXED_INTEREST_TYPES.includes(account.type) && !isHousingSavingsIncomeTaxExempt(account, asOfDate);
 
 /**
  * Part des gains d'une assurance vie encore soumise aux prélèvements sociaux au retrait :
@@ -127,24 +139,34 @@ export const hasTaxableYearlyInterest = (account: { type: AccountType; openingDa
  * Répartition inconnue : tout est compté (prudent). Autres comptes : 1.
  */
 export const socialChargesShareAtWithdrawal = (account: { type: AccountType; euroFundPct?: number }): number =>
-  account.type === AccountType.ASSURANCE_VIE && account.euroFundPct !== undefined && Number.isFinite(account.euroFundPct)
-    ? Math.max(0, Math.min(1, 1 - account.euroFundPct / 100)) : 1;
+  account.type === AccountType.ASSURANCE_VIE &&
+  account.euroFundPct !== undefined &&
+  Number.isFinite(account.euroFundPct)
+    ? Math.max(0, Math.min(1, 1 - account.euroFundPct / 100))
+    : 1;
 
 /**
  * Part du fonds euros dans les gains de l'année une fois ses prélèvements sociaux retenus : elle a
  * baissé d'autant. 1 000 € de gains, moitié fonds euros : 500 € d'unités de compte sur 914 € crédités.
  */
-const afterYearlyCharges = <T extends { type: AccountType; euroFundPct?: number }>(account: T, fiscalConfig: FiscalConfig, asOfDate: Date): T => {
+const afterYearlyCharges = <T extends { type: AccountType; euroFundPct?: number }>(
+  account: T,
+  fiscalConfig: FiscalConfig,
+  asOfDate: Date,
+): T => {
   const due = socialChargesShareAtWithdrawal(account);
   if (due >= 1) return account;
-  return { ...account, euroFundPct: 100 * (1 - due / (1 - (1 - due) * socialChargesRateFor(account, fiscalConfig, asOfDate))) };
+  return {
+    ...account,
+    euroFundPct: 100 * (1 - due / (1 - (1 - due) * socialChargesRateFor(account, fiscalConfig, asOfDate))),
+  };
 };
 
 export const computeCapitalGainsTax = (
   account: { type: AccountType; openingDate?: string; euroFundPct?: number },
   grossInterest: number,
   fiscalConfig: FiscalConfig,
-  asOfDate: Date = clockDate()
+  asOfDate: Date = clockDate(),
 ): CapitalTaxBreakdown => {
   if (grossInterest <= 0) {
     return { grossInterest, socialCharges: 0, incomeTax: 0, netInterest: grossInterest, regime: 'PFU' };
@@ -153,18 +175,23 @@ export const computeCapitalGainsTax = (
   // Date d'ouverture inconnue => on ne peut pas prouver l'ancienneté requise pour une
   // exonération : on suppose le cas le moins favorable (compte récent) plutôt que d'afficher
   // un net optimiste et faux.
-  const ageYears = account.openingDate
-    ? accountAgeYears(account.openingDate, asOfDate)
-    : 0;
+  const ageYears = account.openingDate ? accountAgeYears(account.openingDate, asOfDate) : 0;
 
   // Assurance vie : les prélèvements sociaux du fonds euros sont déjà payés chaque année.
-  const socialCharges = grossInterest * socialChargesShareAtWithdrawal(account) * socialChargesRateFor(account, fiscalConfig, asOfDate);
+  const socialCharges =
+    grossInterest * socialChargesShareAtWithdrawal(account) * socialChargesRateFor(account, fiscalConfig, asOfDate);
 
-  const withMaturity = (maturityYears: number, reducedRate: number, regimeIfMature: CapitalTaxRegime): CapitalTaxBreakdown => {
+  const withMaturity = (
+    maturityYears: number,
+    reducedRate: number,
+    regimeIfMature: CapitalTaxRegime,
+  ): CapitalTaxBreakdown => {
     const mature = ageYears >= maturityYears;
     const incomeTax = grossInterest * (mature ? reducedRate : PFU_INCOME_TAX_RATE);
     return {
-      grossInterest, socialCharges, incomeTax,
+      grossInterest,
+      socialCharges,
+      incomeTax,
       netInterest: grossInterest - socialCharges - incomeTax,
       regime: mature ? regimeIfMature : 'PFU',
     };
@@ -178,7 +205,13 @@ export const computeCapitalGainsTax = (
     // Les gains d'un PEE sont TOUJOURS exonérés d'impôt sur le revenu (même en déblocage
     // anticipé) : seuls les prélèvements sociaux sont dus.
     case AccountType.PEE:
-      return { grossInterest, socialCharges, incomeTax: 0, netInterest: grossInterest - socialCharges, regime: 'EXONERE_IR' };
+      return {
+        grossInterest,
+        socialCharges,
+        incomeTax: 0,
+        netInterest: grossInterest - socialCharges,
+        regime: 'EXONERE_IR',
+      };
     case AccountType.ASSURANCE_VIE:
       return withMaturity(fiscalConfig.legalMaturity.assuranceVie, AV_REDUCED_INCOME_TAX_RATE, 'AV_REDUIT');
     // Crypto et compte-titres : PFU quelle que soit la durée de détention, pas de maturité.
@@ -190,14 +223,26 @@ export const computeCapitalGainsTax = (
     case AccountType.COMPTE_COURANT:
     case AccountType.AUTRE: {
       const incomeTax = grossInterest * PFU_INCOME_TAX_RATE;
-      return { grossInterest, socialCharges, incomeTax, netInterest: grossInterest - socialCharges - incomeTax, regime: 'PFU' };
+      return {
+        grossInterest,
+        socialCharges,
+        incomeTax,
+        netInterest: grossInterest - socialCharges - incomeTax,
+        regime: 'PFU',
+      };
     }
     // PEL, CEL : PFU, sauf ancien régime (ouverts avant 2018) exonéré d'impôt sur le revenu.
     case AccountType.PEL:
     case AccountType.CEL: {
       const exempt = isHousingSavingsIncomeTaxExempt(account, asOfDate);
       const incomeTax = exempt ? 0 : grossInterest * PFU_INCOME_TAX_RATE;
-      return { grossInterest, socialCharges, incomeTax, netInterest: grossInterest - socialCharges - incomeTax, regime: exempt ? 'EXONERE_IR' : 'PFU' };
+      return {
+        grossInterest,
+        socialCharges,
+        incomeTax,
+        netInterest: grossInterest - socialCharges - incomeTax,
+        regime: exempt ? 'EXONERE_IR' : 'PFU',
+      };
     }
     default:
       // Immobilier (paliers d'abattement par durée de détention, distinction résidence
@@ -217,10 +262,14 @@ export const computeCapitalGainsTax = (
 // computePeeAvailability (./availability).
 const regimeForAge = (type: AccountType, ageYears: number, fiscalConfig: FiscalConfig): CapitalTaxRegime => {
   switch (type) {
-    case AccountType.PEA: return ageYears >= fiscalConfig.legalMaturity.pea ? 'EXONERE_IR' : 'PFU';
-    case AccountType.PEE: return 'EXONERE_IR';
-    case AccountType.ASSURANCE_VIE: return ageYears >= fiscalConfig.legalMaturity.assuranceVie ? 'AV_REDUIT' : 'PFU';
-    default: return 'NON_MODELISE';
+    case AccountType.PEA:
+      return ageYears >= fiscalConfig.legalMaturity.pea ? 'EXONERE_IR' : 'PFU';
+    case AccountType.PEE:
+      return 'EXONERE_IR';
+    case AccountType.ASSURANCE_VIE:
+      return ageYears >= fiscalConfig.legalMaturity.assuranceVie ? 'AV_REDUIT' : 'PFU';
+    default:
+      return 'NON_MODELISE';
   }
 };
 
@@ -231,7 +280,7 @@ const CAPITAL_INCOME_TAX_RATE: Partial<Record<CapitalTaxRegime, number>> = {
 };
 
 export interface MaturityCountdown {
-  maturityDate: string;   // ISO
+  maturityDate: string; // ISO
   monthsRemaining: number; // toujours >= 1 tant que le compte n'est pas mature
   regimeBefore: CapitalTaxRegime;
   regimeAfter: CapitalTaxRegime;
@@ -247,9 +296,15 @@ export interface MaturityCountdown {
  * déjà mature — dans tous ces cas, rien à annoncer.
  */
 export const computeMaturityCountdown = (
-  account: { type: AccountType; openingDate?: string; interestRate?: number; rateHistory?: RateChange[]; totalAmount: number },
+  account: {
+    type: AccountType;
+    openingDate?: string;
+    interestRate?: number;
+    rateHistory?: RateChange[];
+    totalAmount: number;
+  },
   fiscalConfig: FiscalConfig,
-  asOfDate: Date = clockDate()
+  asOfDate: Date = clockDate(),
 ): MaturityCountdown | null => {
   if (!account.openingDate) return null;
 
@@ -265,7 +320,10 @@ export const computeMaturityCountdown = (
   // Maturité = date anniversaire (le 5e anniversaire d'un PEA ouvert le 12/03/2021 est le
   // 12/03/2026), et non « ouverture + 5 × 365,25 jours » qui pouvait tomber la veille.
   const maturityDate = new Date(opening.getFullYear() + maturityYears, opening.getMonth(), opening.getDate());
-  const monthsRemaining = Math.max(1, Math.ceil((maturityDate.getTime() - asOfDate.getTime()) / (MS_PER_DAY * AVG_DAYS_PER_MONTH)));
+  const monthsRemaining = Math.max(
+    1,
+    Math.ceil((maturityDate.getTime() - asOfDate.getTime()) / (MS_PER_DAY * AVG_DAYS_PER_MONTH)),
+  );
 
   const regimeBefore = regimeForAge(account.type, ageYearsNow, fiscalConfig);
   // À l'exact instant de maturité, l'ancienneté vaut `maturityYears` par construction : le
@@ -280,7 +338,6 @@ export const computeMaturityCountdown = (
   return { maturityDate: formatISODay(maturityDate), monthsRemaining, regimeBefore, regimeAfter, annualTaxSaving };
 };
 
-
 /**
  * Ce que change la maturité, en mots simples (badge de « Mes comptes », agenda). Les
  * prélèvements sociaux restent dus après la maturité : on le dit, pour ne pas laisser
@@ -289,7 +346,7 @@ export const computeMaturityCountdown = (
 export const describeMaturity = (
   account: { type: AccountType },
   maturity: Pick<MaturityCountdown, 'monthsRemaining' | 'regimeAfter'>,
-  fiscalConfig: FiscalConfig
+  fiscalConfig: FiscalConfig,
 ): { short: string; detail: string } => {
   const months = `${maturity.monthsRemaining} mois`;
   const social = formatFraction(socialChargesRateFor(account, fiscalConfig));
@@ -313,7 +370,7 @@ export const describeMaturity = (
 export const computeWeightedAnnualRate = (
   currentRate: number,
   rateHistory: RateChange[] | undefined,
-  year: number
+  year: number,
 ): number => {
   if (!rateHistory || rateHistory.length === 0) return currentRate;
 
@@ -371,13 +428,19 @@ export const computeWeightedAnnualRate = (
   return totalDays > 0 ? weightedSum / totalDays : currentRate;
 };
 
-
 // ---------------------------------------------------------------------------
 // Versements cumulés et fiscalité d'un retrait
 // ---------------------------------------------------------------------------
 
 /** Comptes dont la valeur bouge avec les marchés : on y suit les versements cumulés. */
-const DEPOSIT_TRACKED_TYPES = [AccountType.PEA, AccountType.CTO, AccountType.ASSURANCE_VIE, AccountType.PEE, AccountType.PER, AccountType.CRYPTO];
+const DEPOSIT_TRACKED_TYPES = [
+  AccountType.PEA,
+  AccountType.CTO,
+  AccountType.ASSURANCE_VIE,
+  AccountType.PEE,
+  AccountType.PER,
+  AccountType.CRYPTO,
+];
 export const tracksDeposits = (type: AccountType) => DEPOSIT_TRACKED_TYPES.includes(type);
 
 /** Abattement annuel sur les gains d'Assurance Vie de plus de 8 ans (personne seule ;
@@ -401,7 +464,10 @@ export const depositsAfterWithdrawal = (totalDeposits: number, value: number, am
  * retrait n'emporte que sa part de versements : 1 000 € retirés d'un placement qui vaut 10 000 €
  * pour 8 000 € versés les font baisser de 800 €. Jamais plus que votre part.
  */
-export const cashFromDeposits = (acc: Pick<SavingsAccount, 'totalAmount' | 'ownedAmount' | 'totalDeposits'>, after: number): number => {
+export const cashFromDeposits = (
+  acc: Pick<SavingsAccount, 'totalAmount' | 'ownedAmount' | 'totalDeposits'>,
+  after: number,
+): number => {
   const before = acc.totalDeposits ?? 0;
   if (after >= before) return round2(after - before);
   return -round2(Math.min(acc.ownedAmount, ((before - after) * acc.totalAmount) / before));
@@ -427,17 +493,23 @@ export const cryptoDisposalsOfYear = (
   accounts: { type: AccountType; movements: AccountMovement[] }[],
   year: number,
   beforeISO?: string,
-): number => accounts
-  .filter(a => a.type === AccountType.CRYPTO)
-  .reduce((s, a) => s + a.movements
-    .filter(m => isWithdrawalFlow(m) && m.date.startsWith(`${year}-`) && (!beforeISO || m.date < beforeISO))
-    .reduce((t, m) => t + m.amount, 0), 0);
+): number =>
+  accounts
+    .filter(a => a.type === AccountType.CRYPTO)
+    .reduce(
+      (s, a) =>
+        s +
+        a.movements
+          .filter(m => isWithdrawalFlow(m) && m.date.startsWith(`${year}-`) && (!beforeISO || m.date < beforeISO))
+          .reduce((t, m) => t + m.amount, 0),
+      0,
+    );
 
 /** Seuil des 305 € de ventes de crypto de l'année : déjà dépassé, ou dépassé avec ce retrait. */
 export type CryptoThreshold = 'already-past' | 'with-this-sale';
 
 export interface WithdrawalTax {
-  known: boolean;        // false : versements cumulés inconnus, ou fiscalité non modélisée
+  known: boolean; // false : versements cumulés inconnus, ou fiscalité non modélisée
   /** Part de gains contenue dans le montant retiré ; tout le gain du plan quand le retrait le ferme. */
   gainPart: number;
   /**
@@ -449,7 +521,7 @@ export interface WithdrawalTax {
   incomeTax: number;
   /** Ce qui vous reste, impôt de l'année réglé : du montant retiré, ou de tout le plan quand le retrait le ferme. */
   net: number;
-  closesPea: boolean;    // retrait d'un PEA de moins de 5 ans : le plan est clôturé
+  closesPea: boolean; // retrait d'un PEA de moins de 5 ans : le plan est clôturé
   /**
    * Crypto, quand des ventes ont déjà eu lieu cette année : 'already-past', elles dépassent
    * déjà 305 € à elles seules ; 'with-this-sale', c'est ce retrait qui ferait passer le total
@@ -482,18 +554,36 @@ export interface WithdrawalTax {
  * - autres (PER, immobilier…) : non modélisé.
  */
 export const computeWithdrawalTax = (
-  account: { type: AccountType; openingDate?: string; totalAmount: number; totalDeposits?: number; euroFundPct?: number },
+  account: {
+    type: AccountType;
+    openingDate?: string;
+    totalAmount: number;
+    totalDeposits?: number;
+    euroFundPct?: number;
+  },
   amount: number,
   fiscalConfig: FiscalConfig,
   asOfDate: Date = clockDate(),
   opts: { cryptoDisposalsThisYear?: number } = {},
 ): WithdrawalTax => {
-  const ageYears = account.openingDate
-    ? accountAgeYears(account.openingDate, asOfDate)
-    : 0;
+  const ageYears = account.openingDate ? accountAgeYears(account.openingDate, asOfDate) : 0;
   const closesPea = account.type === AccountType.PEA && ageYears < fiscalConfig.legalMaturity.pea;
-  const unknown: WithdrawalTax = { known: false, gainPart: 0, taxableGain: 0, socialCharges: 0, incomeTax: 0, net: amount, closesPea };
-  const modeled = [AccountType.PEA, AccountType.PEE, AccountType.ASSURANCE_VIE, AccountType.CRYPTO, AccountType.CTO].includes(account.type);
+  const unknown: WithdrawalTax = {
+    known: false,
+    gainPart: 0,
+    taxableGain: 0,
+    socialCharges: 0,
+    incomeTax: 0,
+    net: amount,
+    closesPea,
+  };
+  const modeled = [
+    AccountType.PEA,
+    AccountType.PEE,
+    AccountType.ASSURANCE_VIE,
+    AccountType.CRYPTO,
+    AccountType.CTO,
+  ].includes(account.type);
   if (!modeled || account.totalDeposits === undefined || account.totalAmount <= 0) return unknown;
 
   const gainRatio = Math.max(0, (account.totalAmount - account.totalDeposits) / account.totalAmount);
@@ -506,23 +596,32 @@ export const computeWithdrawalTax = (
   if (account.type === AccountType.CRYPTO && earlierCrypto + amount <= CRYPTO_EXEMPT_DISPOSALS) {
     return { known: true, gainPart, taxableGain: 0, socialCharges: 0, incomeTax: 0, net: amount, closesPea };
   }
-  const threshold: { cryptoThreshold?: CryptoThreshold } = earlierCrypto > CRYPTO_EXEMPT_DISPOSALS
-    ? { cryptoThreshold: 'already-past' }
-    : earlierCrypto > 0 ? { cryptoThreshold: 'with-this-sale' } : {};
+  const threshold: { cryptoThreshold?: CryptoThreshold } =
+    earlierCrypto > CRYPTO_EXEMPT_DISPOSALS
+      ? { cryptoThreshold: 'already-past' }
+      : earlierCrypto > 0
+        ? { cryptoThreshold: 'with-this-sale' }
+        : {};
   const socialCharges = gainPart * psShare * socialChargesRateFor(account, fiscalConfig, asOfDate);
   let incomeTax: number;
   let taxableGain = gainPart;
   switch (account.type) {
     case AccountType.PEA:
       taxableGain = closesPea ? gainPart : 0;
-      incomeTax = taxableGain * PFU_INCOME_TAX_RATE; break;
+      incomeTax = taxableGain * PFU_INCOME_TAX_RATE;
+      break;
     case AccountType.PEE:
       taxableGain = 0;
-      incomeTax = 0; break;
+      incomeTax = 0;
+      break;
     case AccountType.ASSURANCE_VIE: {
-      if (ageYears < fiscalConfig.legalMaturity.assuranceVie) { incomeTax = gainPart * PFU_INCOME_TAX_RATE; break; }
+      if (ageYears < fiscalConfig.legalMaturity.assuranceVie) {
+        incomeTax = gainPart * PFU_INCOME_TAX_RATE;
+        break;
+      }
       // Gains liés aux 150 000 premiers euros de versements : 7,5 % ; le reste : 12,8 %.
-      const reducedShare = account.totalDeposits > AV_REDUCED_RATE_PREMIUM_CAP ? AV_REDUCED_RATE_PREMIUM_CAP / account.totalDeposits : 1;
+      const reducedShare =
+        account.totalDeposits > AV_REDUCED_RATE_PREMIUM_CAP ? AV_REDUCED_RATE_PREMIUM_CAP / account.totalDeposits : 1;
       const reducedPart = gainPart * reducedShare;
       const fullPart = gainPart - reducedPart;
       // L'abattement s'impute d'abord sur la part à 7,5 %, le reliquat sur la part à 12,8 %.
@@ -535,7 +634,16 @@ export const computeWithdrawalTax = (
     default:
       incomeTax = gainPart * PFU_INCOME_TAX_RATE;
   }
-  return { known: true, gainPart, taxableGain, socialCharges, incomeTax, net: withdrawn - socialCharges - incomeTax, closesPea, ...threshold };
+  return {
+    known: true,
+    gainPart,
+    taxableGain,
+    socialCharges,
+    incomeTax,
+    net: withdrawn - socialCharges - incomeTax,
+    closesPea,
+    ...threshold,
+  };
 };
 
 /** Ce que l'écran Rendement affiche pour « retirer les gains de l'année ». */
@@ -560,21 +668,44 @@ export interface GainsWithdrawal extends CapitalTaxBreakdown {
  * (computeCapitalGainsTax).
  */
 export const computeGainsWithdrawal = (
-  account: { type: AccountType; openingDate?: string; totalAmount: number; totalDeposits?: number; euroFundPct?: number },
+  account: {
+    type: AccountType;
+    openingDate?: string;
+    totalAmount: number;
+    totalDeposits?: number;
+    euroFundPct?: number;
+  },
   grossInterest: number,
   fiscalConfig: FiscalConfig,
   asOfDate: Date = clockDate(),
   opts: { cryptoDisposalsThisYear?: number } = {},
 ): GainsWithdrawal => {
-  const simple = computeCapitalGainsTax(afterYearlyCharges(account, fiscalConfig, asOfDate), grossInterest, fiscalConfig, asOfDate);
+  const simple = computeCapitalGainsTax(
+    afterYearlyCharges(account, fiscalConfig, asOfDate),
+    grossInterest,
+    fiscalConfig,
+    asOfDate,
+  );
   const simpleTaxable = simple.incomeTax > 0 ? grossInterest : 0;
-  if (grossInterest <= 0 || simple.regime === 'NON_MODELISE') return { ...simple, taxableGain: simpleTaxable, proRata: false };
+  if (grossInterest <= 0 || simple.regime === 'NON_MODELISE')
+    return { ...simple, taxableGain: simpleTaxable, proRata: false };
   const w = computeWithdrawalTax(account, grossInterest, fiscalConfig, asOfDate, opts);
-  if (w.closesPea) return { ...simple, taxableGain: simpleTaxable, proRata: false, closesPea: { tax: w.known ? w.socialCharges + w.incomeTax : null } };
+  if (w.closesPea)
+    return {
+      ...simple,
+      taxableGain: simpleTaxable,
+      proRata: false,
+      closesPea: { tax: w.known ? w.socialCharges + w.incomeTax : null },
+    };
   if (!w.known) return { ...simple, taxableGain: simpleTaxable, proRata: false };
   return {
-    grossInterest, socialCharges: w.socialCharges, incomeTax: w.incomeTax, netInterest: w.net,
-    regime: simple.regime, taxableGain: w.taxableGain, proRata: true,
+    grossInterest,
+    socialCharges: w.socialCharges,
+    incomeTax: w.incomeTax,
+    netInterest: w.net,
+    regime: simple.regime,
+    taxableGain: w.taxableGain,
+    proRata: true,
     ...(w.cryptoThreshold ? { cryptoThreshold: w.cryptoThreshold } : {}),
   };
 };
@@ -638,10 +769,21 @@ export const adviseProgressiveOption = (
   income?: { taxableIncome: number; fiscalConfig: Pick<FiscalConfig, 'taxBrackets' | 'decote'> },
 ): ProgressiveOptionAdvice | null => {
   if (marginalRate === undefined) return null;
-  const tax = (base: number) => (income ? applyDecote(computeIncomeTax(base, income.fiscalConfig.taxBrackets), income.fiscalConfig) : 0);
-  const extraTax = income ? (gains: number) => tax(income.taxableIncome + gains) - tax(income.taxableIncome) : undefined;
-  const securities = compareProgressiveOption(items.filter(i => i.type !== AccountType.CRYPTO), marginalRate, extraTax);
-  const crypto = compareProgressiveOption(items.filter(i => i.type === AccountType.CRYPTO), marginalRate, extraTax);
+  const tax = (base: number) =>
+    income ? applyDecote(computeIncomeTax(base, income.fiscalConfig.taxBrackets), income.fiscalConfig) : 0;
+  const extraTax = income
+    ? (gains: number) => tax(income.taxableIncome + gains) - tax(income.taxableIncome)
+    : undefined;
+  const securities = compareProgressiveOption(
+    items.filter(i => i.type !== AccountType.CRYPTO),
+    marginalRate,
+    extraTax,
+  );
+  const crypto = compareProgressiveOption(
+    items.filter(i => i.type === AccountType.CRYPTO),
+    marginalRate,
+    extraTax,
+  );
   return securities || crypto ? { marginalRate, securities, crypto } : null;
 };
 
@@ -650,9 +792,9 @@ export const adviseProgressiveOption = (
 // ---------------------------------------------------------------------------
 
 export interface UnlockCost {
-  extraTax: number;          // impôt en plus d'un retrait aujourd'hui, par rapport à après la maturité
-  unknown: string[];         // comptes dont on ignore les versements (coût non calculable)
-  closesPea: boolean;        // un retrait clôturerait un PEA de moins de 5 ans
+  extraTax: number; // impôt en plus d'un retrait aujourd'hui, par rapport à après la maturité
+  unknown: string[]; // comptes dont on ignore les versements (coût non calculable)
+  closesPea: boolean; // un retrait clôturerait un PEA de moins de 5 ans
   nextFree?: { date: string; name: string }; // prochaine maturité atteinte
 }
 
@@ -664,7 +806,7 @@ export interface UnlockCost {
 export const computeUnlockCost = (
   accounts: SavingsAccount[],
   fiscalConfig: FiscalConfig,
-  asOfDate: Date = clockDate()
+  asOfDate: Date = clockDate(),
 ): UnlockCost => {
   const out: UnlockCost = { extraTax: 0, unknown: [], closesPea: false };
   for (const a of accounts) {
@@ -672,10 +814,14 @@ export const computeUnlockCost = (
     if (a.ownedAmount <= 0) continue;
     const maturity = computeMaturityCountdown(a, fiscalConfig, asOfDate);
     if (!maturity) continue; // déjà mature, ou date d'ouverture inconnue
-    if (!out.nextFree || maturity.maturityDate < out.nextFree.date) out.nextFree = { date: maturity.maturityDate, name: a.name };
+    if (!out.nextFree || maturity.maturityDate < out.nextFree.date)
+      out.nextFree = { date: maturity.maturityDate, name: a.name };
     const now = computeWithdrawalTax(a, a.ownedAmount, fiscalConfig, asOfDate);
     if (now.closesPea) out.closesPea = true;
-    if (!now.known) { out.unknown.push(a.name); continue; }
+    if (!now.known) {
+      out.unknown.push(a.name);
+      continue;
+    }
     const later = computeWithdrawalTax(a, a.ownedAmount, fiscalConfig, parseISODate(maturity.maturityDate));
     out.extraTax += Math.max(0, now.incomeTax - later.incomeTax);
   }

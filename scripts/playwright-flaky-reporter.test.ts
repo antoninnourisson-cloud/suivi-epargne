@@ -21,7 +21,9 @@ describe('playwright-flaky-reporter', () => {
     r.onTestEnd(fakeTest('flaky'), { status: 'passed', retry: 1 });
     r.onEnd();
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^::warning title=Test instable,file=e2e\/accueil\.spec\.ts,line=12::mobile › e2e\/accueil\.spec\.ts › Accueil › affiche le solde: 100 %25 : réussi seulement au 2e essai\.$/);
+    expect(lines[0]).toMatch(
+      /^::warning title=Test instable,file=e2e\/accueil\.spec\.ts,line=12::mobile › e2e\/accueil\.spec\.ts › Accueil › affiche le solde: 100 %25 : réussi seulement au 2e essai\.$/,
+    );
     const summary = readFileSync(summaryFile, 'utf8');
     expect(summary).toContain('### Tests instables');
     expect(summary).toContain('`e2e/accueil.spec.ts:12`');

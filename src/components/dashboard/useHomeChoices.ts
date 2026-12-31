@@ -13,7 +13,13 @@ const MORE_KEY = storageKey('homeMoreOpen');
 export const useHomeChoices = (today: string) => {
   const month = today.slice(0, 7);
   const [marks, setMarks] = useState(readMarks);
-  const mark = useCallback((id: string) => { setMark(id, today); setMarks(readMarks()); }, [today]);
+  const mark = useCallback(
+    (id: string) => {
+      setMark(id, today);
+      setMarks(readMarks());
+    },
+    [today],
+  );
 
   const skippedRecurring = useMemo(() => skippedRecurringIds(marks, month), [marks, month]);
 
@@ -25,10 +31,20 @@ export const useHomeChoices = (today: string) => {
     skippedRecurring,
     skipRecurring: (recurringId: string) => mark(MARK.skippedRecurring(month, recurringId)),
     dismissedRateRevision,
-    dismissRateRevision: (key: string) => { lsSet(RATE_KEY, key); setDismissedRateRevision(key); },
+    dismissRateRevision: (key: string) => {
+      lsSet(RATE_KEY, key);
+      setDismissedRateRevision(key);
+    },
     taxReturnFiled,
-    markTaxReturnFiled: (incomeYear: number) => { lsSet(TAX_RETURN_KEY, String(incomeYear)); setTaxReturnFiled(String(incomeYear)); },
+    markTaxReturnFiled: (incomeYear: number) => {
+      lsSet(TAX_RETURN_KEY, String(incomeYear));
+      setTaxReturnFiled(String(incomeYear));
+    },
     moreOpen,
-    toggleMore: () => setMoreOpen(open => { lsSet(MORE_KEY, open ? '0' : '1'); return !open; }),
+    toggleMore: () =>
+      setMoreOpen(open => {
+        lsSet(MORE_KEY, open ? '0' : '1');
+        return !open;
+      }),
   };
 };

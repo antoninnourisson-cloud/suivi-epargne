@@ -6,18 +6,54 @@
 import { clockMs } from '../../../src/lib/clock';
 import { sha256b64url, encryptString, decryptWithFallback, randomToken } from '../crypto';
 import { OAUTH_SCOPES, exchangeCode, decodeIdToken, verifyIdTokenClaims, revokeToken } from '../google';
-import { safeReturnUrl, deriveStateKey, newOAuthState, signState, verifyState, readCookie, oauthCookie, OAUTH_COOKIE, timingSafeEqual, readJsonBody } from '../security';
-import { createSession, loadSession, touchSession, deleteSession, deleteAllSessions, bindSession, listSessions, sessionPublicId, isLegacySession } from '../sessions';
-import { parseDeviceKey, importDeviceKey, sameDeviceKey, verifyProof, proofNonces, sanitizeDeviceLabel } from '../deviceProof';
+import {
+  safeReturnUrl,
+  deriveStateKey,
+  newOAuthState,
+  signState,
+  verifyState,
+  readCookie,
+  oauthCookie,
+  OAUTH_COOKIE,
+  timingSafeEqual,
+  readJsonBody,
+} from '../security';
+import {
+  createSession,
+  loadSession,
+  touchSession,
+  deleteSession,
+  deleteAllSessions,
+  bindSession,
+  listSessions,
+  sessionPublicId,
+  isLegacySession,
+} from '../sessions';
+import {
+  parseDeviceKey,
+  importDeviceKey,
+  sameDeviceKey,
+  verifyProof,
+  proofNonces,
+  sanitizeDeviceLabel,
+} from '../deviceProof';
 import { UserRecord, userKey, readUser, writeUser, releaseUserIfUnused } from '../userRecords';
 import { json, htmlPage, redirect, accountLimited } from './http';
-import { AuthFailure, issuedNonces, readSession, requireSession, isEmailAllowed, accessTokenFor, isInvalidGrant } from './session';
+import {
+  AuthFailure,
+  issuedNonces,
+  readSession,
+  requireSession,
+  isEmailAllowed,
+  accessTokenFor,
+  isInvalidGrant,
+} from './session';
 import { pushKey, readPushList, writePushList, rememberRemovedSubscriptions, purgeUser } from './pushStore';
 import { scheduleBackupDeletion } from './backup';
 import type { Env } from '../index';
 import { ignore } from '../../../src/lib/ignore';
 
-const LOGIN_CODE_TTL = 60;       // minimum KV ; le code est effacé dès l'échange
+const LOGIN_CODE_TTL = 60; // minimum KV ; le code est effacé dès l'échange
 
 export const handleAuthStart = async (env: Env, url: URL): Promise<Response> => {
   const state = newOAuthState(safeReturnUrl(url.searchParams.get('return'), env));
@@ -49,7 +85,11 @@ export const handleAuthCallback = async (req: Request, env: Env, url: URL): Prom
   const state = await verifyState(url.searchParams.get('state'), await deriveStateKey(env.ENCRYPTION_KEY));
   const cookieNonce = readCookie(req, OAUTH_COOKIE);
   if (!state || !cookieNonce || !timingSafeEqual(cookieNonce, state.nonce)) {
-    return htmlPage(env, 'Connexion expirée', 'Cette tentative de connexion a expiré ou a été lancée depuis un autre navigateur. Relancez la connexion depuis l’app.');
+    return htmlPage(
+      env,
+      'Connexion expirée',
+      'Cette tentative de connexion a expiré ou a été lancée depuis un autre navigateur. Relancez la connexion depuis l’app.',
+    );
   }
 
   if (url.searchParams.get('error')) {
@@ -63,32 +103,59 @@ export const handleAuthCallback = async (req: Request, env: Env, url: URL): Prom
     tokens = await exchangeCode(code, env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, `${url.origin}/auth/callback`);
   } catch (e) {
     console.error('code exchange failed', e);
-    return htmlPage(env, 'Connexion impossible', 'Google a refusé l’échange du code. Vérifiez la configuration du client OAuth (URI de redirection, secret).', 502);
+    return htmlPage(
+      env,
+      'Connexion impossible',
+      'Google a refusé l’échange du code. Vérifiez la configuration du client OAuth (URI de redirection, secret).',
+      502,
+    );
   }
 
   if (!tokens.id_token) return htmlPage(env, 'Connexion impossible', 'Identité Google manquante.', 502);
   let identity;
-  try { identity = decodeIdToken(tokens.id_token); } catch (e) { identity = ignore('identité illisible : connexion refusée juste après', null)(e); }
+  try {
+    identity = decodeIdToken(tokens.id_token);
+  } catch (e) {
+    identity = ignore('identité illisible : connexion refusée juste après', null)(e);
+  }
   if (!identity || !verifyIdTokenClaims(identity, env.GOOGLE_CLIENT_ID)) {
     if (tokens.refresh_token) await revokeToken(tokens.refresh_token);
     return htmlPage(env, 'Connexion impossible', 'Identité Google invalide pour cette application.', 502);
   }
   if (!identity.email_verified || !isEmailAllowed(identity.email, env)) {
     if (tokens.refresh_token) await revokeToken(tokens.refresh_token);
-    return htmlPage(env, 'Compte non autorisé', 'Ce serveur est réservé à son propriétaire. Connectez-vous avec le compte Google configuré.', 403);
+    return htmlPage(
+      env,
+      'Compte non autorisé',
+      'Ce serveur est réservé à son propriétaire. Connectez-vous avec le compte Google configuré.',
+      403,
+    );
   }
   // Consentement granulaire : l'utilisateur peut décocher Drive. Sans lui l'app est inutilisable.
   if (!(tokens.scope || '').includes('drive.file')) {
-    return htmlPage(env, 'Autorisation Drive manquante', 'L’accès à Google Drive est indispensable : relancez la connexion en cochant toutes les autorisations.');
+    return htmlPage(
+      env,
+      'Autorisation Drive manquante',
+      'L’accès à Google Drive est indispensable : relancez la connexion en cochant toutes les autorisations.',
+    );
   }
 
   const existing = await readUser(env.STORE, identity.sub);
   const refreshToken = tokens.refresh_token;
   if (!refreshToken && !existing) {
-    return htmlPage(env, 'Connexion incomplète', 'Google n’a pas fourni de jeton de longue durée. Relancez la connexion.', 502);
+    return htmlPage(
+      env,
+      'Connexion incomplète',
+      'Google n’a pas fourni de jeton de longue durée. Relancez la connexion.',
+      502,
+    );
   }
   const record: UserRecord = refreshToken
-    ? { email: identity.email!, refreshTokenEnc: await encryptString(refreshToken, env.ENCRYPTION_KEY), updatedAt: clockMs() }
+    ? {
+        email: identity.email!,
+        refreshTokenEnc: await encryptString(refreshToken, env.ENCRYPTION_KEY),
+        updatedAt: clockMs(),
+      }
     : existing!;
   // Session AVANT le compte : une déconnexion du dernier appareil (ou la tâche quotidienne)
   // qui tournerait au même moment voit déjà cette session et ne l'efface pas
@@ -102,9 +169,18 @@ export const handleAuthCallback = async (req: Request, env: Env, url: URL): Prom
   // le fragment, jamais envoyé à un serveur) qu'elle échange immédiatement. Le contenu est
   // chiffré et indexé par l'empreinte du code : lire KV ne suffit pas à l'exploiter.
   const loginCode = randomToken(24);
-  await env.STORE.put(`code:${await sha256b64url(loginCode)}`, await encryptString(JSON.stringify({
-    session: sessionToken, access_token: tokens.access_token, expires_in: tokens.expires_in,
-  }), env.ENCRYPTION_KEY), { expirationTtl: LOGIN_CODE_TTL });
+  await env.STORE.put(
+    `code:${await sha256b64url(loginCode)}`,
+    await encryptString(
+      JSON.stringify({
+        session: sessionToken,
+        access_token: tokens.access_token,
+        expires_in: tokens.expires_in,
+      }),
+      env.ENCRYPTION_KEY,
+    ),
+    { expirationTtl: LOGIN_CODE_TTL },
+  );
 
   return redirect(`${state.returnUrl}#login_code=${loginCode}`);
 };
@@ -117,8 +193,9 @@ const readDeviceKey = async (raw: unknown) => {
 };
 
 export const handleExchange = async (req: Request, env: Env): Promise<Response> => {
-  const body = await readJsonBody(req) as { code?: unknown; key?: unknown; device?: unknown };
-  if (typeof body.code !== 'string' || !/^[A-Za-z0-9_-]{20,64}$/.test(body.code)) return json(req, env, { error: 'INVALID_CODE' }, 400);
+  const body = (await readJsonBody(req)) as { code?: unknown; key?: unknown; device?: unknown };
+  if (typeof body.code !== 'string' || !/^[A-Za-z0-9_-]{20,64}$/.test(body.code))
+    return json(req, env, { error: 'INVALID_CODE' }, 400);
   // Clé de l'appareil contrôlée AVANT de consommer le code : une clé mal formée ne coûte
   // pas la connexion.
   const deviceKey = await readDeviceKey(body.key);
@@ -144,7 +221,10 @@ export const handleExchange = async (req: Request, env: Env): Promise<Response> 
     if (bound) issuedNonces.set(req, (await proofNonces(env.ENCRYPTION_KEY, hash))[0]);
   }
   return json(req, env, {
-    session: record.session, access_token: record.access_token, expires_in: record.expires_in, ...(deviceKey ? { bound } : {}),
+    session: record.session,
+    access_token: record.access_token,
+    expires_in: record.expires_in,
+    ...(deviceKey ? { bound } : {}),
   });
 };
 
@@ -162,11 +242,17 @@ export const handleBind = async (req: Request, env: Env): Promise<Response> => {
   if (!s || isLegacySession(s.session)) throw new AuthFailure('REAUTH_REQUIRED');
   const limited = await accountLimited(req, env, 'bind', s.session.sub);
   if (limited) return limited;
-  const body = await readJsonBody(req) as { key?: unknown; proof?: unknown; device?: unknown };
+  const body = (await readJsonBody(req)) as { key?: unknown; proof?: unknown; device?: unknown };
   const deviceKey = await readDeviceKey(body.key);
   if (!deviceKey) return json(req, env, { error: 'INVALID_KEY' }, 400);
   const nonces = await proofNonces(env.ENCRYPTION_KEY, s.hash);
-  const check = await verifyProof(deviceKey, typeof body.proof === 'string' ? body.proof : null, 'POST', '/auth/bind', nonces);
+  const check = await verifyProof(
+    deviceKey,
+    typeof body.proof === 'string' ? body.proof : null,
+    'POST',
+    '/auth/bind',
+    nonces,
+  );
   if (check === 'missing') throw new AuthFailure('PROOF_REQUIRED', nonces[0]);
   if (check === 'stale') throw new AuthFailure('PROOF_NONCE', nonces[0]);
   if (check !== 'ok') return json(req, env, { error: 'INVALID_PROOF' }, 400);
@@ -185,36 +271,51 @@ export const handleSessions = async (req: Request, env: Env): Promise<Response> 
   const s = await requireSession(req, env);
   const sessions = await listSessions(env.STORE, s.session.sub);
   return json(req, env, {
-    sessions: await Promise.all(sessions.map(async ({ hash, session }) => ({
-      id: await sessionPublicId(hash),
-      device: session.device ?? null,
-      createdAt: session.createdAt ? new Date(session.createdAt).toISOString() : null,
-      lastUsedAt: new Date(session.refreshedAt).toISOString(),
-      bound: !!session.key,
-      // Ouverte avant la liaison à l'appareil : refusée, l'appareil doit se reconnecter.
-      legacy: isLegacySession(session),
-      current: hash === s.hash,
-    }))),
+    sessions: await Promise.all(
+      sessions.map(async ({ hash, session }) => ({
+        id: await sessionPublicId(hash),
+        device: session.device ?? null,
+        createdAt: session.createdAt ? new Date(session.createdAt).toISOString() : null,
+        lastUsedAt: new Date(session.refreshedAt).toISOString(),
+        bound: !!session.key,
+        // Ouverte avant la liaison à l'appareil : refusée, l'appareil doit se reconnecter.
+        legacy: isLegacySession(session),
+        current: hash === s.hash,
+      })),
+    ),
   });
 };
 
 /** Retire les abonnements push créés par cette session (gardés 30 jours pour l'alerte si `remember`). */
-const removeSessionSubscriptions = async (env: Env, sub: string, sessionHash: string, remember = false): Promise<void> => {
+const removeSessionSubscriptions = async (
+  env: Env,
+  sub: string,
+  sessionHash: string,
+  remember = false,
+): Promise<void> => {
   const list = await readPushList(env, sub);
   const kept = list.filter(x => x.sessionHash !== sessionHash);
   if (kept.length === list.length) return;
   await writePushList(env, sub, kept);
-  if (remember) await rememberRemovedSubscriptions(env, sub, list.filter(x => x.sessionHash === sessionHash));
+  if (remember)
+    await rememberRemovedSubscriptions(
+      env,
+      sub,
+      list.filter(x => x.sessionHash === sessionHash),
+    );
 };
 
 /** « Déconnecter cet appareil » : ferme une session de l'utilisateur, désignée par son identifiant public. */
 export const handleRevokeSession = async (req: Request, env: Env): Promise<Response> => {
   const s = await requireSession(req, env);
-  const body = await readJsonBody(req) as { id?: unknown };
+  const body = (await readJsonBody(req)) as { id?: unknown };
   if (typeof body.id !== 'string') return json(req, env, { error: 'INVALID_REQUEST' }, 400);
   let target: string | null = null;
   for (const { hash } of await listSessions(env.STORE, s.session.sub)) {
-    if ((await sessionPublicId(hash)) === body.id) { target = hash; break; }
+    if ((await sessionPublicId(hash)) === body.id) {
+      target = hash;
+      break;
+    }
   }
   if (!target) return json(req, env, { error: 'NOT_FOUND' }, 404);
   await deleteSession(env.STORE, target, s.session.sub);
@@ -266,7 +367,11 @@ export const handleLogout = async (req: Request, env: Env): Promise<Response> =>
 export const handleLogoutAll = async (req: Request, env: Env): Promise<Response> => {
   const s = await requireSession(req, env);
   const revoked = await deleteAllSessions(env.STORE, s.session.sub, s.hash);
-  await rememberRemovedSubscriptions(env, s.session.sub, (await readPushList(env, s.session.sub)).filter(x => x.sessionHash !== s.hash));
+  await rememberRemovedSubscriptions(
+    env,
+    s.session.sub,
+    (await readPushList(env, s.session.sub)).filter(x => x.sessionHash !== s.hash),
+  );
   await env.STORE.delete(pushKey(s.session.sub));
   // Plus aucune session ni notification : le jeton Google, l'e-mail et l'identifiant partent
   // aussi (la sauvegarde de secours chiffrée reste, comme les marqueurs « déjà envoyé »).
@@ -280,9 +385,13 @@ export const handleAccountDelete = async (req: Request, env: Env): Promise<Respo
   const user = await env.STORE.get<UserRecord>(`user:${s.session.sub}`, 'json');
   if (user) {
     try {
-      const res = await revokeToken((await decryptWithFallback(user.refreshTokenEnc, env.ENCRYPTION_KEY, env.ENCRYPTION_KEY_PREVIOUS)).plaintext);
+      const res = await revokeToken(
+        (await decryptWithFallback(user.refreshTokenEnc, env.ENCRYPTION_KEY, env.ENCRYPTION_KEY_PREVIOUS)).plaintext,
+      );
       googleRevoked = !!res && res.ok;
-    } catch (e) { console.error('revoke failed', e); }
+    } catch (e) {
+      console.error('revoke failed', e);
+    }
   }
   // Tout part tout de suite, SAUF les copies de secours chiffrées : leur effacement est
   // différé de 7 jours (une session volée ne doit pas pouvoir les détruire), annoncé aux

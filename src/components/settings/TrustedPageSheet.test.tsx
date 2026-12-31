@@ -8,9 +8,34 @@ import { TrustedPagePanel } from './TrustedPageSheet';
 vi.mock('../../services/fileDownload', () => ({ downloadBlob: vi.fn() }));
 beforeEach(() => vi.mocked(downloadBlob).mockClear());
 afterEach(cleanup);
-const accounts = [{ id: 'a', name: 'Livret A', institution: 'Banque B', type: AccountType.LIVRET_A, totalAmount: 1500, ownedAmount: 1500, parentalCapital: 0, interestRate: 1, movements: [] }] as unknown as SavingsAccount[];
-const subs = [{ id: 's', name: 'Musique', amount: 10, debitAccount: '', frequency: 'monthly', anchorDate: '2026-01-01', active: true }] as unknown as Subscription[];
-const open = (list = accounts) => { render(<TrustedPagePanel accounts={list} subscriptions={subs} />); fireEvent.click(screen.getByRole('button', { name: 'Préparer la page' })); };
+const accounts = [
+  {
+    id: 'a',
+    name: 'Livret A',
+    institution: 'Banque B',
+    type: AccountType.LIVRET_A,
+    totalAmount: 1500,
+    ownedAmount: 1500,
+    parentalCapital: 0,
+    interestRate: 1,
+    movements: [],
+  },
+] as unknown as SavingsAccount[];
+const subs = [
+  {
+    id: 's',
+    name: 'Musique',
+    amount: 10,
+    debitAccount: '',
+    frequency: 'monthly',
+    anchorDate: '2026-01-01',
+    active: true,
+  },
+] as unknown as Subscription[];
+const open = (list = accounts) => {
+  render(<TrustedPagePanel accounts={list} subscriptions={subs} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Préparer la page' }));
+};
 const saved = async () => (await vi.mocked(downloadBlob).mock.calls.at(-1)![1].text()).replace(/\s/g, ' ');
 
 describe('préparer la page pour un proche', () => {

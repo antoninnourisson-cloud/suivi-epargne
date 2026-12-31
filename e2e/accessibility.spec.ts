@@ -26,11 +26,15 @@ const wcagViolations = async (page: Page): Promise<{ regle: string; ligne: strin
   if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ content: AXE });
   return page.evaluate(async () => {
     const axe = (window as unknown as { axe: AxeApi }).axe;
-    const res = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });
-    return res.violations.flatMap(v => v.nodes.map(n => ({
-      regle: v.id,
-      ligne: `${v.id} : ${n.target.join(' ')} ${n.html.slice(0, 140)}`,
-    })));
+    const res = await axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+    });
+    return res.violations.flatMap(v =>
+      v.nodes.map(n => ({
+        regle: v.id,
+        ligne: `${v.id} : ${n.target.join(' ')} ${n.html.slice(0, 140)}`,
+      })),
+    );
   });
 };
 
@@ -38,12 +42,30 @@ const wcagViolations = async (page: Page): Promise<{ regle: string; ligne: strin
 const nouvelles = async (page: Page, vue: string): Promise<string[]> => {
   const toutes = await wcagViolations(page);
   return toutes
-    .filter(v => !A_CORRIGER.some(k => k.regle === v.regle && (!k.vue || k.vue === vue) && v.ligne.includes(k.contient)))
+    .filter(
+      v => !A_CORRIGER.some(k => k.regle === v.regle && (!k.vue || k.vue === vue) && v.ligne.includes(k.contient)),
+    )
     .map(v => `${vue} : ${v.ligne}`);
 };
 
 // Mêmes écrans que dans contrast.spec.ts (les échéances récurrentes sont dans Comptes › Mouvements).
-const VIEWS = ['dashboard', 'transfers', 'pilot', 'pilot&tab=wishes', 'journal', 'parental', 'accounts', 'yield', 'donations', 'payslips', 'agenda', 'subscriptions', 'history', 'taxes&tab=calendar', 'update'];
+const VIEWS = [
+  'dashboard',
+  'transfers',
+  'pilot',
+  'pilot&tab=wishes',
+  'journal',
+  'parental',
+  'accounts',
+  'yield',
+  'donations',
+  'payslips',
+  'agenda',
+  'subscriptions',
+  'history',
+  'taxes&tab=calendar',
+  'update',
+];
 
 // Le script d'axe est injecté dans la page : la politique de sécurité de l'app l'interdirait.
 // Mouvement réduit : les boîtes s'affichent sans fondu.
@@ -51,9 +73,17 @@ test.use({ bypassCSP: true, reducedMotion: 'reduce' });
 
 test.describe('Accessibilité WCAG A et AA (thème clair)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(([v, t]) => {
-      try { localStorage.setItem('last_seen_version', v); localStorage.setItem('theme', t); } catch { /* ignoré */ }
-    }, [LATEST_VERSION, 'light']);
+    await page.addInitScript(
+      ([v, t]) => {
+        try {
+          localStorage.setItem('last_seen_version', v);
+          localStorage.setItem('theme', t);
+        } catch {
+          /* ignoré */
+        }
+      },
+      [LATEST_VERSION, 'light'],
+    );
   });
 
   for (const view of VIEWS) {
@@ -62,7 +92,8 @@ test.describe('Accessibilité WCAG A et AA (thème clair)', () => {
       await expect(page.locator('main h2').first()).toBeVisible();
       await screenReady(page);
       await page.waitForTimeout(500); // contenus chargés à la demande
-      if (view === 'transfers') await page.locator('main').getByRole('button', { name: 'Échéances récurrentes' }).click();
+      if (view === 'transfers')
+        await page.locator('main').getByRole('button', { name: 'Échéances récurrentes' }).click();
       expect(await nouvelles(page, view)).toEqual([]);
     });
   }
@@ -106,7 +137,10 @@ test.describe('Accessibilité WCAG A et AA (thème clair)', () => {
   test('feuille « Plus » (téléphone)', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'La feuille « Plus » n’existe que sur téléphone.');
     await page.goto('/?demo=1&view=dashboard');
-    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Plus', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('button', { name: 'Plus', exact: true })
+      .click();
     await expect(page.getByRole('dialog', { name: "Plus d'écrans" })).toBeVisible();
     expect(await nouvelles(page, 'feuille Plus')).toEqual([]);
   });

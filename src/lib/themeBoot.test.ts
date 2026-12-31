@@ -17,7 +17,10 @@ const boot = (stored: Record<string, string | null>, systemDark: boolean | null,
       if (storageThrows) throw new Error('SecurityError');
       return { getItem: (k: string) => stored[k] ?? null };
     },
-    matchMedia: systemDark === null ? undefined : (q: string) => ({ matches: q === '(prefers-color-scheme: dark)' && systemDark }),
+    matchMedia:
+      systemDark === null
+        ? undefined
+        : (q: string) => ({ matches: q === '(prefers-color-scheme: dark)' && systemDark }),
   };
   const document = { documentElement: { classList: { add: (c: string) => classes.add(c) } } };
   new Function('window', 'document', script)(window, document);
@@ -27,12 +30,14 @@ const boot = (stored: Record<string, string | null>, systemDark: boolean | null,
 describe('theme-boot.js', () => {
   const CHOICES = [null, 'light', 'dark', 'abîmé'];
   const LEGACY = [null, 'light', 'dark'];
-  for (const choice of CHOICES) for (const legacy of LEGACY) for (const systemDark of [false, true]) {
-    it(`choix ${choice}, ancienne clé ${legacy}, appareil ${systemDark ? 'sombre' : 'clair'} : comme lib/theme`, () => {
-      const expected = resolveDark(initialPreference(choice, legacy, systemDark), systemDark);
-      expect(boot({ theme_choice: choice, theme: legacy }, systemDark)).toBe(expected);
-    });
-  }
+  for (const choice of CHOICES)
+    for (const legacy of LEGACY)
+      for (const systemDark of [false, true]) {
+        it(`choix ${choice}, ancienne clé ${legacy}, appareil ${systemDark ? 'sombre' : 'clair'} : comme lib/theme`, () => {
+          const expected = resolveDark(initialPreference(choice, legacy, systemDark), systemDark);
+          expect(boot({ theme_choice: choice, theme: legacy }, systemDark)).toBe(expected);
+        });
+      }
 
   it('sans matchMedia ni choix : clair, et sans erreur', () => {
     expect(boot({}, null)).toBe(false);

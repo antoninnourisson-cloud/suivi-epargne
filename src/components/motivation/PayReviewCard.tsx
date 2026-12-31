@@ -20,14 +20,29 @@ interface PayReviewCardProps {
   lines?: MonthLine[];
 }
 
-export const PayReviewCard: React.FC<PayReviewCardProps> = ({ review, onValidate, onAction, validateLabel = 'Valider', title, lines = [] }) => {
+export const PayReviewCard: React.FC<PayReviewCardProps> = ({
+  review,
+  onValidate,
+  onAction,
+  validateLabel = 'Valider',
+  title,
+  lines = [],
+}) => {
   const status = review.good
     ? { label: 'Bon mois', icon: Check, cls: 'bg-secondary-container text-on-secondary-container' }
     : review.respite
-      ? { label: 'Mois de répit : la série continue', icon: Coffee, cls: 'bg-secondary-container text-on-secondary-container' }
-    : review.joker
-      ? { label: 'Couvert par le joker : la série continue', icon: ShieldCheck, cls: 'bg-tertiary-container text-on-tertiary-container' }
-      : { label: 'Sous le seuil ce mois-ci', icon: Minus, cls: 'border border-outline text-on-surface-variant' };
+      ? {
+          label: 'Mois de répit : la série continue',
+          icon: Coffee,
+          cls: 'bg-secondary-container text-on-secondary-container',
+        }
+      : review.joker
+        ? {
+            label: 'Couvert par le joker : la série continue',
+            icon: ShieldCheck,
+            cls: 'bg-tertiary-container text-on-tertiary-container',
+          }
+        : { label: 'Sous le seuil ce mois-ci', icon: Minus, cls: 'border border-outline text-on-surface-variant' };
   const StatusIcon = status.icon;
   const stats: { label: string; value: number; signed?: boolean }[] = [
     { label: 'Versements', value: review.deposits },
@@ -36,12 +51,31 @@ export const PayReviewCard: React.FC<PayReviewCardProps> = ({ review, onValidate
   ];
 
   return (
-    <Card id="pay-review" variant="elevated" title={title ?? `Bilan ${elideDe(formatMonth(review.key))}`} icon={ClipboardCheck}>
+    <Card
+      id="pay-review"
+      variant="elevated"
+      title={title ?? `Bilan ${elideDe(formatMonth(review.key))}`}
+      icon={ClipboardCheck}
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-sm text-on-surface-variant">
-          <span className="text-[28px] leading-9 font-normal text-on-surface tabular-nums">{formatEUR(review.saved, 0)}</span>
-          {' '}mis de côté{review.loan ? <> · <span className="tabular-nums">{formatEUR(review.loan, 0)}</span> de prêt remboursés</> : null} · seuil <span className="tabular-nums">{formatEUR(review.threshold, 0)}</span>
-          {review.plan !== undefined && <> · objectif <span className="tabular-nums">{formatEUR(review.plan, 0)}</span></>}
+          <span className="text-[28px] leading-9 font-normal text-on-surface tabular-nums">
+            {formatEUR(review.saved, 0)}
+          </span>{' '}
+          mis de côté
+          {review.loan ? (
+            <>
+              {' '}
+              · <span className="tabular-nums">{formatEUR(review.loan, 0)}</span> de prêt remboursés
+            </>
+          ) : null}{' '}
+          · seuil <span className="tabular-nums">{formatEUR(review.threshold, 0)}</span>
+          {review.plan !== undefined && (
+            <>
+              {' '}
+              · objectif <span className="tabular-nums">{formatEUR(review.plan, 0)}</span>
+            </>
+          )}
         </p>
         <span className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-sm text-sm font-medium ${status.cls}`}>
           <StatusIcon className="w-4 h-4" aria-hidden="true" /> {status.label}
@@ -84,7 +118,11 @@ export const PayReviewCard: React.FC<PayReviewCardProps> = ({ review, onValidate
       )}
 
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        {review.action && onAction && <Button variant="text" onClick={() => onAction(review.action!.view)}>{review.action.label}</Button>}
+        {review.action && onAction && (
+          <Button variant="text" onClick={() => onAction(review.action!.view)}>
+            {review.action.label}
+          </Button>
+        )}
         <Button onClick={onValidate}>{validateLabel}</Button>
       </div>
     </Card>

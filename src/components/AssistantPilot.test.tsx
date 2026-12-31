@@ -11,26 +11,59 @@ import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
 import { AccountType, type SavingsAccount, type Subscription } from '../types';
 import { requestPaySettings } from './pilot/paySettingsRequest';
 
-vi.mock('../services/backendService', async (orig) => ({ ...(await orig<object>()), isBackendEnabled: () => true }));
+vi.mock('../services/backendService', async orig => ({ ...(await orig<object>()), isBackendEnabled: () => true }));
 
 afterEach(() => cleanup());
 
-const config: PilotConfig = { grossAnnual: 36000, leisureBudget: 250, projectSavings: 100, taxRateManual: 0, extraMonthlyIncome: 0 };
+const config: PilotConfig = {
+  grossAnnual: 36000,
+  leisureBudget: 250,
+  projectSavings: 100,
+  taxRateManual: 0,
+  extraMonthlyIncome: 0,
+};
 const nb = (s: string | null | undefined) => (s ?? '').replace(/[  ]/g, ' ');
 
-const current = (id: string, name: string): SavingsAccount => ({
-  id, name, institution: 'B', type: AccountType.COMPTE_COURANT, totalAmount: 500, ownedAmount: 500, parentalCapital: 0, interestRate: 0, movements: [],
-} as SavingsAccount);
+const current = (id: string, name: string): SavingsAccount =>
+  ({
+    id,
+    name,
+    institution: 'B',
+    type: AccountType.COMPTE_COURANT,
+    totalAmount: 500,
+    ownedAmount: 500,
+    parentalCapital: 0,
+    interestRate: 0,
+    movements: [],
+  }) as SavingsAccount;
 
-const pilot = (patch: (p: Partial<PilotConfig>) => void = () => {}, cfg: PilotConfig = config, extra: Partial<React.ComponentProps<typeof AssistantPilot>> = {}) => (
+const pilot = (
+  patch: (p: Partial<PilotConfig>) => void = () => {},
+  cfg: PilotConfig = config,
+  extra: Partial<React.ComponentProps<typeof AssistantPilot>> = {},
+) => (
   <AssistantPilot
-    accounts={[]} expenses={[]} onUpdateExpenses={() => {}}
-    config={cfg} onPatchConfig={patch}
-    fiscalConfig={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS}
-    onClearActivePayslip={() => {}} subscriptions={[]} onOpenSubscriptions={() => {}}
-    onPayLineCheck={() => true} onPayLineUncheck={() => {}} onPayPlanReset={() => {}} {...extra} />
+    accounts={[]}
+    expenses={[]}
+    onUpdateExpenses={() => {}}
+    config={cfg}
+    onPatchConfig={patch}
+    fiscalConfig={DEFAULT_FISCAL_CONFIG}
+    workBenefits={DEFAULT_WORK_BENEFITS}
+    onClearActivePayslip={() => {}}
+    subscriptions={[]}
+    onOpenSubscriptions={() => {}}
+    onPayLineCheck={() => true}
+    onPayLineUncheck={() => {}}
+    onPayPlanReset={() => {}}
+    {...extra}
+  />
 );
-const renderPilot = (patch = vi.fn(), cfg: PilotConfig = config, extra: Partial<React.ComponentProps<typeof AssistantPilot>> = {}) => {
+const renderPilot = (
+  patch = vi.fn(),
+  cfg: PilotConfig = config,
+  extra: Partial<React.ComponentProps<typeof AssistantPilot>> = {},
+) => {
   render(pilot(patch, cfg, extra));
   return patch;
 };
@@ -46,7 +79,9 @@ describe('Pilotage › Ce mois : deux cartes', () => {
     renderPilot();
     expect(screen.getByRole('heading', { name: 'Ma paie' })).toBeTruthy();
     const settings = screen.getByRole('region', { name: 'Réglages de la paie' });
-    const groups = within(settings).getAllByRole('heading', { level: 4 }).map(h => h.querySelector('span.flex-1')?.textContent);
+    const groups = within(settings)
+      .getAllByRole('heading', { level: 4 })
+      .map(h => h.querySelector('span.flex-1')?.textContent);
     expect(groups).toEqual(['Paie habituelle', 'Virements fixes', 'Épargne', 'Épargne projets', 'Plaisir']);
     expect(screen.queryByText('Durée de survie')).toBeNull();
     expect(screen.queryByRole('region', { name: 'À placer ce mois' })).toBeNull();
@@ -62,7 +97,9 @@ describe('Pilotage › Ce mois : deux cartes', () => {
     const group = screen.getByRole('region', { name: /^Plaisir/ });
     expect(within(group).getAllByRole('textbox')).toHaveLength(1);
     const field = within(group).getByRole('textbox', { name: 'Solde de départ du mois' });
-    expect(nb(document.getElementById(field.getAttribute('aria-describedby')!.split(' ')[0])?.textContent)).toMatch(/jamais sous les 2\/3 \(267 €\)/);
+    expect(nb(document.getElementById(field.getAttribute('aria-describedby')!.split(' ')[0])?.textContent)).toMatch(
+      /jamais sous les 2\/3 \(267 €\)/,
+    );
     fireEvent.change(field, { target: { value: '300' } });
     expect(patch).toHaveBeenLastCalledWith({ leisureBudget: 300 });
   });
@@ -111,7 +148,9 @@ describe('Réglages de la paie', () => {
   });
 
   it('plusieurs comptes courants : le compte où arrive la paie se choisit', () => {
-    const patch = renderPilot(vi.fn(), config, { accounts: [current('cc1', 'Compte joint'), current('cc2', 'Compte perso')] });
+    const patch = renderPilot(vi.fn(), config, {
+      accounts: [current('cc1', 'Compte joint'), current('cc2', 'Compte perso')],
+    });
     open(/^Paie habituelle/);
     const select = screen.getByRole('combobox', { name: 'Compte où arrive la paie' }) as HTMLSelectElement;
     expect(select.value).toBe('cc1');
@@ -119,11 +158,21 @@ describe('Réglages de la paie', () => {
     expect(patch).toHaveBeenLastCalledWith({ payAccountId: 'cc2' });
   });
 
-  it('demande faite avant l\'écran : gardée si React recommence l\'affichage, un voisin étant encore en chargement', async () => {
+  it("demande faite avant l'écran : gardée si React recommence l'affichage, un voisin étant encore en chargement", async () => {
     let load: () => void = () => {};
-    const Neighbour = lazy(() => new Promise<{ default: React.FC }>(resolve => { load = () => resolve({ default: () => null }); }));
+    const Neighbour = lazy(
+      () =>
+        new Promise<{ default: React.FC }>(resolve => {
+          load = () => resolve({ default: () => null });
+        }),
+    );
     requestPaySettings();
-    render(<Suspense fallback="Attente">{pilot()}<Neighbour /></Suspense>);
+    render(
+      <Suspense fallback="Attente">
+        {pilot()}
+        <Neighbour />
+      </Suspense>,
+    );
     await act(async () => load());
     expect(screen.getByRole('button', { name: /^Paie habituelle/ }).getAttribute('aria-expanded')).toBe('true');
   });
@@ -143,8 +192,14 @@ describe('Réglages de la paie', () => {
 
   it('Virements fixes : abonnements en total seulement, « Gérer » ouvre l’onglet Abonnements', () => {
     const onOpenSubscriptions = vi.fn();
-    const subscriptions = [{ id: 's', name: 'Netflix', amount: 40, frequency: 'monthly', active: true }] as unknown as Subscription[];
-    renderPilot(vi.fn(), config, { subscriptions, onOpenSubscriptions, expenses: [{ id: 'e', name: 'Loyer', amount: 750 }] });
+    const subscriptions = [
+      { id: 's', name: 'Netflix', amount: 40, frequency: 'monthly', active: true },
+    ] as unknown as Subscription[];
+    renderPilot(vi.fn(), config, {
+      subscriptions,
+      onOpenSubscriptions,
+      expenses: [{ id: 'e', name: 'Loyer', amount: 750 }],
+    });
     expect(nb(screen.getByRole('button', { name: /^Virements fixes/ }).textContent)).toMatch(/790 € par mois/);
     open(/^Virements fixes/);
     const group = screen.getByRole('region', { name: /^Virements fixes/ });
@@ -156,11 +211,23 @@ describe('Réglages de la paie', () => {
 
   it('Épargne : calculée ou montant fixe ; le montant fixe dit ce qu’il change au plaisir', () => {
     const patch = vi.fn();
-    const { rerender } = render(<AssistantPilot
-      accounts={[]} expenses={[]} onUpdateExpenses={() => {}} config={config} onPatchConfig={patch}
-      fiscalConfig={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS}
-      onClearActivePayslip={() => {}} subscriptions={[]} onOpenSubscriptions={() => {}}
-      onPayLineCheck={() => true} onPayLineUncheck={() => {}} onPayPlanReset={() => {}} />);
+    const { rerender } = render(
+      <AssistantPilot
+        accounts={[]}
+        expenses={[]}
+        onUpdateExpenses={() => {}}
+        config={config}
+        onPatchConfig={patch}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        workBenefits={DEFAULT_WORK_BENEFITS}
+        onClearActivePayslip={() => {}}
+        subscriptions={[]}
+        onOpenSubscriptions={() => {}}
+        onPayLineCheck={() => true}
+        onPayLineUncheck={() => {}}
+        onPayPlanReset={() => {}}
+      />,
+    );
     open(/^Épargne(?! projets)/);
     const group = screen.getByRole('region', { name: /^Épargne(?! projets)/ });
     const computed = within(group).getByRole('button', { name: /^Calculée \(/ });
@@ -172,13 +239,27 @@ describe('Réglages de la paie', () => {
     expect(Number.isInteger(start)).toBe(true);
     const field = within(group).getByRole('textbox', { name: 'Montant fixe par paie' }) as HTMLInputElement;
     expect(nb(field.value).replace(/\s/g, '')).toBe(String(start));
-    rerender(<AssistantPilot
-      accounts={[]} expenses={[]} onUpdateExpenses={() => {}} config={{ ...config, paydayAmount: start + 50 }} onPatchConfig={patch}
-      fiscalConfig={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS}
-      onClearActivePayslip={() => {}} subscriptions={[]} onOpenSubscriptions={() => {}}
-      onPayLineCheck={() => true} onPayLineUncheck={() => {}} onPayPlanReset={() => {}} />);
+    rerender(
+      <AssistantPilot
+        accounts={[]}
+        expenses={[]}
+        onUpdateExpenses={() => {}}
+        config={{ ...config, paydayAmount: start + 50 }}
+        onPatchConfig={patch}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        workBenefits={DEFAULT_WORK_BENEFITS}
+        onClearActivePayslip={() => {}}
+        subscriptions={[]}
+        onOpenSubscriptions={() => {}}
+        onPayLineCheck={() => true}
+        onPayLineUncheck={() => {}}
+        onPayPlanReset={() => {}}
+      />,
+    );
     // 50 € de plus que le calcul : le plaisir passe d'environ 250 € à environ 200 € (au-dessus du minimum de 167 €).
-    expect(nb(group.textContent)).toMatch(/Plus haut que le calcul \([\d ]+ €\) : il resterait (199|200|201)(,\d\d)? € de plaisir au lieu de 250 €\./);
+    expect(nb(group.textContent)).toMatch(
+      /Plus haut que le calcul \([\d ]+ €\) : il resterait (199|200|201)(,\d\d)? € de plaisir au lieu de 250 €\./,
+    );
     fireEvent.click(within(group).getByRole('button', { name: /^Calculée \(/ }));
     expect(patch).toHaveBeenLastCalledWith({ paydayAmount: undefined });
     // Répartition entre les comptes et remplissage des livrets, dans le même groupe.
@@ -214,7 +295,9 @@ describe('Réglages de la paie', () => {
     const fixed = () => nb(screen.getByRole('button', { name: /^Virements fixes/ }).textContent);
     expect(fixed()).toMatch(/310 €/);
     open(/^Virements fixes/);
-    expect(nb(screen.getByText(/de prêt étudiant ce mois-ci/).textContent)).toBe('310 € de prêt étudiant ce mois-ci, prélevés sur le compte courant');
+    expect(nb(screen.getByText(/de prêt étudiant ce mois-ci/).textContent)).toBe(
+      '310 € de prêt étudiant ce mois-ci, prélevés sur le compte courant',
+    );
     rerender(pilot());
     expect(fixed()).not.toMatch(/310/);
     expect(screen.queryByText(/prêt étudiant/)).toBeNull();
@@ -222,14 +305,27 @@ describe('Réglages de la paie', () => {
 
   it('charges fixes et montant fixe par paie : refuse « 1.250 », « -5 », « abc » et vide, accepte « 1 250,50 » et permet la modification (AUDIT-BUG-02)', () => {
     let list = [{ id: 'e1', name: 'Loyer', amount: 750 }];
-    const onUpdateExpenses = vi.fn(next => { list = typeof next === 'function' ? next(list) : next; });
+    const onUpdateExpenses = vi.fn(next => {
+      list = typeof next === 'function' ? next(list) : next;
+    });
     const patch = vi.fn();
-    const { rerender } = render(<AssistantPilot
-      accounts={[]} expenses={list} onUpdateExpenses={onUpdateExpenses}
-      config={{ ...config, paydayAmount: 600 }} onPatchConfig={patch}
-      fiscalConfig={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS}
-      onClearActivePayslip={() => {}} subscriptions={[]} onOpenSubscriptions={() => {}}
-      onPayLineCheck={() => true} onPayLineUncheck={() => {}} onPayPlanReset={() => {}} />);
+    const { rerender } = render(
+      <AssistantPilot
+        accounts={[]}
+        expenses={list}
+        onUpdateExpenses={onUpdateExpenses}
+        config={{ ...config, paydayAmount: 600 }}
+        onPatchConfig={patch}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        workBenefits={DEFAULT_WORK_BENEFITS}
+        onClearActivePayslip={() => {}}
+        subscriptions={[]}
+        onOpenSubscriptions={() => {}}
+        onPayLineCheck={() => true}
+        onPayLineUncheck={() => {}}
+        onPayPlanReset={() => {}}
+      />,
+    );
 
     open(/^Virements fixes/);
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter une charge fixe' }));
@@ -251,12 +347,23 @@ describe('Réglages de la paie', () => {
     expect(list[1]).toMatchObject({ name: 'Assurance', amount: 1250.5 });
 
     // Modification d'une charge existante.
-    rerender(<AssistantPilot
-      accounts={[]} expenses={list} onUpdateExpenses={onUpdateExpenses}
-      config={{ ...config, paydayAmount: 600 }} onPatchConfig={patch}
-      fiscalConfig={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS}
-      onClearActivePayslip={() => {}} subscriptions={[]} onOpenSubscriptions={() => {}}
-      onPayLineCheck={() => true} onPayLineUncheck={() => {}} onPayPlanReset={() => {}} />);
+    rerender(
+      <AssistantPilot
+        accounts={[]}
+        expenses={list}
+        onUpdateExpenses={onUpdateExpenses}
+        config={{ ...config, paydayAmount: 600 }}
+        onPatchConfig={patch}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        workBenefits={DEFAULT_WORK_BENEFITS}
+        onClearActivePayslip={() => {}}
+        subscriptions={[]}
+        onOpenSubscriptions={() => {}}
+        onPayLineCheck={() => true}
+        onPayLineUncheck={() => {}}
+        onPayPlanReset={() => {}}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Modifier la charge Loyer' }));
     const editAmount = screen.getByLabelText('Montant mensuel');
     fireEvent.focus(editAmount);

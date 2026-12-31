@@ -36,7 +36,14 @@ import { elideDe, formatEUR, formatMonth, frenchDay } from '../../src/lib/format
 import { round2 } from '../../src/lib/money';
 import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
 import { lepTimelineFromData, describeLepTimeline } from '../../src/lib/lep';
-import { computeGoodMonths, computePayReview, loanRepaid, loanReserveMoves, motivationSettings, quietInRespite } from '../../src/lib/motivation';
+import {
+  computeGoodMonths,
+  computePayReview,
+  loanRepaid,
+  loanReserveMoves,
+  motivationSettings,
+  quietInRespite,
+} from '../../src/lib/motivation';
 import { loanGoalCut, loanReserveOut } from '../../src/lib/loan';
 import { loanReminders } from '../../src/lib/loanAdvice';
 import { isReminderEnabled } from '../../src/lib/notificationPrefs';
@@ -89,10 +96,27 @@ const BEHIND_DAYS = 10;
 const viewUrl = (appUrl: string, view: string) =>
   view === 'dashboard' ? appUrl : `${appUrl}${appUrl.includes('?') ? '&' : '?'}view=${view}`;
 
-const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MONTH_NAMES = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
 
 /** Date civile (calendrier), mois de 1 à 12. */
-interface CivilDate { year: number; month: number; day: number }
+interface CivilDate {
+  year: number;
+  month: number;
+  day: number;
+}
 
 /** Année, mois et jour d'un `AAAA-MM-JJ` ; une partie absente donne NaN, jamais un jour inventé. */
 const ymd = (iso: string): [number, number, number] => {
@@ -122,10 +146,17 @@ const dayNumberOfLocal = (d: Date) => dayNumber(d.getFullYear(), d.getMonth() + 
  * cron). La relance de paie et le bilan du mois, qui ne valent que quelques jours, restent
  * d'actualité d'autant plus longtemps ; leur clé évite toujours le doublon.
  */
-export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, appUrl: string, missedDays = 0): Reminder[] => {
+export const computeReminders = (
+  data: GlobalAppData,
+  today: CivilDate | Date,
+  appUrl: string,
+  missedDays = 0,
+): Reminder[] => {
   const catchUp = Math.min(Math.max(0, Math.floor(missedDays) || 0), MAX_CATCH_UP_DAYS);
   const civil = today instanceof Date ? parisCivilDate(today) : today;
-  const Y = civil.year, M = civil.month - 1, D = civil.day; // M de 0 à 11, comme getMonth()
+  const Y = civil.year,
+    M = civil.month - 1,
+    D = civil.day; // M de 0 à 11, comme getMonth()
   // Les fonctions de src/lib lisent les getters LOCAUX : ce Date (midi local, à l'abri des
   // changements d'heure) les fait correspondre au jour civil parisien, en UTC comme ailleurs.
   const now = new Date(Y, M, D, 12);
@@ -240,9 +271,8 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     // Estimation du Pilotage tant que la paie n'est pas déclarée (même objectif que l'Accueil).
     const estimate = () => {
       const amount = computeMonthTarget(data, now).total;
-      const steps = amount > 0
-        ? computePlacementStrategy(amount, accounts, fiscal, activeSavingsSplit(data.config, now), now)
-        : [];
+      const steps =
+        amount > 0 ? computePlacementStrategy(amount, accounts, fiscal, activeSavingsSplit(data.config, now), now) : [];
       return { amount, steps };
     };
     if (!pay && daysSincePay >= 0 && daysSincePay < PAYDAY_WINDOW_DAYS) {
@@ -252,19 +282,26 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         // compte, projets, puis le compte courant (plaisir), qui démarre le mois à ce qui reste.
         const plan = usual().allocation;
         const saving = steps.filter(s => !s.infoOnly);
-        const where = (s: typeof saving[number]) => `${eur(s.fillAmount)} ${s.alert ? `→ ${s.accountName.charAt(0).toLowerCase()}${s.accountName.slice(1)}` : `sur ${s.accountName}`}`;
+        const where = (s: (typeof saving)[number]) =>
+          `${eur(s.fillAmount)} ${s.alert ? `→ ${s.accountName.charAt(0).toLowerCase()}${s.accountName.slice(1)}` : `sur ${s.accountName}`}`;
         const [single, ...others] = saving;
         out.push({
           key: `payday:${savingsMonth}`,
           ...legacy('payday'),
           message: {
             title: `Paie reçue ? Environ ${eur(amount)} à placer`,
-            body: [
-              plan.fixed - (plan.loan ?? 0) > 0 && `Virements fixes ${eur(plan.fixed - (plan.loan ?? 0))}`,
-              single && others.length === 0 && !single.alert ? `Épargne ${where(single)}` : `Épargne ${eur(amount)} : ${saving.map(where).join(', ')}`,
-              plan.projects > 0 && `Projets ${eur(plan.projects)}`,
-              plan.leisure > 0 && `Plaisir : le compte courant démarre à ${eur(plan.leisure + (plan.loan ?? 0))}${plan.loan ? `, dont ${eur(plan.loan)} pour le prêt` : ''}`,
-            ].filter(Boolean).join(' · ') + '. Gardez le solde de votre compte courant sous la main.',
+            body:
+              [
+                plan.fixed - (plan.loan ?? 0) > 0 && `Virements fixes ${eur(plan.fixed - (plan.loan ?? 0))}`,
+                single && others.length === 0 && !single.alert
+                  ? `Épargne ${where(single)}`
+                  : `Épargne ${eur(amount)} : ${saving.map(where).join(', ')}`,
+                plan.projects > 0 && `Projets ${eur(plan.projects)}`,
+                plan.leisure > 0 &&
+                  `Plaisir : le compte courant démarre à ${eur(plan.leisure + (plan.loan ?? 0))}${plan.loan ? `, dont ${eur(plan.loan)} pour le prêt` : ''}`,
+              ]
+                .filter(Boolean)
+                .join(' · ') + '. Gardez le solde de votre compte courant sous la main.',
             url: payLink,
             tag: 'payday',
           },
@@ -295,9 +332,17 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
         }
       } else {
         // Plan figé de la paie, sinon celui que la carte « Ma paie » affiche pour le montant reçu.
-        const lines = pay.lines.length > 0
-          ? pay.lines
-          : recommendPayDistribution(data, { amount: pay.amount, bonus: pay.bonus, toSave: pay.toSave, before: payBalanceBefore(pay), receivedOn: pay.receivedOn, savingsMonth: savingsMonthOfPay(pay) }).lines;
+        const lines =
+          pay.lines.length > 0
+            ? pay.lines
+            : recommendPayDistribution(data, {
+                amount: pay.amount,
+                bonus: pay.bonus,
+                toSave: pay.toSave,
+                before: payBalanceBefore(pay),
+                receivedOn: pay.receivedOn,
+                savingsMonth: savingsMonthOfPay(pay),
+              }).lines;
         const done = liveDone(pay.done, accounts);
         // Le plaisir reste sur le compte courant : rien à virer, jamais compté.
         const pending = lines.filter(l => isPayTodoLine(l) && !done[l.key]);
@@ -335,7 +380,6 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     });
   }
 
-
   // 7. Bilan du mois d'épargne qui vient de se terminer (src/lib/motivation, les mêmes
   //    chiffres que la carte « Bilan d'octobre » de l'app). Envoyé le premier jour du nouveau
   //    mois d'épargne, avec PAYDAY_WINDOW_DAYS jours de rattrapage si le cron a manqué ; la clé
@@ -370,8 +414,19 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
   });
   const calendar = { paydayDay: payday, payslips: data.payslips, pays: data.pays };
   const loanMoves = loanReserveMoves(data.loan, past, todayKey, data.config?.trackingStartDate);
-  const loanCut = (month: string) => loanGoalCut(data.loan, month, calendar, { fixedSavings: data.config?.paydayAmount !== undefined, moves: loanMoves });
-  const review = computePayReview({ accounts: past, goodMonths, today: todayKey, reserveOut: month => loanReserveOut(data.loan, month, calendar, loanMoves), trackingStartISO: data.config?.trackingStartDate, pays: data.pays });
+  const loanCut = (month: string) =>
+    loanGoalCut(data.loan, month, calendar, {
+      fixedSavings: data.config?.paydayAmount !== undefined,
+      moves: loanMoves,
+    });
+  const review = computePayReview({
+    accounts: past,
+    goodMonths,
+    today: todayKey,
+    reserveOut: month => loanReserveOut(data.loan, month, calendar, loanMoves),
+    trackingStartISO: data.config?.trackingStartDate,
+    pays: data.pays,
+  });
   const reviewWindow = review && goodMonths.months.find(m => m.key === review.key && m.start === review.start);
   if (review && reviewWindow && reviewWindow.source !== 'calendar') {
     const [ey, em, ed] = ymd(review.end);
@@ -379,7 +434,7 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     const reviewed = isPayReviewDone(review.key, data.config?.payReviewsDone, data.pays);
     if (sinceEnd >= 0 && sinceEnd < PAYDAY_WINDOW_DAYS + catchUp && !reviewed) {
       const [sy, sm, sd] = ymd(review.start);
-      const lastDay = new Date(ey, em - 1, ed - 1);   // dernier jour de la fenêtre (fin exclue)
+      const lastDay = new Date(ey, em - 1, ed - 1); // dernier jour de la fenêtre (fin exclue)
       const beforeStart = new Date(sy, sm - 1, sd - 1); // veille de la fenêtre
       const ownedEnd = ownedTotalAt(past, formatISODay(lastDay));
       const pct = ownedGrowthPct(past, formatISODay(beforeStart), formatISODay(lastDay));
@@ -393,17 +448,25 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       const streak = motivation.enabled && goodMonths.streak >= 2 ? goodMonths.streak : 0;
       const paydayReminder = out.find(r => r.key.startsWith('payday:'));
       const sameDayAsPayday = paydayReminder && payday && review.end === formatISODay(payPeriodOf(payday, now).payDate);
-      if (paydayReminder && sameDayAsPayday && isReminderEnabled(paydayReminder.key, prefs) && isReminderEnabled(`recap:${review.key}`, prefs)) {
+      if (
+        paydayReminder &&
+        sameDayAsPayday &&
+        isReminderEnabled(paydayReminder.key, prefs) &&
+        isReminderEnabled(`recap:${review.key}`, prefs)
+      ) {
         paydayReminder.message = {
           ...paydayReminder.message,
           body: `${paydayReminder.message.body} ${bilan} : ${saved}${good ? ', bon mois ✓' : ''}${streak ? `, série de ${streak}` : ''}.`,
         };
       } else {
         const parts = [
-          `${saved}${good || review.plan ? ` (${[
-            ...(review.plan ? [`objectif ${eur(review.plan)}`] : []),
-            ...(good ? ['bon mois ✓'] : []),
-          ].join(', ')})` : ''}`,
+          `${saved}${
+            good || review.plan
+              ? ` (${[...(review.plan ? [`objectif ${eur(review.plan)}`] : []), ...(good ? ['bon mois ✓'] : [])].join(
+                  ', ',
+                )})`
+              : ''
+          }`,
           ...(streak ? [`série de ${streak}`] : []),
           `épargne ${eur(ownedEnd)} (${pct >= 0 ? '+' : ''}${pct.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %)`,
           ...(interest >= 1 ? [`≈ ${eur(interest)} d'intérêts sur vos livrets`] : []),
@@ -422,8 +485,11 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       }
     }
   } else if (D <= 3 && accounts.length > 0) {
-    const prevEnd = new Date(Y, M, 0);          // dernier jour du mois écoulé
-    const month1st = { start: formatISODay(new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 1)), end: formatISODay(new Date(Y, M, 1)) };
+    const prevEnd = new Date(Y, M, 0); // dernier jour du mois écoulé
+    const month1st = {
+      start: formatISODay(new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 1)),
+      end: formatISODay(new Date(Y, M, 1)),
+    };
     const beforeStart = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 0); // veille du mois écoulé
     const saved = computeMonthSavedAmount(past, prevEnd, data.config?.trackingStartDate);
     const ownedEnd = ownedTotalAt(past, formatISODay(prevEnd));
@@ -452,7 +518,6 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     });
   }
 
-
   // 7 bis. Le mois décroche : dix jours avant la paie suivante, un seul message si l'épargne du
   //     mois est sous le repère (seuil « bon mois », ou l'objectif s'il est plus bas). Rien si
   //     tout va bien, ni sans jour de paie connu.
@@ -465,7 +530,13 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     const monthPlan = Math.max(0, plan - loanCut(current.key));
     const threshold = Math.max(0, motivation.threshold - (current.loan ?? 0));
     const target = !motivation.enabled ? monthPlan : plan > 0 ? Math.min(monthPlan, threshold) : threshold;
-    if (daysLeft <= BEHIND_DAYS && daysLeft > BEHIND_DAYS - PAYDAY_WINDOW_DAYS - catchUp && daysLeft > 1 && target > 0 && Math.round(current.saved) < Math.round(target)) {
+    if (
+      daysLeft <= BEHIND_DAYS &&
+      daysLeft > BEHIND_DAYS - PAYDAY_WINDOW_DAYS - catchUp &&
+      daysLeft > 1 &&
+      target > 0 &&
+      Math.round(current.saved) < Math.round(target)
+    ) {
       out.push({
         key: `behind:${current.key}`,
         message: {
@@ -498,7 +569,11 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
 
   // 7 ter bis. Prêt étudiant (src/lib/loanAdvice) : relais avec les parents, virement de la réserve, fin.
   for (const r of loanReminders(data, todayKey, catchUp)) {
-    out.push({ key: r.key, message: { title: r.title, body: r.body, url: link('pilot'), tag: 'loan' }, usefulDays: r.before ? usefulUntil(r.before) : UNDATED });
+    out.push({
+      key: r.key,
+      message: { title: r.title, body: r.body, url: link('pilot'), tag: 'loan' },
+      usefulDays: r.before ? usefulUntil(r.before) : UNDATED,
+    });
   }
 
   // 7 quater. Argent à récupérer (dépôt de garantie, caution) : le jour prévu.
@@ -526,10 +601,13 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     const reminder = buildTaxReturnReminder(data, incomeYear);
     const sum = computeDonationSummary(data.donations || [], incomeYear);
     const missing = sum.missingReceipts.length;
-    const donations = sum.count > 0
-      ? ` Dons : ${eur(sum.total)}, ≈ ${eur(sum.reduction)} de réduction d'impôt` +
-        (missing > 0 ? `, ${missing} reçu${missing > 1 ? 's' : ''} fiscal${missing > 1 ? 'aux' : ''} manquant${missing > 1 ? 's' : ''}.` : ', tous les reçus sont là.')
-      : '';
+    const donations =
+      sum.count > 0
+        ? ` Dons : ${eur(sum.total)}, ≈ ${eur(sum.reduction)} de réduction d'impôt` +
+          (missing > 0
+            ? `, ${missing} reçu${missing > 1 ? 's' : ''} fiscal${missing > 1 ? 'aux' : ''} manquant${missing > 1 ? 's' : ''}.`
+            : ', tous les reçus sont là.')
+        : '';
     out.push({
       key: `tax-return:${incomeYear}`,
       message: {
@@ -586,12 +664,13 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       key: `fiscal-anniversary:${a.accountId}`,
       message: {
         title: `Anniversaire fiscal : ${a.name}, ${a.years} ans le ${frenchDay(parseISODate(a.date))}`,
-        body: describeFiscalAnniversary(a).detail, url: link('accounts'), tag: `fiscal-anniversary-${a.accountId}`,
+        body: describeFiscalAnniversary(a).detail,
+        url: link('accounts'),
+        tag: `fiscal-anniversary-${a.accountId}`,
       },
       usefulDays: UNDATED,
     });
   }
-
 
   // 10. Fin janvier : vérifier les paramètres fiscaux de l'année (barème, plafond LEP,
   //     abattement), tant qu'ils n'ont pas été marqués comme vérifiés dans l'app. Tant que la
@@ -612,14 +691,18 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     });
   }
 
-
   // 10 bis. LEP : éligibilité perdue ou menacée (une notification par nouvel état).
   const lep = lepTimelineFromData(data, now);
   const lepText = describeLepTimeline(lep);
   if (lep && lepText && lep.status !== 'watch') {
     out.push({
       key: `lep:${lep.status}:${lep.closeBy ?? lep.overYear}`,
-      message: { title: lepText.title, body: lepText.detail.split(' (estimation', 1).join(''), url: link('dashboard'), tag: 'lep' },
+      message: {
+        title: lepText.title,
+        body: lepText.detail.split(' (estimation', 1).join(''),
+        url: link('dashboard'),
+        tag: 'lep',
+      },
       usefulDays: UNDATED,
     });
   }
@@ -661,7 +744,6 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
     }
   }
 
-
   // 12. Début janvier : la clôture de l'année écoulée (src/lib/yearClosing), UNE notification
   //     au lieu du bilan, des relevés annuels, du taux servi et des paramètres fiscaux séparés :
   //     soldes au 31 décembre, intérêts, relevés, restitution, bilan, déclaration, paramètres
@@ -676,8 +758,9 @@ export const computeReminders = (data: GlobalAppData, today: CivilDate | Date, a
       key: `year-closing:${y}`,
       message: {
         title: `Clôture de l'année ${y}`,
-        body: `${review.saved >= 0 ? '+' : ''}${eur(review.saved)} mis de côté, ${eur(review.interest)} d'intérêts${review.parentalInterest >= 1 ? ` (dont ${eur(review.parentalInterest)} offerts par vos parents)` : ''}. `
-          + `Soldes au 31 décembre, intérêts${waiting.length > 0 ? `, relevés de ${waiting.map(a => a.name).join(', ')}` : ''}, paramètres fiscaux, bilan et archive : tout est dans Analyses › Évolution, étape par étape.`,
+        body:
+          `${review.saved >= 0 ? '+' : ''}${eur(review.saved)} mis de côté, ${eur(review.interest)} d'intérêts${review.parentalInterest >= 1 ? ` (dont ${eur(review.parentalInterest)} offerts par vos parents)` : ''}. ` +
+          `Soldes au 31 décembre, intérêts${waiting.length > 0 ? `, relevés de ${waiting.map(a => a.name).join(', ')}` : ''}, paramètres fiscaux, bilan et archive : tout est dans Analyses › Évolution, étape par étape.`,
         url: link('history'),
         tag: 'year-closing',
       },

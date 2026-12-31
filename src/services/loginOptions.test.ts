@@ -11,7 +11,9 @@ vi.mock('./backendService', async importOriginal => ({
   isBackendEnabled: () => false,
 }));
 
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => {
+  localStorage.clear();
+});
 
 describe('connexion avec choix du compte', () => {
   it('ajoute select=1 seulement quand on le demande', () => {
@@ -38,7 +40,9 @@ describe('connexion avec choix du compte', () => {
       const first = handleAuthClick(false, { chooseAccount: true });
       // Le script GIS est inséré à la demande : on signale son chargement (jsdom ne le charge pas).
       const script = await vi.waitFor(() => {
-        const el = document.head.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+        const el = document.head.querySelector<HTMLScriptElement>(
+          'script[src="https://accounts.google.com/gsi/client"]',
+        );
         if (!el) throw new Error('script GIS pas encore inséré');
         return el;
       });

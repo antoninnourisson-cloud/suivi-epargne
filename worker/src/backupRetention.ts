@@ -36,7 +36,10 @@ export const mondayOf = (date: string): string => {
 const oldestPerGroup = (ascending: string[], groupOf: (d: string) => string, n: number): string[] => {
   const firstOfGroup = new Map<string, string>();
   for (const d of ascending) if (!firstOfGroup.has(groupOf(d))) firstOfGroup.set(groupOf(d), d);
-  return [...firstOfGroup.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, n).map(([, d]) => d);
+  return [...firstOfGroup.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, n)
+    .map(([, d]) => d);
 };
 
 /** Dates (AAAA-MM-JJ) à garder parmi `dates` ; les autres peuvent être effacées. */

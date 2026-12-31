@@ -22,11 +22,20 @@ const RECENTLY_REMOVED_TTL = 30 * DAY;
 const MAX_RECENTLY_REMOVED = 10;
 export const removedPushKey = (sub: string) => `push-removed:${sub}`;
 
-export const rememberRemovedSubscriptions = async (env: Env, sub: string, removed: StoredSubscription[]): Promise<void> => {
+export const rememberRemovedSubscriptions = async (
+  env: Env,
+  sub: string,
+  removed: StoredSubscription[],
+): Promise<void> => {
   if (removed.length === 0) return;
   const endpoints = new Set(removed.map(x => x.endpoint));
-  const previous = readStoredList(await env.STORE.get(removedPushKey(sub), 'json')).filter(x => !endpoints.has(x.endpoint));
-  const list = [...removed.map(x => ({ endpoint: x.endpoint, keys: x.keys })), ...previous].slice(0, MAX_RECENTLY_REMOVED);
+  const previous = readStoredList(await env.STORE.get(removedPushKey(sub), 'json')).filter(
+    x => !endpoints.has(x.endpoint),
+  );
+  const list = [...removed.map(x => ({ endpoint: x.endpoint, keys: x.keys })), ...previous].slice(
+    0,
+    MAX_RECENTLY_REMOVED,
+  );
   await env.STORE.put(removedPushKey(sub), JSON.stringify(list), { expirationTtl: RECENTLY_REMOVED_TTL });
 };
 
@@ -34,7 +43,7 @@ export const rememberRemovedSubscriptions = async (env: Env, sub: string, remove
 export const pruneOrphanSubscriptions = async (env: Env, list: StoredSubscription[]): Promise<StoredSubscription[]> => {
   const alive: StoredSubscription[] = [];
   for (const s of list) {
-    if (!s.sessionHash || await sessionExists(env.STORE, s.sessionHash)) alive.push(s);
+    if (!s.sessionHash || (await sessionExists(env.STORE, s.sessionHash))) alive.push(s);
   }
   return alive;
 };
@@ -44,7 +53,10 @@ const deletePrefix = async (store: KVNamespace, prefix: string): Promise<number>
   let n = 0;
   do {
     const page = await store.list({ prefix, cursor });
-    for (const k of page.keys) { await store.delete(k.name); n++; }
+    for (const k of page.keys) {
+      await store.delete(k.name);
+      n++;
+    }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
   return n;

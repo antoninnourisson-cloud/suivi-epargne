@@ -7,20 +7,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Store = typeof import('./copyStore');
 /** Page neuve : la connexion à IndexedDB et les lectures en cours repartent de zéro, les données restent. */
-const openPage = async (): Promise<Store> => { vi.resetModules(); return import('./copyStore'); };
+const openPage = async (): Promise<Store> => {
+  vi.resetModules();
+  return import('./copyStore');
+};
 const KEY = 'suivi_epargne_backup';
 const small = (n: number) => `petite-${n}`;
 const big = (n: number) => `${n}-`.padEnd(1_000_001, 'x');
-const blobs = (): Promise<string[]> => new Promise((resolve, reject) => {
-  const open = indexedDB.open('pecule-copies', 1);
-  open.onupgradeneeded = () => { open.result.createObjectStore('copies'); };
-  open.onerror = () => reject(open.error);
-  open.onsuccess = () => {
-    const all = open.result.transaction('copies').objectStore('copies').getAllKeys();
-    all.onsuccess = () => { open.result.close(); resolve(all.result.map(String)); };
-    all.onerror = () => reject(all.error);
-  };
-});
+const blobs = (): Promise<string[]> =>
+  new Promise((resolve, reject) => {
+    const open = indexedDB.open('pecule-copies', 1);
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore('copies');
+    };
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const all = open.result.transaction('copies').objectStore('copies').getAllKeys();
+      all.onsuccess = () => {
+        open.result.close();
+        resolve(all.result.map(String));
+      };
+      all.onerror = () => reject(all.error);
+    };
+  });
 const full = (refuses: (key: string, value: string) => boolean) => {
   const real = Storage.prototype.setItem;
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
@@ -29,11 +38,18 @@ const full = (refuses: (key: string, value: string) => boolean) => {
   });
 };
 
-beforeEach(() => { localStorage.clear(); vi.stubGlobal('indexedDB', new IDBFactory()); });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal('indexedDB', new IDBFactory());
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('rangement des copies', () => {
-  it('petite copie : dans localStorage telle quelle, une version précédente de l\'app la relit', async () => {
+  it("petite copie : dans localStorage telle quelle, une version précédente de l'app la relit", async () => {
     const store = await openPage();
     expect(await store.writeCopy(KEY, small(1))).toBe(small(1));
     expect(localStorage.getItem(KEY)).toBe(small(1));
@@ -52,7 +68,7 @@ describe('rangement des copies', () => {
     await expect(later.readContent(first ?? '')).rejects.toThrow('COPY_GONE');
   });
 
-  it('ancienne grosse copie restée dans localStorage : toujours lisible, déplacée à l\'écriture suivante', async () => {
+  it("ancienne grosse copie restée dans localStorage : toujours lisible, déplacée à l'écriture suivante", async () => {
     localStorage.setItem(KEY, big(1));
     const store = await openPage();
     expect(await store.readContent(big(1))).toBe(big(1));
@@ -67,24 +83,32 @@ describe('rangement des copies', () => {
     expect(await store.readContent(stored ?? '')).toBe(small(1));
   });
 
-  it.each(['IndexedDB refuse aussi', 'même le renvoi ne tient plus'])('%s : échec dit, l\'ancienne copie reste', async which => {
-    const store = await openPage();
-    const before = await store.writeCopy(KEY, small(1));
-    full((_k, v) => v !== small(1));
-    if (which === 'IndexedDB refuse aussi') vi.stubGlobal('indexedDB', { open: () => { throw new Error('bloqué'); } });
-    expect(await store.writeCopy(KEY, small(2))).toBeNull();
-    expect(localStorage.getItem(KEY)).toBe(before);
-    vi.unstubAllGlobals();
-  });
+  it.each(['IndexedDB refuse aussi', 'même le renvoi ne tient plus'])(
+    "%s : échec dit, l'ancienne copie reste",
+    async which => {
+      const store = await openPage();
+      const before = await store.writeCopy(KEY, small(1));
+      full((_k, v) => v !== small(1));
+      if (which === 'IndexedDB refuse aussi')
+        vi.stubGlobal('indexedDB', {
+          open: () => {
+            throw new Error('bloqué');
+          },
+        });
+      expect(await store.writeCopy(KEY, small(2))).toBeNull();
+      expect(localStorage.getItem(KEY)).toBe(before);
+      vi.unstubAllGlobals();
+    },
+  );
 
-  it('copie devenue inutile pendant l\'écriture : elle ne prend pas la place, et ne laisse rien derrière elle', async () => {
+  it("copie devenue inutile pendant l'écriture : elle ne prend pas la place, et ne laisse rien derrière elle", async () => {
     const store = await openPage();
     expect(await store.writeCopy(KEY, big(1), { stillWanted: () => false })).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();
     await vi.waitFor(async () => expect(await blobs()).toHaveLength(0));
   });
 
-  it('place occupée par une copie à garder : rien n\'est remplacé', async () => {
+  it("place occupée par une copie à garder : rien n'est remplacé", async () => {
     const store = await openPage();
     localStorage.setItem(KEY, 'autre onglet');
     expect(await store.writeCopy(KEY, small(1), { mayReplace: () => false })).toBeNull();
@@ -102,8 +126,12 @@ describe('rangement des copies', () => {
     await expect(store.readContent(first ?? '')).rejects.toThrow('COPY_GONE');
   });
 
-  it('IndexedDB indisponible : « pas lisible pour l\'instant », jamais « perdue »', async () => {
-    vi.stubGlobal('indexedDB', { open: () => { throw new Error('bloqué'); } });
+  it("IndexedDB indisponible : « pas lisible pour l'instant », jamais « perdue »", async () => {
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('bloqué');
+      },
+    });
     const store = await openPage();
     await expect(store.readContent('idb1:abc')).rejects.toThrow('VAULT_UNAVAILABLE');
   });
@@ -119,7 +147,7 @@ describe('rangement des copies', () => {
     await vi.waitFor(async () => expect(await blobs()).toHaveLength(0));
   });
 
-  it('app arrêtée au milieu d\'une écriture : le reste est balayé, pas une écriture d\'un autre onglet', async () => {
+  it("app arrêtée au milieu d'une écriture : le reste est balayé, pas une écriture d'un autre onglet", async () => {
     const store = await openPage();
     await store.writeCopy(KEY, big(1));
     localStorage.removeItem(KEY); // sans renvoi, comme après un arrêt brutal

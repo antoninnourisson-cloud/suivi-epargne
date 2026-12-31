@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { migrate, canonicalize, isFromNewerApp, validateImport, withoutDeviceOnlyFields, APP_SCHEMA_VERSION } from './schema';
+import {
+  migrate,
+  canonicalize,
+  isFromNewerApp,
+  validateImport,
+  withoutDeviceOnlyFields,
+  APP_SCHEMA_VERSION,
+} from './schema';
 import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
 import { buildTaxReturnChecklist } from './taxReturn';
 import { withholdingCheck } from './withholding';
@@ -21,7 +28,20 @@ describe('migrate', () => {
     expect(d.workBenefits?.navigo).toEqual({ active: true, basePrice: 86.4, refundRate: 50 });
   });
   it('est idempotente', () => {
-    const raw = { accounts: [{ id: 'a', name: ' Livret  A ', institution: 'B', type: 'Livret A', totalAmount: 1, ownedAmount: 1, parentalCapital: 0 }], config: {} };
+    const raw = {
+      accounts: [
+        {
+          id: 'a',
+          name: ' Livret  A ',
+          institution: 'B',
+          type: 'Livret A',
+          totalAmount: 1,
+          ownedAmount: 1,
+          parentalCapital: 0,
+        },
+      ],
+      config: {},
+    };
     expect(canonicalize(migrate(raw))).toBe(canonicalize(raw));
   });
   it('ne garde pas la vue courante', () => {
@@ -36,7 +56,9 @@ describe('canonicalize', () => {
     expect(canonicalize(a)).toBe(canonicalize(b));
   });
   it('détecte un vrai changement', () => {
-    expect(canonicalize({ accounts: [], config: { grossAnnual: 1 } })).not.toBe(canonicalize({ accounts: [], config: { grossAnnual: 2 } }));
+    expect(canonicalize({ accounts: [], config: { grossAnnual: 1 } })).not.toBe(
+      canonicalize({ accounts: [], config: { grossAnnual: 2 } }),
+    );
   });
 });
 
@@ -51,8 +73,15 @@ describe('garde-fous', () => {
     // refuse d'écrire et demande une mise à jour (useDriveSync, état « outdated »).
     expect(APP_SCHEMA_VERSION).toBe(3);
     expect((migrate({}).schemaVersion ?? 0) > 2).toBe(true);
-    const pays = [{ id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {}, futur: 1 }];
-    const v4 = { schemaVersion: APP_SCHEMA_VERSION + 1, pays, config: { paydayDay: 27, payReviewsDone: ['2026-11'] }, nouveau: { x: 1 } };
+    const pays = [
+      { id: 'p', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines: [], done: {}, futur: 1 },
+    ];
+    const v4 = {
+      schemaVersion: APP_SCHEMA_VERSION + 1,
+      pays,
+      config: { paydayDay: 27, payReviewsDone: ['2026-11'] },
+      nouveau: { x: 1 },
+    };
     expect(isFromNewerApp(v4)).toBe(true);
     const m = migrate(v4) as unknown as Record<string, unknown> & ReturnType<typeof migrate>;
     // Lu pour l'affichage sans rien perdre : paies et champs inconnus gardés, points de paie
@@ -70,21 +99,36 @@ describe('garde-fous', () => {
     expect(m.pays).toEqual([]);
     expect(m.config.payReviewsDone).toEqual(['2026-10']);
     // Sans jour de paie, mois de versement = mois d'épargne (mois civils).
-    expect(migrate({ schemaVersion: 2, config: { payReviewsDone: ['2026-09', 'vu'] } }).config.payReviewsDone).toEqual(['2026-09', 'vu']);
+    expect(migrate({ schemaVersion: 2, config: { payReviewsDone: ['2026-09', 'vu'] } }).config.payReviewsDone).toEqual([
+      '2026-09',
+      'vu',
+    ]);
     // Paie le 5 : la paie d'octobre finance octobre.
-    expect(migrate({ schemaVersion: 2, config: { paydayDay: 5, payReviewsDone: ['2026-12'] } }).config.payReviewsDone).toEqual(['2026-12']);
-    expect(migrate({ schemaVersion: 2, config: { paydayDay: 27, payReviewsDone: ['2026-12'] } }).config.payReviewsDone).toEqual(['2027-01']);
+    expect(
+      migrate({ schemaVersion: 2, config: { paydayDay: 5, payReviewsDone: ['2026-12'] } }).config.payReviewsDone,
+    ).toEqual(['2026-12']);
+    expect(
+      migrate({ schemaVersion: 2, config: { paydayDay: 27, payReviewsDone: ['2026-12'] } }).config.payReviewsDone,
+    ).toEqual(['2027-01']);
   });
   it('liste de la paie (v2) : reprise par une paie déjà déclarée pour ce mois si elle est vide, sinon la paie gagne', () => {
-    const checklist = { month: '2026-10', lines: [{ key: 's:la', label: 'Livret A', amount: 500, kind: 'saving' }], done: { 's:la': { amount: 500 } } };
+    const checklist = {
+      month: '2026-10',
+      lines: [{ key: 's:la', label: 'Livret A', amount: 500, kind: 'saving' }],
+      done: { 's:la': { amount: 500 } },
+    };
     const empty = { id: 'p', receivedOn: '2026-10-26', savingsMonth: '2026-11', amount: 2500, lines: [], done: {} };
-    expect(migrate({ config: { paydayDay: 27 }, pays: [empty], payChecklist: checklist }).pays).toEqual([{ ...empty, lines: checklist.lines, done: checklist.done }]);
+    expect(migrate({ config: { paydayDay: 27 }, pays: [empty], payChecklist: checklist }).pays).toEqual([
+      { ...empty, lines: checklist.lines, done: checklist.done },
+    ]);
     const filled = { ...empty, lines: [{ key: 's:av', label: 'AV', amount: 300, kind: 'saving' }] };
     expect(migrate({ config: { paydayDay: 27 }, pays: [filled], payChecklist: checklist }).pays).toEqual([filled]);
     // Liste sans mois lisible : laissée telle quelle (rien n'est perdu).
-    expect((migrate({ payChecklist: { lines: [] } }) as unknown as Record<string, unknown>).payChecklist).toEqual({ lines: [] });
+    expect((migrate({ payChecklist: { lines: [] } }) as unknown as Record<string, unknown>).payChecklist).toEqual({
+      lines: [],
+    });
   });
-  it("refuse un import invalide et accepte un fichier correct", () => {
+  it('refuse un import invalide et accepte un fichier correct', () => {
     expect(validateImport('x').length).toBeGreaterThan(0);
     expect(validateImport({ accounts: [{ id: 'a', name: 'A', totalAmount: '<script>' }] }).length).toBe(1);
     expect(validateImport({ accounts: [{ id: 'a', name: 'A', totalAmount: 10 }] })).toEqual([]);
@@ -97,12 +141,39 @@ describe('garde-fous', () => {
 });
 
 describe('mois des fiches de paie (relecture du lot 1.6)', () => {
-  const slip = (id: string, period: unknown, netTaxable = 2000) => ({ id, fileId: '', fileName: 'f.pdf', addedAt: '2026-02-01', reviewed: true, extracted: { period, netTaxable, incomeTaxWithheld: 100 } });
+  const slip = (id: string, period: unknown, netTaxable = 2000) => ({
+    id,
+    fileId: '',
+    fileName: 'f.pdf',
+    addedAt: '2026-02-01',
+    reviewed: true,
+    extracted: { period, netTaxable, incomeTaxWithheld: 100 },
+  });
 
   it('« 01/2026 » devient « 2026-01 » ; un mois illisible ou impossible reste tel quel, à corriger', () => {
-    const doc = migrate({ payslips: [slip('a', '01/2026'), slip('b', 'août 2026'), slip('c', 'inconnu'), slip('d', '08/2062'), slip('e', '2026-03'), slip('f', undefined)] });
-    expect(doc.payslips.map(p => p.extracted.period)).toEqual(['2026-01', '2026-08', 'inconnu', '08/2062', '2026-03', undefined]);
-    expect(doc.payslips[0]).toMatchObject({ id: 'a', reviewed: true, extracted: { netTaxable: 2000, incomeTaxWithheld: 100 } });
+    const doc = migrate({
+      payslips: [
+        slip('a', '01/2026'),
+        slip('b', 'août 2026'),
+        slip('c', 'inconnu'),
+        slip('d', '08/2062'),
+        slip('e', '2026-03'),
+        slip('f', undefined),
+      ],
+    });
+    expect(doc.payslips.map(p => p.extracted.period)).toEqual([
+      '2026-01',
+      '2026-08',
+      'inconnu',
+      '08/2062',
+      '2026-03',
+      undefined,
+    ]);
+    expect(doc.payslips[0]).toMatchObject({
+      id: 'a',
+      reviewed: true,
+      extracted: { netTaxable: 2000, incomeTaxWithheld: 100 },
+    });
     // Rejouée, la migration ne change plus rien.
     expect(migrate(doc).payslips).toEqual(doc.payslips);
   });
@@ -115,7 +186,13 @@ describe('mois des fiches de paie (relecture du lot 1.6)', () => {
 });
 
 describe('migrate : fichier abîmé', () => {
-  const acc = (over: Record<string, unknown>) => ({ id: 'a', name: 'Livret A', institution: 'B', type: 'Livret A', ...over });
+  const acc = (over: Record<string, unknown>) => ({
+    id: 'a',
+    name: 'Livret A',
+    institution: 'B',
+    type: 'Livret A',
+    ...over,
+  });
 
   it('reconstitue un montant illisible et garde total = part propre + parents', () => {
     const [a] = migrate({ accounts: [acc({ totalAmount: 1000, ownedAmount: 'abc', parentalCapital: 400 })] }).accounts;
@@ -125,8 +202,16 @@ describe('migrate : fichier abîmé', () => {
 
   it('parts à plus de deux décimales : le total est la somme des parts arrondies, et une relecture ne change rien', () => {
     // 10,004 + 10,004 : deux parts de 10,00 €, donc 20,00 € (et non 20,01 €).
-    const once = migrate({ accounts: [acc({ ownedAmount: 10.004, parentalCapital: 10.004 }), acc({ id: 'b', ownedAmount: -25657.394999999953, parentalCapital: 1.8e-12 })] });
-    expect(once.accounts.map(a => [a.ownedAmount, a.parentalCapital, a.totalAmount])).toEqual([[10, 10, 20], [-25657.4, 0, -25657.4]]);
+    const once = migrate({
+      accounts: [
+        acc({ ownedAmount: 10.004, parentalCapital: 10.004 }),
+        acc({ id: 'b', ownedAmount: -25657.394999999953, parentalCapital: 1.8e-12 }),
+      ],
+    });
+    expect(once.accounts.map(a => [a.ownedAmount, a.parentalCapital, a.totalAmount])).toEqual([
+      [10, 10, 20],
+      [-25657.4, 0, -25657.4],
+    ]);
     expect(migrate(once)).toEqual(once);
   });
 
@@ -137,7 +222,11 @@ describe('migrate : fichier abîmé', () => {
   });
 
   it('ne laisse passer aucun NaN ni Infinity', () => {
-    const [a] = migrate({ accounts: [acc({ ownedAmount: Number.NaN, parentalCapital: Number.POSITIVE_INFINITY, interestRate: 'x', ceiling: 22950 })] }).accounts;
+    const [a] = migrate({
+      accounts: [
+        acc({ ownedAmount: Number.NaN, parentalCapital: Number.POSITIVE_INFINITY, interestRate: 'x', ceiling: 22950 }),
+      ],
+    }).accounts;
     expect(a.ownedAmount).toBe(0);
     expect(a.parentalCapital).toBe(0);
     expect(a.totalAmount).toBe(0);
@@ -166,14 +255,30 @@ describe('migrate : fichier abîmé', () => {
   });
 
   it("est stable : migrer deux fois donne le même résultat (pas d'écriture inutile à l'ouverture)", () => {
-    const raw = { accounts: [acc({ totalAmount: 1000, ownedAmount: 'abc', parentalCapital: 400, movements: [{ id: '1', date: '2026-01-02', amount: '5', type: 'IN' }] })] };
+    const raw = {
+      accounts: [
+        acc({
+          totalAmount: 1000,
+          ownedAmount: 'abc',
+          parentalCapital: 400,
+          movements: [{ id: '1', date: '2026-01-02', amount: '5', type: 'IN' }],
+        }),
+      ],
+    };
     expect(canonicalize(migrate(raw))).toBe(canonicalize(raw));
   });
 
   it("écarte les points d'historique illisibles au lieu de planter", () => {
     const m = migrate({
       accounts: [],
-      history: [{}, null, { date: 1 }, 'x', { date: '2026-01-05', totalAmount: 'abc', ownedAmount: 1 }, { date: '2026-02-01', totalAmount: '200', ownedAmount: 150, futur: 1 }],
+      history: [
+        {},
+        null,
+        { date: 1 },
+        'x',
+        { date: '2026-01-05', totalAmount: 'abc', ownedAmount: 1 },
+        { date: '2026-02-01', totalAmount: '200', ownedAmount: 150, futur: 1 },
+      ],
       expensesHistory: [null, { date: {} }, { total: 3 }, { date: '2026-03-01', total: 42 }],
     });
     expect(m.history).toEqual([{ date: '2026-02-01', totalAmount: 200, ownedAmount: 150, futur: 1 }]);
@@ -183,12 +288,21 @@ describe('migrate : fichier abîmé', () => {
   it('complète des paramètres fiscaux incomplets ou abîmés, sans perdre les champs inconnus', () => {
     const f = migrate({
       accounts: [],
-      fiscalConfig: { salaryChargesRate: 'x', ceilings: { livretA: 30000, lep: 'abc' }, taxBrackets: [], futur: 'garde', lepHouseholdParts: '1.5', decote: 'x' },
+      fiscalConfig: {
+        salaryChargesRate: 'x',
+        ceilings: { livretA: 30000, lep: 'abc' },
+        taxBrackets: [],
+        futur: 'garde',
+        lepHouseholdParts: '1.5',
+        decote: 'x',
+      },
     }).fiscalConfig!;
     expect(f.salaryChargesRate).toBe(DEFAULT_FISCAL_CONFIG.salaryChargesRate);
     expect(f.ceilings).toEqual({ ...DEFAULT_FISCAL_CONFIG.ceilings, livretA: 30000 });
     // Un plafond à 0 € (champ vidé avant décembre 2026) s'affichait « 0 € » alors que les calculs prenaient la vraie valeur.
-    expect(migrate({ accounts: [], fiscalConfig: { ceilings: { livretA: 0, ldds: -5, lep: 9000 } } }).fiscalConfig!.ceilings).toEqual({ ...DEFAULT_FISCAL_CONFIG.ceilings, lep: 9000 });
+    expect(
+      migrate({ accounts: [], fiscalConfig: { ceilings: { livretA: 0, ldds: -5, lep: 9000 } } }).fiscalConfig!.ceilings,
+    ).toEqual({ ...DEFAULT_FISCAL_CONFIG.ceilings, lep: 9000 });
     expect(f.legalMaturity).toEqual(DEFAULT_FISCAL_CONFIG.legalMaturity);
     expect(f.taxBrackets).toEqual(DEFAULT_FISCAL_CONFIG.taxBrackets);
     expect(f.decote).toEqual(DEFAULT_FISCAL_CONFIG.decote);
@@ -201,12 +315,26 @@ describe('migrate : fichier abîmé', () => {
 
   it('garde un barème lisible, limite infinie comprise, et écarte les tranches illisibles', () => {
     const brackets = [{ limit: 10000, rate: 0 }, { limit: 'x', rate: 0.1 }, null, { limit: null, rate: 0.3 }];
-    const f = migrate({ accounts: [], fiscalConfig: { ...DEFAULT_FISCAL_CONFIG, taxBrackets: brackets } }).fiscalConfig!;
-    expect(f.taxBrackets).toEqual([{ limit: 10000, rate: 0 }, { limit: null, rate: 0.3 }]);
+    const f = migrate({
+      accounts: [],
+      fiscalConfig: { ...DEFAULT_FISCAL_CONFIG, taxBrackets: brackets },
+    }).fiscalConfig!;
+    expect(f.taxBrackets).toEqual([
+      { limit: 10000, rate: 0 },
+      { limit: null, rate: 0.3 },
+    ]);
   });
 
   it('complète des avantages salariaux incomplets ou abîmés', () => {
-    const wb = migrate({ accounts: [], workBenefits: { navigo: { active: false }, mutuelle: 'x', mealVouchers: { faceValue: '12', employerRate: null }, futur: 2 } }).workBenefits!;
+    const wb = migrate({
+      accounts: [],
+      workBenefits: {
+        navigo: { active: false },
+        mutuelle: 'x',
+        mealVouchers: { faceValue: '12', employerRate: null },
+        futur: 2,
+      },
+    }).workBenefits!;
     expect(wb.navigo).toEqual({ ...DEFAULT_WORK_BENEFITS.navigo, active: false });
     expect(wb.mutuelle).toEqual(DEFAULT_WORK_BENEFITS.mutuelle);
     expect(wb.mealVouchers).toEqual({ ...DEFAULT_WORK_BENEFITS.mealVouchers, faceValue: 12 });
@@ -215,21 +343,45 @@ describe('migrate : fichier abîmé', () => {
 
   it('ne plante sur aucune forme de fichier, et reste idempotente', () => {
     const junk: unknown[] = [null, 0, 'x', [], {}, { a: 1 }, [null], { toString: 1 }];
-    const fields = ['accounts', 'history', 'expensesHistory', 'expenses', 'goals', 'payslips', 'subscriptions', 'donations',
-      'recurringMovements', 'fiscalConfig', 'workBenefits', 'config', 'payChecklist', 'parentalRestitution', 'activePayslipId'];
-    for (const field of fields) for (const v of junk) {
-      const raw = { [field]: v };
-      const m = migrate(raw);
-      expect(m.fiscalConfig!.taxBrackets.length).toBeGreaterThan(0);
-      expect(typeof m.workBenefits!.navigo.active).toBe('boolean');
-      expect(Number.isFinite(m.config.grossAnnual)).toBe(true);
-      expect(canonicalize(migrate(m))).toBe(canonicalize(raw));
-    }
+    const fields = [
+      'accounts',
+      'history',
+      'expensesHistory',
+      'expenses',
+      'goals',
+      'payslips',
+      'subscriptions',
+      'donations',
+      'recurringMovements',
+      'fiscalConfig',
+      'workBenefits',
+      'config',
+      'payChecklist',
+      'parentalRestitution',
+      'activePayslipId',
+    ];
+    for (const field of fields)
+      for (const v of junk) {
+        const raw = { [field]: v };
+        const m = migrate(raw);
+        expect(m.fiscalConfig!.taxBrackets.length).toBeGreaterThan(0);
+        expect(typeof m.workBenefits!.navigo.active).toBe('boolean');
+        expect(Number.isFinite(m.config.grossAnnual)).toBe(true);
+        expect(canonicalize(migrate(m))).toBe(canonicalize(raw));
+      }
   });
 });
 
 describe('migrate : compte courant de la paie (refonte du Pilotage)', () => {
-  const pay = (over: Record<string, unknown>) => ({ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2000, lines: [], done: {}, ...over });
+  const pay = (over: Record<string, unknown>) => ({
+    id: 'pay-2026-11',
+    receivedOn: '2026-10-27',
+    savingsMonth: '2026-11',
+    amount: 2000,
+    lines: [],
+    done: {},
+    ...over,
+  });
 
   it('nature de l’argent reçu : gardée sur un versement en plus, retirée ailleurs ou illisible', () => {
     expect(migrate({ pays: [pay({ kind: 'extra', nature: 'gift' })] }).pays![0].nature).toBe('gift');
@@ -242,31 +394,62 @@ describe('migrate : compte courant de la paie (refonte du Pilotage)', () => {
   it('garde un solde lisible, champs inconnus compris ; une ancienne paie sans solde reste telle quelle', () => {
     const ok = { before: 30, seen: 2030, source: 'typed', note: 'banque' };
     expect(migrate({ pays: [pay({ balance: ok })] }).pays![0].balance).toEqual(ok);
-    expect(migrate({ pays: [pay({ balance: { before: -50, source: 'estimated' } })] }).pays![0].balance).toEqual({ before: -50, source: 'estimated' });
+    expect(migrate({ pays: [pay({ balance: { before: -50, source: 'estimated' } })] }).pays![0].balance).toEqual({
+      before: -50,
+      source: 'estimated',
+    });
     expect('balance' in migrate({ pays: [pay({})] }).pays![0]).toBe(false);
   });
 
   it('écarte un solde illisible, retire un solde vu illisible, une source inconnue vaut « inconnu »', () => {
-    expect('balance' in migrate({ pays: [pay({ balance: { before: 'beaucoup', source: 'typed' } })] }).pays![0]).toBe(false);
+    expect('balance' in migrate({ pays: [pay({ balance: { before: 'beaucoup', source: 'typed' } })] }).pays![0]).toBe(
+      false,
+    );
     expect('balance' in migrate({ pays: [pay({ balance: 30 })] }).pays![0]).toBe(false);
-    expect(migrate({ pays: [pay({ balance: { before: 30, seen: Number.NaN, source: 'typed' } })] }).pays![0].balance).toEqual({ before: 30, source: 'typed' });
-    expect(migrate({ pays: [pay({ balance: { before: 30, source: 'deviné' } })] }).pays![0].balance).toEqual({ before: 30, source: 'unknown' });
+    expect(
+      migrate({ pays: [pay({ balance: { before: 30, seen: Number.NaN, source: 'typed' } })] }).pays![0].balance,
+    ).toEqual({ before: 30, source: 'typed' });
+    expect(migrate({ pays: [pay({ balance: { before: 30, source: 'deviné' } })] }).pays![0].balance).toEqual({
+      before: 30,
+      source: 'unknown',
+    });
   });
 
   it('champs ajoutés avec le lot 1.9 : gardés s’ils sont lisibles, sinon la coche et le solde se lisent comme avant', () => {
     const good = { before: 400, seen: 2089.55, source: 'typed', withPay: true, debited: 310.45 };
     expect(migrate({ pays: [pay({ balance: good })] }).pays![0].balance).toEqual(good);
-    expect(migrate({ pays: [pay({ balance: { ...good, withPay: 'oui', debited: -1 } })] }).pays![0].balance).toEqual({ before: 400, seen: 2089.55, source: 'typed' });
+    expect(migrate({ pays: [pay({ balance: { ...good, withPay: 'oui', debited: -1 } })] }).pays![0].balance).toEqual({
+      before: 400,
+      seen: 2089.55,
+      source: 'typed',
+    });
     const done = (d: unknown) => migrate({ pays: [pay({ done: { 't:e:loyer': d } })] }).pays![0].done;
     const at = '2026-10-28T18:00:00.000Z';
-    const noted = (balanceNotedAt: unknown) => migrate({ accounts: [{ id: 'cc', name: 'CC', type: 'COMPTE_COURANT', totalAmount: 10, ownedAmount: 10, parentalCapital: 0, movements: [], balanceNotedAt }] }).accounts[0].balanceNotedAt;
+    const noted = (balanceNotedAt: unknown) =>
+      migrate({
+        accounts: [
+          {
+            id: 'cc',
+            name: 'CC',
+            type: 'COMPTE_COURANT',
+            totalAmount: 10,
+            ownedAmount: 10,
+            parentalCapital: 0,
+            movements: [],
+            balanceNotedAt,
+          },
+        ],
+      }).accounts[0].balanceNotedAt;
     expect([noted(at), noted('hier'), noted(12)]).toEqual([at, undefined, undefined]);
-    expect(done({ amount: 800, on: '2026-10-28', at, note: 'x' })).toEqual({ 't:e:loyer': { amount: 800, on: '2026-10-28', at, note: 'x' } });
-    for (const bad of ['hier soir', '2026-10-28', 1793210400000]) expect(done({ amount: 800, on: '28/10/2026', at: bad })).toEqual({ 't:e:loyer': { amount: 800 } });
+    expect(done({ amount: 800, on: '2026-10-28', at, note: 'x' })).toEqual({
+      't:e:loyer': { amount: 800, on: '2026-10-28', at, note: 'x' },
+    });
+    for (const bad of ['hier soir', '2026-10-28', 1793210400000])
+      expect(done({ amount: 800, on: '28/10/2026', at: bad })).toEqual({ 't:e:loyer': { amount: 800 } });
     expect(done('fait')).toEqual({});
   });
 
-  it('garde le compte où arrive la paie s\'il est lisible ; le solde de départ garde la clé leisureBudget', () => {
+  it("garde le compte où arrive la paie s'il est lisible ; le solde de départ garde la clé leisureBudget", () => {
     expect(migrate({ config: { payAccountId: 'cc' } }).config.payAccountId).toBe('cc');
     expect('payAccountId' in migrate({ config: { payAccountId: '' } }).config).toBe(false);
     expect('payAccountId' in migrate({ config: { payAccountId: 42 } }).config).toBe(false);
@@ -297,14 +480,23 @@ describe('migrate : objectifs annuels (clôture de l’année)', () => {
   });
 });
 
-describe('migrate : soldes des avis d\'imposition', () => {
+describe("migrate : soldes des avis d'imposition", () => {
   it('garde les soldes valides, retire le reste, sans changer de version', () => {
-    const ok = migrate({ config: { taxNoticeBalances: {
-      2025: { kind: 'due', amount: 320.456, date: '2026-12-15' },
-      2024: { kind: 'refund', amount: 150, date: '2025-02-30' },
-      2023: { kind: 'autre', amount: 10 }, 2022: { kind: 'due', amount: -1 }, abc: { kind: 'due', amount: 5 },
-    } } });
-    expect(ok.config.taxNoticeBalances).toEqual({ 2025: { kind: 'due', amount: 320.46, date: '2026-12-15' }, 2024: { kind: 'refund', amount: 150 } });
+    const ok = migrate({
+      config: {
+        taxNoticeBalances: {
+          2025: { kind: 'due', amount: 320.456, date: '2026-12-15' },
+          2024: { kind: 'refund', amount: 150, date: '2025-02-30' },
+          2023: { kind: 'autre', amount: 10 },
+          2022: { kind: 'due', amount: -1 },
+          abc: { kind: 'due', amount: 5 },
+        },
+      },
+    });
+    expect(ok.config.taxNoticeBalances).toEqual({
+      2025: { kind: 'due', amount: 320.46, date: '2026-12-15' },
+      2024: { kind: 'refund', amount: 150 },
+    });
     expect(ok.schemaVersion).toBe(migrate({}).schemaVersion);
     expect('taxNoticeBalances' in migrate({ config: { taxNoticeBalances: 'non' } }).config).toBe(false);
     expect('taxNoticeBalances' in migrate({ config: {} }).config).toBe(false);
@@ -312,7 +504,14 @@ describe('migrate : soldes des avis d\'imposition', () => {
 });
 
 describe('migrate : envies', () => {
-  const wish = (id: string, over: Record<string, unknown> = {}) => ({ id, name: `Envie ${id}`, price: 40, priceDate: '2026-11-01', category: 'Livres', ...over });
+  const wish = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    name: `Envie ${id}`,
+    price: 40,
+    priceDate: '2026-11-01',
+    category: 'Livres',
+    ...over,
+  });
 
   it("garde absente une liste d'envies absente, sans changer de version", () => {
     const d = migrate({});
@@ -323,27 +522,35 @@ describe('migrate : envies', () => {
   });
 
   it('nettoie la liste : entrées illisibles écartées, lien non http(s) retiré', () => {
-    const d = migrate({ wishes: [
-      wish('ok', { url: 'https://exemple.fr/livre', note: 'Poche' }),
-      wish('nom', { name: '' }),
-      wish('lien', { url: 'javascript:alert(1)' }),
-      'pas un objet', null,
-    ] });
+    const d = migrate({
+      wishes: [
+        wish('ok', { url: 'https://exemple.fr/livre', note: 'Poche' }),
+        wish('nom', { name: '' }),
+        wish('lien', { url: 'javascript:alert(1)' }),
+        'pas un objet',
+        null,
+      ],
+    });
     expect(d.wishes?.map(w => w.id)).toEqual(['ok', 'lien']);
     expect(d.wishes?.[0]).toMatchObject({ url: 'https://exemple.fr/livre', note: 'Poche' });
     expect(d.wishes?.[1].url).toBeUndefined();
   });
 
   it("une envie sans prix reste (à compléter) ; un prix illisible est retiré avec sa date, l'envie reste", () => {
-    const d = migrate({ wishes: [
-      { id: 'sans', name: 'Valise', category: 'Loisirs' },
-      wish('inf', { price: Number.POSITIVE_INFINITY }),
-      wish('neg', { price: -5 }),
-      wish('date', { priceDate: '2026-13-01' }),
-      wish('bon'),
-    ] });
+    const d = migrate({
+      wishes: [
+        { id: 'sans', name: 'Valise', category: 'Loisirs' },
+        wish('inf', { price: Number.POSITIVE_INFINITY }),
+        wish('neg', { price: -5 }),
+        wish('date', { priceDate: '2026-13-01' }),
+        wish('bon'),
+      ],
+    });
     expect(d.wishes?.map(w => w.id)).toEqual(['sans', 'inf', 'neg', 'date', 'bon']);
-    for (const w of d.wishes!.slice(0, 4)) { expect('price' in w).toBe(false); expect('priceDate' in w).toBe(false); }
+    for (const w of d.wishes!.slice(0, 4)) {
+      expect('price' in w).toBe(false);
+      expect('priceDate' in w).toBe(false);
+    }
     expect(d.wishes?.[4]).toMatchObject({ price: 40, priceDate: '2026-11-01' });
     expect(d.schemaVersion).toBe(APP_SCHEMA_VERSION);
   });
@@ -354,13 +561,18 @@ describe('migrate : envies', () => {
   });
 
   it('nettoie les catégories : noms propres, sans doublon, retirées si rien de lisible', () => {
-    expect(migrate({ config: { wishCategories: [' Maison ', 'maison', 3, 'Voyages'] } }).config.wishCategories).toEqual(['Maison', 'Voyages']);
+    expect(migrate({ config: { wishCategories: [' Maison ', 'maison', 3, 'Voyages'] } }).config.wishCategories).toEqual(
+      ['Maison', 'Voyages'],
+    );
     expect('wishCategories' in migrate({ config: { wishCategories: [1, ''] } }).config).toBe(false);
     expect('wishCategories' in migrate({ config: { wishCategories: 'Maison' } }).config).toBe(false);
   });
 
   it('est stable (pas d’écriture inutile à l’ouverture) et se retrouve dans la forme comparable', () => {
-    const raw = { wishes: [wish('a', { url: 'https://exemple.fr' }), wish('b', { boughtAt: '2026-10-10', boughtPrice: 35 })], config: { wishCategories: ['Livres', 'Maison'] } };
+    const raw = {
+      wishes: [wish('a', { url: 'https://exemple.fr' }), wish('b', { boughtAt: '2026-10-10', boughtPrice: 35 })],
+      config: { wishCategories: ['Livres', 'Maison'] },
+    };
     const once = migrate(raw);
     expect(migrate(once)).toEqual(once);
     expect(canonicalize(once)).toBe(canonicalize(raw));
@@ -368,24 +580,47 @@ describe('migrate : envies', () => {
   });
 
   it("garde l'envie achetée avec sa date et son prix payé", () => {
-    expect(migrate({ wishes: [wish('b', { boughtAt: '2026-10-10', boughtPrice: 35 })] }).wishes?.[0]).toMatchObject({ boughtAt: '2026-10-10', boughtPrice: 35 });
+    expect(migrate({ wishes: [wish('b', { boughtAt: '2026-10-10', boughtPrice: 35 })] }).wishes?.[0]).toMatchObject({
+      boughtAt: '2026-10-10',
+      boughtPrice: 35,
+    });
   });
 
   it('nettoie `currentReading` des paies : garde un constat valide, écarte un constat illisible', () => {
     const d = migrate({
       pays: [
         {
-          id: 'p1', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2000, lines: [], done: {},
-          currentReading: { accountId: 'cc', date: '2026-10-28', stays: 630.004, movementId: 'm1', checkedBefore: '2026-10-20' },
+          id: 'p1',
+          receivedOn: '2026-10-27',
+          savingsMonth: '2026-11',
+          amount: 2000,
+          lines: [],
+          done: {},
+          currentReading: {
+            accountId: 'cc',
+            date: '2026-10-28',
+            stays: 630.004,
+            movementId: 'm1',
+            checkedBefore: '2026-10-20',
+          },
         },
         {
-          id: 'p2', receivedOn: '2026-11-27', savingsMonth: '2026-12', amount: 2000, lines: [], done: {},
+          id: 'p2',
+          receivedOn: '2026-11-27',
+          savingsMonth: '2026-12',
+          amount: 2000,
+          lines: [],
+          done: {},
           currentReading: { accountId: '', date: 'date-cassée', stays: 'NaN' },
         },
       ],
     });
     expect(d.pays?.[0].currentReading).toEqual({
-      accountId: 'cc', date: '2026-10-28', stays: 630, movementId: 'm1', checkedBefore: '2026-10-20',
+      accountId: 'cc',
+      date: '2026-10-28',
+      stays: 630,
+      movementId: 'm1',
+      checkedBefore: '2026-10-20',
     });
     expect(d.pays?.[1].currentReading).toBeUndefined();
   });
@@ -393,14 +628,21 @@ describe('migrate : envies', () => {
   it('répare une date de mouvement vide ou inexistante au calendrier par le jour de la dernière sauvegarde (AUDIT-DATA-04)', () => {
     const raw = {
       lastWrite: { savedAt: '2026-12-24T18:30:00.000Z', deviceId: 'd1' },
-      accounts: [{
-        id: 'la', name: 'Livret A', institution: 'B', type: 'Livret A',
-        ownedAmount: 300, parentalCapital: 0, totalAmount: 300,
-        movements: [
-          { id: 'm1', date: '', amount: 200, label: 'Dépôt', type: 'IN' },
-          { id: 'm2', date: '2026-02-31', amount: 100, label: 'Dépôt', type: 'IN' },
-        ],
-      }],
+      accounts: [
+        {
+          id: 'la',
+          name: 'Livret A',
+          institution: 'B',
+          type: 'Livret A',
+          ownedAmount: 300,
+          parentalCapital: 0,
+          totalAmount: 300,
+          movements: [
+            { id: 'm1', date: '', amount: 200, label: 'Dépôt', type: 'IN' },
+            { id: 'm2', date: '2026-02-31', amount: 100, label: 'Dépôt', type: 'IN' },
+          ],
+        },
+      ],
     };
     const once = migrate(raw);
     expect(once.accounts[0].movements.map(m => m.date)).toEqual(['2026-12-24', '2026-12-24']);

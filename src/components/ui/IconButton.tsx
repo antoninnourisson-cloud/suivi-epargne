@@ -10,7 +10,14 @@ interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElem
   ref?: React.Ref<HTMLButtonElement>;
 }
 
-export const IconButton: React.FC<IconButtonProps> = ({ label, icon: Icon, tone = 'default', className = '', title, ...rest }) => (
+export const IconButton: React.FC<IconButtonProps> = ({
+  label,
+  icon: Icon,
+  tone = 'default',
+  className = '',
+  title,
+  ...rest
+}) => (
   <button
     type="button"
     aria-label={label}

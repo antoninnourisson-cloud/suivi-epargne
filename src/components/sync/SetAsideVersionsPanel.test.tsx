@@ -9,14 +9,23 @@ import { SetAsideUnreadable, type SetAsideVersion } from '../../services/setAsid
 afterEach(cleanup);
 const setup = (list: () => Promise<SetAsideVersion[]>, clear = vi.fn(async () => {})) => {
   const toast = vi.fn();
-  const confirm = vi.fn((_t: string, _m: string, ok: () => void | Promise<void>) => { void ok(); });
-  render(<ToastContext.Provider value={toast}><SetAsideVersionsPanel list={list} recover={async () => true} clear={clear} confirm={confirm} /></ToastContext.Provider>);
+  const confirm = vi.fn((_t: string, _m: string, ok: () => void | Promise<void>) => {
+    void ok();
+  });
+  render(
+    <ToastContext.Provider value={toast}>
+      <SetAsideVersionsPanel list={list} recover={async () => true} clear={clear} confirm={confirm} />
+    </ToastContext.Provider>,
+  );
   return { toast, confirm, clear };
 };
 
 describe('SetAsideVersionsPanel', () => {
   it('perdues (clé effacée) : dit, et « Les supprimer » débloque la suite', async () => {
-    const list = vi.fn<() => Promise<SetAsideVersion[]>>().mockRejectedValueOnce(new SetAsideUnreadable(true, null)).mockResolvedValue([]);
+    const list = vi
+      .fn<() => Promise<SetAsideVersion[]>>()
+      .mockRejectedValueOnce(new SetAsideUnreadable(true, null))
+      .mockResolvedValue([]);
     const { confirm, clear, toast } = setup(list);
     expect(await screen.findByText(/ne peuvent plus être lues sur cet appareil/)).toBeTruthy();
     expect(screen.queryByText('Aucune version mise de côté.')).toBeNull();
@@ -27,8 +36,11 @@ describe('SetAsideVersionsPanel', () => {
     expect(toast).toHaveBeenCalledWith({ message: 'Versions illisibles supprimées', kind: 'success' });
   });
 
-  it('stockage protégé indisponible pour l\'instant : « Réessayer », rien à supprimer', async () => {
-    const list = vi.fn<() => Promise<SetAsideVersion[]>>().mockRejectedValueOnce(new SetAsideUnreadable(false, null)).mockResolvedValue([]);
+  it("stockage protégé indisponible pour l'instant : « Réessayer », rien à supprimer", async () => {
+    const list = vi
+      .fn<() => Promise<SetAsideVersion[]>>()
+      .mockRejectedValueOnce(new SetAsideUnreadable(false, null))
+      .mockResolvedValue([]);
     setup(list);
     expect(await screen.findByText(/pour l'instant : le stockage protégé/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Les supprimer' })).toBeNull();
@@ -38,9 +50,18 @@ describe('SetAsideVersionsPanel', () => {
 
   it('suppression refusée par le navigateur : dite, et la question reste posée', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { toast } = setup(vi.fn(async () => { throw new SetAsideUnreadable(true, null); }), vi.fn(async () => { throw new Error('bloqué'); }));
+    const { toast } = setup(
+      vi.fn(async () => {
+        throw new SetAsideUnreadable(true, null);
+      }),
+      vi.fn(async () => {
+        throw new Error('bloqué');
+      }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Les supprimer' }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith({ message: expect.stringContaining('Suppression impossible'), kind: 'error' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({ message: expect.stringContaining('Suppression impossible'), kind: 'error' }),
+    );
     expect(await screen.findByRole('button', { name: 'Les supprimer' })).toBeTruthy();
     warn.mockRestore();
   });

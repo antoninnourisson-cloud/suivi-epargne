@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { haptic, setHaptics } from './haptics';
 
-afterEach(() => { localStorage.clear(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
 
 describe('vibrations', () => {
   it('aucune au départ ; activées, un enregistrement et un jalon se distinguent', () => {

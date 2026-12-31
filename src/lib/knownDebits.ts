@@ -9,7 +9,10 @@ import { debitsAccount } from './lowPoint';
 import { cents } from './money';
 import { payAccountOf } from './payDistribution';
 
-export interface KnownDebits { total: number; labels: string[] }
+export interface KnownDebits {
+  total: number;
+  labels: string[];
+}
 
 /**
  * Du jour de la paie (`from`) au jour du solde (`to`), compris. Au plus ce que le plan de cette paie
@@ -27,22 +30,40 @@ export const knownDebits = (
   const labels: string[] = [];
   const add = (label: string, debited: number, planned: number) => {
     const back = Math.min(debited, planned);
-    if (back > 0) { total += back; labels.push(label); }
+    if (back > 0) {
+      total += back;
+      labels.push(label);
+    }
   };
   for (const s of data.subscriptions ?? []) {
     if (!debitsAccount(s.debitAccount ?? '', account)) continue;
     const planned = subscriptionsAsExpenses([s], start)[0]?.amount ?? 0;
     const last = lastPaymentDate(s);
     let debited = 0;
-    for (let d = nextSubscriptionDate(s, start); d && formatISODay(d) <= to && (!last || d <= last) && debited < cents(planned);) {
+    for (
+      let d = nextSubscriptionDate(s, start);
+      d && formatISODay(d) <= to && (!last || d <= last) && debited < cents(planned);
+    ) {
       debited += cents(s.amount);
       d = nextSubscriptionDate(s, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
     }
     add(s.name, debited, cents(planned));
   }
   if (data.loan) {
-    const paid = allLoanPayments(data.loan).filter(p => p.by === 'pay' && p.date >= from && p.date <= to).reduce((sum, p) => sum + cents(p.amount), 0);
-    add('Prêt étudiant', paid, cents(loanChargeOf(data.loan, savingsMonth, { paydayDay: data.config?.paydayDay, payslips: data.payslips, pays: data.pays })));
+    const paid = allLoanPayments(data.loan)
+      .filter(p => p.by === 'pay' && p.date >= from && p.date <= to)
+      .reduce((sum, p) => sum + cents(p.amount), 0);
+    add(
+      'Prêt étudiant',
+      paid,
+      cents(
+        loanChargeOf(data.loan, savingsMonth, {
+          paydayDay: data.config?.paydayDay,
+          payslips: data.payslips,
+          pays: data.pays,
+        }),
+      ),
+    );
   }
   return { total: total / 100, labels };
 };

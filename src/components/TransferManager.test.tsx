@@ -15,8 +15,26 @@ type AddToast = NonNullable<React.ContextType<typeof ToastContext>>;
 afterEach(cleanup);
 
 const accounts: SavingsAccount[] = [
-  { id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 15200, ownedAmount: 8200, parentalCapital: 7000, movements: [] },
-  { id: 'ldds', name: 'LDDS', institution: 'B', type: AccountType.LDDS, totalAmount: 3000, ownedAmount: 3000, parentalCapital: 0, movements: [] },
+  {
+    id: 'la',
+    name: 'Livret A',
+    institution: 'B',
+    type: AccountType.LIVRET_A,
+    totalAmount: 15200,
+    ownedAmount: 8200,
+    parentalCapital: 7000,
+    movements: [],
+  },
+  {
+    id: 'ldds',
+    name: 'LDDS',
+    institution: 'B',
+    type: AccountType.LDDS,
+    totalAmount: 3000,
+    ownedAmount: 3000,
+    parentalCapital: 0,
+    movements: [],
+  },
 ];
 
 const renderTransfers = (accs = accounts) => {
@@ -52,7 +70,11 @@ describe('TransferManager', () => {
 describe('Subscriptions', () => {
   const Harness = ({ initial, addToast }: { initial: Subscription[]; addToast: AddToast }) => {
     const [subs, setSubs] = useState(initial);
-    return <ToastContext.Provider value={addToast}><Subscriptions subscriptions={subs} onUpdate={setSubs} monthlyPay={2500} /></ToastContext.Provider>;
+    return (
+      <ToastContext.Provider value={addToast}>
+        <Subscriptions subscriptions={subs} onUpdate={setSubs} monthlyPay={2500} />
+      </ToastContext.Provider>
+    );
   };
 
   it('ajout, modification (ancien prix gardé), pause et suppression annulable', () => {
@@ -69,7 +91,9 @@ describe('Subscriptions', () => {
     expect(screen.getByRole('heading', { name: "Modifier l'abonnement" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '15,99' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(screen.getByRole('region', { name: 'Revue des abonnements' }).textContent).toMatch(/Hausse : 13,49\s€ → 15,99\s€/);
+    expect(screen.getByRole('region', { name: 'Revue des abonnements' }).textContent).toMatch(
+      /Hausse : 13,49\s€ → 15,99\s€/,
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Mettre en pause Netflix' }));
     expect(screen.getByText('En pause')).toBeTruthy();

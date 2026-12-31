@@ -25,14 +25,26 @@ export const plannedMonthlySaving = (data: GlobalAppData): number => {
  * Épargne prévue par le plan sur une année civile, et ce que votre prêt étudiant lui enlève. Mois par mois : une
  * mensualité plus grande que le plan ramène ce mois à rien, jamais en dessous (depositAfterLoan).
  */
-export const plannedYearSaving = (data: GlobalAppData, year: number): { monthly: number; loan: number; total: number } => {
+export const plannedYearSaving = (
+  data: GlobalAppData,
+  year: number,
+): { monthly: number; loan: number; total: number } => {
   const monthly = plannedMonthlySaving(data);
   const out = loanYearOutflows(data.loan, year, data.config?.paydayAmount !== undefined);
-  const total = round2(Math.max(0, Array.from({ length: 12 }, (_, i) => depositAfterLoan(monthly, out, i + 1)).reduce((sum, v) => sum + v, 0)));
+  const total = round2(
+    Math.max(
+      0,
+      Array.from({ length: 12 }, (_, i) => depositAfterLoan(monthly, out, i + 1)).reduce((sum, v) => sum + v, 0),
+    ),
+  );
   return { monthly, loan: round2(monthly * 12 - total), total };
 };
 
-export interface YearGoalProgress { year: number; goal: number; saved: number }
+export interface YearGoalProgress {
+  year: number;
+  goal: number;
+  saved: number;
+}
 
 /** Objectif de l'année en cours et mis de côté depuis le 1er janvier ; `null` sans objectif. */
 export const yearGoalProgress = (data: GlobalAppData, now: Date = clockDate()): YearGoalProgress | null => {

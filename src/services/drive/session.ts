@@ -4,7 +4,16 @@
 // Découpé de googleDriveService.ts sans changement de comportement.
 // ================================================
 import { clockMs } from '../../lib/clock';
-import { isBackendEnabled, hasBackendSession, fetchAccessToken, startBackendLogin, backendLogout, consumeLoginCode, saveBackendSession, type LoginOptions } from '../backendService';
+import {
+  isBackendEnabled,
+  hasBackendSession,
+  fetchAccessToken,
+  startBackendLogin,
+  backendLogout,
+  consumeLoginCode,
+  saveBackendSession,
+  type LoginOptions,
+} from '../backendService';
 import { storageKey } from '../../lib/storageKeys';
 import { NetworkError } from '../../lib/networkError';
 import { timedFetch } from '../timedFetch';
@@ -17,16 +26,25 @@ const AUTH_PERSISTENCE_KEY = storageKey('googleAuthPersistence');
 export const CLIENT_ID = '763862877733-hl1an9vcn0ibnoq2iq035927528mimd5.apps.googleusercontent.com';
 const SCOPES = 'https://www.googleapis.com/auth/drive.file';
 
-
 // Types minimaux des SDK Google (gapi pour le Picker, GIS pour la connexion sans serveur) :
 // uniquement ce que l'app utilise. Ils sont chargés à la demande (voir loadScript).
-interface TokenResponse { access_token?: string; expires_in?: number; error?: string }
+interface TokenResponse {
+  access_token?: string;
+  expires_in?: number;
+  error?: string;
+}
 type TokenCallback = ((resp: TokenResponse) => void) | '';
-interface TokenClient { callback: TokenCallback; requestAccessToken: (opts: { prompt: string }) => void }
+interface TokenClient {
+  callback: TokenCallback;
+  requestAccessToken: (opts: { prompt: string }) => void;
+}
 interface Gapi {
   load: (lib: string, cb: (() => void) | { callback: () => void; onerror: (e?: unknown) => void }) => void;
 }
-export interface PickerCallbackData { action: string; docs?: { id: string; name: string; mimeType: string }[] }
+export interface PickerCallbackData {
+  action: string;
+  docs?: { id: string; name: string; mimeType: string }[];
+}
 interface PickerDocsView {
   setMimeTypes: (types: string) => PickerDocsView;
   setIncludeFolders: (on: boolean) => PickerDocsView;
@@ -47,13 +65,23 @@ export interface PickerApi {
   Action: { PICKED: string; CANCEL: string };
 }
 interface GoogleSdk {
-  accounts: { oauth2: {
-    initTokenClient: (opts: { client_id: string; scope: string; callback: TokenCallback; include_granted_scopes?: boolean }) => TokenClient;
-    revoke: (token: string, done: () => void) => void;
-  } };
+  accounts: {
+    oauth2: {
+      initTokenClient: (opts: {
+        client_id: string;
+        scope: string;
+        callback: TokenCallback;
+        include_granted_scopes?: boolean;
+      }) => TokenClient;
+      revoke: (token: string, done: () => void) => void;
+    };
+  };
   picker: PickerApi;
 }
-interface GoogleGlobals { gapi: Gapi; google: GoogleSdk }
+interface GoogleGlobals {
+  gapi: Gapi;
+  google: GoogleSdk;
+}
 export const googleWindow = () => window as unknown as Partial<GoogleGlobals>;
 
 let tokenClient: TokenClient | undefined;
@@ -61,7 +89,9 @@ let tokenClient: TokenClient | undefined;
 // Callback déclenché quand la session est définitivement perdue (401 + refresh KO).
 // L'UI s'y abonne pour afficher une bannière de reconnexion.
 let onAuthLost: (() => void) | null = null;
-export const setOnAuthLost = (cb: (() => void) | null) => { onAuthLost = cb; };
+export const setOnAuthLost = (cb: (() => void) | null) => {
+  onAuthLost = cb;
+};
 
 // --- SDK GOOGLE, CHARGÉS À LA DEMANDE ---
 // Plus aucun <script> Google dans index.html : toutes les requêtes Drive passent par fetch.
@@ -88,26 +118,45 @@ export const loadScript = (src: string): Promise<void> => {
     el.src = src;
     el.async = true;
     const timer = setTimeout(() => fail(), SDK_WAIT_TIMEOUT_MS);
-    const fail = () => { clearTimeout(timer); el.remove(); reject(sdkUnavailable(src)); };
-    el.onload = () => { clearTimeout(timer); resolve(); };
+    const fail = () => {
+      clearTimeout(timer);
+      el.remove();
+      reject(sdkUnavailable(src));
+    };
+    el.onload = () => {
+      clearTimeout(timer);
+      resolve();
+    };
     el.onerror = fail;
     document.head.appendChild(el);
   });
   scriptLoads.set(src, loading);
-  loading.catch(() => { if (scriptLoads.get(src) === loading) scriptLoads.delete(src); });
+  loading.catch(() => {
+    if (scriptLoads.get(src) === loading) scriptLoads.delete(src);
+  });
   return loading;
 };
 
 /** Attend qu'un objet défini par un SDK soit disponible (il l'est d'ordinaire dès le chargement). */
-export const waitFor = <T,>(get: () => T | undefined, what: string, timeoutMs = SDK_WAIT_TIMEOUT_MS): Promise<T> =>
+export const waitFor = <T>(get: () => T | undefined, what: string, timeoutMs = SDK_WAIT_TIMEOUT_MS): Promise<T> =>
   new Promise((resolve, reject) => {
     const existing = get();
-    if (existing) { resolve(existing); return; }
+    if (existing) {
+      resolve(existing);
+      return;
+    }
     const startedAt = clockMs();
     const timer = setInterval(() => {
       const value = get();
-      if (value) { clearInterval(timer); resolve(value); return; }
-      if (clockMs() - startedAt >= timeoutMs) { clearInterval(timer); reject(sdkUnavailable(what)); }
+      if (value) {
+        clearInterval(timer);
+        resolve(value);
+        return;
+      }
+      if (clockMs() - startedAt >= timeoutMs) {
+        clearInterval(timer);
+        reject(sdkUnavailable(what));
+      }
     }, 100);
   });
 
@@ -129,7 +178,9 @@ const ensureTokenClient = (): Promise<TokenClient> => {
       });
       return tokenClient;
     })();
-    tokenClientLoad.catch(() => { tokenClientLoad = null; });
+    tokenClientLoad.catch(() => {
+      tokenClientLoad = null;
+    });
   }
   return tokenClientLoad;
 };
@@ -180,7 +231,10 @@ const requestToken = async (prompt: '' | 'none' | 'consent' | 'select_account co
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (resp.error) { reject(resp); return; }
+      if (resp.error) {
+        reject(resp);
+        return;
+      }
       // storeToken fait des localStorage.setItem qui PEUVENT jeter (mode privé Safari,
       // quota plein, stockage désactivé). `settled` étant déjà true et le timer annulé,
       // une exception qui s'échapperait ici laisserait la promesse pendante à jamais —
@@ -215,7 +269,11 @@ export const handleAuthClick = async (silent: boolean = false, opts: LoginOption
 
 /** Cet appareil garde-t-il de quoi accéder à Drive (jeton Google ou session serveur) ? */
 export const hasStoredSession = (): boolean => {
-  try { if (localStorage.getItem(TOKEN_KEY)) return true; } catch (e) { ignore('stockage bloqué')(e); }
+  try {
+    if (localStorage.getItem(TOKEN_KEY)) return true;
+  } catch (e) {
+    ignore('stockage bloqué')(e);
+  }
   return isBackendEnabled() && hasBackendSession();
 };
 
@@ -231,7 +289,9 @@ export const completeBackendLoginIfPresent = async (): Promise<boolean> => {
   saveBackendSession(result.session);
   // Notifications déjà activées sur cet appareil : rattachées à la nouvelle session (sinon
   // elles s'arrêteraient avec l'ancienne). En arrière-plan, sans bloquer la connexion.
-  void import('../pushService').then(m => m.refreshPushRegistration()).catch(ignore('abonnement repris à la prochaine connexion'));
+  void import('../pushService')
+    .then(m => m.refreshPushRegistration())
+    .catch(ignore('abonnement repris à la prochaine connexion'));
   return true;
 };
 
@@ -244,7 +304,9 @@ const refreshTokenSilently = (): Promise<void> => {
     // Mode serveur : le jeton vient du Worker (refresh token longue durée), plus de l'iframe
     // silencieuse de GIS — celle qui échouait régulièrement en PWA et forçait à se reconnecter.
     const pending = isBackendEnabled() ? fetchAccessToken().then(storeToken) : requestToken('none');
-    refreshInFlight = pending.finally(() => { refreshInFlight = null; });
+    refreshInFlight = pending.finally(() => {
+      refreshInFlight = null;
+    });
   }
   return refreshInFlight;
 };
@@ -265,7 +327,10 @@ export type SessionStart = 'ready' | 'offline' | 'signed-out';
 export const resumeSession = async (opts: { onNewLogin?: () => void } = {}): Promise<SessionStart> => {
   if (isBackendEnabled()) {
     try {
-      if (await completeBackendLoginIfPresent()) { opts.onNewLogin?.(); return 'ready'; }
+      if (await completeBackendLoginIfPresent()) {
+        opts.onNewLogin?.();
+        return 'ready';
+      }
     } catch (e) {
       // Code de connexion refusé ou serveur injoignable : une session plus ancienne reste utilisable.
       if (!hasBackendSession()) throw e;
@@ -273,7 +338,11 @@ export const resumeSession = async (opts: { onNewLogin?: () => void } = {}): Pro
     if (!hasBackendSession()) return 'signed-out';
   } else {
     let persisted = false;
-    try { persisted = !!localStorage.getItem(TOKEN_KEY) && localStorage.getItem(AUTH_PERSISTENCE_KEY) === 'true'; } catch (e) { ignore('stockage bloqué')(e); }
+    try {
+      persisted = !!localStorage.getItem(TOKEN_KEY) && localStorage.getItem(AUTH_PERSISTENCE_KEY) === 'true';
+    } catch (e) {
+      ignore('stockage bloqué')(e);
+    }
     if (!persisted) return 'signed-out';
   }
   if (isTokenValid()) return 'ready';
@@ -320,7 +389,12 @@ const handleAuthLost = () => {
 export class ApiError extends Error {
   status: number;
   reason?: string;
-  constructor(message: string, status: number, reason?: string) { super(message); this.name = 'ApiError'; this.status = status; this.reason = reason; }
+  constructor(message: string, status: number, reason?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.reason = reason;
+  }
 }
 
 /** Raison d'erreur dans le corps d'une réponse Drive (`{ error: { errors: [{ reason }] } }`). */
@@ -329,13 +403,19 @@ export const driveErrorReason = (body: string): string | undefined => {
     const err = (JSON.parse(body) as { error?: { errors?: { reason?: unknown }[]; status?: unknown } }).error;
     const reason = err?.errors?.[0]?.reason ?? err?.status;
     return typeof reason === 'string' && reason ? reason : undefined;
-  } catch (e) { return ignore('corps illisible : le code HTTP suffit', undefined)(e); }
+  } catch (e) {
+    return ignore('corps illisible : le code HTTP suffit', undefined)(e);
+  }
 };
 
 const ensureOk = async (res: Response): Promise<Response> => {
   if (res.ok) return res;
   const body = await res.text().catch(ignore('corps illisible : le code HTTP suffit', ''));
-  throw new ApiError(`Google API ${res.status} ${res.statusText} — ${body.slice(0, 300)}`, res.status, driveErrorReason(body));
+  throw new ApiError(
+    `Google API ${res.status} ${res.statusText} — ${body.slice(0, 300)}`,
+    res.status,
+    driveErrorReason(body),
+  );
 };
 
 // Fetch authentifié : injecte le token, retente une fois après refresh sur 401,
@@ -345,7 +425,11 @@ const ensureOk = async (res: Response): Promise<Response> => {
 export const authedFetch = async (url: string, options: RequestInit = {}, silenceMs?: number): Promise<Response> => {
   const build = async () => {
     const token = await getAccessToken();
-    return timedFetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } }, silenceMs);
+    return timedFetch(
+      url,
+      { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } },
+      silenceMs,
+    );
   };
   let res = await build();
   if (res.status === 401) {
@@ -359,7 +443,10 @@ export const authedFetch = async (url: string, options: RequestInit = {}, silenc
       throw new Error('SESSION_EXPIRED', { cause: e });
     }
     res = await build();
-    if (res.status === 401) { handleAuthLost(); throw new Error('SESSION_EXPIRED'); }
+    if (res.status === 401) {
+      handleAuthLost();
+      throw new Error('SESSION_EXPIRED');
+    }
   }
   return ensureOk(res);
 };
@@ -385,11 +472,15 @@ export const handleSignOut = async () => {
       // GIS pas chargé dans cette page (jeton encore valide à l'ouverture) : révocation
       // directe, sans attendre ni charger le SDK. L'adresse n'accepte pas CORS, d'où
       // `no-cors` (réponse illisible, mais la demande part) ; le jeton voyage dans le corps.
-      else void fetch('https://oauth2.googleapis.com/revoke', {
-        method: 'POST', mode: 'no-cors',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ token }).toString(),
-      }).catch(ignore('hors ligne : le jeton expire seul dans l\'heure'));
+      else
+        void fetch('https://oauth2.googleapis.com/revoke', {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ token }).toString(),
+        }).catch(ignore("hors ligne : le jeton expire seul dans l'heure"));
     }
-  } catch (e) { ignore('révocation au mieux : la session locale est effacée ensuite')(e); }
+  } catch (e) {
+    ignore('révocation au mieux : la session locale est effacée ensuite')(e);
+  }
 };

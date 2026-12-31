@@ -15,14 +15,30 @@ interface FoldedPayReviewProps {
   onAction?: React.ComponentProps<typeof PayReviewCard>['onAction'];
 }
 
-export const FoldedPayReview: React.FC<FoldedPayReviewProps> = ({ review, open, onOpen, onValidate, onAction, lines }) =>
-  open ? <PayReviewCard review={review} lines={lines} onAction={onAction} onValidate={onValidate} /> : (
-    <button type="button" onClick={onOpen} aria-expanded={false}
-      className="w-full min-h-14 flex items-center gap-3 px-5 py-3 rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low text-left hover:bg-on-surface/4 transition-colors">
+export const FoldedPayReview: React.FC<FoldedPayReviewProps> = ({
+  review,
+  open,
+  onOpen,
+  onValidate,
+  onAction,
+  lines,
+}) =>
+  open ? (
+    <PayReviewCard review={review} lines={lines} onAction={onAction} onValidate={onValidate} />
+  ) : (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-expanded={false}
+      className="w-full min-h-14 flex items-center gap-3 px-5 py-3 rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low text-left hover:bg-on-surface/4 transition-colors"
+    >
       <ClipboardCheck className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />
       <span className="flex-1 min-w-0">
         <span className="block text-base font-medium text-on-surface">Bilan {elideDe(formatMonth(review.key))}</span>
-        <span className="block text-sm text-on-surface-variant">{formatEUR(review.saved, 0)} mis de côté{review.loan ? ` · ${formatEUR(review.loan, 0)} de prêt` : ''}{review.good ? ' · bon mois' : ''}</span>
+        <span className="block text-sm text-on-surface-variant">
+          {formatEUR(review.saved, 0)} mis de côté{review.loan ? ` · ${formatEUR(review.loan, 0)} de prêt` : ''}
+          {review.good ? ' · bon mois' : ''}
+        </span>
       </span>
       <ChevronDown className="w-5 h-5 shrink-0 text-on-surface-variant" aria-hidden="true" />
     </button>

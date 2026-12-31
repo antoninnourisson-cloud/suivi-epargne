@@ -10,12 +10,26 @@ import { AccountType, type SavingsAccount } from '../types';
 afterEach(cleanup);
 
 const account = (id: string, name: string, owned: number, parental: number): SavingsAccount => ({
-  id, name, type: AccountType.LIVRET_A, institution: 'Banque', ownedAmount: owned, parentalCapital: parental, totalAmount: owned + parental, movements: [],
+  id,
+  name,
+  type: AccountType.LIVRET_A,
+  institution: 'Banque',
+  ownedAmount: owned,
+  parentalCapital: parental,
+  totalAmount: owned + parental,
+  movements: [],
 });
 
-const renderShare = (accounts: SavingsAccount[]) => render(
-  <ParentalShare fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={accounts} onPlanRestitution={vi.fn()} onRestitute={vi.fn()} onUndoRestitution={vi.fn()} />
-);
+const renderShare = (accounts: SavingsAccount[]) =>
+  render(
+    <ParentalShare
+      fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      accounts={accounts}
+      onPlanRestitution={vi.fn()}
+      onRestitute={vi.fn()}
+      onUndoRestitution={vi.fn()}
+    />,
+  );
 
 describe('Part parentale', () => {
   it('sans capital des parents : état vide qui renvoie vers Mes comptes', () => {
@@ -27,18 +41,43 @@ describe('Part parentale', () => {
 
   it("l'état vide propose d'ouvrir Mes comptes", () => {
     const onOpenAccounts = vi.fn();
-    render(<ParentalShare fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={[account('a', 'Livret A', 5000, 0)]} onPlanRestitution={vi.fn()} onRestitute={vi.fn()} onUndoRestitution={vi.fn()} onOpenAccounts={onOpenAccounts} />);
+    render(
+      <ParentalShare
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        accounts={[account('a', 'Livret A', 5000, 0)]}
+        onPlanRestitution={vi.fn()}
+        onRestitute={vi.fn()}
+        onUndoRestitution={vi.fn()}
+        onOpenAccounts={onOpenAccounts}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Mes comptes' }));
     expect(onOpenAccounts).toHaveBeenCalled();
   });
 
-  it('la réponse d\'abord : totaux, comptes, puis restitution et plan solo', () => {
-    render(<ParentalShare fiscalConfig={DEFAULT_FISCAL_CONFIG} accounts={[account('a', 'Livret A', 3000, 7000), account('b', 'LEP', 1000, 2500)]} soloPlanSlot={<h3>Votre plan solo</h3>}
-      onPlanRestitution={vi.fn()} onRestitute={vi.fn(() => true)} onUndoRestitution={vi.fn()} />);
+  it("la réponse d'abord : totaux, comptes, puis restitution et plan solo", () => {
+    render(
+      <ParentalShare
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        accounts={[account('a', 'Livret A', 3000, 7000), account('b', 'LEP', 1000, 2500)]}
+        soloPlanSlot={<h3>Votre plan solo</h3>}
+        onPlanRestitution={vi.fn()}
+        onRestitute={vi.fn(() => true)}
+        onUndoRestitution={vi.fn()}
+      />,
+    );
     expect(screen.getByText(/^9\s500\s€ sont à vos parents, sur 2 comptes\.$/)).toBeTruthy();
-    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Part parentale', 'Compte par compte', 'Restitution du capital', 'Votre plan solo']);
-    const before = (a: HTMLElement, b: HTMLElement) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(before(screen.getByText('Capital parents'), screen.getByRole('heading', { name: 'Compte par compte' }))).toBe(true);
+    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual([
+      'Part parentale',
+      'Compte par compte',
+      'Restitution du capital',
+      'Votre plan solo',
+    ]);
+    const before = (a: HTMLElement, b: HTMLElement) =>
+      !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      before(screen.getByText('Capital parents'), screen.getByRole('heading', { name: 'Compte par compte' })),
+    ).toBe(true);
   });
 
   it('avec capital des parents : totaux, répartition écrite et tableau par compte', () => {

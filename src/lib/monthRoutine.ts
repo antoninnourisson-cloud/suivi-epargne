@@ -89,14 +89,28 @@ export const computeMonthRoutine = (input: {
       detail = `Reçue le ${frenchDay(parseISODate(pay.receivedOn))}`;
       action = 'Voir';
     }
-    steps.push({ key: 'pay', label: 'Paie reçue et répartie', detail, done: !!pay && checked === total && !reviewPending, action });
+    steps.push({
+      key: 'pay',
+      label: 'Paie reçue et répartie',
+      detail,
+      done: !!pay && checked === total && !reviewPending,
+      action,
+    });
   }
 
   // 2. Fiche de paie du mois (celui qui précède le mois d'épargne) : seulement pour qui en importe.
   if (payslips.length > 0) {
     const period = payslipPeriodOf(window.key);
-    const done = payslips.some(p => p.extracted.period?.trim() === period) || (!!pay?.payslipId && payslips.some(p => p.id === pay.payslipId));
-    steps.push({ key: 'payslip', label: `Fiche de paie ${elideDe(formatPeriod(period))}`, detail: done ? 'Importée' : 'À importer', done, action: 'Importer' });
+    const done =
+      payslips.some(p => p.extracted.period?.trim() === period) ||
+      (!!pay?.payslipId && payslips.some(p => p.id === pay.payslipId));
+    steps.push({
+      key: 'payslip',
+      label: `Fiche de paie ${elideDe(formatPeriod(period))}`,
+      detail: done ? 'Importée' : 'À importer',
+      done,
+      action: 'Importer',
+    });
   }
 
   // 3. Soldes : comptes revus chaque mois vérifiés depuis la paie, et aucun compte en retard.
@@ -109,13 +123,22 @@ export const computeMonthRoutine = (input: {
     if (!checkedOn || checkedOn < window.start) toCheck.add(a.id);
   }
   steps.push({
-    key: 'balances', label: 'Soldes actualisés',
+    key: 'balances',
+    label: 'Soldes actualisés',
     detail: toCheck.size === 0 ? 'À jour' : `${plural(toCheck.size, 'compte')} à actualiser`,
-    done: toCheck.size === 0, action: 'Actualiser',
+    done: toCheck.size === 0,
+    action: 'Actualiser',
   });
 
   // Une seule étape : pas une routine, la liste « À faire » suffit.
   if (steps.length < 2) return null;
   const doneCount = steps.filter(s => s.done).length;
-  return { periodKey: window.key, monthName: formatMonth(window.key), payDeclared: !!pay, steps, doneCount, complete: doneCount === steps.length };
+  return {
+    periodKey: window.key,
+    monthName: formatMonth(window.key),
+    payDeclared: !!pay,
+    steps,
+    doneCount,
+    complete: doneCount === steps.length,
+  };
 };

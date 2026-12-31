@@ -10,10 +10,21 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 10, 4, 12));
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const account = (id: string, name: string, type: AccountType, interestRate: number): SavingsAccount => ({
-  id, name, type, institution: 'B', totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, movements: [], interestRate,
+  id,
+  name,
+  type,
+  institution: 'B',
+  totalAmount: 1000,
+  ownedAmount: 1000,
+  parentalCapital: 0,
+  movements: [],
+  interestRate,
 });
 const accounts = [
   account('la', 'Livret A', AccountType.LIVRET_A, 1.7),
@@ -21,14 +32,29 @@ const accounts = [
   account('lb', 'Livret Plus', AccountType.LIVRET_BANCAIRE, 3),
   account('av', 'Assurance vie', AccountType.ASSURANCE_VIE, 2.6),
 ];
-const proposal = { group: 'livretA', groupLabel: 'Livret A et LDDS', from: 'Livret A et LDDS 1,7 %', value: 1.5, effectiveDate: '2027-02-01', source: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2365' };
+const proposal = {
+  group: 'livretA',
+  groupLabel: 'Livret A et LDDS',
+  from: 'Livret A et LDDS 1,7 %',
+  value: 1.5,
+  effectiveDate: '2027-02-01',
+  source: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2365',
+};
 
 const setup = (over: Partial<RateChangesSheetProps> = {}) => {
-  const props: RateChangesSheetProps = { accounts, proposals: [proposal], onApply: vi.fn(() => null), onIgnore: vi.fn(), onClose: vi.fn(), ...over };
+  const props: RateChangesSheetProps = {
+    accounts,
+    proposals: [proposal],
+    onApply: vi.fn(() => null),
+    onIgnore: vi.fn(),
+    onClose: vi.fn(),
+    ...over,
+  };
   render(<RateChangesSheet {...props} />);
   return { props, dialog: screen.getByRole('dialog') };
 };
-const type = (dialog: HTMLElement, label: string, value: string) => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+const type = (dialog: HTMLElement, label: string, value: string) =>
+  fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
 
 describe('RateChangesSheet', () => {
   it('taux de la veille corrigé, un autre compte modifié, l’autre laissé : une seule application', () => {
@@ -38,7 +64,14 @@ describe('RateChangesSheet', () => {
     expect((within(dialog).getByLabelText('Nouveau taux, Livret A et LDDS') as HTMLInputElement).value).toBe('1,5');
     expect(within(dialog).getByRole('link', { name: /service-public\.gouv\.fr/ })).toBeTruthy();
     const others = within(dialog).getByRole('list', { name: 'Vos autres comptes' });
-    expect(within(others).getAllByRole('listitem').map(li => li.textContent)).toEqual([expect.stringMatching(/^Livret PlusActuel : 3 %/), expect.stringMatching(/^Assurance vieActuel : 2,6 %/)]);
+    expect(
+      within(others)
+        .getAllByRole('listitem')
+        .map(li => li.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Livret PlusActuel : 3 %/),
+      expect.stringMatching(/^Assurance vieActuel : 2,6 %/),
+    ]);
     // Même date d'effet que le Livret A, tant qu'elle n'est pas changée.
     expect((within(dialog).getByLabelText('À partir du, autres comptes') as HTMLInputElement).value).toBe('2027-02-01');
     expect(within(dialog).getByText('Même date que Livret A et LDDS.')).toBeTruthy();
@@ -87,7 +120,10 @@ describe('RateChangesSheet', () => {
     expect(apply.disabled).toBe(true);
     type(dialog, 'Nouveau taux, Assurance vie', '2,4');
     fireEvent.click(apply);
-    expect(props.onApply).toHaveBeenCalledWith({ groups: [], accounts: [{ accountId: 'av', rate: 2.4, date: '2026-11-04' }] });
+    expect(props.onApply).toHaveBeenCalledWith({
+      groups: [],
+      accounts: [{ accountId: 'av', rate: 2.4, date: '2026-11-04' }],
+    });
   });
 
   it('sans livret bancaire ni assurance vie : rien d’autre à corriger', () => {

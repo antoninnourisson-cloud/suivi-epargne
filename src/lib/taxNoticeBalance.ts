@@ -17,9 +17,12 @@ export const taxBalanceSentence = (b: TaxNoticeBalance): string => {
 
 /** Solde d'un avis enregistré pour une année de revenus ; un avis sans solde retire l'ancien. */
 export const withTaxNoticeBalance = (
-  balances: Record<string, TaxNoticeBalance> | undefined, incomeYear: number, balance: TaxNoticeBalance | undefined,
+  balances: Record<string, TaxNoticeBalance> | undefined,
+  incomeYear: number,
+  balance: TaxNoticeBalance | undefined,
 ): Record<string, TaxNoticeBalance> | undefined => {
   const next = { ...(balances ?? {}) };
-  if (balance) next[String(incomeYear)] = balance; else delete next[String(incomeYear)];
+  if (balance) next[String(incomeYear)] = balance;
+  else delete next[String(incomeYear)];
   return Object.keys(next).length > 0 ? next : undefined;
 };

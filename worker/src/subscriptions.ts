@@ -34,14 +34,20 @@ export const isAllowedPushEndpoint = (endpoint: unknown): endpoint is string => 
     if (u.protocol !== 'https:' || u.port !== '' || u.username || u.password) return false;
     const host = u.hostname.toLowerCase();
     return EXACT_HOSTS.includes(host) || SUFFIX_HOSTS.some(s => host.endsWith(s) && host.length > s.length);
-  } catch (e) { return ignore('adresse illisible : refusée', false)(e); }
+  } catch (e) {
+    return ignore('adresse illisible : refusée', false)(e);
+  }
 };
 
 const B64URL = /^[A-Za-z0-9_-]+={0,2}$/;
 
 const decodedLength = (s: unknown, max = MAX_KEY_LENGTH): number => {
   if (typeof s !== 'string' || s.length === 0 || s.length > max || !B64URL.test(s)) return -1;
-  try { return b64urlDecode(s).length; } catch (e) { return ignore('clé illisible : longueur refusée', -1)(e); }
+  try {
+    return b64urlDecode(s).length;
+  } catch (e) {
+    return ignore('clé illisible : longueur refusée', -1)(e);
+  }
 };
 
 /**
@@ -63,31 +69,51 @@ type UpsertResult = { ok: true; list: StoredSubscription[] } | { ok: false; erro
 
 /** Ajoute ou remplace (même endpoint) l'abonnement, rattaché à la session courante. */
 export const upsertSubscription = (
-  list: StoredSubscription[], sub: PushSubscriptionJSON, sessionHash: string, nowMs = clockMs()
+  list: StoredSubscription[],
+  sub: PushSubscriptionJSON,
+  sessionHash: string,
+  nowMs = clockMs(),
 ): UpsertResult => {
   const existing = list.find(x => x.endpoint === sub.endpoint);
   const others = list.filter(x => x.endpoint !== sub.endpoint);
   if (!existing && others.length >= MAX_SUBSCRIPTIONS) return { ok: false, error: 'TOO_MANY_DEVICES' };
   return {
     ok: true,
-    list: [...others, { endpoint: sub.endpoint, keys: { ...sub.keys }, sessionHash, createdAt: existing?.createdAt ?? nowMs }],
+    list: [
+      ...others,
+      { endpoint: sub.endpoint, keys: { ...sub.keys }, sessionHash, createdAt: existing?.createdAt ?? nowMs },
+    ],
   };
 };
 
 /** Identifiant court et stable d'un appareil, sans exposer l'endpoint complet. */
 export const deviceId = async (endpoint: string): Promise<string> => (await sha256b64url(endpoint)).slice(0, 16);
 
-interface DeviceInfo { id: string; host: string; createdAt: string | null; current: boolean }
+interface DeviceInfo {
+  id: string;
+  host: string;
+  createdAt: string | null;
+  current: boolean;
+}
 
 export const describeDevices = async (list: StoredSubscription[], currentSessionHash: string): Promise<DeviceInfo[]> =>
-  Promise.all(list.map(async s => ({
-    id: await deviceId(s.endpoint),
-    host: new URL(s.endpoint).hostname,
-    createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : null,
-    current: s.sessionHash === currentSessionHash,
-  })));
+  Promise.all(
+    list.map(async s => ({
+      id: await deviceId(s.endpoint),
+      host: new URL(s.endpoint).hostname,
+      createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : null,
+      current: s.sessionHash === currentSessionHash,
+    })),
+  );
 
 /** Lecture tolérante du stockage (anciens formats, entrées corrompues ignorées). */
 export const readStoredList = (v: unknown): StoredSubscription[] =>
-  Array.isArray(v) ? v.filter((x): x is StoredSubscription =>
-    !!x && typeof x.endpoint === 'string' && typeof x.keys?.p256dh === 'string' && typeof x.keys?.auth === 'string') : [];
+  Array.isArray(v)
+    ? v.filter(
+        (x): x is StoredSubscription =>
+          !!x &&
+          typeof x.endpoint === 'string' &&
+          typeof x.keys?.p256dh === 'string' &&
+          typeof x.keys?.auth === 'string',
+      )
+    : [];

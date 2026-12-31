@@ -16,7 +16,12 @@ interface YearInReviewSheetProps {
   onShare?: () => void;
 }
 
-const PageCard: React.FC<{ page: YearPage; index: number; total: number; first: boolean }> = ({ page, index, total, first }) => {
+const PageCard: React.FC<{ page: YearPage; index: number; total: number; first: boolean }> = ({
+  page,
+  index,
+  total,
+  first,
+}) => {
   const id = useId();
   return (
     <li>
@@ -26,14 +31,24 @@ const PageCard: React.FC<{ page: YearPage; index: number; total: number; first: 
         className={`rounded-2xl p-5 ${first ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest dark:bg-surface-container-low border border-outline-variant text-on-surface'}`}
       >
         <h3 id={id} className={`text-sm font-medium ${first ? '' : 'text-on-surface-variant'}`}>
-          <span className="sr-only">{`Page ${index + 1} sur ${total} : `}</span>{page.label}
+          <span className="sr-only">{`Page ${index + 1} sur ${total} : `}</span>
+          {page.label}
         </h3>
-        <p className={`mt-1 ${first ? 'text-[44px] leading-[52px]' : 'text-[32px] leading-10'} font-normal tracking-tight tabular-nums`}>{page.value}</p>
+        <p
+          className={`mt-1 ${first ? 'text-[44px] leading-[52px]' : 'text-[32px] leading-10'} font-normal tracking-tight tabular-nums`}
+        >
+          {page.value}
+        </p>
         <p className={`mt-2 text-sm ${first ? '' : 'text-on-surface-variant'}`}>{page.text}</p>
         {page.items && page.items.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-2">
             {page.items.map(t => (
-              <li key={t} className="px-3 py-1 rounded-lg bg-secondary-container text-on-secondary-container text-xs font-medium">{t}</li>
+              <li
+                key={t}
+                className="px-3 py-1 rounded-lg bg-secondary-container text-on-secondary-container text-xs font-medium"
+              >
+                {t}
+              </li>
             ))}
           </ul>
         )}
@@ -53,17 +68,23 @@ export const YearInReviewSheet: React.FC<YearInReviewSheetProps> = ({ open, onCl
             <Sparkles className="w-5 h-5 text-primary" aria-hidden="true" /> {title}
           </h2>
           <p className="mt-1 text-sm text-on-surface-variant">
-            {story.complete ? `L'année ${story.year} en quelques chiffres.` : `Année en cours : chiffres arrêtés au ${today}.`}
+            {story.complete
+              ? `L'année ${story.year} en quelques chiffres.`
+              : `Année en cours : chiffres arrêtés au ${today}.`}
           </p>
         </div>
         <IconButton icon={X} label="Fermer" onClick={onClose} className="-m-3" />
       </div>
 
       {story.empty ? (
-        <p className="mt-5 text-sm text-on-surface-variant">Pas encore de mouvement d'épargne enregistré pour {story.year} : votre année se racontera au fil des mois.</p>
+        <p className="mt-5 text-sm text-on-surface-variant">
+          Pas encore de mouvement d'épargne enregistré pour {story.year} : votre année se racontera au fil des mois.
+        </p>
       ) : (
         <ol aria-label={`${title}, ${story.pages.length} pages`} className="mt-5 space-y-3">
-          {story.pages.map((p, i) => <PageCard key={p.id} page={p} index={i} total={story.pages.length} first={i === 0} />)}
+          {story.pages.map((p, i) => (
+            <PageCard key={p.id} page={p} index={i} total={story.pages.length} first={i === 0} />
+          ))}
         </ol>
       )}
 
@@ -75,8 +96,14 @@ export const YearInReviewSheet: React.FC<YearInReviewSheetProps> = ({ open, onCl
         </p>
       )}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        {onShare && <Button variant="text" onClick={onShare} aria-haspopup="dialog">Partager sans montant</Button>}
-        <Button variant="tonal" onClick={onClose}>Fermer</Button>
+        {onShare && (
+          <Button variant="text" onClick={onShare} aria-haspopup="dialog">
+            Partager sans montant
+          </Button>
+        )}
+        <Button variant="tonal" onClick={onClose}>
+          Fermer
+        </Button>
       </div>
     </Modal>
   );

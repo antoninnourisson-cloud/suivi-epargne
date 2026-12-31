@@ -5,9 +5,17 @@ import { lsGetJSON, lsSetJSON } from '../lib/storage';
 import { pruneSnoozed, storageKey } from '../lib/storageKeys';
 
 const SNOOZE_KEY = storageKey('todoSnoozed');
-const readSnoozed = (): Record<string, number> => lsGetJSON<Record<string, number>>(SNOOZE_KEY, {}, (v): v is Record<string, number> => !!v && typeof v === 'object' && !Array.isArray(v));
+const readSnoozed = (): Record<string, number> =>
+  lsGetJSON<Record<string, number>>(
+    SNOOZE_KEY,
+    {},
+    (v): v is Record<string, number> => !!v && typeof v === 'object' && !Array.isArray(v),
+  );
 
-export interface TodoSnooze { isSnoozed: (key: string) => boolean; snooze: (key: string, until: number) => void }
+export interface TodoSnooze {
+  isSnoozed: (key: string) => boolean;
+  snooze: (key: string, until: number) => void;
+}
 
 export const useTodoSnooze = (): TodoSnooze => {
   const [snoozed, setSnoozed] = useState(readSnoozed);

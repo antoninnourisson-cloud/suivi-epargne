@@ -4,7 +4,13 @@
 // faire échouer ce fichier. À mettre à jour chaque année avec les nouvelles sources.
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_FISCAL_CONFIG as CFG, LATEST_TAX_SCALE } from '../constants';
-import { applyDecote, computeIncomeTax, computeCapitalGainsTax, computeWithdrawalTax, PEA_DEPOSIT_CEILING } from './finance';
+import {
+  applyDecote,
+  computeIncomeTax,
+  computeCapitalGainsTax,
+  computeWithdrawalTax,
+  PEA_DEPOSIT_CEILING,
+} from './finance';
 import { AccountType } from '../types';
 
 const NOW = new Date(2026, 9, 19);
@@ -16,7 +22,7 @@ describe('paramètres 2026 figés', () => {
     expect(CFG.taxBrackets).toEqual([
       { limit: 11600, rate: 0 },
       { limit: 29579, rate: 0.11 },
-      { limit: 84577, rate: 0.30 },
+      { limit: 84577, rate: 0.3 },
       { limit: 181917, rate: 0.41 },
       { limit: Infinity, rate: 0.45 },
     ]);
@@ -29,7 +35,7 @@ describe('paramètres 2026 figés', () => {
 
   it('abattement de 10 % sur les salaires : entre 509 € et 14 555 €', () => {
     // https://www.service-public.gouv.fr/particuliers/vosdroits/F1989
-    expect(CFG.standardAllowance).toBe(0.10);
+    expect(CFG.standardAllowance).toBe(0.1);
     expect(CFG.standardAllowanceMin).toBe(509);
     expect(CFG.standardAllowanceCap).toBe(14555);
   });
@@ -66,7 +72,7 @@ describe('paramètres 2026 figés', () => {
 describe('impôt de bout en bout (barème + décote)', () => {
   const tax = (taxable: number) => applyDecote(computeIncomeTax(taxable, CFG.taxBrackets), CFG);
 
-  it("exemple officiel : 30 000 € imposables → 2 103,99 €, tranche à 30 %, pas de décote", () => {
+  it('exemple officiel : 30 000 € imposables → 2 103,99 €, tranche à 30 %, pas de décote', () => {
     // F34328 / F1419 : (29 579 − 11 600) × 11 % + (30 000 − 29 579) × 30 %.
     expect(computeIncomeTax(30000, CFG.taxBrackets)).toBeCloseTo(2103.99, 2);
     expect(tax(30000)).toBeCloseTo(2103.99, 2);
@@ -123,8 +129,12 @@ describe('retrait d’assurance vie de plus de 8 ans', () => {
   // F22414 et BOFiP BOI-RPPM-RCM-20-10-20-50 : gains du rachat = rachat − versements × rachat / valeur ;
   // abattement 4 600 €, imputé d'abord sur la part à 7,5 % ; 12,8 % sur les gains liés aux
   // versements au-delà de 150 000 € ; prélèvements sociaux 17,2 %.
-  const av = (totalAmount: number, totalDeposits: number) =>
-    ({ type: AccountType.ASSURANCE_VIE, openingDate: '2010-01-01', totalAmount, totalDeposits });
+  const av = (totalAmount: number, totalDeposits: number) => ({
+    type: AccountType.ASSURANCE_VIE,
+    openingDate: '2010-01-01',
+    totalAmount,
+    totalDeposits,
+  });
 
   it('gains sous l’abattement : pas d’impôt sur le revenu, 17,2 % de prélèvements sociaux', () => {
     // 100 000 € dont 50 000 € de versements : 5 000 € retirés contiennent 2 500 € de gains.

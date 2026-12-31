@@ -8,7 +8,11 @@ describe('signature d’écriture', () => {
   it('posée à l’écriture, retirée par migrate : elle ne change jamais la comparaison', () => {
     const data = { accounts: [], config: {} };
     const stamped = withWriteStamp(data, { at: '2026-10-14T09:30:00.000Z', device: 'Mac (Safari)', deviceId: 'abc' });
-    expect(readWriteStamp(stamped)).toEqual({ at: '2026-10-14T09:30:00.000Z', device: 'Mac (Safari)', deviceId: 'abc' });
+    expect(readWriteStamp(stamped)).toEqual({
+      at: '2026-10-14T09:30:00.000Z',
+      device: 'Mac (Safari)',
+      deviceId: 'abc',
+    });
     expect((migrate(stamped) as unknown as Record<string, unknown>).lastWrite).toBeUndefined();
     expect(canonicalize(stamped)).toBe(canonicalize(data));
   });
@@ -17,14 +21,32 @@ describe('signature d’écriture', () => {
     expect(readWriteStamp(null)).toBeNull();
     expect(readWriteStamp({ lastWrite: 'x' })).toBeNull();
     expect(readWriteStamp({ lastWrite: { at: 'pas une date' } })).toBeNull();
-    expect(readWriteStamp({ lastWrite: { at: '2026-10-14T09:30:00Z', device: 42 } })).toEqual({ at: '2026-10-14T09:30:00Z', device: undefined, deviceId: undefined });
+    expect(readWriteStamp({ lastWrite: { at: '2026-10-14T09:30:00Z', device: 42 } })).toEqual({
+      at: '2026-10-14T09:30:00Z',
+      device: undefined,
+      deviceId: undefined,
+    });
   });
 
   it('type d’appareil en clair', () => {
-    expect(describeDevice('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Mobile Safari/537.36')).toBe('téléphone Android (Chrome)');
-    expect(describeDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')).toBe('iPhone (Safari)');
-    expect(describeDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36 Edg/129.0')).toBe('ordinateur Windows (Edge)');
-    expect(describeDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:131.0) Gecko/20100101 Firefox/131.0')).toBe('Mac (Firefox)');
+    expect(
+      describeDevice(
+        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Mobile Safari/537.36',
+      ),
+    ).toBe('téléphone Android (Chrome)');
+    expect(
+      describeDevice(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      ),
+    ).toBe('iPhone (Safari)');
+    expect(
+      describeDevice(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36 Edg/129.0',
+      ),
+    ).toBe('ordinateur Windows (Edge)');
+    expect(describeDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:131.0) Gecko/20100101 Firefox/131.0')).toBe(
+      'Mac (Firefox)',
+    );
     expect(describeDevice('')).toBe('appareil');
   });
 

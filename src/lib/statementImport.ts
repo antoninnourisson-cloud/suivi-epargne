@@ -9,7 +9,14 @@ import { AccountType, type AccountMovement, type SavingsAccount } from '../types
 import { EPS, round2, signedAmount } from './money';
 import { isRestitutionMovement } from './accountOps';
 import { daysBetween, parseISODate } from './dates';
-import { isCreditedAtYearEnd, resemblesInterest, sumMovements, tracksDeposits, yearEndInterestMovements, YEARLY_TAXED_INTEREST_TYPES } from './finance';
+import {
+  isCreditedAtYearEnd,
+  resemblesInterest,
+  sumMovements,
+  tracksDeposits,
+  yearEndInterestMovements,
+  YEARLY_TAXED_INTEREST_TYPES,
+} from './finance';
 import type { StatementImportItem } from './commands/statement';
 import { must } from './must';
 import { isISODay, olderThanBalance, type OlderBalance } from './statementDates';
@@ -68,7 +75,8 @@ const money = (v: unknown, max: number): number | undefined =>
  * (numéro de compte ou de carte d'un tiers), les petites références restent lisibles.
  */
 export const maskAccountNumbers = (s: string, minDigits = 5): string =>
-  s.replace(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,}(?:[ ]?[A-Z0-9]{1,3})?\b/gi, '')
+  s
+    .replace(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,}(?:[ ]?[A-Z0-9]{1,3})?\b/gi, '')
     .replace(new RegExp(`\\d(?:[ .-]?\\d){${minDigits - 1},}`, 'g'), run => `···${run.replace(/\D/g, '').slice(-4)}`)
     .replace(/\s+/g, ' ')
     .trim();
@@ -92,7 +100,10 @@ export const sanitizeStatement = (raw: unknown): StatementData => {
       const m = record(raw);
       const amount = m ? money(m.amount, STATEMENT_LIMITS.amount) : undefined;
       const type = m?.direction === 'CREDIT' ? 'IN' : m?.direction === 'DEBIT' ? 'OUT' : undefined;
-      if (!m || !isISODay(m.date) || amount === undefined || amount <= 0 || !type) { ignored++; continue; }
+      if (!m || !isISODay(m.date) || amount === undefined || amount <= 0 || !type) {
+        ignored++;
+        continue;
+      }
       const label = cleanText(m.label, 140);
       movements.push({ date: m.date, label: (label && maskAccountNumbers(label, 9)) || 'Opération', amount, type });
     }
@@ -100,7 +111,10 @@ export const sanitizeStatement = (raw: unknown): StatementData => {
     const closingBalance = money(a.closingBalance, STATEMENT_LIMITS.balance);
     const balanceUncertain = a.balanceUncertain === true ? true : undefined;
     if (movements.length === 0 && closingBalance === undefined) return;
-    const digits = typeof a.numberEnd === 'string' || typeof a.numberEnd === 'number' ? String(a.numberEnd).replace(/\D/g, '').slice(-4) : '';
+    const digits =
+      typeof a.numberEnd === 'string' || typeof a.numberEnd === 'number'
+        ? String(a.numberEnd).replace(/\D/g, '').slice(-4)
+        : '';
     const name = cleanText(a.name, 120);
     accounts.push({
       name: (name && maskAccountNumbers(name).slice(0, 80)) || `Compte ${i + 1}`,
@@ -127,7 +141,12 @@ export const sanitizeStatement = (raw: unknown): StatementData => {
 
 /** Texte comparable : sans accents, minuscules, mots séparés par une espace. */
 export const normalizeLabel = (s: string): string =>
-  s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 const hasWords = (hay: string, needle: string) => !!needle && ` ${hay} `.includes(` ${needle} `);
 
 // Mots qui désignent un type de compte sur un relevé (le premier trouvé l'emporte : les plus
@@ -144,7 +163,19 @@ const TYPE_HINTS: [AccountType, string[]][] = [
   [AccountType.ASSURANCE_VIE, ['assurance vie']],
   [AccountType.PER, ['per', 'plan epargne retraite']],
   [AccountType.PEE, ['pee', 'plan epargne entreprise', 'epargne salariale']],
-  [AccountType.COMPTE_COURANT, ['compte courant', 'compte cheque', 'compte cheques', 'compte de depot', 'compte de depots', 'compte a vue', 'cpt courant', 'compte joint']],
+  [
+    AccountType.COMPTE_COURANT,
+    [
+      'compte courant',
+      'compte cheque',
+      'compte cheques',
+      'compte de depot',
+      'compte de depots',
+      'compte a vue',
+      'cpt courant',
+      'compte joint',
+    ],
+  ],
   [AccountType.LIVRET_BANCAIRE, ['livret']],
 ];
 
@@ -159,7 +190,11 @@ export const guessAccountType = (name: string): AccountType | undefined => {
  * nommé (2 pour un simple « livret »), +1 si la banque est la même ; 0 = un autre type est
  * explicitement nommé, ou rien en commun.
  */
-export const matchScore = (stmt: Pick<StatementAccount, 'name'>, acc: Pick<SavingsAccount, 'name' | 'type' | 'institution'>, bank?: string): number => {
+export const matchScore = (
+  stmt: Pick<StatementAccount, 'name'>,
+  acc: Pick<SavingsAccount, 'name' | 'type' | 'institution'>,
+  bank?: string,
+): number => {
   const name = normalizeLabel(stmt.name);
   const accName = normalizeLabel(acc.name);
   const guessed = guessAccountType(stmt.name);
@@ -184,13 +219,26 @@ const MATCH_THRESHOLD = 3;
  * proposé qu'une fois ; à égalité, celui dont le solde est le plus proche. Ouvert depuis la
  * fiche d'un compte (`preferredAccountId`) avec un relevé d'un seul compte : ce compte-là.
  */
-export const proposeMapping = (data: StatementData, accounts: SavingsAccount[], preferredAccountId?: string): (string | undefined)[] => {
-  if (preferredAccountId && data.accounts.length === 1 && accounts.some(a => a.id === preferredAccountId)) return [preferredAccountId];
+export const proposeMapping = (
+  data: StatementData,
+  accounts: SavingsAccount[],
+  preferredAccountId?: string,
+): (string | undefined)[] => {
+  if (preferredAccountId && data.accounts.length === 1 && accounts.some(a => a.id === preferredAccountId))
+    return [preferredAccountId];
   const pairs: { i: number; id: string; score: number; gap: number }[] = [];
-  data.accounts.forEach((s, i) => accounts.forEach(a => {
-    const score = matchScore(s, a, data.bank);
-    if (score >= MATCH_THRESHOLD) pairs.push({ i, id: a.id, score, gap: s.closingBalance !== undefined ? Math.abs(s.closingBalance - a.totalAmount) : Number.MAX_VALUE });
-  }));
+  data.accounts.forEach((s, i) =>
+    accounts.forEach(a => {
+      const score = matchScore(s, a, data.bank);
+      if (score >= MATCH_THRESHOLD)
+        pairs.push({
+          i,
+          id: a.id,
+          score,
+          gap: s.closingBalance !== undefined ? Math.abs(s.closingBalance - a.totalAmount) : Number.MAX_VALUE,
+        });
+    }),
+  );
   pairs.sort((x, y) => y.score - x.score || x.gap - y.gap);
   const out: (string | undefined)[] = data.accounts.map(() => undefined);
   const used = new Set<string>();
@@ -231,12 +279,21 @@ export interface ReviewedMovement extends StatementMovement {
 export const isInterestLabel = (label: string): boolean => /\binterets?\b/.test(normalizeLabel(label));
 
 /** Ce que la banque retient sur des intérêts, sur une ligne à part. */
-const isInterestTaxLabel = (label: string): boolean => /\b((prelevements?|prlv|prel) (sociaux|social|forfaitaire|fiscaux|fiscal|liberatoire|obligatoire)|csg|crds|pfu|pfnl|impots?|acompte)\b/.test(normalizeLabel(label));
+const isInterestTaxLabel = (label: string): boolean =>
+  /\b((prelevements?|prlv|prel) (sociaux|social|forfaitaire|fiscaux|fiscal|liberatoire|obligatoire)|csg|crds|pfu|pfnl|impots?|acompte)\b/.test(
+    normalizeLabel(label),
+  );
 
-const words = (s: string) => new Set(normalizeLabel(s).split(' ').filter(w => w.length >= 3));
+const words = (s: string) =>
+  new Set(
+    normalizeLabel(s)
+      .split(' ')
+      .filter(w => w.length >= 3),
+  );
 /** Mots en commun (0 à 1) : sert à départager deux doublons possibles, et à élargir la fenêtre de dates. */
 export const labelSimilarity = (a: string, b: string): number => {
-  const x = words(a), y = words(b);
+  const x = words(a),
+    y = words(b);
   if (x.size === 0 || y.size === 0) return 0;
   let common = 0;
   for (const w of x) if (y.has(w)) common++;
@@ -251,7 +308,8 @@ export const labelSimilarity = (a: string, b: string): number => {
  *   retraits ; les compter ainsi fausserait les versements cumulés (base des plus-values).
  *   L'écart du solde est alors une variation de valeur, comme dans Actualiser.
  */
-export const balanceOnlyByDefault = (type: AccountType): boolean => type === AccountType.COMPTE_COURANT || tracksDeposits(type);
+export const balanceOnlyByDefault = (type: AccountType): boolean =>
+  type === AccountType.COMPTE_COURANT || tracksDeposits(type);
 
 /** Jours d'écart tolérés entre une opération et un mouvement déjà saisi (date de valeur, saisie le lendemain). */
 const DUPLICATE_WINDOW_DAYS = 3;
@@ -270,14 +328,22 @@ const creditedYear = (date: string): number | null =>
  * défaut, sur un compte imposé, la ligne avant impôt. Une prime ou des intérêts d'un autre montant
  * restent nouveaux. Complète `matches` et `used`.
  */
-const matchYearEndInterest = (lines: StatementMovement[], matches: (AccountMovement | undefined)[], used: Set<string>, account: SavingsAccount, today: string | undefined): void => {
+const matchYearEndInterest = (
+  lines: StatementMovement[],
+  matches: (AccountMovement | undefined)[],
+  used: Set<string>,
+  account: SavingsAccount,
+  today: string | undefined,
+): void => {
   const at = (test: (m: StatementMovement) => boolean) => lines.flatMap((m, i) => (!matches[i] && test(m) ? [i] : []));
   const isInterest = (m: StatementMovement) => m.type === 'IN' && isInterestLabel(m.label);
   const line = (i: number) => must(lines[i], 'la ligne du relevé');
   const net = (group: number[]) => round2(group.reduce((s, i) => s + signedAmount(line(i)), 0));
   for (const year of new Set(at(isInterest).map(i => creditedYear(line(i).date)))) {
     if (year === null || !isCreditedAtYearEnd(account, year)) continue;
-    const noted = yearEndInterestMovements(account, year, today ?? '9999-12-31').interest.filter(m => m.type === 'IN' && !used.has(m.id));
+    const noted = yearEndInterestMovements(account, year, today ?? '9999-12-31').interest.filter(
+      m => m.type === 'IN' && !used.has(m.id),
+    );
     for (const known of [noted, ...noted.map(m => [m])]) {
       if (known.length === 0 || known.some(m => used.has(m.id))) continue;
       const amount = sumMovements(known);
@@ -286,9 +352,17 @@ const matchYearEndInterest = (lines: StatementMovement[], matches: (AccountMovem
       const byDay = [...new Set(all.map(i => line(i).date))].map(day => all.filter(i => line(i).date === day));
       const taxes = at(m => m.type === 'OUT' && isInterestTaxLabel(m.label) && creditedYear(m.date) === year);
       const groups = [...single, ...byDay, ...(all.length > 0 ? [all] : [])];
-      const nearest = (list: number[][]) => [...list].sort((a, b) => Math.abs(net(a) - amount) - Math.abs(net(b) - amount))[0];
-      const beforeTax = YEARLY_TAXED_INTEREST_TYPES.includes(account.type) ? single.filter(g => amount < net(g) && amount >= net(g) * 0.6) : [];
-      const group = nearest([...groups, ...(taxes.length > 0 ? groups.map(g => [...g, ...taxes]) : [])].filter(g => resemblesInterest(net(g), amount))) ?? nearest(beforeTax);
+      const nearest = (list: number[][]) =>
+        [...list].sort((a, b) => Math.abs(net(a) - amount) - Math.abs(net(b) - amount))[0];
+      const beforeTax = YEARLY_TAXED_INTEREST_TYPES.includes(account.type)
+        ? single.filter(g => amount < net(g) && amount >= net(g) * 0.6)
+        : [];
+      const group =
+        nearest(
+          [...groups, ...(taxes.length > 0 ? groups.map(g => [...g, ...taxes]) : [])].filter(g =>
+            resemblesInterest(net(g), amount),
+          ),
+        ) ?? nearest(beforeTax);
       if (!group) continue;
       for (const m of known) used.add(m.id);
       for (const i of group) matches[i] = known[0];
@@ -305,8 +379,19 @@ const matchYearEndInterest = (lines: StatementMovement[], matches: (AccountMovem
  * Cochées par défaut : les nouvelles, sauf sur les comptes dont seul le solde est repris
  * (`balanceOnlyByDefault`). Avec `today`, une opération datée après aujourd'hui est `future`.
  */
-export const reviewMovements = (stmt: Pick<StatementAccount, 'movements'>, account: SavingsAccount, today?: string): ReviewedMovement[] => {
-  const pool = account.movements.filter(m => (m.kind !== 'parental' || isRestitutionMovement(m)) && m.tag !== 'initial' && m.tag !== 'kept' && m.tag !== 'reread' && m.tag !== 'deposit-correction');
+export const reviewMovements = (
+  stmt: Pick<StatementAccount, 'movements'>,
+  account: SavingsAccount,
+  today?: string,
+): ReviewedMovement[] => {
+  const pool = account.movements.filter(
+    m =>
+      (m.kind !== 'parental' || isRestitutionMovement(m)) &&
+      m.tag !== 'initial' &&
+      m.tag !== 'kept' &&
+      m.tag !== 'reread' &&
+      m.tag !== 'deposit-correction',
+  );
   const used = new Set<string>();
   const sameAmount = (m: StatementMovement): AccountMovement | undefined => {
     const day = parseISODate(m.date);
@@ -326,15 +411,22 @@ export const reviewMovements = (stmt: Pick<StatementAccount, 'movements'>, accou
   const matches = stmt.movements.map(sameAmount);
   matchYearEndInterest(stmt.movements, matches, used, account, today);
   // Ce que la banque retient sur des intérêts du relevé suit leur sort : hors épargne.
-  const taxed = account.type !== AccountType.COMPTE_COURANT && YEARLY_TAXED_INTEREST_TYPES.includes(account.type)
-    && stmt.movements.some(m => m.type === 'IN' && isInterestLabel(m.label));
+  const taxed =
+    account.type !== AccountType.COMPTE_COURANT &&
+    YEARLY_TAXED_INTEREST_TYPES.includes(account.type) &&
+    stmt.movements.some(m => m.type === 'IN' && isInterestLabel(m.label));
   return stmt.movements.map((m, i) => {
     const match = matches[i];
-    const status: MovementStatus = match ? 'duplicate'
-      : today && m.date > today ? 'future'
-        : account.balanceCheckedAt && m.date <= account.balanceCheckedAt ? 'already-counted' : 'new';
+    const status: MovementStatus = match
+      ? 'duplicate'
+      : today && m.date > today
+        ? 'future'
+        : account.balanceCheckedAt && m.date <= account.balanceCheckedAt
+          ? 'already-counted'
+          : 'new';
     return {
-      ...m, status,
+      ...m,
+      status,
       interest: m.type === 'IN' ? isInterestLabel(m.label) : taxed && isInterestTaxLabel(m.label),
       ...(match ? { matched: { date: match.date, label: match.label, amount: match.amount } } : {}),
       selected: status === 'new' && !balanceOnlyByDefault(account.type),
@@ -352,11 +444,19 @@ const sum = (ms: Pick<StatementMovement, 'type' | 'amount'>[]) => round2(ms.redu
  * Cohérence du relevé lui-même : nouveau solde − ancien solde − opérations lues. 0 = tout
  * concorde ; sinon des lignes manquent ou ont été mal lues. `null` si un solde manque.
  */
-export const statementConsistencyGap = (s: Pick<StatementAccount, 'openingBalance' | 'closingBalance' | 'movements'>): number | null =>
-  s.openingBalance === undefined || s.closingBalance === undefined ? null : round2(s.closingBalance - s.openingBalance - sum(s.movements));
+export const statementConsistencyGap = (
+  s: Pick<StatementAccount, 'openingBalance' | 'closingBalance' | 'movements'>,
+): number | null =>
+  s.openingBalance === undefined || s.closingBalance === undefined
+    ? null
+    : round2(s.closingBalance - s.openingBalance - sum(s.movements));
 
 /** Date du nouveau solde : celle du relevé, sinon la fin de période, sinon la dernière opération ; jamais après aujourd'hui. */
-export const statementClosingDate = (s: Pick<StatementAccount, 'closingDate' | 'movements'>, data: Pick<StatementData, 'periodEnd'>, today: string): string => {
+export const statementClosingDate = (
+  s: Pick<StatementAccount, 'closingDate' | 'movements'>,
+  data: Pick<StatementData, 'periodEnd'>,
+  today: string,
+): string => {
   const d = [s.closingDate, data.periodEnd, s.movements[s.movements.length - 1]?.date].find(isISODay) ?? today;
   return d > today ? today : d;
 };
@@ -405,9 +505,13 @@ export interface StatementAccountChoice {
  * ancien que celui du compte (à cocher soi-même, après l'avertissement).
  */
 export const initialChoice = (
-  s: StatementAccount, data: Pick<StatementData, 'periodEnd'>, account: SavingsAccount | undefined, today: string,
+  s: StatementAccount,
+  data: Pick<StatementData, 'periodEnd'>,
+  account: SavingsAccount | undefined,
+  today: string,
 ): StatementAccountChoice => {
-  if (!account) return { updateBalance: s.closingBalance !== undefined && !s.balanceUncertain, selected: [], movements: [] };
+  if (!account)
+    return { updateBalance: s.closingBalance !== undefined && !s.balanceUncertain, selected: [], movements: [] };
   const movements = reviewMovements(s, account, today);
   const older = s.closingBalance !== undefined ? olderThanBalance(account, statementClosingDate(s, data, today)) : null;
   return {
@@ -425,7 +529,11 @@ export const initialChoice = (
  * opération cochée, solde non mis à jour) : il n'apparaît pas. Un solde plus ancien que celui
  * du compte n'est repris que si vous l'avez coché vous-même, après l'avertissement (`allowOlder`).
  */
-export const buildImportItems = (data: StatementData, choices: StatementAccountChoice[], today: string): StatementImportItem[] => {
+export const buildImportItems = (
+  data: StatementData,
+  choices: StatementAccountChoice[],
+  today: string,
+): StatementImportItem[] => {
   const items: StatementImportItem[] = [];
   const seen = new Set<string>();
   data.accounts.forEach((s, i) => {
@@ -433,12 +541,19 @@ export const buildImportItems = (data: StatementData, choices: StatementAccountC
     if (!c?.accountId || seen.has(c.accountId)) return;
     const movements = c.movements
       .filter((_, k) => c.selected[k])
-      .map(m => ({ date: m.date, label: m.label, amount: m.amount, type: m.type, ...(m.interest ? { interest: true } : {}) }));
+      .map(m => ({
+        date: m.date,
+        label: m.label,
+        amount: m.amount,
+        type: m.type,
+        ...(m.interest ? { interest: true } : {}),
+      }));
     const closingBalance = c.updateBalance ? s.closingBalance : undefined;
     if (movements.length === 0 && closingBalance === undefined) return;
     seen.add(c.accountId);
     items.push({
-      accountId: c.accountId, date: statementClosingDate(s, data, today),
+      accountId: c.accountId,
+      date: statementClosingDate(s, data, today),
       ...(closingBalance !== undefined ? { closingBalance } : {}),
       ...(closingBalance !== undefined && c.older ? { allowOlder: true } : {}),
       movements,

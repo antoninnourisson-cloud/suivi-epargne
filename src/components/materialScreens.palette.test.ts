@@ -7,11 +7,21 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const SCREENS = [
-  'Journal', 'TransferManager', 'Agenda', 'Subscriptions', 'History', 'MovementSearch', 'QuickAddModal', 'SplitProjectionCard',
-  'AccountForm', 'AccountsView', 'Yield',
+  'Journal',
+  'TransferManager',
+  'Agenda',
+  'Subscriptions',
+  'History',
+  'MovementSearch',
+  'QuickAddModal',
+  'SplitProjectionCard',
+  'AccountForm',
+  'AccountsView',
+  'Yield',
 ];
 
-const RAW_PALETTE = /\b(?:bg|text|border|divide|ring|outline|fill|stroke|from|to|via|decoration|accent|shadow)-(?:slate|gray|grey|zinc|neutral|stone|indigo|emerald|rose|amber|violet|pink|teal|sky|purple|green|red|blue|yellow|orange|lime|cyan|fuchsia)-\d{2,3}/;
+const RAW_PALETTE =
+  /\b(?:bg|text|border|divide|ring|outline|fill|stroke|from|to|via|decoration|accent|shadow)-(?:slate|gray|grey|zinc|neutral|stone|indigo|emerald|rose|amber|violet|pink|teal|sky|purple|green|red|blue|yellow|orange|lime|cyan|fuchsia)-\d{2,3}/;
 const TINY_TEXT = /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/;
 
 describe.each(SCREENS)('%s (Material 3)', name => {

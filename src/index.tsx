@@ -40,7 +40,10 @@ if ('serviceWorker' in navigator) {
   let hadController = !!navigator.serviceWorker.controller;
   const reloadWhenIdle = createSafeReload(() => window.location.reload());
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController) { hadController = true; return; }
+    if (!hadController) {
+      hadController = true;
+      return;
+    }
     reloadWhenIdle();
   });
   // Ce rechargement suppose que le navigateur cherche les mises à jour : une PWA restée
@@ -53,11 +56,15 @@ if (import.meta.env.DEV) watchIgnored((reason, error) => console.debug('Erreur i
 
 // Ménage du stockage local, une fois au démarrage : clés d'anciennes versions, repères et
 // reports expirés (voir lib/storageKeys). Sans effet si le stockage est bloqué.
-try { cleanUpStorage(window.localStorage, localTodayISO()); } catch (e) { ignore('stockage inaccessible')(e); }
+try {
+  cleanUpStorage(window.localStorage, localTodayISO());
+} catch (e) {
+  ignore('stockage inaccessible')(e);
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
-  throw new Error("Could not find root element to mount to");
+  throw new Error('Could not find root element to mount to');
 }
 
 const root = ReactDOM.createRoot(rootElement);
@@ -67,5 +74,5 @@ root.render(
     <RootErrorBoundary>
       <App />
     </RootErrorBoundary>
-  </React.StrictMode>
+  </React.StrictMode>,
 );

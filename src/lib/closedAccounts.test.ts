@@ -18,16 +18,49 @@ import { buildYearInReview, yearsWithData } from './yearReview';
 const TODAY = '2026-12-30';
 const NOW = new Date(2026, 11, 30, 12);
 let seq = 0;
-const mv = (date: string, amount: number, over: Partial<AccountMovement> = {}): AccountMovement =>
-  ({ id: `m${++seq}`, date, amount: Math.abs(amount), label: 'Épargne', type: amount < 0 ? 'OUT' : 'IN', ...over });
-const account = (id: string, type: AccountType, movements: AccountMovement[], over: Partial<SavingsAccount> = {}): SavingsAccount => {
+const mv = (date: string, amount: number, over: Partial<AccountMovement> = {}): AccountMovement => ({
+  id: `m${++seq}`,
+  date,
+  amount: Math.abs(amount),
+  label: 'Épargne',
+  type: amount < 0 ? 'OUT' : 'IN',
+  ...over,
+});
+const account = (
+  id: string,
+  type: AccountType,
+  movements: AccountMovement[],
+  over: Partial<SavingsAccount> = {},
+): SavingsAccount => {
   const owned = movements.reduce((s, m) => s + (m.type === 'IN' ? m.amount : -m.amount), 0);
-  return { id, name: id, institution: 'B', type, totalAmount: owned, ownedAmount: owned, parentalCapital: 0, interestRate: 2, movements, ...over };
+  return {
+    id,
+    name: id,
+    institution: 'B',
+    type,
+    totalAmount: owned,
+    ownedAmount: owned,
+    parentalCapital: 0,
+    interestRate: 2,
+    movements,
+    ...over,
+  };
 };
 const initial = (date: string, amount: number) => mv(date, amount, { label: 'Solde initial', tag: 'initial' });
 const doc = (s: CommandState): GlobalAppData => ({
-  accounts: s.accounts, closedAccounts: s.closedAccounts, expenses: [], history: [], pays: s.pays,
-  config: { grossAnnual: 32000, leisureBudget: 0, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0, paydayDay: 27 },
+  accounts: s.accounts,
+  closedAccounts: s.closedAccounts,
+  expenses: [],
+  history: [],
+  pays: s.pays,
+  config: {
+    grossAnnual: 32000,
+    leisureBudget: 0,
+    projectSavings: 0,
+    taxRateManual: 0,
+    extraMonthlyIncome: 0,
+    paydayDay: 27,
+  },
 });
 const remove = (s: CommandState, accountId: string) => {
   const r = deleteAccount(s, { accountId, today: TODAY });
@@ -36,7 +69,13 @@ const remove = (s: CommandState, accountId: string) => {
   return { after, undone: applyPatch(after, r.undo(after)) };
 };
 const transfer = (s: CommandState, sourceId: string, destId: string, amount: number, date: string) => {
-  const r = linkedTransfer(s, { sourceId, destId, amount, date, ids: { linkId: `v${++seq}`, out: `o${seq}`, in: `i${seq}` } });
+  const r = linkedTransfer(s, {
+    sourceId,
+    destId,
+    amount,
+    date,
+    ids: { linkId: `v${++seq}`, out: `o${seq}`, in: `i${seq}` },
+  });
   if (!r.ok) throw new Error(r.error);
   return applyPatch(s, r.next);
 };
@@ -50,23 +89,43 @@ const story = (s: CommandState) => {
   const review = computeYearReview(data, 2026, NOW);
   return {
     placed: payPeriodSavings({ accounts, ...pay, monthlyPay: 2000 }),
-    months: goodMonths.months.map(m => [m.key, m.saved, m.good]), streak: goodMonths.streak, best: goodMonths.bestStreak,
-    saved: review.saved, rate: review.savingsRate, netStart: review.netStart, netEnd: review.netEnd, added: review.addedInYear, gap: review.unexplainedGap, interest: review.interest,
-    projection: savingsProjection(accounts, NOW), past: pastMonthlySavings({ pays: undefined, accounts, ...pay }).amounts,
+    months: goodMonths.months.map(m => [m.key, m.saved, m.good]),
+    streak: goodMonths.streak,
+    best: goodMonths.bestStreak,
+    saved: review.saved,
+    rate: review.savingsRate,
+    netStart: review.netStart,
+    netEnd: review.netEnd,
+    added: review.addedInYear,
+    gap: review.unexplainedGap,
+    interest: review.interest,
+    projection: savingsProjection(accounts, NOW),
+    past: pastMonthlySavings({ pays: undefined, accounts, ...pay }).amounts,
     curve: buildStackedSeries(accounts, { start: '2026-05-01', end: TODAY }).map(p => p.total),
-    withdrawal: monthSummary({ review: { start: '2026-11-27', end: TODAY, saved: 0 }, accounts, fiscal: DEFAULT_FISCAL_CONFIG }).find(l => l.id === 'withdrawal')!.text,
-    marks: curveMarks(['2026-10', '2026-11', '2026-12'].map(m => ({ date: `${m}-28`, ownedAmount: 100, totalAmount: 100 })), data).map(m => m.texts),
+    withdrawal: monthSummary({
+      review: { start: '2026-11-27', end: TODAY, saved: 0 },
+      accounts,
+      fiscal: DEFAULT_FISCAL_CONFIG,
+    }).find(l => l.id === 'withdrawal')!.text,
+    marks: curveMarks(
+      ['2026-10', '2026-11', '2026-12'].map(m => ({ date: `${m}-28`, ownedAmount: 100, totalAmount: 100 })),
+      data,
+    ).map(m => m.texts),
   };
 };
 
 describe('compte supprimé : le passé ne change pas (AUDIT-FIN-16)', () => {
   // 600 € par mois sur le Livret A depuis juin ; tout part sur le LDDS le 10 décembre.
   const deposits = ['06', '07', '08', '09', '10', '11'].map(m => mv(`2026-${m}-10`, 600));
-  const start = (): CommandState => ({ accounts: [
-    account('livret', AccountType.LIVRET_A, [initial('2026-02-01', 1000), ...deposits], { openingDate: '2020-01-01' }),
-    account('ldds', AccountType.LDDS, [initial('2026-02-01', 200)]),
-    account('courant', AccountType.COMPTE_COURANT, [initial('2026-02-01', 3000)]),
-  ] });
+  const start = (): CommandState => ({
+    accounts: [
+      account('livret', AccountType.LIVRET_A, [initial('2026-02-01', 1000), ...deposits], {
+        openingDate: '2020-01-01',
+      }),
+      account('ldds', AccountType.LDDS, [initial('2026-02-01', 200)]),
+      account('courant', AccountType.COMPTE_COURANT, [initial('2026-02-01', 3000)]),
+    ],
+  });
 
   it('livret vidé par virement puis supprimé : ni épargne nouvelle, ni bon mois, ni taux, et tout s’annule', () => {
     const before = transfer(start(), 'livret', 'ldds', 4600, '2026-12-10');
@@ -104,7 +163,9 @@ describe('compte supprimé : le passé ne change pas (AUDIT-FIN-16)', () => {
     expect(story(after)).toMatchObject({ saved: 0, netEnd: 200 + 1500 + 3000, withdrawal: 'aucun.' });
     const [closed] = after.closedAccounts!;
     // L'argent viré était là avant : 1 500 €, depuis l'ouverture du compte et pas plus tôt.
-    expect(['2019-12-31', '2020-01-01', '2026-12-09', '2026-12-10'].map(d => balanceAt(closed, d))).toEqual([0, 1500, 1500, 0]);
+    expect(['2019-12-31', '2020-01-01', '2026-12-09', '2026-12-10'].map(d => balanceAt(closed, d))).toEqual([
+      0, 1500, 1500, 0,
+    ]);
     expect(closed).toMatchObject({ ownedAmount: 0, totalAmount: 0 });
     expect(closed.interestRate).toBeUndefined();
   });
@@ -148,24 +209,47 @@ describe('compte supprimé : le passé ne change pas (AUDIT-FIN-16)', () => {
     expect(closedRecord(kept, s.accounts.slice(1), TODAY)).toMatchObject({ parentalCapital: 0, totalAmount: 0 });
   });
 
-  const pair = (date: string, amount: number) => transfer({ accounts: [account('a', AccountType.LIVRET_A, [initial('2026-02-01', 10)]), account('b', AccountType.LDDS, [initial('2026-02-01', 5)])] }, 'a', 'b', amount, date);
+  const pair = (date: string, amount: number) =>
+    transfer(
+      {
+        accounts: [
+          account('a', AccountType.LIVRET_A, [initial('2026-02-01', 10)]),
+          account('b', AccountType.LDDS, [initial('2026-02-01', 5)]),
+        ],
+      },
+      'a',
+      'b',
+      amount,
+      date,
+    );
 
   it('virement au centime, le jour même de la suppression', () => {
     const closed = remove(pair(TODAY, 0.01), 'b').after.closedAccounts![0];
-    expect(closed.movements.map(m => [m.date, m.amount, m.type, m.kind])).toEqual([[TODAY, 0.01, 'IN', undefined], [TODAY, 0.01, 'OUT', 'adjustment']]);
+    expect(closed.movements.map(m => [m.date, m.amount, m.type, m.kind])).toEqual([
+      [TODAY, 0.01, 'IN', undefined],
+      [TODAY, 0.01, 'OUT', 'adjustment'],
+    ]);
   });
 
   it('virement à venir : la suppression attend son jour, vidé ou non, et le dit', () => {
     for (const amount of [10, 4]) {
       const r = deleteAccount(pair('2027-01-15', amount), { accountId: 'a', today: TODAY });
       expect(r).toMatchObject({ ok: false, code: 'forbidden' });
-      expect(!r.ok && r.error).toBe('« a » a un mouvement daté du 15 janvier 2027 : attendez ce jour, ou supprimez ce mouvement, avant de supprimer le compte.');
+      expect(!r.ok && r.error).toBe(
+        '« a » a un mouvement daté du 15 janvier 2027 : attendez ce jour, ou supprimez ce mouvement, avant de supprimer le compte.',
+      );
       expect(deleteAccount(pair('2027-01-15', amount), { accountId: 'a', today: '2027-01-15' }).ok).toBe(true);
     }
   });
 
   it('livret supprimé avec son argent : ses échanges avec le compte courant partent avec lui', () => {
-    const s = transfer(transfer(start(), 'courant', 'livret', 500, '2026-11-02'), 'livret', 'courant', 1000, '2026-12-02');
+    const s = transfer(
+      transfer(start(), 'courant', 'livret', 500, '2026-11-02'),
+      'livret',
+      'courant',
+      1000,
+      '2026-12-02',
+    );
     expect(story(s).saved).toBe(3600 + 500 - 1000);
     const { after, undone } = remove(s, 'livret');
     expect(after.closedAccounts).toBeUndefined();
@@ -186,16 +270,27 @@ describe('compte supprimé : le passé ne change pas (AUDIT-FIN-16)', () => {
     // Un virement entre deux comptes encore là se supprime toujours en entier.
     const other = transfer(after, 'ldds', 'courant', 50, '2026-12-11');
     const kept = other.accounts.find(a => a.id === 'courant')!.movements.find(m => m.linkId)!;
-    expect(deleteMovement(other, { accountId: 'courant', movementId: kept.id })).toMatchObject({ ok: true, removed: 2 });
+    expect(deleteMovement(other, { accountId: 'courant', movementId: kept.id })).toMatchObject({
+      ok: true,
+      removed: 2,
+    });
   });
 });
 
 describe('comptes supprimés : fichier, archive et récit de l’année', () => {
   const emptied = (): CommandState => {
-    const s = transfer({ accounts: [
-      account('Ancien livret', AccountType.LIVRET_A, [mv('2025-06-10', 800), mv('2025-07-10', 700)]),
-      account('ldds', AccountType.LDDS, [initial('2026-02-01', 200)]),
-    ] }, 'Ancien livret', 'ldds', 1500, '2026-03-02');
+    const s = transfer(
+      {
+        accounts: [
+          account('Ancien livret', AccountType.LIVRET_A, [mv('2025-06-10', 800), mv('2025-07-10', 700)]),
+          account('ldds', AccountType.LDDS, [initial('2026-02-01', 200)]),
+        ],
+      },
+      'Ancien livret',
+      'ldds',
+      1500,
+      '2026-03-02',
+    );
     return remove(s, 'Ancien livret').after;
   };
 
@@ -203,16 +298,34 @@ describe('comptes supprimés : fichier, archive et récit de l’année', () => 
     const data = doc(emptied());
     const read = migrate(JSON.parse(JSON.stringify(data)));
     expect(read.closedAccounts).toEqual(data.closedAccounts);
-    const broken = migrate({ ...data, closedAccounts: [null, 'x', { ...data.closedAccounts![0], name: 3, movements: [{ date: '2026-01-01', type: 'IN', amount: 'beaucoup' }, ...data.closedAccounts![0].movements] }] });
+    const broken = migrate({
+      ...data,
+      closedAccounts: [
+        null,
+        'x',
+        {
+          ...data.closedAccounts![0],
+          name: 3,
+          movements: [{ date: '2026-01-01', type: 'IN', amount: 'beaucoup' }, ...data.closedAccounts![0].movements],
+        },
+      ],
+    });
     expect(broken.closedAccounts).toHaveLength(1);
     expect(broken.closedAccounts![0]).toMatchObject({ name: '3', movements: data.closedAccounts![0].movements });
-    for (const none of [undefined, [], 'x', null]) expect(migrate({ ...data, closedAccounts: none })).not.toHaveProperty('closedAccounts');
+    for (const none of [undefined, [], 'x', null])
+      expect(migrate({ ...data, closedAccounts: none })).not.toHaveProperty('closedAccounts');
   });
 
   it('archive d’une année passée : ses mouvements et son solde d’alors, avec la remarque', () => {
     const rows = yearArchiveCsv(doc(emptied()), 2025).rows;
     expect(rows.filter(r => r[1] === 'Ancien livret (supprimé)')).toHaveLength(2);
-    expect(rows.find(r => r[0] === 'Ancien livret')).toEqual(['Ancien livret', AccountType.LIVRET_A, 'B', '1500,00', 'supprimé de Pécule depuis']);
+    expect(rows.find(r => r[0] === 'Ancien livret')).toEqual([
+      'Ancien livret',
+      AccountType.LIVRET_A,
+      'B',
+      '1500,00',
+      'supprimé de Pécule depuis',
+    ]);
     // Vidé avant la fin de l'année : pas de ligne de solde.
     expect(yearArchiveCsv(doc(emptied()), 2026).rows.some(r => r[0] === 'Ancien livret')).toBe(false);
   });
@@ -220,8 +333,11 @@ describe('comptes supprimés : fichier, archive et récit de l’année', () => 
   it('export du Journal : les mêmes mouvements que les archives, comptes supprimés compris', () => {
     const rows = movementsCsvRows(doc(emptied()));
     expect(rows.slice(1).map(r => [r[0], r[1], r[5]])).toEqual([
-      ['2025-06-10', 'Ancien livret (supprimé)', '800,00'], ['2025-07-10', 'Ancien livret (supprimé)', '700,00'],
-      ['2026-02-01', 'ldds', '200,00'], ['2026-03-02', 'Ancien livret (supprimé)', '-1500,00'], ['2026-03-02', 'ldds', '1500,00'],
+      ['2025-06-10', 'Ancien livret (supprimé)', '800,00'],
+      ['2025-07-10', 'Ancien livret (supprimé)', '700,00'],
+      ['2026-02-01', 'ldds', '200,00'],
+      ['2026-03-02', 'Ancien livret (supprimé)', '-1500,00'],
+      ['2026-03-02', 'ldds', '1500,00'],
     ]);
     expect(movementsCsvRows({ accounts: emptied().accounts })).toHaveLength(3);
   });

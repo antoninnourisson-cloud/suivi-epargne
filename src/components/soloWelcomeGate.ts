@@ -9,7 +9,9 @@ const SEEN_KEY = 'solo_welcome_seen';
 const MAX_AGE_DAYS = 45;
 
 export const soloWelcomePending = (
-  restitution: ParentalRestitution | undefined, accounts: Pick<SavingsAccount, 'parentalCapital'>[], today: string,
+  restitution: ParentalRestitution | undefined,
+  accounts: Pick<SavingsAccount, 'parentalCapital'>[],
+  today: string,
 ): boolean => {
   const doneOn = restitution?.done?.date;
   if (!doneOn || doneOn > today || daysBetween(parseISODate(doneOn), parseISODate(today)) > MAX_AGE_DAYS) return false;

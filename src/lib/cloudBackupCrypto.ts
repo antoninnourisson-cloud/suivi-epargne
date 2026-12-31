@@ -34,17 +34,21 @@ export interface CloudBackupBlobV1 {
   kdf: typeof KDF;
   cipher: typeof CIPHER;
   zip: Zip;
-  salt: string;      // base64url, 16 octets
-  kcv: string;       // base64url, 16 octets — valeur de contrôle de la clé
-  iv: string;        // base64url, 12 octets
-  ct: string;        // base64url — texte chiffré + étiquette GCM
+  salt: string; // base64url, 16 octets
+  kcv: string; // base64url, 16 octets — valeur de contrôle de la clé
+  iv: string; // base64url, 12 octets
+  ct: string; // base64url — texte chiffré + étiquette GCM
   createdAt: string; // ISO 8601
 }
 
-export type CloudBackupErrorCode = 'UNSUPPORTED_FORMAT' | 'UNSUPPORTED_VERSION' | 'WRONG_CODE' | 'CORRUPTED' | 'INVALID_CODE';
+export type CloudBackupErrorCode =
+  'UNSUPPORTED_FORMAT' | 'UNSUPPORTED_VERSION' | 'WRONG_CODE' | 'CORRUPTED' | 'INVALID_CODE';
 
 export class CloudBackupError extends Error {
-  constructor(public readonly code: CloudBackupErrorCode) { super(code); this.name = 'CloudBackupError'; }
+  constructor(public readonly code: CloudBackupErrorCode) {
+    super(code);
+    this.name = 'CloudBackupError';
+  }
 }
 
 // ---------- base64url ----------
@@ -75,8 +79,8 @@ const utf8 = (s: string): Uint8Array<ArrayBuffer> => {
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // base32 Crockford (ni I, L, O, U)
 const RECOVERY_CODE_BYTES = 16;
-const DATA_CHARS = 26;  // ceil(128 / 5)
-const CHECK_CHARS = 2;  // 10 bits de CRC-16
+const DATA_CHARS = 26; // ceil(128 / 5)
+const CHECK_CHARS = 2; // 10 bits de CRC-16
 
 /** CRC-16/CCITT-FALSE : détecte toute faute d'un caractère et les inversions courantes. */
 const crc16 = (bytes: Uint8Array): number => {
@@ -89,10 +93,16 @@ const crc16 = (bytes: Uint8Array): number => {
 };
 
 const toBase32 = (bytes: Uint8Array): string => {
-  let bits = 0, value = 0, out = '';
+  let bits = 0,
+    value = 0,
+    out = '';
   for (const b of bytes) {
-    value = (value << 8) | b; bits += 8;
-    while (bits >= 5) { out += ALPHABET[(value >>> (bits - 5)) & 31]; bits -= 5; }
+    value = (value << 8) | b;
+    bits += 8;
+    while (bits >= 5) {
+      out += ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
     value &= (1 << bits) - 1;
   }
   if (bits > 0) out += ALPHABET[(value << (5 - bits)) & 31];
@@ -113,7 +123,8 @@ export const generateRecoveryCode = (): { code: string; bytes: Uint8Array<ArrayB
   return { code: formatRecoveryCode(bytes), bytes };
 };
 
-export type ParsedCode = { ok: true; bytes: Uint8Array<ArrayBuffer> } | { ok: false; reason: 'length' | 'chars' | 'typo' };
+export type ParsedCode =
+  { ok: true; bytes: Uint8Array<ArrayBuffer> } | { ok: false; reason: 'length' | 'chars' | 'typo' };
 
 /**
  * Relit un code saisi : majuscules ou minuscules, tirets et espaces facultatifs, et les
@@ -129,13 +140,21 @@ export const parseRecoveryCode = (input: string): ParsedCode => {
     vals.push(v);
   }
   const bytes = new Uint8Array(RECOVERY_CODE_BYTES);
-  let bits = 0, value = 0, n = 0;
+  let bits = 0,
+    value = 0,
+    n = 0;
   for (const v of vals.slice(0, DATA_CHARS)) {
-    value = (value << 5) | v; bits += 5;
-    if (bits >= 8) { bytes[n++] = (value >>> (bits - 8)) & 0xff; bits -= 8; value &= (1 << bits) - 1; }
+    value = (value << 5) | v;
+    bits += 5;
+    if (bits >= 8) {
+      bytes[n++] = (value >>> (bits - 8)) & 0xff;
+      bits -= 8;
+      value &= (1 << bits) - 1;
+    }
   }
   if (value !== 0) return { ok: false, reason: 'typo' }; // bits de remplissage non nuls
-  const check = (must(vals[DATA_CHARS], 'caractère de contrôle') << 5) | must(vals[DATA_CHARS + 1], 'caractère de contrôle');
+  const check =
+    (must(vals[DATA_CHARS], 'caractère de contrôle') << 5) | must(vals[DATA_CHARS + 1], 'caractère de contrôle');
   if (check !== crc16(bytes) >>> 6) return { ok: false, reason: 'typo' };
   return { ok: true, bytes };
 };
@@ -149,18 +168,32 @@ export const newSalt = (): Uint8Array<ArrayBuffer> => crypto.getRandomValues(new
  * `usages` permet de garder sur l'appareil une clé qui ne sait QUE chiffrer.
  */
 export const deriveBackupKey = async (
-  codeBytes: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>, usages: KeyUsage[] = ['encrypt', 'decrypt'],
+  codeBytes: Uint8Array<ArrayBuffer>,
+  salt: Uint8Array<ArrayBuffer>,
+  usages: KeyUsage[] = ['encrypt', 'decrypt'],
 ): Promise<{ key: CryptoKey; kcv: string }> => {
   const ikm = await crypto.subtle.importKey('raw', codeBytes, 'HKDF', false, ['deriveKey', 'deriveBits']);
   const key = await crypto.subtle.deriveKey(
-    { name: 'HKDF', hash: 'SHA-256', salt, info: utf8(KEY_INFO) }, ikm, { name: 'AES-GCM', length: 256 }, false, usages);
-  const check = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: utf8(CHECK_INFO) }, ikm, 128);
+    { name: 'HKDF', hash: 'SHA-256', salt, info: utf8(KEY_INFO) },
+    ikm,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    usages,
+  );
+  const check = await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt, info: utf8(CHECK_INFO) },
+    ikm,
+    128,
+  );
   return { key, kcv: b64urlEncode(new Uint8Array(check)) };
 };
 
 // ---------- Compression (facultative : dépend du navigateur) ----------
 
-const pipe = async (bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream): Promise<Uint8Array<ArrayBuffer>> =>
+const pipe = async (
+  bytes: Uint8Array<ArrayBuffer>,
+  stream: CompressionStream | DecompressionStream,
+): Promise<Uint8Array<ArrayBuffer>> =>
   new Uint8Array(await new Response(new Response(bytes).body!.pipeThrough(stream)).arrayBuffer());
 
 const canGzip = (): boolean => typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined';
@@ -172,11 +205,21 @@ const aad = (h: Omit<CloudBackupBlobV1, 'iv' | 'ct'>): Uint8Array<ArrayBuffer> =
 
 /** Chiffre `plaintext` (le JSON des données) en une copie au format v1. */
 export const encryptBackup = async (
-  plaintext: string, key: CryptoKey, header: { salt: string; kcv: string }, now = clockDate(), zip: Zip = canGzip() ? 'gzip' : 'none',
+  plaintext: string,
+  key: CryptoKey,
+  header: { salt: string; kcv: string },
+  now = clockDate(),
+  zip: Zip = canGzip() ? 'gzip' : 'none',
 ): Promise<CloudBackupBlobV1> => {
   const h = {
-    format: BACKUP_FORMAT, v: BACKUP_VERSION, kdf: KDF, cipher: CIPHER, zip,
-    salt: header.salt, kcv: header.kcv, createdAt: now.toISOString(),
+    format: BACKUP_FORMAT,
+    v: BACKUP_VERSION,
+    kdf: KDF,
+    cipher: CIPHER,
+    zip,
+    salt: header.salt,
+    kcv: header.kcv,
+    createdAt: now.toISOString(),
   } as const;
   const raw = utf8(plaintext);
   const body = zip === 'gzip' ? await pipe(raw, new CompressionStream('gzip')) : raw;
@@ -189,17 +232,27 @@ const B64URL = /^[A-Za-z0-9_-]+$/;
 
 /** Contrôle la forme d'une copie reçue du serveur. Lève UNSUPPORTED_FORMAT / _VERSION. */
 export const parseBackupBlob = (raw: unknown): CloudBackupBlobV1 => {
-  if (!raw || typeof raw !== 'object' || (raw as { format?: unknown }).format !== BACKUP_FORMAT) throw new CloudBackupError('UNSUPPORTED_FORMAT');
+  if (!raw || typeof raw !== 'object' || (raw as { format?: unknown }).format !== BACKUP_FORMAT)
+    throw new CloudBackupError('UNSUPPORTED_FORMAT');
   const b = raw as Record<string, unknown>;
   if (b.v !== BACKUP_VERSION) throw new CloudBackupError('UNSUPPORTED_VERSION');
-  if (b.kdf !== KDF || b.cipher !== CIPHER || (b.zip !== 'gzip' && b.zip !== 'none')) throw new CloudBackupError('UNSUPPORTED_FORMAT');
+  if (b.kdf !== KDF || b.cipher !== CIPHER || (b.zip !== 'gzip' && b.zip !== 'none'))
+    throw new CloudBackupError('UNSUPPORTED_FORMAT');
   for (const k of ['salt', 'kcv', 'iv', 'ct'] as const) {
     if (typeof b[k] !== 'string' || !B64URL.test(b[k] as string)) throw new CloudBackupError('CORRUPTED');
   }
   if (typeof b.createdAt !== 'string') throw new CloudBackupError('CORRUPTED');
   return {
-    format: BACKUP_FORMAT, v: 1, kdf: KDF, cipher: CIPHER, zip: b.zip as Zip,
-    salt: b.salt as string, kcv: b.kcv as string, iv: b.iv as string, ct: b.ct as string, createdAt: b.createdAt,
+    format: BACKUP_FORMAT,
+    v: 1,
+    kdf: KDF,
+    cipher: CIPHER,
+    zip: b.zip as Zip,
+    salt: b.salt as string,
+    kcv: b.kcv as string,
+    iv: b.iv as string,
+    ct: b.ct as string,
+    createdAt: b.createdAt,
   };
 };
 
@@ -215,8 +268,13 @@ export const decryptBackup = async (raw: unknown, codeBytes: Uint8Array<ArrayBuf
   if (kcv !== blob.kcv) throw new CloudBackupError('WRONG_CODE');
   let body: Uint8Array<ArrayBuffer>;
   try {
-    body = new Uint8Array(await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: b64urlDecode(blob.iv), additionalData: aad(blob) }, key, b64urlDecode(blob.ct)));
+    body = new Uint8Array(
+      await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: b64urlDecode(blob.iv), additionalData: aad(blob) },
+        key,
+        b64urlDecode(blob.ct),
+      ),
+    );
   } catch {
     throw new CloudBackupError('CORRUPTED');
   }
@@ -235,7 +293,9 @@ export const sha256b64url = async (s: string): Promise<string> =>
 /** Une copie automatique par semaine au plus, et seulement si les données ont changé. */
 export const AUTO_UPLOAD_INTERVAL_MS = 7 * 24 * 3600 * 1000;
 export const shouldAutoUpload = (
-  status: { lastUploadAt?: string; lastHash?: string } | null, currentHash: string, now: Date,
+  status: { lastUploadAt?: string; lastHash?: string } | null,
+  currentHash: string,
+  now: Date,
 ): boolean => {
   if (!status?.lastUploadAt) return true;
   if (status.lastHash === currentHash) return false;

@@ -26,4 +26,4 @@ body:
     id: device
     attributes:
       label: Appareil et navigateur
-      placeholder: "ex. iPhone 15, app installée ; Windows 11, Chrome"
+      placeholder: 'ex. iPhone 15, app installée ; Windows 11, Chrome'

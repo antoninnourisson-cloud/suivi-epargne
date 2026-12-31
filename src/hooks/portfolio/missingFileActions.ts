@@ -4,7 +4,15 @@
 import { emptyData, isFromNewerApp, validateImport } from '../../lib/schema';
 import { withWriteStamp } from '../../lib/writeStamp';
 import { SessionClosed } from '../../lib/sync/engine';
-import { connectedAccount, createConfigFile, findConfigFiles, getFileMeta, readConfigFile, updateConfigFile, type FileMeta } from '../../services/googleDriveService';
+import {
+  connectedAccount,
+  createConfigFile,
+  findConfigFiles,
+  getFileMeta,
+  readConfigFile,
+  updateConfigFile,
+  type FileMeta,
+} from '../../services/googleDriveService';
 import { attachSetAside, setAsideVersion } from '../../services/setAsideVersions';
 import { browserOnline, type StoredSnapshot } from './syncShared';
 import { isOtherAccount, type PendingStore } from './localCopies';
@@ -17,11 +25,20 @@ interface MissingDeps extends SyncContext {
   loadDriveData: (opts?: { acceptEmpty?: boolean }) => Promise<boolean>;
 }
 
-export const createMissingFileActions = ({ engine, ui, retries, docState, makeStamp, pending, missingFile, loadDriveData }: MissingDeps) => {
+export const createMissingFileActions = ({
+  engine,
+  ui,
+  retries,
+  docState,
+  makeStamp,
+  pending,
+  missingFile,
+  loadDriveData,
+}: MissingDeps) => {
   const { dispatch } = ui;
 
   /** Drive a changé pendant le choix : rien n'est écrit, le chargement normal reprend (et peut reposer la question). */
-  const reopen = async (): Promise<MissingFileOutcome> => (await loadDriveData() ? 'found' : 'failed');
+  const reopen = async (): Promise<MissingFileOutcome> => ((await loadDriveData()) ? 'found' : 'failed');
 
   /**
    * Remplace le contenu du fichier illisible ou vide, avec contrôle de révision : seul le fichier vu tel
@@ -30,7 +47,10 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
   const overwrite = async (target: ReplaceTarget, written: object): Promise<FileMeta | null> => {
     const seen = await engine.live(getFileMeta(target.fileId));
     if (target.revision === null || seen.headRevisionId !== target.revision) return null;
-    return { headRevisionId: await engine.live(updateConfigFile(target.fileId, written, target.revision)), modifiedTime: null };
+    return {
+      headRevisionId: await engine.live(updateConfigFile(target.fileId, written, target.revision)),
+      modifiedTime: null,
+    };
   };
 
   /**
@@ -39,7 +59,10 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
    * `keptId` : copie de l'appareil mise de côté juste avant, à rattacher au fichier. `source` : la copie de
    * l'appareil d'où vient `data`.
    */
-  const recreate = async (data: object, { keptId, source }: { keptId?: string; source?: StoredSnapshot } = {}): Promise<MissingFileOutcome> => {
+  const recreate = async (
+    data: object,
+    { keptId, source }: { keptId?: string; source?: StoredSnapshot } = {},
+  ): Promise<MissingFileOutcome> => {
     const target = missingFile.target();
     try {
       const [files, account] = await engine.live(Promise.all([findConfigFiles(), connectedAccount()]));
@@ -58,10 +81,23 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
         if (!meta) return await reopen();
       } else {
         fileId = await engine.live(createConfigFile(written));
-        try { meta = await engine.live(getFileMeta(fileId)); } catch (err) { if (err instanceof SessionClosed) throw err; }
+        try {
+          meta = await engine.live(getFileMeta(fileId));
+        } catch (err) {
+          if (err instanceof SessionClosed) throw err;
+        }
       }
       // La copie de l'appareil est ce qu'on écrit ici, ou vient d'être mise de côté par l'appelant.
-      engine.showDrive({ fileId, account, revision: meta?.headRevisionId ?? null, content: written, savedAt: meta?.modifiedTime ?? stamp.at }, { kept: true });
+      engine.showDrive(
+        {
+          fileId,
+          account,
+          revision: meta?.headRevisionId ?? null,
+          content: written,
+          savedAt: meta?.modifiedTime ?? stamp.at,
+        },
+        { kept: true },
+      );
       const view = 'lastView' in data ? data.lastView : undefined;
       if (typeof view === 'string' && view) docState.setLastView(view);
       ui.setDriveFileId(fileId);
@@ -78,7 +114,9 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
       if (browserOnline()) dispatch({ type: 'online' });
       retries.resetRetry();
       attach(keptId, fileId);
-      void pending.dropIf(data).catch(err => { console.warn('Copie déjà sur Drive non effacée', err); }); // au pire, proposée de nouveau
+      void pending.dropIf(data).catch(err => {
+        console.warn('Copie déjà sur Drive non effacée', err);
+      }); // au pire, proposée de nouveau
       return 'done';
     } catch (error) {
       if (!(error instanceof SessionClosed)) console.error('Écriture du fichier Drive échouée', error);
@@ -88,7 +126,10 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
 
   /** La copie mise de côté suit le fichier : sans cela, elle ne survivrait pas à une session expirée. */
   const attach = (keptId: string | undefined, fileId: string) => {
-    if (keptId) attachSetAside(keptId, fileId).catch(err => { console.warn('Copie mise de côté non rattachée au fichier', err); });
+    if (keptId)
+      attachSetAside(keptId, fileId).catch(err => {
+        console.warn('Copie mise de côté non rattachée au fichier', err);
+      });
   };
 
   /** Met la copie de l'appareil de côté (30 jours) avant qu'un autre contenu ne prenne sa place. */
@@ -96,9 +137,20 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
     const copy = missingFile.copy();
     if (!copy) return { ok: true }; // rien à garder
     try {
-      return { ok: true, id: await engine.live(setAsideVersion({ reason: 'unsent', label, savedAt: copy.savedAt ?? null, account: copy.account, data: copy.data })) };
+      return {
+        ok: true,
+        id: await engine.live(
+          setAsideVersion({
+            reason: 'unsent',
+            label,
+            savedAt: copy.savedAt ?? null,
+            account: copy.account,
+            data: copy.data,
+          }),
+        ),
+      };
     } catch (error) {
-      if (!(error instanceof SessionClosed)) console.warn('Copie de l\'appareil non mise de côté', error);
+      if (!(error instanceof SessionClosed)) console.warn("Copie de l'appareil non mise de côté", error);
       return { ok: false };
     }
   };
@@ -118,7 +170,7 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
     const kept = await keepDeviceCopy('Copie de cet appareil avant de repartir de zéro');
     if (!kept.ok) return 'set-aside-failed';
     if (missingFile.getSnapshot()?.problem !== 'empty') return recreate(emptyData(), { keptId: kept.id });
-    if (!await loadDriveData({ acceptEmpty: true })) return 'failed';
+    if (!(await loadDriveData({ acceptEmpty: true }))) return 'failed';
     if (engine.drive.fileId) attach(kept.id, engine.drive.fileId);
     return 'opened';
   };

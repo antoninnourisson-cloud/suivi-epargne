@@ -9,7 +9,11 @@ import { useSyncExternalStore } from 'react';
 import { lsDel, lsGet, lsSet } from '../lib/storage';
 import { storageKey } from '../lib/storageKeys';
 import {
-  THEME_COLOR_FALLBACK, initialPreference, resolveDark, toggledPreference, type ThemePreference,
+  THEME_COLOR_FALLBACK,
+  initialPreference,
+  resolveDark,
+  toggledPreference,
+  type ThemePreference,
 } from '../lib/theme';
 import { ignore } from '../lib/ignore';
 
@@ -17,26 +21,40 @@ const CHOICE_KEY = storageKey('themeChoice');
 const LEGACY_KEY = storageKey('theme');
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-interface ThemeState { preference: ThemePreference; isDark: boolean }
+interface ThemeState {
+  preference: ThemePreference;
+  isDark: boolean;
+}
 
 let state: ThemeState | null = null;
 let systemDark = false;
 const listeners = new Set<() => void>();
 
 const query = (): MediaQueryList | null => {
-  try { return typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null; } catch (e) { return ignore('thème clair par défaut', null)(e); }
+  try {
+    return typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null;
+  } catch (e) {
+    return ignore('thème clair par défaut', null)(e);
+  }
 };
 
 /** Couleur de l'en-tête mobile dans le thème affiché (lue sur la page, sinon valeur connue). */
 const syncThemeColor = (dark: boolean) => {
   let color = '';
-  try { color = getComputedStyle(document.documentElement).getPropertyValue('--md-surface-container').trim(); } catch (e) { ignore('page sans styles')(e); }
+  try {
+    color = getComputedStyle(document.documentElement).getPropertyValue('--md-surface-container').trim();
+  } catch (e) {
+    ignore('page sans styles')(e);
+  }
   if (!color) color = dark ? THEME_COLOR_FALLBACK.dark : THEME_COLOR_FALLBACK.light;
   const metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
   metas.forEach((meta, i) => {
     // Une seule balise, sans condition « media » : le navigateur prendrait sinon celle du
     // système, même si l'app affiche l'autre thème.
-    if (i === 0) { meta.removeAttribute('media'); meta.content = color; } else meta.remove();
+    if (i === 0) {
+      meta.removeAttribute('media');
+      meta.content = color;
+    } else meta.remove();
   });
   if (metas.length === 0) {
     const meta = document.createElement('meta');
@@ -78,7 +96,9 @@ const init = (): ThemeState => {
 const subscribe = (listener: () => void) => {
   init();
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 };
 
 /** Choix explicite : enregistré (sauf « Automatique », qui efface le choix). */
@@ -90,7 +110,10 @@ const setThemePreference = (preference: ThemePreference) => {
 };
 
 /** Pour les tests : oublie l'état (nouvelle lecture du stockage et du système). */
-export const resetThemeForTests = () => { state = null; listeners.clear(); };
+export const resetThemeForTests = () => {
+  state = null;
+  listeners.clear();
+};
 
 export const useTheme = () => {
   const current = useSyncExternalStore(subscribe, init, init);

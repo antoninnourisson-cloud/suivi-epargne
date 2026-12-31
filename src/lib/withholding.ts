@@ -34,14 +34,18 @@ export interface WithholdingCheck {
 }
 
 const medianOf = (values: number[]): number => {
-  const s = [...values].sort((a, b) => a - b), mid = Math.floor(s.length / 2);
+  const s = [...values].sort((a, b) => a - b),
+    mid = Math.floor(s.length / 2);
   const high = must(s[mid], 'une valeur à la médiane');
   return s.length % 2 ? high : (must(s[mid - 1], 'la valeur sous la médiane') + high) / 2;
 };
 
 /** `months` : fiches utilisables ; le reste n'existe qu'à partir de WITHHOLDING_MIN_MONTHS. */
 export const withholdingCheck = (
-  payslips: PayslipRecord[], donations: Donation[], cfg: FiscalConfig, year: number,
+  payslips: PayslipRecord[],
+  donations: Donation[],
+  cfg: FiscalConfig,
+  year: number,
 ): WithholdingCheck | { year: number; months: number } => {
   const byMonth = new Map<string, { taxable: number; withheld: number }>();
   for (const p of countedPayslips(payslips)) {
@@ -59,9 +63,18 @@ export const withholdingCheck = (
   const projectedWithheld = withheld + missing * medianOf(rows.map(r => r.withheld));
   const taxable = sum(r => r.taxable) + missing * medianOf(rows.map(r => r.taxable));
   const { tax, taxableIncome } = incomeTaxOnSalaries(taxable, cfg);
-  const donationReduction = computeDonationSummary(donations, year, { taxDue: tax, taxableIncome, ceiling75: cfg.donation75Ceiling }).reduction;
+  const donationReduction = computeDonationSummary(donations, year, {
+    taxDue: tax,
+    taxableIncome,
+    ceiling75: cfg.donation75Ceiling,
+  }).reduction;
   return {
-    year, months, withheld, projectedWithheld, tax, donationReduction,
+    year,
+    months,
+    withheld,
+    projectedWithheld,
+    tax,
+    donationReduction,
     gap: tax - donationReduction - projectedWithheld,
     fairRate: Math.round((tax / taxable) * 1000) / 10,
     canLower: projectedWithheld > 0 && (projectedWithheld - tax) / projectedWithheld > LOWER_RATE_MIN_GAP,

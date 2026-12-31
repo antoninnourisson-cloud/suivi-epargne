@@ -9,11 +9,20 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const FILES = [
-  'Donations.tsx', 'ParentalShare.tsx', 'RestitutionPanel.tsx', 'Payslips.tsx', 'PayChecklist.tsx',
-  'TaxReturnHelper.tsx', 'Dialog.tsx', 'Button.tsx', 'Modal.tsx', 'focusAfterRemoval.ts',
+  'Donations.tsx',
+  'ParentalShare.tsx',
+  'RestitutionPanel.tsx',
+  'Payslips.tsx',
+  'PayChecklist.tsx',
+  'TaxReturnHelper.tsx',
+  'Dialog.tsx',
+  'Button.tsx',
+  'Modal.tsx',
+  'focusAfterRemoval.ts',
 ];
 
-const RAW_PALETTE = /\b(?:bg|text|border|divide|ring|outline|fill|stroke|from|to|via|decoration|accent|shadow)-(?:slate|gray|grey|zinc|neutral|stone|indigo|emerald|rose|amber|violet|pink|teal|sky|purple|green|red|blue|yellow|orange|lime|cyan|fuchsia)-\d{2,3}/;
+const RAW_PALETTE =
+  /\b(?:bg|text|border|divide|ring|outline|fill|stroke|from|to|via|decoration|accent|shadow)-(?:slate|gray|grey|zinc|neutral|stone|indigo|emerald|rose|amber|violet|pink|teal|sky|purple|green|red|blue|yellow|orange|lime|cyan|fuchsia)-\d{2,3}/;
 const TINY_TEXT = /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/;
 const LEGACY_VARIANT = /variant=(?:["']|\{["'])(?:primary|secondary|ghost)\b/;
 

@@ -25,13 +25,27 @@ export const corsHeaders = (req: Request, env: Env): Record<string, string> => {
   };
 };
 
-export const json = (req: Request, env: Env, data: unknown, status = 200, extra: Record<string, string> = {}): Response =>
+export const json = (
+  req: Request,
+  env: Env,
+  data: unknown,
+  status = 200,
+  extra: Record<string, string> = {},
+): Response =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Strict-Transport-Security': HSTS, ...corsHeaders(req, env), ...extra },
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Strict-Transport-Security': HSTS,
+      ...corsHeaders(req, env),
+      ...extra,
+    },
   });
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export const htmlPage = (env: Env, title: string, message: string, status = 400): Response =>
   new Response(
@@ -46,17 +60,23 @@ export const htmlPage = (env: Env, title: string, message: string, status = 400)
     {
       status,
       headers: {
-        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Strict-Transport-Security': HSTS,
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Strict-Transport-Security': HSTS,
         // Page sans script ni image : seuls les styles en ligne (attributs style) sont permis, et
         // aucune page tierce ne peut l'afficher dans un cadre.
         'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
         'Referrer-Policy': 'no-referrer',
       },
-    }
+    },
   );
 
 export const redirect = (location: string, headers: Record<string, string> = {}): Response =>
-  new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store', 'Strict-Transport-Security': HSTS, ...headers } });
+  new Response(null, {
+    status: 302,
+    headers: { Location: location, 'Cache-Control': 'no-store', 'Strict-Transport-Security': HSTS, ...headers },
+  });
 
 /**
  * Limiteur par compte pour les routes qui ÉCRIVENT dans KV (en plus du limiteur par IP du
@@ -71,5 +91,9 @@ export const accountLimited = async (req: Request, env: Env, route: string, sub:
 
 export const rateLimited = async (limiter: RateLimit | undefined, key: string): Promise<boolean> => {
   if (!limiter) return false;
-  try { return !(await limiter.limit({ key })).success; } catch (e) { return ignore('limiteur en panne : la requête passe', false)(e); }
+  try {
+    return !(await limiter.limit({ key })).success;
+  } catch (e) {
+    return ignore('limiteur en panne : la requête passe', false)(e);
+  }
 };

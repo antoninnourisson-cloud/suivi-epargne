@@ -5,7 +5,15 @@
 // contrôle des fiches) : rien n'est recalculé ici à part.
 import { AccountType, FiscalConfig, PayslipRecord, SavingsAccount } from '../types';
 import type { View } from '../navigation';
-import { REGULATED_TYPES, accountCeiling, computePlacementStrategy, depositRoom, monthsUntilRestitution, withRateOn, type SavingsSplit } from './finance';
+import {
+  REGULATED_TYPES,
+  accountCeiling,
+  computePlacementStrategy,
+  depositRoom,
+  monthsUntilRestitution,
+  withRateOn,
+  type SavingsSplit,
+} from './finance';
 import { netAnnualRate, netMonthlyRateSchedule } from './projection';
 import { planDeposits, prepareProjection, runProjection } from './projectionEngine';
 import type { LoanOutflows } from './loan';
@@ -74,7 +82,9 @@ export const yearlyValue = (g?: AlertGain): number => (!g ? 0 : g.per === 'mois'
  * Épinglées d'abord (clôture de l'année en janvier-février), puis actions, puis
  * informations ; dans chaque groupe, la plus grosse somme d'abord.
  */
-export const sortAlerts = <T extends { tone: 'action' | 'info'; gain?: AlertGain; pinned?: boolean }>(alerts: T[]): T[] =>
+export const sortAlerts = <T extends { tone: 'action' | 'info'; gain?: AlertGain; pinned?: boolean }>(
+  alerts: T[],
+): T[] =>
   alerts
     .map((a, i) => ({ a, i }))
     .sort((x, y) => {
@@ -100,7 +110,8 @@ const dormantCash = (input: AlertsInput, room: Map<string, number>): Alert | nul
   const idle = computeIdleCash(input);
   if (!idle) return null;
   const { placed, gain } = idle;
-  for (const st of idle.steps) if (st.accountId) room.set(st.accountId, Math.max(0, (room.get(st.accountId) || 0) - st.fillAmount));
+  for (const st of idle.steps)
+    if (st.accountId) room.set(st.accountId, Math.max(0, (room.get(st.accountId) || 0) - st.fillAmount));
 
   return {
     id: 'dormant-cash',
@@ -121,7 +132,9 @@ const betterRate = (input: AlertsInput, room: Map<string, number>): Alert[] => {
   const usable = usableAccounts(input);
   const regulated = usable.filter(a => REGULATED_TYPES.includes(a.type)).map(a => withRateOn(a, input.today));
   const out: Alert[] = [];
-  const sources = [...regulated].filter(a => a.ownedAmount > 0).sort((a, b) => (a.interestRate || 0) - (b.interestRate || 0));
+  const sources = [...regulated]
+    .filter(a => a.ownedAmount > 0)
+    .sort((a, b) => (a.interestRate || 0) - (b.interestRate || 0));
   for (const src of sources) {
     const rs = src.interestRate || 0;
     const target = regulated
@@ -130,21 +143,22 @@ const betterRate = (input: AlertsInput, room: Map<string, number>): Alert[] => {
     if (!target) continue;
     const rt = target.interestRate || 0;
     const amount = Math.floor(Math.min(src.ownedAmount, room.get(target.id) || 0));
-    const gain = amount * (rt - rs) / 100;
+    const gain = (amount * (rt - rs)) / 100;
     if (gain < MIN_GAIN_PER_YEAR) continue;
     room.set(target.id, Math.max(0, (room.get(target.id) || 0) - amount));
     // Un virement entre livrets fait perdre une quinzaine (retrait et versement ne tombent
     // jamais sur la même borne) : on l'annonce, avec le temps qu'il faut pour la rattraper.
-    const cost = amount * rs / 100 / 24;
+    const cost = (amount * rs) / 100 / 24;
     const months = Math.max(1, Math.ceil(cost / (gain / 12)));
     out.push({
       id: `better-rate-${src.id}-${target.id}`,
       kind: 'better-rate',
       tone: 'action',
       title: `${eur(amount)} ${elideDu(src.name)} rapporteraient plus sur ${elideLe(target.name)} (${formatRate(rt)} au lieu de ${formatRate(rs)}) : environ ${eur(gain)} de plus par an.`,
-      detail: cost >= 1
-        ? `Le virement coûte une quinzaine d'intérêts (environ ${eur(cost)}), rattrapée en ${months} mois.`
-        : 'Faites le virement le 15 ou le dernier jour du mois : il rapporte dès la quinzaine suivante.',
+      detail:
+        cost >= 1
+          ? `Le virement coûte une quinzaine d'intérêts (environ ${eur(cost)}), rattrapée en ${months} mois.`
+          : 'Faites le virement le 15 ou le dernier jour du mois : il rapporte dès la quinzaine suivante.',
       gain: { amount: gain, per: 'an', label: "d'intérêts en plus par an" },
       action: { label: 'Voir mes comptes', view: 'accounts' },
       accountId: src.id,
@@ -164,13 +178,19 @@ const livretFullForecast = (input: AlertsInput): Alert | null => {
   // Même moteur que les autres projections « selon votre plan » (./projectionEngine) :
   // intérêts du mois (versés au 31 décembre pour les livrets réglementés, ce qui les
   // rapproche du plafond), restitution éventuelle, puis versement réparti par le plan.
-  const setup = prepareProjection(usableAccounts(input), input.today, a => netMonthlyRateSchedule(growthView(a, input.assumedRates), fiscal, input.today));
+  const setup = prepareProjection(usableAccounts(input), input.today, a =>
+    netMonthlyRateSchedule(growthView(a, input.assumedRates), fiscal, input.today),
+  );
   const watched = setup.base.filter(a => REGULATED_TYPES.includes(a.type) && depositRoom(a, fiscal) > 1).map(a => a.id);
   if (watched.length === 0) return null;
   const restitutionMonth = monthsUntilRestitution(input.restitution, input.today);
   let found: Alert | null = null;
   runProjection(setup, fiscal, {
-    months: FULL_FORECAST_MONTHS, deposit: planDeposits(monthly, input.depositLeft, input.loanOut), split: input.split, restitutionMonth, loanOut: input.loanOut,
+    months: FULL_FORECAST_MONTHS,
+    deposit: planDeposits(monthly, input.depositLeft, input.loanOut),
+    split: input.split,
+    restitutionMonth,
+    loanOut: input.loanOut,
     onMonth: ({ accounts: sim }, m) => {
       if (found) return;
       const full = sim.find(a => watched.includes(a.id) && depositRoom(a, fiscal) <= 1);
@@ -178,19 +198,30 @@ const livretFullForecast = (input: AlertsInput): Alert | null => {
       // Même mois que la feuille « Vos jalons » : la m-ième étape est le mois qui commence `m − 1` mois après aujourd'hui.
       const month = new Date(input.today.getFullYear(), input.today.getMonth() + m - 1, 1);
       // La suite : où le plan enverra l'argent le mois d'après.
-      const next = computePlacementStrategy(monthly, sim, fiscal, input.split).find(st => st.accountId !== full.id && st.fillAmount > 0);
+      const next = computePlacementStrategy(monthly, sim, fiscal, input.split).find(
+        st => st.accountId !== full.id && st.fillAmount > 0,
+      );
       const nextAccount = next?.accountId ? sim.find(a => a.id === next.accountId) : undefined;
-      const nextRate = nextAccount ? netAnnualRate(growthView(nextAccount, input.assumedRates), fiscal, month) : next?.type === AccountType.LDDS ? next.rate || 0 : 0;
-      const nextText = nextAccount ? `prévoyez la suite sur ${nextAccount.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${nextAccount.name}`
-        : next?.type === AccountType.LDDS ? 'prévoyez d\'ouvrir un LDDS pour la suite'
-        : sim.some(a => a.type === AccountType.PEA) ? "prévoyez d'ouvrir une assurance vie pour la suite"
-        : 'prévoyez la suite (PEA ou assurance vie)';
+      const nextRate = nextAccount
+        ? netAnnualRate(growthView(nextAccount, input.assumedRates), fiscal, month)
+        : next?.type === AccountType.LDDS
+          ? next.rate || 0
+          : 0;
+      const nextText = nextAccount
+        ? `prévoyez la suite sur ${nextAccount.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${nextAccount.name}`
+        : next?.type === AccountType.LDDS
+          ? "prévoyez d'ouvrir un LDDS pour la suite"
+          : sim.some(a => a.type === AccountType.PEA)
+            ? "prévoyez d'ouvrir une assurance vie pour la suite"
+            : 'prévoyez la suite (PEA ou assurance vie)';
       // Laissée sur le compte courant, l'épargne de l'année suivante ne rapporterait rien :
       // versée chaque mois, elle produit en moyenne 6,5 mois d'intérêts la première année.
-      const gain = monthly * nextRate / 100 * 6.5;
+      const gain = ((monthly * nextRate) / 100) * 6.5;
       const key = formatISODay(month).slice(0, 7);
       const counted = [
-        ...(restitutionMonth !== undefined && m >= restitutionMonth ? [', restitution du capital de vos parents comprise'] : []),
+        ...(restitutionMonth !== undefined && m >= restitutionMonth
+          ? [', restitution du capital de vos parents comprise']
+          : []),
         ...(input.loanOut ? [', vos mensualités de prêt étudiant déduites'] : []),
       ].join('');
       found = {
@@ -199,7 +230,8 @@ const livretFullForecast = (input: AlertsInput): Alert | null => {
         tone: m <= 3 ? 'action' : 'info',
         title: `Votre ${full.name} sera plein vers ${formatPeriod(key)} : ${nextText}.`,
         detail: `Au rythme de ${eur(monthly)} par mois${counted}.${gain >= MIN_GAIN_PER_YEAR ? ` Laissée sur le compte courant, la suite perdrait environ ${eur(gain)} d'intérêts la première année.` : ''}`,
-        gain: gain >= MIN_GAIN_PER_YEAR ? { amount: gain, per: 'an', label: "d'intérêts la première année" } : undefined,
+        gain:
+          gain >= MIN_GAIN_PER_YEAR ? { amount: gain, per: 'an', label: "d'intérêts la première année" } : undefined,
         action: { label: 'Voir le plan', view: 'pilot' },
         accountId: full.id,
       };
@@ -221,10 +253,18 @@ const fallbackDestination = (input: AlertsInput, asOf: Date): { label: string; r
   const fiscal = input.fiscalConfig;
   const full = usableAccounts(input)
     .filter(a => a.type !== AccountType.IMMOBILIER && a.type !== AccountType.A_RECUPERER)
-    .map(a => (REGULATED_TYPES.includes(a.type) ? { ...a, totalAmount: Math.max(a.totalAmount, accountCeiling(a, fiscal)) } : a));
-  const step = computePlacementStrategy(1000, full, fiscal, undefined, asOf).find(st => !st.infoOnly && st.fillAmount > 0);
+    .map(a =>
+      REGULATED_TYPES.includes(a.type) ? { ...a, totalAmount: Math.max(a.totalAmount, accountCeiling(a, fiscal)) } : a,
+    );
+  const step = computePlacementStrategy(1000, full, fiscal, undefined, asOf).find(
+    st => !st.infoOnly && st.fillAmount > 0,
+  );
   const account = step?.accountId ? full.find(a => a.id === step.accountId) : undefined;
-  if (account) return { label: `${account.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${account.name}`, rate: netAnnualRate(withRateOn(growthView(account, input.assumedRates), asOf), fiscal, asOf) };
+  if (account)
+    return {
+      label: `${account.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${account.name}`,
+      rate: netAnnualRate(withRateOn(growthView(account, input.assumedRates), asOf), fiscal, asOf),
+    };
   if (step?.type === AccountType.LDDS) return { label: 'un LDDS à ouvrir', rate: step.rate || 0 };
   return { label: 'le compte courant', rate: 0 };
 };
@@ -239,15 +279,21 @@ const restitutionRoom = (input: AlertsInput): Alert | null => {
   if (!r?.plannedDate || r.done) return null;
   // Des intérêts « par an » après la restitution : le taux de ce jour-là, ou celui d'aujourd'hui s'il est passé.
   const from = parseISODate(r.plannedDate) > input.today ? parseISODate(r.plannedDate) : input.today;
-  const rows = input.accounts.filter(a => REGULATED_TYPES.includes(a.type) && a.parentalCapital > 0).map(a => withRateOn(a, from));
+  const rows = input.accounts
+    .filter(a => REGULATED_TYPES.includes(a.type) && a.parentalCapital > 0)
+    .map(a => withRateOn(a, from));
   if (rows.length === 0) return null;
   const fallback = fallbackDestination(input, parseISODate(r.plannedDate));
-  const offered = rows.reduce((s, a) => s + a.parentalCapital * (a.interestRate || 0) / 100, 0);
-  const gain = rows.reduce((s, a) => s + a.parentalCapital * Math.max(0, (a.interestRate || 0) - fallback.rate) / 100, 0);
+  const offered = rows.reduce((s, a) => s + (a.parentalCapital * (a.interestRate || 0)) / 100, 0);
+  const gain = rows.reduce(
+    (s, a) => s + (a.parentalCapital * Math.max(0, (a.interestRate || 0) - fallback.rate)) / 100,
+    0,
+  );
   const parts = rows.map((a, i) => `${eur(a.parentalCapital)} ${i === 0 ? 'de place ' : ''}sur ${elideLe(a.name)}`);
-  const worth = gain >= MIN_GAIN_PER_YEAR
-    ? `environ ${eur(gain)} d'intérêts par an de plus que sur ${fallback.label} (${formatRate(fallback.rate)} net).`
-    : `peu ou pas d'intérêts en plus que sur ${fallback.label} (${formatRate(fallback.rate)} net), mais un argent disponible à tout moment.`;
+  const worth =
+    gain >= MIN_GAIN_PER_YEAR
+      ? `environ ${eur(gain)} d'intérêts par an de plus que sur ${fallback.label} (${formatRate(fallback.rate)} net).`
+      : `peu ou pas d'intérêts en plus que sur ${fallback.label} (${formatRate(fallback.rate)} net), mais un argent disponible à tout moment.`;
   // Date passée sans restitution enregistrée : l'Accueil demande déjà de l'enregistrer.
   const late = formatISODay(input.today) > r.plannedDate;
   return {
@@ -255,9 +301,15 @@ const restitutionRoom = (input: AlertsInput): Alert | null => {
     kind: 'restitution-room',
     tone: 'info',
     title: `${late ? 'Une fois la restitution enregistrée' : `Après la restitution (${longDay(r.plannedDate)})`}, ${listFr(parts)}.`,
-    detail: `Votre plan de placement remplira cette place en priorité : ${worth}`
-      + (offered >= 1 ? ` Les intérêts du capital de vos parents, qu'ils vous offrent (environ ${eur(offered)} par an), s'arrêtent à la restitution.` : ''),
-    gain: gain >= MIN_GAIN_PER_YEAR ? { amount: gain, per: 'an', label: "d'intérêts par an en plus une fois remplie" } : undefined,
+    detail:
+      `Votre plan de placement remplira cette place en priorité : ${worth}` +
+      (offered >= 1
+        ? ` Les intérêts du capital de vos parents, qu'ils vous offrent (environ ${eur(offered)} par an), s'arrêtent à la restitution.`
+        : ''),
+    gain:
+      gain >= MIN_GAIN_PER_YEAR
+        ? { amount: gain, per: 'an', label: "d'intérêts par an en plus une fois remplie" }
+        : undefined,
     action: { label: 'Voir la part parentale', view: 'parental' },
   };
 };
@@ -268,7 +320,8 @@ const restitutionRoom = (input: AlertsInput): Alert | null => {
 
 const payslipAnomaly = (input: AlertsInput): Alert | null => {
   const payslips = input.payslips || [];
-  const latest = payslips.filter(p => p.reviewed && p.extracted?.period)
+  const latest = payslips
+    .filter(p => p.reviewed && p.extracted?.period)
     .sort((a, b) => (b.extracted.period as string).localeCompare(a.extracted.period as string))[0];
   if (!latest) return null;
   const anomaly = detectPayslipAnomalies(payslips).find(a => a.payslipId === latest.id);
@@ -286,7 +339,9 @@ const payslipAnomaly = (input: AlertsInput): Alert | null => {
 export const computeAlerts = (alertsInput: AlertsInput): Alert[] => {
   // Un placement sans taux saisi rapporte son rendement supposé, comme au Rendement, dans
   // le simulateur et le plan solo (même compte, même croissance partout).
-  const input: AlertsInput = alertsInput.assumedRates ? alertsInput : { ...alertsInput, assumedRates: withAssumedRates(alertsInput.accounts, alertsInput.today).rates };
+  const input: AlertsInput = alertsInput.assumedRates
+    ? alertsInput
+    : { ...alertsInput, assumedRates: withAssumedRates(alertsInput.accounts, alertsInput.today).rates };
   // Place sous les plafonds partagée : l'argent proposé pour le compte courant n'est pas
   // proposé une seconde fois pour un changement de livret.
   const room = roomByAccount(usableAccounts(input), input.fiscalConfig);

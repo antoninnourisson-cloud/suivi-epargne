@@ -9,10 +9,14 @@ const stubStorage = (persisted: boolean, grant: boolean) => {
 };
 
 describe('persistentStorage', () => {
-  beforeEach(() => { resetPersistRequestForTests(); });
-  afterEach(() => { vi.unstubAllGlobals(); });
+  beforeEach(() => {
+    resetPersistRequestForTests();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
-  it('navigateur sans l\'API : « non proposé », sans erreur', async () => {
+  it("navigateur sans l'API : « non proposé », sans erreur", async () => {
     vi.stubGlobal('navigator', {});
     expect(await getPersistState()).toBe('unsupported');
     expect(await requestPersist()).toBe('unsupported');
@@ -20,7 +24,7 @@ describe('persistentStorage', () => {
     expect(await getPersistState()).toBe('unsupported');
   });
 
-  it('lit l\'état sans rien demander', async () => {
+  it("lit l'état sans rien demander", async () => {
     const s = stubStorage(true, false);
     expect(await getPersistState()).toBe('granted');
     expect(s.persist).not.toHaveBeenCalled();
@@ -28,7 +32,7 @@ describe('persistentStorage', () => {
     expect(await getPersistState()).toBe('not-granted');
   });
 
-  it('demande seulement si ce n\'est pas déjà accordé, et rend la réponse', async () => {
+  it("demande seulement si ce n'est pas déjà accordé, et rend la réponse", async () => {
     const already = stubStorage(true, false);
     expect(await requestPersist()).toBe('granted');
     expect(already.persist).not.toHaveBeenCalled();
@@ -39,7 +43,14 @@ describe('persistentStorage', () => {
   });
 
   it('une erreur du navigateur vaut « non protégé », jamais une exception', async () => {
-    vi.stubGlobal('navigator', { storage: { persisted: async () => { throw new Error('x'); }, persist: async () => true } });
+    vi.stubGlobal('navigator', {
+      storage: {
+        persisted: async () => {
+          throw new Error('x');
+        },
+        persist: async () => true,
+      },
+    });
     expect(await getPersistState()).toBe('not-granted');
     expect(await requestPersist()).toBe('not-granted');
   });

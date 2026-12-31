@@ -36,26 +36,44 @@ const counts = new Map(sources.map(f => [f, rawClasses(readFileSync(SRC + f, 'ut
 
 /** Tailwind tel que l'app le compile (feuille donnée), pour lister ce qu'il sait produire. */
 const require = createRequire(import.meta.url);
-const loadTailwind = (css: string) => __unstable__loadDesignSystem(css, {
-  base: SRC,
-  loadStylesheet: async (id: string, base: string) => {
-    const path = id === 'tailwindcss' ? require.resolve('tailwindcss/index.css') : resolve(base, id);
-    return { path, base: dirname(path), content: readFileSync(path, 'utf8') };
-  },
-});
+const loadTailwind = (css: string) =>
+  __unstable__loadDesignSystem(css, {
+    base: SRC,
+    loadStylesheet: async (id: string, base: string) => {
+      const path = id === 'tailwindcss' ? require.resolve('tailwindcss/index.css') : resolve(base, id);
+      return { path, base: dirname(path), content: readFileSync(path, 'utf8') };
+    },
+  });
 /** Palettes numérotées de la version installée de Tailwind (slate, gray, mauve…). */
-const stockPalettes = Object.entries(twColors).filter(([, v]) => typeof v === 'object').map(([k]) => k).sort();
+const stockPalettes = Object.entries(twColors)
+  .filter(([, v]) => typeof v === 'object')
+  .map(([k]) => k)
+  .sort();
 
 describe('palette brute (Material 3)', () => {
   it('reconnaît les classes brutes, avec ou sans variante, et pas les rôles du thème', () => {
-    const sample = 'bg-slate-800 dark:hover:text-indigo-300 border-l-rose-200 shadow-amber-600/30 bg-surface-container text-on-gain-container text-primary';
+    const sample =
+      'bg-slate-800 dark:hover:text-indigo-300 border-l-rose-200 shadow-amber-600/30 bg-surface-container text-on-gain-container text-primary';
     expect(rawClasses(sample)).toEqual(['bg-slate-800', 'text-indigo-300', 'border-l-rose-200', 'shadow-amber-600']);
   });
 
   it('reconnaît aussi les palettes et utilitaires récents de Tailwind 4', () => {
-    const recent = ['bg-mauve-800', 'text-taupe-700', 'ring-mist-200', 'from-olive-100', 'border-s-slate-200', 'border-e-gray-200', 'border-bs-red-300',
-      'inset-ring-slate-200', 'drop-shadow-slate-500', 'inset-shadow-indigo-500', 'text-shadow-rose-300', 'mask-t-from-red-500',
-      'mask-radial-to-blue-200', 'scrollbar-thumb-zinc-400'];
+    const recent = [
+      'bg-mauve-800',
+      'text-taupe-700',
+      'ring-mist-200',
+      'from-olive-100',
+      'border-s-slate-200',
+      'border-e-gray-200',
+      'border-bs-red-300',
+      'inset-ring-slate-200',
+      'drop-shadow-slate-500',
+      'inset-shadow-indigo-500',
+      'text-shadow-rose-300',
+      'mask-t-from-red-500',
+      'mask-radial-to-blue-200',
+      'scrollbar-thumb-zinc-400',
+    ];
     for (const c of recent) expect(rawClasses(` ${c} `), c).toEqual([c]);
   });
 
@@ -63,9 +81,15 @@ describe('palette brute (Material 3)', () => {
     expect(PALETTE_COLORS.split('|').sort()).toEqual(stockPalettes);
     // Chaque classe de couleur que Tailwind sait produire, sur deux palettes témoins.
     const tailwind = await loadTailwind('@import "tailwindcss";');
-    const colourClasses = tailwind.getClassList().map(([c]) => c).filter(c => /-(red|taupe)-500$/.test(c));
+    const colourClasses = tailwind
+      .getClassList()
+      .map(([c]) => c)
+      .filter(c => /-(red|taupe)-500$/.test(c));
     expect(colourClasses.length).toBeGreaterThan(60);
-    expect(colourClasses.filter(c => rawClasses(c).length === 0), 'utilitaire de couleur inconnu du lint').toEqual([]);
+    expect(
+      colourClasses.filter(c => rawClasses(c).length === 0),
+      'utilitaire de couleur inconnu du lint',
+    ).toEqual([]);
   });
 
   it('trouve bien les sources de l’app', () => {
@@ -83,15 +107,24 @@ describe('palette brute (Material 3)', () => {
     const theme = readFileSync(SRC + 'theme/m3.css', 'utf8');
     expect(theme).not.toMatch(new RegExp(`--color-(?:${PALETTE_COLORS})-\\d`));
     const css = readFileSync(SRC + 'index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); // règles, hors commentaires
-    expect(rawClasses(css),'plus de sélecteur sur une classe de palette dans index.css').toEqual([]);
+    expect(rawClasses(css), 'plus de sélecteur sur une classe de palette dans index.css').toEqual([]);
   });
 
   it('avec la feuille de l’app, Tailwind ne produit plus aucune classe de palette brute', async () => {
     const tailwind = await loadTailwind(readFileSync(SRC + 'index.css', 'utf8'));
-    const leftovers = tailwind.getClassList().map(([c]) => c).filter(c => new RegExp(`-(?:${PALETTE_COLORS})-\\d`).test(c));
+    const leftovers = tailwind
+      .getClassList()
+      .map(([c]) => c)
+      .filter(c => new RegExp(`-(?:${PALETTE_COLORS})-\\d`).test(c));
     expect(leftovers).toEqual([]);
-    const [raw, drop, role, white, scrim, sapin] = tailwind.candidatesToCss(
-      ['bg-slate-800', 'drop-shadow-taupe-500', 'bg-surface-container', 'text-white', 'bg-black/50', 'bg-sapin']);
+    const [raw, drop, role, white, scrim, sapin] = tailwind.candidatesToCss([
+      'bg-slate-800',
+      'drop-shadow-taupe-500',
+      'bg-surface-container',
+      'text-white',
+      'bg-black/50',
+      'bg-sapin',
+    ]);
     expect([raw, drop]).toEqual([null, null]);
     for (const kept of [role, white, scrim, sapin]) expect(kept).toBeTruthy();
   });
@@ -99,48 +132,82 @@ describe('palette brute (Material 3)', () => {
 
 describe('règle de lint « palette brute » (eslint.config.js)', () => {
   const block = eslintConfig.find(c => c.rules && 'no-restricted-syntax' in c.rules);
-  const lint = (code: string) => new Linter({ configType: 'flat' }).verify(code, [{
-    files: ['**/*.tsx'],
-    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
-    rules: { 'no-restricted-syntax': block!.rules!['no-restricted-syntax'] as Linter.RuleEntry },
-  }], 'src/components/Exemple.tsx').map(m => m.line);
+  const lint = (code: string) =>
+    new Linter({ configType: 'flat' })
+      .verify(
+        code,
+        [
+          {
+            files: ['**/*.tsx'],
+            languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+            rules: { 'no-restricted-syntax': block!.rules!['no-restricted-syntax'] as Linter.RuleEntry },
+          },
+        ],
+        'src/components/Exemple.tsx',
+      )
+      .map(m => m.line);
 
   it('s’applique à l’interface (src/components, src/app, App.tsx)', () => {
     expect(block?.files).toEqual(['src/**/*.{ts,tsx}']);
   });
 
   it('refuse une classe brute dans un attribut, une chaîne ou un gabarit', () => {
-    expect(lint([
-      'export const A = () => <p className="p-2 bg-slate-800">x</p>;',
-      'export const b = (on: boolean) => `flex ${on ? "a" : ""} dark:hover:text-indigo-300/80`;',
-      "export const c = 'border-l-rose-200!';",
-      'export const D = () => <p className="drop-shadow-slate-500 p-1">x</p>;',
-      "export const e = 'inset-ring-mauve-200 border-s-taupe-300';",
-    ].join('\n'))).toEqual([1, 2, 3, 4, 5]);
+    expect(
+      lint(
+        [
+          'export const A = () => <p className="p-2 bg-slate-800">x</p>;',
+          'export const b = (on: boolean) => `flex ${on ? "a" : ""} dark:hover:text-indigo-300/80`;',
+          "export const c = 'border-l-rose-200!';",
+          'export const D = () => <p className="drop-shadow-slate-500 p-1">x</p>;',
+          "export const e = 'inset-ring-mauve-200 border-s-taupe-300';",
+        ].join('\n'),
+      ),
+    ).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('laisse passer les rôles du thème et les mots qui y ressemblent', () => {
-    expect(lint([
-      'export const A = () => <p className="bg-surface-container text-on-surface-variant text-gain bg-loss-container">x</p>;',
-      "export const b = 'toast-slate-50 bg-slate-5000 text-white/85 bg-sapin drop-shadow-md inset-shadow-sm';",
-    ].join('\n'))).toEqual([]);
+    expect(
+      lint(
+        [
+          'export const A = () => <p className="bg-surface-container text-on-surface-variant text-gain bg-loss-container">x</p>;',
+          "export const b = 'toast-slate-50 bg-slate-5000 text-white/85 bg-sapin drop-shadow-md inset-shadow-sm';",
+        ].join('\n'),
+      ),
+    ).toEqual([]);
   });
 });
 
 describe('règle de lint « fixtures e2e » (eslint.config.js)', () => {
-  const e2eBlock = eslintConfig.find(c => c.files?.includes('e2e/**/*.spec.ts') && c.rules && 'no-restricted-imports' in c.rules);
-  const lintE2e = (code: string) => new Linter({ configType: 'flat' }).verify(code, [{
-    files: ['e2e/**/*.spec.ts'],
-    languageOptions: { parser: tseslint.parser },
-    rules: { 'no-restricted-imports': e2eBlock!.rules!['no-restricted-imports'] as Linter.RuleEntry },
-  }], 'e2e/exemple.spec.ts').map(m => m.line);
+  const e2eBlock = eslintConfig.find(
+    c => c.files?.includes('e2e/**/*.spec.ts') && c.rules && 'no-restricted-imports' in c.rules,
+  );
+  const lintE2e = (code: string) =>
+    new Linter({ configType: 'flat' })
+      .verify(
+        code,
+        [
+          {
+            files: ['e2e/**/*.spec.ts'],
+            languageOptions: { parser: tseslint.parser },
+            rules: { 'no-restricted-imports': e2eBlock!.rules!['no-restricted-imports'] as Linter.RuleEntry },
+          },
+        ],
+        'e2e/exemple.spec.ts',
+      )
+      .map(m => m.line);
 
   it("refuse d'importer test depuis @playwright/test (horloge non figée et serveur non coupé)", () => {
-    expect(lintE2e("import { test, expect } from '@playwright/test';\ntest('x', async () => { expect(1).toBe(1); });")).toEqual([1]);
+    expect(
+      lintE2e("import { test, expect } from '@playwright/test';\ntest('x', async () => { expect(1).toBe(1); });"),
+    ).toEqual([1]);
     expect(lintE2e("import { test as t } from '@playwright/test';\nt('x', async () => {});")).toEqual([1]);
   });
 
   it("accepte l'import depuis ./fixtures (et les types seuls depuis @playwright/test)", () => {
-    expect(lintE2e("import { test, expect } from './fixtures';\nimport type { Page } from '@playwright/test';\ntest('x', async ({ page }: { page: Page }) => { void page; expect(1).toBe(1); });")).toEqual([]);
+    expect(
+      lintE2e(
+        "import { test, expect } from './fixtures';\nimport type { Page } from '@playwright/test';\ntest('x', async ({ page }: { page: Page }) => { void page; expect(1).toBe(1); });",
+      ),
+    ).toEqual([]);
   });
 });

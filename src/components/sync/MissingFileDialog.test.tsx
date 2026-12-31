@@ -10,7 +10,14 @@ import type { DriveBackup } from '../../services/googleDriveService';
 afterEach(cleanup);
 
 const november: DriveBackup = { id: 'b1', name: 'copie', month: '2026-11', createdTime: '2026-11-01T08:00:00.000Z' };
-const setup = (copyAt: string | null, outcome: MissingFileOutcome = 'done', { problem = 'missing', backups = async () => [] }: { problem?: FileProblem; backups?: () => Promise<DriveBackup[]> } = {}) => {
+const setup = (
+  copyAt: string | null,
+  outcome: MissingFileOutcome = 'done',
+  {
+    problem = 'missing',
+    backups = async () => [],
+  }: { problem?: FileProblem; backups?: () => Promise<DriveBackup[]> } = {},
+) => {
   const props = {
     info: { problem, copyAt, unreadable: false },
     onRestoreDevice: vi.fn(async () => outcome),
@@ -18,7 +25,9 @@ const setup = (copyAt: string | null, outcome: MissingFileOutcome = 'done', { pr
     onRetryFind: vi.fn(async (): Promise<FindOutcome> => 'found'),
     listBackups: vi.fn(backups),
     restoreBackup: vi.fn(async () => outcome),
-    confirm: vi.fn((_t: string, _m: string, ok: () => void | Promise<void>) => { void ok(); }),
+    confirm: vi.fn((_t: string, _m: string, ok: () => void | Promise<void>) => {
+      void ok();
+    }),
     onDone: vi.fn(),
   };
   render(<MissingFileDialog {...props} />);
@@ -26,7 +35,7 @@ const setup = (copyAt: string | null, outcome: MissingFileOutcome = 'done', { pr
 };
 
 describe('MissingFileDialog', () => {
-  it('propose la copie de l\'appareil avec sa date, et la restaure d\'un geste', async () => {
+  it("propose la copie de l'appareil avec sa date, et la restaure d'un geste", async () => {
     const p = setup('2026-11-03T10:00:00.000Z');
     expect(screen.getByRole('dialog', { name: 'Votre fichier Pécule est introuvable sur Drive' })).toBeTruthy();
     expect(screen.getByText(/^Copie du 3 novembre/)).toBeTruthy();
@@ -36,7 +45,7 @@ describe('MissingFileDialog', () => {
     expect(p.onStartOver).not.toHaveBeenCalled();
   });
 
-  it('sans copie lisible : pas de bouton de restauration de l\'appareil, mais les autres choix restent', () => {
+  it("sans copie lisible : pas de bouton de restauration de l'appareil, mais les autres choix restent", () => {
     setup(null);
     expect(screen.queryByRole('button', { name: /Restaurer la copie de cet appareil/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Repartir de zéro' })).toBeTruthy();
@@ -54,7 +63,7 @@ describe('MissingFileDialog', () => {
     await waitFor(() => expect(p.onStartOver).toHaveBeenCalledTimes(1));
   });
 
-  it('échec : le message le dit, rien n\'est fermé', async () => {
+  it("échec : le message le dit, rien n'est fermé", async () => {
     const p = setup('2026-11-03T10:00:00.000Z', 'failed');
     fireEvent.click(screen.getByRole('button', { name: /Restaurer la copie de cet appareil/ }));
     await waitFor(() => expect(screen.getByText(/n'a pas pu être créé sur Drive/)).toBeTruthy());
@@ -81,13 +90,21 @@ describe('MissingFileDialog', () => {
     const p = setup('2026-11-03T10:00:00.000Z', outcome, { backups: async () => [november] });
     fireEvent.click(await screen.findByRole('button', { name: /novembre 2026/ }));
     await waitFor(() => expect(p.restoreBackup).toHaveBeenCalledWith('b1', 'de novembre 2026'));
-    if (text) { expect(await screen.findByText(text)).toBeTruthy(); expect(p.onDone).not.toHaveBeenCalled(); }
-    else await waitFor(() => expect(p.onDone).toHaveBeenCalledWith(outcome));
+    if (text) {
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(p.onDone).not.toHaveBeenCalled();
+    } else await waitFor(() => expect(p.onDone).toHaveBeenCalledWith(outcome));
   });
 
   it('liste des copies illisible : dite, « Réessayer », et rappelée avant de repartir de zéro', async () => {
     let calls = 0;
-    setup(null, 'done', { backups: async () => { calls += 1; if (calls === 1) throw new Error('réseau'); return [november]; } });
+    setup(null, 'done', {
+      backups: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('réseau');
+        return [november];
+      },
+    });
     expect(await screen.findByText(/liste des copies n'a pas pu être lue/)).toBeTruthy();
     expect(screen.queryByText(/Aucune copie mensuelle/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Repartir de zéro' }));
@@ -106,7 +123,7 @@ describe('MissingFileDialog', () => {
     await waitFor(() => expect(p.onDone).toHaveBeenCalledWith('found'));
   });
 
-  it('« Chercher à nouveau » sans pouvoir joindre Drive : une panne n\'est pas « toujours introuvable »', async () => {
+  it("« Chercher à nouveau » sans pouvoir joindre Drive : une panne n'est pas « toujours introuvable »", async () => {
     const p = setup(null);
     p.onRetryFind.mockResolvedValueOnce('unreachable');
     fireEvent.click(screen.getByRole('button', { name: /Chercher à nouveau/ }));

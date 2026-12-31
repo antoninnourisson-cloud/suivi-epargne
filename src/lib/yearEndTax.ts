@@ -72,8 +72,12 @@ export const computeYearEndTax = (input: YearEndTaxInput): YearEndTaxFigures => 
   const opts = { taxableIncome, taxDue, ceiling75 };
   const acquired = computeDonationSummary(donations, year, opts).reduction;
   const example: Donation = {
-    id: 'year-end-example', date: `${year}-12-31`, amount: YEAR_END_DONATION_EXAMPLE,
-    organization: '', rate: 66, receiptReceived: false,
+    id: 'year-end-example',
+    date: `${year}-12-31`,
+    amount: YEAR_END_DONATION_EXAMPLE,
+    organization: '',
+    rate: 66,
+    receiptReceived: false,
   };
   const withExample = computeDonationSummary([...donations, example], year, opts).reduction;
   out.donations = {

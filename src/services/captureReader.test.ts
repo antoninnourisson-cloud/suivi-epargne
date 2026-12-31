@@ -10,7 +10,9 @@ vi.mock('./geminiService', async importOriginal => ({
   readDocument: (...args: unknown[]) => readDocument(...args),
 }));
 const readDocument = vi.fn<(...args: unknown[]) => Promise<Record<string, unknown>>>();
-afterEach(() => { readDocument.mockReset(); });
+afterEach(() => {
+  readDocument.mockReset();
+});
 const image = new File(['x'], 'c.png', { type: 'image/png' });
 
 describe('captureReader', () => {

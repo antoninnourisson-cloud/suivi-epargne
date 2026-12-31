@@ -7,5 +7,10 @@ const TASK_AHEAD_DAYS = 14;
 
 /** Dates passées comprises, tant que l'argent est encore compté sur le compte. */
 export const depositsDue = (accounts: SavingsAccount[], today: string, aheadDays = TASK_AHEAD_DAYS): SavingsAccount[] =>
-  accounts.filter(a => a.type === AccountType.A_RECUPERER && a.ownedAmount > 0 && !!a.contractEndDate
-    && daysBetween(parseISODate(today), parseISODate(a.contractEndDate)) <= aheadDays);
+  accounts.filter(
+    a =>
+      a.type === AccountType.A_RECUPERER &&
+      a.ownedAmount > 0 &&
+      !!a.contractEndDate &&
+      daysBetween(parseISODate(today), parseISODate(a.contractEndDate)) <= aheadDays,
+  );

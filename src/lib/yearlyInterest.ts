@@ -25,17 +25,26 @@ export const creditsInterestYearly = (type: AccountType): boolean => REGULATED_T
  * au 31 décembre. Le mois de `start` lui-même est compté par la projection.
  */
 export const accruedSinceJanuary = (
-  accounts: Pick<SavingsAccount, 'id' | 'type' | 'totalAmount' | 'movements' | 'interestRate' | 'rateHistory' | 'openingDate'>[],
+  accounts: Pick<
+    SavingsAccount,
+    'id' | 'type' | 'totalAmount' | 'movements' | 'interestRate' | 'rateHistory' | 'openingDate'
+  >[],
   start: Date,
 ): Map<string, number> => {
   const monthStart = new Date(start.getFullYear(), start.getMonth(), 1);
-  return new Map(accounts
-    .filter(a => creditsInterestYearly(a.type))
-    .map(a => [a.id, Math.max(0, computeAccruedInterest(a, start.getFullYear(), monthStart))]));
+  return new Map(
+    accounts
+      .filter(a => creditsInterestYearly(a.type))
+      .map(a => [a.id, Math.max(0, computeAccruedInterest(a, start.getFullYear(), monthStart))]),
+  );
 };
 
 /** Compte d'une projection : `accrued` = intérêts d'un livret acquis, pas encore versés. */
-export interface InterestCarrier { type: AccountType; totalAmount: number; accrued?: number }
+export interface InterestCarrier {
+  type: AccountType;
+  totalAmount: number;
+  accrued?: number;
+}
 
 /**
  * Un mois d'intérêts au taux mensuel `monthlyRate` sur le solde réel de `a`. Renvoie ce

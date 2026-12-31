@@ -16,10 +16,20 @@ import { ToastContext, type ToastItem } from './Toast';
 afterEach(cleanup);
 
 const year = new Date().getFullYear();
-const don = (id: string, organization: string, day: string, amount = 100): Donation =>
-  ({ id, date: `${year}-${day}`, amount, organization, rate: 66, receiptReceived: true });
+const don = (id: string, organization: string, day: string, amount = 100): Donation => ({
+  id,
+  date: `${year}-${day}`,
+  amount,
+  organization,
+  rate: 66,
+  receiptReceived: true,
+});
 
-const Harness: React.FC<{ initial: Donation[]; taxHelper?: React.ReactNode; spy?: (list: Donation[]) => void }> = ({ initial, taxHelper, spy }) => {
+const Harness: React.FC<{ initial: Donation[]; taxHelper?: React.ReactNode; spy?: (list: Donation[]) => void }> = ({
+  initial,
+  taxHelper,
+  spy,
+}) => {
   const [list, setList] = useState(initial);
   spy?.(list);
   return (
@@ -29,7 +39,10 @@ const Harness: React.FC<{ initial: Donation[]; taxHelper?: React.ReactNode; spy?
   );
 };
 const toasts: Omit<ToastItem, 'id'>[] = [];
-const addToast = (t: Omit<ToastItem, 'id'>) => { toasts.push(t); return 't'; };
+const addToast = (t: Omit<ToastItem, 'id'>) => {
+  toasts.push(t);
+  return 't';
+};
 const undo = (t = toasts.at(-1)) => act(() => t!.action!.onClick());
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -57,7 +70,14 @@ describe('Dons et impôts', () => {
 
   it('refuse une date hors bornes (« 0024 », « 2062 »), arrondit le montant au centime et annonce l’ajout avec « Annuler » (AUDIT-BUG-23)', () => {
     let saved: Donation[] = [];
-    render(<Harness initial={[]} spy={l => { saved = l; }} />);
+    render(
+      <Harness
+        initial={[]}
+        spy={l => {
+          saved = l;
+        }}
+      />,
+    );
     fireEvent.change(screen.getByLabelText('Association'), { target: { value: 'Croix-Rouge' } });
     fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '20,555' } });
 
@@ -83,7 +103,14 @@ describe('Dons et impôts', () => {
 
   it('don repris sans date lisible (fichier abîmé) : montré chaque année, sa date redemandée', () => {
     let saved: Donation[] = [];
-    render(<Harness initial={[don('a', 'Asso', '01-02'), { ...don('b', 'Perdu', '01-01'), date: UNREADABLE_DAY }]} spy={l => { saved = l; }} />);
+    render(
+      <Harness
+        initial={[don('a', 'Asso', '01-02'), { ...don('b', 'Perdu', '01-01'), date: UNREADABLE_DAY }]}
+        spy={l => {
+          saved = l;
+        }}
+      />,
+    );
     expect([...(screen.getByLabelText('Année') as HTMLSelectElement).options].map(o => o.text)).toEqual([String(year)]);
     expect(screen.getByText('Date à corriger')).toBeTruthy();
     click('Modifier le don à Perdu');
@@ -99,10 +126,20 @@ describe('Dons et impôts', () => {
   it('don déjà enregistré à une date impossible ou ancienne : visible, corrigeable, supprimable (relecture du lot 1.6)', () => {
     const at = (id: string, date: string): Donation => ({ ...don(id, id, '01-01'), date });
     let saved: Donation[] = [];
-    render(<Harness initial={[at('Futur', '2062-12-10'), at('Faute', '0024-12-10'), at('Ancien', `${year - 11}-02-01`)]} spy={l => { saved = l; }} />);
+    render(
+      <Harness
+        initial={[at('Futur', '2062-12-10'), at('Faute', '0024-12-10'), at('Ancien', `${year - 11}-02-01`)]}
+        spy={l => {
+          saved = l;
+        }}
+      />,
+    );
     const select = screen.getByLabelText('Année') as HTMLSelectElement;
     expect([...select.options].map(o => o.text)).toEqual(['2062', String(year), String(year - 11), '0024']);
-    for (const [y, name] of [['2062', 'Futur'], ['24', 'Faute']]) {
+    for (const [y, name] of [
+      ['2062', 'Futur'],
+      ['24', 'Faute'],
+    ]) {
       fireEvent.change(select, { target: { value: y } });
       expect(screen.getByText(/Date à corriger/)).toBeTruthy();
       expect(screen.getByRole('button', { name: `Supprimer le don à ${name}` })).toBeTruthy();
@@ -118,8 +155,20 @@ describe('Dons et impôts', () => {
 
   it('« Annuler » une correction garde le reçu coché entre-temps, et une correction plus récente', () => {
     let saved: Donation[] = [];
-    render(<Harness initial={[{ ...don('a', 'Croix-Rouge', '01-01', 30), receiptReceived: false }]} spy={l => { saved = l; }} />);
-    const correct = (amount: string) => { click('Modifier le don à Croix-Rouge'); type('Montant', amount); click('Enregistrer'); return toasts.at(-1); };
+    render(
+      <Harness
+        initial={[{ ...don('a', 'Croix-Rouge', '01-01', 30), receiptReceived: false }]}
+        spy={l => {
+          saved = l;
+        }}
+      />,
+    );
+    const correct = (amount: string) => {
+      click('Modifier le don à Croix-Rouge');
+      type('Montant', amount);
+      click('Enregistrer');
+      return toasts.at(-1);
+    };
     const first = correct('50');
     click('reçu à recevoir');
     undo(first);
@@ -132,8 +181,17 @@ describe('Dons et impôts', () => {
 
   it('ajout annulé pendant qu’on le modifie : la saisie devient un nouveau don, elle n’est pas perdue', () => {
     let saved: Donation[] = [];
-    render(<Harness initial={[]} spy={l => { saved = l; }} />);
-    type('Association', 'Restos'); type('Montant', '30'); click('Ajouter le don');
+    render(
+      <Harness
+        initial={[]}
+        spy={l => {
+          saved = l;
+        }}
+      />,
+    );
+    type('Association', 'Restos');
+    type('Montant', '30');
+    click('Ajouter le don');
     const added = toasts.at(-1);
     click('Modifier le don à Restos');
     undo(added);
@@ -186,12 +244,16 @@ describe('focusAfterRemoval', () => {
   it('liste vide ou absente : repli', async () => {
     const fallback = document.createElement('button');
     document.body.appendChild(fallback);
-    focusAfterRemoval(() => null, 0, () => fallback);
+    focusAfterRemoval(
+      () => null,
+      0,
+      () => fallback,
+    );
     await waitFor(() => expect(document.activeElement).toBe(fallback));
     fallback.remove();
   });
 
-  it('repli désactivé ou absent : le titre de l\'écran prend le focus, jamais <body>', async () => {
+  it("repli désactivé ou absent : le titre de l'écran prend le focus, jamais <body>", async () => {
     const main = document.createElement('main');
     const title = document.createElement('h2');
     title.textContent = 'Écran';
@@ -199,11 +261,19 @@ describe('focusAfterRemoval', () => {
     disabled.disabled = true;
     main.append(title, disabled);
     document.body.appendChild(main);
-    focusAfterRemoval(() => null, 0, () => disabled);
+    focusAfterRemoval(
+      () => null,
+      0,
+      () => disabled,
+    );
     await waitFor(() => expect(document.activeElement).toBe(title));
     expect(title.tabIndex).toBe(-1);
     (document.activeElement as HTMLElement).blur();
-    focusAfterRemoval(() => null, 0, () => null);
+    focusAfterRemoval(
+      () => null,
+      0,
+      () => null,
+    );
     await waitFor(() => expect(document.activeElement).toBe(title));
     main.remove();
   });

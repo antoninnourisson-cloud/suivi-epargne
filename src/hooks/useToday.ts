@@ -16,13 +16,18 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 export const msUntilNextDay = (now: Date = clockDate()): number =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime() + 500;
 
-const notify = () => { for (const l of [...listeners]) l(); };
+const notify = () => {
+  for (const l of [...listeners]) l();
+};
 
 const schedule = () => {
   clearTimeout(timer);
   // Relancé à chaque réveil : un minuteur parti avant un changement d'heure ou une mise en
   // veille est recalé sur le vrai prochain minuit.
-  timer = setTimeout(() => { notify(); schedule(); }, msUntilNextDay());
+  timer = setTimeout(() => {
+    notify();
+    schedule();
+  }, msUntilNextDay());
 };
 
 const onWake = () => {

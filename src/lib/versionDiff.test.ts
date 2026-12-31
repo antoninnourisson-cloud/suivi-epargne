@@ -3,12 +3,28 @@ import { diffVersions, diffHighlights, localBackupSummary, summarizeVersion } fr
 import { APP_SCHEMA_VERSION } from './schema';
 
 const account = (id: string, name: string, total: number, owned: number, movements: unknown[] = []) => ({
-  id, name, institution: 'Banque', type: 'Livret A', totalAmount: total, ownedAmount: owned, parentalCapital: round(total - owned), movements,
+  id,
+  name,
+  institution: 'Banque',
+  type: 'Livret A',
+  totalAmount: total,
+  ownedAmount: owned,
+  parentalCapital: round(total - owned),
+  movements,
 });
 const round = (n: number) => Math.round(n * 100) / 100;
-const mv = (id: string, amount: number, type: 'IN' | 'OUT', date: string, label = 'Virement') => ({ id, amount, type, date, label });
+const mv = (id: string, amount: number, type: 'IN' | 'OUT', date: string, label = 'Virement') => ({
+  id,
+  amount,
+  type,
+  date,
+  label,
+});
 const file = (accounts: unknown[], extra: Record<string, unknown> = {}) => ({
-  schemaVersion: APP_SCHEMA_VERSION, accounts, expenses: [], history: [],
+  schemaVersion: APP_SCHEMA_VERSION,
+  accounts,
+  expenses: [],
+  history: [],
   config: { grossAnnual: 30000, leisureBudget: 200, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0 },
   ...extra,
 });
@@ -16,22 +32,40 @@ const LABELS = { local: 'sur cet appareil', remote: 'sur Drive' };
 
 describe('summarizeVersion', () => {
   it('épargne totale = part propre + part des parents, comptes et mouvements comptés', () => {
-    const s = summarizeVersion(file([account('a', 'Livret A', 1000, 300, [mv('m1', 50, 'IN', '2026-10-01')]), account('b', 'LDDS', 200.105, 200.105)]));
+    const s = summarizeVersion(
+      file([
+        account('a', 'Livret A', 1000, 300, [mv('m1', 50, 'IN', '2026-10-01')]),
+        account('b', 'LDDS', 200.105, 200.105),
+      ]),
+    );
     expect(s.totalSavings).toBe(1200.11);
     expect(s.ownShare).toBe(500.11);
     expect(s.accountCount).toBe(2);
     expect(s.movementCount).toBe(1);
   });
 
-  it("un contenu illisible donne un résumé vide au lieu de planter", () => {
+  it('un contenu illisible donne un résumé vide au lieu de planter', () => {
     expect(summarizeVersion(null)).toEqual({ totalSavings: 0, ownShare: 0, accountCount: 0, movementCount: 0 });
   });
 });
 
 describe('diffVersions', () => {
   it('deux versions identiques (ordre des clés, vue, signature et clé Gemini ignorés)', () => {
-    const a = file([account('a', 'Livret A', 100, 100)], { lastView: 'pilot', lastWrite: { at: '2026-10-14T08:00:00Z' } });
-    const b = { ...file([account('a', 'Livret A', 100, 100)]), config: { extraMonthlyIncome: 0, taxRateManual: 0, projectSavings: 0, leisureBudget: 200, grossAnnual: 30000, geminiApiKey: 'x' } };
+    const a = file([account('a', 'Livret A', 100, 100)], {
+      lastView: 'pilot',
+      lastWrite: { at: '2026-10-14T08:00:00Z' },
+    });
+    const b = {
+      ...file([account('a', 'Livret A', 100, 100)]),
+      config: {
+        extraMonthlyIncome: 0,
+        taxRateManual: 0,
+        projectSavings: 0,
+        leisureBudget: 200,
+        grossAnnual: 30000,
+        geminiApiKey: 'x',
+      },
+    };
     const d = diffVersions(a, b);
     expect(d.identical).toBe(true);
     expect(d.accounts).toEqual([]);
@@ -61,26 +95,36 @@ describe('diffVersions', () => {
     });
     const d = diffVersions(local, remote);
     expect(d.changedMovements).toBe(1);
-    expect(d.accounts).toEqual([{ id: 'a', name: 'Livret A', local: { total: 100, own: 100 }, remote: { total: 100, own: 100 }, kind: 'details' }]);
+    expect(d.accounts).toEqual([
+      { id: 'a', name: 'Livret A', local: { total: 100, own: 100 }, remote: { total: 100, own: 100 }, kind: 'details' },
+    ]);
     // L'ancien champ « goals » n'est pas lu : il compte parmi les « Autres données ».
     expect(d.sections).toEqual(['Réglages', 'Autres données']);
   });
 
   it('les points mensuels de l’historique ne comptent pas, un champ inconnu si', () => {
-    const local = file([account('a', 'Livret A', 100, 100)], { history: [{ date: '2026-10-01', totalAmount: 100, ownedAmount: 100 }] });
+    const local = file([account('a', 'Livret A', 100, 100)], {
+      history: [{ date: '2026-10-01', totalAmount: 100, ownedAmount: 100 }],
+    });
     const remote = file([account('a', 'Livret A', 100, 100)], { futureFeature: { x: 1 } });
     const d = diffVersions(local, remote);
     expect(d.sections).toEqual(['Autres données']);
   });
 
   it('comptes rangés dans un autre ordre', () => {
-    const d = diffVersions(file([account('a', 'A', 1, 1), account('b', 'B', 2, 2)]), file([account('b', 'B', 2, 2), account('a', 'A', 1, 1)]));
+    const d = diffVersions(
+      file([account('a', 'A', 1, 1), account('b', 'B', 2, 2)]),
+      file([account('b', 'B', 2, 2), account('a', 'A', 1, 1)]),
+    );
     expect(d.sections).toEqual(['Ordre des comptes']);
     expect(d.identical).toBe(false);
   });
 
   it('mouvements d’un seul côté triés du plus récent au plus ancien', () => {
-    const d = diffVersions(file([account('a', 'A', 1, 1)]), file([account('a', 'A', 1, 1, [mv('x', 1, 'IN', '2026-01-02'), mv('y', 2, 'OUT', '2026-03-04')])]));
+    const d = diffVersions(
+      file([account('a', 'A', 1, 1)]),
+      file([account('a', 'A', 1, 1, [mv('x', 1, 'IN', '2026-01-02'), mv('y', 2, 'OUT', '2026-03-04')])]),
+    );
     expect(d.onlyRemote.map(m => m.id)).toEqual(['y', 'x']);
   });
 });
@@ -91,11 +135,19 @@ describe('diffHighlights', () => {
       account('a', 'Livret A', 150, 150, [mv('m1', 50, 'IN', '2026-10-10', 'Épargne du mois')]),
       account('b', 'LDDS', 300, 200),
     ]);
-    const remote = file([
-      account('a', 'Livret A', 100, 100, [mv('m2', 20, 'OUT', '2026-10-12', 'Retrait'), mv('m3', 30, 'OUT', '2026-10-11', 'Retrait')]),
-      account('b', 'LDDS', 300, 250),
-      account('c', 'PEA', 500, 500),
-    ], { config: { grossAnnual: 32000, leisureBudget: 200, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0 } });
+    const remote = file(
+      [
+        account('a', 'Livret A', 100, 100, [
+          mv('m2', 20, 'OUT', '2026-10-12', 'Retrait'),
+          mv('m3', 30, 'OUT', '2026-10-11', 'Retrait'),
+        ]),
+        account('b', 'LDDS', 300, 250),
+        account('c', 'PEA', 500, 500),
+      ],
+      {
+        config: { grossAnnual: 32000, leisureBudget: 200, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0 },
+      },
+    );
     const { lines, more } = diffHighlights(diffVersions(local, remote), LABELS, 10);
     const nb = (s: string) => s.replace(/ | /g, ' ');
     expect(lines.map(nb)).toEqual([
@@ -119,15 +171,19 @@ describe('diffHighlights', () => {
 
 describe('localBackupSummary', () => {
   const plain = (lines: string[]) => lines.map(l => l.replace(/\s/g, ' '));
-  it('deux différences au plus, puis combien d\'autres', () => {
+  it("deux différences au plus, puis combien d'autres", () => {
     const copy = file([account('a', 'Livret A', 300, 300), account('b', 'LDDS', 50, 50), account('c', 'LEP', 10, 10)]);
     const shown = file([account('a', 'Livret A', 100, 100), account('b', 'LDDS', 40, 40), account('c', 'LEP', 20, 20)]);
     expect(plain(localBackupSummary(diffVersions(copy, shown)))).toEqual([
-      'Livret A : 300 € dans cette sauvegarde, 100 € à l\'écran.', 'LDDS : 50 € dans cette sauvegarde, 40 € à l\'écran.', 'Et 1 autre différence.',
+      "Livret A : 300 € dans cette sauvegarde, 100 € à l'écran.",
+      "LDDS : 50 € dans cette sauvegarde, 40 € à l'écran.",
+      'Et 1 autre différence.',
     ]);
   });
   it('déjà affichée : le dit', () => {
     const same = file([account('a', 'Livret A', 300, 300)]);
-    expect(localBackupSummary(diffVersions(same, same))).toEqual(['Elles sont déjà dans ce qui est affiché : vous pouvez les ignorer.']);
+    expect(localBackupSummary(diffVersions(same, same))).toEqual([
+      'Elles sont déjà dans ce qui est affiché : vous pouvez les ignorer.',
+    ]);
   });
 });

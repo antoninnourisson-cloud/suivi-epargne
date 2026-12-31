@@ -16,19 +16,45 @@ import { localTodayISO } from '../lib/dates';
 import { updateBalances, type BalanceUpdate, type CommandPatch } from '../lib/commands';
 import { applyPatch } from '../lib/commands/testHelpers';
 
-afterEach(() => { cleanup(); try { sessionStorage.clear(); } catch { /* ignoré */ } });
+afterEach(() => {
+  cleanup();
+  try {
+    sessionStorage.clear();
+  } catch {
+    /* ignoré */
+  }
+});
 
-const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const daysAgo = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 const lep: SavingsAccount = {
-  id: 'lep', name: 'LEP', institution: 'Banque', type: AccountType.LEP, totalAmount: 5000, ownedAmount: 5000, parentalCapital: 0,
-  movements: [], balanceCheckedAt: daysAgo(122),
+  id: 'lep',
+  name: 'LEP',
+  institution: 'Banque',
+  type: AccountType.LEP,
+  totalAmount: 5000,
+  ownedAmount: 5000,
+  parentalCapital: 0,
+  movements: [],
+  balanceCheckedAt: daysAgo(122),
 };
 const ldds: SavingsAccount = {
-  id: 'ldds', name: 'LDDS', institution: 'Banque', type: AccountType.LDDS, totalAmount: 3000, ownedAmount: 3000, parentalCapital: 0,
-  movements: [], balanceCheckedAt: daysAgo(10),
+  id: 'ldds',
+  name: 'LDDS',
+  institution: 'Banque',
+  type: AccountType.LDDS,
+  totalAmount: 3000,
+  ownedAmount: 3000,
+  parentalCapital: 0,
+  movements: [],
+  balanceCheckedAt: daysAgo(10),
 };
 
-const makeOnSave = (getAccounts: () => SavingsAccount[], onCommit: (p: CommandPatch) => void) =>
+const makeOnSave =
+  (getAccounts: () => SavingsAccount[], onCommit: (p: CommandPatch) => void) =>
   (updates: BalanceUpdate[]): string | null => {
     const r = updateBalances({ accounts: getAccounts() }, { updates });
     if (!r.ok) return r.error;
@@ -38,7 +64,13 @@ const makeOnSave = (getAccounts: () => SavingsAccount[], onCommit: (p: CommandPa
 
 const setup = (accounts: SavingsAccount[]) => {
   const onCommit = vi.fn<(p: CommandPatch) => void>();
-  render(<AccountUpdate accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} onSave={makeOnSave(() => accounts, onCommit)} />);
+  render(
+    <AccountUpdate
+      accounts={accounts}
+      fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      onSave={makeOnSave(() => accounts, onCommit)}
+    />,
+  );
   return { onCommit };
 };
 const row = (name: RegExp) => screen.getByRole('button', { name }).closest('li')!;
@@ -90,7 +122,9 @@ describe('Actualiser : comptes synchronisés pendant « Vraiment ? »', () => {
   let currentAccounts: SavingsAccount[] = [lep, ldds];
   const props = { fiscalConfig: DEFAULT_FISCAL_CONFIG, onSave: makeOnSave(() => currentAccounts, onCommit) };
   const withDeposit = (a: SavingsAccount, amount: number): SavingsAccount => ({
-    ...a, totalAmount: a.totalAmount + amount, ownedAmount: a.ownedAmount + amount,
+    ...a,
+    totalAmount: a.totalAmount + amount,
+    ownedAmount: a.ownedAmount + amount,
     movements: [...a.movements, { id: `s${amount}`, date: daysAgo(1), amount, label: 'Virement', type: 'IN' }],
   });
   const ask = () => {
@@ -103,7 +137,7 @@ describe('Actualiser : comptes synchronisés pendant « Vraiment ? »', () => {
     return view;
   };
 
-  it('un versement arrivé sur un autre compte n\'est pas effacé par « Oui »', () => {
+  it("un versement arrivé sur un autre compte n'est pas effacé par « Oui »", () => {
     const view = ask();
     const other = withDeposit(ldds, 200);
     currentAccounts = [lep, other];
@@ -114,23 +148,43 @@ describe('Actualiser : comptes synchronisés pendant « Vraiment ? »', () => {
     expect(next.accounts[1]).toEqual(other);
   });
 
-  it('le compte en question a changé : rien ne part, l\'écran demande de relire', () => {
+  it("le compte en question a changé : rien ne part, l'écran demande de relire", () => {
     const view = ask();
     currentAccounts = [withDeposit(lep, 200), ldds];
     view.rerender(<AccountUpdate accounts={currentAccounts} {...props} />);
     fireEvent.click(screen.getByRole('button', { name: "Oui, c'est juste" }));
     expect(onCommit).not.toHaveBeenCalled();
-    expect(screen.getByText('Vos comptes ont changé pendant la question. Relisez, puis enregistrez de nouveau.')).toBeTruthy();
+    expect(
+      screen.getByText('Vos comptes ont changé pendant la question. Relisez, puis enregistrez de nouveau.'),
+    ).toBeTruthy();
   });
 });
 
 describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () => {
-  const pea: SavingsAccount = { id: 'pea', name: 'PEA', institution: 'Banque', type: AccountType.PEA, totalAmount: 900, ownedAmount: 900, parentalCapital: 0, movements: [], balanceCheckedAt: daysAgo(40) };
-  const empty: SavingsAccount = { ...ldds, id: 'vide', name: 'Livret A', totalAmount: 0, ownedAmount: 0, balanceCheckedAt: undefined };
+  const pea: SavingsAccount = {
+    id: 'pea',
+    name: 'PEA',
+    institution: 'Banque',
+    type: AccountType.PEA,
+    totalAmount: 900,
+    ownedAmount: 900,
+    parentalCapital: 0,
+    movements: [],
+    balanceCheckedAt: daysAgo(40),
+  };
+  const empty: SavingsAccount = {
+    ...ldds,
+    id: 'vide',
+    name: 'Livret A',
+    totalAmount: 0,
+    ownedAmount: 0,
+    balanceCheckedAt: undefined,
+  };
 
   it('le solde vérifié il y a le plus longtemps en premier, un compte vide en dernier ; l’ordre ne bouge pas ensuite', () => {
     setup([empty, ldds, pea, lep]);
-    const names = () => screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent!.match(/^(LEP|PEA|LDDS|Livret A)/)![0]);
+    const names = () =>
+      screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent!.match(/^(LEP|PEA|LDDS|Livret A)/)![0]);
     expect(names()).toEqual(['LEP', 'PEA', 'LDDS', 'Livret A']);
     fireEvent.click(screen.getByRole('button', { name: 'Solde de LEP inchangé' }));
     expect(names()).toEqual(['LEP', 'PEA', 'LDDS', 'Livret A']);
@@ -143,7 +197,12 @@ describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () 
     expect(screen.queryByRole('button', { name: /est inchangé$/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
     const next = applyPatch({ accounts: [empty, ldds, pea, lep] }, onCommit.mock.calls[0][0]);
-    expect(next.accounts.map(a => a.balanceCheckedAt)).toEqual([undefined, localTodayISO(), daysAgo(40), localTodayISO()]);
+    expect(next.accounts.map(a => a.balanceCheckedAt)).toEqual([
+      undefined,
+      localTodayISO(),
+      daysAgo(40),
+      localTodayISO(),
+    ]);
   });
 
   it('après une saisie : « Le reste est inchangé » ne touche pas au compte modifié', () => {
@@ -161,8 +220,12 @@ describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () 
     setDiscreetAmounts(true);
     try {
       fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
-      expect(screen.getByRole('dialog', { name: /^Vraiment 30\s000\s€ \?$/ }).textContent).toMatch(/Il y avait 3\s000\s€/);
-    } finally { setDiscreetAmounts(false); }
+      expect(screen.getByRole('dialog', { name: /^Vraiment 30\s000\s€ \?$/ }).textContent).toMatch(
+        /Il y avait 3\s000\s€/,
+      );
+    } finally {
+      setDiscreetAmounts(false);
+    }
   });
 
   it('un zéro de trop : « Vraiment 30 000 € ? », « Corriger » n’enregistre rien, « Oui » enregistre', () => {
@@ -204,24 +267,43 @@ describe('Actualiser : « Annuler » après avoir quitté l’écran (AUDIT-DATA
       const { toasts, addToast, dismiss } = useToasts();
       latest = accounts;
       const doc = {
-        accounts, expenses: [], history: [], expensesHistory: [], subscriptions: [], donations: [], payslips: [],
+        accounts,
+        expenses: [],
+        history: [],
+        expensesHistory: [],
+        subscriptions: [],
+        donations: [],
+        payslips: [],
         fiscalConfig: DEFAULT_FISCAL_CONFIG,
         config: { grossAnnual: 30000, leisureBudget: 200, projectSavings: 0, taxRateManual: 0, extraMonthlyIncome: 0 },
       } as unknown as AppDoc;
-      const actions = useAccountActions(doc, {
-        setAccounts: next => setAccounts(prev => (typeof next === 'function' ? next(prev) : next)),
-        setClosedAccounts: () => {},
-        setPays: () => {}, setParentalRestitution: () => {}, setActivePayslipId: () => {},
-        setFiscalConfig: () => {}, patchConfig: () => {}, exportData: () => {},
-      }, addToast, { open: () => {}, confirm: () => {} });
+      const actions = useAccountActions(
+        doc,
+        {
+          setAccounts: next => setAccounts(prev => (typeof next === 'function' ? next(prev) : next)),
+          setClosedAccounts: () => {},
+          setPays: () => {},
+          setParentalRestitution: () => {},
+          setActivePayslipId: () => {},
+          setFiscalConfig: () => {},
+          patchConfig: () => {},
+          exportData: () => {},
+        },
+        addToast,
+        { open: () => {}, confirm: () => {} },
+      );
       return (
         <ToastContext.Provider value={addToast}>
           {onUpdateScreen ? (
             <AccountUpdate accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} onSave={actions.updateBalances} />
           ) : (
-            <button type="button" onClick={() => actions.quickAdd('ldds', 200, 'IN', 'Épargne', localTodayISO())}>Ajouter 200</button>
+            <button type="button" onClick={() => actions.quickAdd('ldds', 200, 'IN', 'Épargne', localTodayISO())}>
+              Ajouter 200
+            </button>
           )}
-          <button type="button" onClick={() => setOnUpdateScreen(false)}>Quitter Actualiser</button>
+          <button type="button" onClick={() => setOnUpdateScreen(false)}>
+            Quitter Actualiser
+          </button>
           <ToastContainer toasts={toasts} onDismiss={dismiss} />
         </ToastContext.Provider>
       );
@@ -249,7 +331,14 @@ describe('Actualiser : « Annuler » après avoir quitté l’écran (AUDIT-DATA
     const srcDir = resolve(process.cwd(), 'src') + sep;
     const offenders = readdirSync(srcDir, { recursive: true })
       .map(f => String(f).split(sep).join('/'))
-      .filter(f => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.endsWith('TestHelpers.ts') && !f.startsWith('lib/commands/') && f !== 'app/useAccountActions.ts')
+      .filter(
+        f =>
+          /\.tsx?$/.test(f) &&
+          !/\.test\.tsx?$/.test(f) &&
+          !f.endsWith('TestHelpers.ts') &&
+          !f.startsWith('lib/commands/') &&
+          f !== 'app/useAccountActions.ts',
+      )
       .filter(f => /\.undo\(/.test(readFileSync(srcDir + f, 'utf8')));
     expect(offenders).toEqual([]);
   });
@@ -257,8 +346,15 @@ describe('Actualiser : « Annuler » après avoir quitté l’écran (AUDIT-DATA
   it('« Total banque » : taper 10 500 puis 2 000 bloque l’enregistrement en nommant le compte, et « 12.500 » affiche l’ambiguïté (AUDIT-BUG-24)', () => {
     const onSave = vi.fn(() => null);
     const shared: SavingsAccount = {
-      id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A,
-      totalAmount: 10000, ownedAmount: 7000, parentalCapital: 3000, movements: [], balanceCheckedAt: '2026-10-10',
+      id: 'la',
+      name: 'Livret A',
+      institution: 'B',
+      type: AccountType.LIVRET_A,
+      totalAmount: 10000,
+      ownedAmount: 7000,
+      parentalCapital: 3000,
+      movements: [],
+      balanceCheckedAt: '2026-10-10',
     };
     render(<AccountUpdate accounts={[shared]} fiscalConfig={DEFAULT_FISCAL_CONFIG} onSave={onSave} />);
     fireEvent.click(screen.getByRole('button', { name: 'Total banque' }));
@@ -270,6 +366,8 @@ describe('Actualiser : « Annuler » après avoir quitté l’écran (AUDIT-DATA
     fireEvent.change(bankInput, { target: { value: '2000' } });
     fireEvent.click(screen.getAllByRole('button', { name: /Tout enregistrer|Enregistrer/ })[0]);
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('alert').some(a => /Livret A.*inférieur à la part de vos parents/.test(a.textContent ?? ''))).toBe(true);
+    expect(
+      screen.getAllByRole('alert').some(a => /Livret A.*inférieur à la part de vos parents/.test(a.textContent ?? '')),
+    ).toBe(true);
   });
 });

@@ -9,11 +9,29 @@ import type { FoundPay } from '../../lib/statementInsights';
 import { StatementInsights } from './StatementInsights';
 
 afterEach(cleanup);
-const netflix: Subscription = { id: 'n', name: 'Netflix', amount: 10.99, debitAccount: '', frequency: 'monthly', anchorDate: '2026-01-05', active: true };
-const data: StatementData = { accounts: [{ name: 'Compte courant', ignored: 0, movements: [
-  { date: '2026-11-05', label: 'PRLV NETFLIX', amount: 13.49, type: 'OUT' }, { date: '2026-11-06', label: 'PRLV SALLE DE SPORT', amount: 29.9, type: 'OUT' },
-  { date: '2026-11-07', label: 'COTISATION CARTE VISA', amount: 45, type: 'OUT' }, { date: '2026-11-27', label: 'VIR SALAIRE', amount: 3900, type: 'IN' },
-] }] };
+const netflix: Subscription = {
+  id: 'n',
+  name: 'Netflix',
+  amount: 10.99,
+  debitAccount: '',
+  frequency: 'monthly',
+  anchorDate: '2026-01-05',
+  active: true,
+};
+const data: StatementData = {
+  accounts: [
+    {
+      name: 'Compte courant',
+      ignored: 0,
+      movements: [
+        { date: '2026-11-05', label: 'PRLV NETFLIX', amount: 13.49, type: 'OUT' },
+        { date: '2026-11-06', label: 'PRLV SALLE DE SPORT', amount: 29.9, type: 'OUT' },
+        { date: '2026-11-07', label: 'COTISATION CARTE VISA', amount: 45, type: 'OUT' },
+        { date: '2026-11-27', label: 'VIR SALAIRE', amount: 3900, type: 'IN' },
+      ],
+    },
+  ],
+};
 const applied = vi.fn();
 const seen: { subs: Subscription[]; fees: BankFee[]; pay: FoundPay | null } = { subs: [], fees: [], pay: null };
 const Host = ({ read = data }: { read?: StatementData }) => {
@@ -21,8 +39,22 @@ const Host = ({ read = data }: { read?: StatementData }) => {
   const [fees, setFees] = useState<BankFee[]>([{ id: 'old', date: '2026-02-01', label: 'AGIOS', amount: 16 }]);
   const [pay, setPay] = useState<FoundPay | null>(null);
   Object.assign(seen, { subs, fees, pay });
-  return <StatementInsights data={read} subscriptions={subs} expenses={[]} pays={[]} bankFees={fees} expectedPay={2400} today="2026-11-30"
-    onUpdateSubscriptions={setSubs} onUpdateBankFees={setFees} payChosen={pay} onChoosePay={setPay} onApplied={applied} />;
+  return (
+    <StatementInsights
+      data={read}
+      subscriptions={subs}
+      expenses={[]}
+      pays={[]}
+      bankFees={fees}
+      expectedPay={2400}
+      today="2026-11-30"
+      onUpdateSubscriptions={setSubs}
+      onUpdateBankFees={setFees}
+      payChosen={pay}
+      onChoosePay={setPay}
+      onApplied={applied}
+    />
+  );
 };
 
 describe('Ce que Pécule a remarqué', () => {
@@ -36,7 +68,12 @@ describe('Ce que Pécule a remarqué', () => {
     expect(seen.subs[0]).toMatchObject({ amount: 10.99, priceHistory: undefined });
 
     fireEvent.click(screen.getByRole('button', { name: 'Suivre cet abonnement : Salle de sport' }));
-    expect(seen.subs[1]).toMatchObject({ name: 'Salle de sport', amount: 29.9, frequency: 'monthly', anchorDate: '2026-11-06' });
+    expect(seen.subs[1]).toMatchObject({
+      name: 'Salle de sport',
+      amount: 29.9,
+      frequency: 'monthly',
+      anchorDate: '2026-11-06',
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Suivi, annuler : Salle de sport' }));
     expect(seen.subs).toHaveLength(1);
 
@@ -58,12 +95,16 @@ describe('Ce que Pécule a remarqué', () => {
 
   it('relevé à cheval sur deux années : groupe les frais et affiche le total de chaque année (AUDIT-BUG-21)', () => {
     const crossYear: StatementData = {
-      accounts: [{
-        name: 'Compte courant', ignored: 0, movements: [
-          { date: '2026-12-20', label: 'COTISATION CARTE VISA', amount: 7.5, type: 'OUT' },
-          { date: '2027-01-05', label: 'FRAIS TENUE DE COMPTE', amount: 2, type: 'OUT' },
-        ],
-      }],
+      accounts: [
+        {
+          name: 'Compte courant',
+          ignored: 0,
+          movements: [
+            { date: '2026-12-20', label: 'COTISATION CARTE VISA', amount: 7.5, type: 'OUT' },
+            { date: '2027-01-05', label: 'FRAIS TENUE DE COMPTE', amount: 2, type: 'OUT' },
+          ],
+        },
+      ],
     };
     render(<Host read={crossYear} />);
     expect(screen.getByText(/7,50\s€ en 2026 et 2\s€ en 2027/)).toBeTruthy();

@@ -1,1 +1,5 @@
-export function findDeadExports(files: ReadonlyMap<string, string>): { dead: string[]; testOnly: string[]; local: string[] };
+export function findDeadExports(files: ReadonlyMap<string, string>): {
+  dead: string[];
+  testOnly: string[];
+  local: string[];
+};

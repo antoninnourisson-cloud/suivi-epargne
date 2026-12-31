@@ -2,11 +2,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { downloadCsv, downloadJSON } from './fileDownload';
 
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 const capture = () => {
   const blobs: Blob[] = [];
-  const createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:test'; });
+  const createObjectURL = vi.fn((b: Blob) => {
+    blobs.push(b);
+    return 'blob:test';
+  });
   const revokeObjectURL = vi.fn();
   Object.assign(URL, { createObjectURL, revokeObjectURL });
   const clicks: { name: string; attached: boolean }[] = [];
@@ -20,7 +26,10 @@ describe('téléchargement d’un fichier créé dans le navigateur', () => {
   it('downloads a CSV for French Excel, then frees the temporary link', async () => {
     vi.useFakeTimers();
     const { blobs, clicks, revokeObjectURL } = capture();
-    downloadCsv('dons-2026.csv', [['Association', 'Montant (€)'], ['Les Restos; Paris', '50,00']]);
+    downloadCsv('dons-2026.csv', [
+      ['Association', 'Montant (€)'],
+      ['Les Restos; Paris', '50,00'],
+    ]);
     expect(clicks).toEqual([{ name: 'dons-2026.csv', attached: true }]);
     expect(document.querySelector('a[download]')).toBeNull();
     expect(blobs[0].type).toBe('text/csv;charset=utf-8');

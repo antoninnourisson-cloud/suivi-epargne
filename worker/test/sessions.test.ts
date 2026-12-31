@@ -1,7 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  createSession, loadSession, touchSession, bindSession, readSessionIndex, deleteAllSessions,
-  SESSION_MAX_AGE, SESSION_IDLE_TTL, DAY, MAX_SESSIONS_PER_USER, sessionTtl,
+  createSession,
+  loadSession,
+  touchSession,
+  bindSession,
+  readSessionIndex,
+  deleteAllSessions,
+  SESSION_MAX_AGE,
+  SESSION_IDLE_TTL,
+  DAY,
+  MAX_SESSIONS_PER_USER,
+  sessionTtl,
 } from '../src/sessions';
 import { MemoryKV } from './kvFake';
 
@@ -10,10 +19,14 @@ const at = (days: number) => vi.setSystemTime(T0 + days * DAY * 1000);
 
 describe('durée de vie des sessions', () => {
   let kv: MemoryKV;
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); at(0); kv = new MemoryKV(); });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at(0);
+    kv = new MemoryKV();
+  });
   afterEach(() => vi.useRealTimers());
 
-  it("le TTL KV ne dépasse jamais createdAt + 60 jours", () => {
+  it('le TTL KV ne dépasse jamais createdAt + 60 jours', () => {
     expect(sessionTtl(T0, T0)).toBe(SESSION_IDLE_TTL);
     expect(sessionTtl(T0, T0 + 50 * DAY * 1000)).toBe(10 * DAY);
     expect(sessionTtl(T0, T0 + SESSION_MAX_AGE * 1000)).toBe(0);
@@ -35,15 +48,17 @@ describe('durée de vie des sessions', () => {
     expect(kv.keysWithPrefix('session:')).toEqual([]);
   });
 
-  it("expire après 30 jours sans utilisation", async () => {
+  it('expire après 30 jours sans utilisation', async () => {
     const { hash } = await createSession(kv.asKV(), 'u1', 'a@b.c');
     at(30);
     expect(await loadSession(kv.asKV(), hash)).toBeNull();
   });
 
-  it("une ancienne session sans createdAt démarre son plafond à sa première utilisation", async () => {
+  it('une ancienne session sans createdAt démarre son plafond à sa première utilisation', async () => {
     // Format d'avant : TTL de 180 jours, ni createdAt ni index.
-    await kv.put('session:legacy', JSON.stringify({ sub: 'u1', email: 'a@b.c', refreshedAt: T0 - 100 * DAY * 1000 }), { expirationTtl: 180 * DAY });
+    await kv.put('session:legacy', JSON.stringify({ sub: 'u1', email: 'a@b.c', refreshedAt: T0 - 100 * DAY * 1000 }), {
+      expirationTtl: 180 * DAY,
+    });
     at(1);
     const s = await loadSession(kv.asKV(), 'legacy');
     expect(s?.createdAt).toBe(T0 + DAY * 1000);
@@ -59,8 +74,10 @@ describe('durée de vie des sessions', () => {
     expect(await loadSession(kv.asKV(), 'legacy')).toBeNull();
   });
 
-  it("une session déjà datée mais hors index est indexée, sans changer sa date", async () => {
-    await kv.put('session:old', JSON.stringify({ sub: 'u1', email: 'a@b.c', createdAt: T0, refreshedAt: T0 }), { expirationTtl: 180 * DAY });
+  it('une session déjà datée mais hors index est indexée, sans changer sa date', async () => {
+    await kv.put('session:old', JSON.stringify({ sub: 'u1', email: 'a@b.c', createdAt: T0, refreshedAt: T0 }), {
+      expirationTtl: 180 * DAY,
+    });
     at(10);
     expect((await loadSession(kv.asKV(), 'old'))?.createdAt).toBe(T0);
     expect(await readSessionIndex(kv.asKV(), 'u1')).toEqual(['old']);
@@ -71,9 +88,11 @@ describe('durée de vie des sessions', () => {
 
 describe('index des sessions', () => {
   let kv: MemoryKV;
-  beforeEach(() => { kv = new MemoryKV(); });
+  beforeEach(() => {
+    kv = new MemoryKV();
+  });
 
-  it("purge les entrées mortes à la lecture", async () => {
+  it('purge les entrées mortes à la lecture', async () => {
     const a = await createSession(kv.asKV(), 'u1', 'a@b.c');
     const b = await createSession(kv.asKV(), 'u1', 'a@b.c');
     await kv.delete(`session:${a.hash}`);
@@ -100,7 +119,11 @@ describe('index des sessions', () => {
 
 describe('liaison à l’appareil et prolongation concurrentes', () => {
   let kv: MemoryKV;
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); at(0); kv = new MemoryKV(); });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at(0);
+    kv = new MemoryKV();
+  });
   afterEach(() => vi.useRealTimers());
   const key = { x: 'x-de-l-appareil', y: 'y-de-l-appareil' };
 

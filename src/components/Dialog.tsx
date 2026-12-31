@@ -32,7 +32,9 @@ export const emptyDialog: DialogState = { open: false, kind: 'confirm', title: '
 export const Dialog: React.FC<{ state: DialogState; onClose: () => void }> = ({ state, onClose }) => {
   const [value, setValue] = useState(state.defaultValue || '');
 
-  useEffect(() => { setValue(state.defaultValue || ''); }, [state.defaultValue, state.open]);
+  useEffect(() => {
+    setValue(state.defaultValue || '');
+  }, [state.defaultValue, state.open]);
 
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -42,9 +44,17 @@ export const Dialog: React.FC<{ state: DialogState; onClose: () => void }> = ({ 
   };
 
   return (
-    <Modal open={state.open} onClose={onClose} label={state.title} className="max-w-sm sm:max-w-md p-6" initialFocusRef={state.danger && state.kind === 'confirm' ? cancelRef : undefined}>
+    <Modal
+      open={state.open}
+      onClose={onClose}
+      label={state.title}
+      className="max-w-sm sm:max-w-md p-6"
+      initialFocusRef={state.danger && state.kind === 'confirm' ? cancelRef : undefined}
+    >
       {state.danger && <AlertTriangle className="w-6 h-6 mx-auto mb-4 text-error" aria-hidden="true" />}
-      <h2 className={`text-2xl leading-8 font-normal text-on-surface mb-4 ${state.danger ? 'text-center' : ''}`}>{state.title}</h2>
+      <h2 className={`text-2xl leading-8 font-normal text-on-surface mb-4 ${state.danger ? 'text-center' : ''}`}>
+        {state.title}
+      </h2>
       {state.message && <p className="text-sm text-on-surface-variant mb-6 whitespace-pre-line">{state.message}</p>}
       {state.kind === 'prompt' && (
         <TextField
@@ -52,13 +62,32 @@ export const Dialog: React.FC<{ state: DialogState; onClose: () => void }> = ({ 
           label={state.inputLabel || 'Nouveau libellé'}
           value={value}
           onChange={e => setValue(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } }}
+          onKeyDown={e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              confirm();
+            }
+          }}
         />
       )}
       <div className="flex flex-wrap gap-2 justify-end">
-        <Button ref={cancelRef} variant="text" onClick={onClose}>{state.cancelLabel || 'Annuler'}</Button>
-        {state.alternative && <Button variant="outlined" onClick={() => { state.alternative!.onClick(); onClose(); }}>{state.alternative.label}</Button>}
-        <Button variant={state.danger ? 'danger' : 'filled'} onClick={confirm}>{state.confirmLabel || 'Confirmer'}</Button>
+        <Button ref={cancelRef} variant="text" onClick={onClose}>
+          {state.cancelLabel || 'Annuler'}
+        </Button>
+        {state.alternative && (
+          <Button
+            variant="outlined"
+            onClick={() => {
+              state.alternative!.onClick();
+              onClose();
+            }}
+          >
+            {state.alternative.label}
+          </Button>
+        )}
+        <Button variant={state.danger ? 'danger' : 'filled'} onClick={confirm}>
+          {state.confirmLabel || 'Confirmer'}
+        </Button>
       </div>
     </Modal>
   );

@@ -23,9 +23,14 @@ export const CONTRASTS = {
 } as const;
 export type Contrast = keyof typeof CONTRASTS;
 
-export interface Appearance { color: AppColor; contrast: Contrast; calm: boolean }
+export interface Appearance {
+  color: AppColor;
+  contrast: Contrast;
+  calm: boolean;
+}
 
-const own = <T extends object>(list: T, v: string | null): v is Extract<keyof T, string> => v !== null && Object.prototype.hasOwnProperty.call(list, v);
+const own = <T extends object>(list: T, v: string | null): v is Extract<keyof T, string> =>
+  v !== null && Object.prototype.hasOwnProperty.call(list, v);
 
 /** Choix enregistrés, relus au démarrage : toute valeur inconnue revient au réglage de départ. */
 export const readAppearance = (color: string | null, contrast: string | null, motion: string | null): Appearance => ({
@@ -36,4 +41,4 @@ export const readAppearance = (color: string | null, contrast: string | null, mo
 
 /** Fichier de couleurs à charger, ou `null` pour le thème de départ (déjà dans l'app). */
 export const themeHref = ({ color, contrast }: Pick<Appearance, 'color' | 'contrast'>): string | null =>
-  (color === DEFAULT_COLOR && contrast === 'normal' ? null : `/themes/${color}-${contrast}.css`);
+  color === DEFAULT_COLOR && contrast === 'normal' ? null : `/themes/${color}-${contrast}.css`;

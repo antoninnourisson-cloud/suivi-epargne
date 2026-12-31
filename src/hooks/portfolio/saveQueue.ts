@@ -7,11 +7,26 @@ import { canonicalize } from '../../lib/schema';
 import { withWriteStamp, type WriteStamp } from '../../lib/writeStamp';
 import type { GlobalAppData } from '../../types';
 import {
-  connectedAccount, findConfigFiles, createConfigFile, readConfigFile, updateConfigFile, getFileRevision, getFileMeta, ConcurrentWriteError,
+  connectedAccount,
+  findConfigFiles,
+  createConfigFile,
+  readConfigFile,
+  updateConfigFile,
+  getFileRevision,
+  getFileMeta,
+  ConcurrentWriteError,
 } from '../../services/googleDriveService';
 import { LAST_SAVE_KEY } from './keys';
 import { attemptMonthlyBackup } from './monthlyBackup';
-import { browserOnline, canonicalDoc, classifySyncError, RemoteChanged, SaveSkipped, type SaveResult, type SyncFailure } from './syncShared';
+import {
+  browserOnline,
+  canonicalDoc,
+  classifySyncError,
+  RemoteChanged,
+  SaveSkipped,
+  type SaveResult,
+  type SyncFailure,
+} from './syncShared';
 import type { SyncContext } from './syncContext';
 import type { SyncConflicts } from './syncConflicts';
 import type { Mirror } from './localCopies';
@@ -24,7 +39,18 @@ interface SaveDeps extends SyncContext {
   followRemote: () => Promise<void>;
 }
 
-export const createSaveQueue = ({ engine, ui, retries, docState, status, makeStamp, mirror, mirrorCurrent, conflicts, followRemote }: SaveDeps) => {
+export const createSaveQueue = ({
+  engine,
+  ui,
+  retries,
+  docState,
+  status,
+  makeStamp,
+  mirror,
+  mirrorCurrent,
+  conflicts,
+  followRemote,
+}: SaveDeps) => {
   const { currentData, docRef } = docState;
   const { dispatch } = ui;
   const { openConflict, conflictOpen } = conflicts;
@@ -38,9 +64,17 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
    * échec est noté : un seul nouvel essai par jour, et un message dans les Paramètres si cela
    * dure (voir monthlyBackup).
    */
-  const maybeMonthlyBackup = (data: GlobalAppData) => { void attemptMonthlyBackup(data); };
+  const maybeMonthlyBackup = (data: GlobalAppData) => {
+    void attemptMonthlyBackup(data);
+  };
 
-  const onSaved = (fileId: string, revision: string, saved: GlobalAppData, stamp: WriteStamp, { canon, quiet = false, account }: { canon?: string; quiet?: boolean; account?: string | null } = {}) => {
+  const onSaved = (
+    fileId: string,
+    revision: string,
+    saved: GlobalAppData,
+    stamp: WriteStamp,
+    { canon, quiet = false, account }: { canon?: string; quiet?: boolean; account?: string | null } = {},
+  ) => {
     engine.adopt({ fileId, account, revision, content: saved, canon, stamp, savedAt: stamp.at });
     announceSave(fileId, revision);
     clearSyncError();
@@ -49,7 +83,8 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
     // Le miroir n'est effacé que si Drive a TOUT rattrapé : une saisie faite pendant cette
     // écriture n'est pas encore sur Drive, son miroir est réécrit tout de suite.
     const complete = canonicalDoc(docRef.current) === engine.drive.canon;
-    if (complete) mirror.clear(); else void mirrorCurrent();
+    if (complete) mirror.clear();
+    else void mirrorCurrent();
     ui.setLastSave({ at: clockDate(), complete, quiet });
     maybeMonthlyBackup(saved);
   };
@@ -61,14 +96,25 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
    */
   const onConcurrentWrite = (fileId: string, ours: GlobalAppData, err: ConcurrentWriteError, stamp: WriteStamp) => {
     engine.adopt({ fileId, revision: err.ourRevisionId, content: ours, stamp, savedAt: stamp.at });
-    console.warn('Écriture concurrente détectée après sauvegarde', { ours: err.ourRevisionId, other: err.otherRevisionId });
-    openConflict({
-      kind: 'conflict', fileId, headRevision: err.ourRevisionId, headIs: 'local',
-      source: { fileId, revisionId: err.otherRevisionId },
-      // Date de cette révision inconnue ici : l'écran affiche celle de sa signature, et
-      // l'appareil seulement si elle est récente (l'écriture vient d'avoir lieu).
-      remoteRaw: err.otherContent, remoteSavedAt: null, localSavedAt: stamp.at,
-    }, err.otherContent);
+    console.warn('Écriture concurrente détectée après sauvegarde', {
+      ours: err.ourRevisionId,
+      other: err.otherRevisionId,
+    });
+    openConflict(
+      {
+        kind: 'conflict',
+        fileId,
+        headRevision: err.ourRevisionId,
+        headIs: 'local',
+        source: { fileId, revisionId: err.otherRevisionId },
+        // Date de cette révision inconnue ici : l'écran affiche celle de sa signature, et
+        // l'appareil seulement si elle est récente (l'écriture vient d'avoir lieu).
+        remoteRaw: err.otherContent,
+        remoteSavedAt: null,
+        localSavedAt: stamp.at,
+      },
+      err.otherContent,
+    );
   };
 
   /** Classe un échec d'écriture et réagit. `ours` : la version qu'on tentait d'écrire. */
@@ -77,13 +123,28 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
     if (kind === 'closed') return kind;
     if (kind === 'conflict' && !engine.hasUserEdits()) {
       // Rien de saisi ici, seulement le point du mois ajouté par l'app : la version de Drive est reprise sans déranger.
-      void followRemote().then(() => { if (engine.hasLocalEdits()) scheduleRetry(); });
+      void followRemote().then(() => {
+        if (engine.hasLocalEdits()) scheduleRetry();
+      });
     } else if (kind === 'conflict') {
       // Drive a changé depuis notre révision : on relit sa version pour la montrer.
-      openConflict({ kind: 'conflict', fileId, headRevision: null, headIs: 'remote', source: { fileId }, remoteRaw: undefined, remoteSavedAt: null }, ours);
+      openConflict(
+        {
+          kind: 'conflict',
+          fileId,
+          headRevision: null,
+          headIs: 'remote',
+          source: { fileId },
+          remoteRaw: undefined,
+          remoteSavedAt: null,
+        },
+        ours,
+      );
     } else if (kind === 'session') dispatch({ type: 'session-expired' });
-    else if (kind === 'offline') { dispatch({ type: 'offline' }); scheduleRetry(); }
-    else if (kind === 'error') {
+    else if (kind === 'offline') {
+      dispatch({ type: 'offline' });
+      scheduleRetry();
+    } else if (kind === 'error') {
       failSync(err);
       console.error('Erreur de sauvegarde', err);
     }
@@ -132,7 +193,10 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
         const meta = await engine.live(getFileMeta(other.id));
         const remote: unknown = await engine.live(readConfigFile(other.id));
         const same = canonicalize(remote) === canonicalize(data);
-        engine.adopt({ fileId: other.id, account, revision: meta.headRevisionId, content: remote, savedAt: meta.modifiedTime }, { diverges: !same });
+        engine.adopt(
+          { fileId: other.id, account, revision: meta.headRevisionId, content: remote, savedAt: meta.modifiedTime },
+          { diverges: !same },
+        );
         ui.setDriveFileId(other.id);
         ui.setOtherFiles(files.slice(1));
         if (same) {
@@ -142,7 +206,18 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
           resetRetry();
           return 'saved';
         }
-        openConflict({ kind: 'conflict', fileId: other.id, headRevision: meta.headRevisionId, headIs: 'remote', source: { fileId: other.id }, remoteRaw: remote, remoteSavedAt: meta.modifiedTime }, data);
+        openConflict(
+          {
+            kind: 'conflict',
+            fileId: other.id,
+            headRevision: meta.headRevisionId,
+            headIs: 'remote',
+            source: { fileId: other.id },
+            remoteRaw: remote,
+            remoteSavedAt: meta.modifiedTime,
+          },
+          data,
+        );
         return 'failed';
       }
       const stamp = makeStamp();
@@ -167,7 +242,10 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
   const saveNow = async (): Promise<SaveResult> => {
     const { fileId } = engine.drive;
     const s = status();
-    const skip = (r: SaveResult) => { dispatch({ type: 'saving', value: false }); return r; };
+    const skip = (r: SaveResult) => {
+      dispatch({ type: 'saving', value: false });
+      return r;
+    };
     if (!fileId || !engine.loaded || conflictOpen() || s.sessionExpired || s.appOutdated) return skip('failed');
     // Forme canonique de l'état à écrire : calculée une fois par version du document (canonicalDoc).
     const canon = canonicalDoc(docRef.current);
@@ -191,11 +269,26 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
       if (err instanceof SaveSkipped) return 'failed';
       if (err instanceof RemoteChanged) {
         // Drive a changé et rien n'a été saisi ici : sa version s'affiche, sans question.
-        if (engine.showDrive({ revision: err.meta.headRevisionId, content: err.raw, savedAt: err.meta.modifiedTime })) return 'nothing';
-        openConflict({ kind: 'conflict', fileId, headRevision: err.meta.headRevisionId, headIs: 'remote', source: { fileId }, remoteRaw: err.raw, remoteSavedAt: err.meta.modifiedTime }, data);
+        if (engine.showDrive({ revision: err.meta.headRevisionId, content: err.raw, savedAt: err.meta.modifiedTime }))
+          return 'nothing';
+        openConflict(
+          {
+            kind: 'conflict',
+            fileId,
+            headRevision: err.meta.headRevisionId,
+            headIs: 'remote',
+            source: { fileId },
+            remoteRaw: err.raw,
+            remoteSavedAt: err.meta.modifiedTime,
+          },
+          data,
+        );
         return 'failed';
       }
-      if (err instanceof ConcurrentWriteError) { onConcurrentWrite(fileId, data, err, stamp); return 'failed'; }
+      if (err instanceof ConcurrentWriteError) {
+        onConcurrentWrite(fileId, data, err, stamp);
+        return 'failed';
+      }
       if (handleSyncFailure(err, fileId, data) === 'notfound') return recoverMissingFile(fileId, data);
       return 'failed';
     } finally {
@@ -206,7 +299,12 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
   // Sauvegarde automatique programmée (voir useAutoSave) : annulée par un envoi immédiat ou une déconnexion.
   let timer: ReturnType<typeof setTimeout> | undefined;
   const cancelScheduled = () => clearTimeout(timer);
-  const scheduleSave = (delayMs: number) => { cancelScheduled(); timer = setTimeout(() => { void saveNow(); }, delayMs); };
+  const scheduleSave = (delayMs: number) => {
+    cancelScheduled();
+    timer = setTimeout(() => {
+      void saveNow();
+    }, delayMs);
+  };
 
   /**
    * « Envoyer puis se déconnecter » : écrit tout de suite ce qui n'est pas encore sur Drive

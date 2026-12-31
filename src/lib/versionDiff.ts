@@ -96,9 +96,16 @@ const same = (a: unknown, b: unknown) => stableStringify(a) === stableStringify(
 const differs = (a: number, b: number) => Math.abs(a - b) > EPS;
 const balances = (a: SavingsAccount) => ({ total: round2(a.totalAmount), own: round2(a.ownedAmount) });
 const ref = (a: SavingsAccount, m: AccountMovement): MovementRef => ({
-  accountId: a.id, accountName: a.name, id: m.id, date: m.date, label: m.label, amount: m.amount, type: m.type,
+  accountId: a.id,
+  accountName: a.name,
+  id: m.id,
+  date: m.date,
+  label: m.label,
+  amount: m.amount,
+  type: m.type,
 });
-const newestFirst = (x: MovementRef, y: MovementRef) => (y.date || '').localeCompare(x.date || '') || x.label.localeCompare(y.label);
+const newestFirst = (x: MovementRef, y: MovementRef) =>
+  (y.date || '').localeCompare(x.date || '') || x.label.localeCompare(y.label);
 
 /**
  * Compare la version de cet appareil (`localRaw`) à l'autre (`remoteRaw`). Les comptes sont
@@ -117,8 +124,12 @@ export const diffVersions = (localRaw: unknown, remoteRaw: unknown): VersionDiff
 
   for (const l of local.accounts) {
     const r = remoteById.get(l.id);
-    if (!r) { accounts.push({ id: l.id, name: l.name, local: balances(l), kind: 'only-local' }); continue; }
-    const lb = balances(l), rb = balances(r);
+    if (!r) {
+      accounts.push({ id: l.id, name: l.name, local: balances(l), kind: 'only-local' });
+      continue;
+    }
+    const lb = balances(l),
+      rb = balances(r);
     const balanceDiffers = differs(lb.total, rb.total) || differs(lb.own, rb.own);
 
     const lm = new Map(l.movements.map(m => [m.id, m]));
@@ -126,22 +137,38 @@ export const diffVersions = (localRaw: unknown, remoteRaw: unknown): VersionDiff
     let movementDiff = false;
     for (const [id, m] of lm) {
       const other = rm.get(id);
-      if (!other) { onlyLocal.push(ref(l, m)); movementDiff = true; } else if (!same(m, other)) { changedMovements++; movementDiff = true; }
+      if (!other) {
+        onlyLocal.push(ref(l, m));
+        movementDiff = true;
+      } else if (!same(m, other)) {
+        changedMovements++;
+        movementDiff = true;
+      }
     }
-    for (const [id, m] of rm) if (!lm.has(id)) { onlyRemote.push(ref(l, m)); movementDiff = true; }
+    for (const [id, m] of rm)
+      if (!lm.has(id)) {
+        onlyRemote.push(ref(l, m));
+        movementDiff = true;
+      }
 
     if (balanceDiffers) accounts.push({ id: l.id, name: l.name, local: lb, remote: rb, kind: 'balance' });
     else {
       const { movements: _lm, ...lRest } = l;
       const { movements: _rm, ...rRest } = r;
-      if (movementDiff || !same(lRest, rRest)) accounts.push({ id: l.id, name: l.name, local: lb, remote: rb, kind: 'details' });
+      if (movementDiff || !same(lRest, rRest))
+        accounts.push({ id: l.id, name: l.name, local: lb, remote: rb, kind: 'details' });
     }
   }
   for (const r of remote.accounts) {
     if (!localIds.has(r.id)) accounts.push({ id: r.id, name: r.name, remote: balances(r), kind: 'only-remote' });
   }
   // Même comptes, ordre différent : la liste des comptes a changé (rangement).
-  const orderChanged = accounts.length === 0 && !same(local.accounts.map(a => a.id), remote.accounts.map(a => a.id));
+  const orderChanged =
+    accounts.length === 0 &&
+    !same(
+      local.accounts.map(a => a.id),
+      remote.accounts.map(a => a.id),
+    );
 
   const sections: string[] = SECTION_LABELS.filter(([k]) => !same(local[k], remote[k])).map(([, label]) => label);
   if (orderChanged) sections.unshift('Ordre des comptes');
@@ -162,16 +189,26 @@ export const diffVersions = (localRaw: unknown, remoteRaw: unknown): VersionDiff
     onlyRemote,
     changedMovements,
     sections,
-    identical: accounts.length === 0 && onlyLocal.length === 0 && onlyRemote.length === 0 && changedMovements === 0 && sections.length === 0,
+    identical:
+      accounts.length === 0 &&
+      onlyLocal.length === 0 &&
+      onlyRemote.length === 0 &&
+      changedMovements === 0 &&
+      sections.length === 0,
   };
 };
 
 /** Comment nommer chaque côté dans les phrases (« sur cet appareil », « sur Drive »). */
-export interface SideLabels { local: string; remote: string }
+export interface SideLabels {
+  local: string;
+  remote: string;
+}
 
 const shortDate = (iso: string) => {
   const d = parseISODate(iso || '');
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 const movementText = (m: MovementRef) =>
   `« ${m.label || 'Mouvement'} », ${m.type === 'IN' ? '+' : '−'}${formatEUR(Math.abs(m.amount))} le ${shortDate(m.date)} (${m.accountName})`;
@@ -187,9 +224,11 @@ export const diffHighlights = (diff: VersionDiff, labels: SideLabels, limit = 6)
   for (const a of diff.accounts) {
     if (a.kind !== 'balance' || !a.local || !a.remote) continue;
     const sameTotal = !differs(a.local.total, a.remote.total);
-    lines.push(sameTotal
-      ? `${a.name} : même solde, mais votre part vaut ${formatEUR(a.local.own)} ${labels.local} et ${formatEUR(a.remote.own)} ${labels.remote}`
-      : `${a.name} : ${formatEUR(a.local.total)} ${labels.local}, ${formatEUR(a.remote.total)} ${labels.remote}`);
+    lines.push(
+      sameTotal
+        ? `${a.name} : même solde, mais votre part vaut ${formatEUR(a.local.own)} ${labels.local} et ${formatEUR(a.remote.own)} ${labels.remote}`
+        : `${a.name} : ${formatEUR(a.local.total)} ${labels.local}, ${formatEUR(a.remote.total)} ${labels.remote}`,
+    );
   }
   for (const a of diff.accounts) {
     if (a.kind === 'only-local') lines.push(`Compte « ${a.name} » seulement ${labels.local}`);
@@ -199,11 +238,15 @@ export const diffHighlights = (diff: VersionDiff, labels: SideLabels, limit = 6)
     const [first] = list;
     if (!first) return;
     if (list.length === 1) lines.push(`Seulement ${where} : ${movementText(first)}`);
-    else lines.push(`${plural(list.length, 'mouvement', 'mouvements')} seulement ${where}, dont ${movementText(first)}`);
+    else
+      lines.push(`${plural(list.length, 'mouvement', 'mouvements')} seulement ${where}, dont ${movementText(first)}`);
   };
   movementLines(diff.onlyLocal, labels.local);
   movementLines(diff.onlyRemote, labels.remote);
-  if (diff.changedMovements > 0) lines.push(`${plural(diff.changedMovements, 'mouvement modifié', 'mouvements modifiés')} (montant, libellé ou date)`);
+  if (diff.changedMovements > 0)
+    lines.push(
+      `${plural(diff.changedMovements, 'mouvement modifié', 'mouvements modifiés')} (montant, libellé ou date)`,
+    );
   for (const a of diff.accounts) {
     if (a.kind === 'details') lines.push(`${a.name} : même solde, détails du compte modifiés`);
   }
@@ -217,6 +260,9 @@ export const diffHighlights = (diff: VersionDiff, labels: SideLabels, limit = 6)
  */
 export const localBackupSummary = (diff: VersionDiff): string[] => {
   if (diff.identical) return ['Elles sont déjà dans ce qui est affiché : vous pouvez les ignorer.'];
-  const { lines, more } = diffHighlights(diff, { local: 'dans cette sauvegarde', remote: 'à l\'écran' }, 2);
-  return [...lines.map(l => `${l}.`), ...(more > 0 ? [`Et ${plural(more, 'autre différence', 'autres différences')}.`] : [])];
+  const { lines, more } = diffHighlights(diff, { local: 'dans cette sauvegarde', remote: "à l'écran" }, 2);
+  return [
+    ...lines.map(l => `${l}.`),
+    ...(more > 0 ? [`Et ${plural(more, 'autre différence', 'autres différences')}.`] : []),
+  ];
 };

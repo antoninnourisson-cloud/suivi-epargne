@@ -29,7 +29,9 @@ describe('History', () => {
 
   it('sans capital des parents : un seul chiffre, pas deux fois le même', () => {
     render(<History history={[snap('2027-01-31', 8400.5, 8400.5)]} expensesHistory={[]} />);
-    expect(screen.getByText('Votre patrimoine').nextElementSibling!.textContent!.replace(/\s/g, ' ')).toBe('8 400,50 €');
+    expect(screen.getByText('Votre patrimoine').nextElementSibling!.textContent!.replace(/\s/g, ' ')).toBe(
+      '8 400,50 €',
+    );
     expect(screen.queryByText('Votre part')).toBeNull();
   });
 
@@ -37,21 +39,47 @@ describe('History', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T12:00:00') });
     try {
       const data = { ...emptyData(), loan: { monthly: 310.45, nextOn: '2027-01-05', count: 4 } };
-      const { rerender } = render(<History history={[snap('2026-12-31', 8000, 8000)]} expensesHistory={[]} reviewData={data} />);
-      expect(document.body.textContent!.replace(/\s/g, ' ')).toContain("Prêt étudiant : encore 931,35 € à prélever, jusqu'en avril 2027.");
-      rerender(<History history={[snap('2026-12-31', 8000, 8000)]} expensesHistory={[]} reviewData={{ ...data, loan: { ...data.loan, count: 1 } }} />);
+      const { rerender } = render(
+        <History history={[snap('2026-12-31', 8000, 8000)]} expensesHistory={[]} reviewData={data} />,
+      );
+      expect(document.body.textContent!.replace(/\s/g, ' ')).toContain(
+        "Prêt étudiant : encore 931,35 € à prélever, jusqu'en avril 2027.",
+      );
+      rerender(
+        <History
+          history={[snap('2026-12-31', 8000, 8000)]}
+          expensesHistory={[]}
+          reviewData={{ ...data, loan: { ...data.loan, count: 1 } }}
+        />,
+      );
       expect(screen.queryByText(/Prêt étudiant/)).toBeNull();
-    } finally { cleanup(); vi.useRealTimers(); }
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
   });
 
   it('bilan annuel et clôture : devant en janvier-février, sous la courbe ensuite', () => {
     const order = (now: string) => {
       vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
       try {
-        render(<History history={[snap('2026-05-31', 14000, 7000), snap('2026-08-31', 15200, 8200)]} expensesHistory={[]} closingSlot={<p>Clôture</p>} />);
-        const after = screen.getByText('Clôture').compareDocumentPosition(screen.getByRole('group', { name: 'Évolution affichée' })) & Node.DOCUMENT_POSITION_FOLLOWING;
+        render(
+          <History
+            history={[snap('2026-05-31', 14000, 7000), snap('2026-08-31', 15200, 8200)]}
+            expensesHistory={[]}
+            closingSlot={<p>Clôture</p>}
+          />,
+        );
+        const after =
+          screen
+            .getByText('Clôture')
+            .compareDocumentPosition(screen.getByRole('group', { name: 'Évolution affichée' })) &
+          Node.DOCUMENT_POSITION_FOLLOWING;
         return after ? 'devant' : 'dessous';
-      } finally { cleanup(); vi.useRealTimers(); }
+      } finally {
+        cleanup();
+        vi.useRealTimers();
+      }
     };
     expect(order('2027-01-10T12:00:00')).toBe('devant');
     expect(order('2027-03-01T12:00:00')).toBe('dessous');
@@ -60,16 +88,35 @@ describe('History', () => {
   it('app laissée ouverte la nuit du réveillon : le bilan annuel passe devant sans rien recharger (AUDIT-TIME-07)', () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 31, 23, 50) });
     try {
-      render(<History history={[snap('2026-05-31', 14000, 7000), snap('2026-08-31', 15200, 8200)]} expensesHistory={[]} closingSlot={<p>Clôture</p>} />);
-      const first = () => !!(screen.getByText('Clôture').compareDocumentPosition(screen.getByRole('group', { name: 'Évolution affichée' })) & Node.DOCUMENT_POSITION_FOLLOWING);
+      render(
+        <History
+          history={[snap('2026-05-31', 14000, 7000), snap('2026-08-31', 15200, 8200)]}
+          expensesHistory={[]}
+          closingSlot={<p>Clôture</p>}
+        />,
+      );
+      const first = () =>
+        !!(
+          screen
+            .getByText('Clôture')
+            .compareDocumentPosition(screen.getByRole('group', { name: 'Évolution affichée' })) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+        );
       expect(first()).toBe(false);
-      act(() => { vi.advanceTimersByTime(11 * 60_000); });
+      act(() => {
+        vi.advanceTimersByTime(11 * 60_000);
+      });
       expect(first()).toBe(true);
-    } finally { cleanup(); vi.useRealTimers(); }
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
   });
 
   it('Patrimoine / Charges fixes en bouton segmenté (pas d’onglets dans l’onglet) ; tableau mois par mois avec l’écart réel en mois', () => {
-    render(<History history={[snap('2026-05-31', 14000, 7000), snap('2026-08-31', 15200, 8200)]} expensesHistory={[]} />);
+    render(
+      <History history={[snap('2026-05-31', 14000, 7000), snap('2026-08-31', 15200, 8200)]} expensesHistory={[]} />,
+    );
     expect(screen.queryByRole('tablist')).toBeNull();
     const group = screen.getByRole('group', { name: 'Évolution affichée' });
     const choices = Array.from(group.querySelectorAll('button'));
@@ -84,7 +131,12 @@ describe('History', () => {
   });
 
   it('après la restitution : la synthèse suit votre part, sans perte en rouge, et un seul chiffre quand tout est à vous', () => {
-    render(<History history={[snap('2026-10-31', 35000, 25500), snap('2026-12-31', 36400, 26900), snap('2027-01-31', 27500, 27500)]} expensesHistory={[]} />);
+    render(
+      <History
+        history={[snap('2026-10-31', 35000, 25500), snap('2026-12-31', 36400, 26900), snap('2027-01-31', 27500, 27500)]}
+        expensesHistory={[]}
+      />,
+    );
     const figure = (label: string) => screen.getByText(label).nextElementSibling!;
     expect(figure('Votre patrimoine').textContent!.replace(/\s/g, ' ')).toBe('27 500 €');
     expect(figure('Votre part depuis oct. 26').textContent!.replace(/\s/g, ' ')).toBe('+2 000 €');
@@ -94,23 +146,58 @@ describe('History', () => {
   });
 
   it('mois de la restitution : sur téléphone, la variation de votre part (le total, parents compris, reste sur ordinateur)', () => {
-    render(<History history={[snap('2026-12-31', 17700, 8200), snap('2027-01-31', 8400, 8400)]} expensesHistory={[]} />);
+    render(
+      <History history={[snap('2026-12-31', 17700, 8200), snap('2027-01-31', 8400, 8400)]} expensesHistory={[]} />,
+    );
     const table = screen.getByRole('table', { name: 'Variation de votre patrimoine mois par mois' });
     const header = (name: string) => screen.getByRole('columnheader', { name });
     // Colonne visible sous 640 px avec « Votre part » ; celle du total va avec la colonne Total.
     expect(header('Variation tout compris').className).toMatch(/(^|\s)sm:hidden/);
     expect(header('Variation du total, tout compris').className).toMatch(/max-sm:hidden/);
     expect(header('Total').className).toMatch(/max-sm:hidden/);
-    const cells = Array.from(table.querySelectorAll('tbody tr')[0].children).map(c => [c.className.includes('max-sm:hidden') ? 'large' : c.className.match(/(^|\s)sm:hidden/) ? 'phone' : 'all', c.textContent]);
-    expect(cells.filter(([where]) => where !== 'large').map(([, t]) => t?.replace(/\s/g, ' '))).toEqual(['janv. 27', '8 400 €', '+200 €']);
-    expect(cells.filter(([where]) => where !== 'phone').map(([, t]) => t?.replace(/\s/g, ' '))).toEqual(['janv. 27', '8 400 €', '8 400 €', '−9 300 €']);
+    const cells = Array.from(table.querySelectorAll('tbody tr')[0].children).map(c => [
+      c.className.includes('max-sm:hidden') ? 'large' : c.className.match(/(^|\s)sm:hidden/) ? 'phone' : 'all',
+      c.textContent,
+    ]);
+    expect(cells.filter(([where]) => where !== 'large').map(([, t]) => t?.replace(/\s/g, ' '))).toEqual([
+      'janv. 27',
+      '8 400 €',
+      '+200 €',
+    ]);
+    expect(cells.filter(([where]) => where !== 'phone').map(([, t]) => t?.replace(/\s/g, ' '))).toEqual([
+      'janv. 27',
+      '8 400 €',
+      '8 400 €',
+      '−9 300 €',
+    ]);
   });
 });
 
 describe('SplitProjectionCard', () => {
   const accounts: SavingsAccount[] = [
-    { id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, interestRate: 1.7, ceiling: 22950, movements: [] },
-    { id: 'av', name: 'Assurance vie', institution: 'A', type: AccountType.ASSURANCE_VIE, totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, interestRate: 3, movements: [] },
+    {
+      id: 'la',
+      name: 'Livret A',
+      institution: 'B',
+      type: AccountType.LIVRET_A,
+      totalAmount: 1000,
+      ownedAmount: 1000,
+      parentalCapital: 0,
+      interestRate: 1.7,
+      ceiling: 22950,
+      movements: [],
+    },
+    {
+      id: 'av',
+      name: 'Assurance vie',
+      institution: 'A',
+      type: AccountType.ASSURANCE_VIE,
+      totalAmount: 1000,
+      ownedAmount: 1000,
+      parentalCapital: 0,
+      interestRate: 3,
+      movements: [],
+    },
   ];
 
   it('trois répartitions ; la durée se choisit par un bouton segmenté', () => {
@@ -128,17 +215,29 @@ describe('SplitProjectionCard', () => {
   it('prêt étudiant : vos mensualités sont déduites, et la carte le dit', () => {
     // Taux à 0 : 1 000 € + 1 000 € + 120 versements de 500 € = 62 000 € dans les trois répartitions.
     const flat = accounts.map(a => ({ ...a, interestRate: 0 }));
-    const list = () => screen.getByRole('list', { name: 'Trois répartitions sur 10 ans' }).textContent!.replace(/\s/g, ' ');
-    const { rerender } = render(<SplitProjectionCard accounts={flat} fiscalConfig={emptyData().fiscalConfig} monthPlan={500} />);
+    const list = () =>
+      screen.getByRole('list', { name: 'Trois répartitions sur 10 ans' }).textContent!.replace(/\s/g, ' ');
+    const { rerender } = render(
+      <SplitProjectionCard accounts={flat} fiscalConfig={emptyData().fiscalConfig} monthPlan={500} />,
+    );
     expect(list().match(/62 000 €/g)).toHaveLength(3);
     expect(screen.queryByText(/prêt étudiant/)).toBeNull();
-    rerender(<SplitProjectionCard accounts={flat} fiscalConfig={emptyData().fiscalConfig} monthPlan={500} loanOut={{ pay: [0, 310, 310, 310], reserve: [], until: '2027-04-05' }} />);
+    rerender(
+      <SplitProjectionCard
+        accounts={flat}
+        fiscalConfig={emptyData().fiscalConfig}
+        monthPlan={500}
+        loanOut={{ pay: [0, 310, 310, 310], reserve: [], until: '2027-04-05' }}
+      />,
+    );
     expect(list().match(/61 070 €/g)).toHaveLength(3);
     expect(screen.getByText(/vos mensualités de prêt étudiant sont déduites jusqu'en avril 2027/)).toBeTruthy();
   });
 
   it('rien sans Livret A et Assurance vie', () => {
-    const { container } = render(<SplitProjectionCard accounts={accounts.slice(0, 1)} fiscalConfig={emptyData().fiscalConfig} />);
+    const { container } = render(
+      <SplitProjectionCard accounts={accounts.slice(0, 1)} fiscalConfig={emptyData().fiscalConfig} />,
+    );
     expect(container.textContent).toBe('');
   });
 });
@@ -146,7 +245,20 @@ describe('SplitProjectionCard', () => {
 describe('Agenda', () => {
   it('un événement qui mène à un écran est un bouton (jamais un bouton désactivé)', () => {
     const opened: string[] = [];
-    const data = { ...emptyData(), subscriptions: [{ id: 's', name: 'Netflix', amount: 13.49, debitAccount: '', frequency: 'monthly' as const, anchorDate: '2026-01-05', active: true }] };
+    const data = {
+      ...emptyData(),
+      subscriptions: [
+        {
+          id: 's',
+          name: 'Netflix',
+          amount: 13.49,
+          debitAccount: '',
+          frequency: 'monthly' as const,
+          anchorDate: '2026-01-05',
+          active: true,
+        },
+      ],
+    };
     render(<Agenda data={data} onOpen={v => opened.push(v)} />);
     expect(screen.getByRole('heading', { name: 'Agenda', level: 2 })).toBeTruthy();
     const row = screen.getAllByRole('button', { name: /Netflix/ })[0];

@@ -43,7 +43,11 @@ export const takeSharedFile = async (now = clockMs()): Promise<File | null> => {
     if (!(at > 0) || now - at > SHARE_MAX_AGE_MS) return null;
     const type = res.headers.get('Content-Type') || 'application/octet-stream';
     let name = 'document';
-    try { name = decodeURIComponent(res.headers.get('X-Pecule-Nom') || '') || name; } catch (e) { ignore('nom illisible : nom par défaut')(e); }
+    try {
+      name = decodeURIComponent(res.headers.get('X-Pecule-Nom') || '') || name;
+    } catch (e) {
+      ignore('nom illisible : nom par défaut')(e);
+    }
     const blob = await res.blob();
     return new File([blob], name, { type, lastModified: at });
   } finally {

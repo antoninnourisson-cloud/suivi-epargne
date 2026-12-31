@@ -7,15 +7,28 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 type Vault = typeof import('./localVault');
 // La clé est mise en cache dans le module : un module neuf par test (comme une page rechargée).
-const freshVault = async (): Promise<Vault> => { vi.resetModules(); return import('./localVault'); };
+const freshVault = async (): Promise<Vault> => {
+  vi.resetModules();
+  return import('./localVault');
+};
 
 // Une IndexedDB vide par test ; « effacer les données du site » = une nouvelle base vide.
-const wipeDatabase = () => { vi.stubGlobal('indexedDB', new IDBFactory()); };
+const wipeDatabase = () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+};
 
-const sample = { savedAt: '2026-10-19T10:00:00.000Z', fileId: 'file-1', data: { accounts: [{ id: 'a', totalAmount: 1234.56 }] } };
+const sample = {
+  savedAt: '2026-10-19T10:00:00.000Z',
+  fileId: 'file-1',
+  data: { accounts: [{ id: 'a', totalAmount: 1234.56 }] },
+};
 
-beforeEach(() => { wipeDatabase(); });
-afterEach(() => { vi.unstubAllGlobals(); });
+beforeEach(() => {
+  wipeDatabase();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('coffre local (copie des modifications pas encore sur Drive)', () => {
   it('chiffre la copie (préfixe enc1:, aucun montant lisible) et la relit à l’identique', async () => {
@@ -49,7 +62,9 @@ describe('coffre local (copie des modifications pas encore sur Drive)', () => {
       expect(JSON.parse(await vault.sealJSON(sample))).toEqual(sample);
       await expect(vault.sealJSON(sample, { encryptedOnly: true })).rejects.toThrow('VAULT_UNAVAILABLE');
       await expect(vault.openJSON(sealed)).rejects.toThrow('VAULT_UNAVAILABLE');
-    } finally { vi.unstubAllEnvs(); }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('tests unitaires seulement (jsdom sans IndexedDB) : copie lisible, pour les tests des écrans', async () => {
@@ -68,7 +83,11 @@ describe('coffre local (copie des modifications pas encore sur Drive)', () => {
   });
 
   it('IndexedDB bloquée (stockage refusé) : copie hors ligne jamais en clair, même dans les tests', async () => {
-    vi.stubGlobal('indexedDB', { open: () => { throw new Error('bloqué'); } });
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('bloqué');
+      },
+    });
     const vault = await freshVault();
     await expect(vault.sealJSON(sample, { encryptedOnly: true })).rejects.toThrow('VAULT_UNAVAILABLE');
     expect(JSON.parse(await vault.sealJSON(sample))).toEqual(sample);
@@ -78,7 +97,12 @@ describe('coffre local (copie des modifications pas encore sur Drive)', () => {
     const sealed = await (await freshVault()).sealJSON(sample);
     const real = indexedDB;
     let fail = true;
-    vi.stubGlobal('indexedDB', { open: (...a: Parameters<IDBFactory['open']>) => { if (fail) throw new Error('occupée'); return real.open(...a); } });
+    vi.stubGlobal('indexedDB', {
+      open: (...a: Parameters<IDBFactory['open']>) => {
+        if (fail) throw new Error('occupée');
+        return real.open(...a);
+      },
+    });
     const vault = await freshVault();
     await expect(vault.sealJSON(sample, { encryptedOnly: true })).rejects.toThrow('VAULT_UNAVAILABLE');
     fail = false;

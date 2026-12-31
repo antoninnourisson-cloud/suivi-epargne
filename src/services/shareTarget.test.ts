@@ -16,10 +16,15 @@ const fakeCaches = () => {
     stores,
     open: async (name: string) => {
       let s = stores.get(name);
-      if (!s) { s = new Map(); stores.set(name, s); }
+      if (!s) {
+        s = new Map();
+        stores.set(name, s);
+      }
       const store = s;
       return {
-        put: async (url: string, res: Response) => { store.set(String(url), res); },
+        put: async (url: string, res: Response) => {
+          store.set(String(url), res);
+        },
         match: async (url: string) => store.get(String(url))?.clone(),
         delete: async (url: string) => store.delete(String(url)),
       };
@@ -32,19 +37,36 @@ type FakeCaches = ReturnType<typeof fakeCaches>;
 // Le script du service worker, exécuté avec un `self` simulé.
 const loadWorker = (caches: FakeCaches) => {
   const listeners: Record<string, (e: unknown) => void> = {};
-  const self = { registration: { scope: SCOPE }, caches, addEventListener: (type: string, fn: (e: unknown) => void) => { listeners[type] = fn; } };
+  const self = {
+    registration: { scope: SCOPE },
+    caches,
+    addEventListener: (type: string, fn: (e: unknown) => void) => {
+      listeners[type] = fn;
+    },
+  };
   new Function('self', readFileSync(resolve(__dirname, '../../public/share-sw.js'), 'utf8'))(self);
   const run = (request: Request) => {
     const event = {
-      request, response: undefined as Promise<Response> | undefined, wait: undefined as Promise<unknown> | undefined,
-      respondWith(p: Promise<Response>) { this.response = p; },
-      waitUntil(p: Promise<unknown>) { this.wait = p; },
+      request,
+      response: undefined as Promise<Response> | undefined,
+      wait: undefined as Promise<unknown> | undefined,
+      respondWith(p: Promise<Response>) {
+        this.response = p;
+      },
+      waitUntil(p: Promise<unknown>) {
+        this.wait = p;
+      },
     };
     listeners.fetch(event);
     return event;
   };
   run.activate = () => {
-    const event = { wait: undefined as Promise<unknown> | undefined, waitUntil(p: Promise<unknown>) { this.wait = p; } };
+    const event = {
+      wait: undefined as Promise<unknown> | undefined,
+      waitUntil(p: Promise<unknown>) {
+        this.wait = p;
+      },
+    };
     listeners.activate(event);
     return event;
   };
@@ -61,7 +83,10 @@ const navigate = () => ({ method: 'GET', url: SCOPE, mode: 'navigate' }) as unkn
 describe('service worker : réception du partage', () => {
   let caches: FakeCaches;
   let dispatch: ReturnType<typeof loadWorker>;
-  beforeEach(() => { caches = fakeCaches(); dispatch = loadWorker(caches); });
+  beforeEach(() => {
+    caches = fakeCaches();
+    dispatch = loadWorker(caches);
+  });
 
   it('PDF : rangé avec son nom, son type et l’heure, puis redirection 303 vers l’app', async () => {
     const before = Date.now();
@@ -77,7 +102,13 @@ describe('service worker : réception du partage', () => {
   });
 
   it('garde le premier fichier accepté ; type déduit de l’extension si absent', async () => {
-    const e = dispatch(share([new File(['x'], 'notes.txt', { type: 'text/plain' }), new File(['img'], 'capture.JPG'), new File(['2'], 'b.pdf', { type: 'application/pdf' })]));
+    const e = dispatch(
+      share([
+        new File(['x'], 'notes.txt', { type: 'text/plain' }),
+        new File(['img'], 'capture.JPG'),
+        new File(['2'], 'b.pdf', { type: 'application/pdf' }),
+      ]),
+    );
     expect((await e.response!).headers.get('Location')).toBe(`${SCOPE}?partage=1`);
     const stored = caches.stores.get('pecule-partage')!.get(ENTRY)!;
     expect(stored.headers.get('Content-Type')).toBe('image/jpeg');
@@ -87,14 +118,20 @@ describe('service worker : réception du partage', () => {
   it('refus : autre type, trop lourd, aucun fichier, corps illisible — toujours une redirection', async () => {
     const loc = async (req: Request) => (await dispatch(req).response!).headers.get('Location');
     expect(await loc(share([new File(['x'], 'a.docx', { type: 'application/msword' })]))).toBe(`${SCOPE}?partage=type`);
-    expect(await loc(share([new File([new Uint8Array(15 * 1024 * 1024 + 1)], 'gros.pdf', { type: 'application/pdf' })]))).toBe(`${SCOPE}?partage=taille`);
+    expect(
+      await loc(share([new File([new Uint8Array(15 * 1024 * 1024 + 1)], 'gros.pdf', { type: 'application/pdf' })])),
+    ).toBe(`${SCOPE}?partage=taille`);
     expect(await loc(share([]))).toBe(`${SCOPE}?partage=erreur`);
-    expect(await loc(new Request(`${SCOPE}partager`, { method: 'POST', body: 'pas un formulaire' }))).toBe(`${SCOPE}?partage=erreur`);
+    expect(await loc(new Request(`${SCOPE}partager`, { method: 'POST', body: 'pas un formulaire' }))).toBe(
+      `${SCOPE}?partage=erreur`,
+    );
     expect(caches.stores.get('pecule-partage')?.get(ENTRY)).toBeUndefined();
   });
 
   it('cache indisponible : redirection avec le marqueur d’erreur', async () => {
-    caches.open = async () => { throw new Error('quota'); };
+    caches.open = async () => {
+      throw new Error('quota');
+    };
     const e = dispatch(share([new File(['%PDF'], 'a.pdf', { type: 'application/pdf' })]));
     expect((await e.response!).headers.get('Location')).toBe(`${SCOPE}?partage=erreur`);
   });
@@ -110,7 +147,10 @@ describe('service worker : réception du partage', () => {
     expect(caches.stores.get('pecule-partage')!.has(ENTRY)).toBe(true);
 
     const store = await caches.open('pecule-partage');
-    await store.put(ENTRY, new Response('vieux', { headers: { 'X-Pecule-Recu': String(Date.now() - SHARE_MAX_AGE_MS - 1) } }));
+    await store.put(
+      ENTRY,
+      new Response('vieux', { headers: { 'X-Pecule-Recu': String(Date.now() - SHARE_MAX_AGE_MS - 1) } }),
+    );
     e = dispatch(navigate());
     await e.wait;
     expect(caches.stores.get('pecule-partage')!.has(ENTRY)).toBe(false);
@@ -121,7 +161,15 @@ describe('service worker : ménage des fichiers périmés', () => {
   it('à l’activation et à chaque nouveau partage, pas seulement à la navigation', async () => {
     const caches = fakeCaches();
     const dispatch = loadWorker(caches);
-    const stale = () => caches.open('pecule-partage').then(s => s.put(ENTRY, new Response('vieux', { headers: { 'X-Pecule-Recu': String(Date.now() - SHARE_MAX_AGE_MS - 1) } })));
+    const stale = () =>
+      caches
+        .open('pecule-partage')
+        .then(s =>
+          s.put(
+            ENTRY,
+            new Response('vieux', { headers: { 'X-Pecule-Recu': String(Date.now() - SHARE_MAX_AGE_MS - 1) } }),
+          ),
+        );
     await stale();
     await dispatch.activate().wait;
     expect(caches.stores.get('pecule-partage')!.has(ENTRY)).toBe(false);
@@ -146,13 +194,21 @@ describe('page : prise du fichier partagé', () => {
     g.caches = caches;
     g.window = { location: { href: `${SCOPE}?partage=1` } };
   });
-  afterEach(() => { delete g.caches; delete g.window; });
+  afterEach(() => {
+    delete g.caches;
+    delete g.window;
+  });
 
-  const put = async (body: string, headers: Record<string, string>) => (await caches.open(SHARE_CACHE)).put(ENTRY, new Response(body, { headers }));
+  const put = async (body: string, headers: Record<string, string>) =>
+    (await caches.open(SHARE_CACHE)).put(ENTRY, new Response(body, { headers }));
 
   it('rend le fichier (nom, type) et l’efface aussitôt', async () => {
     const now = Date.now();
-    await put('%PDF', { 'Content-Type': 'application/pdf', 'X-Pecule-Nom': encodeURIComponent('Fiche été.pdf'), 'X-Pecule-Recu': String(now - 1000) });
+    await put('%PDF', {
+      'Content-Type': 'application/pdf',
+      'X-Pecule-Nom': encodeURIComponent('Fiche été.pdf'),
+      'X-Pecule-Recu': String(now - 1000),
+    });
     const file = await takeSharedFile(now);
     expect(file?.name).toBe('Fiche été.pdf');
     expect(file?.type).toBe('application/pdf');
@@ -167,7 +223,12 @@ describe('page : prise du fichier partagé', () => {
     expect(caches.stores.get(SHARE_CACHE)!.has(ENTRY)).toBe(false);
     await put('x', {});
     expect(await takeSharedFile(now)).toBeNull();
-    await (await caches.open(SHARE_CACHE)).put(ENTRY, new Response(new Uint8Array([1]), { headers: { 'X-Pecule-Nom': '%E0%A4%A', 'X-Pecule-Recu': String(now) } }));
+    await (
+      await caches.open(SHARE_CACHE)
+    ).put(
+      ENTRY,
+      new Response(new Uint8Array([1]), { headers: { 'X-Pecule-Nom': '%E0%A4%A', 'X-Pecule-Recu': String(now) } }),
+    );
     const file = await takeSharedFile(now);
     expect(file?.name).toBe('document');
     expect(file?.type).toBe('application/octet-stream');

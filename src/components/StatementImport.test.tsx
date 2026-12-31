@@ -13,41 +13,86 @@ afterEach(cleanup);
 
 const today = localTodayISO();
 const livretA: SavingsAccount = {
-  id: 'la', name: 'Livret A', institution: 'Banque', type: AccountType.LIVRET_A, totalAmount: 15200, ownedAmount: 8200, parentalCapital: 7000,
-  balanceCheckedAt: '2020-01-01', movements: [{ id: 'e', date: today, amount: 320, label: 'Épargne du mois', type: 'IN' }],
+  id: 'la',
+  name: 'Livret A',
+  institution: 'Banque',
+  type: AccountType.LIVRET_A,
+  totalAmount: 15200,
+  ownedAmount: 8200,
+  parentalCapital: 7000,
+  balanceCheckedAt: '2020-01-01',
+  movements: [{ id: 'e', date: today, amount: 320, label: 'Épargne du mois', type: 'IN' }],
 };
-const courant: SavingsAccount = { id: 'cc', name: 'Compte courant', institution: 'Banque', type: AccountType.COMPTE_COURANT, totalAmount: 3900, ownedAmount: 3900, parentalCapital: 0, movements: [] };
+const courant: SavingsAccount = {
+  id: 'cc',
+  name: 'Compte courant',
+  institution: 'Banque',
+  type: AccountType.COMPTE_COURANT,
+  totalAmount: 3900,
+  ownedAmount: 3900,
+  parentalCapital: 0,
+  movements: [],
+};
 
 const statement = (over: Partial<StatementData['accounts'][number]> = {}): StatementData => ({
-  bank: 'Banque', periodStart: '2026-09-01', periodEnd: today,
-  accounts: [{
-    name: 'Livret A ···1234', openingBalance: 14880, closingBalance: 15350, closingDate: today, ignored: 1,
-    movements: [
-      { date: today, label: 'VIR EPARGNE DU MOIS', amount: 320, type: 'IN' },
-      { date: today, label: 'VIR RECU PRIME', amount: 150, type: 'IN' },
-    ],
-    ...over,
-  }],
+  bank: 'Banque',
+  periodStart: '2026-09-01',
+  periodEnd: today,
+  accounts: [
+    {
+      name: 'Livret A ···1234',
+      openingBalance: 14880,
+      closingBalance: 15350,
+      closingDate: today,
+      ignored: 1,
+      movements: [
+        { date: today, label: 'VIR EPARGNE DU MOIS', amount: 320, type: 'IN' },
+        { date: today, label: 'VIR RECU PRIME', amount: 150, type: 'IN' },
+      ],
+      ...over,
+    },
+  ],
 });
 
 const setup = (props: Partial<StatementImportProps> = {}) => {
   const onClose = vi.fn();
   const onImport = vi.fn<StatementImportProps['onImport']>(() => null);
   const onOpenKeys = vi.fn();
-  render(<StatementImport accounts={[livretA, courant]} geminiApiKey="k" onClose={onClose} onImport={onImport} onOpenKeys={onOpenKeys} {...props} />);
+  render(
+    <StatementImport
+      accounts={[livretA, courant]}
+      geminiApiKey="k"
+      onClose={onClose}
+      onImport={onImport}
+      onOpenKeys={onOpenKeys}
+      {...props}
+    />,
+  );
   return { onClose, onImport, onOpenKeys };
 };
-const pickFile = () => fireEvent.change(screen.getByTestId('statement-file'), { target: { files: [new File(['%PDF'], 'releve.pdf', { type: 'application/pdf' })] } });
+const pickFile = () =>
+  fireEvent.change(screen.getByTestId('statement-file'), {
+    target: { files: [new File(['%PDF'], 'releve.pdf', { type: 'application/pdf' })] },
+  });
 
 describe('StatementImport', () => {
   it('« Noter ma paie ensuite » sans rien d autre à importer : la feuille se ferme, puis la suite s ouvre', async () => {
     const run = vi.fn();
     const { onClose, onImport } = setup({
       read: vi.fn(async () => statement({ name: 'Compte inconnu', closingBalance: undefined })),
-      insights: (_data, { after, setAfter, onApplied }) => <>
-        <button type="button" onClick={() => setAfter(after ? null : { pay: { date: today, amount: 1, label: 'l' }, run })}>paie</button>
-        <button type="button" onClick={() => onApplied(true)}>suivre</button>
-      </>,
+      insights: (_data, { after, setAfter, onApplied }) => (
+        <>
+          <button
+            type="button"
+            onClick={() => setAfter(after ? null : { pay: { date: today, amount: 1, label: 'l' }, run })}
+          >
+            paie
+          </button>
+          <button type="button" onClick={() => onApplied(true)}>
+            suivre
+          </button>
+        </>
+      ),
     });
     pickFile();
     fireEvent.click(await screen.findByRole('button', { name: 'suivre' }));
@@ -84,7 +129,14 @@ describe('StatementImport', () => {
     fireEvent.change(screen.getByLabelText('Compte dans Pécule'), { target: { value: 'la' } });
     expect((screen.getByRole('checkbox', { name: /VIR RECU PRIME/ }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Importer' }));
-    expect(onImport).toHaveBeenCalledWith([{ accountId: 'la', date: today, closingBalance: 15350, movements: [{ date: today, label: 'VIR RECU PRIME', amount: 150, type: 'IN' }] }]);
+    expect(onImport).toHaveBeenCalledWith([
+      {
+        accountId: 'la',
+        date: today,
+        closingBalance: 15350,
+        movements: [{ date: today, label: 'VIR RECU PRIME', amount: 150, type: 'IN' }],
+      },
+    ]);
   });
 
   it('CSV aux colonnes ambiguës : étape « Colonnes du fichier », puis relecture sans solde', async () => {
@@ -92,7 +144,9 @@ describe('StatementImport', () => {
     const csv = `Date;Libellé;Total
 ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
 `;
-    fireEvent.change(screen.getByTestId('statement-file'), { target: { files: [new File([csv], 'compte.csv', { type: 'text/csv' })] } });
+    fireEvent.change(screen.getByTestId('statement-file'), {
+      target: { files: [new File([csv], 'compte.csv', { type: 'text/csv' })] },
+    });
     await screen.findByRole('heading', { name: 'Colonnes du fichier' });
     expect(screen.getByRole('region', { name: /Aperçu des trois premières lignes/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));
@@ -104,14 +158,18 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
     fireEvent.change(screen.getByLabelText('Compte dans Pécule'), { target: { value: 'cc' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /VIR RECU PRIME/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Importer' }));
-    expect(onImport).toHaveBeenCalledWith([{ accountId: 'cc', date: today, movements: [{ date: today, label: 'VIR RECU PRIME', amount: 150, type: 'IN' }] }]);
+    expect(onImport).toHaveBeenCalledWith([
+      { accountId: 'cc', date: today, movements: [{ date: today, label: 'VIR RECU PRIME', amount: 150, type: 'IN' }] },
+    ]);
   });
 
   it('solde qui ne s’additionne pas : dit une fois, case décochée ; solde juste : rien à vérifier, case cochée', async () => {
     const open = async (rows: string[]) => {
       setup({ geminiApiKey: '' });
       const csv = `Date;Libellé;Montant;Solde\n${rows.join('\n')}\n`;
-      fireEvent.change(screen.getByTestId('statement-file'), { target: { files: [new File([csv], 'livret A.csv', { type: 'text/csv' })] } });
+      fireEvent.change(screen.getByTestId('statement-file'), {
+        target: { files: [new File([csv], 'livret A.csv', { type: 'text/csv' })] },
+      });
       await screen.findByLabelText('Compte dans Pécule');
       fireEvent.change(screen.getByLabelText('Compte dans Pécule'), { target: { value: 'la' } });
     };
@@ -128,7 +186,9 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
 
   it('fichier illisible : message en clair, sans quitter le choix', async () => {
     setup({ geminiApiKey: '' });
-    fireEvent.change(screen.getByTestId('statement-file'), { target: { files: [new File(['bonjour'], 'releve.ofx')] } });
+    fireEvent.change(screen.getByTestId('statement-file'), {
+      target: { files: [new File(['bonjour'], 'releve.ofx')] },
+    });
     expect((await screen.findByRole('alert')).textContent).toContain("n'est pas un relevé OFX");
     expect(screen.getByRole('button', { name: /Choisir le relevé/ })).toBeTruthy();
   });
@@ -148,11 +208,18 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
     expect(screen.getByText(/1 ligne illisible écartée/)).toBeTruthy();
     expect(screen.getByText(/identique au relevé/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Importer' }));
-    expect(onImport).toHaveBeenCalledWith([{ accountId: 'la', date: today, closingBalance: 15350, movements: [{ date: today, label: 'VIR RECU PRIME', amount: 150, type: 'IN' }] }]);
+    expect(onImport).toHaveBeenCalledWith([
+      {
+        accountId: 'la',
+        date: today,
+        closingBalance: 15350,
+        movements: [{ date: today, label: 'VIR RECU PRIME', amount: 150, type: 'IN' }],
+      },
+    ]);
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("écart restant, « Tout décocher », relevé qui ne tombe pas juste", async () => {
+  it('écart restant, « Tout décocher », relevé qui ne tombe pas juste', async () => {
     setup({ read: async () => statement({ openingBalance: 14000 }) });
     pickFile();
     await screen.findByRole('heading', { name: 'Relecture du relevé' });
@@ -177,7 +244,9 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
   });
 
   it('« Ne pas importer » : rien à valider ; un compte choisi deux fois est signalé', async () => {
-    const two: StatementData = { accounts: [...statement().accounts, { name: 'Livret A bis', closingBalance: 1, movements: [], ignored: 0 }] };
+    const two: StatementData = {
+      accounts: [...statement().accounts, { name: 'Livret A bis', closingBalance: 1, movements: [], ignored: 0 }],
+    };
     setup({ read: async () => two });
     pickFile();
     await screen.findByRole('heading', { name: 'Relecture du relevé' });
@@ -198,7 +267,10 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
     const checked: SavingsAccount = { ...livretA, balanceCheckedAt: '2021-07-15', movements: [] };
     const { onImport } = setup({
       accounts: [checked, courant],
-      read: async () => ({ periodEnd: '2021-06-30', accounts: [{ name: 'Livret A', closingBalance: 15000, closingDate: '2021-06-30', movements: [], ignored: 0 }] }),
+      read: async () => ({
+        periodEnd: '2021-06-30',
+        accounts: [{ name: 'Livret A', closingBalance: 15000, closingDate: '2021-06-30', movements: [], ignored: 0 }],
+      }),
     });
     expect(screen.getByText(/améliorer ses modèles/)).toBeTruthy();
     pickFile();
@@ -210,14 +282,19 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
     expect((screen.getByRole('button', { name: 'Importer' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(box);
     fireEvent.click(screen.getByRole('button', { name: 'Importer' }));
-    expect(onImport).toHaveBeenCalledWith([{ accountId: 'la', date: '2021-06-30', closingBalance: 15000, allowOlder: true, movements: [] }]);
+    expect(onImport).toHaveBeenCalledWith([
+      { accountId: 'la', date: '2021-06-30', closingBalance: 15000, allowOlder: true, movements: [] },
+    ]);
   });
 
   it("autre compte choisi : l'avertissement du compte d'avant disparaît", async () => {
     const checked: SavingsAccount = { ...livretA, balanceCheckedAt: '2021-07-15', movements: [] };
     setup({
       accounts: [checked, courant],
-      read: async () => ({ periodEnd: '2021-06-30', accounts: [{ name: 'Livret A', closingBalance: 15000, closingDate: '2021-06-30', movements: [], ignored: 0 }] }),
+      read: async () => ({
+        periodEnd: '2021-06-30',
+        accounts: [{ name: 'Livret A', closingBalance: 15000, closingDate: '2021-06-30', movements: [], ignored: 0 }],
+      }),
     });
     pickFile();
     await screen.findByRole('heading', { name: 'Relecture du relevé' });
@@ -228,10 +305,30 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
   });
 
   it('placement : opérations décochées par défaut, avec une explication', async () => {
-    const pea: SavingsAccount = { id: 'pea', name: 'PEA', institution: 'Banque', type: AccountType.PEA, totalAmount: 10000, ownedAmount: 10000, parentalCapital: 0, totalDeposits: 9000, movements: [] };
+    const pea: SavingsAccount = {
+      id: 'pea',
+      name: 'PEA',
+      institution: 'Banque',
+      type: AccountType.PEA,
+      totalAmount: 10000,
+      ownedAmount: 10000,
+      parentalCapital: 0,
+      totalDeposits: 9000,
+      movements: [],
+    };
     setup({
       accounts: [pea],
-      read: async () => ({ accounts: [{ name: 'PEA', closingBalance: 10050, closingDate: today, ignored: 0, movements: [{ date: today, label: 'ACHAT 10 MSCI WORLD', amount: 1000, type: 'OUT' }] }] }),
+      read: async () => ({
+        accounts: [
+          {
+            name: 'PEA',
+            closingBalance: 10050,
+            closingDate: today,
+            ignored: 0,
+            movements: [{ date: today, label: 'ACHAT 10 MSCI WORLD', amount: 1000, type: 'OUT' }],
+          },
+        ],
+      }),
     });
     pickFile();
     await screen.findByRole('heading', { name: 'Relecture du relevé' });
@@ -241,7 +338,8 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
   });
 
   it("document illisible, erreur de clé, refus à l'enregistrement, « Autre relevé »", async () => {
-    const read = vi.fn<(f: File) => Promise<StatementData>>()
+    const read = vi
+      .fn<(f: File) => Promise<StatementData>>()
       .mockResolvedValueOnce({ accounts: [] })
       .mockRejectedValueOnce(new StatementReadError('Gemini refuse la clé', 'key'))
       .mockResolvedValue(statement());

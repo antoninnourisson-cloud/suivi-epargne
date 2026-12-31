@@ -4,11 +4,17 @@
 import type { TaxBracket } from '../types';
 import { isISODay } from './statementDates';
 
-export interface WatchedValue<T = number> { value: T; source?: string; effectiveDate?: string; /** Phrase de la page d'où vient la valeur (serveur). */ quote?: string; quoteFound?: boolean }
+export interface WatchedValue<T = number> {
+  value: T;
+  source?: string;
+  effectiveDate?: string;
+  /** Phrase de la page d'où vient la valeur (serveur). */ quote?: string;
+  quoteFound?: boolean;
+}
 
 /** Forme attendue du relevé (tous les champs facultatifs). */
 export interface FiscalWatchResult {
-  livretARate?: WatchedValue;          // % annuel, ex. 1.7
+  livretARate?: WatchedValue; // % annuel, ex. 1.7
   lepRate?: WatchedValue;
   livretACeiling?: WatchedValue;
   lddsCeiling?: WatchedValue;
@@ -36,9 +42,23 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 
 /** Champs qui portent un nombre : la liste suit le type, un oubli ne compile pas. */
 const NUMBER_FIELDS: Record<Exclude<keyof FiscalWatchResult, 'taxBrackets'>, true> = {
-  livretARate: true, lepRate: true, livretACeiling: true, lddsCeiling: true, lepCeiling: true, lepIncomeCeilingOnePart: true,
-  lepPerHalfPart: true, socialChargesGeneral: true, socialChargesLifeInsurance: true, allowanceCap: true, allowanceMin: true,
-  decoteSingle: true, decoteThreshold: true, donation75Ceiling: true, transportExemptUntil: true, inflationAnnual: true, inflationYear: true,
+  livretARate: true,
+  lepRate: true,
+  livretACeiling: true,
+  lddsCeiling: true,
+  lepCeiling: true,
+  lepIncomeCeilingOnePart: true,
+  lepPerHalfPart: true,
+  socialChargesGeneral: true,
+  socialChargesLifeInsurance: true,
+  allowanceCap: true,
+  allowanceMin: true,
+  decoteSingle: true,
+  decoteThreshold: true,
+  donation75Ceiling: true,
+  transportExemptUntil: true,
+  inflationAnnual: true,
+  inflationYear: true,
 };
 const isNumberField = (k: string): k is keyof typeof NUMBER_FIELDS => Object.hasOwn(NUMBER_FIELDS, k);
 
@@ -61,7 +81,9 @@ const readBrackets = (v: unknown): TaxBracket[] => {
   const out = list.flatMap((b, i): TaxBracket[] => {
     if (!isObj(b) || !isNum(b.rate)) return [];
     if (isNum(b.limit)) return [{ limit: b.limit, rate: b.rate }];
-    return i === list.length - 1 && (b.limit === null || b.limit === undefined || b.limit === Infinity) ? [{ limit: Infinity, rate: b.rate }] : [];
+    return i === list.length - 1 && (b.limit === null || b.limit === undefined || b.limit === Infinity)
+      ? [{ limit: Infinity, rate: b.rate }]
+      : [];
   });
   return out.length === list.length ? out : [];
 };
@@ -73,17 +95,28 @@ export const readWatchResult = (v: unknown): FiscalWatchResult | null => {
   for (const [k, w] of Object.entries(v)) {
     if (!isObj(w)) continue;
     if (isNumberField(k) && isNum(w.value)) out[k] = { ...context(w), value: w.value };
-    if (k === 'taxBrackets' && w.value !== undefined && w.value !== null) out.taxBrackets = { ...context(w), value: readBrackets(w.value) };
+    if (k === 'taxBrackets' && w.value !== undefined && w.value !== null)
+      out.taxBrackets = { ...context(w), value: readBrackets(w.value) };
   }
   return Object.keys(out).length > 0 ? out : null;
 };
 
 /** Relevé de la veille du serveur (Workers AI, chaque lundi) : worker/src/fiscalWatchJob.ts. */
 export interface ServerFiscalWatch {
-  checkedAt: string; model: string; ok: boolean;
+  checkedAt: string;
+  model: string;
+  ok: boolean;
   values: FiscalWatchResult;
-  sources: { url: string; topic: string; status: string; fields: string[]; rejected: { field: string; reason: string }[]; error?: string }[];
-  neuronsEstimate: number; neuronsUsed?: number;
+  sources: {
+    url: string;
+    topic: string;
+    status: string;
+    fields: string[];
+    rejected: { field: string; reason: string }[];
+    error?: string;
+  }[];
+  neuronsEstimate: number;
+  neuronsUsed?: number;
 }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -93,19 +126,31 @@ const objects = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v
 export const readServerWatch = (v: unknown): ServerFiscalWatch | null => {
   if (!isObj(v) || typeof v.checkedAt !== 'string') return null;
   return {
-    checkedAt: v.checkedAt, model: text(v.model), ok: v.ok !== false, values: readWatchResult(v.values) ?? {},
+    checkedAt: v.checkedAt,
+    model: text(v.model),
+    ok: v.ok !== false,
+    values: readWatchResult(v.values) ?? {},
     sources: objects(v.sources).map(s => ({
-      url: text(s.url), topic: text(s.topic), status: text(s.status), fields: (Array.isArray(s.fields) ? s.fields : []).filter(f => typeof f === 'string'),
-      rejected: objects(s.rejected).map(r => ({ field: text(r.field), reason: text(r.reason) })), ...(typeof s.error === 'string' ? { error: s.error } : {}),
+      url: text(s.url),
+      topic: text(s.topic),
+      status: text(s.status),
+      fields: (Array.isArray(s.fields) ? s.fields : []).filter(f => typeof f === 'string'),
+      rejected: objects(s.rejected).map(r => ({ field: text(r.field), reason: text(r.reason) })),
+      ...(typeof s.error === 'string' ? { error: s.error } : {}),
     })),
-    neuronsEstimate: isNum(v.neuronsEstimate) ? v.neuronsEstimate : 0, ...(isNum(v.neuronsUsed) ? { neuronsUsed: v.neuronsUsed } : {}),
+    neuronsEstimate: isNum(v.neuronsEstimate) ? v.neuronsEstimate : 0,
+    ...(isNum(v.neuronsUsed) ? { neuronsUsed: v.neuronsUsed } : {}),
   };
 };
 
 /** Ce que l'appareil garde de la veille (hooks/useFiscalWatch). */
 export interface StoredWatch {
   /** Gemini : dernière tentative (ou date de nouvel essai), résultat et date du dernier succès. */
-  checkedAt?: string; result?: FiscalWatchResult; lastSuccessAt?: string; lastAttemptAt?: string; lastError?: string;
+  checkedAt?: string;
+  result?: FiscalWatchResult;
+  lastSuccessAt?: string;
+  lastAttemptAt?: string;
+  lastError?: string;
   /** Dernier résultat connu de la veille du serveur. */
   server?: ServerFiscalWatch;
   dismissed?: string[];

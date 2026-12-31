@@ -10,7 +10,16 @@ afterEach(cleanup);
 
 describe('ListItem', () => {
   it('titre, texte d’appui, valeur et actions ; les actions passent sous le titre sur téléphone', () => {
-    render(<ul><ListItem headline="Épargne du mois" supporting="28/09/2026" trailing="+320 €" actions={<button type="button">Agir</button>} /></ul>);
+    render(
+      <ul>
+        <ListItem
+          headline="Épargne du mois"
+          supporting="28/09/2026"
+          trailing="+320 €"
+          actions={<button type="button">Agir</button>}
+        />
+      </ul>,
+    );
     const item = screen.getByRole('listitem');
     expect(screen.getByText('Épargne du mois').className).toContain('break-words');
     expect(screen.getByText('28/09/2026')).toBeTruthy();
@@ -21,18 +30,30 @@ describe('ListItem', () => {
   });
 
   it('sans valeur ni actions, ni colonne vide ni rangée vide', () => {
-    render(<ul><ListItem headline="Seul" /></ul>);
+    render(
+      <ul>
+        <ListItem headline="Seul" />
+      </ul>,
+    );
     const item = screen.getByRole('listitem');
     expect(item.children).toHaveLength(1);
   });
 
   it('une valeur à zéro reste affichée (0 n’est pas « rien »)', () => {
-    render(<ul><ListItem headline="Solde" trailing={0} /></ul>);
+    render(
+      <ul>
+        <ListItem headline="Solde" trailing={0} />
+      </ul>,
+    );
     expect(screen.getByText('0')).toBeTruthy();
   });
 
   it('un élément à gauche est gardé tel quel', () => {
-    render(<ul><ListItem headline="Paie" leading={<span data-testid="lead">i</span>} /></ul>);
+    render(
+      <ul>
+        <ListItem headline="Paie" leading={<span data-testid="lead">i</span>} />
+      </ul>,
+    );
     expect(screen.getByTestId('lead')).toBeTruthy();
   });
 });

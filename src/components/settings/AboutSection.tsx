@@ -34,15 +34,21 @@ export const AboutSection: React.FC = () => {
       <ul className="flex flex-wrap gap-3" aria-label="Liens utiles">
         {LINKS.map(l => (
           <li key={l.href}>
-            <a href={l.href} {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              className="touch-target h-10 px-3 inline-flex items-center gap-1.5 rounded-sm border border-outline text-sm font-medium text-on-surface-variant hover:bg-on-surface/8">
-              {l.label}{l.external && <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />}
+            <a
+              href={l.href}
+              {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              className="touch-target h-10 px-3 inline-flex items-center gap-1.5 rounded-sm border border-outline text-sm font-medium text-on-surface-variant hover:bg-on-surface/8"
+            >
+              {l.label}
+              {l.external && <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />}
             </a>
           </li>
         ))}
         <li>
-          <a href="mailto:contact@pecule-app.com"
-            className="touch-target h-10 px-3 inline-flex items-center gap-1.5 rounded-sm border border-outline text-sm font-medium text-on-surface-variant hover:bg-on-surface/8">
+          <a
+            href="mailto:contact@pecule-app.com"
+            className="touch-target h-10 px-3 inline-flex items-center gap-1.5 rounded-sm border border-outline text-sm font-medium text-on-surface-variant hover:bg-on-surface/8"
+          >
             <Mail className="w-3.5 h-3.5" aria-hidden="true" /> contact@pecule-app.com
           </a>
         </li>
@@ -55,10 +61,13 @@ export const AboutSection: React.FC = () => {
             <li key={e.version}>
               <p className="text-sm font-medium text-on-surface">{e.title}</p>
               <p className="text-xs text-on-surface-variant mb-1">
-                {parseISODate(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} · version {e.version}
+                {parseISODate(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} ·
+                version {e.version}
               </p>
               <ul className="list-disc pl-5 space-y-1 text-sm text-on-surface-variant">
-                {e.items.map((it, i) => <li key={i}>{it}</li>)}
+                {e.items.map((it, i) => (
+                  <li key={i}>{it}</li>
+                ))}
               </ul>
             </li>
           ))}

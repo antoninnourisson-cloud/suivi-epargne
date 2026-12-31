@@ -13,5 +13,9 @@ export const setHaptics = (on: boolean): void => lsSet(KEY, on ? '1' : '0');
 export const haptic = (kind: keyof typeof PATTERNS): void => {
   if (!hapticsOn()) return;
   const pattern = PATTERNS[kind];
-  try { navigator.vibrate?.(typeof pattern === 'number' ? pattern : [...pattern]); } catch (e) { ignore('appareil sans vibreur')(e); }
+  try {
+    navigator.vibrate?.(typeof pattern === 'number' ? pattern : [...pattern]);
+  } catch (e) {
+    ignore('appareil sans vibreur')(e);
+  }
 };

@@ -3,7 +3,13 @@ import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
 
 const openDemo = async (page: Page, view?: string) => {
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto(`/?demo=1${view ? `&view=${view}` : ''}`);
   await expect(page.locator('main h2').first()).toBeAttached();
 };
@@ -32,7 +38,12 @@ test('les rendez-vous s’ouvrent dans Google Agenda, sans montant', async ({ pa
 test('les jalons en euros portent une date estimée', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('button', { name: 'Voir vos jalons' }).click();
-  await expect(page.getByRole('dialog', { name: 'Vos jalons' }).getByText(/^Vers [a-zéû]+ \d{4}$/).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Vos jalons' })
+      .getByText(/^Vers [a-zéû]+ \d{4}$/)
+      .first(),
+  ).toBeVisible();
 });
 
 test('un mois de répit se prend, puis s’annule', async ({ page }) => {

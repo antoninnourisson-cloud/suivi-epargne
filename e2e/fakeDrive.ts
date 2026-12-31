@@ -18,7 +18,7 @@ const CORS = {
 };
 
 type Data = typeof DEMO_DATA;
-const copyOf = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+const copyOf = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 /** Données de démonstration avec le LDDS à `amount` €. */
 export const withLdds = (amount: number, base: Data = DEMO_DATA): Data => {
   const d = copyOf(base);
@@ -28,7 +28,8 @@ export const withLdds = (amount: number, base: Data = DEMO_DATA): Data => {
   return d;
 };
 export const lddsOf = (data: unknown): number | undefined =>
-  (data as { accounts?: { name: string; totalAmount: number }[] } | null)?.accounts?.find(a => a.name === 'LDDS')?.totalAmount;
+  (data as { accounts?: { name: string; totalAmount: number }[] } | null)?.accounts?.find(a => a.name === 'LDDS')
+    ?.totalAmount;
 
 export interface FakeDrive {
   /** Contenu et révision en tête du fichier. */
@@ -60,7 +61,11 @@ export interface FakeDrive {
   remoteWrite: (content: unknown) => void;
 }
 
-export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA, opts: { localStorage?: Record<string, string> } = {}): Promise<FakeDrive> => {
+export const installFakeDrive = async (
+  page: Page,
+  initial: unknown = DEMO_DATA,
+  opts: { localStorage?: Record<string, string> } = {},
+): Promise<FakeDrive> => {
   const drive: FakeDrive = {
     content: copyOf(initial),
     head: 'r1',
@@ -89,13 +94,16 @@ export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA,
   // SDK Google : jamais chargés pendant ces parcours (sauf Google Identity Services pour un
   // rafraîchissement sans serveur, refusé comme une session révoquée).
   await page.route(/^https:\/\/apis\.google\.com\//, route => route.abort());
-  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
-    contentType: 'text/javascript', headers: CORS,
-    body: `window.google = { accounts: { oauth2: {
+  await page.route('https://accounts.google.com/gsi/client', route =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      headers: CORS,
+      body: `window.google = { accounts: { oauth2: {
       initTokenClient: () => { const c = { callback: '', requestAccessToken() { setTimeout(() => c.callback({ error: 'interaction_required' }), 0); } }; return c; },
       revoke() {},
     } } };`,
-  }));
+    }),
+  );
 
   // Serveur (build de production) : jeton refusé si la session est révoquée ; rien d'autre.
   await page.route(WORKER_ORIGIN, (route: Route) => {
@@ -103,27 +111,50 @@ export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA,
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (new URL(req.url()).pathname === '/token') {
       return drive.sessionRevoked
-        ? route.fulfill({ status: 401, headers: CORS, contentType: 'application/json', body: '{"error":"REAUTH_REQUIRED"}' })
-        : route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: '{"access_token":"e2e","expires_in":3599}' });
+        ? route.fulfill({
+            status: 401,
+            headers: CORS,
+            contentType: 'application/json',
+            body: '{"error":"REAUTH_REQUIRED"}',
+          })
+        : route.fulfill({
+            status: 200,
+            headers: CORS,
+            contentType: 'application/json',
+            body: '{"access_token":"e2e","expires_in":3599}',
+          });
     }
-    return route.fulfill({ status: 404, headers: CORS, contentType: 'application/json', body: '{"error":"NOT_FOUND"}' });
+    return route.fulfill({
+      status: 404,
+      headers: CORS,
+      contentType: 'application/json',
+      body: '{"error":"NOT_FOUND"}',
+    });
   });
 
   await page.route(/^https:\/\/www\.googleapis\.com\//, async (route: Route) => {
     const req = route.request();
     const method = req.method();
     const url = decodeURIComponent(req.url());
-    const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) });
+    const json = (body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) });
     if (drive.unreachable) return route.abort('internetdisconnected');
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (drive.sessionRevoked) return json({ error: { code: 401, errors: [{ reason: 'authError' }] } }, 401);
-    if (drive.failStatus) return json({ error: { code: drive.failStatus, errors: [{ reason: 'backendError' }] } }, drive.failStatus);
+    if (drive.failStatus)
+      return json({ error: { code: drive.failStatus, errors: [{ reason: 'backendError' }] } }, drive.failStatus);
 
     if (url.includes('/drive/v3/about?')) return json({ user: { permissionId: drive.account } });
 
     // Copies mensuelles (fichiers à part) : lues, création acceptée (et oubliée).
     if (method === 'GET' && url.includes('suivi_epargne_backup_')) {
-      return json({ files: drive.backups.map(b => ({ id: b.id, name: `suivi_epargne_backup_${b.month}.json`, createdTime: `${b.month}-01T08:00:00.000Z` })) });
+      return json({
+        files: drive.backups.map(b => ({
+          id: b.id,
+          name: `suivi_epargne_backup_${b.month}.json`,
+          createdTime: `${b.month}-01T08:00:00.000Z`,
+        })),
+      });
     }
     const backup = drive.backups.find(b => url.includes(`/files/${b.id}?alt=media`));
     if (backup) return json(backup.content);
@@ -151,29 +182,46 @@ export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA,
       if (!r) return json({ error: { code: 404 } }, 404);
       return method === 'PATCH' ? json({ id: r.id }) : json(r.content);
     }
-    if (url.includes(`/files/${drive.fileId}/revisions`)) return json({ revisions: drive.revisions.map(r => ({ id: r.id, modifiedTime: r.modifiedTime })) });
+    if (url.includes(`/files/${drive.fileId}/revisions`))
+      return json({ revisions: drive.revisions.map(r => ({ id: r.id, modifiedTime: r.modifiedTime })) });
     if (url.includes(`/files/${drive.fileId}?alt=media`)) {
-      return drive.damaged ? route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: '{"accounts":[{"id":' }) : json(drive.content);
+      return drive.damaged
+        ? route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: '{"accounts":[{"id":' })
+        : json(drive.content);
     }
-    if (url.includes(`/files/${drive.fileId}?fields=`)) return json({ headRevisionId: drive.head, modifiedTime: drive.modifiedTime });
+    if (url.includes(`/files/${drive.fileId}?fields=`))
+      return json({ headRevisionId: drive.head, modifiedTime: drive.modifiedTime });
     if (url.includes('/drive/v3/files?')) {
       if (drive.fileMissing) return json({ files: [] });
-      return json({ files: [{ id: drive.fileId, name: 'suivi_epargne.json', createdTime: '2026-01-01T00:00:00.000Z', modifiedTime: drive.modifiedTime, headRevisionId: drive.head }] });
+      return json({
+        files: [
+          {
+            id: drive.fileId,
+            name: 'suivi_epargne.json',
+            createdTime: '2026-01-01T00:00:00.000Z',
+            modifiedTime: drive.modifiedTime,
+            headRevisionId: drive.head,
+          },
+        ],
+      });
     }
     return json({ error: { code: 404 } }, 404);
   });
 
-  await page.addInitScript(({ version, extra }) => {
-    // Une seule fois par onglet : un rechargement garde ce que l'app a écrit entre-temps.
-    if (sessionStorage.getItem('e2e_seeded')) return;
-    sessionStorage.setItem('e2e_seeded', '1');
-    localStorage.setItem('last_seen_version', version);
-    localStorage.setItem('google_token', JSON.stringify({ access_token: 'e2e' }));
-    localStorage.setItem('token_expiry', String(Date.now() + 3_600_000));
-    localStorage.setItem('auth_persistence', 'true');
-    localStorage.setItem('backend_session', 'e2e-session');
-    for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, v);
-  }, { version: LATEST_VERSION, extra: opts.localStorage ?? {} });
+  await page.addInitScript(
+    ({ version, extra }) => {
+      // Une seule fois par onglet : un rechargement garde ce que l'app a écrit entre-temps.
+      if (sessionStorage.getItem('e2e_seeded')) return;
+      sessionStorage.setItem('e2e_seeded', '1');
+      localStorage.setItem('last_seen_version', version);
+      localStorage.setItem('google_token', JSON.stringify({ access_token: 'e2e' }));
+      localStorage.setItem('token_expiry', String(Date.now() + 3_600_000));
+      localStorage.setItem('auth_persistence', 'true');
+      localStorage.setItem('backend_session', 'e2e-session');
+      for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, v);
+    },
+    { version: LATEST_VERSION, extra: opts.localStorage ?? {} },
+  );
   return drive;
 };
 

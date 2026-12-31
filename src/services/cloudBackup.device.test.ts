@@ -15,8 +15,21 @@ vi.mock('./backendService', async importOriginal => ({
 }));
 
 import {
-  enableWithNewCode, enableWithExistingCode, uploadNow, maybeAutoUpload, decryptServerBackup, getDeviceEnrollment,
-  disableAndScheduleDeletion, cancelServerDeletion, getServerBackups, getServerDeletion, readStatus, failureCode, verifyRecoveryCode, checkServerCopy, tryBackup,
+  enableWithNewCode,
+  enableWithExistingCode,
+  uploadNow,
+  maybeAutoUpload,
+  decryptServerBackup,
+  getDeviceEnrollment,
+  disableAndScheduleDeletion,
+  cancelServerDeletion,
+  getServerBackups,
+  getServerDeletion,
+  readStatus,
+  failureCode,
+  verifyRecoveryCode,
+  checkServerCopy,
+  tryBackup,
 } from './cloudBackup';
 
 // Faux serveur : les copies chiffrées reçues, par date.
@@ -25,7 +38,11 @@ let requests: { method: string; url: string; proof: string | null }[];
 let deletion: { requestedAt: string; purgeAt: string } | null;
 // Le faux serveur rend un nonce avec chaque réponse (en-tête X-Pecule-Nonce), comme le vrai.
 const NONCE = 'N'.repeat(43);
-const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'X-Pecule-Nonce': NONCE } });
+const respond = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'X-Pecule-Nonce': NONCE },
+  });
 const fakeServer = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
   const method = init?.method ?? 'GET';
@@ -33,26 +50,57 @@ const fakeServer = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
   // Session liée à l'appareil : le faux serveur accepte la clé (POST /auth/bind).
   if (path === '/auth/bind' && method === 'POST') return respond(200, { ok: true, bound: true });
   requests.push({ method, url, proof: new Headers(init?.headers).get('X-Pecule-Proof') });
-  if (path === '/backup' && method === 'PUT') { server.set(`2026-10-${String(10 + server.size).padStart(2, '0')}`, String(init?.body)); return respond(200, { ok: true }); }
-  if (path === '/backup' && method === 'GET') return respond(200, { dates: [...server.keys()].sort().reverse(), ...(deletion ? { deletion } : {}) });
+  if (path === '/backup' && method === 'PUT') {
+    server.set(`2026-10-${String(10 + server.size).padStart(2, '0')}`, String(init?.body));
+    return respond(200, { ok: true });
+  }
+  if (path === '/backup' && method === 'GET')
+    return respond(200, { dates: [...server.keys()].sort().reverse(), ...(deletion ? { deletion } : {}) });
   if (path === '/backup' && method === 'DELETE') {
     deletion = { requestedAt: '2026-10-20T10:00:00.000Z', purgeAt: '2026-10-27T10:00:00.000Z' };
     return respond(200, { ok: true, scheduled: true, purgeAt: deletion.purgeAt, copies: server.size });
   }
-  if (path === '/backup/deletion' && method === 'GET') return respond(200, { deletion: deletion ? { ...deletion, copies: server.size } : null });
-  if (path === '/backup/deletion' && method === 'DELETE') { const cancelled = !!deletion; deletion = null; return respond(200, { ok: true, cancelled }); }
+  if (path === '/backup/deletion' && method === 'GET')
+    return respond(200, { deletion: deletion ? { ...deletion, copies: server.size } : null });
+  if (path === '/backup/deletion' && method === 'DELETE') {
+    const cancelled = !!deletion;
+    deletion = null;
+    return respond(200, { ok: true, cancelled });
+  }
   const m = path.match(/^\/backup\/(.+)$/);
-  if (m && method === 'GET') { const blob = server.get(decodeURIComponent(m[1])); return blob ? new Response(blob, { status: 200 }) : respond(404, {}); }
+  if (m && method === 'GET') {
+    const blob = server.get(decodeURIComponent(m[1]));
+    return blob ? new Response(blob, { status: 200 }) : respond(404, {});
+  }
   throw new Error(`requête inattendue ${method} ${url}`);
 });
 
-const portfolio = (amount: number): GlobalAppData => ({
-  ...emptyData(),
-  accounts: [{ id: 'a', name: 'Livret A', institution: 'Banque', type: 'Livret A', totalAmount: amount, ownedAmount: amount, parentalCapital: 0, movements: [] }],
-  config: { ...emptyData().config, geminiApiKey: 'clé-de-cet-appareil' } as GlobalAppData['config'],
-} as GlobalAppData);
+const portfolio = (amount: number): GlobalAppData =>
+  ({
+    ...emptyData(),
+    accounts: [
+      {
+        id: 'a',
+        name: 'Livret A',
+        institution: 'Banque',
+        type: 'Livret A',
+        totalAmount: amount,
+        ownedAmount: amount,
+        parentalCapital: 0,
+        movements: [],
+      },
+    ],
+    config: { ...emptyData().config, geminiApiKey: 'clé-de-cet-appareil' } as GlobalAppData['config'],
+  }) as GlobalAppData;
 
-const codeOf = async (p: Promise<unknown>) => { try { await p; return 'ok'; } catch (e) { return failureCode(e); } };
+const codeOf = async (p: Promise<unknown>) => {
+  try {
+    await p;
+    return 'ok';
+  } catch (e) {
+    return failureCode(e);
+  }
+};
 const latest = () => [...server.keys()].sort().reverse()[0];
 
 beforeEach(() => {
@@ -64,7 +112,10 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('backend_session', 'session-token-session-token');
 });
-afterEach(() => { vi.unstubAllGlobals(); fakeServer.mockClear(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  fakeServer.mockClear();
+});
 
 describe('sauvegarde de secours sur cet appareil', () => {
   it('nouveau code → envoi chiffré → relu avec le code, données identiques (sans la clé Gemini de l’appareil)', async () => {
@@ -118,7 +169,10 @@ describe('sauvegarde de secours sur cet appareil', () => {
     const at = new Date('2027-10-20T09:00:00.000Z');
     // Casse et tirets ignorés, comme à la restauration.
     expect(await verifyRecoveryCode(code.toLowerCase(), at)).toBe(true);
-    expect(await getDeviceEnrollment()).toMatchObject({ enabledAt: expect.any(String), codeCheckedAt: at.toISOString() });
+    expect(await getDeviceEnrollment()).toMatchObject({
+      enabledAt: expect.any(String),
+      codeCheckedAt: at.toISOString(),
+    });
     expect(fakeServer).not.toHaveBeenCalled();
     // La clé de l'appareil chiffre toujours : l'envoi suivant se relit avec le même code.
     await uploadNow(portfolio(700));
@@ -162,9 +216,17 @@ describe('sauvegarde de secours sur cet appareil', () => {
     it('copie d’un autre appareil, ou serveur injoignable : rien à reprocher à la copie', async () => {
       await enableWithNewCode(generateRecoveryCode().code);
       await uploadNow(portfolio(100));
-      server.set('2026-12-31', JSON.stringify({ ...JSON.parse(server.get(latest())!), createdAt: '2026-12-31T00:00:00.000Z' }));
+      server.set(
+        '2026-12-31',
+        JSON.stringify({ ...JSON.parse(server.get(latest())!), createdAt: '2026-12-31T00:00:00.000Z' }),
+      );
       expect(await checkServerCopy(later(2))).toBe(false);
-      vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('hors ligne'); }));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw new TypeError('hors ligne');
+        }),
+      );
       expect(await checkServerCopy(later(4))).toBe(false);
       expect(readStatus().lastError).toBeUndefined();
       expect(readStatus().lastUploadAt).toBeTruthy();
@@ -220,21 +282,34 @@ describe('sauvegarde de secours sur cet appareil', () => {
     await enableWithNewCode(generateRecoveryCode().code);
     await uploadNow(portfolio(1));
     const before = readStatus();
-    vi.stubGlobal('fetch', vi.fn(async () => respond(413, {})));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => respond(413, {})),
+    );
     expect(await codeOf(uploadNow(portfolio(2)))).toBe('TOO_LARGE');
-    expect(readStatus()).toMatchObject({ lastUploadAt: before.lastUploadAt, lastHash: before.lastHash, lastError: 'TOO_LARGE' });
+    expect(readStatus()).toMatchObject({
+      lastUploadAt: before.lastUploadAt,
+      lastHash: before.lastHash,
+      lastError: 'TOO_LARGE',
+    });
   });
 
   it('désactiver : effacement des copies programmé sur le serveur, puis clé et statut de cet appareil effacés', async () => {
     await enableWithNewCode(generateRecoveryCode().code);
     await uploadNow(portfolio(1));
     expect(await disableAndScheduleDeletion()).toEqual({ copies: 1, purgeAt: '2026-10-27T10:00:00.000Z' });
-    expect(await getServerBackups()).toEqual({ dates: [latest()], deletion: { requestedAt: '2026-10-20T10:00:00.000Z', purgeAt: '2026-10-27T10:00:00.000Z' } });
+    expect(await getServerBackups()).toEqual({
+      dates: [latest()],
+      deletion: { requestedAt: '2026-10-20T10:00:00.000Z', purgeAt: '2026-10-27T10:00:00.000Z' },
+    });
     expect(await getDeviceEnrollment()).toBeNull();
     expect(readStatus()).toEqual({});
     expect(await codeOf(uploadNow(portfolio(1)))).toBe('NOT_ENABLED');
     // Lecture légère faite à chaque ouverture de l'app (bandeau d'alerte).
-    expect(await getServerDeletion()).toEqual({ requestedAt: '2026-10-20T10:00:00.000Z', purgeAt: '2026-10-27T10:00:00.000Z' });
+    expect(await getServerDeletion()).toEqual({
+      requestedAt: '2026-10-20T10:00:00.000Z',
+      purgeAt: '2026-10-27T10:00:00.000Z',
+    });
     expect(await cancelServerDeletion()).toBe(true);
     expect((await getServerBackups()).deletion).toBeNull();
     expect(await getServerDeletion()).toBeNull();

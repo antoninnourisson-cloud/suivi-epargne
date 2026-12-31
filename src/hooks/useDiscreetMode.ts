@@ -26,7 +26,9 @@ const init = (): boolean => {
 const subscribe = (listener: () => void) => {
   init();
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 };
 
 /** Active ou coupe le mode discret, et l'enregistre sur cet appareil (rien si le stockage est bloqué). */
@@ -37,7 +39,11 @@ const setDiscreetMode = (on: boolean) => {
 };
 
 /** Pour les tests : oublie l'état et rend les montants visibles. */
-export const resetDiscreetModeForTests = () => { state = null; listeners.clear(); setDiscreetAmounts(false); };
+export const resetDiscreetModeForTests = () => {
+  state = null;
+  listeners.clear();
+  setDiscreetAmounts(false);
+};
 
 export const useDiscreetMode = () => {
   const discreet = useSyncExternalStore(subscribe, init, init);

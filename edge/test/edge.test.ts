@@ -2,15 +2,25 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import edge, { SECURITY_HEADERS, IMMUTABLE, REVALIDATE, cacheControlFor } from '../src/index';
 
 const origin = (init: ResponseInit = {}, body: BodyInit | null = '<!doctype html><title>Pécule</title>') =>
-  vi.fn(async (_req: Request) => new Response(body, {
-    status: 200,
-    ...init,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=600', ETag: '"abc"', ...(init.headers as Record<string, string> | undefined) },
-  }));
+  vi.fn(
+    async (_req: Request) =>
+      new Response(body, {
+        status: 200,
+        ...init,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'max-age=600',
+          ETag: '"abc"',
+          ...(init.headers as Record<string, string> | undefined),
+        },
+      }),
+  );
 
 const call = (url: string, init?: RequestInit) => edge.fetch(new Request(url, init));
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('en-têtes de sécurité', () => {
   it('relaie la requête inchangée et ajoute les en-têtes', async () => {
@@ -70,21 +80,50 @@ describe('en-têtes de sécurité', () => {
 
 describe('en-têtes de cache', () => {
   const served = async (path: string, contentType = 'application/javascript', status = 200) => {
-    vi.stubGlobal('fetch', origin({ status, headers: { 'Content-Type': contentType, 'Cache-Control': 'max-age=14400', Expires: 'Tue, 20 Oct 2026 14:00:00 GMT' } }, status === 304 ? null : 'x'));
+    vi.stubGlobal(
+      'fetch',
+      origin(
+        {
+          status,
+          headers: {
+            'Content-Type': contentType,
+            'Cache-Control': 'max-age=14400',
+            Expires: 'Tue, 20 Oct 2026 14:00:00 GMT',
+          },
+        },
+        status === 304 ? null : 'x',
+      ),
+    );
     return call(`https://pecule-app.com${path}`);
   };
 
   it('fichiers hachés par Vite : un an, immutable', async () => {
-    for (const path of ['/assets/index-RQF3CMlT.js', '/assets/AreaSeriesChart-BRS7Y0-C.js', '/assets/index-Dx_9aZ1q.css', '/workbox-9c191d2f.js']) {
+    for (const path of [
+      '/assets/index-RQF3CMlT.js',
+      '/assets/AreaSeriesChart-BRS7Y0-C.js',
+      '/assets/index-Dx_9aZ1q.css',
+      '/workbox-9c191d2f.js',
+    ]) {
       const res = await served(path);
       expect(res.headers.get('Cache-Control'), path).toBe(IMMUTABLE);
       expect(res.headers.get('Expires')).toBeNull();
     }
-    expect((await served('/assets/index-RQF3CMlT.js', 'application/javascript', 304)).headers.get('Cache-Control')).toBe(IMMUTABLE);
+    expect(
+      (await served('/assets/index-RQF3CMlT.js', 'application/javascript', 304)).headers.get('Cache-Control'),
+    ).toBe(IMMUTABLE);
   });
 
   it('pages, service worker, extension push, enregistrement et manifeste : revalidés à chaque fois', async () => {
-    for (const path of ['/', '/index.html', '/confidentialite.html', '/sw.js', '/push-sw.js', '/share-sw.js', '/registerSW.js', '/manifest.webmanifest']) {
+    for (const path of [
+      '/',
+      '/index.html',
+      '/confidentialite.html',
+      '/sw.js',
+      '/push-sw.js',
+      '/share-sw.js',
+      '/registerSW.js',
+      '/manifest.webmanifest',
+    ]) {
       expect((await served(path)).headers.get('Cache-Control'), path).toBe(REVALIDATE);
     }
     expect((await served('/presentation', 'text/html; charset=utf-8')).headers.get('Cache-Control')).toBe(REVALIDATE);

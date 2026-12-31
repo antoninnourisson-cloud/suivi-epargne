@@ -14,16 +14,30 @@ const seedSharedFile = async (page: Page, file: Shared) => {
   await page.goto('/presentation.html');
   await page.evaluate(async f => {
     const cache = await caches.open('pecule-partage');
-    await cache.put(new URL('partage/fichier', location.href).href, new Response(f.body, {
-      headers: { 'Content-Type': f.type, 'X-Pecule-Nom': encodeURIComponent(f.name), 'X-Pecule-Recu': String(Date.now()) },
-    }));
+    await cache.put(
+      new URL('partage/fichier', location.href).href,
+      new Response(f.body, {
+        headers: {
+          'Content-Type': f.type,
+          'X-Pecule-Nom': encodeURIComponent(f.name),
+          'X-Pecule-Recu': String(Date.now()),
+        },
+      }),
+    );
   }, file);
 };
-const sharedCount = (page: Page) => page.evaluate(async () => (await (await caches.open('pecule-partage')).keys()).length);
+const sharedCount = (page: Page) =>
+  page.evaluate(async () => (await (await caches.open('pecule-partage')).keys()).length);
 
 test.beforeEach(async ({ page }) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
 });
 
 test.describe('Partager vers Pécule (démo)', () => {
@@ -45,23 +59,54 @@ test.describe('Partager vers Pécule (démo)', () => {
   });
 
   test('fiche de paie : lue par Gemini (simulé), enregistrée sans lien Drive', async ({ page }) => {
-    await page.addInitScript(() => { try { localStorage.setItem('gemini_api_key', 'cle-de-test'); } catch { /* ignoré */ } });
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('gemini_api_key', 'cle-de-test');
+      } catch {
+        /* ignoré */
+      }
+    });
     // Seul l'envoi du document compte (la veille fiscale de la démo interroge aussi Gemini).
     let sentToGemini = 0;
     await page.route('https://generativelanguage.googleapis.com/**', route => {
       if (!route.request().postData()?.includes('JVBERi0x')) return route.abort();
       sentToGemini++;
       // Mois absent de la démo : pas de choix « Remplacer / Ajouter » à l'enregistrement.
-      return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ employer: 'Entreprise Partage', period: '2019-09', grossAmount: 3000, netPaid: 2345.67 }) }] } }] } });
+      return route.fulfill({
+        json: {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      employer: 'Entreprise Partage',
+                      period: '2019-09',
+                      grossAmount: 3000,
+                      netPaid: 2345.67,
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      });
     });
-    await seedSharedFile(page, { name: 'Bulletin partagé.pdf', type: 'application/pdf', body: '%PDF-1.4 fiche fictive' });
+    await seedSharedFile(page, {
+      name: 'Bulletin partagé.pdf',
+      type: 'application/pdf',
+      body: '%PDF-1.4 fiche fictive',
+    });
     await page.goto('/?demo=1&partage=1');
     const sheet = page.getByRole('dialog', { name: 'Que voulez-vous importer ?' });
     await expect(sheet).toBeVisible({ timeout: 20_000 });
     expect(sentToGemini).toBe(0);
     await sheet.getByRole('button', { name: /Fiche de paie/ }).click();
 
-    await expect(page.getByRole('heading', { name: 'Fiches de paie', level: 3, exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Fiches de paie', level: 3, exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page).toHaveTitle('Pilotage · Fiches de paie · Pécule');
     await expect(page.getByRole('heading', { name: 'Bulletin partagé.pdf' })).toBeVisible();
     await expect(page.getByText(/pas copiée sur votre Drive/)).toBeVisible();
@@ -103,7 +148,11 @@ test.describe('Partager vers Pécule (service worker du build)', () => {
     expect(manifest.lang).toBe('fr');
     expect(manifest.id).toBeUndefined();
     expect(manifest.start_url).toBe('./');
-    expect(manifest.share_target).toMatchObject({ action: './partager', method: 'POST', enctype: 'multipart/form-data' });
+    expect(manifest.share_target).toMatchObject({
+      action: './partager',
+      method: 'POST',
+      enctype: 'multipart/form-data',
+    });
     const accept: string[] = manifest.share_target.params.files[0].accept;
     expect(accept).toContain('application/pdf');
     expect(accept.every(t => t.includes('/'))).toBe(true);
@@ -111,16 +160,22 @@ test.describe('Partager vers Pécule (service worker du build)', () => {
 
   test('POST multipart sur « partager » : fichier rangé, redirection, puis choix dans l’app', async ({ page }) => {
     await page.goto('/');
-    await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active?.state), { timeout: 20_000 }).toBe('activated');
+    await expect
+      .poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active?.state), { timeout: 20_000 })
+      .toBe('activated');
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 20_000 }).toBe(true);
 
-    const post = (name: string, type: string) => page.evaluate(async f => {
-      const form = new FormData();
-      form.append('fichiers', new File(['%PDF-1.4'], f.name, { type: f.type }));
-      const r = await fetch('./partager', { method: 'POST', body: form, redirect: 'manual' });
-      const followed = await fetch('./partager', { method: 'POST', body: form });
-      return { type: r.type, url: followed.url };
-    }, { name, type });
+    const post = (name: string, type: string) =>
+      page.evaluate(
+        async f => {
+          const form = new FormData();
+          form.append('fichiers', new File(['%PDF-1.4'], f.name, { type: f.type }));
+          const r = await fetch('./partager', { method: 'POST', body: form, redirect: 'manual' });
+          const followed = await fetch('./partager', { method: 'POST', body: form });
+          return { type: r.type, url: followed.url };
+        },
+        { name, type },
+      );
 
     const refused = await post('notes.txt', 'text/plain');
     expect(refused.type).toBe('opaqueredirect');
@@ -138,12 +193,20 @@ test.describe('Partager vers Pécule (service worker du build)', () => {
     expect(await sharedCount(page)).toBe(0);
   });
 
-  test('relevé OFX partagé sans type précis : reconnu à son extension, ouvert dans « Lire un relevé »', async ({ page }) => {
+  test('relevé OFX partagé sans type précis : reconnu à son extension, ouvert dans « Lire un relevé »', async ({
+    page,
+  }) => {
     await page.goto('/');
-    await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active?.state), { timeout: 20_000 }).toBe('activated');
+    await expect
+      .poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active?.state), { timeout: 20_000 })
+      .toBe('activated');
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 20_000 }).toBe(true);
     const ofx = [
-      'OFXHEADER:100', 'DATA:OFXSGML', 'VERSION:102', '', '<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR',
+      'OFXHEADER:100',
+      'DATA:OFXSGML',
+      'VERSION:102',
+      '',
+      '<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR',
       '<BANKACCTFROM><BANKID>12345<ACCTID>00012345678<ACCTTYPE>CHECKING</BANKACCTFROM>',
       '<BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261102<TRNAMT>-42.50<FITID>A1<NAME>Courses</STMTTRN></BANKTRANLIST>',
       '<LEDGERBAL><BALAMT>1234.56<DTASOF>20261103</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>',

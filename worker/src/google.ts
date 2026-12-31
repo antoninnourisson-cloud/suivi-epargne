@@ -14,11 +14,7 @@ import type { GlobalAppData } from '../../src/types';
 import { migrate } from '../../src/lib/schema';
 import { ignore } from '../../src/lib/ignore';
 
-export const OAUTH_SCOPES = [
-  'openid',
-  'email',
-  'https://www.googleapis.com/auth/drive.file',
-].join(' ');
+export const OAUTH_SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/drive.file'].join(' ');
 
 export interface TokenResponse {
   access_token: string;
@@ -31,7 +27,14 @@ export interface TokenResponse {
 export class GoogleAuthError extends Error {
   // `invalid_grant` = refresh token révoqué ou expiré : il faut se reconnecter.
   // `status` : statut HTTP de la réponse, absent si Google n'a pas répondu.
-  constructor(public code: string, message: string, public status?: number) { super(message); this.name = 'GoogleAuthError'; }
+  constructor(
+    public code: string,
+    message: string,
+    public status?: number,
+  ) {
+    super(message);
+    this.name = 'GoogleAuthError';
+  }
 }
 
 /** Délais maximaux (ms) des appels sortants : sans eux, un service qui ne répond pas bloque la tournée. */
@@ -54,18 +57,37 @@ const postToken = async (params: Record<string, string>): Promise<TokenResponse>
     if (isTimeout(e)) throw new GoogleAuthError('TIMEOUT', 'Google token endpoint timeout');
     throw new GoogleAuthError('NETWORK', 'Google token endpoint unreachable');
   }
-  const json = await res.json<Partial<TokenResponse> & { error?: string; error_description?: string }>().catch(ignore('corps illisible : le code HTTP suffit', null));
-  if (!res.ok) throw new GoogleAuthError(json?.error || `HTTP_${res.status}`, json?.error_description || 'Google token endpoint error', res.status);
+  const json = await res
+    .json<Partial<TokenResponse> & { error?: string; error_description?: string }>()
+    .catch(ignore('corps illisible : le code HTTP suffit', null));
+  if (!res.ok)
+    throw new GoogleAuthError(
+      json?.error || `HTTP_${res.status}`,
+      json?.error_description || 'Google token endpoint error',
+      res.status,
+    );
   // Réponse coupée ou vide : sans jeton, la suite échouerait chez Drive sous un autre nom.
-  if (!json || typeof json.access_token !== 'string' || !json.access_token) throw new GoogleAuthError('BAD_RESPONSE', 'Google token endpoint: no access token', res.status);
+  if (!json || typeof json.access_token !== 'string' || !json.access_token)
+    throw new GoogleAuthError('BAD_RESPONSE', 'Google token endpoint: no access token', res.status);
   return { ...json, access_token: json.access_token, expires_in: json.expires_in ?? 0 };
 };
 
 export const exchangeCode = (code: string, clientId: string, clientSecret: string, redirectUri: string) =>
-  postToken({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' });
+  postToken({
+    code,
+    client_id: clientId,
+    client_secret: clientSecret,
+    redirect_uri: redirectUri,
+    grant_type: 'authorization_code',
+  });
 
 export const refreshAccessToken = (refreshToken: string, clientId: string, clientSecret: string) =>
-  postToken({ refresh_token: refreshToken, client_id: clientId, client_secret: clientSecret, grant_type: 'refresh_token' });
+  postToken({
+    refresh_token: refreshToken,
+    client_id: clientId,
+    client_secret: clientSecret,
+    grant_type: 'refresh_token',
+  });
 
 /**
  * Identité portée par l'id_token. Pas de vérification de signature : le jeton vient
@@ -73,7 +95,13 @@ export const refreshAccessToken = (refreshToken: string, clientId: string, clien
  * client — cas explicitement prévu par OpenID Connect Core §3.1.3.7.
  */
 interface IdTokenClaims {
-  sub: string; email?: string; email_verified?: boolean; aud?: string | string[]; iss?: string; exp?: number; azp?: string;
+  sub: string;
+  email?: string;
+  email_verified?: boolean;
+  aud?: string | string[];
+  iss?: string;
+  exp?: number;
+  azp?: string;
 }
 
 export const decodeIdToken = (idToken: string): IdTokenClaims => {
@@ -89,7 +117,11 @@ const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
  * Même reçu en back-channel, on vérifie que le jeton est bien émis par Google POUR ce
  * client (OIDC Core §3.1.3.7, points 2-3) et qu'il n'est pas expiré.
  */
-export const verifyIdTokenClaims = (claims: IdTokenClaims, clientId: string, nowSeconds = Math.floor(clockMs() / 1000)): boolean => {
+export const verifyIdTokenClaims = (
+  claims: IdTokenClaims,
+  clientId: string,
+  nowSeconds = Math.floor(clockMs() / 1000),
+): boolean => {
   if (!claims || typeof claims.sub !== 'string' || !claims.sub) return false;
   if (!claims.iss || !GOOGLE_ISSUERS.includes(claims.iss)) return false;
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
@@ -122,10 +154,13 @@ const DATA_FILE_NAME = 'suivi_epargne.json';
 export const readDataFile = async (accessToken: string): Promise<GlobalAppData | null> => {
   const q = encodeURIComponent(`name = '${DATA_FILE_NAME}' and trashed = false`);
   const order = encodeURIComponent('modifiedTime desc');
-  const list = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)&orderBy=${order}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    signal: AbortSignal.timeout(DRIVE_TIMEOUT_MS),
-  }).catch(driveFailure);
+  const list = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)&orderBy=${order}`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(DRIVE_TIMEOUT_MS),
+    },
+  ).catch(driveFailure);
   if (!list.ok) throw new Error(`DRIVE_LIST_${list.status}`);
   const [latest] = (((await list.json()) as { files?: { id: string; modifiedTime?: string }[] }).files || [])
     // Tri refait ici, comme dans l'app : l'ordre de l'API n'est pas une garantie.

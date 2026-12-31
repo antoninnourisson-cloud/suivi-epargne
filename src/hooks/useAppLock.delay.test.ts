@@ -10,13 +10,22 @@ import fc from 'fast-check';
 vi.mock('../services/googleDriveService', () => ({ hasStoredSession: () => false }));
 
 import { useAppLock, shouldLockOnReturn, FILE_PICKER_GRACE_MS, type HiddenStamp } from './useAppLock';
-import { getLockDelayMs, setLockDelayMs, DEFAULT_LOCK_DELAY_MS, LOCK_DELAYS_MS, type LockDelayMs } from '../services/appLockService';
+import {
+  getLockDelayMs,
+  setLockDelayMs,
+  DEFAULT_LOCK_DELAY_MS,
+  LOCK_DELAYS_MS,
+  type LockDelayMs,
+} from '../services/appLockService';
 
 const MIN = 60_000;
 let wall = Date.UTC(2026, 9, 29, 12, 0, 0);
 let mono = 1_000;
 
-const advance = (ms: number) => { wall += ms; mono += ms; };
+const advance = (ms: number) => {
+  wall += ms;
+  mono += ms;
+};
 
 const setVisibility = (state: 'hidden' | 'visible') => {
   Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
@@ -34,7 +43,9 @@ const setPin = () => {
 /** Hook monté, déverrouillé (comme après la saisie du code). */
 const unlocked = () => {
   const hook = renderHook(() => useAppLock());
-  act(() => { hook.result.current.unlock(); });
+  act(() => {
+    hook.result.current.unlock();
+  });
   expect(hook.result.current.locked).toBe(false);
   return hook;
 };
@@ -54,7 +65,9 @@ beforeEach(() => {
   Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
   setPin();
 });
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('délai avant verrouillage (réglage de l’appareil)', () => {
   it('5 minutes par défaut ; valeur illisible ou inconnue : le défaut', () => {
@@ -131,7 +144,9 @@ describe('délai avant verrouillage (réglage de l’appareil)', () => {
     const { result } = renderHook(() => useAppLock());
     expect(result.current.locked).toBe(true);
     expect(result.current.revealed).toBe(false);
-    act(() => { result.current.unlock(); });
+    act(() => {
+      result.current.unlock();
+    });
     expect(result.current.revealed).toBe(true);
   });
 });
@@ -141,12 +156,16 @@ describe('choix de fichier lancé par l’app', () => {
     setLockDelayMs(0);
     const { result } = unlocked();
     const input = fileInput();
-    act(() => { input.click(); });
+    act(() => {
+      input.click();
+    });
     hide();
     expect(result.current.locked).toBe(false);
     advance(2 * MIN);
     show();
-    act(() => { input.dispatchEvent(new Event('change')); });
+    act(() => {
+      input.dispatchEvent(new Event('change'));
+    });
     expect(result.current.locked).toBe(false);
     // Suspension terminée : le passage suivant en arrière-plan verrouille.
     hide();
@@ -157,10 +176,14 @@ describe('choix de fichier lancé par l’app', () => {
     setLockDelayMs(MIN);
     const { result } = unlocked();
     const input = fileInput();
-    act(() => { input.click(); });
+    act(() => {
+      input.click();
+    });
     hide();
     advance(2 * MIN);
-    act(() => { input.dispatchEvent(new Event('change')); });
+    act(() => {
+      input.dispatchEvent(new Event('change'));
+    });
     show();
     expect(result.current.locked).toBe(false);
   });
@@ -169,8 +192,12 @@ describe('choix de fichier lancé par l’app', () => {
     setLockDelayMs(0);
     const { result } = unlocked();
     const input = fileInput();
-    act(() => { input.click(); });
-    act(() => { input.dispatchEvent(new Event('cancel')); });
+    act(() => {
+      input.click();
+    });
+    act(() => {
+      input.dispatchEvent(new Event('cancel'));
+    });
     hide();
     expect(result.current.locked).toBe(true);
   });
@@ -179,7 +206,9 @@ describe('choix de fichier lancé par l’app', () => {
     setLockDelayMs(0);
     const { result } = unlocked();
     const input = fileInput();
-    act(() => { input.click(); });
+    act(() => {
+      input.click();
+    });
     hide();
     expect(result.current.locked).toBe(false);
     advance(FILE_PICKER_GRACE_MS + 1000);
@@ -192,7 +221,9 @@ describe('choix de fichier lancé par l’app', () => {
     const { result } = unlocked();
     const button = document.createElement('button');
     document.body.appendChild(button);
-    act(() => { button.click(); });
+    act(() => {
+      button.click();
+    });
     hide();
     expect(result.current.locked).toBe(true);
   });
@@ -209,7 +240,9 @@ describe('focus', () => {
     expect(result.current.locked).toBe(true);
     field.blur();
     show();
-    act(() => { result.current.unlock(); });
+    act(() => {
+      result.current.unlock();
+    });
     expect(document.activeElement).toBe(field);
   });
 });
@@ -222,19 +255,34 @@ describe('shouldLockOnReturn', () => {
   });
 
   it('propriété : sans suspension ni horloge reculée, verrou si et seulement si l’absence atteint le délai', () => {
-    fc.assert(fc.property(
-      fc.constantFrom<LockDelayMs>(...LOCK_DELAYS_MS), fc.integer({ min: 0, max: 60 * MIN }), fc.integer({ min: 0, max: 60 * MIN }),
-      (delayMs, wallElapsed, monoElapsed) => {
-        const lock = shouldLockOnReturn({ hidden: at(1e9, 1e6), now: at(1e9 + wallElapsed, 1e6 + monoElapsed), delayMs, suspendedUntil: 0 });
-        return lock === (Math.max(wallElapsed, monoElapsed) >= delayMs);
-      },
-    ));
+    fc.assert(
+      fc.property(
+        fc.constantFrom<LockDelayMs>(...LOCK_DELAYS_MS),
+        fc.integer({ min: 0, max: 60 * MIN }),
+        fc.integer({ min: 0, max: 60 * MIN }),
+        (delayMs, wallElapsed, monoElapsed) => {
+          const lock = shouldLockOnReturn({
+            hidden: at(1e9, 1e6),
+            now: at(1e9 + wallElapsed, 1e6 + monoElapsed),
+            delayMs,
+            suspendedUntil: 0,
+          });
+          return lock === Math.max(wallElapsed, monoElapsed) >= delayMs;
+        },
+      ),
+    );
   });
 
   it('propriété : une suspension encore valable au retour empêche toujours le verrou', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 60 * MIN }), fc.integer({ min: 0, max: FILE_PICKER_GRACE_MS }), (elapsed, left) => {
-      const now = 1e9 + elapsed;
-      return !shouldLockOnReturn({ hidden: at(1e9), now: at(now), delayMs: 0, suspendedUntil: now + left });
-    }));
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 60 * MIN }),
+        fc.integer({ min: 0, max: FILE_PICKER_GRACE_MS }),
+        (elapsed, left) => {
+          const now = 1e9 + elapsed;
+          return !shouldLockOnReturn({ hidden: at(1e9), now: at(now), delayMs: 0, suspendedUntil: now + left });
+        },
+      ),
+    );
   });
 });

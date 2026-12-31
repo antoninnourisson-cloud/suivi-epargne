@@ -30,9 +30,14 @@ const FiscalClock: React.FC<{ items: FiscalClockItem[] }> = ({ items }) => {
         {items.map(item => {
           const Icon = item.isAvailable ? Unlock : Lock;
           return (
-            <li key={item.id} className="rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low p-5 text-on-surface flex flex-col gap-4">
+            <li
+              key={item.id}
+              className="rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low p-5 text-on-surface flex flex-col gap-4"
+            >
               <div className="flex items-start justify-between gap-3">
-                <span className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-sm text-xs font-medium ${item.isAvailable ? 'bg-gain-container text-on-gain-container' : 'bg-secondary-container text-on-secondary-container'}`}>
+                <span
+                  className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-sm text-xs font-medium ${item.isAvailable ? 'bg-gain-container text-on-gain-container' : 'bg-secondary-container text-on-secondary-container'}`}
+                >
                   <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                   {item.isAvailable ? 'Disponible' : 'Bloqué'}
                 </span>
@@ -47,7 +52,9 @@ const FiscalClock: React.FC<{ items: FiscalClockItem[] }> = ({ items }) => {
                 </div>
                 <div className="text-right">
                   <dt className="text-xs text-on-surface-variant">{item.isAvailable ? 'Statut' : 'Encore'}</dt>
-                  <dd className={`text-xl tabular-nums ${item.isAvailable ? 'text-gain' : 'text-primary'}`}>{item.timeLeft}</dd>
+                  <dd className={`text-xl tabular-nums ${item.isAvailable ? 'text-gain' : 'text-primary'}`}>
+                    {item.timeLeft}
+                  </dd>
                 </div>
               </dl>
             </li>
@@ -59,11 +66,17 @@ const FiscalClock: React.FC<{ items: FiscalClockItem[] }> = ({ items }) => {
 };
 
 /** Onglet « Calendrier fiscal » de l'écran Impôts. */
-export const FiscalCalendar: React.FC<{ accounts: SavingsAccount[]; fiscalConfig: FiscalConfig }> = ({ accounts, fiscalConfig }) => {
+export const FiscalCalendar: React.FC<{ accounts: SavingsAccount[]; fiscalConfig: FiscalConfig }> = ({
+  accounts,
+  fiscalConfig,
+}) => {
   const items = useMemo(() => computeFiscalClock(accounts, fiscalConfig), [accounts, fiscalConfig]);
   return (
     <div className="animate-fade-in pb-20">
-      <PageHeader title="Calendrier fiscal" subtitle="Quand chaque PEA, PEE ou assurance-vie devient disponible sans surcoût d'impôt." />
+      <PageHeader
+        title="Calendrier fiscal"
+        subtitle="Quand chaque PEA, PEE ou assurance-vie devient disponible sans surcoût d'impôt."
+      />
       <FiscalClock items={items} />
     </div>
   );

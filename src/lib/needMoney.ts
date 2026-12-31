@@ -11,7 +11,13 @@
 //   après le jour du besoin ;
 // - la phrase de précaution (precautionAfter), avec le calcul de la jauge de l'Accueil.
 // Les retraits prévus (config.plannedWithdrawals) sont dans lib/plannedWithdrawals.
-import { AccountType, type AccountMovement, type FiscalConfig, type PlannedWithdrawalLine, type SavingsAccount } from '../types';
+import {
+  AccountType,
+  type AccountMovement,
+  type FiscalConfig,
+  type PlannedWithdrawalLine,
+  type SavingsAccount,
+} from '../types';
 import { afterBankTax, computeAccruedInterest, computeWithdrawalTax, quinzaineWithdrawalTip, rateOn } from './finance';
 import { must } from './must';
 import { emergencySavingsOf } from './planning';
@@ -19,7 +25,13 @@ import { formatISODay, parseISODate } from './dates';
 import { EPS, round2, sumEuros } from './money';
 
 /** Livrets où l'on puise d'abord (retraits libres, sans impôt au retrait). */
-const LIVRET_TYPES: readonly AccountType[] = [AccountType.LIVRET_BANCAIRE, AccountType.LIVRET_A, AccountType.LDDS, AccountType.CEL, AccountType.LEP];
+const LIVRET_TYPES: readonly AccountType[] = [
+  AccountType.LIVRET_BANCAIRE,
+  AccountType.LIVRET_A,
+  AccountType.LDDS,
+  AccountType.CEL,
+  AccountType.LEP,
+];
 
 /** Rang d'un compte : 0 livret, 1 LEP (dernier des livrets), 2 assurance vie, 3 PEA ; null : jamais proposé. */
 const needRank = (account: SavingsAccount, fiscal: FiscalConfig, asOf: Date): 0 | 1 | 2 | 3 | null => {
@@ -43,13 +55,22 @@ export interface WithdrawalCost {
 }
 
 /** Ce que coûte un retrait de `amount` sur ce compte, fait le jour `dateISO`. */
-export const withdrawalCost = (account: SavingsAccount, amount: number, fiscal: FiscalConfig, dateISO: string): WithdrawalCost => {
+export const withdrawalCost = (
+  account: SavingsAccount,
+  amount: number,
+  fiscal: FiscalConfig,
+  dateISO: string,
+): WithdrawalCost => {
   const at = parseISODate(dateISO);
   const year = at.getFullYear();
   const yearEnd = new Date(year + 1, 0, 1);
   const out: AccountMovement = { id: 'besoin-prevu', date: dateISO, amount, label: 'Retrait', type: 'OUT' };
   const kept = computeAccruedInterest(account, year, yearEnd);
-  const after = computeAccruedInterest({ ...account, totalAmount: account.totalAmount - amount, movements: [...account.movements, out] }, year, yearEnd);
+  const after = computeAccruedInterest(
+    { ...account, totalAmount: account.totalAmount - amount, movements: [...account.movements, out] },
+    year,
+    yearEnd,
+  );
   const lostInterest = afterBankTax(account, Math.max(0, kept - after), year, fiscal).amount;
   let tax = 0;
   let taxKnown = true;
@@ -78,7 +99,14 @@ export interface NeedPlan {
  * `reserved` (prêt étudiant) n'est jamais proposé : il reste d'abord sur les livrets, d'où il
  * sortira sans délai ni impôt, puis sur le reste s'ils n'y suffisent pas.
  */
-export const planNeed = (accounts: SavingsAccount[], fiscal: FiscalConfig, amount: number, todayISO: string, needISO: string, reserved = 0): NeedPlan => {
+export const planNeed = (
+  accounts: SavingsAccount[],
+  fiscal: FiscalConfig,
+  amount: number,
+  todayISO: string,
+  needISO: string,
+  reserved = 0,
+): NeedPlan => {
   const asOf = parseISODate(todayISO);
   const day = needISO > todayISO ? needISO : todayISO;
   let left = round2(Math.max(0, amount));
@@ -88,16 +116,24 @@ export const planNeed = (accounts: SavingsAccount[], fiscal: FiscalConfig, amoun
   const onLivrets = sumEuros(pool.filter(isLivret).map(a => a.ownedAmount));
   const elsewhere = sumEuros(pool.filter(a => !isLivret(a)).map(a => a.ownedAmount));
   // Ce qu'on peut encore prendre de chaque côté sans toucher à la somme réservée.
-  const free = { livrets: Math.max(0, round2(onLivrets - reserved)), others: Math.max(0, round2(elsewhere - Math.max(0, reserved - onLivrets))) };
+  const free = {
+    livrets: Math.max(0, round2(onLivrets - reserved)),
+    others: Math.max(0, round2(elsewhere - Math.max(0, reserved - onLivrets))),
+  };
   const side = (a: SavingsAccount) => (isLivret(a) ? 'livrets' : 'others');
   while (left > EPS && pool.some(a => free[side(a)] > EPS)) {
-    const scored = pool.filter(a => free[side(a)] > EPS).map(a => {
-      const rank = needRank(a, fiscal, asOf)!;
-      const take = Math.min(left, a.ownedAmount, free[side(a)]);
-      const key = rank <= 1 ? rateOn(a, parseISODate(day)) : withdrawalCost(a, take, fiscal, day).total / take;
-      return { a, rank, key, covers: take + EPS >= left };
-    });
-    scored.sort((x, y) => x.rank - y.rank || x.key - y.key || Number(y.covers) - Number(x.covers) || y.a.ownedAmount - x.a.ownedAmount);
+    const scored = pool
+      .filter(a => free[side(a)] > EPS)
+      .map(a => {
+        const rank = needRank(a, fiscal, asOf)!;
+        const take = Math.min(left, a.ownedAmount, free[side(a)]);
+        const key = rank <= 1 ? rateOn(a, parseISODate(day)) : withdrawalCost(a, take, fiscal, day).total / take;
+        return { a, rank, key, covers: take + EPS >= left };
+      });
+    scored.sort(
+      (x, y) =>
+        x.rank - y.rank || x.key - y.key || Number(y.covers) - Number(x.covers) || y.a.ownedAmount - x.a.ownedAmount,
+    );
     // Même rang et même coût : un compte qui couvre tout passe devant.
     const first = must(scored[0], 'un compte où puiser');
     const tie = scored.filter(s => s.rank === first.rank && Math.abs(s.key - first.key) < 1e-9);
@@ -111,8 +147,14 @@ export const planNeed = (accounts: SavingsAccount[], fiscal: FiscalConfig, amoun
   return { lines, missing: Math.max(0, left) };
 };
 
-const isQuinzaineStart = (iso: string) => { const d = parseISODate(iso).getDate(); return d === 1 || d === 16; };
-const nextDay = (iso: string) => { const d = parseISODate(iso); return formatISODay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)); };
+const isQuinzaineStart = (iso: string) => {
+  const d = parseISODate(iso).getDate();
+  return d === 1 || d === 16;
+};
+const nextDay = (iso: string) => {
+  const d = parseISODate(iso);
+  return formatISODay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
+};
 
 /**
  * Jour conseillé pour retirer : pour un livret réglementé, le dernier 1er ou 16 qui ne tombe
@@ -120,7 +162,12 @@ const nextDay = (iso: string) => { const d = parseISODate(iso); return formatISO
  * précédente), trouvé de proche en proche avec quinzaineWithdrawalTip ; sinon, et pour les
  * autres comptes, le jour du besoin. Aujourd'hui (ou passé) : aujourd'hui.
  */
-export const bestWithdrawalDay = (account: Pick<SavingsAccount, 'type' | 'interestRate' | 'rateHistory'>, amount: number, todayISO: string, needISO: string): string => {
+export const bestWithdrawalDay = (
+  account: Pick<SavingsAccount, 'type' | 'interestRate' | 'rateHistory'>,
+  amount: number,
+  todayISO: string,
+  needISO: string,
+): string => {
   if (needISO <= todayISO) return todayISO;
   let day: string | null = null;
   let probe = todayISO;
@@ -134,18 +181,34 @@ export const bestWithdrawalDay = (account: Pick<SavingsAccount, 'type' | 'intere
 };
 
 /** Jour d'un retrait prévu : le plus tôt des jours conseillés de ses lignes (jamais après le besoin). */
-export const plannedDay = (lines: PlannedWithdrawalLine[], accounts: SavingsAccount[], todayISO: string, needISO: string): string =>
-  lines.reduce((min, l) => {
-    const a = accounts.find(x => x.id === l.accountId);
-    const d = a ? bestWithdrawalDay(a, l.amount, todayISO, needISO) : needISO;
-    return d < min ? d : min;
-  }, needISO > todayISO ? needISO : todayISO);
+export const plannedDay = (
+  lines: PlannedWithdrawalLine[],
+  accounts: SavingsAccount[],
+  todayISO: string,
+  needISO: string,
+): string =>
+  lines.reduce(
+    (min, l) => {
+      const a = accounts.find(x => x.id === l.accountId);
+      const d = a ? bestWithdrawalDay(a, l.amount, todayISO, needISO) : needISO;
+      return d < min ? d : min;
+    },
+    needISO > todayISO ? needISO : todayISO,
+  );
 
 /** Ce que ces retraits prennent sur la somme réservée au prêt : vos comptes n'en gardent plus assez. */
-export const reserveTouched = (accounts: SavingsAccount[], fiscal: FiscalConfig, lines: PlannedWithdrawalLine[], reserved: number, todayISO: string): number => {
+export const reserveTouched = (
+  accounts: SavingsAccount[],
+  fiscal: FiscalConfig,
+  lines: PlannedWithdrawalLine[],
+  reserved: number,
+  todayISO: string,
+): number => {
   const sources = needSources(accounts, fiscal, parseISODate(todayISO));
   const before = sumEuros(sources.map(a => a.ownedAmount));
-  const after = round2(before - sumEuros(lines.filter(l => sources.some(a => a.id === l.accountId)).map(l => l.amount)));
+  const after = round2(
+    before - sumEuros(lines.filter(l => sources.some(a => a.id === l.accountId)).map(l => l.amount)),
+  );
   return Math.max(0, round2(Math.min(reserved, before) - after));
 };
 
@@ -178,12 +241,13 @@ export const precautionState = (
   return { before, after, target: emergency.target };
 };
 
-
 /**
  * Ce qu'on peut dépenser sans toucher à l'épargne de précaution : ce qui dépasse son objectif
  * (même jauge que l'Accueil et que precautionAfter : un retrait plus petit que cet excédent ne
  * fait jamais passer la précaution sous son objectif). 0 si l'objectif n'est pas atteint ;
  * `null` quand la jauge est absente (aucune dépense connue : pas d'objectif, donc rien à comparer).
  */
-export const spendableBeyondPrecaution = (emergency: { target: number; current: number } | null | undefined): number | null =>
-  (emergency && emergency.target > 0 ? Math.max(0, round2(emergency.current - emergency.target)) : null);
+export const spendableBeyondPrecaution = (
+  emergency: { target: number; current: number } | null | undefined,
+): number | null =>
+  emergency && emergency.target > 0 ? Math.max(0, round2(emergency.current - emergency.target)) : null;

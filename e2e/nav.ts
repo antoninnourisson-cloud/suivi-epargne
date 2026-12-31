@@ -15,23 +15,23 @@ interface Target {
 }
 
 const TARGETS: Record<string, Target> = {
-  'Accueil': { menu: 'Accueil', screen: 'Accueil' },
+  Accueil: { menu: 'Accueil', screen: 'Accueil' },
   'Actualiser les soldes': { menu: 'Actualiser les soldes', bar: 'Actualiser', screen: 'Actualiser les soldes' },
   'Mes comptes': { menu: 'Comptes', screen: 'Comptes', tab: 'Soldes' },
-  'Journal': { menu: 'Comptes', screen: 'Comptes', tab: 'Mouvements' },
-  'Virements': { menu: 'Comptes', screen: 'Comptes', tab: 'Mouvements' },
+  Journal: { menu: 'Comptes', screen: 'Comptes', tab: 'Mouvements' },
+  Virements: { menu: 'Comptes', screen: 'Comptes', tab: 'Mouvements' },
   'Part parentale': { menu: 'Comptes', screen: 'Comptes', tab: 'Parents' },
-  'Pilotage': { menu: 'Pilotage', screen: 'Pilotage', tab: 'Ce mois' },
-  'Abonnements': { menu: 'Pilotage', screen: 'Pilotage', tab: 'Abonnements' },
+  Pilotage: { menu: 'Pilotage', screen: 'Pilotage', tab: 'Ce mois' },
+  Abonnements: { menu: 'Pilotage', screen: 'Pilotage', tab: 'Abonnements' },
   'Fiches de paie': { menu: 'Pilotage', screen: 'Pilotage', tab: 'Fiches de paie' },
-  'Envies': { menu: 'Pilotage', screen: 'Pilotage', tab: 'Envies' },
+  Envies: { menu: 'Pilotage', screen: 'Pilotage', tab: 'Envies' },
   'Dons et impôts': { menu: 'Impôts', screen: 'Impôts', tab: 'Dons et déclaration' },
   'Calendrier fiscal': { menu: 'Impôts', screen: 'Impôts', tab: 'Calendrier fiscal' },
-  'Rendement': { menu: 'Analyses', screen: 'Analyses', tab: 'Rendement' },
-  'Historique': { menu: 'Analyses', screen: 'Analyses', tab: 'Évolution' },
+  Rendement: { menu: 'Analyses', screen: 'Analyses', tab: 'Rendement' },
+  Historique: { menu: 'Analyses', screen: 'Analyses', tab: 'Évolution' },
   'Et si…': { menu: 'Analyses', screen: 'Analyses', tab: 'Et si…' },
-  'Agenda': { menu: 'Analyses', screen: 'Analyses', tab: 'Agenda' },
-  'Paramètres': { menu: 'Paramètres', screen: 'Paramètres' },
+  Agenda: { menu: 'Analyses', screen: 'Analyses', tab: 'Agenda' },
+  Paramètres: { menu: 'Paramètres', screen: 'Paramètres' },
 };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -54,12 +54,18 @@ export const goTo = async (page: Page, label: string, isMobile: boolean) => {
     if (await button.count()) await button.click();
     else {
       await bar.getByRole('button', { name: 'Plus', exact: true }).click();
-      await page.getByRole('dialog', { name: "Plus d'écrans" }).getByRole('button', { name: t.menu, exact: true }).click();
+      await page
+        .getByRole('dialog', { name: "Plus d'écrans" })
+        .getByRole('button', { name: t.menu, exact: true })
+        .click();
     }
   }
   // Un écran rouvert par le menu peut afficher son dernier onglet : on choisit le bon.
   if (t.tab) {
-    const tab = page.locator('main').getByRole('tablist', { name: t.screen }).getByRole('tab', { name: t.tab, exact: true });
+    const tab = page
+      .locator('main')
+      .getByRole('tablist', { name: t.screen })
+      .getByRole('tab', { name: t.tab, exact: true });
     if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
   }
   await expect(page).toHaveTitle(placeTitle(label));

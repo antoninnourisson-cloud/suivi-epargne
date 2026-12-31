@@ -29,13 +29,18 @@ const FILE_NAME = 'suivi_epargne.json';
 // pour un fichier au contenu binaire comme ce JSON : developers.google.com/workspace/drive/
 // api/reference/rest/v3/files) : au démarrage, la révision est connue AVANT la lecture du
 // contenu, sans un aller-retour de plus (voir getFileMeta pour l'ordre des lectures).
-export interface DriveFileInfo { id: string; modifiedTime?: string; createdTime?: string; headRevisionId?: string }
+export interface DriveFileInfo {
+  id: string;
+  modifiedTime?: string;
+  createdTime?: string;
+  headRevisionId?: string;
+}
 export const findConfigFiles = async (): Promise<DriveFileInfo[]> => {
   const q = encodeURIComponent(`name = '${FILE_NAME}' and trashed = false`);
   const res = await authedFetch(
-    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,createdTime,modifiedTime,headRevisionId)&orderBy=${encodeURIComponent('modifiedTime desc')}&pageSize=20`
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,createdTime,modifiedTime,headRevisionId)&orderBy=${encodeURIComponent('modifiedTime desc')}&pageSize=20`,
   );
-  const data = await res.json() as { files?: DriveFileInfo[] };
+  const data = (await res.json()) as { files?: DriveFileInfo[] };
   const files = (data.files || []).filter(f => f && typeof f.id === 'string');
   // Tri refait ici : l'ordre de l'API n'est pas une garantie.
   return files.sort((a, b) => (b.modifiedTime || '').localeCompare(a.modifiedTime || ''));
@@ -74,12 +79,20 @@ export const getFileRevision = async (fileId: string): Promise<string> => {
  * récent que la révision notée, et la prochaine écriture lèvera un conflit de trop, jamais
  * un écrasement.
  */
-export interface FileMeta { headRevisionId: string; modifiedTime: string | null }
+export interface FileMeta {
+  headRevisionId: string;
+  modifiedTime: string | null;
+}
 export const getFileMeta = async (fileId: string): Promise<FileMeta> => {
-  const res = await authedFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=headRevisionId,modifiedTime`);
-  const data = await res.json() as { headRevisionId?: unknown; modifiedTime?: unknown };
+  const res = await authedFetch(
+    `https://www.googleapis.com/drive/v3/files/${fileId}?fields=headRevisionId,modifiedTime`,
+  );
+  const data = (await res.json()) as { headRevisionId?: unknown; modifiedTime?: unknown };
   if (!data.headRevisionId) throw new Error('REVISION_UNAVAILABLE');
-  return { headRevisionId: String(data.headRevisionId), modifiedTime: typeof data.modifiedTime === 'string' ? data.modifiedTime : null };
+  return {
+    headRevisionId: String(data.headRevisionId),
+    modifiedTime: typeof data.modifiedTime === 'string' ? data.modifiedTime : null,
+  };
 };
 
 export const createConfigFile = async (data: unknown, name: string = FILE_NAME): Promise<string> => {
@@ -97,7 +110,10 @@ export const createConfigFile = async (data: unknown, name: string = FILE_NAME):
 };
 
 export class ConflictError extends Error {
-  constructor() { super('CONFLICT'); this.name = 'ConflictError'; }
+  constructor() {
+    super('CONFLICT');
+    this.name = 'ConflictError';
+  }
 }
 
 /**
@@ -128,9 +144,9 @@ const listRevisions = async (fileId: string): Promise<RevisionEntry[]> => {
   do {
     const page = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
     const res = await authedFetch(
-      `https://www.googleapis.com/drive/v3/files/${fileId}/revisions?pageSize=1000&fields=nextPageToken,revisions(id,modifiedTime)${page}`
+      `https://www.googleapis.com/drive/v3/files/${fileId}/revisions?pageSize=1000&fields=nextPageToken,revisions(id,modifiedTime)${page}`,
     );
-    const data = await res.json() as { nextPageToken?: string; revisions?: { id: string; modifiedTime?: string }[] };
+    const data = (await res.json()) as { nextPageToken?: string; revisions?: { id: string; modifiedTime?: string }[] };
     for (const r of data.revisions || []) all.push({ id: String(r.id), modifiedTime: r.modifiedTime });
     pageToken = data.nextPageToken;
   } while (pageToken);
@@ -150,7 +166,9 @@ export const fetchRevisionContent = async (fileId: string, revisionId: string): 
   const rev = encodeURIComponent(revisionId);
   try {
     await authedFetch(`https://www.googleapis.com/drive/v3/files/${fileId}/revisions/${rev}?fields=id`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keepForever: true }),
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keepForever: true }),
     });
   } catch (e) {
     // On tente quand même le téléchargement (déjà marquée, ou Drive le permet malgré tout).
@@ -192,7 +210,11 @@ const verifyWrite = async (fileId: string, expectedRevision: string, ourRevision
     try {
       return verifyWriteChain(await listRevisions(fileId), expectedRevision, ourRevision);
     } catch (e) {
-      console.warn('Écriture Drive faite, mais son historique est illisible pour l\'instant : vérification abandonnée', { expectedRevision, ourRevision }, e);
+      console.warn(
+        "Écriture Drive faite, mais son historique est illisible pour l'instant : vérification abandonnée",
+        { expectedRevision, ourRevision },
+        e,
+      );
       return null;
     }
   };
@@ -205,7 +227,10 @@ const verifyWrite = async (fileId: string, expectedRevision: string, ourRevision
   }
   if (verdict.kind === 'clean') return;
   if (verdict.kind === 'unknown') {
-    console.warn('Écriture Drive non vérifiable : historique des révisions incomplet', { expectedRevision, ourRevision });
+    console.warn('Écriture Drive non vérifiable : historique des révisions incomplet', {
+      expectedRevision,
+      ourRevision,
+    });
     return;
   }
   let otherContent: unknown = undefined;
@@ -237,7 +262,7 @@ const verifyWrite = async (fileId: string, expectedRevision: string, ourRevision
 export const updateConfigFile = async (
   fileId: string,
   data: unknown,
-  expectedRevision?: string | null
+  expectedRevision?: string | null,
 ): Promise<string> => {
   const checked = expectedRevision != null && expectedRevision !== '';
   if (checked) {
@@ -258,7 +283,7 @@ const patchContent = async (fileId: string, data: unknown): Promise<string> => {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data, null, 2),
-    }
+    },
   );
   const result = await res.json();
   if (result.headRevisionId) return String(result.headRevisionId);

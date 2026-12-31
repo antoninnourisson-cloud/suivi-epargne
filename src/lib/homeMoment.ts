@@ -37,22 +37,38 @@ export type HomeBlock = 'month' | 'todo' | 'ask' | 'routine' | 'review' | 'rest'
 export const homeOrder = ({ payPending, urgent }: { payPending: boolean; urgent: boolean }): HomeBlock[] => [
   ...(payPending ? ['month' as const] : []),
   ...(urgent ? ['todo' as const] : []),
-  'ask', 'routine', 'review',
+  'ask',
+  'routine',
+  'review',
   ...(urgent ? [] : ['todo' as const]),
   ...(payPending ? [] : ['month' as const]),
   'rest',
 ];
 
 /** « 14 620 € à vous, +85 € cette semaine. Rien à faire aujourd'hui. » */
-export const dailyBrief = ({ savings, weekDelta, todos, today }: {
-  savings: number; weekDelta: number; todos: { due?: string }[]; today: string;
+export const dailyBrief = ({
+  savings,
+  weekDelta,
+  todos,
+  today,
+}: {
+  savings: number;
+  weekDelta: number;
+  todos: { due?: string }[];
+  today: string;
 }): string => {
   const money = `${formatEUR(savings, 0)} à vous${Math.abs(weekDelta) >= 0.5 ? `, ${formatSignedEUR(weekDelta, 0)} cette semaine` : ''}.`;
-  const urgent = todos.filter(t => isUrgent(t, today)).map(t => t.due!).sort();
+  const urgent = todos
+    .filter(t => isUrgent(t, today))
+    .map(t => t.due!)
+    .sort();
   const now = urgent.filter(d => d <= today).length;
   const [soonest] = urgent;
-  const next = now > 0 ? `${now} chose${now > 1 ? 's' : ''} à faire aujourd'hui.`
-    : soonest !== undefined ? `Rien à faire aujourd'hui, prochaine échéance ${dueLabel(soonest, today)}.`
-    : "Rien à faire aujourd'hui.";
+  const next =
+    now > 0
+      ? `${now} chose${now > 1 ? 's' : ''} à faire aujourd'hui.`
+      : soonest !== undefined
+        ? `Rien à faire aujourd'hui, prochaine échéance ${dueLabel(soonest, today)}.`
+        : "Rien à faire aujourd'hui.";
   return `${money} ${next}`;
 };

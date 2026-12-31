@@ -3,14 +3,23 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import worker, { Env } from '../src/index';
 import {
-  CRON_LOG_KEY, CRON_LOG_SIZE, FISCAL_WATCH_HEALTH_KEY, CronErrors, appendCronLog, categorizeCronError,
-  readCronLog, recordFiscalWatchCron,
+  CRON_LOG_KEY,
+  CRON_LOG_SIZE,
+  FISCAL_WATCH_HEALTH_KEY,
+  CronErrors,
+  appendCronLog,
+  categorizeCronError,
+  readCronLog,
+  recordFiscalWatchCron,
 } from '../src/cronLog';
 import { FISCAL_WATCH_CRON, LATEST_KEY } from '../src/fiscalWatchJob';
 import { GoogleAuthError } from '../src/google';
 import { MemoryKV } from './kvFake';
 
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe('categorizeCronError', () => {
   it('range chaque erreur dans une catégorie, sans garder son texte', () => {
@@ -43,7 +52,11 @@ describe('historique des crons', () => {
   it('ajoute en tête et reste borné à CRON_LOG_SIZE entrées', async () => {
     const kv = new MemoryKV();
     for (let i = 0; i < CRON_LOG_SIZE + 5; i++) {
-      await appendCronLog(kv.asKV(), { at: `2026-10-${String(i + 1).padStart(2, '0')}T07:00:00.000Z`, cron: 'daily', ok: true });
+      await appendCronLog(kv.asKV(), {
+        at: `2026-10-${String(i + 1).padStart(2, '0')}T07:00:00.000Z`,
+        cron: 'daily',
+        ok: true,
+      });
     }
     const log = await readCronLog(kv.asKV());
     expect(log).toHaveLength(CRON_LOG_SIZE);
@@ -80,11 +93,15 @@ describe('recordFiscalWatchCron', () => {
     await recordFiscalWatchCron(kv.asKV(), new Date('2026-10-19T05:00:00Z'), true);
     await recordFiscalWatchCron(kv.asKV(), new Date('2026-10-26T05:00:00Z'), false);
     expect(await kv.get(FISCAL_WATCH_HEALTH_KEY, 'json')).toEqual({
-      lastSuccessAt: '2026-10-19T05:00:00.000Z', lastFailureAt: '2026-10-26T05:00:00.000Z', ok: false,
+      lastSuccessAt: '2026-10-19T05:00:00.000Z',
+      lastFailureAt: '2026-10-26T05:00:00.000Z',
+      ok: false,
     });
     await recordFiscalWatchCron(kv.asKV(), new Date('2026-11-02T05:00:00Z'), true);
     expect(await kv.get(FISCAL_WATCH_HEALTH_KEY, 'json')).toEqual({
-      lastSuccessAt: '2026-11-02T05:00:00.000Z', lastFailureAt: '2026-10-26T05:00:00.000Z', ok: true,
+      lastSuccessAt: '2026-11-02T05:00:00.000Z',
+      lastFailureAt: '2026-10-26T05:00:00.000Z',
+      ok: true,
     });
     expect(await readCronLog(kv.asKV())).toEqual([
       { at: '2026-11-02T05:00:00.000Z', cron: 'fiscal-watch', ok: true },
@@ -96,20 +113,34 @@ describe('recordFiscalWatchCron', () => {
   it('premier passage en échec : aucun succès connu', async () => {
     const kv = new MemoryKV();
     await recordFiscalWatchCron(kv.asKV(), new Date('2026-10-26T05:00:00Z'), false);
-    expect(await kv.get(FISCAL_WATCH_HEALTH_KEY, 'json')).toEqual({ lastSuccessAt: null, lastFailureAt: '2026-10-26T05:00:00.000Z', ok: false });
+    expect(await kv.get(FISCAL_WATCH_HEALTH_KEY, 'json')).toEqual({
+      lastSuccessAt: null,
+      lastFailureAt: '2026-10-26T05:00:00.000Z',
+      ok: false,
+    });
   });
 });
 
-const makeEnv = (kv: MemoryKV, extra: Partial<Env> = {}) => ({
-  STORE: kv.asKV(),
-  GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 's', ENCRYPTION_KEY: 'k',
-  VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'q', VAPID_SUBJECT: 'https://pecule-app.com/',
-  APP_URL: 'https://pecule-app.com/', ...extra,
-}) as Env;
+const makeEnv = (kv: MemoryKV, extra: Partial<Env> = {}) =>
+  ({
+    STORE: kv.asKV(),
+    GOOGLE_CLIENT_ID: 'client',
+    GOOGLE_CLIENT_SECRET: 's',
+    ENCRYPTION_KEY: 'k',
+    VAPID_PUBLIC_KEY: 'p',
+    VAPID_PRIVATE_KEY: 'q',
+    VAPID_SUBJECT: 'https://pecule-app.com/',
+    APP_URL: 'https://pecule-app.com/',
+    ...extra,
+  }) as Env;
 
 const runCron = async (env: Env, cron: string) => {
   let p: Promise<unknown> = Promise.resolve();
-  await worker.scheduled({ cron } as ScheduledEvent, env, { waitUntil: (x: Promise<unknown>) => { p = x; } } as ExecutionContext);
+  await worker.scheduled({ cron } as ScheduledEvent, env, {
+    waitUntil: (x: Promise<unknown>) => {
+      p = x;
+    },
+  } as ExecutionContext);
   await p;
 };
 
@@ -120,8 +151,14 @@ describe('crons → suivi', () => {
     vi.setSystemTime(new Date('2026-11-02T05:00:00Z'));
     const kv = new MemoryKV();
     await runCron(makeEnv(kv), FISCAL_WATCH_CRON);
-    expect(await kv.get(FISCAL_WATCH_HEALTH_KEY, 'json')).toEqual({ lastSuccessAt: null, lastFailureAt: '2026-11-02T05:00:00.000Z', ok: false });
-    expect(await readCronLog(kv.asKV())).toEqual([{ at: '2026-11-02T05:00:00.000Z', cron: 'fiscal-watch', ok: false, errors: ['watch'] }]);
+    expect(await kv.get(FISCAL_WATCH_HEALTH_KEY, 'json')).toEqual({
+      lastSuccessAt: null,
+      lastFailureAt: '2026-11-02T05:00:00.000Z',
+      ok: false,
+    });
+    expect(await readCronLog(kv.asKV())).toEqual([
+      { at: '2026-11-02T05:00:00.000Z', cron: 'fiscal-watch', ok: false, errors: ['watch'] },
+    ]);
   });
 
   it('veille du lundi : un relevé vide (aucune valeur) compte comme un échec', async () => {
@@ -175,6 +212,9 @@ describe('crons → suivi', () => {
     await kv.put('health:site', JSON.stringify({ checkedAt: new Date().toISOString(), ok: true, failing: [] }));
     await kv.put(LATEST_KEY, JSON.stringify({ checkedAt: '2026-10-26T05:00:03.000Z', ok: true, values: {} }));
     const body = await (await worker.fetch(new Request('https://api.example.workers.dev/status'), makeEnv(kv))).json();
-    expect(body).toMatchObject({ fiscalWatch: { lastSuccessAt: '2026-10-26T05:00:03.000Z', lastFailureAt: null, ok: true }, history: [] });
+    expect(body).toMatchObject({
+      fiscalWatch: { lastSuccessAt: '2026-10-26T05:00:03.000Z', lastFailureAt: null, ok: true },
+      history: [],
+    });
   });
 });

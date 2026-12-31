@@ -30,12 +30,12 @@ export interface IncomeBreakdown {
   netBeforeTax: number;
   netTaxableYear: number;
   netTaxableBeforeAllowance: number; // salaires imposables avant l'abattement de 10 % (case 1AJ)
-  taxAmount: number;          // impôt annuel (barème)
-  monthlyTax: number;         // impôt mensuel (barème auto)
-  autoRate: number;           // taux du barème équivalent au prélèvement à la source (%, sur le net imposable avant abattement)
+  taxAmount: number; // impôt annuel (barème)
+  monthlyTax: number; // impôt mensuel (barème auto)
+  autoRate: number; // taux du barème équivalent au prélèvement à la source (%, sur le net imposable avant abattement)
   effectiveMonthlyTax: number; // tient compte du taux forcé éventuel
-  superNetRaw: number;        // net avant impôt, après mutuelle/tickets
-  superNet: number;           // paie nette après impôt (impôt effectif déduit)
+  superNetRaw: number; // net avant impôt, après mutuelle/tickets
+  superNet: number; // paie nette après impôt (impôt effectif déduit)
 }
 
 /**
@@ -49,8 +49,7 @@ export const computeIncomeTax = (taxableAnnual: number, brackets: TaxBracket[]):
   // revenu au taux marginal maximum).
   const sorted = brackets
     .map(bracket => ({
-      limit:
-        bracket.limit === null || bracket.limit === undefined ? Infinity : bracket.limit,
+      limit: bracket.limit === null || bracket.limit === undefined ? Infinity : bracket.limit,
       rate: bracket.rate,
     }))
     // Comparaison protégée : Infinity - Infinity vaut NaN et casserait le tri.
@@ -125,12 +124,17 @@ export const TRANSPORT_TEMPORARY_LAST_YEAR = 2026;
 
 /** Dernière année du régime temporaire : celle des paramètres si la veille l'a prolongé. */
 export const transportExemptUntil = (cfg: Pick<FiscalConfig, 'transportExemptUntil'>): number =>
-  typeof cfg.transportExemptUntil === 'number' && Number.isInteger(cfg.transportExemptUntil) && cfg.transportExemptUntil > TRANSPORT_TEMPORARY_LAST_YEAR
-    ? cfg.transportExemptUntil : TRANSPORT_TEMPORARY_LAST_YEAR;
+  typeof cfg.transportExemptUntil === 'number' &&
+  Number.isInteger(cfg.transportExemptUntil) &&
+  cfg.transportExemptUntil > TRANSPORT_TEMPORARY_LAST_YEAR
+    ? cfg.transportExemptUntil
+    : TRANSPORT_TEMPORARY_LAST_YEAR;
 
 /** Part du prix de l'abonnement exonérée d'impôt pour les revenus de `year`, en %. */
 export const transportExemptShare = (year: number, cfg: Pick<FiscalConfig, 'transportExemptUntil'> = {}): number =>
-  year >= TRANSPORT_TEMPORARY_FIRST_YEAR && year <= transportExemptUntil(cfg) ? TRANSPORT_TEMPORARY_EXEMPT_SHARE : TRANSPORT_MANDATORY_SHARE;
+  year >= TRANSPORT_TEMPORARY_FIRST_YEAR && year <= transportExemptUntil(cfg)
+    ? TRANSPORT_TEMPORARY_EXEMPT_SHARE
+    : TRANSPORT_MANDATORY_SHARE;
 
 /**
  * Remboursement transport mensuel, découpé en part exonérée et part imposable (celle qui
@@ -140,7 +144,9 @@ export const transportExemptShare = (year: number, cfg: Pick<FiscalConfig, 'tran
 export const clampPercent = (v: number): number => Math.min(100, Math.max(0, Number.isFinite(v) ? v : 0));
 
 export const splitTransportRefund = (
-  navigo: WorkBenefits['navigo'], year: number, cfg: Pick<FiscalConfig, 'transportExemptUntil'> = {},
+  navigo: WorkBenefits['navigo'],
+  year: number,
+  cfg: Pick<FiscalConfig, 'transportExemptUntil'> = {},
 ): { refund: number; taxable: number } => {
   if (!navigo.active) return { refund: 0, taxable: 0 };
   const rate = clampPercent(navigo.refundRate);
@@ -154,7 +160,10 @@ export const splitTransportRefund = (
  * Impôt annuel sur des salaires imposables (case 1AJ) : abattement de 10 % avec son minimum et
  * son plafond, barème, décote d'une personne seule.
  */
-export const incomeTaxOnSalaries = (beforeAllowance: number, fiscalConfig: FiscalConfig): { tax: number; taxableIncome: number } => {
+export const incomeTaxOnSalaries = (
+  beforeAllowance: number,
+  fiscalConfig: FiscalConfig,
+): { tax: number; taxableIncome: number } => {
   // L'abattement de 10 % est plafonné par la loi ; sans plafond l'impôt des hauts revenus est
   // fortement sous-estimé. Le champ étant récent, on retombe sur le plafond par défaut si les
   // données de l'utilisateur ne le contiennent pas (ou contiennent une valeur inexploitable),
@@ -168,7 +177,7 @@ export const incomeTaxOnSalaries = (beforeAllowance: number, fiscalConfig: Fisca
   // Minimum légal (sans dépasser le revenu lui-même), puis plafond.
   const allowance = Math.min(
     Math.max(Math.min(allowanceMin, Math.max(0, beforeAllowance)), beforeAllowance * fiscalConfig.standardAllowance),
-    allowanceCap
+    allowanceCap,
   );
   const taxableIncome = Math.max(0, beforeAllowance - allowance);
   return { tax: applyDecote(computeIncomeTax(taxableIncome, fiscalConfig.taxBrackets), fiscalConfig), taxableIncome };
@@ -191,7 +200,10 @@ export interface SalaryTaxEstimate {
  * donc la règle de cette année-là, pas celle de l'année en cours.
  */
 export const salaryTaxEstimate = (
-  input: IncomeInput, fiscalConfig: FiscalConfig, workBenefits: WorkBenefits, year: number,
+  input: IncomeInput,
+  fiscalConfig: FiscalConfig,
+  workBenefits: WorkBenefits,
+  year: number,
 ): SalaryTaxEstimate => {
   const b = computeIncome(input, fiscalConfig, workBenefits, year);
   return { taxDue: b.taxAmount, taxableIncome: b.netTaxableYear, beforeAllowance: b.netTaxableBeforeAllowance };
@@ -217,17 +229,22 @@ export const computeIncome = (
   const navigoGain = transport.refund;
 
   const mutuelleEmployerPct = clampPercent(workBenefits.mutuelle.employerRate);
-  const mutuelleTotal = Math.max(0, Number.isFinite(workBenefits.mutuelle.totalCost) ? workBenefits.mutuelle.totalCost : 0);
-  const mutuelleCost = workBenefits.mutuelle.active
-    ? mutuelleTotal * (1 - mutuelleEmployerPct / 100)
-    : 0;
+  const mutuelleTotal = Math.max(
+    0,
+    Number.isFinite(workBenefits.mutuelle.totalCost) ? workBenefits.mutuelle.totalCost : 0,
+  );
+  const mutuelleCost = workBenefits.mutuelle.active ? mutuelleTotal * (1 - mutuelleEmployerPct / 100) : 0;
 
   const mealEmployerPct = clampPercent(workBenefits.mealVouchers.employerRate);
-  const mealFace = Math.max(0, Number.isFinite(workBenefits.mealVouchers.faceValue) ? workBenefits.mealVouchers.faceValue : 0);
-  const mealDays = Math.max(0, Number.isFinite(workBenefits.mealVouchers.daysPerMonth) ? workBenefits.mealVouchers.daysPerMonth : 0);
-  const swileCost = workBenefits.mealVouchers.active
-    ? mealFace * mealDays * (1 - mealEmployerPct / 100)
-    : 0;
+  const mealFace = Math.max(
+    0,
+    Number.isFinite(workBenefits.mealVouchers.faceValue) ? workBenefits.mealVouchers.faceValue : 0,
+  );
+  const mealDays = Math.max(
+    0,
+    Number.isFinite(workBenefits.mealVouchers.daysPerMonth) ? workBenefits.mealVouchers.daysPerMonth : 0,
+  );
+  const swileCost = workBenefits.mealVouchers.active ? mealFace * mealDays * (1 - mealEmployerPct / 100) : 0;
 
   const netBeforeTax = netSalaryOnly + navigoGain + input.extraMonthlyIncome;
 
@@ -236,12 +253,12 @@ export const computeIncome = (
   // En revanche la CSG/CRDS non déductible et la part patronale de la mutuelle sont imposables.
   // L'autre salaire est saisi net : sa CSG/CRDS non déductible est ajoutée de la même façon
   // (la part patronale de sa mutuelle, inconnue, ne l'est pas).
-  const nonDeductibleCsg = grossMonth * NON_DEDUCTIBLE_CSG_RATE
-    + nonDeductibleCsgFromNet(input.extraMonthlyIncome, fiscalConfig.salaryChargesRate);
-  const mutuelleEmployerPart = workBenefits.mutuelle.active
-    ? mutuelleTotal * (mutuelleEmployerPct / 100)
-    : 0;
-  const netAnnualBeforeAllowance = (netSalaryOnly + nonDeductibleCsg + mutuelleEmployerPart + transport.taxable + input.extraMonthlyIncome) * 12;
+  const nonDeductibleCsg =
+    grossMonth * NON_DEDUCTIBLE_CSG_RATE +
+    nonDeductibleCsgFromNet(input.extraMonthlyIncome, fiscalConfig.salaryChargesRate);
+  const mutuelleEmployerPart = workBenefits.mutuelle.active ? mutuelleTotal * (mutuelleEmployerPct / 100) : 0;
+  const netAnnualBeforeAllowance =
+    (netSalaryOnly + nonDeductibleCsg + mutuelleEmployerPart + transport.taxable + input.extraMonthlyIncome) * 12;
   const { tax: taxAmount, taxableIncome: netTaxableYear } = incomeTaxOnSalaries(netAnnualBeforeAllowance, fiscalConfig);
   const monthlyTax = taxAmount / 12;
   // Taux équivalent au prélèvement à la source : l'assiette du PAS est le net imposable
@@ -253,9 +270,7 @@ export const computeIncome = (
   // à la source, au net imposable avant abattement, hors part exonérée du remboursement transport.
   // L'appliquer après l'abattement sous-estimait la retenue d'environ 10 %.
   const effectiveMonthlyTax =
-    input.taxRateManual > 0
-      ? (Math.max(0, netAnnualBeforeAllowance) / 12) * (input.taxRateManual / 100)
-      : monthlyTax;
+    input.taxRateManual > 0 ? (Math.max(0, netAnnualBeforeAllowance) / 12) * (input.taxRateManual / 100) : monthlyTax;
 
   const superNetRaw = netBeforeTax - mutuelleCost - swileCost;
   const superNet = superNetRaw - effectiveMonthlyTax;
@@ -287,5 +302,5 @@ export const computeSavingsCapacity = (
   superNet: number,
   totalFixedExpenses: number,
   leisureBudget: number,
-  projectSavings: number
+  projectSavings: number,
 ): number => superNet - totalFixedExpenses - leisureBudget - projectSavings;

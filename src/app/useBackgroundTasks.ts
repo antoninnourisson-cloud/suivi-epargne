@@ -14,7 +14,9 @@ import { ignore } from '../lib/ignore';
  * Jamais bloquant, une fois par session.
  */
 export const usePersistentStorage = (enabled: boolean) => {
-  useEffect(() => { if (enabled) requestPersistOnce(); }, [enabled]);
+  useEffect(() => {
+    if (enabled) requestPersistOnce();
+  }, [enabled]);
 };
 
 /**
@@ -26,9 +28,12 @@ export const useAppBadge = (fullData: AppDoc, shown: boolean, signedOut: boolean
   const today = useTodayDate();
   useEffect(() => {
     if (!shown && !signedOut) return;
-    const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    const nav = navigator as Navigator & {
+      setAppBadge?: (n?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
     const n = shown ? computeBadgeCount(fullData, today) : 0;
-    (n > 0 ? nav.setAppBadge?.(n) : nav.clearAppBadge?.())?.catch(ignore('pastille de l\'icône non prise en charge'));
+    (n > 0 ? nav.setAppBadge?.(n) : nav.clearAppBadge?.())?.catch(ignore("pastille de l'icône non prise en charge"));
   }, [fullData, shown, signedOut, today]);
 };
 
@@ -42,7 +47,11 @@ export const useCloudBackup = (fullData: AppDoc, ready: boolean) => {
   useEffect(() => {
     if (!ready || !isBackendEnabled()) return;
     const t = setTimeout(() => {
-      import('../services/cloudBackup').then(async m => { if (!(await m.maybeAutoUpload(fullData))) await m.checkServerCopy(); }).catch(ignore('l\'échec d\'envoi est noté par cloudBackup et dit sur l\'Accueil'));
+      import('../services/cloudBackup')
+        .then(async m => {
+          if (!(await m.maybeAutoUpload(fullData))) await m.checkServerCopy();
+        })
+        .catch(ignore("l'échec d'envoi est noté par cloudBackup et dit sur l'Accueil"));
     }, 30_000);
     return () => clearTimeout(t);
   }, [ready, fullData]);

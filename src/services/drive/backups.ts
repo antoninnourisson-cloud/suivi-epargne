@@ -15,15 +15,25 @@ import { ignore } from '../../lib/ignore';
 const BACKUP_PREFIX = 'suivi_epargne_backup_';
 const BACKUPS_KEPT = 12;
 
-export interface DriveBackup { id: string; name: string; createdTime: string; month: string }
+export interface DriveBackup {
+  id: string;
+  name: string;
+  createdTime: string;
+  month: string;
+}
 
 export const listBackups = async (): Promise<DriveBackup[]> => {
   const q = encodeURIComponent(`name contains '${BACKUP_PREFIX}' and trashed = false`);
-  const res = await authedFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,createdTime)&orderBy=createdTime desc&pageSize=50`);
+  const res = await authedFetch(
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,createdTime)&orderBy=createdTime desc&pageSize=50`,
+  );
   const data = await res.json();
   return (data.files || [])
     .filter((f: { name: string }) => f.name.startsWith(BACKUP_PREFIX))
-    .map((f: { id: string; name: string; createdTime: string }) => ({ ...f, month: f.name.slice(BACKUP_PREFIX.length, BACKUP_PREFIX.length + 7) }));
+    .map((f: { id: string; name: string; createdTime: string }) => ({
+      ...f,
+      month: f.name.slice(BACKUP_PREFIX.length, BACKUP_PREFIX.length + 7),
+    }));
 };
 
 /** Crée la copie du mois si elle n'existe pas encore. Renvoie true si une copie a été créée. */
@@ -34,8 +44,10 @@ export const writeMonthlyBackup = async (monthKey: string, data: unknown): Promi
   const stale = [...existing].sort((a, b) => b.month.localeCompare(a.month)).slice(BACKUPS_KEPT - 1);
   for (const b of stale) {
     await authedFetch(`https://www.googleapis.com/drive/v3/files/${b.id}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }),
-    }).catch(ignore('une copie de trop n\'est pas grave'));
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trashed: true }),
+    }).catch(ignore("une copie de trop n'est pas grave"));
   }
   return true;
 };

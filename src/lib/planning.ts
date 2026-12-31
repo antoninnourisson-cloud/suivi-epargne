@@ -2,11 +2,26 @@
 // parents, aide à la déclaration de revenus, revue des abonnements. Fonctions pures, testées.
 import { clockDate } from './clock';
 import { AccountType, FiscalConfig, PayslipRecord, SavingsAccount, Subscription, WorkBenefits } from '../types';
-import { accountCeiling, depositRoom, subscriptionMonthlyCost, cancelDeadline, CancelDeadline, SavingsSplit, monthsUntilRestitution } from './finance';
+import {
+  accountCeiling,
+  depositRoom,
+  subscriptionMonthlyCost,
+  cancelDeadline,
+  CancelDeadline,
+  SavingsSplit,
+  monthsUntilRestitution,
+} from './finance';
 import { netMonthlyRateSchedule } from './projection';
 import { parseISODate, formatISODay } from './dates';
 import type { LoanOutflows } from './loan';
-import { planDeposits, prepareProjection, projectedTotal, runProjection, underCeiling, type ClosedPea } from './projectionEngine';
+import {
+  planDeposits,
+  prepareProjection,
+  projectedTotal,
+  runProjection,
+  underCeiling,
+  type ClosedPea,
+} from './projectionEngine';
 import { currentAccountBuffer } from './idleCash';
 import { growthView } from './performance';
 import { sumEuros } from './money';
@@ -20,14 +35,21 @@ import { payslipMonths } from './payslipChecks';
  * Comptes disponibles sans délai ni impôt : ce qui compte pour la précaution. Livret
  * bancaire et CEL aussi : retraits libres (garder 300 € sur un CEL).
  */
-const EMERGENCY_TYPES = [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP, AccountType.LIVRET_BANCAIRE, AccountType.CEL, AccountType.COMPTE_COURANT];
+const EMERGENCY_TYPES = [
+  AccountType.LIVRET_A,
+  AccountType.LDDS,
+  AccountType.LEP,
+  AccountType.LIVRET_BANCAIRE,
+  AccountType.CEL,
+  AccountType.COMPTE_COURANT,
+];
 export const DEFAULT_EMERGENCY_MONTHS = 3;
 
 export interface EmergencyFund {
   months: number;
   monthlySpending: number; // charges fixes + argent plaisir
   target: number;
-  current: number;         // votre part seulement (le capital des parents n'est pas à vous)
+  current: number; // votre part seulement (le capital des parents n'est pas à vous)
   /** Gardé sur le compte courant pour les dépenses du quotidien : pas compté dans `current` (toujours renseigné par computeEmergencyFund). */
   cashBuffer?: number;
   /** Réservé au prêt étudiant (lib/loan, loanReserveOf) : pas compté dans `current` non plus. */
@@ -50,7 +72,11 @@ export interface EmergencyFund {
  */
 const availableSavingsOf = (accounts: Pick<SavingsAccount, 'type' | 'ownedAmount' | 'contractEndDate'>[]): number =>
   accounts
-    .filter(a => !a.contractEndDate && ![AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE, AccountType.A_RECUPERER].includes(a.type))
+    .filter(
+      a =>
+        !a.contractEndDate &&
+        ![AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE, AccountType.A_RECUPERER].includes(a.type),
+    )
     .reduce((s, a) => s + a.ownedAmount, 0);
 
 /**
@@ -59,9 +85,16 @@ const availableSavingsOf = (accounts: Pick<SavingsAccount, 'type' | 'ownedAmount
  * et demi de dépenses, le même que l'alerte « argent qui dort ») : un même euro ne sert pas
  * deux fois, aux dépenses du mois et à l'imprévu.
  */
-export const emergencySavingsOf = (accounts: Pick<SavingsAccount, 'type' | 'ownedAmount'>[], cashBuffer: number): number => {
-  const current = accounts.filter(a => a.type === AccountType.COMPTE_COURANT).reduce((s, a) => s + Math.max(0, a.ownedAmount), 0);
-  const others = accounts.filter(a => a.type !== AccountType.COMPTE_COURANT && EMERGENCY_TYPES.includes(a.type)).reduce((s, a) => s + Math.max(0, a.ownedAmount), 0);
+export const emergencySavingsOf = (
+  accounts: Pick<SavingsAccount, 'type' | 'ownedAmount'>[],
+  cashBuffer: number,
+): number => {
+  const current = accounts
+    .filter(a => a.type === AccountType.COMPTE_COURANT)
+    .reduce((s, a) => s + Math.max(0, a.ownedAmount), 0);
+  const others = accounts
+    .filter(a => a.type !== AccountType.COMPTE_COURANT && EMERGENCY_TYPES.includes(a.type))
+    .reduce((s, a) => s + Math.max(0, a.ownedAmount), 0);
   return others + Math.max(0, current - Math.max(0, cashBuffer));
 };
 
@@ -72,17 +105,28 @@ export const computeEmergencyFund = (
   /** Charges fixes seules (sans le plaisir) : base de la durée de survie. */
   fixedCharges?: number,
   /** Somme réservée au prêt étudiant : elle a déjà un usage. */
-  reserved: number = 0
+  reserved: number = 0,
 ): EmergencyFund | null => {
   if (!(monthlySpending > 0) || !(months > 0)) return null;
   const target = Math.round(monthlySpending * months);
   const cashBuffer = currentAccountBuffer(monthlySpending);
   const current = Math.max(0, emergencySavingsOf(accounts, cashBuffer) - reserved);
   const missing = Math.max(0, target - current);
-  const savings = fixedCharges !== undefined && fixedCharges > 0 ? Math.max(0, availableSavingsOf(accounts) - reserved) : 0;
-  const survival = fixedCharges !== undefined && fixedCharges > 0 ? { fixedCharges, savings, months: savings / fixedCharges } : undefined;
+  const savings =
+    fixedCharges !== undefined && fixedCharges > 0 ? Math.max(0, availableSavingsOf(accounts) - reserved) : 0;
+  const survival =
+    fixedCharges !== undefined && fixedCharges > 0
+      ? { fixedCharges, savings, months: savings / fixedCharges }
+      : undefined;
   return {
-    months, monthlySpending, target, current, cashBuffer, missing, pct: Math.min(100, (current / target) * 100), reached: missing <= 0,
+    months,
+    monthlySpending,
+    target,
+    current,
+    cashBuffer,
+    missing,
+    pct: Math.min(100, (current / target) * 100),
+    reached: missing <= 0,
     ...(reserved > 0 ? { reserved } : {}),
     ...(survival ? { survival } : {}),
   };
@@ -90,14 +134,14 @@ export const computeEmergencyFund = (
 
 /** Durée en toutes lettres, au mois entier inférieur : « moins d'un mois », « 7 mois », « 1 an et 2 mois ». */
 export const survivalLabel = (months: number): string => {
-  if (!Number.isFinite(months)) return "plus de 10 ans";
+  if (!Number.isFinite(months)) return 'plus de 10 ans';
   const whole = Math.floor(months);
   if (whole < 1) return "moins d'un mois";
-  if (whole >= 120) return "plus de 10 ans";
+  if (whole >= 120) return 'plus de 10 ans';
   const years = Math.floor(whole / 12);
   const rest = whole % 12;
   if (years === 0) return `${whole} mois`;
-  const y = `${years} an${years > 1 ? "s" : ""}`;
+  const y = `${years} an${years > 1 ? 's' : ''}`;
   return rest === 0 ? y : `${y} et ${rest} mois`;
 };
 
@@ -107,12 +151,17 @@ export const survivalLabel = (months: number): string => {
 
 export interface SoloPlanYear {
   year: number;
-  total: number;                       // votre épargne au 31 décembre
+  total: number; // votre épargne au 31 décembre
   byAccount: { accountId: string; name: string; amount: number }[];
 }
-export interface SoloMilestone { date: string; label: string }
+export interface SoloMilestone {
+  date: string;
+  label: string;
+}
 export interface SoloPlan {
-  years: SoloPlanYear[]; milestones: SoloMilestone[]; startTotal: number;
+  years: SoloPlanYear[];
+  milestones: SoloMilestone[];
+  startTotal: number;
   /** Versé sans compte où le placer (livrets pleins, ni AV ni PEA) : resté sur le compte courant. */
   unplaced: number;
   /** PEA que les mensualités du prêt étudiant obligent à fermer. */
@@ -134,7 +183,10 @@ export const buildSoloPlan = (
   monthly: number,
   restitutionISO: string,
   opts: {
-    years?: number; split?: SavingsSplit; emergencyTarget?: number; cashBuffer?: number;
+    years?: number;
+    split?: SavingsSplit;
+    emergencyTarget?: number;
+    cashBuffer?: number;
     /** Rendement supposé des placements sans taux saisi (withAssumedRates), comme au Rendement. */
     assumedRates?: Readonly<Record<string, number>>;
     /** Mensualités de votre prêt étudiant, par mois (loanOutflows de ./loan). */
@@ -144,7 +196,7 @@ export const buildSoloPlan = (
     /** Ce qui reste réservé au prêt à la fin du mois `m` (loanReserveAhead de ./loan) : hors de la précaution. */
     reservedAt?: (m: number) => number;
     now?: Date;
-  } = {}
+  } = {},
 ): SoloPlan => {
   const years = opts.years ?? 4;
   const now = opts.now ?? clockDate();
@@ -154,7 +206,9 @@ export const buildSoloPlan = (
   // du mois, puis versement réparti. Livret A, LDDS, LEP : intérêts versés au 31 décembre,
   // y compris ceux acquis depuis le 1er janvier, part des parents comprise jusqu'à la
   // restitution (offerts).
-  const setup = prepareProjection(accounts, now, a => netMonthlyRateSchedule(growthView(a, opts.assumedRates), fiscal, now));
+  const setup = prepareProjection(accounts, now, a =>
+    netMonthlyRateSchedule(growthView(a, opts.assumedRates), fiscal, now),
+  );
   // L'étape m est le mois qui commence `m − 1` mois après aujourd'hui ; le premier décembre après la restitution clôt la première ligne.
   const firstDecember = restitutionMonth + 1 + (11 - ((now.getMonth() + restitutionMonth) % 12));
   const months = firstDecember + (years - 1) * 12;
@@ -182,20 +236,36 @@ export const buildSoloPlan = (
       }
       if (opts.emergencyTarget && !emergencyNoted) {
         // Même règle que computeEmergencyFund : ni le coussin du compte courant, ni la réserve du prêt.
-        if (emergencySavingsOf(s.accounts.map(a => ({ ...a, ownedAmount: a.own })), opts.cashBuffer ?? 0) - (opts.reservedAt?.(m) ?? 0) >= opts.emergencyTarget) {
-          emergencyNoted = true; milestones.push({ date: formatISODay(date), label: 'Épargne de précaution atteinte' });
+        if (
+          emergencySavingsOf(
+            s.accounts.map(a => ({ ...a, ownedAmount: a.own })),
+            opts.cashBuffer ?? 0,
+          ) -
+            (opts.reservedAt?.(m) ?? 0) >=
+          opts.emergencyTarget
+        ) {
+          emergencyNoted = true;
+          milestones.push({ date: formatISODay(date), label: 'Épargne de précaution atteinte' });
         }
       }
       if (m > restitutionMonth && date.getMonth() === 11) {
         out.push({
           year: date.getFullYear(),
           total: Math.round(projectedTotal(s)),
-          byAccount: s.accounts.filter(a => a.own > 0.5).map(a => ({ accountId: a.id, name: a.name, amount: Math.round(a.own) })),
+          byAccount: s.accounts
+            .filter(a => a.own > 0.5)
+            .map(a => ({ accountId: a.id, name: a.name, amount: Math.round(a.own) })),
         });
       }
     },
   });
-  return { years: out, milestones, startTotal: Math.round(startTotal), unplaced: Math.round(state.unplaced), closedPeas: state.closedPeas };
+  return {
+    years: out,
+    milestones,
+    startTotal: Math.round(startTotal),
+    unplaced: Math.round(state.unplaced),
+    closedPeas: state.closedPeas,
+  };
 };
 
 // ---------------------------------------------------------------------------
@@ -205,25 +275,40 @@ export const buildSoloPlan = (
 export interface SubscriptionReviewRow {
   sub: Subscription;
   yearly: number;
-  shareOfPay?: number;          // % de la paie mensuelle
+  shareOfPay?: number; // % de la paie mensuelle
   priceIncrease?: { from: number; to: number; date: string };
-  reviewDue: boolean;           // pas confirmé « toujours utile » depuis 6 mois
-  cancel?: CancelDeadline;      // préavis noté : dernier jour pour résilier
+  reviewDue: boolean; // pas confirmé « toujours utile » depuis 6 mois
+  cancel?: CancelDeadline; // préavis noté : dernier jour pour résilier
 }
 
 const REVIEW_EVERY_DAYS = 182;
 
-export const reviewSubscriptions = (subs: Subscription[], monthlyPay: number, asOf: Date = clockDate()): SubscriptionReviewRow[] => {
+export const reviewSubscriptions = (
+  subs: Subscription[],
+  monthlyPay: number,
+  asOf: Date = clockDate(),
+): SubscriptionReviewRow[] => {
   // Un paiement en plusieurs fois s'arrête tout seul : rien à revoir.
-  return subs.filter(s => s.active && s.amount > 0 && !s.payments).map(s => {
-    const yearly = subscriptionMonthlyCost(s) * 12;
-    const hist = s.priceHistory || [];
-    const last = hist[hist.length - 1];
-    const priceIncrease = last && last.amount < s.amount ? { from: last.amount, to: s.amount, date: last.date } : undefined;
-    const reviewedAt = s.reviewedAt ? parseISODate(s.reviewedAt) : undefined;
-    const reviewDue = !reviewedAt || (asOf.getTime() - reviewedAt.getTime()) / 86_400_000 >= REVIEW_EVERY_DAYS;
-    return { sub: s, yearly, shareOfPay: monthlyPay > 0 ? (subscriptionMonthlyCost(s) / monthlyPay) * 100 : undefined, priceIncrease, reviewDue, cancel: cancelDeadline(s, asOf) };
-  }).sort((a, b) => b.yearly - a.yearly);
+  return subs
+    .filter(s => s.active && s.amount > 0 && !s.payments)
+    .map(s => {
+      const yearly = subscriptionMonthlyCost(s) * 12;
+      const hist = s.priceHistory || [];
+      const last = hist[hist.length - 1];
+      const priceIncrease =
+        last && last.amount < s.amount ? { from: last.amount, to: s.amount, date: last.date } : undefined;
+      const reviewedAt = s.reviewedAt ? parseISODate(s.reviewedAt) : undefined;
+      const reviewDue = !reviewedAt || (asOf.getTime() - reviewedAt.getTime()) / 86_400_000 >= REVIEW_EVERY_DAYS;
+      return {
+        sub: s,
+        yearly,
+        shareOfPay: monthlyPay > 0 ? (subscriptionMonthlyCost(s) / monthlyPay) * 100 : undefined,
+        priceIncrease,
+        reviewDue,
+        cancel: cancelDeadline(s, asOf),
+      };
+    })
+    .sort((a, b) => b.yearly - a.yearly);
 };
 
 // ---------------------------------------------------------------------------
@@ -232,8 +317,8 @@ export const reviewSubscriptions = (subs: Subscription[], monthlyPay: number, as
 
 export interface BenefitsFromPayslips {
   benefits: WorkBenefits;
-  months: number;          // nombre de mois utilisés (les 3 plus récents au plus)
-  navigoRefund?: number;   // moyennes mensuelles relevées
+  months: number; // nombre de mois utilisés (les 3 plus récents au plus)
+  navigoRefund?: number; // moyennes mensuelles relevées
   mealVouchersEmployee?: number;
   mutuelleEmployee?: number;
 }
@@ -258,18 +343,29 @@ export const benefitsFromPayslips = (
   };
   const navigoRate = opts.navigoRate ?? 50;
   const mealRate = opts.mealEmployerRate ?? 50;
-  const nav = avg('navigoRefund'), meal = avg('mealVouchers'), mut = avg('mutuelleCost');
+  const nav = avg('navigoRefund'),
+    meal = avg('mealVouchers'),
+    mut = avg('mutuelleCost');
   const r2 = (n: number) => Math.round(n * 100) / 100;
   const face = current.mealVouchers.faceValue > 0 ? current.mealVouchers.faceValue : 10;
   return {
     months: recent.length,
-    navigoRefund: nav, mealVouchersEmployee: meal, mutuelleEmployee: mut,
+    navigoRefund: nav,
+    mealVouchersEmployee: meal,
+    mutuelleEmployee: mut,
     benefits: {
-      navigo: nav ? { active: true, basePrice: r2(nav / (navigoRate / 100)), refundRate: navigoRate } : { ...current.navigo, active: false },
+      navigo: nav
+        ? { active: true, basePrice: r2(nav / (navigoRate / 100)), refundRate: navigoRate }
+        : { ...current.navigo, active: false },
       // Part salariale constatée : coût = montant retenu (la part patronale n'apparaît pas).
       mutuelle: mut ? { active: true, totalCost: r2(mut), employerRate: 0 } : { ...current.mutuelle, active: false },
       mealVouchers: meal
-        ? { active: true, faceValue: face, employerRate: mealRate, daysPerMonth: Math.max(1, Math.round(meal / (face * (1 - mealRate / 100)))) }
+        ? {
+            active: true,
+            faceValue: face,
+            employerRate: mealRate,
+            daysPerMonth: Math.max(1, Math.round(meal / (face * (1 - mealRate / 100)))),
+          }
         : { ...current.mealVouchers, active: false },
     },
   };

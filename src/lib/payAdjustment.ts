@@ -53,11 +53,31 @@ const finiteOrUndefined = (v: unknown): number | undefined =>
  */
 export const computeMonthTarget = (data: GlobalAppData, asOf: Date = clockDate()): MonthTarget => {
   const { window, pay } = openPay(data, asOf);
-  const extras = round2((data.pays ?? [])
-    .filter(p => p.kind === 'extra' && savingsMonthOfPay(p) === window.key)
-    .reduce((sum, p) => sum + recommendPayDistribution(data, { amount: p.amount, toSave: p.toSave, kind: 'extra', nature: p.nature, receivedOn: p.receivedOn }).toSave, 0));
+  const extras = round2(
+    (data.pays ?? [])
+      .filter(p => p.kind === 'extra' && savingsMonthOfPay(p) === window.key)
+      .reduce(
+        (sum, p) =>
+          sum +
+          recommendPayDistribution(data, {
+            amount: p.amount,
+            toSave: p.toSave,
+            kind: 'extra',
+            nature: p.nature,
+            receivedOn: p.receivedOn,
+          }).toSave,
+        0,
+      ),
+  );
   const d = pay
-    ? recommendPayDistribution(data, { amount: pay.amount, bonus: pay.bonus, toSave: pay.toSave, before: payBalanceBefore(pay), receivedOn: pay.receivedOn, savingsMonth: savingsMonthOfPay(pay) })
+    ? recommendPayDistribution(data, {
+        amount: pay.amount,
+        bonus: pay.bonus,
+        toSave: pay.toSave,
+        before: payBalanceBefore(pay),
+        receivedOn: pay.receivedOn,
+        savingsMonth: savingsMonthOfPay(pay),
+      })
     : usualPayDistribution(data, asOf);
   const a = d.allocation;
   const total = round2(d.toSave + extras);
@@ -66,9 +86,24 @@ export const computeMonthTarget = (data: GlobalAppData, asOf: Date = clockDate()
     capacity: d.capacity,
     extra: round2(a.bonusPlaced + extras),
     total,
-    goal: Math.max(0, round2(total - loanReserveOut(data.loan, window.key, payCalendarOf(data),
-      loanReserveMoves(data.loan, withClosedAccounts(data), formatISODay(asOf), data.config?.trackingStartDate)))),
-    source: finiteOrUndefined(pay?.toSave) !== undefined ? 'manual' : finiteOrUndefined(data.config?.paydayAmount) !== undefined ? 'payday' : 'calc',
+    goal: Math.max(
+      0,
+      round2(
+        total -
+          loanReserveOut(
+            data.loan,
+            window.key,
+            payCalendarOf(data),
+            loanReserveMoves(data.loan, withClosedAccounts(data), formatISODay(asOf), data.config?.trackingStartDate),
+          ),
+      ),
+    ),
+    source:
+      finiteOrUndefined(pay?.toSave) !== undefined
+        ? 'manual'
+        : finiteOrUndefined(data.config?.paydayAmount) !== undefined
+          ? 'payday'
+          : 'calc',
   };
 };
 

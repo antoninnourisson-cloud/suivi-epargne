@@ -11,7 +11,8 @@ import { openSettingsSection } from './settings/sections';
 import type { ServerDeletion } from '../services/cloudBackup';
 
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
-const dateTimeLabel = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const dateTimeLabel = (iso: string) =>
+  new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 export const BackupDeletionNotice: React.FC<{
   /** Données affichées (après le chargement) : la vérification part à ce moment-là, une fois. */
@@ -32,7 +33,9 @@ export const BackupDeletionNotice: React.FC<{
     import('../services/cloudBackup')
       .then(m => m.getServerDeletion())
       .then(setDeletion)
-      .catch(() => { checked.current = false; }); // hors ligne : nouvel essai à la prochaine activation
+      .catch(() => {
+        checked.current = false;
+      }); // hors ligne : nouvel essai à la prochaine activation
   }, [active]);
 
   if (!deletion) return null;
@@ -46,27 +49,47 @@ export const BackupDeletionNotice: React.FC<{
       setDeletion(null);
       toast?.({ kind: 'success', message: 'Effacement annulé : vos copies de secours sont gardées.' });
     } catch {
-      setError('Le serveur est injoignable : l\'effacement n\'est pas annulé. Réessayez.');
+      setError("Le serveur est injoignable : l'effacement n'est pas annulé. Réessayez.");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div role="alert" data-testid="backup-deletion-notice"
-      className="mb-4 bg-error-container text-on-error-container rounded-2xl p-4 flex flex-col gap-3">
+    <div
+      role="alert"
+      data-testid="backup-deletion-notice"
+      className="mb-4 bg-error-container text-on-error-container rounded-2xl p-4 flex flex-col gap-3"
+    >
       <p className="flex items-start gap-2 text-sm">
         <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
         <span>
-          <strong className="font-bold">Vos copies de secours seront effacées le {dayLabel(deletion.purgeAt)}.</strong>
-          {' '}L'effacement a été demandé le {dateTimeLabel(deletion.requestedAt)}. Ce n'est pas vous ? Annulez-le, puis
+          <strong className="font-bold">Vos copies de secours seront effacées le {dayLabel(deletion.purgeAt)}.</strong>{' '}
+          L'effacement a été demandé le {dateTimeLabel(deletion.requestedAt)}. Ce n'est pas vous ? Annulez-le, puis
           déconnectez dans Paramètres les appareils que vous ne reconnaissez pas.
         </span>
       </p>
       {error && <p className="text-sm font-medium">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button variant="filled" className="min-h-12 sm:min-h-10" isLoading={busy} loadingLabel="Annulation…" onClick={() => void cancel()}>Annuler l'effacement</Button>
-        <Button variant="text" className="min-h-12 sm:min-h-10" onClick={() => { openSettingsSection('data'); onOpenSettings(); }}>Voir dans Paramètres</Button>
+        <Button
+          variant="filled"
+          className="min-h-12 sm:min-h-10"
+          isLoading={busy}
+          loadingLabel="Annulation…"
+          onClick={() => void cancel()}
+        >
+          Annuler l'effacement
+        </Button>
+        <Button
+          variant="text"
+          className="min-h-12 sm:min-h-10"
+          onClick={() => {
+            openSettingsSection('data');
+            onOpenSettings();
+          }}
+        >
+          Voir dans Paramètres
+        </Button>
       </div>
     </div>
   );

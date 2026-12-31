@@ -14,11 +14,24 @@ const { default: blocks }: { default: Linter.Config[] } = await import(/* @vite-
 const problems = (code: string, files = 'src/**/*.{ts,tsx}'): string[] => {
   const own = blocks.find(b => b.files?.includes(files) && b.rules && 'no-restricted-syntax' in b.rules);
   const reasons = blocks.find(b => b.plugins && 'pecule' in b.plugins);
-  return new Linter({ configType: 'flat' }).verify(code, [
-    { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser as Linter.Parser } },
-    { ...reasons },
-    { files: ['**/*.ts'], rules: { 'no-restricted-syntax': own?.rules?.['no-restricted-syntax'], 'no-empty': 'error', 'no-console': 'error' } },
-  ], 'src/lib/exemple.ts').map(m => m.message);
+  return new Linter({ configType: 'flat' })
+    .verify(
+      code,
+      [
+        { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser as Linter.Parser } },
+        { ...reasons },
+        {
+          files: ['**/*.ts'],
+          rules: {
+            'no-restricted-syntax': own?.rules?.['no-restricted-syntax'],
+            'no-empty': 'error',
+            'no-console': 'error',
+          },
+        },
+      ],
+      'src/lib/exemple.ts',
+    )
+    .map(m => m.message);
 };
 
 describe('erreur ignorée : seulement par ignore(raison)', () => {
@@ -28,7 +41,7 @@ describe('erreur ignorée : seulement par ignore(raison)', () => {
     ['retour fixe', 'const f = () => { try { return read(); } catch { return null; } };'],
     ['retour fixe, erreur nommée', 'const f = () => { try { return read(); } catch (e) { return []; } };'],
     ['retour sans valeur', 'const f = () => { try { save(); } catch { return; } };'],
-    ['repli venu d\'ailleurs', 'const f = (d) => { try { return read(); } catch { return d; } };'],
+    ["repli venu d'ailleurs", 'const f = (d) => { try { return read(); } catch { return d; } };'],
     ['promesse, rien', 'load().catch(() => undefined);'],
     ['promesse, bloc vide', 'load().catch(() => {});'],
     ['promesse, valeur fixe', 'const x = await load().catch(() => false);'],
@@ -42,7 +55,10 @@ describe('erreur ignorée : seulement par ignore(raison)', () => {
 
   it.each([
     ['raison écrite', "load().catch(ignore('hors ligne : retenté au retour du réseau', null));"],
-    ['raison écrite dans un catch', "const f = () => { try { return read(); } catch (e) { return ignore('stockage bloqué', null)(e); } };"],
+    [
+      'raison écrite dans un catch',
+      "const f = () => { try { return read(); } catch (e) { return ignore('stockage bloqué', null)(e); } };",
+    ],
     ['panne montrée', "load().catch(() => setState('failed'));"],
     ['panne traitée', "try { save(); } catch { addToast({ message: 'Échec' }); }"],
   ])('accepte : %s', (_, code) => expect(problems(code)).toEqual([]));
@@ -63,26 +79,38 @@ describe('dérogation : une règle nommée et une raison', () => {
 });
 
 describe('« any » interdit partout, tests compris', () => {
-  it.each(['src/lib/exemple.ts', 'src/lib/exemple.test.ts', 'worker/test/exemple.test.ts', 'e2e/exemple.spec.ts'])('%s', async file => {
-    const config: Linter.Config = await new ESLint().calculateConfigForFile(file);
-    expect(config.rules?.['@typescript-eslint/no-explicit-any']).toEqual([2]);
-  });
+  it.each(['src/lib/exemple.ts', 'src/lib/exemple.test.ts', 'worker/test/exemple.test.ts', 'e2e/exemple.spec.ts'])(
+    '%s',
+    async file => {
+      const config: Linter.Config = await new ESLint().calculateConfigForFile(file);
+      expect(config.rules?.['@typescript-eslint/no-explicit-any']).toEqual([2]);
+    },
+  );
 });
 
 describe('options strictes de TypeScript', () => {
   /** Codes d'erreur d'un exemple, avec les options de ce tsconfig. */
   const errors = (tsconfig: string, code: string): number[] => {
-    const read = ts.getParsedCommandLineOfConfigFile(tsconfig, {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined });
+    const read = ts.getParsedCommandLineOfConfigFile(
+      tsconfig,
+      {},
+      { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined },
+    );
     const options: ts.CompilerOptions = { ...read?.options, noEmit: true, types: [] };
     const host = ts.createCompilerHost(options);
     const original = host.getSourceFile.bind(host);
-    host.getSourceFile = (name, target) => (name === 'exemple.ts' ? ts.createSourceFile(name, code, target) : original(name, target));
+    host.getSourceFile = (name, target) =>
+      name === 'exemple.ts' ? ts.createSourceFile(name, code, target) : original(name, target);
     return ts.getPreEmitDiagnostics(ts.createProgram(['exemple.ts'], options, host)).map(d => d.code);
   };
 
-  it.each(['tsconfig.strict.json', 'worker/tsconfig.json', 'edge/tsconfig.json'])('%s : un indice hors de la liste et un retour oublié sont refusés', tsconfig => {
-    expect(errors(tsconfig, 'export const first = (names: string[]): string => names[0];')).toEqual([2322]);
-    expect(errors(tsconfig, 'export const sign = (n: number) => { if (n > 0) return 1; };')).toEqual([7030]);
-    expect(errors(tsconfig, 'export const first = (names: string[]): string | undefined => names[0];')).toEqual([]);
-  }, 60_000);
+  it.each(['tsconfig.strict.json', 'worker/tsconfig.json', 'edge/tsconfig.json'])(
+    '%s : un indice hors de la liste et un retour oublié sont refusés',
+    tsconfig => {
+      expect(errors(tsconfig, 'export const first = (names: string[]): string => names[0];')).toEqual([2322]);
+      expect(errors(tsconfig, 'export const sign = (n: number) => { if (n > 0) return 1; };')).toEqual([7030]);
+      expect(errors(tsconfig, 'export const first = (names: string[]): string | undefined => names[0];')).toEqual([]);
+    },
+    60_000,
+  );
 });

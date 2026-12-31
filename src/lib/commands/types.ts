@@ -29,7 +29,11 @@ export type CommandPatch = Partial<CommandState>;
  */
 export type CommandErrorCode = 'not-found' | 'forbidden' | 'invalid' | 'already-done' | 'nothing-to-do';
 
-export interface CommandError { ok: false; code: CommandErrorCode; error: string }
+export interface CommandError {
+  ok: false;
+  code: CommandErrorCode;
+  error: string;
+}
 
 /** Résultat d'une annulation : les champs à remettre, ou un refus explicite sans aucun effet. */
 export type UndoResult = CommandPatch | CommandError;

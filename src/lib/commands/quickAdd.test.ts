@@ -5,20 +5,40 @@ import { CommandState, quickAdd } from './index';
 import { applyPatch } from './testHelpers';
 import { isQuickAddInterest } from './quickAdd';
 
-const ok = <T extends { ok: boolean }>(r: T) => { if (!r.ok) throw new Error(JSON.stringify(r)); return r as Extract<T, { ok: true }>; };
+const ok = <T extends { ok: boolean }>(r: T) => {
+  if (!r.ok) throw new Error(JSON.stringify(r));
+  return r as Extract<T, { ok: true }>;
+};
 const pea = (): SavingsAccount => ({
-  id: 'pea', name: 'PEA', institution: 'B', type: AccountType.PEA, totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0,
-  totalDeposits: 1000, interestRate: 0, movements: [],
+  id: 'pea',
+  name: 'PEA',
+  institution: 'B',
+  type: AccountType.PEA,
+  totalAmount: 1000,
+  ownedAmount: 1000,
+  parentalCapital: 0,
+  totalDeposits: 1000,
+  interestRate: 0,
+  movements: [],
 });
 const livret = (): SavingsAccount => ({
-  id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0,
-  interestRate: 1.7, movements: [],
+  id: 'la',
+  name: 'Livret A',
+  institution: 'B',
+  type: AccountType.LIVRET_A,
+  totalAmount: 1000,
+  ownedAmount: 1000,
+  parentalCapital: 0,
+  interestRate: 1.7,
+  movements: [],
 });
 
 describe('ajout rapide : intérêts hors épargne', () => {
   it('la puce « Intérêts » crée un mouvement hors épargne, et le message le dit', () => {
     const s: CommandState = { accounts: [livret()] };
-    const r = ok(quickAdd(s, { accountId: 'la', amount: 17, type: 'IN', label: 'Intérêts', date: '2027-01-05', id: 'i' }));
+    const r = ok(
+      quickAdd(s, { accountId: 'la', amount: 17, type: 'IN', label: 'Intérêts', date: '2027-01-05', id: 'i' }),
+    );
     const a = applyPatch(s, r.next).accounts[0];
     const m = a.movements.find(x => x.id === 'i')!;
     expect(m).toMatchObject({ kind: 'adjustment', tag: 'interest' });
@@ -30,7 +50,9 @@ describe('ajout rapide : intérêts hors épargne', () => {
 
   it('un dépôt ordinaire reste de l’épargne ; un retrait « Intérêts » reste un retrait', () => {
     const s: CommandState = { accounts: [livret()] };
-    const r = ok(quickAdd(s, { accountId: 'la', amount: 200, type: 'IN', label: 'Épargne du mois', date: '2027-01-05', id: 'e' }));
+    const r = ok(
+      quickAdd(s, { accountId: 'la', amount: 200, type: 'IN', label: 'Épargne du mois', date: '2027-01-05', id: 'e' }),
+    );
     const m = applyPatch(s, r.next).accounts[0].movements.find(x => x.id === 'e')!;
     expect(m.kind).toBeUndefined();
     expect(r.message).not.toContain('intérêts');
@@ -39,7 +61,7 @@ describe('ajout rapide : intérêts hors épargne', () => {
     expect(isQuickAddInterest({ type: 'IN', label: 'Cadeau' })).toBe(false);
   });
 
-  it("des intérêts sur un placement ne gonflent pas ses versements cumulés", () => {
+  it('des intérêts sur un placement ne gonflent pas ses versements cumulés', () => {
     const s: CommandState = { accounts: [pea()] };
     const r = ok(quickAdd(s, { accountId: 'pea', amount: 30, type: 'IN', label: 'Intérêts', date: '2027-01-05' }));
     const a = applyPatch(s, r.next).accounts[0];

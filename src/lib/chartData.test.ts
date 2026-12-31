@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { DISCREET_AMOUNT, setDiscreetAmounts } from './format';
-import { formatAxisEUR, maxAbs, durationLabel, describeEvolution, lastPointPerMonth, groupByInstitution, niceTicks } from './chartData';
+import {
+  formatAxisEUR,
+  maxAbs,
+  durationLabel,
+  describeEvolution,
+  lastPointPerMonth,
+  groupByInstitution,
+  niceTicks,
+} from './chartData';
 
 const norm = (s: string) => s.replace(/[  ]/g, ' ');
 
@@ -13,7 +21,9 @@ describe('formatAxisEUR', () => {
     try {
       expect(formatAxisEUR(1200, 2000)).toBe(DISCREET_AMOUNT);
       expect(formatAxisEUR(12500, 30000)).toBe(DISCREET_AMOUNT);
-    } finally { setDiscreetAmounts(false); }
+    } finally {
+      setDiscreetAmounts(false);
+    }
   });
   it('passe en k€ sur une grande échelle', () => {
     expect(norm(formatAxisEUR(12500, 30000))).toBe('12,5 k€');
@@ -42,14 +52,17 @@ describe('durationLabel', () => {
 
 describe('describeEvolution', () => {
   it('écrit le départ, l’arrivée, la durée et l’écart', () => {
-    expect(norm(describeEvolution('Votre épargne', 18000, 24400, '2026-04-01', '2026-10-01')))
-      .toBe('Votre épargne est passée de 18 000 € à 24 400 € en 6 mois (+6 400 €).');
+    expect(norm(describeEvolution('Votre épargne', 18000, 24400, '2026-04-01', '2026-10-01'))).toBe(
+      'Votre épargne est passée de 18 000 € à 24 400 € en 6 mois (+6 400 €).',
+    );
   });
   it('accorde au masculin et gère la stabilité', () => {
-    expect(norm(describeEvolution('Votre net', 2000, 2000, '2026-01', '2026-03', 'm')))
-      .toBe('Votre net est resté à 2 000 € en 2 mois.');
-    expect(norm(describeEvolution('Vos charges', 900, 1000, '2026-01', '2026-03', 'fp')))
-      .toBe('Vos charges sont passées de 900 € à 1 000 € en 2 mois (+100 €).');
+    expect(norm(describeEvolution('Votre net', 2000, 2000, '2026-01', '2026-03', 'm'))).toBe(
+      'Votre net est resté à 2 000 € en 2 mois.',
+    );
+    expect(norm(describeEvolution('Vos charges', 900, 1000, '2026-01', '2026-03', 'fp'))).toBe(
+      'Vos charges sont passées de 900 € à 1 000 € en 2 mois (+100 €).',
+    );
   });
 });
 

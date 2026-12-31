@@ -1,6 +1,9 @@
 // Types de check-backend.mjs (pour son test).
 export declare const APP_ORIGIN: string;
-export interface Verdict { ok: boolean; message: string }
+export interface Verdict {
+  ok: boolean;
+  message: string;
+}
 export declare const backendOriginFrom: (envText: string) => string | null;
 export declare const statusVerdict: (
   origin: string,

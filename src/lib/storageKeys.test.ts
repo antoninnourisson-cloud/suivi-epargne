@@ -2,23 +2,41 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  STORAGE_KEYS, OBSOLETE_KEYS, MARK, cleanUpStorage, clearTraces, hasMark, keysOfKind, pruneMarks, pruneSnoozed, readMarks, setMark,
+  STORAGE_KEYS,
+  OBSOLETE_KEYS,
+  MARK,
+  cleanUpStorage,
+  clearTraces,
+  hasMark,
+  keysOfKind,
+  pruneMarks,
+  pruneSnoozed,
+  readMarks,
+  setMark,
   skippedRecurringIds,
 } from './storageKeys';
 
 const memoryStorage = (init: Record<string, string> = {}): Storage => {
   const m = new Map(Object.entries(init));
   return {
-    get length() { return m.size; },
+    get length() {
+      return m.size;
+    },
     key: (i: number) => [...m.keys()][i] ?? null,
     getItem: (k: string) => m.get(k) ?? null,
-    setItem: (k: string, v: string) => { m.set(k, String(v)); },
-    removeItem: (k: string) => { m.delete(k); },
+    setItem: (k: string, v: string) => {
+      m.set(k, String(v));
+    },
+    removeItem: (k: string) => {
+      m.delete(k);
+    },
     clear: () => m.clear(),
   };
 };
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('registre des clés du stockage local', () => {
   it('has unique key names', () => {
@@ -60,14 +78,17 @@ describe('registre des clés du stockage local', () => {
   });
 });
 
-describe('repères datés de l\'Accueil', () => {
+describe("repères datés de l'Accueil", () => {
   it('keeps marks for a bit more than a year, and drops unreadable dates', () => {
     const marks = { old: '2025-01-01', recent: '2026-06-01', broken: 'n/a' };
     expect(pruneMarks(marks, '2026-10-20')).toEqual({ recent: '2026-06-01' });
   });
 
   it('sets, reads and prunes marks in one object', () => {
-    vi.stubGlobal('localStorage', memoryStorage({ home_marks: JSON.stringify({ [MARK.avRateChecked(2024)]: '2024-01-15' }) }));
+    vi.stubGlobal(
+      'localStorage',
+      memoryStorage({ home_marks: JSON.stringify({ [MARK.avRateChecked(2024)]: '2024-01-15' }) }),
+    );
     expect(hasMark(MARK.avRateChecked(2024))).toBe(true);
     setMark(MARK.skippedRecurring('2026-10', 'r1'), '2026-10-20');
     expect(readMarks()).toEqual({ 'skip:2026-10:r1': '2026-10-20' });
@@ -128,7 +149,15 @@ describe('ménage au démarrage', () => {
       'av-rate:2026': '2026-01-01',
       'pay-raise:p42': '2026-10-20',
     });
-    for (const k of ['skipped_recurring_2026-10', 'skipped_recurring_2024-01', 'skipped_recurring_2026-09', 'av_rate_checked_2026', 'pay_raise_seen_p42', 'goal_prompt', 'auth_timestamp']) {
+    for (const k of [
+      'skipped_recurring_2026-10',
+      'skipped_recurring_2024-01',
+      'skipped_recurring_2026-09',
+      'av_rate_checked_2026',
+      'pay_raise_seen_p42',
+      'goal_prompt',
+      'auth_timestamp',
+    ]) {
       expect(s.getItem(k)).toBeNull();
     }
     expect(s.getItem('theme')).toBe('dark');
@@ -140,12 +169,22 @@ describe('ménage au démarrage', () => {
     cleanUpStorage(s, '2026-10-20');
     expect(s.getItem('home_marks')).toBeNull();
     expect(s.getItem('todo_snoozed')).toBeNull();
-    const blocked = { get length(): number { throw new Error('SecurityError'); } } as unknown as Storage;
+    const blocked = {
+      get length(): number {
+        throw new Error('SecurityError');
+      },
+    } as unknown as Storage;
     expect(() => cleanUpStorage(blocked, '2026-10-20')).not.toThrow();
   });
 
   it('clears usage traces but keeps data copies, secrets and preferences', () => {
-    const local = memoryStorage({ last_view: 'pilot', quickadd_last_account: 'a1', suivi_epargne_pending: 'enc1:x', theme: 'dark', pecule_device_id: 'd1' });
+    const local = memoryStorage({
+      last_view: 'pilot',
+      quickadd_last_account: 'a1',
+      suivi_epargne_pending: 'enc1:x',
+      theme: 'dark',
+      pecule_device_id: 'd1',
+    });
     const session = memoryStorage({ 'pecule.updateDrafts': '{}' });
     vi.stubGlobal('localStorage', local);
     vi.stubGlobal('sessionStorage', session);

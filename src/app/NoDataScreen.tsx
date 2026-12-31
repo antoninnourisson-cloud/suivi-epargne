@@ -9,7 +9,8 @@ export const NoDataScreen: React.FC = () => (
   <>
     <h2 className="sr-only">Données indisponibles</h2>
     <EmptyState icon={CloudOff} title="Vos données ne sont pas affichées">
-      Pécule n'a pas encore pu les lire sur votre Drive. Rien n'a été modifié ni effacé : elles s'afficheront dès que la lecture aura réussi.
+      Pécule n'a pas encore pu les lire sur votre Drive. Rien n'a été modifié ni effacé : elles s'afficheront dès que la
+      lecture aura réussi.
     </EmptyState>
   </>
 );

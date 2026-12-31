@@ -3,7 +3,16 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { setDiscreetAmounts } from '../../lib/format';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { useState } from 'react';
-import { DataTable, DeltaBadge, InTabPanelContext, MoneyText, PageHeader, SegmentedButton, Tabs, TextField } from './index';
+import {
+  DataTable,
+  DeltaBadge,
+  InTabPanelContext,
+  MoneyText,
+  PageHeader,
+  SegmentedButton,
+  Tabs,
+  TextField,
+} from './index';
 import { sparkPath } from './Sparkline';
 
 describe('sparkPath', () => {
@@ -29,7 +38,10 @@ describe('MoneyText et DeltaBadge', () => {
 });
 
 describe('MoneyText en mode discret', () => {
-  afterEach(() => { cleanup(); setDiscreetAmounts(false); });
+  afterEach(() => {
+    cleanup();
+    setDiscreetAmounts(false);
+  });
   it('points cachés aux lecteurs d’écran, « montant masqué » à la place', () => {
     setDiscreetAmounts(true);
     const { container } = render(<MoneyText value={250} />);
@@ -50,8 +62,17 @@ describe('MoneyText en mode discret', () => {
 
 describe('DataTable', () => {
   it('a une légende, des en-têtes de colonne et de ligne', () => {
-    render(<DataTable caption="Épargne par mois" rowKey={r => r.m} rows={[{ m: 'janv.', v: 10 }]}
-      columns={[{ key: 'm', header: 'Mois', cell: r => r.m }, { key: 'v', header: 'Montant', cell: r => r.v, numeric: true }]} />);
+    render(
+      <DataTable
+        caption="Épargne par mois"
+        rowKey={r => r.m}
+        rows={[{ m: 'janv.', v: 10 }]}
+        columns={[
+          { key: 'm', header: 'Mois', cell: r => r.m },
+          { key: 'v', header: 'Montant', cell: r => r.v, numeric: true },
+        ]}
+      />,
+    );
     expect(screen.getByRole('table', { name: 'Épargne par mois' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Montant' })).toBeTruthy();
     expect(screen.getByRole('rowheader', { name: 'janv.' })).toBeTruthy();
@@ -61,7 +82,19 @@ describe('DataTable', () => {
 describe('Tabs', () => {
   const Demo = () => {
     const [v, setV] = useState<'a' | 'b'>('a');
-    return <Tabs label="Vues" value={v} onChange={setV} tabs={[{ value: 'a', label: 'Un' }, { value: 'b', label: 'Deux' }]}><p>Contenu {v}</p></Tabs>;
+    return (
+      <Tabs
+        label="Vues"
+        value={v}
+        onChange={setV}
+        tabs={[
+          { value: 'a', label: 'Un' },
+          { value: 'b', label: 'Deux' },
+        ]}
+      >
+        <p>Contenu {v}</p>
+      </Tabs>
+    );
   };
   it('relie onglets et panneau, et se pilote aux flèches', () => {
     render(<Demo />);
@@ -77,7 +110,17 @@ describe('Tabs', () => {
 describe('SegmentedButton', () => {
   it('indique le choix courant et transmet le nouveau', () => {
     const onChange = vi.fn();
-    render(<SegmentedButton label="Durée" value="3" onChange={onChange} options={[{ value: '3', label: '3 mois' }, { value: '6', label: '6 mois' }]} />);
+    render(
+      <SegmentedButton
+        label="Durée"
+        value="3"
+        onChange={onChange}
+        options={[
+          { value: '3', label: '3 mois' },
+          { value: '6', label: '6 mois' },
+        ]}
+      />,
+    );
     expect(screen.getByRole('button', { name: '3 mois' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: '6 mois' }));
     expect(onChange).toHaveBeenCalledWith('6');
@@ -85,7 +128,7 @@ describe('SegmentedButton', () => {
 });
 
 describe('TextField', () => {
-  it('relie le libellé et annonce l\'erreur', () => {
+  it("relie le libellé et annonce l'erreur", () => {
     render(<TextField label="Montant" error="Montant trop élevé" />);
     const input = screen.getByLabelText('Montant');
     expect(input.getAttribute('aria-invalid')).toBe('true');
@@ -101,7 +144,15 @@ describe('PageHeader', () => {
   });
 
   it('dans l’onglet d’un écran : h3 masqué à l’écran, explication et actions gardées', () => {
-    render(<InTabPanelContext.Provider value><PageHeader title="Journal" subtitle="Tout ce qui a changé." actions={<button type="button">Importer</button>} /></InTabPanelContext.Provider>);
+    render(
+      <InTabPanelContext.Provider value>
+        <PageHeader
+          title="Journal"
+          subtitle="Tout ce qui a changé."
+          actions={<button type="button">Importer</button>}
+        />
+      </InTabPanelContext.Provider>,
+    );
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Journal', level: 3 }).className).toMatch(/sr-only/);
     expect(screen.getByText('Tout ce qui a changé.')).toBeTruthy();

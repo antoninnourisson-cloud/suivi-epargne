@@ -21,10 +21,16 @@ export const E2E_BUILD = !!E2E_DIST || (process.env.E2E_TARGET ? process.env.E2E
  */
 const backendOrigin = (): string => {
   try {
-    const raw = /^VITE_BACKEND_URL=(.*)$/m.exec(readFileSync(new URL('../.env.production', import.meta.url), 'utf8'))?.[1]?.trim();
+    const raw = /^VITE_BACKEND_URL=(.*)$/m
+      .exec(readFileSync(new URL('../.env.production', import.meta.url), 'utf8'))?.[1]
+      ?.trim();
     return raw ? new URL(raw).origin : '';
-  } catch { return ''; }
+  } catch {
+    return '';
+  }
 };
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const configured = backendOrigin();
-export const WORKER_ORIGIN = new RegExp(`^(?:https://[^/]+\\.workers\\.dev${configured ? `|${escapeRegExp(configured)}` : ''})/`);
+export const WORKER_ORIGIN = new RegExp(
+  `^(?:https://[^/]+\\.workers\\.dev${configured ? `|${escapeRegExp(configured)}` : ''})/`,
+);

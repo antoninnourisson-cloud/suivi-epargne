@@ -7,16 +7,29 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { ErrorBoundary, RootErrorBoundary, lazyWithRetry } from './ErrorBoundary';
 import { readErrorJournal } from '../lib/errorJournal';
 
-const Boom: React.FC<{ msg?: string }> = ({ msg = 'Compte "Livret de Léa" : 1500' }) => { throw new Error(msg); };
+const Boom: React.FC<{ msg?: string }> = ({ msg = 'Compte "Livret de Léa" : 1500' }) => {
+  throw new Error(msg);
+};
 
 describe('ErrorBoundary', () => {
-  beforeEach(() => { localStorage.clear(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
-  afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  beforeEach(() => {
+    localStorage.clear();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
-  it('racine : écran plein avec « Recharger » et l\'état exact des données', () => {
+  it("racine : écran plein avec « Recharger » et l'état exact des données", () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
-    render(<RootErrorBoundary><Boom /></RootErrorBoundary>);
+    render(
+      <RootErrorBoundary>
+        <Boom />
+      </RootErrorBoundary>,
+    );
     expect(screen.getByRole('heading', { name: 'Pécule a rencontré un problème' })).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toMatch(/sur votre Google Drive/);
     expect(screen.getByRole('alert').textContent).toMatch(/proposera après le rechargement/);
@@ -24,8 +37,12 @@ describe('ErrorBoundary', () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it('note l\'erreur sans données personnelles, avec les composants en cause', () => {
-    render(<RootErrorBoundary><Boom /></RootErrorBoundary>);
+  it("note l'erreur sans données personnelles, avec les composants en cause", () => {
+    render(
+      <RootErrorBoundary>
+        <Boom />
+      </RootErrorBoundary>,
+    );
     const [entry] = readErrorJournal();
     expect(entry.source).toBe('affichage');
     expect(entry.message).toBe('Error: Compte "…" : #');
@@ -33,16 +50,28 @@ describe('ErrorBoundary', () => {
   });
 
   it('sans erreur : affiche les enfants', () => {
-    render(<RootErrorBoundary><p>ok</p></RootErrorBoundary>);
+    render(
+      <RootErrorBoundary>
+        <p>ok</p>
+      </RootErrorBoundary>,
+    );
     expect(screen.getByText('ok')).toBeTruthy();
     expect(readErrorJournal()).toEqual([]);
   });
 
-  it('écran : message local, effacé au changement d\'écran, erreur notée aussi', () => {
-    const { rerender } = render(<ErrorBoundary resetKey="a"><Boom msg="x" /></ErrorBoundary>);
+  it("écran : message local, effacé au changement d'écran, erreur notée aussi", () => {
+    const { rerender } = render(
+      <ErrorBoundary resetKey="a">
+        <Boom msg="x" />
+      </ErrorBoundary>,
+    );
     expect(screen.getByText("Cet écran n'a pas pu s'afficher")).toBeTruthy();
     expect(readErrorJournal()).toHaveLength(1);
-    rerender(<ErrorBoundary resetKey="b"><p>autre écran</p></ErrorBoundary>);
+    rerender(
+      <ErrorBoundary resetKey="b">
+        <p>autre écran</p>
+      </ErrorBoundary>,
+    );
     expect(screen.getByText('autre écran')).toBeTruthy();
   });
 });
@@ -51,18 +80,33 @@ describe('ErrorBoundary', () => {
 describe('lazyWithRetry', () => {
   const setOnline = (on: boolean) => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => on });
   const Page: React.FC<{ label: string }> = ({ label }) => <p>Écran {label}</p>;
-  const show = (Screen: React.ComponentType<{ label: string }>) => render(
-    <ErrorBoundary resetKey="a"><React.Suspense fallback={<p>chargement</p>}><Screen label="prêt" /></React.Suspense></ErrorBoundary>,
-  );
+  const show = (Screen: React.ComponentType<{ label: string }>) =>
+    render(
+      <ErrorBoundary resetKey="a">
+        <React.Suspense fallback={<p>chargement</p>}>
+          <Screen label="prêt" />
+        </React.Suspense>
+      </ErrorBoundary>,
+    );
 
-  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
-  afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); setOnline(true); });
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    setOnline(true);
+  });
 
   it('hors réseau : pas de rechargement, message exact, « Réessayer » relance le chargement', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
     setOnline(false);
-    const factory = vi.fn<() => Promise<{ default: typeof Page }>>()
+    const factory = vi
+      .fn<() => Promise<{ default: typeof Page }>>()
       .mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'))
       .mockResolvedValue({ default: Page });
     show(lazyWithRetry(factory));
@@ -80,7 +124,9 @@ describe('lazyWithRetry', () => {
 
   it('hors réseau, « Réessayer » sans réseau : le même message revient', async () => {
     setOnline(false);
-    const factory = vi.fn<() => Promise<{ default: typeof Page }>>().mockRejectedValue(new TypeError('Failed to fetch'));
+    const factory = vi
+      .fn<() => Promise<{ default: typeof Page }>>()
+      .mockRejectedValue(new TypeError('Failed to fetch'));
     show(lazyWithRetry(factory));
     await screen.findByText('Cet écran a besoin du réseau la première fois.');
     fireEvent.click(screen.getByRole('button', { name: /Réessayer/ }));
@@ -103,7 +149,9 @@ describe('lazyWithRetry', () => {
     sessionStorage.setItem('chunk_reload_at', String(Date.now()));
     const factory = vi.fn<() => Promise<{ default: typeof Page }>>().mockRejectedValue(new Error('404'));
     show(lazyWithRetry(factory));
-    expect(await screen.findByText(/Une nouvelle version de Pécule est peut-être disponible/, undefined, { timeout: 4000 })).toBeTruthy();
+    expect(
+      await screen.findByText(/Une nouvelle version de Pécule est peut-être disponible/, undefined, { timeout: 4000 }),
+    ).toBeTruthy();
     expect(reload).not.toHaveBeenCalled();
   });
 

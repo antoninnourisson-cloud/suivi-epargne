@@ -12,7 +12,7 @@ export const hasParentalCapital = (accounts: readonly Pick<SavingsAccount, 'pare
 
 /** Argent des parents que vous gardez, tel que noté ce jour-là ; rien s'il est encore à eux, ou rendu. */
 export const keptParentalTotal = (restitution?: Pick<ParentalRestitution, 'done'>): number | undefined =>
-  (restitution?.done?.kept ? sumEuros(restitution.done.accounts.map(a => a.amount)) : undefined);
+  restitution?.done?.kept ? sumEuros(restitution.done.accounts.map(a => a.amount)) : undefined;
 
 /**
  * Les parents ont compté à un moment : capital encore présent, mouvement de leur part dans
@@ -22,4 +22,6 @@ export const hasParentalHistory = (
   accounts: readonly (Pick<SavingsAccount, 'parentalCapital'> & { movements: Pick<AccountMovement, 'kind'>[] })[],
   restitution?: Pick<ParentalRestitution, 'done'>,
 ): boolean =>
-  hasParentalCapital(accounts) || !!restitution?.done || accounts.some(a => a.movements.some(m => m.kind === 'parental'));
+  hasParentalCapital(accounts) ||
+  !!restitution?.done ||
+  accounts.some(a => a.movements.some(m => m.kind === 'parental'));

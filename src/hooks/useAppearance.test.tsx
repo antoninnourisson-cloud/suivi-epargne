@@ -7,9 +7,19 @@ import { resetAppearanceForTests, startAppearance, useAppearance } from './useAp
 
 const links = () => [...document.querySelectorAll<HTMLLinkElement>('link[href^="/themes/"]')];
 const hrefs = () => links().map(l => l.getAttribute('href'));
-const loaded = (href: string) => act(() => { links().find(l => l.getAttribute('href') === href)!.dispatchEvent(new Event('load')); });
+const loaded = (href: string) =>
+  act(() => {
+    links()
+      .find(l => l.getAttribute('href') === href)!
+      .dispatchEvent(new Event('load'));
+  });
 const root = document.documentElement;
-const clear = () => { cleanup(); localStorage.clear(); links().forEach(l => l.remove()); resetAppearanceForTests(); };
+const clear = () => {
+  cleanup();
+  localStorage.clear();
+  links().forEach(l => l.remove());
+  resetAppearanceForTests();
+};
 beforeEach(clear);
 afterEach(clear);
 
@@ -27,14 +37,16 @@ describe('useAppearance', () => {
     expect(result.current.color).toBe('violet');
     expect(hrefs()).toEqual(['/themes/violet-normal.css']);
     expect(localStorage.getItem(storageKey('appColor'))).toBe('violet');
-    links().forEach(l => l.remove()); resetAppearanceForTests();
+    links().forEach(l => l.remove());
+    resetAppearanceForTests();
     startAppearance();
     expect(hrefs()).toEqual(['/themes/violet-normal.css']);
   });
 
   it('l’ancienne couleur reste jusqu’au chargement de la nouvelle', () => {
     const { result } = renderHook(() => useAppearance());
-    act(() => result.current.update({ color: 'bleu' })); loaded('/themes/bleu-normal.css');
+    act(() => result.current.update({ color: 'bleu' }));
+    loaded('/themes/bleu-normal.css');
     act(() => result.current.update({ contrast: 'high' }));
     expect(hrefs()).toEqual(['/themes/bleu-normal.css', '/themes/bleu-high.css']);
     loaded('/themes/bleu-high.css');
@@ -43,7 +55,8 @@ describe('useAppearance', () => {
 
   it('plusieurs choix d’affilée : le dernier gagne, même si les fichiers arrivent dans le désordre', () => {
     const { result } = renderHook(() => useAppearance());
-    act(() => result.current.update({ color: 'bleu' })); loaded('/themes/bleu-normal.css');
+    act(() => result.current.update({ color: 'bleu' }));
+    loaded('/themes/bleu-normal.css');
     act(() => result.current.update({ color: 'violet' }));
     act(() => result.current.update({ color: 'ardoise' }));
     loaded('/themes/violet-normal.css');

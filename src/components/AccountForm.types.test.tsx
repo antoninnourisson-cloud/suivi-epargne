@@ -27,7 +27,15 @@ describe('AccountForm : catalogue des comptes', () => {
   it('la liste propose les nouveaux types, avec leur règle fiscale', () => {
     const f = setup();
     const options = Array.from((screen.getByLabelText('Type') as HTMLSelectElement).options).map(o => o.textContent);
-    expect(options).toEqual(expect.arrayContaining(['Livret bancaire (imposé)', 'PEL (plan épargne logement)', 'CEL (compte épargne logement)', 'Compte à terme', 'Compte-titres (CTO)']));
+    expect(options).toEqual(
+      expect.arrayContaining([
+        'Livret bancaire (imposé)',
+        'PEL (plan épargne logement)',
+        'CEL (compte épargne logement)',
+        'Compte à terme',
+        'Compte-titres (CTO)',
+      ]),
+    );
     f.type(AccountType.LIVRET_BANCAIRE);
     expect(screen.getByText(/Intérêts imposés chaque année : 12,8\s%/)).toBeTruthy();
   });
@@ -38,7 +46,9 @@ describe('AccountForm : catalogue des comptes', () => {
     const field = () => screen.getByLabelText('Plafond personnel (facultatif)') as HTMLInputElement;
     expect(field().value).toBe('');
     expect(field().placeholder).toMatch(/^15\s300$/);
-    expect(screen.getByText(/^Vide : plafond légal, 15\s300\s€, suivi tout seul s'il change\. Il porte sur les versements/)).toBeTruthy();
+    expect(
+      screen.getByText(/^Vide : plafond légal, 15\s300\s€, suivi tout seul s'il change\. Il porte sur les versements/),
+    ).toBeTruthy();
     f.type(AccountType.PEL);
     fireEvent.change(screen.getByLabelText("Date d'ouverture"), { target: { value: '2016-04-01' } });
     expect(screen.getByText(/Ouvert avant 2018 : intérêts sans impôt sur le revenu pendant 12 ans/)).toBeTruthy();
@@ -59,13 +69,19 @@ describe('AccountForm : catalogue des comptes', () => {
     expect(f.saved().openingDate).toBe('2016-03-01');
   });
 
-  it('plafond au-dessus de la loi : refusé avec une phrase, rien n\'est enregistré', () => {
+  it("plafond au-dessus de la loi : refusé avec une phrase, rien n'est enregistré", () => {
     const f = setup();
     f.type(AccountType.LDDS);
     const field = screen.getByLabelText('Plafond personnel (facultatif)');
-    const type = (value: string) => { fireEvent.focus(field); fireEvent.change(field, { target: { value } }); fireEvent.blur(field); };
+    const type = (value: string) => {
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    };
     type('22950');
-    expect(screen.getByText(/^La loi s'arrête à 12\s000\s€\. Si ce plafond a changé, corrigez-le dans Paramètres\.$/)).toBeTruthy();
+    expect(
+      screen.getByText(/^La loi s'arrête à 12\s000\s€\. Si ce plafond a changé, corrigez-le dans Paramètres\.$/),
+    ).toBeTruthy();
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect((screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true);
     f.save();
@@ -76,8 +92,12 @@ describe('AccountForm : catalogue des comptes', () => {
     expect(f.saved().ceiling).toBe(9000);
   });
 
-  it('plafond personnel : gardé s\'il diffère de la loi, retiré s\'il est vidé ou égal à elle', () => {
-    for (const [typed, saved] of [['20000', 20000], ['22950', undefined], ['', undefined]] as const) {
+  it("plafond personnel : gardé s'il diffère de la loi, retiré s'il est vidé ou égal à elle", () => {
+    for (const [typed, saved] of [
+      ['20000', 20000],
+      ['22950', undefined],
+      ['', undefined],
+    ] as const) {
       const f = setup();
       f.type(AccountType.LIVRET_A);
       const field = screen.getByLabelText('Plafond personnel (facultatif)');
@@ -129,7 +149,14 @@ describe('AccountForm : rendement supposé des placements', () => {
 
   it("un ancien 0 % de placement s'affiche vide ; la performance observée est rappelée", () => {
     const pea: SavingsAccount = {
-      id: 'p', name: 'PEA', type: AccountType.PEA, institution: 'B', totalAmount: 1100, ownedAmount: 1100, parentalCapital: 0, interestRate: 0,
+      id: 'p',
+      name: 'PEA',
+      type: AccountType.PEA,
+      institution: 'B',
+      totalAmount: 1100,
+      ownedAmount: 1100,
+      parentalCapital: 0,
+      interestRate: 0,
       movements: [
         { id: 'i', date: '2024-01-01', amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' },
         { id: 'v', date: '2025-01-01', amount: 100, label: 'Valorisation (+)', type: 'IN', kind: 'valuation' },
@@ -151,8 +178,16 @@ describe('AccountForm : rendement supposé des placements', () => {
 
 describe('AccountForm : taux servi d’une assurance vie (fonds euros)', () => {
   const av: SavingsAccount = {
-    id: 'av', name: 'Assurance vie', type: AccountType.ASSURANCE_VIE, institution: 'B', totalAmount: 10000, ownedAmount: 10000, parentalCapital: 0,
-    interestRate: 2.5, openingDate: '2020-03-01', movements: [],
+    id: 'av',
+    name: 'Assurance vie',
+    type: AccountType.ASSURANCE_VIE,
+    institution: 'B',
+    totalAmount: 10000,
+    ownedAmount: 10000,
+    parentalCapital: 0,
+    interestRate: 2.5,
+    openingDate: '2020-03-01',
+    movements: [],
   };
 
   it("un nouveau taux est daté et historisé : le rappel « Taux servi » de janvier s'éteint", () => {
@@ -172,7 +207,14 @@ describe('AccountForm : taux servi d’une assurance vie (fonds euros)', () => {
   it('livret dont le prochain taux est déjà noté : le champ montre le dernier, la phrase dit celui du jour (AUDIT-TIME-03)', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 31, 12) });
     try {
-      const booklet: SavingsAccount = { ...av, id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, interestRate: 1.5, rateHistory: [{ date: '2027-02-01', rate: 1.7 }] };
+      const booklet: SavingsAccount = {
+        ...av,
+        id: 'la',
+        name: 'Livret A',
+        type: AccountType.LIVRET_A,
+        interestRate: 1.5,
+        rateHistory: [{ date: '2027-02-01', rate: 1.7 }],
+      };
       setup(booklet);
       expect((screen.getByLabelText('Dernier taux noté') as HTMLInputElement).value).toBe('1,5');
       expect(screen.getByText(/Aujourd'hui 1,7\s%, puis 1,5\s% le 1er février\./)).toBeTruthy();
@@ -181,7 +223,9 @@ describe('AccountForm : taux servi d’une assurance vie (fonds euros)', () => {
       setup(booklet);
       expect((screen.getByLabelText('Taux actuel') as HTMLInputElement).value).toBe('1,5');
       expect(screen.queryByText(/Aujourd'hui 1,7/)).toBeNull();
-    } finally { vi.useRealTimers(); }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("un ancien 0 % (« pas de taux ») n'est pas historisé ; un PEA n'a jamais d'historique", () => {
@@ -210,7 +254,13 @@ describe('AccountForm : argent à récupérer', () => {
     fireEvent.change(screen.getByLabelText("Qui garde l'argent *"), { target: { value: 'Agence' } });
     fireEvent.change(screen.getByLabelText('À réclamer le (facultatif)'), { target: { value: '2027-06-30' } });
     f.save();
-    expect(f.saved()).toMatchObject({ type: AccountType.A_RECUPERER, institution: 'Agence', contractEndDate: '2027-06-30', ceiling: undefined, heldAbroad: undefined });
+    expect(f.saved()).toMatchObject({
+      type: AccountType.A_RECUPERER,
+      institution: 'Agence',
+      contractEndDate: '2027-06-30',
+      ceiling: undefined,
+      heldAbroad: undefined,
+    });
   });
 });
 

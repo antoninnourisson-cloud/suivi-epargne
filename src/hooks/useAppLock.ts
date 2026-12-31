@@ -23,9 +23,19 @@ import { clockDate, clockMs } from '../lib/clock';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  isLockActive, getLockDelayMs, isLockResetPending, markLockResetPending, cancelLockReset, completeLockReset,
-  getLockResetRequest, requestLockReset, cancelLockResetRequest, isLockResetAlertSent, markLockResetAlertSent,
-  getPendingLockResetAlert, clearPendingLockResetAlert,
+  isLockActive,
+  getLockDelayMs,
+  isLockResetPending,
+  markLockResetPending,
+  cancelLockReset,
+  completeLockReset,
+  getLockResetRequest,
+  requestLockReset,
+  cancelLockResetRequest,
+  isLockResetAlertSent,
+  markLockResetAlertSent,
+  getPendingLockResetAlert,
+  clearPendingLockResetAlert,
   type LockResetRequest,
 } from '../services/appLockService';
 import { hasStoredSession } from '../services/googleDriveService';
@@ -47,13 +57,20 @@ const useLockResetAlert = (request: LockResetRequest | null): void => {
       if (!active || sending || !current || isLockResetAlertSent(current)) return;
       sending = true;
       try {
-        if (await notifyLockResetRequested(current.requestedAt) === 'sent') markLockResetAlertSent(current);
-      } finally { sending = false; }
+        if ((await notifyLockResetRequested(current.requestedAt)) === 'sent') markLockResetAlertSent(current);
+      } finally {
+        sending = false;
+      }
     };
     void trySend();
-    const onOnline = () => { void trySend(); };
+    const onOnline = () => {
+      void trySend();
+    };
     window.addEventListener('online', onOnline);
-    return () => { active = false; window.removeEventListener('online', onOnline); };
+    return () => {
+      active = false;
+      window.removeEventListener('online', onOnline);
+    };
   }, [requestedAt]);
 };
 
@@ -73,18 +90,31 @@ const usePendingLockResetAlert = (pending: boolean): void => {
     const trySend = async () => {
       const at = getPendingLockResetAlert();
       if (!active || sending || !at) return;
-      if (!isBackendEnabled()) { clearPendingLockResetAlert(); return; }
+      if (!isBackendEnabled()) {
+        clearPendingLockResetAlert();
+        return;
+      }
       if (!hasBackendSession()) return;
       sending = true;
       try {
-        if (await notifyLockResetRequested(at) === 'sent') clearPendingLockResetAlert();
-      } finally { sending = false; }
+        if ((await notifyLockResetRequested(at)) === 'sent') clearPendingLockResetAlert();
+      } finally {
+        sending = false;
+      }
     };
     void trySend();
-    const timer = setInterval(() => { void trySend(); }, PENDING_ALERT_RETRY_MS);
-    const onOnline = () => { void trySend(); };
+    const timer = setInterval(() => {
+      void trySend();
+    }, PENDING_ALERT_RETRY_MS);
+    const onOnline = () => {
+      void trySend();
+    };
     window.addEventListener('online', onOnline);
-    return () => { active = false; clearInterval(timer); window.removeEventListener('online', onOnline); };
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener('online', onOnline);
+    };
   }, [pending]);
 };
 
@@ -92,7 +122,10 @@ const usePendingLockResetAlert = (pending: boolean): void => {
 export const FILE_PICKER_GRACE_MS = 3 * 60 * 1000;
 
 /** Instant noté au passage en arrière-plan : horloge du système et horloge monotone de la page. */
-export interface HiddenStamp { wall: number; mono: number }
+export interface HiddenStamp {
+  wall: number;
+  mono: number;
+}
 
 /**
  * Règle du retour au premier plan : verrouiller si l'app est restée en arrière-plan au moins
@@ -101,9 +134,17 @@ export interface HiddenStamp { wall: number; mono: number }
  * être reculée ; celle du système compte aussi la mise en veille). Une horloge du système
  * reculée pendant l'absence verrouille.
  */
-export const shouldLockOnReturn = (
-  { hidden, now, delayMs, suspendedUntil }: { hidden: HiddenStamp | null; now: HiddenStamp; delayMs: number; suspendedUntil: number },
-): boolean => {
+export const shouldLockOnReturn = ({
+  hidden,
+  now,
+  delayMs,
+  suspendedUntil,
+}: {
+  hidden: HiddenStamp | null;
+  now: HiddenStamp;
+  delayMs: number;
+  suspendedUntil: number;
+}): boolean => {
   if (hidden === null) return false;
   if (now.wall <= suspendedUntil) return false;
   if (now.wall < hidden.wall) return true;
@@ -146,7 +187,9 @@ export const useAppLock = () => {
 
   // La demande change d'état avec le temps (retrait possible, puis expirée) : un rendu à
   // chacune de ces dates, pour un écran de verrouillage resté ouvert.
-  const nextChange = resetRequest ? (resetRequest.ready ? resetRequest.expiresAt : resetRequest.availableAt).getTime() : null;
+  const nextChange = resetRequest
+    ? (resetRequest.ready ? resetRequest.expiresAt : resetRequest.availableAt).getTime()
+    : null;
   useEffect(() => {
     if (nextChange === null) return;
     // setTimeout est borné à ~24,8 jours : bien au-delà des 7 jours d'une demande.
@@ -195,7 +238,9 @@ export const useAppLock = () => {
       if (lock) lockNow();
     };
     // Page rendue depuis le cache de navigation (retour arrière) : même règle qu'un retour.
-    const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) onVisibility(); };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) onVisibility();
+    };
     const onClick = (e: MouseEvent) => {
       const input = e.target;
       if (!(input instanceof HTMLInputElement) || input.type !== 'file') return;
@@ -287,7 +332,16 @@ export const useAppLock = () => {
   }, []);
 
   return {
-    locked, revealed, resetPending, resetRequest, unlock, requestReset, cancelResetRequest, forgetCode, cancelReset, completeReset,
+    locked,
+    revealed,
+    resetPending,
+    resetRequest,
+    unlock,
+    requestReset,
+    cancelResetRequest,
+    forgetCode,
+    cancelReset,
+    completeReset,
   };
 };
 
@@ -323,7 +377,9 @@ export const useLockResetCompletion = (
 ): void => {
   const wasLoadingRef = useRef(false);
   const onCompletedRef = useRef(onCompleted);
-  useEffect(() => { onCompletedRef.current = onCompleted; }, [onCompleted]);
+  useEffect(() => {
+    onCompletedRef.current = onCompleted;
+  }, [onCompleted]);
   useEffect(() => {
     const wasLoading = wasLoadingRef.current;
     wasLoadingRef.current = isLoading;

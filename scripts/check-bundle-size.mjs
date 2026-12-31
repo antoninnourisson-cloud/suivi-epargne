@@ -59,7 +59,11 @@ export const startupFiles = (dir, html) => {
     const file = queue.pop();
     if (seen.has(file)) continue;
     let code;
-    try { code = readFileSync(path.join(dir, file), 'utf8'); } catch { continue; }
+    try {
+      code = readFileSync(path.join(dir, file), 'utf8');
+    } catch {
+      continue;
+    }
     seen.add(file);
     for (const dep of staticImports(code)) queue.push(path.posix.join(path.posix.dirname(file), dep));
   }
@@ -76,7 +80,10 @@ export const verdict = (file, bytes, limitKb = LIMIT_KB) => {
   const shown = `${kb.toFixed(2)} kB`;
   const margin = (limitKb - kb).toFixed(2);
   return kb > limitKb
-    ? { ok: false, message: `Fichier principal trop lourd : ${file} pèse ${shown}, plafond ${limitKb} kB (dépassement de ${(kb - limitKb).toFixed(2)} kB). Chargez à la demande (import()) un module qui ne sert pas au premier écran.` }
+    ? {
+        ok: false,
+        message: `Fichier principal trop lourd : ${file} pèse ${shown}, plafond ${limitKb} kB (dépassement de ${(kb - limitKb).toFixed(2)} kB). Chargez à la demande (import()) un module qui ne sert pas au premier écran.`,
+      }
     : { ok: true, message: `Fichier principal : ${file}, ${shown} sur ${limitKb} kB (marge ${margin} kB).` };
 };
 
@@ -85,27 +92,50 @@ export const startupVerdict = (count, bytes, limitKb = STARTUP_LIMIT_KB) => {
   const kb = bytes / 1000;
   const shown = `${kb.toFixed(2)} kB en ${count} fichiers`;
   return kb > limitKb
-    ? { ok: false, message: `Démarrage trop lourd : ${shown}, plafond ${limitKb} kB (dépassement de ${(kb - limitKb).toFixed(2)} kB). Un import statique de trop tire un gros module dans le premier écran : le chercher avec le contenu de index.html.` }
+    ? {
+        ok: false,
+        message: `Démarrage trop lourd : ${shown}, plafond ${limitKb} kB (dépassement de ${(kb - limitKb).toFixed(2)} kB). Un import statique de trop tire un gros module dans le premier écran : le chercher avec le contenu de index.html.`,
+      }
     : { ok: true, message: `Démarrage : ${shown} sur ${limitKb} kB (marge ${(limitKb - kb).toFixed(2)} kB).` };
 };
 
 /** Fichiers du mode démo (« demoData-AbC123.js », « demoStatement-….js ») trouvés dans le dossier
  * assets du build, chemins relatifs au build. */
 export const demoFiles = dir => {
-  try { return readdirSync(path.join(dir, 'assets')).filter(f => /^demo[^/]*.js$/i.test(f)).map(f => `assets/${f}`); } catch { return []; }
+  try {
+    return readdirSync(path.join(dir, 'assets'))
+      .filter(f => /^demo[^/]*.js$/i.test(f))
+      .map(f => `assets/${f}`);
+  } catch {
+    return [];
+  }
 };
 
 /** Contrôle d'un dossier de build. Ne lève pas : rend le verdict. */
 export const checkBuild = (dir, limitKb = LIMIT_KB, startupLimitKb = STARTUP_LIMIT_KB) => {
   let html;
-  try { html = readFileSync(path.join(dir, 'index.html'), 'utf8'); } catch {
-    return { ok: false, message: `Build introuvable : pas de ${path.join(dir, 'index.html')} (lancer d'abord « npm run build »).` };
+  try {
+    html = readFileSync(path.join(dir, 'index.html'), 'utf8');
+  } catch {
+    return {
+      ok: false,
+      message: `Build introuvable : pas de ${path.join(dir, 'index.html')} (lancer d'abord « npm run build »).`,
+    };
   }
   const entry = mainEntryPath(html);
-  if (!entry) return { ok: false, message: 'Fichier principal introuvable : aucun <script type="module" src=…> dans index.html.' };
+  if (!entry)
+    return {
+      ok: false,
+      message: 'Fichier principal introuvable : aucun <script type="module" src=…> dans index.html.',
+    };
   let bytes;
-  try { bytes = statSync(path.join(dir, entry)).size; } catch {
-    return { ok: false, message: `Fichier principal introuvable : ${entry} est cité par index.html mais absent du build.` };
+  try {
+    bytes = statSync(path.join(dir, entry)).size;
+  } catch {
+    return {
+      ok: false,
+      message: `Fichier principal introuvable : ${entry} est cité par index.html mais absent du build.`,
+    };
   }
   const main = verdict(entry, bytes, limitKb);
   const files = startupFiles(dir, html);
@@ -114,11 +144,17 @@ export const checkBuild = (dir, limitKb = LIMIT_KB, startupLimitKb = STARTUP_LIM
   const lazy = lazyInStartup(files);
   const verdicts = [main, startup];
   if (lazy.length) {
-    verdicts.push({ ok: false, message: `Fichier à charger à la demande présent au démarrage : ${lazy.join(', ')}. Il doit rester derrière un import() (voir vite.config.ts).` });
+    verdicts.push({
+      ok: false,
+      message: `Fichier à charger à la demande présent au démarrage : ${lazy.join(', ')}. Il doit rester derrière un import() (voir vite.config.ts).`,
+    });
   }
   const demo = demoFiles(dir);
   if (demo.length) {
-    verdicts.push({ ok: false, message: `Mode démo présent dans le build publié : ${demo.join(', ')}. Les import() de src/dev/ doivent être repliés (src/lib/demoMode.ts).` });
+    verdicts.push({
+      ok: false,
+      message: `Mode démo présent dans le build publié : ${demo.join(', ')}. Les import() de src/dev/ doivent être repliés (src/lib/demoMode.ts).`,
+    });
   }
   return { ok: verdicts.every(v => v.ok), message: verdicts.map(v => v.message).join('\n') };
 };

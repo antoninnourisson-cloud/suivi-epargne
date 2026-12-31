@@ -15,13 +15,26 @@ import type { Place } from '../navigation';
  * deviner lequel ajoute quoi. Comptes › Mouvements le garde : c'est là qu'on voit les
  * mouvements, et « Faire un virement » y ouvre la même feuille.
  */
-const HIDDEN_ON: ReadonlySet<string> = new Set(['update', 'settings', 'parents', 'subscriptions', 'payslips', 'wishes', 'donations']);
+const HIDDEN_ON: ReadonlySet<string> = new Set([
+  'update',
+  'settings',
+  'parents',
+  'subscriptions',
+  'payslips',
+  'wishes',
+  'donations',
+]);
 
 export const showQuickAddFab = (place: Place): boolean => !HIDDEN_ON.has(place.tab ?? place.screen);
 
 const LABEL = 'Ajouter un mouvement';
 
-export const QuickAddFab: React.FC<{ scrollRef: React.RefObject<HTMLElement | null>; resetKey: string; onClick: () => void; small?: boolean }> = ({ scrollRef, resetKey, onClick, small = false }) => {
+export const QuickAddFab: React.FC<{
+  scrollRef: React.RefObject<HTMLElement | null>;
+  resetKey: string;
+  onClick: () => void;
+  small?: boolean;
+}> = ({ scrollRef, resetKey, onClick, small = false }) => {
   const [hidden, setHidden] = useState(false);
   // Page défilée : le bouton se réduit à son icône (56 px au lieu d'environ 150), pour ne plus
   // recouvrir les boutons des cartes quand le défilement s'arrête. `small` : réduit d'emblée,
@@ -46,7 +59,10 @@ export const QuickAddFab: React.FC<{ scrollRef: React.RefObject<HTMLElement | nu
     };
     el.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => { el.removeEventListener('scroll', onScroll); window.removeEventListener('scroll', onScroll); };
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, [scrollRef, resetKey]);
   return (
     <button

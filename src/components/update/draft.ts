@@ -24,8 +24,15 @@ import { ignore } from '../../lib/ignore';
 
 export type DraftField = 'owned' | 'parental' | 'date' | 'deposits' | 'cashFlow' | 'bankTotal' | 'interest' | 'cash';
 export type Draft = {
-  owned: string; parental: string; date: string; deposits: string; cashFlow: number;
-  bankTotal?: string; interest?: string; cash?: string; touched?: DraftField[];
+  owned: string;
+  parental: string;
+  date: string;
+  deposits: string;
+  cashFlow: number;
+  bankTotal?: string;
+  interest?: string;
+  cash?: string;
+  touched?: DraftField[];
 };
 
 // `isCash` (placements suivis) : l'ajustement est un versement/retrait d'argent, pas un
@@ -70,11 +77,15 @@ export interface DraftBreakdown {
 const statementDateError = (account: SavingsAccount, date: string, today: string | undefined): string | undefined => {
   if (!isISODay(date)) return 'Indiquez la date du relevé.';
   if (today === undefined || date === today) return undefined;
-  if (date > today) return `Le ${slashDay(date)} n'est pas encore passé : indiquez la date à laquelle vous avez lu ce solde.`;
+  if (date > today)
+    return `Le ${slashDay(date)} n'est pas encore passé : indiquez la date à laquelle vous avez lu ce solde.`;
   const older = olderThanBalance(account, date);
   if (!older) return undefined;
-  const known = older.reason === 'checked' ? `Ce solde a déjà été vérifié le ${slashDay(older.since)}` : `Un mouvement est déjà noté le ${slashDay(older.since)}`;
-  return `${known}, après cette date : l'enregistrer effacerait ce qui a bougé depuis. Indiquez le solde d'aujourd'hui, avec la date du jour${date.endsWith('-12-31') ? ', ou passez par « Clôture de l\'année » (Historique) pour un solde du 31 décembre' : ''}.`;
+  const known =
+    older.reason === 'checked'
+      ? `Ce solde a déjà été vérifié le ${slashDay(older.since)}`
+      : `Un mouvement est déjà noté le ${slashDay(older.since)}`;
+  return `${known}, après cette date : l'enregistrer effacerait ce qui a bougé depuis. Indiquez le solde d'aujourd'hui, avec la date du jour${date.endsWith('-12-31') ? ", ou passez par « Clôture de l'année » (Historique) pour un solde du 31 décembre" : ''}.`;
 };
 
 /**
@@ -88,7 +99,10 @@ const statementDateError = (account: SavingsAccount, date: string, today: string
  * intérêts tenus pour réglés dans la clôture, à ne pas reproposer.
  */
 export const breakdownDraft = (
-  account: SavingsAccount, d: Draft, fiscalConfig: FiscalConfig, { today, yearClosings }: { today?: string; yearClosings?: YearClosings } = {},
+  account: SavingsAccount,
+  d: Draft,
+  fiscalConfig: FiscalConfig,
+  { today, yearClosings }: { today?: string; yearClosings?: YearClosings } = {},
 ): DraftBreakdown => {
   const errors: DraftBreakdown['errors'] = {};
   const owned = parseFrenchNumber(d.owned);
@@ -100,9 +114,10 @@ export const breakdownDraft = (
   if (d.bankTotal !== undefined) {
     const bank = parseFrenchNumber(d.bankTotal);
     if (bank === null) {
-      errors.bankTotal = d.bankTotal.trim() === ''
-        ? 'Indiquez le total affiché par votre banque.'
-        : unreadableAmountMessage(d.bankTotal, '12 500');
+      errors.bankTotal =
+        d.bankTotal.trim() === ''
+          ? 'Indiquez le total affiché par votre banque.'
+          : unreadableAmountMessage(d.bankTotal, '12 500');
     } else if (parental !== null && bank < parental) {
       errors.bankTotal = `Ce total est inférieur à la part de vos parents (${formatEUR(parental)}) : vérifiez la saisie.`;
     }
@@ -110,7 +125,8 @@ export const breakdownDraft = (
   const tracked = tracksDeposits(account.type);
   const deposits = parseDeposits(d.deposits);
   if (tracked && deposits === null) errors.deposits = unreadableAmountMessage(d.deposits);
-  else if (tracked && typeof deposits === 'number' && deposits < 0) errors.deposits = 'Les versements ne peuvent pas être négatifs.';
+  else if (tracked && typeof deposits === 'number' && deposits < 0)
+    errors.deposits = 'Les versements ne peuvent pas être négatifs.';
   const ownDiff = owned === null ? 0 : round2(owned - account.ownedAmount);
   const parentalDiff = parental === null ? 0 : round2(parental - account.parentalCapital);
 
@@ -118,7 +134,13 @@ export const breakdownDraft = (
   let interest = 0;
   let cash = 0;
   if (!tracked) {
-    suggestion = ownDiff > 0 ? suggestCreditedInterest(account, d.date, fiscalConfig, { today, answered: year => interestAnswered(yearClosings, year, account.id) }) : null;
+    suggestion =
+      ownDiff > 0
+        ? suggestCreditedInterest(account, d.date, fiscalConfig, {
+            today,
+            answered: year => interestAnswered(yearClosings, year, account.id),
+          })
+        : null;
     const auto = suggestion && coversInterest(ownDiff, suggestion.amount) ? Math.min(suggestion.amount, ownDiff) : 0;
     if (d.interest === undefined) interest = auto;
     else {
@@ -144,13 +166,28 @@ export const breakdownDraft = (
   }
   const dateError = statementDateError(account, d.date, today);
   if (dateError) errors.date = dateError;
-  const changed = owned === null || parental === null || errors.bankTotal !== undefined || (tracked && deposits === null)
-    || Math.abs(ownDiff) > 0.004 || Math.abs(parentalDiff) > 0.004
-    || (tracked && deposits !== account.totalDeposits);
+  const changed =
+    owned === null ||
+    parental === null ||
+    errors.bankTotal !== undefined ||
+    (tracked && deposits === null) ||
+    Math.abs(ownDiff) > 0.004 ||
+    Math.abs(parentalDiff) > 0.004 ||
+    (tracked && deposits !== account.totalDeposits);
   return {
-    owned, parental, deposits, ownDiff, parentalDiff, tracked, suggestion, interest,
+    owned,
+    parental,
+    deposits,
+    ownDiff,
+    parentalDiff,
+    tracked,
+    suggestion,
+    interest,
     interestLabel: suggestion ? `Intérêts ${suggestion.year}` : 'Intérêts',
-    cash, rest: round2(ownDiff - interest - cash), errors, changed,
+    cash,
+    rest: round2(ownDiff - interest - cash),
+    errors,
+    changed,
   };
 };
 
@@ -160,7 +197,13 @@ export const draftToUpdate = (account: SavingsAccount, d: Draft, b: DraftBreakdo
   date: d.date,
   owned: b.owned,
   parental: b.parental,
-  ...(b.tracked ? { deposits: b.deposits, cashFlow: b.cash } : { interest: b.interest, interestLabel: b.interestLabel, ...(b.suggestion ? { interestDate: `${b.suggestion.year}-12-31` } : {}) }),
+  ...(b.tracked
+    ? { deposits: b.deposits, cashFlow: b.cash }
+    : {
+        interest: b.interest,
+        interestLabel: b.interestLabel,
+        ...(b.suggestion ? { interestDate: `${b.suggestion.year}-12-31` } : {}),
+      }),
 });
 
 // ---------------------------------------------------------------------------
@@ -178,7 +221,9 @@ export const saveStoredDrafts = (drafts: Record<string, Draft>, now = clockMs())
     const kept = Object.fromEntries(Object.entries(drafts).filter(([, d]) => (d.touched?.length ?? 0) > 0));
     if (Object.keys(kept).length === 0) sessionStorage.removeItem(UPDATE_DRAFTS_KEY);
     else sessionStorage.setItem(UPDATE_DRAFTS_KEY, JSON.stringify({ at: now, drafts: kept }));
-  } catch (e) { ignore('stockage indisponible : la saisie reste en mémoire seulement')(e); }
+  } catch (e) {
+    ignore('stockage indisponible : la saisie reste en mémoire seulement')(e);
+  }
 };
 
 export const loadStoredDrafts = (now = clockMs()): Record<string, Draft> => {
@@ -186,15 +231,29 @@ export const loadStoredDrafts = (now = clockMs()): Record<string, Draft> => {
     const raw = sessionStorage.getItem(UPDATE_DRAFTS_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as { at?: unknown; drafts?: unknown };
-    if (typeof parsed.at !== 'number' || now - parsed.at > DRAFTS_TTL_MS || !parsed.drafts || typeof parsed.drafts !== 'object') {
+    if (
+      typeof parsed.at !== 'number' ||
+      now - parsed.at > DRAFTS_TTL_MS ||
+      !parsed.drafts ||
+      typeof parsed.drafts !== 'object'
+    ) {
       sessionStorage.removeItem(UPDATE_DRAFTS_KEY);
       return {};
     }
     const out: Record<string, Draft> = {};
     for (const [id, d] of Object.entries(parsed.drafts as Record<string, Partial<Draft>>)) {
-      if (!d || typeof d.owned !== 'string' || typeof d.parental !== 'string' || typeof d.date !== 'string' || !Array.isArray(d.touched)) continue;
+      if (
+        !d ||
+        typeof d.owned !== 'string' ||
+        typeof d.parental !== 'string' ||
+        typeof d.date !== 'string' ||
+        !Array.isArray(d.touched)
+      )
+        continue;
       out[id] = {
-        owned: d.owned, parental: d.parental, date: d.date,
+        owned: d.owned,
+        parental: d.parental,
+        date: d.date,
         deposits: typeof d.deposits === 'string' ? d.deposits : '',
         cashFlow: typeof d.cashFlow === 'number' && Number.isFinite(d.cashFlow) ? d.cashFlow : 0,
         ...(typeof d.bankTotal === 'string' ? { bankTotal: d.bankTotal } : {}),
@@ -204,11 +263,17 @@ export const loadStoredDrafts = (now = clockMs()): Record<string, Draft> => {
       };
     }
     return out;
-  } catch (e) { return ignore('brouillon illisible ou stockage bloqué : la saisie repart à zéro', {})(e); }
+  } catch (e) {
+    return ignore('brouillon illisible ou stockage bloqué : la saisie repart à zéro', {})(e);
+  }
 };
 
 /** Soldes lus sur une capture : ils attendent dans Actualiser, comme une saisie restaurée. Un total sous la part des parents n'est pas repris. */
-export const storeCapturedBalances = (accounts: SavingsAccount[], found: { accountId: string; total: number }[], today: string): string[] => {
+export const storeCapturedBalances = (
+  accounts: SavingsAccount[],
+  found: { accountId: string; total: number }[],
+  today: string,
+): string[] => {
   const drafts = loadStoredDrafts();
   const kept: string[] = [];
   for (const { accountId, total } of found) {
@@ -216,7 +281,10 @@ export const storeCapturedBalances = (accounts: SavingsAccount[], found: { accou
     if (!a || total < a.parentalCapital) continue;
     drafts[accountId] = {
       ...(drafts[accountId] ?? { deposits: '', cashFlow: 0 }),
-      parental: toInputAmount(a.parentalCapital), date: today, owned: toInputAmount(round2(total - a.parentalCapital)), bankTotal: toInputAmount(total),
+      parental: toInputAmount(a.parentalCapital),
+      date: today,
+      owned: toInputAmount(round2(total - a.parentalCapital)),
+      bankTotal: toInputAmount(total),
       touched: [...new Set<DraftField>([...(drafts[accountId]?.touched ?? []), 'owned', 'bankTotal'])],
     };
     kept.push(a.name);
@@ -227,5 +295,9 @@ export const storeCapturedBalances = (accounts: SavingsAccount[], found: { accou
 
 /** À appeler à la déconnexion : la saisie en cours ne doit pas survivre à la session. */
 export const clearStoredDrafts = () => {
-  try { sessionStorage.removeItem(UPDATE_DRAFTS_KEY); } catch (e) { ignore('stockage bloqué : rien n\'y a été gardé')(e); }
+  try {
+    sessionStorage.removeItem(UPDATE_DRAFTS_KEY);
+  } catch (e) {
+    ignore("stockage bloqué : rien n'y a été gardé")(e);
+  }
 };

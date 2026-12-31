@@ -6,21 +6,55 @@ import { Dashboard } from './Dashboard';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { AccountType, type SavingsAccount } from '../types';
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 10) }); });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 10) });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const plain = () => document.body.textContent!.replace(/\s/g, ' ');
 
 describe('Accueil', () => {
-  it('livret vidé par virement puis supprimé : l\'Accueil dit la même épargne et la même série (AUDIT-FIN-16)', () => {
+  it("livret vidé par virement puis supprimé : l'Accueil dit la même épargne et la même série (AUDIT-FIN-16)", () => {
     const moved = { date: '2026-12-28', amount: 1700, label: 'Regroupement', linkId: 'v' };
     const base = { institution: 'B', parentalCapital: 0, interestRate: 0 };
-    const emptied: SavingsAccount = { ...base, id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 0, totalAmount: 0, movements: [
-      { id: 'a', date: '2026-11-03', amount: 600, label: 'x', type: 'IN' }, { id: 'b', date: '2026-12-02', amount: 500, label: 'x', type: 'IN' },
-      { id: 'c', date: '2026-12-26', amount: 600, label: 'x', type: 'IN' }, { ...moved, id: 'out', type: 'OUT' }] };
-    const ldds: SavingsAccount = { ...base, id: 'ldds', name: 'LDDS', type: AccountType.LDDS, ownedAmount: 1700, totalAmount: 1700, movements: [{ ...moved, id: 'in', type: 'IN' }] };
+    const emptied: SavingsAccount = {
+      ...base,
+      id: 'la',
+      name: 'Livret A',
+      type: AccountType.LIVRET_A,
+      ownedAmount: 0,
+      totalAmount: 0,
+      movements: [
+        { id: 'a', date: '2026-11-03', amount: 600, label: 'x', type: 'IN' },
+        { id: 'b', date: '2026-12-02', amount: 500, label: 'x', type: 'IN' },
+        { id: 'c', date: '2026-12-26', amount: 600, label: 'x', type: 'IN' },
+        { ...moved, id: 'out', type: 'OUT' },
+      ],
+    };
+    const ldds: SavingsAccount = {
+      ...base,
+      id: 'ldds',
+      name: 'LDDS',
+      type: AccountType.LDDS,
+      ownedAmount: 1700,
+      totalAmount: 1700,
+      movements: [{ ...moved, id: 'in', type: 'IN' }],
+    };
     const seen = (accounts: SavingsAccount[], closedAccounts?: SavingsAccount[]) => {
-      const { unmount } = render(<Dashboard accounts={accounts} closedAccounts={closedAccounts} history={[]} fiscalConfig={DEFAULT_FISCAL_CONFIG} onDeleteAccount={() => undefined} monthPlan={500} paydayDay={27} />);
+      const { unmount } = render(
+        <Dashboard
+          accounts={accounts}
+          closedAccounts={closedAccounts}
+          history={[]}
+          fiscalConfig={DEFAULT_FISCAL_CONFIG}
+          onDeleteAccount={() => undefined}
+          monthPlan={500}
+          paydayDay={27}
+        />,
+      );
       const text = plain();
       unmount();
       return [/Épargne de janvier.{0,40}/.exec(text)?.[0], /Série : [^·]+· record \d+/.exec(text)?.[0]];
@@ -33,12 +67,30 @@ describe('Accueil', () => {
     expect(seen([ldds])).not.toEqual(before);
   });
 
-  it('restitution pas encore datée : l\'alerte et « Vos jalons » prévoient le même mois pour le livret plein', () => {
-    const accounts: SavingsAccount[] = [{
-      id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'B', ownedAmount: 14000, parentalCapital: 8000, totalAmount: 22000, interestRate: 0, ceiling: 22950,
-      movements: [{ id: 'm', date: '2026-12-02', amount: 600, label: 'Versement', type: 'IN' }],
-    }];
-    render(<Dashboard accounts={accounts} history={[]} fiscalConfig={DEFAULT_FISCAL_CONFIG} onDeleteAccount={() => undefined} monthPlan={1500} />);
+  it("restitution pas encore datée : l'alerte et « Vos jalons » prévoient le même mois pour le livret plein", () => {
+    const accounts: SavingsAccount[] = [
+      {
+        id: 'la',
+        name: 'Livret A',
+        type: AccountType.LIVRET_A,
+        institution: 'B',
+        ownedAmount: 14000,
+        parentalCapital: 8000,
+        totalAmount: 22000,
+        interestRate: 0,
+        ceiling: 22950,
+        movements: [{ id: 'm', date: '2026-12-02', amount: 600, label: 'Versement', type: 'IN' }],
+      },
+    ];
+    render(
+      <Dashboard
+        accounts={accounts}
+        history={[]}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        onDeleteAccount={() => undefined}
+        monthPlan={1500}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: /^Voir tout/ }));
     const month = /Votre Livret A sera plein vers ([a-zéû]+ \d{4})/.exec(plain())?.[1];
     expect(month).toBeDefined();

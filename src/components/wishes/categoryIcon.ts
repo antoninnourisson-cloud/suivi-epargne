@@ -1,7 +1,20 @@
 // Icône d'une catégorie d'envies, devinée à son nom (les catégories sont libres) : les cinq
 // catégories de départ, puis quelques mots courants ; sinon un paquet cadeau.
 import {
-  BookOpen, Car, CookingPot, Dumbbell, Gift, Hammer, House, Laptop, Music, Palette, PawPrint, Plane, Shirt, type LucideIcon,
+  BookOpen,
+  Car,
+  CookingPot,
+  Dumbbell,
+  Gift,
+  Hammer,
+  House,
+  Laptop,
+  Music,
+  Palette,
+  PawPrint,
+  Plane,
+  Shirt,
+  type LucideIcon,
 } from 'lucide-react';
 import { normalizeSearch } from '../../lib/movementSearch';
 

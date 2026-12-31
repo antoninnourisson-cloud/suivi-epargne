@@ -10,14 +10,26 @@ import { savingsTrackingFrom } from './motivation';
 // Courbe d'épargne (section « Plus de détails »)
 // ---------------------------------------------------------------------------
 
-export type StackedPoint = { date: string; displayDate: string; total?: number; [accountId: string]: string | number | undefined };
-export interface DateRange { start: string; end: string }
+export type StackedPoint = {
+  date: string;
+  displayDate: string;
+  total?: number;
+  [accountId: string]: string | number | undefined;
+};
+export interface DateRange {
+  start: string;
+  end: string;
+}
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Période lue sur l'appareil : deux dates AAAA-MM-JJ (une valeur abîmée cassait le graphique). */
 export const isDateRange = (v: unknown): v is DateRange =>
-  !!v && typeof v === 'object' && typeof (v as DateRange).start === 'string' && typeof (v as DateRange).end === 'string'
-  && ISO_DAY.test((v as DateRange).start) && ISO_DAY.test((v as DateRange).end);
+  !!v &&
+  typeof v === 'object' &&
+  typeof (v as DateRange).start === 'string' &&
+  typeof (v as DateRange).end === 'string' &&
+  ISO_DAY.test((v as DateRange).start) &&
+  ISO_DAY.test((v as DateRange).end);
 
 /**
  * Ce qui empêche d'utiliser la période saisie : une date effacée (« missing ») ou une date de
@@ -53,13 +65,18 @@ const DAY_LABEL = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'sho
  * `countsFrom` et `accountStart`), sans refaire toute la somme chaque jour. Dates en minuit LOCAL (parseISODate) :
  * le mélange UTC/local sautait le jour du passage à l'heure d'hiver.
  */
-export const buildStackedSeries = (accounts: SavingsAccount[], range: DateRange, opts: { thin?: boolean } = {}): StackedPoint[] => {
+export const buildStackedSeries = (
+  accounts: SavingsAccount[],
+  range: DateRange,
+  opts: { thin?: boolean } = {},
+): StackedPoint[] => {
   const endDate = parseISODate(range.end);
   const startDate = parseISODate(range.start);
   if (Number.isNaN(endDate.getTime()) || Number.isNaN(startDate.getTime()) || endDate < startDate) return [];
-  const effectiveStart = daysBetween(startDate, endDate) > MAX_SERIES_DAYS
-    ? new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - MAX_SERIES_DAYS)
-    : startDate;
+  const effectiveStart =
+    daysBetween(startDate, endDate) > MAX_SERIES_DAYS
+      ? new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - MAX_SERIES_DAYS)
+      : startDate;
 
   // Départ : soldes à la date de fin, et flux par compte et par jour (index, pas de re-filtrage).
   const balances = new Map<string, number>();
@@ -84,7 +101,11 @@ export const buildStackedSeries = (accounts: SavingsAccount[], range: DateRange,
     const date = formatISODay(d);
     const point: StackedPoint = { date, displayDate: DAY_LABEL.format(d) };
     let total = 0;
-    balances.forEach((amount, id) => { const v = round2(amount); point[id] = v; total += v; });
+    balances.forEach((amount, id) => {
+      const v = round2(amount);
+      point[id] = v;
+      total += v;
+    });
     point.total = round2(total);
     data.push(point);
     for (const acc of accounts) {
@@ -127,7 +148,11 @@ const DRIFT_HOLD_DAYS = 4;
  * Elle doit aussi tenir depuis DRIFT_HOLD_DAYS jours : une paie avancée par un week-end ou une fin de
  * mois met, deux ou trois jours, quatre versements d'un côté et deux de l'autre.
  */
-export const savingsProjection = (accounts: SavingsAccount[], now: Date, trackingStartISO?: string): SavingsProjection | null => {
+export const savingsProjection = (
+  accounts: SavingsAccount[],
+  now: Date,
+  trackingStartISO?: string,
+): SavingsProjection | null => {
   const monthlyRate = computeRecentSavingsRate(accounts, 3, now, trackingStartISO);
   if (monthlyRate === null || Math.abs(monthlyRate) < 1) return null;
   const today = formatISODay(now);
@@ -146,4 +171,3 @@ export const savingsProjection = (accounts: SavingsAccount[], now: Date, trackin
   const drift = held && Math.sign(held.changeRatio) === Math.sign(current.changeRatio) ? current : null;
   return { monthlyRate, totalNow, in6: totalNow + monthlyRate * 6, in12: totalNow + monthlyRate * 12, drift };
 };
-

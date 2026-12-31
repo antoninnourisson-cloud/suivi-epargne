@@ -7,7 +7,10 @@ import type { GlobalAppData } from '../../types';
 import { BACKUP_KEY, OFFLINE_KEY, PENDING_KEY } from './keys';
 
 type Copies = typeof import('./localCopies');
-const load = async (): Promise<Copies> => { vi.resetModules(); return import('./localCopies'); };
+const load = async (): Promise<Copies> => {
+  vi.resetModules();
+  return import('./localCopies');
+};
 
 const data = { accounts: [{ id: 'a', totalAmount: 4321 }] } as unknown as GlobalAppData;
 const until = async (check: () => boolean) => {
@@ -16,22 +19,36 @@ const until = async (check: () => boolean) => {
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubGlobal('indexedDB', { open: () => { throw new Error('bloqué'); } });
+  vi.stubGlobal('indexedDB', {
+    open: () => {
+      throw new Error('bloqué');
+    },
+  });
   vi.stubEnv('MODE', 'production');
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); localStorage.clear(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  localStorage.clear();
+});
 
 describe('copies locales sans clé de chiffrement (app publiée)', () => {
   it('le miroir des modifications pas encore envoyées est gardé', async () => {
     const { createMirror } = await load();
-    void createMirror(() => ({ fileId: 'file-1', base: null }), () => false).write(data);
+    void createMirror(
+      () => ({ fileId: 'file-1', base: null }),
+      () => false,
+    ).write(data);
     await until(() => localStorage.getItem(BACKUP_KEY) !== null);
     expect(JSON.parse(localStorage.getItem(BACKUP_KEY)!)).toMatchObject({ fileId: 'file-1', data });
   });
 
   it('la quarantaine (modifications jamais envoyées) est gardée', async () => {
     const { createPendingStore } = await load();
-    const ok = await createPendingStore(() => 1).replace({ savedAt: '2026-10-20T08:00:00.000Z', fileId: 'file-1', data }, 'file-1');
+    const ok = await createPendingStore(() => 1).replace(
+      { savedAt: '2026-10-20T08:00:00.000Z', fileId: 'file-1', data },
+      'file-1',
+    );
     expect(ok).toBe(true);
     expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toMatchObject({ fileId: 'file-1', data });
   });

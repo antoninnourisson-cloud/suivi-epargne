@@ -35,25 +35,42 @@ const COPIED_LEGAL_CEILINGS: Partial<Record<AccountType, number>> = {
 
 /** Le plafond a un sens pour ce type (livrets, épargne logement, compte « Autre »). */
 export const hasCeiling = (type: AccountType): boolean =>
-  [AccountType.LIVRET_A, AccountType.LDDS, AccountType.LEP, AccountType.LIVRET_BANCAIRE, AccountType.CEL, AccountType.PEL, AccountType.AUTRE].includes(type);
+  [
+    AccountType.LIVRET_A,
+    AccountType.LDDS,
+    AccountType.LEP,
+    AccountType.LIVRET_BANCAIRE,
+    AccountType.CEL,
+    AccountType.PEL,
+    AccountType.AUTRE,
+  ].includes(type);
 
 type Ceilings = Pick<FiscalConfig, 'ceilings'>;
 type Capped = Pick<SavingsAccount, 'type' | 'ceiling'>;
-type Holding = Capped & Pick<SavingsAccount, 'totalAmount' | 'totalDeposits'> & Partial<Pick<SavingsAccount, 'movements'>>;
+type Holding = Capped &
+  Pick<SavingsAccount, 'totalAmount' | 'totalDeposits'> &
+  Partial<Pick<SavingsAccount, 'movements'>>;
 
 const same = (a: number, b: number) => Math.abs(a - b) < 0.005;
 
 /** Plafond légal d'un type de compte, comparé au SOLDE ; 0 : aucun (PEA compris, voir depositRoom). */
 export const legalCeiling = (type: AccountType, cfg: Ceilings): number => {
   // Un réglage vide ou nul n'est pas un plafond : la valeur livrée avec l'app reprend sa place.
-  const set = (k: keyof FiscalConfig['ceilings']) => (cfg.ceilings[k] > 0 ? cfg.ceilings[k] : DEFAULT_FISCAL_CONFIG.ceilings[k]);
+  const set = (k: keyof FiscalConfig['ceilings']) =>
+    cfg.ceilings[k] > 0 ? cfg.ceilings[k] : DEFAULT_FISCAL_CONFIG.ceilings[k];
   switch (type) {
-    case AccountType.LIVRET_A: return set('livretA');
-    case AccountType.LDDS: return set('ldds');
-    case AccountType.LEP: return set('lep');
-    case AccountType.PEL: return PEL_DEPOSIT_CEILING;
-    case AccountType.CEL: return CEL_DEPOSIT_CEILING;
-    default: return 0;
+    case AccountType.LIVRET_A:
+      return set('livretA');
+    case AccountType.LDDS:
+      return set('ldds');
+    case AccountType.LEP:
+      return set('lep');
+    case AccountType.PEL:
+      return PEL_DEPOSIT_CEILING;
+    case AccountType.CEL:
+      return CEL_DEPOSIT_CEILING;
+    default:
+      return 0;
   }
 };
 
@@ -64,13 +81,15 @@ export const legalCeiling = (type: AccountType, cfg: Ceilings): number => {
  */
 export const personalCeiling = ({ type, ceiling }: Capped, cfg: Ceilings): number | undefined => {
   if (!hasCeiling(type) || ceiling === undefined || !(ceiling > 0)) return undefined;
-  const legal = legalCeiling(type, cfg), copied = COPIED_LEGAL_CEILINGS[type];
+  const legal = legalCeiling(type, cfg),
+    copied = COPIED_LEGAL_CEILINGS[type];
   if ((legal > 0 && ceiling > legal - 0.005) || (copied !== undefined && same(ceiling, copied))) return undefined;
   return ceiling;
 };
 
 /** Plafond du compte, comparé à son solde : le vôtre, sinon celui de la loi ; 0 : aucun. */
-export const accountCeiling = (account: Capped, cfg: Ceilings): number => personalCeiling(account, cfg) ?? legalCeiling(account.type, cfg);
+export const accountCeiling = (account: Capped, cfg: Ceilings): number =>
+  personalCeiling(account, cfg) ?? legalCeiling(account.type, cfg);
 
 /**
  * Ce que le compte a déjà pris de son plafond : son solde. PEL : sans les intérêts notés, qui
@@ -79,14 +98,19 @@ export const accountCeiling = (account: Capped, cfg: Ceilings): number => person
  * est alors plus petite que la vraie.
  */
 const amountUnderCeiling = ({ type, totalAmount, movements = [] }: Holding): number =>
-  (type === AccountType.PEL ? round2(totalAmount - sumEuros(movements.filter(isInterestMovement).map(signedAmount))) : totalAmount);
+  type === AccountType.PEL
+    ? round2(totalAmount - sumEuros(movements.filter(isInterestMovement).map(signedAmount)))
+    : totalAmount;
 
 /**
  * Ce qu'on peut encore verser. PEA : 150 000 € moins les versements cumulés, sans limite tant
  * qu'ils sont inconnus. Les autres : plafond moins solde (amountUnderCeiling). `Infinity` : aucun plafond.
  */
 export const depositRoom = (account: Holding, cfg: Ceilings): number => {
-  if (account.type === AccountType.PEA) return account.totalDeposits === undefined ? Infinity : Math.max(0, round2(PEA_DEPOSIT_CEILING - account.totalDeposits));
+  if (account.type === AccountType.PEA)
+    return account.totalDeposits === undefined
+      ? Infinity
+      : Math.max(0, round2(PEA_DEPOSIT_CEILING - account.totalDeposits));
   const ceiling = accountCeiling(account, cfg);
   return ceiling > 0 ? Math.max(0, round2(ceiling - amountUnderCeiling(account))) : Infinity;
 };

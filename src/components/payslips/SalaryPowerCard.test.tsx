@@ -6,12 +6,27 @@ import type { PayslipRecord } from '../../types';
 import { SalaryPowerCard } from './SalaryPowerCard';
 
 afterEach(cleanup);
-const of = (year: number, grossAmount: number): PayslipRecord[] => [1, 2, 3].map(m => {
-  const period = `${year}-0${m}`;
-  return { id: period, fileId: '', fileName: '', addedAt: `${period}-28`, reviewed: true, extracted: { period, grossAmount } };
-});
+const of = (year: number, grossAmount: number): PayslipRecord[] =>
+  [1, 2, 3].map(m => {
+    const period = `${year}-0${m}`;
+    return {
+      id: period,
+      fileId: '',
+      fileName: '',
+      addedAt: `${period}-28`,
+      reviewed: true,
+      extracted: { period, grossAmount },
+    };
+  });
 const show = (payslips: PayslipRecord[], grossAnnual = 32000) => {
-  const { container } = render(<SalaryPowerCard payslips={payslips} income={{ grossAnnual, extraMonthlyIncome: 0, taxRateManual: 0 }} fiscalConfig={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS} />);
+  const { container } = render(
+    <SalaryPowerCard
+      payslips={payslips}
+      income={{ grossAnnual, extraMonthlyIncome: 0, taxRateManual: 0 }}
+      fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      workBenefits={DEFAULT_WORK_BENEFITS}
+    />,
+  );
   return () => container.textContent!.replace(/\s/g, ' ');
 };
 
@@ -19,7 +34,9 @@ describe('carte « Préparer une augmentation »', () => {
   it('salaire en retard sur les prix : combien il manque, brut par mois', () => {
     const text = show([...of(2023, 2500), ...of(2025, 2500)]);
     // 2 500 € × 1,02 × 1,009 = 2 572,95 €.
-    expect(text()).toContain('De 2023 à 2025, votre salaire brut : +0 %. Les prix : +2,9 %. Pour suivre les prix, il manque 73 € brut par mois.');
+    expect(text()).toContain(
+      'De 2023 à 2025, votre salaire brut : +0 %. Les prix : +2,9 %. Pour suivre les prix, il manque 73 € brut par mois.',
+    );
   });
 
   it('salaire devant les prix, et année en cours en attente de l’INSEE', () => {

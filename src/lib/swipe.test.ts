@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { swipeStep } from './swipe';
 
-const go = (x1: number, x2: number, dy = 0, ms = 200) => swipeStep({ x: x1, y: 300, t: 0 }, { x: x2, y: 300 + dy, t: ms }, 412);
+const go = (x1: number, x2: number, dy = 0, ms = 200) =>
+  swipeStep({ x: x1, y: 300, t: 0 }, { x: x2, y: 300 + dy, t: ms }, 412);
 describe('swipeStep', () => {
   it('vers la gauche : suivant ; vers la droite : précédent', () => {
     expect(go(300, 150)).toBe(1);

@@ -14,11 +14,15 @@ export const formatAxisEUR = (value: number, scaleMax: number): string =>
   Math.abs(scaleMax) >= 10_000 && !isDiscreetAmounts() ? `${K_FMT.format(value / 1000)} k€` : formatEUR(value, 0);
 
 /** Plus grande valeur absolue d'une série de points, pour choisir le format des graduations. */
-export const maxAbs = (values: number[]): number => values.reduce((m, v) => (Number.isFinite(v) ? Math.max(m, Math.abs(v)) : m), 0);
+export const maxAbs = (values: number[]): number =>
+  values.reduce((m, v) => (Number.isFinite(v) ? Math.max(m, Math.abs(v)) : m), 0);
 
 /** Durée lisible entre deux dates ISO : « 12 jours », « 1 mois », « 14 mois » ; '' si une date est illisible. */
 export const durationLabel = (startISO: string, endISO: string): string => {
-  const days = Math.max(0, Math.round((parseISODate(endISO).getTime() - parseISODate(startISO).getTime()) / 86_400_000));
+  const days = Math.max(
+    0,
+    Math.round((parseISODate(endISO).getTime() - parseISODate(startISO).getTime()) / 86_400_000),
+  );
   if (!Number.isFinite(days)) return '';
   if (days < 45) return `${days} jour${days > 1 ? 's' : ''}`;
   const months = Math.round(days / AVG_DAYS_PER_MONTH);
@@ -28,14 +32,23 @@ export const durationLabel = (startISO: string, endISO: string): string => {
 /** Accord du sujet : féminin, masculin, féminin pluriel. */
 export type Agreement = 'f' | 'm' | 'fp';
 const VERBS: Record<Agreement, [string, string]> = {
-  f: ['est passée', 'est restée'], m: ['est passé', 'est resté'], fp: ['sont passées', 'sont restées'],
+  f: ['est passée', 'est restée'],
+  m: ['est passé', 'est resté'],
+  fp: ['sont passées', 'sont restées'],
 };
 
 /**
  * Phrase de synthèse d'une évolution : « Votre épargne est passée de 18 000 € à 24 400 €
  * en 6 mois (+6 400 €). » Sans variation : « … est restée à 18 000 € … ».
  */
-export const describeEvolution = (subject: string, from: number, to: number, startISO: string, endISO: string, agreement: Agreement = 'f'): string => {
+export const describeEvolution = (
+  subject: string,
+  from: number,
+  to: number,
+  startISO: string,
+  endISO: string,
+  agreement: Agreement = 'f',
+): string => {
   const span = durationLabel(startISO, endISO) ? ` en ${durationLabel(startISO, endISO)}` : '';
   const delta = Math.round(to) - Math.round(from);
   const [moved, stayed] = VERBS[agreement];
@@ -57,7 +70,10 @@ export const lastPointPerMonth = <T extends { date: string }>(points: T[]): T[] 
  * Regroupe des comptes par établissement (insensible à la casse et aux espaces) en
  * additionnant `amountOf(compte)`. Trié du plus gros au plus petit.
  */
-export const groupByInstitution = <A extends { institution?: string }>(accounts: A[], amountOf: (a: A) => number): { name: string; value: number }[] => {
+export const groupByInstitution = <A extends { institution?: string }>(
+  accounts: A[],
+  amountOf: (a: A) => number,
+): { name: string; value: number }[] => {
   const groups = new Map<string, { name: string; value: number }>();
   accounts.forEach(a => {
     const name = (a.institution || 'Sans établissement').trim().replace(/\s+/g, ' ');

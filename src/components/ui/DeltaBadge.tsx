@@ -16,18 +16,26 @@ interface DeltaBadgeProps {
 const pct = (n: number) => `${Math.abs(n).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
 
 export const DeltaBadge: React.FC<DeltaBadgeProps> = ({ value, unit = 'eur', period, className = '' }) => {
-  const up = value > 0.004, down = value < -0.004;
+  const up = value > 0.004,
+    down = value < -0.004;
   const Icon = up ? TrendingUp : down ? TrendingDown : Minus;
   const text = unit === 'pct' ? pct(value) : formatEUR(Math.abs(value), 0);
   const tone = up
     ? 'bg-gain-container text-on-gain-container'
-    : down ? 'bg-loss-container text-on-loss-container'
+    : down
+      ? 'bg-loss-container text-on-loss-container'
       : 'bg-surface-container-high text-on-surface-variant';
   const spoken = `${up ? 'en hausse de' : down ? 'en baisse de' : 'stable'}${up || down ? ` ${text}` : ''}${period ? ` ${period}` : ''}`;
   return (
-    <span className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-sm text-xs font-medium tabular-nums ${tone} ${className}`}>
+    <span
+      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-sm text-xs font-medium tabular-nums ${tone} ${className}`}
+    >
       <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-      <span aria-hidden="true">{up ? '+' : down ? '−' : ''}{text}{period ? ` ${period}` : ''}</span>
+      <span aria-hidden="true">
+        {up ? '+' : down ? '−' : ''}
+        {text}
+        {period ? ` ${period}` : ''}
+      </span>
       <span className="sr-only">{spoken}</span>
     </span>
   );

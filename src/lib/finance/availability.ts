@@ -21,10 +21,10 @@ import { isBalanceReading, isInitialBalance, isStartingBalance, settledMovements
 // déblocage anticipé (mariage, achat de la résidence principale…) ne sont pas devinés.
 
 export interface PeeRelease {
-  date: string;            // ISO
+  date: string; // ISO
   monthsRemaining: number; // >= 1
-  amount: number;          // part de votre solde qui se débloque ce jour-là
-  last: boolean;           // plus rien de bloqué après
+  amount: number; // part de votre solde qui se débloque ce jour-là
+  last: boolean; // plus rien de bloqué après
 }
 
 export interface PeeAvailability {
@@ -48,7 +48,10 @@ const ownMovementsUntil = (movements: AccountMovement[], todayISO: string) =>
  * jusque-là, il contenait de l'argent (le vôtre ou celui des parents, même rendu depuis). Un compte
  * ajouté après (« Solde initial » plus récent) contient déjà ce que la banque avait versé.
  */
-export const existedAt = (a: Pick<SavingsAccount, 'movements' | 'ownedAmount' | 'parentalCapital' | 'openingDate'>, iso: string): boolean => {
+export const existedAt = (
+  a: Pick<SavingsAccount, 'movements' | 'ownedAmount' | 'parentalCapital' | 'openingDate'>,
+  iso: string,
+): boolean => {
   if (a.openingDate && a.openingDate > iso) return false;
   if (a.movements.some(m => m.date <= iso)) return true;
   return !a.movements.some(isStartingBalance) && balanceAt(a, iso) + Math.max(0, balanceAt(a, iso, 'parental')) > 0.005;
@@ -70,7 +73,7 @@ export const computePeeAvailability = (
   account: Pick<SavingsAccount, 'movements' | 'contractEndDate' | 'ownedAmount' | 'openingDate'>,
   fiscalConfig: Pick<FiscalConfig, 'legalMaturity'>,
   asOfDate: Date = clockDate(),
-  owned: number = currentBalance(account, formatISODay(asOfDate))
+  owned: number = currentBalance(account, formatISODay(asOfDate)),
 ): PeeAvailability => {
   const value = Math.max(0, owned);
   const end = account.contractEndDate ? parseISODate(account.contractEndDate) : undefined;
@@ -80,10 +83,16 @@ export const computePeeAvailability = (
   const years = fiscalConfig.legalMaturity.pee;
   const todayISO = formatISODay(asOfDate);
   // Reprise de la clôture sur un solde relu : ni un versement, ni un retrait (settledMovements).
-  const own = ownMovementsUntil(settledMovements(account.movements), todayISO).sort((a, b) => a.date.localeCompare(b.date));
-  const releaseOf = (iso: string) => { const d = parseISODate(iso); return new Date(d.getFullYear() + years, d.getMonth(), d.getDate()); };
+  const own = ownMovementsUntil(settledMovements(account.movements), todayISO).sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+  const releaseOf = (iso: string) => {
+    const d = parseISODate(iso);
+    return new Date(d.getFullYear() + years, d.getMonth(), d.getDate());
+  };
   // Solde initial d'un plan ouvert avant (ou à une date inconnue) : versé « au plus tard » ce jour-là.
-  const isBackdated = (m: AccountMovement) => isInitialBalance(m) && (!account.openingDate || account.openingDate < m.date);
+  const isBackdated = (m: AccountMovement) =>
+    isInitialBalance(m) && (!account.openingDate || account.openingDate < m.date);
   const lots: { date: string; amount: number; uncertain: boolean }[] = [];
   for (const m of own) {
     if (m.kind === 'valuation' || m.tag === 'kept') continue;
@@ -99,7 +108,8 @@ export const computePeeAvailability = (
     for (const lot of m.tag === 'deposit-correction' ? [...lots].reverse() : lots) {
       if (left <= 0) break;
       const take = Math.min(lot.amount, left);
-      lot.amount -= take; left -= take;
+      lot.amount -= take;
+      left -= take;
     }
   }
   const live = lots.filter(l => l.amount > 0.005);
@@ -114,16 +124,29 @@ export const computePeeAvailability = (
   const blocked = Math.max(0, value - available);
 
   let nextRelease: PeeRelease | undefined;
-  const upcoming = live.filter(l => !l.uncertain).map(l => ({ at: releaseOf(l.date), amount: l.amount })).filter(l => l.at > asOfDate)
+  const upcoming = live
+    .filter(l => !l.uncertain)
+    .map(l => ({ at: releaseOf(l.date), amount: l.amount }))
+    .filter(l => l.at > asOfDate)
     .sort((a, b) => a.at.getTime() - b.at.getTime());
   const [soonest] = upcoming;
   if (soonest && !(endValid && endValid <= soonest.at)) {
     const first = soonest.at;
     const sameDay = upcoming.filter(l => l.at.getTime() === first.getTime()).reduce((s, l) => s + l.amount, 0);
     const last = upcoming.every(l => l.at.getTime() === first.getTime()) && !undated;
-    nextRelease = { date: formatISODay(first), monthsRemaining: monthsUntil(asOfDate, first), amount: dated * (sameDay / paid), last };
+    nextRelease = {
+      date: formatISODay(first),
+      monthsRemaining: monthsUntil(asOfDate, first),
+      amount: dated * (sameDay / paid),
+      last,
+    };
   } else if (endValid && blocked > 0.005) {
-    nextRelease = { date: formatISODay(endValid), monthsRemaining: monthsUntil(asOfDate, endValid), amount: blocked, last: true };
+    nextRelease = {
+      date: formatISODay(endValid),
+      monthsRemaining: monthsUntil(asOfDate, endValid),
+      amount: blocked,
+      last: true,
+    };
   }
   return { available, blocked, nextRelease, undated };
 };
@@ -150,12 +173,15 @@ const PEL_TERM_YEARS = 4;
 export const accountAvailabilityStatus = (
   account: Pick<SavingsAccount, 'type' | 'openingDate'> & Partial<Pick<SavingsAccount, 'contractEndDate' | 'blocked'>>,
   fiscalConfig: Pick<FiscalConfig, 'legalMaturity'>,
-  asOfDate: Date = clockDate()
+  asOfDate: Date = clockDate(),
 ): AvailabilityStatus => {
-  if ([AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE, AccountType.A_RECUPERER].includes(account.type)) return 'HARD_LOCKED';
+  if ([AccountType.IMMOBILIER, AccountType.PER, AccountType.PEE, AccountType.A_RECUPERER].includes(account.type))
+    return 'HARD_LOCKED';
   if (account.type === AccountType.AUTRE) return account.blocked ? 'HARD_LOCKED' : 'AVAILABLE';
   if (account.type === AccountType.PEL) {
-    return account.openingDate && accountAgeYears(account.openingDate, asOfDate) >= PEL_TERM_YEARS ? 'AVAILABLE' : 'HARD_LOCKED';
+    return account.openingDate && accountAgeYears(account.openingDate, asOfDate) >= PEL_TERM_YEARS
+      ? 'AVAILABLE'
+      : 'HARD_LOCKED';
   }
   if (account.type === AccountType.COMPTE_A_TERME) {
     return account.contractEndDate && account.contractEndDate > formatISODay(asOfDate) ? 'HARD_LOCKED' : 'AVAILABLE';
@@ -183,7 +209,7 @@ export const computeAvailabilityBreakdown = (
   accounts: SavingsAccount[],
   fiscalConfig: Pick<FiscalConfig, 'legalMaturity'>,
   ownedOf?: (a: SavingsAccount) => number,
-  asOfDate: Date = clockDate()
+  asOfDate: Date = clockDate(),
 ): AvailabilityBreakdown => {
   const asOfISO = formatISODay(asOfDate);
   const out: AvailabilityBreakdown = { available: 0, taxLocked: 0, hardLocked: 0, peeUndated: false };
@@ -194,7 +220,8 @@ export const computeAvailabilityBreakdown = (
       out.available += pee.available;
       out.hardLocked += owned - pee.available;
       if (pee.undated && pee.blocked >= 0.5) out.peeUndated = true;
-      if (pee.nextRelease && (!out.peeNextRelease || pee.nextRelease.date < out.peeNextRelease.date)) out.peeNextRelease = { ...pee.nextRelease, name: a.name };
+      if (pee.nextRelease && (!out.peeNextRelease || pee.nextRelease.date < out.peeNextRelease.date))
+        out.peeNextRelease = { ...pee.nextRelease, name: a.name };
       continue;
     }
     const status = accountAvailabilityStatus(a, fiscalConfig, asOfDate);

@@ -5,18 +5,30 @@ const memoryStorage = () => {
   const m = new Map<string, string>();
   return {
     getItem: (k: string) => m.get(k) ?? null,
-    setItem: (k: string, v: string) => { m.set(k, v); },
-    removeItem: (k: string) => { m.delete(k); },
+    setItem: (k: string, v: string) => {
+      m.set(k, v);
+    },
+    removeItem: (k: string) => {
+      m.delete(k);
+    },
   };
 };
 
 const blockedStorage = {
-  getItem: () => { throw new Error('SecurityError'); },
-  setItem: () => { throw new Error('QuotaExceededError'); },
-  removeItem: () => { throw new Error('SecurityError'); },
+  getItem: () => {
+    throw new Error('SecurityError');
+  },
+  setItem: () => {
+    throw new Error('QuotaExceededError');
+  },
+  removeItem: () => {
+    throw new Error('SecurityError');
+  },
 };
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('stockage local sans erreur', () => {
   it('lit, écrit et efface', () => {
@@ -50,6 +62,10 @@ describe('stockage local sans erreur', () => {
     vi.stubGlobal('localStorage', blockedStorage);
     expect(lsGet('k')).toBeNull();
     expect(lsGetJSON('k', 'défaut')).toBe('défaut');
-    expect(() => { lsSet('k', 'v'); lsSetJSON('k', {}); lsDel('k'); }).not.toThrow();
+    expect(() => {
+      lsSet('k', 'v');
+      lsSetJSON('k', {});
+      lsDel('k');
+    }).not.toThrow();
   });
 });

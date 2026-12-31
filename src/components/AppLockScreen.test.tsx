@@ -27,7 +27,10 @@ vi.mock('../services/appLockService', () => ({
   getPinCooldownSeconds: () => svc.cooldown,
   enablePin: (pin: string) => svc.enablePin(pin),
   shouldSuggestStrongerPin: () => svc.suggest,
-  markStrongerPinSuggested: () => { svc.suggest = false; svc.marked += 1; },
+  markStrongerPinSuggested: () => {
+    svc.suggest = false;
+    svc.marked += 1;
+  },
   PIN_MIN_DIGITS: 6,
 }));
 
@@ -49,7 +52,10 @@ beforeEach(() => {
   svc.verifyPin.mockReset().mockResolvedValue(false);
   svc.verifyBiometric.mockReset().mockResolvedValue(false);
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('AppLockScreen : ancien code court', () => {
   it('après un déverrouillage réussi, propose de renforcer le code avant d’ouvrir l’app', async () => {
@@ -131,10 +137,15 @@ describe('AppLockScreen : accessibilité', () => {
 
   it('délai après plusieurs échecs : durée annoncée, validation impossible pendant le délai', async () => {
     render(<AppLockScreen onUnlock={vi.fn()} onForgot={vi.fn()} />);
-    svc.verifyPin.mockImplementation(async () => { svc.cooldown = 8; return false; });
+    svc.verifyPin.mockImplementation(async () => {
+      svc.cooldown = 8;
+      return false;
+    });
     typeDigits('111111');
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Code incorrect. Réessayez dans 8 secondes.'));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('Code incorrect. Réessayez dans 8 secondes.'),
+    );
     typeDigits('246813');
     expect(screen.getByRole('button', { name: 'OK' }).getAttribute('aria-disabled')).toBe('true');
     fireEvent.keyDown(window, { key: 'Enter' });
@@ -165,7 +176,11 @@ describe('AppLockScreen : accessibilité', () => {
   it('biométrie : tentative à l’affichage, échec annoncé, le code reste proposé', async () => {
     svc.biometric = true;
     render(<AppLockScreen onUnlock={vi.fn()} onForgot={vi.fn()} />);
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Vérification annulée ou refusée. Réessayez, ou saisissez votre code.'));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Vérification annulée ou refusée. Réessayez, ou saisissez votre code.',
+      ),
+    );
     expect(svc.verifyBiometric).toHaveBeenCalledTimes(1);
     svc.verifyBiometric.mockResolvedValue(true);
     const onUnlock = vi.fn();
@@ -176,7 +191,8 @@ describe('AppLockScreen : accessibilité', () => {
 });
 
 describe('AppLockScreen : « Code oublié »', () => {
-  const openForgot = () => fireEvent.click(screen.getByRole('button', { name: 'Code oublié ou biométrie indisponible ?' }));
+  const openForgot = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Code oublié ou biométrie indisponible ?' }));
   const request = (ready: boolean): LockResetRequest => ({
     requestedAt: new Date('2026-10-14T10:00:00Z'),
     availableAt: new Date('2026-10-15T10:00:00Z'),
@@ -200,13 +216,22 @@ describe('AppLockScreen : « Code oublié »', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(onForgot).not.toHaveBeenCalled();
     expect(onRequestReset).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Code oublié ou biométrie indisponible ?' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Code oublié ou biométrie indisponible ?' }),
+    );
   });
 
   it('demander le retrait : le verrou reste, la demande et sa date sont affichées', () => {
     const Harness = () => {
       const [req, setReq] = React.useState<LockResetRequest | null>(null);
-      return <AppLockScreen onUnlock={vi.fn()} onForgot={vi.fn()} resetRequest={req} onRequestReset={() => setReq(request(false))} />;
+      return (
+        <AppLockScreen
+          onUnlock={vi.fn()}
+          onForgot={vi.fn()}
+          resetRequest={req}
+          onRequestReset={() => setReq(request(false))}
+        />
+      );
     };
     render(<Harness />);
     openForgot();
@@ -221,29 +246,43 @@ describe('AppLockScreen : « Code oublié »', () => {
   });
 
   it('demande impossible à enregistrer : annoncé, rien ne change', () => {
-    render(<AppLockScreen onUnlock={vi.fn()} onForgot={vi.fn()} onRequestReset={() => { throw new Error('QuotaExceededError'); }} />);
+    render(
+      <AppLockScreen
+        onUnlock={vi.fn()}
+        onForgot={vi.fn()}
+        onRequestReset={() => {
+          throw new Error('QuotaExceededError');
+        }}
+      />,
+    );
     openForgot();
     fireEvent.click(screen.getByRole('button', { name: 'Demander le retrait' }));
-    expect(screen.getByRole('alert').textContent).toContain('La demande n\'a pas pu être enregistrée');
+    expect(screen.getByRole('alert').textContent).toContain("La demande n'a pas pu être enregistrée");
     expect(screen.getByRole('heading', { name: 'Code oublié ou biométrie indisponible' })).toBeTruthy();
   });
 
   it('« Annuler la demande » : la demande part, le lien « Code oublié » revient et reçoit le focus', () => {
     const Harness = () => {
       const [req, setReq] = React.useState<LockResetRequest | null>(request(false));
-      return <AppLockScreen onUnlock={vi.fn()} onForgot={vi.fn()} resetRequest={req} onCancelRequest={() => setReq(null)} />;
+      return (
+        <AppLockScreen onUnlock={vi.fn()} onForgot={vi.fn()} resetRequest={req} onCancelRequest={() => setReq(null)} />
+      );
     };
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Annuler la demande' }));
     expect(screen.queryByRole('region', { name: 'Retrait du verrou demandé' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Code oublié ou biométrie indisponible ?' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Code oublié ou biométrie indisponible ?' }),
+    );
     expect(screen.getByText('Demande de retrait annulée.')).toBeTruthy();
   });
 
   it('délai écoulé : « Retirer le verrou » explique la suite avant toute déconnexion', () => {
     const onForgot = vi.fn();
     render(<AppLockScreen onUnlock={vi.fn()} onForgot={onForgot} resetRequest={request(true)} />);
-    expect(screen.getByRole('region', { name: 'Retrait du verrou demandé' }).textContent).toMatch(/Vous pouvez maintenant retirer le verrou, jusqu'au .*21 octobre/);
+    expect(screen.getByRole('region', { name: 'Retrait du verrou demandé' }).textContent).toMatch(
+      /Vous pouvez maintenant retirer le verrou, jusqu'au .*21 octobre/,
+    );
     openConfirm();
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Retirer le verrou' }));
     expect(screen.getByText(/le verrou est retiré/)).toBeTruthy();
@@ -274,28 +313,40 @@ describe('AppLockScreen : « Code oublié »', () => {
 
   it('échec de la fermeture de session : annoncé, le verrou reste, on peut réessayer', async () => {
     const onUnlock = vi.fn();
-    const onForgot = vi.fn(async () => { throw new Error('SESSION_STILL_OPEN'); });
+    const onForgot = vi.fn(async () => {
+      throw new Error('SESSION_STILL_OPEN');
+    });
     render(<AppLockScreen onUnlock={onUnlock} onForgot={onForgot} resetRequest={request(true)} />);
     openConfirm();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Me déconnecter' })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Me déconnecter' }));
+    });
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('le verrou reste en place'));
     expect(onUnlock).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Me déconnecter' }).getAttribute('aria-busy')).toBeNull();
   });
 
   it('demande expirée entre-temps : refus annoncé, rien n’est effacé', async () => {
-    const onForgot = vi.fn(async () => { throw new Error('NOT_READY'); });
+    const onForgot = vi.fn(async () => {
+      throw new Error('NOT_READY');
+    });
     render(<AppLockScreen onUnlock={vi.fn()} onForgot={onForgot} resetRequest={request(true)} />);
     openConfirm();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Me déconnecter' })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Me déconnecter' }));
+    });
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('pas encore possible'));
   });
 
   it('autres appareils pas prévenus (hors ligne) : refus annoncé, il faut se connecter à Internet', async () => {
-    const onForgot = vi.fn(async () => { throw new Error('ALERT_NOT_SENT'); });
+    const onForgot = vi.fn(async () => {
+      throw new Error('ALERT_NOT_SENT');
+    });
     render(<AppLockScreen onUnlock={vi.fn()} onForgot={onForgot} resetRequest={request(true)} />);
     openConfirm();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Me déconnecter' })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Me déconnecter' }));
+    });
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('connectez cet appareil à Internet'));
   });
 
@@ -303,7 +354,7 @@ describe('AppLockScreen : « Code oublié »', () => {
     const onCancel = vi.fn();
     render(<LockResetNotice onCancel={onCancel} />);
     expect(screen.getByText(/sera retiré une fois vos données chargées depuis Drive/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'J\'ai retrouvé mon code' }));
+    fireEvent.click(screen.getByRole('button', { name: "J'ai retrouvé mon code" }));
     expect(onCancel).toHaveBeenCalled();
   });
 });

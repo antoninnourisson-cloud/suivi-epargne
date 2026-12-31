@@ -8,14 +8,18 @@ import type { ExtraNature, PayRecord } from '../types';
 
 export const EXTRA_NATURES: readonly ExtraNature[] = ['refund', 'sale', 'gift', 'other'];
 
-export const isExtraNature = (v: unknown): v is ExtraNature => typeof v === 'string' && (EXTRA_NATURES as readonly string[]).includes(v);
+export const isExtraNature = (v: unknown): v is ExtraNature =>
+  typeof v === 'string' && (EXTRA_NATURES as readonly string[]).includes(v);
 
 /** Nature d'un versement en plus (absente : « Autre »). */
 export const extraNatureOf = (p: Pick<PayRecord, 'nature'>): ExtraNature => p.nature ?? 'other';
 
 /** Le choix dans le rituel. */
 export const EXTRA_NATURE_LABEL: Record<ExtraNature, string> = {
-  refund: 'Remboursement', sale: 'Vente', gift: 'Cadeau', other: 'Autre',
+  refund: 'Remboursement',
+  sale: 'Vente',
+  gift: 'Cadeau',
+  other: 'Autre',
 };
 
 /** Exemple en euros, sous chaque choix. */
@@ -28,5 +32,8 @@ export const EXTRA_NATURE_EXAMPLE: Record<ExtraNature, string> = {
 
 /** Titre du rituel, libellé du versement (Journal) et de l'historique (« Voir le détail »). */
 export const EXTRA_NATURE_TITLE: Record<ExtraNature, string> = {
-  refund: 'Remboursement reçu', sale: 'Vente', gift: 'Cadeau reçu', other: 'Autre argent reçu',
+  refund: 'Remboursement reçu',
+  sale: 'Vente',
+  gift: 'Cadeau reçu',
+  other: 'Autre argent reçu',
 };

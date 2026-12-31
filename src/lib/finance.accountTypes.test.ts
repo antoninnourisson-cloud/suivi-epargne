@@ -2,8 +2,13 @@
 // « Autre » : fiscalité, disponibilité, épargne de précaution, aide à la déclaration.
 import { describe, it, expect } from 'vitest';
 import {
-  socialChargesRateFor, isHousingSavingsIncomeTaxExempt, hasTaxableYearlyInterest, computeCapitalGainsTax,
-  accountAvailabilityStatus, tracksDeposits, computeWithdrawalTax,
+  socialChargesRateFor,
+  isHousingSavingsIncomeTaxExempt,
+  hasTaxableYearlyInterest,
+  computeCapitalGainsTax,
+  accountAvailabilityStatus,
+  tracksDeposits,
+  computeWithdrawalTax,
 } from './finance';
 import { netAnnualRate } from './projection';
 import { computeEmergencyFund } from './planning';
@@ -14,7 +19,15 @@ import { AccountType, SavingsAccount } from '../types';
 const CFG = DEFAULT_FISCAL_CONFIG;
 const NOW = new Date(2026, 9, 21);
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
-  id: 'a', name: 'Compte', type: AccountType.AUTRE, institution: 'B', totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, movements: [], ...over,
+  id: 'a',
+  name: 'Compte',
+  type: AccountType.AUTRE,
+  institution: 'B',
+  totalAmount: 1000,
+  ownedAmount: 1000,
+  parentalCapital: 0,
+  movements: [],
+  ...over,
 });
 
 describe('prélèvements sociaux 2026 par produit', () => {
@@ -31,7 +44,14 @@ describe('prélèvements sociaux 2026 par produit', () => {
     expect(rate(AccountType.CEL, '2020-02-01')).toBe(0.186);
     expect(rate(AccountType.PEL, '2014-10-21')).toBe(0.186); // ouvert avant 2018, mais 12 ans pile
     expect(rate(AccountType.PEL)).toBe(0.186); // date inconnue : pas d'exception non prouvée
-    for (const t of [AccountType.LIVRET_BANCAIRE, AccountType.COMPTE_A_TERME, AccountType.CTO, AccountType.PEA, AccountType.AUTRE]) expect(rate(t, '2010-01-01')).toBe(0.186);
+    for (const t of [
+      AccountType.LIVRET_BANCAIRE,
+      AccountType.COMPTE_A_TERME,
+      AccountType.CTO,
+      AccountType.PEA,
+      AccountType.AUTRE,
+    ])
+      expect(rate(t, '2010-01-01')).toBe(0.186);
   });
 });
 
@@ -74,13 +94,23 @@ describe('net des gains', () => {
     const recent = computeCapitalGainsTax({ type: AccountType.PEL, openingDate: '2020-01-01' }, 100, CFG, NOW);
     expect(recent.regime).toBe('PFU');
     expect(recent.netInterest).toBeCloseTo(68.6, 9);
-    expect(computeCapitalGainsTax({ type: AccountType.CEL, openingDate: '2020-01-01' }, 100, CFG, NOW).socialCharges).toBeCloseTo(18.6, 9);
+    expect(
+      computeCapitalGainsTax({ type: AccountType.CEL, openingDate: '2020-01-01' }, 100, CFG, NOW).socialCharges,
+    ).toBeCloseTo(18.6, 9);
   });
 
   it('taux net de la projection : livret bancaire 3 % → 3 × (1 − 31,4 %) ; PEL ancien 2 % → 2 × (1 − 17,2 %)', () => {
-    expect(netAnnualRate({ type: AccountType.LIVRET_BANCAIRE, interestRate: 3 }, CFG, NOW)).toBeCloseTo(3 * (1 - 0.186 - 0.128), 9);
-    expect(netAnnualRate({ type: AccountType.PEL, interestRate: 2, openingDate: '2016-01-01' }, CFG, NOW)).toBeCloseTo(2 * (1 - 0.172), 9);
-    expect(netAnnualRate({ type: AccountType.CEL, interestRate: 1.25, openingDate: '2020-01-01' }, CFG, NOW)).toBeCloseTo(1.25 * (1 - 0.186 - 0.128), 9);
+    expect(netAnnualRate({ type: AccountType.LIVRET_BANCAIRE, interestRate: 3 }, CFG, NOW)).toBeCloseTo(
+      3 * (1 - 0.186 - 0.128),
+      9,
+    );
+    expect(netAnnualRate({ type: AccountType.PEL, interestRate: 2, openingDate: '2016-01-01' }, CFG, NOW)).toBeCloseTo(
+      2 * (1 - 0.172),
+      9,
+    );
+    expect(
+      netAnnualRate({ type: AccountType.CEL, interestRate: 1.25, openingDate: '2020-01-01' }, CFG, NOW),
+    ).toBeCloseTo(1.25 * (1 - 0.186 - 0.128), 9);
   });
 
   it('compte-titres : versements suivis, plus-value imposée au PFU au retrait', () => {
@@ -109,25 +139,53 @@ describe('disponibilité', () => {
     expect(status({ type: AccountType.COMPTE_A_TERME })).toBe('AVAILABLE');
   });
   it('livret bancaire, CEL, compte-titres : disponibles', () => {
-    for (const type of [AccountType.LIVRET_BANCAIRE, AccountType.CEL, AccountType.CTO]) expect(status({ type })).toBe('AVAILABLE');
+    for (const type of [AccountType.LIVRET_BANCAIRE, AccountType.CEL, AccountType.CTO])
+      expect(status({ type })).toBe('AVAILABLE');
   });
 });
 
 describe('épargne de précaution et déclaration', () => {
   it('livret bancaire et CEL comptent dans la précaution, pas le PEL', () => {
-    const fund = computeEmergencyFund([
-      acc({ type: AccountType.LIVRET_BANCAIRE, totalAmount: 1000, ownedAmount: 1000 }),
-      acc({ id: 'c', type: AccountType.CEL, totalAmount: 500, ownedAmount: 500 }),
-      acc({ id: 'p', type: AccountType.PEL, totalAmount: 9000, ownedAmount: 9000 }),
-    ], 1000, 3)!;
+    const fund = computeEmergencyFund(
+      [
+        acc({ type: AccountType.LIVRET_BANCAIRE, totalAmount: 1000, ownedAmount: 1000 }),
+        acc({ id: 'c', type: AccountType.CEL, totalAmount: 500, ownedAmount: 500 }),
+        acc({ id: 'p', type: AccountType.PEL, totalAmount: 9000, ownedAmount: 9000 }),
+      ],
+      1000,
+      3,
+    )!;
     expect(fund.current).toBe(1500);
   });
 
   it('intérêts d’un livret bancaire en 2TR ; ceux d’un PEL ancien, non', () => {
-    const lines = buildTaxReturnChecklist({ accounts: [
-      acc({ id: 'lb', name: 'Livret Boost', type: AccountType.LIVRET_BANCAIRE, interestRate: 3, totalAmount: 10000, ownedAmount: 10000, openingDate: '2024-01-01' }),
-      acc({ id: 'pel', name: 'PEL', type: AccountType.PEL, interestRate: 2.5, totalAmount: 20000, ownedAmount: 20000, openingDate: '2016-01-01' }),
-    ], payslips: [], donations: [] }, 2025);
+    const lines = buildTaxReturnChecklist(
+      {
+        accounts: [
+          acc({
+            id: 'lb',
+            name: 'Livret Boost',
+            type: AccountType.LIVRET_BANCAIRE,
+            interestRate: 3,
+            totalAmount: 10000,
+            ownedAmount: 10000,
+            openingDate: '2024-01-01',
+          }),
+          acc({
+            id: 'pel',
+            name: 'PEL',
+            type: AccountType.PEL,
+            interestRate: 2.5,
+            totalAmount: 20000,
+            ownedAmount: 20000,
+            openingDate: '2016-01-01',
+          }),
+        ],
+        payslips: [],
+        donations: [],
+      },
+      2025,
+    );
     const interest = lines.find(l => l.id === 'interest')!;
     expect(interest.note).toContain('Livret Boost');
     expect(interest.note).not.toContain('PEL');

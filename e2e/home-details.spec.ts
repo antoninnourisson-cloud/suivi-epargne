@@ -7,7 +7,13 @@ import { LATEST_VERSION } from '../src/changelog';
 
 const openDemo = async (page: Page) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
 };
@@ -57,17 +63,28 @@ test.describe('Accueil : plus de détails (démo)', () => {
     // Au retour sur l'Accueil, la section est toujours ouverte, avec la même période.
     await openDemo(page);
     await expect(page.getByRole('button', { name: /^Plus de détails/ })).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#home-more').getByLabel('Début de la période', { exact: true })).toHaveValue('2026-01-01');
+    await expect(page.locator('#home-more').getByLabel('Début de la période', { exact: true })).toHaveValue(
+      '2026-01-01',
+    );
   });
 });
 
 test.describe('Accueil : épargne de précaution (démo)', () => {
-  test('la durée de survie (ex-Pilotage) est une ligne de la carte, qui nomme son épargne et sa base', async ({ page }) => {
+  test('la durée de survie (ex-Pilotage) est une ligne de la carte, qui nomme son épargne et sa base', async ({
+    page,
+  }) => {
     await openDemo(page);
     // La carte est dans « Plus de détails ».
     await expect(page.getByRole('progressbar', { name: 'Épargne de précaution' })).toHaveCount(0);
     await page.getByRole('button', { name: /^Plus de détails/ }).click();
-    const card = page.locator('section, div').filter({ has: page.getByRole('progressbar', { name: 'Épargne de précaution' }) }).last();
-    await expect(card.getByText(/^Sans revenu, en ne payant que vos charges fixes \([\d\s  ]+€ par mois\), votre épargne disponible, placements compris \([\d\s  ]+€\), tiendrait .+\.$/)).toBeVisible();
+    const card = page
+      .locator('section, div')
+      .filter({ has: page.getByRole('progressbar', { name: 'Épargne de précaution' }) })
+      .last();
+    await expect(
+      card.getByText(
+        /^Sans revenu, en ne payant que vos charges fixes \([\d\s  ]+€ par mois\), votre épargne disponible, placements compris \([\d\s  ]+€\), tiendrait .+\.$/,
+      ),
+    ).toBeVisible();
   });
 });

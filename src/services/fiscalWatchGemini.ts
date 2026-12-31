@@ -25,7 +25,6 @@ export const FISCAL_WATCH_PROMPT = `Tu es un assistant de veille fiscale frança
 }
 Les exemples ci-dessus ne sont que des formats : vérifie chaque valeur. Taux des livrets en % annuel ; prélèvements sociaux en fraction (0,186 = 18,6 %) ; "taxBrackets" = le barème le plus récent publié pour l'impôt sur le revenu (une part), "year" = année de publication du barème, "limit" = borne haute de la tranche (null pour la dernière). Les montants de plafond de revenus LEP sont ceux applicables pour une ouverture aujourd'hui. "donation75Ceiling" = plafond des dons ouvrant droit à 75 % pour un don fait aujourd'hui. "transportExemptUntil" = dernière année de revenus pour laquelle la prise en charge facultative de l'abonnement de transport public par l'employeur (au-delà des 50 % obligatoires, jusqu'à 75 % du prix) est exonérée d'impôt. "inflationAnnual" = hausse MOYENNE des prix à la consommation (INSEE) de la dernière année complète publiée, en %, et "year" = cette année-là (pas un glissement sur un mois).`;
 
-
 /**
  * Question posée à Gemini quand le serveur fournit le texte des pages officielles : Gemini
  * n'invente rien, il relève les valeurs dans ces textes (sans recherche Google, donc dans
@@ -46,7 +45,10 @@ ${docs}`;
  * serveur, Gemini relève les valeurs dans leur texte (sans recherche Google) ; sinon, il les
  * cherche lui-même.
  */
-export const askFiscalWatch = (apiKey: string, sources: { url: string; topic: string; text: string }[]): Promise<string> =>
+export const askFiscalWatch = (
+  apiKey: string,
+  sources: { url: string; topic: string; text: string }[],
+): Promise<string> =>
   sources.length >= 3
     ? askGeminiWithSearch(apiKey, buildSourcesPrompt(sources), 90_000, false)
     : askGeminiWithSearch(apiKey, FISCAL_WATCH_PROMPT);

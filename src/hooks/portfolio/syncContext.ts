@@ -12,7 +12,11 @@ import type { ConflictCtx, StoredSnapshot } from './syncShared';
 import type { DocumentState } from './useDocument';
 
 /** Dernier état affiché, lu par le code asynchrone sans le réabonner. */
-export type StatusSnapshot = SyncStatus & { syncConflict: boolean; localBackup: StoredSnapshot | null; isAuthenticated: boolean };
+export type StatusSnapshot = SyncStatus & {
+  syncConflict: boolean;
+  localBackup: StoredSnapshot | null;
+  isAuthenticated: boolean;
+};
 
 /** Dernière écriture confirmée sur Drive pendant cette session. */
 export interface LastSave {

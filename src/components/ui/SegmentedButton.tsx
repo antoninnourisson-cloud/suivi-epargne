@@ -4,7 +4,11 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 
-interface Option<T extends string> { value: T; label: React.ReactNode; icon?: React.ComponentType<{ className?: string }> }
+interface Option<T extends string> {
+  value: T;
+  label: React.ReactNode;
+  icon?: React.ComponentType<{ className?: string }>;
+}
 
 interface SegmentedButtonProps<T extends string> {
   label: string;
@@ -14,8 +18,18 @@ interface SegmentedButtonProps<T extends string> {
   className?: string;
 }
 
-export const SegmentedButton = <T extends string>({ label, options, value, onChange, className = '' }: SegmentedButtonProps<T>) => (
-  <div role="group" aria-label={label} className={`inline-flex rounded-full border border-outline overflow-hidden ${className}`}>
+export const SegmentedButton = <T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  className = '',
+}: SegmentedButtonProps<T>) => (
+  <div
+    role="group"
+    aria-label={label}
+    className={`inline-flex rounded-full border border-outline overflow-hidden ${className}`}
+  >
     {options.map((o, i) => {
       const selected = o.value === value;
       const Icon = selected ? Check : o.icon;

@@ -30,7 +30,9 @@ export const MovementSearch: React.FC<MovementSearchProps> = ({ accounts }) => {
   const results = useMemo(() => searchMovements(accounts, query, direction), [accounts, query, direction]);
 
   // Solde net de VOTRE part : les mouvements de la part des parents n'y entrent pas.
-  const net = results.filter(r => r.m.kind !== 'parental').reduce((sum, r) => sum + (r.m.type === 'IN' ? r.m.amount : -r.m.amount), 0);
+  const net = results
+    .filter(r => r.m.kind !== 'parental')
+    .reduce((sum, r) => sum + (r.m.type === 'IN' ? r.m.amount : -r.m.amount), 0);
 
   return (
     <Card padding="sm" className="space-y-3">
@@ -51,34 +53,52 @@ export const MovementSearch: React.FC<MovementSearchProps> = ({ accounts }) => {
           {query && <IconButton icon={X} label="Effacer la recherche" onClick={() => setQuery('')} />}
         </label>
         {/* Le sens ne trie que des résultats : rien à choisir avant de chercher. */}
-        {query.trim() && <SegmentedButton
-          label="Sens du mouvement" options={DIRECTIONS} value={direction} onChange={setDirection}
-          className="w-full sm:w-auto [&>button]:whitespace-nowrap max-sm:[&>button]:flex-1 max-sm:[&>button]:h-12 max-sm:[&>button]:px-1 max-sm:[&>button]:gap-1"
-        />}
+        {query.trim() && (
+          <SegmentedButton
+            label="Sens du mouvement"
+            options={DIRECTIONS}
+            value={direction}
+            onChange={setDirection}
+            className="w-full sm:w-auto [&>button]:whitespace-nowrap max-sm:[&>button]:flex-1 max-sm:[&>button]:h-12 max-sm:[&>button]:px-1 max-sm:[&>button]:gap-1"
+          />
+        )}
       </div>
 
-      {query.trim() && (
-        results.length === 0 ? (
-          <p role="status" className="text-sm text-on-surface-variant">Aucun mouvement ne correspond.</p>
+      {query.trim() &&
+        (results.length === 0 ? (
+          <p role="status" className="text-sm text-on-surface-variant">
+            Aucun mouvement ne correspond.
+          </p>
         ) : (
           <>
             <p role="status" className="text-sm text-on-surface-variant">
-              {results.length} mouvement{results.length > 1 ? 's' : ''} · solde net <b className="font-medium text-on-surface whitespace-nowrap">{formatSignedEUR(net)}</b>
+              {results.length} mouvement{results.length > 1 ? 's' : ''} · solde net{' '}
+              <b className="font-medium text-on-surface whitespace-nowrap">{formatSignedEUR(net)}</b>
               {results.length > MAX_RESULTS && ` · ${MAX_RESULTS} premiers affichés`}
             </p>
             <ul className="divide-y divide-outline-variant max-h-96 overflow-y-auto" aria-label="Mouvements trouvés">
               {results.slice(0, MAX_RESULTS).map(({ account, m }) => (
                 <ListItem
                   key={`${account.id}-${m.id}`}
-                  headline={<>{m.label}{m.kind === 'valuation' && <span className="ml-1 text-xs font-normal text-on-surface-variant">(valorisation)</span>}</>}
-                  supporting={<><time dateTime={m.date}>{DAY.format(parseISODate(m.date))}</time> · {account.name}</>}
+                  headline={
+                    <>
+                      {m.label}
+                      {m.kind === 'valuation' && (
+                        <span className="ml-1 text-xs font-normal text-on-surface-variant">(valorisation)</span>
+                      )}
+                    </>
+                  }
+                  supporting={
+                    <>
+                      <time dateTime={m.date}>{DAY.format(parseISODate(m.date))}</time> · {account.name}
+                    </>
+                  }
                   trailing={<MoneyText value={m.type === 'IN' ? m.amount : -m.amount} signed tone="auto" />}
                 />
               ))}
             </ul>
           </>
-        )
-      )}
+        ))}
     </Card>
   );
 };

@@ -5,7 +5,10 @@
 export const OPEN_PAY_SHEET_EVENT = 'pecule:open-pay-sheet';
 
 /** Paie lue dans un relevé : montant et date déjà remplis. */
-export interface PayPrefill { amount: number; receivedOn: string }
+export interface PayPrefill {
+  amount: number;
+  receivedOn: string;
+}
 
 let pending = false;
 let prefill: PayPrefill | undefined;

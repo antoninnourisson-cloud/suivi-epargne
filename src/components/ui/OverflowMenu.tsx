@@ -54,11 +54,15 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({ label, actions, clas
   }, [open, actions.length]);
   // Focus sur la première action une fois le menu placé (un élément encore invisible ne
   // peut pas le recevoir).
-  useEffect(() => { if (open && pos) itemsRef.current[0]?.focus(); }, [open, pos]);
+  useEffect(() => {
+    if (open && pos) itemsRef.current[0]?.focus();
+  }, [open, pos]);
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: Event) => { if (!wrapRef.current?.contains(e.target as Node)) close(); };
+    const onDown = (e: Event) => {
+      if (!wrapRef.current?.contains(e.target as Node)) close();
+    };
     // Un défilement encore en cours au moment du toucher (inertie, mise en vue du bouton)
     // envoie un événement juste après l'ouverture sans rien déplacer : le menu reste ouvert.
     const onScroll = () => {
@@ -79,13 +83,18 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({ label, actions, clas
   const onMenuKey = (e: React.KeyboardEvent) => {
     const items = itemsRef.current.filter((b): b is HTMLButtonElement => !!b);
     const i = items.indexOf(document.activeElement as HTMLButtonElement);
-    const go = (n: number) => { e.preventDefault(); items[(n + items.length) % items.length]?.focus(); };
+    const go = (n: number) => {
+      e.preventDefault();
+      items[(n + items.length) % items.length]?.focus();
+    };
     if (e.key === 'ArrowDown') go(i + 1);
     else if (e.key === 'ArrowUp') go(i - 1);
     else if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(items.length - 1);
-    else if (e.key === 'Escape') { e.preventDefault(); close(true); }
-    else if (e.key === 'Tab') close();
+    else if (e.key === 'Escape') {
+      e.preventDefault();
+      close(true);
+    } else if (e.key === 'Tab') close();
   };
 
   return (
@@ -113,10 +122,15 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({ label, actions, clas
             return (
               <li key={a.label} role="none">
                 <button
-                  ref={el => { itemsRef.current[i] = el; }}
+                  ref={el => {
+                    itemsRef.current[i] = el;
+                  }}
                   type="button"
                   role="menuitem"
-                  onClick={() => { close(true); a.onClick(); }}
+                  onClick={() => {
+                    close(true);
+                    a.onClick();
+                  }}
                   className={`w-full min-h-12 px-3 flex items-center gap-3 text-left text-sm hover:bg-on-surface/8 focus-visible:bg-on-surface/12 focus-visible:outline-none ${a.tone === 'danger' ? 'text-error' : ''}`}
                 >
                   {Icon && <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />}

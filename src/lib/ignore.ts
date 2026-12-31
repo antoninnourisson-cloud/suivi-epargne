@@ -5,7 +5,9 @@ type Watcher = (reason: string, error: unknown) => void;
 let watcher: Watcher | null = null;
 
 /** Suivre les erreurs ignorées (src/index.tsx, en développement seulement). */
-export const watchIgnored = (watch: Watcher | null): void => { watcher = watch; };
+export const watchIgnored = (watch: Watcher | null): void => {
+  watcher = watch;
+};
 
 /**
  * À donner à `.catch(…)`, ou à appeler avec l'erreur dans un `catch`. `reason` dit pourquoi l'ignorer est juste ;

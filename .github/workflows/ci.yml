@@ -154,9 +154,9 @@ jobs:
       matrix:
         include:
           - { nom: dans cinq semaines, date: '+35 days', heure: '09:00' }
-          - { nom: fin du mois, date: "$(date +%Y-%m-01) +1 month -1 day", heure: '23:30' }
-          - { nom: 1er du mois prochain, date: "$(date +%Y-%m-01) +1 month", heure: '00:30' }
-          - { nom: 1er janvier prochain, date: "$(($(date +%Y) + 1))-01-01", heure: '00:30' }
+          - { nom: fin du mois, date: '$(date +%Y-%m-01) +1 month -1 day', heure: '23:30' }
+          - { nom: 1er du mois prochain, date: '$(date +%Y-%m-01) +1 month', heure: '00:30' }
+          - { nom: 1er janvier prochain, date: '$(($(date +%Y) + 1))-01-01', heure: '00:30' }
           - { nom: 29 février 2028, date: '2028-02-29', heure: '12:00' }
     steps:
       - name: Checkout du code
@@ -239,9 +239,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: 1er janvier, date: "$(($(date +%Y) + 1))-01-01", heure: '10:00' }
-          - { nom: 7 du mois, date: "$(date +%Y-%m-07)", heure: '10:00' }
-          - { nom: 27 du mois, date: "$(date +%Y-%m-27)", heure: '10:00' }
+          - { nom: 1er janvier, date: '$(($(date +%Y) + 1))-01-01', heure: '10:00' }
+          - { nom: 7 du mois, date: '$(date +%Y-%m-07)', heure: '10:00' }
+          - { nom: 27 du mois, date: '$(date +%Y-%m-27)', heure: '10:00' }
     steps:
       - name: Checkout du code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

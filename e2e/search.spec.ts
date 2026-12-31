@@ -10,7 +10,13 @@ const openSearch = async (page: Page) => {
 };
 
 test('la loupe ouvre un réglage, un compte, puis une action', async ({ page }) => {
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
 
@@ -18,12 +24,18 @@ test('la loupe ouvre un réglage, un compte, puis une action', async ({ page }) 
   await sheet.getByLabel('Rechercher dans Pécule').fill('verrou');
   await sheet.getByRole('button', { name: /^Verrou de l'appareil/ }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.locator('main').getByRole('button', { name: "Verrou de l'appareil", exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('main').getByRole('button', { name: "Verrou de l'appareil", exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
 
   sheet = await openSearch(page);
   await sheet.getByLabel('Rechercher dans Pécule').fill('ldds');
   await sheet.getByRole('region', { name: 'Comptes' }).getByRole('button', { name: /LDDS/ }).click();
-  await expect(page.getByRole('button', { name: 'LDDS : voir les mouvements', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'LDDS : voir les mouvements', exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
 
   sheet = await openSearch(page);
   await sheet.getByLabel('Rechercher dans Pécule').fill('virement');
@@ -34,7 +46,13 @@ test('la loupe ouvre un réglage, un compte, puis une action', async ({ page }) 
 test('à 320 px, la loupe et l’œil restent dans l’en-tête sans déborder', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'en-tête du téléphone');
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   const loupe = page.getByRole('button', { name: 'Rechercher', exact: true });
   await expect(loupe).toBeVisible();

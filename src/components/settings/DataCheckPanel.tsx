@@ -34,22 +34,54 @@ export const DataCheckPanel: React.FC<{
   const gaps = audit?.gaps ?? [];
   const bulk = gaps.filter(isRepairedInBulk);
   // Le bouton touché disparaît : le focus va à ce qu'il a fait apparaître (WCAG 2.4.3).
-  const check = () => { setAsked(true); setTimeout(() => resultRef.current?.focus(), 0); };
-  const showAll = () => { setAll(true); focusAfterRemoval(() => listRef.current, SHOWN, () => resultRef.current); };
+  const check = () => {
+    setAsked(true);
+    setTimeout(() => resultRef.current?.focus(), 0);
+  };
+  const showAll = () => {
+    setAll(true);
+    focusAfterRemoval(
+      () => listRef.current,
+      SHOWN,
+      () => resultRef.current,
+    );
+  };
   const repair = (keys: readonly string[], index: number) => {
-    if (onRepair(keys)) focusAfterRemoval(() => listRef.current, index, () => resultRef.current);
+    if (onRepair(keys))
+      focusAfterRemoval(
+        () => listRef.current,
+        index,
+        () => resultRef.current,
+      );
   };
 
   return (
     <div className="pt-5 mt-5 border-t border-outline-variant">
       <CardSubheading icon={ListChecks}>Vérifier mes données</CardSubheading>
-      <Hint className="mt-1">Compare chaque solde à l'historique de ses mouvements, et cherche les virements ou les dates incomplets.</Hint>
-      {!audit && <Button variant="tonal" className="mt-3" onClick={check}>Vérifier mes données</Button>}
-      <p ref={resultRef} tabIndex={-1} role="status" className={audit ? 'mt-3 flex items-start gap-2 text-sm text-on-surface' : 'sr-only'}>
-        {audit && <>
-          {gaps.length > 0 ? <TriangleAlert className="w-5 h-5 shrink-0 text-tertiary" aria-hidden="true" /> : <CircleCheck className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />}
-          <span>{auditSummary(audit)}</span>
-        </>}
+      <Hint className="mt-1">
+        Compare chaque solde à l'historique de ses mouvements, et cherche les virements ou les dates incomplets.
+      </Hint>
+      {!audit && (
+        <Button variant="tonal" className="mt-3" onClick={check}>
+          Vérifier mes données
+        </Button>
+      )}
+      <p
+        ref={resultRef}
+        tabIndex={-1}
+        role="status"
+        className={audit ? 'mt-3 flex items-start gap-2 text-sm text-on-surface' : 'sr-only'}
+      >
+        {audit && (
+          <>
+            {gaps.length > 0 ? (
+              <TriangleAlert className="w-5 h-5 shrink-0 text-tertiary" aria-hidden="true" />
+            ) : (
+              <CircleCheck className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />
+            )}
+            <span>{auditSummary(audit)}</span>
+          </>
+        )}
       </p>
       {gaps.length > 0 && (
         <ul ref={listRef} aria-label="Écarts trouvés" className="mt-3 space-y-2">
@@ -58,30 +90,73 @@ export const DataCheckPanel: React.FC<{
             const screen = g.kind === 'unreadable' ? SCREEN_OF[g.where] : null;
             return (
               <li key={g.key} className="rounded-xl bg-surface-container p-3">
-                {(g.kind !== 'unreadable' || g.where === 'account') && <p className="text-xs text-on-surface-variant break-words">{g.name}</p>}
+                {(g.kind !== 'unreadable' || g.where === 'account') && (
+                  <p className="text-xs text-on-surface-variant break-words">{g.name}</p>
+                )}
                 <p className="text-sm font-medium text-on-surface break-words">{t.title}</p>
                 <p className="text-xs text-on-surface-variant mt-0.5">{t.detail}</p>
-                {screen
-                  ? <Button variant="outlined" className="mt-2" data-focus-after-removal onClick={() => onOpen(screen.view)}>{screen.label}</Button>
-                  : t.action && <Button variant="outlined" className="mt-2" aria-label={`${t.action} : ${g.name}, ${t.title}`} data-focus-after-removal onClick={() => repair([g.key], i)}>{t.action}</Button>}
+                {screen ? (
+                  <Button
+                    variant="outlined"
+                    className="mt-2"
+                    data-focus-after-removal
+                    onClick={() => onOpen(screen.view)}
+                  >
+                    {screen.label}
+                  </Button>
+                ) : (
+                  t.action && (
+                    <Button
+                      variant="outlined"
+                      className="mt-2"
+                      aria-label={`${t.action} : ${g.name}, ${t.title}`}
+                      data-focus-after-removal
+                      onClick={() => repair([g.key], i)}
+                    >
+                      {t.action}
+                    </Button>
+                  )
+                )}
               </li>
             );
           })}
         </ul>
       )}
-      {!all && gaps.length > SHOWN && <Button variant="text" className="mt-2" onClick={showAll}>Voir les {gaps.length - SHOWN} autres</Button>}
-      {bulk.length > 1 && <Button variant="tonal" className="mt-3" onClick={() => repair(bulk.map(g => g.key), 0)}>Tout corriger ({bulk.length})</Button>}
+      {!all && gaps.length > SHOWN && (
+        <Button variant="text" className="mt-2" onClick={showAll}>
+          Voir les {gaps.length - SHOWN} autres
+        </Button>
+      )}
+      {bulk.length > 1 && (
+        <Button
+          variant="tonal"
+          className="mt-3"
+          onClick={() =>
+            repair(
+              bulk.map(g => g.key),
+              0,
+            )
+          }
+        >
+          Tout corriger ({bulk.length})
+        </Button>
+      )}
       {audit && audit.accounts.length > 0 && (
         <details className="group mt-2">
           <summary className="list-none cursor-pointer min-h-12 flex items-center justify-between gap-3 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
-            Détail par compte <ChevronDown className="w-5 h-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+            Détail par compte{' '}
+            <ChevronDown className="w-5 h-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
           <ul className="space-y-2">
             {audit.accounts.map(a => (
               <li key={a.accountId} className="text-sm">
                 <p className="text-on-surface break-words">{a.name}</p>
                 <p className="text-xs text-on-surface-variant tabular-nums">
-                  {[a.movements === 0 ? 'aucun mouvement' : `${a.movements} mouvement${a.movements > 1 ? 's' : ''}`, a.gaps === 0 ? 'aucun écart' : `${a.gaps} écart${a.gaps > 1 ? 's' : ''}`, ...a.notes.map(noteText)].join(' · ')}
+                  {[
+                    a.movements === 0 ? 'aucun mouvement' : `${a.movements} mouvement${a.movements > 1 ? 's' : ''}`,
+                    a.gaps === 0 ? 'aucun écart' : `${a.gaps} écart${a.gaps > 1 ? 's' : ''}`,
+                    ...a.notes.map(noteText),
+                  ].join(' · ')}
                 </p>
               </li>
             ))}

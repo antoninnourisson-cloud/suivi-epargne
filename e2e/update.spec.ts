@@ -4,10 +4,20 @@ import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
 
 const openUpdate = async (page: Page, isMobile: boolean) => {
-  await page.addInitScript(v => { try { localStorage.setItem('last_seen_version', v); } catch { /* ignoré */ } }, LATEST_VERSION);
+  await page.addInitScript(v => {
+    try {
+      localStorage.setItem('last_seen_version', v);
+    } catch {
+      /* ignoré */
+    }
+  }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
-  if (isMobile) await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Actualiser', exact: true }).click();
+  if (isMobile)
+    await page
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('button', { name: 'Actualiser', exact: true })
+      .click();
   else await page.locator('aside').getByRole('button', { name: 'Actualiser les soldes', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Actualiser les soldes', level: 2 })).toBeVisible();
 };
@@ -68,9 +78,18 @@ test.describe('Actualiser les soldes (démo)', () => {
   test('ajustement « − x € » sur la part des parents', async ({ page, isMobile }) => {
     await openUpdate(page, isMobile);
     await page.getByRole('button', { name: /^Livret A/ }).click();
-    await page.getByRole('group', { name: 'Façon de saisir le solde de Livret A' }).getByRole('button', { name: 'Ajuster' }).click();
-    await page.getByRole('group', { name: "Sens de l'ajustement sur Livret A" }).getByRole('button', { name: /Retirer/ }).click();
-    await page.getByRole('group', { name: 'Part concernée sur Livret A' }).getByRole('button', { name: 'Parents' }).click();
+    await page
+      .getByRole('group', { name: 'Façon de saisir le solde de Livret A' })
+      .getByRole('button', { name: 'Ajuster' })
+      .click();
+    await page
+      .getByRole('group', { name: "Sens de l'ajustement sur Livret A" })
+      .getByRole('button', { name: /Retirer/ })
+      .click();
+    await page
+      .getByRole('group', { name: 'Part concernée sur Livret A' })
+      .getByRole('button', { name: 'Parents' })
+      .click();
     // Démo : 7 000 € de part parentale ; en retirer davantage est refusé.
     const amount = page.getByLabel("Montant de l'ajustement sur Livret A");
     await amount.fill('8000');
@@ -81,7 +100,10 @@ test.describe('Actualiser les soldes (démo)', () => {
     await expect(page.getByRole('button', { name: /^Livret A/ })).toContainText('en baisse de 500 €');
   });
 
-  test('en janvier, les intérêts de l’année écoulée sont proposés à part (hors épargne)', async ({ page, isMobile }) => {
+  test('en janvier, les intérêts de l’année écoulée sont proposés à part (hors épargne)', async ({
+    page,
+    isMobile,
+  }) => {
     // Un vrai mois de janvier : un relevé plus ancien que le dernier solde vérifié serait refusé.
     await page.clock.setFixedTime(new Date('2027-01-05T10:00:00'));
     await openUpdate(page, isMobile);
@@ -103,7 +125,10 @@ test.describe('Actualiser les soldes (démo)', () => {
     await expect(page.getByRole('button', { name: /^LEP/ })).toContainText('10 300,00');
   });
 
-  test('placement : la hausse des versements cumulés est un versement, le reste une valorisation', async ({ page, isMobile }) => {
+  test('placement : la hausse des versements cumulés est un versement, le reste une valorisation', async ({
+    page,
+    isMobile,
+  }) => {
     await openUpdate(page, isMobile);
     await page.getByRole('button', { name: /^Assurance vie/ }).click();
     // Démo : 4 300 € dont 4 000 € versés.
@@ -123,10 +148,18 @@ test.describe('Actualiser les soldes (démo)', () => {
     await page.getByRole('button', { name: /^LDDS/ }).click();
     await page.getByLabel('Ma part sur LDDS').fill('12345');
     await expect(page.getByText('1 compte modifié')).toBeVisible();
-    if (isMobile) await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Accueil', exact: true }).click();
+    if (isMobile)
+      await page
+        .getByRole('navigation', { name: 'Navigation principale' })
+        .getByRole('button', { name: 'Accueil', exact: true })
+        .click();
     else await page.locator('aside').getByRole('button', { name: 'Accueil', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeVisible();
-    if (isMobile) await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Actualiser', exact: true }).click();
+    if (isMobile)
+      await page
+        .getByRole('navigation', { name: 'Navigation principale' })
+        .getByRole('button', { name: 'Actualiser', exact: true })
+        .click();
     else await page.locator('aside').getByRole('button', { name: 'Actualiser les soldes', exact: true }).click();
     await expect(page.getByLabel('Ma part sur LDDS')).toHaveValue('12345');
     await expect(page.getByText('1 compte modifié (saisie restaurée)')).toBeVisible();

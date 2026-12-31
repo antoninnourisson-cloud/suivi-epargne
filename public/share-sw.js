@@ -40,10 +40,15 @@
   // Réponse du partage : toujours une redirection vers l'app (303 : la page suivante est
   // chargée en GET), avec le résultat dans l'adresse. Jamais de POST laissé sans réponse.
   function receive(request, scope) {
-    return request.formData()
+    return request
+      .formData()
       .then(function (form) {
-        var files = form.getAll(FIELD).filter(function (f) { return f && typeof f === 'object' && typeof f.size === 'number'; });
-        var file = files.find(function (f) { return TYPES.indexOf(fileType(f)) !== -1; });
+        var files = form.getAll(FIELD).filter(function (f) {
+          return f && typeof f === 'object' && typeof f.size === 'number';
+        });
+        var file = files.find(function (f) {
+          return TYPES.indexOf(fileType(f)) !== -1;
+        });
         if (!file) return files.length ? 'type' : 'erreur';
         if (file.size > MAX_BYTES) return 'taille';
         var headers = {
@@ -51,17 +56,27 @@
           'X-Pecule-Nom': encodeURIComponent(file.name || 'document'),
           'X-Pecule-Recu': String(Date.now()),
         };
-        return root.caches.open(CACHE)
-          .then(function (cache) { return cache.put(scope + ENTRY, new Response(file, { headers: headers })); })
-          .then(function () { return '1'; });
+        return root.caches
+          .open(CACHE)
+          .then(function (cache) {
+            return cache.put(scope + ENTRY, new Response(file, { headers: headers }));
+          })
+          .then(function () {
+            return '1';
+          });
       })
-      .catch(function () { return 'erreur'; })
-      .then(function (marker) { return Response.redirect(scope + '?partage=' + marker, 303); });
+      .catch(function () {
+        return 'erreur';
+      })
+      .then(function (marker) {
+        return Response.redirect(scope + '?partage=' + marker, 303);
+      });
   }
 
   // Fichier reçu il y a plus de 10 minutes et jamais lu : effacé.
   function purgeStale(now) {
-    return root.caches.open(CACHE)
+    return root.caches
+      .open(CACHE)
       .then(function (cache) {
         return cache.match(root.registration.scope + ENTRY).then(function (res) {
           if (!res) return undefined;
@@ -70,7 +85,9 @@
           return undefined;
         });
       })
-      .catch(function () { return undefined; });
+      .catch(function () {
+        return undefined;
+      });
   }
 
   // Activation du service worker : un fichier resté d'une version précédente est effacé aussitôt.
@@ -83,7 +100,11 @@
     var scope = root.registration.scope;
     if (request.method === 'POST' && request.url.split('?')[0] === scope + ENDPOINT) {
       // Nouveau partage : le ménage passe d'abord, puis le nouveau fichier est rangé.
-      event.respondWith(purgeStale(Date.now()).then(function () { return receive(request, scope); }));
+      event.respondWith(
+        purgeStale(Date.now()).then(function () {
+          return receive(request, scope);
+        }),
+      );
       return;
     }
     // Ouverture de l'app : le ménage se fait en parallèle, la page est servie comme d'habitude

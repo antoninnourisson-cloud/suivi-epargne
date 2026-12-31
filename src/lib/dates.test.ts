@@ -74,7 +74,11 @@ describe('jour civil d’un instant technique', () => {
     expect(parisDayOf('2026-07-26T22:30:00.000Z')).toBe('2026-07-27');
     expect(parisDayOf('2026-07-26T21:59:59.999Z')).toBe('2026-07-26');
     // Changements d'heure : 29 mars et 25 octobre 2026.
-    expect([parisDayOf('2026-03-28T23:00:00Z'), parisDayOf('2026-10-24T22:00:00Z'), parisDayOf('2026-10-25T22:59:00Z')]).toEqual(['2026-03-29', '2026-10-25', '2026-10-25']);
+    expect([
+      parisDayOf('2026-03-28T23:00:00Z'),
+      parisDayOf('2026-10-24T22:00:00Z'),
+      parisDayOf('2026-10-25T22:59:00Z'),
+    ]).toEqual(['2026-03-29', '2026-10-25', '2026-10-25']);
     expect(parisDayOf('2028-02-29')).toBe('2028-02-29');
     expect([parisDayOf('hier'), parisDayOf('')]).toEqual([undefined, undefined]);
   });

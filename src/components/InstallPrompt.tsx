@@ -10,7 +10,13 @@ import { lsSet } from '../lib/storage';
 import { storageKey } from '../lib/storageKeys';
 import { Smartphone, X } from 'lucide-react';
 import { Button, IconButton } from './ui';
-import { canPromptInstall, isStandalone, mobilePlatform, onInstallAvailabilityChange, promptInstall } from '../services/installPrompt';
+import {
+  canPromptInstall,
+  isStandalone,
+  mobilePlatform,
+  onInstallAvailabilityChange,
+  promptInstall,
+} from '../services/installPrompt';
 import { ignore } from '../lib/ignore';
 
 const DISMISS_KEY = storageKey('installPromptDismissedAt');
@@ -20,7 +26,9 @@ const recentlyDismissed = () => {
   try {
     const at = Number(localStorage.getItem(DISMISS_KEY) || 0);
     return clockMs() - at < DISMISS_DAYS * 86_400_000;
-  } catch (e) { return ignore('stockage bloqué : la carte se montre', false)(e); }
+  } catch (e) {
+    return ignore('stockage bloqué : la carte se montre', false)(e);
+  }
 };
 
 export const InstallPrompt: React.FC = () => {
@@ -42,14 +50,24 @@ export const InstallPrompt: React.FC = () => {
         <p className="font-medium">Installez l'app sur votre téléphone</p>
         <p className="mt-0.5">
           Pour recevoir les rappels (jour de paie, abonnements…) et l'ouvrir en un geste.{' '}
-          {platform === 'ios'
-            ? <>Dans Safari : bouton <b>Partager</b>, puis <b>« Sur l'écran d'accueil »</b>. Les notifications ne marchent sur iPhone que dans l'app installée.</>
-            : canInstall
-              ? null
-              : <>Dans Chrome : menu <b>⋮</b>, puis <b>« Installer l'application »</b>.</>}
+          {platform === 'ios' ? (
+            <>
+              Dans Safari : bouton <b>Partager</b>, puis <b>« Sur l'écran d'accueil »</b>. Les notifications ne marchent
+              sur iPhone que dans l'app installée.
+            </>
+          ) : canInstall ? null : (
+            <>
+              Dans Chrome : menu <b>⋮</b>, puis <b>« Installer l'application »</b>.
+            </>
+          )}
         </p>
         {platform === 'android' && canInstall && (
-          <Button onClick={async () => { if (await promptInstall()) setHidden(true); }} className="mt-3">
+          <Button
+            onClick={async () => {
+              if (await promptInstall()) setHidden(true);
+            }}
+            className="mt-3"
+          >
             Installer
           </Button>
         )}

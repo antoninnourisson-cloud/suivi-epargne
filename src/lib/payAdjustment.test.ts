@@ -28,7 +28,10 @@ describe('réglages de la paie en cours migrés', () => {
   });
 
   it('sans jour de paie, la période est le mois calendaire', () => {
-    expect(openPay(withConfig({ payAdjustment: { period: '2026-10', capacity: 900 } }), OCT_19).pay).toMatchObject({ savingsMonth: '2026-10', toSave: 900 });
+    expect(openPay(withConfig({ payAdjustment: { period: '2026-10', capacity: 900 } }), OCT_19).pay).toMatchObject({
+      savingsMonth: '2026-10',
+      toSave: 900,
+    });
     expect(openPay(withConfig({ payAdjustment: { period: '2026-09', capacity: 900 } }), OCT_19).pay).toBeUndefined();
   });
 });
@@ -41,7 +44,17 @@ describe('computeMonthTarget', () => {
     const pay = computeMonthlyPay(base, 2026);
     const received = (patch: Partial<PayRecord>): GlobalAppData => ({
       ...base,
-      pays: [{ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: pay, lines: [], done: {}, ...patch }],
+      pays: [
+        {
+          id: 'pay-2026-11',
+          receivedOn: '2026-10-27',
+          savingsMonth: '2026-11',
+          amount: pay,
+          lines: [],
+          done: {},
+          ...patch,
+        },
+      ],
     });
     // Reçu = estimé : même objectif qu'avant la déclaration.
     expect(computeMonthTarget(received({}), OCT_28)).toMatchObject({ source: 'calc' });
@@ -51,29 +64,71 @@ describe('computeMonthTarget', () => {
     // de 100 €. Une prime de 300 € s'ajoute en entier.
     expect(computeMonthTarget(received({ amount: pay - 100 }), OCT_28).total).toBeCloseTo(Math.max(0, computed), 2);
     expect(computeMonthTarget(received({ amount: pay - 300 }), OCT_28).total).toBeCloseTo(Math.max(0, computed), 2);
-    expect(computeMonthTarget(received({ amount: pay - 400 }), OCT_28).total).toBeCloseTo(Math.max(0, computed - 100), 2);
+    expect(computeMonthTarget(received({ amount: pay - 400 }), OCT_28).total).toBeCloseTo(
+      Math.max(0, computed - 100),
+      2,
+    );
     // Reste du compte courant noté avec la paie : il rejoint l'épargne ; « Je ne sais pas » : 0.
-    expect(computeMonthTarget(received({ balance: { before: 40, seen: pay + 40, source: 'typed' } }), OCT_28).total).toBeCloseTo(Math.max(0, computed) + 40, 2);
-    expect(computeMonthTarget(received({ balance: { before: 40, source: 'unknown' } }), OCT_28).total).toBeCloseTo(Math.max(0, computed), 2);
+    expect(
+      computeMonthTarget(received({ balance: { before: 40, seen: pay + 40, source: 'typed' } }), OCT_28).total,
+    ).toBeCloseTo(Math.max(0, computed) + 40, 2);
+    expect(computeMonthTarget(received({ balance: { before: 40, source: 'unknown' } }), OCT_28).total).toBeCloseTo(
+      Math.max(0, computed),
+      2,
+    );
     // Objectif de la jauge de l'Accueil = l'épargne de la règle, sur le RÉSULTAT : 250 € restants
     // et une paie inférieure de 300 € : le plaisir passe à 250 €, l'épargne ne gagne rien ;
     // 300 € restants et une paie inférieure de 100 € : 200 € de plus à placer.
-    expect(computeMonthTarget(received({ amount: pay - 300, balance: { before: 250, seen: pay - 50, source: 'typed' } }), OCT_28).total).toBeCloseTo(Math.max(0, computed), 2);
-    expect(computeMonthTarget(received({ amount: pay - 100, balance: { before: 300, seen: pay + 200, source: 'typed' } }), OCT_28).total).toBeCloseTo(Math.max(0, computed) + 200, 2);
+    expect(
+      computeMonthTarget(
+        received({ amount: pay - 300, balance: { before: 250, seen: pay - 50, source: 'typed' } }),
+        OCT_28,
+      ).total,
+    ).toBeCloseTo(Math.max(0, computed), 2);
+    expect(
+      computeMonthTarget(
+        received({ amount: pay - 100, balance: { before: 300, seen: pay + 200, source: 'typed' } }),
+        OCT_28,
+      ).total,
+    ).toBeCloseTo(Math.max(0, computed) + 200, 2);
     expect(computeMonthTarget(received({ amount: pay + 300, bonus: 300 }), OCT_28)).toMatchObject({ extra: 300 });
     // « À placer sur cette paie » saisi : il remplace le calcul.
-    expect(computeMonthTarget(received({ toSave: 640 }), OCT_28)).toMatchObject({ capacity: 640, total: 640, source: 'manual' });
+    expect(computeMonthTarget(received({ toSave: 640 }), OCT_28)).toMatchObject({
+      capacity: 640,
+      total: 640,
+      source: 'manual',
+    });
     // Versement en plus du même mois (prime à part) : placé en entier, même sans paie déclarée.
-    const extra: PayRecord = { id: 'prime', receivedOn: '2026-10-30', savingsMonth: '2026-11', amount: 250, kind: 'extra', lines: [], done: {} };
+    const extra: PayRecord = {
+      id: 'prime',
+      receivedOn: '2026-10-30',
+      savingsMonth: '2026-11',
+      amount: 250,
+      kind: 'extra',
+      lines: [],
+      done: {},
+    };
     const withExtra = received({ toSave: 640 });
-    expect(computeMonthTarget({ ...withExtra, pays: [...withExtra.pays!, extra] }, OCT_28)).toMatchObject({ total: 890, extra: 250 });
+    expect(computeMonthTarget({ ...withExtra, pays: [...withExtra.pays!, extra] }, OCT_28)).toMatchObject({
+      total: 890,
+      extra: 250,
+    });
     expect(computeMonthTarget({ ...base, pays: [extra] }, OCT_28).total).toBeCloseTo(Math.max(0, computed) + 250, 2);
   });
 
   it('un remboursement ne compte pas dans l’objectif du mois ; un cadeau, si', () => {
     const base = withConfig({ paydayDay: 27 });
     const before = computeMonthTarget(base, OCT_28).total;
-    const extra = (nature: PayRecord['nature']): PayRecord => ({ id: 'e', receivedOn: '2026-10-30', savingsMonth: '2026-11', amount: 40, kind: 'extra', nature, lines: [], done: {} });
+    const extra = (nature: PayRecord['nature']): PayRecord => ({
+      id: 'e',
+      receivedOn: '2026-10-30',
+      savingsMonth: '2026-11',
+      amount: 40,
+      kind: 'extra',
+      nature,
+      lines: [],
+      done: {},
+    });
     expect(computeMonthTarget({ ...base, pays: [extra('refund')] }, OCT_28)).toMatchObject({ total: before, extra: 0 });
     expect(computeMonthTarget({ ...base, pays: [extra('gift')] }, OCT_28).total).toBeCloseTo(before + 40, 2);
   });
@@ -91,9 +146,15 @@ describe('computeMonthTarget', () => {
     const data = withConfig({ paydayDay: 27, paydayAmount: 650, payAdjustment: { period: '2026-08', capacity: 100 } });
     expect(computeMonthTarget(data, OCT_19)).toMatchObject({ capacity: 650, extra: 0, total: 650, source: 'payday' });
     // Sans paie déclarée : le plan de la paie habituelle, avec ce montant fixe.
-    expect(computeMonthTarget(withConfig({ paydayDay: 27, paydayAmount: 650 }), OCT_19)).toMatchObject({ total: 650, source: 'payday' });
+    expect(computeMonthTarget(withConfig({ paydayDay: 27, paydayAmount: 650 }), OCT_19)).toMatchObject({
+      total: 650,
+      source: 'payday',
+    });
     expect(computeMonthTarget(withConfig({ paydayDay: 27 }), OCT_19)).toMatchObject({ source: 'calc' });
-    expect(computeMonthTarget(withConfig({ paydayDay: 27 }), OCT_19).computed).toBeCloseTo(computeMonthlySavingsCapacity(withConfig({ paydayDay: 27 }), 2026), 2);
+    expect(computeMonthTarget(withConfig({ paydayDay: 27 }), OCT_19).computed).toBeCloseTo(
+      computeMonthlySavingsCapacity(withConfig({ paydayDay: 27 }), 2026),
+      2,
+    );
   });
 });
 
@@ -102,7 +163,11 @@ describe('sanitizePayAdjustment et migrate', () => {
     expect(sanitizePayAdjustment(null)).toBeUndefined();
     expect(sanitizePayAdjustment({ capacity: 3 })).toBeUndefined();
     expect(sanitizePayAdjustment({ period: '2026-13', capacity: 3 })).toBeUndefined();
-    expect(sanitizePayAdjustment({ period: '2026-09', capacity: 'beaucoup', extra: 200, note: 'prime' })).toEqual({ period: '2026-09', extra: 200, note: 'prime' });
+    expect(sanitizePayAdjustment({ period: '2026-09', capacity: 'beaucoup', extra: 200, note: 'prime' })).toEqual({
+      period: '2026-09',
+      extra: 200,
+      note: 'prime',
+    });
   });
 
   it('migrate() reporte un réglage valide sur sa paie et retire un réglage abîmé', () => {

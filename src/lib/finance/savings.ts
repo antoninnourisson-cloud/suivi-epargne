@@ -9,7 +9,8 @@ import { EPS, round2, signedAmount } from '../money';
 const NOT_SAVINGS = new Set<AccountType>([AccountType.COMPTE_COURANT, AccountType.IMMOBILIER, AccountType.A_RECUPERER]);
 
 /** Compte d'épargne ou de placement. SEULE liste : « Placé », bons mois, rythme, bilans, répartition de la paie. */
-export const isSavingsAccount = (type: AccountType | undefined): boolean => type === undefined || !NOT_SAVINGS.has(type);
+export const isSavingsAccount = (type: AccountType | undefined): boolean =>
+  type === undefined || !NOT_SAVINGS.has(type);
 
 // --- RYTHME D'ÉPARGNE RÉEL OBSERVÉ ---
 // Extrait du Dashboard (carte "Projection de trajectoire") pour être réutilisable ailleurs
@@ -20,7 +21,8 @@ export const isSavingsAccount = (type: AccountType | undefined): boolean => type
  * l'argent qui existait déjà, pas une épargne nouvelle : il ne doit compter ni dans le
  * « mis de côté », ni dans les rythmes et trajectoires (il gonflait le mois de création).
  */
-export const isInitialBalance = (m: AccountMovement) => m.kind !== 'parental' && (m.tag === 'initial' || (!m.tag && m.label === 'Solde initial'));
+export const isInitialBalance = (m: AccountMovement) =>
+  m.kind !== 'parental' && (m.tag === 'initial' || (!m.tag && m.label === 'Solde initial'));
 
 /** Solde de départ d'un compte, part des parents comprise (`isInitialBalance` ne parle que de la vôtre). */
 export const isStartingBalance = (m: AccountMovement) => isInitialBalance(m) || m.tag === 'initial';
@@ -32,7 +34,11 @@ export const isStartingBalance = (m: AccountMovement) => isInitialBalance(m) || 
  * dit rien du solde. SEULE définition : fraîcheur des soldes, intérêts de fin d'année et clôture.
  */
 export const isBalanceReading = (m: Pick<AccountMovement, 'kind' | 'label' | 'tag'>): boolean =>
-  m.kind !== 'parental' && (m.tag === 'reading' || m.tag === 'reread' || m.kind === 'valuation' || (!m.tag && /^(Correction de solde|Actualisation)\b/.test(m.label)));
+  m.kind !== 'parental' &&
+  (m.tag === 'reading' ||
+    m.tag === 'reread' ||
+    m.kind === 'valuation' ||
+    (!m.tag && /^(Correction de solde|Actualisation)\b/.test(m.label)));
 
 /**
  * Lignes à lire, à changer et à supprimer ensemble : les lectures d'un solde et ce que la clôture a
@@ -46,7 +52,9 @@ export const readingLines = (movements: AccountMovement[], m: AccountMovement): 
   // De proche en proche : une lecture, ses reprises, les autres lectures qu'elles corrigent.
   for (let size = 0; size < ids.size;) {
     size = ids.size;
-    for (const r of reprises) if (ids.has(r.id) || r.rereadOf?.some(id => ids.has(id))) [r.id, ...(r.rereadOf ?? [])].forEach(id => ids.add(id));
+    for (const r of reprises)
+      if (ids.has(r.id) || r.rereadOf?.some(id => ids.has(id)))
+        [r.id, ...(r.rereadOf ?? [])].forEach(id => ids.add(id));
   }
   return movements.filter(x => ids.has(x.id));
 };
@@ -81,9 +89,14 @@ export const isWithdrawalFlow = (m: AccountMovement, trackingStartISO?: string):
  * Virements entre deux de vos comptes d'ÉPARGNE (`linkId`) : leurs deux moitiés s'annulent, ce n'est
  * ni un versement ni un retrait. Vers le compte courant, au contraire, l'argent sort de l'épargne.
  */
-export const internalTransfers = (accounts: readonly { type?: AccountType; movements: AccountMovement[] }[]): ReadonlySet<string> => {
-  const seen = new Set<string>(), both = new Set<string>();
-  for (const a of accounts) if (isSavingsAccount(a.type)) for (const { linkId } of a.movements) if (linkId) (seen.has(linkId) ? both : seen).add(linkId);
+export const internalTransfers = (
+  accounts: readonly { type?: AccountType; movements: AccountMovement[] }[],
+): ReadonlySet<string> => {
+  const seen = new Set<string>(),
+    both = new Set<string>();
+  for (const a of accounts)
+    if (isSavingsAccount(a.type))
+      for (const { linkId } of a.movements) if (linkId) (seen.has(linkId) ? both : seen).add(linkId);
   return both;
 };
 
@@ -106,7 +119,14 @@ export const settledMovements = (movements: AccountMovement[]): AccountMovement[
     lines.forEach(l => merged.add(l));
     const amount = round2(lines.reduce((s, l) => s + signedAmount(l), 0));
     if (Math.abs(amount) < EPS) return [];
-    return [{ ...reading, amount: Math.abs(amount), type: amount < 0 ? 'OUT' : 'IN', label: reading.label.replace(/\([+-]\)$/, amount < 0 ? '(-)' : '(+)') }];
+    return [
+      {
+        ...reading,
+        amount: Math.abs(amount),
+        type: amount < 0 ? 'OUT' : 'IN',
+        label: reading.label.replace(/\([+-]\)$/, amount < 0 ? '(-)' : '(+)'),
+      },
+    ];
   });
 };
 
@@ -154,7 +174,10 @@ export const computeRecentSavingsRate = (
     }
   }
   if (flows === 0) return null;
-  const tracked = trackingStartISO && trackingStartISO > pastStr ? Math.max(1, (daysBetween(parseISODate(trackingStartISO), asOfDate) + 1) / 30) : months;
+  const tracked =
+    trackingStartISO && trackingStartISO > pastStr
+      ? Math.max(1, (daysBetween(parseISODate(trackingStartISO), asOfDate) + 1) / 30)
+      : months;
   return total / Math.min(tracked, months);
 };
 
@@ -179,7 +202,7 @@ export const findDueRecurring = (
   recurrings: RecurringMovement[],
   accounts: { id: string; movements: AccountMovement[] }[],
   asOfDate: Date = clockDate(),
-  skipped: Set<string> = new Set()
+  skipped: Set<string> = new Set(),
 ): DueRecurring[] => {
   const y = asOfDate.getFullYear();
   const m = asOfDate.getMonth();
@@ -200,24 +223,36 @@ export const recordedRecurring = (
   recurrings: RecurringMovement[],
   accounts: { id: string; movements: AccountMovement[] }[],
   month: Date,
-  skipped: Set<string> = new Set()
+  skipped: Set<string> = new Set(),
 ): Map<string, string> => {
   const monthKey = formatISODay(month).slice(0, 7);
   const dayOf = (r: RecurringMovement) => dayInMonth(r, month);
   const active = activeRecurring(recurrings, accounts);
-  const free = new Map(accounts.map(a => [a.id, a.movements.filter(mv => mv.date.startsWith(monthKey) && isSavingsFlow(mv) && mv.tag !== 'interest')]));
+  const free = new Map(
+    accounts.map(a => [
+      a.id,
+      a.movements.filter(mv => mv.date.startsWith(monthKey) && isSavingsFlow(mv) && mv.tag !== 'interest'),
+    ]),
+  );
   const recorded = new Map<string, string>();
   const name = (label: string) => label.trim().toLocaleLowerCase('fr');
   const match = (r: RecurringMovement, sameLabel: boolean) => {
     const left = free.get(r.accountId) ?? [];
-    const at = left.findIndex(mv => mv.type === r.type && Math.abs(mv.amount - r.amount) < EPS && (!sameLabel || name(mv.label) === name(r.label)));
+    const at = left.findIndex(
+      mv =>
+        mv.type === r.type && Math.abs(mv.amount - r.amount) < EPS && (!sameLabel || name(mv.label) === name(r.label)),
+    );
     const found = left[at];
-    if (found) { recorded.set(r.id, found.id); left.splice(at, 1); }
+    if (found) {
+      recorded.set(r.id, found.id);
+      left.splice(at, 1);
+    }
   };
   // Le mouvement qui porte le nom d'une échéance est à elle, même écartée ou pas encore venue.
   for (const r of active) match(r, true);
   // Les autres vont aux échéances dans l'ordre du mois.
-  for (const r of [...active].sort((a, b) => dayOf(a) - dayOf(b))) if (!recorded.has(r.id) && !skipped.has(r.id)) match(r, false);
+  for (const r of [...active].sort((a, b) => dayOf(a) - dayOf(b)))
+    if (!recorded.has(r.id) && !skipped.has(r.id)) match(r, false);
   return recorded;
 };
 
@@ -233,7 +268,7 @@ export const recordedRecurring = (
 export const computeMonthSavedAmount = (
   accounts: { type: AccountType; movements: AccountMovement[] }[],
   asOfDate: Date = clockDate(),
-  trackingStartISO?: string
+  trackingStartISO?: string,
 ): number => {
   const monthKey = localMonthKey(asOfDate);
   const todayKey = formatISODay(asOfDate);
@@ -253,7 +288,7 @@ export const computeMonthSavedAmount = (
 // ---------------------------------------------------------------------------
 
 export interface MonthSavingsRate {
-  month: string;  // 'YYYY-MM'
-  saved: number;  // versements − retraits du mois (voir computeMonthSavedAmount)
-  rate: number;   // part de la paie, en % (0 si paie inconnue)
+  month: string; // 'YYYY-MM'
+  saved: number; // versements − retraits du mois (voir computeMonthSavedAmount)
+  rate: number; // part de la paie, en % (0 si paie inconnue)
 }

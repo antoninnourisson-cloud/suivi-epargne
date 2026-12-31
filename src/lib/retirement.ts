@@ -53,9 +53,22 @@ export const perTransferIns = (accounts: readonly Pick<SavingsAccount, 'type' | 
 export const perContributions = (accounts: SavingsAccount[], year: number): number => {
   const pers = accounts.filter(a => a.type === AccountType.PER);
   const transfers = new Set(perTransferIns(pers).map(m => m.id));
-  return round2(pers.reduce((s, a) => s + a.movements
-    .filter(m => isDepositFlow(m) && m.date.startsWith(`${year}-`) && !transfers.has(m.id) && !(m.correctionOf && transfers.has(m.correctionOf)))
-    .reduce((t, m) => t + signedAmount(m), 0), 0));
+  return round2(
+    pers.reduce(
+      (s, a) =>
+        s +
+        a.movements
+          .filter(
+            m =>
+              isDepositFlow(m) &&
+              m.date.startsWith(`${year}-`) &&
+              !transfers.has(m.id) &&
+              !(m.correctionOf && transfers.has(m.correctionOf)),
+          )
+          .reduce((t, m) => t + signedAmount(m), 0),
+      0,
+    ),
+  );
 };
 
 export interface PerAdvantage {
@@ -100,12 +113,22 @@ export const computePerAdvantage = (input: {
   const rule = PER_CEILING_RULES[year];
   let ceiling: number | undefined;
   let ceilingSource: PerAdvantage['ceilingSource'] = 'unknown';
-  if (notice && notice.year === year && notice.amount >= 0) { ceiling = notice.amount; ceilingSource = 'notice'; }
-  else if (rule && income !== undefined) { ceiling = round2(Math.min(rule.cap, Math.max(rule.floor, income * PER_CEILING_RATE))); ceilingSource = 'estimate'; }
-  else if (rule) { ceiling = rule.floor; ceilingSource = 'estimate'; }
+  if (notice && notice.year === year && notice.amount >= 0) {
+    ceiling = notice.amount;
+    ceilingSource = 'notice';
+  } else if (rule && income !== undefined) {
+    ceiling = round2(Math.min(rule.cap, Math.max(rule.floor, income * PER_CEILING_RATE)));
+    ceilingSource = 'estimate';
+  } else if (rule) {
+    ceiling = rule.floor;
+    ceilingSource = 'estimate';
+  }
   const deductible = ceiling !== undefined ? Math.min(contributions, ceiling) : contributions;
   const out: PerAdvantage = {
-    year, contributions, ceiling, ceilingSource,
+    year,
+    contributions,
+    ceiling,
+    ceilingSource,
     deductible: round2(deductible),
     overCeiling: ceiling !== undefined ? round2(Math.max(0, contributions - ceiling)) : 0,
     room: ceiling !== undefined ? round2(Math.max(0, ceiling - contributions)) : undefined,

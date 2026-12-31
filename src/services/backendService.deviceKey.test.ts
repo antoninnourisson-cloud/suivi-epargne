@@ -14,9 +14,11 @@ let api: Backend;
 // Nonce rendu par le faux serveur avec chaque réponse (en-tête X-Pecule-Nonce).
 const NONCE = 'N'.repeat(43);
 const NONCE2 = 'M'.repeat(43);
-const json = (status: number, body: unknown = {}, nonce: string | null = NONCE) => new Response(JSON.stringify(body), {
-  status, headers: { 'Content-Type': 'application/json', ...(nonce ? { 'X-Pecule-Nonce': nonce } : {}) },
-});
+const json = (status: number, body: unknown = {}, nonce: string | null = NONCE) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...(nonce ? { 'X-Pecule-Nonce': nonce } : {}) },
+  });
 type Call = { url: string; method: string; headers: Headers; body: Record<string, unknown> | null };
 let calls: Call[];
 let route: (c: Call) => Response | Promise<Response>;
@@ -24,16 +26,20 @@ let fetchMock: Mock<typeof fetch>;
 
 const proofOf = (c: Call) => c.headers.get('X-Pecule-Proof');
 const pathOf = (c: Call) => new URL(c.url).pathname;
-const readRecord = () => new Promise<{ pair: CryptoKeyPair; session?: string; bound: boolean } | undefined>((resolve, reject) => {
-  const open = indexedDB.open('pecule-device-key', 1);
-  open.onupgradeneeded = () => open.result.createObjectStore('keys');
-  open.onerror = () => reject(open.error);
-  open.onsuccess = () => {
-    const r = open.result.transaction('keys', 'readonly').objectStore('keys').get('session');
-    r.onsuccess = () => { open.result.close(); resolve(r.result); };
-    r.onerror = () => reject(r.error);
-  };
-});
+const readRecord = () =>
+  new Promise<{ pair: CryptoKeyPair; session?: string; bound: boolean } | undefined>((resolve, reject) => {
+    const open = indexedDB.open('pecule-device-key', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('keys');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const r = open.result.transaction('keys', 'readonly').objectStore('keys').get('session');
+      r.onsuccess = () => {
+        open.result.close();
+        resolve(r.result);
+      };
+      r.onerror = () => reject(r.error);
+    };
+  });
 
 beforeEach(async () => {
   vi.stubGlobal('indexedDB', new IDBFactory());
@@ -44,15 +50,20 @@ beforeEach(async () => {
   route = () => json(200, {});
   fetchMock = vi.fn<typeof fetch>(async (input, init) => {
     const c: Call = {
-      url: String(input), method: init?.method ?? 'GET', headers: new Headers(init?.headers),
-      body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null,
+      url: String(input),
+      method: init?.method ?? 'GET',
+      headers: new Headers(init?.headers),
+      body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null,
     };
     calls.push(c);
     return route(c);
   });
   vi.stubGlobal('fetch', fetchMock);
 });
-afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
 
 /** Connexion complète : code échangé avec la clé de l'appareil, session gardée. */
 const login = async (bound = true): Promise<DeviceKey> => {
@@ -60,7 +71,12 @@ const login = async (bound = true): Promise<DeviceKey> => {
   let key: DeviceKey | null = null;
   route = c => {
     key = parseDeviceKey(c.body?.key);
-    return json(200, { session: 'jeton-de-session-0123456789', access_token: 'ya29', expires_in: 3599, ...(bound ? { bound: true } : {}) });
+    return json(200, {
+      session: 'jeton-de-session-0123456789',
+      access_token: 'ya29',
+      expires_in: 3599,
+      ...(bound ? { bound: true } : {}),
+    });
   };
   const res = await api.consumeLoginCode();
   api.saveBackendSession(res!.session);
@@ -130,7 +146,10 @@ describe('session liée à l’appareil', () => {
   it('nonce périmé : le serveur en rend un nouveau, un seul nouvel essai signé avec lui', async () => {
     const key = await login();
     let n = 0;
-    route = () => (n++ === 0 ? json(401, { error: 'PROOF_NONCE', nonce: NONCE2 }, NONCE2) : json(200, { access_token: 'ya29.c', expires_in: 3599 }, NONCE2));
+    route = () =>
+      n++ === 0
+        ? json(401, { error: 'PROOF_NONCE', nonce: NONCE2 }, NONCE2)
+        : json(200, { access_token: 'ya29.c', expires_in: 3599 }, NONCE2);
     expect(await api.fetchAccessToken()).toEqual({ access_token: 'ya29.c', expires_in: 3599 });
     expect(calls).toHaveLength(3);
     expect(await verifyProof(key, proofOf(calls[1]), 'POST', '/token', [NONCE])).toBe('ok');
@@ -146,7 +165,10 @@ describe('session liée à l’appareil', () => {
     const key = await login();
     vi.resetModules();
     api = await import('./backendService'); // plus rien en mémoire
-    route = c => (proofOf(c) ? json(200, { access_token: 'ya29.e', expires_in: 3599 }) : json(401, { error: 'PROOF_REQUIRED', nonce: NONCE2 }, NONCE2));
+    route = c =>
+      proofOf(c)
+        ? json(200, { access_token: 'ya29.e', expires_in: 3599 })
+        : json(401, { error: 'PROOF_REQUIRED', nonce: NONCE2 }, NONCE2);
     expect(await api.fetchAccessToken()).toEqual({ access_token: 'ya29.e', expires_in: 3599 });
     const [first, retry] = calls.slice(-2);
     expect(proofOf(first)).toBeNull();
@@ -166,10 +188,16 @@ describe('session liée à l’appareil', () => {
     const key = await login();
     const real = indexedDB;
     let fail = true;
-    vi.stubGlobal('indexedDB', { open: (...a: Parameters<IDBFactory['open']>) => { if (fail) throw new Error('connexion perdue'); return real.open(...a); } });
+    vi.stubGlobal('indexedDB', {
+      open: (...a: Parameters<IDBFactory['open']>) => {
+        if (fail) throw new Error('connexion perdue');
+        return real.open(...a);
+      },
+    });
     vi.resetModules();
     api = await import('./backendService'); // page rechargée : rien en mémoire
-    route = c => (proofOf(c) ? json(200, { access_token: 'ya29.d', expires_in: 3599 }) : json(401, { error: 'PROOF_REQUIRED' }));
+    route = c =>
+      proofOf(c) ? json(200, { access_token: 'ya29.d', expires_in: 3599 }) : json(401, { error: 'PROOF_REQUIRED' });
     await expect(api.fetchAccessToken()).rejects.toThrow(TypeError); // comme hors ligne
     expect(api.hasBackendSession()).toBe(true);
     expect(calls.map(pathOf)).not.toContain('/auth/bind');
@@ -188,10 +216,21 @@ describe('session liée à l’appareil', () => {
 });
 
 describe('appareils connectés et alerte', () => {
-  beforeEach(async () => { await login(); });
+  beforeEach(async () => {
+    await login();
+  });
 
   it('liste les sessions, en déconnecte une ; déconnecter celle-ci efface la session locale', async () => {
-    const sessions = [{ id: 'a', device: 'iPhone (Safari)', createdAt: null, lastUsedAt: '2026-10-20T00:00:00.000Z', bound: true, current: false }];
+    const sessions = [
+      {
+        id: 'a',
+        device: 'iPhone (Safari)',
+        createdAt: null,
+        lastUsedAt: '2026-10-20T00:00:00.000Z',
+        bound: true,
+        current: false,
+      },
+    ];
     route = () => json(200, { sessions });
     expect(await api.listServerSessions()).toEqual(sessions);
     route = () => json(200, { ok: true, current: false });
@@ -209,7 +248,9 @@ describe('appareils connectés et alerte', () => {
     expect(await api.notifyLockResetRequested(at)).toBe('sent');
     expect(pathOf(calls.at(-1)!)).toBe('/alert/lock-reset');
     expect(calls.at(-1)!.body).toMatchObject({ requestedAt: '2026-10-20T12:00:00.000Z', device: expect.any(String) });
-    route = () => { throw new TypeError('Failed to fetch'); };
+    route = () => {
+      throw new TypeError('Failed to fetch');
+    };
     expect(await api.notifyLockResetRequested(at)).toBe('failed');
     route = () => json(500, {});
     expect(await api.notifyLockResetRequested(at)).toBe('failed');

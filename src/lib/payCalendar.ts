@@ -64,8 +64,10 @@ export const shiftMonth = (key: string, delta: number) => {
   return monthKeyOf(y, m - 1 + delta);
 };
 
-export const addDays = (iso: string, days: number) => formatISODay(new Date(parseISODate(iso).getTime() + days * MS_PER_DAY + MS_PER_DAY / 2));
-const dayDiff = (a: string, b: string) => Math.round((parseISODate(a).getTime() - parseISODate(b).getTime()) / MS_PER_DAY);
+export const addDays = (iso: string, days: number) =>
+  formatISODay(new Date(parseISODate(iso).getTime() + days * MS_PER_DAY + MS_PER_DAY / 2));
+const dayDiff = (a: string, b: string) =>
+  Math.round((parseISODate(a).getTime() - parseISODate(b).getTime()) / MS_PER_DAY);
 
 /** Jour de paie effectif d'un mois (le 31 devient le 30 ou le 28). */
 export const effectivePayday = (paydayDay: number, year: number, month: number) =>
@@ -73,7 +75,9 @@ export const effectivePayday = (paydayDay: number, year: number, month: number) 
 
 /** Jour de paie utilisable (1 à 31), sinon `undefined` : un réglage abîmé vaut « inconnu ». */
 export const validPayday = (paydayDay: unknown): number | undefined =>
-  typeof paydayDay === 'number' && Number.isInteger(paydayDay) && paydayDay >= 1 && paydayDay <= 31 ? paydayDay : undefined;
+  typeof paydayDay === 'number' && Number.isInteger(paydayDay) && paydayDay >= 1 && paydayDay <= 31
+    ? paydayDay
+    : undefined;
 
 /**
  * Mois d'épargne d'une paie reçue le `receivedOn` ('YYYY-MM-DD') : règle du 15. Avec le jour de
@@ -82,13 +86,17 @@ export const validPayday = (paydayDay: unknown): number | undefined =>
  */
 export const savingsMonthOf = (receivedOn: string, paydayDay?: number): string => {
   const [y = NaN, m = NaN, d = NaN] = receivedOn.split('-').map(Number);
-  const early = (validPayday(paydayDay) ?? 0) >= SAVINGS_MONTH_CUTOFF_DAY && receivedOn >= expectedPayDate(paydayDay, receivedOn.slice(0, 7));
+  const early =
+    (validPayday(paydayDay) ?? 0) >= SAVINGS_MONTH_CUTOFF_DAY &&
+    receivedOn >= expectedPayDate(paydayDay, receivedOn.slice(0, 7));
   return monthKeyOf(y, m - 1 + (d >= SAVINGS_MONTH_CUTOFF_DAY || early ? 1 : 0));
 };
 
 /** Dimanche de Pâques (calendrier grégorien, méthode de Meeus). */
 const easterSunday = (y: number): Date => {
-  const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const a = y % 19,
+    b = Math.floor(y / 100),
+    c = y % 100;
   const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
   const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
   const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
@@ -110,7 +118,8 @@ export const usualPayDate = (paydayDay: number | undefined, payMonth: string): s
 };
 
 /** Mois d'épargne ouvert par la paie de `payMonth` : règle du 15 sur le jour habituel. */
-export const expectedSavingsMonth = (paydayDay: number | undefined, payMonth: string): string => savingsMonthOf(usualPayDate(paydayDay, payMonth));
+export const expectedSavingsMonth = (paydayDay: number | undefined, payMonth: string): string =>
+  savingsMonthOf(usualPayDate(paydayDay, payMonth));
 
 /** Date attendue de la paie versée en `payMonth` : jour de paie, ou le dernier jour ouvré d'avant. Sans jour de paie, le 1er. */
 export const expectedPayDate = (paydayDay: number | undefined, payMonth: string): string => {
@@ -136,9 +145,14 @@ export const savingsMonthOfPay = (p: Pick<PayRecord, 'receivedOn' | 'savingsMont
   typeof p.savingsMonth === 'string' && MONTH_KEY.test(p.savingsMonth) ? p.savingsMonth : savingsMonthOf(p.receivedOn);
 
 /** Mois d'épargne de chaque paie déclarée, par identifiant (rattachement des versements `payId`). */
-export const paySavingsMonths = (pays: Pick<PayRecord, 'id' | 'receivedOn' | 'savingsMonth'>[] = []): Map<string, string> =>
-  new Map(pays.filter(p => p && typeof p.id === 'string' && typeof p.receivedOn === 'string' && ISO_DAY.test(p.receivedOn))
-    .map(p => [p.id, savingsMonthOfPay(p)]));
+export const paySavingsMonths = (
+  pays: Pick<PayRecord, 'id' | 'receivedOn' | 'savingsMonth'>[] = [],
+): Map<string, string> =>
+  new Map(
+    pays
+      .filter(p => p && typeof p.id === 'string' && typeof p.receivedOn === 'string' && ISO_DAY.test(p.receivedOn))
+      .map(p => [p.id, savingsMonthOfPay(p)]),
+  );
 
 /**
  * Début attendu de la paie versée en `payMonth`, sans paie déclarée : la date
@@ -184,7 +198,13 @@ export const payWindows = (data: PayCalendarData, today: string, count = 12): Pa
     const key = savingsMonthOfPay(p);
     const replaced = anchors.get(key);
     if (replaced?.source === 'received') continue;
-    anchors.set(key, { key, start: p.receivedOn, source: 'received', payId: p.id, payMonth: replaced?.payMonth ?? p.receivedOn.slice(0, 7) });
+    anchors.set(key, {
+      key,
+      start: p.receivedOn,
+      source: 'received',
+      payId: p.id,
+      payMonth: replaced?.payMonth ?? p.receivedOn.slice(0, 7),
+    });
   }
   const all = [...anchors.values()].sort((a, b) => a.key.localeCompare(b.key));
   const sorted = all.filter(a => a.start <= today);
@@ -194,11 +214,13 @@ export const payWindows = (data: PayCalendarData, today: string, count = 12): Pa
   // à la prochaine paie ATTENDUE (encore à venir) : avec 30 jours pile, la paie du 27 octobre
   // finissait le 26 novembre, et ce mois était jugé terminé (« raté ») la veille de la paie
   // suivante. Les 30 jours ne restent qu'un filet, faute de paie attendue connue.
-  return sorted.map((a, i) => {
-    const next = sorted[i + 1] ?? all.find(x => x.key > a.key && x.start > a.start);
-    const end = next ? (next.start > a.start ? next.start : a.start) : addDays(a.start, PAY_WINDOW_DAYS);
-    return { ...a, end };
-  }).slice(-count);
+  return sorted
+    .map((a, i) => {
+      const next = sorted[i + 1] ?? all.find(x => x.key > a.key && x.start > a.start);
+      const end = next ? (next.start > a.start ? next.start : a.start) : addDays(a.start, PAY_WINDOW_DAYS);
+      return { ...a, end };
+    })
+    .slice(-count);
 };
 
 /** Paie attendue le `start`, toujours pas déclarée plus de 5 jours après : elle n'est plus « attendue ». */

@@ -12,7 +12,10 @@ import { depositsAfterWithdrawal } from './capitalTax';
 // ---------------------------------------------------------------------------
 
 const FREQUENCY_MONTHS: Record<Exclude<Subscription['frequency'], 'weekly'>, number> = {
-  monthly: 1, quarterly: 3, semiannual: 6, yearly: 12,
+  monthly: 1,
+  quarterly: 3,
+  semiannual: 6,
+  yearly: 12,
 };
 
 /** Ce qu'un prélèvement me coûte : ma part s'il est partagé, sinon tout. */
@@ -21,7 +24,7 @@ export const subscriptionShare = (s: Pick<Subscription, 'amount' | 'share'>): nu
 
 /** Coût mensuel équivalent d'un abonnement (ma part s'il est partagé). */
 export const subscriptionMonthlyCost = (s: Pick<Subscription, 'amount' | 'frequency' | 'share'>): number =>
-  s.frequency === 'weekly' ? subscriptionShare(s) * 52 / 12 : subscriptionShare(s) / FREQUENCY_MONTHS[s.frequency];
+  s.frequency === 'weekly' ? (subscriptionShare(s) * 52) / 12 : subscriptionShare(s) / FREQUENCY_MONTHS[s.frequency];
 
 type Dated = Pick<Subscription, 'frequency' | 'anchorDate'>;
 
@@ -29,13 +32,16 @@ type Dated = Pick<Subscription, 'frequency' | 'anchorDate'>;
 const occurrence = (s: Dated, k: number): Date => {
   const anchor = parseISODate(s.anchorDate);
   if (s.frequency === 'weekly') return new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + k * 7);
-  const y = anchor.getFullYear(), m = anchor.getMonth() + k * FREQUENCY_MONTHS[s.frequency];
+  const y = anchor.getFullYear(),
+    m = anchor.getMonth() + k * FREQUENCY_MONTHS[s.frequency];
   return new Date(y, m, Math.min(anchor.getDate(), new Date(y, m + 1, 0).getDate()));
 };
 
 /** Paiement en plusieurs fois : date du dernier prélèvement. `undefined` : sans fin. */
 export const lastPaymentDate = (s: Dated & Pick<Subscription, 'payments'>): Date | undefined =>
-  s.payments !== undefined && s.payments >= 1 && isOldISODay(s.anchorDate) ? occurrence(s, Math.floor(s.payments) - 1) : undefined;
+  s.payments !== undefined && s.payments >= 1 && isOldISODay(s.anchorDate)
+    ? occurrence(s, Math.floor(s.payments) - 1)
+    : undefined;
 
 /** Prélèvements d'un paiement en plusieurs fois qui restent à venir (aujourd'hui compris). */
 export const remainingPayments = (s: Dated & Pick<Subscription, 'payments'>, asOf: Date): number => {
@@ -44,7 +50,10 @@ export const remainingPayments = (s: Dated & Pick<Subscription, 'payments'>, asO
 };
 
 /** Encore prélevé : actif, avec un montant, et pas fini s'il est payé en plusieurs fois. */
-export const isSubscriptionRunning = (s: Dated & Pick<Subscription, 'active' | 'amount' | 'payments'>, asOf: Date): boolean => {
+export const isSubscriptionRunning = (
+  s: Dated & Pick<Subscription, 'active' | 'amount' | 'payments'>,
+  asOf: Date,
+): boolean => {
   const last = lastPaymentDate(s);
   return s.active && s.amount > 0 && (!last || last >= new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate()));
 };
@@ -54,7 +63,9 @@ export const subscriptionYearCost = (s: Subscription, asOf: Date): number => {
   if (!s.payments) return subscriptionMonthlyCost(s) * 12;
   const from = new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate());
   const to = new Date(asOf.getFullYear() + 1, asOf.getMonth(), asOf.getDate());
-  const count = Array.from({ length: Math.floor(s.payments) }, (_, k) => occurrence(s, k)).filter(d => d >= from && d < to).length;
+  const count = Array.from({ length: Math.floor(s.payments) }, (_, k) => occurrence(s, k)).filter(
+    d => d >= from && d < to,
+  ).length;
   return subscriptionShare(s) * count;
 };
 
@@ -92,7 +103,8 @@ export interface CancelDeadline {
  */
 export const cancelDeadline = (s: Dated & Pick<Subscription, 'noticeDays'>, asOf: Date): CancelDeadline | undefined => {
   const notice = s.noticeDays;
-  if (isMonthlyCharge(s) || notice === undefined || !Number.isInteger(notice) || notice < 1 || notice > MAX_NOTICE_DAYS) return undefined;
+  if (isMonthlyCharge(s) || notice === undefined || !Number.isInteger(notice) || notice < 1 || notice > MAX_NOTICE_DAYS)
+    return undefined;
   const next = nextSubscriptionDate(s, asOf);
   const charge = nextSubscriptionDate(s, new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate() + notice));
   if (!next || !charge) return undefined;
@@ -104,11 +116,11 @@ export const cancelDeadline = (s: Dated & Pick<Subscription, 'noticeDays'>, asOf
 
 /** Seuil à partir duquel on prévient une semaine avant, au lieu de la veille. */
 export const SUBSCRIPTION_BIG_AMOUNT = 100;
-export const subscriptionLeadDays = (amount: number) => amount >= SUBSCRIPTION_BIG_AMOUNT ? 7 : 1;
+export const subscriptionLeadDays = (amount: number) => (amount >= SUBSCRIPTION_BIG_AMOUNT ? 7 : 1);
 
 export interface DueSubscription {
   subscription: Subscription;
-  dueDate: string;   // 'YYYY-MM-DD'
+  dueDate: string; // 'YYYY-MM-DD'
   daysUntil: number; // 1..leadDays
 }
 
@@ -137,12 +149,13 @@ export const findDueSubscriptions = (subs: Subscription[], asOfDate: Date = cloc
  */
 export const depositsAfterCashFlow = (
   account: { totalDeposits?: number; totalAmount: number },
-  flowAmount: number
+  flowAmount: number,
 ): number | undefined => {
   if (account.totalDeposits === undefined) return undefined;
-  const next = flowAmount >= 0
-    ? account.totalDeposits + flowAmount
-    : depositsAfterWithdrawal(account.totalDeposits, account.totalAmount, -flowAmount);
+  const next =
+    flowAmount >= 0
+      ? account.totalDeposits + flowAmount
+      : depositsAfterWithdrawal(account.totalDeposits, account.totalAmount, -flowAmount);
   return round2(next);
 };
 
@@ -169,5 +182,4 @@ export const subscriptionsAsExpenses = (subs: Subscription[], asOf: Date = clock
 
 /** Charges fixes mensuelles : charges saisies + abonnements actifs. */
 export const totalFixedCharges = (expenses: Expense[], subs: Subscription[] = []): number =>
-  expenses.reduce((sum, e) => sum + e.amount, 0) +
-  subscriptionsAsExpenses(subs).reduce((sum, e) => sum + e.amount, 0);
+  expenses.reduce((sum, e) => sum + e.amount, 0) + subscriptionsAsExpenses(subs).reduce((sum, e) => sum + e.amount, 0);

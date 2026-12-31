@@ -9,7 +9,11 @@ import type { AddToast } from './UiProviders';
 import { hasMark, MARK, setMark } from '../lib/storageKeys';
 import { localTodayISO } from '../lib/dates';
 
-export const usePayRaise = (doc: AppDoc, setters: Pick<PortfolioData, 'patchConfig' | 'setActivePayslipId'>, addToast: AddToast) => {
+export const usePayRaise = (
+  doc: AppDoc,
+  setters: Pick<PortfolioData, 'patchConfig' | 'setActivePayslipId'>,
+  addToast: AddToast,
+) => {
   const payRaise = useMemo(() => {
     const r = detectPayRaise(doc.payslips);
     if (!r) return null;
@@ -32,13 +36,26 @@ export const usePayRaise = (doc: AppDoc, setters: Pick<PortfolioData, 'patchConf
     const delta = Math.round(payRaise.delta);
     if (paydayAmount !== undefined) patchConfig({ paydayAmount: Math.round(paydayAmount + delta) });
     if (activePayslipId !== payRaise.latest.id) setActivePayslipId(payRaise.latest.id);
-    addToast({ message: paydayAmount !== undefined ? `Épargne mensuelle portée à ${formatEUR(Math.round(paydayAmount + delta))}` : 'Pilotage basé sur votre nouvelle fiche de paie', kind: 'success' });
+    addToast({
+      message:
+        paydayAmount !== undefined
+          ? `Épargne mensuelle portée à ${formatEUR(Math.round(paydayAmount + delta))}`
+          : 'Pilotage basé sur votre nouvelle fiche de paie',
+      kind: 'success',
+    });
     dismiss();
   }, [payRaise, paydayAmount, activePayslipId, patchConfig, setActivePayslipId, addToast, dismiss]);
 
   // Ce que la carte de l'Accueil affiche (null : rien à proposer).
   const shown = useMemo(
-    () => (payRaise && handled !== payRaise.latest.id ? { delta: payRaise.delta, period: payRaise.latest.extracted.period || '', hasFixedAmount: paydayAmount !== undefined } : null),
+    () =>
+      payRaise && handled !== payRaise.latest.id
+        ? {
+            delta: payRaise.delta,
+            period: payRaise.latest.extracted.period || '',
+            hasFixedAmount: paydayAmount !== undefined,
+          }
+        : null,
     [payRaise, handled, paydayAmount],
   );
   return { payRaise: shown, accept, dismiss };

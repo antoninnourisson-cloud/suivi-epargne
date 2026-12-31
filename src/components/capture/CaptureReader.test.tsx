@@ -9,7 +9,18 @@ import { cropImage } from './cropImage';
 afterEach(cleanup);
 const image = new File(['x'], 'capture.png', { type: 'image/png' });
 const setup = (over: Partial<React.ComponentProps<typeof CaptureReader<string>>> = {}) => {
-  const p = { title: 'Soldes', intro: 'i', privacy: 'part chez Google', accept: 'image/*', geminiApiKey: 'k', read: vi.fn(async () => 'lu'), onRead: vi.fn(() => null as string | null), onClose: vi.fn(), onOpenKeys: vi.fn(), ...over };
+  const p = {
+    title: 'Soldes',
+    intro: 'i',
+    privacy: 'part chez Google',
+    accept: 'image/*',
+    geminiApiKey: 'k',
+    read: vi.fn(async () => 'lu'),
+    onRead: vi.fn(() => null as string | null),
+    onClose: vi.fn(),
+    onOpenKeys: vi.fn(),
+    ...over,
+  };
   render(<CaptureReader {...p} />);
   return p;
 };

@@ -13,17 +13,33 @@ const NOW = new Date('2026-11-04T12:00:00');
 /** Démo ouverte ; `watch` : avec le relevé simulé de la veille. */
 const openDemo = async (page: Page, watch = true) => {
   await page.clock.setFixedTime(NOW);
-  await page.addInitScript(([v, at, withWatch]) => {
-    try {
-      // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
-      localStorage.setItem('last_seen_version', v);
-      // Résultat de la veille (Gemini), SIMULÉ : taux fictif de 1,25 % au 1er février 2027, pour le test.
-      if (withWatch) localStorage.setItem('fiscal_watch', JSON.stringify({
-        checkedAt: at, lastSuccessAt: at,
-        result: { livretARate: { value: 1.25, effectiveDate: '2027-02-01', source: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2365' } },
-      }));
-    } catch { /* ignoré */ }
-  }, [LATEST_VERSION, NOW.toISOString(), watch] as const);
+  await page.addInitScript(
+    ([v, at, withWatch]) => {
+      try {
+        // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
+        localStorage.setItem('last_seen_version', v);
+        // Résultat de la veille (Gemini), SIMULÉ : taux fictif de 1,25 % au 1er février 2027, pour le test.
+        if (withWatch)
+          localStorage.setItem(
+            'fiscal_watch',
+            JSON.stringify({
+              checkedAt: at,
+              lastSuccessAt: at,
+              result: {
+                livretARate: {
+                  value: 1.25,
+                  effectiveDate: '2027-02-01',
+                  source: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2365',
+                },
+              },
+            }),
+          );
+      } catch {
+        /* ignoré */
+      }
+    },
+    [LATEST_VERSION, NOW.toISOString(), watch] as const,
+  );
   await page.goto('/?demo=1');
   await expect(page.locator('main h2').first()).toBeAttached({ timeout: 15_000 });
 };
@@ -44,13 +60,17 @@ const expectAccountRate = async (page: Page, name: string, rate: string, label =
 };
 
 test.describe('Les taux ont changé (démo, téléphone)', () => {
-  test.beforeEach(({ isMobile }) => { test.skip(!isMobile, 'format téléphone seulement'); });
+  test.beforeEach(({ isMobile }) => {
+    test.skip(!isMobile, 'format téléphone seulement');
+  });
 
   test('la veille crée la tâche ; appliqué au Livret A et au LDDS, puis annulé d’un seul geste', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await openDemo(page);
-    const task = page.locator('li').filter({ hasText: /^Les taux ont changé : Livret A et LDDS 1,7 % → 1,25 % au 1er février 2027\./ });
+    const task = page
+      .locator('li')
+      .filter({ hasText: /^Les taux ont changé : Livret A et LDDS 1,7 % → 1,25 % au 1er février 2027\./ });
     await expect(task).toBeVisible();
     // Le taux ne passe plus par la carte générique de la veille.
     await expect(page.getByRole('heading', { name: 'Veille fiscale' })).toHaveCount(0);
@@ -74,7 +94,13 @@ test.describe('Les taux ont changé (démo, téléphone)', () => {
     await expect(status).toBeVisible();
     await expect(task).toHaveCount(0);
     // Taux annoncé : la fiche le montre avec sa date, et dit celui qui compte jusque-là.
-    await expectAccountRate(page, 'LDDS', '1,25', 'Dernier taux noté', /Aujourd'hui 1,7 %, puis 1,25 % .*1er février 2027/);
+    await expectAccountRate(
+      page,
+      'LDDS',
+      '1,25',
+      'Dernier taux noté',
+      /Aujourd'hui 1,7 %, puis 1,25 % .*1er février 2027/,
+    );
 
     // Un seul « Annuler » : les deux livrets reviennent à 1,7 %, et la tâche revient.
     await status.getByRole('button', { name: 'Annuler' }).click();

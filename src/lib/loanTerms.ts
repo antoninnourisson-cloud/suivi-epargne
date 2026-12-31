@@ -13,7 +13,8 @@ export const MAX_LOAN_RATE = 30;
 
 export type LoanWithTerms = StudentLoan & { capital: number; rate: number };
 /** Le capital et le taux sont notés : on peut calculer un remboursement d'avance. */
-export const hasLoanTerms = (loan: StudentLoan | undefined): loan is LoanWithTerms => loan?.capital !== undefined && loan.rate !== undefined;
+export const hasLoanTerms = (loan: StudentLoan | undefined): loan is LoanWithTerms =>
+  loan?.capital !== undefined && loan.rate !== undefined;
 
 /** Mensualité qui rembourse `capital` en `count` fois à `rate` % par an, sans assurance (centimes, non arrondie). */
 const annuity = (capital: number, rate: number, count: number): number => {
@@ -22,13 +23,18 @@ const annuity = (capital: number, rate: number, count: number): number => {
 };
 
 /** Assurance et frais compris dans une mensualité, en euros ; ou pourquoi ces chiffres ne vont pas ensemble. */
-export const loanMonthlyCosts = (loan: Pick<LoanWithTerms, 'monthly' | 'count' | 'capital' | 'rate'>): { ok: true; costs: number } | { ok: false; error: string } => {
+export const loanMonthlyCosts = (
+  loan: Pick<LoanWithTerms, 'monthly' | 'count' | 'capital' | 'rate'>,
+): { ok: true; costs: number } | { ok: false; error: string } => {
   const monthly = cents(loan.monthly);
   const expected = Math.round(annuity(cents(loan.capital), loan.rate, loan.count));
   const costs = monthly - expected;
   // Une mensualité arrondie par la banque peut être quelques centimes sous le calcul.
   if (costs < -Math.max(1, monthly * 0.005) || costs > monthly * MAX_COST_SHARE) {
-    return { ok: false, error: `Avec ce capital et ce taux, une mensualité ferait ${formatEUR(expected / 100)}, pas ${formatEUR(monthly / 100)}. Vérifiez ces chiffres, ou laissez-les vides.` };
+    return {
+      ok: false,
+      error: `Avec ce capital et ce taux, une mensualité ferait ${formatEUR(expected / 100)}, pas ${formatEUR(monthly / 100)}. Vérifiez ces chiffres, ou laissez-les vides.`,
+    };
   }
   return { ok: true, costs: Math.max(0, costs) / 100 };
 };

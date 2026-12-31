@@ -34,7 +34,7 @@ describe('copie mensuelle Drive', () => {
     expect(drive.calls).toBe(1);
   });
 
-  it('échec : un seul essai par jour, même si l\'on sauvegarde dix fois', async () => {
+  it("échec : un seul essai par jour, même si l'on sauvegarde dix fois", async () => {
     drive.fail = true;
     for (let i = 0; i < 10; i++) await attemptMonthlyBackup({}, { now: at('2026-11-07') });
     expect(drive.calls).toBe(1);
@@ -73,7 +73,8 @@ describe('copie mensuelle Drive', () => {
     const problem = monthlyBackupProblem(later);
     expect(problem).not.toBeNull();
     expect(monthlyBackupMessage(problem!, later)).toBe(
-      'La copie mensuelle sur Drive n\'a pas pu être faite depuis le 3 octobre. Pécule réessaie chaque jour.');
+      "La copie mensuelle sur Drive n'a pas pu être faite depuis le 3 octobre. Pécule réessaie chaque jour.",
+    );
   });
 
   it('sans date de réussite notée (anciennes versions) : on part du mois de la dernière copie', async () => {
@@ -85,7 +86,8 @@ describe('copie mensuelle Drive', () => {
     const problem = monthlyBackupProblem(now);
     expect(problem?.monthOnly).toBe(true);
     expect(monthlyBackupMessage(problem!, now)).toBe(
-      'La copie mensuelle sur Drive n\'a pas pu être faite depuis septembre. Pécule réessaie chaque jour.');
+      "La copie mensuelle sur Drive n'a pas pu être faite depuis septembre. Pécule réessaie chaque jour.",
+    );
   });
 
   it('jamais de copie réussie : on compte depuis le premier échec', async () => {
@@ -95,11 +97,13 @@ describe('copie mensuelle Drive', () => {
     expect(monthlyBackupProblem(at('2026-11-10'))).not.toBeNull();
   });
 
-  it('le 1er du mois se dit « 1er », et l\'année est donnée si elle n\'est pas l\'actuelle', () => {
-    expect(monthlyBackupMessage({ since: new Date(2026, 9, 1), monthOnly: false }, at('2026-12-20')))
-      .toMatch(/depuis le 1er octobre\./);
-    expect(monthlyBackupMessage({ since: new Date(2026, 9, 1), monthOnly: false }, at('2027-02-20')))
-      .toMatch(/depuis le 1er octobre 2026\./);
+  it("le 1er du mois se dit « 1er », et l'année est donnée si elle n'est pas l'actuelle", () => {
+    expect(monthlyBackupMessage({ since: new Date(2026, 9, 1), monthOnly: false }, at('2026-12-20'))).toMatch(
+      /depuis le 1er octobre\./,
+    );
+    expect(monthlyBackupMessage({ since: new Date(2026, 9, 1), monthOnly: false }, at('2027-02-20'))).toMatch(
+      /depuis le 1er octobre 2026\./,
+    );
   });
 
   it('déconnexion : tout est oublié', async () => {

@@ -9,9 +9,22 @@ import { CommandResult, CommandState, fail } from './types';
 
 /** Champs modifiables dans la fiche d'un compte (`touched` permet de ne pas écraser ce qui a bougé ailleurs). */
 export type AccountTouchedField =
-  | 'name' | 'type' | 'institution' | 'owned' | 'total' | 'parental'
-  | 'interestRate' | 'openingDate' | 'contractEndDate' | 'ceiling'
-  | 'tags' | 'euroFundPct' | 'managementFee' | 'totalDeposits' | 'heldAbroad' | 'blocked';
+  | 'name'
+  | 'type'
+  | 'institution'
+  | 'owned'
+  | 'total'
+  | 'parental'
+  | 'interestRate'
+  | 'openingDate'
+  | 'contractEndDate'
+  | 'ceiling'
+  | 'tags'
+  | 'euroFundPct'
+  | 'managementFee'
+  | 'totalDeposits'
+  | 'heldAbroad'
+  | 'blocked';
 
 export interface SaveAccountInput {
   account: SavingsAccount;
@@ -30,7 +43,10 @@ export interface SaveAccountInput {
 export type DepositsChange = 'correction' | 'cash';
 
 /** Ce que la fiche change aux versements cumulés déjà connus d'un placement ; 0 : rien, ou première saisie. */
-export const depositsGap = (before: Pick<SavingsAccount, 'type' | 'totalDeposits'>, after: number | undefined): number => {
+export const depositsGap = (
+  before: Pick<SavingsAccount, 'type' | 'totalDeposits'>,
+  after: number | undefined,
+): number => {
   if (!tracksDeposits(before.type) || before.totalDeposits === undefined || after === undefined) return 0;
   const gap = round2(after - before.totalDeposits);
   return Math.abs(gap) > EPS ? gap : 0;
@@ -74,8 +90,12 @@ const mergeTouchedOnExisting = (
   let rateHistory = existing.rateHistory;
   if (touched.has('interestRate') || typeChanged) {
     interestRate = acc.interestRate;
-    const prevServed = existing.interestRate !== undefined && hasServedRate(existing.type)
-      && !(tracksDeposits(existing.type) && existing.interestRate === 0) ? existing.interestRate : undefined;
+    const prevServed =
+      existing.interestRate !== undefined &&
+      hasServedRate(existing.type) &&
+      !(tracksDeposits(existing.type) && existing.interestRate === 0)
+        ? existing.interestRate
+        : undefined;
     if (hasServedRate(type) && prevServed !== undefined && interestRate !== undefined && prevServed !== interestRate) {
       rateHistory = applyRateChange(existing, interestRate, rateEffectiveDate).rateHistory;
     } else if (!hasServedRate(type)) {
@@ -83,8 +103,11 @@ const mergeTouchedOnExisting = (
     }
   }
 
-  const pick = <K extends keyof SavingsAccount>(field: AccountTouchedField, key: K, dependOnType = false): SavingsAccount[K] =>
-    touched.has(field) || (dependOnType && typeChanged) ? acc[key] : existing[key];
+  const pick = <K extends keyof SavingsAccount>(
+    field: AccountTouchedField,
+    key: K,
+    dependOnType = false,
+  ): SavingsAccount[K] => (touched.has(field) || (dependOnType && typeChanged) ? acc[key] : existing[key]);
 
   return {
     ...existing,
@@ -141,27 +164,48 @@ export const withBalanceCheck = (acc: SavingsAccount, date: string, notedAt?: st
 export const saveAccount = (state: CommandState, input: SaveAccountInput): CommandResult<{ isNew: boolean }> => {
   const { account: rawAcc, today, touched, rateEffectiveDate } = input;
   const existing = state.accounts.find(a => a.id === rawAcc.id);
-  const acc = existing && touched ? mergeTouchedOnExisting(existing, rawAcc, touched, rateEffectiveDate || today) : rawAcc;
-  if (!Number.isFinite(acc.ownedAmount) || !Number.isFinite(acc.parentalCapital)) return fail('invalid', 'Montant illisible : vérifiez le solde et la part des parents.');
+  const acc =
+    existing && touched ? mergeTouchedOnExisting(existing, rawAcc, touched, rateEffectiveDate || today) : rawAcc;
+  if (!Number.isFinite(acc.ownedAmount) || !Number.isFinite(acc.parentalCapital))
+    return fail('invalid', 'Montant illisible : vérifiez le solde et la part des parents.');
   const owned = round2(acc.ownedAmount);
   const parental = round2(acc.parentalCapital);
   if (parental < 0) return fail('invalid', 'La part des parents ne peut pas être négative.');
-  if (owned < 0) return fail('invalid', 'Le solde ne peut pas être inférieur à la part des parents : votre part deviendrait négative.');
-  if (acc.totalDeposits !== undefined && !(Number.isFinite(acc.totalDeposits) && acc.totalDeposits >= 0)) return fail('invalid', 'Versements cumulés invalides.');
-  const normalized: SavingsAccount = { ...acc, ownedAmount: owned, parentalCapital: parental, totalAmount: round2(owned + parental) };
+  if (owned < 0)
+    return fail(
+      'invalid',
+      'Le solde ne peut pas être inférieur à la part des parents : votre part deviendrait négative.',
+    );
+  if (acc.totalDeposits !== undefined && !(Number.isFinite(acc.totalDeposits) && acc.totalDeposits >= 0))
+    return fail('invalid', 'Versements cumulés invalides.');
+  const normalized: SavingsAccount = {
+    ...acc,
+    ownedAmount: owned,
+    parentalCapital: parental,
+    totalAmount: round2(owned + parental),
+  };
 
   if (!existing) {
     const created = withBalanceCheck(normalized, today, input.notedAt);
     const initial: AccountMovement[] = [
       { id: crypto.randomUUID(), date: today, amount: owned, label: 'Solde initial', type: 'IN', tag: 'initial' },
-      { id: crypto.randomUUID(), date: today, amount: parental, label: 'Part des parents à l\'ajout du compte', type: 'IN', kind: 'parental', tag: 'initial' },
+      {
+        id: crypto.randomUUID(),
+        date: today,
+        amount: parental,
+        label: "Part des parents à l'ajout du compte",
+        type: 'IN',
+        kind: 'parental',
+        tag: 'initial',
+      },
     ];
     const movements = initial.filter(m => m.amount > 0);
     const withInitial: SavingsAccount = movements.length > 0 ? { ...created, movements } : created;
     const accounts = [...state.accounts, withInitial];
     const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
     return {
-      ok: true, isNew: true,
+      ok: true,
+      isNew: true,
       next: { accounts },
       message: `« ${normalized.name} » ajouté`,
       undo: current => {
@@ -172,14 +216,22 @@ export const saveAccount = (state: CommandState, input: SaveAccountInput): Comma
   }
   const plan = input.depositsChange === 'cash' ? depositsCashPlan(existing, normalized) : null;
   const cash = plan?.cash ?? 0;
-  const added = balanceChangeMovements(existing, normalized, today, plan
-    ? { ownLabel: 'Correction de solde', splitValuation: true, cashFlow: cash, depositsDelta: plan.gap }
-    : { ownLabel: 'Correction de solde', ownKind: 'adjustment' });
+  const added = balanceChangeMovements(
+    existing,
+    normalized,
+    today,
+    plan
+      ? { ownLabel: 'Correction de solde', splitValuation: true, cashFlow: cash, depositsDelta: plan.gap }
+      : { ownLabel: 'Correction de solde', ownKind: 'adjustment' },
+  );
   const saved = added.length > 0 ? withBalanceCheck(normalized, today, input.notedAt) : normalized;
-  const accounts = state.accounts.map(a => (a.id === existing.id ? { ...saved, movements: [...a.movements, ...added] } : a));
+  const accounts = state.accounts.map(a =>
+    a.id === existing.id ? { ...saved, movements: [...a.movements, ...added] } : a,
+  );
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
-    ok: true, isNew: false,
+    ok: true,
+    isNew: false,
     next: { accounts },
     message: `« ${normalized.name} » enregistré${cash > 0 ? `, versement de ${formatEUR(cash, 2)} compté dans votre épargne` : cash < 0 ? `, retrait de ${formatEUR(-cash, 2)} déduit de votre épargne` : ''}`,
     undo: current => {
@@ -199,8 +251,17 @@ export const deleteAccount = (state: CommandState, input: { accountId: string; t
   if (!removed) return fail('not-found', 'Compte introuvable.');
   const accounts = state.accounts.filter(a => a.id !== removed.id);
   const record = closedRecord(removed, withClosedAccounts({ ...state, accounts }), input.today);
-  const coming = record && removed.movements.filter(m => m.date > input.today).map(m => m.date).sort()[0];
-  if (coming) return fail('forbidden', `« ${removed.name} » a un mouvement daté du ${longDay(coming)} : attendez ce jour, ou supprimez ce mouvement, avant de supprimer le compte.`);
+  const coming =
+    record &&
+    removed.movements
+      .filter(m => m.date > input.today)
+      .map(m => m.date)
+      .sort()[0];
+  if (coming)
+    return fail(
+      'forbidden',
+      `« ${removed.name} » a un mouvement daté du ${longDay(coming)} : attendez ce jour, ou supprimez ce mouvement, avant de supprimer le compte.`,
+    );
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {
     ok: true,

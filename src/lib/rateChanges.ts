@@ -40,7 +40,10 @@ export const nextRateText = (next: { rate: number; from: string }, today: Date):
 };
 
 /** Taux actuels d'un groupe : « 1,7 % · Livret A, LDDS », ou chacun le sien s'ils diffèrent ; « — » si aucun n'est noté. */
-export const groupRatesText = (accounts: readonly Pick<SavingsAccount, 'name' | 'interestRate' | 'rateHistory'>[], today: Date): string => {
+export const groupRatesText = (
+  accounts: readonly Pick<SavingsAccount, 'name' | 'interestRate' | 'rateHistory'>[],
+  today: Date,
+): string => {
   const rates = accounts.map(a => rateText(a, today));
   if (new Set(rates).size === 1) return `${rates[0]} · ${accounts.map(a => a.name).join(', ')}`;
   return accounts.map((a, i) => `${a.name} ${rates[i]}`).join(', ') || '—';
@@ -50,12 +53,21 @@ export const groupRatesText = (accounts: readonly Pick<SavingsAccount, 'name' | 
  * Livrets à corriger, avec leur taux du jour, réunis quand il est le même ; `null` s'ils sont tous à
  * jour : le taux relevé `value` est le leur aujourd'hui, le jour où il prend effet, ou déjà annoncé.
  */
-export const lateRates = (accounts: readonly Pick<SavingsAccount, 'type' | 'interestRate' | 'rateHistory'>[], value: number, today: Date, effectiveISO: string): string | null => {
+export const lateRates = (
+  accounts: readonly Pick<SavingsAccount, 'type' | 'interestRate' | 'rateHistory'>[],
+  value: number,
+  today: Date,
+  effectiveISO: string,
+): string | null => {
   const effective = parseISODate(effectiveISO);
   const near = (rate: number) => Math.abs(rate - value) < RATE_TOLERANCE;
   const byRate = new Map<string, Set<string>>();
   for (const a of accounts) {
-    if (a.interestRate !== undefined && (near(a.interestRate) || near(rateOn(a, effective)) || (effective <= today && near(rateOn(a, today))))) continue;
+    if (
+      a.interestRate !== undefined &&
+      (near(a.interestRate) || near(rateOn(a, effective)) || (effective <= today && near(rateOn(a, today))))
+    )
+      continue;
     const text = a.interestRate === undefined ? '(taux non noté)' : formatRate(rateOn(a, today));
     byRate.set(text, (byRate.get(text) ?? new Set()).add(ACCOUNT_TYPE_LABELS[a.type]));
   }
@@ -66,7 +78,9 @@ export const lateRates = (accounts: readonly Pick<SavingsAccount, 'type' | 'inte
 export const isRateProposal = (p: { key: string }): boolean => p.key.startsWith('rate.');
 
 /** Propositions de taux (le rituel) et les autres (la carte de la veille). */
-export const splitFiscalProposals = <P extends { key: string }>(proposals: readonly P[]): { rates: P[]; others: P[] } => ({
+export const splitFiscalProposals = <P extends { key: string }>(
+  proposals: readonly P[],
+): { rates: P[]; others: P[] } => ({
   rates: proposals.filter(isRateProposal),
   others: proposals.filter(p => !isRateProposal(p)),
 });

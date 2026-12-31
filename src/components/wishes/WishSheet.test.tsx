@@ -5,8 +5,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Wish } from '../../types';
 import { WishSheet } from './WishSheet';
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 30, 12)); });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 30, 12));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const vacuum: Wish = { id: 'w', name: 'Aspirateur', price: 899, priceDate: '2026-12-01', category: 'Maison' };
 const open = (wish?: Wish) => {
@@ -18,7 +24,12 @@ const open = (wish?: Wish) => {
     fireEvent.change(field(label), { target: { value } });
     fireEvent.blur(field(label));
   };
-  return { onSave, field, type, save: () => fireEvent.click(screen.getByRole('button', { name: wish ? 'Enregistrer' : "Ajouter l'envie" })) };
+  return {
+    onSave,
+    field,
+    type,
+    save: () => fireEvent.click(screen.getByRole('button', { name: wish ? 'Enregistrer' : "Ajouter l'envie" })),
+  };
 };
 
 describe('WishSheet', () => {
@@ -55,6 +66,12 @@ describe('WishSheet', () => {
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Roman' } });
     type('Prix', '12,5');
     save();
-    expect(onSave).toHaveBeenCalledWith({ id: expect.any(String), name: 'Roman', price: 12.5, priceDate: '2026-12-30', category: 'Maison' });
+    expect(onSave).toHaveBeenCalledWith({
+      id: expect.any(String),
+      name: 'Roman',
+      price: 12.5,
+      priceDate: '2026-12-30',
+      category: 'Maison',
+    });
   });
 });

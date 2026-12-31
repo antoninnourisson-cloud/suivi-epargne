@@ -5,7 +5,11 @@
 import React, { useId } from 'react';
 import { onTablistKeyDown } from '../../lib/tablist';
 
-interface TabDef<T extends string> { value: T; label: React.ReactNode; icon?: React.ComponentType<{ className?: string }> }
+interface TabDef<T extends string> {
+  value: T;
+  label: React.ReactNode;
+  icon?: React.ComponentType<{ className?: string }>;
+}
 
 interface TabsProps<T extends string> {
   label: string;
@@ -17,11 +21,24 @@ interface TabsProps<T extends string> {
   fill?: boolean;
 }
 
-export const Tabs = <T extends string>({ label, tabs, value, onChange, children, className = '', fill = false }: TabsProps<T>) => {
+export const Tabs = <T extends string>({
+  label,
+  tabs,
+  value,
+  onChange,
+  children,
+  className = '',
+  fill = false,
+}: TabsProps<T>) => {
   const base = useId();
   return (
     <div className={className}>
-      <div role="tablist" aria-label={label} onKeyDown={onTablistKeyDown} className="flex border-b border-outline-variant overflow-x-auto">
+      <div
+        role="tablist"
+        aria-label={label}
+        onKeyDown={onTablistKeyDown}
+        className="flex border-b border-outline-variant overflow-x-auto"
+      >
         {tabs.map(t => {
           const selected = t.value === value;
           return (
@@ -38,7 +55,12 @@ export const Tabs = <T extends string>({ label, tabs, value, onChange, children,
             >
               {t.icon && <t.icon className="w-4 h-4" aria-hidden="true" />}
               {t.label}
-              {selected && <span className="absolute left-2 right-2 bottom-0 h-[3px] rounded-t-full bg-primary" aria-hidden="true" />}
+              {selected && (
+                <span
+                  className="absolute left-2 right-2 bottom-0 h-[3px] rounded-t-full bg-primary"
+                  aria-hidden="true"
+                />
+              )}
             </button>
           );
         })}

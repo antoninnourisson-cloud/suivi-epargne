@@ -6,7 +6,11 @@
 import { clockDate } from './clock';
 import { FiscalConfig } from '../types';
 
-export interface InflationFigure { rate: number; year: number; source?: string }
+export interface InflationFigure {
+  rate: number;
+  year: number;
+  source?: string;
+}
 
 /**
  * Inflation livrée avec l'app : hausse moyenne des prix à la consommation en 2025, +0,9 %
@@ -15,7 +19,11 @@ export interface InflationFigure { rate: number; year: number; source?: string }
  * la veille fiscale propose la suivante dès qu'elle est publiée (mi-janvier), et la valeur
  * enregistrée dans les paramètres fiscaux (`fiscalConfig.inflation`) prend alors le relais.
  */
-export const DEFAULT_INFLATION: InflationFigure = { rate: 0.9, year: 2025, source: 'https://www.insee.fr/fr/statistiques/8726461' };
+export const DEFAULT_INFLATION: InflationFigure = {
+  rate: 0.9,
+  year: 2025,
+  source: 'https://www.insee.fr/fr/statistiques/8726461',
+};
 
 /** Inflation à utiliser : celle des paramètres fiscaux si elle est plus récente, sinon celle livrée avec l'app. */
 export const inflationOf = (cfg: Pick<FiscalConfig, 'inflation'>): InflationFigure =>

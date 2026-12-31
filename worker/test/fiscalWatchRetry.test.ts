@@ -6,18 +6,31 @@ import { MemoryKV } from './kvFake';
 import { FISCAL_WATCH_HEALTH_KEY, recordFiscalWatchCron } from '../src/cronLog';
 import { FISCAL_WATCH_CRON, LATEST_KEY, RETRIES_KEY, ATTEMPT_KEY, isFiscalRetryDue } from '../src/fiscalWatchJob';
 
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
-const makeEnv = (kv: MemoryKV, ai: unknown = { run: vi.fn() }) => ({
-  STORE: kv.asKV(),
-  GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 's', ENCRYPTION_KEY: 'k',
-  VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'q', VAPID_SUBJECT: 'https://pecule-app.com/',
-  APP_URL: "https://pecule-app.com/", AI: ai ?? undefined,
-}) as unknown as Env;
+const makeEnv = (kv: MemoryKV, ai: unknown = { run: vi.fn() }) =>
+  ({
+    STORE: kv.asKV(),
+    GOOGLE_CLIENT_ID: 'client',
+    GOOGLE_CLIENT_SECRET: 's',
+    ENCRYPTION_KEY: 'k',
+    VAPID_PUBLIC_KEY: 'p',
+    VAPID_PRIVATE_KEY: 'q',
+    VAPID_SUBJECT: 'https://pecule-app.com/',
+    APP_URL: 'https://pecule-app.com/',
+    AI: ai ?? undefined,
+  }) as unknown as Env;
 
 const runCron = async (env: Env, cron: string) => {
   let p: Promise<unknown> = Promise.resolve();
-  await worker.scheduled({ cron } as ScheduledEvent, env, { waitUntil: (x: Promise<unknown>) => { p = x; } } as ExecutionContext);
+  await worker.scheduled({ cron } as ScheduledEvent, env, {
+    waitUntil: (x: Promise<unknown>) => {
+      p = x;
+    },
+  } as ExecutionContext);
   await p;
 };
 
@@ -28,10 +41,13 @@ const pagesDown = () => {
   return vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('indisponible', { status: 503 }));
 };
 
-const at = (iso: string) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(iso)); };
+const at = (iso: string) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(iso));
+};
 
 describe('relance de la veille fiscale', () => {
-  it('ne relance pas le jour même de l\'échec du lundi, puis relance le lendemain', async () => {
+  it("ne relance pas le jour même de l'échec du lundi, puis relance le lendemain", async () => {
     pagesDown();
     const kv = new MemoryKV();
     const ai = { run: vi.fn() };
@@ -47,7 +63,10 @@ describe('relance de la veille fiscale', () => {
     at('2026-11-03T07:00:00Z'); // mardi : relance
     await runCron(env, '0 7 * * *');
     expect(await kv.get(RETRIES_KEY, 'json')).toEqual(['2026-11-03T07:00:00.000Z']);
-    expect(await kv.get(FISCAL_WATCH_HEALTH_KEY, 'json')).toMatchObject({ lastFailureAt: '2026-11-03T07:00:00.000Z', ok: false });
+    expect(await kv.get(FISCAL_WATCH_HEALTH_KEY, 'json')).toMatchObject({
+      lastFailureAt: '2026-11-03T07:00:00.000Z',
+      ok: false,
+    });
   });
 
   it('au plus une relance par jour, au plus 6 par semaine', async () => {
@@ -105,7 +124,7 @@ describe('relance de la veille fiscale', () => {
     expect(await isFiscalRetryDue(kv.asKV())).toBe(false);
   });
 
-  it('les relances s\'arrêtent au premier succès', async () => {
+  it("les relances s'arrêtent au premier succès", async () => {
     const kv = new MemoryKV();
     at('2026-11-02T05:00:00Z');
     await recordFiscalWatchCron(kv.asKV(), new Date(), false);

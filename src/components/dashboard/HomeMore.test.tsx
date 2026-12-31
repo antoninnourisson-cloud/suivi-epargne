@@ -8,14 +8,39 @@ import { HomeMore } from './HomeMore';
 const downloadCsv = vi.hoisted(() => vi.fn());
 vi.mock('../../services/fileDownload', () => ({ downloadCsv }));
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 10) }); localStorage.clear(); downloadCsv.mockClear(); });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 10) });
+  localStorage.clear();
+  downloadCsv.mockClear();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const base = { institution: 'B', parentalCapital: 0, interestRate: 0 };
 const moved = { date: '2026-12-28', amount: 1000, label: 'Regroupement', linkId: 'v' };
-const gone: SavingsAccount = { ...base, id: 'la', name: 'Ancien livret', type: AccountType.LIVRET_A, ownedAmount: 0, totalAmount: 0, movements: [
-  { id: 'i', date: '2026-02-01', amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' }, { ...moved, id: 'out', type: 'OUT' }] };
-const ldds: SavingsAccount = { ...base, id: 'b', name: 'LDDS', type: AccountType.LDDS, ownedAmount: 1000, totalAmount: 1000, movements: [{ ...moved, id: 'in', type: 'IN' }] };
+const gone: SavingsAccount = {
+  ...base,
+  id: 'la',
+  name: 'Ancien livret',
+  type: AccountType.LIVRET_A,
+  ownedAmount: 0,
+  totalAmount: 0,
+  movements: [
+    { id: 'i', date: '2026-02-01', amount: 1000, label: 'Solde initial', type: 'IN', tag: 'initial' },
+    { ...moved, id: 'out', type: 'OUT' },
+  ],
+};
+const ldds: SavingsAccount = {
+  ...base,
+  id: 'b',
+  name: 'LDDS',
+  type: AccountType.LDDS,
+  ownedAmount: 1000,
+  totalAmount: 1000,
+  movements: [{ ...moved, id: 'in', type: 'IN' }],
+};
 const exported = (): string[][] => {
   fireEvent.click(screen.getByRole('button', { name: /Exporter la période/ }));
   return downloadCsv.mock.calls.at(-1)![1];

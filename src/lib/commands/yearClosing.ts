@@ -32,12 +32,20 @@ const comptes = (n: number) => `${n} compte${n > 1 ? 's' : ''}`;
  * versement qu'à partir de 1 centime ; `null` si rien à dire. Partagé par le message de la
  * commande et la feuille de clôture.
  */
-export const yearClosingSummary = (input: Pick<YearClosingInput, 'updates' | 'rates' | 'noInterest'>): string | null => {
-  const none = input.noInterest?.accountIds.length ? `Aucun intérêt crédité sur ${comptes(input.noInterest.accountIds.length)}` : null;
+export const yearClosingSummary = (
+  input: Pick<YearClosingInput, 'updates' | 'rates' | 'noInterest'>,
+): string | null => {
+  const none = input.noInterest?.accountIds.length
+    ? `Aucun intérêt crédité sur ${comptes(input.noInterest.accountIds.length)}`
+    : null;
   const count = (test: (u: BalanceUpdate) => boolean) => input.updates.filter(test).length;
   const parts: { n: number; one: string; many: string }[] = [
     { n: count(u => !u.unverified), one: 'solde', many: 'soldes' },
-    { n: count(u => (u.interest ?? 0) >= 0.005 || !!u.redate?.some(r => r.asInterest)), one: 'intérêt', many: 'intérêts' },
+    {
+      n: count(u => (u.interest ?? 0) >= 0.005 || !!u.redate?.some(r => r.asInterest)),
+      one: 'intérêt',
+      many: 'intérêts',
+    },
     { n: count(u => Math.abs(u.cashFlow ?? 0) >= 0.005), one: 'versements', many: 'versements' },
     { n: input.rates.length, one: 'taux servi', many: 'taux servis' },
   ].filter(p => p.n > 0);
@@ -46,15 +54,21 @@ export const yearClosingSummary = (input: Pick<YearClosingInput, 'updates' | 'ra
   const texts = parts.map(p => `${p.n > 1 ? p.many : p.one} de ${comptes(p.n)}`);
   const sentence = texts.length > 1 ? `${texts.slice(0, -1).join(', ')} et ${texts.at(-1)}` : texts.join('');
   const plural = parts.length > 1 || head.n > 1 || head.one === 'versements';
-  return [`${sentence.charAt(0).toUpperCase()}${sentence.slice(1)} enregistré${plural ? 's' : ''}`, none].filter(Boolean).join(' · ');
+  return [`${sentence.charAt(0).toUpperCase()}${sentence.slice(1)} enregistré${plural ? 's' : ''}`, none]
+    .filter(Boolean)
+    .join(' · ');
 };
 
-export const recordYearClosing = (state: CommandState, input: YearClosingInput): CommandResult<{ accountIds: string[] }> => {
+export const recordYearClosing = (
+  state: CommandState,
+  input: YearClosingInput,
+): CommandResult<{ accountIds: string[] }> => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return fail('invalid', 'Date illisible.');
-  if (input.rates.some(r => !(Number.isFinite(r.rate) && r.rate >= 0 && r.rate <= 20))) return fail('invalid', 'Un taux doit être compris entre 0 et 20 %.');
+  if (input.rates.some(r => !(Number.isFinite(r.rate) && r.rate >= 0 && r.rate <= 20)))
+    return fail('invalid', 'Un taux doit être compris entre 0 et 20 %.');
   const balances = input.updates.length > 0 ? updateBalances(state, { updates: input.updates }) : null;
   if (balances && !balances.ok && balances.code !== 'nothing-to-do') return balances;
-  const afterBalances = balances?.ok ? balances.next.accounts ?? state.accounts : state.accounts;
+  const afterBalances = balances?.ok ? (balances.next.accounts ?? state.accounts) : state.accounts;
 
   // Taux : changés, ou confirmés tels quels.
   let accounts = afterBalances;
@@ -73,7 +87,13 @@ export const recordYearClosing = (state: CommandState, input: YearClosingInput):
     // Un solde déjà vérifié, retapé à l'identique : il est bien enregistré, rien n'est à refaire.
     const same = input.updates.filter(u => u.confirm && state.accounts.some(a => a.id === u.accountId)).length;
     if (same === 0) return fail('nothing-to-do', 'Rien à enregistrer.');
-    return { ok: true, next: {}, accountIds: [], message: same > 1 ? 'Soldes déjà à jour' : 'Solde déjà à jour', undo: () => ({}) };
+    return {
+      ok: true,
+      next: {},
+      accountIds: [],
+      message: same > 1 ? 'Soldes déjà à jour' : 'Solde déjà à jour',
+      undo: () => ({}),
+    };
   }
   const ids = [...new Set([...(balances?.ok ? balances.changedIds : []), ...(rateChanged ? [...rateIds] : [])])];
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
@@ -81,10 +101,11 @@ export const recordYearClosing = (state: CommandState, input: YearClosingInput):
     ok: true,
     next: { accounts },
     accountIds: ids,
-    message: yearClosingSummary({
-      updates: input.updates.filter(u => (balances?.ok ? balances.changedIds : []).includes(u.accountId)),
-      rates: input.rates.filter(r => accounts.some(a => a.id === r.accountId)),
-    }) ?? (ids.length > 1 ? `${ids.length} comptes enregistrés` : '1 compte enregistré'),
+    message:
+      yearClosingSummary({
+        updates: input.updates.filter(u => (balances?.ok ? balances.changedIds : []).includes(u.accountId)),
+        rates: input.rates.filter(r => accounts.some(a => a.id === r.accountId)),
+      }) ?? (ids.length > 1 ? `${ids.length} comptes enregistrés` : '1 compte enregistré'),
     undo: current => {
       const r = undoAccounts(current.accounts, livePayIdsOf(current));
       return r.ok ? { accounts: r.accounts } : r;

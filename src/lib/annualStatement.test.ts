@@ -3,7 +3,10 @@ import { checkAnnualStatement } from './annualStatement';
 
 describe('checkAnnualStatement', () => {
   it('relevé cohérent : tout est proposé, aucun avertissement', () => {
-    const r = checkAnnualStatement({ year: 2026, valueAtYearEnd: 5000, deposits: 1000, rate: 2.6, interest: 120 }, 2026);
+    const r = checkAnnualStatement(
+      { year: 2026, valueAtYearEnd: 5000, deposits: 1000, rate: 2.6, interest: 120 },
+      2026,
+    );
     expect(r.warnings).toEqual([]);
     expect(r.fill).toEqual({ valueAtYearEnd: 5000, deposits: 1000, rate: 2.6, interest: 120 });
   });

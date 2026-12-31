@@ -30,12 +30,20 @@ export const useBackupCodeCheckDue = (): BackupReminders => {
         const enrollment = await m.getDeviceEnrollment();
         const now = clockDate();
         const problem = backupUploadProblem(enrollment, m.readStatus(), now);
-        const reason = problem?.kind === 'error' ? m.FAILURE_MESSAGES[problem.code as keyof typeof m.FAILURE_MESSAGES] : undefined;
-        return { codeCheckDue: backupCodeCheckDue(enrollment, now), uploadProblem: problem && { ...problem, ...(reason ? { reason } : {}) } };
+        const reason =
+          problem?.kind === 'error' ? m.FAILURE_MESSAGES[problem.code as keyof typeof m.FAILURE_MESSAGES] : undefined;
+        return {
+          codeCheckDue: backupCodeCheckDue(enrollment, now),
+          uploadProblem: problem && { ...problem, ...(reason ? { reason } : {}) },
+        };
       })
-      .then(next => { if (alive) setState(next); })
+      .then(next => {
+        if (alive) setState(next);
+      })
       .catch(ignore('rappel facultatif, recalculé à la prochaine ouverture'));
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, []);
   return state;
 };

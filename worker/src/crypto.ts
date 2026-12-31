@@ -25,7 +25,10 @@ export const concatBytes = (...parts: (Uint8Array | number[])[]): Uint8Array => 
   const arrays = parts.map(p => (p instanceof Uint8Array ? p : Uint8Array.from(p)));
   const out = new Uint8Array(arrays.reduce((n, a) => n + a.length, 0));
   let offset = 0;
-  for (const a of arrays) { out.set(a, offset); offset += a.length; }
+  for (const a of arrays) {
+    out.set(a, offset);
+    offset += a.length;
+  }
   return out;
 };
 
@@ -61,7 +64,10 @@ export const encryptString = async (plaintext: string, keyB64url: string): Promi
 
 /** Texte chiffré illisible avec la clé essayée (mauvaise clé, texte tronqué ou altéré). */
 export class DecryptError extends Error {
-  constructor() { super('DECRYPT_FAILED'); this.name = 'DecryptError'; }
+  constructor() {
+    super('DECRYPT_FAILED');
+    this.name = 'DecryptError';
+  }
 }
 
 export const decryptString = async (payload: string, keyB64url: string): Promise<string> => {
@@ -71,7 +77,9 @@ export const decryptString = async (payload: string, keyB64url: string): Promise
     if (bytes.length < 13) throw new DecryptError();
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
     return td.decode(pt);
-  } catch { throw new DecryptError(); }
+  } catch {
+    throw new DecryptError();
+  }
 };
 
 /**
@@ -81,7 +89,9 @@ export const decryptString = async (payload: string, keyB64url: string): Promise
  * lève une autre erreur, qui n'est pas prise pour un jeton perdu.
  */
 export const decryptWithFallback = async (
-  payload: string, currentKey: string, previousKey?: string,
+  payload: string,
+  currentKey: string,
+  previousKey?: string,
 ): Promise<{ plaintext: string; usedPrevious: boolean }> => {
   try {
     return { plaintext: await decryptString(payload, currentKey), usedPrevious: false };

@@ -42,8 +42,20 @@ interface AccountsViewProps {
 }
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
-  accounts, fiscalConfig, onApplyRates, setView, editingAccount, setEditingAccount, showForm, setShowForm,
-  handleSaveAccount, handleDeleteAccount, handleDeleteMovement, handleRenameMovement, hasParental, onReadStatement,
+  accounts,
+  fiscalConfig,
+  onApplyRates,
+  setView,
+  editingAccount,
+  setEditingAccount,
+  showForm,
+  setShowForm,
+  handleSaveAccount,
+  handleDeleteAccount,
+  handleDeleteMovement,
+  handleRenameMovement,
+  hasParental,
+  onReadStatement,
 }) => {
   const [groupSmallMovements, setGroupSmallMovements] = useState(true);
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
@@ -56,7 +68,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     const large = sorted.filter(m => Math.abs(m.amount) >= 1);
     const [firstSmall] = small;
     if (!firstSmall || small.length <= 1) return sorted;
-    const total = small.reduce((s, m) => s + (signedAmount(m)), 0);
+    const total = small.reduce((s, m) => s + signedAmount(m), 0);
     const synthetic: DisplayMovement = {
       id: '__grouped_small__',
       date: firstSmall.date,
@@ -82,22 +94,46 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   }, [accounts, effectiveTagFilter]);
   const tagTotal = effectiveTagFilter ? totalsForTag(accounts, effectiveTagFilter) : null;
 
-  const openForm = (acc?: SavingsAccount) => { setEditingAccount(acc); setShowForm(true); };
+  const openForm = (acc?: SavingsAccount) => {
+    setEditingAccount(acc);
+    setShowForm(true);
+  };
   // « Confirmer le solde » : le solde affiché est bien celui de la banque, aujourd'hui.
-  const markChecked = (acc: SavingsAccount) => handleSaveAccount(withBalanceCheck(acc, localTodayISO(), clockDate().toISOString()));
+  const markChecked = (acc: SavingsAccount) =>
+    handleSaveAccount(withBalanceCheck(acc, localTodayISO(), clockDate().toISOString()));
 
   return (
     <div className="space-y-6 animate-fade-in pb-20">
       <PageHeader
         title="Mes comptes"
-        subtitle={<>{accounts.length} compte{accounts.length > 1 ? 's' : ''} · <button type="button" onClick={() => setView('journal')} className="underline underline-offset-2 text-primary hover:no-underline">voir les mouvements</button></>}
-        actions={!showForm ? <Button onClick={() => openForm(undefined)}><PlusCircle className="w-4 h-4" aria-hidden="true" /> Ajouter un compte</Button> : undefined}
+        subtitle={
+          <>
+            {accounts.length} compte{accounts.length > 1 ? 's' : ''} ·{' '}
+            <button
+              type="button"
+              onClick={() => setView('journal')}
+              className="underline underline-offset-2 text-primary hover:no-underline"
+            >
+              voir les mouvements
+            </button>
+          </>
+        }
+        actions={
+          !showForm ? (
+            <Button onClick={() => openForm(undefined)}>
+              <PlusCircle className="w-4 h-4" aria-hidden="true" /> Ajouter un compte
+            </Button>
+          ) : undefined
+        }
       />
       {showForm ? (
         <AccountForm
           onSave={handleSaveAccount}
           initialData={editingAccount}
-          onCancel={() => { setShowForm(false); setEditingAccount(undefined); }}
+          onCancel={() => {
+            setShowForm(false);
+            setEditingAccount(undefined);
+          }}
           fiscalConfig={fiscalConfig}
           showParental={hasParental || !!editingAccount?.parentalCapital}
         />
@@ -107,14 +143,33 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <div className="space-y-2">
               <div role="group" aria-label="Filtrer par étiquette" className="flex flex-wrap items-center gap-2">
                 <Tag className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
-                <Chip selected={!effectiveTagFilter} onClick={() => setActiveTagFilter(null)} className="max-sm:h-12">Tous</Chip>
+                <Chip selected={!effectiveTagFilter} onClick={() => setActiveTagFilter(null)} className="max-sm:h-12">
+                  Tous
+                </Chip>
                 {allTags.map(t => (
-                  <Chip key={t} selected={effectiveTagFilter === t} onClick={() => setActiveTagFilter(t === effectiveTagFilter ? null : t)} className="max-sm:h-12">{t}</Chip>
+                  <Chip
+                    key={t}
+                    selected={effectiveTagFilter === t}
+                    onClick={() => setActiveTagFilter(t === effectiveTagFilter ? null : t)}
+                    className="max-sm:h-12"
+                  >
+                    {t}
+                  </Chip>
                 ))}
               </div>
               <p aria-live="polite" className="text-sm text-on-surface">
                 {tagTotal && effectiveTagFilter && (
-                  <>Total « {effectiveTagFilter} » : <MoneyText value={tagTotal.owned} className="font-medium" /> de votre part{tagTotal.parental > 0.005 && <> (et <MoneyText value={tagTotal.parental} /> de vos parents)</>}, sur {tagTotal.count} compte{tagTotal.count > 1 ? 's' : ''}.</>
+                  <>
+                    Total « {effectiveTagFilter} » : <MoneyText value={tagTotal.owned} className="font-medium" /> de
+                    votre part
+                    {tagTotal.parental > 0.005 && (
+                      <>
+                        {' '}
+                        (et <MoneyText value={tagTotal.parental} /> de vos parents)
+                      </>
+                    )}
+                    , sur {tagTotal.count} compte{tagTotal.count > 1 ? 's' : ''}.
+                  </>
                 )}
               </p>
             </div>
@@ -125,11 +180,27 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 <caption className="sr-only">Vos comptes</caption>
                 <thead className="bg-surface-container border-b border-outline-variant">
                   <tr>
-                    <th scope="col" className="px-4 md:px-6 py-3 text-xs font-medium text-on-surface-variant">Compte</th>
-                    <th scope="col" className="pl-2 pr-1 md:px-6 py-3 text-xs font-medium text-on-surface-variant text-right">Ma part</th>
+                    <th scope="col" className="px-4 md:px-6 py-3 text-xs font-medium text-on-surface-variant">
+                      Compte
+                    </th>
+                    <th
+                      scope="col"
+                      className="pl-2 pr-1 md:px-6 py-3 text-xs font-medium text-on-surface-variant text-right"
+                    >
+                      Ma part
+                    </th>
                     {/* Mode solo : plus de colonne des parents. */}
-                    {hasParental && <th scope="col" className="hidden md:table-cell px-6 py-3 text-xs font-medium text-on-surface-variant text-right">Parents</th>}
-                    <th scope="col" className="w-12 py-3"><span className="sr-only">Actions</span></th>
+                    {hasParental && (
+                      <th
+                        scope="col"
+                        className="hidden md:table-cell px-6 py-3 text-xs font-medium text-on-surface-variant text-right"
+                      >
+                        Parents
+                      </th>
+                    )}
+                    <th scope="col" className="w-12 py-3">
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
@@ -141,32 +212,82 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       <React.Fragment key={acc.id}>
                         <tr className="hover:bg-on-surface/4 transition-colors">
                           <td className="pl-4 md:pl-6 py-2 align-middle">
-                            <button type="button" onClick={() => setEditingAccount(open ? undefined : acc)} aria-expanded={open}
-                              className="min-h-12 w-full font-medium text-on-surface flex items-center gap-1 text-left hover:text-primary">
-                              {acc.name} <ChevronDown className={`w-4 h-4 shrink-0 text-on-surface-variant transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" /><span className="sr-only">: voir les mouvements</span>
+                            <button
+                              type="button"
+                              onClick={() => setEditingAccount(open ? undefined : acc)}
+                              aria-expanded={open}
+                              className="min-h-12 w-full font-medium text-on-surface flex items-center gap-1 text-left hover:text-primary"
+                            >
+                              {acc.name}{' '}
+                              <ChevronDown
+                                className={`w-4 h-4 shrink-0 text-on-surface-variant transition-transform ${open ? 'rotate-180' : ''}`}
+                                aria-hidden="true"
+                              />
+                              <span className="sr-only">: voir les mouvements</span>
                             </button>
                             {/* Une seule ligne d'état ; banque, type, fiscalité et performance sont dans la fiche dépliée. */}
                             <div className="-mt-2 pb-2 flex flex-wrap items-center gap-x-2 text-xs text-on-surface-variant">
-                              {fresh.limit !== null
-                                ? <span className={fresh.stale ? 'font-medium text-tertiary' : undefined}>Solde {describeCheckAge(fresh.days)}</span>
-                                : <span>{ACCOUNT_TYPE_LABELS[acc.type]}</span>}
+                              {fresh.limit !== null ? (
+                                <span className={fresh.stale ? 'font-medium text-tertiary' : undefined}>
+                                  Solde {describeCheckAge(fresh.days)}
+                                </span>
+                              ) : (
+                                <span>{ACCOUNT_TYPE_LABELS[acc.type]}</span>
+                              )}
                               {/* La banque ne connaît pas les deux parts : on confirme SON total, écrit ici aussi sur téléphone. */}
-                              {toCheck && acc.parentalCapital > 0 && <span>{formatEUR(bankTotal(acc))} à la banque</span>}
+                              {toCheck && acc.parentalCapital > 0 && (
+                                <span>{formatEUR(bankTotal(acc))} à la banque</span>
+                              )}
                               {toCheck && (
-                                <Button type="button" variant="text" size="sm" onClick={() => markChecked(acc)} className="-ml-3 -mb-2 max-md:h-12! text-left">
-                                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {acc.parentalCapital > 0 ? `Confirmer ${formatEUR(bankTotal(acc))}` : 'Confirmer le solde'}{' '}<span className="sr-only">{elideDe(acc.name)} : il est à jour aujourd'hui</span>
+                                <Button
+                                  type="button"
+                                  variant="text"
+                                  size="sm"
+                                  onClick={() => markChecked(acc)}
+                                  className="-ml-3 -mb-2 max-md:h-12! text-left"
+                                >
+                                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />{' '}
+                                  {acc.parentalCapital > 0
+                                    ? `Confirmer ${formatEUR(bankTotal(acc))}`
+                                    : 'Confirmer le solde'}{' '}
+                                  <span className="sr-only">{elideDe(acc.name)} : il est à jour aujourd'hui</span>
                                 </Button>
                               )}
                             </div>
                           </td>
-                          <td className="pl-2 pr-1 md:px-6 py-2 text-right align-middle"><div className="text-base font-medium text-on-surface whitespace-nowrap tabular-nums">{formatEUR(acc.ownedAmount)}</div><AccountTotal account={acc} className="max-sm:hidden" /></td>
-                          {hasParental && <td className="hidden md:table-cell px-6 py-2 text-right align-middle font-medium text-parents tabular-nums">{formatEUR(acc.parentalCapital)}</td>}
+                          <td className="pl-2 pr-1 md:px-6 py-2 text-right align-middle">
+                            <div className="text-base font-medium text-on-surface whitespace-nowrap tabular-nums">
+                              {formatEUR(acc.ownedAmount)}
+                            </div>
+                            <AccountTotal account={acc} className="max-sm:hidden" />
+                          </td>
+                          {hasParental && (
+                            <td className="hidden md:table-cell px-6 py-2 text-right align-middle font-medium text-parents tabular-nums">
+                              {formatEUR(acc.parentalCapital)}
+                            </td>
+                          )}
                           <td className="w-12 pr-1 md:pr-4 py-2 align-middle">
-                            <OverflowMenu label={`Actions pour ${acc.name}`} actions={[
-                              { label: 'Modifier', icon: Pencil, onClick: () => openForm(acc) },
-                              ...(onReadStatement ? [{ label: 'Lire un relevé', icon: FileText, onClick: () => onReadStatement(acc.id) }] : []),
-                              { label: 'Supprimer', icon: Trash2, tone: 'danger' as const, onClick: () => handleDeleteAccount(acc) },
-                            ]} />
+                            <OverflowMenu
+                              label={`Actions pour ${acc.name}`}
+                              actions={[
+                                { label: 'Modifier', icon: Pencil, onClick: () => openForm(acc) },
+                                ...(onReadStatement
+                                  ? [
+                                      {
+                                        label: 'Lire un relevé',
+                                        icon: FileText,
+                                        onClick: () => onReadStatement(acc.id),
+                                      },
+                                    ]
+                                  : []),
+                                {
+                                  label: 'Supprimer',
+                                  icon: Trash2,
+                                  tone: 'danger' as const,
+                                  onClick: () => handleDeleteAccount(acc),
+                                },
+                              ]}
+                            />
                           </td>
                         </tr>
                         {open && (
@@ -175,21 +296,36 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                               <div className="space-y-2">
                                 <AccountDetails account={acc} fiscalConfig={fiscalConfig} />
                                 {onReadStatement && (
-                                  <Button variant="tonal" onClick={() => onReadStatement(acc.id)} aria-label={`Lire un relevé ${elideDe(acc.name)}`}>
+                                  <Button
+                                    variant="tonal"
+                                    onClick={() => onReadStatement(acc.id)}
+                                    aria-label={`Lire un relevé ${elideDe(acc.name)}`}
+                                  >
                                     <FileText className="w-4 h-4" aria-hidden="true" /> Lire un relevé
                                   </Button>
                                 )}
-                                {acc.movements.filter(m => Math.abs(m.amount) < 1).length > 1 && <label className="flex items-center gap-3 min-h-12 text-sm text-on-surface cursor-pointer">
-                                  <input type="checkbox" checked={groupSmallMovements} onChange={e => setGroupSmallMovements(e.target.checked)} className="w-5 h-5 accent-primary" />
-                                  Regrouper les mouvements de moins de 1 €
-                                </label>}
+                                {acc.movements.filter(m => Math.abs(m.amount) < 1).length > 1 && (
+                                  <label className="flex items-center gap-3 min-h-12 text-sm text-on-surface cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={groupSmallMovements}
+                                      onChange={e => setGroupSmallMovements(e.target.checked)}
+                                      className="w-5 h-5 accent-primary"
+                                    />
+                                    Regrouper les mouvements de moins de 1 €
+                                  </label>
+                                )}
                                 <AccountMovementList
                                   key={acc.id}
                                   movements={buildDisplayMovements(acc.movements)}
                                   onRename={(id, label) => handleRenameMovement(acc.id, id, label)}
                                   onDelete={id => handleDeleteMovement(acc.id, id)}
                                 />
-                                {acc.movements.length === 0 && <p className="text-center text-on-surface-variant italic py-4">Aucun mouvement enregistré.</p>}
+                                {acc.movements.length === 0 && (
+                                  <p className="text-center text-on-surface-variant italic py-4">
+                                    Aucun mouvement enregistré.
+                                  </p>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -208,9 +344,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         <details className="rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low group">
           <summary className="list-none cursor-pointer px-5 min-h-12 flex items-center justify-between text-sm font-medium text-on-surface">
             Mettre à jour les taux des livrets
-            <ChevronDown className="w-4 h-4 text-on-surface-variant transition-transform group-open:rotate-180" aria-hidden="true" />
+            <ChevronDown
+              className="w-4 h-4 text-on-surface-variant transition-transform group-open:rotate-180"
+              aria-hidden="true"
+            />
           </summary>
-          <div className="px-5 pb-5"><RegulatedRatesEditor accounts={accounts} onApplyRates={onApplyRates} /></div>
+          <div className="px-5 pb-5">
+            <RegulatedRatesEditor accounts={accounts} onApplyRates={onApplyRates} />
+          </div>
         </details>
       )}
     </div>

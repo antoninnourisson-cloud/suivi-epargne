@@ -7,7 +7,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { emptyData } from '../../lib/schema';
 import { GeminiError } from '../../services/geminiService';
 
-const ask = vi.fn<(key: string, snap: { json: string; asOf: string }, history: { role: string; text: string }[], q: string) => Promise<string>>();
+const ask =
+  vi.fn<
+    (
+      key: string,
+      snap: { json: string; asOf: string },
+      history: { role: string; text: string }[],
+      q: string,
+    ) => Promise<string>
+  >();
 vi.mock('../../services/askPecule', async importOriginal => ({
   ...(await importOriginal<typeof import('../../services/askPecule')>()),
   askPecule: (...a: Parameters<typeof ask>) => ask(...a),
@@ -15,7 +23,13 @@ vi.mock('../../services/askPecule', async importOriginal => ({
 const build = vi.fn();
 vi.mock('../../lib/askSnapshot', async importOriginal => {
   const real = await importOriginal<typeof import('../../lib/askSnapshot')>();
-  return { ...real, buildAskSnapshot: (...a: Parameters<typeof real.buildAskSnapshot>) => { build(); return real.buildAskSnapshot(...a); } };
+  return {
+    ...real,
+    buildAskSnapshot: (...a: Parameters<typeof real.buildAskSnapshot>) => {
+      build();
+      return real.buildAskSnapshot(...a);
+    },
+  };
 });
 
 import { AskPecule, askSuggestions } from './AskPecule';
@@ -35,7 +49,11 @@ const setup = (key = 'cle') => {
   return { props, ...render(<AskPecule {...props} />) };
 };
 
-beforeEach(() => { ask.mockReset(); build.mockClear(); localStorage.clear(); });
+beforeEach(() => {
+  ask.mockReset();
+  build.mockClear();
+  localStorage.clear();
+});
 afterEach(cleanup);
 
 describe('Suggestions selon le mois', () => {
@@ -76,7 +94,9 @@ describe('Demander à Pécule', () => {
   it('suggestion, puis question de suivi avec la conversation ; rien d’enregistré', async () => {
     ask.mockResolvedValueOnce('Ce trimestre : 600 €.').mockResolvedValueOnce('En septembre : 200 €.');
     setup();
-    expect(screen.getByText(/ne sont pas un conseil financier/).textContent).toMatch(/d'après vos données du \d+ \S+ \d{4}/);
+    expect(screen.getByText(/ne sont pas un conseil financier/).textContent).toMatch(
+      /d'après vos données du \d+ \S+ \d{4}/,
+    );
     expect(screen.getAllByRole('button').filter(b => askSuggestions().includes(b.textContent ?? ''))).toHaveLength(6);
     fireEvent.click(screen.getByRole('button', { name: ASK_SUGGESTIONS[0] }));
     expect(await screen.findByText('Ce trimestre : 600 €.')).toBeTruthy();
@@ -87,7 +107,10 @@ describe('Demander à Pécule', () => {
     fireEvent.change(screen.getByLabelText('Votre question'), { target: { value: 'Et en septembre ?' } });
     fireEvent.keyDown(screen.getByLabelText('Votre question'), { key: 'Enter' });
     expect(await screen.findByText('En septembre : 200 €.')).toBeTruthy();
-    expect(ask.mock.calls[1][2]).toEqual([{ role: 'user', text: ASK_SUGGESTIONS[0] }, { role: 'model', text: 'Ce trimestre : 600 €.' }]);
+    expect(ask.mock.calls[1][2]).toEqual([
+      { role: 'user', text: ASK_SUGGESTIONS[0] },
+      { role: 'model', text: 'Ce trimestre : 600 €.' },
+    ]);
     expect(build).toHaveBeenCalledTimes(1);
     expect(localStorage.length).toBe(0);
   });
@@ -98,13 +121,19 @@ describe('Demander à Pécule', () => {
     fireEvent.change(screen.getByLabelText('Votre question'), { target: { value: 'Mon Livret A ?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer la question' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/très sollicité/);
-    await waitFor(() => expect((screen.getByLabelText('Votre question') as HTMLTextAreaElement).value).toBe('Mon Livret A ?'));
+    await waitFor(() =>
+      expect((screen.getByLabelText('Votre question') as HTMLTextAreaElement).value).toBe('Mon Livret A ?'),
+    );
     expect(screen.queryByText('Mon Livret A ?', { selector: 'p' })).toBeNull();
   });
 
   it('fermer : la réponse arrivée ensuite est ignorée', async () => {
     let resolve: (s: string) => void = () => {};
-    ask.mockReturnValueOnce(new Promise(r => { resolve = r; }));
+    ask.mockReturnValueOnce(
+      new Promise(r => {
+        resolve = r;
+      }),
+    );
     const { props, unmount } = setup();
     fireEvent.click(screen.getByRole('button', { name: ASK_SUGGESTIONS[1] }));
     expect(screen.getByRole('status').textContent).toMatch(/réfléchit/);

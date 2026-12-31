@@ -23,7 +23,10 @@ export const askDateLabel = (asOf: string): string =>
   parseISODate(asOf).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** Consigne donnée à Gemini, avec le résumé des données en JSON. */
-export const buildAskSystemPrompt = (snapshotJson: string, asOf: string): string => `Tu es « Demander à Pécule », l'assistant de l'application d'épargne Pécule. Tu réponds en français, brièvement, aux questions de l'utilisateur sur SES données, résumées dans le JSON ci-dessous (photographie du ${askDateLabel(asOf)}, montants en euros).
+export const buildAskSystemPrompt = (
+  snapshotJson: string,
+  asOf: string,
+): string => `Tu es « Demander à Pécule », l'assistant de l'application d'épargne Pécule. Tu réponds en français, brièvement, aux questions de l'utilisateur sur SES données, résumées dans le JSON ci-dessous (photographie du ${askDateLabel(asOf)}, montants en euros).
 
 Règles :
 - Réponds uniquement à partir de ce JSON, et des règles générales de l'épargne française dont tu es certain (plafonds et fonctionnement des livrets réglementés, fiscalité de l'assurance vie et du PEA…).
@@ -41,7 +44,8 @@ ${snapshotJson}`;
 /** Message en clair pour une erreur (mêmes mots que les fiches de paie). */
 export const describeAskError = (e: unknown): string => {
   const code = e instanceof GeminiError ? e.code : undefined;
-  if (code === 'OVERLOADED') return 'Gemini est très sollicité en ce moment (plusieurs tentatives et modèles essayés automatiquement). Réessayez dans quelques minutes.';
+  if (code === 'OVERLOADED')
+    return 'Gemini est très sollicité en ce moment (plusieurs tentatives et modèles essayés automatiquement). Réessayez dans quelques minutes.';
   const key = describeKeyError(e);
   if (key) return key;
   if (e instanceof GeminiError) return "Gemini n'a pas pu répondre à cette question. Reformulez-la ou réessayez.";
@@ -50,7 +54,11 @@ export const describeAskError = (e: unknown): string => {
 
 /** Texte de la réponse à afficher : sans mise en forme Markdown appuyée, raccourci si besoin. */
 export const cleanAnswer = (text: string): string => {
-  const plain = text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/^\s*[*•]\s+/gm, '- ').trim();
+  const plain = text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*[*•]\s+/gm, '- ')
+    .trim();
   return plain.length > ANSWER_MAX ? `${plain.slice(0, ANSWER_MAX).trimEnd()}…` : plain;
 };
 
@@ -65,7 +73,10 @@ export const askPecule = async (
   question: string,
   options: ExtractOptions = {},
 ): Promise<string> => {
-  const turns: ChatTurn[] = [...history.slice(-HISTORY_TURNS), { role: 'user', text: question.trim().slice(0, ASK_QUESTION_MAX) }];
+  const turns: ChatTurn[] = [
+    ...history.slice(-HISTORY_TURNS),
+    { role: 'user', text: question.trim().slice(0, ASK_QUESTION_MAX) },
+  ];
   // Une conversation commence toujours par une question.
   while (turns.length > 1 && turns[0]?.role !== 'user') turns.shift();
   return cleanAnswer(await askGeminiChat(apiKey, buildAskSystemPrompt(snapshot.json, snapshot.asOf), turns, options));

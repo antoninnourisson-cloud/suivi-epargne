@@ -20,7 +20,10 @@ export const MonthRoutineCard: React.FC<MonthRoutineCardProps> = ({ routine, onO
       <Card padding="sm" aria-label={`${title} faite`}>
         <p className="flex items-center gap-2 text-sm text-on-surface">
           <CheckCircle2 className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />
-          <span><span className="font-medium">{title} faite</span><span className="text-on-surface-variant"> · tout est à jour pour cette paie.</span></span>
+          <span>
+            <span className="font-medium">{title} faite</span>
+            <span className="text-on-surface-variant"> · tout est à jour pour cette paie.</span>
+          </span>
         </p>
       </Card>
     );
@@ -31,14 +34,27 @@ export const MonthRoutineCard: React.FC<MonthRoutineCardProps> = ({ routine, onO
         {routine.steps.map(step => (
           <ListItem
             key={step.key}
-            leading={step.done
-              ? <CheckCircle2 className="w-5 h-5 text-primary" aria-hidden="true" />
-              : <Circle className="w-5 h-5 text-outline" aria-hidden="true" />}
-            headline={<>{step.label}<span className="sr-only">{step.done ? ' : fait' : ' : à faire'}</span></>}
+            leading={
+              step.done ? (
+                <CheckCircle2 className="w-5 h-5 text-primary" aria-hidden="true" />
+              ) : (
+                <Circle className="w-5 h-5 text-outline" aria-hidden="true" />
+              )
+            }
+            headline={
+              <>
+                {step.label}
+                <span className="sr-only">{step.done ? ' : fait' : ' : à faire'}</span>
+              </>
+            }
             supporting={step.detail}
-            trailing={!step.done && (
-              <Button variant="text" onClick={() => onOpen(step.key)} aria-label={`${step.action} : ${step.label}`}>{step.action}</Button>
-            )}
+            trailing={
+              !step.done && (
+                <Button variant="text" onClick={() => onOpen(step.key)} aria-label={`${step.action} : ${step.label}`}>
+                  {step.action}
+                </Button>
+              )
+            }
           />
         ))}
       </ol>

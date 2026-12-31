@@ -29,7 +29,10 @@ export const NONCE_HEADER = 'X-Pecule-Nonce';
 export const NONCE_PERIOD_S = 300;
 
 /** Clé publique P-256 (coordonnées base64url, 32 octets chacune). */
-export interface DeviceKey { x: string; y: string }
+export interface DeviceKey {
+  x: string;
+  y: string;
+}
 
 const COORD = /^[A-Za-z0-9_-]{43}$/;
 
@@ -48,9 +51,15 @@ export const sameDeviceKey = (a: DeviceKey | undefined, b: DeviceKey): boolean =
 export const importDeviceKey = async (key: DeviceKey): Promise<CryptoKey | null> => {
   try {
     return await crypto.subtle.importKey(
-      'jwk', { kty: 'EC', crv: 'P-256', x: key.x, y: key.y, ext: true },
-      { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-  } catch (e) { return ignore('clé illisible : preuve refusée', null)(e); }
+      'jwk',
+      { kty: 'EC', crv: 'P-256', x: key.x, y: key.y, ext: true },
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify'],
+    );
+  } catch (e) {
+    return ignore('clé illisible : preuve refusée', null)(e);
+  }
 };
 
 // ---------- Nonce du serveur ----------
@@ -65,7 +74,10 @@ const nonceKey = (secret: string): Promise<CryptoKey> => {
     k = (async () => {
       const ikm = await crypto.subtle.importKey('raw', b64urlDecode(secret), 'HKDF', false, ['deriveBits']);
       const bits = await crypto.subtle.deriveBits(
-        { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: utf8(NONCE_KEY_INFO) }, ikm, 256);
+        { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: utf8(NONCE_KEY_INFO) },
+        ikm,
+        256,
+      );
       return crypto.subtle.importKey('raw', bits, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     })();
     k.catch(() => nonceKeys.delete(secret));
@@ -75,13 +87,19 @@ const nonceKey = (secret: string): Promise<CryptoKey> => {
 };
 
 const nonceFor = async (secret: string, sessionHash: string, bucket: number): Promise<string> =>
-  b64urlEncode(new Uint8Array(await crypto.subtle.sign('HMAC', await nonceKey(secret), utf8(`${sessionHash}\n${bucket}`))));
+  b64urlEncode(
+    new Uint8Array(await crypto.subtle.sign('HMAC', await nonceKey(secret), utf8(`${sessionHash}\n${bucket}`))),
+  );
 
 /**
  * Nonces acceptés pour cette session : [courant, précédent]. Le courant est rendu à l'app
  * avec chaque réponse ; il reste valable jusqu'à la fin de la tranche suivante (5 à 10 min).
  */
-export const proofNonces = async (secret: string, sessionHash: string, nowMs = clockMs()): Promise<[string, string]> => {
+export const proofNonces = async (
+  secret: string,
+  sessionHash: string,
+  nowMs = clockMs(),
+): Promise<[string, string]> => {
   const bucket = Math.floor(nowMs / 1000 / NONCE_PERIOD_S);
   return Promise.all([nonceFor(secret, sessionHash, bucket), nonceFor(secret, sessionHash, bucket - 1)]);
 };
@@ -100,24 +118,43 @@ type ProofCheck = 'ok' | 'missing' | 'invalid' | 'stale';
  * r‖s de WebCrypto, 64 octets) pour cette méthode, ce chemin et l'un des nonces acceptés.
  */
 export const verifyProof = async (
-  key: DeviceKey, proof: string | null, method: string, path: string, nonces: readonly string[],
+  key: DeviceKey,
+  proof: string | null,
+  method: string,
+  path: string,
+  nonces: readonly string[],
 ): Promise<ProofCheck> => {
   if (!proof) return 'missing';
   const m = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{86})$/.exec(proof);
-  const nonce = m?.[1], signature = m?.[2];
+  const nonce = m?.[1],
+    signature = m?.[2];
   if (nonce === undefined || signature === undefined) return 'invalid';
   if (!nonces.some(n => timingSafeEqual(n, nonce))) return 'stale';
   const verifier = await importDeviceKey(key);
   if (!verifier) return 'invalid';
   try {
-    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, verifier, b64urlDecode(signature), proofMessage(nonce, method, path));
+    const ok = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      verifier,
+      b64urlDecode(signature),
+      proofMessage(nonce, method, path),
+    );
     return ok ? 'ok' : 'invalid';
-  } catch (e) { return ignore<ProofCheck>('preuve illisible : refusée', 'invalid')(e); }
+  } catch (e) {
+    return ignore<ProofCheck>('preuve illisible : refusée', 'invalid')(e);
+  }
 };
 
 /** Pour les tests et outils : signe comme le fait l'app. */
-export const signProof = async (privateKey: CryptoKey, method: string, path: string, nonce: string): Promise<string> => {
-  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, proofMessage(nonce, method, path)));
+export const signProof = async (
+  privateKey: CryptoKey,
+  method: string,
+  path: string,
+  nonce: string,
+): Promise<string> => {
+  const sig = new Uint8Array(
+    await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, proofMessage(nonce, method, path)),
+  );
   return `${nonce}.${b64urlEncode(sig)}`;
 };
 

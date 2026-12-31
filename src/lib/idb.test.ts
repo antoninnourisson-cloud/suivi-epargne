@@ -5,8 +5,13 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createKeyValueDb, IDB_SILENCE_MS } from './idb';
 
-beforeEach(() => { vi.stubGlobal('indexedDB', new IDBFactory()); });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+beforeEach(() => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('petite base clé → valeur', () => {
   it('garde, relit, liste, efface', async () => {
@@ -26,7 +31,7 @@ describe('petite base clé → valeur', () => {
     expect(await two.get('cle')).toBe(a);
   });
 
-  it('ouverture sans réponse : échec au bout du délai, et l\'appel suivant repart d\'une connexion neuve', async () => {
+  it("ouverture sans réponse : échec au bout du délai, et l'appel suivant repart d'une connexion neuve", async () => {
     const real = indexedDB;
     let silent = true;
     vi.stubGlobal('indexedDB', { open: (...a: Parameters<IDBFactory['open']>) => (silent ? {} : real.open(...a)) });

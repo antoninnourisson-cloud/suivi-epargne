@@ -5,7 +5,12 @@ import { sortAlerts, type AlertGain } from './alerts';
 import { SNOOZE_DEFAULT_MS, snoozeEndMs } from './homeTodos';
 import { frenchDay } from './format';
 
-interface Sortable { tone: 'action' | 'info'; gain?: AlertGain; pinned?: boolean; due?: string }
+interface Sortable {
+  tone: 'action' | 'info';
+  gain?: AlertGain;
+  pinned?: boolean;
+  due?: string;
+}
 
 /** À ce nombre de jours ou moins, une tâche est urgente : « À faire » passe en tête de l'Accueil. */
 export const URGENT_DAYS = 10;
@@ -22,9 +27,14 @@ export const dueLabel = (due: string, today: string): string => {
 };
 
 /** Échéance passée ou à dix jours au plus. */
-export const isUrgent = (item: { due?: string }, today: string): boolean => !!item.due && daysUntil(item.due, today) <= URGENT_DAYS;
+export const isUrgent = (item: { due?: string }, today: string): boolean =>
+  !!item.due && daysUntil(item.due, today) <= URGENT_DAYS;
 
-export interface TodoGroup<T> { key: string; title: string; items: T[] }
+export interface TodoGroup<T> {
+  key: string;
+  title: string;
+  items: T[];
+}
 
 /** Groupes non vides, du plus proche au sans date ; dans chacun, la date, puis l'ordre habituel (sortAlerts). */
 export const groupTodos = <T extends Sortable>(items: T[], today: string): TodoGroup<T>[] => {
@@ -39,12 +49,16 @@ export const groupTodos = <T extends Sortable>(items: T[], today: string): TodoG
     { key: 'free', title: 'Quand vous voulez', items: [] },
   ];
   const [end1, end2] = [formatISODay(monthEnd), formatISODay(nextEnd)];
-  for (const item of sortAlerts(items)) groups[!item.due ? 3 : item.due <= end1 ? 0 : item.due <= end2 ? 1 : 2].items.push(item);
+  for (const item of sortAlerts(items))
+    groups[!item.due ? 3 : item.due <= end1 ? 0 : item.due <= end2 ? 1 : 2].items.push(item);
   for (const g of groups.slice(0, 3)) g.items.sort((a, b) => (a.due! < b.due! ? -1 : a.due! > b.due! ? 1 : 0)); // tri stable : à date égale, l'ordre habituel
   return groups.filter(g => g.items.length > 0);
 };
 
-export interface SnoozeChoice { label: string; until: number }
+export interface SnoozeChoice {
+  label: string;
+  until: number;
+}
 
 /**
  * Choix de « Plus tard » : demain, la semaine prochaine, le mois prochain, et la date de retour
@@ -59,7 +73,8 @@ export const snoozeChoices = (item: { due?: string; snoozeUntil?: string }, nowM
     { label: 'La semaine prochaine', until: nowMs + SNOOZE_DEFAULT_MS },
     { label: 'Le mois prochain', until: new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime() },
   ];
-  if (own !== undefined && own !== nowMs + SNOOZE_DEFAULT_MS) choices.push({ label: `Le ${frenchDay(new Date(own))}`, until: own });
+  if (own !== undefined && own !== nowMs + SNOOZE_DEFAULT_MS)
+    choices.push({ label: `Le ${frenchDay(new Date(own))}`, until: own });
   const last = item.due ? parseISODate(item.due).getTime() : Infinity;
   return choices.filter((c, i) => i === 0 || c.until <= last).sort((a, b) => a.until - b.until);
 };
