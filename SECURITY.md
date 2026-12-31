@@ -36,7 +36,7 @@ Seule la version en ligne (dernière version de `main`) est maintenue : l'app se
 
 ## Les protections en place
 
-Résumé ici, détail dans le README (section *Sécurité et confidentialité*) et sur la [page de confidentialité](https://pecule-app.com/confidentialite.html) :
+Détail du serveur dans [worker/README.md](worker/README.md#sécurité--ce-quil-faut-savoir), ce que voient les tiers sur la [page de confidentialité](https://pecule-app.com/confidentialite.html) :
 
 **Dans l'app et sur l'appareil**
 

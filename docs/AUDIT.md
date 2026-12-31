@@ -781,6 +781,8 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Remédiation cible** : lire ce jour une fois, sur le compte tel qu'il était.
 - **Tests attendus** : les deux parts corrigées ensemble, solde de départ retiré.
 
+<a id="audit-fin-40"></a>
+
 #### AUDIT-FIN-40 · `[P3 - Évolution Produit]` · Un versement dont le libellé parle d’intérêts compte à la fois comme épargne et comme intérêts
 
 **Statut** : `[OUVERT]` · **Lot** : 4.2 · **Effort** : petit · **Vérification** : reproduit
@@ -792,6 +794,8 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Remédiation cible** : ne pas deviner : un virement d’intérêts fait à la main entre deux comptes porte le même libellé et reste de l’épargne. Demander une fois, sur le mouvement (« Ce sont des intérêts, ou de l’argent que vous avez versé ? »), garder la réponse avec lui, et la faire lire par les deux règles.
 - **Tests attendus** : réponse « intérêts », réponse « versement », sans réponse ; compte de placement ; le test marqué « AUDIT-FIN-40, ouvert » de `src/test/chaos/concordance.test.ts` redevient ordinaire.
 
+<a id="audit-fin-41"></a>
+
 #### AUDIT-FIN-41 · `[P3 - Évolution Produit]` · « Votre année » pouvait afficher 1 € de moins sur le total mis de côté
 
 **Statut** : `[RÉSOLU]` le 31 décembre 2026 (somme en centimes entiers dans `computeYearReview`, et tout montant affiché sans centimes part du montant au centime dans `formatEUR` ; protégé par `src/test/chaos/concordance.test.ts` et `src/lib/format.test.ts`) · **Lot** : 5.2 · **Effort** : petit · **Vérification** : reproduit
@@ -802,6 +806,8 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Cause racine** : douze montants additionnés en nombres à virgule, puis arrondis à l’euro sans repasser par le centime.
 - **Remédiation cible** : additionner en centimes, et arrondir au centime avant d’arrondir à l’euro, à un seul endroit.
 - **Tests attendus** : le cas trouvé, et un total qui finit par 49,999 999 centimes.
+
+<a id="audit-fin-42"></a>
 
 #### AUDIT-FIN-42 · `[P3 - Évolution Produit]` · Le résumé donné à Gemini comptait déjà un mouvement daté de plus tard
 
@@ -1350,6 +1356,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Remédiation cible** : Avec le passage des copies à IndexedDB (lot 1.13), noter à côté de chacune l'empreinte du compte (identifiant opaque de Drive, sans droit Google supplémentaire). Une copie d'un autre compte n'est ni proposée, ni signalée, ni effacée. Même compte et fichier recréé : la copie est proposée normalement.
 - **Tests attendus** : syncController.test.ts : deux comptes, avec fichier absent, abîmé, vide ou sain, et reconnexion avec un autre compte pendant une saisie.
 
+<a id="audit-data-22"></a>
 
 #### AUDIT-DATA-22 · `[P3 - Évolution Produit]` · Import : un ancien fichier dont un montant est écrit en texte était refusé
 
@@ -3630,7 +3637,7 @@ Licence (AGPL-3.0), `.nvmrc`, `.editorconfig`, modèles d'issue et de pull reque
 
 #### AUDIT-REPO-05 · `[P3 - Évolution Produit]` · Présentation du dépôt minimale sur GitHub
 
-**Statut** : `[OUVERT]` · **Lot** : 2.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[OUVERT]` (31 décembre 2026 : image d'aperçu et textes prêts, dans le lot 2.8 de la feuille de route ; reste à les coller dans GitHub, geste du propriétaire) · **Lot** : 2.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `README.md:1`, `README.md:378`
 - **Preuve** : Description : « Pécule » ; aucun sujet (topics) ; le nom du dépôt est resté suivi-epargne ; 61 tags et une Release par mise en ligne.
@@ -3698,7 +3705,7 @@ Licence (AGPL-3.0), `.nvmrc`, `.editorconfig`, modèles d'issue et de pull reque
 
 #### AUDIT-DOC-01 · `[P2 - Craft & Polish Pro]` · README en retard sur l'app et très long, sans image ni fichier d'exemple pour la configuration
 
-**Statut** : `[OUVERT]` · **Lot** : 2.8 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (README ramené de 404 à moins de 150 lignes, avec trois captures récentes ; fonctions dans `docs/FONCTIONS.md`, code dans `docs/ARCHITECTURE.md` ; `.env.example`, et client Google lu dans `VITE_GOOGLE_CLIENT_ID`. Démarrage essayé sur un clone neuf. Tests : `src/services/drive/session.config.test.ts`, `scripts/check-doc-links.test.ts`) · **Lot** : 2.8 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `README.md:110`, `README.md:233`, `README.md:256`, `README.md:262`, `README.md:267`, `ROADMAP.md:112`, `src/services/drive/session.ts:15`
 - **Preuve** : README.md : 53 658 octets, 19 paragraphes de plus de 600 caractères, aucune capture alors que public/presentation contient accueil.jpg, besoin.jpg et ma-paie.jpg. Dernière modification le 07/11, 13 mises à jour le 24/12. Zéro mention du répit, des liens Google Agenda, de la hausse de prix, du tableur, du paiement en plusieurs fois, de la page pour un proche ni de src/lib/clock.ts. Pas de .env.example à la racine.
@@ -3712,7 +3719,7 @@ Licence (AGPL-3.0), `.nvmrc`, `.editorconfig`, modèles d'issue et de pull reque
 
 #### AUDIT-DOC-02 · `[P2 - Craft & Polish Pro]` · Deux feuilles de route, et quatre documents qui se recouvrent
 
-**Statut** : `[OUVERT]` · **Lot** : 2.8 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (une seule feuille de route ; l'ancienne est `docs/HISTORIQUE.md`, close, ses notes techniques sont dans MAINTENANCE.md § 10 et ses échéances au § 4. `npm run check:docs`, bloquant dans la CI, refuse tout lien, chemin ou commande qui ne mène nulle part. Test : `scripts/check-doc-links.test.ts`) · **Lot** : 2.8 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `ROADMAP.md:1`, `MAINTENANCE.md:1`, `README.md:1`, `CONTRIBUTING.md:1`
 - **Preuve** : ROADMAP.md (47 Ko) mêle historique, idées refusées, notes techniques et travaux à venir. README.md fait 54 Ko, MAINTENANCE.md 73 Ko. Depuis aujourd'hui, `docs/ROADMAP.md` pilote la v1.0 : le dépôt a deux fichiers du même nom.
@@ -3747,7 +3754,7 @@ Pour l'interface, la référence utile est Linear, qui a documenté sa façon de
 
 ### Évolutions proposées
 
-Critère : fort effet, adapté à l'architecture (un document, des commandes pures, un téléphone), sans nouvelle entrée de menu ni carte permanente à l'Accueil. Les idées déjà refusées par le propriétaire (liste dans [`ROADMAP.md`](../ROADMAP.md)) n'y figurent pas.
+Critère : fort effet, adapté à l'architecture (un document, des commandes pures, un téléphone), sans nouvelle entrée de menu ni carte permanente à l'Accueil. Les idées déjà refusées par le propriétaire (liste dans [`HISTORIQUE.md`](HISTORIQUE.md)) n'y figurent pas.
 
 | Évolution | Effet | Recommandation |
 |---|---|---|
@@ -4012,8 +4019,8 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 2.7 | [AUDIT-PERF-01](#audit-perf-01) | P2 | L'écran se fige à chaque ajout, dès quelques milliers de mouvements, et l'ouverture triple à 25 000 | `[RÉSOLU]` |
 | 2.7 | [AUDIT-PERF-02](#audit-perf-02) | P2 | Accueil : quand le grand chiffre monte, tout l'écran est redessiné à chaque image | `[RÉSOLU]` |
 | 2.7 | [AUDIT-PERF-03](#audit-perf-03) | P2 | Temps de calcul de la tâche quotidienne : la documentation le dit sous la limite gratuite, personne ne l'a mesuré | `[OUVERT]` |
-| 2.8 | [AUDIT-DOC-01](#audit-doc-01) | P2 | README en retard sur l'app et très long, sans image ni fichier d'exemple pour la configuration | `[OUVERT]` |
-| 2.8 | [AUDIT-DOC-02](#audit-doc-02) | P2 | Deux feuilles de route, et quatre documents qui se recouvrent | `[OUVERT]` |
+| 2.8 | [AUDIT-DOC-01](#audit-doc-01) | P2 | README en retard sur l'app et très long, sans image ni fichier d'exemple pour la configuration | `[RÉSOLU]` |
+| 2.8 | [AUDIT-DOC-02](#audit-doc-02) | P2 | Deux feuilles de route, et quatre documents qui se recouvrent | `[RÉSOLU]` |
 | 2.8 | [AUDIT-REPO-05](#audit-repo-05) | P3 | Présentation du dépôt minimale sur GitHub | `[OUVERT]` |
 | 3.1 | [AUDIT-UI-01](#audit-ui-01) | P2 | L'ambre a six sens différents : argent des parents, alerte, joker, jalon, gain estimé, épargne projets | `[OUVERT]` |
 | 3.1 | [AUDIT-UI-02](#audit-ui-02) | P2 | Boutons secondaires, bouton flottant et option choisie paraissent éteints ; en sombre, les deux plus grosses parts de la paie ont la même luminosité | `[OUVERT]` |

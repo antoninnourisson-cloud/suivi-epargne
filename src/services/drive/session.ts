@@ -23,7 +23,9 @@ const TOKEN_KEY = storageKey('googleToken');
 const TOKEN_EXPIRY_KEY = storageKey('googleTokenExpiry');
 const AUTH_PERSISTENCE_KEY = storageKey('googleAuthPersistence');
 
-export const CLIENT_ID = '763862877733-hl1an9vcn0ibnoq2iq035927528mimd5.apps.googleusercontent.com';
+/** Client OAuth de l'app. Public par nature (visible dans l'app publiée) ; le vôtre se met dans .env.development.local. */
+export const CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID || '763862877733-hl1an9vcn0ibnoq2iq035927528mimd5.apps.googleusercontent.com';
 const SCOPES = 'https://www.googleapis.com/auth/drive.file';
 
 // Types minimaux des SDK Google (gapi pour le Picker, GIS pour la connexion sans serveur) :

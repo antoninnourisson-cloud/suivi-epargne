@@ -4,6 +4,7 @@ Règles permanentes pour tout travail sur ce dépôt. Elles priment sur la vites
 
 - **Quoi faire ensuite** : [`docs/ROADMAP.md`](docs/ROADMAP.md) · **Pourquoi, avec les preuves** : [`docs/AUDIT.md`](docs/AUDIT.md)
 - **Comment l'app vit** (publication, secrets, pannes, calendrier) : [`MAINTENANCE.md`](MAINTENANCE.md) · **Comment tester** : [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- **Ce que fait chaque écran** : [`docs/FONCTIONS.md`](docs/FONCTIONS.md) · **Comment c'est fait** : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · **Idées déjà refusées** : [`docs/HISTORIQUE.md`](docs/HISTORIQUE.md)
 
 > **« Continue la roadmap »**, « la suite », `/roadmap` : appliquer le [§ 7](#7-reprise-automatique) sans redemander d'instructions.
 
@@ -39,7 +40,7 @@ Règles permanentes pour tout travail sur ce dépôt. Elles priment sur la vites
 | Lint, 0 avertissement toléré | `npm run lint` |
 | Mise en forme : refaire, contrôler | `npm run format`, `npm run format:check` |
 | Exports que plus rien n'utilise | `npm run dead-exports` |
-| Montants au centime dans les documents | `npm run check:docs` |
+| Montants au centime et liens morts dans les documents | `npm run check:docs` |
 | Tests et seuils de couverture | `npm run test:coverage` |
 | Rapidité avec 25 000 mouvements, à lancer seul | `npm run bench` |
 | Build et poids | `npm run build`, puis `node scripts/check-bundle-size.mjs dist` |
@@ -152,7 +153,7 @@ Lire **en entier** les fichiers du lot, leurs appelants et leurs tests, ainsi qu
 Quelques lignes dans la discussion : cause racine, invariants touchés (§ 2, 4, 5), fichiers, tests prévus, effet visible. Pas d'attente de validation, sauf arbitrage encore ouvert qui engage le propriétaire, ou geste irréversible.
 
 ### 6.3 Implémentation complète
-Code, interface et cinq états. Dans le même élan : `README.md`, `MAINTENANCE.md`, `.env.example` quand il existe, la CI et ce fichier si une règle, une commande ou une variable change. Changement visible : une entrée **en tête** de `src/changelog.ts`.
+Code, interface et cinq états. Dans le même élan : `docs/FONCTIONS.md`, `README.md`, `MAINTENANCE.md`, `.env.example`, la CI et ce fichier si une règle, une commande ou une variable change. Changement visible : une entrée **en tête** de `src/changelog.ts`.
 
 ### 6.4 Verrouillage par les tests
 Un test de non-régression **par défaut corrigé**, vu en échec sur l'ancien code puis vert. Des tests pour le cas nominal, les limites d'argent (0, 0,01 €, centime impair, très grand, négatif) et les limites de temps (§ 4). Les tests se placent dans la couche la plus basse qui peut attraper le défaut.

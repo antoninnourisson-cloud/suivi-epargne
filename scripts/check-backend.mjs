@@ -71,7 +71,7 @@ export const checkBackend = async (
       const reason = e?.cause?.code || e?.cause?.message || e?.message || String(e);
       last = {
         ok: false,
-        message: `Serveur ${origin}/status injoignable (${reason}). Domaine créé dans Cloudflare ? (ROADMAP.md, MAINTENANCE.md § 8)`,
+        message: `Serveur ${origin}/status injoignable (${reason}). Domaine créé dans Cloudflare ? (MAINTENANCE.md § 8)`,
       };
     }
   }

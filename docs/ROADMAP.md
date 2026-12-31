@@ -1,16 +1,16 @@
 # Feuille de route v1.0 de Pécule
 
 > Seul plan de travail du projet. Dites **« Continue la roadmap »** ou tapez **`/roadmap`** : Claude lit ce fichier, prend le premier lot non coché et le mène au bout selon la boucle en six étapes de [`CLAUDE.md`](../CLAUDE.md#6-boucle-dexécution-obligatoire).
-> Preuves et remédiations détaillées : [`docs/AUDIT.md`](AUDIT.md). L'ancien `ROADMAP.md`, à la racine, reste l'historique et la liste des idées refusées jusqu'au lot 2.8.
+> Preuves et remédiations détaillées : [`docs/AUDIT.md`](AUDIT.md). Ce qui a été fait avant, et les idées refusées : [`docs/HISTORIQUE.md`](HISTORIQUE.md).
 
 ## Tableau de bord
 
 | | |
 |---|---|
-| **Statut global** | Phase 1 terminée (lots 1.0 à 1.15), phase 2 commencée. 24 lots sur 45, 142 constats fermés sur 213. Le lot 2.7 est écrit et publié ; il reste à lire chez Cloudflare le temps de calcul de la tâche quotidienne. Le lot 2.2 est écrit et publié ; restent deux choix du propriétaire, sans urgence (protections GitHub, mises de côté le 31 décembre 2026 ; site servi par Cloudflare, avant le 4 mars 2027) |
-| **Phase active** | Phase 2 : Architecture, typage, sécurité, performance et dépôt |
-| **Prochain lot à exécuter** | [Lot 2.8](#lot-2-8) |
-| **Dernier lot validé** | [Lot 5.3](#lot-5-3) et [lot 5.2](#lot-5-2), en avance, 31 décembre 2026 (`git log --grep "lot 5.3"`). Écrit et publié, pas clos : [lot 2.7](#lot-2-7). Avant eux : [lot 2.6](#lot-2-6) (`e593084`), [lot 2.5](#lot-2-5) (`cbf5bbc`), [lot 2.4](#lot-2-4) (`77874fc`), [lot 2.3](#lot-2-3) (`0bca9c4`), [lot 2.2](#lot-2-2) (`f4abf74`, publié, pas clos), [lot 2.1](#lot-2-1) (`86a4292`), [lot 1.14](#lot-1-14) (`ded0eec`), [lot 1.13](#lot-1-13) (`662488f`), [lot 1.12](#lot-1-12) (`ce7d180`), [lot 1.11](#lot-1-11) (`801b006`), [lot 1.10](#lot-1-10) (`902be22`), [lot 1.9](#lot-1-9) (`9d30d19`), [lot 1.8](#lot-1-8) (`2cafd28`), [lot 1.7](#lot-1-7) (`31c2e99`, `70aee53`, `26ed164`), [lot 1.15](#lot-1-15) (`8aa97dc`, `a024616`, `0fae857`, `f6043f0`), [lot 1.6](#lot-1-6) (`c34aa5f`), [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
+| **Statut global** | Phase 1 terminée (lots 1.0 à 1.15), phase 2 écrite et publiée. 25 lots sur 45, 144 constats fermés sur 213. Le lot 2.7 est écrit et publié ; il reste à lire chez Cloudflare le temps de calcul de la tâche quotidienne. Le lot 2.2 est écrit et publié ; restent deux choix du propriétaire, sans urgence (protections GitHub, mises de côté le 31 décembre 2026 ; site servi par Cloudflare, avant le 4 mars 2027) |
+| **Phase active** | Phase 3 : Direction artistique, design system et cinq états |
+| **Prochain lot à exécuter** | [Lot 3.1](#lot-3-1) |
+| **Dernier lot validé** | [Lot 2.8](#lot-2-8), 1er janvier 2027 (`git log --grep "lot 2.8"`). Écrit et publié, pas clos : [lot 2.7](#lot-2-7) (`3ab8638`). Avant lui : [lot 5.3](#lot-5-3) et [lot 5.2](#lot-5-2) (`7351fa6`), [lot 2.6](#lot-2-6) (`e593084`), [lot 2.5](#lot-2-5) (`cbf5bbc`), [lot 2.4](#lot-2-4) (`77874fc`), [lot 2.3](#lot-2-3) (`0bca9c4`), [lot 2.2](#lot-2-2) (`f4abf74`, publié, pas clos), [lot 2.1](#lot-2-1) (`86a4292`), [lot 1.14](#lot-1-14) (`ded0eec`), [lot 1.13](#lot-1-13) (`662488f`), [lot 1.12](#lot-1-12) (`ce7d180`), [lot 1.11](#lot-1-11) (`801b006`), [lot 1.10](#lot-1-10) (`902be22`), [lot 1.9](#lot-1-9) (`9d30d19`), [lot 1.8](#lot-1-8) (`2cafd28`), [lot 1.7](#lot-1-7) (`31c2e99`, `70aee53`, `26ed164`), [lot 1.15](#lot-1-15) (`8aa97dc`, `a024616`, `0fae857`, `f6043f0`), [lot 1.6](#lot-1-6) (`c34aa5f`), [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
 | **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · ✅ ~~1er janvier 2027 : restitution (1.2)~~, remplacée par l'argent gardé (1.15) : le propriétaire touche « Garder cet argent » dans Comptes › Parents |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
 
@@ -54,6 +54,8 @@
 - Lot 2.6 clos le 31 décembre 2026. Une route du serveur s'ajoute dans `worker/src/routes.ts` : le plafond par compte vient tout seul pour ce qui écrit. Un corps reçu se lit avec `readBodyText` (`src/lib/boundedBody.ts`), jamais avec `req.text()`. Un fichier envoyé à Gemini se mesure avec `FILE_MAX_BYTES`. Un nouvel exemple au centime dans un document s'ajoute à `scripts/doc-amounts.json` après relecture, sinon le commit est refusé ; un montant réel se retire.
 - Lots 5.2 et 5.3 faits le 31 décembre 2026, en avance, pendant que les données extrêmes étaient fraîches. `src/test/chaos/witness.ts` recalcule tout à part, en centimes, sans rien importer des calculs de l'app : un nouvel écran qui montre un solde, une épargne ou des intérêts s'ajoute à `concordance.test.ts`. Un écart se règle dans l'app, jamais dans le témoin sans raison écrite. Reste ouvert AUDIT-FIN-40 (lot 4.2), gardé par un test qui échouera le jour où il sera corrigé. Mille graines avant la recette (lot 5.6).
 - Lot 2.7 écrit le 31 décembre 2026, ouvert pour une seule ligne : le temps de calcul réel de la tâche quotidienne (AUDIT-PERF-03). Il se lit dans Cloudflare → Workers & Pages → `suivi-epargne-api` → *Metrics* → CPU time, et le propriétaire doit s'y connecter lui-même ; écrire ensuite le chiffre et sa date dans MAINTENANCE.md § 6. À retenir : une période se lit avec `movementIndex.ts` ; un état n'est jamais modifié en place, plusieurs résultats sont mémorisés par objet ; `hasPendingEdits` compare tout le document, jamais pendant un affichage ; une commande rare (`commands/repair`) s'importe directement depuis sa carte, pas par `commands/index.ts`. Règles et outils : MAINTENANCE.md, « Rapidité ».
+- Lot 2.8 clos le 1er janvier 2027. Six documents, un rôle chacun (tableau « Documents » du README) : une fonction ajoutée ou retirée se note dans `docs/FONCTIONS.md`, un dossier dans `docs/ARCHITECTURE.md`. `npm run check:docs` contrôle aussi les liens, les chemins et les commandes cités ; l'audit, la feuille de route et l'historique ne sont contrôlés que pour leurs liens.
+- 1er janvier 2027 : le contrôle du lundi 28 décembre (« Tests à une autre date ») avait échoué sans être relevé. Rejoué à la main aux 1er janvier 2027 et 2028 et au 29 février 2028 : un défaut réel corrigé, sans gain dans l'année Rendement ne disait plus qu'un retrait fermerait un PEA de moins de 5 ans (`computeGainsWithdrawal`, test dans `finance.withdrawal.test.ts`). À chaque reprise : lire le dernier contrôle programmé (`gh run list --event schedule`), pas seulement celui de la mise en ligne.
 - La grande boucle aléatoire de `invariants.test.ts` est coupée en huit parts : une seule dépassait deux minutes sur un ordinateur occupé.
 - `NumberInput` a un mode « proposition » (`proposal`) : champ vidé = aucune saisie. Le lot 1.5 l'étend aux autres champs (AUDIT-DATA-20 en fait partie).
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
@@ -64,13 +66,13 @@
 | Phase | Lots | Constats | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
 | 1. Fiabilité financière, données et infrastructure de test | 16 / 16 | 114 | 1 | 35 | 73 | 5 |
-| 2. Architecture, typage, sécurité, performance et dépôt | 5 / 8 | 30 |  |  | 24 | 6 |
+| 2. Architecture, typage, sécurité, performance et dépôt | 6 / 8 | 30 |  |  | 24 | 6 |
 | 3. Direction artistique, design system et cinq états | 0 / 9 | 41 |  |  | 33 | 8 |
 | 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 25 |  |  | 16 | 9 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 3 / 6 | 3 |  |  |  | 3 |
-| **Ensemble** | **24 / 45** | **213** | **1** | **35** | **146** | **31** |
+| **Ensemble** | **25 / 45** | **213** | **1** | **35** | **146** | **31** |
 
-Constats fermés : 142 sur 213 (lot 2.7 : AUDIT-PERF-01, 02 ; lot 5.3 : AUDIT-DATA-22 ; lot 5.2 : AUDIT-FIN-41, 42 ; lot 2.6 : AUDIT-SEC-02 à 07, AUDIT-RES-06 ; lot 2.5 : AUDIT-ARCH-03 ; lot 2.4 : AUDIT-ARCH-02, 04, 05, 07, AUDIT-FIN-39 ; lot 2.3 : AUDIT-TEST-03 ; lot 2.2 : AUDIT-CI-02, AUDIT-REPO-06 ; lot 2.1 : AUDIT-ARCH-08, AUDIT-REPO-01 à 04, AUDIT-TYPE-01, 03 ; lot 1.14 : AUDIT-RES-02 à 05, AUDIT-ARCH-06, AUDIT-BUG-13, 14 ; lot 1.13 : AUDIT-BUG-03, 09 à 12, AUDIT-DATA-10, 15, 21, AUDIT-UX-26, AUDIT-UX-27 ; lot 1.12 : AUDIT-ARCH-01, AUDIT-BUG-04, AUDIT-BUG-26, AUDIT-DATA-07 à 09, 13, 14, 16 ; lot 1.11 : AUDIT-DATA-11, 12, 19 ; lot 1.10 : AUDIT-TIME-01 à 10, AUDIT-FIN-37, AUDIT-FIN-38 ; lot 1.9 : AUDIT-FIN-18, 24, 26, 29, 31, 34, AUDIT-BUG-15, AUDIT-BUG-27 ; lot 1.8 : AUDIT-FIN-16, 17, 19, 27, AUDIT-BUG-05, AUDIT-BUG-08 ; lot 1.7 : AUDIT-FIN-12 à 15, 21 à 23, 25, 28, 32, 33, AUDIT-UX-30 ; lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
+Constats fermés : 144 sur 213 (lot 2.8 : AUDIT-DOC-01, 02 ; lot 2.7 : AUDIT-PERF-01, 02 ; lot 5.3 : AUDIT-DATA-22 ; lot 5.2 : AUDIT-FIN-41, 42 ; lot 2.6 : AUDIT-SEC-02 à 07, AUDIT-RES-06 ; lot 2.5 : AUDIT-ARCH-03 ; lot 2.4 : AUDIT-ARCH-02, 04, 05, 07, AUDIT-FIN-39 ; lot 2.3 : AUDIT-TEST-03 ; lot 2.2 : AUDIT-CI-02, AUDIT-REPO-06 ; lot 2.1 : AUDIT-ARCH-08, AUDIT-REPO-01 à 04, AUDIT-TYPE-01, 03 ; lot 1.14 : AUDIT-RES-02 à 05, AUDIT-ARCH-06, AUDIT-BUG-13, 14 ; lot 1.13 : AUDIT-BUG-03, 09 à 12, AUDIT-DATA-10, 15, 21, AUDIT-UX-26, AUDIT-UX-27 ; lot 1.12 : AUDIT-ARCH-01, AUDIT-BUG-04, AUDIT-BUG-26, AUDIT-DATA-07 à 09, 13, 14, 16 ; lot 1.11 : AUDIT-DATA-11, 12, 19 ; lot 1.10 : AUDIT-TIME-01 à 10, AUDIT-FIN-37, AUDIT-FIN-38 ; lot 1.9 : AUDIT-FIN-18, 24, 26, 29, 31, 34, AUDIT-BUG-15, AUDIT-BUG-27 ; lot 1.8 : AUDIT-FIN-16, 17, 19, 27, AUDIT-BUG-05, AUDIT-BUG-08 ; lot 1.7 : AUDIT-FIN-12 à 15, 21 à 23, 25, 28, 32, 33, AUDIT-UX-30 ; lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
 
 ---
 
@@ -102,7 +104,7 @@ Constats fermés : 142 sur 213 (lot 2.7 : AUDIT-PERF-01, 02 ; lot 5.3 : AUDIT-DA
 | ARB-20 | Argent des parents | **Gardé** : il devient l'argent de l'utilisateur, sans compter comme épargne ni comme gain ; plus de restitution | Le rendre (l'app sait toujours l'enregistrer) | 1.15 | décidé par le propriétaire le 30 déc. 2026 |
 | ARB-21 | Payer le prêt étudiant | **Avec la paie, et la réserve pour les mois serrés.** Chaque mensualité payée avec la paie libère le même montant de la réserve | Tout payer avec la réserve d'abord | 1.15 | proposé le 30 déc. 2026 |
 
-**Déjà tranché, à ne pas reproposer** : pas de connexion bancaire, pas de nouvelle entrée de menu ni de carte permanente sur l'Accueil, téléphone d'abord, restitution faite à la main, fusion automatique des saisies de deux appareils, « acheter un logement » et les autres idées refusées de l'ancien `ROADMAP.md`.
+**Déjà tranché, à ne pas reproposer** : pas de connexion bancaire, pas de nouvelle entrée de menu ni de carte permanente sur l'Accueil, téléphone d'abord, restitution faite à la main, fusion automatique des saisies de deux appareils, « acheter un logement » et les autres idées refusées de [`docs/HISTORIQUE.md`](HISTORIQUE.md).
 
 ---
 
@@ -518,7 +520,7 @@ Constats fermés : 142 sur 213 (lot 2.7 : AUDIT-PERF-01, 02 ; lot 5.3 : AUDIT-DA
 
 <a id="lot-2-8"></a>
 
-- [ ] **Lot 2.8 : Documentation et présentation du dépôt**
+- [x] **Lot 2.8 : Documentation et présentation du dépôt** (1er janvier 2027)
   - **But** : Un développeur démarre en dix minutes ; un visiteur comprend en dix secondes.
   - **Constats** (2 P2, 1 P3) : [AUDIT-DOC-01](AUDIT.md#audit-doc-01) P2 · [AUDIT-DOC-02](AUDIT.md#audit-doc-02) P2 · [AUDIT-REPO-05](AUDIT.md#audit-repo-05) P3
   - **Fichiers** : `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `MAINTENANCE.md`, `src/services/drive/session.ts`, `.env.example` (nouveau), `docs/HISTORIQUE.md` (nouveau), `package.json`
@@ -530,7 +532,8 @@ Constats fermés : 142 sur 213 (lot 2.7 : AUDIT-PERF-01, 02 ; lot 5.3 : AUDIT-DA
   - **Tests attendus**
     - Contrôle des liens ; clone neuf, installation et démarrage en mode démo.
   - **Gestes du propriétaire** (dans le navigateur ou sur le téléphone, jamais par Claude)
-    - GitHub → About : description, sujets et image d'aperçu (textes fournis).
+    - GitHub → page du dépôt → roue dentée à côté de *About*. Description : « Pécule, une app d'épargne personnelle pour la France. Vos données restent dans un fichier, sur votre Google Drive. » Site : `https://pecule-app.com/presentation.html`. Sujets : `pwa`, `react`, `typescript`, `epargne`, `finance-personnelle`, `google-drive`, `cloudflare-workers`.
+    - GitHub → *Settings* → *General* → *Social preview* : l'image `public/presentation/apercu.jpg`.
 
 **Fin de la phase 2** : tous les lots cochés, types, lint, tests, build et parcours de bout en bout verts, notes de relais à jour, bilan donné dans la discussion.
 

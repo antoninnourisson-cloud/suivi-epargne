@@ -4,7 +4,7 @@
 // relus (scripts/doc-amounts.json). Un nouveau montant arrête la CI et le commit : exemple inventé, il s'ajoute à
 // la liste ; montant réel, il se retire. Les montants ronds et les plafonds officiels ne sont pas concernés.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,7 +28,10 @@ export const unknownAmounts = (files, known) => {
 
 /** Montants inconnus de ces documents du dépôt (par défaut, tous). */
 export const checkDocuments = (
-  files = execFileSync('git', ['ls-files', '*.md'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean),
+  files = execFileSync('git', ['ls-files', '*.md'], { cwd: ROOT, encoding: 'utf8' })
+    .split('\n')
+    // Un document déplacé reste dans la liste de Git jusqu'au commit.
+    .filter(file => file && existsSync(path.join(ROOT, file))),
 ) =>
   unknownAmounts(
     new Map(files.map(file => [file, readFileSync(path.join(ROOT, file), 'utf8')])),

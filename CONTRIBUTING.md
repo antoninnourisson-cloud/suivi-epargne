@@ -20,6 +20,20 @@ npm run dev
 
 Ouvrez ensuite <http://localhost:5173/?demo=1> : l'app se charge avec des données fictives, sans compte Google, et n'écrit rien sur Drive. Le serveur (`worker/`) a ses propres instructions dans [worker/README.md](worker/README.md).
 
+### Se connecter à un vrai Google Drive
+
+La démo suffit pour presque tout. Sans réglage, l'app locale se connecte avec le client Google de Pécule, qui accepte `http://localhost:5173` : elle crée alors son fichier sur **votre** Drive. Pour votre propre version, créez votre projet dans la [console Google Cloud](https://console.cloud.google.com/) :
+
+1. activez les API *Google Drive* et *Google Picker* ;
+2. créez un client OAuth « Application Web », avec `http://localhost:5173` dans les origines JavaScript (et `http://localhost:8787/auth/callback` dans les URI de redirection si vous lancez aussi le serveur) ;
+3. copiez [`.env.example`](.env.example) sous le nom `.env.development.local`, et mettez l'identifiant du client dans `VITE_GOOGLE_CLIENT_ID`.
+
+Passez l'écran de consentement « En production » : en mode test, Google coupe la session au bout de 7 jours. La clé « Picker » et la clé Gemini se saisissent dans les Paramètres de l'app, jamais dans un fichier du dépôt.
+
+### Lancer aussi le serveur
+
+Dans `worker/` : `npm run setup-secrets -- --dev` (écrit `.dev.vars`, ignoré par Git), puis `npm run dev`. Ajoutez `VITE_BACKEND_URL=http://localhost:8787` à `.env.development.local`.
+
 ## Proposer une modification
 
 1. Créez une branche depuis `main` (`fix/…`, `feat/…`, `docs/…`).

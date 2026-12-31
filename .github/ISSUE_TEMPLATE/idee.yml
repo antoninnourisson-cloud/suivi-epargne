@@ -4,7 +4,7 @@ labels: [idée]
 body:
   - type: markdown
     attributes:
-      value: "Les pistes déjà prévues ou abandonnées sont dans [ROADMAP.md](https://github.com/antoninnourisson-cloud/suivi-epargne/blob/main/ROADMAP.md). Aucune donnée réelle, s'il vous plaît. Une question plutôt qu'une idée ? contact@pecule-app.com. Les échanges suivent le [code de conduite](https://github.com/antoninnourisson-cloud/suivi-epargne/blob/main/CODE_OF_CONDUCT.md)."
+      value: "Ce qui est prévu est dans la [feuille de route](https://github.com/antoninnourisson-cloud/suivi-epargne/blob/main/docs/ROADMAP.md), ce qui a été refusé dans l'[historique](https://github.com/antoninnourisson-cloud/suivi-epargne/blob/main/docs/HISTORIQUE.md). Aucune donnée réelle, s'il vous plaît. Une question plutôt qu'une idée ? contact@pecule-app.com. Les échanges suivent le [code de conduite](https://github.com/antoninnourisson-cloud/suivi-epargne/blob/main/CODE_OF_CONDUCT.md)."
   - type: textarea
     id: need
     attributes:

@@ -1,4 +1,6 @@
-# Roadmap
+# Historique (clos le 31 décembre 2026)
+
+> **Journal clos : rien n'est à faire ici.** Ce qui vient ensuite est dans [ROADMAP.md](ROADMAP.md), les échéances dans [MAINTENANCE.md § 4](../MAINTENANCE.md#4-calendrier-de-lannée), les notes techniques dans [MAINTENANCE.md § 10](../MAINTENANCE.md#10-notes-techniques). Ce fichier garde ce qui a été fait avant la version 1.0, et les idées refusées, pour ne pas les reproposer. Les chemins cités sont ceux du jour où chaque ligne a été écrite.
 
 ## Livré
 
@@ -145,7 +147,7 @@ Six lectures (dates de 2027, écrans, finances, IA, expérience, technique), 90 
     - **TypeScript 7** (compilateur natif) : **pas encore**, évalué le 30 octobre 2026. TypeScript 7.0.2 est sorti en juillet 2026 mais n'expose plus l'API JavaScript de TypeScript 6 (le paquet n'exporte que des modules `unstable/*`) ; `typescript-eslint` 8.72 exige `typescript` < 6.1 et sa prise en charge attend une API de TypeScript 7.1 ([#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940), essai en cours [#12803](https://github.com/typescript-eslint/typescript-eslint/pull/12803)). Vite et Vitest ne lisent pas les types (ils les retirent seulement) : seul `npm run typecheck` (`tsc --noEmit`) profiterait de la vitesse de TypeScript 7. Passer quand `typescript-eslint` l'accepte, sans installer deux TypeScript côte à côte en attendant ;
     - **regrouper les petits fichiers JS** quand Rolldown aura un équivalent sûr de `experimentalMinChunkSize` (Rollup) : depuis Vite 8, 76 fichiers JS au lieu de 41 (précache 89 entrées au lieu de 54, même poids). Un groupe « partagé » dans `codeSplitting` a été essayé : sans `strictExecutionOrder`, l'app plante au démarrage (ordre d'exécution des modules) ; avec, le fichier principal devient une coquille de 40 octets ;
     - **API du serveur sur `api.pecule-app.com`** : **fait le 30 octobre 2026** (domaine personnalisé sur `suivi-epargne-api`, URI de redirection Google ajouté, règle de limitation de débit « API et site » à la place de « Leaked credential check », qui occupait l'unique règle gratuite et ne protégeait rien : Pécule n'a aucun formulaire de mot de passe ; `deploy.yml` ne publie le site que si le serveur répond). Suites faites le 2 novembre 2026 : ancienne adresse fermée (`workers_dev = false`), champ `site.hsts` retiré de `/status` (sur la zone, le Worker lit le site sans passer par `pecule-edge` ; la surveillance vérifie l'en-tête elle-même), veille fiscale planifiée `0 5 * * MON` (en chiffres, Cloudflare compte 1 = dimanche : elle tournait le dimanche). Client OAuth et clés Google nettoyés le 4 novembre 2026 (plus aucune adresse `workers.dev` ni `vercel.app`) ;
-  - risques résiduels connus de la sécurité : voir [SECURITY.md](SECURITY.md) (*Limites connues*).
+  - risques résiduels connus de la sécurité : voir [SECURITY.md](../SECURITY.md) (*Limites connues*).
 
 ### Abandonné
 - **Ouverture à d'autres utilisateurs sur invitation** (octobre 2026) : liée au Play Store, abandonnée avec lui. Pécule reste une app personnelle.
@@ -154,12 +156,3 @@ Six lectures (dates de 2027, écrans, finances, IA, expérience, technique), 90 
 ### En continu
 - Architecture : montants en centimes, store et moteur de synchronisation. Le serveur réutilise déjà `src/lib`, `src/types.ts` et `src/constants.ts` de l'app (rappels, `migrate()`) ; un paquet `domain/` séparé n'existe pas et n'est pas prévu.
 - Maintenance : versions majeures (voir *exploitation* ci-dessus et le calendrier de MAINTENANCE.md § 4), ESLint 10 dès qu'`eslint-plugin-jsx-a11y` l'accepte, TypeScript 7 dès que typescript-eslint le prend en charge (voir *exploitation*).
-
-## Notes techniques à ne pas perdre
-
-- **Google Picker avec `drive.file`** : le Picker doit recevoir `.setAppId()` (le préfixe numérique du `CLIENT_ID`). Sans ça, le fichier semble sélectionnable, mais l'accès n'est jamais accordé : la lecture renvoie un 404 silencieux.
-- **Modèles Gemini** : Google les déprécie régulièrement. Le modèle principal est `DEFAULT_GEMINI_MODEL` (`src/services/geminiModel.ts`), les modèles de repli sont `FALLBACK_MODELS` dans `src/services/geminiService.ts`. Un modèle retiré (404) est sauté automatiquement.
-- **Onglets PWA restés ouverts** : un onglet qui exécute une ancienne version peut effacer des champs récents du fichier Drive. L'app se recharge donc dès qu'un nouveau service worker prend le contrôle de la page (`src/index.tsx`).
-- **Session du serveur** : l'écran de consentement OAuth doit rester « En production ». En mode test, Google fait expirer les refresh tokens au bout de 7 jours.
-- **Mouvements `kind`** : `valuation` (variation de valeur), `parental` (part des parents), `adjustment` (correction, pas de l'épargne). Seuls les mouvements sans `kind`, hors solde initial et après `config.trackingStartDate`, comptent comme épargne (`isSavingsFlow` dans `src/lib/finance/savings.ts`). Tout changement de solde passe par `src/lib/accountOps.ts`.
-- **Déconnexion en mode serveur** : ne jamais révoquer le jeton Google côté navigateur. La révocation annule tout l'accord, refresh token du serveur compris, et déconnecterait tous les appareils.

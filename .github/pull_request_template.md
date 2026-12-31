@@ -12,4 +12,4 @@
 - [ ] Chiffre fiscal modifié : source officielle citée
 - [ ] Accessibilité : libellés des champs, `aria-label` des boutons icônes, navigation au clavier
 - [ ] Aucune donnée réelle (montant, fiche de paie, avis d'imposition) dans le code, les tests ou les captures
-- [ ] Documentation à jour si besoin (README, MAINTENANCE, worker/README, page de confidentialité, wiki)
+- [ ] Documentation à jour si besoin (README, docs/FONCTIONS, docs/ARCHITECTURE, MAINTENANCE, worker/README, page de confidentialité, wiki)
