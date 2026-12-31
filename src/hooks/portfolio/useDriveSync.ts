@@ -3,14 +3,13 @@
 // automatique. Les règles et les gestes sont dans syncController, sans React ; ce hook s'y abonne.
 import { clockDate } from '../../lib/clock';
 import { useState, useRef, useEffect, useMemo, useReducer } from 'react';
-import { lsDel } from '../../lib/storage';
 import { initialSyncStatus, syncReducer } from '../../lib/sync/syncStatus';
 import { setOnAuthLost, type DriveFileInfo } from '../../services/googleDriveService';
-import { BACKUP_KEY, LAST_SAVE_KEY } from './keys';
+import { LAST_SAVE_KEY } from './keys';
 import { browserOnline, canonicalDoc, type ConflictChoice, type ConflictCtx, type StoredSnapshot, type SyncConflictView } from './syncShared';
 import type { UnreadableCopy } from './localCopies';
 import { buildConflictView, useDeviceIdentity } from './conflictView';
-import type { StatusSnapshot } from './syncContext';
+import type { LastSave, StatusSnapshot } from './syncContext';
 import { createSyncController } from './syncController';
 import { useAutoSave } from './useAutoSave';
 import type { DocumentState } from './useDocument';
@@ -24,7 +23,7 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
   // État de synchronisation exposé à l'UI (bannières, indicateur) : un seul objet.
   const [status, dispatch] = useReducer(syncReducer, browserOnline(), initialSyncStatus);
   const [driveFileId, setDriveFileId] = useState<string | null>(null);
-  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [lastSave, setLastSave] = useState<LastSave | null>(null);
   const [localBackup, setLocalBackup] = useState<StoredSnapshot | null>(null);
   // Copies jamais envoyées qui n'ont pas pu être relues : signalées (bannière), jamais ignorées en silence.
   const [unreadableCopies, setUnreadableCopies] = useState<UnreadableCopy[]>([]);
@@ -61,7 +60,7 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
     docState, makeStamp, deviceId,
     status: () => rendered.current.status, otherFiles: () => rendered.current.otherFiles, localEditedAt: () => localEditedAt.current,
     ui: {
-      dispatch, setDriveFileId, setLastSavedAt, setLocalBackup, setUnreadableCopies, setRemoteUpdatedAt, setOtherFiles, setDataShown,
+      dispatch, setDriveFileId, setLastSave, setLocalBackup, setUnreadableCopies, setRemoteUpdatedAt, setOtherFiles, setDataShown,
       setOfflineDataAt, setLoadCount, setRetryTick, setConflictState,
     },
   }));
@@ -103,7 +102,7 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
     if (!engine.hasData) return;
     const timer = setTimeout(() => {
       const canon = canonicalDoc(doc);
-      if (canon === engine.drive.canon) { mirror.cancel(); lsDel(BACKUP_KEY); return; }
+      if (engine.nothingToKeep(canon)) { mirror.clear(); return; }
       // Chiffrée (voir localVault) ; réécrite seulement si Drive n'a pas rattrapé entre-temps.
       void mirror.write(buildData(), canon);
     }, MIRROR_DELAY_MS);
@@ -161,7 +160,7 @@ export const useDriveSync = (isAuthenticated: boolean, docState: DocumentState) 
     duplicateFile: (otherFiles.length > 0 ? otherFiles[0] : null) as DriveFileInfo | null,
     localBackup,
     unreadableCopies,
-    lastSavedAt,
+    lastSave,
     remoteUpdatedAt,
     dataShown,
     offlineDataAt,

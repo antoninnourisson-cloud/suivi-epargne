@@ -14,11 +14,20 @@ import type { DocumentState } from './useDocument';
 /** Dernier état affiché, lu par le code asynchrone sans le réabonner. */
 export type StatusSnapshot = SyncStatus & { syncConflict: boolean; localBackup: StoredSnapshot | null; isAuthenticated: boolean };
 
+/** Dernière écriture confirmée sur Drive pendant cette session. */
+export interface LastSave {
+  at: Date;
+  /** Tout ce qui était affiché est parti : aucune saisie plus récente n'attend encore. */
+  complete: boolean;
+  /** Rien de saisi : seulement le point du mois, ajouté par l'app. */
+  quiet: boolean;
+}
+
 /** État React que la synchronisation met à jour (setters stables). */
 export interface SyncUi {
   dispatch: Dispatch<SyncEvent>;
   setDriveFileId: Dispatch<SetStateAction<string | null>>;
-  setLastSavedAt: Dispatch<SetStateAction<Date | null>>;
+  setLastSave: Dispatch<SetStateAction<LastSave | null>>;
   setLocalBackup: Dispatch<SetStateAction<StoredSnapshot | null>>;
   setUnreadableCopies: Dispatch<SetStateAction<UnreadableCopy[]>>;
   setRemoteUpdatedAt: Dispatch<SetStateAction<number | null>>;

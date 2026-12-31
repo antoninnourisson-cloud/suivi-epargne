@@ -21,6 +21,8 @@ export interface SyncStatus {
   sessionExpired: boolean;
   /** Fichier écrit par une version plus récente de l'app : lecture seule jusqu'à la mise à jour. */
   appOutdated: boolean;
+  /** La dernière saisie n'est ni sur Drive ni gardée sur l'appareil (stockage plein ou bloqué) : à dire, app à garder ouverte. */
+  unprotected: boolean;
   /** Échec à montrer : passager (nouvel essai automatique) ou durable (on attend l'utilisateur). */
   error: SyncErrorInfo | null;
 }
@@ -38,11 +40,12 @@ export type SyncEvent =
   | { type: 'error-cleared' }
   | { type: 'saving'; value: boolean }
   | { type: 'outdated'; value: boolean }
+  | { type: 'unprotected'; value: boolean }
   /** Déconnexion : plus rien à signaler (le réseau, lui, reste ce qu'il est). */
   | { type: 'reset' };
 
 export const initialSyncStatus = (online: boolean): SyncStatus => ({
-  loading: false, saving: false, offline: !online, loadFailed: false, sessionExpired: false, appOutdated: false, error: null,
+  loading: false, saving: false, offline: !online, loadFailed: false, sessionExpired: false, appOutdated: false, unprotected: false, error: null,
 });
 
 /** Transition d'état. Renvoie le même objet quand rien ne change (pas de nouveau rendu). */
@@ -68,8 +71,10 @@ export const syncReducer = (s: SyncStatus, e: SyncEvent): SyncStatus => {
       return s.saving === e.value ? s : { ...s, saving: e.value };
     case 'outdated':
       return s.appOutdated === e.value ? s : { ...s, appOutdated: e.value };
+    case 'unprotected':
+      return s.unprotected === e.value ? s : { ...s, unprotected: e.value };
     case 'reset':
-      return { ...s, loadFailed: false, sessionExpired: false, appOutdated: false, error: null };
+      return { ...s, loadFailed: false, sessionExpired: false, appOutdated: false, unprotected: false, error: null };
   }
 };
 
@@ -82,27 +87,37 @@ export type SyncPhase =
   /** Envoi arrêté jusqu'à une action de l'utilisateur : jamais « Synchronisé » dans ce cas. */
   | { kind: 'blocked'; reason: SyncBlockReason }
   | { kind: 'saving' }
-  | { kind: 'error' }
+  | { kind: 'error'; info: SyncErrorInfo }
   | { kind: 'conflict' }
+  /** Une copie de cet appareil, jamais envoyée, attend le choix de l'utilisateur (bandeau). */
+  | { kind: 'local-copy' }
   | { kind: 'saved'; at: Date }
   | { kind: 'idle' };
 
 /**
  * Priorité : hors ligne, envoi arrêté (session expirée, fichier d'une version plus récente,
- * chargement raté), écriture en cours, erreur, choix en attente, puis dernière écriture
+ * chargement raté), écriture en cours, erreur, choix en attente (versions, copie locale), puis dernière écriture
  * confirmée. Un envoi arrêté passe avant la dernière écriture : sans cela, l'indicateur
  * resterait vert (« Synchronisé ») pendant que les saisies s'accumulent sur l'appareil.
  */
-export const syncPhase = (s: SyncStatus, conflictOpen: boolean, lastSavedAt: Date | null): SyncPhase =>
+export const syncPhase = (s: SyncStatus, o: { conflictOpen: boolean; hasLocalBackup: boolean }, lastSavedAt: Date | null): SyncPhase =>
   s.offline ? { kind: 'offline' }
   : s.sessionExpired ? { kind: 'blocked', reason: 'session' }
   : s.appOutdated ? { kind: 'blocked', reason: 'outdated' }
   : s.loadFailed ? { kind: 'blocked', reason: 'load-failed' }
   : s.saving ? { kind: 'saving' }
-  : s.error ? { kind: 'error' }
-  : conflictOpen ? { kind: 'conflict' }
+  : s.error ? { kind: 'error', info: s.error }
+  : o.conflictOpen ? { kind: 'conflict' }
+  : o.hasLocalBackup ? { kind: 'local-copy' }
   : lastSavedAt ? { kind: 'saved', at: lastSavedAt }
   : { kind: 'idle' };
+
+/**
+ * À dire à l'écran : la dernière saisie n'est gardée nulle part et aucun envoi ne la mettra à l'abri dans la
+ * minute. Pendant un envoi normal, rien : elle arrive sur Drive.
+ */
+export const entriesAtRisk = (s: SyncStatus, o: { conflictOpen: boolean }): boolean =>
+  s.unprotected && (s.offline || s.sessionExpired || s.appOutdated || s.loadFailed || o.conflictOpen || (!!s.error && !s.saving));
 
 /** Pourquoi « Envoyer puis se déconnecter » est impossible maintenant (null : possible). */
 export type SendBlocker = 'local-backup' | 'conflict' | 'session' | 'outdated' | 'load-failed' | 'offline';

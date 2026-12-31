@@ -38,8 +38,8 @@
 1. ✅ *Réglé le 25 décembre 2026, certificat valable jusqu'au 25 mars 2027.* **Le site peut devenir inaccessible le 31 décembre 2026 à 14 h 49** (AUDIT-RES-01, P0). Le certificat servi par GitHub expire et son renouvellement est bloqué. La surveillance regarde un autre certificat et reste au vert.
 2. ✅ *Réglé le 25 décembre 2026 (lot 1.1 pour la clôture, lot 1.2 pour la restitution).* **La clôture de l'année, ouverte le 1er janvier 2027, peut fausser les soldes de plusieurs façons** (AUDIT-FIN-01 à 06, AUDIT-DATA-06, P1) : intérêts enregistrés sans avoir été saisis, comptés deux fois, proposés avant impôt ; champ vidé enregistré à 0 €. La restitution datée du 2 janvier ou après perd les intérêts de 2026 dans le relevé (AUDIT-FIN-07).
 3. ✅ *Réglé le 28 décembre 2026 (`6b03bd7`, lot 1.4).* **« Annuler » n'est exact que pour la dernière opération** (AUDIT-DATA-01 et 02, P1). Annuler dans le désordre fait revenir un dépôt annulé, ou fait disparaître la moitié d'un virement : 2 000 € de patrimoine en moins dans l'essai, sans message.
-4. ✅ *Réglé le 31 décembre 2026 pour la restauration (lot 1.12) ; le stockage plein, AUDIT-DATA-10, attend le lot 1.13.* **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
-5. *AUDIT-BUG-04 réglé le 31 décembre 2026 (lot 1.12).* **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
+4. ✅ *Réglé le 31 décembre 2026 (lot 1.12 pour la restauration, lot 1.13 pour la mémoire pleine).* **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
+5. *AUDIT-BUG-04 et AUDIT-BUG-03 réglés le 31 décembre 2026 (lots 1.12 et 1.13) ; AUDIT-RES-02 attend le lot 1.14.* **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
 ### Répartition des 207 constats
 
@@ -1108,7 +1108,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-10 · `[P1 - Dette Majeure]` · Stockage du navigateur plein : la saisie n'est plus protégée sur l'appareil, et rien ne le dit
 
-**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (les grosses copies vont dans IndexedDB (`src/services/copyStore.ts`), un renvoi garde leur place ; une petite copie reste où elle était, lisible par la version précédente de l'app. Mémoire pleine : la copie hors ligne part la première, puis les plus vieilles versions mises de côté, jamais la saisie ; si rien n'y fait, l'écran demande de laisser Pécule ouvert. Protégé par `src/services/copyStore.test.ts`, `src/hooks/portfolio/syncController.test.ts` et `e2e/drive-sync.spec.ts` (25 000 mouvements)) · **Lot** : 1.13 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/portfolio/localCopies.ts:139`, `src/hooks/portfolio/localCopies.ts:148`, `src/services/setAsideVersions.ts:76`, `src/lib/storage.ts:1`
 - **Preuve** : Mesure avec un faux Drive, sur la version de production construite le jour de l'audit. Fichier de 25 000 mouvements (3 064 Ko) : la copie hors ligne chiffrée pèse 4 207 Ko et occupe presque tout le stockage du navigateur (environ 5 Mo). Le miroir des saisies ne peut plus être écrit. L'échec tombe dans `.catch(() => { /* filet de secours seulement */ })` : aucun message, aucune trace. Même essai avec 2 500 mouvements (311 Ko) : la saisie est gardée et proposée au retour.
@@ -1199,7 +1199,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-15 · `[P2 - Craft & Polish Pro]` · Miroir des saisies : un échec d'écriture est avalé, et deux onglets se partagent la même place
 
-**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (un onglet n'efface et ne remplace que sa propre copie, celle d'un autre est d'abord mise à l'abri ; un échec d'écriture est dit à l'écran et noté au journal. Protégé par `src/hooks/portfolio/syncController.test.ts`) · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/portfolio/localCopies.ts:139-148`, `src/hooks/portfolio/useSaveQueue.ts:79`, `src/hooks/portfolio/useDriveSync.ts:275`, `src/app/SyncBanners.tsx:33-41`
 - **Preuve** : Le `false` de storeBeforeSetAside est ignoré, puis `.catch(() => { /* filet de secours seulement */ })`.<br>
@@ -1290,7 +1290,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-21 · `[P2 - Craft & Polish Pro]` · Deux comptes Google sur le même appareil : les copies locales connaissent leur fichier, pas leur compte
 
-**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (l'empreinte du compte Google est notée à côté de chaque copie (`about.get` de Drive, permis par le droit `drive.file` déjà accordé, vérifié sur la page officielle le jour même). La copie d'un autre compte n'est ni proposée, ni signalée, ni effacée. Trouvé en plus : un second onglet passé à un autre compte pouvait faire écrire les données du premier chez le second, c'est refusé. Protégé par `src/hooks/portfolio/syncController.test.ts`, `src/services/drive/account.test.ts` et `e2e/drive-sync.spec.ts`) · **Lot** : 1.13 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/hooks/portfolio/localCopies.ts` (`findDeviceTrace`), `src/hooks/portfolio/driveLoad.ts` (`inMemory`, `proposeUnsynced`)
 - **Preuve** : Trouvé par la relecture du lot 1.12. Une copie jamais envoyée porte l'identifiant de son fichier Drive, rien sur le compte Google. Quand ce fichier n'est pas dans la liste, l'app ne sait pas s'il a disparu du même compte ou s'il appartient à un autre.
@@ -1381,7 +1381,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-03 · `[P1 - Dette Majeure]` · Drive qui se tait ou coupe pendant sa réponse : enregistrement bloqué sans message, ou « erreur inattendue » au lieu de « hors ligne »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (le délai couvre la réponse entière, pas seulement son début : `src/services/timedFetch.ts`, seul passage des demandes à Drive et au serveur. Un silence ou une coupure devient « hors ligne », un contenu abîmé reste une erreur de contenu. Protégé par `src/services/timedFetch.test.ts`, `googleDriveService.regressions.test.ts` et `backendService.test.ts`) · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/services/drive/session.ts:339`, `src/services/drive/session.ts:345`, `src/services/drive/dataFile.ts:38`, `src/services/drive/dataFile.ts:46`, `src/services/drive/dataFile.ts:64`, `src/services/drive/picker.ts:91`, `src/services/backendService.ts:233`, `src/hooks/portfolio/useDriveSync.ts:118`, `src/hooks/portfolio/useDriveSync.ts:135`, `src/hooks/portfolio/useDriveSync.ts:240`, `src/hooks/portfolio/useDriveLoad.ts:241`, `src/lib/syncErrors.ts:47`
 - **Preuve** : fetchWithTimeout : `try { return await fetch(url, {signal}) } finally { clearTimeout(timer) }` : le délai de 30 s s'arrête dès les en-têtes, puis `res.json()` se lit sans délai chez les appelants. Le commentaire promet pourtant « Toute requête a un délai maximal : sans lui, [...] le mutex de sauvegarde occupé POUR TOUJOURS ».<br>
@@ -1475,7 +1475,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-09 · `[P2 - Craft & Polish Pro]` · Saisie perdue en silence si le réseau revient pendant l'ouverture de la copie hors ligne
 
-**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (un seul chargement à la fois, et les saisies relues juste avant de changer l'écran. Protégé par `src/hooks/portfolio/syncController.test.ts`) · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/portfolio/useDriveLoad.ts:128-137`, `src/hooks/portfolio/useDriveLoad.ts:182-198`, `src/hooks/portfolio/useDriveSync.ts:131-135`, `src/App.tsx:164`
 - **Preuve** : L'état hors ligne est relevé au début du chargement, avant que la copie ne s'affiche.<br>
@@ -1493,7 +1493,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-10 · `[P2 - Craft & Polish Pro]` · Faux conflit au changement de mois : l'écran « Vos données ont changé ici » s'ouvre sans aucune saisie
 
-**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (un point du mois en cours, ajouté par l'app, n'est plus une saisie : la version de Drive s'affiche sans question ; une vraie saisie ouvre toujours le choix. Protégé par `src/hooks/portfolio/syncController.test.ts` et `src/lib/sync/engine.test.ts`) · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/portfolio/useMonthlySnapshots.ts:20-36`, `src/lib/monthlyPoints.ts:26-30`, `src/hooks/portfolio/useDriveSync.ts:248-251`, `src/hooks/portfolio/useDriveSync.ts:305-316`
 - **Preuve** : Sortie du banc :<br>
@@ -1508,7 +1508,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-11 · `[P2 - Craft & Polish Pro]` · « Tout enregistrer » affiche « Enregistré » alors que seule la saisie précédente est arrivée sur Drive
 
-**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (chaque enregistrement confirmé dit s'il contient la dernière saisie. Protégé par `src/hooks/useSaveFeedback.test.tsx` et `src/hooks/portfolio/syncController.test.ts`) · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/hooks/useSaveFeedback.ts:32-44`, `src/components/AccountUpdate.tsx:238`
 - **Preuve** : Commentaire : « tout lastSavedAt strictement postérieur constitue la preuve que NOTRE écriture est bien partie ».<br>
@@ -1525,7 +1525,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-12 · `[P2 - Craft & Polish Pro]` · États dérivés qui ne suivent pas leur cause : pastille de l'icône et hausse de salaire
 
-**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (pastille recalculée à minuit et effacée à la déconnexion ; hausse de salaire retenue par fiche de paie. Protégé par `src/app/useBackgroundTasks.test.ts` et `src/app/usePayRaise.test.ts`) · **Lot** : 1.13 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/app/useBackgroundTasks.ts:19-26`, `src/app/usePayRaise.ts:19-41`
 - **Preuve** : useAppBadge : `if (!enabled) return;` sans effacement, et dépendances [fullData, enabled] seulement (aucun autre appel à clearAppBadge dans src ni public). usePayRaise : `handled` passe à vrai et n'est jamais remis à faux.
@@ -3282,7 +3282,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-26 · `[P2 - Craft & Polish Pro]` · Le premier enregistrement de chaque ouverture n'affiche jamais « Enregistré »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (« Enregistré » dès le premier envoi confirmé, et jamais quand l'app n'a envoyé que son point du mois. Protégé par `src/app/sync.test.tsx`) · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/app/SyncBanners.tsx:120-129`, `src/app/sync.test.tsx:96-106`
 - **Preuve** : if (lastToastedSaveRef.current !== null) addToast(« Enregistré »). lastSavedAt vaut null au montage : la première valeur observée est un vrai enregistrement, pas « le montage ».<br>
@@ -3296,7 +3296,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-27 · `[P2 - Craft & Polish Pro]` · Le détail de la synchronisation dit faux dans deux cas : « nouvel essai prévu » et « À jour »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (le détail reprend la phrase du bandeau (nouvel essai ou non) et dit quand une copie attend un choix. Protégé par `src/app/SyncStatus.test.tsx` et `src/lib/sync/syncStatus.test.ts`) · **Lot** : 1.13 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/app/SyncStatus.tsx:61-64`, `src/hooks/portfolio/useDriveSync.ts:108-115`, `src/hooks/portfolio/useDriveSync.ts:348`, `src/App.tsx:212`
 - **Preuve** : case 'error' : « Un nouvel essai est prévu ». Or failSync ne programme rien quand l'échec est durable (Drive plein, droits retirés) : `if (info.transient) scheduleRetry(); else clearTimeout(...)`. L'état affiché ne reçoit pas la raison.<br>
@@ -3892,16 +3892,16 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.12 | [AUDIT-DATA-13](#audit-data-13) | P2 | Déconnexion pendant un envoi : la réponse de Drive réécrit une copie complète et un portefeuille vide proposé à « restaurer » | `[RÉSOLU]` |
 | 1.12 | [AUDIT-DATA-14](#audit-data-14) | P2 | Versions mises de côté effacées quand la session expire seule, bien avant les 30 jours annoncés | `[RÉSOLU]` |
 | 1.12 | [AUDIT-DATA-16](#audit-data-16) | P2 | Versions mises de côté illisibles : l'écran dit « Aucune version » et toute restauration est refusée sans issue | `[RÉSOLU]` |
-| 1.13 | [AUDIT-BUG-03](#audit-bug-03) | P1 | Drive qui se tait ou coupe pendant sa réponse : enregistrement bloqué sans message, ou « erreur inattendue » au lieu de « hors ligne » | `[OUVERT]` |
-| 1.13 | [AUDIT-DATA-10](#audit-data-10) | P1 | Stockage du navigateur plein : la saisie n'est plus protégée sur l'appareil, et rien ne le dit | `[OUVERT]` |
-| 1.13 | [AUDIT-BUG-09](#audit-bug-09) | P2 | Saisie perdue en silence si le réseau revient pendant l'ouverture de la copie hors ligne | `[OUVERT]` |
-| 1.13 | [AUDIT-BUG-10](#audit-bug-10) | P2 | Faux conflit au changement de mois : l'écran « Vos données ont changé ici » s'ouvre sans aucune saisie | `[OUVERT]` |
-| 1.13 | [AUDIT-BUG-11](#audit-bug-11) | P2 | « Tout enregistrer » affiche « Enregistré » alors que seule la saisie précédente est arrivée sur Drive | `[OUVERT]` |
-| 1.13 | [AUDIT-BUG-12](#audit-bug-12) | P2 | États dérivés qui ne suivent pas leur cause : pastille de l'icône et hausse de salaire | `[OUVERT]` |
-| 1.13 | [AUDIT-DATA-15](#audit-data-15) | P2 | Miroir des saisies : un échec d'écriture est avalé, et deux onglets se partagent la même place | `[OUVERT]` |
-| 1.13 | [AUDIT-DATA-21](#audit-data-21) | P2 | Deux comptes Google sur le même appareil : les copies locales connaissent leur fichier, pas leur compte | `[OUVERT]` |
-| 1.13 | [AUDIT-UX-26](#audit-ux-26) | P2 | Le premier enregistrement de chaque ouverture n'affiche jamais « Enregistré » | `[OUVERT]` |
-| 1.13 | [AUDIT-UX-27](#audit-ux-27) | P2 | Le détail de la synchronisation dit faux dans deux cas : « nouvel essai prévu » et « À jour » | `[OUVERT]` |
+| 1.13 | [AUDIT-BUG-03](#audit-bug-03) | P1 | Drive qui se tait ou coupe pendant sa réponse : enregistrement bloqué sans message, ou « erreur inattendue » au lieu de « hors ligne » | `[RÉSOLU]` |
+| 1.13 | [AUDIT-DATA-10](#audit-data-10) | P1 | Stockage du navigateur plein : la saisie n'est plus protégée sur l'appareil, et rien ne le dit | `[RÉSOLU]` |
+| 1.13 | [AUDIT-BUG-09](#audit-bug-09) | P2 | Saisie perdue en silence si le réseau revient pendant l'ouverture de la copie hors ligne | `[RÉSOLU]` |
+| 1.13 | [AUDIT-BUG-10](#audit-bug-10) | P2 | Faux conflit au changement de mois : l'écran « Vos données ont changé ici » s'ouvre sans aucune saisie | `[RÉSOLU]` |
+| 1.13 | [AUDIT-BUG-11](#audit-bug-11) | P2 | « Tout enregistrer » affiche « Enregistré » alors que seule la saisie précédente est arrivée sur Drive | `[RÉSOLU]` |
+| 1.13 | [AUDIT-BUG-12](#audit-bug-12) | P2 | États dérivés qui ne suivent pas leur cause : pastille de l'icône et hausse de salaire | `[RÉSOLU]` |
+| 1.13 | [AUDIT-DATA-15](#audit-data-15) | P2 | Miroir des saisies : un échec d'écriture est avalé, et deux onglets se partagent la même place | `[RÉSOLU]` |
+| 1.13 | [AUDIT-DATA-21](#audit-data-21) | P2 | Deux comptes Google sur le même appareil : les copies locales connaissent leur fichier, pas leur compte | `[RÉSOLU]` |
+| 1.13 | [AUDIT-UX-26](#audit-ux-26) | P2 | Le premier enregistrement de chaque ouverture n'affiche jamais « Enregistré » | `[RÉSOLU]` |
+| 1.13 | [AUDIT-UX-27](#audit-ux-27) | P2 | Le détail de la synchronisation dit faux dans deux cas : « nouvel essai prévu » et « À jour » | `[RÉSOLU]` |
 | 1.14 | [AUDIT-RES-02](#audit-res-02) | P1 | Rappels quotidiens : une panne du jeton Google est comptée comme une tournée réussie | `[OUVERT]` |
 | 1.14 | [AUDIT-ARCH-06](#audit-arch-06) | P2 | Adresse du serveur en dur dans le service worker des notifications, oubliée par la procédure de déménagement | `[OUVERT]` |
 | 1.14 | [AUDIT-BUG-13](#audit-bug-13) | P2 | « Me le rappeler demain » : report accepté en apparence alors qu'il ne l'est pas, et adresse du serveur écrite en dur | `[OUVERT]` |

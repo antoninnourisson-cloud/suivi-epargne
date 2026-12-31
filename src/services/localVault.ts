@@ -18,6 +18,9 @@
 // unitaires (jsdom sans IndexedDB) écrivent en clair partout : la condition
 // `import.meta.env.MODE === 'test'` est retirée du build publié. Les copies en clair restent
 // lisibles, puis sont réécrites chiffrées dès que la clé est là.
+import { createKeyValueDb } from '../lib/idb';
+import { readContent } from './copyStore';
+
 const DB_NAME = 'pecule-vault';
 const STORE = 'keys';
 const KEY_ID = 'local-backup';
@@ -31,12 +34,8 @@ const b64 = (buf: ArrayBuffer | Uint8Array) => {
 };
 const unb64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
-const openDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
-  const req = indexedDB.open(DB_NAME, 1);
-  req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-  req.onsuccess = () => resolve(req.result);
-  req.onerror = () => reject(req.error);
-});
+const keys = createKeyValueDb(DB_NAME, STORE);
+const isKey = (value: unknown): value is CryptoKey => !!value && typeof value === 'object' && 'algorithm' in value && 'usages' in value;
 
 let keyPromise: Promise<CryptoKey | null> | null = null;
 const getKey = (): Promise<CryptoKey | null> => {
@@ -44,32 +43,14 @@ const getKey = (): Promise<CryptoKey | null> => {
   keyPromise = (async () => {
     if (typeof indexedDB === 'undefined' || !globalThis.crypto?.subtle) return null;
     try {
-      const db = await openDb();
-      const existing = await new Promise<CryptoKey | undefined>((resolve, reject) => {
-        const r = db.transaction(STORE, 'readonly').objectStore(STORE).get(KEY_ID);
-        r.onsuccess = () => resolve(r.result as CryptoKey | undefined);
-        r.onerror = () => reject(r.error);
-      });
-      if (existing) return existing;
-      // Première clé : « lire ou écrire » dans UNE transaction en écriture. Deux onglets ouverts
-      // pour la première fois en même temps créaient chacun leur clé, la dernière écrasant
-      // l'autre : les copies chiffrées par le premier devenaient illisibles. Les transactions en
-      // écriture sur le même magasin passent l'une après l'autre : le second onglet trouve la
-      // clé du premier et la reprend (la sienne est jetée).
+      const existing = await keys.get(KEY_ID);
+      if (isKey(existing)) return existing;
+      // Première clé. Deux onglets ouverts pour la première fois en même temps créaient chacun la leur, la
+      // dernière écrasant l'autre : les copies chiffrées par le premier devenaient illisibles. Le second trouve
+      // maintenant la clé du premier et la reprend (la sienne est jetée).
       const fresh = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-      return await new Promise<CryptoKey>((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readwrite');
-        const store = tx.objectStore(STORE);
-        let key: CryptoKey = fresh;
-        const r = store.get(KEY_ID);
-        r.onsuccess = () => {
-          if (r.result) key = r.result as CryptoKey;
-          else store.put(fresh, KEY_ID);
-        };
-        tx.oncomplete = () => resolve(key);
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error);
-      });
+      const kept = await keys.getOrPut(KEY_ID, fresh);
+      return isKey(kept) ? kept : null;
     } catch {
       return null;
     }
@@ -107,8 +88,9 @@ export const sealJSON = async (value: unknown, options: SealOptions = {}): Promi
   return `${PREFIX}${b64(iv)}.${b64(ct)}`;
 };
 
-/** Relit une valeur rangée par `sealJSON` (ou une ancienne copie en clair, d'avant le chiffrement). */
-export const openJSON = async <T,>(stored: string): Promise<T> => {
+/** Relit une valeur chiffrée par `sealJSON` et rangée par `writeCopy` (ou une ancienne copie en clair, d'avant le chiffrement). */
+export const openJSON = async <T,>(place: string): Promise<T> => {
+  const stored = await readContent(place); // une grosse copie est dans IndexedDB (voir copyStore)
   if (!stored.startsWith(PREFIX)) return JSON.parse(stored) as T;
   const key = await getKey();
   if (!key) throw new Error('VAULT_UNAVAILABLE');

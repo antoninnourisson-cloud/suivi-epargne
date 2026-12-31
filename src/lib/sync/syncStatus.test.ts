@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { initialSyncStatus, isSettledOnDrive, sendBlocker, syncPhase, syncReducer, type SyncEvent, type SyncStatus } from './syncStatus';
+import { initialSyncStatus, isSettledOnDrive, sendBlocker, syncPhase, syncReducer, type SyncEvent, type SyncStatus, entriesAtRisk } from './syncStatus';
 
 const base = initialSyncStatus(true);
 const run = (events: SyncEvent[], from: SyncStatus = base) => events.reduce(syncReducer, from);
@@ -7,7 +7,7 @@ const transient = { reason: 'server' as const, transient: true };
 
 describe('état de la synchronisation (transitions)', () => {
   it('démarre en ligne ou hors ligne selon le navigateur, sans rien à signaler', () => {
-    expect(base).toEqual({ loading: false, saving: false, offline: false, loadFailed: false, sessionExpired: false, appOutdated: false, error: null });
+    expect(base).toEqual({ loading: false, saving: false, offline: false, loadFailed: false, sessionExpired: false, appOutdated: false, unprotected: false, error: null });
     expect(initialSyncStatus(false).offline).toBe(true);
   });
 
@@ -40,7 +40,7 @@ describe('état de la synchronisation (transitions)', () => {
     const s = run([{ type: 'saving', value: true }, { type: 'outdated', value: true }, { type: 'error', info: transient }]);
     expect(s).toMatchObject({ saving: true, appOutdated: true, error: transient });
     expect(run([{ type: 'saving', value: false }, { type: 'outdated', value: false }, { type: 'error-cleared' }], s))
-      .toMatchObject({ saving: false, appOutdated: false, error: null });
+      .toMatchObject({ saving: false, appOutdated: false, unprotected: false, error: null });
   });
 
   it('déconnexion : plus rien à signaler, le réseau reste ce qu’il est', () => {
@@ -51,27 +51,31 @@ describe('état de la synchronisation (transitions)', () => {
 
 describe('indicateur : une seule situation, par ordre de priorité', () => {
   const at = new Date(2026, 9, 20, 9, 30);
+  const nothing = { conflictOpen: false, hasLocalBackup: false };
+  const choosing = { conflictOpen: true, hasLocalBackup: true };
   it('hors ligne, puis écriture, puis erreur, puis choix en attente, puis dernière écriture', () => {
     const all = run([{ type: 'offline' }, { type: 'saving', value: true }, { type: 'error', info: transient }]);
-    expect(syncPhase(all, true, at)).toEqual({ kind: 'offline' });
-    expect(syncPhase({ ...all, offline: false }, true, at)).toEqual({ kind: 'saving' });
-    expect(syncPhase({ ...all, offline: false, saving: false }, true, at)).toEqual({ kind: 'error' });
-    expect(syncPhase(base, true, at)).toEqual({ kind: 'conflict' });
-    expect(syncPhase(base, false, at)).toEqual({ kind: 'saved', at });
-    expect(syncPhase(base, false, null)).toEqual({ kind: 'idle' });
+    expect(syncPhase(all, choosing, at)).toEqual({ kind: 'offline' });
+    expect(syncPhase({ ...all, offline: false }, choosing, at)).toEqual({ kind: 'saving' });
+    expect(syncPhase({ ...all, offline: false, saving: false }, choosing, at)).toEqual({ kind: 'error', info: all.error });
+    expect(syncPhase(base, choosing, at)).toEqual({ kind: 'conflict' });
+    // Une copie jamais envoyée attend un choix : jamais « à jour », même après une écriture confirmée.
+    expect(syncPhase(base, { conflictOpen: false, hasLocalBackup: true }, at)).toEqual({ kind: 'local-copy' });
+    expect(syncPhase(base, nothing, at)).toEqual({ kind: 'saved', at });
+    expect(syncPhase(base, nothing, null)).toEqual({ kind: 'idle' });
   });
 
   it('envoi arrêté : jamais « Synchronisé », même après une écriture confirmée', () => {
-    const blocked = (events: SyncEvent[]) => syncPhase(run(events), false, at);
+    const blocked = (events: SyncEvent[]) => syncPhase(run(events), nothing, at);
     // Session expirée : la panne la plus fréquente, sans erreur affichée (error reste vide).
     expect(blocked([{ type: 'session-expired' }])).toEqual({ kind: 'blocked', reason: 'session' });
     expect(blocked([{ type: 'outdated', value: true }])).toEqual({ kind: 'blocked', reason: 'outdated' });
     expect(blocked([{ type: 'load-failed' }])).toEqual({ kind: 'blocked', reason: 'load-failed' });
     // Passe avant une écriture, une erreur ou un choix en attente ; la raison la plus utile d'abord.
     const all = run([{ type: 'load-failed' }, { type: 'outdated', value: true }, { type: 'session-expired' }, { type: 'saving', value: true }, { type: 'error', info: transient }]);
-    expect(syncPhase(all, true, at)).toEqual({ kind: 'blocked', reason: 'session' });
-    expect(syncPhase({ ...all, sessionExpired: false }, true, at)).toEqual({ kind: 'blocked', reason: 'outdated' });
-    expect(syncPhase({ ...all, sessionExpired: false, appOutdated: false }, true, at)).toEqual({ kind: 'blocked', reason: 'load-failed' });
+    expect(syncPhase(all, choosing, at)).toEqual({ kind: 'blocked', reason: 'session' });
+    expect(syncPhase({ ...all, sessionExpired: false }, choosing, at)).toEqual({ kind: 'blocked', reason: 'outdated' });
+    expect(syncPhase({ ...all, sessionExpired: false, appOutdated: false }, choosing, at)).toEqual({ kind: 'blocked', reason: 'load-failed' });
     // Hors ligne d'abord : c'est le réseau qu'on signale (chargement raté faute de réseau).
     expect(blocked([{ type: 'load-failed', offline: true }, { type: 'session-expired' }])).toEqual({ kind: 'offline' });
     // Un nouveau chargement lève le blocage ; la déconnexion aussi.
@@ -111,5 +115,22 @@ describe('sauvegarde de secours : seulement depuis des données de Drive sans ri
     for (const e of [{ type: 'load-failed' }, { type: 'load-start' }, { type: 'session-expired' }, { type: 'outdated', value: true }, { type: 'error', info: transient }] as SyncEvent[]) {
       expect(isSettledOnDrive(syncReducer(base, e), ok)).toBe(false);
     }
+  });
+});
+
+describe('saisie gardée nulle part (AUDIT-DATA-10)', () => {
+  const s = { ...initialSyncStatus(true), unprotected: true };
+  const calm = { conflictOpen: false };
+  it('dite quand aucun envoi ne la mettra à l\'abri, pas pendant un envoi normal', () => {
+    expect(entriesAtRisk(s, calm)).toBe(false);
+    expect(entriesAtRisk({ ...s, saving: true }, calm)).toBe(false);
+    for (const stuck of [{ offline: true }, { sessionExpired: true }, { appOutdated: true }, { loadFailed: true }, { error: { reason: 'quota', transient: false } as const }]) {
+      expect(entriesAtRisk({ ...s, ...stuck }, calm)).toBe(true);
+      expect(entriesAtRisk({ ...s, ...stuck, unprotected: false }, calm)).toBe(false);
+    }
+    expect(entriesAtRisk(s, { conflictOpen: true })).toBe(true);
+  });
+  it('la session finie efface l\'alerte', () => {
+    expect(syncReducer(s, { type: 'reset' }).unprotected).toBe(false);
   });
 });

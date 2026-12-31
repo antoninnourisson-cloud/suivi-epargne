@@ -73,6 +73,7 @@ vi.mock('../services/googleDriveService', () => {
     ConflictError, ConcurrentWriteError, ApiError,
     setOnAuthLost: () => {},
     // Le plus récemment modifié d'abord, comme le vrai service.
+    connectedAccount: async () => null,
     findConfigFiles: async () => {
       drive.lists += 1;
       if (drive.listFail) throw drive.listFail;
@@ -1556,7 +1557,7 @@ describe('façade : un état de synchronisation, des fonctions stables', () => {
   it('l’état de synchronisation est un seul objet, d’où viennent les indicateurs', async () => {
     const { result } = await load();
     const s = result.current.syncStatus;
-    expect(s).toEqual({ loading: false, saving: false, offline: false, loadFailed: false, sessionExpired: false, appOutdated: false, error: null });
+    expect(s).toEqual({ loading: false, saving: false, offline: false, loadFailed: false, sessionExpired: false, appOutdated: false, unprotected: false, error: null });
     expect(result.current.isLoadingData).toBe(s.loading);
     expect(result.current.syncError).toBe(false);
     drive.revision = 99; // un autre appareil a écrit

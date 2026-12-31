@@ -6,6 +6,7 @@
 import React from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { SyncBlockReason, SyncPhase } from '../lib/sync/syncStatus';
+import { syncErrorText } from '../lib/syncErrors';
 import { Modal } from '../components/Modal';
 import { Button } from '../components/ui';
 
@@ -17,6 +18,7 @@ const DOT: Record<SyncPhase['kind'], string> = {
   saving: 'bg-tertiary animate-pulse',
   error: 'bg-error',
   conflict: 'bg-error',
+  'local-copy': 'bg-error',
   saved: 'bg-gain',
   idle: 'bg-gain',
 };
@@ -36,30 +38,36 @@ export const syncLabel = (phase: SyncPhase, variant: 'full' | 'short'): string =
     case 'saving': return 'Sauvegarde…';
     case 'error': return variant === 'full' ? 'Erreur sync' : 'Erreur';
     case 'conflict': return 'Conflit';
+    case 'local-copy': return variant === 'full' ? 'Copie à vérifier' : 'À vérifier';
     case 'saved': return variant === 'full' ? `Sur Drive à ${timeHM(phase.at)}` : timeHM(phase.at);
     case 'idle': return variant === 'full' ? 'Synchronisé' : 'À jour';
   }
 };
 
+/** Mémoire de l'appareil pleine ou bloquée : la saisie n'existe que dans l'app ouverte. */
+export const AT_RISK_TEXT = "Votre dernière saisie n'est pas encore protégée, car ce téléphone ou ce navigateur n'a plus de place pour la garder. Laissez Pécule ouvert jusqu'à son enregistrement sur Drive.";
+
 /** Infobulle : la dernière écriture confirmée, et si rien n'est envoyé pour l'instant. */
-export const syncTitle = (phase: SyncPhase, lastSavedAt: Date | null): string | undefined => {
+export const syncTitle = (phase: SyncPhase, lastSavedAt: Date | null, atRisk = false): string | undefined => {
   const last = lastSavedAt ? `Dernière écriture confirmée sur Drive : ${lastSavedAt.toLocaleTimeString('fr-FR')}` : undefined;
   if (phase.kind !== 'blocked') return last;
-  const now = 'Vos modifications restent sur cet appareil : rien n\'est envoyé sur Drive pour l\'instant.';
+  const now = atRisk ? AT_RISK_TEXT : 'Vos modifications restent sur cet appareil : rien n\'est envoyé sur Drive pour l\'instant.';
   return last ? `${now} ${last}` : now;
 };
 
 /** Phrase d'état de la feuille de détail. */
-export const syncHeadline = (phase: SyncPhase, pending: boolean): string => {
+export const syncHeadline = (phase: SyncPhase, pending: boolean, atRisk = false): string => {
   switch (phase.kind) {
-    case 'offline': return 'Hors ligne : vos modifications restent sur cet appareil et partiront au retour du réseau.';
+    case 'offline': return atRisk ? 'Hors ligne : rien ne part sur Drive pour l\'instant.' : 'Hors ligne : vos modifications restent sur cet appareil et partiront au retour du réseau.';
     case 'blocked':
       return phase.reason === 'session' ? 'Reconnexion à Google nécessaire : rien n\'est envoyé sur Drive pour l\'instant.'
         : phase.reason === 'outdated' ? 'Votre fichier a été écrit par une version plus récente de Pécule : mettez l\'app à jour pour envoyer vos modifications.'
         : 'Le chargement depuis Drive a échoué : rien n\'est envoyé tant qu\'il n\'a pas réussi.';
     case 'saving': return 'Envoi sur Drive en cours…';
-    case 'error': return 'Le dernier envoi sur Drive a échoué. Un nouvel essai est prévu ; vous pouvez aussi réessayer maintenant.';
+    // La même phrase que le bandeau : elle dit si un nouvel essai part tout seul, ou ce qu'il faut faire.
+    case 'error': return syncErrorText('save', phase.info.reason);
     case 'conflict': return 'Vos modifications et celles d\'un autre appareil se croisent : un choix vous attend.';
+    case 'local-copy': return 'Une copie de cet appareil, jamais envoyée sur Drive, attend votre choix : elle est annoncée en haut de l\'écran.';
     case 'saved':
     case 'idle': return pending ? 'Des modifications sont en attente d\'envoi.' : 'À jour : vos données sont sur votre Drive.';
   }
@@ -78,20 +86,21 @@ export const canRetrySync = (phase: SyncPhase, pending: boolean): boolean =>
 interface SyncStatusProps {
   phase: SyncPhase;
   lastSavedAt: Date | null;
+  atRisk: boolean;
   variant: 'full' | 'short';
   /** Ouvre la feuille de détail (SyncDetailSheet, rendue une fois par AppShell). */
   onOpen: () => void;
 }
 
 /** Indicateur touchable : ouvre le détail. */
-export const SyncStatus: React.FC<SyncStatusProps> = ({ phase, lastSavedAt, variant, onOpen }) => {
+export const SyncStatus: React.FC<SyncStatusProps> = ({ phase, lastSavedAt, atRisk, variant, onOpen }) => {
   const label = syncLabel(phase, variant);
   const full = syncLabel(phase, 'full');
   // Le nom annoncé contient le texte affiché (WCAG 2.5.3, « étiquette dans le nom ») : on peut
   // dire « À jour » à la commande vocale. Le libellé complet suit quand il apporte plus.
   const spoken = full.includes(label) ? full : `${label} (${full.toLocaleLowerCase('fr-FR')})`;
   return (
-    <button type="button" onClick={onOpen} title={syncTitle(phase, lastSavedAt)} aria-haspopup="dialog"
+    <button type="button" onClick={onOpen} title={syncTitle(phase, lastSavedAt, atRisk)} aria-haspopup="dialog"
       aria-label={`Synchronisation : ${spoken}. Voir le détail`}
       className={`touch-target flex items-center rounded-full hover:bg-on-surface/8 ${variant === 'full' ? 'gap-2 -mx-2 px-2 h-8' : 'gap-1.5 px-2 h-10'}`}>
       <span className={`w-2 h-2 rounded-full shrink-0 ${DOT[phase.kind]}`} aria-hidden="true"></span>
@@ -107,6 +116,8 @@ interface SyncDetailSheetProps {
   lastSavedAt: Date | null;
   /** Des modifications de cet appareil ne sont pas encore sur Drive. */
   pending: boolean;
+  /** La dernière n'a pas pu être gardée sur l'appareil. */
+  atRisk: boolean;
   onRetry: () => void;
   /** Session Google expirée : « Se reconnecter ». */
   onReconnect: () => void;
@@ -116,7 +127,7 @@ interface SyncDetailSheetProps {
  * Détail de la synchronisation, en feuille. Rendue hors de l'en-tête (AppShell) : l'en-tête
  * collant forme son propre plan, sous la barre du bas.
  */
-export const SyncDetailSheet: React.FC<SyncDetailSheetProps> = ({ open, onClose, phase, lastSavedAt, pending, onRetry, onReconnect }) => {
+export const SyncDetailSheet: React.FC<SyncDetailSheetProps> = ({ open, onClose, phase, lastSavedAt, pending, atRisk, onRetry, onReconnect }) => {
   const retry = canRetrySync(phase, pending);
   const reconnect = phase.kind === 'blocked' && phase.reason === 'session';
   return (
@@ -124,8 +135,9 @@ export const SyncDetailSheet: React.FC<SyncDetailSheetProps> = ({ open, onClose,
       <h2 className="text-2xl text-on-surface mb-3">Synchronisation avec Drive</h2>
       <p className="flex items-start gap-2 text-on-surface">
         <span className={`w-2.5 h-2.5 mt-1.5 rounded-full shrink-0 ${DOT[phase.kind]}`} aria-hidden="true"></span>
-        {syncHeadline(phase, pending)}
+        {syncHeadline(phase, pending, atRisk)}
       </p>
+      {atRisk && <p className="mt-3 rounded-2xl bg-error-container p-3 text-sm font-medium text-on-error-container">{AT_RISK_TEXT}</p>}
       <dl className="mt-4 space-y-2 text-sm">
         <div>
           <dt className="text-on-surface-variant">Dernière écriture sur votre Drive</dt>
@@ -133,7 +145,7 @@ export const SyncDetailSheet: React.FC<SyncDetailSheetProps> = ({ open, onClose,
         </div>
         <div>
           <dt className="text-on-surface-variant">Modifications en attente</dt>
-          <dd className="text-on-surface font-medium">{pending ? 'Oui, sur cet appareil' : 'Aucune'}</dd>
+          <dd className="text-on-surface font-medium">{atRisk ? 'Oui, dans l\'app ouverte seulement' : pending ? 'Oui, sur cet appareil' : phase.kind === 'local-copy' ? 'Une copie attend votre choix' : 'Aucune'}</dd>
         </div>
       </dl>
       <div className="mt-6 flex flex-wrap justify-end gap-2">

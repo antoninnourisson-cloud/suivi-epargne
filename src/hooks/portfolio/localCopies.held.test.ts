@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { GlobalAppData } from '../../types';
 import { BACKUP_KEY, HELD_KEY, PENDING_KEY } from './keys';
 import {
-  createPendingStore, dropLostCopies, heldCopies, holdCopy, holdUnavailableCopies, newestUnsyncedCopy, readHeldCopies, releaseHeldCopies, removeStoredCopy,
+  createPendingStore, dropLostCopies, heldCopies, holdCopy, holdUnavailableCopies, newestUnsyncedCopy, readHeldCopies, releaseCopies, removeStoredCopy,
 } from './localCopies';
 import { canonicalize } from '../../lib/schema';
 import { listSetAside } from '../../services/setAsideVersions';
@@ -68,33 +68,46 @@ describe('abri des copies illisibles pour l’instant', () => {
     const synced = JSON.stringify(snap(30));
     localStorage.setItem(HELD_KEY, JSON.stringify([SEALED, readable, synced]));
     const reference = canonicalize(dataOf(30));
-    const { newest, unreadable, held } = await newestUnsyncedCopy('file-1', reference, [], heldCopies(), true, false);
+    const { newest, unreadable, waiting } = await newestUnsyncedCopy('file-1', reference, [], heldCopies(), true, false);
     expect(newest?.data).toEqual(dataOf(20));
-    expect(held.map(h => h.stored)).toEqual([readable]);
+    expect(waiting.map(h => h.stored)).toEqual([readable]);
     // Toujours illisible : signalé, gardé à l'abri ; identique à Drive : retiré.
     expect(unreadable).toEqual([{ key: HELD_KEY, stored: SEALED, lost: false }]);
     expect(readHeldCopies()).toEqual([SEALED, readable]);
   });
 
   it('une copie redevenue lisible quitte l’abri une fois proposée ou mise de côté', async () => {
-    const newer = { stored: JSON.stringify(snap(20, '2026-10-06T10:00:00.000Z')), snap: snap(20, '2026-10-06T10:00:00.000Z') };
-    const older = { stored: JSON.stringify(snap(10)), snap: snap(10) };
+    const newer = { key: HELD_KEY, stored: JSON.stringify(snap(20, '2026-10-06T10:00:00.000Z')), snap: snap(20, '2026-10-06T10:00:00.000Z') };
+    const older = { key: HELD_KEY, stored: JSON.stringify(snap(10)), snap: snap(10) };
     localStorage.setItem(HELD_KEY, JSON.stringify([older.stored, newer.stored]));
     // La plus récente n'a pas pu être écrite en quarantaine : elle reste à l'abri.
-    await releaseHeldCopies([older, newer], newer.snap, false);
+    expect(await releaseCopies([older, newer], newer.snap, false, 'file-1')).toEqual(new Set([newer.stored]));
     expect(readHeldCopies()).toEqual([newer.stored]);
     expect((await listSetAside('file-1')).map(v => v.data)).toEqual([dataOf(10)]);
-    await releaseHeldCopies([newer], newer.snap, true);
+    expect(await releaseCopies([newer], newer.snap, true, 'file-1')).toEqual(new Set());
     expect(localStorage.getItem(HELD_KEY)).toBeNull();
   });
 
   it('mise de côté impossible : la copie reste à l’abri', async () => {
-    const older = { stored: JSON.stringify(snap(10)), snap: snap(10) };
+    const older = { key: HELD_KEY, stored: JSON.stringify(snap(10)), snap: snap(10) };
     localStorage.setItem(HELD_KEY, JSON.stringify([older.stored]));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
-    await releaseHeldCopies([older], null, false);
+    expect(await releaseCopies([older], null, false, 'file-1')).toEqual(new Set([older.stored]));
     expect(readHeldCopies()).toEqual([older.stored]);
+  });
+
+  it('deux onglets rangent leur copie en quarantaine au même moment : aucune n’écrase l’autre', async () => {
+    const [one, two] = [createPendingStore(() => 1), createPendingStore(() => 1)];
+    for (let delay = 0; delay < 30; delay++) {
+      localStorage.clear();
+      const first = one.replace(snap(10), 'file-1');
+      for (let i = 0; i < delay; i++) await Promise.resolve();
+      await Promise.all([first, two.replace(snap(20, '2026-10-06T10:00:00.000Z'), 'file-1')]);
+      const kept = [localStorage.getItem(PENDING_KEY) ?? '', ...readHeldCopies(), JSON.stringify(await listSetAside('file-1'))].join();
+      expect(kept, `décalage ${delay}`).toContain('"totalAmount":10}');
+      expect(kept, `décalage ${delay}`).toContain('"totalAmount":20}');
+    }
   });
 
   it('« Compris » retire de l’abri une copie définitivement illisible', () => {

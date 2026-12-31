@@ -18,6 +18,8 @@ export {
 } from './drive/dataFile';
 export type { DriveFileInfo, FileMeta } from './drive/dataFile';
 
+export { connectedAccount } from './drive/account';
+
 export { listBackups, writeMonthlyBackup } from './drive/backups';
 export type { DriveBackup } from './drive/backups';
 

@@ -70,6 +70,16 @@ describe('serveur : session et jetons', () => {
     expect((err as Error).message).toBe('BACKEND_TIMEOUT');
   });
 
+  it('serveur qui commence sa réponse puis se tait : même abandon (AUDIT-BUG-03)', async () => {
+    vi.useFakeTimers();
+    api.saveBackendSession('sess');
+    fetchMock.mockResolvedValueOnce(new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"access_')); } }), { status: 200 }));
+    let err: unknown = 'toujours en attente';
+    void api.fetchAccessToken().catch((e: unknown) => { err = e; });
+    await vi.advanceTimersByTimeAsync(20_500);
+    expect(err).toMatchObject({ name: 'NetworkError', message: 'BACKEND_TIMEOUT' });
+  });
+
   it('retour de connexion : le code est retiré de l’adresse AVANT l’échange, puis échangé', async () => {
     window.history.replaceState(null, '', '/?view=pilot#login_code=abc-123');
     fetchMock.mockImplementationOnce(async () => {

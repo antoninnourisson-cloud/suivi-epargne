@@ -11,7 +11,7 @@
 
 export type SyncErrorReason =
   | 'network' | 'server' | 'rate-limit'
-  | 'permission' | 'quota' | 'rejected' | 'malformed' | 'unexpected' | 'unknown';
+  | 'permission' | 'other-account' | 'quota' | 'rejected' | 'malformed' | 'unexpected' | 'unknown';
 
 export interface SyncErrorInfo {
   reason: SyncErrorReason;
@@ -47,6 +47,7 @@ export const classifySyncFailure = (f: FailureLike): SyncErrorInfo => {
   if (f.name === 'TypeError') return { reason: 'unexpected', transient: false };
   // Contenu reçu mais illisible (JSON abîmé, fichier vide) : réessayer ne le réparera pas.
   if (f.name === 'SyntaxError' || f.message === 'EMPTY_FILE') return { reason: 'malformed', transient: false };
+  if (f.message === 'OTHER_ACCOUNT') return { reason: 'other-account', transient: false };
   if (f.message === 'TOKEN_REQUEST_TIMEOUT' || f.message === 'REVISION_UNAVAILABLE') return { reason: 'network', transient: true };
   return { reason: 'unknown', transient: true };
 };
@@ -57,6 +58,7 @@ export const SYNC_ERROR_MESSAGES: Record<SyncErrorReason, string> = {
   server: 'Drive ne répond pas correctement pour le moment. Nouvel essai automatique.',
   'rate-limit': 'Drive demande de patienter un peu. Nouvel essai automatique.',
   permission: 'Pécule n\'a plus le droit de modifier votre fichier sur Drive. Déconnectez-vous puis reconnectez-vous pour redonner l\'accès.',
+  'other-account': 'Pécule est maintenant connecté à un autre compte Google que celui de ces données. Reconnectez-vous avec le bon compte.',
   quota: 'Votre espace Google Drive est plein. Libérez de la place, puis touchez « Réessayer ».',
   rejected: 'Drive a refusé l\'enregistrement. Touchez « Réessayer » ; si cela continue, exportez vos données depuis Paramètres.',
   malformed: 'Le contenu de votre fichier sur Drive est illisible.',

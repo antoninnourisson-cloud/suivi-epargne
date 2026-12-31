@@ -1,11 +1,11 @@
 // Conflits entre deux versions (choix de l'utilisateur, mise de côté), doublons de fichiers et
 // copies locales jamais envoyées, proposées à la restauration.
-import { lsDel, lsGetJSON, lsSetJSON } from '../../lib/storage';
+import { lsGetJSON, lsSetJSON } from '../../lib/storage';
 import { canonicalize, isFromNewerApp } from '../../lib/schema';
 import { readWriteStamp, stampDevice } from '../../lib/writeStamp';
 import { setAsideVersion } from '../../services/setAsideVersions';
 import { fetchRevisionContent, getFileMeta, readConfigFile } from '../../services/googleDriveService';
-import { BACKUP_KEY, DUPLICATE_DISMISSED_KEY } from './keys';
+import { DUPLICATE_DISMISSED_KEY } from './keys';
 import { canonicalDoc, classifySyncError, duplicateKey, type ConflictChoice, type ConflictCtx, type ConflictInit, type ConflictResolution, type LocalBackupOutcome } from './syncShared';
 import { DIVERGED_BASE, SessionClosed } from '../../lib/sync/engine';
 import { dropLostCopies, setAsideUnsent, type Mirror, type PendingStore, type UnreadableCopy } from './localCopies';
@@ -136,7 +136,7 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
         ? { data: c.remoteRaw, savedAt: c.remoteSavedAt ?? remoteStamp?.at ?? null, label: `Version de Drive écartée${remoteDevice ? ` (${remoteDevice})` : ''}` }
         : { data: currentData(), savedAt: c.localSavedAt, label: duplicate ? 'Fichier ouvert remplacé par l\'autre fichier' : 'Version de cet appareil écartée' };
       try {
-        await setAsideVersion({ reason: 'conflict', label: entry.label, savedAt: entry.savedAt, fileId: c.fileId, data: entry.data });
+        await setAsideVersion({ reason: 'conflict', label: entry.label, savedAt: entry.savedAt, fileId: c.fileId, account: engine.drive.account ?? undefined, data: entry.data });
       } catch (err) {
         console.warn('Version écartée non mise de côté', err);
         if (!opts?.withoutCopy) return 'copy-failed';
@@ -160,9 +160,8 @@ export const createSyncConflicts = ({ engine, ui, retries, docState, status, oth
       }
     } else {
       // Abandon explicite des modifications de cet appareil (mises de côté ci-dessus).
-      mirror.cancel();
+      mirror.clear();
       if (c.offDrive !== undefined) void dropNow(c.offDrive);
-      lsDel(BACKUP_KEY);
       if (!duplicate && c.headIs === 'remote') adoptRemote(c);
       // Sinon (course d'écriture, autre fichier) la sauvegarde auto écrit cette version en
       // tête du fichier ouvert, avec contrôle de révision.

@@ -11,7 +11,7 @@ import { useTheme } from './hooks/useTheme';
 import { useDiscreetMode } from './hooks/useDiscreetMode';
 import { useAppLock } from './hooks/useAppLock';
 import { useFiscalWatch } from './hooks/useFiscalWatch';
-import { LastSavedAtContext } from './hooks/useSaveFeedback';
+import { LastSaveContext } from './hooks/useSaveFeedback';
 import { BootSkeleton } from './components/BootSkeleton';
 import { BottomNav } from './components/BottomNav';
 import { MovedNotice } from './components/MovedNotice';
@@ -143,7 +143,7 @@ const AppRoot: React.FC = () => {
   useDeepLinks(isAuthenticated && !locked, openLinkedView, openQuickAdd);
   const mainRef = useRef<HTMLElement>(null);
   usePreloadScreens(isAuthenticated);
-  useSyncToasts(data.lastSavedAt, data.remoteUpdatedAt, addToast);
+  useSyncToasts(data.lastSave, data.remoteUpdatedAt, addToast);
 
   // Instantané complet des données (agenda, bilan annuel, projections) : recalculé seulement
   // quand le document change, jamais pour un changement de l'état de synchronisation.
@@ -154,7 +154,7 @@ const AppRoot: React.FC = () => {
   const accountForm = useAccountForm();
   // Veille fiscale hebdomadaire (serveur + Workers AI, sinon Gemini) : propositions à valider.
   const fiscalWatch = useFiscalWatch(data.geminiApiKey, data.fiscalConfig, data.accounts, isAuthenticated && data.dataShown && !data.isLoadingData && !locked);
-  useAppBadge(fullData, isAuthenticated && !data.isLoadingData && data.dataShown);
+  useAppBadge(fullData, isAuthenticated && !data.isLoadingData && data.dataShown, !isAuthenticated && !auth.sessionPending);
   usePersistentStorage(isAuthenticated && data.dataShown);
   useCloudBackup(fullData, isAuthenticated && !locked && isSettledOnDrive(data.syncStatus, {
     dataShown: data.dataShown, offlineCopyShown: !!data.offlineDataAt, conflictOpen: data.syncConflict, hasLocalBackup: !!data.localBackup,
@@ -207,12 +207,12 @@ const AppRoot: React.FC = () => {
     if (booting) return <BootSkeleton />;
 
     return (
-      <LastSavedAtContext.Provider value={data.lastSavedAt}>
+      <LastSaveContext.Provider value={data.lastSave}>
         <GlossaryContext.Provider value={setWord}>
         <AppShell
           place={place} onNavigate={setView} onOpenScreen={openScreen}
-          syncPhase={syncPhase(data.syncStatus, data.syncConflict, data.lastSavedAt)} lastSavedAt={data.lastSavedAt}
-          hasPendingEdits={hasPendingEdits()} onRetrySync={data.retrySync} onReconnect={() => void auth.reconnect()}
+          syncPhase={syncPhase(data.syncStatus, { conflictOpen: data.syncConflict, hasLocalBackup: !!data.localBackup }, data.lastSavedAt)} lastSavedAt={data.lastSavedAt}
+          hasPendingEdits={hasPendingEdits()} entriesAtRisk={data.entriesAtRisk} onRetrySync={data.retrySync} onReconnect={() => void auth.reconnect()}
           isDark={isDark} onToggleTheme={toggleTheme} discreet={discreet} onToggleDiscreet={toggleDiscreet} onRequestLogout={auth.requestLogout} onSearch={openSearch} onPullSync={syncNow} mainRef={mainRef}
           navAction={<>{data.accounts.length > 0 && <QuickAddNavButton onClick={() => openQuickAdd()} />}<AskNavButton onClick={openAsk} className={data.accounts.length > 0 ? 'mt-3' : ''} /></>}
           overlays={<>
@@ -250,7 +250,7 @@ const AppRoot: React.FC = () => {
             shareMarker={shareMarker} shareReady={data.dataShown && !data.isLoadingData} onShareDone={endShare} onOpenTransfer={openTransfer} onOpenNeed={openNeed} onBuyWish={openNeedFor} />}
         </AppShell>
         </GlossaryContext.Provider>
-      </LastSavedAtContext.Provider>
+      </LastSaveContext.Provider>
     );
   }
 };

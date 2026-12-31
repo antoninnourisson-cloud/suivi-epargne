@@ -12,6 +12,7 @@ import { useMemo } from 'react';
 import { useDocument } from './portfolio/useDocument';
 import { useDriveSync } from './portfolio/useDriveSync';
 import { useMonthlySnapshots } from './portfolio/useMonthlySnapshots';
+import { entriesAtRisk } from '../lib/sync/syncStatus';
 
 export type {
   ConflictVersion, SyncConflictView, ConflictChoice, ConflictResolution,
@@ -73,10 +74,13 @@ export const usePortfolioData = (isAuthenticated: boolean) => {
     localBackup: sync.localBackup,
     /** Copie jamais envoyée illisible : 'lost' (définitivement), 'unavailable' (pour l'instant), sinon null. */
     unreadableLocalCopy: sync.unreadableCopies.length === 0 ? null : sync.unreadableCopies.some(u => u.lost) ? 'lost' as const : 'unavailable' as const,
-    lastSavedAt: sync.lastSavedAt,
+    lastSave: sync.lastSave,
+    lastSavedAt: sync.lastSave?.at ?? null,
     isOffline: s.offline,
     loadFailed: s.loadFailed,
     remoteUpdatedAt: sync.remoteUpdatedAt,
+    /** La dernière saisie n'est ni sur Drive ni sur l'appareil, et aucun envoi n'est en route. */
+    entriesAtRisk: entriesAtRisk(s, { conflictOpen: sync.syncConflict }),
     dataShown: sync.dataShown,
     offlineDataAt: sync.offlineDataAt,
 

@@ -5,12 +5,12 @@
 // Sauvegardes), chiffrée comme la copie locale (voir localVault), et rattachée au fichier
 // Drive d'où elle vient (une reconnexion avec un autre compte Google ne la montre pas).
 // « Se déconnecter » les efface (clearSetAside), comme la copie locale ; une session qui expire
-// seule les garde (dropUnattachedSetAside). Elles passent après le
-// miroir des saisies pas encore envoyées : si la place manque, les plus anciennes partent
-// (storeBeforeSetAside).
+// seule les garde (dropUnattachedSetAside). Elles passent après les
+// saisies pas encore envoyées : si la place manque, les plus anciennes partent (storeUnsent).
 import { clockMs } from '../lib/clock';
 import { sealJSON, openJSON } from './localVault';
-import { lsGet, lsDel } from '../lib/storage';
+import { dropCopy, writeCopy, type WriteOptions } from './copyStore';
+import { lsGet } from '../lib/storage';
 import { storageKey } from '../lib/storageKeys';
 
 type SetAsideReason = 'conflict' | 'restore' | 'import' | 'recover' | 'unsent';
@@ -25,6 +25,8 @@ export interface SetAsideVersion {
   /** Date d'enregistrement de cette version, si on la connaît. */
   savedAt?: string | null;
   fileId?: string;
+  /** Empreinte du compte Google d'où elle vient, si on la connaît. */
+  account?: string;
   data: unknown;
 }
 
@@ -38,6 +40,7 @@ export class SetAsideUnreadable extends Error {
 }
 
 const KEY = storageKey('setAside');
+const OFFLINE_KEY = storageKey('offlineCopy');
 const SET_ASIDE_DAYS = 30;
 const SET_ASIDE_MAX = 6;
 const DAY_MS = 86_400_000;
@@ -71,15 +74,10 @@ const readAll = async (): Promise<SetAsideVersion[]> => {
 
 /** Écrit la liste ; si la place manque, abandonne les plus anciennes. Renvoie ce qui a été gardé. */
 const writeAll = async (list: SetAsideVersion[]): Promise<SetAsideVersion[]> => {
-  if (list.length === 0) { lsDel(KEY); return []; }
-  let kept = list;
-  while (kept.length > 0) {
-    try {
-      localStorage.setItem(KEY, await sealJSON(kept));
-      return kept;
-    } catch {
-      kept = kept.slice(0, -1); // stockage plein : on retire la plus ancienne
-    }
+  if (list.length === 0) { await dropCopy(KEY); return []; }
+  // Stockage plein : on retire la plus ancienne, et on réessaie.
+  for (let kept = list; kept.length > 0; kept = kept.slice(0, -1)) {
+    if (await writeCopy(KEY, await sealJSON(kept)) !== null) return kept;
   }
   // Rien n'a pu être écrit : la liste déjà enregistrée reste telle quelle.
   return [];
@@ -115,12 +113,17 @@ export const getSetAside = async (id: string): Promise<SetAsideVersion | null> =
 };
 
 /**
- * Efface toutes les versions mises de côté (déconnexion). Effacement immédiat, puis de
- * nouveau après une mise de côté en cours, qui ne doit rien laisser derrière elle.
+ * Efface les versions mises de côté (déconnexion), après une mise de côté en cours, qui ne doit rien laisser
+ * derrière elle. Celles d'un autre compte Google que celui qui se déconnecte (`account`) restent : elles
+ * attendent le leur. Compte inconnu : tout part, tout de suite.
  */
-export const clearSetAside = (): Promise<void> => {
-  lsDel(KEY);
-  return exclusive(async () => { lsDel(KEY); });
+export const clearSetAside = (account: string | null = null): Promise<void> => {
+  if (account === null) void dropCopy(KEY);
+  return exclusive(async () => {
+    const all = account === null ? [] : await readAll().catch(() => []); // illisibles : à qui elles sont, on ne sait pas
+    const others = all.filter(e => e.account && e.account !== account);
+    if ((await writeAll(others)).length === 0) await dropCopy(KEY);
+  });
 };
 
 /** Rattache une version à son fichier Drive, connu seulement après la mise de côté (fichier recréé). */
@@ -138,31 +141,39 @@ export const dropUnattachedSetAside = (): Promise<void> =>
     if (all.some(e => !e.fileId)) await writeAll(all.filter(e => e.fileId));
   });
 
-/** Abandonne la plus ancienne version gardée ; false s'il n'y a rien (ou rien de lisible) à retirer. */
-const dropOldestSetAside = (): Promise<boolean> =>
+/**
+ * Libère la place des versions mises de côté le temps d'un essai. S'il réussit, les plus récentes reviennent,
+ * autant qu'il en tient ; s'il échoue quand même, elles reviennent toutes : rien n'a été perdu pour rien.
+ */
+const inPlaceOfSetAside = (attempt: () => Promise<string | null>): Promise<string | null> =>
   exclusive(async () => {
     let all: SetAsideVersion[];
-    try { all = await readAll(); } catch { return false; }
-    if (all.length === 0) return false;
-    const kept = [...all].sort((a, b) => b.setAsideAt.localeCompare(a.setAsideAt)).slice(0, -1);
-    if (kept.length === 0) { lsDel(KEY); return true; }
-    try { localStorage.setItem(KEY, await sealJSON(kept)); } catch { lsDel(KEY); }
-    return true;
+    try { all = await readAll(); } catch { return null; } // illisibles : jamais effacées
+    if (all.length === 0) return null;
+    const newestFirst = [...all].sort((a, b) => b.setAsideAt.localeCompare(a.setAsideAt));
+    await dropCopy(KEY);
+    const stored = await attempt();
+    await writeAll(stored === null ? newestFirst : newestFirst.slice(0, -1));
+    return stored;
   });
 
 /**
- * Écrit une donnée plus importante que les versions mises de côté (miroir des saisies pas
- * encore sur Drive, quarantaine) : si le stockage est plein, les versions mises de côté les
- * plus anciennes sont abandonnées une à une jusqu'à ce que l'écriture passe. Entre deux
- * essais, `stillWanted` peut l'annuler (une écriture plus récente l'a remplacée). Renvoie
- * true si la donnée est écrite.
+ * Range des saisies pas encore sur Drive (miroir, quarantaine) : ce que l'appareil a de plus précieux. Si la
+ * place manque, la copie hors ligne part la première (elle se retélécharge), puis les versions mises de côté,
+ * de la plus ancienne à la plus récente. Rend la valeur rangée, ou null si rien n'y a fait (à dire à
+ * l'utilisateur) ou si une écriture plus récente a pris la suite (`stillWanted`).
  */
-export const storeBeforeSetAside = async (key: string, value: string, stillWanted: () => boolean = () => true): Promise<boolean> => {
-  for (let attempt = 0; attempt <= SET_ASIDE_MAX + 1; attempt++) {
-    try { localStorage.setItem(key, value); return true; } catch { /* plein ou bloqué */ }
-    if (!(await dropOldestSetAside()) || !stillWanted()) return false;
+export const storeUnsent = async (key: string, sealed: string, options: WriteOptions = {}): Promise<string | null> => {
+  const attempt = () => writeCopy(key, sealed, options);
+  const done = (stored: string | null) => stored !== null || options.stillWanted?.() === false;
+  let stored = await attempt();
+  if (done(stored)) return stored;
+  if (lsGet(OFFLINE_KEY) !== null) {
+    await dropCopy(OFFLINE_KEY);
+    stored = await attempt();
+    if (done(stored)) return stored;
   }
-  return false;
+  return inPlaceOfSetAside(attempt);
 };
 
 export const removeSetAside = (id: string): Promise<void> =>

@@ -2,22 +2,29 @@
 // écritures concurrentes, envoi immédiat. Rien n'est appliqué après la fin de la session
 // (`exclusive` et `live`, voir lib/sync/engine). La sauvegarde automatique est dans useAutoSave.
 import { clockDate, clockMs } from '../../lib/clock';
-import { lsDel, lsSet } from '../../lib/storage';
+import { lsSet } from '../../lib/storage';
 import { canonicalize } from '../../lib/schema';
 import { withWriteStamp, type WriteStamp } from '../../lib/writeStamp';
 import type { GlobalAppData } from '../../types';
 import {
-  findConfigFiles, createConfigFile, readConfigFile, updateConfigFile, getFileRevision, getFileMeta, ConcurrentWriteError,
+  connectedAccount, findConfigFiles, createConfigFile, readConfigFile, updateConfigFile, getFileRevision, getFileMeta, ConcurrentWriteError,
 } from '../../services/googleDriveService';
-import { BACKUP_KEY, LAST_SAVE_KEY } from './keys';
+import { LAST_SAVE_KEY } from './keys';
 import { attemptMonthlyBackup } from './monthlyBackup';
 import { browserOnline, canonicalDoc, classifySyncError, RemoteChanged, SaveSkipped, type SaveResult, type SyncFailure } from './syncShared';
 import type { SyncContext } from './syncContext';
 import type { SyncConflicts } from './syncConflicts';
+import type { Mirror } from './localCopies';
 
-interface SaveDeps extends SyncContext { mirrorCurrent: () => Promise<boolean>; conflicts: SyncConflicts }
+interface SaveDeps extends SyncContext {
+  mirror: Mirror;
+  mirrorCurrent: () => Promise<boolean>;
+  conflicts: SyncConflicts;
+  /** Relit Drive tout de suite et affiche sa version si rien n'a été saisi ici. */
+  followRemote: () => Promise<void>;
+}
 
-export const createSaveQueue = ({ engine, ui, retries, docState, status, makeStamp, mirrorCurrent, conflicts }: SaveDeps) => {
+export const createSaveQueue = ({ engine, ui, retries, docState, status, makeStamp, mirror, mirrorCurrent, conflicts, followRemote }: SaveDeps) => {
   const { currentData, docRef } = docState;
   const { dispatch } = ui;
   const { openConflict, conflictOpen } = conflicts;
@@ -33,16 +40,17 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
    */
   const maybeMonthlyBackup = (data: GlobalAppData) => { void attemptMonthlyBackup(data); };
 
-  const onSaved = (fileId: string, revision: string, saved: GlobalAppData, stamp: WriteStamp, canon?: string) => {
-    engine.adopt({ fileId, revision, content: saved, canon, stamp, savedAt: stamp.at });
+  const onSaved = (fileId: string, revision: string, saved: GlobalAppData, stamp: WriteStamp, { canon, quiet = false, account }: { canon?: string; quiet?: boolean; account?: string | null } = {}) => {
+    engine.adopt({ fileId, account, revision, content: saved, canon, stamp, savedAt: stamp.at });
     announceSave(fileId, revision);
     clearSyncError();
     resetRetry();
     if (browserOnline()) dispatch({ type: 'online' });
-    ui.setLastSavedAt(clockDate());
     // Le miroir n'est effacé que si Drive a TOUT rattrapé : une saisie faite pendant cette
     // écriture n'est pas encore sur Drive, son miroir est réécrit tout de suite.
-    if (canonicalDoc(docRef.current) === engine.drive.canon) lsDel(BACKUP_KEY); else void mirrorCurrent();
+    const complete = canonicalDoc(docRef.current) === engine.drive.canon;
+    if (complete) mirror.clear(); else void mirrorCurrent();
+    ui.setLastSave({ at: clockDate(), complete, quiet });
     maybeMonthlyBackup(saved);
   };
 
@@ -67,7 +75,10 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
   const handleSyncFailure = (err: unknown, fileId: string, ours: GlobalAppData): SyncFailure => {
     const kind = classifySyncError(err);
     if (kind === 'closed') return kind;
-    if (kind === 'conflict') {
+    if (kind === 'conflict' && !engine.hasUserEdits()) {
+      // Rien de saisi ici, seulement le point du mois ajouté par l'app : la version de Drive est reprise sans déranger.
+      void followRemote().then(() => { if (engine.hasLocalEdits()) scheduleRetry(); });
+    } else if (kind === 'conflict') {
       // Drive a changé depuis notre révision : on relit sa version pour la montrer.
       openConflict({ kind: 'conflict', fileId, headRevision: null, headIs: 'remote', source: { fileId }, remoteRaw: undefined, remoteSavedAt: null }, ours);
     } else if (kind === 'session') dispatch({ type: 'session-expired' });
@@ -95,13 +106,23 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
   /**
    * Le fichier connu a disparu (404). On cherche les fichiers de données du compte :
    * - le même fichier est encore listé : refus passager, nouvel essai, jamais d'écriture sans contrôle ;
+   * - la session est passée à un autre compte Google (autre onglet, reconnexion) : ces données ne sont pas à
+   *   lui, rien n'est ouvert ni créé chez lui ;
    * - un autre existe : on l'ouvre, et s'il diffère, c'est un conflit à trancher ;
    * - aucun : on recrée le fichier avec cette version (il n'y a plus rien à doubler).
    */
   const recoverMissingFile = async (missingId: string, data: GlobalAppData): Promise<SaveResult> => {
     try {
-      const files = await engine.live(findConfigFiles());
-      if (files.some(f => f.id === missingId)) {
+      const [files, account] = await engine.live(Promise.all([findConfigFiles(), connectedAccount()]));
+      const expected = engine.drive.account;
+      if (expected && account && account !== expected) {
+        void mirrorCurrent();
+        failSync(new Error('OTHER_ACCOUNT'));
+        dispatch({ type: 'session-expired' });
+        return 'failed';
+      }
+      // Toujours là, ou compte impossible à vérifier pour l'instant : refus passager.
+      if (files.some(f => f.id === missingId) || (expected && !account)) {
         dispatch({ type: 'error', info: { reason: 'server', transient: true } });
         scheduleRetry();
         return 'failed';
@@ -111,12 +132,12 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
         const meta = await engine.live(getFileMeta(other.id));
         const remote: unknown = await engine.live(readConfigFile(other.id));
         const same = canonicalize(remote) === canonicalize(data);
-        engine.adopt({ fileId: other.id, revision: meta.headRevisionId, content: remote, savedAt: meta.modifiedTime }, { diverges: !same });
+        engine.adopt({ fileId: other.id, account, revision: meta.headRevisionId, content: remote, savedAt: meta.modifiedTime }, { diverges: !same });
         ui.setDriveFileId(other.id);
         ui.setOtherFiles(files.slice(1));
         if (same) {
           // Ce fichier porte déjà exactement ces données : rien à écrire.
-          lsDel(BACKUP_KEY);
+          mirror.clear();
           clearSyncError();
           resetRetry();
           return 'saved';
@@ -127,7 +148,7 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
       const stamp = makeStamp();
       const id = await engine.live(createConfigFile(withWriteStamp(data, stamp)));
       ui.setDriveFileId(id);
-      onSaved(id, await engine.live(getFileRevision(id)), data, stamp);
+      onSaved(id, await engine.live(getFileRevision(id)), data, stamp, { account });
       return 'saved';
     } catch (recoveryErr) {
       if (classifySyncError(recoveryErr) === 'closed') return 'failed';
@@ -152,6 +173,7 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
     const canon = canonicalDoc(docRef.current);
     const data = currentData();
     if (canon === engine.drive.canon) return skip('nothing');
+    const quiet = !engine.hasUserEdits();
     const stamp = makeStamp();
     dispatch({ type: 'saving', value: true });
     try {
@@ -163,11 +185,13 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
         return updateConfigFile(fileId, withWriteStamp(data, stamp), engine.drive.revision);
       });
       if (newRevision === null) return 'nothing';
-      onSaved(fileId, newRevision, data, stamp, canon);
+      onSaved(fileId, newRevision, data, stamp, { canon, quiet });
       return 'saved';
     } catch (err) {
       if (err instanceof SaveSkipped) return 'failed';
       if (err instanceof RemoteChanged) {
+        // Drive a changé et rien n'a été saisi ici : sa version s'affiche, sans question.
+        if (engine.showDrive({ revision: err.meta.headRevisionId, content: err.raw, savedAt: err.meta.modifiedTime })) return 'nothing';
         openConflict({ kind: 'conflict', fileId, headRevision: err.meta.headRevisionId, headIs: 'remote', source: { fileId }, remoteRaw: err.raw, remoteSavedAt: err.meta.modifiedTime }, data);
         return 'failed';
       }

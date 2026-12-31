@@ -64,6 +64,8 @@ interface AppShellProps {
   lastSavedAt: Date | null;
   /** Des modifications de cet appareil ne sont pas encore sur Drive. */
   hasPendingEdits: boolean;
+  /** … et la dernière n'a pas pu être gardée sur l'appareil. */
+  entriesAtRisk: boolean;
   onRetrySync: () => void;
   onReconnect: () => void;
   isDark: boolean;
@@ -85,7 +87,7 @@ interface AppShellProps {
   navAction?: React.ReactNode;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScreen, syncPhase, lastSavedAt, hasPendingEdits, onRetrySync, onReconnect, isDark, onToggleTheme, discreet, onToggleDiscreet, onSearch, onPullSync, onRequestLogout, mainRef, children, overlays, navAction }) => {
+export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScreen, syncPhase, lastSavedAt, hasPendingEdits, entriesAtRisk, onRetrySync, onReconnect, isDark, onToggleTheme, discreet, onToggleDiscreet, onSearch, onPullSync, onRequestLogout, mainRef, children, overlays, navAction }) => {
   const [syncOpen, setSyncOpen] = useState(false);
   const openSync = () => setSyncOpen(true);
   return (
@@ -100,7 +102,7 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
         <div className="px-7 pt-6 pb-3">
           <h1 className="text-2xl font-bold text-primary dark:text-on-surface flex items-center gap-3"><span className="relative"><Logo className="w-9 h-9" /><SeasonMark /></span> Pécule</h1>
           <div className="mt-3 text-xs text-on-surface-variant font-medium flex items-center justify-between gap-2">
-            <SyncStatus phase={syncPhase} lastSavedAt={lastSavedAt} variant="full" onOpen={openSync} />
+            <SyncStatus phase={syncPhase} lastSavedAt={lastSavedAt} atRisk={entriesAtRisk} variant="full" onOpen={openSync} />
             <div className="flex items-center -my-3 -mr-3">
               <DiscreetButton discreet={discreet} onToggle={onToggleDiscreet} />
               <IconButton onClick={onToggleTheme} label={themeLabel(isDark)} icon={isDark ? Sun : Moon} />
@@ -125,7 +127,7 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
       <header className="@container md:hidden sticky top-0 z-30 bg-surface-container text-on-surface px-4 h-16 flex items-center justify-between">
         <h1 className="text-[22px] font-bold text-primary dark:text-on-surface flex items-center gap-2"><span className="relative"><Logo className="w-8 h-8" /><SeasonMark /></span> <span className="@max-[14rem]:sr-only">Pécule</span></h1>
         <div className="flex items-center gap-1 -mr-3">
-          <SyncStatus phase={syncPhase} lastSavedAt={lastSavedAt} variant="short" onOpen={openSync} />
+          <SyncStatus phase={syncPhase} lastSavedAt={lastSavedAt} atRisk={entriesAtRisk} variant="short" onOpen={openSync} />
           <IconButton onClick={onSearch} label="Rechercher" icon={Search} />
           <DiscreetButton discreet={discreet} onToggle={onToggleDiscreet} />
           {/* Quatre boutons ne tiennent qu'à partir de 23 rem : le thème reste dans Paramètres › Affichage. */}
@@ -141,7 +143,7 @@ export const AppShell: React.FC<AppShellProps> = ({ place, onNavigate, onOpenScr
       </main>
       {overlays}
       <SyncDetailSheet open={syncOpen} onClose={() => setSyncOpen(false)} phase={syncPhase} lastSavedAt={lastSavedAt}
-        pending={hasPendingEdits} onRetry={onRetrySync} onReconnect={onReconnect} />
+        pending={hasPendingEdits} atRisk={entriesAtRisk} onRetry={onRetrySync} onReconnect={onReconnect} />
     </div>
   );
 };

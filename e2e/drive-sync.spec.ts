@@ -11,6 +11,9 @@ const home = (page: Page) => page.getByRole('heading', { name: 'Accueil', level:
 // La sauvegarde automatique part ~2 s après une saisie.
 const SAVE_WAIT_MS = 3_500;
 const lddsWritten = (writes: unknown[]) => writes.map(lddsOf);
+// Drive répond de nouveau. L'app réessaie aussi toute seule (au bout de 5 s) : si elle passe la première, le bouton
+// n'est déjà plus là. Ce qui compte, la saisie arrivée sur Drive, est vérifié après chaque appel.
+const retryNow = (page: Page) => page.getByRole('button', { name: 'Réessayer' }).first().click({ timeout: 5000 }).catch(() => undefined);
 
 test.describe('Synchronisation avec Drive (faux Drive)', () => {
   test('lecture en échec (503) : message, « Réessayer » recharge, jamais un document vide écrit', async ({ page }) => {
@@ -79,6 +82,8 @@ test.describe('Synchronisation avec Drive (faux Drive)', () => {
     expect(lddsWritten(drive.writes)).not.toContain(3100);
     expect(lddsOf(drive.content)).toBe(5000);
 
+    // Un doigt ne survole rien : la souris du robot, restée sur le message du bas, l'empêcherait de partir.
+    await page.mouse.move(0, 0);
     // La saisie suivante part de la version de Drive (5 000 €), avec contrôle.
     await addLddsDeposit(page, 1);
     await expect.poll(() => lddsOf(drive.content), { timeout: 15_000 }).toBe(5001);
@@ -139,6 +144,67 @@ test.describe('Synchronisation avec Drive (faux Drive)', () => {
 
     await context.setOffline(false);
     await expect.poll(() => lddsOf(drive.content), { timeout: 20_000 }).toBe(3100);
+  });
+
+  test('25 000 mouvements, hors ligne : la saisie survit à la fermeture de l’app (lot 1.13)', async ({ page }) => {
+    const big = withLdds(3000);
+    const livret = big.accounts[0];
+    const movements = Array.from({ length: 25_000 }, (_, i) => ({ id: `gros-${i}`, date: `20${10 + (i % 15)}-${String((i % 12) + 1).padStart(2, '0')}-15`, amount: 1, type: 'IN' as const, label: 'Virement mensuel vers le livret' }));
+    const drive = await installFakeDrive(page, { ...big, accounts: [{ ...livret, movements }, ...big.accounts.slice(1)] });
+    await page.goto('/');
+    await expect(home(page)).toBeAttached({ timeout: 40_000 });
+    // La copie hors ligne ne tient pas dans localStorage : elle est rangée ailleurs, un renvoi reste.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('pecule_offline_copy')?.slice(0, 5)), { timeout: 20_000 }).toBe('idb1:');
+    drive.unreachable = true;
+    await addLddsDeposit(page, 100);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('suivi_epargne_backup')?.slice(0, 5)), { timeout: 20_000 }).toBe('idb1:');
+    await expect(page.getByText(/n'est pas encore protégée/)).toHaveCount(0);
+
+    await page.reload(); // l'app est fermée puis rouverte, Drive toujours injoignable
+    const restore = page.getByRole('button', { name: 'Restaurer cette sauvegarde' });
+    await expect(restore).toBeVisible({ timeout: 40_000 });
+    drive.unreachable = false;
+    await retryNow(page);
+    await expect(page.getByText(/Hors ligne/).filter({ visible: true })).toHaveCount(0, { timeout: 30_000 });
+    await restore.click();
+    await expect.poll(() => lddsOf(drive.content), { timeout: 30_000 }).toBe(3100);
+  });
+
+  test('mémoire du navigateur pleine, hors ligne : l’app dit de la laisser ouverte, puis tout part (lot 1.13)', async ({ page }) => {
+    const drive = await installFakeDrive(page);
+    await page.goto('/');
+    await expect(home(page)).toBeAttached({ timeout: 20_000 });
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => { throw new DOMException('plein', 'QuotaExceededError'); };
+      IDBObjectStore.prototype.put = () => { throw new DOMException('plein', 'QuotaExceededError'); };
+    });
+    drive.unreachable = true;
+    await addLddsDeposit(page, 100);
+    const warning = page.getByRole('alert').filter({ hasText: 'Laissez Pécule ouvert' });
+    await expect(warning).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/restent sur cet appareil/).filter({ visible: true })).toHaveCount(0);
+    drive.unreachable = false;
+    await retryNow(page);
+    await expect.poll(() => lddsOf(drive.content), { timeout: 20_000 }).toBe(3100);
+    await expect(warning).toHaveCount(0);
+  });
+
+  test('autre compte Google sur le même téléphone : la saisie du premier ne lui est pas proposée (lot 1.13)', async ({ page }) => {
+    const drive = await installFakeDrive(page);
+    await page.goto('/');
+    await expect(home(page)).toBeAttached({ timeout: 20_000 });
+    await page.waitForTimeout(SAVE_WAIT_MS); // point mensuel éventuel, envoyé normalement
+    drive.unreachable = true;
+    await addLddsDeposit(page, 100);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('suivi_epargne_backup') !== null), { timeout: 20_000 }).toBe(true);
+    // Le second compte n'a aucun fichier Pécule : un premier démarrage, pas « fichier introuvable ».
+    Object.assign(drive, { unreachable: false, account: '900800700', fileMissing: true, fileId: 'fichier-second' });
+    await page.evaluate(() => localStorage.removeItem('pecule_offline_copy')); // oubliée à chaque connexion
+    await page.reload();
+    await expect.poll(() => drive.created.length, { timeout: 20_000 }).toBe(1);
+    expect(lddsOf(drive.created[0])).toBeUndefined();
+    await expect(page.getByRole('button', { name: 'Restaurer cette sauvegarde' })).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('suivi_epargne_backup') ?? localStorage.getItem('suivi_epargne_held'))).not.toBeNull();
   });
 
   test('réseau coupé pendant un envoi arrivé sur Drive : pas de faux conflit, la saisie suivante part', async ({ page }) => {

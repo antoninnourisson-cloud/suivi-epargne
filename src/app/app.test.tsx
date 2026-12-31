@@ -253,8 +253,8 @@ describe('indicateur de synchronisation', () => {
     const at = new Date(2026, 9, 20, 9, 5);
     expect(syncLabel({ kind: 'saved', at }, 'full')).toBe('Sur Drive à 09:05');
     expect(syncLabel({ kind: 'saved', at }, 'short')).toBe('09:05');
-    expect(syncLabel({ kind: 'error' }, 'full')).toBe('Erreur sync');
-    expect(syncLabel({ kind: 'error' }, 'short')).toBe('Erreur');
+    expect(syncLabel({ kind: 'error', info: { reason: 'server', transient: true } }, 'full')).toBe('Erreur sync');
+    expect(syncLabel({ kind: 'error', info: { reason: 'server', transient: true } }, 'short')).toBe('Erreur');
     expect(syncLabel({ kind: 'idle' }, 'full')).toBe('Synchronisé');
     expect(syncLabel({ kind: 'idle' }, 'short')).toBe('À jour');
     for (const variant of ['full', 'short'] as const) {

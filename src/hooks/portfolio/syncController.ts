@@ -5,7 +5,7 @@
 // Règle d'or : rien n'est écrit sur Drive tant qu'un chargement n'a pas réussi, ni pendant un choix entre
 // deux versions, une session expirée ou avec une version trop ancienne de l'app.
 import { clockMs } from '../../lib/clock';
-import { lsDel, lsGet } from '../../lib/storage';
+import { lsGet } from '../../lib/storage';
 import { canonicalize, emptyData, isFromNewerApp } from '../../lib/schema';
 import { readWriteStamp, stampIsFromDevice, type WriteStamp } from '../../lib/writeStamp';
 import { classifySyncFailure } from '../../lib/syncErrors';
@@ -16,7 +16,7 @@ import { getFileMeta, readConfigFile, type DriveFileInfo } from '../../services/
 import { BACKUP_KEY, HELD_KEY, PENDING_KEY } from './keys';
 import { resetMonthlyBackup } from './monthlyBackup';
 import { browserOnline, canonicalDoc, classifySyncError, failureOf, LONG_PAUSE_MS, REMOTE_CHECK_THROTTLE_MS, RETRY_DELAYS_MS } from './syncShared';
-import { createMirror, createOfflineStore, createPendingStore } from './localCopies';
+import { createMirror, createOfflineStore, createPendingStore, discardUnsent } from './localCopies';
 import { createMissingFileStore } from './missingFile';
 import { createMissingFileActions } from './missingFileActions';
 import { createDriveLoad } from './driveLoad';
@@ -52,14 +52,17 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
   const { dispatch } = ui;
 
   // Copies locales chiffrées (voir localCopies). Le moteur leur dit quel fichier est ouvert et si la session dure encore.
-  const pending = createPendingStore(() => engine.session);
-  const mirror = createMirror(() => ({ fileId: engine.drive.fileId, base: engine.baseRevision }), () => engine.drive.canon);
+  const pending = createPendingStore(() => engine.session, () => engine.drive.account);
+  const mirror = createMirror(() => ({ fileId: engine.drive.fileId, account: engine.drive.account, base: engine.baseRevision }), canon => engine.nothingToKeep(canon), kept => {
+    if (!kept && !status().unprotected) recordError('synchronisation', new Error('UNSENT_COPY_REFUSED'));
+    if (engine.hasData) dispatch({ type: 'unprotected', value: !kept }); // session finie entre-temps : plus rien à l'écran
+  });
   const offlineStore = createOfflineStore(() => engine.session);
   const missingFile = createMissingFileStore();
   const engine = createEngine({
     shown: () => docRef.current, content: currentData, show: applyData, clear: () => setDoc(emptyData()),
-    remember: (fileId, content, revision) => offlineStore.remember(fileId, content, revision),
-    setAside: entry => setAsideVersion(entry), now: clockMs,
+    remember: (fileId, content, revision, account) => offlineStore.remember(fileId, content, revision, account),
+    setAside: entry => setAsideVersion({ ...entry, account: engine.drive.account ?? undefined }), now: clockMs,
   });
   /** Miroir de l'état le plus récent (sa forme canonique est déjà connue). */
   const mirrorCurrent = () => mirror.write(currentData(), canonicalDoc(docRef.current));
@@ -103,8 +106,8 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
   // --- GESTES ---
   const ctx: SyncContext = { engine, ui, retries, docState, status, otherFiles, makeStamp, localEditedAt };
   const conflicts = createSyncConflicts({ ...ctx, pending, mirror, secureShown });
-  const saving = createSaveQueue({ ...ctx, mirrorCurrent, conflicts });
-  const loading = createDriveLoad({ ...ctx, pending, offlineStore, conflicts, missingFile });
+  const saving = createSaveQueue({ ...ctx, mirror, mirrorCurrent, conflicts, followRemote: () => checkRemote(true) });
+  const loading = createDriveLoad({ ...ctx, pending, offlineStore, mirror, conflicts, missingFile });
   const missing = createMissingFileActions({ ...ctx, pending, missingFile, loadDriveData: opts => loading.loadDriveData(opts) });
   const restore = createRestoreActions({ ...ctx, secureShown });
 
@@ -139,7 +142,7 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
     if (!said || said.fileId !== engine.drive.fileId || said.revision === engine.drive.revision) return;
     const busy = () => {
       const s = status();
-      return !engine.loaded || s.saving || engine.hasLocalEdits() || conflicts.conflictOpen() || s.sessionExpired || s.offline || s.appOutdated || s.loading;
+      return !engine.loaded || s.saving || engine.hasUserEdits() || conflicts.conflictOpen() || s.sessionExpired || s.offline || s.appOutdated || s.loading;
     };
     if (busy()) return;
     try {
@@ -215,7 +218,7 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
     if (s.loadFailed && s.error?.transient !== false) retrySync();
   };
   /** L'app passe en arrière-plan ou se ferme : le système peut l'arrêter à tout moment, le miroir s'écrit sans attendre. */
-  const secureEdits = () => { if (engine.hasLocalEdits()) void mirrorCurrent(); };
+  const secureEdits = () => { if (engine.hasUserEdits()) void mirrorCurrent(); };
 
   /**
    * Des saisies affichées ne sont pas encore sur Drive (ou une écriture est en cours) : un
@@ -232,7 +235,7 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
   const hasUnsyncedChanges = (): boolean => {
     if (!engine.hasData) return !!(lsGet(PENDING_KEY) || lsGet(BACKUP_KEY) || lsGet(HELD_KEY));
     // Copie hors ligne affichée : ses saisies (miroir compris) ne sont pas sur Drive.
-    return !!status().localBackup || engine.hasLocalEdits();
+    return !!status().localBackup || engine.hasUserEdits();
   };
 
   /**
@@ -247,14 +250,18 @@ export const createSyncController = ({ docState, ui, status, otherFiles, localEd
     retries.resetRetry();
     saving.cancelScheduled();
     mirror.cancel(); // une copie en cours de chiffrement ne doit plus rien écrire
-    if (opts?.discardUnsynced === true) { lsDel(PENDING_KEY); lsDel(BACKUP_KEY); lsDel(HELD_KEY); }
-    else secureEdits(); // dernières saisies (< 600 ms) comprises
+    const { account } = engine.drive;
+    if (opts?.discardUnsynced === true) {
+      mirror.clear();
+      void discardUnsent({ account, files: null });
+    } else secureEdits(); // dernières saisies (< 600 ms) comprises
     // Lectures et écritures en cours : leur réponse n'agira plus. Copie hors ligne : plus lieu d'être sans session.
     engine.close();
     offlineStore.forget();
     // Versions mises de côté (données complètes) : effacées aussi quand la déconnexion est demandée, comme le
-    // promet la page de confidentialité. Chacune n'est montrée qu'avec son fichier Drive.
-    void (opts?.sessionExpired ? dropUnattachedSetAside() : clearSetAside());
+    // promet la page de confidentialité ; celles d'un autre compte Google attendent le leur. Chacune n'est montrée
+    // qu'avec son fichier Drive.
+    void (opts?.sessionExpired ? dropUnattachedSetAside() : clearSetAside(account));
     ui.setOfflineDataAt(null);
     ui.setDataShown(false);
     conflicts.setConflict(null);

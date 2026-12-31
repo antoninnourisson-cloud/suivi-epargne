@@ -6,14 +6,16 @@ import React, { useEffect, useRef } from 'react';
 import { AlertTriangle, WifiOff } from 'lucide-react';
 import { Button } from '../components/ui';
 import { syncErrorText } from '../lib/syncErrors';
+import { AT_RISK_TEXT } from './SyncStatus';
 import { LocalBackupBanner } from '../components/sync/LocalBackupBanner';
 import type { PortfolioData } from '../hooks/usePortfolioData';
+import type { LastSave } from '../hooks/portfolio/syncContext';
 import type { GlobalAppData } from '../types';
 import type { AddToast } from './UiProviders';
 
 type BannerData = Pick<PortfolioData,
   'offlineDataAt' | 'isOffline' | 'isLoadingData' | 'dataShown' | 'appOutdated' | 'sessionExpired' | 'syncConflict'
-  | 'duplicateFile' | 'syncError' | 'syncErrorInfo' | 'loadFailed' | 'localBackup' | 'unreadableLocalCopy'
+  | 'entriesAtRisk' | 'duplicateFile' | 'syncError' | 'syncErrorInfo' | 'loadFailed' | 'localBackup' | 'unreadableLocalCopy'
   | 'retrySync' | 'dismissDuplicate' | 'compareDuplicate' | 'restoreLocalBackup' | 'dismissLocalBackup' | 'dismissUnreadableCopy' | 'recoverSetAside'>;
 
 interface SyncBannersProps {
@@ -34,7 +36,7 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
           <WifiOff className="w-5 h-5 shrink-0 text-on-surface-variant" aria-hidden="true" />
           <span>
             <strong className="font-bold">Hors ligne : données du {new Date(data.offlineDataAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</strong>, la dernière fois que Pécule a pu joindre Drive.
-            {' '}Vos modifications restent sur cet appareil et partiront sur Drive au retour du réseau.
+            {!data.entriesAtRisk && ' Vos modifications restent sur cet appareil et partiront sur Drive au retour du réseau.'}
           </span>
         </p>
         <Button variant="tonal" className="shrink-0" isLoading={data.isLoadingData} onClick={data.retrySync}>{data.isLoadingData ? 'Connexion à Drive…' : 'Réessayer'}</Button>
@@ -42,9 +44,15 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
     ) : data.isOffline && (
       <div role="status" className="mb-4 inline-flex flex-wrap items-center gap-2 bg-surface-container text-on-surface-variant rounded-2xl px-3 py-1.5 text-sm font-medium">
         <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" /> {data.dataShown
-          ? 'Hors ligne ou Drive injoignable : vos modifications restent sur cet appareil et partiront sur Drive dès que possible.'
+          ? data.entriesAtRisk ? 'Hors ligne ou Drive injoignable : rien ne part sur Drive pour l\'instant.'
+          : 'Hors ligne ou Drive injoignable : vos modifications restent sur cet appareil et partiront sur Drive dès que possible.'
           : 'Hors ligne : vos données s\'afficheront dès que Drive sera joignable.'}
         <button onClick={data.retrySync} className="underline underline-offset-2 text-on-surface hover:no-underline">Réessayer</button>
+      </div>
+    )}
+    {data.entriesAtRisk && (
+      <div role="alert" className="mb-4 bg-error-container text-on-error-container rounded-2xl p-4 flex items-start gap-2 text-sm font-medium">
+        <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" /> <span>{AT_RISK_TEXT}</span>
       </div>
     )}
     {data.appOutdated && (
@@ -55,7 +63,9 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
     )}
     {data.sessionExpired && (
       <div role="alert" className="mb-4 bg-tertiary-container text-on-tertiary-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm font-medium"><AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true"/> Votre session Google a expiré. Reconnectez-vous pour continuer à sauvegarder.</div>
+        <div className="flex items-center gap-2 text-sm font-medium"><AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true"/> {data.syncErrorInfo?.reason === 'other-account'
+          ? 'Pécule est maintenant connecté à un autre compte Google que celui de ces données : rien ne lui est envoyé. Reconnectez-vous avec le bon compte.'
+          : 'Votre session Google a expiré. Reconnectez-vous pour continuer à sauvegarder.'}</div>
         <Button variant="filled" className="shrink-0" onClick={onReconnect}>Se reconnecter</Button>
       </div>
     )}
@@ -106,23 +116,21 @@ const UNREADABLE_TEXT: Record<'lost' | 'unavailable', string> = {
 
 /**
  * Toasts qui suivent la synchronisation : « Enregistré » après une écriture Drive CONFIRMÉE
- * (`lastSavedAt`, posé seulement après la réponse de Drive : la retombée de « Sauvegarde... »
+ * (`lastSave`, posé seulement après la réponse de Drive : la retombée de « Sauvegarde... »
  * afficherait « Enregistré » même quand l'écriture vient d'échouer), et « mis à jour depuis un
- * autre appareil » quand Drive a été rechargé en silence.
+ * autre appareil » quand Drive a été rechargé en silence. Rien quand l'app n'a envoyé que son
+ * point du mois : personne n'a rien saisi.
  */
-export const useSyncToasts = (lastSavedAt: Date | null, remoteUpdatedAt: number | null, addToast: AddToast) => {
+export const useSyncToasts = (lastSave: LastSave | null, remoteUpdatedAt: number | null, addToast: AddToast) => {
   useEffect(() => {
     if (remoteUpdatedAt) addToast({ message: 'Données mises à jour depuis un autre appareil', kind: 'info' });
   }, [remoteUpdatedAt, addToast]);
 
-  const lastToastedSaveRef = useRef<number | null>(null);
+  // Valeur au montage : aucun enregistrement (null), ou un enregistrement déjà annoncé.
+  const announced = useRef(lastSave);
   useEffect(() => {
-    if (!lastSavedAt) return;
-    const ts = lastSavedAt.getTime();
-    if (lastToastedSaveRef.current === ts) return;
-    // Pas de toast pour la toute première valeur observée (montage), seulement sur un vrai
-    // enregistrement survenu pendant la session.
-    if (lastToastedSaveRef.current !== null) addToast({ message: 'Enregistré', kind: 'success', durationMs: 1500 });
-    lastToastedSaveRef.current = ts;
-  }, [lastSavedAt, addToast]);
+    if (!lastSave || lastSave === announced.current) return;
+    announced.current = lastSave;
+    if (!lastSave.quiet) addToast({ message: 'Enregistré', kind: 'success', durationMs: 1500 });
+  }, [lastSave, addToast]);
 };

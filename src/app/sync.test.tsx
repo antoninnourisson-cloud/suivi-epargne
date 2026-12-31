@@ -7,6 +7,7 @@ import { syncErrorText } from '../lib/syncErrors';
 import { migrate } from '../lib/schema';
 import { DEMO_DATA } from '../dev/demoData';
 import { SyncBanners, useSyncToasts } from './SyncBanners';
+import type { LastSave } from '../hooks/portfolio/syncContext';
 import { SyncDialogsHost, useSyncDialogs } from './SyncDialogs';
 import { UiProviders } from './UiProviders';
 import { loadSeasonal, useDerivedData } from './useDerivedData';
@@ -20,7 +21,7 @@ const callbacks = () => ({
 const shown = migrate({});
 const quiet = {
   offlineDataAt: null, isOffline: false, isLoadingData: false, dataShown: true, appOutdated: false, sessionExpired: false,
-  syncConflict: false, duplicateFile: null, syncError: false, syncErrorInfo: null, loadFailed: false, localBackup: null, unreadableLocalCopy: null,
+  syncConflict: false, duplicateFile: null, syncError: false, syncErrorInfo: null, loadFailed: false, localBackup: null, unreadableLocalCopy: null, entriesAtRisk: false,
 };
 
 describe('bannières de synchronisation', () => {
@@ -85,6 +86,24 @@ describe('bannières de synchronisation', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/pour l’instant|pour l'instant/);
   });
 
+  it('connecté à un autre compte Google : dit tel quel, pas « session expirée » (AUDIT-DATA-21)', () => {
+    const reconnect = vi.fn();
+    render(<SyncBanners shown={shown} data={{ ...quiet, ...callbacks(), sessionExpired: true, syncError: true, syncErrorInfo: { reason: 'other-account', transient: false } }} onReconnect={reconnect} onOpenConflict={() => {}} />);
+    expect(screen.getByRole('alert').textContent).toMatch(/autre compte Google que celui de ces données/);
+    fireEvent.click(screen.getByRole('button', { name: 'Se reconnecter' }));
+    expect(reconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([{ offlineDataAt: '2026-10-18T19:04:00.000Z', isOffline: true }, { isOffline: true }])('saisie gardée nulle part : dit, sans promettre le contraire (AUDIT-DATA-10)', offline => {
+    const view = (entriesAtRisk: boolean) => <SyncBanners shown={shown} data={{ ...quiet, ...callbacks(), ...offline, entriesAtRisk }} onReconnect={() => {}} onOpenConflict={() => {}} />;
+    const { rerender } = render(view(true));
+    expect(screen.getByRole('alert').textContent).toMatch(/n'est pas encore protégée.*Laissez Pécule ouvert/);
+    expect(screen.queryByText(/restent sur cet appareil/)).toBeNull();
+    rerender(view(false));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(/restent sur cet appareil/)).toBeTruthy();
+  });
+
   it('hors ligne : copie hors ligne datée, ou simple rappel', () => {
     const cb = callbacks();
     const { rerender } = render(<SyncBanners shown={shown} data={{ ...quiet, ...cb, offlineDataAt: '2026-10-18T19:04:00.000Z', isOffline: true }} onReconnect={() => {}} onOpenConflict={() => {}} />);
@@ -97,13 +116,34 @@ describe('bannières de synchronisation', () => {
 });
 
 describe('toasts de la synchronisation', () => {
-  it('« Enregistré » à chaque écriture confirmée, pas pour la valeur du montage', () => {
+  const save = (ms: number, quiet = false): LastSave => ({ at: new Date(ms), complete: true, quiet });
+  const mount = (saved: LastSave | null) => {
     const addToast = vi.fn(() => 'id');
-    const { rerender } = renderHook(({ saved, remote }) => useSyncToasts(saved, remote, addToast), { initialProps: { saved: new Date(1) as Date | null, remote: null as number | null } });
+    const { rerender } = renderHook(p => useSyncToasts(p.saved, p.remote, addToast), { initialProps: { saved, remote: null as number | null } });
     expect(addToast).not.toHaveBeenCalled();
-    rerender({ saved: new Date(2), remote: null });
+    return { addToast, rerender };
+  };
+
+  it('dès le PREMIER enregistrement de l\'ouverture : « Enregistré » (AUDIT-UX-26)', () => {
+    const { addToast, rerender } = mount(null);
+    rerender({ saved: save(1), remote: null });
+    expect(addToast).toHaveBeenCalledExactlyOnceWith({ message: 'Enregistré', kind: 'success', durationMs: 1500 });
+  });
+
+  it('l\'app n\'a envoyé que son point du mois : rien à annoncer', () => {
+    const { addToast, rerender } = mount(null);
+    rerender({ saved: save(1, true), remote: null });
+    expect(addToast).not.toHaveBeenCalled();
+    rerender({ saved: save(2), remote: null });
+    expect(addToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('« Enregistré » à chaque écriture confirmée, pas pour la valeur du montage', () => {
+    const { addToast, rerender } = mount(save(1));
+    const second = save(2);
+    rerender({ saved: second, remote: null });
     expect(addToast).toHaveBeenCalledWith({ message: 'Enregistré', kind: 'success', durationMs: 1500 });
-    rerender({ saved: new Date(2), remote: 5 });
+    rerender({ saved: second, remote: 5 });
     expect(addToast).toHaveBeenLastCalledWith({ message: 'Données mises à jour depuis un autre appareil', kind: 'info' });
     expect(addToast).toHaveBeenCalledTimes(2);
   });

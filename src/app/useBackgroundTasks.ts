@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { computeBadgeCount } from '../lib/projection';
 import { isBackendEnabled } from '../services/backendService';
 import { requestPersistOnce } from '../services/persistentStorage';
+import { useTodayDate } from '../hooks/useToday';
 import type { AppDoc } from '../types';
 
 /**
@@ -15,14 +16,19 @@ export const usePersistentStorage = (enabled: boolean) => {
   useEffect(() => { if (enabled) requestPersistOnce(); }, [enabled]);
 };
 
-/** Pastille sur l'icône de l'app installée : nombre de choses à faire (`enabled` : données affichées). */
-export const useAppBadge = (fullData: AppDoc, enabled: boolean) => {
+/**
+ * Pastille sur l'icône de l'app installée : nombre de choses à faire aujourd'hui (`shown` : données
+ * affichées), recalculé au changement de jour. Effacée quand personne n'est connecté (`signedOut`) ;
+ * pendant une ouverture, elle reste telle quelle jusqu'aux données.
+ */
+export const useAppBadge = (fullData: AppDoc, shown: boolean, signedOut: boolean) => {
+  const today = useTodayDate();
   useEffect(() => {
-    if (!enabled) return;
+    if (!shown && !signedOut) return;
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
-    const n = computeBadgeCount(fullData);
+    const n = shown ? computeBadgeCount(fullData, today) : 0;
     (n > 0 ? nav.setAppBadge?.(n) : nav.clearAppBadge?.())?.catch(() => { /* non pris en charge */ });
-  }, [fullData, enabled]);
+  }, [fullData, shown, signedOut, today]);
 };
 
 /**

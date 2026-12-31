@@ -8,6 +8,7 @@
 //    affichées ne sont nulle part ailleurs ; le second met d'abord l'état affiché de côté.
 //  - `exclusive` et `live` : rien de ce qu'une session a commencé n'agit après sa fin.
 import type { AppDoc } from '../../types';
+import { localMonthKey } from '../dates';
 import { canonicalize } from '../schema';
 import { readWriteStamp, type WriteStamp } from '../writeStamp';
 
@@ -32,6 +33,21 @@ export const canonicalDoc = (doc: object): string => {
 export const canonicalWithoutView = (data: unknown): string =>
   data && typeof data === 'object' ? canonicalize({ ...data, lastView: undefined }) : '';
 
+/**
+ * Forme canonique sans les points du mois en cours (patrimoine, charges fixes) : l'app les calcule toute
+ * seule, chaque appareil à son heure. Ils partent sur Drive, mais ne sont pas une saisie à protéger ni à
+ * départager. Ceux des mois passés, eux, ne se recalculent plus : ils comptent. Travaille sur le texte déjà
+ * calculé : refaire toute la forme canonique à chaque saisie coûterait trop cher sur un gros fichier.
+ */
+export const withoutMonthPoints = (canon: string, month: string): string =>
+  canon.replace(/("(?:history|expensesHistory)":)(\[[^\]]*\])/g, (all: string, key: string, list: string) => {
+    let points: unknown;
+    // Liste d'une forme inattendue : laissée telle quelle, donc comptée comme une différence (rien n'est ignoré à tort).
+    try { points = JSON.parse(list); } catch { return all; }
+    const past = Array.isArray(points) ? points.filter((p: unknown) => !(p && typeof p === 'object' && 'date' in p && typeof p.date === 'string' && p.date.slice(0, 7) >= month)) : points;
+    return `${key}${JSON.stringify(past)}`;
+  });
+
 /** La session a pris fin (déconnexion) pendant une attente : plus rien ne doit être appliqué ni écrit. */
 export class SessionClosed extends Error { constructor() { super('SESSION_CLOSED'); this.name = 'SessionClosed'; } }
 
@@ -41,6 +57,8 @@ export const DIVERGED_BASE = 'divergente';
 /** Dernier état de Drive connu de cet appareil : lu, écrit, ou retenu pour le hors ligne. */
 export interface DriveState {
   readonly fileId: string | null;
+  /** Empreinte du compte Google de ce fichier ; `null` : inconnue. */
+  readonly account: string | null;
   /** Révision de ce contenu ; `null` : inconnue, la prochaine écriture compare d'abord le contenu. */
   readonly revision: string | null;
   /** Contenu canonique : aucune écriture tant que l'état affiché n'en diffère pas. */
@@ -51,12 +69,14 @@ export interface DriveState {
   /** Dernière lecture ou écriture qui l'a confirmé (ms). */
   readonly checkedAt: number;
 }
-const NO_DRIVE: DriveState = { fileId: null, revision: null, canon: '', stamp: null, savedAt: null, checkedAt: 0 };
+const NO_DRIVE: DriveState = { fileId: null, account: null, revision: null, canon: '', stamp: null, savedAt: null, checkedAt: 0 };
 
 /** Une version de Drive à adopter. */
 export interface DriveVersion {
   /** Absent : le fichier déjà ouvert. */
   fileId?: string;
+  /** Absent ou inconnu : celui déjà noté, si le fichier est le même. */
+  account?: string | null;
   revision: string | null;
   content: unknown;
   /** Forme canonique de `content`, si elle est déjà connue. `''` : contenu à réécrire quoi qu'il arrive. */
@@ -91,7 +111,7 @@ export interface EnginePorts {
   /** Vide l'écran (déconnexion). */
   clear: () => void;
   /** Retient l'état de Drive sur l'appareil, pour le hors ligne. */
-  remember: (fileId: string, content: unknown, revision: string | null) => void;
+  remember: (fileId: string, content: unknown, revision: string | null, account: string | null) => void;
   /** Met une version de côté et rend son identifiant ; lève si c'est impossible. */
   setAside: (entry: AsideEntry) => Promise<string>;
   now: () => number;
@@ -110,18 +130,31 @@ export const createEngine = (ports: EnginePorts) => {
   // l'envoi, Drive peut avoir reçu l'un d'eux sans que la réponse arrive : voir `wroteItself`.
   let attempts: string[] = [];
 
+  /** L'état affiché diffère de Drive : quelque chose reste à écrire. */
   const hasLocalEdits = (): boolean => (loaded || offline !== null) && canonicalDoc(ports.shown()) !== drive.canon;
+  // Contenu de Drive sans le point du mois, calculé au besoin, une fois par version et par mois.
+  let driveWithoutPoints: { of: string; month: string; canon: string } | null = null;
+  /** Rien de saisi ne manque à Drive dans ce contenu (forme canonique) : le point du mois, ajouté par l'app, n'est pas une saisie. */
+  const nothingToKeep = (canon: string): boolean => {
+    if (canon === drive.canon) return true;
+    if (drive.canon === '') return false; // rien de connu sur Drive (ou contenu à réécrire quoi qu'il arrive)
+    const month = localMonthKey(new Date(ports.now()));
+    if (driveWithoutPoints?.of !== drive.canon || driveWithoutPoints.month !== month) driveWithoutPoints = { of: drive.canon, month, canon: withoutMonthPoints(drive.canon, month) };
+    return withoutMonthPoints(canon, month) === driveWithoutPoints.canon;
+  };
+  /** Des SAISIES affichées ne sont pas sur Drive. */
+  const hasUserEdits = (): boolean => (loaded || offline !== null) && !nothingToKeep(canonicalDoc(ports.shown()));
 
   /** `diverges` : l'écran garde une autre version, en attente du choix de l'utilisateur (jusqu'à la prochaine adoption). */
   const adopt = (v: DriveVersion, opts: { diverges?: boolean } = {}): void => {
     diverged = opts.diverges === true;
     const fileId = v.fileId ?? drive.fileId;
     drive = {
-      fileId, revision: v.revision, canon: v.canon ?? canonicalize(v.content), stamp: v.stamp ?? readWriteStamp(v.content),
+      fileId, account: v.account ?? (fileId === drive.fileId ? drive.account : null), revision: v.revision, canon: v.canon ?? canonicalize(v.content), stamp: v.stamp ?? readWriteStamp(v.content),
       savedAt: v.savedAt, checkedAt: ports.now(),
     };
     attempts = [];
-    if (fileId) ports.remember(fileId, v.content, v.revision);
+    if (fileId) ports.remember(fileId, v.content, v.revision, drive.account);
   };
 
   /** Attend `work`, et s'arrête (SessionClosed) si la session a pris fin pendant ce temps, réussite ou échec. */
@@ -149,6 +182,8 @@ export const createEngine = (ports: EnginePorts) => {
     /** Des données sont affichées : fichier chargé ou copie hors ligne. */
     get hasData() { return loaded || offline !== null; },
     hasLocalEdits,
+    hasUserEdits,
+    nothingToKeep,
     adopt,
     live,
 
@@ -168,17 +203,17 @@ export const createEngine = (ports: EnginePorts) => {
      * pas encore sur Drive, sauf si l'appelant vient de les garder ailleurs (`kept`).
      */
     showDrive(v: DriveVersion, opts: { kept?: boolean; adoptLegacyGeminiKey?: boolean } = {}): boolean {
-      if (!opts.kept && hasLocalEdits()) return false;
+      if (!opts.kept && hasUserEdits()) return false;
       adopt(v);
       ports.show(v.content, { adoptLegacyGeminiKey: opts.adoptLegacyGeminiKey });
       return true;
     },
 
     /** Copie hors ligne affichée : ce qu'elle reflète sert de référence, sa révision reste inconnue. */
-    showOffline(fileId: string, content: unknown, revision: string | null = null) {
+    showOffline(fileId: string, content: unknown, revision: string | null = null, account: string | null = null) {
       const base = canonicalize(content);
       ports.show(content);
-      drive = { ...NO_DRIVE, fileId, canon: base };
+      drive = { ...NO_DRIVE, fileId, account, canon: base };
       offline = { fileId, base, baseWithoutView: canonicalWithoutView(content), revision };
     },
 

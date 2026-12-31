@@ -6,7 +6,8 @@
 import { clockMs } from '../../lib/clock';
 import { isBackendEnabled, hasBackendSession, fetchAccessToken, startBackendLogin, backendLogout, consumeLoginCode, saveBackendSession, type LoginOptions } from '../backendService';
 import { storageKey } from '../../lib/storageKeys';
-import { NetworkError, asNetworkError } from '../../lib/networkError';
+import { NetworkError } from '../../lib/networkError';
+import { timedFetch } from '../timedFetch';
 
 const TOKEN_KEY = storageKey('googleToken');
 const TOKEN_EXPIRY_KEY = storageKey('googleTokenExpiry');
@@ -336,31 +337,14 @@ const ensureOk = async (res: Response): Promise<Response> => {
   throw new ApiError(`Google API ${res.status} ${res.statusText} — ${body.slice(0, 300)}`, res.status, driveErrorReason(body));
 };
 
-// Toute requête a un délai maximal : sans lui, un fetch qui pend (portail captif, TLS
-// bloqué) laisserait le mutex de sauvegarde occupé POUR TOUJOURS — plus aucune écriture
-// Drive ne partirait, isSaving resterait allumé, zéro message. Tout échec du fetch lui-même
-// (réseau coupé, DNS, délai dépassé) est enveloppé en NetworkError : c'est la SEULE erreur que
-// la synchronisation classe « hors ligne » (voir lib/networkError).
-const FETCH_TIMEOUT_MS = 30_000;
-const fetchWithTimeout = async (url: string, options: RequestInit = {}): Promise<Response> => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } catch (e: unknown) {
-    if ((e as { name?: string } | null)?.name === 'AbortError') throw new NetworkError('NETWORK_TIMEOUT', { cause: e });
-    throw asNetworkError(e);
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
 // Fetch authentifié : injecte le token, retente une fois après refresh sur 401,
 // et lève une erreur claire sinon (jamais de réponse d'erreur traitée comme data).
-export const authedFetch = async (url: string, options: RequestInit = {}): Promise<Response> => {
+// Toute requête a un délai, lecture de la réponse comprise (voir timedFetch) : sans lui, une requête
+// qui pend (portail captif, réseau qui se tait) garderait la file des écritures POUR TOUJOURS.
+export const authedFetch = async (url: string, options: RequestInit = {}, silenceMs?: number): Promise<Response> => {
   const build = async () => {
     const token = await getAccessToken();
-    return fetchWithTimeout(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
+    return timedFetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } }, silenceMs);
   };
   let res = await build();
   if (res.status === 401) {

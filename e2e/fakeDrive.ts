@@ -44,6 +44,12 @@ export interface FakeDrive {
   sessionRevoked: boolean;
   /** Le fichier de données n'existe plus (corbeille) : la liste est vide jusqu'à sa recréation. */
   fileMissing: boolean;
+  /** Identifiant du fichier de données (un autre compte Google en a un autre). */
+  fileId: string;
+  /** Compte Google connecté (identifiant technique rendu par Drive). */
+  account: string;
+  /** Le réseau de Drive est coupé (l'app, elle, se charge). */
+  unreachable: boolean;
   /** Le fichier de données est tronqué : illisible jusqu'à la prochaine écriture. */
   damaged: boolean;
   /** Copies mensuelles présentes sur Drive. */
@@ -64,6 +70,9 @@ export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA,
     failStatus: 0,
     sessionRevoked: false,
     fileMissing: false,
+    fileId: FILE_ID,
+    account: '100200300',
+    unreachable: false,
     damaged: false,
     backups: [],
     created: [],
@@ -105,9 +114,12 @@ export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA,
     const method = req.method();
     const url = decodeURIComponent(req.url());
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) });
+    if (drive.unreachable) return route.abort('internetdisconnected');
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (drive.sessionRevoked) return json({ error: { code: 401, errors: [{ reason: 'authError' }] } }, 401);
     if (drive.failStatus) return json({ error: { code: drive.failStatus, errors: [{ reason: 'backendError' }] } }, drive.failStatus);
+
+    if (url.includes('/drive/v3/about?')) return json({ user: { permissionId: drive.account } });
 
     // Copies mensuelles (fichiers à part) : lues, création acceptée (et oubliée).
     if (method === 'GET' && url.includes('suivi_epargne_backup_')) {
@@ -124,10 +136,10 @@ export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA,
       drive.created.push(content);
       drive.fileMissing = false;
       drive.remoteWrite(content);
-      return json({ id: FILE_ID });
+      return json({ id: drive.fileId });
     }
     // Écriture du fichier de données.
-    if (method === 'PATCH' && url.includes(`/upload/drive/v3/files/${FILE_ID}`)) {
+    if (method === 'PATCH' && url.includes(`/upload/drive/v3/files/${drive.fileId}`)) {
       const content = JSON.parse(req.postData() ?? 'null');
       drive.writes.push(content);
       drive.remoteWrite(content);
@@ -139,14 +151,14 @@ export const installFakeDrive = async (page: Page, initial: unknown = DEMO_DATA,
       if (!r) return json({ error: { code: 404 } }, 404);
       return method === 'PATCH' ? json({ id: r.id }) : json(r.content);
     }
-    if (url.includes(`/files/${FILE_ID}/revisions`)) return json({ revisions: drive.revisions.map(r => ({ id: r.id, modifiedTime: r.modifiedTime })) });
-    if (url.includes(`/files/${FILE_ID}?alt=media`)) {
+    if (url.includes(`/files/${drive.fileId}/revisions`)) return json({ revisions: drive.revisions.map(r => ({ id: r.id, modifiedTime: r.modifiedTime })) });
+    if (url.includes(`/files/${drive.fileId}?alt=media`)) {
       return drive.damaged ? route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: '{"accounts":[{"id":' }) : json(drive.content);
     }
-    if (url.includes(`/files/${FILE_ID}?fields=`)) return json({ headRevisionId: drive.head, modifiedTime: drive.modifiedTime });
+    if (url.includes(`/files/${drive.fileId}?fields=`)) return json({ headRevisionId: drive.head, modifiedTime: drive.modifiedTime });
     if (url.includes('/drive/v3/files?')) {
       if (drive.fileMissing) return json({ files: [] });
-      return json({ files: [{ id: FILE_ID, name: 'suivi_epargne.json', createdTime: '2026-01-01T00:00:00.000Z', modifiedTime: drive.modifiedTime, headRevisionId: drive.head }] });
+      return json({ files: [{ id: drive.fileId, name: 'suivi_epargne.json', createdTime: '2026-01-01T00:00:00.000Z', modifiedTime: drive.modifiedTime, headRevisionId: drive.head }] });
     }
     return json({ error: { code: 404 } }, 404);
   });

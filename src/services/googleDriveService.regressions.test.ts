@@ -27,6 +27,7 @@ import {
   getFileRevision, ApiError,
 } from './googleDriveService';
 import { NetworkError } from '../lib/networkError';
+import { classifySyncError } from '../hooks/portfolio/syncShared';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const storeToken = (token: string, validMs = 3_600_000) => {
@@ -69,6 +70,34 @@ describe('échec du réseau : enveloppé en NetworkError à la source', () => {
     const err = await pending;
     expect(err).toBeInstanceOf(NetworkError);
     expect((err as Error).message).toBe('NETWORK_TIMEOUT');
+  });
+
+  // Réponse commencée (en-têtes et début du fichier), puis plus rien, ou une coupure.
+  const started = () => {
+    let push: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const body = new ReadableStream<Uint8Array>({ start(c) { push = c; c.enqueue(new TextEncoder().encode('{"accounts":')); } });
+    return { response: new Response(body, { status: 200 }), cut: () => push?.error(new TypeError('terminated')) };
+  };
+
+  it('Drive envoie les en-têtes puis se tait : abandon dans le délai, la file des écritures est rendue (AUDIT-BUG-03)', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(async () => started().response));
+    let err: unknown = 'toujours en attente';
+    void readConfigFile('f').catch((e: unknown) => { err = e; });
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(err).toBeInstanceOf(NetworkError);
+    expect(err).toMatchObject({ message: 'NETWORK_TIMEOUT' });
+  });
+
+  it('connexion coupée au milieu du fichier : « hors ligne », pas une erreur inattendue (AUDIT-BUG-03)', async () => {
+    const { response, cut } = started();
+    vi.stubGlobal('fetch', vi.fn(async () => response));
+    const pending = readConfigFile('f').catch((e: unknown) => e);
+    await new Promise(resolve => setImmediate(resolve));
+    cut();
+    const err = await pending;
+    expect(err).toBeInstanceOf(NetworkError);
+    expect(classifySyncError(err)).toBe('offline');
   });
 
   it('une TypeError qui ne vient pas de fetch reste une TypeError ordinaire', async () => {

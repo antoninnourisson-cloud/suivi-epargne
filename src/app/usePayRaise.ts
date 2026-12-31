@@ -16,14 +16,16 @@ export const usePayRaise = (doc: AppDoc, setters: Pick<PortfolioData, 'patchConf
     if (hasMark(MARK.payRaiseSeen(r.latest.id))) return null;
     return r;
   }, [doc.payslips]);
-  const [handled, setHandled] = useState(false);
+  // Fiche dont la hausse a été traitée ici : une autre fiche, ajoutée ensuite, est proposée à son tour.
+  const [handled, setHandled] = useState<string | null>(null);
   const { patchConfig, setActivePayslipId } = setters;
   const { paydayAmount } = doc.config;
   const { activePayslipId } = doc;
 
   const dismiss = useCallback(() => {
-    if (payRaise) setMark(MARK.payRaiseSeen(payRaise.latest.id), localTodayISO());
-    setHandled(true);
+    if (!payRaise) return;
+    setMark(MARK.payRaiseSeen(payRaise.latest.id), localTodayISO());
+    setHandled(payRaise.latest.id);
   }, [payRaise]);
   const accept = useCallback(() => {
     if (!payRaise) return;
@@ -36,7 +38,7 @@ export const usePayRaise = (doc: AppDoc, setters: Pick<PortfolioData, 'patchConf
 
   // Ce que la carte de l'Accueil affiche (null : rien à proposer).
   const shown = useMemo(
-    () => (payRaise && !handled ? { delta: payRaise.delta, period: payRaise.latest.extracted.period || '', hasFixedAmount: paydayAmount !== undefined } : null),
+    () => (payRaise && handled !== payRaise.latest.id ? { delta: payRaise.delta, period: payRaise.latest.extracted.period || '', hasFixedAmount: paydayAmount !== undefined } : null),
     [payRaise, handled, paydayAmount],
   );
   return { payRaise: shown, accept, dismiss };

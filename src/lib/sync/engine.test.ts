@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { canonicalize, emptyData } from '../schema';
-import { createEngine, SessionClosed, type AsideEntry, type DriveVersion } from './engine';
+import { createEngine, SessionClosed, withoutMonthPoints, type AsideEntry, type DriveVersion } from './engine';
 import type { AppDoc } from '../../types';
 
 /** Un document reconnaissable à ses marques : chaque saisie en ajoute une. */
@@ -41,14 +41,17 @@ const version = (revision: string, ...marks: string[]): DriveVersion => ({ fileI
 describe('état de Drive', () => {
   it('fichier, révision, contenu, date et copie hors ligne changent ensemble', () => {
     const { engine, world, load } = bench();
-    load(version('1', 'a'));
+    load({ ...version('1', 'a'), account: 'compte-1' });
     world.now = 2_000;
     engine.adopt({ revision: '2', content: docWith('a', 'b'), savedAt: '2026-10-15T08:00:00.000Z', stamp: { at: '2026-10-15T08:00:00.000Z', device: 'téléphone', deviceId: 'd1' } });
     expect(engine.drive).toEqual({
-      fileId: 'fichier-1', revision: '2', canon: canonicalize(docWith('a', 'b')), savedAt: '2026-10-15T08:00:00.000Z', checkedAt: 2_000,
+      fileId: 'fichier-1', account: 'compte-1', revision: '2', canon: canonicalize(docWith('a', 'b')), savedAt: '2026-10-15T08:00:00.000Z', checkedAt: 2_000,
       stamp: { at: '2026-10-15T08:00:00.000Z', device: 'téléphone', deviceId: 'd1' },
     });
     expect(world.remembered.at(-1)).toEqual({ fileId: 'fichier-1', content: docWith('a', 'b') });
+    // Le compte Google suit le fichier : gardé pour le même, oublié pour un autre dont on ne sait rien.
+    engine.adopt({ fileId: 'fichier-2', revision: '1', content: docWith(), savedAt: null });
+    expect(engine.drive.account).toBeNull();
   });
 
   it('un écart entre l\'écran et Drive est une modification locale, jamais avant un chargement', () => {
@@ -236,5 +239,27 @@ describe('suites d\'actions au hasard', () => {
         expect(engine.drive.canon).toBe(canonicalize(history[Number(engine.drive.revision) - 1]));
       }
     }), { numRuns: 150 });
+  });
+});
+
+describe('points du mois ajoutés par l\'app (AUDIT-BUG-10)', () => {
+  const form = (history: unknown[], label = 'Virement') => canonicalize({ accounts: [{ id: 'a', name: label, totalAmount: 1, ownedAmount: 1, movements: [] }], history });
+  const point = (date: string) => ({ date, totalAmount: 1, ownedAmount: 1 });
+
+  it('seuls ceux du mois en cours sont ignorés', () => {
+    const drive = form([point('2026-12-01'), point('2027-01-01')]);
+    expect(withoutMonthPoints(form([point('2026-12-01'), point('2027-01-02')]), '2027-01')).toBe(withoutMonthPoints(drive, '2027-01'));
+    expect(withoutMonthPoints(form([point('2026-12-01')]), '2027-01')).toBe(withoutMonthPoints(drive, '2027-01'));
+    expect(withoutMonthPoints(form([point('2026-12-02')]), '2027-01')).not.toBe(withoutMonthPoints(drive, '2027-01'));
+  });
+
+  it('un nom de compte qui ressemble à la liste n\'est jamais touché', () => {
+    const name = '"history":[{"date":"2027-01-01"}]';
+    expect(withoutMonthPoints(form([point('2027-01-02')], name), '2027-01')).toBe(form([], name));
+  });
+
+  it('liste d\'une forme inattendue : laissée telle quelle, donc comptée comme une différence', () => {
+    const odd = '{"history":[{"date":"2027-01-01","extra":[1,2]}]}';
+    expect(withoutMonthPoints(odd, '2027-01')).toBe(odd);
   });
 });

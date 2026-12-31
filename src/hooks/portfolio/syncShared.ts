@@ -7,10 +7,11 @@ import type { GlobalAppData } from '../../types';
 import { ConflictError, ApiError, type DriveFileInfo, type FileMeta } from '../../services/googleDriveService';
 
 /** Copie locale de l'état affiché (miroir, quarantaine) : `fileId` = fichier Drive auquel elle se rattache. */
+/** `account` : empreinte du compte Google, si elle est connue. */
 /** `base` : révision de Drive d'où partent ces saisies, si elle est connue (Drive a-t-il changé depuis ?). */
-export type StoredSnapshot = { savedAt: string; fileId?: string; base?: string; data: GlobalAppData };
+export type StoredSnapshot = { savedAt: string; fileId?: string; account?: string; base?: string; data: GlobalAppData };
 /** Copie hors ligne : `savedAt` = dernière fois que cet appareil a vu Drive à jour. */
-export type OfflineCopy = { savedAt: string; fileId: string; revision?: string; data: unknown };
+export type OfflineCopy = { savedAt: string; fileId: string; account?: string; revision?: string; data: unknown };
 
 // Formes canoniques : une seule définition, dans le moteur.
 export { canonicalDoc, canonicalWithoutView } from '../../lib/sync/engine';

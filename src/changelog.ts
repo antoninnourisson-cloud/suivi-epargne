@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.31-5',
+    date: '2026-12-31',
+    title: 'Un enregistrement qui dit vrai',
+    items: [
+      "« Enregistré » s'affiche dès le premier enregistrement, et seulement quand votre dernière saisie est vraiment sur Drive.",
+      "Quand Drive cesse de répondre en route, Pécule passe en « Hors ligne » et réessaie, au lieu de rester bloqué.",
+      "Changement de mois : plus de question « Vos données ont changé ici » si vous n'avez rien saisi.",
+      "Mémoire du téléphone pleine : votre saisie passe avant le reste. Si elle ne peut vraiment pas être gardée, Pécule vous demande de le laisser ouvert.",
+      "Deux comptes Google sur le même appareil : les saisies de l'un ne sont jamais proposées à l'autre.",
+      "La pastille de l'icône suit le jour et s'efface à la déconnexion. Une nouvelle hausse de salaire est proposée même si vous venez d'en écarter une.",
+    ],
+  },
+  {
     version: '2026.12.31-4',
     date: '2026-12-31',
     title: 'Restaurer sans jamais perdre',

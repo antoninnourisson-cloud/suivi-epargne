@@ -23,6 +23,7 @@ vi.mock('../services/googleDriveService', () => {
   return {
     ConflictError, ConcurrentWriteError, ApiError,
     setOnAuthLost: () => {},
+    connectedAccount: async () => null,
     findConfigFiles: async () => [...drive.files].filter(([id]) => !id.startsWith('copie-')).map(([id, f]) => ({ id, modifiedTime: f.modifiedTime })),
     createConfigFile: async (data: unknown) => {
       if (drive.createFail) throw new NetworkError('Failed to fetch');

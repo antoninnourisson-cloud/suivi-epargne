@@ -45,3 +45,10 @@ describe('classifySyncFailure', () => {
     expect(syncErrorText('save')).toBe('La dernière sauvegarde a échoué. Nouvel essai automatique.');
   });
 });
+
+describe('session passée à un autre compte Google (AUDIT-DATA-21)', () => {
+  it('jamais réessayé tout seul, et dit en clair', () => {
+    expect(classifySyncFailure({ name: 'Error', message: 'OTHER_ACCOUNT' })).toEqual({ reason: 'other-account', transient: false });
+    expect(syncErrorText('save', 'other-account')).toMatch(/autre compte Google.*Reconnectez-vous avec le bon compte/);
+  });
+});

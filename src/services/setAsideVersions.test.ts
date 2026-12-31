@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Versions mises de côté : gardées 30 jours, 6 au plus, jamais écrasées si illisibles.
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { setAsideVersion, listSetAside, getSetAside, removeSetAside, pruneSetAside, clearSetAside, attachSetAside, dropUnattachedSetAside, storeBeforeSetAside, type SetAsideVersion } from './setAsideVersions';
+import { setAsideVersion, listSetAside, getSetAside, removeSetAside, pruneSetAside, clearSetAside, attachSetAside, dropUnattachedSetAside, storeUnsent, type SetAsideVersion } from './setAsideVersions';
 
 const KEY = 'suivi_epargne_set_aside';
 const NOW = Date.parse('2026-10-14T10:00:00Z');
@@ -89,10 +89,11 @@ describe('versions mises de côté', () => {
     // Plein tant que plus d'une version est gardée.
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
       const kept = (JSON.parse(this.getItem(KEY) ?? '[]') as unknown[]).length;
-      if (k === 'miroir' && kept > 1) throw new DOMException('plein', 'QuotaExceededError');
+      const full = k === 'miroir' ? kept > 1 : k === KEY && this.getItem('miroir') !== null && (JSON.parse(v) as unknown[]).length > 1;
+      if (full) throw new DOMException('plein', 'QuotaExceededError');
       real.call(this, k, v);
     });
-    expect(await storeBeforeSetAside('miroir', 'saisies', () => true)).toBe(true);
+    expect(await storeUnsent('miroir', 'saisies')).toBe('saisies');
     expect(localStorage.getItem('miroir')).toBe('saisies');
     const left = (await listSetAside(null, NOW + 3000)).map(e => e.id);
     expect(left).toEqual([newest]);
@@ -102,13 +103,62 @@ describe('versions mises de côté', () => {
 
   it('rien à abandonner, ou écriture devenue inutile : échec sans rien retirer de plus', async () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('plein', 'QuotaExceededError'); });
-    expect(await storeBeforeSetAside('miroir', 'saisies')).toBe(false);
+    expect(await storeUnsent('miroir', 'saisies')).toBeNull();
     vi.restoreAllMocks();
     await setAsideVersion({ reason: 'conflict', label: 'a', data: {} }, NOW);
-    const b = await setAsideVersion({ reason: 'conflict', label: 'b', data: {} }, NOW + 1000);
+    await setAsideVersion({ reason: 'conflict', label: 'b', data: {} }, NOW + 1000);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new DOMException('plein', 'QuotaExceededError'); });
-    // Une écriture plus récente l'a remplacée : on s'arrête après avoir libéré une place.
-    expect(await storeBeforeSetAside('miroir', 'ancienne saisie', () => false)).toBe(false);
-    expect((await listSetAside(null, NOW + 2000)).map(e => e.id)).toEqual([b]);
+    // Une écriture plus récente l'a remplacée : aucune version n'est abandonnée pour elle.
+    expect(await storeUnsent('miroir', 'ancienne saisie', { stillWanted: () => false })).toBeNull();
+    expect(await listSetAside(null, NOW + 2000)).toHaveLength(2);
+  });
+
+  it('grosse copie et IndexedDB refusée : elle prend la place libre, sans rien sacrifier', async () => {
+    await setAsideVersion({ reason: 'conflict', label: 'a', data: {} }, NOW);
+    await setAsideVersion({ reason: 'conflict', label: 'b', data: {} }, NOW + 1000);
+    localStorage.setItem('pecule_offline_copy', 'double de Drive');
+    const big = 'x'.repeat(1_100_000);
+    expect(await storeUnsent('miroir', big)).toBe(big);
+    expect(localStorage.getItem('pecule_offline_copy')).toBe('double de Drive');
+    expect(await listSetAside(null, NOW + 2000)).toHaveLength(2);
+    // Une grosse version se met de côté de la même façon.
+    localStorage.removeItem('miroir');
+    await setAsideVersion({ reason: 'conflict', label: 'c', data: { note: big } }, NOW + 2000);
+    expect(await listSetAside(null, NOW + 3000)).toHaveLength(3);
+  });
+
+  it('aucun sacrifice n\'y suffit : les versions mises de côté reviennent toutes', async () => {
+    const ids: string[] = [];
+    for (const n of [0, 1, 2]) ids.push(await setAsideVersion({ reason: 'conflict', label: `v${n}`, data: {} }, NOW + n * 1000));
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k === 'miroir') throw new DOMException('plein', 'QuotaExceededError');
+      real.call(this, k, v);
+    });
+    expect(await storeUnsent('miroir', 'saisies')).toBeNull();
+    expect((await listSetAside(null, NOW + 5000)).map(e => e.id)).toEqual([...ids].reverse());
+  });
+
+  it('« Se déconnecter » n\'efface que les versions du compte qui part', async () => {
+    await setAsideVersion({ reason: 'conflict', label: 'à moi', fileId: 'f1', account: 'moi', data: {} }, NOW);
+    await setAsideVersion({ reason: 'conflict', label: 'ancienne, sans compte', fileId: 'f1', data: {} }, NOW);
+    const other = await setAsideVersion({ reason: 'unsent', label: 'à l\'autre', fileId: 'f2', account: 'autre', data: {} }, NOW);
+    await clearSetAside('moi');
+    expect((await listSetAside(null, NOW + 1000)).map(e => e.id)).toEqual([other]);
+    await clearSetAside();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('stockage plein : la copie hors ligne part avant toute version mise de côté (AUDIT-DATA-10)', async () => {
+    await setAsideVersion({ reason: 'conflict', label: 'a', data: {} }, NOW);
+    localStorage.setItem('pecule_offline_copy', 'double de Drive');
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k === 'miroir' && this.getItem('pecule_offline_copy') !== null) throw new DOMException('plein', 'QuotaExceededError');
+      real.call(this, k, v);
+    });
+    expect(await storeUnsent('miroir', 'saisies')).toBe('saisies');
+    expect(localStorage.getItem('pecule_offline_copy')).toBeNull();
+    expect(await listSetAside(null, NOW + 1000)).toHaveLength(1);
   });
 });

@@ -16,6 +16,7 @@ vi.mock('../../services/googleDriveService', () => {
   return {
     ConcurrentWriteError,
     setOnAuthLost: () => {},
+    connectedAccount: async () => null,
     findConfigFiles: async () => [{ id: 'file-1', modifiedTime: '2026-10-14T08:00:00.000Z', headRevisionId: '1' }],
     createConfigFile: async () => 'file-1',
     readConfigFile: async () => copy(drive.file),

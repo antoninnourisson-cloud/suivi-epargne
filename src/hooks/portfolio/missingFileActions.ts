@@ -4,10 +4,10 @@
 import { emptyData, isFromNewerApp, validateImport } from '../../lib/schema';
 import { withWriteStamp } from '../../lib/writeStamp';
 import { SessionClosed } from '../../lib/sync/engine';
-import { createConfigFile, findConfigFiles, getFileMeta, readConfigFile, updateConfigFile, type FileMeta } from '../../services/googleDriveService';
+import { connectedAccount, createConfigFile, findConfigFiles, getFileMeta, readConfigFile, updateConfigFile, type FileMeta } from '../../services/googleDriveService';
 import { attachSetAside, setAsideVersion } from '../../services/setAsideVersions';
-import { browserOnline } from './syncShared';
-import type { PendingStore } from './localCopies';
+import { browserOnline, type StoredSnapshot } from './syncShared';
+import { isOtherAccount, type PendingStore } from './localCopies';
 import type { FindOutcome, MissingFileOutcome, MissingFileStore, ReplaceTarget } from './missingFile';
 import type { SyncContext } from './syncContext';
 
@@ -36,12 +36,15 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
   /**
    * Écrit `data` sur Drive (nouveau fichier, ou à la place du fichier inutilisable), puis ouvre l'app
    * dessus comme après un chargement. Si un fichier est réapparu entre-temps, rien n'est écrit.
-   * `keptId` : copie de l'appareil mise de côté juste avant, à rattacher au fichier.
+   * `keptId` : copie de l'appareil mise de côté juste avant, à rattacher au fichier. `source` : la copie de
+   * l'appareil d'où vient `data`.
    */
-  const recreate = async (data: object, keptId?: string): Promise<MissingFileOutcome> => {
+  const recreate = async (data: object, { keptId, source }: { keptId?: string; source?: StoredSnapshot } = {}): Promise<MissingFileOutcome> => {
     const target = missingFile.target();
     try {
-      const files = await engine.live(findConfigFiles());
+      const [files, account] = await engine.live(Promise.all([findConfigFiles(), connectedAccount()]));
+      // Un autre onglet est passé à un autre compte Google depuis la question : cette copie n'est pas à lui.
+      if (source && isOtherAccount(source, { account, files: [] })) return await reopen();
       if (target ? !files.some(f => f.id === target.fileId) : files.length > 0) return await reopen();
       const stamp = makeStamp();
       const written = withWriteStamp(data, stamp);
@@ -58,7 +61,7 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
         try { meta = await engine.live(getFileMeta(fileId)); } catch (err) { if (err instanceof SessionClosed) throw err; }
       }
       // La copie de l'appareil est ce qu'on écrit ici, ou vient d'être mise de côté par l'appelant.
-      engine.showDrive({ fileId, revision: meta?.headRevisionId ?? null, content: written, savedAt: meta?.modifiedTime ?? stamp.at }, { kept: true });
+      engine.showDrive({ fileId, account, revision: meta?.headRevisionId ?? null, content: written, savedAt: meta?.modifiedTime ?? stamp.at }, { kept: true });
       const view = 'lastView' in data ? data.lastView : undefined;
       if (typeof view === 'string' && view) docState.setLastView(view);
       ui.setDriveFileId(fileId);
@@ -93,7 +96,7 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
     const copy = missingFile.copy();
     if (!copy) return { ok: true }; // rien à garder
     try {
-      return { ok: true, id: await engine.live(setAsideVersion({ reason: 'unsent', label, savedAt: copy.savedAt ?? null, data: copy.data })) };
+      return { ok: true, id: await engine.live(setAsideVersion({ reason: 'unsent', label, savedAt: copy.savedAt ?? null, account: copy.account, data: copy.data })) };
     } catch (error) {
       if (!(error instanceof SessionClosed)) console.warn('Copie de l\'appareil non mise de côté', error);
       return { ok: false };
@@ -104,7 +107,7 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
   const restoreFromDevice = async (): Promise<MissingFileOutcome> => {
     const copy = missingFile.copy();
     if (!copy || typeof copy.data !== 'object') return 'invalid';
-    return recreate(copy.data);
+    return recreate(copy.data, { source: copy });
   };
 
   /**
@@ -114,7 +117,7 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
   const startOver = async (): Promise<MissingFileOutcome> => {
     const kept = await keepDeviceCopy('Copie de cet appareil avant de repartir de zéro');
     if (!kept.ok) return 'set-aside-failed';
-    if (missingFile.getSnapshot()?.problem !== 'empty') return recreate(emptyData(), kept.id);
+    if (missingFile.getSnapshot()?.problem !== 'empty') return recreate(emptyData(), { keptId: kept.id });
     if (!await loadDriveData({ acceptEmpty: true })) return 'failed';
     if (engine.drive.fileId) attach(kept.id, engine.drive.fileId);
     return 'opened';
@@ -131,7 +134,7 @@ export const createMissingFileActions = ({ engine, ui, retries, docState, makeSt
     }
     if (!raw || typeof raw !== 'object' || validateImport(raw).length > 0) return 'backup-invalid';
     const kept = await keepDeviceCopy(`Copie de cet appareil avant le retour à la copie${label ? ` ${label}` : ''}`);
-    return kept.ok ? recreate(raw, kept.id) : 'set-aside-failed';
+    return kept.ok ? recreate(raw, { keptId: kept.id }) : 'set-aside-failed';
   };
 
   /** « Chercher à nouveau » (fichier sorti de la corbeille ou réparé entre-temps). Une panne n'est pas une réponse. */

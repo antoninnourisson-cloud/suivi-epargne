@@ -28,7 +28,8 @@
 // ================================================
 import { lsDel, lsGet } from '../lib/storage';
 import { describeDevice } from '../lib/writeStamp';
-import { NetworkError, asNetworkError } from '../lib/networkError';
+import { NetworkError } from '../lib/networkError';
+import { timedFetch } from './timedFetch';
 import { readServerWatch, type ServerFiscalWatch } from '../lib/fiscalWatchResult';
 
 export const BACKEND_URL: string = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
@@ -37,6 +38,8 @@ export const isBackendEnabled = (): boolean => BACKEND_URL !== '';
 const SESSION_KEY = 'backend_session';
 const PROOF_HEADER = 'X-Pecule-Proof';
 const NONCE_HEADER = 'X-Pecule-Nonce';
+/** Attente maximale sans rien recevoir du serveur (voir timedFetch). */
+const BACKEND_SILENCE_MS = 20_000;
 
 const getSessionToken = (): string | null => lsGet(SESSION_KEY);
 export const hasBackendSession = (): boolean => !!getSessionToken();
@@ -184,11 +187,11 @@ const bindSession = (token: string, tokenHash: string): Promise<DeviceKeyRecord 
     let res: Response;
     try {
       const proof = await signProof(record, 'POST', proofPath('/auth/bind'));
-      res = await fetch(`${BACKEND_URL}/auth/bind`, {
+      res = await timedFetch(`${BACKEND_URL}/auth/bind`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ key: record.jwk, ...(proof ? { proof } : {}), device: deviceLabel() }),
-      });
+      }, BACKEND_SILENCE_MS, 'BACKEND_TIMEOUT');
     } catch { return null; } // hors ligne : nouvel essai à la prochaine requête
     rememberNonce(res);
     if (res.ok) {
@@ -231,63 +234,53 @@ const clearBackendSession = (): void => {
 
 const reauthResponse = () => new Response(JSON.stringify({ error: 'REAUTH_REQUIRED' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
 
-const call = async (path: string, init: RequestInit = {}, withSession = true, timeoutMs = 20_000): Promise<Response> => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+/**
+ * Requête au serveur. Un problème réseau (coupure, délai dépassé, réponse interrompue) remonte en NetworkError,
+ * ce que la sauvegarde traite comme « hors ligne ».
+ */
+const call = async (path: string, init: RequestInit = {}, withSession = true, silenceMs = BACKEND_SILENCE_MS): Promise<Response> => {
   const token = withSession ? getSessionToken() : null;
   const method = (init.method || 'GET').toUpperCase();
-  try {
-    let record: DeviceKeyRecord | null = null;
-    let keyUnreadable = false;
-    if (token) {
-      try { record = await deviceKeyFor(token); } catch (e) {
-        if (e instanceof KeyUnreadableError) keyUnreadable = true; // requête non signée, voir plus bas
-        else if (e instanceof BoundElsewhereError) {
-          // Session liée à une autre clé que celle de cet appareil : inutilisable ici.
-          clearBackendSession();
-          return reauthResponse();
-        } else throw e;
-      }
+  let record: DeviceKeyRecord | null = null;
+  let keyUnreadable = false;
+  if (token) {
+    try { record = await deviceKeyFor(token); } catch (e) {
+      if (e instanceof KeyUnreadableError) keyUnreadable = true; // requête non signée, voir plus bas
+      else if (e instanceof BoundElsewhereError) {
+        // Session liée à une autre clé que celle de cet appareil : inutilisable ici.
+        clearBackendSession();
+        return reauthResponse();
+      } else throw e;
     }
-    const send = async () => {
-      const proof = record ? await signProof(record, method, proofPath(path)) : null;
-      // Seul un échec du fetch lui-même devient NetworkError (« hors ligne ») ; le délai dépassé
-      // (AbortError) est converti plus bas.
-      const res = await fetch(`${BACKEND_URL}${path}`, {
-        ...init,
-        signal: controller.signal,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(proof ? { [PROOF_HEADER]: proof } : {}),
-          ...(init.headers || {}),
-        },
-      }).catch((e: unknown) => { throw (e as { name?: string } | null)?.name === 'AbortError' ? e : asNetworkError(e); });
-      rememberNonce(res);
-      return res;
-    };
-    const res = await send();
-    // Clé illisible pour l'instant et session liée (preuve exigée) : échec passager, traité
-    // comme « hors ligne », surtout pas comme une session expirée (qui effacerait la clé).
-    if (keyUnreadable && res.status === 401) {
-      const body = await res.clone().json().catch(() => null) as { error?: string } | null;
-      if (body?.error === 'PROOF_REQUIRED') throw new NetworkError('DEVICE_KEY_UNREADABLE');
-    }
-    // Pas encore de nonce (démarrage) ou nonce périmé : le serveur en rend un, un seul nouvel essai.
-    return record && (await learnNonce(res)) ? await send() : res;
-  } catch (e: unknown) {
-    // Même convention que googleDriveService : un problème réseau (y compris un délai
-    // dépassé) remonte en NetworkError, ce que la sauvegarde traite comme « hors ligne ».
-    if ((e as { name?: string } | null)?.name === 'AbortError') throw new NetworkError('BACKEND_TIMEOUT', { cause: e });
-    throw e;
-  } finally {
-    clearTimeout(timer);
   }
+  const send = async () => {
+    const proof = record ? await signProof(record, method, proofPath(path)) : null;
+    const res = await timedFetch(`${BACKEND_URL}${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(proof ? { [PROOF_HEADER]: proof } : {}),
+        ...(init.headers || {}),
+      },
+    }, silenceMs, 'BACKEND_TIMEOUT');
+    rememberNonce(res);
+    return res;
+  };
+  const res = await send();
+  // Clé illisible pour l'instant et session liée (preuve exigée) : échec passager, traité
+  // comme « hors ligne », surtout pas comme une session expirée (qui effacerait la clé).
+  if (keyUnreadable && res.status === 401) {
+    const body = await res.clone().json().catch(() => null) as { error?: string } | null;
+    if (body?.error === 'PROOF_REQUIRED') throw new NetworkError('DEVICE_KEY_UNREADABLE');
+  }
+  // Pas encore de nonce (démarrage) ou nonce périmé : le serveur en rend un, un seul nouvel essai.
+  return record && (await learnNonce(res)) ? await send() : res;
 };
 
 /** Requête authentifiée (session et preuve de l'appareil) : pour cloudBackup.ts. */
-export const backendFetch = (path: string, init: RequestInit = {}, timeoutMs = 20_000): Promise<Response> =>
-  call(path, init, true, timeoutMs);
+export const backendFetch = (path: string, init: RequestInit = {}, silenceMs = BACKEND_SILENCE_MS): Promise<Response> =>
+  call(path, init, true, silenceMs);
 
 export interface LoginOptions {
   /** Toujours montrer le choix du compte Google (réinitialisation du verrou de l'appareil). */
