@@ -37,8 +37,8 @@ import {
   readStatementFile,
   StatementReadError,
   STATEMENT_FILES_ACCEPT,
-  STATEMENT_MAX_BYTES,
 } from '../services/statementReader';
+import { FILE_MAX_BYTES } from '../lib/fileLimit';
 import { GeminiKeyLink } from './GeminiKeyLink';
 import { StatementColumns } from './StatementColumns';
 import type { CsvMapping, CsvTable } from '../lib/statementFiles';
@@ -173,7 +173,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({
   // OFX, QFX, CSV : lus ici, sur l'appareil (code chargé à la demande), sans Gemini ni clé.
   async function readLocal(file: File): Promise<void> {
     if (file.size === 0) throw new StatementReadError('Ce fichier est vide.', 'file');
-    if (file.size > STATEMENT_MAX_BYTES) throw new StatementReadError('Fichier trop lourd (15 Mo au plus).', 'file');
+    if (file.size > FILE_MAX_BYTES) throw new StatementReadError('Fichier trop lourd (15 Mo au plus).', 'file');
     const mod = await import('../lib/statementFiles');
     try {
       const r = await mod.readLocalStatement(file);

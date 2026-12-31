@@ -327,6 +327,30 @@ describe('sauvegarde de secours : suppression', () => {
     expect(kv.keysWithPrefix('backup-deletion:')).toEqual([]);
   });
 
+  it('une alerte d’effacement par heure au plus, sauf si la demande a été annulée entre-temps', async () => {
+    await withVapid();
+    const sent = pushOk();
+    const { token, hash } = await createSession(kv.asKV(), 'u1', 'me@example.com');
+    await kv.put(
+      'push:u1',
+      JSON.stringify([
+        { endpoint: 'https://fcm.googleapis.com/fcm/send/autre', keys: await makeKeys(), sessionHash: hash },
+      ]),
+    );
+    await seed();
+    vi.useFakeTimers({ now: new Date('2026-10-07T10:00:00Z'), toFake: ['Date'] });
+    await call('/backup', { method: 'DELETE', token });
+    expect(sent).toHaveLength(1);
+    // Copie envoyée puis nouvelle demande dans l'heure : ajoutée à l'effacement, sans seconde alerte.
+    await put(token, blob({ createdAt: 'nouvelle du 7' }));
+    expect(await (await call('/backup', { method: 'DELETE', token })).json()).toMatchObject({ copies: 2 });
+    expect(sent).toHaveLength(1);
+    // Annulée par son propriétaire, puis redemandée : c'est une autre demande, il doit le savoir.
+    await call('/backup/deletion', { method: 'DELETE', token });
+    await call('/backup', { method: 'DELETE', token });
+    expect(sent).toHaveLength(2);
+  });
+
   it('l’effacement programmé s’annule (DELETE /backup/deletion), et les envois reprennent', async () => {
     vi.stubGlobal(
       'fetch',

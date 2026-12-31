@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { FILE_MAX_BYTES } from '../lib/fileLimit';
 import {
   describeStatementError,
   isDemoSession,
   readStatementFile,
   StatementReadError,
   statementMimeType,
-  STATEMENT_MAX_BYTES,
 } from './statementReader';
 import { GeminiError } from './geminiService';
 
@@ -46,7 +46,7 @@ describe('readStatementFile', () => {
     vi.stubGlobal('fetch', fetchSpy);
     expect((await errorOf(readStatementFile(pdf('a,b', 'releve.csv', 'text/csv'), 'k', NO_WAIT))).kind).toBe('file');
     const big = pdf();
-    Object.defineProperty(big, 'size', { value: STATEMENT_MAX_BYTES + 1 });
+    Object.defineProperty(big, 'size', { value: FILE_MAX_BYTES + 1 });
     expect((await errorOf(readStatementFile(big, 'k', NO_WAIT))).message).toContain('15 Mo');
     expect((await errorOf(readStatementFile(pdf(''), 'k', NO_WAIT))).message).toBe('Ce fichier est vide.');
     expect((await errorOf(readStatementFile(pdf(), '', NO_WAIT))).kind).toBe('key');

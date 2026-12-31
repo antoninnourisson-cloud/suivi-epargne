@@ -218,8 +218,17 @@ export const getServerDeletion = async (): Promise<ServerDeletion | null> => {
   return isDeletion(body.deletion) ? { requestedAt: body.deletion.requestedAt, purgeAt: body.deletion.purgeAt } : null;
 };
 
-const fetchBlob = async (date: string): Promise<CloudBackupBlobV1> =>
-  parseBackupBlob(await (await api(`/backup/${encodeURIComponent(date)}`)).json());
+/** Copie du serveur. Un texte qui n'est pas du JSON (réponse coupée en route) : c'est la copie reçue qui est abîmée. */
+const fetchBlob = async (date: string): Promise<CloudBackupBlobV1> => {
+  const res = await api(`/backup/${encodeURIComponent(date)}`);
+  let raw: unknown;
+  try {
+    raw = await res.json();
+  } catch (e) {
+    throw e instanceof SyntaxError ? new CloudBackupError('CORRUPTED') : e;
+  }
+  return parseBackupBlob(raw);
+};
 
 // ---------- Activation ----------
 
@@ -368,7 +377,7 @@ export const checkServerCopy = async (now = clockDate()): Promise<boolean> => {
     writeStatus({ ...readStatus(), intactAt: now.toISOString() });
     return true;
   } catch (e) {
-    const code = e instanceof SyntaxError ? 'CORRUPTED' : failureCode(e);
+    const code = failureCode(e);
     // Hors ligne ou session finie : ce n'est pas la copie qui est en cause, on réessaiera.
     if (code === 'CORRUPTED' || code === 'NO_BACKUP' || code === 'UNSUPPORTED_FORMAT') {
       const { lastHash: _h, lastUploadAt: _u, ...rest } = readStatus();

@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2026.12.31-10',
+    date: '2026-12-31',
+    title: 'Connexion et sécurité',
+    items: [
+      "Connexion : si une reconnexion à Google échoue (réseau coupé, code refusé), votre session en cours reste ouverte. Avant, elle se fermait dans l'heure sans explication.",
+      'Fiches de paie : un fichier de plus de 15 Mo choisi sur Google Drive est refusé tout de suite, sans être téléchargé.',
+      "Sauvegarde de secours : une copie abîmée est annoncée comme telle. Avant, le message parlait d'une panne du serveur ou d'un mauvais code.",
+      'Mentions légales : le texte dit maintenant que le code est public, publié depuis le compte GitHub de son auteur.',
+    ],
+  },
+  {
     version: '2026.12.31-9',
     date: '2026-12-31',
     title: 'Dates et centimes, une seule règle partout',

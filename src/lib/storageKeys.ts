@@ -40,6 +40,8 @@ export const STORAGE_KEYS = {
   googleTokenExpiry: { key: 'token_expiry', kind: 'secret' },
   googleAuthPersistence: { key: 'auth_persistence', kind: 'secret' },
   backendSession: { key: 'backend_session', kind: 'secret' },
+  /** Heure à laquelle cet appareil a lancé une connexion (effacée au retour de Google). */
+  loginStarted: { key: 'login_started_at', kind: 'secret' },
   lockCredentialId: { key: 'app_lock_credential_id', kind: 'secret' },
   lockPinHash: { key: 'app_lock_pin_hash', kind: 'secret' },
   lockPinSalt: { key: 'app_lock_pin_salt', kind: 'secret' },

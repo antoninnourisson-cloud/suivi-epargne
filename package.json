@@ -21,6 +21,7 @@
     "format": "prettier --write . --log-level=warn",
     "format:check": "prettier --check .",
     "dead-exports": "node scripts/check-dead-exports.mjs",
+    "check:docs": "node scripts/check-doc-amounts.mjs",
     "prepare": "node scripts/pre-commit.mjs --install"
   },
   "dependencies": {

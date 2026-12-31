@@ -18,7 +18,7 @@ import {
   verifyProof,
 } from '../src/deviceProof';
 import { deviceId, type StoredSubscription } from '../src/subscriptions';
-import { readBodyText, BodyTooLargeError } from '../src/security';
+import { readBodyText, BodyTooLargeError } from '../../src/lib/boundedBody';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 
 const APP = 'https://pecule-app.com/';
@@ -598,7 +598,7 @@ describe('corps de requête lus en flux', () => {
     expect(
       await readBodyText(new Request(`${W}/x`, { method: 'POST', body: s.body, duplex: 'half' } as RequestInit), 4096),
     ).toBe('a'.repeat(3000));
-    expect(await readBodyText(new Request(`${W}/x`, { method: 'POST' }))).toBe('');
+    expect(await readBodyText(new Request(`${W}/x`, { method: 'POST' }), 4096)).toBe('');
   });
 
   it('le serveur répond 413 à un envoi anonyme trop gros', async () => {

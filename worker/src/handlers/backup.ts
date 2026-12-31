@@ -10,7 +10,7 @@ import { parisCivilDate } from '../reminders';
 import { readJsonBody } from '../security';
 import { DAY } from '../sessions';
 import { backupsToKeep } from '../backupRetention';
-import { json, rateLimited } from './http';
+import { json } from './http';
 import { requireSession } from './session';
 import { parisDateTime, parisDay, settingsUrl, alertDevices } from './push';
 import type { Env } from '../index';
@@ -36,6 +36,9 @@ export const BACKUP_DELETION_DELAY_MS = 7 * DAY * 1000;
 export const BACKUP_PUTS_PER_DAY = 20;
 const BACKUP_TTL = 365 * DAY;
 const backupDeletionKey = (sub: string) => `backup-deletion:${sub}`;
+/** Alerte d'effacement déjà envoyée dans l'heure ; retirée par « Annuler », pour qu'une nouvelle demande alerte. */
+const deletionAlertKey = (sub: string) => `alert:backup-deletion:${sub}`;
+const DELETION_ALERT_TTL = 3600;
 /**
  * Effacement programmé : chaque copie concernée (date AAAA-MM-JJ) avec sa propre échéance
  * (`due`). `requestedAt` : dernière demande qui a ajouté des copies ; `purgeAt` : échéance la
@@ -103,7 +106,7 @@ const writeBackupDeletion = async (
  * appareils. Une copie déjà programmée garde son échéance (redemander n'avance rien) ; une
  * copie envoyée depuis la demande précédente (réactivation avec un nouveau code, autre
  * appareil encore activé) est ajoutée, avec sa propre échéance à 7 jours, et les appareils
- * sont prévenus à nouveau. `null` s'il n'y a aucune copie. Les copies envoyées APRÈS cette
+ * sont prévenus à nouveau (une fois par heure au plus). `null` s'il n'y a aucune copie. Les copies envoyées APRÈS cette
  * demande ne sont pas concernées.
  */
 export const scheduleBackupDeletion = async (
@@ -123,6 +126,7 @@ export const scheduleBackupDeletion = async (
     { requestedAt: new Date(nowMs).toISOString(), purgeAt: '', due },
     nowMs,
   );
+  if (await env.STORE.get(deletionAlertKey(sub))) return deletion;
   await alertDevices(
     env,
     sub,
@@ -136,6 +140,7 @@ export const scheduleBackupDeletion = async (
     },
     { alsoRecentlyRemoved: true },
   );
+  await env.STORE.put(deletionAlertKey(sub), '1', { expirationTtl: DELETION_ALERT_TTL });
   return deletion;
 };
 
@@ -170,10 +175,6 @@ export const purgeDueBackupDeletions = async (env: Env, nowMs: number, errors: C
 };
 
 const handleBackupPut = async (req: Request, env: Env, sub: string): Promise<Response> => {
-  // En plus du limiteur par IP (point d'entrée), un limiteur par compte : protège le quota
-  // d'écritures KV gratuit même depuis plusieurs adresses.
-  if (await rateLimited(env.API_LIMITER, `backup:${sub}`))
-    return json(req, env, { error: 'RATE_LIMITED' }, 429, { 'Retry-After': '60' });
   const blob = parseBackupBody(await readJsonBody(req, BACKUP_MAX_BYTES));
   if (!blob) return json(req, env, { error: 'INVALID_BACKUP' }, 400);
   const c = parisCivilDate(clockDate());
@@ -199,13 +200,11 @@ const handleBackupPut = async (req: Request, env: Env, sub: string): Promise<Res
   return json(req, env, { ok: true, date, dates: dates.filter(d => keep.has(d)) });
 };
 
-/** Routes /backup, ou `null` si la requête ne les concerne pas. */
-export const backupRoute = async (req: Request, env: Env, url: URL): Promise<Response | null> => {
-  const m = /^\/backup(?:\/([^/]+))?$/.exec(url.pathname);
-  if (!m) return null;
+/** Routes /backup, /backup/deletion et /backup/AAAA-MM-JJ. */
+export const handleBackup = async (req: Request, env: Env, url: URL): Promise<Response> => {
   const s = await requireSession(req, env);
   const sub = s.session.sub;
-  const date = m[1];
+  const date = url.pathname.split('/')[2];
   if (date === undefined) {
     if (req.method === 'PUT') return handleBackupPut(req, env, sub);
     if (req.method === 'GET') {
@@ -246,7 +245,10 @@ export const backupRoute = async (req: Request, env: Env, url: URL): Promise<Res
     }
     if (req.method === 'DELETE') {
       const cancelled = !!(await readBackupDeletion(env, sub));
-      if (cancelled) await env.STORE.delete(backupDeletionKey(sub));
+      if (cancelled) {
+        await env.STORE.delete(backupDeletionKey(sub));
+        await env.STORE.delete(deletionAlertKey(sub));
+      }
       return json(req, env, { ok: true, cancelled });
     }
   } else if (req.method === 'GET') {

@@ -38,12 +38,13 @@ import {
   sanitizeDeviceLabel,
 } from '../deviceProof';
 import { UserRecord, userKey, readUser, writeUser, releaseUserIfUnused } from '../userRecords';
-import { json, htmlPage, redirect, accountLimited } from './http';
+import { json, htmlPage, redirect } from './http';
 import {
   AuthFailure,
   issuedNonces,
   readSession,
   requireSession,
+  limitWrites,
   isEmailAllowed,
   accessTokenFor,
   isInvalidGrant,
@@ -240,8 +241,7 @@ export const handleExchange = async (req: Request, env: Env): Promise<Response> 
 export const handleBind = async (req: Request, env: Env): Promise<Response> => {
   const s = await readSession(req, env);
   if (!s || isLegacySession(s.session)) throw new AuthFailure('REAUTH_REQUIRED');
-  const limited = await accountLimited(req, env, 'bind', s.session.sub);
-  if (limited) return limited;
+  await limitWrites(req, env, s.session.sub);
   const body = (await readJsonBody(req)) as { key?: unknown; proof?: unknown; device?: unknown };
   const deviceKey = await readDeviceKey(body.key);
   if (!deviceKey) return json(req, env, { error: 'INVALID_KEY' }, 400);

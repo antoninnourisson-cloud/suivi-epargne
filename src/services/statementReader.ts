@@ -10,10 +10,9 @@
 import { describeKeyError, extractBankStatement, GeminiError, type ExtractOptions } from './geminiService';
 import type { StatementData } from '../lib/statementImport';
 import { demoRequested } from '../lib/demoMode';
+import { FILE_MAX_BYTES } from '../lib/fileLimit';
 import { fileToBase64 } from '../lib/readFile';
 
-/** Taille maximale d'un relevé (même limite que l'avis d'imposition). */
-export const STATEMENT_MAX_BYTES = 15 * 1024 * 1024;
 /** Types acceptés : PDF ou image (capture d'écran). */
 export const STATEMENT_ACCEPT = 'application/pdf,image/*';
 
@@ -76,7 +75,7 @@ export const readStatementFile = async (
   const mime = statementMimeType(file);
   if (!mime)
     throw new StatementReadError("Choisissez un relevé au format PDF, ou une capture d'écran (image).", 'file');
-  if (file.size > STATEMENT_MAX_BYTES)
+  if (file.size > FILE_MAX_BYTES)
     throw new StatementReadError('Fichier trop lourd (15 Mo au plus) : gardez seulement les pages du relevé.', 'file');
   if (file.size === 0) throw new StatementReadError('Ce fichier est vide.', 'file');
   // Condition écrite en toutes lettres : repliée à `false` au build publié, elle emporte l'import().

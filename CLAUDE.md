@@ -39,6 +39,7 @@ Règles permanentes pour tout travail sur ce dépôt. Elles priment sur la vites
 | Lint, 0 avertissement toléré | `npm run lint` |
 | Mise en forme : refaire, contrôler | `npm run format`, `npm run format:check` |
 | Exports que plus rien n'utilise | `npm run dead-exports` |
+| Montants au centime dans les documents | `npm run check:docs` |
 | Tests et seuils de couverture | `npm run test:coverage` |
 | Build et poids | `npm run build`, puis `node scripts/check-bundle-size.mjs dist` |
 | Parcours complets | `npm run e2e` ; comme la CI : `E2E_TARGET=build npm run e2e` |

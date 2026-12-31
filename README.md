@@ -242,6 +242,7 @@ npm run lint           # ESLint, avec les règles d'accessibilité jsx-a11y (blo
 npm run format         # mise en forme (Prettier) ; format:check la contrôle, bloquant en CI
 npm run typecheck      # types : app + serveur + edge
 npm run dead-exports   # exports que plus rien n'utilise (informatif)
+npm run check:docs     # aucun montant au centime inconnu dans les documents : le dépôt est public (bloquant en CI)
 npm test               # tests Vitest : app + serveur (worker/test) + edge (edge/test), en trois groupes (calculs, serveur, écrans : voir vitest.config.ts)
 npm run test:coverage  # idem, avec les seuils de couverture de vitest.config.ts (comme la CI)
 npm run test:watch     # tests en continu

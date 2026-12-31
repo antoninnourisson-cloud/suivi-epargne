@@ -168,6 +168,26 @@ describe('POST /csp-report', () => {
     expect(w).not.toHaveBeenCalled();
   });
 
+  it('envoi sans taille annoncée : refusé dès la limite dépassée, lecture interrompue', async () => {
+    const w = warn();
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (pulled++ >= 10_000) controller.close();
+        else controller.enqueue(new Uint8Array(1024).fill(0x61));
+      },
+    });
+    const res = await call('https://pecule-app.com/csp-report', {
+      method: 'POST',
+      body,
+      headers: { 'Content-Type': 'application/csp-report' },
+      duplex: 'half',
+    } as RequestInit);
+    expect(res.status).toBe(413);
+    expect(pulled).toBeLessThan(25); // 16 Ko lus, plus ce qui était déjà en route
+    expect(w).not.toHaveBeenCalled();
+  });
+
   it('valeurs inattendues : mots neutres, rien de brut dans le journal', async () => {
     const w = warn();
     await report(

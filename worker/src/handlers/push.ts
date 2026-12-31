@@ -17,7 +17,7 @@ import {
   deviceId,
   readStoredList,
 } from '../subscriptions';
-import { json, accountLimited } from './http';
+import { json } from './http';
 import { requireSession } from './session';
 import {
   readPushList,
@@ -31,8 +31,6 @@ import { must } from '../../../src/lib/must';
 
 export const handleSubscribe = async (req: Request, env: Env): Promise<Response> => {
   const s = await requireSession(req, env);
-  const limited = await accountLimited(req, env, 'subscribe', s.session.sub);
-  if (limited) return limited;
   const body = (await readJsonBody(req)) as { subscription?: unknown };
   const subscription = parseSubscription(body.subscription);
   if (!subscription) return json(req, env, { error: 'INVALID_SUBSCRIPTION' }, 400);
@@ -70,8 +68,6 @@ const removeEndpoint = async (env: Env, sub: string, match: (x: StoredSubscripti
 
 export const handleUnsubscribe = async (req: Request, env: Env): Promise<Response> => {
   const s = await requireSession(req, env);
-  const limited = await accountLimited(req, env, 'unsubscribe', s.session.sub);
-  if (limited) return limited;
   const body = (await readJsonBody(req)) as { endpoint?: unknown };
   // L'appareil se désabonne lui-même : il ne veut plus rien recevoir, rien n'est gardé.
   const { result } = await removeEndpoint(env, s.session.sub, x => x.endpoint === body.endpoint);
@@ -86,8 +82,6 @@ export const handleDevices = async (req: Request, env: Env): Promise<Response> =
 
 export const handleRemoveDevice = async (req: Request, env: Env): Promise<Response> => {
   const s = await requireSession(req, env);
-  const limited = await accountLimited(req, env, 'remove', s.session.sub);
-  if (limited) return limited;
   const body = (await readJsonBody(req)) as { endpoint?: unknown; id?: unknown };
   if (typeof body.endpoint !== 'string' && typeof body.id !== 'string')
     return json(req, env, { error: 'INVALID_REQUEST' }, 400);
@@ -221,8 +215,6 @@ const LOCK_RESET_MAX_AGE_MS = 7 * DAY * 1000;
  */
 export const handleLockResetAlert = async (req: Request, env: Env): Promise<Response> => {
   const s = await requireSession(req, env);
-  const limited = await accountLimited(req, env, 'lock-reset', s.session.sub);
-  if (limited) return limited;
   const body = (await readJsonBody(req)) as { requestedAt?: unknown; device?: unknown };
   const alertKey = `alert:lock-reset:${s.hash}`;
   if (await env.STORE.get(alertKey)) return json(req, env, { ok: true, delivered: 0, throttled: true });

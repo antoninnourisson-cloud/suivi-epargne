@@ -1,4 +1,5 @@
-// Contrôle avant commit : mise en forme (Prettier) et lint (ESLint) des seuls fichiers du commit.
+// Contrôle avant commit : mise en forme (Prettier), lint (ESLint) et montants des documents, sur les seuls fichiers
+// du commit.
 //   node scripts/pre-commit.mjs             les fichiers indexés (appelé par .githooks/pre-commit)
 //   node scripts/pre-commit.mjs --install   branche .githooks sur ce dépôt (script « prepare » de npm install)
 // Les fichiers sont lus sur le disque : pour un commit partiel, c'est la version de travail qui est contrôlée.
@@ -6,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { amountsMessage, checkDocuments } from './check-doc-amounts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
@@ -54,9 +56,11 @@ const main = async () => {
   const bad = await unformatted(staged);
   const linted = staged.filter(isLinted);
   const lint = linted.length > 0 ? await lintProblems(linted) : '';
+  const amounts = checkDocuments(staged.filter(file => file.endsWith('.md')));
   if (bad.length > 0) console.error(`Mise en forme à refaire (npm run format) :\n${bad.map(f => `  ${f}`).join('\n')}`);
   if (lint) console.error(lint);
-  if (bad.length > 0 || lint) process.exitCode = 1;
+  if (amounts.length > 0) console.error(amountsMessage(amounts));
+  if (bad.length > 0 || lint || amounts.length > 0) process.exitCode = 1;
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

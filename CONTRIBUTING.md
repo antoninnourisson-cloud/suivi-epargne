@@ -7,7 +7,7 @@ Merci de votre intérêt ! Pécule est une application personnelle, mais les sig
 - **Une question, une idée, un bug** : ouvrez une [issue](https://github.com/antoninnourisson-cloud/suivi-epargne/issues/new/choose). Pour une fonctionnalité importante, discutons-en avant d'écrire du code.
 - **Une faille de sécurité** : ne l'ouvrez pas en public, suivez [SECURITY.md](SECURITY.md).
 - **Le reste** : [contact@pecule-app.com](mailto:contact@pecule-app.com). Les échanges autour du projet suivent le [code de conduite](CODE_OF_CONDUCT.md).
-- **Aucune donnée réelle** dans les issues, captures ou tests : ni montants, ni fiches de paie, ni avis d'imposition. Utilisez le mode démo.
+- **Aucune donnée réelle** dans les issues, les captures, les tests, les documents ni les **messages de commit** : ni montants, ni fiches de paie, ni avis d'imposition. Utilisez le mode démo et des exemples inventés. `npm run check:docs` arrête tout montant au centime qui n'est pas un exemple déjà relu.
 
 ## Installer le projet
 

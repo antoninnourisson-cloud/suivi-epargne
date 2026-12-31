@@ -16,6 +16,7 @@ import {
 } from './session';
 import { must } from '../../lib/must';
 import { toBase64 } from '../../lib/base64';
+import { FILE_MAX_BYTES, FileTooLargeError } from '../../lib/fileLimit';
 
 // --- GOOGLE PICKER (sélection de fichiers existants sur le Drive de l'utilisateur) ---
 //
@@ -96,9 +97,13 @@ export const openDrivePicker = async (pickerApiKey: string): Promise<PickedDrive
 /**
  * Télécharge un fichier sélectionné via le Picker et le renvoie encodé en base64, prêt à
  * être envoyé à l'API Gemini (`inline_data`). Le fichier n'est jamais recopié sur Drive :
- * on ne fait que le lire, pour l'envoyer directement au fournisseur d'extraction.
+ * on ne fait que le lire, pour l'envoyer directement au fournisseur d'extraction. Sa taille est demandée
+ * d'abord : au-delà de FILE_MAX_BYTES, rien n'est téléchargé (FileTooLargeError).
  */
 export const downloadFileAsBase64 = async (fileId: string): Promise<string> => {
-  const res = await authedFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+  const file = `https://www.googleapis.com/drive/v3/files/${fileId}`;
+  const { size } = (await (await authedFetch(`${file}?fields=size`)).json()) as { size?: unknown };
+  if (Number(size) > FILE_MAX_BYTES) throw new FileTooLargeError();
+  const res = await authedFetch(`${file}?alt=media`);
   return toBase64(await res.arrayBuffer());
 };

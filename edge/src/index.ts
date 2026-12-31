@@ -33,6 +33,7 @@
 // Tout autre POST, PUT... est relayé sans modification.
 // ================================================
 
+import { BodyTooLargeError, readBodyText } from '../../src/lib/boundedBody';
 import { ignore } from '../../src/lib/ignore';
 
 const CANONICAL_HOST = 'pecule-app.com';
@@ -184,11 +185,15 @@ const handleCspReport = async (request: Request): Promise<Response> => {
   const type = mime.trim().toLowerCase();
   if (type !== 'application/csp-report' && type !== 'application/reports+json')
     return new Response(null, { status: 415 });
-  if (Number(request.headers.get('Content-Length')) > CSP_REPORT_MAX_BYTES) return new Response(null, { status: 413 });
-  const raw = await request.arrayBuffer();
-  if (raw.byteLength > CSP_REPORT_MAX_BYTES) return new Response(null, { status: 413 });
+  let raw: string;
   try {
-    const data: unknown = JSON.parse(new TextDecoder().decode(raw));
+    raw = await readBodyText(request, CSP_REPORT_MAX_BYTES);
+  } catch (e) {
+    if (e instanceof BodyTooLargeError) return new Response(null, { status: 413 });
+    throw e;
+  }
+  try {
+    const data: unknown = JSON.parse(raw);
     if (type === 'application/csp-report') {
       if (isRecord(data) && isRecord(data['csp-report'])) logViolation(data['csp-report']);
     } else if (Array.isArray(data)) {

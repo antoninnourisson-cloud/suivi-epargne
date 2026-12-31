@@ -206,6 +206,71 @@ describe('session liée à l’appareil', () => {
     expect(await verifyProof(key, proofOf(calls.at(-1)!), 'POST', '/token', [NONCE])).toBe('ok');
   });
 
+  describe('connexion ratée alors qu’une session est ouverte', () => {
+    /** Retour de Google après un « Se connecter » fait sur cet appareil. */
+    const returnFromGoogle = () => {
+      localStorage.setItem('login_started_at', String(Date.now()));
+      window.history.replaceState(null, '', '/#login_code=code-456');
+    };
+    /** La requête suivante, page rechargée, est signée avec la clé de la session d'origine. */
+    const expectSessionStillWorks = async (key: DeviceKey) => {
+      vi.resetModules();
+      api = await import('./backendService');
+      route = c =>
+        proofOf(c)
+          ? json(200, { access_token: 'ya29.e', expires_in: 3599 })
+          : json(401, { error: 'PROOF_REQUIRED', nonce: NONCE });
+      expect(await api.fetchAccessToken()).toMatchObject({ access_token: 'ya29.e' });
+      expect(calls.map(pathOf)).not.toContain('/auth/bind');
+      expect(await verifyProof(key, proofOf(calls.at(-1)!), 'POST', '/token', [NONCE])).toBe('ok');
+    };
+
+    it('code refusé : la session et sa clé restent', async () => {
+      const key = await login();
+      returnFromGoogle();
+      route = () => json(400, { error: 'INVALID_CODE' });
+      await expect(api.consumeLoginCode()).rejects.toThrow('LOGIN_CODE_INVALID');
+      await expectSessionStillWorks(key);
+    });
+
+    it('réseau coupé pendant l’échange : la session et sa clé restent', async () => {
+      const key = await login();
+      returnFromGoogle();
+      route = () => {
+        throw new TypeError('Failed to fetch');
+      };
+      await expect(api.consumeLoginCode()).rejects.toThrow(TypeError);
+      await expectSessionStillWorks(key);
+    });
+
+    it('connexion réussie : la nouvelle clé remplace l’ancienne', async () => {
+      const before = await login();
+      localStorage.setItem('login_started_at', String(Date.now()));
+      const after = await login();
+      expect(after).not.toEqual(before);
+      await expectSessionStillWorks(after);
+    });
+
+    it('code reçu sans connexion lancée ici : ignoré, retiré de l’adresse, rien n’est envoyé', async () => {
+      const key = await login();
+      calls = [];
+      window.history.replaceState(null, '', '/#login_code=code-d-un-autre');
+      expect(await api.consumeLoginCode()).toBeNull();
+      expect(window.location.hash).toBe('');
+      expect(calls).toEqual([]);
+      await expectSessionStillWorks(key);
+    });
+
+    it('connexion lancée il y a plus d’un quart d’heure : le code est ignoré', async () => {
+      await login();
+      calls = [];
+      localStorage.setItem('login_started_at', String(Date.now() - 16 * 60_000));
+      window.history.replaceState(null, '', '/#login_code=code-tardif');
+      expect(await api.consumeLoginCode()).toBeNull();
+      expect(calls).toEqual([]);
+    });
+  });
+
   it('déconnexion : la clé de l’appareil est effacée avec la session', async () => {
     await login();
     route = () => json(200, { ok: true });

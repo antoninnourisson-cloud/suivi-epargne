@@ -39,6 +39,7 @@
 //   backup-deletion:<sub>  effacement des copies programmé (7 jours, annulable)
 //   backup-puts:<sub>:<date>  nombre d'envois du jour (plafond quotidien)
 //   alert:lock-reset:<hash>  alerte « retrait du verrou demandé » déjà envoyée (1 h)
+//   alert:backup-deletion:<sub>  alerte « effacement des copies demandé » déjà envoyée (1 h)
 //   fiscal-watch:*    veille fiscale hebdomadaire (Workers AI, pages publiques seulement : fiscalWatchJob.ts)
 // Le state OAuth n'est pas stocké : il est signé (HMAC) et lié au navigateur par cookie.
 //
@@ -51,39 +52,12 @@
 // 30 jours (push-removed:<sub>).
 // ================================================
 import { AiRunner, FISCAL_WATCH_CRON } from './fiscalWatchJob';
-import { isOriginAcceptable, clearOAuthCookie, BodyTooLargeError } from './security';
+import { isOriginAcceptable } from './security';
+import { BodyTooLargeError } from '../../src/lib/boundedBody';
+import { route } from './routes';
 import { NONCE_HEADER } from './deviceProof';
 import { corsHeaders, HSTS, json, htmlPage, rateLimited } from './handlers/http';
-import { AuthFailure, issuedNonces } from './handlers/session';
-import {
-  handleAuthStart,
-  handleAuthCallback,
-  handleExchange,
-  handleBind,
-  handleSessions,
-  handleRevokeSession,
-  handleToken,
-  handleLogout,
-  handleLogoutAll,
-  handleAccountDelete,
-} from './handlers/auth';
-import {
-  handleSubscribe,
-  handleUnsubscribe,
-  handleDevices,
-  handleRemoveDevice,
-  handleTestPush,
-  handleLockResetAlert,
-} from './handlers/push';
-import {
-  handleFiscalSources,
-  handleFiscalWatch,
-  handleFiscalWatchRun,
-  handleHealth,
-  handleStatus,
-} from './handlers/status';
-import { backupRoute } from './handlers/backup';
-import { handleSnooze } from './handlers/snooze';
+import { AuthFailure, issuedNonces, RateLimitedError } from './handlers/session';
 import { runDailyReminders, runScheduledFiscalWatch, retryFiscalWatchIfFailed } from './handlers/cron';
 
 export interface Env {
@@ -108,64 +82,6 @@ export interface Env {
 /** Routes ouvertes par navigation (redirection OAuth), exemptées du contrôle d'origine. Les
  *  autres sont appelées par fetch() depuis l'app : l'en-tête Origin, s'il est présent, doit être autorisé. */
 const NAVIGATION_ROUTES = new Set(['GET /auth/start', 'GET /auth/callback']);
-
-const route = async (req: Request, env: Env, url: URL, r: string): Promise<Response> => {
-  const backup = await backupRoute(req, env, url);
-  if (backup) return backup;
-  switch (r) {
-    case 'GET /health':
-      return handleHealth(req, env);
-    case 'GET /status':
-      return handleStatus(req, env);
-    case 'GET /fiscal-sources':
-      return handleFiscalSources(req, env);
-    case 'GET /fiscal-watch':
-      return handleFiscalWatch(req, env);
-    case 'POST /fiscal-watch/run':
-      return handleFiscalWatchRun(req, env);
-    case 'GET /auth/start':
-      return handleAuthStart(env, url);
-    case 'GET /auth/callback': {
-      const res = await handleAuthCallback(req, env, url);
-      res.headers.append('Set-Cookie', clearOAuthCookie());
-      return res;
-    }
-    case 'POST /auth/exchange':
-      return handleExchange(req, env);
-    case 'POST /auth/bind':
-      return handleBind(req, env);
-    case 'GET /auth/sessions':
-      return handleSessions(req, env);
-    case 'POST /auth/sessions/revoke':
-      return handleRevokeSession(req, env);
-    case 'POST /alert/lock-reset':
-      return handleLockResetAlert(req, env);
-    case 'POST /auth/logout':
-      return handleLogout(req, env);
-    case 'POST /auth/logout-all':
-      return handleLogoutAll(req, env);
-    case 'POST /account/delete':
-      return handleAccountDelete(req, env);
-    case 'POST /token':
-      return handleToken(req, env);
-    case 'GET /push/vapid-public-key':
-      return json(req, env, { key: env.VAPID_PUBLIC_KEY });
-    case 'POST /push/subscribe':
-      return handleSubscribe(req, env);
-    case 'POST /push/unsubscribe':
-      return handleUnsubscribe(req, env);
-    case 'GET /push/devices':
-      return handleDevices(req, env);
-    case 'POST /push/remove':
-      return handleRemoveDevice(req, env);
-    case 'POST /push/test':
-      return handleTestPush(req, env);
-    case 'POST /push/snooze':
-      return handleSnooze(req, env);
-    default:
-      return json(req, env, { error: 'NOT_FOUND' }, 404);
-  }
-};
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -197,6 +113,7 @@ export default {
       if (nonce) res.headers.set(NONCE_HEADER, nonce);
       return res;
     } catch (e) {
+      if (e instanceof RateLimitedError) return json(req, env, { error: 'RATE_LIMITED' }, 429, { 'Retry-After': '60' });
       if (e instanceof BodyTooLargeError) return json(req, env, { error: 'BODY_TOO_LARGE' }, 413);
       // Preuve absente ou nonce périmé : le nonce courant, pour que l'app signe et réessaie.
       if (e instanceof AuthFailure) {

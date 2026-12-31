@@ -7,10 +7,10 @@ import {
   signState,
   verifyState,
   readJsonBody,
-  BodyTooLargeError,
   readCookie,
   STATE_TTL_MS,
 } from '../src/security';
+import { BodyTooLargeError } from '../../src/lib/boundedBody';
 import { b64urlEncode, b64urlDecode } from '../../src/lib/base64';
 import { verifyIdTokenClaims } from '../src/google';
 

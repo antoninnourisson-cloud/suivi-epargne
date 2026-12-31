@@ -78,17 +78,6 @@ export const redirect = (location: string, headers: Record<string, string> = {})
     headers: { Location: location, 'Cache-Control': 'no-store', 'Strict-Transport-Security': HSTS, ...headers },
   });
 
-/**
- * Limiteur par compte pour les routes qui ÉCRIVENT dans KV (en plus du limiteur par IP du
- * point d'entrée) : protège le quota d'écritures gratuit même depuis plusieurs adresses.
- * Une clé par route, pour qu'une route très sollicitée n'en bloque pas une autre. `null` si
- * la requête peut continuer, sinon la réponse 429 à renvoyer.
- */
-export const accountLimited = async (req: Request, env: Env, route: string, sub: string): Promise<Response | null> =>
-  (await rateLimited(env.API_LIMITER, `${route}:${sub}`))
-    ? json(req, env, { error: 'RATE_LIMITED' }, 429, { 'Retry-After': '60' })
-    : null;
-
 export const rateLimited = async (limiter: RateLimit | undefined, key: string): Promise<boolean> => {
   if (!limiter) return false;
   try {

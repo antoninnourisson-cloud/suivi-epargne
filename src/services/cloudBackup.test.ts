@@ -83,4 +83,22 @@ describe('service de sauvegarde de secours', () => {
     expect(await codeOf(decryptServerBackup('2026-10-07', 'trop court'))).toBe('INVALID_CODE');
     expect(await codeOf(decryptServerBackup('2026-10-07', generateRecoveryCode().code))).toBe('WRONG_CODE');
   });
+
+  it('copie reçue incomplète : dite abîmée, jamais « le serveur a refusé » (on réessaierait sans fin)', async () => {
+    const { code, bytes } = generateRecoveryCode();
+    const salt = newSalt();
+    const { key, kcv } = await deriveBackupKey(bytes, salt, ['encrypt']);
+    const blob = await encryptBackup(JSON.stringify(emptyData()), key, { salt: b64urlEncode(salt), kcv });
+    const answers = [
+      JSON.stringify(blob).slice(0, 80), // réponse coupée en route
+      JSON.stringify({ ...blob, salt: blob.salt.slice(0, -1) }), // un caractère de sel perdu
+    ];
+    for (const answer of answers) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(answer, { status: 200 })),
+      );
+      expect(await codeOf(decryptServerBackup('2026-10-07', code))).toBe('CORRUPTED');
+    }
+  });
 });

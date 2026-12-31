@@ -66,6 +66,9 @@ jobs:
       - name: Mise en forme (Prettier)
         run: npm run format:check
 
+      - name: Aucun montant réel dans les documents
+        run: npm run check:docs
+
       - name: Exports que plus rien n'utilise (informatif)
         # Donne la liste, n'échoue jamais : un export mort se retire, il ne bloque pas une correction urgente.
         run: npm run dead-exports

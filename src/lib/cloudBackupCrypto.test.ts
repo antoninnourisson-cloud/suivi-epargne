@@ -109,6 +109,17 @@ describe('copie chiffrée v1', () => {
     expect(await errorCode(decryptBackup({ ...blob, iv: b64urlEncode(iv) }, bytes))).toBe('CORRUPTED');
   });
 
+  it.each(['salt', 'iv', 'ct', 'kcv'] as const)(
+    'des caractères perdus (%s) : copie abîmée, jamais une panne du serveur ni un mauvais code',
+    async field => {
+      const { bytes, blob } = await setup();
+      for (let lost = 1; lost <= 4; lost++) {
+        const cut = blob[field].slice(0, blob[field].length - lost);
+        expect(await errorCode(decryptBackup({ ...blob, [field]: cut }, bytes)), `${lost} de moins`).toBe('CORRUPTED');
+      }
+    },
+  );
+
   it("l'en-tête est authentifié : changer la date ou la compression rend la copie illisible", async () => {
     const { bytes, blob } = await setup('gzip');
     expect(await errorCode(decryptBackup({ ...blob, createdAt: '2020-01-01T00:00:00.000Z' }, bytes))).toBe('CORRUPTED');

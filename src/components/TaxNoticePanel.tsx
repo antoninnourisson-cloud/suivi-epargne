@@ -12,6 +12,7 @@ import { Button, Card } from './ui';
 import { Hint, useCardSummary, useInSettingsCard } from './settings/SettingsCard';
 import { NumberField } from './settings/fields';
 import { openSettingsSection } from './settings/sections';
+import { FILE_MAX_BYTES } from '../lib/fileLimit';
 import { fileToBase64 } from '../lib/readFile';
 
 interface Props {
@@ -68,7 +69,7 @@ export const TaxNoticePanel: React.FC<Props> = ({
   }, [initialFile, geminiApiKey]);
 
   async function readFile(file: File) {
-    if (file.size > 15 * 1024 * 1024) {
+    if (file.size > FILE_MAX_BYTES) {
       setError('Fichier trop lourd (15 Mo au plus).');
       return;
     }

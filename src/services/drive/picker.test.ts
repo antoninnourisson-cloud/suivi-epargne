@@ -130,11 +130,23 @@ describe('openDrivePicker', () => {
 describe('downloadFileAsBase64', () => {
   it('rend un gros fichier octet pour octet', async () => {
     const bytes = Uint8Array.from({ length: 70_000 }, (_, i) => i % 251);
-    const fetchMock = vi.fn(async (_url: string) => new Response(bytes));
+    const fetchMock = vi.fn(async (url: string) =>
+      url.includes('alt=media') ? new Response(bytes) : new Response(JSON.stringify({ size: '70000' })),
+    );
     vi.stubGlobal('fetch', fetchMock);
     const { downloadFileAsBase64 } = await import('./picker');
     const decoded = Uint8Array.from(atob(await downloadFileAsBase64('f1')), c => c.charCodeAt(0));
     expect(decoded).toEqual(bytes);
-    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/files/f1?alt=media');
+    expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain('/files/f1?alt=media');
+  });
+
+  it('fichier de plus de 15 Mo : refusé sur sa taille, sans télécharger son contenu', async () => {
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify({ size: String(16 * 1024 * 1024) })));
+    vi.stubGlobal('fetch', fetchMock);
+    const { downloadFileAsBase64 } = await import('./picker');
+    await expect(downloadFileAsBase64('f1')).rejects.toThrow('FILE_TOO_LARGE');
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://www.googleapis.com/drive/v3/files/f1?fields=size',
+    ]);
   });
 });

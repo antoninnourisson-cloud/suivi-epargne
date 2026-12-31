@@ -454,7 +454,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 **Statut** : `[RÉSOLU]` le 30 décembre 2026 (une seule règle, `trackedWindows`, pour les bons mois, la jauge, « Votre année », le simulateur et le résumé de « Demander à Pécule » ; protégé par `motivation.test.ts`, `yearReview.test.ts`, `simulator.test.ts` et `askSnapshot.test.ts`) · **Lot** : 1.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/agenda.ts:214`, `src/lib/agenda.ts:247`, `src/lib/yearReview.ts:149`, `src/lib/simulator.ts:100`, `src/lib/askSnapshot.ts:114`
-- **Preuve** : Suivi depuis septembre 2026, 800 € par mois, paie 2 164,66 € :<br>
+- **Preuve** : Suivi depuis septembre 2026, 800 € par mois, paie 2 160 € :<br>
   « Taux d'épargne 12 % : En moyenne, 12 % de votre paie a rejoint votre épargne » (monthly.length = 12) ; la même page dit « Bons mois : 4 sur 4 ». Avec trackingStartDate au 1er septembre : toujours 12,3 %.<br>
   Simulateur, historique [0,0,0,0,0,0,0,0,800,800,800,800], 24 mois : p10 7 200, p50 9 600, p90 12 000. Sans les zéros : 22 400.
 - **Conséquence** : Il commence à suivre ses comptes en septembre et place 800 € par mois. « Votre année 2026 » annonce 12 % de la paie épargnée, alors que c'est environ 37 % sur les mois suivis. Dans « Et si… », la fourchette place le milieu à 9 600 € dans deux ans, alors que la courbe du plan arrive à 22 400 €. Toute personne qui a moins de douze mois de suivi est concernée. Le résumé envoyé à « Demander à Pécule » contient les mêmes faux mois à 0 €.
@@ -2161,7 +2161,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-SEC-02 · `[P2 - Craft & Polish Pro]` · Un retour de connexion raté remplace la clé de l'appareil et ferme une session encore valide
 
-**Statut** : `[OUVERT]` · **Lot** : 2.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (la clé d'une connexion en cours est gardée à part (`login`) et ne remplace celle de l'appareil qu'une fois le code échangé ; un code reçu sans connexion lancée ici depuis moins d'un quart d'heure est ignoré. Tests : `src/services/backendService.deviceKey.test.ts`) · **Lot** : 2.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/services/backendService.ts:306`, `src/services/backendService.ts:325`, `src/services/drive/session.ts:268`
 - **Preuve** : La nouvelle clé de l'appareil est rangée sous son unique emplacement avant l'échange du code de connexion, donc par-dessus la clé de la session valide. Reproduit avec le vrai code du serveur, en local. Le commentaire de session.ts:268 promet l'inverse : « une session plus ancienne reste utilisable ».
@@ -2174,7 +2174,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-SEC-03 · `[P2 - Craft & Polish Pro]` · Trois routes du serveur échappent au plafond par compte annoncé dans SECURITY.md
 
-**Statut** : `[OUVERT]` · **Lot** : 2.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (une table unique des routes (`worker/src/routes.ts`) ; toute route avec session qui n'est pas une lecture passe d'office par le plafond du compte (`limitWrites`), et une alerte d'effacement part au plus une fois par heure. Test : `worker/test/routes.test.ts` parcourt la table) · **Lot** : 2.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `worker/src/handlers/backup.ts:186`, `worker/src/handlers/backup.ts:201`, `worker/src/handlers/push.ts:108`, `SECURITY.md:61`
 - **Preuve** : SECURITY.md:61 annonce un plafond par compte sur les routes qui écrivent. Lecture des routes et essai local avec un limiteur simulé : trois d'entre elles ne l'appellent pas.
@@ -2187,7 +2187,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-SEC-04 · `[P2 - Craft & Polish Pro]` · La réception des rapports de sécurité du navigateur ne borne la taille qu'après lecture
 
-**Statut** : `[OUVERT]` · **Lot** : 2.6 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (une seule lecture bornée, arrêtée à la limite, pour les deux serveurs (`src/lib/boundedBody.ts`). Test : `edge/test/csp-header.test.ts`, envoi sans taille annoncée) · **Lot** : 2.6 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `edge/src/index.ts:170`, `edge/test/csp-header.test.ts:108`, `worker/src/security.ts:1`
 - **Preuve** : La taille annoncée est vérifiée, puis le corps est lu en entier avant un second contrôle. Le serveur principal lit, lui, par morceaux et s'arrête à la limite.
@@ -2200,7 +2200,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-SEC-05 · `[P2 - Craft & Polish Pro]` · Les mentions légales promettent l'anonymat, le dépôt lié ne le tient pas
 
-**Statut** : `[OUVERT]` · **Lot** : 2.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (les mentions légales disent que le code est public et publié depuis le compte GitHub de son auteur, sans afficher son nom (ARB-11) ; les commits du poste portent l'adresse masquée de GitHub. Reste un geste du propriétaire : les deux réglages « Emails » de GitHub) · **Lot** : 2.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `public/mentions-legales.html:46`, `README.md:388`, `src/components/settings/AboutSection.tsx:10`
 - **Preuve** : Les mentions légales présentent l'éditeur comme anonyme. L'app et la page de présentation renvoient au dépôt public, dont le propriétaire est identifiable. L'adresse Git du poste n'est pas l'adresse masquée proposée par GitHub.
@@ -2213,7 +2213,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-SEC-06 · `[P2 - Craft & Polish Pro]` · Quelques montants réels figurent dans des documents publics du dépôt
 
-**Statut** : `[OUVERT]` · **Lot** : 2.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (montants retirés de `ROADMAP.md`, règle étendue aux messages de commit (`CONTRIBUTING.md`), et contrôle automatique : un montant au centime absent de la liste relue (`scripts/doc-amounts.json`) arrête le commit et la CI. Test : `scripts/check-doc-amounts.test.ts`. L'historique Git n'est pas réécrit : les anciens commits gardent leurs textes) · **Lot** : 2.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `ROADMAP.md:1`, `CONTRIBUTING.md:10`
 - **Preuve** : La feuille de route historique cite des variations de comptes réels, et deux messages de commit d'août 2026 citent des chiffres tirés de documents réels. Aucune valeur ni référence recopiée ici. CONTRIBUTING.md:10 interdit pourtant toute donnée réelle, mais ne vise que les issues, les captures et les tests.
@@ -2226,7 +2226,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-SEC-07 · `[P2 - Craft & Polish Pro]` · Fiche de paie choisie sur Google Drive : aucune limite de taille, et limite de 15 Mo recopiée à la main ailleurs
 
-**Statut** : `[OUVERT]` · **Lot** : 2.6 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (une seule limite, `FILE_MAX_BYTES` (`src/lib/fileLimit.ts`), pour l'appareil comme pour Drive, dont la taille est demandée avant le téléchargement. Tests : `src/services/drive/picker.test.ts`, `src/components/Payslips.test.tsx`) · **Lot** : 2.6 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/services/drive/picker.ts:89`, `src/components/payslips/usePayslipImport.ts:167`, `src/components/payslips/usePayslipImport.ts:144`, `src/components/TaxNoticePanel.tsx:59`, `src/components/year/YearClosingSheet.tsx:229`, `src/services/statementReader.ts:15`
 - **Preuve** : downloadFileAsBase64 : `const buffer = await res.arrayBuffer();` puis conversion complète en base64, sans contrôle. Un fichier de l'appareil est refusé au-delà de STATEMENT_MAX_BYTES (usePayslipImport.ts:144), pas un fichier du sélecteur Drive (:167). TaxNoticePanel et YearClosingSheet écrivent `15 * 1024 * 1024` au lieu de la constante.
@@ -2326,7 +2326,7 @@ Les défauts de sécurité non corrigés sont décrits sans mode d'emploi, car l
 
 #### AUDIT-RES-06 · `[P3 - Évolution Produit]` · Copie de secours abîmée : l'erreur est présentée comme une panne du serveur
 
-**Statut** : `[OUVERT]` · **Lot** : 2.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (chaque champ de la copie est contrôlé avant d'être déchiffré : une copie abîmée se dit abîmée. Tests : `src/lib/cloudBackupCrypto.test.ts`, `src/services/cloudBackup.test.ts`) · **Lot** : 2.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/cloudBackupCrypto.ts:57-64`, `src/lib/cloudBackupCrypto.ts:212`, `src/services/cloudBackup.ts:70-74`
 - **Preuve** : Mesure : b64urlDecode('abcde') → « DOMException InvalidCharacterError », `instanceof CloudBackupError` faux. failureCode renvoie alors 'SERVER'. Le décodage du sel (l.212) est hors du bloc qui traduit les erreurs en CORRUPTED.
@@ -3954,13 +3954,13 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 2.4 | [AUDIT-ARCH-07](#audit-arch-07) | P2 | L'argent est calculé en nombres à virgule, arrondis après coup, au lieu de centimes entiers | `[RÉSOLU]` |
 | 2.4 | [AUDIT-FIN-39](#audit-fin-39) | P3 | Corriger ensemble les deux parts d'un compte pouvait dater une correction un jour trop tard | `[RÉSOLU]` |
 | 2.5 | [AUDIT-ARCH-03](#audit-arch-03) | P2 | Écrans trop gros, avec des calculs dans l'interface : Accueil, rituel de paie, Pilotage, clôture, Rendement | `[RÉSOLU]` |
-| 2.6 | [AUDIT-SEC-02](#audit-sec-02) | P2 | Un retour de connexion raté remplace la clé de l'appareil et ferme une session encore valide | `[OUVERT]` |
-| 2.6 | [AUDIT-SEC-03](#audit-sec-03) | P2 | Trois routes du serveur échappent au plafond par compte annoncé dans SECURITY.md | `[OUVERT]` |
-| 2.6 | [AUDIT-SEC-04](#audit-sec-04) | P2 | La réception des rapports de sécurité du navigateur ne borne la taille qu'après lecture | `[OUVERT]` |
-| 2.6 | [AUDIT-SEC-05](#audit-sec-05) | P2 | Les mentions légales promettent l'anonymat, le dépôt lié ne le tient pas | `[OUVERT]` |
-| 2.6 | [AUDIT-SEC-06](#audit-sec-06) | P2 | Quelques montants réels figurent dans des documents publics du dépôt | `[OUVERT]` |
-| 2.6 | [AUDIT-SEC-07](#audit-sec-07) | P2 | Fiche de paie choisie sur Google Drive : aucune limite de taille, et limite de 15 Mo recopiée à la main ailleurs | `[OUVERT]` |
-| 2.6 | [AUDIT-RES-06](#audit-res-06) | P3 | Copie de secours abîmée : l'erreur est présentée comme une panne du serveur | `[OUVERT]` |
+| 2.6 | [AUDIT-SEC-02](#audit-sec-02) | P2 | Un retour de connexion raté remplace la clé de l'appareil et ferme une session encore valide | `[RÉSOLU]` |
+| 2.6 | [AUDIT-SEC-03](#audit-sec-03) | P2 | Trois routes du serveur échappent au plafond par compte annoncé dans SECURITY.md | `[RÉSOLU]` |
+| 2.6 | [AUDIT-SEC-04](#audit-sec-04) | P2 | La réception des rapports de sécurité du navigateur ne borne la taille qu'après lecture | `[RÉSOLU]` |
+| 2.6 | [AUDIT-SEC-05](#audit-sec-05) | P2 | Les mentions légales promettent l'anonymat, le dépôt lié ne le tient pas | `[RÉSOLU]` |
+| 2.6 | [AUDIT-SEC-06](#audit-sec-06) | P2 | Quelques montants réels figurent dans des documents publics du dépôt | `[RÉSOLU]` |
+| 2.6 | [AUDIT-SEC-07](#audit-sec-07) | P2 | Fiche de paie choisie sur Google Drive : aucune limite de taille, et limite de 15 Mo recopiée à la main ailleurs | `[RÉSOLU]` |
+| 2.6 | [AUDIT-RES-06](#audit-res-06) | P3 | Copie de secours abîmée : l'erreur est présentée comme une panne du serveur | `[RÉSOLU]` |
 | 2.7 | [AUDIT-PERF-01](#audit-perf-01) | P2 | L'écran se fige à chaque ajout, dès quelques milliers de mouvements, et l'ouverture triple à 25 000 | `[OUVERT]` |
 | 2.7 | [AUDIT-PERF-02](#audit-perf-02) | P2 | Accueil : quand le grand chiffre monte, tout l'écran est redessiné à chaque image | `[OUVERT]` |
 | 2.7 | [AUDIT-PERF-03](#audit-perf-03) | P2 | Temps de calcul de la tâche quotidienne : la documentation le dit sous la limite gratuite, personne ne l'a mesuré | `[OUVERT]` |

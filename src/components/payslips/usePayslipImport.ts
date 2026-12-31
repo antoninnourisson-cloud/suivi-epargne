@@ -14,11 +14,15 @@ import { describeKeyError, extractPayslipData, GeminiError } from '../../service
 import { parseFrenchNumber } from '../../lib/numbers';
 import { isValidPayslipPeriod, normalizePayslipPeriod } from '../../lib/payslipPeriod';
 import { payslipConsistency } from '../../lib/payslipChecks';
-import { STATEMENT_MAX_BYTES, statementMimeType } from '../../services/statementReader';
+import { statementMimeType } from '../../services/statementReader';
+import { FILE_MAX_BYTES, FileTooLargeError } from '../../lib/fileLimit';
 import { fileToBase64 } from '../../lib/readFile';
 
 export const PAYSLIP_PERIOD_INPUT_ID = 'payslip-field-period';
 export const payslipAmountInputId = (field: string) => `payslip-field-${field}`;
+
+/** Même message pour un fichier de l'appareil et pour un fichier choisi sur Drive. */
+const TOO_LARGE = 'Ce fichier est trop lourd : 15 Mo au plus.';
 
 // Fiche en cours d'import, avant d'être définitivement enregistrée dans `payslips`.
 interface DraftPayslip {
@@ -190,8 +194,8 @@ export const usePayslipImport = ({
     const mimeType = statementMimeType(file);
     const refused = !mimeType
       ? 'Pécule ne lit que les PDF et les images (PNG, JPEG, WebP…). Choisissez la fiche au format PDF ou une photo nette.'
-      : file.size > STATEMENT_MAX_BYTES
-        ? 'Ce fichier est trop lourd : 15 Mo au plus.'
+      : file.size > FILE_MAX_BYTES
+        ? TOO_LARGE
         : null;
     if (refused || !mimeType) {
       setDraft({
@@ -245,6 +249,10 @@ export const usePayslipImport = ({
     // cause technique exacte affichée à l'écran.
     const local = draft.localFile;
     const download = await withCspWatch(() => (local ? fileToBase64(local) : downloadFileAsBase64(draft.fileId)));
+    if (download.error instanceof FileTooLargeError) {
+      setDraft(d => d && { ...d, status: 'error', error: TOO_LARGE });
+      return;
+    }
     if (download.error !== undefined) {
       console.error('Lecture fiche de paie échouée', download.error);
       const error = local ? 'La lecture du fichier a échoué.' : 'Le téléchargement du fichier depuis Drive a échoué.';

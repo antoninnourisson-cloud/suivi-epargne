@@ -7,6 +7,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { PayslipRecord } from '../types';
+import { FileTooLargeError } from '../lib/fileLimit';
 
 vi.mock('../lib/readFile', () => ({ fileToBase64: vi.fn(async () => 'QkFTRTY0') }));
 vi.mock('../services/googleDriveService', () => ({
@@ -259,6 +260,21 @@ describe('Fiches de paie', () => {
     expect(drive.openDrivePicker).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: /Enregistrer la fiche/ }));
     expect(latest[0]).toMatchObject({ fileId: '', fileName: 'Paie septembre.pdf', extracted: { netPaid: 2050 } });
+  });
+
+  it('fiche choisie sur Drive de plus de 15 Mo : même message que pour un fichier de l’appareil, rien n’est analysé', async () => {
+    const gemini = await import('../services/geminiService');
+    const drive = await import('../services/googleDriveService');
+    vi.mocked(gemini.extractPayslipData).mockClear();
+    vi.mocked(drive.downloadFileAsBase64).mockRejectedValueOnce(new FileTooLargeError());
+    render(<Harness initial={[]} gemini="g" picker="pk" />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importer depuis Drive' }));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: "Analyser avec l'IA" }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/trop lourd : 15 Mo au plus/);
+    expect(screen.getByRole('button', { name: "Fermer l'import" })).toBeTruthy();
+    expect(gemini.extractPayslipData).not.toHaveBeenCalled();
   });
 
   it('« Choisir sur l’appareil » : type ou taille refusés, rien n’est lu', async () => {

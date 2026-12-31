@@ -9,6 +9,7 @@ import { clockMs } from '../../src/lib/clock';
 import { b64urlDecode, b64urlEncode } from '../../src/lib/base64';
 import { randomToken, utf8 } from './crypto';
 import { ignore } from '../../src/lib/ignore';
+import { readBodyText } from '../../src/lib/boundedBody';
 
 interface OriginConfig {
   APP_URL: string;
@@ -147,42 +148,6 @@ export const timingSafeEqual = (a: string, b: string): boolean => {
 // ---------- Corps de requête bornés ----------
 
 const MAX_BODY_BYTES = 4096;
-
-export class BodyTooLargeError extends Error {
-  constructor() {
-    super('BODY_TOO_LARGE');
-  }
-}
-
-/**
- * Corps lu en flux, octet par octet compté : abandonné dès que `max` est dépassé, sans
- * jamais charger en mémoire un corps énorme (envoi « chunked », sans Content-Length).
- */
-export const readBodyText = async (req: Request, max = MAX_BODY_BYTES): Promise<string> => {
-  const declared = Number(req.headers.get('Content-Length') || '0');
-  if (declared > max) throw new BodyTooLargeError();
-  if (!req.body) return '';
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel().catch(ignore('flux déjà coupé'));
-      throw new BodyTooLargeError();
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    bytes.set(c, offset);
-    offset += c.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
-};
 
 /** JSON du corps, ou `{}` s'il est vide ou invalide. Lève BodyTooLargeError au-delà de `max`. */
 export const readJsonBody = async (req: Request, max = MAX_BODY_BYTES): Promise<Record<string, unknown>> => {

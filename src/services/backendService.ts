@@ -26,7 +26,8 @@
 // une copie de TOUT le profil du navigateur emporte aussi la clé ; sans IndexedDB, la
 // session reste non liée.
 // ================================================
-import { lsDel, lsGet } from '../lib/storage';
+import { clockMs } from '../lib/clock';
+import { lsDel, lsGet, lsSet } from '../lib/storage';
 import { describeDevice } from '../lib/writeStamp';
 import { NetworkError } from '../lib/networkError';
 import { timedFetch } from './timedFetch';
@@ -78,6 +79,8 @@ const sha256 = async (s: string): Promise<string> =>
 const isDeviceKeyRecord = (v: unknown): v is DeviceKeyRecord =>
   !!v && typeof v === 'object' && 'pair' in v && !!v.pair && 'jwk' in v && !!v.jwk;
 const deviceKey = createKeyStore('pecule-device-key', 'session', isDeviceKeyRecord);
+/** Clé d'une connexion en cours : elle ne remplace celle de la session ouverte qu'une fois la connexion réussie. */
+const loginKey = createKeyStore('pecule-device-key', 'login', isDeviceKeyRecord);
 
 /** Nouvelle paire : clé privée NON exportable (seule la page peut s'en servir, sans la lire). */
 const newKeyPair = async (): Promise<{ pair: CryptoKeyPair; jwk: PublicJwk }> => {
@@ -316,17 +319,33 @@ export interface LoginOptions {
 export const backendLoginUrl = (returnUrl: string, opts: LoginOptions = {}): string =>
   `${BACKEND_URL}/auth/start?return=${encodeURIComponent(returnUrl)}${opts.chooseAccount ? '&select=1' : ''}`;
 
+/** Heure à laquelle cet appareil a lancé une connexion. */
+const LOGIN_STARTED_KEY = 'login_started_at';
+/** Un peu plus que les 10 minutes laissées par le serveur pour choisir son compte Google. */
+const LOGIN_MAX_MS = 15 * 60_000;
+
+/** Cet appareil a-t-il lancé une connexion il y a peu ? La réponse ne sert qu'une fois. */
+const takeLoginStarted = (): boolean => {
+  const age = clockMs() - Number(lsGet(LOGIN_STARTED_KEY) ?? NaN);
+  lsDel(LOGIN_STARTED_KEY);
+  return age >= 0 && age <= LOGIN_MAX_MS;
+};
+
 /** Redirige vers la connexion Google via le Worker ; l'app est rechargée au retour. */
 export const startBackendLogin = (opts: LoginOptions = {}): void => {
+  lsSet(LOGIN_STARTED_KEY, String(clockMs()));
   window.location.assign(backendLoginUrl(window.location.origin + window.location.pathname, opts));
 };
 
-/** Clé neuve pour la connexion, déjà rangée (on sait ainsi que le stockage fonctionne), ou `null`. */
+/**
+ * Clé neuve pour la connexion, rangée à part (on sait ainsi que le stockage fonctionne), ou `null`. La clé de la
+ * session ouverte, s'il y en a une, reste en place : si la connexion échoue, elle sert encore.
+ */
 const prepareLoginKey = async (): Promise<DeviceKeyRecord | null> => {
   if (!keyStorageAvailable()) return null;
   try {
     const record: DeviceKeyRecord = { ...(await newKeyPair()), bound: false };
-    await withKeyLock(() => deviceKey.write(record));
+    await withKeyLock(() => loginKey.write(record));
     return record;
   } catch (e) {
     return ignore("navigateur sans clé d'appareil : session non liée", null)(e);
@@ -337,28 +356,41 @@ const prepareLoginKey = async (): Promise<DeviceKeyRecord | null> => {
  * Au retour de Google, le Worker renvoie vers l'app avec `#login_code=…` : un code à
  * usage unique (1 min), dans le fragment pour ne jamais être envoyé à un serveur. On
  * l'efface de l'URL AVANT l'échange, puis on l'échange contre la session, liée à la clé
- * de cet appareil.
+ * de cet appareil. Un code reçu alors qu'une session est ouverte et que cet appareil n'a
+ * lancé aucune connexion est ignoré : il viendrait d'un lien préparé par quelqu'un d'autre.
+ * Si l'échange échoue (réseau, code refusé), la session ouverte garde sa clé et reste utilisable.
  */
 export const consumeLoginCode = async (): Promise<(AccessTokenResponse & { session: string }) | null> => {
   const match = /[#&]login_code=([A-Za-z0-9_-]+)/.exec(window.location.hash);
   if (!match) return null;
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  const asked = takeLoginStarted();
+  if (hasBackendSession() && !asked) return null;
   const key = await prepareLoginKey();
-  const res = await call(
-    '/auth/exchange',
-    {
-      method: 'POST',
-      body: JSON.stringify({ code: match[1], ...(key ? { key: key.jwk } : {}), device: deviceLabel() }),
-    },
-    false,
-  );
-  if (!res.ok) throw new Error('LOGIN_CODE_INVALID');
-  const data = await res.json();
-  if (key) {
-    // `bound` absent : serveur d'avant la liaison ; elle sera tentée au premier appel.
-    const record: DeviceKeyRecord = { ...key, session: await sha256(String(data.session)), bound: data.bound === true };
-    await withKeyLock(() => deviceKey.write(record)).catch(ignore('stockage refusé : la liaison sera retentée'));
-    boundMemo = record.bound ? record : null;
+  let data: AccessTokenResponse & { session: string; bound?: boolean };
+  try {
+    const res = await call(
+      '/auth/exchange',
+      {
+        method: 'POST',
+        body: JSON.stringify({ code: match[1], ...(key ? { key: key.jwk } : {}), device: deviceLabel() }),
+      },
+      false,
+    );
+    if (!res.ok) throw new Error('LOGIN_CODE_INVALID');
+    data = await res.json();
+    if (key) {
+      // `bound` absent : serveur d'avant la liaison ; elle sera tentée au premier appel.
+      const record: DeviceKeyRecord = {
+        ...key,
+        session: await sha256(String(data.session)),
+        bound: data.bound === true,
+      };
+      await withKeyLock(() => deviceKey.write(record)).catch(ignore('stockage refusé : la liaison sera retentée'));
+      boundMemo = record.bound ? record : null;
+    }
+  } finally {
+    void loginKey.clear().catch(ignore('remplacée à la prochaine connexion'));
   }
   // La session n'est PAS enregistrée ici : l'appelant range d'abord le jeton d'accès, puis
   // la session (saveBackendSession). Dans l'ordre inverse, un code s'exécutant entre les

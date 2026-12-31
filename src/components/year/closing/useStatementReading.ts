@@ -1,5 +1,6 @@
 // Lecture d'un relevé par Gemini : le fichier choisi, le compte en cours et la réponse.
 import React, { useRef } from 'react';
+import { FILE_MAX_BYTES } from '../../../lib/fileLimit';
 import { fileToBase64 } from '../../../lib/readFile';
 import type { ClosingValueLine } from '../../../lib/yearClosingSheet';
 import { extractAnnualStatement } from '../../../services/geminiService';
@@ -19,7 +20,7 @@ export const useStatementReading = (form: ClosingForm, apiKey: string) => {
       steps: [],
       update: (e: ClosingEntry) => withReadingError(e, line.accountId, error),
     });
-    if (file.size > 15 * 1024 * 1024) {
+    if (file.size > FILE_MAX_BYTES) {
       setEntry(failed('Fichier trop lourd (15 Mo au plus).').update);
       return;
     }

@@ -54,9 +54,12 @@ export class CloudBackupError extends Error {
 
 // ---------- base64url ----------
 
-/** Texte d'une copie : un caractère étranger veut dire que la copie est abîmée. */
+/**
+ * Texte d'une copie : un caractère étranger, ou une longueur qu'aucun texte entier ne donne (un caractère
+ * perdu), veut dire que la copie est abîmée.
+ */
 export const readB64url = (s: string): Uint8Array<ArrayBuffer> => {
-  if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new CloudBackupError('CORRUPTED');
+  if (!/^[A-Za-z0-9_-]*$/.test(s) || s.length % 4 === 1) throw new CloudBackupError('CORRUPTED');
   return b64urlDecode(s);
 };
 
@@ -153,7 +156,8 @@ export const parseRecoveryCode = (input: string): ParsedCode => {
 
 // ---------- Dérivation ----------
 
-export const newSalt = (): Uint8Array<ArrayBuffer> => crypto.getRandomValues(new Uint8Array(16));
+const SALT_BYTES = 16;
+export const newSalt = (): Uint8Array<ArrayBuffer> => crypto.getRandomValues(new Uint8Array(SALT_BYTES));
 
 /**
  * Clé AES-256-GCM (non exportable) et valeur de contrôle, dérivées du code et du sel.
@@ -256,8 +260,10 @@ export const parseBackupBlob = (raw: unknown): CloudBackupBlobV1 => {
 export const decryptBackup = async (raw: unknown, codeBytes: Uint8Array<ArrayBuffer>): Promise<string> => {
   const blob = parseBackupBlob(raw);
   const salt = readB64url(blob.salt);
+  // Sel ou contrôle du code trop court : la copie est abîmée. Accuser le code ferait le retaper sans fin.
+  if (salt.length !== SALT_BYTES) throw new CloudBackupError('CORRUPTED');
   const { key, kcv } = await deriveBackupKey(codeBytes, salt, ['decrypt']);
-  if (kcv !== blob.kcv) throw new CloudBackupError('WRONG_CODE');
+  if (kcv !== blob.kcv) throw new CloudBackupError(kcv.length === blob.kcv.length ? 'WRONG_CODE' : 'CORRUPTED');
   let body: Uint8Array<ArrayBuffer>;
   try {
     body = new Uint8Array(

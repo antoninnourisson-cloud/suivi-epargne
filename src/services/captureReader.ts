@@ -5,7 +5,8 @@ import { sanitizeBalances, sanitizeBill, type BillData } from '../lib/captures';
 import { sanitizeLoanTable, type LoanTable } from '../lib/loanTable';
 import type { StatementData } from '../lib/statementImport';
 import { describeKeyError, GeminiError, readDocument, type ExtractOptions } from './geminiService';
-import { isDemoSession, statementMimeType, STATEMENT_MAX_BYTES } from './statementReader';
+import { isDemoSession, statementMimeType } from './statementReader';
+import { FILE_MAX_BYTES } from '../lib/fileLimit';
 import { fileToBase64 } from '../lib/readFile';
 
 const BALANCES_SCHEMA = {
@@ -116,7 +117,7 @@ const send = async (
   const mime = statementMimeType(file);
   if (!mime) throw new CaptureError('Choisissez une image ou un PDF.');
   if (file.size === 0) throw new CaptureError('Ce fichier est vide.');
-  if (file.size > STATEMENT_MAX_BYTES) throw new CaptureError('Fichier trop lourd (15 Mo au plus).');
+  if (file.size > FILE_MAX_BYTES) throw new CaptureError('Fichier trop lourd (15 Mo au plus).');
   if (!apiKey) throw new CaptureError('La lecture demande une clé Gemini, gardée sur cet appareil.', true);
   try {
     return await readDocument(apiKey, prompt, await fileToBase64(file), mime, schema, options);

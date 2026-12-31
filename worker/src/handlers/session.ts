@@ -9,6 +9,7 @@ import { refreshAccessToken, GoogleAuthError } from '../google';
 import { SessionRecord, loadSession, deleteSession, isLegacySession } from '../sessions';
 import { PROOF_HEADER, verifyProof, proofNonces } from '../deviceProof';
 import { readUser, writeUser, touchUser } from '../userRecords';
+import { rateLimited } from './http';
 import type { Env } from '../index';
 
 type AuthedSession = { hash: string; session: SessionRecord };
@@ -27,6 +28,26 @@ export class AuthFailure extends Error {
     this.name = 'AuthFailure';
   }
 }
+
+/** Trop d'écritures pour ce compte sur cette route : réponse 429 (voir le point d'entrée). */
+export class RateLimitedError extends Error {
+  constructor() {
+    super('RATE_LIMITED');
+    this.name = 'RateLimitedError';
+  }
+}
+
+/**
+ * Plafond par compte (en plus du limiteur par IP du point d'entrée) : protège le quota d'écritures
+ * gratuit même depuis plusieurs adresses. Il vaut pour toute requête autre que GET, sans rien à
+ * déclarer : une nouvelle route est couverte dès qu'elle demande une session. Une clé par route (le
+ * dernier mot de son chemin), pour qu'une route très sollicitée n'en bloque pas une autre.
+ */
+export const limitWrites = async (req: Request, env: Env, sub: string): Promise<void> => {
+  if (req.method === 'GET') return;
+  const route = new URL(req.url).pathname.split('/').pop();
+  if (await rateLimited(env.API_LIMITER, `${route}:${sub}`)) throw new RateLimitedError();
+};
 
 /** Nonce courant à rendre avec la réponse à cette requête (en-tête X-Pecule-Nonce). */
 export const issuedNonces = new WeakMap<Request, string>();
@@ -54,7 +75,8 @@ export const readSession = async (req: Request, env: Env): Promise<AuthedSession
  * Session authentifiée : jeton connu, compte toujours autorisé, session ouverte depuis la
  * liaison à l'appareil (une plus ancienne, jamais liée, exige une reconnexion : un jeton
  * copié avant la protection ne sert plus) et, si la session est liée, preuve signée par sa
- * clé sur un nonce récent du serveur (deviceProof.ts). Lève AuthFailure sinon.
+ * clé sur un nonce récent du serveur (deviceProof.ts). Lève AuthFailure sinon, et
+ * RateLimitedError si ce compte écrit trop (limitWrites).
  */
 export const requireSession = async (req: Request, env: Env): Promise<AuthedSession> => {
   const s = await readSession(req, env);
@@ -73,6 +95,7 @@ export const requireSession = async (req: Request, env: Env): Promise<AuthedSess
     if (check === 'stale') throw new AuthFailure('PROOF_NONCE', nonces[0]);
     if (check === 'invalid') throw new AuthFailure('PROOF_INVALID');
   }
+  await limitWrites(req, env, s.session.sub);
   return s;
 };
 
