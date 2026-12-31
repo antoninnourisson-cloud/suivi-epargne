@@ -1,6 +1,6 @@
 // Loupe de l'en-tête : un mot ouvre directement le bon écran, le bon réglage, un compte ou un
 // mouvement (lib/searchIndex, lib/movementSearch). Rien n'est envoyé : tout se cherche ici.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Search, Wallet, X } from 'lucide-react';
 import type { SavingsAccount } from '../../types';
 import { frenchDay } from '../../lib/format';
@@ -61,10 +61,12 @@ const go = <ArrowRight className="w-5 h-5 shrink-0 text-on-surface-variant" aria
 export const SearchSheet: React.FC<SearchSheetProps> = ({ accounts, hasParental, onClose, onGo, onOpenAccount }) => {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  const text = normalizeSearch(query);
+  // Les résultats suivent la frappe sans la retenir, même avec des milliers de mouvements.
+  const asked = useDeferredValue(query);
+  const text = normalizeSearch(asked);
   const entries = useMemo(
-    () => (text ? searchEntries(query, hasParental) : SEARCH_ENTRIES.filter(e => SUGGESTED.includes(e.label))),
-    [query, text, hasParental],
+    () => (text ? searchEntries(asked, hasParental) : SEARCH_ENTRIES.filter(e => SUGGESTED.includes(e.label))),
+    [asked, text, hasParental],
   );
   const foundAccounts = useMemo(
     () =>
@@ -73,7 +75,7 @@ export const SearchSheet: React.FC<SearchSheetProps> = ({ accounts, hasParental,
         : [],
     [accounts, text],
   );
-  const movements = useMemo(() => searchMovements(accounts, query), [accounts, query]);
+  const movements = useMemo(() => searchMovements(accounts, asked), [accounts, asked]);
   const count = entries.length + foundAccounts.length + movements.length;
 
   return (

@@ -79,7 +79,7 @@ describe('bannières de synchronisation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Comparer et choisir' }));
     expect(onOpenConflict).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/version plus récente de Pécule/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Restaurer cette sauvegarde' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restaurer cette sauvegarde' }));
     expect(cb.restoreLocalBackup).toHaveBeenCalled();
     // Inactif le temps de la restauration : un choix à la fois.
     await waitFor(() =>

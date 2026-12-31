@@ -1,7 +1,7 @@
 // Écrans et fenêtres chargés à la demande (code-splitting : recharts et les écrans lourds ne
 // sont pas dans le code de démarrage), et leur préchargement.
 import React, { Suspense, useEffect } from 'react';
-import { lazyWithRetry } from '../components/ErrorBoundary';
+import { ErrorBoundary, lazyWithRetry } from '../components/ErrorBoundary';
 import { lsGet } from '../lib/storage';
 import { encodePlace, isView, parsePlace, placeOf } from '../navigation';
 import { LAST_VIEW_KEY } from '../hooks/portfolio/keys';
@@ -124,6 +124,27 @@ export const RateChangesSheet = lazyWithRetry(() =>
 export const StatementImport = lazyWithRetry(() =>
   import('../components/StatementImport').then(m => ({ default: m.StatementImport })),
 );
+// Feuilles communes à plusieurs écrans (routes/RouterSheets) : avec elles viennent les brouillons d'Actualiser et la
+// lecture des relevés, inutiles à l'ouverture.
+export const RatesSheet = lazyWithRetry(() => import('./routes/RouterSheets').then(m => ({ default: m.RatesSheet })));
+export const ClosingSheet = lazyWithRetry(() =>
+  import('./routes/RouterSheets').then(m => ({ default: m.ClosingSheet })),
+);
+export const StatementSheet = lazyWithRetry(() =>
+  import('./routes/RouterSheets').then(m => ({ default: m.StatementSheet })),
+);
+export const ShareSheet = lazyWithRetry(() => import('./routes/RouterSheets').then(m => ({ default: m.ShareSheet })));
+// Bandeaux rares : une copie locale jamais envoyée, et le déménagement d'une app installée depuis l'ancienne adresse.
+export const LocalBackupBanner = lazyWithRetry(() =>
+  import('../components/sync/LocalBackupBanner').then(m => ({ default: m.LocalBackupBanner })),
+);
+export const MovedNotice = lazyWithRetry(() =>
+  import('../components/MovedNotice').then(m => ({ default: m.MovedNotice })),
+);
+// Ce que Pécule repère dans un relevé lu : utile une fois le relevé lu, jamais avant.
+export const StatementInsights = lazyWithRetry(() =>
+  import('../components/statement/StatementInsights').then(m => ({ default: m.StatementInsights })),
+);
 // « Partager vers Pécule » : seulement quand l'app est ouverte par un partage (`?partage=`).
 export const ShareTargetHost = lazyWithRetry(() =>
   import('../components/share/ShareTargetHost').then(m => ({ default: m.ShareTargetHost })),
@@ -145,6 +166,16 @@ export const SoloWelcome = lazyWithRetry(() =>
 );
 export const WhatsNewModal = lazyWithRetry(() =>
   import('../components/WhatsNew').then(m => ({ default: m.WhatsNewModal })),
+);
+
+/**
+ * Bandeau chargé à part. S'il ne se charge pas (réseau coupé avant la fin de l'installation), le message et
+ * « Réessayer » prennent sa place : le reste de l'app continue.
+ */
+export const LazyBanner = ({ children }: { children: React.ReactNode }) => (
+  <ErrorBoundary>
+    <Lazy>{children}</Lazy>
+  </ErrorBoundary>
 );
 
 /** Morceau chargé à part : rien ne s'affiche à sa place le temps de son chargement. */

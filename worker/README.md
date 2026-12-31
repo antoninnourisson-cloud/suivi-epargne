@@ -261,7 +261,7 @@ visible dans le tableau de bord (AI → Workers AI).
 | Écritures KV (put + delete) | 1 000 / jour | ~1 par connexion, 1 par jour et par session utilisée, 1 par rappel envoyé, 1 pour l'état de la tâche |
 | Lectures KV | 100 000 / jour | quelques centaines |
 | Workers AI | 10 000 neurones / jour | une veille (10 pages) ≈ 2 000 à 2 500 neurones (plafond codé : 6 000, pire cas estimé ≈ 3 500), une fois par semaine |
-| CPU | 10 ms par requête | le chiffrement push et la lecture du fichier restent en dessous ; la tâche quotidienne est un cron, plafonné pareil mais l'attente réseau ne compte pas |
+| CPU | 10 ms par requête, tâche quotidienne comprise | pas encore relevé (voir MAINTENANCE.md § 6) ; l'attente réseau ne compte pas |
 
 Le state OAuth signé et le limiteur natif évitent des écritures KV ; une suppression de compte
 efface un marqueur par rappel envoyé (quelques centaines au plus), ce qui reste dans le quota.

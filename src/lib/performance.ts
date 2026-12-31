@@ -12,6 +12,7 @@ import { MS_PER_DAY, formatISODay } from './dates';
 import { averageRateBetween, balanceAt, tracksDeposits } from './finance';
 import { round2, signedAmount } from './money';
 import { must } from './must';
+import { movementsByDate } from './movementIndex';
 
 /** Flux du point de vue de l'épargnant : argent versé négatif, argent retiré ou valeur finale positifs. */
 export interface CashFlow {
@@ -37,8 +38,12 @@ const dayNumber = (iso: string): number => {
 export const xirr = (flows: CashFlow[]): number | null => {
   const valid = flows.filter(f => Number.isFinite(f.amount) && Math.abs(f.amount) > 1e-9);
   if (!valid.some(f => f.amount > 0) || !valid.some(f => f.amount < 0)) return null;
-  const t0 = Math.min(...valid.map(f => dayNumber(f.date)));
-  const points = valid.map(f => ({ t: (dayNumber(f.date) - t0) / DAYS_PER_YEAR, a: f.amount }));
+  // Un seul flux par jour : le résultat est le même, et vingt opérations le même jour ne coûtent pas vingt fois plus.
+  const byDay = new Map<string, number>();
+  for (const f of valid) byDay.set(f.date, (byDay.get(f.date) ?? 0) + f.amount);
+  const days = [...byDay].map(([date, a]) => ({ day: dayNumber(date), a }));
+  const t0 = days.reduce((first, d) => Math.min(first, d.day), Infinity);
+  const points = days.map(d => ({ t: (d.day - t0) / DAYS_PER_YEAR, a: d.a }));
   const npv = (r: number) => points.reduce((s, p) => s + p.a / Math.pow(1 + r, p.t), 0);
   let lo = -0.9999,
     hi = 100;
@@ -95,9 +100,20 @@ const isReturnMovement = (m: AccountMovement) =>
  * négative) : on ne devine rien.
  */
 export const accountPerformance = (account: SavingsAccount, asOf: Date = clockDate()): AccountPerformance | null => {
-  const asOfISO = formatISODay(asOf);
-  const all = account.movements;
-  const past = all.filter(m => m.date <= asOfISO).sort((a, b) => a.date.localeCompare(b.date));
+  const day = formatISODay(asOf);
+  const known = measured.get(account);
+  if (known?.day === day) return known.performance;
+  const performance = measurePerformance(account, day);
+  measured.set(account, { day, performance });
+  return performance;
+};
+/**
+ * Dernière mesure de chaque compte. Un compte de l'état n'est jamais modifié en place : tant que c'est le
+ * même objet, le résultat vaut encore, et un ajout sur un livret ne refait pas le calcul des placements.
+ */
+const measured = new WeakMap<SavingsAccount, { day: string; performance: AccountPerformance | null }>();
+const measurePerformance = (account: SavingsAccount, asOfISO: string): AccountPerformance | null => {
+  const past = movementsByDate(account.movements).filter(m => m.date <= asOfISO);
   if (past.length === 0) return null;
   const value = balanceAt(account, asOfISO, 'total');
   const startValue = round2(value - past.reduce((s, m) => s + signedAmount(m), 0));
@@ -116,8 +132,8 @@ export const accountPerformance = (account: SavingsAccount, asOf: Date = clockDa
   flows.push({ date: asOfISO, amount: value });
   contributions = round2(contributions);
 
-  const measured = past.some(isReturnMovement);
-  const rate = measured && years >= 7 / DAYS_PER_YEAR ? xirr(flows) : null;
+  const hasReturns = past.some(isReturnMovement);
+  const rate = hasReturns && years >= 7 / DAYS_PER_YEAR ? xirr(flows) : null;
   const periodReturn = rate === null ? null : Math.pow(1 + rate, years) - 1;
   return {
     value,
@@ -126,7 +142,7 @@ export const accountPerformance = (account: SavingsAccount, asOf: Date = clockDa
     contributions,
     totalDeposits: account.totalDeposits,
     gain: round2(value - (account.totalDeposits ?? contributions)),
-    measured,
+    measured: hasReturns,
     periodReturn,
     annualized: rate !== null && years >= 1 ? rate : null,
   };

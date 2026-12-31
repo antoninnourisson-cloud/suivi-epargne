@@ -15,6 +15,18 @@ const SLICE_STYLE: Record<'available' | 'tax' | 'locked', Pick<AvailabilitySegme
   locked: { color: 'bg-outline', hatch: 'dense' },
 };
 
+/** Le montant qui monte, seul : ni la carte ni le reste de l'Accueil ne sont redessinés pendant qu'il défile. */
+const CountUpAmount = ({ amount }: { amount: number }) => {
+  const { value, counting } = useCountUp(amount);
+  if (!counting) return formatEUR(amount, 0);
+  return (
+    <>
+      <span aria-hidden="true">{formatEUR(value, 0)}</span>
+      <span className="sr-only">{formatEUR(amount, 0)}</span>
+    </>
+  );
+};
+
 interface HeroCardProps {
   figures: HomeFigures;
   /** Une part appartient aux parents : la phrase le dit. */
@@ -25,8 +37,6 @@ interface HeroCardProps {
 
 export const HeroCard = ({ figures, hasParentalCapital, moment }: HeroCardProps) => {
   const { mySavings, delta30, monthDelta, spark, availability, unlockCost } = figures;
-  // Il s'anime seul : le reste de l'Accueil n'est pas redessiné pendant qu'il monte.
-  const shownSavings = useCountUp(mySavings);
   const segments: AvailabilitySegment[] = availabilitySlices(availability).map(s => ({ ...s, ...SLICE_STYLE[s.key] }));
   const showUnlockDetails =
     availability.taxLocked > 0 &&
@@ -38,16 +48,7 @@ export const HeroCard = ({ figures, hasParentalCapital, moment }: HeroCardProps)
         <StatTile
           size="hero"
           label="Mon épargne nette"
-          value={
-            shownSavings.counting ? (
-              <>
-                <span aria-hidden="true">{formatEUR(shownSavings.value, 0)}</span>
-                <span className="sr-only">{formatEUR(mySavings, 0)}</span>
-              </>
-            ) : (
-              formatEUR(mySavings, 0)
-            )
-          }
+          value={<CountUpAmount amount={mySavings} />}
           delta={<DeltaBadge value={delta30} period="sur 30 jours" />}
           hint={
             <>

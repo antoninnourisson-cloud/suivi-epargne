@@ -8,7 +8,6 @@ import { round2 } from './money';
 import { must } from './must';
 import { savingsMonthOf, savingsMonthOfPay } from './payCalendar';
 import { type StatementData, type StatementMovement } from './statementImport';
-import { isValidDay } from './wishes';
 import { normalizeLabel } from './labels';
 
 // Mots des banques, qui ne disent pas chez qui l'argent part.
@@ -155,28 +154,6 @@ export const newBankFees = (found: Omit<BankFee, 'id'>[], noted: BankFee[] = [])
     const n = left.get(feeKey(f)) ?? 0;
     if (n > 0) left.set(feeKey(f), n - 1);
     return n === 0;
-  });
-};
-export const feesOfYear = (fees: Pick<BankFee, 'date' | 'amount'>[], year: number): number =>
-  round2(fees.filter(f => f.date.startsWith(`${year}-`)).reduce((s, f) => s + f.amount, 0));
-export const sanitizeBankFees = (raw: unknown): BankFee[] | undefined => {
-  if (!Array.isArray(raw)) return undefined;
-  const seen = new Set<string>();
-  return raw.flatMap((e): BankFee[] => {
-    const f = e as Partial<BankFee> | null;
-    if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !f.id || seen.has(f.id) || !isValidDay(f.date))
-      return [];
-    if (typeof f.amount !== 'number' || !Number.isFinite(f.amount) || !(f.amount > 0)) return [];
-    seen.add(f.id);
-    return [
-      {
-        ...f,
-        id: f.id,
-        date: f.date,
-        amount: round2(f.amount),
-        label: typeof f.label === 'string' && f.label.trim() ? f.label.trim() : 'Frais',
-      },
-    ];
   });
 };
 

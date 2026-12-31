@@ -41,7 +41,7 @@ const Harness = ({
         onClose={() => setOpen(false)}
         phase={phase}
         lastSavedAt={lastSavedAt}
-        pending={pending}
+        isPending={() => pending}
         atRisk={atRisk}
         onRetry={onRetry}
         onReconnect={onReconnect}
@@ -122,6 +122,26 @@ describe('SyncStatus', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('feuille fermée : le document entier n’est pas comparé à Drive (AUDIT-PERF-01)', () => {
+    const isPending = vi.fn(() => true);
+    const sheet = (open: boolean) => (
+      <SyncDetailSheet
+        open={open}
+        onClose={() => {}}
+        phase={{ kind: 'offline' }}
+        lastSavedAt={null}
+        isPending={isPending}
+        atRisk={false}
+        onRetry={() => {}}
+        onReconnect={() => {}}
+      />
+    );
+    const { rerender } = render(sheet(false));
+    expect(isPending).not.toHaveBeenCalled();
+    rerender(sheet(true));
+    expect(screen.getByRole('dialog').textContent).toContain('Oui, sur cet appareil');
   });
 
   it('Drive plein : la feuille dit quoi faire, sans promettre un nouvel essai (AUDIT-UX-27)', () => {

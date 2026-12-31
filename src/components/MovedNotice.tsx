@@ -13,7 +13,6 @@ import { storageKey } from '../lib/storageKeys';
 import { ignore } from '../lib/ignore';
 
 const NEW_APP_URL = 'https://pecule-app.com/';
-const OLD_HOST_SUFFIX = '.github.io';
 const PENDING_KEY = storageKey('pending');
 
 /** `true` quand l'ancienne adresse redirige déjà vers le nouveau domaine. */
@@ -67,13 +66,13 @@ const leaveOldAddress = async () => {
   window.location.replace(NEW_APP_URL);
 };
 
+/** Monté seulement à l'ancienne adresse (App.tsx). */
 export const MovedNotice: React.FC = () => {
   const [moved, setMoved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
 
   useEffect(() => {
-    if (!window.location.hostname.endsWith(OLD_HOST_SUFFIX)) return;
     let alive = true;
     void oldAddressRedirects().then(r => {
       if (alive && r) {

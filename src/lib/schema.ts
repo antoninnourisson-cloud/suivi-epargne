@@ -24,7 +24,7 @@ import {
 import { DEFAULT_DECOTE, DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
 import { normalizeAccounts, dedupeMonthlySnapshots, migrateFiscalConfig, computeMonthlyPay } from './finance';
 import { round2, sumEuros } from './money';
-import { perTransferIns } from './retirement';
+import { perTransferIns } from './perTransfers';
 import { sanitizePayAdjustment } from './payAdjustment';
 import { expectedSavingsMonth, savingsMonthOf, savingsMonthOfPay, usualPayDate } from './payCalendar';
 import { isExtraNature } from './extraNature';
@@ -40,10 +40,10 @@ import {
   sanitizeSubscriptions,
 } from './schemaLists';
 import { isValidPayslipPeriod, normalizePayslipPeriod } from './payslipPeriod';
-import { stableStringify } from './sameContent';
+import { stableStringify, writeOnce } from './sameContent';
 import { sanitizeAdvances } from './advances';
 import { sanitizeLoan } from './loan';
-import { sanitizeBankFees } from './statementInsights';
+import { sanitizeBankFees } from './bankFees';
 import { sanitizeWishCategories, sanitizeWishes } from './wishes';
 
 /**
@@ -113,6 +113,61 @@ const datedFigure = (v: unknown, key: 'rate' | 'amount'): boolean =>
   Number.isFinite(v[key]) &&
   (v[key] as number) >= (key === 'rate' ? -50 : 0);
 
+const latestValidMoveDay = (moves: unknown[]): string | undefined =>
+  moves.reduce<string | undefined>((best, m) => {
+    if (!isObj(m) || !isISODay(m.date)) return best;
+    return !best || m.date > best ? m.date : best;
+  }, undefined);
+
+const isText = (v: unknown): boolean => typeof v === 'string' && v !== '';
+/** Champs facultatifs d'un mouvement : illisibles, ils sont retirés et la ligne reste. */
+const OPTIONAL_MOVEMENT_FIELDS: readonly (readonly [string, (v: unknown) => boolean])[] = [
+  ['linkId', isText],
+  // Paie de rattachement illisible : le versement est rattaché par sa date.
+  ['payId', isText],
+  // Groupe illisible : la ligne se supprime seule, comme une ligne ordinaire.
+  ['groupId', isText],
+  // Lectures reprises illisibles : la reprise se lit seule.
+  ['rereadOf', v => Array.isArray(v) && v.length > 0 && v.every(isText)],
+  ['correctionOf', isText],
+  // Effet sur les versements cumulés illisible : la suppression le retrouve comme pour un ancien retrait.
+  ['fromPer', v => v === true],
+  ['depositsDelta', v => v === null || finite(v) !== undefined],
+];
+
+/**
+ * Mouvement remis d'aplomb, ou `null` s'il est inutilisable (sens, date ou montant absents). Un
+ * mouvement déjà sain est rendu TEL QUEL, sans copie : c'est le cas de presque tous, relus à
+ * chaque chargement et à chaque comparaison, et le même objet se reconnaît d'une version à l'autre.
+ */
+const repairMovement = (
+  m: Record<string, unknown>,
+  fallbackId: () => string,
+  fallbackDay: () => string,
+): Record<string, unknown> | null => {
+  if ((m.type !== 'IN' && m.type !== 'OUT') || typeof m.date !== 'string') return null;
+  const amount = finite(m.amount);
+  if (amount === undefined || amount < 0) return null;
+  let out = m;
+  const set = (k: string, v: unknown) => {
+    if (Object.is(m[k], v)) return;
+    if (out === m) out = { ...m };
+    out[k] = v;
+  };
+  if (!isISODay(m.date)) set('date', fallbackDay());
+  set('amount', amount);
+  if (!isText(m.id)) set('id', fallbackId());
+  if (typeof m.label !== 'string') set('label', '');
+  for (const [k, readable] of OPTIONAL_MOVEMENT_FIELDS) {
+    if (m[k] === undefined || readable(m[k])) continue;
+    if (out === m) out = { ...m };
+    delete out[k];
+  }
+  const effect = finite(out.depositsDelta);
+  if (effect !== undefined) set('depositsDelta', round2(effect));
+  return out;
+};
+
 /**
  * Remet un compte d'aplomb sans rien inventer : montants illisibles (texte, NaN, Infinity)
  * reconstitués quand c'est possible, total = part propre + part des parents au centime,
@@ -170,49 +225,18 @@ const sanitizeAccount = (a: Record<string, unknown>, index: number, savedDay?: s
     else delete out.rateHistory;
   }
   const rawMoves = arr<unknown>(a.movements);
-  const latestValidMoveDay = rawMoves.reduce<string | undefined>((best, m) => {
-    if (!isObj(m) || !isISODay(m.date)) return best;
-    return !best || m.date > best ? m.date : best;
-  }, undefined);
-  const fallbackDay =
-    savedDay ??
-    (isISODay(out.balanceCheckedAt) ? out.balanceCheckedAt : undefined) ??
-    latestValidMoveDay ??
-    (isISODay(a.openingDate) ? a.openingDate : undefined) ??
-    localTodayISO();
+  // Jour prêté à un mouvement dont la date est illisible : cherché seulement s'il y en a un.
+  let borrowed: string | undefined;
+  const fallbackDay = () =>
+    (borrowed ??=
+      savedDay ??
+      (isISODay(out.balanceCheckedAt) ? out.balanceCheckedAt : undefined) ??
+      latestValidMoveDay(rawMoves) ??
+      (isISODay(a.openingDate) ? a.openingDate : undefined) ??
+      localTodayISO());
   out.movements = rawMoves.flatMap((m, i) => {
-    if (!isObj(m) || (m.type !== 'IN' && m.type !== 'OUT') || typeof m.date !== 'string') return [];
-    const amount = finite(m.amount);
-    if (amount === undefined || amount < 0) return [];
-    const date = isISODay(m.date) ? m.date : fallbackDay;
-    const mv: Record<string, unknown> = {
-      ...m,
-      date,
-      amount,
-      id: typeof m.id === 'string' && m.id ? m.id : `${String(out.id)}:mouvement-${i + 1}`,
-      label: typeof m.label === 'string' ? m.label : '',
-    };
-    if (mv.linkId !== undefined && !(typeof mv.linkId === 'string' && mv.linkId)) delete mv.linkId;
-    // Paie de rattachement illisible : le versement est rattaché par sa date.
-    if (mv.payId !== undefined && !(typeof mv.payId === 'string' && mv.payId)) delete mv.payId;
-    // Groupe illisible : la ligne se supprime seule, comme une ligne ordinaire.
-    if (mv.groupId !== undefined && !(typeof mv.groupId === 'string' && mv.groupId)) delete mv.groupId;
-    // Lectures reprises illisibles : la reprise se lit seule.
-    if (
-      mv.rereadOf !== undefined &&
-      !(Array.isArray(mv.rereadOf) && mv.rereadOf.length > 0 && mv.rereadOf.every(id => typeof id === 'string' && id))
-    )
-      delete mv.rereadOf;
-    if (mv.correctionOf !== undefined && !(typeof mv.correctionOf === 'string' && mv.correctionOf))
-      delete mv.correctionOf;
-    // Effet sur les versements cumulés illisible : la suppression le retrouve comme pour un ancien retrait.
-    if (mv.fromPer !== undefined && mv.fromPer !== true) delete mv.fromPer;
-    if (mv.depositsDelta !== undefined && mv.depositsDelta !== null) {
-      const effect = finite(mv.depositsDelta);
-      if (effect === undefined) delete mv.depositsDelta;
-      else mv.depositsDelta = round2(effect);
-    }
-    return [mv];
+    const kept = isObj(m) ? repairMovement(m, () => `${String(out.id)}:mouvement-${i + 1}`, fallbackDay) : null;
+    return kept ? [kept] : [];
   });
   return out;
 };
@@ -717,7 +741,14 @@ export const canonicalize = (data: unknown): string => {
   if (!data) return '';
   const m = migrate(data) as GlobalAppData & Record<string, unknown>;
   const { geminiApiKey: _g, ...config } = m.config as GlobalAppData['config'] & { geminiApiKey?: string };
-  return stableStringify({ ...m, config });
+  // Les mouvements font presque tout le document et ne changent presque jamais : écrits une seule fois chacun.
+  const light = (list: GlobalAppData['accounts']) => list.map(a => ({ ...a, movements: writeOnce(a.movements) }));
+  return stableStringify({
+    ...m,
+    config,
+    accounts: light(m.accounts),
+    ...(m.closedAccounts ? { closedAccounts: light(m.closedAccounts) } : {}),
+  });
 };
 
 /** Retire ce qui ne doit jamais quitter l'appareil (fichier Drive, export, sauvegarde). */

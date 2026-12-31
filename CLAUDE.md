@@ -41,6 +41,7 @@ Règles permanentes pour tout travail sur ce dépôt. Elles priment sur la vites
 | Exports que plus rien n'utilise | `npm run dead-exports` |
 | Montants au centime dans les documents | `npm run check:docs` |
 | Tests et seuils de couverture | `npm run test:coverage` |
+| Rapidité avec 25 000 mouvements, à lancer seul | `npm run bench` |
 | Build et poids | `npm run build`, puis `node scripts/check-bundle-size.mjs dist` |
 | Parcours complets | `npm run e2e` ; comme la CI : `E2E_TARGET=build npm run e2e` |
 | Rejouer à une autre date | `TEST_NOW=2027-01-04T09:00` devant la commande de test |

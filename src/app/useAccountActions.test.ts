@@ -4,6 +4,7 @@
 // src/lib/commands (testées à part) : ici, ce que l'interface en fait (toast, fenêtre, écriture).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
+import { repairGaps } from '../lib/commands/repair';
 import { emptyData } from '../lib/schema';
 import { AccountType, type AppDoc, type PayslipRecord, type SavingsAccount } from '../types';
 import type { FiscalProposal } from '../lib/fiscalWatch';
@@ -213,7 +214,7 @@ describe('vérifier mes données', () => {
     const { result, accountsWritten, lastToast, setters } = setup(withAccounts(la));
     let done = false;
     act(() => {
-      done = result.current.repairData(['balance:la:own']);
+      done = result.current.repairData(now => repairGaps(now, { keys: ['balance:la:own'] }));
     });
     expect(done).toBe(true);
     expect(accountsWritten(0)[0]).toMatchObject({
@@ -227,7 +228,7 @@ describe('vérifier mes données', () => {
     });
     expect(accountsWritten(1)).toEqual([la]);
     act(() => {
-      done = result.current.repairData(['balance:disparu:own']);
+      done = result.current.repairData(now => repairGaps(now, { keys: ['balance:disparu:own'] }));
     });
     expect(done).toBe(false);
     expect(lastToast()).toMatchObject({ kind: 'error', message: "Cet écart n'existe plus : rien à corriger." });

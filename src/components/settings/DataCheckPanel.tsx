@@ -7,7 +7,8 @@ import type { GlobalAppData } from '../../types';
 import type { View } from '../../navigation';
 import { auditDocument, type DataGap } from '../../lib/audit/auditDocument';
 import { auditSummary, gapText, noteText } from '../../lib/audit/auditText';
-import { isRepairedInBulk } from '../../lib/commands';
+import type { CommandResult, CommandState } from '../../lib/commands';
+import { isRepairedInBulk, repairGaps } from '../../lib/commands/repair';
 import { Button } from '../ui';
 import { focusAfterRemoval } from '../focusAfterRemoval';
 import { CardSubheading, Hint } from './SettingsCard';
@@ -22,8 +23,8 @@ const SCREEN_OF: Record<Extract<DataGap, { kind: 'unreadable' }>['where'], { vie
 
 export const DataCheckPanel: React.FC<{
   doc: Pick<GlobalAppData, 'accounts' | 'closedAccounts' | 'pays' | 'subscriptions' | 'donations'>;
-  /** Corrige les écarts nommés ; `false` si rien n'a été fait. */
-  onRepair: (keys: readonly string[]) => boolean;
+  /** Applique la correction à l'état du moment ; `false` si rien n'a été fait. */
+  onRepair: (repair: (state: CommandState) => CommandResult<{ repaired: string[] }>) => boolean;
   onOpen: (view: View) => void;
 }> = ({ doc, onRepair, onOpen }) => {
   const [asked, setAsked] = useState(false);
@@ -47,7 +48,7 @@ export const DataCheckPanel: React.FC<{
     );
   };
   const repair = (keys: readonly string[], index: number) => {
-    if (onRepair(keys))
+    if (onRepair(state => repairGaps(state, { keys })))
       focusAfterRemoval(
         () => listRef.current,
         index,

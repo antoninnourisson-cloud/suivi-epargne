@@ -19,6 +19,7 @@ import { useToast } from './Toast';
 import { isRestitutionMovement, findCancellingGroups, CancellingGroup } from '../lib/accountOps';
 import { isInitialBalance, KEPT_LABEL } from '../lib/finance';
 import { signedAmount } from '../lib/money';
+import { compareText } from '../lib/compareText';
 import { hasParentalHistory } from '../lib/parentalMode';
 import { Button, Card, Chip, EmptyState, IconButton, ListItem, MoneyText, PageHeader, TextField } from './ui';
 
@@ -75,6 +76,8 @@ const FILTERS: { value: Filter; label: string }[] = [
 /** Puces de 32 px, mais zone tactile de 48 px (Material 3) ; rangées espacées d'autant. */
 const CHIP_TARGET = 'relative after:absolute after:inset-x-0 after:-inset-y-2';
 
+/** Lignes montrées d'abord (sept écrans de téléphone), puis à chaque « Afficher plus » : ouvrir la liste ne fige pas l'écran. */
+const FIRST = 60;
 const PAGE = 150;
 
 export const Journal: React.FC<Props> = ({
@@ -93,7 +96,7 @@ export const Journal: React.FC<Props> = ({
   const withParents = useMemo(() => hasParentalHistory(accounts, restitution), [accounts, restitution]);
   const [filter, setFilter] = useState<Filter>('all');
   const [accountId, setAccountId] = useState<string>('');
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = useState(FIRST);
   const [showCleanup, setShowCleanup] = useState(false);
   const [trackingDraft, setTrackingDraft] = useState(() => trackingStartDate || formatISODayLocal(clockDate()));
   // Date changée ailleurs (« Annuler » du message, autre appareil) : le champ la reprend.
@@ -172,7 +175,8 @@ export const Journal: React.FC<Props> = ({
         neutral: true,
       });
     }
-    return out.sort((x, y) => y.date.localeCompare(x.date) || x.key.localeCompare(y.key));
+    // Comparaison directe, sans localeCompare : dates et identifiants n'ont pas d'accents, et la liste peut être longue.
+    return out.sort((x, y) => compareText(y.date, x.date) || compareText(x.key, y.key));
   }, [accounts, restitution]);
 
   const shown = entries.filter(
@@ -288,7 +292,7 @@ export const Journal: React.FC<Props> = ({
               className={CHIP_TARGET}
               onClick={() => {
                 setFilter(f.value);
-                setLimit(PAGE);
+                setLimit(FIRST);
               }}
             >
               {f.label}
@@ -305,7 +309,7 @@ export const Journal: React.FC<Props> = ({
               value={accountId}
               onChange={e => {
                 setAccountId(e.target.value);
-                setLimit(PAGE);
+                setLimit(FIRST);
               }}
             >
               <option value="">Tous les comptes</option>

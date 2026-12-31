@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { simulate, mulberry32, pastMonthlySavings, monthIndex, positionInBand, Scenario } from './simulator';
-import { buildSoloPlan } from './planning';
+import { buildSoloPlan } from './soloPlan';
 import { projectSavings } from './projection';
 import { closedPeaText } from './projectionEngine';
 import { parseISODate } from './dates';

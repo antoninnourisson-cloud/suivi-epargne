@@ -32,6 +32,12 @@ export const parseISODate = (iso: string): Date => {
  */
 export const isDayShaped = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
+/** Nombre de jours du mois `m` (1 à 12). Sans objet Date : relire un fichier contrôle des milliers de jours. */
+const daysInMonth = (y: number, m: number): number => {
+  if (m === 2) return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28;
+  return m === 4 || m === 6 || m === 9 || m === 11 ? 30 : 31;
+};
+
 const existsBetween =
   (firstYear: number, lastYear: number) =>
   (v: unknown): v is string => {
@@ -40,7 +46,7 @@ const existsBetween =
       m = Number(v.slice(5, 7)),
       d = Number(v.slice(8));
     if (y < firstYear || y > lastYear || m < 1 || m > 12 || d < 1) return false;
-    return d <= new Date(y, m, 0).getDate();
+    return d <= daysInMonth(y, m);
   };
 /** Jour AAAA-MM-JJ qui existe au calendrier (années 2000 à 2100). */
 export const isISODay = existsBetween(2000, 2100);

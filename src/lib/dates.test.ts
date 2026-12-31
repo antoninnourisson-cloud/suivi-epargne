@@ -139,3 +139,15 @@ describe('contrôles de jour : saisie, ancien, déjà enregistré', () => {
     ]);
   });
 });
+
+describe('un jour qui existe', () => {
+  it('chaque mois de 1900 à 2100 finit le bon jour, 29 février compris', () => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    for (let y = 1900; y <= 2100; y++)
+      for (let m = 1; m <= 12; m++) {
+        const last = new Date(y, m, 0).getDate();
+        expect(isOldISODay(`${y}-${pad(m)}-${pad(last)}`), `${y}-${m}`).toBe(true);
+        expect(isOldISODay(`${y}-${pad(m)}-${pad(last + 1)}`), `${y}-${m}`).toBe(false);
+      }
+  });
+});

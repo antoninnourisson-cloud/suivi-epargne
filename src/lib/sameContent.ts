@@ -6,15 +6,36 @@
 /** Écriture JSON aux clés triées : deux objets de même contenu donnent le même texte. */
 export const stableStringify = (v: unknown): string => {
   if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
+  if (v instanceof Written) return v.text;
   if (v && typeof v === 'object') {
     const o = v as Record<string, unknown>;
-    return `{${Object.keys(o)
-      .sort()
-      .filter(k => o[k] !== undefined)
-      .map(k => `${JSON.stringify(k)}:${stableStringify(o[k])}`)
-      .join(',')}}`;
+    let text = '';
+    for (const k of Object.keys(o).sort()) {
+      if (o[k] !== undefined) text += `${text && ','}${JSON.stringify(k)}:${stableStringify(o[k])}`;
+    }
+    return `{${text}}`;
   }
   return JSON.stringify(v ?? null);
+};
+
+/** Partie déjà écrite par `writeOnce` : `stableStringify` la reprend telle quelle. */
+class Written {
+  constructor(readonly text: string) {}
+}
+const written = new WeakMap<object, string>();
+/**
+ * Liste dont chaque élément n'est écrit qu'une fois, tant que c'est le même objet : après un ajout,
+ * seul le nouveau est écrit. Réservé aux objets jamais modifiés en place (l'état de l'app).
+ */
+export const writeOnce = (list: readonly object[]): unknown => {
+  const parts = list.map(x => {
+    const known = written.get(x);
+    if (known !== undefined) return known;
+    const text = stableStringify(x);
+    written.set(x, text);
+    return text;
+  });
+  return new Written(`[${parts.join(',')}]`);
 };
 
 /** Même contenu ? `undefined` n'est égal qu'à `undefined` (ni à `null`, ni à une liste vide). */

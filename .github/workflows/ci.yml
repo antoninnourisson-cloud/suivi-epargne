@@ -82,6 +82,11 @@ jobs:
         # worker/src, edge/src).
         run: npm run test:coverage
 
+      - name: Rapidité avec 25 000 mouvements
+        # Seul, rien ne tourne en même temps. Chaque durée est comparée à un témoin mesuré sur la même machine :
+        # voir scripts/bench.mjs et MAINTENANCE.md, « Rapidité ».
+        run: npm run bench
+
       - name: Build de production
         # Le build publié : deploy.yml reprend CE dossier (artefact site-dist ci-dessous) au lieu
         # de reconstruire. Ce qui part en ligne est donc exactement ce qui est testé ici.

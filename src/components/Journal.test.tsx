@@ -7,6 +7,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { AccountType, type SavingsAccount } from '../types';
 import * as files from '../services/fileDownload';
 import { recordRestitution } from '../lib/commands';
+import { must } from '../lib/must';
+import { makeMovement } from '../test/factories';
 import { Journal } from './Journal';
 
 afterEach(cleanup);
@@ -54,6 +56,25 @@ const setup = (trackingStartDate?: string) => {
 };
 
 describe('Journal', () => {
+  it('longue liste : soixante lignes d’abord, le reste à la demande, et on sait combien il en reste (AUDIT-PERF-01)', () => {
+    const [la] = accounts;
+    const movements = Array.from({ length: 100 }, (_, i) => makeMovement({ id: `n${i}`, label: `Dépôt ${i}` }));
+    render(
+      <Journal
+        accounts={[{ ...must(la, 'un compte'), movements, rateHistory: [] }]}
+        onDeleteMovement={() => {}}
+        onRevertRate={() => {}}
+        onRemoveCancelling={() => {}}
+        onSetTrackingStart={() => {}}
+        onToggleAdjustment={() => {}}
+      />,
+    );
+    expect(screen.getAllByText(/^Dépôt \d+$/)).toHaveLength(60);
+    fireEvent.click(screen.getByRole('button', { name: 'Afficher plus (40 restantes)' }));
+    expect(screen.getAllByText(/^Dépôt \d+$/)).toHaveLength(100);
+    expect(screen.queryByRole('button', { name: /^Afficher plus/ })).toBeNull();
+  });
+
   it('« Vers un tableur » : tous les mouvements, du plus ancien au plus récent', () => {
     const download = vi.spyOn(files, 'downloadCsv').mockImplementation(() => {});
     setup();

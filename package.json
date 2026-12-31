@@ -22,6 +22,7 @@
     "format:check": "prettier --check .",
     "dead-exports": "node scripts/check-dead-exports.mjs",
     "check:docs": "node scripts/check-doc-amounts.mjs",
+    "bench": "node scripts/bench.mjs",
     "prepare": "node scripts/pre-commit.mjs --install"
   },
   "dependencies": {

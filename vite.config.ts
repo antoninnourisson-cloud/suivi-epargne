@@ -74,6 +74,9 @@ const backendOriginPlugin = (): Plugin => {
   };
 };
 
+const ICONS = /[\\/]node_modules[\\/]lucide-react[\\/]/;
+const UI_KIT = /[\\/]src[\\/]components[\\/]ui[\\/]/;
+
 export default defineConfig({
   // Base relative : fonctionne à la racine du domaine (pecule-app.com) comme sous un chemin
   // (ancienne adresse github.io/suivi-epargne/), sans configuration
@@ -244,8 +247,12 @@ export default defineConfig({
               name: 'charts',
               test: /[\\/]node_modules[\\/](?:recharts|victory-vendor|d3-[^\\/]+|internmap|@reduxjs|redux|redux-thunk|reselect|immer|react-redux|use-sync-external-store|decimal\.js-light|eventemitter3|es-toolkit|tiny-invariant|clsx)[\\/]/,
             },
-            { name: 'icons', test: /[\\/]node_modules[\\/]lucide-react[\\/]/ },
-            { name: 'ui', test: /[\\/]src[\\/]components[\\/]ui[\\/]/ },
+            // Icônes et kit en deux fichiers : ce que l'ouverture de l'app affiche (`$initial`, trente icônes
+            // sur cent cinquante), et le reste, qui arrive avec le premier écran.
+            { name: 'icons', test: ICONS, tags: ['$initial'], priority: 2 },
+            { name: 'icons-ecrans', test: ICONS, priority: 1 },
+            { name: 'ui', test: UI_KIT, tags: ['$initial'], priority: 2 },
+            { name: 'ui-ecrans', test: UI_KIT, priority: 1 },
           ],
         },
       },

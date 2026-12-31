@@ -4,9 +4,10 @@
 // imposable, dans la limite du « plafond épargne retraite » imprimé sur l'avis d'impôt.
 // L'économie d'impôt dépend de votre tranche (taux marginal). Fonctions pures, testées.
 // ================================================
-import { AccountMovement, FiscalConfig, SavingsAccount, AccountType, TaxBracket } from '../types';
+import { FiscalConfig, SavingsAccount, AccountType, TaxBracket } from '../types';
 import { applyDecote, computeIncomeTax, isDepositFlow } from './finance';
 import { round2, signedAmount } from './money';
+import { perTransferIns } from './perTransfers';
 
 /**
  * Plafond de déduction d'un salarié quand l'avis d'impôt n'est pas saisi, par année de
@@ -36,13 +37,6 @@ export const marginalTaxRate = (taxableIncome: number, brackets: TaxBracket[]): 
   for (const b of sorted) if (taxableIncome <= b.limit) return b.rate;
   const top = sorted.at(-1);
   return top ? top.rate : 0;
-};
-
-/** Lignes d'arrivée des transferts d'un PER vers un autre : marquées, ou dont l'autre moitié sort d'un PER. */
-export const perTransferIns = (accounts: readonly Pick<SavingsAccount, 'type' | 'movements'>[]): AccountMovement[] => {
-  const moves = accounts.filter(a => a.type === AccountType.PER).flatMap(a => a.movements);
-  const leftAPer = new Set(moves.filter(m => m.type === 'OUT' && m.linkId).map(m => m.linkId));
-  return moves.filter(m => m.fromPer || (m.type === 'IN' && m.linkId !== undefined && leftAPer.has(m.linkId)));
 };
 
 /**

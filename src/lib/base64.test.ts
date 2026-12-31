@@ -13,6 +13,10 @@ describe('base64', () => {
       expect(b64urlDecode(b64urlEncode(bytes))).toEqual(bytes);
     }
   });
+  it('la méthode du navigateur est prise quand elle existe', () => {
+    const bytes = Object.assign(Uint8Array.from([1, 2, 3]), { toBase64: () => 'du navigateur' });
+    expect(toBase64(bytes)).toBe('du navigateur');
+  });
   it('texte étranger : une erreur, jamais des octets inventés', () => {
     expect(() => fromBase64('é!')).toThrow();
   });

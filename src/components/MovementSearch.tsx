@@ -3,11 +3,11 @@
 // Recherche dans les mouvements de tous les comptes (lib/movementSearch), avec le sens et le
 // solde net : Comptes › Mouvements. La loupe de l'en-tête cherche partout (search/SearchSheet).
 // ================================================
-import React, { useMemo, useState } from 'react';
+import React, { memo, useDeferredValue, useMemo, useState } from 'react';
 import { SavingsAccount } from '../types';
 import { Search, X } from 'lucide-react';
 import { formatSignedEUR, slashDay } from '../lib/format';
-import { searchMovements, type MovementDirection } from '../lib/movementSearch';
+import { ownNet, searchMovements, type MovementDirection } from '../lib/movementSearch';
 import { Card, IconButton, ListItem, MoneyText, SegmentedButton } from './ui';
 
 interface MovementSearchProps {
@@ -21,16 +21,54 @@ const DIRECTIONS: { value: MovementDirection; label: string }[] = [
 ];
 
 const MAX_RESULTS = 100;
+
+const Results = memo(
+  ({ accounts, query, direction }: MovementSearchProps & { query: string; direction: MovementDirection }) => {
+    const results = useMemo(() => searchMovements(accounts, query, direction), [accounts, query, direction]);
+
+    return results.length === 0 ? (
+      <p role="status" className="text-sm text-on-surface-variant">
+        Aucun mouvement ne correspond.
+      </p>
+    ) : (
+      <>
+        <p role="status" className="text-sm text-on-surface-variant">
+          {results.length} mouvement{results.length > 1 ? 's' : ''} · solde net{' '}
+          <b className="font-medium text-on-surface whitespace-nowrap">{formatSignedEUR(ownNet(results))}</b>
+          {results.length > MAX_RESULTS && ` · ${MAX_RESULTS} premiers affichés`}
+        </p>
+        <ul className="divide-y divide-outline-variant max-h-96 overflow-y-auto" aria-label="Mouvements trouvés">
+          {results.slice(0, MAX_RESULTS).map(({ account, m }) => (
+            <ListItem
+              key={`${account.id}-${m.id}`}
+              headline={
+                <>
+                  {m.label}
+                  {m.kind === 'valuation' && (
+                    <span className="ml-1 text-xs font-normal text-on-surface-variant">(valorisation)</span>
+                  )}
+                </>
+              }
+              supporting={
+                <>
+                  <time dateTime={m.date}>{slashDay(m.date)}</time> · {account.name}
+                </>
+              }
+              trailing={<MoneyText value={m.type === 'IN' ? m.amount : -m.amount} signed tone="auto" />}
+            />
+          ))}
+        </ul>
+      </>
+    );
+  },
+);
+
 export const MovementSearch: React.FC<MovementSearchProps> = ({ accounts }) => {
   const [query, setQuery] = useState('');
   const [direction, setDirection] = useState<MovementDirection>('all');
 
-  const results = useMemo(() => searchMovements(accounts, query, direction), [accounts, query, direction]);
-
-  // Solde net de VOTRE part : les mouvements de la part des parents n'y entrent pas.
-  const net = results
-    .filter(r => r.m.kind !== 'parental')
-    .reduce((sum, r) => sum + (r.m.type === 'IN' ? r.m.amount : -r.m.amount), 0);
+  // La liste suit la frappe sans la retenir : chaque lettre s'affiche d'abord, les résultats juste après.
+  const asked = useDeferredValue(query);
 
   return (
     <Card padding="sm" className="space-y-3">
@@ -62,41 +100,7 @@ export const MovementSearch: React.FC<MovementSearchProps> = ({ accounts }) => {
         )}
       </div>
 
-      {query.trim() &&
-        (results.length === 0 ? (
-          <p role="status" className="text-sm text-on-surface-variant">
-            Aucun mouvement ne correspond.
-          </p>
-        ) : (
-          <>
-            <p role="status" className="text-sm text-on-surface-variant">
-              {results.length} mouvement{results.length > 1 ? 's' : ''} · solde net{' '}
-              <b className="font-medium text-on-surface whitespace-nowrap">{formatSignedEUR(net)}</b>
-              {results.length > MAX_RESULTS && ` · ${MAX_RESULTS} premiers affichés`}
-            </p>
-            <ul className="divide-y divide-outline-variant max-h-96 overflow-y-auto" aria-label="Mouvements trouvés">
-              {results.slice(0, MAX_RESULTS).map(({ account, m }) => (
-                <ListItem
-                  key={`${account.id}-${m.id}`}
-                  headline={
-                    <>
-                      {m.label}
-                      {m.kind === 'valuation' && (
-                        <span className="ml-1 text-xs font-normal text-on-surface-variant">(valorisation)</span>
-                      )}
-                    </>
-                  }
-                  supporting={
-                    <>
-                      <time dateTime={m.date}>{slashDay(m.date)}</time> · {account.name}
-                    </>
-                  }
-                  trailing={<MoneyText value={m.type === 'IN' ? m.amount : -m.amount} signed tone="auto" />}
-                />
-              ))}
-            </ul>
-          </>
-        ))}
+      {asked.trim() && <Results accounts={accounts} query={asked} direction={direction} />}
     </Card>
   );
 };

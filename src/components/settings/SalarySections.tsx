@@ -6,7 +6,7 @@ import { clockDate } from '../../lib/clock';
 import React, { useState } from 'react';
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import type { FiscalConfig, PayslipRecord, TaxBracket, WorkBenefits } from '../../types';
-import { benefitsFromPayslips } from '../../lib/planning';
+import { benefitsFromPayslips } from '../../lib/payslipBenefits';
 import { formatEUR, formatRate, formatNumber, slashDay, capitalize } from '../../lib/format';
 import {
   identifyTaxScale,

@@ -5,7 +5,6 @@ import React, { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AccountType, type AccountMovement, type SavingsAccount } from '../../types';
 import { emptyData } from '../../lib/schema';
-import { repairGaps } from '../../lib/commands';
 import { DataCheckPanel } from './DataCheckPanel';
 
 const start = (id: string, amount: number): AccountMovement => ({
@@ -37,11 +36,12 @@ const Host: React.FC<{ initial: Partial<Doc>; onOpen?: () => void; spy?: (keys: 
     <DataCheckPanel
       doc={doc}
       onOpen={onOpen}
-      onRepair={keys => {
-        spy?.(keys);
-        const r = repairGaps(doc, { keys });
-        if (r.ok) setDoc(d => ({ ...d, ...r.next }));
-        return r.ok;
+      onRepair={repair => {
+        const r = repair(doc);
+        if (!r.ok) return false;
+        spy?.(r.repaired);
+        setDoc(d => ({ ...d, ...r.next }));
+        return true;
       }}
     />
   );

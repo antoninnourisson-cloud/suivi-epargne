@@ -1,11 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import {
-  computeEmergencyFund,
-  buildSoloPlan,
-  reviewSubscriptions,
-  benefitsFromPayslips,
-  survivalLabel,
-} from './planning';
+import { computeEmergencyFund, survivalLabel } from './planning';
+import { buildSoloPlan } from './soloPlan';
+import { reviewSubscriptions } from './subscriptionReview';
+import { benefitsFromPayslips } from './payslipBenefits';
 import { buildTaxReturnChecklist } from './taxReturn';
 import { DEFAULT_FISCAL_CONFIG as CFG } from '../constants';
 import { AccountType } from '../types';

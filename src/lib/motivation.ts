@@ -28,6 +28,7 @@ import { hasParentalCapital } from './parentalMode';
 import { ZERO, plus, signedCents, fromCents, minus, toCents } from './cents';
 import { median } from './median';
 import { addDays } from './dates';
+import { movementsBetween, movementsByDate, movementsWithPay } from './movementIndex';
 
 export const DEFAULT_GOOD_MONTH_THRESHOLD = 500;
 
@@ -107,8 +108,14 @@ export interface PayAttribution {
  */
 const inPayWindow = (m: AccountMovement, start: string, end: string, attribution?: PayAttribution): boolean => {
   const payMonth = attribution && m.payId ? attribution.payMonths.get(m.payId) : undefined;
-  if (payMonth !== undefined) return payMonth === attribution!.key;
+  if (attribution && payMonth !== undefined) return payMonth === attribution.key;
   return m.date >= start && m.date < end;
+};
+/** Seuls mouvements à regarder pour la fenêtre `[start, end)` : ses jours, et les versements d'une paie faits hors d'elle. */
+const windowCandidates = (movements: AccountMovement[], start: string, end: string, attribution?: PayAttribution) => {
+  const inside = movementsBetween(movements, start, end);
+  const paid = attribution ? movementsWithPay(movements).filter(m => m.date < start || m.date >= end) : [];
+  return paid.length > 0 ? [...inside, ...paid] : inside;
 };
 
 /** Rattachement des versements de `pays` pour la fenêtre `key` (undefined sans paie déclarée). */
@@ -132,7 +139,9 @@ export const trackedWindows = (
   const firstKey = accounts
     .filter(a => isSavingsAccount(a.type))
     .flatMap(a =>
-      a.movements.flatMap(m => (m.payId && isSavingsFlow(m, trackingStartISO) ? (payMonths.get(m.payId) ?? []) : [])),
+      movementsWithPay(a.movements).flatMap(m =>
+        m.payId && isSavingsFlow(m, trackingStartISO) ? (payMonths.get(m.payId) ?? []) : [],
+      ),
     )
     .sort()[0];
   return w => (from !== undefined && w.end > from) || (firstKey !== undefined && w.key >= firstKey);
@@ -154,7 +163,7 @@ export const savedBetween = (
   let total = ZERO;
   for (const a of accounts) {
     if (!isSavingsAccount(a.type)) continue;
-    for (const m of a.movements) {
+    for (const m of windowCandidates(a.movements, start, end, attribution)) {
       if (!isSavingsFlow(m, trackingStartISO) || m.date > today || !inPayWindow(m, start, end, attribution)) continue;
       total = plus(total, signedCents(m));
     }
@@ -305,7 +314,7 @@ export const savingsTrackingFrom = (
 ): string | undefined => {
   const firstFlow = accounts
     .filter(a => isSavingsAccount(a.type))
-    .flatMap(a => a.movements.filter(m => isSavingsFlow(m, trackingStartISO)).map(m => m.date))
+    .flatMap(a => movementsByDate(a.movements).find(m => isSavingsFlow(m, trackingStartISO))?.date ?? [])
     .sort()[0];
   return [firstFlow, trackingStartISO]
     .filter((d): d is string => !!d)

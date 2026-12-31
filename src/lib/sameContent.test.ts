@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { revertFields, sameContent, stableStringify } from './sameContent';
+import { revertFields, sameContent, stableStringify, writeOnce } from './sameContent';
 
 describe('comparaison par contenu', () => {
   it('stableStringify : clés triées, `undefined` omis', () => {
@@ -32,5 +32,28 @@ describe('comparaison par contenu', () => {
     expect('note' in revertFields(after, before, after, keys)).toBe(false);
     // Le montant a été recorrigé depuis : il reste ; la note, elle, revient.
     expect(revertFields({ ...after, amount: 60 }, before, after, keys)).toEqual({ name: 'A', amount: 60 });
+  });
+});
+
+describe('writeOnce : chaque élément écrit une seule fois', () => {
+  const plain = (list: object[]) => stableStringify({ list });
+  it('même texte que sans mémoire, au premier passage comme aux suivants', () => {
+    const list = [{ b: 1, a: { d: undefined, c: [1, 'é'] } }, { z: null }];
+    expect(stableStringify({ list: writeOnce(list) })).toBe(plain(list));
+    expect(stableStringify({ list: writeOnce(list) })).toBe(plain(list));
+    expect(stableStringify({ list: writeOnce([]) })).toBe(plain([]));
+  });
+  it('un élément remplacé est réécrit ; les autres ne sont pas relus', () => {
+    const reads = { n: 0 };
+    const kept = {
+      get amount() {
+        reads.n += 1;
+        return 5;
+      },
+    };
+    writeOnce([kept, { amount: 1 }]);
+    const after = reads.n;
+    expect(stableStringify({ list: writeOnce([kept, { amount: 2 }]) })).toBe('{"list":[{"amount":5},{"amount":2}]}');
+    expect(reads.n).toBe(after);
   });
 });

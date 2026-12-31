@@ -2,15 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Expense, PayRecord, Subscription } from '../types';
 import type { StatementData, StatementMovement } from './statementImport';
+import { feesOfYear, sanitizeBankFees } from './bankFees';
 import {
-  feesOfYear,
   findBankFees,
   findPay,
   findPriceChanges,
   findUntrackedCharges,
   isBankFeeLabel,
   newBankFees,
-  sanitizeBankFees,
 } from './statementInsights';
 
 const op = (date: string, label: string, amount: number, type: 'IN' | 'OUT' = 'OUT'): StatementMovement => ({

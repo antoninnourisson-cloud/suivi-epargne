@@ -32,7 +32,8 @@ import {
   idleDestinations,
   lepStillEligible,
 } from './idleCash';
-import { computeEmergencyFund, emergencySavingsOf, buildSoloPlan } from './planning';
+import { computeEmergencyFund, emergencySavingsOf } from './planning';
+import { buildSoloPlan } from './soloPlan';
 import { projectSavings } from './projection';
 import { simulate } from './simulator';
 import { DEFAULT_FISCAL_CONFIG as CFG, DEFAULT_WORK_BENEFITS } from '../constants';

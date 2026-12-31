@@ -35,7 +35,9 @@ const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<
   if (method === 'PATCH' && url.includes('/upload/')) {
     beforePatch?.();
     beforePatch = null;
-    revs.push({ id: `r${revs.length + 1}`, content: JSON.parse(String(init?.body)), keepForever: false });
+    // Le fichier part en bloc binaire : le lire comme Drive le reçoit.
+    if (!(init?.body instanceof Blob)) throw new Error('fichier attendu en Blob');
+    revs.push({ id: `r${revs.length + 1}`, content: JSON.parse(await init.body.text()), keepForever: false });
     return json({ headRevisionId: head().id });
   }
   const revMatch = url.match(/\/revisions\/([^?]+)/);

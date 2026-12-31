@@ -4,6 +4,7 @@
 import type { AccountMovement } from '../../types';
 import { round2, signedAmount, sumEuros } from '../money';
 import { isOldISODay } from '../dates';
+import { movementsAfter, movementsByDate, movementsSince } from '../movementIndex';
 import { isInitialBalance, isStartingBalance } from './savings';
 
 /** Votre part, celle des parents, ou les deux. */
@@ -29,25 +30,34 @@ const amountOf = (a: Partial<Amounts['own'] & Amounts['parental'] & Amounts['tot
 /** Date d'ouverture, si elle est lisible : un vieux fichier peut porter « mars 2015 », un livret peut dater de 1995. */
 const openedOn = ({ openingDate: d }: Dated): string | undefined => (d && isOldISODay(d) ? d : undefined);
 
+/** Le plus ancien de `day` et du premier mouvement. */
+const earliest = (a: Dated, day: string): string => {
+  const first = movementsByDate(a.movements)[0]?.date;
+  return first !== undefined && first < day ? first : day;
+};
+
 /**
  * Jour depuis lequel un mouvement compte dans un solde. Un solde de départ dit ce qu'il y avait sur
  * le compte à son ajout dans l'app : il y est depuis l'ouverture du compte, si elle est connue, ou
  * depuis un mouvement plus ancien, qui prouve que le compte existait ; sinon depuis le jour de l'ajout.
  */
 export const countsFrom = (a: Dated, m: AccountMovement): string =>
-  isStartingBalance(m)
-    ? a.movements.reduce((first, x) => (x.date < first ? x.date : first), openedOn(a) ?? m.date)
-    : m.date;
+  isStartingBalance(m) ? earliest(a, openedOn(a) ?? m.date) : m.date;
 
 /** Premier jour du compte : avant, il valait 0 €. Ouverture inconnue : `undefined`, rien n'est supposé. */
 export const accountStart = (a: Dated): string | undefined => {
   const opened = openedOn(a);
-  return opened && a.movements.reduce((first, m) => (m.date < first ? m.date : first), opened);
+  return opened && earliest(a, opened);
 };
 
-/** Montant d'aujourd'hui (`now`) moins ce qui est arrivé après `iso`. */
+/** Montant d'aujourd'hui (`now`) moins ce qui est arrivé après `iso` : `countsFrom` n'est jamais après la date du mouvement. */
 const rewind = (a: Dated, now: number, iso: string, part: BalancePart): number =>
-  round2(a.movements.reduce((s, m) => (IN_PART[part](m) && countsFrom(a, m) > iso ? s - signedAmount(m) : s), now));
+  round2(
+    movementsAfter(a.movements, iso).reduce(
+      (s, m) => (IN_PART[part](m) && countsFrom(a, m) > iso ? s - signedAmount(m) : s),
+      now,
+    ),
+  );
 
 /**
  * Solde d'un compte à la FIN du jour `iso`, mouvements du jour compris. Ce que l'historique
@@ -84,8 +94,8 @@ export const ownedTotalAt = (accounts: (Dated & Amounts['own'])[], iso: string):
 export const ownedChange = (accounts: Pick<Dated, 'movements'>[], from: string, to: string): number =>
   sumEuros(
     accounts.flatMap(a =>
-      a.movements
-        .filter(m => IN_PART.own(m) && !isInitialBalance(m) && m.date > from && m.date <= to)
+      movementsSince(a.movements, from, to)
+        .filter(m => IN_PART.own(m) && !isInitialBalance(m))
         .map(signedAmount),
     ),
   );

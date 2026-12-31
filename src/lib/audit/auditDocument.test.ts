@@ -7,14 +7,8 @@ import { migrate } from '../schema';
 import { balanceAt } from '../finance/balanceAt';
 import fc from 'fast-check';
 import { must } from '../must';
-import {
-  deleteAccount,
-  isUndoError,
-  linkedTransfer,
-  repairGaps,
-  toggleMovementAdjustment,
-  type CommandState,
-} from '../commands';
+import { deleteAccount, isUndoError, linkedTransfer, toggleMovementAdjustment, type CommandState } from '../commands';
+import { repairGaps } from '../commands/repair';
 import { auditAccounts, auditDocument, type DataGap } from './auditDocument';
 import { auditSummary, gapText, noteText } from './auditText';
 

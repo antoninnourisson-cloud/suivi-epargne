@@ -46,9 +46,11 @@ const h = vi.hoisted(() => ({
 
 vi.mock('./screens', async importOriginal => {
   const actual = await importOriginal<typeof import('./screens')>();
+  // Les feuilles communes restent les vraies : ce sont elles qui sont essayées, pas seulement ce qu'elles montrent.
+  const REAL = ['Lazy', 'ViewLoader', 'RatesSheet', 'ClosingSheet', 'StatementSheet', 'ShareSheet'];
   const spies = new Map<string, unknown>(Object.entries(h));
   const stubs = Object.keys(actual)
-    .filter(name => /^[A-Z]/.test(name) && name !== 'Lazy' && name !== 'ViewLoader')
+    .filter(name => /^[A-Z]/.test(name) && !REAL.includes(name))
     .map(name => {
       const spy = spies.get(name);
       const Stub = (props: object) => {
@@ -271,17 +273,18 @@ describe('ScreenRouter : les gestes partent au bon endroit', () => {
     expect(props.setView).toHaveBeenCalledWith('settings');
   });
 
-  it('Actualiser : la lecture d’un relevé s’ouvre par-dessus et se referme', () => {
+  it('Actualiser : la lecture d’un relevé s’ouvre par-dessus et se referme', async () => {
     setup({ screen: 'update' });
     expect(screen.queryByTestId('StatementImport')).toBeNull();
     act(() => last(h.AccountUpdate).onReadStatement?.());
-    expect(screen.getByTestId('StatementImport')).toBeTruthy();
+    expect(await screen.findByTestId('StatementImport')).toBeTruthy();
     act(() => last(h.StatementImport).onClose());
     expect(screen.queryByTestId('StatementImport')).toBeNull();
   });
 
-  it('partage reçu : facture vers les abonnements, fiche de paie vers les fiches', () => {
+  it('partage reçu : facture vers les abonnements, fiche de paie vers les fiches', async () => {
     const { props } = setup({ screen: 'dashboard' }, { shareMarker: '1', shareReady: true });
+    await screen.findByTestId('ShareTargetHost');
     const file = new File(['x'], 'x.pdf');
     act(() => last(h.ShareTargetHost).onBill(file));
     expect(props.setView).toHaveBeenLastCalledWith('subscriptions');
@@ -292,16 +295,17 @@ describe('ScreenRouter : les gestes partent au bon endroit', () => {
 
 describe('ScreenRouter : les taux ont changé', () => {
   const rate = proposal('rate.livretA');
-  const openSheet = (actionsOver: Partial<AccountActions> = {}) => {
+  const openSheet = async (actionsOver: Partial<AccountActions> = {}) => {
     const fiscalWatch = makeWatch([rate]);
     const view = setup({ screen: 'dashboard' }, { fiscalWatch }, actionsOver);
     act(() => last(h.Dashboard).actions?.openRateChanges?.());
+    await screen.findByTestId('RateChangesSheet');
     return { ...view, fiscalWatch };
   };
   const input = { groups: [{ key: 'livretA', rate: 1.5, date: '2027-02-01' }], accounts: [] };
 
-  it('un taux de livret passe par la feuille, pas par la carte de la veille', () => {
-    openSheet();
+  it('un taux de livret passe par la feuille, pas par la carte de la veille', async () => {
+    await openSheet();
     expect(screen.queryByTestId('FiscalWatchCard')).toBeNull();
     expect(last(h.RateChangesSheet).proposals).toEqual([rate.rate]);
   });
@@ -311,8 +315,8 @@ describe('ScreenRouter : les taux ont changé', () => {
     expect(screen.getByTestId('FiscalWatchCard')).toBeTruthy();
   });
 
-  it('« Ignorer » écarte les taux et « Annuler » les rétablit', () => {
-    const { fiscalWatch } = openSheet();
+  it('« Ignorer » écarte les taux et « Annuler » les rétablit', async () => {
+    const { fiscalWatch } = await openSheet();
     act(() => last(h.RateChangesSheet).onIgnore?.());
     expect(fiscalWatch.dismiss).toHaveBeenCalledTimes(1);
     const toast = must(h.addToast.mock.lastCall, 'message')[0];
@@ -321,9 +325,9 @@ describe('ScreenRouter : les taux ont changé', () => {
     expect(fiscalWatch.restore).toHaveBeenCalledWith([rate]);
   });
 
-  it('taux appliqués : proposition retirée, et remise en attente si on annule', () => {
+  it('taux appliqués : proposition retirée, et remise en attente si on annule', async () => {
     const applyRates = vi.fn<AccountActions['applyRates']>(() => null);
-    const { fiscalWatch } = openSheet({ applyRates });
+    const { fiscalWatch } = await openSheet({ applyRates });
     act(() => {
       last(h.RateChangesSheet).onApply(input);
     });
@@ -333,8 +337,8 @@ describe('ScreenRouter : les taux ont changé', () => {
     expect(fiscalWatch.restore).toHaveBeenCalledWith([rate]);
   });
 
-  it('taux refusés : la proposition reste, avec la raison rendue à la feuille', () => {
-    const { fiscalWatch } = openSheet({ applyRates: () => 'Taux refusé.' });
+  it('taux refusés : la proposition reste, avec la raison rendue à la feuille', async () => {
+    const { fiscalWatch } = await openSheet({ applyRates: () => 'Taux refusé.' });
     let refused: string | null = null;
     act(() => {
       refused = last(h.RateChangesSheet).onApply(input);

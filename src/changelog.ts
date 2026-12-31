@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2026.12.31-12',
+    date: '2026-12-31',
+    title: 'Plus rapide',
+    items: [
+      "Ajouter un mouvement : l'écran ne se fige plus, même avec des années d'historique.",
+      "Accueil : quand le total monte, seul le chiffre bouge. L'animation est plus fluide.",
+      'Rechercher un mouvement : la liste suit la frappe, même très longue.',
+      "Sauvegarde sur Drive : le fichier envoyé est presque deux fois plus léger. L'export des Paramètres reste lisible à l'œil.",
+    ],
+  },
+  {
     version: '2026.12.31-11',
     date: '2026-12-31',
     title: 'Les mêmes chiffres partout',

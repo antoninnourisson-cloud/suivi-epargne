@@ -11,7 +11,8 @@ import {
   removeCancellingMovements,
   type StatementImportItem,
   importStatement,
-  repairGaps,
+  type CommandResult,
+  type CommandState,
 } from '../../lib/commands';
 import type { RecurringMovement } from '../../types';
 import { formatEUR } from '../../lib/format';
@@ -165,9 +166,12 @@ export const movementsActions = ({
       return null;
     },
 
-    /** « Vérifier mes données » : écarts corrigés sans changer un solde ; `false` si rien n'a été fait. */
-    repairData: (keys: readonly string[]): boolean => {
-      const r = repairGaps(state(), { keys });
+    /**
+     * « Vérifier mes données » : écarts corrigés sans changer un solde ; `false` si rien n'a été fait. La
+     * commande (`repairGaps`) vient de la carte qui la propose : rare, elle ne pèse pas sur l'ouverture.
+     */
+    repairData: (repair: (state: CommandState) => CommandResult): boolean => {
+      const r = repair(state());
       if (!r.ok) {
         showCommandError(r);
         return false;

@@ -2062,7 +2062,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-PERF-01 · `[P2 - Craft & Polish Pro]` · L'écran se fige à chaque ajout, dès quelques milliers de mouvements, et l'ouverture triple à 25 000
 
-**Statut** : `[OUVERT]` · **Lot** : 2.7 · **Effort** : grand · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (mouvements rangés par date une fois par liste (`src/lib/movementIndex.ts`), chaque mouvement écrit une seule fois pour les comparaisons (`writeOnce`), rendement mémorisé par compte, `migrate()` sans copie d'un mouvement sain, comparaison à Drive hors de l'affichage, fichier envoyé sans retraits et en bloc binaire, recherche qui suit la frappe sans la retenir, feuilles rares chargées à la demande. Mesuré au navigateur, processeur ralenti quatre fois, meilleur tour de cinq, ancienne version puis nouvelle, sur le même ordinateur. Avec 2 500 mouvements : ouverture 5,4 s puis 2,7 s ; plus long blocage après un ajout 314 ms puis 146 ms ; retour à l'Accueil 309 ms puis 216 ms ; une lettre cherchée 72 ms puis 65 ms. Avec 25 000 : ouverture 11,5 s puis 6,4 s ; ajout 1 841 ms puis 429 ms ; retour à l'Accueil 1 270 ms puis 378 ms ; liste des mouvements 525 ms puis 235 ms ; une lettre cherchée 123 ms puis 72 ms. Pendant l'ouverture elle-même, un blocage d'environ une seconde demeure à 25 000 (2,2 s avant), écran d'attente affiché. Fichier principal 315 ko puis 286 ko, démarrage 748 ko puis 652 ko. Pas de worker de calcul : écrire le document pour le lui passer coûterait autant que le travail à lui confier. Tests : `npm run bench` dans la CI, `scripts/bench.test.ts`, `src/lib/movementIndex.test.ts`, `src/app/SyncStatus.test.tsx` ; mesure à l'écran à la demande dans `e2e/mesures`) · **Lot** : 2.7 · **Effort** : grand · **Vérification** : reproduit
 
 - **Emplacements** : `src/app/useDerivedData.ts:1`, `src/hooks/portfolio/useSaveQueue.ts:265`, `src/lib/homeSeries.ts:1`, `src/components/Journal.tsx:1`, `src/lib/schema.ts:375`
 - **Preuve** : Mesure sur la version de production, faux Drive, processeur ralenti quatre fois, ordinateur partagé (ordre de grandeur). Ouverture : 6,0 s avec 25 mouvements, 9,4 s avec 2 500, 20,3 s avec 25 000. Plus long blocage de l'écran lors d'un ajout : 0,43 s, 1,53 s, 2,36 s. Au retour à l'Accueil : 0,89 s, 1,43 s, 2,22 s. Pendant une recherche : 0,10 s, 0,09 s, 0,24 s. La liste des mouvements est déjà affichée par morceaux (environ 3 220 éléments dans la page).
@@ -2075,7 +2075,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-PERF-02 · `[P2 - Craft & Polish Pro]` · Accueil : quand le grand chiffre monte, tout l'écran est redessiné à chaque image
 
-**Statut** : `[OUVERT]` · **Lot** : 2.7 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`CountUpAmount` (`src/components/dashboard/HeroCard.tsx`) contient l'animation et n'affiche que le montant. Test : `src/components/Dashboard.test.tsx`, une hausse ne redessine l'Accueil qu'une fois) · **Lot** : 2.7 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/Dashboard.tsx:188`, `src/components/Dashboard.tsx:285`, `src/hooks/useCountUp.ts:18`
 - **Preuve** : Mesureb-prod (React en mode production, 6 comptes, 900 mouvements, sur ce PC, DOM simulé) :<br>
@@ -2092,7 +2092,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-PERF-03 · `[P2 - Craft & Polish Pro]` · Temps de calcul de la tâche quotidienne : la documentation le dit sous la limite gratuite, personne ne l'a mesuré
 
-**Statut** : `[OUVERT]` · **Lot** : 2.7 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[OUVERT]` (31 décembre 2026 : la documentation ne prétend plus rien, et `npm run bench` surveille la dérive sur un fichier de dix ans ; reste à lire le temps réel chez Cloudflare, une fois le propriétaire connecté) · **Lot** : 2.7 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `MAINTENANCE.md:232`, `worker/README.md:261`, `worker/src/handlers/cron.ts:113`, `worker/src/google.ts:135`, `worker/src/reminders.ts:123`
 - **Preuve** : MAINTENANCE.md:232 : « CPU | 10 ms par requête (cron compris) | en dessous ». Mesure :<br>
@@ -4009,8 +4009,8 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 2.6 | [AUDIT-SEC-06](#audit-sec-06) | P2 | Quelques montants réels figurent dans des documents publics du dépôt | `[RÉSOLU]` |
 | 2.6 | [AUDIT-SEC-07](#audit-sec-07) | P2 | Fiche de paie choisie sur Google Drive : aucune limite de taille, et limite de 15 Mo recopiée à la main ailleurs | `[RÉSOLU]` |
 | 2.6 | [AUDIT-RES-06](#audit-res-06) | P3 | Copie de secours abîmée : l'erreur est présentée comme une panne du serveur | `[RÉSOLU]` |
-| 2.7 | [AUDIT-PERF-01](#audit-perf-01) | P2 | L'écran se fige à chaque ajout, dès quelques milliers de mouvements, et l'ouverture triple à 25 000 | `[OUVERT]` |
-| 2.7 | [AUDIT-PERF-02](#audit-perf-02) | P2 | Accueil : quand le grand chiffre monte, tout l'écran est redessiné à chaque image | `[OUVERT]` |
+| 2.7 | [AUDIT-PERF-01](#audit-perf-01) | P2 | L'écran se fige à chaque ajout, dès quelques milliers de mouvements, et l'ouverture triple à 25 000 | `[RÉSOLU]` |
+| 2.7 | [AUDIT-PERF-02](#audit-perf-02) | P2 | Accueil : quand le grand chiffre monte, tout l'écran est redessiné à chaque image | `[RÉSOLU]` |
 | 2.7 | [AUDIT-PERF-03](#audit-perf-03) | P2 | Temps de calcul de la tâche quotidienne : la documentation le dit sous la limite gratuite, personne ne l'a mesuré | `[OUVERT]` |
 | 2.8 | [AUDIT-DOC-01](#audit-doc-01) | P2 | README en retard sur l'app et très long, sans image ni fichier d'exemple pour la configuration | `[OUVERT]` |
 | 2.8 | [AUDIT-DOC-02](#audit-doc-02) | P2 | Deux feuilles de route, et quatre documents qui se recouvrent | `[OUVERT]` |

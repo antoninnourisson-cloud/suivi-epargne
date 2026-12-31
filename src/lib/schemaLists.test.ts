@@ -20,7 +20,7 @@ import {
 import { upcomingDebits } from './homeAgenda';
 import { knownDebits } from './knownDebits';
 import { computeLowPoint } from './lowPoint';
-import { reviewSubscriptions } from './planning';
+import { reviewSubscriptions } from './subscriptionReview';
 import { migrate, validateImport } from './schema';
 import { UNREADABLE_DAY, unreadableEntries } from './schemaLists';
 import { buildTaxReturnChecklist } from './taxReturn';

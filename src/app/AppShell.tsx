@@ -92,7 +92,7 @@ interface AppShellProps {
   syncPhase: SyncPhase;
   lastSavedAt: Date | null;
   /** Des modifications de cet appareil ne sont pas encore sur Drive. */
-  hasPendingEdits: boolean;
+  hasPendingEdits: () => boolean;
   /** … et la dernière n'a pas pu être gardée sur l'appareil. */
   entriesAtRisk: boolean;
   onRetrySync: () => void;
@@ -250,7 +250,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         onClose={() => setSyncOpen(false)}
         phase={syncPhase}
         lastSavedAt={lastSavedAt}
-        pending={hasPendingEdits}
+        isPending={hasPendingEdits}
         atRisk={entriesAtRisk}
         onRetry={onRetrySync}
         onReconnect={onReconnect}

@@ -99,7 +99,7 @@ export const createConfigFile = async (data: unknown, name: string = FILE_NAME):
   const metadata = { name, mimeType: 'application/json' };
   const form = new FormData();
   form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-  form.append('file', new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  form.append('file', fileBody(data));
 
   const res = await authedFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
     method: 'POST',
@@ -276,13 +276,20 @@ export const updateConfigFile = async (
   return newRevision;
 };
 
+/**
+ * Contenu du fichier. Sans retours à la ligne ni retraits : presque deux fois moins à écrire et à envoyer (la
+ * copie lisible à l'œil est l'export des Paramètres). En Blob et non en texte : pour plusieurs Mo, le
+ * navigateur l'envoie trois fois plus vite, sans figer l'écran (AUDIT-PERF-01).
+ */
+const fileBody = (data: unknown): Blob => new Blob([JSON.stringify(data)], { type: 'application/json' });
+
 const patchContent = async (fileId: string, data: unknown): Promise<string> => {
   const res = await authedFetch(
     `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&fields=headRevisionId`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data, null, 2),
+      body: fileBody(data),
     },
   );
   const result = await res.json();

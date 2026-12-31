@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { payChecklistOf } from '../../lib/payRecords';
 import type { PayRitualProps } from '../../components/pilot/PayReceivedSheet';
-import { withSavedPayslip } from '../../components/payslips/usePayslipImport';
+import { withSavedPayslip } from '../../lib/payslipList';
 import {
   AssistantPilot,
   Lazy,

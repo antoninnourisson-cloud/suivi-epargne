@@ -14,7 +14,6 @@ import { useFiscalWatch } from './hooks/useFiscalWatch';
 import { LastSaveContext } from './hooks/useSaveFeedback';
 import { BootSkeleton } from './components/BootSkeleton';
 import { BottomNav } from './components/BottomNav';
-import { MovedNotice } from './components/MovedNotice';
 import { BackupDeletionNotice } from './components/BackupDeletionNotice';
 import { QuickAddFab, QuickAddNavButton, showQuickAddFab } from './components/QuickAddFab';
 import { AskNavButton } from './components/AskNavButton';
@@ -42,6 +41,7 @@ import {
   AskPeculeSheet,
   GlossarySheet,
   Lazy,
+  MovedNotice,
   NeedMoneySheet,
   QuickAddModal,
   SearchSheet,
@@ -320,7 +320,7 @@ const AppRoot: React.FC = () => {
               data.lastSavedAt,
             )}
             lastSavedAt={data.lastSavedAt}
-            hasPendingEdits={hasPendingEdits()}
+            hasPendingEdits={hasPendingEdits}
             entriesAtRisk={data.entriesAtRisk}
             onRetrySync={data.retrySync}
             onReconnect={() => void auth.reconnect()}
@@ -449,7 +449,11 @@ const AppRoot: React.FC = () => {
                 {!showWhatsNew && data.dataShown && !data.isLoadingData && (
                   <SoloWelcomeHost restitution={data.doc.parentalRestitution} accounts={data.doc.accounts} />
                 )}
-                <MovedNotice />
+                {window.location.hostname.endsWith('.github.io') && (
+                  <Lazy>
+                    <MovedNotice />
+                  </Lazy>
+                )}
                 <SyncDialogsHost data={data} dialogs={syncDialogs} addToast={addToast} onLogout={auth.logout} />
               </>
             }

@@ -4,7 +4,7 @@ import { useTodayDate } from '../hooks/useToday';
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, Sprout, Flag, Info } from 'lucide-react';
 import { FiscalConfig, SavingsAccount, StudentLoan } from '../types';
-import { buildSoloPlan, type SoloPlanYear } from '../lib/planning';
+import { buildSoloPlan, type SoloPlanYear } from '../lib/soloPlan';
 import { withAssumedRates, type ProjectionHypotheses } from '../lib/performance';
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
 import { SavingsSplit } from '../lib/finance';

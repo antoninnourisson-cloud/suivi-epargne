@@ -3,7 +3,7 @@
 // actions sur les données (confirmation, toast, annulation) et écran mémoïsé (pas de rendu
 // inutile quand seul App change).
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { emptyData } from '../lib/schema';
 import { AccountType, type AppDoc, type PayRecord, type PayslipRecord, type SavingsAccount } from '../types';
@@ -65,7 +65,9 @@ vi.mock('./screens', () => {
   ];
   return {
     ...Object.fromEntries(names.map(n => [n, stub(n)])),
-    Lazy: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    // La vraie feuille de partage : c'est son aiguillage qui est essayé.
+    ShareSheet: lazy(() => import('./routes/RouterSheets').then(m => ({ default: m.ShareSheet }))),
+    Lazy: ({ children }: { children: React.ReactNode }) => <Suspense fallback={null}>{children}</Suspense>,
   };
 });
 import { ScreenRouter } from './ScreenRouter';
@@ -789,7 +791,7 @@ describe('écran mémoïsé', () => {
 });
 
 describe('partage vers Pécule (aiguillage)', () => {
-  it("fiche de paie partagée : l'écran des fiches la reçoit, puis la rend", () => {
+  it("fiche de paie partagée : l'écran des fiches la reçoit, puis la rend", async () => {
     const doc = emptyData();
     const data = {
       doc,
@@ -835,6 +837,7 @@ describe('partage vers Pécule (aiguillage)', () => {
         <Parent />
       </UiProviders>,
     );
+    await screen.findByTestId('ShareTargetHost');
     const host = lastProps.ShareTargetHost as {
       marker: string;
       ready: boolean;

@@ -1,11 +1,17 @@
 // Feuilles qui s'ouvrent au-dessus de l'écran, depuis plusieurs endroits : taux, clôture de l'année, relevé, partage.
 import type { PayRecord, BankFee } from '../../types';
 import { useAddToast, useDialog } from '../UiProviders';
-import { Lazy, RateChangesSheet, YearClosingSheet, StatementImport, ShareTargetHost } from '../screens';
+import {
+  Lazy,
+  RateChangesSheet,
+  YearClosingSheet,
+  StatementImport,
+  StatementInsights,
+  ShareTargetHost,
+} from '../screens';
 import { localTodayISO } from '../../lib/dates';
 import { openSettingsSection } from '../../components/settings/sections';
 import type { StatementImportProps } from '../../components/StatementImport';
-import { StatementInsights } from '../../components/statement/StatementInsights';
 import { requestPaySheet } from '../../components/pilot/paySheetRequest';
 import type { StatementData } from '../../lib/statementImport';
 import { matchBalances } from '../../lib/captures';
@@ -83,31 +89,33 @@ export const ClosingSheet = ({ ctx, onClose }: RouteProps & { onClose: () => voi
 const useStatementInsights = ({ data, derived, setView }: RouteProps['ctx']): StatementImportProps['insights'] => {
   const { doc } = data;
   return (read, { after, setAfter, onApplied }) => (
-    <StatementInsights
-      data={read}
-      subscriptions={doc.subscriptions}
-      expenses={doc.expenses}
-      pays={doc.pays ?? NO_PAYS}
-      bankFees={doc.bankFees ?? NO_FEES}
-      expectedPay={derived.monthlyPay}
-      paydayDay={doc.config.paydayDay}
-      today={localTodayISO()}
-      onUpdateSubscriptions={data.setSubscriptions}
-      onUpdateBankFees={data.setBankFees}
-      payChosen={after?.pay ?? null}
-      onApplied={onApplied}
-      onChoosePay={pay =>
-        setAfter(
-          pay && {
-            pay,
-            run: () => {
-              requestPaySheet({ amount: pay.amount, receivedOn: pay.date });
-              setView('pilot');
+    <Lazy>
+      <StatementInsights
+        data={read}
+        subscriptions={doc.subscriptions}
+        expenses={doc.expenses}
+        pays={doc.pays ?? NO_PAYS}
+        bankFees={doc.bankFees ?? NO_FEES}
+        expectedPay={derived.monthlyPay}
+        paydayDay={doc.config.paydayDay}
+        today={localTodayISO()}
+        onUpdateSubscriptions={data.setSubscriptions}
+        onUpdateBankFees={data.setBankFees}
+        payChosen={after?.pay ?? null}
+        onApplied={onApplied}
+        onChoosePay={pay =>
+          setAfter(
+            pay && {
+              pay,
+              run: () => {
+                requestPaySheet({ amount: pay.amount, receivedOn: pay.date });
+                setView('pilot');
+              },
             },
-          },
-        )
-      }
-    />
+          )
+        }
+      />
+    </Lazy>
   );
 };
 

@@ -143,8 +143,11 @@ interface SyncDetailSheetProps {
   onClose: () => void;
   phase: SyncPhase;
   lastSavedAt: Date | null;
-  /** Des modifications de cet appareil ne sont pas encore sur Drive. */
-  pending: boolean;
+  /**
+   * Des modifications de cet appareil ne sont pas encore sur Drive. Une question, pas une réponse : elle
+   * compare tout le document, et ne se pose que feuille ouverte.
+   */
+  isPending: () => boolean;
   /** La dernière n'a pas pu être gardée sur l'appareil. */
   atRisk: boolean;
   onRetry: () => void;
@@ -156,20 +159,32 @@ interface SyncDetailSheetProps {
  * Détail de la synchronisation, en feuille. Rendue hors de l'en-tête (AppShell) : l'en-tête
  * collant forme son propre plan, sous la barre du bas.
  */
-export const SyncDetailSheet: React.FC<SyncDetailSheetProps> = ({
-  open,
+export const SyncDetailSheet: React.FC<SyncDetailSheetProps> = ({ open, ...detail }) => (
+  <Modal
+    open={open}
+    onClose={detail.onClose}
+    label="Synchronisation avec Drive"
+    variant="sheet"
+    className="sm:max-w-md p-6"
+  >
+    <SyncDetail {...detail} />
+  </Modal>
+);
+
+const SyncDetail: React.FC<Omit<SyncDetailSheetProps, 'open'>> = ({
   onClose,
   phase,
   lastSavedAt,
-  pending,
+  isPending,
   atRisk,
   onRetry,
   onReconnect,
 }) => {
+  const pending = isPending();
   const retry = canRetrySync(phase, pending);
   const reconnect = phase.kind === 'blocked' && phase.reason === 'session';
   return (
-    <Modal open={open} onClose={onClose} label="Synchronisation avec Drive" variant="sheet" className="sm:max-w-md p-6">
+    <>
       <h2 className="text-2xl text-on-surface mb-3">Synchronisation avec Drive</h2>
       <p className="flex items-start gap-2 text-on-surface">
         <span className={`w-2.5 h-2.5 mt-1.5 rounded-full shrink-0 ${DOT[phase.kind]}`} aria-hidden="true"></span>
@@ -220,6 +235,6 @@ export const SyncDetailSheet: React.FC<SyncDetailSheetProps> = ({
           </Button>
         )}
       </div>
-    </Modal>
+    </>
   );
 };

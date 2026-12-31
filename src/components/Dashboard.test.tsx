@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 // Accueil : deux endroits qui parlent du même livret donnent le même mois.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Dashboard } from './Dashboard';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { AccountType, type SavingsAccount } from '../types';
+import { resetCountUp } from '../hooks/useCountUp';
+import { makeAccount } from '../test/factories';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 10) });
@@ -13,6 +15,15 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
+
+// Témoin : ce qui entoure le grand chiffre note chaque fois qu'il est redessiné.
+const redraws = vi.hoisted(() => ({ n: 0 }));
+vi.mock('./dashboard/AvailabilityBar', () => ({
+  AvailabilityBar: () => {
+    redraws.n += 1;
+    return null;
+  },
+}));
 
 const plain = () => document.body.textContent!.replace(/\s/g, ' ');
 
@@ -96,5 +107,38 @@ describe('Accueil', () => {
     expect(month).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Voir vos jalons' }));
     expect(screen.getByRole('dialog').textContent!.replace(/\s/g, ' ')).toContain(month);
+  });
+});
+
+describe('le grand chiffre qui monte (AUDIT-PERF-02)', () => {
+  it('après une hausse de 700 €, seul le montant défile : le reste de l’Accueil n’est redessiné qu’une fois', () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+      now: new Date(2026, 11, 30, 10),
+    });
+    resetCountUp();
+    const home = (amount: number) => (
+      <Dashboard
+        doc={{
+          accounts: [makeAccount({ ownedAmount: amount, totalAmount: amount })],
+          history: [],
+          fiscalConfig: DEFAULT_FISCAL_CONFIG,
+          config: {},
+        }}
+      />
+    );
+    const { rerender } = render(home(1000));
+    rerender(home(1700));
+    const drawn = redraws.n;
+    const shown = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      act(() => {
+        vi.advanceTimersByTime(30);
+      });
+      shown.add(/1\s?\d{3}\s€/.exec(plain())?.[0] ?? '');
+    }
+    expect(shown.size).toBeGreaterThan(10);
+    expect(plain()).toContain('1 700 €');
+    expect(redraws.n).toBe(drawn);
   });
 });

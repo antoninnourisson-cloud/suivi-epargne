@@ -5,7 +5,7 @@ import type { GlobalAppData } from '../types';
 import { buildAgenda, type AgendaKind } from './agenda';
 import { formatISODay, localMonthKey, parseISODate, shiftMonth } from './dates';
 import { expectedPayDate, usualPayDate, validPayday } from './payCalendar';
-import { reviewSubscriptions } from './planning';
+import { reviewSubscriptions } from './subscriptionReview';
 
 export interface CalendarDate {
   date: string; // 'YYYY-MM-DD'

@@ -43,12 +43,12 @@ describe('check-bundle-size', () => {
   });
 
   it('plafond en kB de Vite (1 000 octets), limite comprise', () => {
-    expect(LIMIT_KB).toBe(350);
-    expect(verdict('a.js', 350_000).ok).toBe(true);
-    const over = verdict('a.js', 350_001);
+    expect(LIMIT_KB).toBe(300);
+    expect(verdict('a.js', 300_000).ok).toBe(true);
+    const over = verdict('a.js', 300_001);
     expect(over.ok).toBe(false);
     expect(over.message).toContain('trop lourd');
-    expect(verdict('a.js', 343_480).message).toContain('marge 6.52 kB');
+    expect(verdict('a.js', 293_480).message).toContain('marge 6.52 kB');
   });
 
   it('contrôle un dossier de build', () => {
@@ -81,9 +81,9 @@ describe('check-bundle-size', () => {
   });
 
   it('plafond du démarrage, limite comprise', () => {
-    expect(STARTUP_LIMIT_KB).toBe(800);
-    expect(startupVerdict(20, 800_000).ok).toBe(true);
-    const over = startupVerdict(20, 800_001);
+    expect(STARTUP_LIMIT_KB).toBe(700);
+    expect(startupVerdict(20, 700_000).ok).toBe(true);
+    const over = startupVerdict(20, 700_001);
     expect(over.ok).toBe(false);
     expect(over.message).toContain('Démarrage trop lourd');
     expect(startupVerdict(20, 585_911).message).toContain('585.91 kB en 20 fichiers');

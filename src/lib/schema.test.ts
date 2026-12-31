@@ -9,6 +9,8 @@ import {
 } from './schema';
 import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
 import { buildTaxReturnChecklist } from './taxReturn';
+import { generateChaos } from '../test/chaos/generate';
+import { makeAccount, makeMovement } from '../test/factories';
 import { withholdingCheck } from './withholding';
 
 describe('migrate', () => {
@@ -698,5 +700,47 @@ describe('migrate : une date mal tapée ne fait pas perdre la donnée', () => {
     expect(doc.pays ?? []).toEqual([]);
     expect(doc.advances ?? []).toEqual([]);
     expect(doc.config.plannedWithdrawals).toBeUndefined();
+  });
+});
+
+describe('migrate : un mouvement sain n’est pas recopié', () => {
+  const sound = makeMovement({ id: 'm1', date: '2026-03-01', amount: 12.34, linkId: 'l1', depositsDelta: -3.21 });
+  const accountWith = (movements: unknown[]) => ({ accounts: [{ ...makeAccount({ id: 'c1' }), movements }] });
+  it('le même objet est rendu, et le fichier lu n’est jamais modifié', () => {
+    const raw = accountWith([sound]);
+    const before = JSON.stringify(raw);
+    expect(migrate(raw).accounts[0]?.movements[0]).toBe(sound);
+    expect(JSON.stringify(raw)).toBe(before);
+  });
+  it.each([
+    ['montant en texte', { amount: '12,34' }, { amount: 12.34 }],
+    ['identifiant absent', { id: '' }, { id: 'c1:mouvement-1' }],
+    ['libellé illisible', { label: 3 }, { label: '' }],
+    ['lien vide', { linkId: '' }, { linkId: undefined }],
+    ['effet sur les versements en texte', { depositsDelta: '-3.211' }, { depositsDelta: -3.21 }],
+    ['effet sur les versements illisible', { depositsDelta: 'x' }, { depositsDelta: undefined }],
+    ['marque PER illisible', { fromPer: 'oui' }, { fromPer: undefined }],
+  ])('%s : une copie corrigée, l’original intact', (_nom, broken, fixed) => {
+    const line = { ...sound, ...broken };
+    const before = JSON.stringify(line);
+    const [out] = migrate(accountWith([line])).accounts[0]?.movements ?? [];
+    expect(out).not.toBe(line);
+    expect(out).toEqual({ ...sound, ...fixed });
+    expect(JSON.stringify(line)).toBe(before);
+  });
+  it('forme comparable : identique, que les mouvements soient déjà connus ou relus d’un fichier', () => {
+    const doc = migrate(generateChaos({ seed: 2, movements: 300 }));
+    const first = canonicalize(doc);
+    expect(canonicalize(doc)).toBe(first);
+    expect(canonicalize(JSON.parse(JSON.stringify(doc)))).toBe(first);
+    const [a, ...rest] = doc.accounts;
+    const m = a?.movements[0];
+    if (!a || !m) throw new Error('document d’essai vide');
+    const changed = {
+      ...doc,
+      accounts: [{ ...a, movements: [{ ...m, label: 'autre' }, ...a.movements.slice(1)] }, ...rest],
+    };
+    expect(canonicalize(changed)).not.toBe(first);
+    expect(canonicalize(changed)).toBe(canonicalize(JSON.parse(JSON.stringify(changed))));
   });
 });

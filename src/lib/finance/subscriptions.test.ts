@@ -14,7 +14,7 @@ import {
 import { formatISODay } from '../dates';
 import { buildAgenda } from '../agenda';
 import { upcomingDebits } from '../homeAgenda';
-import { reviewSubscriptions } from '../planning';
+import { reviewSubscriptions } from '../subscriptionReview';
 import { emptyData } from '../schema';
 
 const sub = (over: Partial<Subscription> = {}): Subscription => ({

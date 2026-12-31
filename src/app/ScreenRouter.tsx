@@ -24,7 +24,7 @@ import { EvolutionRoute, SimulatorRoute, YieldRoute } from './routes/AnalysisRou
 import type { RouteContext, RouteProps } from './routes/context';
 import { HomeRoute } from './routes/HomeRoute';
 import { MonthRoute, PayslipsRoute, SubscriptionsRoute, WishesRoute } from './routes/PilotRoutes';
-import { ClosingSheet, RatesSheet, ShareSheet, StatementSheet } from './routes/RouterSheets';
+import { ClosingSheet, Lazy, RatesSheet, ShareSheet, StatementSheet } from './screens';
 import { SettingsRoute } from './routes/SettingsRoute';
 import { AgendaRoute, CalendarRoute, DonationsRoute } from './routes/TaxRoutes';
 import { ScreenFrame } from './ScreenFrame';
@@ -166,22 +166,37 @@ export const ScreenRouter = memo(function ScreenRouter({
     <ScreenFrame place={place} hiddenTabs={hiddenTabs} onSelectTab={onSelectTab}>
       {Route && <Route ctx={ctx} />}
       {ratesOpen && (
-        <RatesSheet ctx={ctx} proposals={rateProposals} fiscalWatch={fiscalWatch} onClose={() => setRatesOpen(false)} />
+        <Lazy>
+          <RatesSheet
+            ctx={ctx}
+            proposals={rateProposals}
+            fiscalWatch={fiscalWatch}
+            onClose={() => setRatesOpen(false)}
+          />
+        </Lazy>
       )}
-      {closingOpen && <ClosingSheet ctx={ctx} onClose={() => setClosingOpen(false)} />}
+      {closingOpen && (
+        <Lazy>
+          <ClosingSheet ctx={ctx} onClose={() => setClosingOpen(false)} />
+        </Lazy>
+      )}
       {statementFor && (
-        <StatementSheet ctx={ctx} accountId={statementFor.accountId} onClose={() => setStatementFor(null)} />
+        <Lazy>
+          <StatementSheet ctx={ctx} accountId={statementFor.accountId} onClose={() => setStatementFor(null)} />
+        </Lazy>
       )}
       {shareMarker !== null && (
-        <ShareSheet
-          ctx={ctx}
-          shareMarker={shareMarker}
-          shareReady={shareReady}
-          onShareDone={onShareDone}
-          onCapture={() => setCaptureSeq(n => n + 1)}
-          onBill={setSharedBill}
-          onPayslip={setSharedPayslip}
-        />
+        <Lazy>
+          <ShareSheet
+            ctx={ctx}
+            shareMarker={shareMarker}
+            shareReady={shareReady}
+            onShareDone={onShareDone}
+            onCapture={() => setCaptureSeq(n => n + 1)}
+            onBill={setSharedBill}
+            onPayslip={setSharedPayslip}
+          />
+        </Lazy>
       )}
     </ScreenFrame>
   );

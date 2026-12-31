@@ -6,7 +6,6 @@ import type { BankFee, Expense, PayRecord, Subscription } from '../../types';
 import { parseISODate } from '../../lib/dates';
 import { formatEUR, frenchDay, listFr } from '../../lib/format';
 import {
-  feesOfYear,
   findBankFees,
   findPay,
   findPriceChanges,
@@ -14,6 +13,7 @@ import {
   newBankFees,
   type FoundPay,
 } from '../../lib/statementInsights';
+import { feesOfYear } from '../../lib/bankFees';
 import type { StatementData } from '../../lib/statementImport';
 import { Button } from '../ui';
 

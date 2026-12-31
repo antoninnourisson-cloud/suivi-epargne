@@ -7,7 +7,7 @@ import { AlertTriangle, WifiOff } from 'lucide-react';
 import { Button } from '../components/ui';
 import { syncErrorText } from '../lib/syncErrors';
 import { AT_RISK_TEXT } from './SyncStatus';
-import { LocalBackupBanner } from '../components/sync/LocalBackupBanner';
+import { LazyBanner, LocalBackupBanner } from './screens';
 import type { PortfolioData } from '../hooks/usePortfolioData';
 import type { LastSave } from '../hooks/portfolio/syncContext';
 import type { GlobalAppData } from '../types';
@@ -183,13 +183,15 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
       </div>
     )}
     {data.localBackup && (
-      <LocalBackupBanner
-        backup={data.localBackup}
-        shown={shown}
-        onRestore={data.restoreLocalBackup}
-        onIgnore={data.dismissLocalBackup}
-        undo={data.recoverSetAside}
-      />
+      <LazyBanner>
+        <LocalBackupBanner
+          backup={data.localBackup}
+          shown={shown}
+          onRestore={data.restoreLocalBackup}
+          onIgnore={data.dismissLocalBackup}
+          undo={data.recoverSetAside}
+        />
+      </LazyBanner>
     )}
     {data.unreadableLocalCopy && (
       // Copie locale jamais envoyée sur Drive, mais illisible : on le dit (sinon elle serait

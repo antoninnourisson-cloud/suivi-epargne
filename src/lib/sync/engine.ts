@@ -43,23 +43,36 @@ export const canonicalWithoutView = (data: unknown): string =>
  * départager. Ceux des mois passés, eux, ne se recalculent plus : ils comptent. Travaille sur le texte déjà
  * calculé : refaire toute la forme canonique à chaque saisie coûterait trop cher sur un gros fichier.
  */
-export const withoutMonthPoints = (canon: string, month: string): string =>
-  canon.replace(/("(?:history|expensesHistory)":)(\[[^\]]*\])/g, (all: string, key: string, list: string) => {
-    let points: unknown;
-    // Liste d'une forme inattendue : laissée telle quelle, donc comptée comme une différence (rien n'est ignoré à tort).
-    try {
-      points = JSON.parse(list);
-    } catch (e) {
-      return ignore('liste illisible : laissée telle quelle, donc comptée comme une différence', all)(e);
+export const withoutMonthPoints = (canon: string, month: string): string => {
+  // Recherche de texte, sans expression régulière, et un seul assemblage à la fin : dix fois plus rapide sur
+  // un document de plusieurs Mo.
+  const lists: { open: number; end: number }[] = [];
+  for (const key of ['"history":[', '"expensesHistory":['])
+    for (let at = canon.indexOf(key); at !== -1; at = canon.indexOf(key, at + key.length)) {
+      const open = at + key.length - 1;
+      const close = canon.indexOf(']', open);
+      if (close !== -1) lists.push({ open, end: close + 1 });
     }
-    const past = Array.isArray(points)
-      ? points.filter(
-          (p: unknown) =>
-            !(p && typeof p === 'object' && 'date' in p && typeof p.date === 'string' && p.date.slice(0, 7) >= month),
-        )
-      : points;
-    return `${key}${JSON.stringify(past)}`;
-  });
+  let text = '';
+  let done = 0;
+  for (const { open, end } of lists.sort((x, y) => x.open - y.open)) {
+    text += canon.slice(done, open) + pastPoints(canon.slice(open, end), month);
+    done = end;
+  }
+  return text + canon.slice(done);
+};
+const pastPoints = (list: string, month: string): string => {
+  let points: unknown;
+  // Liste d'une forme inattendue : laissée telle quelle, donc comptée comme une différence (rien n'est ignoré à tort).
+  try {
+    points = JSON.parse(list);
+  } catch (e) {
+    return ignore('liste illisible : laissée telle quelle, donc comptée comme une différence', list)(e);
+  }
+  const isPast = (p: unknown) =>
+    !(p && typeof p === 'object' && 'date' in p && typeof p.date === 'string' && p.date.slice(0, 7) >= month);
+  return JSON.stringify(Array.isArray(points) ? points.filter(isPast) : points);
+};
 
 /** La session a pris fin (déconnexion) pendant une attente : plus rien ne doit être appliqué ni écrit. */
 export class SessionClosed extends Error {

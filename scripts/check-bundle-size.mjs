@@ -16,8 +16,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Plafonds, en kB. La mesure du jour et la marge restante s'affichent à chaque passage : aucune n'est recopiée ici.
-export const LIMIT_KB = 350;
-export const STARTUP_LIMIT_KB = 800;
+export const LIMIT_KB = 300;
+export const STARTUP_LIMIT_KB = 700;
 /** Noms de fichiers (avant l'empreinte) qui ne doivent jamais faire partie du démarrage. */
 export const LAZY_CHUNKS = ['charts'];
 

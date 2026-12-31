@@ -4,7 +4,7 @@ import { AccountType, type SavingsAccount, type StudentLoan } from '../types';
 import { loanOutflows, loanReserveAhead } from './loan';
 import { milestoneDates, type MilestoneForecast } from './milestoneDates';
 import type { Milestone } from './motivation';
-import { buildSoloPlan } from './planning';
+import { buildSoloPlan } from './soloPlan';
 
 const acc = (over: Partial<SavingsAccount>) =>
   ({

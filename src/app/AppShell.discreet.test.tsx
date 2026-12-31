@@ -18,7 +18,7 @@ const Harness: React.FC = () => {
       onOpenScreen={() => {}}
       syncPhase={{ kind: 'idle' }}
       lastSavedAt={null}
-      hasPendingEdits={false}
+      hasPendingEdits={() => false}
       entriesAtRisk={false}
       onRetrySync={() => {}}
       onReconnect={() => {}}
