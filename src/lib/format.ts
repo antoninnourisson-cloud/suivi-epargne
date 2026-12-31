@@ -53,7 +53,8 @@ export const withClearAmounts = <T>(build: () => T): T => {
 export const formatEUR = (n: number, decimals: 'auto' | 0 | 2 = 'auto'): string => {
   if (!Number.isFinite(n)) return '—';
   if (discreetAmounts) return DISCREET_AMOUNT;
-  if (decimals === 0) return EUR_ROUND.format(n);
+  // Au centime d'abord : 199 999,4999… € issu d'une somme vaut 199 999,50 €, donc 200 000 €, comme avec les centimes.
+  if (decimals === 0) return EUR_ROUND.format(round2(n));
   if (decimals === 2) return EUR_CENTS.format(n);
   return isRoundEuros(n) ? EUR_ROUND.format(n) : EUR_CENTS.format(n);
 };

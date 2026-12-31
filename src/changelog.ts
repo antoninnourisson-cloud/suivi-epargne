@@ -15,6 +15,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2026.12.31-11',
+    date: '2026-12-31',
+    title: 'Les mêmes chiffres partout',
+    items: [
+      '« Votre année » : le total mis de côté pouvait afficher 1 € de moins que les autres écrans. Il est maintenant additionné au centime près.',
+      "Demander à Pécule : un mouvement daté de plus tard n'est plus compté d'avance dans les soldes. La réponse dit la même chose que l'Accueil.",
+      'Importer : une ancienne copie dont un montant est écrit en texte est de nouveau acceptée.',
+    ],
+  },
+  {
     version: '2026.12.31-10',
     date: '2026-12-31',
     title: 'Connexion et sécurité',

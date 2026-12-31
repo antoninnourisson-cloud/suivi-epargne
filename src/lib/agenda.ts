@@ -378,7 +378,7 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
     fromKey: `${year}-01`,
     toKey: `${year}-12`,
   }).map(w => ({ month: Number(w.key.slice(5, 7)) - 1, saved: w.saved }));
-  const saved = monthly.reduce((s, x) => s + x.saved, 0);
+  const saved = sumEuros(monthly.map(m => m.saved));
   const sorted = [...monthly].sort((a, b) => b.saved - a.saved);
   const pay = computeMonthlyPay(data, year);
   const { total: interest, parental: parentalInterest } = yearInterest(data, year, asOfDate);

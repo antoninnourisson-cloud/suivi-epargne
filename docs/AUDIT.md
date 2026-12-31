@@ -41,19 +41,19 @@
 4. ✅ *Réglé le 31 décembre 2026 (lot 1.12 pour la restauration, lot 1.13 pour la mémoire pleine).* **Restaurer une copie peut perdre des données** (AUDIT-DATA-07 à 10, P1) : écrasement sans mise de côté, copie restaurée mais jamais enregistrée, dernière copie complète remplacée par un fichier vide, saisie non protégée quand le stockage est plein.
 5. ✅ *Réglé le 31 décembre 2026 (lots 1.12, 1.13 et 1.14).* **Des pannes se présentent comme des situations normales** (AUDIT-BUG-04, AUDIT-RES-02, AUDIT-BUG-03, P1) : « aucune sauvegarde » quand le réseau manque, tournée de rappels « réussie » quand Google refuse le jeton, enregistrement bloqué sans message quand Drive se tait.
 
-### Répartition des 209 constats
+### Répartition des 213 constats
 
 | Pilier | P0 | P1 | P2 | P3 | Total |
 |---|---|---|---|---|---|
-| 1. Argent, bugs, cas limites |  | 33 | 58 | 7 | 98 |
+| 1. Argent, bugs, cas limites |  | 33 | 58 | 11 | 102 |
 | 2. Architecture et volume |  |  | 16 | 2 | 18 |
 | 3. Sécurité et résilience | 1 | 2 | 9 | 1 | 13 |
 | 4. Direction artistique et usage |  |  | 56 | 7 | 63 |
 | 5. Dépôt |  |  | 7 | 3 | 10 |
 | 6. Produit |  |  |  | 7 | 7 |
-| **Ensemble** | **1** | **35** | **146** | **27** | **209** |
+| **Ensemble** | **1** | **35** | **146** | **31** | **213** |
 
-Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15. Quatre autres le même jour : AUDIT-FIN-35 à AUDIT-FIN-38, trouvés pendant le lot 1.7. Deux constats P3 ajoutés le 31 décembre 2026 : AUDIT-UI-26 et AUDIT-FIN-39, trouvés pendant le lot 2.4.
+Au départ, 197 constats : 211 observations relues une à une, dont les doublons ont été fusionnés, et 16 constats ajoutés à la synthèse. Trois constats P3 ajoutés le 25 décembre 2026 : AUDIT-FIN-33 (repéré pendant le lot 1.1), AUDIT-UX-32 et AUDIT-PROD-07 (demandes du propriétaire). Un constat P2 ajouté le même jour : AUDIT-DATA-20, trouvé par la contre-lecture du lot 1.1. Un constat P3 ajouté le 30 décembre 2026 : AUDIT-FIN-34, trouvé par la contre-lecture du lot 1.15. Quatre autres le même jour : AUDIT-FIN-35 à AUDIT-FIN-38, trouvés pendant le lot 1.7. Deux constats P3 ajoutés le 31 décembre 2026 : AUDIT-UI-26 et AUDIT-FIN-39, trouvés pendant le lot 2.4. Quatre constats P3 de plus le même jour, trouvés par les comparaisons à grande échelle des lots 5.2 et 5.3 : AUDIT-FIN-40 à AUDIT-FIN-42 et AUDIT-DATA-22.
 
 ---
 
@@ -209,6 +209,9 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 | [AUDIT-FIN-37](#audit-fin-37) | P3 | Assurance vie en fonds euros : les prélèvements sociaux retenus chaque année par l'assureur ne sont pas retirés des intérêts affichés | 1.10 |
 | [AUDIT-FIN-38](#audit-fin-38) | P3 | « Votre année 2025 » : les intérêts d'avant 2026 sont calculés avec les prélèvements sociaux de 2026 | 1.10 |
 | [AUDIT-FIN-39](#audit-fin-39) | P3 | Corriger ensemble les deux parts d'un compte pouvait dater une correction un jour trop tard | 2.4 |
+| [AUDIT-FIN-40](#audit-fin-40) | P3 | Un versement dont le libellé parle d’intérêts compte à la fois comme épargne et comme intérêts | 4.2 |
+| [AUDIT-FIN-41](#audit-fin-41) | P3 | « Votre année » pouvait afficher 1 € de moins sur le total mis de côté | 5.2 |
+| [AUDIT-FIN-42](#audit-fin-42) | P3 | Le résumé donné à Gemini comptait déjà un mouvement daté de plus tard | 5.2 |
 
 <a id="audit-fin-01"></a>
 
@@ -778,6 +781,39 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Remédiation cible** : lire ce jour une fois, sur le compte tel qu'il était.
 - **Tests attendus** : les deux parts corrigées ensemble, solde de départ retiré.
 
+#### AUDIT-FIN-40 · `[P3 - Évolution Produit]` · Un versement dont le libellé parle d’intérêts compte à la fois comme épargne et comme intérêts
+
+**Statut** : `[OUVERT]` · **Lot** : 4.2 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : `src/lib/finance/savings.ts` (`isSavingsFlow`), `src/lib/finance/interest.ts` (`isInterestMovement`)
+- **Preuve** : trouvé par la concordance du lot 5.2. Un versement de 12,35 € sans marque, nommé « Régularisation trimestrielle des intérêts créditeurs », figure dans « mis de côté » et dans les intérêts de « Votre année ». L’ajout rapide, « Actualiser », la lecture d’un relevé et la clôture posent la marque ; un mouvement renommé après coup, ou saisi avant le 29 octobre 2026, ne l’a pas.
+- **Conséquence** : le même argent est annoncé deux fois, jusqu’à ce que la clôture de l’année le range en intérêts.
+- **Cause racine** : la nature d’un mouvement se lit dans sa marque pour l’épargne, et dans son libellé pour les intérêts.
+- **Remédiation cible** : ne pas deviner : un virement d’intérêts fait à la main entre deux comptes porte le même libellé et reste de l’épargne. Demander une fois, sur le mouvement (« Ce sont des intérêts, ou de l’argent que vous avez versé ? »), garder la réponse avec lui, et la faire lire par les deux règles.
+- **Tests attendus** : réponse « intérêts », réponse « versement », sans réponse ; compte de placement ; le test marqué « AUDIT-FIN-40, ouvert » de `src/test/chaos/concordance.test.ts` redevient ordinaire.
+
+#### AUDIT-FIN-41 · `[P3 - Évolution Produit]` · « Votre année » pouvait afficher 1 € de moins sur le total mis de côté
+
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (somme en centimes entiers dans `computeYearReview`, et tout montant affiché sans centimes part du montant au centime dans `formatEUR` ; protégé par `src/test/chaos/concordance.test.ts` et `src/lib/format.test.ts`) · **Lot** : 5.2 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : `src/lib/agenda.ts` (`computeYearReview`), `src/lib/format.ts` (`formatEUR`)
+- **Preuve** : trouvé par la concordance du lot 5.2, sur un document inventé de 5 000 mouvements : 287 026 € affichés pour 287 026,50 €.
+- **Conséquence** : un euro d’écart avec les autres écrans, quand le total tombe sur cinquante centimes.
+- **Cause racine** : douze montants additionnés en nombres à virgule, puis arrondis à l’euro sans repasser par le centime.
+- **Remédiation cible** : additionner en centimes, et arrondir au centime avant d’arrondir à l’euro, à un seul endroit.
+- **Tests attendus** : le cas trouvé, et un total qui finit par 49,999 999 centimes.
+
+#### AUDIT-FIN-42 · `[P3 - Évolution Produit]` · Le résumé donné à Gemini comptait déjà un mouvement daté de plus tard
+
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`buildAskSnapshot` lit les soldes du jour avec `currentBalance`, comme l’Accueil ; protégé par `src/test/chaos/concordance.test.ts`, aux 24 dates) · **Lot** : 5.2 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : `src/lib/askSnapshot.ts` (`totaux`, `comptes`)
+- **Preuve** : trouvé par la concordance du lot 5.2 : 1 000 € au 31 janvier et 500 € datés du 10 février donnent 1 000 € sur l’Accueil et 1 500 € dans le résumé.
+- **Conséquence** : une réponse de « Demander à Pécule » pouvait contredire l’Accueil tant que la date n’était pas passée.
+- **Cause racine** : le résumé lisait le montant du compte au lieu du solde du jour.
+- **Remédiation cible** : la même fonction que l’Accueil.
+- **Tests attendus** : soldes, part propre et part des parents, compte par compte, aux 24 dates.
+
 ### Dates et calendrier
 
 | Constat | Sév. | Titre | Lot |
@@ -962,6 +998,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 | [AUDIT-DATA-19](#audit-data-19) | P2 | Réponse de l'IA gardée sans contrôle de forme : une tranche vide fait échouer l'app à chaque ouverture | 1.11 |
 | [AUDIT-DATA-20](#audit-data-20) | P2 | Fiche d'un compte : « Solde total » vidé enregistre 0 €, sans question ni « Annuler » | 1.5 |
 | [AUDIT-DATA-21](#audit-data-21) | P2 | Deux comptes Google sur le même appareil : les copies locales connaissent leur fichier, pas leur compte | 1.13 |
+| [AUDIT-DATA-22](#audit-data-22) | P3 | Import : un ancien fichier dont un montant est écrit en texte était refusé | 5.3 |
 
 <a id="audit-data-01"></a>
 
@@ -1313,6 +1350,17 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 - **Remédiation cible** : Avec le passage des copies à IndexedDB (lot 1.13), noter à côté de chacune l'empreinte du compte (identifiant opaque de Drive, sans droit Google supplémentaire). Une copie d'un autre compte n'est ni proposée, ni signalée, ni effacée. Même compte et fichier recréé : la copie est proposée normalement.
 - **Tests attendus** : syncController.test.ts : deux comptes, avec fichier absent, abîmé, vide ou sain, et reconnexion avec un autre compte pendant une saisie.
 
+
+#### AUDIT-DATA-22 · `[P3 - Évolution Produit]` · Import : un ancien fichier dont un montant est écrit en texte était refusé
+
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`validateImport` lit un montant comme `migrate` ; protégé par `src/test/chaos/roundtrip.test.ts`) · **Lot** : 5.3 · **Effort** : petit · **Vérification** : reproduit
+
+- **Emplacements** : `src/lib/schema.ts` (`validateImport`)
+- **Preuve** : trouvé par l’aller-retour du lot 5.3 : le fichier d’exemple de janvier 2026 (« 812.5 » entre guillemets) se charge depuis Drive, mais l’import le refusait, « montant invalide ».
+- **Conséquence** : une copie ancienne et saine ne pouvait pas être reprise par « Importer ».
+- **Cause racine** : le contrôle avant import avait sa propre lecture des montants.
+- **Remédiation cible** : la même lecture des deux côtés ; un texte qui n’est pas un nombre reste refusé.
+- **Tests attendus** : le fichier d’exemple de janvier 2026, et un montant « x ».
 ### Défauts et états incohérents
 
 | Constat | Sév. | Titre | Lot |
@@ -4018,6 +4066,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 4.2 | [AUDIT-UX-09](#audit-ux-09) | P2 | Journal : deux actions sous chaque ligne, dont une qui se lit comme un état | `[OUVERT]` |
 | 4.2 | [AUDIT-UX-10](#audit-ux-10) | P2 | Journal : recherche, filtre par compte et filtre par type sont trois outils séparés | `[OUVERT]` |
 | 4.2 | [AUDIT-FIN-35](#audit-fin-35) | P3 | Noter un retrait sur un PEA de moins de 5 ans ne dit pas que le plan se ferme | `[OUVERT]` |
+| 4.2 | [AUDIT-FIN-40](#audit-fin-40) | P3 | Un versement dont le libellé parle d’intérêts compte à la fois comme épargne et comme intérêts | `[OUVERT]` |
 | 4.3 | [AUDIT-UX-06](#audit-ux-06) | P2 | Réglages repliés du Pilotage : leur valeur est cachée sur téléphone | `[OUVERT]` |
 | 4.3 | [AUDIT-UX-07](#audit-ux-07) | P2 | Boutons grisés sans explication, contre la règle écrite du kit | `[OUVERT]` |
 | 4.3 | [AUDIT-UX-22](#audit-ux-22) | P2 | Abonnements : « Modifier » semble ne rien faire sur téléphone | `[OUVERT]` |
@@ -4032,3 +4081,6 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 4.6 | [AUDIT-PROD-05](#audit-prod-05) | P3 | Évolution : raccourcis clavier sur ordinateur | `[OUVERT]` |
 | 4.6 | [AUDIT-PROD-06](#audit-prod-06) | P3 | Évolution : un historique des opérations, pour revenir en arrière après la disparition du message « Annuler » | `[OUVERT]` |
 | 4.6 | [AUDIT-PROD-07](#audit-prod-07) | P3 | Évolution : un parcours guidé, une fois au premier lancement, puis dans les Paramètres | `[OUVERT]` |
+| 5.2 | [AUDIT-FIN-41](#audit-fin-41) | P3 | « Votre année » pouvait afficher 1 € de moins sur le total mis de côté | `[RÉSOLU]` |
+| 5.2 | [AUDIT-FIN-42](#audit-fin-42) | P3 | Le résumé donné à Gemini comptait déjà un mouvement daté de plus tard | `[RÉSOLU]` |
+| 5.3 | [AUDIT-DATA-22](#audit-data-22) | P3 | Import : un ancien fichier dont un montant est écrit en texte était refusé | `[RÉSOLU]` |

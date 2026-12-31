@@ -744,8 +744,8 @@ export const validateImport = (raw: unknown): string[] => {
         errors.push(`Compte n° ${i + 1} : identifiant ou nom manquant.`);
       else
         for (const k of ['totalAmount', 'ownedAmount', 'parentalCapital'] as const) {
-          if (a[k] !== undefined && !(typeof a[k] === 'number' && Number.isFinite(a[k])))
-            errors.push(`${a.name} : montant « ${k} » invalide.`);
+          // Même lecture que migrate() : un montant écrit en texte (« 812.5 ») est accepté, comme au chargement.
+          if (a[k] !== undefined && finite(a[k]) === undefined) errors.push(`${a.name} : montant « ${k} » invalide.`);
         }
     });
   if (isFromNewerApp(raw))

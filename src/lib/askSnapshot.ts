@@ -14,12 +14,13 @@ import { withClosedAccounts } from './closedAccounts';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { accountCeiling } from './finance/ceilings';
 import { loanStatus, reservableOf } from './loan';
-import { round2 } from './money';
+import { round2, sumEuros } from './money';
 import { formatISODay, localMonthKey, shiftMonth } from './dates';
 import {
   computeCreditedInterest,
   computeCreditedParentalInterest,
   computeMaturityCountdown,
+  currentBalance,
   computeMonthlyPay,
   depositRoom,
   isSubscriptionRunning,
@@ -118,9 +119,16 @@ export const buildAskSnapshot = (
   const year = today.getFullYear();
   const trackingStart = data.config?.trackingStartDate;
 
+  // Soldes du jour, comme sur l'Accueil : un mouvement daté de plus tard n'y est pas encore.
+  const balances = accounts.map(a => ({
+    a,
+    total: currentBalance(a, asOf, 'total'),
+    own: currentBalance(a, asOf),
+    parental: currentBalance(a, asOf, 'parental'),
+  }));
   // Comptes : le plus gros solde d'abord (ordre stable : puis le nom).
-  const sorted = [...accounts].sort((a, b) => b.totalAmount - a.totalAmount || a.name.localeCompare(b.name, 'fr'));
-  const comptes = sorted.map(a => {
+  const sorted = [...balances].sort((x, y) => y.total - x.total || x.a.name.localeCompare(y.a.name, 'fr'));
+  const comptes = sorted.map(({ a, total, own, parental }) => {
     // Sans plafond : rien d'écrit, jamais « 0 € ».
     const ceiling = accountCeiling(a, fiscal) || undefined;
     const maturity = computeMaturityCountdown(a, fiscal, today);
@@ -129,9 +137,9 @@ export const buildAskSnapshot = (
       nom: a.name,
       type: a.type,
       etablissement: a.institution || undefined,
-      solde: eur(a.totalAmount),
-      partPropre: eur(a.ownedAmount),
-      capitalParental: a.parentalCapital > 0 ? eur(a.parentalCapital) : undefined,
+      solde: eur(total),
+      partPropre: eur(own),
+      capitalParental: parental > 0 ? eur(parental) : undefined,
       tauxPct: typeof a.interestRate === 'number' ? rateOn(a, today) : undefined,
       tauxAnnonce: announced ? { tauxPct: announced.rate, aPartirDu: announced.from } : undefined,
       plafond: eur(ceiling),
@@ -239,16 +247,16 @@ export const buildAskSnapshot = (
   const interestToDate = computeCreditedParentalInterest(withClosedAccounts(data), year, fiscal, today);
   const interestOfYear = computeCreditedParentalInterest(withClosedAccounts(data), year, fiscal);
   const restitution = data.parentalRestitution;
-  const parentalCapital = accounts.reduce((s, a) => s + (a.parentalCapital > 0 ? a.parentalCapital : 0), 0);
+  const parentalCapital = sumEuros(balances.map(b => Math.max(0, b.parental)));
   const tax = extras.taxEstimate;
   const rfr = data.config?.rfrByYear ?? {};
 
   const snapshot: Snapshot = {
     date: asOf,
     totaux: {
-      solde: sum(accounts.map(a => a.totalAmount)),
-      partPropre: sum(accounts.map(a => a.ownedAmount)),
-      capitalParental: round2(parentalCapital),
+      solde: sumEuros(balances.map(b => b.total)),
+      partPropre: sumEuros(balances.map(b => b.own)),
+      capitalParental: parentalCapital,
       nombreDeComptes: accounts.length,
     },
     epargne: {
@@ -291,9 +299,9 @@ export const buildAskSnapshot = (
       : restitution?.done
         ? { faite: true, date: restitution.done.date, montantRendu: sum(restitution.done.accounts.map(a => a.amount)) }
         : restitution?.plannedDate
-          ? { faite: false, datePrevue: restitution.plannedDate, capitalParentalARendre: round2(parentalCapital) }
+          ? { faite: false, datePrevue: restitution.plannedDate, capitalParentalARendre: parentalCapital }
           : parentalCapital > 0
-            ? { faite: false, capitalParentalARendre: round2(parentalCapital) }
+            ? { faite: false, capitalParentalARendre: parentalCapital }
             : undefined,
     pretEtudiant:
       loan && loan.ahead.length > 0

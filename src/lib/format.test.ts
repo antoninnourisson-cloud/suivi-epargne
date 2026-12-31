@@ -37,6 +37,10 @@ describe('formatEUR', () => {
   });
   it('arrondit ou force les centimes sur demande', () => {
     expect(norm(formatEUR(1249.6, 0))).toBe('1 250 €');
+    // Une somme de montants au centime peut finir par …,49999 : elle vaut 50 centimes, arrondis comme eux.
+    expect(norm(formatEUR(100000.01 + 100000.03 + 0.46, 0))).toBe(norm(formatEUR(200000.5, 0)));
+    expect(norm(formatEUR(200000.5, 0))).toBe('200 001 €');
+    expect(norm(formatEUR(-200000.49999999997, 0))).toBe(norm(formatEUR(-200000.5, 0)));
     expect(norm(formatEUR(250, 2))).toBe('250,00 €');
   });
   it('signe explicitement les écarts', () => {

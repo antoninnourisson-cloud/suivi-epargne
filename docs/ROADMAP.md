@@ -7,10 +7,10 @@
 
 | | |
 |---|---|
-| **Statut global** | Phase 1 terminée (lots 1.0 à 1.15), phase 2 commencée. 22 lots sur 45, 137 constats fermés sur 209. Le lot 2.2 est écrit et publié ; restent deux choix du propriétaire, sans urgence (protections GitHub, mises de côté le 31 décembre 2026 ; site servi par Cloudflare, avant le 4 mars 2027) |
+| **Statut global** | Phase 1 terminée (lots 1.0 à 1.15), phase 2 commencée. 24 lots sur 45, 140 constats fermés sur 213. Le lot 2.2 est écrit et publié ; restent deux choix du propriétaire, sans urgence (protections GitHub, mises de côté le 31 décembre 2026 ; site servi par Cloudflare, avant le 4 mars 2027) |
 | **Phase active** | Phase 2 : Architecture, typage, sécurité, performance et dépôt |
 | **Prochain lot à exécuter** | [Lot 2.7](#lot-2-7) |
-| **Dernier lot validé** | [Lot 2.6](#lot-2-6), 31 décembre 2026 (`git log --grep "lot 2.6"`). Avant lui : [lot 2.5](#lot-2-5) (`cbf5bbc`), [lot 2.4](#lot-2-4) (`77874fc`), [lot 2.3](#lot-2-3) (`0bca9c4`), [lot 2.2](#lot-2-2) (`f4abf74`, publié, pas clos), [lot 2.1](#lot-2-1) (`86a4292`), [lot 1.14](#lot-1-14) (`ded0eec`), [lot 1.13](#lot-1-13) (`662488f`), [lot 1.12](#lot-1-12) (`ce7d180`), [lot 1.11](#lot-1-11) (`801b006`), [lot 1.10](#lot-1-10) (`902be22`), [lot 1.9](#lot-1-9) (`9d30d19`), [lot 1.8](#lot-1-8) (`2cafd28`), [lot 1.7](#lot-1-7) (`31c2e99`, `70aee53`, `26ed164`), [lot 1.15](#lot-1-15) (`8aa97dc`, `a024616`, `0fae857`, `f6043f0`), [lot 1.6](#lot-1-6) (`c34aa5f`), [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
+| **Dernier lot validé** | [Lot 5.3](#lot-5-3) et [lot 5.2](#lot-5-2), en avance, 31 décembre 2026 (`git log --grep "lot 5.3"`). Avant eux : [lot 2.6](#lot-2-6) (`e593084`), [lot 2.5](#lot-2-5) (`cbf5bbc`), [lot 2.4](#lot-2-4) (`77874fc`), [lot 2.3](#lot-2-3) (`0bca9c4`), [lot 2.2](#lot-2-2) (`f4abf74`, publié, pas clos), [lot 2.1](#lot-2-1) (`86a4292`), [lot 1.14](#lot-1-14) (`ded0eec`), [lot 1.13](#lot-1-13) (`662488f`), [lot 1.12](#lot-1-12) (`ce7d180`), [lot 1.11](#lot-1-11) (`801b006`), [lot 1.10](#lot-1-10) (`902be22`), [lot 1.9](#lot-1-9) (`9d30d19`), [lot 1.8](#lot-1-8) (`2cafd28`), [lot 1.7](#lot-1-7) (`31c2e99`, `70aee53`, `26ed164`), [lot 1.15](#lot-1-15) (`8aa97dc`, `a024616`, `0fae857`, `f6043f0`), [lot 1.6](#lot-1-6) (`c34aa5f`), [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
 | **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · ✅ ~~1er janvier 2027 : restitution (1.2)~~, remplacée par l'argent gardé (1.15) : le propriétaire touche « Garder cet argent » dans Comptes › Parents |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
 
@@ -52,6 +52,7 @@
 - Lot 2.4 clos le 31 décembre 2026. Un calcul d'argent se fait en `Cents` (`src/lib/cents.ts`) : `toCents` à l'entrée, `fromCents` à la sortie, comparaison à `ZERO`, jamais `if (montant)`. Une somme se partage avec `shareOut`, qui dit où vont les centimes restants. Intérêts et projections restent en nombres réels, arrondis au résultat. Une date ou un nombre devient du texte dans `src/lib/format.ts` seulement (le lint refuse le reste, `src/lintRules.test.ts`). Une clé de l'appareil passe par `createKeyStore` (`src/lib/keyStore.ts`) : illisible (`KeyUnreadableError`) n'est jamais « absente ». Autres sources uniques : `labels.ts`, `median.ts`, `base64.ts`, `readFile.ts`, `shiftMonth` et `addDays` dans `dates.ts`.
 - Lot 2.5 clos le 31 décembre 2026. Où est passé le code des grands écrans : l'Accueil calcule dans `src/components/dashboard/useHomeModel.ts` et ses boutons agissent dans `homeActions.ts` (une tâche de plus : `src/lib/home` et ce fichier, rien d'autre) ; `ScreenRouter` choisit une route de `src/app/routes`, chaque route branche un écran ; les actions sont rangées par domaine dans `src/app/actions` ; le rituel de paie vit dans `src/lib/payDraft*.ts` (calculs) et `src/components/pilot/pay` ; la clôture dans `src/components/year/closing` ; Rendement dans `src/components/yield` ; la fiche d'un compte dans `src/lib/accountDraft.ts` et `src/components/accounts/form` ; le verrou dans `src/components/lock`. Les emplacements cités par l'audit pour ces écrans datent d'avant. Le lint refuse plus de 300 lignes dans un fichier de ces dossiers : quand un écran grossit, on sort un modèle ou une carte, on ne relève pas la limite. Le contrôle « rien n'a changé à l'écran » s'est fait sur 111 écrans, en trois largeurs, avant et après : même contenu de page une fois l'écran posé, même feuille de style. Comparer les images au pixel ne suffit pas : le navigateur lisse les courbes différemment d'une fois à l'autre.
 - Lot 2.6 clos le 31 décembre 2026. Une route du serveur s'ajoute dans `worker/src/routes.ts` : le plafond par compte vient tout seul pour ce qui écrit. Un corps reçu se lit avec `readBodyText` (`src/lib/boundedBody.ts`), jamais avec `req.text()`. Un fichier envoyé à Gemini se mesure avec `FILE_MAX_BYTES`. Un nouvel exemple au centime dans un document s'ajoute à `scripts/doc-amounts.json` après relecture, sinon le commit est refusé ; un montant réel se retire.
+- Lots 5.2 et 5.3 faits le 31 décembre 2026, en avance, pendant que les données extrêmes étaient fraîches. `src/test/chaos/witness.ts` recalcule tout à part, en centimes, sans rien importer des calculs de l'app : un nouvel écran qui montre un solde, une épargne ou des intérêts s'ajoute à `concordance.test.ts`. Un écart se règle dans l'app, jamais dans le témoin sans raison écrite. Reste ouvert AUDIT-FIN-40 (lot 4.2), gardé par un test qui échouera le jour où il sera corrigé. Mille graines avant la recette (lot 5.6).
 - La grande boucle aléatoire de `invariants.test.ts` est coupée en huit parts : une seule dépassait deux minutes sur un ordinateur occupé.
 - `NumberInput` a un mode « proposition » (`proposal`) : champ vidé = aucune saisie. Le lot 1.5 l'étend aux autres champs (AUDIT-DATA-20 en fait partie).
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
@@ -64,11 +65,11 @@
 | 1. Fiabilité financière, données et infrastructure de test | 16 / 16 | 114 | 1 | 35 | 73 | 5 |
 | 2. Architecture, typage, sécurité, performance et dépôt | 5 / 8 | 30 |  |  | 24 | 6 |
 | 3. Direction artistique, design system et cinq états | 0 / 9 | 41 |  |  | 33 | 8 |
-| 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 24 |  |  | 16 | 8 |
-| 5. Stress-Test Chaos, contre-audit et recette v1.0 | 1 / 6 |  |  |  |  |  |
-| **Ensemble** | **22 / 45** | **209** | **1** | **35** | **146** | **27** |
+| 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 25 |  |  | 16 | 9 |
+| 5. Stress-Test Chaos, contre-audit et recette v1.0 | 3 / 6 | 3 |  |  |  | 3 |
+| **Ensemble** | **24 / 45** | **213** | **1** | **35** | **146** | **31** |
 
-Constats fermés : 137 sur 209 (lot 2.6 : AUDIT-SEC-02 à 07, AUDIT-RES-06 ; lot 2.5 : AUDIT-ARCH-03 ; lot 2.4 : AUDIT-ARCH-02, 04, 05, 07, AUDIT-FIN-39 ; lot 2.3 : AUDIT-TEST-03 ; lot 2.2 : AUDIT-CI-02, AUDIT-REPO-06 ; lot 2.1 : AUDIT-ARCH-08, AUDIT-REPO-01 à 04, AUDIT-TYPE-01, 03 ; lot 1.14 : AUDIT-RES-02 à 05, AUDIT-ARCH-06, AUDIT-BUG-13, 14 ; lot 1.13 : AUDIT-BUG-03, 09 à 12, AUDIT-DATA-10, 15, 21, AUDIT-UX-26, AUDIT-UX-27 ; lot 1.12 : AUDIT-ARCH-01, AUDIT-BUG-04, AUDIT-BUG-26, AUDIT-DATA-07 à 09, 13, 14, 16 ; lot 1.11 : AUDIT-DATA-11, 12, 19 ; lot 1.10 : AUDIT-TIME-01 à 10, AUDIT-FIN-37, AUDIT-FIN-38 ; lot 1.9 : AUDIT-FIN-18, 24, 26, 29, 31, 34, AUDIT-BUG-15, AUDIT-BUG-27 ; lot 1.8 : AUDIT-FIN-16, 17, 19, 27, AUDIT-BUG-05, AUDIT-BUG-08 ; lot 1.7 : AUDIT-FIN-12 à 15, 21 à 23, 25, 28, 32, 33, AUDIT-UX-30 ; lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
+Constats fermés : 140 sur 213 (lot 5.3 : AUDIT-DATA-22 ; lot 5.2 : AUDIT-FIN-41, 42 ; lot 2.6 : AUDIT-SEC-02 à 07, AUDIT-RES-06 ; lot 2.5 : AUDIT-ARCH-03 ; lot 2.4 : AUDIT-ARCH-02, 04, 05, 07, AUDIT-FIN-39 ; lot 2.3 : AUDIT-TEST-03 ; lot 2.2 : AUDIT-CI-02, AUDIT-REPO-06 ; lot 2.1 : AUDIT-ARCH-08, AUDIT-REPO-01 à 04, AUDIT-TYPE-01, 03 ; lot 1.14 : AUDIT-RES-02 à 05, AUDIT-ARCH-06, AUDIT-BUG-13, 14 ; lot 1.13 : AUDIT-BUG-03, 09 à 12, AUDIT-DATA-10, 15, 21, AUDIT-UX-26, AUDIT-UX-27 ; lot 1.12 : AUDIT-ARCH-01, AUDIT-BUG-04, AUDIT-BUG-26, AUDIT-DATA-07 à 09, 13, 14, 16 ; lot 1.11 : AUDIT-DATA-11, 12, 19 ; lot 1.10 : AUDIT-TIME-01 à 10, AUDIT-FIN-37, AUDIT-FIN-38 ; lot 1.9 : AUDIT-FIN-18, 24, 26, 29, 31, 34, AUDIT-BUG-15, AUDIT-BUG-27 ; lot 1.8 : AUDIT-FIN-16, 17, 19, 27, AUDIT-BUG-05, AUDIT-BUG-08 ; lot 1.7 : AUDIT-FIN-12 à 15, 21 à 23, 25, 28, 32, 33, AUDIT-UX-30 ; lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
 
 ---
 
@@ -705,7 +706,7 @@ Constats fermés : 137 sur 209 (lot 2.6 : AUDIT-SEC-02 à 07, AUDIT-RES-06 ; lot
 
 - [ ] **Lot 4.2 : Mouvements : densité, recherche et filtres**
   - **But** : Trouver et comprendre un mouvement en deux gestes.
-  - **Constats** (4 P2, 1 P3) : [AUDIT-UI-18](AUDIT.md#audit-ui-18) P2 · [AUDIT-UX-08](AUDIT.md#audit-ux-08) P2 · [AUDIT-UX-09](AUDIT.md#audit-ux-09) P2 · [AUDIT-UX-10](AUDIT.md#audit-ux-10) P2 · [AUDIT-FIN-35](AUDIT.md#audit-fin-35) P3
+  - **Constats** (4 P2, 2 P3) : [AUDIT-UI-18](AUDIT.md#audit-ui-18) P2 · [AUDIT-UX-08](AUDIT.md#audit-ux-08) P2 · [AUDIT-UX-09](AUDIT.md#audit-ux-09) P2 · [AUDIT-UX-10](AUDIT.md#audit-ux-10) P2 · [AUDIT-FIN-35](AUDIT.md#audit-fin-35) P3 · [AUDIT-FIN-40](AUDIT.md#audit-fin-40) P3
   - **Fichiers** : `src/components/search/SearchSheet.tsx`, `src/components/Journal.tsx`, `src/app/useAccountActions.ts`, `src/components/Donations.tsx`, `src/components/MovementSearch.tsx`
   - **Critères d'acceptation**
     - Dix lignes au moins par écran à 412 × 915.
@@ -713,6 +714,7 @@ Constats fermés : 137 sur 209 (lot 2.6 : AUDIT-SEC-02 à 07, AUDIT-RES-06 ; lot
     - Toucher un résultat ouvre le mouvement, mis en évidence dans sa liste.
     - Les actions d'une ligne sont dans son détail ; « Pas de l'épargne » s'annonce et s'annule.
     - Un nom long ne cache jamais un montant.
+    - Un mouvement qui parle d'intérêts est de l'épargne ou des intérêts, selon votre réponse, jamais les deux.
   - **Tests attendus**
     - Recherche avec accents, montant, date et compte ; 25 000 mouvements.
 
@@ -795,7 +797,7 @@ Constats fermés : 137 sur 209 (lot 2.6 : AUDIT-SEC-02 à 07, AUDIT-RES-06 ; lot
 
 <a id="lot-5-2"></a>
 
-- [ ] **Lot 5.2 : Concordance au centime entre toutes les vues**
+- [x] **Lot 5.2 : Concordance au centime entre toutes les vues** (31 décembre 2026, en avance)
   - **But** : Un même chiffre, calculé par deux chemins, est le même partout.
   - **Constats revérifiés à grande échelle** : [AUDIT-FIN-16](AUDIT.md#audit-fin-16) · [AUDIT-FIN-23](AUDIT.md#audit-fin-23) · [AUDIT-FIN-25](AUDIT.md#audit-fin-25) · [AUDIT-TIME-02](AUDIT.md#audit-time-02) · [AUDIT-DATA-12](AUDIT.md#audit-data-12)
   - **Fichiers** : `src/test/chaos/concordance.test.ts` (nouveau)
@@ -810,7 +812,7 @@ Constats fermés : 137 sur 209 (lot 2.6 : AUDIT-SEC-02 à 07, AUDIT-RES-06 ; lot
 
 <a id="lot-5-3"></a>
 
-- [ ] **Lot 5.3 : Aller-retour des exports et des imports**
+- [x] **Lot 5.3 : Aller-retour des exports et des imports** (31 décembre 2026, en avance)
   - **But** : Exporter puis importer rend exactement le même document.
   - **Constats revérifiés à grande échelle** : [AUDIT-DATA-07](AUDIT.md#audit-data-07) · [AUDIT-DATA-08](AUDIT.md#audit-data-08) · [AUDIT-DATA-10](AUDIT.md#audit-data-10) · [AUDIT-DATA-11](AUDIT.md#audit-data-11) · [AUDIT-RES-06](AUDIT.md#audit-res-06)
   - **Fichiers** : `src/test/chaos/roundtrip.test.ts` (nouveau)
