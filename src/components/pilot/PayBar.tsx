@@ -7,7 +7,7 @@
 // écrit en toutes lettres. Les montants passent par les formateurs partagés (mode discret).
 // ================================================
 import React from 'react';
-import type { PayBar as PayBarData, PayBarKey } from '../../lib/pilotView';
+import { overSentence, type PayBar as PayBarData, type PayBarKey } from '../../lib/pilotView';
 import { formatEUR } from '../../lib/format';
 import { MoneyText } from '../ui';
 
@@ -29,10 +29,13 @@ interface PayBarProps {
   decimals?: 0 | 2;
   /** Précision sous le montant d'une part (« dont prime 500 € »…). */
   notes?: Partial<Record<PayBarKey, React.ReactNode>>;
+  /** Tout est déjà viré : la phrase « trop réparti » ne demande plus de baisser l'épargne. */
+  settled?: boolean;
   className?: string;
 }
 
-export const PayBar: React.FC<PayBarProps> = ({ bar, notes = {}, decimals, className = '' }) => {
+export const PayBar: React.FC<PayBarProps> = ({ bar, notes = {}, decimals, settled, className = '' }) => {
+  const over = overSentence(bar, settled);
   const segments = bar.parts.flatMap(p => {
     const cut = p.planned !== undefined ? Math.max(0, p.planned - p.amount) : 0;
     return [
@@ -70,6 +73,7 @@ export const PayBar: React.FC<PayBarProps> = ({ bar, notes = {}, decimals, class
       {bar.missingFixed > 0 && (
         <p className="mt-2 text-sm font-medium text-error">Il manque {formatEUR(bar.missingFixed)} pour les virements fixes.</p>
       )}
+      {over && <p className="mt-2 text-sm font-medium text-error">{over}</p>}
     </div>
   );
 };

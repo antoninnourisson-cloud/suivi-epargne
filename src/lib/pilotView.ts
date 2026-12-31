@@ -5,6 +5,7 @@ import type { PlacementStep } from './finance';
 import type { PayAllocation } from './payDistribution';
 import { AccountType } from '../types';
 import { formatEUR } from './format';
+import { cents } from './money';
 import { EXTRA_NATURE_TITLE } from './extraNature';
 
 // ---------------------------------------------------------------------------
@@ -28,6 +29,8 @@ export interface PayBar {
   total: number;
   /** > 0 : il manque cette somme pour les virements fixes (le plaisir vaut alors 0 sur la barre). */
   missingFixed: number;
+  /** > 0 : on place cette somme de plus que l'argent disponible, virements fixes couverts. */
+  over: number;
   /** Texte complet de la barre (role="img"). */
   label: string;
 }
@@ -49,7 +52,7 @@ export const payBarParts = (a: PayAllocation): PayBar => {
         ...(a.plannedProjects > 0 ? [{ key: 'projects' as const, label: 'Épargne projets', amount: a.projects, ...cutOf(a.projects, a.plannedProjects) }] : []),
         { key: 'leisure', label: 'Plaisir', amount: Math.max(0, a.leisure), ...cutOf(Math.max(0, a.leisure), a.plannedLeisure) },
       ];
-  return { parts, total: a.available, missingFixed: a.missingFixed, label: barLabel(parts, a.available, a.missingFixed) };
+  return { parts, total: a.available, missingFixed: a.missingFixed, over: 0, label: barLabel(parts, a.available, a.missingFixed) };
 };
 
 const barLabel = (parts: PayBarPart[], total: number, missingFixed: number): string => {
@@ -60,12 +63,17 @@ const barLabel = (parts: PayBarPart[], total: number, missingFixed: number): str
 
 /**
  * La barre du rituel pendant qu'on modifie les montants : chaque part prend son montant saisi
- * (le plaisir, ligne d'équilibre, ce qui reste ; négatif, il manque pour les virements fixes).
+ * (le plaisir, ligne d'équilibre, ce qui reste). Négatif, deux causes à ne pas confondre : les
+ * virements fixes dépassent à eux seuls l'argent disponible, ou l'épargne saisie est trop haute.
  * Une part sous son objectif (le prévu de la règle, sinon le conseil) le montre « (prévu …) ».
  */
 export const livePayBar = (advised: PayBar, amounts: Partial<Record<PayBarKey, number>>): PayBar => {
   const leisure = amounts.leisure;
-  const missingFixed = leisure !== undefined && leisure < 0 ? Math.round(-leisure * 100) / 100 : 0;
+  const short = leisure !== undefined ? Math.max(0, -cents(leisure)) : 0;
+  const fixed = amounts.fixed ?? advised.parts.find(p => p.key === 'fixed')?.amount ?? 0;
+  const missing = Math.min(short, Math.max(0, cents(fixed) - cents(advised.total)));
+  const missingFixed = missing / 100;
+  const over = (short - missing) / 100;
   const parts = advised.parts.map(p => {
     const v = amounts[p.key];
     if (v === undefined) return p;
@@ -78,7 +86,29 @@ export const livePayBar = (advised: PayBar, amounts: Partial<Record<PayBarKey, n
   if (leisure !== undefined && leisure >= 0.005 && !parts.some(p => p.key === 'leisure')) {
     parts.push({ key: 'leisure', label: 'Reste sur le compte courant', amount: Math.round(leisure * 100) / 100 });
   }
-  return { parts, total: advised.total, missingFixed, label: barLabel(parts, advised.total, missingFixed) };
+  return { parts, total: advised.total, missingFixed, over, label: barLabel(parts, advised.total, missingFixed) };
+};
+
+/** Trop réparti : la phrase, ou rien. `settled` : tout est déjà viré, il n'y a plus rien à baisser. */
+export const overSentence = (bar: Pick<PayBar, 'total' | 'over' | 'missingFixed'>, settled = false): string | undefined => {
+  if (bar.over <= 0) return undefined;
+  if (settled) return `Vous avez placé ${formatEUR(bar.over)} de plus que l'argent disponible.`;
+  if (bar.missingFixed > 0) return `Rien ne reste pour l'épargne : baissez-la de ${formatEUR(bar.over)}.`;
+  return `Vous répartissez ${formatEUR(bar.over)} de plus que les ${formatEUR(bar.total)} disponibles : baissez l'épargne.`;
+};
+
+/**
+ * L'épargne ramenée au maximum possible : `over` euros retirés en partant de la dernière ligne (la
+ * première est le compte à remplir d'abord). Rend les nouveaux montants des seules lignes changées.
+ */
+export const lowerSavings = (rows: readonly { key: string; amount: number }[], over: number): Record<string, number> => {
+  let left = cents(over);
+  const out: Record<string, number> = {};
+  for (const r of [...rows].reverse()) {
+    const cut = Math.min(left, Math.max(0, cents(r.amount)));
+    if (cut > 0) { out[r.key] = (cents(r.amount) - cut) / 100; left -= cut; }
+  }
+  return out;
 };
 
 /**

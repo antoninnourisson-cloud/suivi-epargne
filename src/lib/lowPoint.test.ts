@@ -77,4 +77,81 @@ describe('Solde le plus bas avant la paie', () => {
     expect(read(-5)).toBeUndefined();
     expect(read('150')).toBeUndefined();
   });
+
+  // Audit FIN-18 : une ligne cochée disparaissait du calcul alors que le solde noté ne l'avait pas encore vue partir.
+  describe('virement fait après le solde noté', () => {
+    const low = (done: PayRecord['done'], over: Partial<GlobalAppData> = {}, checked = '2026-12-28') =>
+      computeLowPoint(doc({ accounts: [cc(900, checked), la], pays: [{ ...pay, done }], ...over }), '2026-12-30')!;
+    const none = low({});
+
+    it('même solde le plus bas avant et après la coche ; la ligne le dit', () => {
+      expect(none.low).toBe(269 - 800);
+      const ticked = low({ 't:e:loyer': { amount: 800, on: '2026-12-30' } });
+      expect(ticked.low).toBe(none.low);
+      expect(ticked.lines).toContainEqual({ date: '2026-12-30', label: 'Loyer', amount: -800, doneOn: '2026-12-30' });
+      const paid: SavingsAccount = { ...la, movements: [{ id: 'm', date: '2026-12-30', amount: 500, type: 'IN', label: 'Ma paie', payId: 'p' }] };
+      expect(low({ 's:la': { amount: 500, movementId: 'm' } }, { accounts: [cc(900), paid] }).low).toBe(none.low);
+      // Le montant vraiment viré compte, pas celui du conseil.
+      expect(low({ 't:e:loyer': { amount: 750, on: '2026-12-30' } }).low).toBe(none.low + 50);
+    });
+
+    it('fait avant le solde noté, ou coche ancienne sans date : déjà dedans', () => {
+      for (const d of [{ amount: 800, on: '2026-12-27' }, { amount: 800 }]) {
+        const p = low({ 't:e:loyer': d });
+        expect(p.low).toBe(none.low + 800);
+        expect(p.lines.some(l => l.label === 'Loyer')).toBe(false);
+      }
+    });
+
+    it('le même jour : l’ordre des deux gestes tranche, et noter le solde de nouveau lève le doute', () => {
+      const day = '2026-12-30', at = (h: number) => `${day}T${String(h).padStart(2, '0')}:00:00.000Z`;
+      const noted = (h: number | undefined, amount = 900): SavingsAccount => ({ ...cc(amount, day), ...(h === undefined ? {} : { balanceNotedAt: at(h) }) });
+      const rent = (accounts: SavingsAccount[], ticked?: number) =>
+        low({ 't:e:loyer': { amount: 800, on: day, ...(ticked === undefined ? {} : { at: at(ticked) }) } }, { accounts: [...accounts, la] }).lines.filter(l => l.label === 'Loyer');
+      expect(rent([noted(9)], 18)).toEqual([{ date: '2026-12-31', label: 'Loyer', amount: -800, doneOn: day, unsure: true }]);
+      // 50 € ajoutés à la main sur le compte courant depuis : ce n'est pas un nouveau solde.
+      expect(rent([noted(9, 950)], 18)).toHaveLength(1);
+      // Solde noté après la coche, du même montant ou non ; solde ou coche sans instant.
+      expect(rent([noted(20)], 18)).toEqual([]);
+      expect(rent([noted(20, 100)], 18)).toEqual([]);
+      expect(rent([noted(undefined)], 18)).toEqual([]);
+      expect(rent([noted(9)])).toEqual([]);
+    });
+
+    it('« Déjà enregistré » sur un versement automatique : une seule sortie', () => {
+      const auto = { id: 'r', accountId: 'la', type: 'IN' as const, amount: 200, label: 'Épargne auto', dayOfMonth: 29, active: true };
+      const moved = (amount: number): SavingsAccount => ({ ...la, movements: [{ id: 'm', date: '2026-12-29', amount, type: 'IN', label: 'Épargne auto' }] });
+      const lines = [{ key: 's:la', label: 'Livret A', amount: 200, kind: 'saving' as const, accountId: 'la' }];
+      const p = computeLowPoint(doc({ accounts: [cc(900), moved(200)], recurringMovements: [auto], pays: [{ ...pay, lines, done: { 's:la': { amount: 200, alreadyRecorded: true } } }] }), '2026-12-30')!;
+      expect(p.lines.filter(l => l.date <= '2026-12-31').map(l => [l.label, l.amount])).toEqual([['Épargne auto', -200]]);
+    });
+
+    it('« Tout est fait » a noté ce qui reste : rien n’est retiré deux fois', () => {
+      const accounts = [cc(100, '2026-12-30'), la];
+      const p = computeLowPoint(doc({ accounts, pays: [{ ...pay, done: { 't:e:loyer': { amount: 800, on: '2026-12-31' } }, currentReading: { accountId: 'cc', date: '2026-12-30', stays: 100 } }] }), '2026-12-31')!;
+      expect(p.lines.some(l => l.label === 'Loyer')).toBe(false);
+    });
+
+    it('« Déjà enregistré » : un versement simple est encore dans le solde, un virement depuis le compte courant en est sorti', () => {
+      const saved = (linkId?: string): SavingsAccount => ({ ...la, movements: [{ id: 'm', date: '2026-12-29', amount: 500, type: 'IN', label: 'Virement', ...(linkId ? { linkId } : {}) }] });
+      const done = { 's:la': { amount: 500, alreadyRecorded: true, at: '2026-12-30T18:00:00.000Z' } };
+      // Saisi le jour du solde : on ne sait pas lequel est venu en premier, il est retiré et l'écran le dit.
+      const sameDay: SavingsAccount = { ...cc(900, '2026-12-29'), balanceNotedAt: '2026-12-29T08:00:00.000Z' };
+      expect(low(done, { accounts: [sameDay, saved()] }).lines).toContainEqual(expect.objectContaining({ label: 'Livret A', doneOn: '2026-12-29', unsure: true }));
+      // Hausse lue en actualisant le livret : le virement a pu partir avant ce jour-là.
+      const read: SavingsAccount = { ...la, movements: [{ id: 'm', date: '2026-12-29', amount: 500, type: 'IN', label: 'Actualisation', tag: 'reading' }] };
+      expect(low(done, { accounts: [cc(900), read] }).lines).toContainEqual(expect.objectContaining({ label: 'Livret A', unsure: true }));
+      expect(low(done, { accounts: [cc(900), saved()] }).lines).toContainEqual({ date: '2026-12-30', label: 'Livret A', amount: -500, doneOn: '2026-12-29' });
+      const from: SavingsAccount = { ...cc(400), movements: [{ id: 'o', date: '2026-12-29', amount: 500, type: 'OUT', label: 'Virement', linkId: 'v' }] };
+      expect(low(done, { accounts: [from, saved('v')] }).lines.some(l => l.label === 'Livret A')).toBe(false);
+    });
+  });
+
+  it('échéance automatique du compte courant déjà enregistrée : comptée une fois', () => {
+    const recurringMovements = [{ id: 'r', accountId: 'cc', amount: 90, type: 'OUT' as const, label: 'Cantine', dayOfMonth: 30, active: true }];
+    const at = (movements: SavingsAccount['movements']) =>
+      computeLowPoint(doc({ accounts: [{ ...cc(900), movements }, la], recurringMovements }), '2026-12-30')!.lines.filter(l => l.label === 'Cantine');
+    expect(at([])).toEqual([{ date: '2026-12-30', label: 'Cantine', amount: -90 }]);
+    expect(at([{ id: 'm', date: '2026-12-30', amount: 90, type: 'OUT', label: 'Cantine' }])).toEqual([]);
+  });
 });

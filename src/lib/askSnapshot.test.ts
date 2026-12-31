@@ -119,6 +119,14 @@ describe('buildAskSnapshot', () => {
   });
 });
 
+describe('buildAskSnapshot : deux fiches le même mois (AUDIT-FIN-31)', () => {
+  it('le rappel s’ajoute à la fiche du mois, et le résumé le dit', () => {
+    const f = (id: string, netPaid: number, addsToPeriod?: boolean) => ({ id, fileId: '', fileName: id, addedAt: `2026-09-2${id}T00:00:00Z`, reviewed: true, extracted: { period: '2026-09', netPaid }, ...(addsToPeriod ? { addsToPeriod } : {}) });
+    const s = JSON.parse(buildAskSnapshot(base({ payslips: [f('7', 2500), f('8', 420, true)] }), NOW).json);
+    expect(s.paieNetteParMois).toEqual([{ mois: '2026-09', netVerse: 2920, fichesAdditionnees: 2 }]);
+  });
+});
+
 describe('buildAskSnapshot : intérêts de l’année', () => {
   it('un compte vidé puis supprimé en cours d’année compte encore, comme au Rendement et dans « Votre année »', () => {
     const opened = { interestRate: 2, openingDate: '2020-01-01' };

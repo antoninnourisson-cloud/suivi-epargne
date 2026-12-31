@@ -8,7 +8,7 @@ import type { Milestone } from './motivation';
 import { growthView } from './performance';
 import { computeEmergencyFund } from './planning';
 import { netMonthlyRateSchedule } from './projection';
-import { prepareProjection, projectedTotal, runProjection, type ProjectionState } from './projectionEngine';
+import { planDeposits, prepareProjection, projectedTotal, runProjection, type ProjectionState } from './projectionEngine';
 
 export interface MilestoneForecast {
   accounts: SavingsAccount[];
@@ -25,6 +25,8 @@ export interface MilestoneForecast {
   /** Prêt étudiant : son échéancier date ses jalons et vide sa réserve ; vos mensualités à venir (loanOutflows). */
   loan?: StudentLoan;
   loanOut?: LoanOutflows;
+  /** Ce qu'il reste à placer ce mois-ci, sa paie déclarée (depositLeftThisMonth de ./payRecords). */
+  depositLeft?: number;
   /** Rendement supposé des placements sans taux saisi (%). */
   rates?: Readonly<Record<string, number>>;
 }
@@ -49,7 +51,7 @@ export const milestoneDates = (milestones: Milestone[], f: MilestoneForecast, no
   const open = milestones.filter(m => !m.achieved && (/^(savings|emergency)-\d+$/.test(m.id) || m.id === 'livret-full'));
   if (open.length === 0) return dates;
   runProjection(setup, f.fiscalConfig, {
-    months: MONTHS, deposit: () => f.monthPlan, split: f.split, restitutionMonth: f.restitutionInMonths, loanOut: f.loanOut,
+    months: MONTHS, deposit: planDeposits(f.monthPlan, f.depositLeft, f.loanOut), split: f.split, restitutionMonth: f.restitutionInMonths, loanOut: f.loanOut,
     onMonth: (state, m) => {
       for (const { id } of open) if (!dates[id] && reached(id, state, m)) dates[id] = formatISODay(new Date(now.getFullYear(), now.getMonth() + m - 1, 1)).slice(0, 7);
     },

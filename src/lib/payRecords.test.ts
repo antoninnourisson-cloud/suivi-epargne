@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findMovement, isPayReviewDone, liveDone, newPayId, openPay, payChecklistOf, payForPayslipPeriod, payMovements, payslipForMonth, payslipPeriodOf, suggestedPayKind, withPayReviewed } from './payRecords';
+import { depositLeftThisMonth, findMovement, isPayReviewDone, liveDone, newPayId, openPay, payChecklistOf, payForPayslipPeriod, payMovements, payslipForMonth, payslipPeriodOf, suggestedPayKind, withPayReviewed } from './payRecords';
 import type { PayChecklist, PayRecord, PayslipRecord } from '../types';
 
 // Paie le 27 : le 2 novembre 2026, la paie en cours est celle du 27 octobre (épargne de novembre).
@@ -107,5 +107,31 @@ describe("bilan du mois d'épargne", () => {
     expect(withPayReviewed(reviewed, '2026-11', '2026-12-05')).toBe(reviewed);
     expect(withPayReviewed(pays, '2026-10', '2026-12-01')).toBe(pays);
     expect(isPayReviewDone('2026-10', undefined, undefined)).toBe(false);
+  });
+});
+
+describe('ce qu’il reste à placer ce mois-ci (AUDIT, « Votre plan solo » et jalons)', () => {
+  const lines: PayChecklist['lines'] = [
+    { key: 't:loyer', label: 'Loyer', amount: 800, kind: 'transfer' },
+    { key: 's:la', label: 'Livret A', amount: 300.1, kind: 'saving', accountId: 'la' }, { key: 's:av', label: 'AV', amount: 200.2, kind: 'saving', accountId: 'av' },
+  ];
+  const oct: PayRecord = { id: 'oct', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2500, lines, done: {} };
+  const left = (day: number, over: Partial<PayRecord> = {}, month = 9) => depositLeftThisMonth({ pays: [{ ...oct, ...over }], config }, new Date(2026, month, day, 12));
+
+  it('paie déclarée fin octobre : les lignes d’épargne pas encore faites ; tout placé : 0', () => {
+    expect(left(30)).toBe(500.3);
+    expect(left(30, { done: { 's:la': { amount: 300.1 } } })).toBe(200.2);
+    expect(left(30, { done: { 's:la': { amount: 300.1 }, 's:av': { amount: 150 } } })).toBe(0);
+  });
+
+  it('une paie encore à venir ce mois-ci, pas déclarée ou sans plan : le versement prévu vaut en entier', () => {
+    expect(left(2, {}, 10)).toBeUndefined();
+    expect(left(30, { lines: [] })).toBeUndefined();
+    expect(depositLeftThisMonth({ pays: [], config }, new Date(2026, 9, 30, 12))).toBeUndefined();
+  });
+
+  it('un versement supprimé à la main redevient à placer', () => {
+    const done = { 's:la': { amount: 300.1, movementId: 'm' } };
+    expect(depositLeftThisMonth({ pays: [{ ...oct, done }], config, accounts: [] }, new Date(2026, 9, 30, 12))).toBe(500.3);
   });
 });

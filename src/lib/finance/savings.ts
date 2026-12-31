@@ -183,28 +183,41 @@ export const findDueRecurring = (
 ): DueRecurring[] => {
   const y = asOfDate.getFullYear();
   const m = asOfDate.getMonth();
-  const monthKey = `${y}-${String(m + 1).padStart(2, '0')}`;
-  const lastDay = new Date(y, m + 1, 0).getDate();
+  const recorded = recordedRecurring(recurrings, accounts, asOfDate, skipped);
+  return activeRecurring(recurrings, accounts)
+    .filter(r => !skipped.has(r.id) && !recorded.has(r.id) && asOfDate.getDate() >= dayInMonth(r, asOfDate))
+    .map(r => ({ recurring: r, dueDate: formatISODay(new Date(y, m, dayInMonth(r, asOfDate))) }));
+};
 
-  const dayOf = (r: RecurringMovement) => Math.min(Math.max(1, Math.round(r.dayOfMonth)), lastDay);
-  // Un compte supprimé depuis n'attend plus rien.
-  const active = recurrings.filter(r => r.active && r.amount > 0 && accounts.some(a => a.id === r.accountId));
+const dayInMonth = (r: RecurringMovement, month: Date): number =>
+  Math.min(Math.max(1, Math.round(r.dayOfMonth)), new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate());
+/** Un compte supprimé depuis n'attend plus rien. */
+const activeRecurring = (recurrings: RecurringMovement[], accounts: { id: string }[]) =>
+  recurrings.filter(r => r.active && r.amount > 0 && accounts.some(a => a.id === r.accountId));
+
+/** Échéances du mois de `month` dont le mouvement existe déjà (règle de `findDueRecurring`), avec ce mouvement. */
+export const recordedRecurring = (
+  recurrings: RecurringMovement[],
+  accounts: { id: string; movements: AccountMovement[] }[],
+  month: Date,
+  skipped: Set<string> = new Set()
+): Map<string, string> => {
+  const monthKey = formatISODay(month).slice(0, 7);
+  const dayOf = (r: RecurringMovement) => dayInMonth(r, month);
+  const active = activeRecurring(recurrings, accounts);
   const free = new Map(accounts.map(a => [a.id, a.movements.filter(mv => mv.date.startsWith(monthKey) && isSavingsFlow(mv) && mv.tag !== 'interest')]));
-  const recorded = new Set<string>();
+  const recorded = new Map<string, string>();
   const name = (label: string) => label.trim().toLocaleLowerCase('fr');
   const match = (r: RecurringMovement, sameLabel: boolean) => {
     const left = free.get(r.accountId) ?? [];
     const at = left.findIndex(mv => mv.type === r.type && Math.abs(mv.amount - r.amount) < EPS && (!sameLabel || name(mv.label) === name(r.label)));
-    if (at >= 0) { recorded.add(r.id); left.splice(at, 1); }
+    if (at >= 0) { recorded.set(r.id, left[at].id); left.splice(at, 1); }
   };
   // Le mouvement qui porte le nom d'une échéance est à elle, même écartée ou pas encore venue.
   for (const r of active) match(r, true);
   // Les autres vont aux échéances dans l'ordre du mois.
   for (const r of [...active].sort((a, b) => dayOf(a) - dayOf(b))) if (!recorded.has(r.id) && !skipped.has(r.id)) match(r, false);
-
-  return active
-    .filter(r => !skipped.has(r.id) && !recorded.has(r.id) && asOfDate.getDate() >= dayOf(r))
-    .map(r => ({ recurring: r, dueDate: formatISODay(new Date(y, m, dayOf(r))) }));
+  return recorded;
 };
 
 // ---------------------------------------------------------------------------

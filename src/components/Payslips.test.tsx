@@ -195,6 +195,18 @@ describe('Fiches de paie', () => {
     expect(drive.getAttribute('href')).toBe('https://drive.google.com/file/d/f-a/view');
   });
 
+  it('courbe : deux fiches du même mois font un seul point, un net avant impôt n’est pas mélangé au net payé (AUDIT-FIN-31)', () => {
+    const before: PayslipRecord = { ...slip('juin', '2026-06', 0), extracted: { period: '2026-06', netAmount: 2100 } };
+    render(<Harness initial={[slip('a', '2026-07', 1800, 2300), slip('b', '2026-08', 1810, 2300), { ...slip('rappel', '2026-08', 420.5, 500), addsToPeriod: true }, before]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les données' }));
+    const cells = [...screen.getByRole('table', { name: 'Net payé et brut, mois par mois' }).querySelectorAll('tbody tr')].map(r => (r.textContent ?? '').replace(/[\u00a0\u202f]/g, ' '));
+    expect(cells).toHaveLength(2);
+    expect(cells[1]).toMatch(/2 230,50 €/);
+    expect(cells[1]).toMatch(/2 800/);
+    // Dans la liste, la fiche sans net payé dit ce que son montant est.
+    expect(screen.getByText('net avant impôt')).toBeTruthy();
+  });
+
   it('retrait : la fiche disparaît et le focus va sur la fiche voisine', async () => {
     render(<Harness initial={[slip('a', '2026-09', 1800), slip('b', '2026-08', 1750)]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Retirer la fiche de septembre 2026 de la liste' }));

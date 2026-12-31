@@ -32,11 +32,13 @@ export const computePayTransfers = (input: {
   projectSavings: number;
   /** Mensualité du prêt étudiant payée avec cette paie (lib/loan, loanChargeOf). */
   loan?: number;
+  /** Jour de la paie : un paiement en plusieurs fois fini depuis pesait encore sur elle. */
+  asOf: Date;
 }): PayTransfer[] => {
   const out: PayTransfer[] = input.expenses
     .filter(e => e.amount > 0)
     .map(e => ({ key: `t:e:${e.id}`, label: e.name, amount: e.amount }));
-  const subs = subscriptionsAsExpenses(input.subscriptions || []);
+  const subs = subscriptionsAsExpenses(input.subscriptions || [], input.asOf);
   const subsTotal = Math.round(subs.reduce((sum, e) => sum + e.amount, 0) * 100) / 100;
   if (subsTotal > 0) {
     const accounts = new Set(subs.map(e => e.paymentMethod || ''));

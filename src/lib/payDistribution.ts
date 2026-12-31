@@ -31,7 +31,7 @@ import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
 import { currentSavingsMonth, payYearOf, savingsMonthOf } from './payCalendar';
 import { loanChargeOf } from './loan';
 import { formatEUR, listFr } from './format';
-import { round2 } from './money';
+import { EPS, round2 } from './money';
 
 /** Écart (en euros) en dessous duquel un montant ne mérite pas d'être signalé. */
 const TOLERANCE = 0.5;
@@ -254,16 +254,23 @@ export const payBalanceBefore = (pay: Pick<PayRecord, 'balance' | 'kind'> | unde
 /**
  * Le montant reçu change (fiche de paie, « Modifier la paie ») : si le solde lu comprenait la
  * paie, ce qui restait avant la paie suit (solde lu − nouveau montant) ; sinon rien ne bouge.
+ * Les montants sont ceux ARRIVÉS sur le compte, frais remboursés compris (receivedTotal).
  */
-export const balanceForAmount = (b: PayBalance | undefined, oldAmount: number, newAmount: number): PayBalance | undefined => {
+export const balanceForAmount = (b: PayBalance | undefined, oldReceived: number, newReceived: number): PayBalance | undefined => {
   if (!b || b.source === 'unknown' || b.seen === undefined) return b;
-  const included = Math.abs(b.seen - b.before - oldAmount) < 0.005 && Math.abs(b.seen - b.before) >= 0.005;
-  return included ? { ...b, before: round2(b.seen - newAmount) } : b;
+  const included = b.withPay ?? (Math.abs(b.seen - b.before - oldReceived) < EPS && balanceIncludesPay(b));
+  return included ? { ...b, before: beforePay(b.seen, newReceived, b.debited) } : b;
 };
 
+/** Tout ce que la paie a déposé sur le compte courant : salaire et frais remboursés. */
+export const receivedTotal = (p: Pick<PayRecord, 'amount' | 'reimbursed'>): number => round2(p.amount + (p.reimbursed ?? 0));
+
+/** Ce qui restait avant la paie : solde lu, moins la paie s'il la comprend (`received`, 0 sinon), plus ce qui a été prélevé depuis. */
+export const beforePay = (seen: number, received: number, debited = 0): number => round2(seen - received + debited);
+
 /** Le solde lu comprend-il la paie (case « Ma paie apparaît déjà dans ce solde ») ? */
-export const balanceIncludesPay = (b: Pick<PayBalance, 'seen' | 'before'>): boolean =>
-  b.seen === undefined || Math.abs(b.seen - b.before) >= 0.005;
+export const balanceIncludesPay = (b: Pick<PayBalance, 'seen' | 'before' | 'withPay'>): boolean =>
+  b.withPay ?? (b.seen === undefined || Math.abs(b.seen - b.before) >= EPS);
 
 /** Compte courant où arrive la paie : celui choisi (config.payAccountId), sinon le premier compte courant. */
 export const payAccountOf = (data: Pick<GlobalAppData, 'accounts' | 'config'>): SavingsAccount | undefined => {
@@ -307,8 +314,8 @@ export const currentAccountPrefill = (
 };
 
 /** Virements fixes de la paie (charges saisies, abonnements, prêt étudiant), dans l'ordre des virements. */
-const fixedTransfersOf = (data: GlobalAppData, loan: number): PayTransfer[] => computePayTransfers({
-  expenses: data.expenses || [], subscriptions: data.subscriptions || [], leisureBudget: 0, projectSavings: 0, loan,
+const fixedTransfersOf = (data: GlobalAppData, loan: number, asOf: Date): PayTransfer[] => computePayTransfers({
+  expenses: data.expenses || [], subscriptions: data.subscriptions || [], leisureBudget: 0, projectSavings: 0, loan, asOf,
 });
 
 export const recommendPayDistribution = (data: GlobalAppData, input: PayDistributionInput): PayDistribution => {
@@ -320,7 +327,7 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
   const expectedPay = Number.isFinite(estimated) ? round2(Math.max(0, estimated)) : 0;
   const extra = input.kind === 'extra';
   const loan = loanChargeOf(data.loan, input.savingsMonth ?? savingsMonthOf(formatISODay(asOf), c.paydayDay), { paydayDay: c.paydayDay, payslips: data.payslips, pays: data.pays });
-  const fixedTransfers = extra ? [] : fixedTransfersOf(data, loan);
+  const fixedTransfers = extra ? [] : fixedTransfersOf(data, loan, asOf);
   const fixed = round2(fixedTransfers.reduce((s, t) => s + t.amount, 0));
   const allocation = allocatePay({
     received: input.amount, bonus: input.bonus, before: input.before, expectedPay,
@@ -330,7 +337,7 @@ export const recommendPayDistribution = (data: GlobalAppData, input: PayDistribu
   });
   const transfers = extra ? [] : computePayTransfers({
     expenses: data.expenses || [], subscriptions: data.subscriptions || [],
-    leisureBudget: Math.max(0, allocation.leisure), projectSavings: allocation.projects, loan,
+    leisureBudget: Math.max(0, allocation.leisure), projectSavings: allocation.projects, loan, asOf,
   });
   const steps = computePlacementStrategy(allocation.savings, data.accounts || [], data.fiscalConfig || DEFAULT_FISCAL_CONFIG, split);
   return {

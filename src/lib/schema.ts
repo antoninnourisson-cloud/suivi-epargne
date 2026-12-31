@@ -122,6 +122,7 @@ const sanitizeAccount = (a: Record<string, unknown>, savedDay?: string): Record<
   if (a.heldAbroad !== undefined && typeof a.heldAbroad !== 'boolean') delete out.heldAbroad;
   // Date du dernier solde constaté et « argent bloqué » : illisibles = absents.
   if (a.balanceCheckedAt !== undefined && !isISODay(a.balanceCheckedAt)) delete out.balanceCheckedAt;
+  if (a.balanceNotedAt !== undefined && !isInstant(a.balanceNotedAt)) delete out.balanceNotedAt;
   if (a.blocked !== undefined && typeof a.blocked !== 'boolean') delete out.blocked;
   const rawMoves = arr<unknown>(a.movements);
   const latestValidMoveDay = rawMoves.reduce<string | undefined>((best, m) => {
@@ -298,8 +299,17 @@ const sanitizeYearClosings = (raw: unknown): Record<string, YearClosingRecord> |
 };
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
+/** Instant technique tel que l'écrit toISOString : seul ce format se compare comme un texte. */
+const isInstant = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v) && !Number.isNaN(Date.parse(v));
 const sanitizeDone = (v: unknown) =>
-  (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, d]) => isObj(d))) : {}) as PayChecklist['done'];
+  (isObj(v) ? Object.fromEntries(Object.entries(v).flatMap(([key, d]) => {
+    if (!isObj(d)) return [];
+    const out: Record<string, unknown> = { ...d };
+    // Jour ou instant illisible : la ligne reste cochée, comme une coche d'avant.
+    if (out.on !== undefined && !isISODay(out.on)) delete out.on;
+    if (out.at !== undefined && !isInstant(out.at)) delete out.at;
+    return [[key, out]];
+  })) : {}) as PayChecklist['done'];
 const sanitizeLines = (v: unknown) => arr<unknown>(v).filter(l => isObj(l) && typeof l.key === 'string') as unknown as PayRecord['lines'];
 
 const BALANCE_SOURCES: readonly PayBalanceSource[] = ['typed', 'known', 'estimated', 'unknown'];
@@ -316,6 +326,11 @@ const sanitizePayBalance = (v: unknown): PayBalance | undefined => {
   if (out.seen !== undefined) {
     const seen = finite(out.seen);
     if (seen === undefined) delete out.seen; else out.seen = seen;
+  }
+  if (out.withPay !== undefined && typeof out.withPay !== 'boolean') delete out.withPay;
+  if (out.debited !== undefined) {
+    const debited = finite(out.debited);
+    if (debited === undefined || debited < 0) delete out.debited; else out.debited = debited;
   }
   if (!BALANCE_SOURCES.includes(out.source as PayBalanceSource)) out.source = 'unknown';
   return out as unknown as PayBalance;

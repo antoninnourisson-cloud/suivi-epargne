@@ -255,6 +255,19 @@ describe('migrate : compte courant de la paie (refonte du Pilotage)', () => {
     expect(migrate({ pays: [pay({ balance: { before: 30, source: 'deviné' } })] }).pays![0].balance).toEqual({ before: 30, source: 'unknown' });
   });
 
+  it('champs ajoutés avec le lot 1.9 : gardés s’ils sont lisibles, sinon la coche et le solde se lisent comme avant', () => {
+    const good = { before: 400, seen: 2089.55, source: 'typed', withPay: true, debited: 310.45 };
+    expect(migrate({ pays: [pay({ balance: good })] }).pays![0].balance).toEqual(good);
+    expect(migrate({ pays: [pay({ balance: { ...good, withPay: 'oui', debited: -1 } })] }).pays![0].balance).toEqual({ before: 400, seen: 2089.55, source: 'typed' });
+    const done = (d: unknown) => migrate({ pays: [pay({ done: { 't:e:loyer': d } })] }).pays![0].done;
+    const at = '2026-10-28T18:00:00.000Z';
+    const noted = (balanceNotedAt: unknown) => migrate({ accounts: [{ id: 'cc', name: 'CC', type: 'COMPTE_COURANT', totalAmount: 10, ownedAmount: 10, parentalCapital: 0, movements: [], balanceNotedAt }] }).accounts[0].balanceNotedAt;
+    expect([noted(at), noted('hier'), noted(12)]).toEqual([at, undefined, undefined]);
+    expect(done({ amount: 800, on: '2026-10-28', at, note: 'x' })).toEqual({ 't:e:loyer': { amount: 800, on: '2026-10-28', at, note: 'x' } });
+    for (const bad of ['hier soir', '2026-10-28', 1793210400000]) expect(done({ amount: 800, on: '28/10/2026', at: bad })).toEqual({ 't:e:loyer': { amount: 800 } });
+    expect(done('fait')).toEqual({});
+  });
+
   it('garde le compte où arrive la paie s\'il est lisible ; le solde de départ garde la clé leisureBudget', () => {
     expect(migrate({ config: { payAccountId: 'cc' } }).config.payAccountId).toBe('cc');
     expect('payAccountId' in migrate({ config: { payAccountId: '' } }).config).toBe(false);

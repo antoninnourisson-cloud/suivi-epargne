@@ -258,10 +258,15 @@ describe('Rituel : répartition et enregistrement', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rétablir les montants conseillés' }));
     expect(toSaveValue()).toBeCloseTo(base, 2);
     expect(screen.queryByRole('button', { name: 'Rétablir les montants conseillés' })).toBeNull();
-    // 300 € de plus : il manque 100 € pour les virements fixes ; la barre garde un plaisir à 0.
+    // 300 € de plus : l'épargne dépasse de 100 € ; la paie, elle, suffit aux virements fixes (AUDIT-FIN-29).
     fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), { target: { value: String(base + 300).replace('.', ',') } });
-    expect(nbsp(within(leisure()).getByRole('status').textContent)).toMatch(/Il manque 100 € pour les virements fixes/);
-    expect(nbsp(screen.getByRole('img').getAttribute('aria-label'))).toMatch(/plaisir 0 € \(prévu 200 €\)\. Il manque 100 € pour les virements fixes\.$/);
+    expect(nbsp(within(leisure()).getByRole('status').textContent)).toBe('Vous répartissez 100 € de plus que les 2 500 € disponibles : baissez l\'épargne.');
+    expect(nbsp(screen.getByRole('img').getAttribute('aria-label'))).toMatch(/plaisir 0 € \(prévu 200 €\)\.$/);
+    // Un geste : l'épargne revient au maximum possible, il ne reste rien pour le plaisir, rien ne manque.
+    fireEvent.click(within(leisure()).getByRole('button', { name: /^Ramener l'épargne à/ }));
+    expect(toSaveValue()).toBeCloseTo(base + 200, 2);
+    expect(nbsp(leisure().textContent)).toMatch(/courant0 €/);
+    expect(screen.queryByText(/^Vous répartissez/)).toBeNull();
     // Montant raisonnable, puis « Enregistrer » : seulement la case cochée, le plaisir n'est pas fait.
     fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), { target: { value: String(base + 50).replace('.', ',') } });
     fireEvent.click(screen.getByRole('checkbox', { name: /^Livret A/ }));
@@ -525,7 +530,7 @@ describe('Rituel : le compte courant', () => {
     expect(nbsp(screen.getByRole('img').getAttribute('aria-label'))).toMatch(/^Répartition de 2 030 €/);
     fireEvent.click(screen.getByRole('button', { name: 'Tout marquer fait' }));
     const input = props.onRecordPay.mock.calls[0][0];
-    expect(input.pay.balance).toEqual({ seen: 2030, before: 30, source: 'typed' });
+    expect(input.pay.balance).toEqual({ seen: 2030, before: 30, source: 'typed', withPay: true });
     expect(input.currentAccountId).toBe('cc');
     // Argent conservé au centime : les lignes valent la paie + le reste.
     expect(Math.round(input.done.reduce((s, d) => s + d.amount, 0) * 100)).toBe(203000);
@@ -555,7 +560,7 @@ describe('Rituel : le compte courant', () => {
     expect(screen.getByText((_, el) => el?.tagName === 'P' && /^2 000 € de paie − 50 € de découvert = 1 950 € à répartir$/.test(nbsp(el.textContent)))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
     const input = props.onRecordPay.mock.calls[0][0];
-    expect(input.pay.balance).toEqual({ seen: -50, before: -50, source: 'typed' });
+    expect(input.pay.balance).toEqual({ seen: -50, before: -50, source: 'typed', withPay: false });
     // « Enregistrer » (partiel) : pas de constat du compte courant.
     expect(input.currentAccountId).toBeUndefined();
   });
@@ -592,7 +597,40 @@ describe('Rituel : le compte courant', () => {
     expect((screen.getByRole('checkbox', { name: 'Ma paie apparaît déjà dans ce solde' }) as HTMLInputElement).checked).toBe(false);
     toPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
-    expect(props.onRecordPay.mock.calls[0][0].pay.balance).toEqual({ seen: 30, before: 30, source: 'typed' });
+    expect(props.onRecordPay.mock.calls[0][0].pay.balance).toEqual({ seen: 30, before: 30, source: 'typed', withPay: false });
+  });
+
+  // Paie du 27 octobre, abonnement de 40 € et mensualité de 310,45 € prélevés le 28, solde lu le 30.
+  const debitedDoc = () => ({
+    ...withCurrent(), loan: { monthly: 310.45, nextOn: '2026-10-28', count: 6 },
+    subscriptions: [{ id: 's', name: 'Assurance', amount: 40, frequency: 'monthly' as const, anchorDate: '2026-01-28', active: true, debitAccount: '' }],
+  });
+  const enter = (seen: string) => {
+    fireEvent.change(screen.getByLabelText('Reçue le'), { target: { value: '2026-10-27' } });
+    fireEvent.change(amountField(), { target: { value: '2000' } });
+    fireEvent.change(balanceField(), { target: { value: seen } });
+  };
+
+  it('paie déclarée après des prélèvements : ils ne sont pas retirés une seconde fois, et la feuille le dit (AUDIT-FIN-34)', () => {
+    const props = setup(debitedDoc());
+    enter('1679,55');
+    expect(nbsp(within(region()).getByRole('status').textContent)).toBe('Il restait 30 € du mois dernier.');
+    expect(nbsp(region().textContent)).toMatch(/350,45 € déjà prélevés depuis votre paie \(Assurance, Prêt étudiant\) : ils comptent dans ses virements fixes, pas dans ce reste\./);
+    toPlan();
+    expect(nbsp(screen.getByRole('img').getAttribute('aria-label'))).toMatch(/^Répartition de 2 030 €/);
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
+    expect(props.onRecordPay.mock.calls[0][0].pay.balance).toEqual({ seen: 1679.55, before: 30, source: 'typed', withPay: true, debited: 350.45 });
+  });
+
+  it('paie rouverte plus tard : le reste enregistré ne bouge pas avec les prélèvements suivants', () => {
+    const balance = { seen: 2030, before: 30, source: 'typed' as const, withPay: true };
+    const pays: PayRecord[] = [{ id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2000, balance, lines: [], done: {} }];
+    const props = setup({ ...debitedDoc(), pays }, { editPayId: 'pay-2026-11' });
+    expect(nbsp(within(region()).getByRole('status').textContent)).toBe('Il restait 30 € du mois dernier.');
+    expect(region().textContent).not.toMatch(/déjà prélevés/);
+    toPlan();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les cases cochées' }));
+    expect(props.onRecordPay.mock.calls[0][0].pay.balance).toEqual(balance);
   });
 });
 

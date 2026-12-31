@@ -3,8 +3,8 @@ import fc from 'fast-check';
 import { AccountType, type AppDoc, type PayslipRecord, type SavingsAccount } from '../types';
 import { emptyData } from './schema';
 import {
-  allocatePay, allocationSentence, balanceForAmount, balanceIncludesPay, currentAccountPrefill, leisureFloorOf, payAccountOf,
-  payBalanceBefore, recommendPayDistribution, usualPayDistribution,
+  allocatePay, allocationSentence, balanceForAmount, balanceIncludesPay, beforePay, currentAccountPrefill, leisureFloorOf, payAccountOf,
+  payBalanceBefore, receivedTotal, recommendPayDistribution, usualPayDistribution,
   type AllocatePayInput,
 } from './payDistribution';
 import { DISCREET_AMOUNT, setDiscreetAmounts } from './format';
@@ -436,5 +436,34 @@ describe('compte courant du rituel', () => {
     const unknown = { before: 0, source: 'unknown' as const };
     expect(balanceForAmount(unknown, 2000, 1990)).toBe(unknown);
     expect(balanceForAmount(undefined, 2000, 1990)).toBeUndefined();
+  });
+});
+
+describe('solde lu, frais remboursés et prélèvements déjà passés (AUDIT-FIN-24, FIN-34)', () => {
+  // 2 000 € de salaire et 40 € de frais remboursés : 2 040 € arrivés, 400 € restaient.
+  const received = receivedTotal({ amount: 2000, reimbursed: 40 });
+
+  it('ce qui restait avant la paie : les frais remboursés n’en font pas partie, les prélèvements y reviennent', () => {
+    expect(received).toBe(2040);
+    expect(receivedTotal({ amount: 2000 })).toBe(2000);
+    expect(beforePay(2440, received)).toBe(400);
+    expect(beforePay(2440 - 310.45, received, 310.45)).toBe(400);
+    expect(beforePay(400, 0)).toBe(400);
+  });
+
+  it('montant corrigé : « avant la paie » suit, frais et prélèvements compris', () => {
+    const b = { seen: 2440, before: 400, source: 'typed' as const, withPay: true };
+    expect(balanceForAmount(b, received, receivedTotal({ amount: 1990, reimbursed: 40 }))).toEqual({ ...b, before: 410 });
+    // Paie enregistrée avant ce champ : déduit des montants, frais compris.
+    expect(balanceForAmount({ seen: 2440, before: 400, source: 'typed' }, received, 2030)).toEqual({ seen: 2440, before: 410, source: 'typed' });
+    const debited = { ...b, seen: 2129.55, debited: 310.45 };
+    expect(balanceForAmount(debited, received, 2030)).toEqual({ ...debited, before: 410 });
+    expect(balanceForAmount({ ...b, seen: 400, withPay: false }, received, 2030)).toEqual({ ...b, seen: 400, withPay: false });
+  });
+
+  it('la case « Ma paie apparaît déjà » : ce qui a été répondu l’emporte sur ce qui se déduit', () => {
+    // Prélèvement égal à la paie : les montants seuls diraient le contraire.
+    expect(balanceIncludesPay({ seen: 400, before: 400, withPay: true })).toBe(true);
+    expect(balanceIncludesPay({ seen: 89.55, before: 400, withPay: false })).toBe(false);
   });
 });

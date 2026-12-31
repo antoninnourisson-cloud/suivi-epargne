@@ -565,11 +565,12 @@ const median = (xs: number[]) => {
  * Fiches qui s'écartent nettement des six précédentes (médiane), champ par champ : un seul
  * signalement par fiche, sur le premier champ en écart (net payé d'abord). Il faut au moins
  * trois fiches précédentes pour juger. Prime, heures supplémentaires ou absence expliquent
- * souvent l'écart : c'est une invitation à vérifier, pas une erreur.
+ * souvent l'écart : c'est une invitation à vérifier, pas une erreur. Une fiche qui « s'ajoute » (rappel
+ * de salaire, deuxième employeur) n'est pas la paie habituelle : ni jugée, ni prise pour repère.
  */
 export const detectPayslipAnomalies = (payslips: PayslipRecord[]): PayslipAnomaly[] => {
   const sorted = payslips
-    .filter(p => p.reviewed && p.extracted?.period)
+    .filter(p => p.reviewed && !p.addsToPeriod && p.extracted?.period)
     .sort((a, b) => (a.extracted.period as string).localeCompare(b.extracted.period as string));
   const out: PayslipAnomaly[] = [];
   sorted.forEach((p, i) => {

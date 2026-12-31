@@ -341,7 +341,7 @@ describe('actions sur les données', () => {
     const pays = setters.setPays.mock.calls[0][0] as AppDoc['pays'];
     expect(pays).toHaveLength(1);
     expect(after.movements?.[0]).toMatchObject({ label: 'Virement de paie', amount: 30, type: 'IN', payId: pays[0].id });
-    expect(pays[0].done['s:a']).toEqual({ amount: 30, movementId: after.movements![0].id });
+    expect(pays[0].done['s:a']).toEqual({ amount: 30, movementId: after.movements![0].id, at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/) });
     const toast = addToast.mock.calls[0][0];
     expect(toast).toMatchObject({ kind: 'success' });
     expect(toast).not.toHaveProperty('action');

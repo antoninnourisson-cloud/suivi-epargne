@@ -12,7 +12,7 @@ import { balanceAt, depositsAfterCashFlow, isBalanceReading, tracksDeposits } fr
 import { formatEUR } from '../format';
 import { EPS, signedAmount } from '../money';
 import { CommandResult, CommandState, fail } from './types';
-import { laterDay } from './accounts';
+import { withBalanceCheck } from './accounts';
 
 export interface BalanceUpdate {
   accountId: string;
@@ -75,6 +75,8 @@ export interface BalanceUpdate {
    * l'année). Le compte change, mais la date du dernier solde constaté ne bouge pas.
    */
   unverified?: boolean;
+  /** Instant où ce solde est noté (temps universel) ; absent : inconnu (voir balanceNotedAt). */
+  notedAt?: string;
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -176,9 +178,8 @@ export const planBalanceUpdate = (acc: SavingsAccount, u: BalanceUpdate): { acco
   }
   if (created.length === 0 && redate.size === 0 && totalDeposits === acc.totalDeposits) return null;
   const account: SavingsAccount = {
-    ...acc, ownedAmount: owned, parentalCapital: parental, totalAmount: round2(owned + parental), totalDeposits,
     // Solde constaté à la date du relevé (jamais reculée par un relevé plus ancien).
-    ...(u.unverified ? {} : { balanceCheckedAt: laterDay(acc.balanceCheckedAt, u.date) }),
+    ...(u.unverified ? acc : withBalanceCheck(acc, u.date, u.notedAt)), ownedAmount: owned, parentalCapital: parental, totalAmount: round2(owned + parental), totalDeposits,
     movements: [...movements, ...created],
   };
   // Le solde du jour ne bouge pas, celui de la date du relevé, si : votre part y reste positive.
@@ -201,9 +202,9 @@ export const updateBalances = (state: CommandState, input: { updates: BalanceUpd
     const p = planBalanceUpdate(acc, u);
     if (!p) {
       if (!u.confirm || !ISO_DAY.test(u.date)) continue;
-      const checked = laterDay(acc.balanceCheckedAt, u.date);
-      if (checked === acc.balanceCheckedAt) continue;
-      planned.set(acc.id, { ...acc, balanceCheckedAt: checked });
+      const checked = withBalanceCheck(acc, u.date, u.notedAt);
+      if (checked.balanceCheckedAt === acc.balanceCheckedAt && checked.balanceNotedAt === acc.balanceNotedAt) continue;
+      planned.set(acc.id, checked);
       confirmedIds.add(acc.id);
       continue;
     }

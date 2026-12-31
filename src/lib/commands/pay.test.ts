@@ -53,7 +53,7 @@ describe('recordPay : enregistrer la paie et ce qui a été fait', () => {
     expect(s1.pays).toEqual([{
       id: 'pay-2026-11', receivedOn: '2026-10-27', savingsMonth: '2026-11', amount: 2512.35, lines,
       done: {
-        't:e:loyer': { amount: 800 }, 't:leisure': { amount: 250 },
+        't:e:loyer': { amount: 800, on: '2026-10-28' }, 't:leisure': { amount: 250, on: '2026-10-28' },
         's:la': { amount: 500, movementId: 'm1' }, 's:av': { amount: 400, movementId: 'm2' },
       },
     }]);
@@ -504,6 +504,37 @@ describe('compte courant de la paie : solde lu, puis ce qui y reste après « To
     expect(applyPatch(apart, ok(updatePay(apart, { payId: 'pay-2026-11', amount: 1990 })).next).pays![0].balance).toEqual({ seen: 30, before: 30, source: 'typed' });
     expect('balance' in applyPatch(s1, ok(updatePay(s1, { payId: 'pay-2026-11', balance: null })).next).pays![0]).toBe(false);
     expect(updatePay(s1, { payId: 'pay-2026-11', balance: { before: Number.POSITIVE_INFINITY, source: 'typed' } })).toMatchObject({ ok: false, code: 'invalid' });
+  });
+
+  it('frais remboursés : le montant corrigé garde ce qui restait vraiment avant la paie (AUDIT-FIN-24)', () => {
+    const s0 = withCurrent();
+    // 2 040 € arrivés, dont 40 € de frais ; 2 440 € lus, donc 400 € restaient.
+    const refunded = { ...pay, reimbursed: 40, balance: { seen: 2440, before: 400, source: 'typed' as const } };
+    const s1 = applyPatch(s0, ok(recordPay(s0, { pay: refunded, lines: planLines, done: [], transferDate: '2026-10-28' })).next);
+    const by = [updatePay(s1, { payId: 'pay-2026-11', amount: 1990 }), recordPay(s1, { pay: { id: 'pay-2026-11', amount: 1990 }, lines: planLines, done: [], transferDate: '2026-10-28' })];
+    for (const r of by) expect(applyPatch(s1, ok<typeof r>(r).next).pays![0].balance).toEqual({ seen: 2440, before: 410, source: 'typed' });
+  });
+
+  it('prélèvements déjà passés : rendus à « avant la paie », ils manquent bien au compte après « Tout est fait » (AUDIT-FIN-34)', () => {
+    const s0 = withCurrent();
+    // 30 € restaient, 2 000 € de paie, 310,45 € déjà prélevés : 1 719,55 € lus.
+    const debited = { ...pay, balance: { seen: 1719.55, before: 30, source: 'typed' as const, withPay: true, debited: 310.45 } };
+    const r = ok(recordPay(s0, { pay: debited, lines: planLines, done: all, transferDate: '2026-10-28', currentAccountId: 'cc' }));
+    const s1 = applyPatch(s0, r.next);
+    expect(s1.pays![0].balance).toEqual(debited.balance);
+    // 1 719,55 − (800 + 500 + 100) : le solde lu, moins les virements faits.
+    expect(acc(s1, 'cc').ownedAmount).toBe(319.55);
+    expect(applyPatch(s1, r.undo(s1))).toEqual(s0);
+    expect(recordPay(s0, { pay: { ...pay, balance: { ...debited.balance, debited: Number.NaN } }, lines: planLines, done: [], transferDate: '2026-10-28' })).toMatchObject({ ok: false, code: 'invalid' });
+  });
+
+  it('chaque coche garde le jour du virement, et son instant (AUDIT-FIN-18)', () => {
+    const s0 = withCurrent({ balanceCheckedAt: '2026-10-28' }), tickedAt = '2026-10-28T18:00:00.000Z';
+    const s1 = applyPatch(s0, ok(recordPay(s0, { pay, lines: planLines, done: [all[0], all[2]], transferDate: '2026-10-28', tickedAt, ids: { movements: ['m1'] } })).next);
+    expect(s1.pays![0].done).toEqual({ 't:e:loyer': { amount: 800, on: '2026-10-28', at: tickedAt }, 's:la': { amount: 500, movementId: 'm1', at: tickedAt } });
+    // Versement saisi ailleurs : sa date est celle de son mouvement, pas celle de la coche.
+    const elsewhere = ok(recordPay(s0, { pay, lines: planLines, done: [{ ...all[2], alreadyRecorded: true }], transferDate: '2026-10-28', tickedAt }));
+    expect(applyPatch(s0, elsewhere.next).pays![0].done).toEqual({ 's:la': { amount: 500, alreadyRecorded: true, at: tickedAt } });
   });
 
   it('ancienne paie sans solde : rien n\'est ajouté', () => {

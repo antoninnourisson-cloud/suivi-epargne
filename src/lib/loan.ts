@@ -6,13 +6,12 @@ import { AccountType, type LoanPayer, type LoanPayment, type SavingsAccount, typ
 import { formatISODay, parseISODate } from './dates';
 import { formatEUR, formatMonth } from './format';
 import { hasLoanTerms, loanCapitalBefore, MAX_LOAN_RATE } from './loanTerms';
-import { round2, sumEuros } from './money';
+import { cents, round2, sumEuros } from './money';
 import { currentSavingsMonth, shiftMonth, type PayCalendarData } from './payCalendar';
 import { sameContent } from './sameContent';
 import { isISODay } from './statementDates';
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const cents = (euros: number) => Math.round(round2(euros) * 100);
 /** Quarante ans de mensualités : au-delà, c'est une faute de frappe. */
 export const MAX_PAYMENTS = 480;
 

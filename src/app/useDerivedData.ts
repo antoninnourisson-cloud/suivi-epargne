@@ -11,7 +11,7 @@ import { computeMonthlyPay, computeMonthlySavingsCapacity, monthsUntilRestitutio
 import { computeMonthTarget } from '../lib/payAdjustment';
 import type { AgendaEvent } from '../lib/agenda';
 import { lepTimelineFromData } from '../lib/lep';
-import { openPay, payCalendarOf } from '../lib/payRecords';
+import { depositLeftThisMonth, openPay, payCalendarOf } from '../lib/payRecords';
 import { loanChargeOf, loanGoalCut, loanOutflows, loanReserveOf, reservableOf } from '../lib/loan';
 import { loanReserveMoves } from '../lib/motivation';
 import { computeEmergencyFund, DEFAULT_EMERGENCY_MONTHS } from '../lib/planning';
@@ -83,6 +83,8 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   const pastAccounts = useMemo(() => withClosedAccounts({ accounts: doc.accounts, closedAccounts: doc.closedAccounts }), [doc.accounts, doc.closedAccounts]);
   const loanMoves = useMemo(() => loanReserveMoves(doc.loan, pastAccounts, formatISODay(today), c.trackingStartDate), [doc.loan, pastAccounts, today, c.trackingStartDate]);
   const loanOut = useMemo(() => loanOutflows(doc.loan, formatISODay(today), { fixedSavings, calendar: payCalendarOf(fullData), moves: loanMoves }), [doc.loan, fullData, today, fixedSavings, loanMoves]);
+  // Paie du mois déjà déclarée : son versement ne se compte pas une seconde fois dans les dates à venir.
+  const depositLeft = useMemo(() => depositLeftThisMonth(fullData, today), [fullData, today]);
   // Objectif d'un mois passé : l'épargne prévue moins le prêt, comme pendant ce mois.
   const loanCut = useCallback((month: string) => loanGoalCut(doc.loan, month, payCalendarOf(fullData), { fixedSavings, moves: loanMoves }), [doc.loan, fullData, fixedSavings, loanMoves]);
   // Mensualité que paie la paie du mois d'épargne en cours (Pilotage, « Virements fixes »).
@@ -136,9 +138,9 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   const projectionHypotheses = useMemo(() => withAssumedRates(doc.accounts), [doc.accounts]);
 
   return useMemo(() => ({
-    fullData, allCharges, monthPlan, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge, loanOut, loanCut, fixedSavings,
+    fullData, allCharges, monthPlan, depositLeft, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge, loanOut, loanCut, fixedSavings,
     emergency, taxEstimate, taxEstimates, restitutionInMonths, activePayslip, hasParental, showParentalScreen, yearClosing, yearGoal, occasionalTodos, projectionHypotheses,
-  }), [fullData, allCharges, monthPlan, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge, loanOut, loanCut, fixedSavings,
+  }), [fullData, allCharges, monthPlan, depositLeft, monthGoal, monthlyPay, agendaNext, lepTimeline, taxReturnAlert, loanReserve, loanCharge, loanOut, loanCut, fixedSavings,
     emergency, taxEstimate, taxEstimates, restitutionInMonths, activePayslip, hasParental, showParentalScreen, yearClosing, yearGoal, occasionalTodos, projectionHypotheses]);
 };
 

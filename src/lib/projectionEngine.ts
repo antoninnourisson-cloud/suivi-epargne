@@ -18,7 +18,7 @@
 // Fonctions pures sur un état local (aucun accès au stockage ni à l'horloge), testées.
 // ================================================
 import { AccountType, FiscalConfig, SavingsAccount } from '../types';
-import { computePlacementStrategy, computeWithdrawalTax, depositsAfterWithdrawal, SavingsSplit } from './finance';
+import { accountAvailabilityStatus, computePlacementStrategy, computeWithdrawalTax, depositsAfterWithdrawal, SavingsSplit } from './finance';
 import { formatISODay } from './dates';
 import { formatEUR, formatMonth } from './format';
 import type { LoanOutflows } from './loan';
@@ -134,9 +134,6 @@ export const placeDeposit = (state: ProjectionState, amount: number, fiscal: Fis
 
 const LIQUID_ORDER: AccountType[] = [AccountType.COMPTE_COURANT, AccountType.LDDS, AccountType.LIVRET_A, AccountType.LEP];
 
-/** Épargne bloquée (retraite, salariale) : jamais mobilisée pour un retrait simulé. */
-const BLOCKED_TYPES: readonly AccountType[] = [AccountType.PER, AccountType.PEE];
-
 export interface SimulatedWithdrawal {
   /** Comptes d'où l'argent sort (votre part seulement). */
   takenFrom: { accountId: string; name: string; type: AccountType; amount: number }[];
@@ -159,6 +156,16 @@ export interface ClosedPea { name: string; month: string; tax: number }
 export const closedPeaText = (closed: readonly ClosedPea[]): string => closed
   .map(c => `En ${formatMonth(c.month, true)}, il ne reste que « ${c.name} » pour payer votre prêt : il se ferme${c.tax >= 0.5 ? `, et ${formatEUR(c.tax, 0)} d'impôt sur son gain sont déduits ici` : ''}.`)
   .join(' ');
+
+/**
+ * Versement prévu à chaque mois du calendrier. `left` : ce qu'il reste à placer ce mois-ci quand sa
+ * paie est déjà déclarée (depositLeftThisMonth de ./payRecords, prêt déjà déduit) ; sans lui, une paie
+ * placée le 27 serait comptée une seconde fois avant le 31.
+ */
+export const planDeposits = (monthly: number, left?: number, out?: Pick<LoanOutflows, 'pay'>) => (m: number): number => {
+  if (m !== 1 || left === undefined) return monthly;
+  return left > 0 ? Math.min(monthly, left + (out?.pay[1] ?? 0)) : 0;
+};
 
 /**
  * Versement du mois `m` une fois le prêt étudiant payé (loanOutflows de ./loan) : la paie place d'autant
@@ -198,7 +205,7 @@ export const withdrawFromProjection = (
     const i = LIQUID_ORDER.indexOf(a.type);
     return i >= 0 ? i : LIQUID_ORDER.length;
   };
-  const order = state.accounts.filter(a => !BLOCKED_TYPES.includes(a.type))
+  const order = state.accounts.filter(a => accountAvailabilityStatus(a, fiscal, at) !== 'HARD_LOCKED')
     .sort((x, y) => rank(x) - rank(y) || (rates.get(x.id) || 0) - (rates.get(y.id) || 0));
   let left = amount;
   let tax = 0;

@@ -22,6 +22,7 @@ import {
 } from './finance';
 import { buildAgenda } from './agenda';
 import { savingsByMonth } from './motivation';
+import { payslipMonths } from './payslipChecks';
 import { currentSavingsMonth, shiftMonth } from './payCalendar';
 
 /** Taille maximale du résumé (caractères JSON) : environ 10 000 jetons au plus. */
@@ -145,13 +146,10 @@ export const buildAskSnapshot = (
 
   // Paie nette des 12 derniers mois, d'après les fiches de paie (une par mois, la plus récente).
   const firstPayMonth = monthKey(new Date(year, today.getMonth() - 11, 1));
-  const pay = new Map<string, { mois: string; netVerse?: number; netAvantImpot?: number; brut?: number; impotPreleve?: number }>();
-  for (const p of [...(data.payslips ?? [])].sort((a, b) => a.addedAt.localeCompare(b.addedAt))) {
-    const period = p.extracted?.period;
-    if (!period || period < firstPayMonth || period > thisMonth) continue;
-    pay.set(period, { mois: period, netVerse: eur(p.extracted.netPaid), netAvantImpot: eur(p.extracted.netAmount), brut: eur(p.extracted.grossAmount), impotPreleve: eur(p.extracted.incomeTaxWithheld) });
-  }
-  const paieNetteParMois = [...pay.values()].sort((a, b) => a.mois.localeCompare(b.mois));
+  const paieNetteParMois = payslipMonths(data.payslips ?? []).filter(m => m.period >= firstPayMonth && m.period <= thisMonth).map(m => ({
+    mois: m.period, netVerse: eur(m.sum(e => e.netPaid)), netAvantImpot: eur(m.sum(e => e.netAmount)), brut: eur(m.sum(e => e.grossAmount)), impotPreleve: eur(m.sum(e => e.incomeTaxWithheld)),
+    ...(m.slips.length > 1 ? { fichesAdditionnees: m.slips.length } : {}),
+  }));
 
   const interestToDate = computeCreditedParentalInterest(withClosedAccounts(data), year, fiscal, today);
   const interestOfYear = computeCreditedParentalInterest(withClosedAccounts(data), year, fiscal);

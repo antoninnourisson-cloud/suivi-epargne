@@ -124,6 +124,9 @@ export interface SavingsAccount {
   // jamais par un versement prévu (liste de paie, mouvement régulier). Absent = d'après les
   // mouvements (voir lib/freshness).
   balanceCheckedAt?: string;
+  // Instant (temps universel) où ce solde a été noté : départage un solde et un virement coché le
+  // même jour (lib/lowPoint). Absent = inconnu.
+  balanceNotedAt?: string;
   // « Autre » : argent bloqué (retrait impossible avant une date). Absent = disponible.
   blocked?: boolean;
 }
@@ -267,7 +270,10 @@ export interface PayChecklist {
   lines: PayChecklistLine[];
   // Virements faits : montant réel (peut différer du prévu) et mouvement enregistré ;
   // `accountId` : compte réellement crédité quand il diffère de celui de la ligne.
-  done: Record<string, { amount: number; movementId?: string; alreadyRecorded?: boolean; accountId?: string }>;
+  // `on` : jour du virement d'une ligne sans mouvement ('YYYY-MM-DD'). `at` : instant de la coche
+  // (temps universel), pour un virement du jour : comparé à celui du solde noté (lib/lowPoint).
+  // Absents des coches d'avant le 31 décembre 2026.
+  done: Record<string, { amount: number; movementId?: string; alreadyRecorded?: boolean; accountId?: string; on?: string; at?: string }>;
 }
 
 // Une paie reçue (ou un versement en plus : prime à part, deuxième employeur) et ce qu'on en
@@ -345,6 +351,10 @@ export interface PayBalance {
   seen?: number;
   before: number;
   source: PayBalanceSource;
+  /** Le solde lu comprend la paie. Absent (avant le 31 décembre 2026) : déduit des montants. */
+  withPay?: boolean;
+  /** Prélèvements connus passés entre l'arrivée de la paie et ce solde, rendus à `before` (lib/knownDebits). */
+  debited?: number;
 }
 
 // Ancien format (schéma v2), converti en PayRecord par migrate() puis retiré : réglages de

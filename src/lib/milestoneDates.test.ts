@@ -17,6 +17,14 @@ describe('dates estimées des jalons', () => {
     expect(milestoneDates([ms('savings-10000')], f(), NOW)).toEqual({ 'savings-10000': '2027-10' });
   });
 
+  it('paie du mois déjà placée : son versement ne compte pas une seconde fois', () => {
+    // 5 000 € aujourd'hui, versement de janvier compris : 10 000 € un mois plus tard que ci-dessus.
+    expect(milestoneDates([ms('savings-10000')], f({ depositLeft: 0 }), NOW)['savings-10000']).toBe('2027-11');
+    // La moitié reste à placer : les mêmes 5 000 € ne sont atteints qu'avec le versement de novembre.
+    expect(milestoneDates([ms('savings-10000')], f({ depositLeft: 250 }), NOW)['savings-10000']).toBe('2027-11');
+    expect(milestoneDates([ms('savings-10000')], f({ depositLeft: 500 }), NOW)['savings-10000']).toBe('2027-10');
+  });
+
   it('l’argent hors projection compte dès le départ (comme sur l’Accueil)', () => {
     expect(milestoneDates([ms('savings-10000')], f({ mySavings: 7000 }), NOW)['savings-10000']).toBe('2027-06');
   });

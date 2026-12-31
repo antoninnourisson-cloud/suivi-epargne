@@ -2,17 +2,25 @@
 // déjà prévu d'ici la prochaine paie (abonnements prélevés dessus, virements de la paie pas
 // encore faits, versements automatiques). Les achats par carte ne sont pas connus : c'est le
 // mieux qui puisse arriver, et l'écran le dit. Fonction pure, partagée avec le serveur.
-import { type GlobalAppData, type SavingsAccount } from '../types';
+import { type GlobalAppData, type PayChecklistLine, type PayRecord, type SavingsAccount } from '../types';
 import { MS_PER_DAY, daysBetween, formatISODay, parseISODate } from './dates';
-import { isPayTodoLine, isSubscriptionRunning, lastPaymentDate, nextSubscriptionDate } from './finance';
+import { isBalanceReading, isPayTodoLine, isSubscriptionRunning, lastPaymentDate, nextSubscriptionDate, recordedRecurring } from './finance';
 import { CURRENT_ACCOUNT_FRESH_DAYS, lastBalanceCheck } from './freshness';
-import { round2 } from './money';
+import { EPS, round2 } from './money';
 import { currentSavingsMonth } from './payCalendar';
 import { payAccountOf } from './payDistribution';
-import { liveDone } from './payRecords';
+import { findMovement, isCurrentReadingLive, liveDone } from './payRecords';
 import { allLoanPayments } from './loan';
 
-export interface LowPointLine { date: string; label: string; amount: number }
+export interface LowPointLine {
+  date: string;
+  label: string;
+  amount: number;
+  /** Virement de la paie déjà fait, ce jour-là, mais après le solde noté : il n'y est pas encore. */
+  doneOn?: string;
+  /** L'ordre des deux gestes reste incertain (même jour) : ce virement est peut-être déjà dans le solde. */
+  unsure?: true;
+}
 export interface LowPoint {
   account: SavingsAccount;
   /** Dernier solde noté, son jour et son âge. */
@@ -43,6 +51,33 @@ export const debitsAccount = (text: string, account: Pick<SavingsAccount, 'name'
 
 const nextDay = (iso: string) => formatISODay(new Date(parseISODate(iso).getTime() + MS_PER_DAY * 1.5));
 
+/**
+ * Ligne cochée dont l'argent n'avait pas encore quitté le dernier solde noté ; `undefined` s'il est déjà
+ * dedans. Le même jour, c'est l'ordre des gestes qui tranche : coché après le solde, le virement en est
+ * retiré, mais il a pu être fait avant (`unsure`) : noter le solde de nouveau lève le doute. Coche
+ * d'avant ces dates : réputée dans le solde.
+ */
+const leftAfterBalance = (
+  accounts: SavingsAccount[], current: SavingsAccount, checkedOn: string, pay: PayRecord, line: PayChecklistLine, d: PayRecord['done'][string],
+): { on: string; unsure?: true; movementId?: string } | undefined => {
+  // « Tout est fait » a noté lui-même ce qui reste sur le compte, coches suivantes comprises.
+  if (pay.currentReading?.accountId === current.id && isCurrentReadingLive(accounts, pay.currentReading)) return undefined;
+  const deposit = d.alreadyRecorded
+    ? accounts.find(a => a.id === (d.accountId ?? line.accountId))
+      ?.movements.find(m => m.type === 'IN' && !m.kind && !m.payId && m.date >= pay.receivedOn && Math.abs(m.amount - d.amount) < EPS)
+    : d.movementId ? findMovement(accounts, d.movementId)?.movement : undefined;
+  if (d.alreadyRecorded) {
+    // Un virement enregistré depuis le compte courant en est déjà sorti ; un simple versement, non.
+    if (!deposit || (deposit.linkId && current.movements.some(m => m.linkId === deposit.linkId))) return undefined;
+  }
+  const on = deposit?.date ?? d.on;
+  if (!on || on < checkedOn) return undefined;
+  // Une hausse lue sur le livret porte le jour de cette lecture : le virement a pu partir plus tôt.
+  const unsure = on === checkedOn || (!!deposit && isBalanceReading(deposit));
+  if (on === checkedOn && !(d.at && current.balanceNotedAt && d.at > current.balanceNotedAt)) return undefined;
+  return { on, ...(unsure ? { unsure: true } : {}), ...(deposit ? { movementId: deposit.id } : {}) };
+};
+
 type LowPointData = Pick<GlobalAppData, 'accounts' | 'config' | 'subscriptions' | 'recurringMovements' | 'pays' | 'payslips' | 'loan'>;
 
 /** `null` : pas de compte courant, pas de solde noté, ou jour de paie inconnu. */
@@ -56,7 +91,11 @@ export const computeLowPoint = (data: LowPointData, today: string): LowPoint | n
   // Un prélèvement du jour même du constat est réputé déjà dans le solde.
   const from = nextDay(checkedOn);
   const lines: LowPointLine[] = [];
-  const add = (date: string, label: string, amount: number) => { if (date >= from && date < period.end && Math.abs(amount) >= 0.005) lines.push({ date, label, amount: round2(amount) }); };
+  const add = (date: string, label: string, amount: number, done?: Pick<LowPointLine, 'doneOn' | 'unsure'>): boolean => {
+    const counted = date >= from && date < period.end && Math.abs(amount) >= EPS;
+    if (counted) lines.push({ date, label, amount: round2(amount), ...done });
+    return counted;
+  };
 
   const elsewhere: string[] = [];
   for (const s of data.subscriptions ?? []) {
@@ -69,16 +108,23 @@ export const computeLowPoint = (data: LowPointData, today: string): LowPoint | n
     }
   }
 
-  // Versement automatique vers un autre compte : il part du compte courant.
+  // Versement automatique vers un autre compte : il part du compte courant. Sur le compte courant
+  // lui-même, une échéance déjà enregistrée est dans son solde.
+  const months = [0, 1, 2].map(k => new Date(parseISODate(from).getFullYear(), parseISODate(from).getMonth() + k, 1));
+  const recorded = months.map(m => recordedRecurring(data.recurringMovements ?? [], data.accounts ?? [], m));
+  /** Mouvements d'échéances déjà retirées ci-dessous : cochées « Déjà enregistré », elles ne partent pas deux fois. */
+  const counted = new Set<string>();
   for (const r of data.recurringMovements ?? []) {
     if (!r.active || !(data.accounts ?? []).some(a => a.id === r.accountId)) continue;
     const own = r.accountId === account.id;
     if (!own && r.type === 'OUT') continue;
-    for (let k = 0; k < 3; k++) {
-      const start = parseISODate(from);
-      const y = start.getFullYear(), m = start.getMonth() + k;
+    for (const [k, month] of months.entries()) {
+      if (own && recorded[k].has(r.id)) continue;
+      const y = month.getFullYear(), m = month.getMonth();
       const day = Math.min(Math.max(1, Math.round(r.dayOfMonth)), new Date(y, m + 1, 0).getDate());
-      add(formatISODay(new Date(y, m, day)), r.label, own && r.type === 'IN' ? r.amount : -r.amount);
+      const taken = add(formatISODay(new Date(y, m, day)), r.label, own && r.type === 'IN' ? r.amount : -r.amount);
+      const movementId = recorded[k].get(r.id);
+      if (taken && movementId) counted.add(movementId);
     }
   }
 
@@ -86,12 +132,19 @@ export const computeLowPoint = (data: LowPointData, today: string): LowPoint | n
   // rien. Avec la réserve, le virement reste à faire : le compte est montré sans lui.
   for (const p of data.loan ? allLoanPayments(data.loan) : []) if (p.by !== 'parents') add(p.date, 'Prêt étudiant', -p.amount);
 
-  // Virements de la paie déclarée pas encore faits. La ligne des abonnements est déjà comptée ci-dessus.
+  // Virements de la paie déclarée pas encore faits, ou faits après le solde noté : dans les deux cas
+  // l'argent est encore dans ce solde. La ligne des abonnements est déjà comptée ci-dessus.
   const pay = period.payId ? (data.pays ?? []).find(p => p.id === period.payId) : undefined;
   if (pay) {
     const done = liveDone(pay.done, data.accounts ?? []);
     const when = today > from ? today : from;
-    for (const l of pay.lines) if (isPayTodoLine(l) && l.key !== 't:subscriptions' && l.amount > 0 && !done[l.key]) add(when, l.label, -l.amount);
+    for (const l of pay.lines) {
+      if (!isPayTodoLine(l) || l.key === 't:subscriptions') continue;
+      const d = done[l.key];
+      if (!d) { if (l.amount > 0) add(when, l.label, -l.amount); continue; }
+      const left = leftAfterBalance(data.accounts ?? [], account, checkedOn, pay, l, d);
+      if (left && !(left.movementId && counted.has(left.movementId))) add(when, l.label, -d.amount, { doneOn: left.on, ...(left.unsure ? { unsure: true } : {}) });
+    }
   }
 
   lines.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.amount - b.amount));

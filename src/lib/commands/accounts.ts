@@ -16,6 +16,8 @@ export type AccountTouchedField =
 export interface SaveAccountInput {
   account: SavingsAccount;
   today: string;
+  /** Instant de la saisie (temps universel), gardé avec un solde constaté (balanceNotedAt). */
+  notedAt?: string;
   /** Champs réellement modifiés dans la fiche : les autres sont repris du compte du moment. */
   touched?: ReadonlySet<AccountTouchedField>;
   /** Date d'effet d'un changement de taux servi (aujourd'hui par défaut). */
@@ -111,6 +113,16 @@ const mergeTouchedOnExisting = (
 export const laterDay = (a: string | undefined, b: string): string => (a && a > b ? a : b);
 
 /**
+ * Solde constaté le `date`, noté à l'instant `notedAt` (absent : inconnu, et l'ancien ne vaut plus).
+ * Un relevé plus ancien que le dernier constat ne le fait pas reculer.
+ */
+export const withBalanceCheck = (acc: SavingsAccount, date: string, notedAt?: string): SavingsAccount => {
+  if (laterDay(acc.balanceCheckedAt, date) !== date) return acc;
+  const { balanceNotedAt: _previous, ...rest } = acc;
+  return { ...rest, balanceCheckedAt: date, ...(notedAt ? { balanceNotedAt: notedAt } : {}) };
+};
+
+/**
  * Enregistre la fiche d'un compte :
  * - total recalculé : il vaut TOUJOURS part propre + part des parents (sinon le
  *   formulaire pourrait le rompre, et la première opération suivante ferait bondir le solde) ;
@@ -139,7 +151,7 @@ export const saveAccount = (state: CommandState, input: SaveAccountInput): Comma
   const normalized: SavingsAccount = { ...acc, ownedAmount: owned, parentalCapital: parental, totalAmount: round2(owned + parental) };
 
   if (!existing) {
-    const created: SavingsAccount = { ...normalized, balanceCheckedAt: laterDay(normalized.balanceCheckedAt, today) };
+    const created = withBalanceCheck(normalized, today, input.notedAt);
     const initial: AccountMovement[] = [
       { id: crypto.randomUUID(), date: today, amount: owned, label: 'Solde initial', type: 'IN', tag: 'initial' },
       { id: crypto.randomUUID(), date: today, amount: parental, label: 'Part des parents à l\'ajout du compte', type: 'IN', kind: 'parental', tag: 'initial' },
@@ -163,7 +175,7 @@ export const saveAccount = (state: CommandState, input: SaveAccountInput): Comma
   const added = balanceChangeMovements(existing, normalized, today, plan
     ? { ownLabel: 'Correction de solde', splitValuation: true, cashFlow: cash, depositsDelta: plan.gap }
     : { ownLabel: 'Correction de solde', ownKind: 'adjustment' });
-  const saved = added.length > 0 ? { ...normalized, balanceCheckedAt: laterDay(normalized.balanceCheckedAt, today) } : normalized;
+  const saved = added.length > 0 ? withBalanceCheck(normalized, today, input.notedAt) : normalized;
   const accounts = state.accounts.map(a => (a.id === existing.id ? { ...saved, movements: [...a.movements, ...added] } : a));
   const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
   return {

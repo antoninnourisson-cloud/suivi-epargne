@@ -10,14 +10,14 @@
 // ajusté si une ligne est décochée/recochée ensuite tant qu'aucun solde plus récent n'a été lu.
 import type { AccountMovement, ExtraNature, PayBalance, PayChecklist, PayChecklistLine, PayRecord, SavingsAccount } from '../../types';
 import { applyMovement, isRestitutionMovement, livePayIdsOf, prepareAccountsUndo, removeMovements, type AccountsUndo } from '../accountOps';
-import { isBalanceReading, storedPayLines } from '../finance';
-import { balanceForAmount } from '../payDistribution';
+import { storedPayLines } from '../finance';
+import { balanceForAmount, receivedTotal } from '../payDistribution';
 import { planBalanceUpdate } from './balances';
-import { laterDay } from './accounts';
+import { withBalanceCheck } from './accounts';
 import { EPS, round2, signedAmount } from '../money';
 import { formatEUR, formatSignedEUR } from '../format';
 import { savingsMonthOf, savingsMonthOfPay } from '../payCalendar';
-import { liveDone, newPayId, payMovements } from '../payRecords';
+import { isCurrentReadingLive, liveDone, newPayId, payMovements } from '../payRecords';
 import { EXTRA_NATURE_TITLE, isExtraNature } from '../extraNature';
 import { revertFields, sameContent } from '../sameContent';
 import { CommandError, CommandResult, CommandState, fail } from './types';
@@ -32,11 +32,14 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && ISO_DAY.test
 const amountOk = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const finiteOk = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const balanceOk = (b: PayBalance): boolean =>
-  finiteOk(b.before) && (b.seen === undefined || finiteOk(b.seen)) && ['typed', 'known', 'estimated', 'unknown'].includes(b.source);
+  finiteOk(b.before) && (b.seen === undefined || finiteOk(b.seen)) && (b.debited === undefined || amountOk(b.debited)) && ['typed', 'known', 'estimated', 'unknown'].includes(b.source);
 /** Solde arrondi au centime (« Je ne sais pas » : rien d'autre que la source). */
 const cleanBalance = (b: PayBalance): PayBalance => (b.source === 'unknown'
   ? { before: 0, source: 'unknown' }
-  : { ...(b.seen !== undefined ? { seen: round2(b.seen) } : {}), before: round2(b.before), source: b.source });
+  : {
+      ...(b.seen !== undefined ? { seen: round2(b.seen) } : {}), before: round2(b.before), source: b.source,
+      ...(b.withPay !== undefined ? { withPay: b.withPay } : {}), ...(b.debited ? { debited: round2(b.debited) } : {}),
+    });
 
 /** Lignes dont l'argent reste sur le compte courant : abonnements payés par carte, plaisir. */
 const STAYS_ON_CURRENT = new Set(['t:subscriptions', 't:leisure']);
@@ -91,6 +94,8 @@ export interface RecordPayInput {
    * Seulement si le solde d'avant la paie est connu ; annulé avec le reste.
    */
   currentAccountId?: string;
+  /** Instant de la coche (temps universel) quand les virements sont d'aujourd'hui (lib/lowPoint). */
+  tickedAt?: string;
   /** Identifiants imposés (tests) : paie, puis versements dans l'ordre des lignes faites. */
   ids?: { pay?: string; movements?: string[] };
 }
@@ -123,20 +128,8 @@ const computeStays = (balance: PayBalance, amount: number, reimbursed: number, l
     const entry = done[l.key];
     return STAYS_ON_CURRENT.has(l.key) || !entry ? s : s + entry.amount;
   }, 0);
-  return round2(balance.before + round2(amount) + reimbursed - out);
-};
-
-/** Vrai si aucun solde plus récent n'a été constaté sur le compte courant depuis `cr`. */
-const isCurrentReadingLive = (accounts: SavingsAccount[], cr: CurrentReading): boolean => {
-  const cc = accounts.find(a => a.id === cr.accountId);
-  if (!cc) return false;
-  if (cc.balanceCheckedAt && cc.balanceCheckedAt > cr.date) return false;
-  if (cr.movementId) {
-    const idx = cc.movements.findIndex(m => m.id === cr.movementId);
-    if (idx < 0) return false;
-    return !cc.movements.slice(idx + 1).some(isBalanceReading);
-  }
-  return !cc.movements.some(m => isBalanceReading(m) && m.date >= cr.date);
+  // Les prélèvements rendus à `before` ont bien quitté le compte.
+  return round2(balance.before + round2(amount) + reimbursed - (balance.debited ?? 0) - out);
 };
 
 /** Retire le constat `cr` du compte courant (mouvement et date de vérification). */
@@ -293,6 +286,8 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
       ...(movementId ? { movementId } : {}),
       ...(d.alreadyRecorded ? { alreadyRecorded: true } : {}),
       ...(accountId && accountId !== line.accountId ? { accountId } : {}),
+      ...(!movementId && !d.alreadyRecorded ? { on: input.transferDate } : {}),
+      ...(input.tickedAt ? { at: input.tickedAt } : {}),
     };
   }
 
@@ -305,7 +300,7 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
   const kind = input.pay.kind ?? base.kind;
   const balance = kind === 'extra' ? undefined
     : input.pay.balance !== undefined ? (input.pay.balance ? cleanBalance(input.pay.balance) : undefined)
-      : balanceForAmount(base.balance, base.amount ?? amount, amount);
+      : balanceForAmount(base.balance, existing ? receivedTotal(existing) : receivedTotal({ amount, reimbursed }), receivedTotal({ amount, reimbursed }));
   const savingsMonth = input.pay.savingsMonth
     ?? (existing && existing.receivedOn === receivedOn ? savingsMonthOfPay(existing) : savingsMonthOf(receivedOn));
   const payslipId = input.pay.payslipId ?? base.payslipId;
@@ -330,7 +325,7 @@ export const recordPay = (state: CommandState, input: RecordPayInput): CommandRe
         ? planBalanceUpdate(baseCurrent, { accountId: baseCurrent.id, date: input.transferDate, owned: round2(stays - baseCurrent.parentalCapital), parental: baseCurrent.parentalCapital, confirm: true })
         : { error: 'découvert' };
       if (!planned || !('error' in planned)) {
-        const nextCc = planned ? planned.account : { ...baseCurrent, balanceCheckedAt: laterDay(baseCurrent.balanceCheckedAt, input.transferDate) };
+        const nextCc = planned ? planned.account : withBalanceCheck(baseCurrent, input.transferDate);
         const readingMov = planned?.created[0];
         currentReading = {
           accountId: rawCurrent.id,
@@ -562,7 +557,7 @@ export const updatePay = (state: CommandState, input: UpdatePayInput): CommandRe
   const amount = input.amount !== undefined ? round2(input.amount) : pay.amount;
   const balance = pay.kind === 'extra' ? undefined
     : input.balance !== undefined ? (input.balance ? cleanBalance(input.balance) : undefined)
-      : balanceForAmount(pay.balance, pay.amount, amount);
+      : balanceForAmount(pay.balance, receivedTotal(pay), receivedTotal({ ...pay, amount }));
   const nothingDone = Object.keys(liveDone(pay.done, state.accounts)).length === 0;
   const updated: PayRecord = {
     ...rest,

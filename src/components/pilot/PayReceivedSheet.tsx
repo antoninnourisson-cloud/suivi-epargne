@@ -36,7 +36,7 @@ import { monthSummary } from '../../lib/monthSummary';
 import { EXTRA_NATURES, EXTRA_NATURE_EXAMPLE, EXTRA_NATURE_LABEL, EXTRA_NATURE_TITLE } from '../../lib/extraNature';
 import { shiftMonth } from '../../lib/payCalendar';
 import { elideDe, formatEUR, formatMonth, toInputAmount } from '../../lib/format';
-import { placementReason, type PayBarKey } from '../../lib/pilotView';
+import { overSentence, placementReason, type PayBarKey } from '../../lib/pilotView';
 import { Modal } from '../Modal';
 import { Button, fieldClass, IconButton, MoneyText, SheetFooter, TextField } from '../ui';
 import { PartSwatch, PayBar } from './PayBar';
@@ -66,14 +66,23 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
     changingMonth, setChangingMonth, dateOk, month, ruleMonth, suggestion, kindChoice, setKindChoice, kind, natureChoice, setNatureChoice,
     nature, occasion, setOccasion, payslip, slipPeriod, amountText, setAmountText, bonusOpen, setBonusOpen, bonusText,
     setBonusText, amount, bonusRaw, bonusTooHigh, expected, balanceShown, setBalanceText, includesPay, setIncludesPay, seen,
-    balanceInvalid, balance, before, balanceHelp, step1Ok, imp, slipNet, slipGap, dist, doneBefore, frozen, lines, rowOf,
+    balanceInvalid, balance, debitLabels, before, balanceHelp, step1Ok, imp, slipNet, slipGap, dist, doneBefore, frozen, lines, rowOf,
     patchRow, setAdded, added, transferDate, setTransferDate, error, savingAccounts, suggestions, allocation, gapSentence,
     fixedLines, loanAmount, savingLines, projectLine, fixedSum, savingSum, projectsSum, available, leisureLive, bar, modified,
-    resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, prefill, summary,
+    resetAmounts, fitSavings, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, prefill, summary,
     typed, workAdvances, advanceIds, setAdvanceIds, refund, refundTooHigh, refundGuess,
   } = usePayReceivedForm(props);
   const { doc } = props;
   const events = useMemo(() => (step === 0 ? buildAgenda(doc, parseISODate(today)).events : []), [step, doc, today]);
+
+  // Épargne saisie trop haute : ce n'est pas la paie qui manque, et un geste suffit à corriger.
+  const overText = overSentence(bar);
+  const overNotice = overText ? (
+    <div className="mt-2">
+      <p role="status" className="text-sm font-medium text-error flex items-start gap-2"><Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {overText}</p>
+      {fitSavings && <Button variant="tonal" onClick={fitSavings.apply} className="mt-2 max-sm:h-12">Ramener l'épargne à <MoneyText value={fitSavings.to} /></Button>}
+    </div>
+  ) : undefined;
 
   const groupHeading = (key: PayBarKey, label: string, amount: number, note?: string) => (
     <div className="mt-6 border-b border-outline-variant pb-2">
@@ -372,6 +381,11 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
                       : balance.before <= -0.005 ? <>Découvert de <MoneyText value={-balance.before} /> avant la paie.</>
                         : 'Rien ne restait du mois dernier.'}
                 </p>
+                {seen !== undefined && !balanceInvalid && !!balance.debited && (
+                  <p className="mt-1 text-sm text-on-surface-variant">
+                    <MoneyText value={balance.debited} /> déjà prélevés depuis votre paie{debitLabels.length > 0 ? ` (${debitLabels.join(', ')})` : ''} : ils comptent dans ses virements fixes, pas dans ce reste.
+                  </p>
+                )}
               </section>
             )}
 
@@ -521,14 +535,17 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
               {groupHeading('leisure', 'Plaisir : reste sur le compte courant', Math.max(0, leisureLive))}
               <p className="mt-3 text-sm text-on-surface-variant">Rien à virer : c'est l'argent du mois, sur le compte courant. Il suit les montants ci-dessus.</p>
               {leisureLive < 0 ? (
-                <p role="status" className="mt-2 text-sm font-medium text-error flex items-start gap-2"><Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> Il manque {formatEUR(-leisureLive)} pour les virements fixes : à prendre sur votre épargne disponible.</p>
+                <>
+                  {bar.missingFixed > 0 && <p role="status" className="mt-2 text-sm font-medium text-error flex items-start gap-2"><Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> Il manque {formatEUR(bar.missingFixed)} pour les virements fixes : à prendre sur votre épargne disponible.</p>}
+                  {overNotice}
+                </>
               ) : allocation.floor > 0 && leisureLive < allocation.floor - 0.005 ? (
                 <p role="status" className="mt-2 text-sm font-medium text-error flex items-start gap-2"><Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> En dessous de votre minimum de {formatEUR(allocation.floor)}.</p>
               ) : null}
             </section>
-          ) : leisureLive >= 0.005 && (
+          ) : overNotice ?? (leisureLive >= 0.005 && (
             <p className="mt-4 text-sm text-on-surface-variant">Reste sur le compte courant{nature === 'refund' ? ' (argent plaisir)' : ''} : <MoneyText value={leisureLive} />.</p>
-          )}
+          ))}
 
           <div className="mt-6 max-w-xs">
             <TextField label="Virements faits le" type="date" value={transferDate} onChange={e => setTransferDate(e.target.value)} supporting="Date des versements enregistrés sur vos comptes." />

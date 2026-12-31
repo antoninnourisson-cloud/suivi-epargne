@@ -23,7 +23,7 @@ import { currentSavingsMonth, isPayOverdue, savingsMonthOfPay, validPayday, type
 import { formatISODay, parseISODate } from '../lib/dates';
 import { elideDe, formatEUR, formatMonth, frenchDay, toInputAmount } from '../lib/format';
 import { parseFrenchNumber } from '../lib/numbers';
-import { round2 } from '../lib/money';
+import { EPS, round2 } from '../lib/money';
 import { Info, CheckCircle2, RotateCcw, Wallet, PenLine, Plus, Sigma, ListChecks } from 'lucide-react';
 import { Button, Card, MoneyText } from './ui';
 import { allocationSentence, payBalanceBefore, type PayAllocation, type PayDistribution } from '../lib/payDistribution';
@@ -85,7 +85,10 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
   const period = payPeriodOf(paydayDay, now, payCalendar);
   const month = period.key;
   const payWindow = currentSavingsMonth({ ...payCalendar, paydayDay }, today);
+  // Montants saisis dans les lignes de CETTE paie : une autre paie, ou un plan recalculé, repart du conseil.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [draftsPay, setDraftsPay] = useState(pay?.id);
+  if (draftsPay !== pay?.id) { setDraftsPay(pay?.id); setDrafts({}); }
   const idBase = useId();
   // Rituel ouvert : nouvelle paie (ou versement en plus), ou paie déclarée à modifier.
   const [sheet, setSheet] = useState<{ editPayId?: string; prefill?: PayPrefill } | null>(null);
@@ -116,13 +119,21 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
   const doneLines = checkable.filter(l => done[l.key]);
   const allDone = declared && checkable.length > 0 && todo.length === 0;
 
+  /** Montant de la ligne tel que saisi ; `null` : illisible. */
+  const draftAmount = (l: PayChecklistLine) => {
+    const raw = drafts[l.key];
+    if (raw === undefined) return l.amount;
+    const v = parseFrenchNumber(raw);
+    return v !== null && v >= 0 ? v : null;
+  };
+
   const allocation = received?.allocation ?? plan;
-  // La barre : le plan habituel, ou la paie reçue avec ce qui est fait (montant réel) ou prévu ;
+  // La barre : le plan habituel, ou la paie reçue avec ce qui est fait (montant réel), saisi ou prévu ;
   // le plaisir est ce qui reste de l'argent à répartir.
   const bar = (() => {
     const advised = payBarParts(allocation);
     if (!declared) return advised;
-    const valueOf = (l: PayChecklistLine) => done[l.key]?.amount ?? l.amount;
+    const valueOf = (l: PayChecklistLine) => done[l.key]?.amount ?? draftAmount(l) ?? l.amount;
     const sumOf = (key: PayBarKey) => round2(lines.filter(l => groupOf(l) === key).reduce((s, l) => s + valueOf(l), 0));
     const fixed = sumOf('fixed');
     const savings = sumOf('savings');
@@ -139,13 +150,6 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
   // Tout est fait : la ligne d'en-tête dit déjà ce qui est placé et ce qui reste.
   const cutSentence = allDone ? undefined : allocationSentence(allocation);
 
-  const draftAmount = (l: PayChecklistLine) => {
-    const raw = drafts[l.key];
-    if (raw === undefined) return l.amount;
-    const v = parseFrenchNumber(raw);
-    return v !== null && v >= 0 ? v : null;
-  };
-
   // `alreadyRecorded` : le versement a déjà été saisi ailleurs (Actualiser, ajout rapide…) ;
   // on le marque fait, avec son vrai montant, sans l'enregistrer une seconde fois.
   const check = (l: PayChecklistLine, alreadyRecorded = false) => {
@@ -158,8 +162,10 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
   const uncheck = (l: PayChecklistLine) => {
     if (!frozen) return;
     const entry = frozen.done[l.key];
+    if (!entry) return;
     onUncheck(l);
-    setDrafts(d => ({ ...d, [l.key]: toInputAmount(entry?.amount ?? l.amount) }));
+    // Le montant réel reste dans le champ s'il différait du conseil ; sinon la ligne suit le plan.
+    setDrafts(({ [l.key]: _old, ...rest }) => (Math.abs(entry.amount - l.amount) < EPS ? rest : { ...rest, [l.key]: toInputAmount(entry.amount) }));
   };
 
   const reasonFor = (l: PayChecklistLine) => {
@@ -274,7 +280,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
   return (
     <Card id="pay-checklist" title="Ma paie" icon={Wallet} action={progress}>
       <p className="text-sm text-on-surface -mt-1">{headline}</p>
-      <PayBar bar={bar} decimals={decimals} notes={{ savings: savingsNote }} className="mt-4" />
+      <PayBar bar={bar} decimals={decimals} notes={{ savings: savingsNote }} settled={allDone} className="mt-4" />
       {cutSentence && <p className="mt-3 text-sm text-on-surface-variant max-w-2xl">{cutSentence}</p>}
       {!!allocation.loan && <p className="mt-3 text-sm text-on-surface-variant max-w-2xl">Virements fixes : dont <MoneyText value={allocation.loan} /> de prêt étudiant, à laisser sur le compte courant. La banque les prélève.</p>}
       {suggestions.length > 0 && (
@@ -339,7 +345,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
       )}
 
       {frozen && doneLines.length === 0 && (
-        <Button variant="text" onClick={onReset} className="mt-2 -ml-3 max-sm:h-12">
+        <Button variant="text" onClick={() => { setDrafts({}); onReset(); }} className="mt-2 -ml-3 max-sm:h-12">
           <RotateCcw className="w-4 h-4" aria-hidden="true" /> Recalculer le plan sur les soldes actuels
         </Button>
       )}

@@ -72,7 +72,7 @@ Relecture contradictoire du code publié. Défauts nés des lots ou oubliés par
 | Montant ambigu (« 1.250 ») effacé de l'écran, puis ancien montant enregistré (avance, envie, plafond) ; bouton gris sans raison (fiche d'un compte) | moyenne | `NumberInput` garde le texte fautif, prévient quand l'erreur cesse ; chaque formulaire refuse et dit pourquoi | `NumberInput.test.tsx`, `WishSheet.test.tsx`, `advances.test.tsx`, `QuickAddModal.test.tsx`, `Yield.test.tsx`, `AccountForm.types.test.tsx` |
 | Clôture : « Versements 2026 » à 0 € s'affichait vide | moyenne | un vrai 0 s'écrit, « pas de valeur » vaut `NaN` | `YearClosingSheet.test.tsx` |
 
-Corrigé par le lot 1.7 : le solde de départ de « Votre année » 2027 comptait les intérêts de 2026 une seconde fois quand ils sont saisis en janvier. Reste, rattaché à son lot : le plan solo compte un dépôt de trop une fois la paie du mois enregistrée (lot 1.9). La fenêtre de ±31 jours qui reconnaît une restitution dans un relevé n'a plus d'objet si la part des parents est conservée (accord du 30 décembre 2026).
+Corrigé par le lot 1.7 : le solde de départ de « Votre année » 2027 comptait les intérêts de 2026 une seconde fois quand ils sont saisis en janvier. Corrigé par le lot 1.9 : le plan solo, les jalons et l'alerte « livret plein » comptaient un dépôt de trop une fois la paie du mois enregistrée (`depositLeftThisMonth`). La fenêtre de ±31 jours qui reconnaît une restitution dans un relevé n'a plus d'objet si la part des parents est conservée (accord du 30 décembre 2026).
 
 ## 2. Méthode et mesures
 
@@ -433,7 +433,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-18 · `[P1 - Dette Majeure]` · « Avant la paie » : un virement coché après le solde noté disparaît du calcul, le plus bas annoncé est trop haut
 
-**Statut** : `[OUVERT]` · **Lot** : 1.9 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (chaque coche garde le jour du virement (`done.on`, ou la date de son mouvement) et son instant (`done.at`), le compte garde celui de son solde (`balanceNotedAt`) ; tant qu'aucun solde plus récent n'est noté, la ligne reste retirée, avec « fait le …, pas encore dans ce solde » ; le même jour, l'ordre des deux gestes tranche, l'écran dit « peut-être déjà dans ce solde » et « Oui, déjà compté » lève le doute ; une coche d'avant, sans date, garde l'ancienne règle ; une échéance déjà enregistrée, ou cochée « Déjà enregistré », comptée une fois (`recordedRecurring`) ; protégé par `lowPoint.test.ts`, `pay.test.ts` et `worker/test/reminders.test.ts`) · **Lot** : 1.9 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/lowPoint.ts:89`, `src/lib/lowPoint.ts:73`, `src/app/useAccountActions.ts:157`, `src/lib/commands/pay.ts:238`, `worker/src/reminders.ts:455`
 - **Preuve** : Solde 900 € noté le 24/12, loyer de 800 €, assurance de 300 € le 20/01 :<br>
@@ -553,7 +553,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-24 · `[P2 - Craft & Polish Pro]` · Paie avec frais remboursés : corriger le montant d'après la fiche ne met plus à jour « ce qui restait avant la paie »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (les trois endroits comparent ce qui est ARRIVÉ sur le compte, frais compris (`receivedTotal`), et la réponse « Ma paie apparaît déjà » est gardée (`balance.withPay`) au lieu d'être déduite ; protégé par `payDistribution.test.ts` et `pay.test.ts`) · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/payDistribution.ts:251`, `src/lib/payDistribution.ts:253`, `src/lib/commands/pay.ts:363`, `src/app/useAccountActions.ts:258`, `src/components/pilot/usePayReceivedForm.ts:201`
 - **Preuve** : Le rituel calcule l'avant-paie sur le montant saisi, remboursement compris (usePayReceivedForm.ts:201), mais balanceForAmount teste l'égalité avec le salaire seul. Mesure, paie 2 500 € corrigée à 2 600 € : sans remboursement, before 400 (juste) ; avec 40 € remboursés, before 500 (inchangé, attendu 400).
@@ -582,7 +582,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-26 · `[P2 - Craft & Polish Pro]` · Simulateur : un achat est payé avec de l'argent bloqué (compte à terme, PEL de moins de 4 ans, compte marqué « bloqué »)
 
-**Statut** : `[OUVERT]` · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (un retrait simulé écarte tout compte `HARD_LOCKED` à sa date (`accountAvailabilityStatus`), la règle du reste de l'app ; protégé par `simulator.test.ts`) · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/simulator.ts:220`, `src/lib/simulator.ts:233`, `src/lib/finance/availability.ts:138`
 - **Preuve** : accountAvailabilityStatus : compte à terme HARD_LOCKED, PEL HARD_LOCKED, « Autre » bloqué HARD_LOCKED.<br>
@@ -625,7 +625,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-29 · `[P2 - Craft & Polish Pro]` · Rituel de paie : si l'épargne saisie est trop haute, Pécule dit qu'il manque de l'argent « pour les virements fixes »
 
-**Statut** : `[OUVERT]` · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (la barre sépare la paie trop courte (`missingFixed`) de l'épargne trop haute (`over`) ; la phrase dit de combien, « Ramener l'épargne à … » corrige en un geste ; la carte « Ma paie » suit aussi les montants saisis ; protégé par `pilotView.test.ts`, `PayReceivedSheet.test.tsx` et `PayChecklist.test.tsx`) · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/pilotView.ts:80`, `src/components/pilot/PayReceivedSheet.tsx:521`, `src/components/pilot/PayBar.tsx:70`, `src/components/PayChecklist.tsx:121`
 - **Preuve** : missingFixed = leisure &lt; 0 ? -leisure : 0. Sortie pour 2 000 € reçus et 900 € de virements fixes :<br>
@@ -656,7 +656,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-31 · `[P2 - Craft & Polish Pro]` · Deux fiches de paie d'un même mois ne sont jamais additionnées : courbe fausse, fausse hausse de salaire, paie sous-estimée
 
-**Statut** : `[OUVERT]` · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (une seule lecture des fiches mois par mois, `payslipMonths` : la courbe, les avantages et le résumé pour Gemini additionnent ; la hausse de salaire et le contrôle des fiches écartent la fiche qui « s'ajoute », un rappel ne se répétant pas ; un total auquel il manque un montant n'est pas affiché ; protégé par `payslipChecks.test.ts`, `projection.test.ts`, `planning.test.ts`, `motivation.test.ts` et `askSnapshot.test.ts`) · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/Payslips.tsx:111`, `src/components/Payslips.tsx:114`, `src/components/Payslips.tsx:168`, `src/components/Payslips.tsx:193`, `src/components/Payslips.tsx:209`, `src/lib/projection.ts:160`, `src/lib/askSnapshot.ts:153`, `src/lib/planning.ts:238`, `src/app/usePayRaise.ts:31`
 - **Preuve** : Mesure :<br>
@@ -705,7 +705,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-34 · `[P3 - Évolution Produit]` · Paie déclarée après un prélèvement du mois : il est retiré deux fois de l'argent à répartir
 
-**Statut** : `[OUVERT]` · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (les prélèvements connus tombés entre l'arrivée de la paie et le solde lu sont rendus une fois à « ce qui restait » (`knownDebits`), au plus à hauteur de ce que le plan compte, et la feuille les nomme ; protégé par `knownDebits.test.ts`, `pay.test.ts` et `PayReceivedSheet.test.tsx`) · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/pilot/usePayReceivedForm.ts` (reste avant la paie), `src/lib/payDistribution.ts` (`recommendPayDistribution`), `src/lib/loan.ts` (`loanMonthOf`)
 - **Preuve** : paie de 2 000 € reçue le 27 avril et déclarée le 6 mai, après un prélèvement de 310,45 € le 5 mai. Solde lu : 1 789,55 €. Reste avant la paie = 1 789,55 − 2 000 = −210,45 €, alors qu'il restait 100 €. La mensualité est aussi comptée dans les virements fixes.
@@ -1561,7 +1561,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-15 · `[P2 - Craft & Polish Pro]` · « Recalculer le plan » garde l'ancien montant de la ligne qu'on vient de décocher, et c'est lui qui est enregistré
 
-**Statut** : `[OUVERT]` · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (les montants saisis s'effacent au recalcul et à la paie suivante, et décocher ne garde un montant que s'il différait du conseil ; protégé par `PayChecklist.test.tsx`) · **Lot** : 1.9 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/PayChecklist.tsx:141`, `src/components/PayChecklist.tsx:157`, `src/components/PayChecklist.tsx:227`, `src/components/PayChecklist.tsx:340`
 - **Preuve** : uncheck écrit setDrafts(d => ({ ...d, [l.key]: … })) ; onReset n'y touche pas ; la clé « s:&lt;compte> » est la même dans le nouveau plan.<br>
@@ -1757,7 +1757,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-BUG-27 · `[P2 - Craft & Polish Pro]` · « Une page pour un proche » liste comme en cours un paiement en plusieurs fois déjà terminé
 
-**Statut** : `[OUVERT]` · **Lot** : 1.9 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (la page lit `isSubscriptionRunning`, comme le reste de l'app ; protégé par `trustedPage.test.ts`) · **Lot** : 1.9 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/lib/trustedPage.ts:43`
 - **Preuve** : const active = o.subscriptions ? subscriptions.filter(s => s.active) : [];<br>
@@ -3846,14 +3846,14 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.8 | [AUDIT-BUG-08](#audit-bug-08) | P2 | Bons mois : série, record et joker sont recalculés sur 12 mois seulement et contredisent « Votre année » | `[RÉSOLU]` |
 | 1.8 | [AUDIT-FIN-25](#audit-fin-25) | P2 | « Votre année » : la note « vos mouvements n'expliquent pas… » s'affiche à cause des intérêts et des cours pourtant enregistrés | `[RÉSOLU]` |
 | 1.8 | [AUDIT-FIN-27](#audit-fin-27) | P2 | Bilan du mois et repères de la courbe : le compte courant passe pour un retrait d'épargne | `[RÉSOLU]` |
-| 1.9 | [AUDIT-FIN-18](#audit-fin-18) | P1 | « Avant la paie » : un virement coché après le solde noté disparaît du calcul, le plus bas annoncé est trop haut | `[OUVERT]` |
-| 1.9 | [AUDIT-BUG-15](#audit-bug-15) | P2 | « Recalculer le plan » garde l'ancien montant de la ligne qu'on vient de décocher, et c'est lui qui est enregistré | `[OUVERT]` |
-| 1.9 | [AUDIT-BUG-27](#audit-bug-27) | P2 | « Une page pour un proche » liste comme en cours un paiement en plusieurs fois déjà terminé | `[OUVERT]` |
-| 1.9 | [AUDIT-FIN-24](#audit-fin-24) | P2 | Paie avec frais remboursés : corriger le montant d'après la fiche ne met plus à jour « ce qui restait avant la paie » | `[OUVERT]` |
-| 1.9 | [AUDIT-FIN-26](#audit-fin-26) | P2 | Simulateur : un achat est payé avec de l'argent bloqué (compte à terme, PEL de moins de 4 ans, compte marqué « bloqué ») | `[OUVERT]` |
-| 1.9 | [AUDIT-FIN-29](#audit-fin-29) | P2 | Rituel de paie : si l'épargne saisie est trop haute, Pécule dit qu'il manque de l'argent « pour les virements fixes » | `[OUVERT]` |
-| 1.9 | [AUDIT-FIN-31](#audit-fin-31) | P2 | Deux fiches de paie d'un même mois ne sont jamais additionnées : courbe fausse, fausse hausse de salaire, paie sous-estimée | `[OUVERT]` |
-| 1.9 | [AUDIT-FIN-34](#audit-fin-34) | P3 | Paie déclarée après un prélèvement du mois : il est retiré deux fois de l'argent à répartir | `[OUVERT]` |
+| 1.9 | [AUDIT-FIN-18](#audit-fin-18) | P1 | « Avant la paie » : un virement coché après le solde noté disparaît du calcul, le plus bas annoncé est trop haut | `[RÉSOLU]` |
+| 1.9 | [AUDIT-BUG-15](#audit-bug-15) | P2 | « Recalculer le plan » garde l'ancien montant de la ligne qu'on vient de décocher, et c'est lui qui est enregistré | `[RÉSOLU]` |
+| 1.9 | [AUDIT-BUG-27](#audit-bug-27) | P2 | « Une page pour un proche » liste comme en cours un paiement en plusieurs fois déjà terminé | `[RÉSOLU]` |
+| 1.9 | [AUDIT-FIN-24](#audit-fin-24) | P2 | Paie avec frais remboursés : corriger le montant d'après la fiche ne met plus à jour « ce qui restait avant la paie » | `[RÉSOLU]` |
+| 1.9 | [AUDIT-FIN-26](#audit-fin-26) | P2 | Simulateur : un achat est payé avec de l'argent bloqué (compte à terme, PEL de moins de 4 ans, compte marqué « bloqué ») | `[RÉSOLU]` |
+| 1.9 | [AUDIT-FIN-29](#audit-fin-29) | P2 | Rituel de paie : si l'épargne saisie est trop haute, Pécule dit qu'il manque de l'argent « pour les virements fixes » | `[RÉSOLU]` |
+| 1.9 | [AUDIT-FIN-31](#audit-fin-31) | P2 | Deux fiches de paie d'un même mois ne sont jamais additionnées : courbe fausse, fausse hausse de salaire, paie sous-estimée | `[RÉSOLU]` |
+| 1.9 | [AUDIT-FIN-34](#audit-fin-34) | P3 | Paie déclarée après un prélèvement du mois : il est retiré deux fois de l'argent à répartir | `[RÉSOLU]` |
 | 1.10 | [AUDIT-TIME-01](#audit-time-01) | P1 | « Résiliez avant le… » : date trop tardive de un à trois jours quand le prélèvement tombe en fin de mois | `[OUVERT]` |
 | 1.10 | [AUDIT-TIME-02](#audit-time-02) | P1 | « Demander à Pécule » : du jour de paie de décembre au 31, le total « depuis le 1er janvier » repart presque de zéro | `[OUVERT]` |
 | 1.10 | [AUDIT-TIME-03](#audit-time-03) | P2 | Un taux annoncé pour plus tard s'affiche et sert tout de suite | `[OUVERT]` |

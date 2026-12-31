@@ -16,7 +16,8 @@ import { localTodayISO, parseISODate } from '../lib/dates';
 import { elideDe, formatEUR, formatMonth, frenchDay, plainEUR } from '../lib/format';
 import { computeMonthlyPay } from '../lib/finance';
 import { liveDone, openPay, payForPayslipPeriod, payMovements, payslipPeriodOf, withPayReviewed } from '../lib/payRecords';
-import { balanceForAmount, payAccountOf, payBalanceBefore, recommendPayDistribution } from '../lib/payDistribution';
+import { balanceForAmount, payAccountOf, payBalanceBefore, receivedTotal, recommendPayDistribution } from '../lib/payDistribution';
+import { clockDate } from '../lib/clock';
 import { validRespites } from '../lib/motivation';
 import { savingsMonthOfPay } from '../lib/payCalendar';
 import {
@@ -95,6 +96,9 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       if (!list.some(p => p.id === plan.id)) s().patchConfig({ plannedWithdrawals: [...list, plan] });
     };
 
+    // Instant d'un geste : départage un solde noté et un virement coché le même jour (lib/lowPoint).
+    const now = () => clockDate().toISOString();
+
     // Paie ouverte (mois d'épargne en cours), lue sur les paies les plus récentes.
     const currentOpenPay = () => openPay({ ...docRef.current, pays: commandStateRef.current.pays });
 
@@ -102,7 +106,8 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
       commit,
       /** « Actualiser les soldes » : applique la commande sur l'état du moment, avec « Annuler » exact. */
       updateBalances: (updates: BalanceUpdate[]): string | null => {
-        const r = updateBalances(commandStateRef.current, { updates });
+        const notedAt = now();
+        const r = updateBalances(commandStateRef.current, { updates: updates.map(u => ({ ...u, notedAt })) });
         if (!r.ok) return r.error;
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
@@ -178,7 +183,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         const estimated = computeMonthlyPay(docRef.current, Number(window.start.slice(0, 4)));
         const r = recordPay(commandStateRef.current, {
           pay: pay ? { id: pay.id } : { receivedOn: window.start, savingsMonth: window.key, amount: Number.isFinite(estimated) ? Math.max(0, estimated) : 0 },
-          lines, done: [{ key: line.key, amount, alreadyRecorded }], transferDate: localTodayISO(),
+          lines, done: [{ key: line.key, amount, alreadyRecorded }], transferDate: localTodayISO(), tickedAt: now(),
         });
         if (!r.ok) { showCommandError(r); return false; }
         commit(r.next);
@@ -207,7 +212,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
        * en une fois, avec un seul « Annuler ». Renvoie le refus (affiché dans la feuille), sinon `null`.
        */
       recordPay: (input: RecordPayInput): string | null => {
-        const r = recordPay(commandStateRef.current, input);
+        const r = recordPay(commandStateRef.current, { ...input, ...(input.transferDate === localTodayISO() ? { tickedAt: now() } : {}) });
         if (!r.ok) return r.error;
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: undoAction(r) });
@@ -277,7 +282,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
             if (!current) return;
             // Plan pas encore figé : il suit le nouveau montant (updatePay ne le remplace que si rien n'est fait).
             const lines = current.lines.length > 0
-              ? recommendPayDistribution(docRef.current, { amount: net, bonus: current.bonus, toSave: current.toSave, kind: current.kind, before: payBalanceBefore({ kind: current.kind, balance: balanceForAmount(current.balance, current.amount, net) }), savingsMonth: savingsMonthOfPay(current), receivedOn: current.receivedOn }).lines
+              ? recommendPayDistribution(docRef.current, { amount: net, bonus: current.bonus, toSave: current.toSave, kind: current.kind, before: payBalanceBefore({ kind: current.kind, balance: balanceForAmount(current.balance, receivedTotal(current), receivedTotal({ ...current, amount: net })) }), savingsMonth: savingsMonthOfPay(current), receivedOn: current.receivedOn }).lines
               : undefined;
             const r = updatePay(commandStateRef.current, { payId: pay.id, amount: net, ...(lines ? { lines } : {}) });
             if (!r.ok) { showCommandError(r); return; }
@@ -294,6 +299,7 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         const r = saveAccount(commandStateRef.current, {
           account: acc,
           today: localTodayISO(),
+          notedAt: now(),
           ...(meta ? { touched: meta.touched, rateEffectiveDate: meta.rateEffectiveDate, depositsChange: meta.depositsChange } : {}),
         });
         if (!r.ok) { showCommandError(r); return false; }

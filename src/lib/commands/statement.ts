@@ -14,7 +14,7 @@ import { applyMovement, canWithdrawOwn, livePayIdsOf, prepareAccountsUndo, round
 import { formatEUR, slashDay } from '../format';
 import { EPS } from '../money';
 import { isISODay, olderThanBalance } from '../statementDates';
-import { laterDay } from './accounts';
+import { laterDay, withBalanceCheck } from './accounts';
 import { planBalanceUpdate } from './balances';
 import { CommandResult, CommandState, fail } from './types';
 
@@ -95,7 +95,7 @@ const planItem = (acc: SavingsAccount, item: StatementImportItem): { account: Sa
     if (plan && 'error' in plan) return { code: 'invalid', error: plan.error };
     if (plan) { current = plan.account; created.push(...plan.created.map(m => m.id)); }
     // Solde identique : seule la date du constat avance (jamais reculée par un relevé plus ancien).
-    else if (laterDay(current.balanceCheckedAt, item.date) !== current.balanceCheckedAt) current = { ...current, balanceCheckedAt: item.date };
+    else if (laterDay(current.balanceCheckedAt, item.date) !== current.balanceCheckedAt) current = withBalanceCheck(current, item.date);
   }
   if (current === acc) return null;
   return { account: current, created };

@@ -102,6 +102,12 @@ test('compte courant : solde prérempli, reste du mois dernier à répartir, mon
   const advised = await livret.inputValue();
   await livret.fill(String(euros(advised) + 10).replace('.', ','));
   await expect.poll(async () => euros((await leisure.getByRole('heading').textContent())!.replace(/^[^\d]*/, ''))).toBeCloseTo(before - 10, 2);
+  // Épargne trop haute de 100 € : c'est dit, et un geste la ramène au maximum possible.
+  await livret.fill((euros(advised) + before + 100).toFixed(2).replace('.', ','));
+  await expect(leisure.getByRole('status')).toHaveText(/^\s*Vous répartissez 100\s€ de plus que les 2\s430\s€ disponibles : baissez l'épargne\.$/);
+  await leisure.getByRole('button', { name: /^Ramener l'épargne à/ }).click();
+  await expect(leisure.getByRole('status')).not.toContainText('Vous répartissez');
+  expect(euros((await leisure.getByRole('heading').textContent())!.replace(/^[^\d]*/, ''))).toBe(0);
   await dialog.getByRole('button', { name: 'Rétablir les montants conseillés' }).click();
   await expect(livret).toHaveValue(advised);
   await expect(dialog.getByRole('button', { name: 'Rétablir les montants conseillés' })).toHaveCount(0);

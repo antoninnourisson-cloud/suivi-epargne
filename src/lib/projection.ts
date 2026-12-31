@@ -12,6 +12,7 @@ import {
 } from './finance';
 import { parseISODate } from './dates';
 import { liveDone, openPay } from './payRecords';
+import { payslipMonths } from './payslipChecks';
 import type { LoanOutflows } from './loan';
 import { computeMonthTarget } from './payAdjustment';
 import { prepareProjection, projectedTotal, runProjection, type ClosedPea } from './projectionEngine';
@@ -163,12 +164,17 @@ export const projectSavings = (
 // Hausse de salaire
 // ---------------------------------------------------------------------------
 
-/** Net de la dernière fiche (par période) comparé à la précédente : hausse d'au moins 20 €. */
+/**
+ * Net de la fiche du dernier mois comparé à celle du mois d'avant : hausse d'au moins 20 €. Une fiche
+ * qui « s'ajoute » (rappel de salaire, deuxième employeur) n'entre pas dans la comparaison : un rappel
+ * de 420 € ne se répète pas, le proposer comme une hausse ferait épargner chaque mois un argent
+ * reçu une fois. Il compte dans le total du mois (payslipMonths), pas ici.
+ */
 export const detectPayRaise = (payslips: PayslipRecord[]): { latest: PayslipRecord; previousNet: number; latestNet: number; delta: number } | null => {
-  const dated = payslips
-    .map(p => ({ p, net: payslipSuperNet(p.extracted) }))
-    .filter((x): x is { p: PayslipRecord; net: number } => !!x.p.extracted.period && x.net !== undefined)
-    .sort((a, b) => a.p.extracted.period!.localeCompare(b.p.extracted.period!));
+  const dated = payslipMonths(payslips).flatMap(({ slips: [p] }) => {
+    const net = p.addsToPeriod ? undefined : payslipSuperNet(p.extracted);
+    return net === undefined ? [] : [{ p, net }];
+  });
   if (dated.length < 2) return null;
   const last = dated[dated.length - 1], prev = dated[dated.length - 2];
   const delta = last.net - prev.net;
@@ -196,7 +202,7 @@ export const computeBadgeCount = (data: GlobalAppData, asOfDate: Date = clockDat
     count += pay.lines.filter(l => isPayTodoLine(l) && !done[l.key]).length;
   } else if (data.config?.paydayDay) {
     // Même objectif que le Pilotage et l'Accueil (lib/payAdjustment) : rien à répartir, rien à faire.
-    const transfers = computePayTransfers({ expenses: data.expenses || [], subscriptions: data.subscriptions, leisureBudget: data.config.leisureBudget ?? 0, projectSavings: data.config.projectSavings ?? 0 });
+    const transfers = computePayTransfers({ expenses: data.expenses || [], subscriptions: data.subscriptions, leisureBudget: data.config.leisureBudget ?? 0, projectSavings: data.config.projectSavings ?? 0, asOf: asOfDate });
     if (transfers.some(isPayTodoLine) || computeMonthTarget(data, asOfDate).total > 0) count += 1;
   }
   count += findDueRecurring(data.recurringMovements || [], accounts, asOfDate).length;

@@ -84,6 +84,13 @@ describe('plan solo', () => {
     expect(plan.unplaced).toBe(0);
   });
 
+  it('paie du mois déjà placée : l’année en cours compte un versement de moins', () => {
+    const accounts = [acc({ id: 'av', name: 'AV', type: AccountType.ASSURANCE_VIE, ownedAmount: 1000, interestRate: 0 })] as SavingsAccount[];
+    const total = (depositLeft?: number) => buildSoloPlan(accounts, CFG, 500, '2027-01-01', { years: 1, now: new Date(2027, 0, 28), depositLeft }).years[0].total;
+    expect(total()! - total(0)!).toBeCloseTo(500, 6);
+    expect(total()! - total(120)!).toBeCloseTo(380, 6);
+  });
+
   it('plafond de 0 € dans le fichier : le livret suit la loi, il n’est pas « plein »', () => {
     const accounts = [acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 1000, interestRate: 0, ceiling: 0 })] as SavingsAccount[];
     const plan = buildSoloPlan(accounts, CFG, 500, '2027-01-01', { years: 1, now: new Date(2027, 0, 1) });
@@ -164,6 +171,13 @@ describe('avantages salariaux depuis les fiches de paie', () => {
     expect(r.benefits.mealVouchers.daysPerMonth).toBe(20);
     expect(r.benefits.mealVouchers.employerRate).toBe(50);
     expect(r.benefits.mutuelle).toEqual({ active: true, totalCost: 21, employerRate: 0 });
+  });
+  it('deux fiches le même mois comptent pour un mois, pas pour deux (AUDIT-FIN-31)', () => {
+    const r = benefitsFromPayslips([
+      slip('2026-07', { navigoRefund: 40 }), slip('2026-08', { navigoRefund: 42 }), slip('2026-09', { navigoRefund: 44 }),
+      { ...slip('2026-09', { netPaid: 420 }), id: 'rappel', addsToPeriod: true },
+    ] as any, cur as any)!;
+    expect(r).toMatchObject({ months: 3, navigoRefund: 42 });
   });
   it('désactive ce qui ne figure sur aucune fiche', () => {
     const r = benefitsFromPayslips([slip('2026-09', { navigoRefund: 42 })] as any, cur as any)!;

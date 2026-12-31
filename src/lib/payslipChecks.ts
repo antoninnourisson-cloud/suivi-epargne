@@ -6,6 +6,8 @@
 // ================================================
 import type { PayslipExtractedData, PayslipRecord } from '../types';
 import { formatEUR } from './format';
+import { sumEuros } from './money';
+import { isValidPayslipPeriod } from './payslipPeriod';
 
 type Amount = Exclude<keyof PayslipExtractedData, 'employer' | 'period'>;
 
@@ -87,4 +89,32 @@ export const countedPayslips = <T extends Pick<PayslipRecord, 'addedAt' | 'addsT
     if (!prev || (p.addedAt || '') > (prev.addedAt || '')) latest.set(period, p);
   }
   return [...kept, ...latest.values()];
+};
+
+export interface PayslipMonth<T> {
+  period: string;
+  /** Fiches comptées ce mois-là (countedPayslips), la principale d'abord. */
+  slips: T[];
+  /** Somme d'un montant sur ces fiches ; absent dès qu'une fiche ne le donne pas : un total partiel tromperait. */
+  sum: (amountOf: (e: PayslipExtractedData) => number | undefined) => number | undefined;
+}
+
+/**
+ * Les fiches mois par mois, du plus ancien au plus récent : SEULE lecture de « ma paie de novembre ».
+ * Un rappel de salaire ou un deuxième employeur (« s'ajoute ») s'additionne à la fiche du mois ; lu
+ * seul, il passait pour une chute ou une hausse de salaire. Une fiche au mois illisible est écartée.
+ */
+export const payslipMonths = <T extends Pick<PayslipRecord, 'addedAt' | 'addsToPeriod' | 'extracted'>>(slips: T[]): PayslipMonth<T>[] => {
+  const months = new Map<string, T[]>();
+  for (const p of countedPayslips(slips.filter(s => isValidPayslipPeriod(s.extracted?.period)))) {
+    const period = p.extracted.period!;
+    months.set(period, p.addsToPeriod ? [...(months.get(period) ?? []), p] : [p, ...(months.get(period) ?? [])]);
+  }
+  return [...months].sort(([a], [b]) => a.localeCompare(b)).map(([period, list]) => ({
+    period, slips: list,
+    sum: amountOf => {
+      const amounts = list.map(p => amountOf(p.extracted));
+      return amounts.every(has) ? sumEuros(amounts) : undefined;
+    },
+  }));
 };

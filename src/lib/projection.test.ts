@@ -182,6 +182,11 @@ describe('detectPayRaise', () => {
     expect(r?.delta).toBeCloseTo(459);
     expect(detectPayRaise([slip('a', '2026-08', 2938), slip('b', '2026-09', 2940)])).toBeNull();
   });
+  it('un rappel de salaire n’est ni une hausse, ni la base de comparaison (AUDIT-FIN-31)', () => {
+    const back = { ...slip('rappel', '2026-09', 420), addsToPeriod: true };
+    expect(detectPayRaise([slip('a', '2026-08', 2500), slip('b', '2026-09', 2500), back])).toBeNull();
+    expect(detectPayRaise([slip('a', '2026-08', 2500), { ...back, extracted: { period: '2026-08', netPaid: 420 } }, slip('b', '2026-09', 2600)])).toMatchObject({ delta: 100, latest: { id: 'b' } });
+  });
 });
 
 describe('computeBadgeCount', () => {

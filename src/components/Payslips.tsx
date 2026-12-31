@@ -18,6 +18,7 @@ import { ChartFrame } from './charts/ChartFrame';
 import { Button, Card, DataTable, EmptyState, IconButton, ListItem, MoneyText, PageHeader, type Column } from './ui';
 import { detectPayslipAnomalies } from '../lib/motivation';
 import { describeAnomaly } from './motivation/text';
+import { payslipMonths } from '../lib/payslipChecks';
 import { isValidPayslipPeriod } from '../lib/payslipPeriod';
 import { PAYSLIP_PERIOD_INPUT_ID, usePayslipImport, withSavedPayslip } from './payslips/usePayslipImport';
 import { PayslipDraftCard, PayslipPickButtons } from './payslips/PayslipImportParts';
@@ -111,21 +112,20 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedFile, onSharedFileTaken]);
 
-  // Courbe d'évolution du net : uniquement les fiches dont la période et le net ont bien
-  // été renseignés (extraction partielle ou saisie manuelle incomplète exclues du tracé).
+  // Courbe du net payé, un point par mois : deux fiches d'un même mois s'additionnent. Un mois dont
+  // une fiche n'a pas de net payé n'est pas tracé : le net avant impôt n'est pas la même grandeur.
   const chartData = useMemo(() =>
-    payslips
-      .filter(p => isValidPayslipPeriod(p.extracted.period) && (p.extracted.netPaid !== undefined || p.extracted.netAmount !== undefined))
-      .map(p => ({ period: p.extracted.period as string, net: (p.extracted.netPaid ?? p.extracted.netAmount) as number, brut: p.extracted.grossAmount }))
-      .sort((a, b) => a.period.localeCompare(b.period))
-      .map(p => ({ ...p, label: monthLabel(p.period) })),
+    payslipMonths(payslips).flatMap(m => {
+      const net = m.sum(e => e.netPaid);
+      return net === undefined ? [] : [{ period: m.period, net, brut: m.sum(e => e.grossAmount), label: monthLabel(m.period) }];
+    }),
     [payslips]);
   // Contrôle des fiches : écart net avec la médiane des fiches précédentes.
   const anomalies = useMemo(() => new Map(detectPayslipAnomalies(payslips).map(a => [a.payslipId, a])), [payslips]);
   const netRows = useMemo<AreaRow[]>(() => chartData.map(p => ({ label: p.label, title: formatPeriod(p.period), net: p.net })), [chartData]);
   const netColumns: Column<(typeof chartData)[number]>[] = [
     { key: 'period', header: 'Mois', cell: p => formatPeriod(p.period) },
-    { key: 'net', header: 'Net', numeric: true, cell: p => fmt(p.net) },
+    { key: 'net', header: 'Net payé', numeric: true, cell: p => fmt(p.net) },
     { key: 'brut', header: 'Brut', numeric: true, cell: p => fmt(p.brut) },
   ];
 
@@ -169,8 +169,8 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
       {chartData.length >= 2 && !draft && (
         <Card title="Évolution du net" icon={TrendingUp}>
           <ChartFrame
-            summary={describeEvolution('Votre salaire net', chartData[0].net, chartData[chartData.length - 1].net, chartData[0].period, chartData[chartData.length - 1].period, 'm')}
-            table={<DataTable caption="Salaire net et brut, fiche par fiche" columns={netColumns} rows={chartData} rowKey={p => p.period} />}
+            summary={describeEvolution('Votre net payé', chartData[0].net, chartData[chartData.length - 1].net, chartData[0].period, chartData[chartData.length - 1].period, 'm')}
+            table={<DataTable caption="Net payé et brut, mois par mois" columns={netColumns} rows={chartData} rowKey={p => p.period} />}
           >
             <AreaSeriesChart data={netRows} series={[{ key: 'net', label: 'Net', color: t.brand }]} />
           </ChartFrame>
@@ -213,7 +213,7 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
                     {anomaly && <span className="block mt-1">{describeAnomaly(anomaly)}</span>}
                   </>}
                   trailing={net !== undefined
-                    ? <><MoneyText value={net} className="text-on-surface" /><span className="block text-xs font-normal text-on-surface-variant">net payé</span></>
+                    ? <><MoneyText value={net} className="text-on-surface" /><span className="block text-xs font-normal text-on-surface-variant">{p.extracted.netPaid !== undefined ? 'net payé' : 'net avant impôt'}</span></>
                     : <span className="text-on-surface-variant">—<span className="sr-only">net payé inconnu</span></span>}
                   actions={<>
                     {uncounted && (

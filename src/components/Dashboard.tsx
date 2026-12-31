@@ -125,6 +125,8 @@ interface DashboardProps {
   loan?: StudentLoan;
   /** Vos mensualités à venir (useDerivedData, loanOutflows), pour les dates des jalons et des livrets pleins. */
   loanOut?: LoanOutflows;
+  /** Ce qu'il reste à placer ce mois-ci, sa paie déclarée (useDerivedData, depositLeftThisMonth). */
+  depositLeft?: number;
   /** Ce que le prêt enlève à l'épargne attendue d'un mois (useDerivedData, loanGoalCut), pour le bilan. */
   loanCut?: (month: string) => number;
   // Date prévue de la restitution (à passer depuis App) ; à défaut, tant que les parents ont
@@ -178,7 +180,7 @@ const SLICE_STYLE: Record<'available' | 'tax' | 'locked', Pick<AvailabilitySegme
   locked: { color: 'bg-outline', hatch: 'dense' },
 };
 
-export const Dashboard: React.FC<DashboardProps> = ({ accounts, closedAccounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, onApplyRates, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, respiteMonths, onSetRespite, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, loan, loanOut, loanCut, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, assumedRates }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ accounts, closedAccounts, history, fiscalConfig, onDeleteAccount, recurringMovements = [], onRecordRecurring, monthPlan, monthGoal, monthlyPay = 0, paydayDay, trackingStartDate, subscriptions = [], onUpdateFiscalConfig, onOpenSettings, onUpdateAccounts, onApplyRates, payRaise, onAcceptPayRaise, onDismissPayRaise, onNavigate, onAddAccount, lastExportAt, onExport, emergency, onSetEmergencyMonths, agendaNext = [], lepTimeline, taxReturnAlert, payslips = [], gamification, goodMonthThreshold, respiteMonths, onSetRespite, milestonesSeen, payReviewsDone, rfrByYear, taxReturnFiledYear, onMarkTaxReturnFiled, loan, loanOut, depositLeft, loanCut, restitutionDoneOn, restitutionPlannedDate, onMarkMilestonesSeen, onValidatePayReview, yearClosing, occasionalTodos, pays, askSlot, plannedWithdrawals, onRecordPlannedWithdrawal, onDeletePlannedWithdrawal, rateChanges, onOpenRateChanges, onOpenYearClosing, yearGoal, wishesToComplete, advances, donations, taxEstimate, retirementCeiling, savingsSplit, assumedRates }) => {
   // Date du jour partagée (useToday) : l'Accueil resté ouvert passe au lendemain à minuit.
   const today = useToday();
   const choices = useHomeChoices(today);
@@ -233,10 +235,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, closedAccounts, 
     ?? (hasParentalCapital ? suggestedRestitutionDate(parseISODate(today)) : undefined);
   const restitution = useMemo(() => (restitutionDoneOn ? { done: true } : restitutionDate ? { plannedDate: restitutionDate } : undefined), [restitutionDoneOn, restitutionDate]);
   const forecastMilestones = useCallback(() => ({
-    dates: milestoneDates(milestones, { accounts, fiscalConfig, monthPlan: monthPlan ?? 0, mySavings, monthlySpending, split: savingsSplit, restitutionInMonths: monthsUntilRestitution(restitution, parseISODate(today)), rates: assumedRates, reserved: emergency?.reserved, loan, loanOut }, parseISODate(today)),
+    dates: milestoneDates(milestones, { accounts, fiscalConfig, monthPlan: monthPlan ?? 0, mySavings, monthlySpending, split: savingsSplit, restitutionInMonths: monthsUntilRestitution(restitution, parseISODate(today)), rates: assumedRates, reserved: emergency?.reserved, loan, loanOut, depositLeft }, parseISODate(today)),
     monthPlan: monthPlan ?? 0,
     loanText: loanOut && loanOutText(loanOut),
-  }), [milestones, accounts, fiscalConfig, monthPlan, mySavings, monthlySpending, savingsSplit, restitution, assumedRates, today, emergency?.reserved, loan, loanOut]);
+  }), [milestones, accounts, fiscalConfig, monthPlan, mySavings, monthlySpending, savingsSplit, restitution, assumedRates, today, emergency?.reserved, loan, loanOut, depositLeft]);
   const upcomingMilestone = useMemo(() => nextMilestone(milestones), [milestones]);
   // Jalons atteints jamais montrés : célébrés une fois, jusqu'au « Merci ».
   const freshMilestones = useMemo(() => (milestonesSeen ? milestones.filter(m => m.achieved && !milestonesSeen.includes(m.id)) : []), [milestones, milestonesSeen]);
@@ -280,8 +282,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ accounts, closedAccounts, 
   const alerts = useMemo(() => computeAlerts({
     accounts, fiscalConfig, today: parseISODate(today), monthlySpending, monthlyPlan: monthPlan,
     lepEligible: lepStillEligible(lepTimeline),
-    restitution, payslips, split: savingsSplit, loanOut,
-  }), [accounts, fiscalConfig, today, monthlySpending, monthPlan, lepTimeline, restitution, payslips, savingsSplit, loanOut]);
+    restitution, payslips, split: savingsSplit, loanOut, depositLeft,
+  }), [accounts, fiscalConfig, today, monthlySpending, monthPlan, lepTimeline, restitution, payslips, savingsSplit, loanOut, depositLeft]);
 
   // « Avant le 31 décembre » : calculé seulement de mi-novembre à fin décembre.
   const yearEndTax = useMemo(() => {

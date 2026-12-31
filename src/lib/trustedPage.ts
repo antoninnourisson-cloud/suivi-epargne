@@ -2,11 +2,12 @@
 // fichier créé sur l'appareil, sans mot de passe, sans numéro de compte. Fonctions pures.
 import type { SavingsAccount, Subscription } from '../types';
 import { ACCOUNT_TYPE_LABELS } from './accountTypes';
+import { isSubscriptionRunning } from './finance';
 
 export interface TrustedPageOptions {
   /** Montants arrondis à l'euro (éteint au départ). */
   amounts: boolean;
-  /** Abonnements actifs : à résilier ou à reprendre. */
+  /** Abonnements en cours (un paiement en plusieurs fois terminé n'y est plus) : à résilier ou à reprendre. */
   subscriptions: boolean;
   /** Ce que vous ajoutez (où sont les papiers, qui prévenir). */
   note: string;
@@ -40,7 +41,7 @@ export const trustedPageHtml = (accounts: SavingsAccount[], subscriptions: Subsc
     const amount = o.amounts ? ` : ${euros(a.totalAmount)}${a.parentalCapital > 0 ? `, dont ${euros(a.parentalCapital)} à mes parents` : ''}` : '';
     return `<b>${e(a.name)}</b>${kind}${amount}`;
   };
-  const active = o.subscriptions ? subscriptions.filter(s => s.active) : [];
+  const active = o.subscriptions ? subscriptions.filter(s => isSubscriptionRunning(s, now)) : [];
   const note = o.note.trim();
   return `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">

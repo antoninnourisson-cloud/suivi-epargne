@@ -35,6 +35,12 @@ describe('une page pour un proche', () => {
     expect(page({ subscriptions: false })).not.toContain('Abonnements en cours');
   });
 
+  it('paiement en plusieurs fois terminé : plus rien à résilier (AUDIT-BUG-27)', () => {
+    const inst = (payments: number): Subscription => ({ ...sub('Canapé'), anchorDate: '2026-09-15', payments });
+    expect(page({}, undefined, [inst(3)])).not.toContain('Canapé');
+    expect(page({}, undefined, [inst(5)])).toContain('<b>Canapé</b>');
+  });
+
   it('un nom ou une note ne peuvent pas injecter de code dans la page', () => {
     const html = page({ note: '<img src=x onerror=alert(1)>' }, [acc('<script>x</script>', 'A & "B"')]);
     expect(html).not.toMatch(/<script|<img/);

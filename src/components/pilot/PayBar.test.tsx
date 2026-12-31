@@ -41,7 +41,7 @@ describe('PayBar', () => {
   });
 
   it('rien à répartir : une barre vide ; mode discret : aucun montant visible', () => {
-    render(<PayBar bar={{ parts: [], total: 0, missingFixed: 0, label: 'Rien à répartir.' }} />);
+    render(<PayBar bar={{ parts: [], total: 0, missingFixed: 0, over: 0, label: 'Rien à répartir.' }} />);
     expect(screen.getByRole('img', { name: 'Rien à répartir.' }).children).toHaveLength(1);
     cleanup();
     setDiscreetAmounts(true);

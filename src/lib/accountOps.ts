@@ -238,7 +238,7 @@ const withLivePayIdsOn = (acc: SavingsAccount, onlyIds: ReadonlySet<string>, liv
  */
 const ACCOUNT_FIELDS = {
   name: true, institution: true, type: true, interestRate: true, rateHistory: true, rateReviewedAt: true,
-  balanceCheckedAt: true, openingDate: true, contractEndDate: true, ceiling: true, blocked: true, tags: true,
+  balanceCheckedAt: true, balanceNotedAt: true, openingDate: true, contractEndDate: true, ceiling: true, blocked: true, tags: true,
   isTaxable: true, euroFundPct: true, managementFee: true, heldAbroad: true,
 } satisfies Record<Exclude<keyof SavingsAccount, 'id' | 'ownedAmount' | 'parentalCapital' | 'totalAmount' | 'totalDeposits' | 'movements'>, true>;
 const ACCOUNT_FIELD_KEYS = Object.keys(ACCOUNT_FIELDS) as (keyof typeof ACCOUNT_FIELDS)[];

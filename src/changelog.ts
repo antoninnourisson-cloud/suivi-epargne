@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.31',
+    date: '2026-12-31',
+    title: 'Jour de paie : des chiffres qui restent justes',
+    items: [
+      "« Solde le plus bas avant la paie » : cocher un virement ne remonte plus ce chiffre. Tant que vous n'avez pas noté un nouveau solde, la ligne dit « fait le 26 décembre, pas encore dans ce solde ». Un doute, le même jour ? « Oui, déjà compté » le lève.",
+      "Paie déclarée quelques jours après son arrivée : un abonnement ou le prêt déjà prélevés ne sont plus retirés deux fois. Pécule dit lesquels il a comptés.",
+      "Épargne saisie trop haute ? Pécule dit de combien, et « Ramener l'épargne à … » corrige en un geste. Avant, il annonçait à tort un manque pour les virements fixes.",
+      "Deux fiches de paie le même mois s'additionnent dans la courbe. Un rappel de 420 € n'est plus pris pour une hausse ou une baisse de salaire.",
+      "« Et si… » ne paie plus un achat avec de l'argent bloqué : compte à terme avant son échéance, PEL de moins de 4 ans, compte marqué bloqué.",
+      "Jalons et « Votre plan solo » : le versement d'un mois déjà placé n'est plus compté deux fois.",
+    ],
+  },
+  {
     version: '2026.12.30-11',
     date: '2026-12-30',
     title: 'Bons mois et rythme : ce qui s\'est vraiment passé',

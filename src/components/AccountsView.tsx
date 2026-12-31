@@ -14,6 +14,8 @@ import { elideDe, formatEUR, formatSignedEUR } from '../lib/format';
 import { PlusCircle, Pencil, Trash2, ChevronDown, Tag, CheckCircle2, FileText } from 'lucide-react';
 import { bankTotal } from '../lib/accountSplit';
 import { signedAmount } from '../lib/money';
+import { clockDate } from '../lib/clock';
+import { withBalanceCheck } from '../lib/commands/accounts';
 import { localTodayISO } from '../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../lib/freshness';
 import { ACCOUNT_TYPE_LABELS, totalsForTag } from '../lib/accountTypes';
@@ -81,7 +83,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const openForm = (acc?: SavingsAccount) => { setEditingAccount(acc); setShowForm(true); };
   // « Confirmer le solde » : le solde affiché est bien celui de la banque, aujourd'hui.
-  const markChecked = (acc: SavingsAccount) => handleSaveAccount({ ...acc, balanceCheckedAt: localTodayISO() });
+  const markChecked = (acc: SavingsAccount) => handleSaveAccount(withBalanceCheck(acc, localTodayISO(), clockDate().toISOString()));
 
   return (
     <div className="space-y-6 animate-fade-in pb-20">

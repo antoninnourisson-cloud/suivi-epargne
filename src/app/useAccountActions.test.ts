@@ -405,6 +405,26 @@ describe('paie reçue (commandes de la paie)', () => {
     expect(paysWritten(setters, 2)[0]).toMatchObject({ lines: [], done: {} });
   });
 
+  it('solde du compte courant noté ce matin, virement coché ce soir : la coche garde son instant (AUDIT-FIN-18)', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 28, 20) });
+    const loyer = { key: 't:loyer', label: 'Loyer', amount: 800, kind: 'transfer' as const };
+    const current = (checked: string): SavingsAccount => ({ ...account('cc'), type: AccountType.COMPTE_COURANT, totalAmount: 1900, ownedAmount: 1900, balanceCheckedAt: checked });
+    const record = (checked: string, how: 'coche' | 'rituel' | 'hier') => {
+      const { result, setters } = setup(withAccounts(current(checked)));
+      act(() => {
+        if (how === 'coche') result.current.checkPayLine([loyer], loyer, 800);
+        else result.current.recordPay({ pay: { receivedOn: '2026-10-27', amount: 2000 }, lines: [loyer], done: [{ key: loyer.key, amount: 800 }], transferDate: how === 'hier' ? '2026-10-27' : '2026-10-28' });
+      });
+      return paysWritten(setters, 0)![0].done['t:loyer'];
+    };
+    const at = new Date(2026, 9, 28, 20).toISOString();
+    expect(record('2026-10-28', 'coche')).toEqual({ amount: 800, on: '2026-10-28', at });
+    expect(record('2026-10-28', 'rituel')).toEqual({ amount: 800, on: '2026-10-28', at });
+    // Virement daté d'hier : l'instant de la coche ne dit rien de lui.
+    expect(record('2026-10-28', 'hier')).toEqual({ amount: 800, on: '2026-10-27' });
+    vi.useRealTimers();
+  });
+
   it('décocher après avoir relu le compte courant : il n’est pas ajusté, et c’est dit', () => {
     // Paie « tout est fait » le 28 octobre, compte courant relu à la banque le 30.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 2, 10) });

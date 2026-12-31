@@ -314,3 +314,48 @@ describe('Carte « Ma paie » : branchement des commandes', () => {
     expect(screen.getByText('sur LDDS · le 28 octobre')).toBeTruthy();
   });
 });
+
+describe('Carte « Ma paie » : montants saisis (AUDIT-BUG-15, FIN-29)', () => {
+  const box = () => screen.getByRole('checkbox', { name: 'Livret A' });
+  const field = () => screen.getByLabelText(/^Montant réel de Livret A/);
+  const frozen: PayChecklistData = { month: MONTH, lines: [{ key: 's:la', label: 'Livret A', amount: 250, kind: 'saving', accountId: 'la' }], done: {} };
+
+  it('cocher puis décocher sans rien changer : le champ suit de nouveau le plan, même recalculé', () => {
+    render(<Harness onRecord={vi.fn(() => 'm')} initial={frozen} />);
+    fireEvent.click(box());
+    openDetail();
+    fireEvent.click(box());
+    expect(field()).toHaveProperty('value', '250');
+    fireEvent.click(screen.getByRole('button', { name: 'Recalculer le plan sur les soldes actuels' }));
+    expect(field()).toHaveProperty('value', '330');
+  });
+
+  it('« Recalculer le plan » oublie un montant saisi avant : cocher enregistre le nouveau conseil', () => {
+    const onRecord = vi.fn(() => 'm');
+    render(<Harness onRecord={onRecord} initial={frozen} />);
+    fireEvent.change(field(), { target: { value: '240' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Recalculer le plan sur les soldes actuels' }));
+    expect(field()).toHaveProperty('value', '330');
+    fireEvent.click(box());
+    expect(onRecord).toHaveBeenCalledWith('la', 330);
+  });
+
+  it('nouvelle paie : les montants saisis pour la précédente ne la suivent pas', () => {
+    const props = { ...base, pay, received };
+    const { rerender } = render(<PayChecklist {...props} />);
+    fireEvent.change(field(), { target: { value: '240' } });
+    rerender(<PayChecklist {...props} pay={{ ...pay, id: 'suivante' }} />);
+    expect(field()).toHaveProperty('value', '330');
+  });
+
+  it('épargne saisie trop haute : la barre suit la saisie, et dit de combien la baisser', () => {
+    render(<Harness onRecord={vi.fn(() => 'm')} />);
+    fireEvent.change(field(), { target: { value: '1330' } });
+    expect(nb(screen.getByText(/^Vous répartissez/).textContent)).toBe('Vous répartissez 100 € de plus que les 2 030 € disponibles : baissez l\'épargne.');
+    expect(screen.queryByText(/pour les virements fixes\.$/)).toBeNull();
+    // Déjà viré : il n'y a plus rien à baisser, la phrase constate.
+    fireEvent.click(box());
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Revolut commun' }));
+    expect(nb(screen.getByText(/^Vous avez placé/).textContent)).toBe('Vous avez placé 100 € de plus que l\'argent disponible.');
+  });
+});

@@ -11,7 +11,8 @@ import { advancesMatching, total as totalOf, workAdvancesFor } from '../../lib/a
 import { extraNatureOf } from '../../lib/extraNature';
 import type { RecordPayInput } from '../../lib/commands';
 import { computeMonthlyPay, computeMonthlySavingsCapacity, isSavingsAccount, PAY_LOAN_LINE, storedPayLines } from '../../lib/finance';
-import { allocationSentence, balanceIncludesPay, currentAccountPrefill, recommendPayDistribution } from '../../lib/payDistribution';
+import { knownDebits } from '../../lib/knownDebits';
+import { allocationSentence, balanceIncludesPay, beforePay, currentAccountPrefill, recommendPayDistribution } from '../../lib/payDistribution';
 import { currentSavingsMonth, payYearOf, savingsMonthOf } from '../../lib/payCalendar';
 import { isPayReviewDone, liveDone, payslipForMonth, payslipPeriodOf, suggestedPayKind } from '../../lib/payRecords';
 import { loanGoalCut } from '../../lib/loan';
@@ -20,7 +21,7 @@ import { localTodayISO, parseISODate } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { round2 } from '../../lib/money';
 import { formatEUR, formatMonth, frenchDay, toInputAmount } from '../../lib/format';
-import { livePayBar, payBarParts, savingsNoteOf } from '../../lib/pilotView';
+import { livePayBar, lowerSavings, payBarParts, savingsNoteOf } from '../../lib/pilotView';
 import type { PayPrefill } from './paySheetRequest';
 import { usePayslipImport } from '../payslips/usePayslipImport';
 
@@ -199,13 +200,26 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const seenRaw = balanceShown.trim() === '' ? undefined : parseBalance(balanceShown);
   const balanceInvalid = kind !== 'extra' && seenRaw === null;
   const seen = seenRaw ?? undefined;
+  // Avec la paie déclarée ici, comme si elle était déjà notée : elle ouvre son mois d'épargne.
+  const docWithPay = useMemo(
+    () => (kind === 'extra' || !dateOk ? doc : { ...doc, pays: [...pays.filter(p => p.id !== existing?.id), { id: existing?.id ?? 'en-cours', receivedOn, savingsMonth: month, amount: amount ?? 0, lines: [], done: {} }] }),
+    [doc, pays, existing?.id, kind, dateOk, receivedOn, month, amount]);
+  // Jour du solde lu : aujourd'hui s'il est saisi, celui du constat s'il est proposé. Une estimation
+  // part d'un solde d'avant la paie : rien n'a pu y être prélevé depuis.
+  const savedUntouched = !!existing && !!savedBalance && balanceText === savedSeenText;
+  const readOn = balanceText !== null ? today : prefill.source === 'known' ? prefill.checkedOn : undefined;
+  const debits = useMemo(
+    () => (kind === 'extra' || !dateOk || !readOn ? { total: 0, labels: [] } : knownDebits(docWithPay, { from: receivedOn, to: readOn, savingsMonth: month })),
+    [docWithPay, kind, dateOk, readOn, receivedOn, month]);
+  const debited = savedUntouched ? savedBalance!.debited ?? 0 : debits.total;
   const balance: PayBalance = seen === undefined
     ? { before: 0, source: 'unknown' }
     : {
         seen,
-        before: round2(includesPay ? seen - (typed ?? 0) : seen),
-        source: balanceText === null ? prefill.source ?? 'typed'
-          : existing && savedBalance && balanceText === savedSeenText ? savedBalance.source : 'typed',
+        before: beforePay(seen, includesPay ? typed ?? 0 : 0, debited),
+        source: balanceText === null ? prefill.source ?? 'typed' : savedUntouched ? savedBalance!.source : 'typed',
+        withPay: includesPay,
+        ...(debited > 0 ? { debited } : {}),
       };
   const before = kind === 'extra' ? 0 : balance.before;
   // D'où vient le chiffre proposé, et son âge (un solde trop ancien n'est pas proposé).
@@ -240,8 +254,8 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   // L'ancien « À placer » d'une paie déjà déclarée est toujours lu (le rituel ne l'écrit plus).
   // La paie déclarée ici ouvre déjà son mois : la mensualité du prêt suit sa vraie date de réception.
   const dist = useMemo(
-    () => recommendPayDistribution(kind === 'extra' || !dateOk ? doc : { ...doc, pays: [...pays.filter(p => p.id !== existing?.id), { id: existing?.id ?? 'en-cours', receivedOn, savingsMonth: month, amount: amount ?? 0, lines: [], done: {} }] }, { amount: amount ?? 0, bonus, toSave: existing?.toSave, kind, nature, before, receivedOn: dateOk ? receivedOn : today, savingsMonth: month }),
-    [doc, pays, existing?.id, amount, bonus, existing?.toSave, kind, nature, before, receivedOn, dateOk, today, month]);
+    () => recommendPayDistribution(docWithPay, { amount: amount ?? 0, bonus, toSave: existing?.toSave, kind, nature, before, receivedOn: dateOk ? receivedOn : today, savingsMonth: month }),
+    [docWithPay, amount, bonus, existing?.toSave, kind, nature, before, receivedOn, dateOk, today, month]);
   const doneBefore = useMemo(() => (existing ? liveDone(existing.done, doc.accounts) : {}), [existing, doc.accounts]);
   const frozen = !!existing && existing.lines.length > 0 && Object.keys(doneBefore).length > 0;
   // La mensualité du prêt : prélevée par la banque, jamais une case ni un montant à corriger.
@@ -282,6 +296,19 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
       return [k, l ? { ...v, amount: toInputAmount(l.amount), accountId: l.accountId } : v];
     })));
     setAdded([]);
+  };
+
+  // « Ramener l'épargne à … » : les lignes pas encore faites, l'épargne projets touchée en dernier.
+  const lowered = lowerSavings([
+    ...[projectLine, ...savingLines].filter((l): l is PayChecklistLine => !!l && !doneBefore[l.key]).map(l => ({ key: l.key, amount: valueOf(l) })),
+    ...added.map(a => ({ key: `+${a.id}`, amount: parseAmount(a.amount) ?? 0 })),
+  ], bar.over);
+  const fitSavings = Object.keys(lowered).length === 0 ? undefined : {
+    to: round2([...savingLines.map(l => lowered[l.key] ?? valueOf(l)), ...added.map(a => lowered[`+${a.id}`] ?? parseAmount(a.amount) ?? 0)].reduce((s, v) => s + v, 0)),
+    apply: () => {
+      setRows(r => ({ ...r, ...Object.fromEntries(lines.filter(l => l.key in lowered).map(l => [l.key, { ...rowOf(l), amount: toInputAmount(lowered[l.key]) }])) }));
+      setAdded(list => list.map(a => (`+${a.id}` in lowered ? { ...a, amount: toInputAmount(lowered[`+${a.id}`]) } : a)));
+    },
   };
 
   // Le titre de chaque étape reçoit le focus (annoncé par les lecteurs d'écran).
@@ -382,10 +409,10 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
     changingMonth, setChangingMonth, dateOk, month, ruleMonth, suggestion, kindChoice, setKindChoice, kind, natureChoice, setNatureChoice,
     nature, occasion, setOccasion, payslip, slipPeriod, amountText, setAmountText, bonusOpen, setBonusOpen, bonusText,
     setBonusText, amount, bonusRaw, bonusTooHigh, prefill, balanceShown, setBalanceText, includesPay, setIncludesPay, seen,
-    balanceInvalid, balance, before, balanceHelp, step1Ok, imp, slipNet, slipGap, dist, doneBefore, frozen, lines, rowOf,
+    balanceInvalid, balance, debitLabels: savedUntouched ? [] : debits.labels, before, balanceHelp, step1Ok, imp, slipNet, slipGap, dist, doneBefore, frozen, lines, rowOf,
     patchRow, setAdded, added, transferDate, setTransferDate, error, savingAccounts, suggestions, allocation, gapSentence,
     fixedLines, loanAmount, savingLines, projectLine, fixedSum, savingSum, projectsSum, available, leisureLive, bar, modified,
-    resetAmounts, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, summary,
+    resetAmounts, fitSavings, headingRef, goToPlan, submit, monthName, stepCount, stepIndex, savingsNote, summary,
     typed, workAdvances, advanceIds, setAdvanceIds, refund, refundTooHigh, refundGuess,
   };
 };

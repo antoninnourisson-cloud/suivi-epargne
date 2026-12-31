@@ -347,6 +347,18 @@ describe('computeReminders', () => {
       expect(applyDiscreetMode([r])[0].message.body).not.toMatch(/€/);
     });
 
+    it('compte courant trop bas : le rappel part encore quand le loyer vient d’être coché (AUDIT-FIN-18)', () => {
+      const low = (done: Record<string, { amount: number; on?: string }>) => computeReminders({
+        ...data(), accounts: [acc, { id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT, institution: 'B', totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, movements: [], balanceCheckedAt: '2026-10-04' }],
+        subscriptions: [{ id: 's', name: 'Assurance', amount: 120, frequency: 'monthly', anchorDate: '2026-08-24', active: true, debitAccount: '' }],
+        pays: [{ id: 'p', receivedOn: '2026-09-27', savingsMonth: '2026-10', amount: 2000, lines: [{ key: 't:loyer', label: 'Loyer', amount: 900, kind: 'transfer' }], done }],
+      }, { year: 2026, month: 10, day: 5 }, APP).filter(x => x.key.startsWith('low-point:')).map(x => x.message.body);
+      expect(low({})[0]).toMatch(/^Il devrait descendre à -?−?20\s€ le 24 octobre, un découvert\./);
+      expect(low({ 't:loyer': { amount: 900, on: '2026-10-05' } })).toEqual(low({}));
+      // Viré avant le solde noté : il n'est plus à attendre, le compte reste au-dessus de zéro.
+      expect(low({ 't:loyer': { amount: 900, on: '2026-10-02' } })).toEqual([]);
+    });
+
     it('dépôt à récupérer : le jour prévu, puis se tait', () => {
       const deposit = { id: 'd', name: 'Caution', type: AccountType.A_RECUPERER, institution: 'Agence', totalAmount: 600, ownedAmount: 600, parentalCapital: 0, movements: [], contractEndDate: '2026-10-12' };
       const on = (day: number) => computeReminders({ ...data(), accounts: [acc, deposit] }, { year: 2026, month: 10, day }, APP).filter(x => x.key.startsWith('money-back:'));

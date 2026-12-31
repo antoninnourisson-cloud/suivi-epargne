@@ -452,6 +452,19 @@ describe('simulateur : argent bloqué, impôt et surplus non placé', () => {
     expect(out.shortfall).toBeCloseTo(6500, 2);
   });
 
+  it('compte à terme avant son échéance, ou marqué bloqué : pas proposé non plus (AUDIT-FIN-26)', () => {
+    const taken = (over: Partial<SavingsAccount> & Pick<SavingsAccount, 'type'>, month = 1) => simulate({ ...base, accounts: [
+      acc({ id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, ownedAmount: 1000 }), acc({ id: 'x', name: 'X', ownedAmount: 5000, ...over }),
+    ], scenarios: [{ kind: 'purchase', id: 'p', amount: 3000, month }] }).purchases[0].takenFrom.map(t => t.accountId);
+    const term = { type: AccountType.COMPTE_A_TERME, contractEndDate: '2027-04-15' };
+    expect(taken(term)).toEqual(['la']);
+    expect(taken(term, 6)).toEqual(['la', 'x']);
+    expect(taken({ type: AccountType.AUTRE, blocked: true })).toEqual(['la']);
+    expect(taken({ type: AccountType.AUTRE })).toEqual(['la', 'x']);
+    expect(taken({ type: AccountType.IMMOBILIER })).toEqual(['la']);
+    expect(taken({ type: AccountType.PEL, openingDate: '2025-06-01' })).toEqual(['la']);
+  });
+
   it("vendre un placement imposable coûte l'impôt sur la part de gains", () => {
     const accounts = [
       acc({ id: 'cc', name: 'CC', type: AccountType.COMPTE_COURANT, ownedAmount: 1000 }),

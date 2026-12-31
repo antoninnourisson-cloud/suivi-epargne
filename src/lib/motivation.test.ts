@@ -347,6 +347,17 @@ describe('contrôle des fiches de paie', () => {
   });
 });
 
+describe('contrôle des fiches : rappel de salaire (AUDIT-FIN-31)', () => {
+  it('une fiche qui « s’ajoute » n’est ni signalée, ni prise pour repère', () => {
+    const usual = ['01', '02', '03'].map(m => slip(`2026-${m}`, `2026-${m}-28`, { netPaid: 2500 }));
+    const back = { ...slip('2026-04', '2026-04-28', { netPaid: 420 }), id: 'rappel', addsToPeriod: true };
+    expect(detectPayslipAnomalies([...usual, back, slip('2026-04', '2026-04-27', { netPaid: 2500 })])).toEqual([]);
+    // Trois rappels ne font pas un repère : il manque toujours des fiches pour juger.
+    const backs = ['01', '02', '03'].map(m => ({ ...slip(`2026-${m}`, `2026-${m}-28`, { netPaid: 420 }), addsToPeriod: true }));
+    expect(detectPayslipAnomalies([...backs, usual[2]])).toEqual([]);
+  });
+});
+
 describe('versements rattachés à une paie (payId)', () => {
   const pays = [
     { id: 'oct', receivedOn: '2026-10-27', savingsMonth: '2026-11' },

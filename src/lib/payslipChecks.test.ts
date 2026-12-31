@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { countedPayslips, payslipConsistency } from './payslipChecks';
+import { countedPayslips, payslipConsistency, payslipMonths } from './payslipChecks';
 import { buildTaxReturnChecklist } from './taxReturn';
 import { buildLepIncomeYears } from './lep';
 import type { PayslipRecord } from '../types';
@@ -91,5 +91,22 @@ describe('fiches du même mois : remplace ou s’ajoute', () => {
     expect(buildLepIncomeYears({ payslips: [...year(2025), dup], config: {} } as never, NOW).find(y => y.year === 2025)!.rfr).toBe(21600);
     const extra = { ...dup, addsToPeriod: true };
     expect(buildLepIncomeYears({ payslips: [...year(2025), extra], config: {} } as never, NOW).find(y => y.year === 2025)!.rfr).toBe(Math.round((24000 + 2000) * 0.9));
+  });
+});
+
+describe('fiches mois par mois (AUDIT-FIN-31)', () => {
+  const f = (id: string, period: string, netPaid: number | undefined, over: Partial<PayslipRecord> = {}) =>
+    ({ id, fileId: '', fileName: id, addedAt: '2026-10-28T00:00:00Z', reviewed: true, extracted: { period, netPaid }, ...over }) as PayslipRecord;
+
+  it('un rappel de salaire s’ajoute à la fiche du mois, la principale d’abord ; mois dans l’ordre', () => {
+    const months = payslipMonths([f('rappel', '2026-10', 420.1, { addsToPeriod: true }), f('oct', '2026-10', 2500.2), f('sep', '2026-09', 2500)]);
+    expect(months.map(m => [m.period, m.slips.map(s => s.id), m.sum(e => e.netPaid)])).toEqual([['2026-09', ['sep'], 2500], ['2026-10', ['oct', 'rappel'], 2920.3]]);
+  });
+
+  it('un montant absent d’une fiche : pas de total partiel ; fiche au mois illisible écartée', () => {
+    const [m, ...rest] = payslipMonths([f('oct', '2026-10', 2500), f('rappel', '2026-10', undefined, { addsToPeriod: true }), f('x', 'octobre', 1)]);
+    expect(rest).toEqual([]);
+    expect(m.sum(e => e.netPaid)).toBeUndefined();
+    expect(payslipMonths([])).toEqual([]);
   });
 });

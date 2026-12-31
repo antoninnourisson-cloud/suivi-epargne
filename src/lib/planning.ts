@@ -6,9 +6,11 @@ import { accountCeiling, depositRoom, subscriptionMonthlyCost, isMonthlyCharge, 
 import { netMonthlyRateSchedule } from './projection';
 import { parseISODate, formatISODay } from './dates';
 import type { LoanOutflows } from './loan';
-import { prepareProjection, projectedTotal, runProjection, underCeiling, type ClosedPea } from './projectionEngine';
+import { planDeposits, prepareProjection, projectedTotal, runProjection, underCeiling, type ClosedPea } from './projectionEngine';
 import { currentAccountBuffer } from './idleCash';
 import { growthView } from './performance';
+import { sumEuros } from './money';
+import { payslipMonths } from './payslipChecks';
 
 // ---------------------------------------------------------------------------
 // Épargne de précaution
@@ -137,6 +139,8 @@ export const buildSoloPlan = (
     assumedRates?: Readonly<Record<string, number>>;
     /** Mensualités de votre prêt étudiant, par mois (loanOutflows de ./loan). */
     loanOut?: LoanOutflows;
+    /** Ce qu'il reste à placer ce mois-ci, sa paie déclarée (depositLeftThisMonth de ./payRecords). */
+    depositLeft?: number;
     /** Ce qui reste réservé au prêt à la fin du mois `m` (loanReserveAhead de ./loan) : hors de la précaution. */
     reservedAt?: (m: number) => number;
     now?: Date;
@@ -162,7 +166,7 @@ export const buildSoloPlan = (
 
   const state = runProjection(setup, fiscal, {
     months,
-    deposit: () => monthly,
+    deposit: planDeposits(monthly, opts.depositLeft, opts.loanOut),
     split: opts.split,
     restitutionMonth,
     loanOut: opts.loanOut,
@@ -237,7 +241,7 @@ export const reviewSubscriptions = (subs: Subscription[], monthlyPay: number, as
 
 export interface BenefitsFromPayslips {
   benefits: WorkBenefits;
-  months: number;          // nombre de fiches utilisées (les 3 plus récentes au plus)
+  months: number;          // nombre de mois utilisés (les 3 plus récents au plus)
   navigoRefund?: number;   // moyennes mensuelles relevées
   mealVouchersEmployee?: number;
   mutuelleEmployee?: number;
@@ -245,7 +249,7 @@ export interface BenefitsFromPayslips {
 
 /**
  * Remboursement transport, part salariale des titres-restaurant et de la mutuelle : moyennes
- * des 3 dernières fiches qui en parlent. Navigo remboursé à `navigoRate` %, titres-restaurant
+ * des 3 derniers mois qui en parlent (deux fiches d'un même mois s'additionnent). Navigo remboursé à `navigoRate` %, titres-restaurant
  * payés à `mealEmployerRate` % par l'employeur. Une ligne absente des fiches = avantage
  * désactivé (rien retenu, rien remboursé).
  */
@@ -254,11 +258,12 @@ export const benefitsFromPayslips = (
   current: WorkBenefits,
   opts: { navigoRate?: number; mealEmployerRate?: number } = {},
 ): BenefitsFromPayslips | null => {
-  const recent = [...payslips].filter(p => p.extracted?.period).sort((a, b) => (b.extracted.period || '').localeCompare(a.extracted.period || '')).slice(0, 3);
+  const recent = payslipMonths(payslips).slice(-3);
   if (recent.length === 0) return null;
+  // Une fiche qui n'en parle pas (rappel de salaire) n'a rien retenu : 0 pour elle, pas « inconnu ».
   const avg = (k: 'navigoRefund' | 'mealVouchers' | 'mutuelleCost') => {
-    const v = recent.map(p => p.extracted[k]).filter((x): x is number => typeof x === 'number' && x > 0);
-    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined;
+    const v = recent.map(m => m.sum(e => e[k] ?? 0)).filter((x): x is number => x !== undefined && x > 0);
+    return v.length ? sumEuros(v) / v.length : undefined;
   };
   const navigoRate = opts.navigoRate ?? 50;
   const mealRate = opts.mealEmployerRate ?? 50;

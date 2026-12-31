@@ -11,6 +11,8 @@ import { clockDate } from './clock';
 import type { AccountMovement, GlobalAppData, PayChecklist, PayRecord, PayslipRecord, SavingsAccount } from '../types';
 import { currentSavingsMonth, PayCalendarData, PayWindow, savingsMonthOfPay, shiftMonth } from './payCalendar';
 import { formatISODay } from './dates';
+import { isBalanceReading } from './finance';
+import { sumEuros } from './money';
 import { isValidPayslipPeriod } from './payslipPeriod';
 
 export type PayData = Pick<GlobalAppData, 'pays' | 'payslips'> & {
@@ -77,6 +79,19 @@ export const payMovements = (pay: Pick<PayRecord, 'done'>, accounts: MovementHol
     return found ? [found] : [];
   });
 
+/** Vrai si aucun solde plus récent n'a été constaté sur le compte courant depuis `cr`. */
+export const isCurrentReadingLive = (accounts: SavingsAccount[], cr: NonNullable<PayRecord['currentReading']>): boolean => {
+  const cc = accounts.find(a => a.id === cr.accountId);
+  if (!cc) return false;
+  if (cc.balanceCheckedAt && cc.balanceCheckedAt > cr.date) return false;
+  if (cr.movementId) {
+    const idx = cc.movements.findIndex(m => m.id === cr.movementId);
+    if (idx < 0) return false;
+    return !cc.movements.slice(idx + 1).some(isBalanceReading);
+  }
+  return !cc.movements.some(m => isBalanceReading(m) && m.date >= cr.date);
+};
+
 // ---------------------------------------------------------------------------
 // Liste à cocher (Pilotage › Où le placer)
 // ---------------------------------------------------------------------------
@@ -90,6 +105,18 @@ export const payChecklistOf = (data: PayData, asOf: Date = clockDate()): PayChec
   const { window, pay } = openPay(data, asOf);
   if (!pay || pay.lines.length === 0) return undefined;
   return { month: window.payMonth, lines: pay.lines, done: data.accounts ? liveDone(pay.done, data.accounts) : pay.done };
+};
+
+/**
+ * Épargne qu'il reste à placer d'ici la fin du mois du calendrier, si sa paie est déjà déclarée : les
+ * lignes d'épargne pas encore faites (0 : tout est placé). `undefined` : une paie est encore à venir
+ * ce mois-ci, ou n'est pas déclarée ; le versement prévu vaut alors en entier.
+ */
+export const depositLeftThisMonth = (data: PayData, asOf: Date = clockDate()): number | undefined => {
+  const { window, pay } = openPay(data, asOf);
+  if (!pay || pay.lines.length === 0 || window.end.slice(0, 7) <= formatISODay(asOf).slice(0, 7)) return undefined;
+  const done = data.accounts ? liveDone(pay.done, data.accounts) : pay.done;
+  return sumEuros(pay.lines.filter(l => l.kind === 'saving' && !done[l.key]).map(l => l.amount));
 };
 
 // ---------------------------------------------------------------------------

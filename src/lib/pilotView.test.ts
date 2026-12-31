@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fc from 'fast-check';
-import { barDecimals, fixedSavingsNote, howItsComputed, livePayBar, payBarParts, payRuleSentence, placementReason, planSentence, savingsNoteOf } from './pilotView';
+import { barDecimals, fixedSavingsNote, howItsComputed, livePayBar, lowerSavings, overSentence, payBarParts, payRuleSentence, placementReason, planSentence, savingsNoteOf } from './pilotView';
 import { allocatePay, type AllocatePayInput } from './payDistribution';
 import { DISCREET_AMOUNT, setDiscreetAmounts } from './format';
 import { AccountType } from '../types';
@@ -64,15 +64,16 @@ describe('livePayBar : la barre pendant qu\'on modifie les montants', () => {
     expect(nb(live.label)).toBe('Répartition de 2 030 € : virements fixes 1 050 €, épargne 580 €, épargne projets 100 €, plaisir 300 € (prévu 400 €).');
   });
 
-  it('une part coupée par la règle garde le prévu de la règle ; plaisir négatif : 0 et ce qu\'il manque', () => {
+  it('une part coupée par la règle garde le prévu de la règle ; épargne trop haute : plaisir à 0, et ce qui est en trop', () => {
     const advised = payBarParts(run({ received: 1350, before: -50 }));
     const live = livePayBar(advised, { savings: 10, leisure: 240 });
     expect(live.parts.find(p => p.key === 'savings')).toMatchObject({ amount: 10, planned: 450 });
     expect(live.parts.find(p => p.key === 'leisure')).toMatchObject({ amount: 240, planned: 400 });
     const short = livePayBar(advised, { savings: 400, leisure: -150.004 });
     expect(short.parts.find(p => p.key === 'leisure')).toMatchObject({ amount: 0, planned: 400 });
-    expect(short.missingFixed).toBe(150);
-    expect(nb(short.label)).toMatch(/Il manque 150 € pour les virements fixes\.$/);
+    // 1 050 € de virements fixes sur 1 300 € : la paie suffit, c'est l'épargne qui dépasse (AUDIT-FIN-29).
+    expect(short).toMatchObject({ missingFixed: 0, over: 150 });
+    expect(short.label).not.toMatch(/Il manque/);
   });
 
   it('versement en plus dont une partie n\'est pas placée : « Reste sur le compte courant »', () => {
@@ -195,5 +196,43 @@ describe('placementReason', () => {
   it('ne dit pas « sans impôt » pour un CEL ou un livret bancaire', () => {
     expect(placementReason({ ...step, type: AccountType.CEL }, false)).toBe("Vos livrets réglementés sont pleins : disponible à tout moment, intérêts imposés ; rempli jusqu'au plafond");
     expect(placementReason({ ...step, type: AccountType.LIVRET_BANCAIRE, isFullAfter: false }, false)).toBe('Vos livrets réglementés sont pleins : disponible à tout moment, intérêts imposés');
+  });
+});
+
+describe('trop réparti : épargne trop haute, ou paie trop courte (AUDIT-FIN-29)', () => {
+  const advised = payBarParts(run({ received: 2500 }));
+
+  it('paie courte à elle seule : il manque pour les virements fixes, l’épargne n’y est pour rien', () => {
+    const bar = livePayBar(advised, { fixed: 2600, savings: 0, projects: 0, leisure: -100 });
+    expect(bar).toMatchObject({ missingFixed: 100, over: 0 });
+    expect(nb(bar.label)).toMatch(/Il manque 100 € pour les virements fixes\.$/);
+    expect(overSentence(bar)).toBeUndefined();
+  });
+
+  it('épargne trop haute : la phrase dit de combien, sans parler des virements fixes', () => {
+    const bar = livePayBar(advised, { fixed: 1050, savings: 1550.01, projects: 0, leisure: -100.01 });
+    expect(bar).toMatchObject({ missingFixed: 0, over: 100.01 });
+    expect(nb(overSentence(bar)!)).toBe('Vous répartissez 100,01 € de plus que les 2 500 € disponibles : baissez l\'épargne.');
+    expect(nb(overSentence(bar, true)!)).toBe('Vous avez placé 100,01 € de plus que l\'argent disponible.');
+  });
+
+  it('les deux à la fois : chacun sa part, et la somme des deux est l’écart total', () => {
+    const bar = livePayBar(advised, { fixed: 2600, savings: 300, projects: 0, leisure: -400 });
+    expect(bar).toMatchObject({ missingFixed: 100, over: 300 });
+    expect(nb(overSentence(bar)!)).toBe('Rien ne reste pour l\'épargne : baissez-la de 300 €.');
+  });
+
+  it('ramener l’épargne : la dernière ligne d’abord, au centime, jamais sous zéro', () => {
+    const rows = [{ key: 'la', amount: 300 }, { key: 'av', amount: 100.05 }, { key: 'pea', amount: 0 }];
+    expect(lowerSavings(rows, 50.02)).toEqual({ av: 50.03 });
+    expect(lowerSavings(rows, 150.05)).toEqual({ av: 0, la: 250 });
+    expect(lowerSavings(rows, 1000)).toEqual({ av: 0, la: 0 });
+    expect(lowerSavings(rows, 0)).toEqual({});
+    fc.assert(fc.property(fc.array(fc.integer({ min: 0, max: 500000 }), { maxLength: 5 }), fc.integer({ min: 0, max: 900000 }), (list, over) => {
+      const r = list.map((c, i) => ({ key: String(i), amount: c / 100 }));
+      const out = lowerSavings(r, over / 100);
+      const total = (f: (x: { key: string; amount: number }) => number) => r.reduce((s, x) => s + Math.round(f(x) * 100), 0);
+      expect(total(x => out[x.key] ?? x.amount)).toBe(Math.max(0, total(x => x.amount) - over));
+    }));
   });
 });

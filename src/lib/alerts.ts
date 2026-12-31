@@ -7,7 +7,7 @@ import { AccountType, FiscalConfig, PayslipRecord, SavingsAccount } from '../typ
 import type { View } from '../navigation';
 import { REGULATED_TYPES, accountCeiling, computePlacementStrategy, depositRoom, monthsUntilRestitution, type SavingsSplit } from './finance';
 import { netAnnualRate, netMonthlyRateSchedule } from './projection';
-import { prepareProjection, runProjection } from './projectionEngine';
+import { planDeposits, prepareProjection, runProjection } from './projectionEngine';
 import type { LoanOutflows } from './loan';
 import { detectPayslipAnomalies } from './motivation';
 import { describeAnomaly } from '../components/motivation/text';
@@ -49,6 +49,8 @@ export interface AlertsInput {
   /** Votre répartition, si vous en avez une, et vos mensualités de prêt à venir : mêmes dates que les jalons. */
   split?: SavingsSplit;
   loanOut?: LoanOutflows;
+  /** Ce qu'il reste à placer ce mois-ci, sa paie déclarée (depositLeftThisMonth de ./payRecords). */
+  depositLeft?: number;
   /** false : le LEP va fermer (revenus trop élevés), il n'est plus proposé comme destination. */
   lepEligible?: boolean;
   /** Restitution du capital des parents : date prévue, et si elle est déjà faite. */
@@ -168,7 +170,7 @@ const livretFullForecast = (input: AlertsInput): Alert | null => {
   const restitutionMonth = monthsUntilRestitution(input.restitution, input.today);
   let found: Alert | null = null;
   runProjection(setup, fiscal, {
-    months: FULL_FORECAST_MONTHS, deposit: () => monthly, split: input.split, restitutionMonth, loanOut: input.loanOut,
+    months: FULL_FORECAST_MONTHS, deposit: planDeposits(monthly, input.depositLeft, input.loanOut), split: input.split, restitutionMonth, loanOut: input.loanOut,
     onMonth: ({ accounts: sim }, m) => {
       if (found) return;
       const full = sim.find(a => watched.includes(a.id) && depositRoom(a, fiscal) <= 1);

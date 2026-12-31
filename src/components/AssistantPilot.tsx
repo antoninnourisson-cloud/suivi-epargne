@@ -251,7 +251,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
     // paie habituelle, sans reste du mois dernier ; montant fixe d'épargne compris. Même règle
     // que la jauge de l'Accueil et la relance de paie (lib/payAdjustment) ; une fois la paie
     // déclarée, la carte « Ma paie » suit le montant reçu.
-    const fixedTransfers = computePayTransfers({ expenses, subscriptions, leisureBudget: 0, projectSavings: 0, loan: loanCharge });
+    const fixedTransfers = computePayTransfers({ expenses, subscriptions, leisureBudget: 0, projectSavings: 0, loan: loanCharge, asOf: clockDate() });
     const totalFixed = fixedTransfers.reduce((sum, t) => sum + t.amount, 0);
     const allocation = allocatePay({
       received: effectiveSuperNetForCalc, expectedPay: effectiveSuperNetForCalc,
