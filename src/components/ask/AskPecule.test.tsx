@@ -95,7 +95,7 @@ describe('Demander à Pécule', () => {
     ask.mockResolvedValueOnce('Ce trimestre : 600 €.').mockResolvedValueOnce('En septembre : 200 €.');
     setup();
     expect(screen.getByText(/ne sont pas un conseil financier/).textContent).toMatch(
-      /d'après vos données du \d+ \S+ \d{4}/,
+      /d'après vos données du \d+(?:er)? \S+ \d{4}/,
     );
     expect(screen.getAllByRole('button').filter(b => askSuggestions().includes(b.textContent ?? ''))).toHaveLength(6);
     fireEvent.click(screen.getByRole('button', { name: ASK_SUGGESTIONS[0] }));

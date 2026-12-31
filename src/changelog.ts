@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01',
+    date: '2027-01-01',
+    title: 'Rendement, dès le 1er janvier',
+    items: [
+      "Rendement : un jour sans gain, comme le 1er janvier, l'app dit toujours qu'un retrait fermerait un PEA de moins de cinq ans.",
+      'Page de présentation : captures à jour, et une image quand vous en partagez le lien.',
+    ],
+  },
+  {
     version: '2026.12.31-12',
     date: '2026-12-31',
     title: 'Plus rapide',

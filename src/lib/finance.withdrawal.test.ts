@@ -121,6 +121,28 @@ describe('computeWithdrawalTax', () => {
     });
     expect(computeGainsWithdrawal({ ...young, openingDate: '2016-01-01' }, 500, CFG, NOW).closesPea).toBeUndefined();
   });
+  it('sans gain (1er janvier, taux à zéro) : le retrait fermerait quand même un PEA de moins de 5 ans', () => {
+    const young = acc({ type: AccountType.PEA, openingDate: '2024-11-01', totalDeposits: 7000 });
+    const newYear = new Date(2027, 0, 1);
+    const w = computeGainsWithdrawal(young, 0, CFG, newYear);
+    expect(w.closesPea?.tax).toBeCloseTo(942, 6);
+    expect(computeGainsWithdrawal({ ...young, totalDeposits: undefined }, 0, CFG, newYear).closesPea).toEqual({
+      tax: null,
+    });
+    // PEA mûr ou compte-titres : rien à payer, et les versements connus restent connus.
+    for (const a of [
+      { ...young, openingDate: '2016-01-01' },
+      { ...young, type: AccountType.CTO },
+    ])
+      expect(computeGainsWithdrawal(a, 0, CFG, newYear)).toMatchObject({
+        netInterest: 0,
+        socialCharges: 0,
+        incomeTax: 0,
+        proRata: true,
+      });
+    // Compte vide : rien à retirer, donc rien à fermer.
+    expect(computeGainsWithdrawal({ ...young, totalAmount: 0 }, 0, CFG, newYear).closesPea).toBeUndefined();
+  });
 
   it('Assurance Vie de plus de 8 ans : abattement de 4 600 € avant le taux réduit', () => {
     const av = acc({

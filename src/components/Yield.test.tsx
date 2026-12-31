@@ -571,7 +571,8 @@ describe('Rendement', () => {
         fiscalConfig={DEFAULT_FISCAL_CONFIG}
       />,
     );
-    expect(screen.getByText('Net si retiré maintenant').parentElement?.textContent).toMatch(/\d,\d\d\s€/);
+    // Un montant, même nul (0 € acquis le 1er janvier), et plus de tiret.
+    expect(screen.getByText('Net si retiré maintenant').parentElement?.textContent).toMatch(/\d\s€$/);
     cleanup();
     render(<Yield accounts={[{ ...young, totalDeposits: undefined }]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
     expect(screen.getByText('Ferme le PEA').parentElement?.textContent).toMatch(/versements à renseigner/);

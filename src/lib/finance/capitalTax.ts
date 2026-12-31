@@ -687,9 +687,12 @@ export const computeGainsWithdrawal = (
     asOfDate,
   );
   const simpleTaxable = simple.incomeTax > 0 ? grossInterest : 0;
-  if (grossInterest <= 0 || simple.regime === 'NON_MODELISE')
+  const hasGain = grossInterest > 0;
+  if (simple.regime === 'NON_MODELISE' || (!hasGain && account.totalAmount <= 0))
     return { ...simple, taxableGain: simpleTaxable, proRata: false };
-  const w = computeWithdrawalTax(account, grossInterest, fiscalConfig, asOfDate, opts);
+  // Pas encore de gain (1er janvier, taux à zéro) : la nature du retrait ne change pas pour autant.
+  // Un centime suffit à la connaître : il fermerait un PEA de moins de 5 ans.
+  const w = computeWithdrawalTax(account, hasGain ? grossInterest : 0.01, fiscalConfig, asOfDate, opts);
   if (w.closesPea)
     return {
       ...simple,
@@ -698,6 +701,7 @@ export const computeGainsWithdrawal = (
       closesPea: { tax: w.known ? w.socialCharges + w.incomeTax : null },
     };
   if (!w.known) return { ...simple, taxableGain: simpleTaxable, proRata: false };
+  if (!hasGain) return { ...simple, taxableGain: simpleTaxable, proRata: true };
   return {
     grossInterest,
     socialCharges: w.socialCharges,
