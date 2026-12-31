@@ -105,6 +105,23 @@ describe('Paramètres : import de fichier', () => {
     expect(toast).toHaveBeenLastCalledWith({ message: 'Import annulé : vos données d\'avant sont revenues', kind: 'success' });
   });
 
+  it('nomme les entrées reprises sans leur date ou leur montant, cinq au plus', async () => {
+    const unreadable = Array.from({ length: 7 }, (_, i) => `Don « Asso ${i + 1} » : date`);
+    render(
+      <ToastContext.Provider value={vi.fn()}>
+        <Settings config={DEFAULT_FISCAL_CONFIG} workBenefits={DEFAULT_WORK_BENEFITS} geminiApiKey="" pickerApiKey=""
+          onUpdateFiscal={() => {}} onUpdateBenefits={() => {}} onSaveGeminiKey={() => {}} onSavePickerKey={() => {}}
+          onExport={() => {}} onImport={async () => ({ ok: true, undoId: 'avant', unreadable })} onUndoImport={async () => true} />
+      </ToastContext.Provider>,
+    );
+    const card = screen.getByRole('button', { name: /Sauvegardes et données/ });
+    if (card.getAttribute('aria-expanded') !== 'true') fireEvent.click(card); // la carte garde son état d'un écran à l'autre
+    fireEvent.change(screen.getByLabelText(/Importer un fichier/), { target: { files: [new File(['{}'], 'p.json')] } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Remplacer mes données' })); });
+    expect(screen.getByText(/^Données importées\. À corriger/).textContent)
+      .toBe(`Données importées. À corriger dans vos données : ${unreadable.slice(0, 5).join(' ; ')} ; et 2 de plus.`);
+  });
+
   it('refuse un fichier de plus de 10 Mo sans le lire ni demander de confirmation', () => {
     const onImport = vi.fn(async (_f: File) => ({ ok: true }));
     render(

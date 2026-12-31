@@ -7,10 +7,10 @@
 
 | | |
 |---|---|
-| **Statut global** | Lots 1.0 à 1.10 et 1.15 faits. 12 lots sur 45, 85 constats fermés sur 206 |
+| **Statut global** | Lots 1.0 à 1.11 et 1.15 faits. 13 lots sur 45, 88 constats fermés sur 206 |
 | **Phase active** | Phase 1 : Fiabilité financière, données et infrastructure de test |
-| **Prochain lot à exécuter** | [Lot 1.11](#lot-1-11) |
-| **Dernier lot validé** | [Lot 1.10](#lot-1-10), 31 décembre 2026 (`git log --grep "lot 1.10"`). Avant lui : [lot 1.9](#lot-1-9) (`9d30d19`), [lot 1.8](#lot-1-8) (`2cafd28`), [lot 1.7](#lot-1-7) (`31c2e99`, `70aee53`, `26ed164`), [lot 1.15](#lot-1-15) (`8aa97dc`, `a024616`, `0fae857`, `f6043f0`), [lot 1.6](#lot-1-6) (`c34aa5f`), [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
+| **Prochain lot à exécuter** | [Lot 1.12](#lot-1-12), en commençant par AUDIT-ARCH-01 |
+| **Dernier lot validé** | [Lot 1.11](#lot-1-11), 31 décembre 2026 (`git log --grep "lot 1.11"`). Avant lui : [lot 1.10](#lot-1-10) (`902be22`), [lot 1.9](#lot-1-9) (`9d30d19`), [lot 1.8](#lot-1-8) (`2cafd28`), [lot 1.7](#lot-1-7) (`31c2e99`, `70aee53`, `26ed164`), [lot 1.15](#lot-1-15) (`8aa97dc`, `a024616`, `0fae857`, `f6043f0`), [lot 1.6](#lot-1-6) (`c34aa5f`), [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
 | **Échéances** | ✅ ~~31 décembre 2026 : certificat (1.0)~~, renouvelé jusqu'au **25 mars 2027** · ✅ ~~1er janvier 2027 : clôture (1.1)~~ · ✅ ~~1er janvier 2027 : restitution (1.2)~~, remplacée par l'argent gardé (1.15) : le propriétaire touche « Garder cet argent » dans Comptes › Parents |
 | **Vérifications au départ** | types 0 erreur · lint 0 · 3 231 tests verts (276 fichiers) · build correct · couverture 87,68 / 82,73 / 81,05 / 90,83 % |
 
@@ -42,6 +42,7 @@
 - Lot 1.8 clos le 30 décembre 2026. Trois règles uniques : `isSavingsAccount` (`src/lib/finance/savings.ts`) dit ce qu'est un compte d'épargne, `trackedWindows` (`src/lib/motivation.ts`) quels mois étaient suivis, `withClosedAccounts` (`src/lib/closedAccounts.ts`) quels comptes compter dans le passé. Un compte supprimé garde une trace à 0 € dans `closedAccounts`. Tout calcul d'un mois, d'un solde ou d'intérêts PASSÉS lit `withClosedAccounts` ; un solde d'aujourd'hui, un placement ou une liste de comptes lit `accounts`. `computeGoodMonths` calcule sur tout le suivi et ne rend que `count` mois : ne jamais recompter une série ou un joker à partir de `months`. Un rythme se mesure de quantième à quantième (`monthsEarlier`, `src/lib/dates.ts`), jamais sur 90 jours : deux ou trois versements mensuels y tiennent selon le jour. `src/lib/commands/knownGaps.ts` n'existe plus : le banc de propriétés n'a plus aucune dérogation.
 - Lot 1.9 clos le 31 décembre 2026. Règles uniques : `payslipMonths` (`src/lib/payslipChecks.ts`) lit les fiches mois par mois, `receivedTotal` (`src/lib/payDistribution.ts`) dit ce qui est arrivé sur le compte, frais remboursés compris, `knownDebits` ce qui a déjà été prélevé, `depositLeftThisMonth` (`src/lib/payRecords.ts`) ce qu'il reste à placer ce mois-ci. Deux champs facultatifs de plus sur une coche (`on`, `seen`) et deux sur le solde de la paie (`withPay`, `debited`) : absents des paies d'avant, qui se lisent comme avant, donc `APP_SCHEMA_VERSION` ne change pas. Une ligne cochée après le solde noté reste retirée de ce solde : c'est voulu, elle disparaît dès qu'un solde plus récent est noté. Rendement et « Et si… » comptent en mois glissants à partir d'aujourd'hui, pas en mois du calendrier : leur premier versement est celui du mois prochain, ils n'avaient pas ce défaut.
 - Lot 1.10 clos le 31 décembre 2026. `interestRate` garde le dernier taux noté, même annoncé pour plus tard : pour afficher ou comparer, passer par `rateOn(compte, jour)` ou `withRateOn` (`src/lib/finance/interest.ts`) ; seules les projections le lisent directement. Un taux relevé (veille, rituel, clôture) s'applique avec `applyRateFrom`, qui garde un changement déjà annoncé ; `applyRateChange` remplace tout ce qui suit. Un mois passé se juge avec le plan figé de sa paie (`frozenSavings`, `src/lib/payRecords.ts`), jamais avec celui du jour ; l'épargne conseillée sans compte pour la recevoir est figée à part (`unplaced`). Un instant se range dans un jour par `parisDayOf` (`src/lib/dates.ts`) ; `utcDayKey` ne sert qu'aux clés techniques. Un écran qui garde un calcul en mémoire prend le jour de `useToday`. Prélèvements sociaux : `socialChargesRateFor` choisit le taux par l'année des intérêts.
+- Lot 1.11 clos le 31 décembre 2026. Une liste du fichier se nettoie dans `src/lib/schemaLists.ts` : champ illisible neutralisé, entrée gardée, jamais jetée. `nextSubscriptionDate` rend `undefined` sans date lisible : à traiter chez chaque nouvel appelant. `auditAccounts` tourne après chaque commande dans `invariants.test.ts` : une commande qui laisse un écart fait échouer la série. Un écart se corrige par `repairGaps`, qui change l'historique, jamais un solde depuis le premier jour du compte ; « Tout corriger » laisse les versements cumulés, souvent recopiés de la banque à la main (ARB-06). Limite acceptée : un virement resté seul dont l'autre compte a été renommé est dit dans le détail, sans être compté comme un écart.
 - La grande boucle aléatoire de `invariants.test.ts` est coupée en huit parts : une seule dépassait deux minutes sur un ordinateur occupé.
 - `NumberInput` a un mode « proposition » (`proposal`) : champ vidé = aucune saisie. Le lot 1.5 l'étend aux autres champs (AUDIT-DATA-20 en fait partie).
 - Le jour où Claude travaille compte : certains défauts de janvier ne se voient qu'avec `TEST_NOW=2027-01-04T09:00`.
@@ -51,14 +52,14 @@
 
 | Phase | Lots | Constats | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|---|---|
-| 1. Fiabilité financière, données et infrastructure de test | 12 / 16 | 113 | 1 | 35 | 72 | 5 |
+| 1. Fiabilité financière, données et infrastructure de test | 13 / 16 | 113 | 1 | 35 | 72 | 5 |
 | 2. Architecture, typage, sécurité, performance et dépôt | 0 / 8 | 29 |  |  | 24 | 5 |
 | 3. Direction artistique, design system et cinq états | 0 / 9 | 40 |  |  | 33 | 7 |
 | 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 24 |  |  | 16 | 8 |
 | 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
-| **Ensemble** | **12 / 45** | **206** | **1** | **35** | **145** | **25** |
+| **Ensemble** | **13 / 45** | **206** | **1** | **35** | **145** | **25** |
 
-Constats fermés : 85 sur 206 (lot 1.10 : AUDIT-TIME-01 à 10, AUDIT-FIN-37, AUDIT-FIN-38 ; lot 1.9 : AUDIT-FIN-18, 24, 26, 29, 31, 34, AUDIT-BUG-15, AUDIT-BUG-27 ; lot 1.8 : AUDIT-FIN-16, 17, 19, 27, AUDIT-BUG-05, AUDIT-BUG-08 ; lot 1.7 : AUDIT-FIN-12 à 15, 21 à 23, 25, 28, 32, 33, AUDIT-UX-30 ; lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
+Constats fermés : 88 sur 206 (lot 1.11 : AUDIT-DATA-11, 12, 19 ; lot 1.10 : AUDIT-TIME-01 à 10, AUDIT-FIN-37, AUDIT-FIN-38 ; lot 1.9 : AUDIT-FIN-18, 24, 26, 29, 31, 34, AUDIT-BUG-15, AUDIT-BUG-27 ; lot 1.8 : AUDIT-FIN-16, 17, 19, 27, AUDIT-BUG-05, AUDIT-BUG-08 ; lot 1.7 : AUDIT-FIN-12 à 15, 21 à 23, 25, 28, 32, 33, AUDIT-UX-30 ; lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
 
 ---
 
@@ -317,7 +318,7 @@ Constats fermés : 85 sur 206 (lot 1.10 : AUDIT-TIME-01 à 10, AUDIT-FIN-37, AUD
 
 <a id="lot-1-11"></a>
 
-- [ ] **Lot 1.11 : Contrôle du fichier de données**
+- [x] **Lot 1.11 : Contrôle du fichier de données** (fait le 31 décembre 2026)
   - **But** : Un fichier abîmé n'arrête ni l'app ni le serveur, et un écart ancien se voit.
   - **Constats** (1 P1, 2 P2) : [AUDIT-DATA-11](AUDIT.md#audit-data-11) P1 · [AUDIT-DATA-12](AUDIT.md#audit-data-12) P2 · [AUDIT-DATA-19](AUDIT.md#audit-data-19) P2
   - **Fichiers** : `src/lib/schema.ts`, `src/lib/fiscalWatch.ts`, `src/hooks/useFiscalWatch.ts`, `worker/src/handlers/cron.ts`, `src/App.tsx`, `src/lib/accountOps.ts`, `src/lib/finance/subscriptions.ts`, `src/lib/statementImport.ts`, `src/lib/audit/auditDocument.ts` (nouveau), `src/components/Settings.tsx`

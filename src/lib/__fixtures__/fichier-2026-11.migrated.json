@@ -22,7 +22,7 @@
         {
           "id": "m1",
           "date": "2019-03-01",
-          "amount": 9000,
+          "amount": 4460,
           "label": "Solde initial",
           "type": "IN",
           "tag": "initial"

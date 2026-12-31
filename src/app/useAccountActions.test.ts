@@ -139,6 +139,24 @@ describe('comptes', () => {
   });
 });
 
+describe('vérifier mes données', () => {
+  it('corrige l’historique, garde le solde, et « Annuler » le rend ; un écart disparu est dit', () => {
+    const la = account('la', { movements: [{ id: 'i', date: '2026-01-05', amount: 90, label: 'Solde initial', type: 'IN', tag: 'initial' }] });
+    const { result, accountsWritten, lastToast, setters } = setup(withAccounts(la));
+    let done = false;
+    act(() => { done = result.current.repairData(['balance:la:own']); });
+    expect(done).toBe(true);
+    expect(accountsWritten(0)[0]).toMatchObject({ ownedAmount: 100, totalAmount: 100, movements: [{ id: 'i', amount: 100 }] });
+    expect(lastToast().message).toBe("Écart corrigé, vos soldes n'ont pas bougé");
+    act(() => { lastToast().action?.onClick(); });
+    expect(accountsWritten(1)).toEqual([la]);
+    act(() => { done = result.current.repairData(['balance:disparu:own']); });
+    expect(done).toBe(false);
+    expect(lastToast()).toMatchObject({ kind: 'error', message: "Cet écart n'existe plus : rien à corriger." });
+    expect(setters.setAccounts).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('mouvements', () => {
   it('virement (bouton « Mouvement » › Virement) : jamais au-delà de votre part ; enregistré avec « Annuler »', () => {
     const la = account('la', { name: 'Livret A', totalAmount: 15200, ownedAmount: 8200, parentalCapital: 7000 });

@@ -44,6 +44,7 @@ const friendlyError = (e: string): string => {
   if (/illisible/i.test(e)) return 'Gemini a répondu, mais pas dans le format attendu. Réessayez.';
   if (/BACKEND_503/.test(e)) return "l'IA du serveur est indisponible pour le moment.";
   if (/BACKEND_502/.test(e)) return "le serveur n'a relevé aucune valeur cette fois (pages ou IA indisponibles).";
+  if (/BACKEND_UNREADABLE/.test(e)) return "le serveur a répondu, mais pas dans le format attendu. Réessayez.";
   if (/SESSION_EXPIRED/.test(e)) return 'session du serveur expirée : reconnectez-vous.';
   if (/Failed to fetch|NetworkError|TypeError|BACKEND_TIMEOUT/i.test(e)) return 'connexion impossible (réseau ou bloqueur).';
   return e.slice(0, 200);

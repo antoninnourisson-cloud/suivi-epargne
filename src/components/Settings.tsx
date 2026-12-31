@@ -45,7 +45,7 @@ interface SettingsProps {
   onSavePickerKey: (key: string) => void;
   onExport: () => void;
   /** `undoId` : version mise de côté juste avant l'import (« Annuler » la remet, via `onUndoImport`). */
-  onImport: (file: File) => Promise<{ ok: boolean; undoId?: string; error?: string }>;
+  onImport: (file: File) => Promise<{ ok: boolean; undoId?: string; error?: string; unreadable?: string[] }>;
   onUndoImport?: (undoId: string) => Promise<boolean>;
   // Panneaux composés par App (sauvegardes Drive, veille fiscale, appareils et confidentialité).
   backupSlot?: React.ReactNode;
@@ -65,6 +65,8 @@ interface SettingsProps {
 
 
 type Edit<T> = (prev: T) => T;
+/** Entrées illisibles d'un import nommées dans le message ; au-delà, leur nombre. */
+const IMPORT_NAMED = 5;
 const applyEdits = <T,>(base: T, edits: Edit<T>[]): T => edits.reduce((acc, edit) => edit(acc), base);
 
 export const Settings: React.FC<SettingsProps> = ({ payslips = [], config, workBenefits, geminiApiKey, pickerApiKey, onUpdateFiscal, onUpdateBenefits, onSaveGeminiKey, onSavePickerKey, onExport, onImport, onUndoImport, paydayDay, onOpenPayday, backupSlot, fiscalWatchSlot, securitySlot, taxNoticeSlot, motivationSlot, notificationPrefs, onChangeNotificationPrefs, hasParental, onRequestLogout }) => {
@@ -91,10 +93,13 @@ export const Settings: React.FC<SettingsProps> = ({ payslips = [], config, workB
     if (!pendingImport) return;
     const file = pendingImport;
     setPendingImport(null);
-    const { ok, undoId, error } = await onImport(file);
+    const { ok, undoId, error, unreadable = [] } = await onImport(file);
+    // Entrées reprises sans leur date ou leur montant illisible : nommées, pour être corrigées dans leur écran.
+    const toFix = unreadable.length > 0
+      ? ` À corriger dans vos données : ${unreadable.slice(0, IMPORT_NAMED).join(' ; ')}${unreadable.length > IMPORT_NAMED ? ` ; et ${unreadable.length - IMPORT_NAMED} de plus` : ''}.` : '';
     // Les données remplacées ont été mises de côté : « Annuler » les remet tout de suite.
     if (ok && undoId && onUndoImport && toast) {
-      setImportMsg(null);
+      setImportMsg(toFix ? `Données importées.${toFix}` : null);
       toast({
         message: 'Données importées (sauvegarde en cours)', kind: 'success',
         action: {
@@ -108,7 +113,7 @@ export const Settings: React.FC<SettingsProps> = ({ payslips = [], config, workB
       });
       return;
     }
-    setImportMsg(ok ? 'Données importées (sauvegarde en cours).' : error ?? 'Fichier invalide : aucune donnée n\'a été remplacée.');
+    setImportMsg(ok ? `Données importées (sauvegarde en cours).${toFix}` : error ?? 'Fichier invalide : aucune donnée n\'a été remplacée.');
   };
 
   // Brouillon = données actuelles + modifications pas encore enregistrées. Ce ne sont PAS

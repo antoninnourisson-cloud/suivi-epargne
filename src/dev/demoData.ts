@@ -59,7 +59,7 @@ const PAYSLIPS: PayslipRecord[] = NETS.map((net, i) => {
 const ACCOUNTS: SavingsAccount[] = [
     { id: 'demo-la', name: 'Livret A', institution: 'Banque Démo', type: AccountType.LIVRET_A, totalAmount: 15200, ownedAmount: 8200, parentalCapital: 7000, interestRate: 1.7, rateHistory: [{ date: '2026-02-01', rate: 1.7 }, { date: '2026-08-01', rate: 1.5 }], openingDate: '2019-03-01', balanceCheckedAt: d(10),
       movements: [
-        { id: 'm1', date: '2019-03-01', amount: 9000, label: 'Solde initial', type: 'IN', tag: 'initial' },
+        { id: 'm1', date: '2019-03-01', amount: 4460, label: 'Solde initial', type: 'IN', tag: 'initial' },
         ...laMoves,
         // Paie en cours : 320 € déjà mis de côté.
         mv('la-0', afterPay(0, 1), 320, 'Épargne du mois'),

@@ -30,11 +30,11 @@ export const knownDebits = (
     if (back > 0) { total += back; labels.push(label); }
   };
   for (const s of data.subscriptions ?? []) {
-    if (!s.anchorDate || !debitsAccount(s.debitAccount ?? '', account)) continue;
+    if (!debitsAccount(s.debitAccount ?? '', account)) continue;
     const planned = subscriptionsAsExpenses([s], start)[0]?.amount ?? 0;
     const last = lastPaymentDate(s);
     let debited = 0;
-    for (let d = nextSubscriptionDate(s, start); formatISODay(d) <= to && (!last || d <= last) && debited < cents(planned);) {
+    for (let d = nextSubscriptionDate(s, start); d && formatISODay(d) <= to && (!last || d <= last) && debited < cents(planned);) {
       debited += cents(s.amount);
       d = nextSubscriptionDate(s, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
     }

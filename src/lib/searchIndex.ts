@@ -46,7 +46,7 @@ export const SEARCH_ENTRIES: readonly SearchEntry[] = [
   setting('Affichage', 'display', 'theme sombre clair couleur montants masquer discret contraste animation police'),
   setting('Notifications', 'notifications', 'rappels alertes prevenir push heure silence'),
   setting("Verrou de l'appareil", 'lock', 'verrou code pin empreinte biometrie securite'),
-  setting('Sauvegardes et données', 'data', 'sauvegarde exporter importer json drive restaurer version copie code de secours proche confiance deces urgence imprimer liste des comptes'),
+  setting('Sauvegardes et données', 'data', 'sauvegarde verifier mes donnees controle ecart solde historique exporter importer json drive restaurer version copie code de secours proche confiance deces urgence imprimer liste des comptes'),
   setting('Compte et appareils', 'account', 'google deconnexion deconnecter appareils session serveur'),
   setting('Appareil', 'device', 'stockage hors ligne cache installer'),
   setting('Clés et services', 'keys', 'cle api gemini picker ia'),

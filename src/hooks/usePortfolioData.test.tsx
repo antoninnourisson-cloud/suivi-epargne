@@ -487,6 +487,15 @@ describe('synchronisation Drive', () => {
     expect(result.current.leisureBudget).toBe(200);
   });
 
+  it('un fichier au champ illisible est repris, et ce qui est à corriger est nommé', async () => {
+    const { result } = await load();
+    const file = new File([JSON.stringify({ ...baseFile(), subscriptions: [{ id: 's', name: 'Salle', amount: 30, debitAccount: 'BP', frequency: 'monthly', anchorDate: '05/01/2026', active: true }] })], 'z.json');
+    let outcome: { ok: boolean; unreadable?: string[] } = { ok: false };
+    await act(async () => { outcome = await result.current.importData(file); });
+    expect(outcome).toMatchObject({ ok: true, unreadable: ['Abonnement « Salle » : date'] });
+    expect(result.current.doc.subscriptions).toMatchObject([{ name: 'Salle', anchorDate: '', active: true }]);
+  });
+
   it("un fichier importé n'installe jamais sa clé Gemini, ni ne remplace la clé Picker réglée", async () => {
     const { result } = await load();
     act(() => result.current.patchConfig({ pickerApiKey: 'ma-cle-picker' }));

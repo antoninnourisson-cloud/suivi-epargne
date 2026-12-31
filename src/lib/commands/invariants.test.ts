@@ -7,6 +7,7 @@
 // - `balanceAt`, qui remonte le temps, concorde avec les mouvements additionnés depuis le début ;
 // - ajouter puis supprimer un mouvement (ou nettoyer un couple qui s'annule) rend les mêmes versements cumulés ;
 // - une annulation tardive ne ressuscite aucun mouvement étranger, et une annulation refusée ne change rien du tout.
+import { auditAccounts } from '../audit/auditDocument';
 import { DEFAULT_FISCAL_CONFIG } from '../../constants';
 import type { AccountTouchedField } from './accounts';
 import { describe, it, expect } from 'vitest';
@@ -153,6 +154,11 @@ const checkInvariants = (s: CommandState, where: string, forgotten: ReadonlySet<
     expect(first.m.kind, `${where} — linkId ${linkId} : nature 1`).toBeUndefined();
     expect(second.m.kind, `${where} — linkId ${linkId} : nature 2`).toBeUndefined();
   }
+
+  // « Vérifier mes données » ne trouve rien à redire à ce que les commandes ont écrit. Deux exceptions :
+  // des versements cumulés retapés à la main sous le total des versements notés, et un virement oublié
+  // dont le compte supprimé avait un homonyme (`forgotten`).
+  expect(auditAccounts(s).gaps.filter(g => g.kind !== 'deposits' && !(g.kind === 'transfer' && g.legs === 1 && forgotten.has(g.linkId))), `${where} : écarts`).toEqual([]);
 
   // 4. Solde passé : ce que l'historique n'explique pas, plus les mouvements additionnés EN AVANT.
   for (const d of SAMPLE_DATES) {

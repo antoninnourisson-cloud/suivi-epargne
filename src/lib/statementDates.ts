@@ -3,13 +3,16 @@
 // démarrage.
 import type { SavingsAccount } from '../types';
 
-/** Jour AAAA-MM-JJ qui existe au calendrier (années 2000 à 2100). */
-export const isISODay = (v: unknown): v is string => {
+const existsSince = (firstYear: number) => (v: unknown): v is string => {
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const [y, m, d] = v.split('-').map(Number);
-  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1) return false;
+  if (y < firstYear || y > 2100 || m < 1 || m > 12 || d < 1) return false;
   return d <= new Date(y, m, 0).getDate();
 };
+/** Jour AAAA-MM-JJ qui existe au calendrier (années 2000 à 2100). */
+export const isISODay = existsSince(2000);
+/** Le même, pour ce qui peut être bien plus ancien : l'ouverture d'un compte, un ancien taux. */
+export const isOldISODay = existsSince(1900);
 
 /**
  * Solde du relevé plus ancien que ce que le compte sait déjà : son dernier solde vérifié

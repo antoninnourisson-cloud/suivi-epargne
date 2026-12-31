@@ -6,6 +6,7 @@ import { clockDate } from '../../lib/clock';
 import { useCallback } from 'react';
 import type { RefObject } from 'react';
 import { IMPORT_MAX_BYTES, IMPORT_TOO_LARGE_MESSAGE, validateImport } from '../../lib/schema';
+import { unreadableEntries } from '../../lib/schemaLists';
 import { setAsideVersion, getSetAside, removeSetAside, listSetAside, type SetAsideVersion } from '../../services/setAsideVersions';
 import { listBackups, readConfigFile, type DriveBackup } from '../../services/googleDriveService';
 import type { DocumentState } from './useDocument';
@@ -62,7 +63,8 @@ export const useRestoreActions = (docState: DocumentState, { hasLoadedRef, offli
       const keepPicker = docRef.current.config.pickerApiKey;
       applyData(parsed);
       setDoc(d => ({ ...d, config: { ...d.config, pickerApiKey: keepPicker || d.config.pickerApiKey } }));
-      return { ok: true, undoId };
+      const unreadable = unreadableEntries(parsed);
+      return { ok: true, undoId, ...(unreadable.length > 0 ? { unreadable } : {}) };
     } catch (e) {
       if (e instanceof Error && e.message === 'SET_ASIDE_FAILED') throw e; // rien n'a été remplacé
       console.error('Import échoué', e);

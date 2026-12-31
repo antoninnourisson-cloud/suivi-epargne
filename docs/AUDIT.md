@@ -1120,7 +1120,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-11 · `[P1 - Dette Majeure]` · Un fichier à la date ou à la fréquence illisible fige l'app, et peut arrêter la tournée de rappels du serveur
 
-**Statut** : `[OUVERT]` · **Lot** : 1.11 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`migrate()` nettoie abonnements, charges, versements automatiques, dons, fiches de paie, avis, taux et dates des comptes (`src/lib/schemaLists.ts`) : champ illisible neutralisé, entrée gardée et nommée à l'import ; `nextSubscriptionDate` rend la main sans date inventée ; protégé par `schemaLists.test.ts` (fichiers abîmés tirés au hasard, 12 000 essayés le jour même, 400 à chaque série), `reminders.test.ts` et `e2e/data-check.spec.ts`. La date d'avis impossible avait déjà été réglée par un lot précédent) · **Lot** : 1.11 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/subscriptions.ts:71`, `src/lib/schema.ts:222`, `src/lib/schema.ts:434`, `src/lib/schema.ts:108`, `src/lib/schema.ts:496`, `worker/src/handlers/cron.ts:115`, `worker/src/handlers/cron.ts:163`
 - **Preuve** : validateImport -> [] (accepté) ; migrate garde anchorDate "05/01/2026" ; buildAgenda : jamais fini, tué après 5 s (code 124). Même résultat avec frequency "mensuel", et avec computeReminders (serveur) pour la date.<br>
@@ -1150,7 +1150,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-12 · `[P2 - Craft & Polish Pro]` · Aucun contrôle ne vérifie que l'historique des mouvements explique bien les soldes
 
-**Statut** : `[OUVERT]` · **Lot** : 1.11 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`auditDocument` et « Vérifier mes données » : soldes, virements, paies, versements cumulés, entrées illisibles ; correction proposée et annulable (`src/lib/commands/repair.ts`), qui ne change aucun solde depuis le premier jour du compte ; protégé par `auditDocument.test.ts`, `invariants.test.ts` (aucun écart après chaque commande), `DataCheckPanel.test.tsx` et `e2e/data-check.spec.ts`. Le contrôle a trouvé un départ faux dans la démo et dans un fichier d'exemple, tous deux inventés : corrigés) · **Lot** : 1.11 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/lib/schema.ts:375`, `src/lib/statementImport.ts:295`, `src/lib/accountOps.ts:66`
 - **Preuve** : Recherche dans src/lib, src/app, src/hooks et src/services : le seul contrôle de concordance est `statementConsistencyGap`, limité à un relevé en cours d'import. `migrate()` recalcule le total à partir des deux parts et écarte les montants illisibles, mais ne compare jamais le solde à la somme des mouvements, ne cherche ni moitié de virement orpheline, ni mouvement sans date, ni ligne de paie rattachée à une paie disparue.
@@ -1263,7 +1263,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-DATA-19 · `[P2 - Craft & Polish Pro]` · Réponse de l'IA gardée sans contrôle de forme : une tranche vide fait échouer l'app à chaque ouverture
 
-**Statut** : `[OUVERT]` · **Lot** : 1.11 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (réponse de Gemini, relevé du serveur et relevé gardé sur l'appareil contrôlés champ par champ (`src/lib/fiscalWatchResult.ts`) ; protégé par `fiscalWatchResult.test.ts` et `FiscalWatchCard.test.tsx`. La tranche vide ne plantait déjà plus depuis le lot 1.6 ; il restait des valeurs en texte gardées telles quelles, et un taux proposé « au 45/13/2027 ») · **Lot** : 1.11 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/fiscalWatch.ts:79-100`, `src/lib/fiscalWatch.ts:212`, `src/lib/fiscalWatch.ts:76`, `src/hooks/useFiscalWatch.ts:93-96`, `src/hooks/useFiscalWatch.ts:165-169`, `src/App.tsx:155`
 - **Preuve** : Mesure : parseFiscalWatch accepte un barème dont la première tranche est null (« acceptée : true »), puis diffFiscalWatch lève « TypeError Cannot read properties of null (reading 'limit') ».
@@ -3820,14 +3820,14 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.5 | [AUDIT-BUG-24](#audit-bug-24) | P2 | Actualiser, « Total banque » : l'erreur affichée n'empêche pas d'enregistrer l'ancienne valeur tapée | `[RÉSOLU]` |
 | 1.5 | [AUDIT-DATA-20](#audit-data-20) | P2 | Fiche d'un compte : « Solde total » vidé enregistre 0 €, sans question ni « Annuler » | `[RÉSOLU]` |
 | 1.5 | [AUDIT-FIN-30](#audit-fin-30) | P2 | Pilotage : passer sur « Brut mensuel » change le salaire, et vider le net enregistre un brut négatif | `[RÉSOLU]` |
-| 1.6 | [AUDIT-BUG-07](#audit-bug-07) | P2 | Relevé CSV : un crédit négatif devient une entrée, et le solde peut être pris sur la mauvaise ligne quand toutes les opérations sont du même jour | `[OUVERT]` |
-| 1.6 | [AUDIT-BUG-16](#audit-bug-16) | P2 | « J'ai besoin d'argent » : deux lignes sur le même compte dépassent le solde, l'écran affiche −500 € et accepte le retrait prévu | `[OUVERT]` |
-| 1.6 | [AUDIT-BUG-17](#audit-bug-17) | P2 | Mise à jour des taux des livrets : « 17 » au lieu de « 1,7 » s'applique à tous les livrets, sans garde-fou ni « Annuler » ; plantage si un livret arrive après l'ouverture | `[OUVERT]` |
-| 1.6 | [AUDIT-BUG-21](#audit-bug-21) | P2 | Relevé à cheval sur deux années : le bouton promet 9,50 € de frais en 2027, seuls 2 € y vont | `[OUVERT]` |
-| 1.6 | [AUDIT-BUG-22](#audit-bug-22) | P2 | Avantages salariaux : aucun contrôle sur les pourcentages, « −-10,00 € à votre charge » | `[OUVERT]` |
-| 1.6 | [AUDIT-BUG-23](#audit-bug-23) | P2 | Dons : une date mal tapée est enregistrée puis le don disparaît, et l'ajout n'est jamais confirmé | `[OUVERT]` |
-| 1.6 | [AUDIT-BUG-28](#audit-bug-28) | P2 | Mes comptes : retirer la dernière étiquette filtrée vide l'écran | `[OUVERT]` |
-| 1.6 | [AUDIT-DATA-18](#audit-data-18) | P2 | Relecture d'une fiche de paie : « Enregistrer » accepte un mois illisible et perd un montant signalé en erreur | `[OUVERT]` |
+| 1.6 | [AUDIT-BUG-07](#audit-bug-07) | P2 | Relevé CSV : un crédit négatif devient une entrée, et le solde peut être pris sur la mauvaise ligne quand toutes les opérations sont du même jour | `[RÉSOLU]` |
+| 1.6 | [AUDIT-BUG-16](#audit-bug-16) | P2 | « J'ai besoin d'argent » : deux lignes sur le même compte dépassent le solde, l'écran affiche −500 € et accepte le retrait prévu | `[RÉSOLU]` |
+| 1.6 | [AUDIT-BUG-17](#audit-bug-17) | P2 | Mise à jour des taux des livrets : « 17 » au lieu de « 1,7 » s'applique à tous les livrets, sans garde-fou ni « Annuler » ; plantage si un livret arrive après l'ouverture | `[RÉSOLU]` |
+| 1.6 | [AUDIT-BUG-21](#audit-bug-21) | P2 | Relevé à cheval sur deux années : le bouton promet 9,50 € de frais en 2027, seuls 2 € y vont | `[RÉSOLU]` |
+| 1.6 | [AUDIT-BUG-22](#audit-bug-22) | P2 | Avantages salariaux : aucun contrôle sur les pourcentages, « −-10,00 € à votre charge » | `[RÉSOLU]` |
+| 1.6 | [AUDIT-BUG-23](#audit-bug-23) | P2 | Dons : une date mal tapée est enregistrée puis le don disparaît, et l'ajout n'est jamais confirmé | `[RÉSOLU]` |
+| 1.6 | [AUDIT-BUG-28](#audit-bug-28) | P2 | Mes comptes : retirer la dernière étiquette filtrée vide l'écran | `[RÉSOLU]` |
+| 1.6 | [AUDIT-DATA-18](#audit-data-18) | P2 | Relecture d'une fiche de paie : « Enregistrer » accepte un mois illisible et perd un montant signalé en erreur | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-12](#audit-fin-12) | P1 | Supprimer un retrait (ou un virement sortant) d'un placement gonfle ses versements cumulés : l'impôt affiché devient trop bas | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-13](#audit-fin-13) | P1 | PEA de moins de 5 ans : l'impôt d'un retrait partiel est très sous-estimé, car la clôture rend tout le gain imposable | `[RÉSOLU]` |
 | 1.7 | [AUDIT-FIN-14](#audit-fin-14) | P1 | Un nouveau plafond légal accepté dans la veille fiscale n'atteint jamais les comptes existants | `[RÉSOLU]` |
@@ -3866,9 +3866,9 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 1.10 | [AUDIT-TIME-10](#audit-time-10) | P2 | Simulateur : les paies déclarées ne sont pas transmises, un versement fait le jour d'une paie en avance compte dans le mauvais mois | `[RÉSOLU]` |
 | 1.10 | [AUDIT-FIN-37](#audit-fin-37) | P3 | Assurance vie en fonds euros : les prélèvements sociaux retenus chaque année par l'assureur ne sont pas retirés des intérêts affichés | `[RÉSOLU]` |
 | 1.10 | [AUDIT-FIN-38](#audit-fin-38) | P3 | « Votre année 2025 » : les intérêts d'avant 2026 sont calculés avec les prélèvements sociaux de 2026 | `[RÉSOLU]` |
-| 1.11 | [AUDIT-DATA-11](#audit-data-11) | P1 | Un fichier à la date ou à la fréquence illisible fige l'app, et peut arrêter la tournée de rappels du serveur | `[OUVERT]` |
-| 1.11 | [AUDIT-DATA-12](#audit-data-12) | P2 | Aucun contrôle ne vérifie que l'historique des mouvements explique bien les soldes | `[OUVERT]` |
-| 1.11 | [AUDIT-DATA-19](#audit-data-19) | P2 | Réponse de l'IA gardée sans contrôle de forme : une tranche vide fait échouer l'app à chaque ouverture | `[OUVERT]` |
+| 1.11 | [AUDIT-DATA-11](#audit-data-11) | P1 | Un fichier à la date ou à la fréquence illisible fige l'app, et peut arrêter la tournée de rappels du serveur | `[RÉSOLU]` |
+| 1.11 | [AUDIT-DATA-12](#audit-data-12) | P2 | Aucun contrôle ne vérifie que l'historique des mouvements explique bien les soldes | `[RÉSOLU]` |
+| 1.11 | [AUDIT-DATA-19](#audit-data-19) | P2 | Réponse de l'IA gardée sans contrôle de forme : une tranche vide fait échouer l'app à chaque ouverture | `[RÉSOLU]` |
 | 1.12 | [AUDIT-BUG-04](#audit-bug-04) | P1 | Une panne de réseau s'affiche comme « aucune sauvegarde » et retire le bouton Restaurer | `[OUVERT]` |
 | 1.12 | [AUDIT-DATA-07](#audit-data-07) | P1 | « Restaurer cette sauvegarde » écrase Drive sans comparer, sans mettre de côté et sans « Annuler » ; « Ignorer » efface la seule copie | `[OUVERT]` |
 | 1.12 | [AUDIT-DATA-08](#audit-data-08) | P1 | Fichier Drive illisible : la copie « restaurée » ou importée s'affiche mais n'est jamais enregistrée | `[OUVERT]` |

@@ -11,6 +11,7 @@ import { HandHeart, Plus, Trash2, AlertCircle, Pencil, FileDown, Paperclip, Chec
 import { parseFrenchNumber, unreadableAmountMessage } from '../lib/numbers';
 import { localTodayISO, parseISODate } from '../lib/dates';
 import { isISODay } from '../lib/statementDates';
+import { UNREADABLE_DAY } from '../lib/schemaLists';
 import { round2 } from '../lib/money';
 import { revertFields, sameContent } from '../lib/sameContent';
 import { computeDonationSummary, DONATION_75_CEILING_BEFORE_RAISE, DONATION_75_RAISE_DATE } from '../lib/finance';
@@ -72,16 +73,20 @@ export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, picke
   const [pickerBusy, setPickerBusy] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
 
+  // Don repris d'un fichier abîmé, sans date lisible : montré quelle que soit l'année, jusqu'à sa correction.
   const years = useMemo(() => {
     // Toute année qui porte un don, même impossible : un don invisible ne pourrait plus être corrigé.
-    const set = new Set<number>([thisYear, ...donations.map(d => Number(d.date.slice(0, 4))).filter(Number.isFinite)]);
+    const set = new Set<number>([thisYear, ...donations.filter(d => d.date !== UNREADABLE_DAY).map(d => Number(d.date.slice(0, 4))).filter(Number.isFinite)]);
     return [...set].sort((a, b) => b - a);
   }, [donations, thisYear]);
   // Estimation de l'année affichée ; plus ancienne : celle de l'année en cours, à défaut de mieux.
   const taxEstimate = taxEstimates?.[year] ?? taxEstimates?.[thisYear];
   const summary = useMemo(() => computeDonationSummary(donations, year, { ...taxEstimate, ceiling75 }), [donations, year, taxEstimate, ceiling75]);
   const rows = useMemo(
-    () => donations.filter(d => d.date.startsWith(`${yearText(year)}-`)).sort((a, b) => b.date.localeCompare(a.date)),
+    () => [
+      ...donations.filter(d => d.date === UNREADABLE_DAY),
+      ...donations.filter(d => d.date.startsWith(`${yearText(year)}-`)).sort((a, b) => b.date.localeCompare(a.date)),
+    ],
     [donations, year]
   );
   const knownOrgs = Array.from(new Set(donations.map(d => d.organization).filter(Boolean)));
@@ -149,7 +154,7 @@ export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, picke
 
   const edit = (d: Donation) => {
     setEditingId(d.id);
-    setDraft({ date: d.date, amount: toInputAmount(d.amount), organization: d.organization, rate: d.rate, receiptReceived: d.receiptReceived, receiptFileId: d.receiptFileId, receiptFileName: d.receiptFileName, note: d.note || '' });
+    setDraft({ date: d.date === UNREADABLE_DAY ? '' : d.date, amount: toInputAmount(d.amount), organization: d.organization, rate: d.rate, receiptReceived: d.receiptReceived, receiptFileId: d.receiptFileId, receiptFileName: d.receiptFileName, note: d.note || '' });
     setError(null);
     setDateError(null);
     // Le formulaire est en bas de l'écran : on y emmène le focus (et la vue).
@@ -183,7 +188,7 @@ export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, picke
   // Format d'Excel en français (voir lib/csv).
   const exportCsv = () => downloadCsv(`dons-${year}.csv`, [
     ['Date', 'Association', 'Montant (€)', 'Réduction (%)', 'Reçu fiscal', 'Fichier du reçu', 'Note'],
-    ...rows.map(d => [d.date, d.organization, csvAmount(d.amount), d.rate, !!d.receiptReceived, d.receiptFileName, d.note]),
+    ...rows.map(d => [d.date === UNREADABLE_DAY ? '' : d.date, d.organization, csvAmount(d.amount), d.rate, !!d.receiptReceived, d.receiptFileName, d.note]),
   ]);
 
   return (
@@ -254,7 +259,7 @@ export const Donations: React.FC<DonationsProps> = ({ donations, onUpdate, picke
                   </p>
                   <div className="text-xs text-on-surface-variant flex flex-wrap items-center gap-x-3">
                     {isImpossibleDate(d.date)
-                      ? <span className="inline-flex items-center gap-1 font-medium text-error"><AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> Date à corriger : {d.date}</span>
+                      ? <span className="inline-flex items-center gap-1 font-medium text-error"><AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> {d.date === UNREADABLE_DAY ? 'Date à corriger' : `Date à corriger : ${d.date}`}</span>
                       : <span>{parseISODate(d.date).toLocaleDateString('fr-FR')}</span>}
                     {d.receiptFileId
                       ? (

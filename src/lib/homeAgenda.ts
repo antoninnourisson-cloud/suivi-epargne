@@ -12,7 +12,7 @@ export const upcomingDebits = (subscriptions: Subscription[], now: Date, days = 
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return subscriptions
     .filter(s => isSubscriptionRunning(s, today))
-    .map(s => { const date = nextSubscriptionDate(s, today); return { s, date, inDays: daysBetween(today, date) }; })
+    .flatMap(s => { const date = nextSubscriptionDate(s, today); return date ? [{ s, date, inDays: daysBetween(today, date) }] : []; })
     .filter(x => x.inDays <= days)
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 };

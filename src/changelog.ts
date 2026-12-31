@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2026.12.31-3',
+    date: '2026-12-31',
+    title: 'Vérifier mes données',
+    items: [
+      "Paramètres › Sauvegardes et données › « Vérifier mes données » : Pécule compare chaque solde à l'historique de ses mouvements, et dit ce qui ne colle pas.",
+      "Chaque écart est expliqué, avec une correction proposée. Rien ne change sans vous, vos soldes ne bougent pas, et « Annuler » défait la correction.",
+      "Un fichier abîmé (date ou fréquence d'abonnement illisible) ne fige plus Pécule et n'arrête plus les rappels. L'import nomme ce qui est à corriger.",
+      "Un abonnement ou un don sans date lisible reste dans sa liste, avec « date à corriger », au lieu de disparaître.",
+      "Veille fiscale : une valeur ou une date illisible dans une réponse de l'IA est écartée, jamais proposée.",
+    ],
+  },
+  {
     version: '2026.12.31-2',
     date: '2026-12-31',
     title: 'Dates et taux : chacun à son jour',

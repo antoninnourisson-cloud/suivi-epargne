@@ -20,6 +20,23 @@ const salary = (netPaid: number): Partial<GlobalAppData> => ({
   activePayslipId: 'ref',
 });
 
+describe('fichier au champ illisible (AUDIT-DATA-11)', () => {
+  it('la tournée finit tout de suite, et rappelle les abonnements lisibles', () => {
+    const sub = (over: object) => ({ id: 's', name: 'Salle', amount: 30, debitAccount: 'BP', frequency: 'monthly', anchorDate: '2026-09-29', active: true, ...over });
+    const data = migrate({
+      ...base(),
+      subscriptions: [sub({ anchorDate: '29/09/2026' }), sub({ id: 't', frequency: 'mensuel' }), sub({ id: 'u', name: 'Presse' })],
+      recurringMovements: [{ id: 'r', accountId: null, amount: 'x', dayOfMonth: 'cinq', active: true }], donations: [{ date: 3 }], payslips: [{ extracted: 4 }],
+      config: { ...base().config, taxNoticeBalances: { 2026: { amount: 100, dueDate: '2026-13-45' } } },
+    });
+    const began = performance.now();
+    const debits = computeReminders(data, new Date(2026, 8, 28, 9), APP).filter(r => /Salle|Presse/.test(JSON.stringify(r.message)));
+    expect(debits).toHaveLength(1);
+    expect(JSON.stringify(debits[0].message)).toContain('Presse');
+    expect(performance.now() - began).toBeLessThan(1000);
+  });
+});
+
 describe('computeReminders', () => {
   const livret = {
     id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'B',

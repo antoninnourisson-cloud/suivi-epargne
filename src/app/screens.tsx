@@ -29,6 +29,7 @@ export const FiscalWatchCard = lazyWithRetry(() => import('../components/FiscalW
 export const DriveBackupsPanel = lazyWithRetry(() => import('../components/SettingsPanels').then(m => ({ default: m.DriveBackupsPanel })));
 export const CloudBackupPanel = lazyWithRetry(() => import('../components/SettingsPanels').then(m => ({ default: m.CloudBackupPanel })));
 export const ServerSecurityPanel = lazyWithRetry(() => import('../components/SettingsPanels').then(m => ({ default: m.ServerSecurityPanel })));
+export const DataCheckPanel = lazyWithRetry(() => import('../components/settings/DataCheckPanel').then(m => ({ default: m.DataCheckPanel })));
 export const SetAsideVersionsPanel = lazyWithRetry(() => import('../components/sync/SetAsideVersionsPanel').then(m => ({ default: m.SetAsideVersionsPanel })));
 export const TaxNoticePanel = lazyWithRetry(() => import('../components/TaxNoticePanel').then(m => ({ default: m.TaxNoticePanel })));
 export const MotivationSettings = lazyWithRetry(() => import('../components/motivation/MotivationSettings').then(m => ({ default: m.MotivationSettings })));

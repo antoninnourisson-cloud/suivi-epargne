@@ -12,7 +12,8 @@ import { clockDate, clockMs } from '../lib/clock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lsGetJSON, lsSetJSON } from '../lib/storage';
 import type { FiscalConfig, SavingsAccount } from '../types';
-import type { FiscalProposal, FiscalWatchResult } from '../lib/fiscalWatch';
+import type { FiscalProposal } from '../lib/fiscalWatch';
+import { readStoredWatch, type FiscalWatchResult, type StoredWatch } from '../lib/fiscalWatchResult';
 import { getFiscalSources, getServerFiscalWatch, hasBackendSession, isBackendEnabled, runServerFiscalWatch, type ServerFiscalWatch } from '../services/backendService';
 import { recordError } from '../lib/errorJournal';
 
@@ -25,15 +26,9 @@ const loadFiscalWatchEngine = (): Promise<Engine> =>
 
 const KEY = 'fiscal_watch';
 export type WatchSource = 'server' | 'gemini';
-export interface StoredWatch {
-  /** Gemini : dernière tentative (ou date de nouvel essai), résultat et date du dernier succès. */
-  checkedAt?: string; result?: FiscalWatchResult; lastSuccessAt?: string; lastAttemptAt?: string; lastError?: string;
-  /** Dernier résultat connu de la veille du serveur. */
-  server?: ServerFiscalWatch;
-  dismissed?: string[];
-}
+export type { StoredWatch };
 
-const read = (): StoredWatch => lsGetJSON<StoredWatch>(KEY, {});
+const read = (): StoredWatch => readStoredWatch(lsGetJSON<unknown>(KEY, null));
 const write = (s: StoredWatch) => lsSetJSON(KEY, s);
 const signature = (p: FiscalProposal) => `${p.key}=${p.proposed}`;
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -55,7 +50,7 @@ export const isServerResultFresh = (s: Pick<ServerFiscalWatch, 'checkedAt' | 'ok
 export const pickWatchResult = (s: StoredWatch, now: Date = clockDate()): { result?: FiscalWatchResult; source?: WatchSource; checkedAt?: string } => {
   const server = isServerResultFresh(s.server, now) ? s.server : undefined;
   const geminiAt = s.result ? s.lastSuccessAt : undefined;
-  if (server && !(geminiAt && geminiAt > server.checkedAt)) return { result: server.values as FiscalWatchResult, source: 'server', checkedAt: server.checkedAt };
+  if (server && !(geminiAt && geminiAt > server.checkedAt)) return { result: server.values, source: 'server', checkedAt: server.checkedAt };
   if (s.result) return { result: s.result, source: 'gemini', checkedAt: s.lastSuccessAt };
   return {};
 };

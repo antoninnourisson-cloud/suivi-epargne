@@ -13,6 +13,7 @@ import {
   isMonthlyCharge, isSubscriptionRunning, lastPaymentDate, nextSubscriptionDate, remainingPayments, SUBSCRIPTION_BIG_AMOUNT,
   subscriptionLeadDays, subscriptionMonthlyCost, subscriptionShare, subscriptionYearCost,
 } from '../lib/finance';
+import { isOldISODay } from '../lib/statementDates';
 import { useTodayDate } from '../hooks/useToday';
 import { isBackendEnabled } from '../services/backendService';
 import { formatEUR, frenchDay, slashDay } from '../lib/format';
@@ -82,13 +83,14 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
     setFormDay(todayISO);
     if (!editingId && form.anchorDate === formDay) setForm({ ...form, anchorDate: todayISO });
   }
+  const formNext = nextSubscriptionDate({ frequency: form.frequency, anchorDate: form.anchorDate }, today);
   const rows = useMemo(() =>
     subscriptions
       .map(s => {
         const next = nextSubscriptionDate(s, today);
-        return { s, next, inDays: daysBetween(today, next), running: isSubscriptionRunning(s, today) };
+        return { s, next, inDays: next ? daysBetween(today, next) : 0, running: isSubscriptionRunning(s, today), end: lastPaymentDate(s) };
       })
-      .sort((a, b) => Number(b.running) - Number(a.running) || a.next.getTime() - b.next.getTime()),
+      .sort((a, b) => Number(b.running) - Number(a.running) || (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity) || 0),
     [subscriptions, today]);
 
   const active = subscriptions.filter(s => isSubscriptionRunning(s, today));
@@ -109,7 +111,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
     if (!name) { setError('Donnez un nom à l\'abonnement.'); return; }
     const amount = parseFrenchNumber(form.amount);
     if (amount === null || amount <= 0) { setError('Saisissez un montant supérieur à 0.'); return; }
-    if (!form.anchorDate) { setError('Indiquez la date d\'un prélèvement.'); return; }
+    if (!isOldISODay(form.anchorDate)) { setError('Indiquez la date d\'un prélèvement.'); return; }
     const share = form.share.trim() ? parseFrenchNumber(form.share) : undefined;
     if (share === null || (share !== undefined && (share <= 0 || share >= amount))) { setError('Votre part doit être plus petite que le montant prélevé.'); return; }
     const payments = form.payments.trim() ? parseFrenchNumber(form.payments) : undefined;
@@ -192,7 +194,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
       {rows.length > 0 && (
         <Card padding="none" title="Vos abonnements" icon={CalendarClock} className="pb-1">
           <ul ref={listRef} className="divide-y divide-outline-variant">
-            {rows.map(({ s, next, inDays, running }) => (
+            {rows.map(({ s, next, inDays, running, end }) => (
               <ListItem
                 key={s.id}
                 className="px-4 sm:px-6"
@@ -201,8 +203,9 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                   {FREQUENCY_LABEL[s.frequency]}
                   {s.debitAccount && <> · {s.debitAccount}</>}
                   {subscriptionShare(s) < s.amount && <> · ma part : {fmt(subscriptionShare(s))}</>}
-                  {s.payments && <> · {s.payments} fois{running ? <>, encore {remainingPayments(s, today)}, fini le <span className="whitespace-nowrap">{slashDay(formatISODay(lastPaymentDate(s)!))}</span></> : <>, fini le <span className="whitespace-nowrap">{slashDay(formatISODay(lastPaymentDate(s)!))}</span></>}</>}
-                  {running && <> · prochain le <span className="whitespace-nowrap">{frenchDay(next)}</span> ({when(inDays)}) · rappel {subscriptionLeadDays(s.amount) === 1 ? 'la veille' : '7 jours avant'}</>}
+                  {s.payments && <> · {s.payments} fois{end && <>{running && <>, encore {remainingPayments(s, today)}</>}, fini le <span className="whitespace-nowrap">{slashDay(formatISODay(end))}</span></>}</>}
+                  {!next && <> · <span className="font-medium text-on-surface">date du prélèvement à préciser</span> : pas de rappel sans elle</>}
+                  {running && next && <> · prochain le <span className="whitespace-nowrap">{frenchDay(next)}</span> ({when(inDays)}) · rappel {subscriptionLeadDays(s.amount) === 1 ? 'la veille' : '7 jours avant'}</>}
                 </>}
                 trailing={<MoneyText value={-s.amount} signed tone={running ? 'auto' : 'neutral'} className={running ? '' : 'text-on-surface-variant'} />}
                 actions={<>
@@ -285,9 +288,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
             />
             <TextField
               label={form.payments.trim() ? 'Date du premier prélèvement' : "Date d'un prélèvement"} type="date" value={form.anchorDate} onChange={e => set({ anchorDate: e.target.value })}
-              supporting={form.anchorDate && parsedAmount !== null
-                ? `Prochain prélèvement : ${slashDay(formatISODay(nextSubscriptionDate({ frequency: form.frequency, anchorDate: form.anchorDate }, today)))}`
-                : undefined}
+              supporting={formNext && parsedAmount !== null ? `Prochain prélèvement : ${slashDay(formatISODay(formNext))}` : undefined}
             />
             <TextField label="Compte prélevé" list="subscription-accounts" value={form.debitAccount} onChange={e => set({ debitAccount: e.target.value })} placeholder="Ex : compte courant BP" />
             <datalist id="subscription-accounts">{knownAccounts.map(a => <option key={a} value={a} />)}</datalist>

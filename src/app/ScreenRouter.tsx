@@ -19,7 +19,7 @@ import { revealElementById } from '../components/revealElement';
 import {
   AccountUpdate, AccountsView, AdvancesCard, Agenda, AskPeculeEntry, AssistantPilot, CloudBackupPanel, Dashboard, Donations, DriveBackupsPanel,
   FiscalCalendar, FiscalWatchCard, History, Journal, Lazy, LoanCard, LowPointCard, MotivationSettings, ParentalShare, Payslips, RateChangesSheet, ServerSecurityPanel,
-  SetAsideVersionsPanel, Settings, ShareTargetHost, Simulator, SoloPlanCard, StatementImport, Subscriptions, SalaryPowerCard, JobOffersCard, TaxNoticePanel, TaxReturnHelper, TrustedPagePanel, WithholdingCard,
+  DataCheckPanel, SetAsideVersionsPanel, Settings, ShareTargetHost, Simulator, SoloPlanCard, StatementImport, Subscriptions, SalaryPowerCard, JobOffersCard, TaxNoticePanel, TaxReturnHelper, TrustedPagePanel, WithholdingCard,
   TransferManager, ViewLoader, Wishes, Yield, YearClosingCard, YearClosingSheet,
 } from './screens';
 import type { DerivedData } from './useDerivedData';
@@ -325,6 +325,7 @@ export const ScreenRouter = memo(function ScreenRouter({ place, setView, onSelec
           onImport={data.importData}
           onUndoImport={data.recoverSetAside}
           backupSlot={<Lazy>
+            <DataCheckPanel doc={doc} onRepair={actions.repairData} onOpen={setView} />
             <DriveBackupsPanel getData={data.currentData} list={data.listDriveBackups} restore={data.restoreDriveBackup} undo={data.recoverSetAside} confirm={(t, m, ok, label) => dialog.confirm(t, m, ok, true, label)} />
             <CloudBackupPanel getData={data.currentData} onImport={data.importData} undo={data.recoverSetAside} confirm={dialog.confirm} />
             <SetAsideVersionsPanel list={data.listSetAsideVersions} recover={data.recoverSetAside} confirm={dialog.confirm} />

@@ -4,6 +4,7 @@ import { clockDate } from '../clock';
 import { Subscription, Expense } from '../../types';
 import { formatISODay, parseISODate, daysBetween } from '../dates';
 import { round2 } from '../money';
+import { isOldISODay } from '../statementDates';
 import { depositsAfterWithdrawal } from './capitalTax';
 
 // ---------------------------------------------------------------------------
@@ -34,7 +35,7 @@ const occurrence = (s: Dated, k: number): Date => {
 
 /** Paiement en plusieurs fois : date du dernier prélèvement. `undefined` : sans fin. */
 export const lastPaymentDate = (s: Dated & Pick<Subscription, 'payments'>): Date | undefined =>
-  s.payments !== undefined && s.payments >= 1 && s.anchorDate ? occurrence(s, Math.floor(s.payments) - 1) : undefined;
+  s.payments !== undefined && s.payments >= 1 && isOldISODay(s.anchorDate) ? occurrence(s, Math.floor(s.payments) - 1) : undefined;
 
 /** Prélèvements d'un paiement en plusieurs fois qui restent à venir (aujourd'hui compris). */
 export const remainingPayments = (s: Dated & Pick<Subscription, 'payments'>, asOf: Date): number => {
@@ -60,18 +61,19 @@ export const subscriptionYearCost = (s: Subscription, asOf: Date): number => {
 /**
  * Prochain prélèvement à partir de `from` (inclus), déduit d'une date de prélèvement connue.
  * Ne regarde pas la fin d'un paiement en plusieurs fois : voir isSubscriptionRunning.
+ * `undefined` : date de prélèvement illisible, rien à annoncer.
  */
-export const nextSubscriptionDate = (s: Dated, from: Date = clockDate()): Date => {
+export const nextSubscriptionDate = (s: Dated, from: Date = clockDate()): Date | undefined => {
+  if (!isOldISODay(s.anchorDate)) return undefined;
   const anchor = parseISODate(s.anchorDate);
   const start = new Date(from.getFullYear(), from.getMonth(), from.getDate());
   if (anchor >= start) return anchor;
   if (s.frequency === 'weekly') return occurrence(s, Math.ceil(daysBetween(anchor, start) / 7));
   const step = FREQUENCY_MONTHS[s.frequency];
   const monthsApart = (start.getFullYear() - anchor.getFullYear()) * 12 + start.getMonth() - anchor.getMonth();
-  for (let k = Math.max(0, Math.floor(monthsApart / step)); ; k++) {
-    const d = occurrence(s, k);
-    if (d >= start) return d;
-  }
+  // Le prélèvement de ce mois-là, ou le suivant : deux essais suffisent, jamais une boucle sans fin.
+  const k = Math.max(0, Math.floor(monthsApart / step));
+  return [occurrence(s, k), occurrence(s, k + 1)].find(d => d >= start);
 };
 
 /** Préavis le plus long accepté : dix ans, bien au-delà d'un contrat réel. */
@@ -93,6 +95,7 @@ export const cancelDeadline = (s: Dated & Pick<Subscription, 'noticeDays'>, asOf
   if (isMonthlyCharge(s) || notice === undefined || !Number.isInteger(notice) || notice < 1 || notice > MAX_NOTICE_DAYS) return undefined;
   const next = nextSubscriptionDate(s, asOf);
   const charge = nextSubscriptionDate(s, new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate() + notice));
+  if (!next || !charge) return undefined;
   return {
     by: formatISODay(new Date(charge.getFullYear(), charge.getMonth(), charge.getDate() - notice)),
     ...(charge > next ? { missed: formatISODay(next) } : {}),
@@ -117,9 +120,10 @@ export const findDueSubscriptions = (subs: Subscription[], asOfDate: Date = cloc
   const today = new Date(asOfDate.getFullYear(), asOfDate.getMonth(), asOfDate.getDate());
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   return subs
-    .filter(s => s.anchorDate && isSubscriptionRunning(s, tomorrow))
+    .filter(s => isSubscriptionRunning(s, tomorrow))
     .flatMap(s => {
       const next = nextSubscriptionDate(s, tomorrow);
+      if (!next) return [];
       const daysUntil = Math.round(daysBetween(today, next));
       return daysUntil >= 1 && daysUntil <= subscriptionLeadDays(s.amount)
         ? [{ subscription: s, dueDate: formatISODay(next), daysUntil }]

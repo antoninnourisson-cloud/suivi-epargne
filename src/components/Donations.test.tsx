@@ -9,6 +9,7 @@ import type { Donation } from '../types';
 vi.mock('../services/googleDriveService', () => ({ openDrivePicker: vi.fn() }));
 
 import { Donations } from './Donations';
+import { UNREADABLE_DAY } from '../lib/schemaLists';
 import { focusAfterRemoval, FOCUS_AFTER_REMOVAL } from './focusAfterRemoval';
 import { ToastContext, type ToastItem } from './Toast';
 
@@ -78,6 +79,21 @@ describe('Dons et impôts', () => {
     expect(toasts.at(-1)!.message.replace(/\s/g, ' ')).toBe('Don de 20,56 € à Croix-Rouge noté');
     undo();
     expect(saved).toHaveLength(0);
+  });
+
+  it('don repris sans date lisible (fichier abîmé) : montré chaque année, sa date redemandée', () => {
+    let saved: Donation[] = [];
+    render(<Harness initial={[don('a', 'Asso', '01-02'), { ...don('b', 'Perdu', '01-01'), date: UNREADABLE_DAY }]} spy={l => { saved = l; }} />);
+    expect([...(screen.getByLabelText('Année') as HTMLSelectElement).options].map(o => o.text)).toEqual([String(year)]);
+    expect(screen.getByText('Date à corriger')).toBeTruthy();
+    click('Modifier le don à Perdu');
+    expect((screen.getByLabelText('Date du don') as HTMLInputElement).value).toBe('');
+    click('Enregistrer');
+    expect(screen.getByText('Indiquez la date du don.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Date du don'), { target: { value: `${year}-01-01` } });
+    click('Enregistrer');
+    expect(saved.find(d => d.id === 'b')).toMatchObject({ date: `${year}-01-01`, amount: 100 });
+    expect(screen.queryByText('Date à corriger')).toBeNull();
   });
 
   it('don déjà enregistré à une date impossible ou ancienne : visible, corrigeable, supprimable (relecture du lot 1.6)', () => {

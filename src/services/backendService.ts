@@ -29,6 +29,7 @@
 import { lsDel, lsGet } from '../lib/storage';
 import { describeDevice } from '../lib/writeStamp';
 import { NetworkError, asNetworkError } from '../lib/networkError';
+import { readServerWatch, type ServerFiscalWatch } from '../lib/fiscalWatchResult';
 
 export const BACKEND_URL: string = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
 export const isBackendEnabled = (): boolean => BACKEND_URL !== '';
@@ -477,20 +478,19 @@ export const getFiscalSources = async (): Promise<FiscalSourceText[]> =>
   (await authedJson<{ sources: FiscalSourceText[] }>('/fiscal-sources')).sources || [];
 
 // --- Veille fiscale du serveur (Workers AI, chaque lundi) : worker/src/fiscalWatchJob.ts ---
-export interface ServerFiscalWatch {
-  checkedAt: string; model: string; ok: boolean;
-  /** Forme FiscalWatchResult (src/lib/fiscalWatch.ts). */
-  values: Record<string, unknown>;
-  sources: { url: string; topic: string; status: string; fields: string[]; rejected: { field: string; reason: string }[]; error?: string }[];
-  neuronsEstimate: number; neuronsUsed?: number;
-}
+export type { ServerFiscalWatch };
+const watchFrom = async (res: Response): Promise<ServerFiscalWatch> => {
+  const watch = readServerWatch(await res.json());
+  if (!watch) throw new Error('BACKEND_UNREADABLE');
+  return watch;
+};
 /** Dernier résultat de la veille du serveur, ou `null` si elle n'a jamais tourné. */
 export const getServerFiscalWatch = async (): Promise<ServerFiscalWatch | null> => {
   const res = await call('/fiscal-watch');
   if (res.status === 404) return null;
   if (res.status === 401) throw new Error('SESSION_EXPIRED');
   if (!res.ok) throw new Error(`BACKEND_${res.status}`);
-  return res.json() as Promise<ServerFiscalWatch>;
+  return watchFrom(res);
 };
 /**
  * Lance la veille du serveur maintenant (une minute au plus). Le serveur la limite à une
@@ -498,8 +498,11 @@ export const getServerFiscalWatch = async (): Promise<ServerFiscalWatch | null> 
  */
 export const runServerFiscalWatch = async (): Promise<ServerFiscalWatch | null> => {
   const res = await call('/fiscal-watch/run', { method: 'POST' }, true, 120_000);
-  if (res.status === 429) return ((await res.json()) as { latest?: ServerFiscalWatch }).latest ?? null;
+  if (res.status === 429) {
+    const body: unknown = await res.json();
+    return readServerWatch(body && typeof body === 'object' && 'latest' in body ? body.latest : null);
+  }
   if (res.status === 401) throw new Error('SESSION_EXPIRED');
   if (!res.ok) throw new Error(`BACKEND_${res.status}`);
-  return res.json() as Promise<ServerFiscalWatch>;
+  return watchFrom(res);
 };

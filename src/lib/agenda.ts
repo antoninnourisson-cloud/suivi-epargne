@@ -90,12 +90,12 @@ export const buildAgenda = (data: GlobalAppData, asOfDate: Date = clockDate(), m
 
   // Abonnements.
   for (const s of data.subscriptions || []) {
-    if (!s.anchorDate || !isSubscriptionRunning(s, today)) continue;
+    if (!isSubscriptionRunning(s, today)) continue;
     const last = lastPaymentDate(s);
     const reach = isMonthlyCharge(s) ? shortHorizon : horizon;
     const limit = last && last < reach ? last : reach;
     let d = nextSubscriptionDate(s, today);
-    for (let guard = 0; d <= limit && guard < 60; guard++) {
+    for (let guard = 0; d && d <= limit && guard < 60; guard++) {
       push(d, { kind: 'subscription', title: s.name, detail: s.debitAccount || undefined, amount: s.amount, view: 'subscriptions' });
       d = nextSubscriptionDate(s, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
     }

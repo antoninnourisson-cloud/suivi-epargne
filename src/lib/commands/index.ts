@@ -15,3 +15,4 @@ export * from './pay';
 export * from './withdrawal';
 export * from './rates';
 export * from './yearClosing';
+export * from './repair';

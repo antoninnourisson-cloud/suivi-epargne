@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { assert, describe, it, expect } from 'vitest';
 import {
   computeGainsWithdrawal,
   computeWithdrawalTax,
@@ -40,6 +40,8 @@ import { DEFAULT_FISCAL_CONFIG as CFG, TAX_SCALES, LATEST_TAX_SCALE } from '../c
 import { AccountType, SavingsAccount, Subscription } from '../types';
 import { formatISODay, parseISODate } from './dates';
 import { saveAccount } from './commands';
+
+const dayOf = (d: Date | undefined) => d && formatISODay(d);
 
 const acc = (over: Partial<SavingsAccount>): SavingsAccount => ({
   id: over.name || 'x', name: 'x', type: AccountType.LIVRET_A, institution: 'B',
@@ -133,14 +135,14 @@ describe('abonnements', () => {
   });
 
   it('ramène le 31 au dernier jour sans dériver', () => {
-    expect(formatISODay(nextSubscriptionDate(sub({}), new Date(2026, 1, 10)))).toBe('2026-02-28');
-    expect(formatISODay(nextSubscriptionDate(sub({}), new Date(2026, 2, 1)))).toBe('2026-03-31');
+    expect(dayOf(nextSubscriptionDate(sub({}), new Date(2026, 1, 10)))).toBe('2026-02-28');
+    expect(dayOf(nextSubscriptionDate(sub({}), new Date(2026, 2, 1)))).toBe('2026-03-31');
   });
 
   it('gère annuel, trimestriel et hebdomadaire', () => {
-    expect(formatISODay(nextSubscriptionDate(sub({ frequency: 'yearly', anchorDate: '2024-03-15' }), NOW))).toBe('2027-03-15');
-    expect(formatISODay(nextSubscriptionDate(sub({ frequency: 'quarterly', anchorDate: '2026-01-10' }), NOW))).toBe('2026-10-10');
-    expect(formatISODay(nextSubscriptionDate(sub({ frequency: 'weekly', anchorDate: '2026-09-01' }), NOW))).toBe('2026-10-06');
+    expect(dayOf(nextSubscriptionDate(sub({ frequency: 'yearly', anchorDate: '2024-03-15' }), NOW))).toBe('2027-03-15');
+    expect(dayOf(nextSubscriptionDate(sub({ frequency: 'quarterly', anchorDate: '2026-01-10' }), NOW))).toBe('2026-10-10');
+    expect(dayOf(nextSubscriptionDate(sub({ frequency: 'weekly', anchorDate: '2026-09-01' }), NOW))).toBe('2026-10-06');
   });
 
   it('prévient la veille sous 100 €, une semaine avant au-delà', () => {
@@ -634,10 +636,10 @@ describe('résilier à temps (AUDIT-TIME-01, AUDIT-TIME-04)', () => {
       const s = sub(frequency, anchor, 30);
       for (let d = new Date(2026, 0, 1); d.getFullYear() < 2029; d.setDate(d.getDate() + 1)) {
         const day = formatISODay(d), r = cancelDeadline(s, d);
-        const next = nextSubscriptionDate(s, d);
+        const next = nextSubscriptionDate(s, d) ?? assert.fail('date lisible');
         const lastFor = (charge: Date) => formatISODay(new Date(charge.getFullYear(), charge.getMonth(), charge.getDate() - 30));
         const inTime = lastFor(next) >= day;
-        const charge = inTime ? next : nextSubscriptionDate(s, new Date(next.getFullYear(), next.getMonth(), next.getDate() + 1));
+        const charge = inTime ? next : nextSubscriptionDate(s, new Date(next.getFullYear(), next.getMonth(), next.getDate() + 1)) ?? assert.fail('date lisible');
         expect(r, `${frequency} ${anchor} le ${day}`).toEqual({ by: lastFor(charge), ...(inTime ? {} : { missed: formatISODay(next) }) });
       }
     }

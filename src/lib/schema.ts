@@ -15,7 +15,8 @@ import { expectedSavingsMonth, savingsMonthOf, savingsMonthOfPay, usualPayDate }
 import { isExtraNature } from './extraNature';
 import { localTodayISO, parisDayOf } from './dates';
 import { sanitizePlannedWithdrawals } from './plannedWithdrawals';
-import { isISODay } from './statementDates';
+import { finite, isObj, sanitizeDonations, sanitizeExpenses, sanitizePayslips, sanitizeRecurring, sanitizeSubscriptions } from './schemaLists';
+import { isISODay, isOldISODay } from './statementDates';
 import { isValidPayslipPeriod, normalizePayslipPeriod } from './payslipPeriod';
 import { stableStringify } from './sameContent';
 import { sanitizeAdvances } from './advances';
@@ -58,15 +59,9 @@ export const emptyData = (): AppDoc => ({
   config: { ...DEFAULT_CONFIG },
 });
 
-const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
-/** Nombre fini, y compris écrit en texte (« 12.5 ») ; sinon `undefined`. */
-const finite = (v: unknown): number | undefined => {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN;
-  return Number.isFinite(n) ? n : undefined;
-};
-const OPTIONAL_ACCOUNT_NUMBERS = ['totalDeposits', 'interestRate', 'ceiling'] as const;
+const OPTIONAL_ACCOUNT_NUMBERS = ['totalDeposits', 'interestRate', 'ceiling', 'managementFee', 'euroFundPct'] as const;
 /** Types de compte des premiers fichiers (janvier 2026), écrits sous un autre nom depuis. */
 const LEGACY_ACCOUNT_TYPES: Readonly<Record<string, AccountType>> = {
   'PEE (Plan Epargne Entreprise)': AccountType.PEE,
@@ -98,15 +93,16 @@ const datedFigure = (v: unknown, key: 'rate' | 'amount'): boolean =>
  * mouvements illisibles écartés (les soldes, eux, sont stockés à part et ne bougent pas).
  * Un fichier abîmé ne propage donc jamais de NaN dans les calculs.
  */
-const sanitizeAccount = (a: Record<string, unknown>, savedDay?: string): Record<string, unknown> => {
+const sanitizeAccount = (a: Record<string, unknown>, index: number, savedDay?: string): Record<string, unknown> => {
   const parental = Math.max(0, finite(a.parentalCapital) ?? 0);
   const total = finite(a.totalAmount);
   const owned = finite(a.ownedAmount) ?? (total !== undefined ? total - parental : 0);
   const out: Record<string, unknown> = {
     ...a,
+    id: typeof a.id === 'string' && a.id ? a.id : `compte-${index + 1}`,
     name: typeof a.name === 'string' ? a.name : String(a.name ?? 'Compte'),
     institution: typeof a.institution === 'string' ? a.institution : '',
-    ...(typeof a.type === 'string' && Object.hasOwn(LEGACY_ACCOUNT_TYPES, a.type) ? { type: LEGACY_ACCOUNT_TYPES[a.type] } : {}),
+    ...(typeof a.type === 'string' && Object.hasOwn(LEGACY_ACCOUNT_TYPES, a.type) ? { type: LEGACY_ACCOUNT_TYPES[a.type] } : typeof a.type === 'string' ? {} : { type: AccountType.AUTRE }),
     ownedAmount: round2(owned),
     parentalCapital: round2(parental),
     // Somme des parts déjà arrondies : arrondir le total à part pouvait l'écarter d'un centime.
@@ -124,6 +120,22 @@ const sanitizeAccount = (a: Record<string, unknown>, savedDay?: string): Record<
   if (a.balanceCheckedAt !== undefined && !isISODay(a.balanceCheckedAt)) delete out.balanceCheckedAt;
   if (a.balanceNotedAt !== undefined && !isInstant(a.balanceNotedAt)) delete out.balanceNotedAt;
   if (a.blocked !== undefined && typeof a.blocked !== 'boolean') delete out.blocked;
+  if (a.isTaxable !== undefined && typeof a.isTaxable !== 'boolean') delete out.isTaxable;
+  // Ouverture, échéance et anciens taux : un jour impossible fausserait l'ancienneté et les intérêts.
+  if (a.openingDate !== undefined && !isOldISODay(a.openingDate)) delete out.openingDate;
+  if (a.contractEndDate !== undefined && !isOldISODay(a.contractEndDate)) delete out.contractEndDate;
+  if (a.rateReviewedAt !== undefined && !isISODay(a.rateReviewedAt)) delete out.rateReviewedAt;
+  if (a.tags !== undefined) {
+    const tags = arr<unknown>(a.tags).filter(t => typeof t === 'string');
+    if (tags.length > 0) out.tags = tags; else delete out.tags;
+  }
+  if (a.rateHistory !== undefined) {
+    const history = arr<unknown>(a.rateHistory).flatMap(c => {
+      const rate = isObj(c) && isOldISODay(c.date) ? finite(c.rate) : undefined;
+      return isObj(c) && rate !== undefined ? [{ ...c, rate }] : [];
+    });
+    if (history.length > 0) out.rateHistory = history; else delete out.rateHistory;
+  }
   const rawMoves = arr<unknown>(a.movements);
   const latestValidMoveDay = rawMoves.reduce<string | undefined>((best, m) => {
     if (!isObj(m) || !isISODay(m.date)) return best;
@@ -134,12 +146,13 @@ const sanitizeAccount = (a: Record<string, unknown>, savedDay?: string): Record<
     ?? latestValidMoveDay
     ?? (isISODay(a.openingDate) ? a.openingDate : undefined)
     ?? localTodayISO();
-  out.movements = rawMoves.flatMap(m => {
+  out.movements = rawMoves.flatMap((m, i) => {
     if (!isObj(m) || (m.type !== 'IN' && m.type !== 'OUT') || typeof m.date !== 'string') return [];
     const amount = finite(m.amount);
     if (amount === undefined || amount < 0) return [];
     const date = isISODay(m.date) ? m.date : fallbackDay;
-    const mv: Record<string, unknown> = { ...m, date, amount };
+    const mv: Record<string, unknown> = { ...m, date, amount, id: typeof m.id === 'string' && m.id ? m.id : `${String(out.id)}:mouvement-${i + 1}`, label: typeof m.label === 'string' ? m.label : '' };
+    if (mv.linkId !== undefined && !(typeof mv.linkId === 'string' && mv.linkId)) delete mv.linkId;
     // Paie de rattachement illisible : le versement est rattaché par sa date.
     if (mv.payId !== undefined && !(typeof mv.payId === 'string' && mv.payId)) delete mv.payId;
     // Groupe illisible : la ligne se supprime seule, comme une ligne ordinaire.
@@ -288,7 +301,7 @@ const sanitizeYearClosings = (raw: unknown): Record<string, YearClosingRecord> |
   for (const [year, rec] of Object.entries(raw)) {
     if (!/^\d{4}$/.test(year) || !isObj(rec)) continue;
     const r: Record<string, unknown> = { ...rec };
-    if (r.closedOn !== undefined && !(typeof r.closedOn === 'string' && ISO_DAY.test(r.closedOn))) delete r.closedOn;
+    if (r.closedOn !== undefined && !isISODay(r.closedOn)) delete r.closedOn;
     if (r.checked !== undefined) {
       const checked = [...new Set(arr<unknown>(r.checked).filter((c): c is string => typeof c === 'string' && c !== ''))];
       if (checked.length > 0) r.checked = checked; else delete r.checked;
@@ -506,20 +519,18 @@ export const migrate = (raw: unknown): AppDoc => {
   const savedAtRaw = isObj(r.lastWrite) && typeof r.lastWrite.savedAt === 'string' ? parisDayOf(r.lastWrite.savedAt) : undefined;
   const savedDay = isISODay(savedAtRaw) ? savedAtRaw : undefined;
   const { lastView: _lastView, lastWrite: _lastWrite, ...rest } = r;
-  // Listes d'objets : une entrée qui n'est pas un objet (null, texte…) ferait planter les écrans.
-  const objects = <T,>(v: unknown) => arr<unknown>(v).filter(isObj) as unknown as T[];
   const doc = {
     ...rest,
     schemaVersion: APP_SCHEMA_VERSION,
-    accounts: markPerTransfers(normalizeAccounts(arr<unknown>(r.accounts).filter(isObj).map(a => sanitizeAccount(a, savedDay)) as unknown as GlobalAppData['accounts'])),
-    expenses: objects(r.expenses),
+    accounts: markPerTransfers(normalizeAccounts(arr<unknown>(r.accounts).filter(isObj).map((a, i) => sanitizeAccount(a, i, savedDay)) as unknown as GlobalAppData['accounts'])),
+    expenses: sanitizeExpenses(r.expenses),
     history: dedupeMonthlySnapshots(sanitizeSnapshots<PortfolioSnapshot>(r.history, ['totalAmount', 'ownedAmount'])),
     expensesHistory: dedupeMonthlySnapshots(sanitizeSnapshots<ExpenseSnapshot>(r.expensesHistory, ['total'])),
-    payslips: objects<PayslipRecord>(r.payslips).map(withPayslipPeriod),
+    payslips: sanitizePayslips(r.payslips).map(withPayslipPeriod),
     pays: sanitizePays(r.pays),
-    recurringMovements: objects(r.recurringMovements),
-    subscriptions: objects(r.subscriptions),
-    donations: objects(r.donations),
+    recurringMovements: sanitizeRecurring(r.recurringMovements),
+    subscriptions: sanitizeSubscriptions(r.subscriptions),
+    donations: sanitizeDonations(r.donations),
     payChecklist: isObj(r.payChecklist) ? (r.payChecklist as unknown as GlobalAppData['payChecklist']) : undefined,
     parentalRestitution: isObj(r.parentalRestitution) ? (r.parentalRestitution as unknown as GlobalAppData['parentalRestitution']) : undefined,
     activePayslipId: typeof r.activePayslipId === 'string' && r.activePayslipId ? r.activePayslipId : undefined,
@@ -530,7 +541,7 @@ export const migrate = (raw: unknown): AppDoc => {
   migratePays(doc, typeof r.schemaVersion === 'number' ? r.schemaVersion : 0);
   if (doc.payChecklist === undefined) delete doc.payChecklist;
   // Comptes supprimés : mêmes contrôles qu'un compte ; absents du fichier, ils restent absents.
-  const closed = normalizeAccounts(arr<unknown>(r.closedAccounts).filter(isObj).map(a => sanitizeAccount(a, savedDay)) as unknown as GlobalAppData['accounts']);
+  const closed = normalizeAccounts(arr<unknown>(r.closedAccounts).filter(isObj).map((a, i) => sanitizeAccount(a, i, savedDay)) as unknown as GlobalAppData['accounts']);
   if (closed.length > 0) doc.closedAccounts = closed; else delete doc.closedAccounts;
   // Envies : liste facultative, entrées illisibles écartées ; absente du fichier, elle reste absente.
   const wishes = sanitizeWishes(r.wishes);

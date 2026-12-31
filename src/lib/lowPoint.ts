@@ -99,9 +99,9 @@ export const computeLowPoint = (data: LowPointData, today: string): LowPoint | n
 
   const elsewhere: string[] = [];
   for (const s of data.subscriptions ?? []) {
-    if (!s.anchorDate || !isSubscriptionRunning(s, parseISODate(from))) continue;
+    if (!isSubscriptionRunning(s, parseISODate(from))) continue;
     const last = lastPaymentDate(s);
-    for (let d = nextSubscriptionDate(s, parseISODate(from)), n = 0; formatISODay(d) < period.end && (!last || d <= last) && n < 60; n++) {
+    for (let d = nextSubscriptionDate(s, parseISODate(from)), n = 0; d && formatISODay(d) < period.end && (!last || d <= last) && n < 60; n++) {
       if (!debitsAccount(s.debitAccount ?? '', account)) { elsewhere.push(s.name); break; }
       add(formatISODay(d), s.name, -s.amount);
       d = nextSubscriptionDate(s, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));

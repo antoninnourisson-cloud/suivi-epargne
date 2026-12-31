@@ -17,7 +17,7 @@ const eur = plainEUR;
 const brackets = (v: unknown) => (Array.isArray(v) ? (v as TaxBracket[]).map(b => `${isUnlimited(b?.limit) ? '…' : eur(b.limit)} : ${pct((b?.rate ?? 0) * 100)}`).join(' · ') : '?');
 
 /** Champ du relevé → libellé, mise en forme et clé de la proposition correspondante (diffFiscalWatch). */
-const FIELDS: Record<string, { label: string; fmt: (v: unknown) => string; proposal: string }> = {
+const FIELDS: Record<keyof FiscalWatchResult, { label: string; fmt: (v: unknown) => string; proposal: string }> = {
   livretARate: { label: 'Taux du Livret A', fmt: v => pct(v as number), proposal: 'rate.livretA' },
   lepRate: { label: 'Taux du LEP', fmt: v => pct(v as number), proposal: 'rate.lep' },
   livretACeiling: { label: 'Plafond du Livret A', fmt: v => eur(v as number), proposal: 'ceiling.livretA' },
@@ -42,6 +42,8 @@ const STATUS_LABEL: Record<string, string> = {
   fetch_failed: 'page injoignable', invalid_json: 'réponse illisible', ai_error: "erreur de l'IA", skipped_budget: 'sautée (budget)', no_fields: 'rien à relever',
 };
 
+const FIELD_KEYS = Object.keys(FIELDS) as (keyof FiscalWatchResult)[];
+
 export interface ServerWatchRow { key: string; label: string; value: string; sameAsApp: boolean; quote?: string; source?: string }
 export interface ServerWatchReport { rows: ServerWatchRow[]; issues: string[]; model: string; neurons?: number; checkedAt: string }
 
@@ -56,19 +58,19 @@ export const refusedScale = (r: FiscalWatchResult, fiscal: FiscalConfig): string
 };
 
 const serverWatchReport = (s: ServerFiscalWatch, fiscal: FiscalConfig, accounts: SavingsAccount[]): ServerWatchReport => {
-  const differing = new Set(diffFiscalWatch(s.values as FiscalWatchResult, fiscal, accounts).map(p => p.key));
+  const differing = new Set(diffFiscalWatch(s.values, fiscal, accounts).map(p => p.key));
   // Un barème écarté n'est pas « le même que le vôtre » : il est dit différent (raison : refusedScale).
-  if (readTaxBrackets((s.values as FiscalWatchResult).taxBrackets, fiscal)) differing.add('taxBrackets');
+  if (readTaxBrackets(s.values.taxBrackets, fiscal)) differing.add('taxBrackets');
   const rows: ServerWatchRow[] = [];
-  for (const [key, meta] of Object.entries(FIELDS)) {
-    const w = (s.values as Record<string, { value?: unknown; quote?: string; source?: string } | undefined>)[key];
-    if (!w || w.value === undefined) continue;
+  for (const key of FIELD_KEYS) {
+    const meta = FIELDS[key], w = s.values[key];
+    if (!w) continue;
     rows.push({ key, label: meta.label, value: meta.fmt(w.value), sameAsApp: !differing.has(meta.proposal), quote: w.quote, source: w.source });
   }
   const issues: string[] = [];
   for (const src of s.sources || []) {
     if (src.status !== 'ok' && src.status !== 'no_fields') issues.push(`${src.topic} : ${STATUS_LABEL[src.status] || src.status}`);
-    for (const r of src.rejected || []) issues.push(`${FIELDS[r.field]?.label || r.field} écarté : ${r.reason}`);
+    for (const r of src.rejected || []) issues.push(`${FIELD_KEYS.filter(k => k === r.field).map(k => FIELDS[k].label)[0] ?? r.field} écarté : ${r.reason}`);
   }
   return { rows, issues, model: s.model, neurons: s.neuronsUsed ?? s.neuronsEstimate, checkedAt: s.checkedAt };
 };

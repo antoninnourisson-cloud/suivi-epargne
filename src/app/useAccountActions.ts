@@ -26,7 +26,7 @@ import {
   keepParentalMoney, recordRestitution, undoRestitution, revertRateChange, renameMovement, toggleMovementAdjustment,
   importStatement, type StatementImportItem, updateBalances,
   recordPay, uncheckPayLine, updatePay, deletePay, type RecordPayInput, type UpdatePayInput,
-  recordNeedWithdrawal, applyRateChanges, type RateChangesInput, recordYearClosing, yearClosingSummary, type YearClosingInput,
+  recordNeedWithdrawal, applyRateChanges, type RateChangesInput, recordYearClosing, yearClosingSummary, type YearClosingInput, repairGaps,
 } from '../lib/commands';
 import { addClosingChecks, noInterestCheck, setClosingCheck } from '../lib/closingChecks';
 import type { AddToast, DialogApi } from './UiProviders';
@@ -486,6 +486,15 @@ export const useAccountActions = (doc: AppDoc, setters: Setters, addToast: AddTo
         commit(r.next);
         toast({ message: r.message, kind: 'success', action: { label: 'Annuler', onClick: () => { if (applyUndo(r)) onUndo?.(); } } });
         return null;
+      },
+
+      /** « Vérifier mes données » : écarts corrigés sans changer un solde ; `false` si rien n'a été fait. */
+      repairData: (keys: readonly string[]): boolean => {
+        const r = repairGaps(commandStateRef.current, { keys });
+        if (!r.ok) { showCommandError(r); return false; }
+        commit(r.next);
+        toast({ message: r.message, kind: 'success', action: undoAction(r) });
+        return true;
       },
 
       /** Proposition de la veille fiscale acceptée. */

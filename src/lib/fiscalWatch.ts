@@ -15,32 +15,10 @@ import { formatRate, plainEUR, slashDay, withClearAmounts } from './format';
 import { fractionToPercent } from './numbers';
 import { inflationOf } from './inflation';
 import { lateRates, type RateProposalInfo } from './rateChanges';
+import { isISODay } from './statementDates';
+import { readWatchResult, type FiscalWatchResult, type WatchedValue } from './fiscalWatchResult';
 
-export interface WatchedValue<T = number> { value: T; source?: string; effectiveDate?: string }
-
-/** Forme attendue de la réponse de Gemini (tous les champs facultatifs). */
-export interface FiscalWatchResult {
-  livretARate?: WatchedValue;          // % annuel, ex. 1.7
-  lepRate?: WatchedValue;
-  livretACeiling?: WatchedValue;
-  lddsCeiling?: WatchedValue;
-  lepCeiling?: WatchedValue;
-  lepIncomeCeilingOnePart?: WatchedValue;
-  lepPerHalfPart?: WatchedValue;
-  socialChargesGeneral?: WatchedValue; // fraction, ex. 0.186
-  socialChargesLifeInsurance?: WatchedValue;
-  allowanceCap?: WatchedValue;
-  allowanceMin?: WatchedValue;
-  decoteSingle?: WatchedValue;
-  decoteThreshold?: WatchedValue;
-  donation75Ceiling?: WatchedValue;
-  // Dernière année de revenus où le remboursement transport est exonéré jusqu'à 75 % du prix.
-  transportExemptUntil?: WatchedValue;
-  taxBrackets?: WatchedValue<TaxBracket[]> & { year?: number };
-  // Inflation annuelle moyenne (INSEE, indice des prix à la consommation), en %, et son année.
-  inflationAnnual?: WatchedValue & { year?: number };
-  inflationYear?: WatchedValue;
-}
+export type { FiscalWatchResult } from './fiscalWatchResult';
 
 export interface FiscalProposal {
   key: string;
@@ -75,14 +53,15 @@ const isInflationSource = (u?: string): boolean => {
   if (!safeSource(u)) return false;
   try { return isOfficialSource(u) || /(^|\.)insee\.fr$/.test(new URL(u as string).hostname); } catch { return false; }
 };
-const effectiveOr = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : localTodayISO());
+const effectiveOr = (d?: string) => (isISODay(d) ? d : localTodayISO());
 
 /** Lit une réponse de Gemini (texte brut, éventuellement entouré de ```json). */
 export const parseFiscalWatch = (text: string): FiscalWatchResult | null => {
   const tryParse = (t: string): FiscalWatchResult | null => {
     // Virgules finales et citations « [1] » ajoutées par la recherche : tolérées.
     const cleaned = t.replace(/\[\d+(?:,\s*\d+)*\]/g, '').replace(/,\s*([}\]])/g, '$1');
-    try { const v = JSON.parse(cleaned); return v && typeof v === 'object' && !Array.isArray(v) ? v as FiscalWatchResult : null; } catch { return null; }
+    // Contrôlé champ par champ avant d'être gardé (readWatchResult).
+    try { return readWatchResult(JSON.parse(cleaned)); } catch { return null; /* pas du JSON : la suite de la réponse est essayée */ }
   };
   // 1. bloc ```json … ```
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -200,7 +179,7 @@ const watchProposals = (r: FiscalWatchResult, fiscal: FiscalConfig, accounts: Sa
   // d'effet postérieure à ce relèvement : sinon c'est l'ancienne règle qui a été relevée.
   const donation = r.donation75Ceiling;
   const staleDonationCeiling = !!donation && isNum(donation.value) && donation.value < DONATION_75_CEILING
-    && !(donation.effectiveDate && /^\d{4}-\d{2}-\d{2}$/.test(donation.effectiveDate) && donation.effectiveDate > DONATION_75_RAISE_DATE);
+    && !(isISODay(donation.effectiveDate) && donation.effectiveDate > DONATION_75_RAISE_DATE);
   if (!staleDonationCeiling) field('donation75Ceiling', 'Plafond des dons à 75 %', donation, 500, 3000, fiscal.donation75Ceiling, eur, 0.5, true);
 
   // Remboursement transport : seule une prorogation (année plus tardive) est proposée ; la

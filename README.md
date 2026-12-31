@@ -206,6 +206,7 @@ Un seul document JSON (`GlobalAppData`, [`src/types.ts`](src/types.ts)) : compte
 | `kind` d'un mouvement : aucun (versement réel), `valuation`, `parental`, `adjustment`. **Seul `isSavingsFlow`** décide de ce qui compte comme épargne. | [`src/lib/finance/savings.ts`](src/lib/finance/savings.ts) |
 | Le capital des parents n'est jamais proposé comme source d'un retrait. Ses intérêts reviennent à l'utilisateur. | `src/lib/finance/interest.ts`, `restitution.ts` |
 | La clé Gemini ne quitte jamais l'appareil (`withoutDeviceOnlyFields`, ignorée par `canonicalize`). | `src/lib/schema.ts` |
+| L'historique explique chaque solde : départ noté + mouvements = solde. Contrôlé après chaque commande dans les tests, et par « Vérifier mes données » dans l'app. | [`src/lib/audit/auditDocument.ts`](src/lib/audit/auditDocument.ts) |
 | Les noms techniques `suivi-epargne` (dépôt, URL, fichier Drive, Worker) ne changent pas. | — |
 
 Liste complète et raisons : [MAINTENANCE.md §1](MAINTENANCE.md#1-invariants-à-ne-pas-casser).
@@ -317,6 +318,7 @@ Avant chaque mise à jour visible, ajoute une entrée **en tête** de [`src/chan
 │   │   └── portfolio/      document et setters, synchronisation Drive, copies locales chiffrées
 │   ├── lib/                calculs purs et testés
 │   │   ├── commands/       opérations qui changent les soldes, avec leur annulation exacte
+│   │   ├── audit/          contrôle du fichier : écarts entre soldes et historique, et leurs textes
 │   │   ├── sync/           état de la synchronisation (transitions nommées, indicateur)
 │   │   ├── finance/        income · capitalTax · interest · savings · placement ·
 │   │   │                   subscriptions · payPlan · donations · fiscalParams · restitution
