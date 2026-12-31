@@ -7,7 +7,7 @@
 
 | | |
 |---|---|
-| **Statut global** | Phase 1 terminée (lots 1.0 à 1.15), phase 2 commencée. 19 lots sur 45, 129 constats fermés sur 209. Le lot 2.2 est écrit et publié ; restent deux choix du propriétaire, sans urgence (protections GitHub, mises de côté le 31 décembre 2026 ; site servi par Cloudflare, avant le 4 mars 2027) |
+| **Statut global** | Phase 1 terminée (lots 1.0 à 1.15), phase 2 commencée. 20 lots sur 45, 129 constats fermés sur 209. Le lot 2.2 est écrit et publié ; restent deux choix du propriétaire, sans urgence (protections GitHub, mises de côté le 31 décembre 2026 ; site servi par Cloudflare, avant le 4 mars 2027) |
 | **Phase active** | Phase 2 : Architecture, typage, sécurité, performance et dépôt |
 | **Prochain lot à exécuter** | [Lot 2.5](#lot-2-5) |
 | **Dernier lot validé** | [Lot 2.4](#lot-2-4), 31 décembre 2026 (`git log --grep "lot 2.4"`). Avant lui : [lot 2.3](#lot-2-3) (`0bca9c4`), [lot 2.2](#lot-2-2) (`f4abf74`, publié, pas clos), [lot 2.1](#lot-2-1) (`86a4292`), [lot 1.14](#lot-1-14) (`ded0eec`), [lot 1.13](#lot-1-13) (`662488f`), [lot 1.12](#lot-1-12) (`ce7d180`), [lot 1.11](#lot-1-11) (`801b006`), [lot 1.10](#lot-1-10) (`902be22`), [lot 1.9](#lot-1-9) (`9d30d19`), [lot 1.8](#lot-1-8) (`2cafd28`), [lot 1.7](#lot-1-7) (`31c2e99`, `70aee53`, `26ed164`), [lot 1.15](#lot-1-15) (`8aa97dc`, `a024616`, `0fae857`, `f6043f0`), [lot 1.6](#lot-1-6) (`c34aa5f`), [lot 1.5](#lot-1-5) (`8568b4d`), [lot 1.4](#lot-1-4) (`6b03bd7`), [lot 1.3](#lot-1-3) (`c93a0cb`), [lot 1.2](#lot-1-2) (`6889205`), [lot 1.1](#lot-1-1) (`c8a339c`), [lot 1.0](#lot-1-0) (`0cc10de`, `bd3a50f`). Point de départ audité : commit `3bc3df1` |
@@ -63,8 +63,8 @@
 | 2. Architecture, typage, sécurité, performance et dépôt | 3 / 8 | 30 |  |  | 24 | 6 |
 | 3. Direction artistique, design system et cinq états | 0 / 9 | 41 |  |  | 33 | 8 |
 | 4. Finitions fonctionnelles et évolutions retenues | 0 / 6 | 24 |  |  | 16 | 8 |
-| 5. Stress-Test Chaos, contre-audit et recette v1.0 | 0 / 6 |  |  |  |  |  |
-| **Ensemble** | **19 / 45** | **209** | **1** | **35** | **146** | **27** |
+| 5. Stress-Test Chaos, contre-audit et recette v1.0 | 1 / 6 |  |  |  |  |  |
+| **Ensemble** | **20 / 45** | **209** | **1** | **35** | **146** | **27** |
 
 Constats fermés : 129 sur 209 (lot 2.4 : AUDIT-ARCH-02, 04, 05, 07, AUDIT-FIN-39 ; lot 2.3 : AUDIT-TEST-03 ; lot 2.2 : AUDIT-CI-02, AUDIT-REPO-06 ; lot 2.1 : AUDIT-ARCH-08, AUDIT-REPO-01 à 04, AUDIT-TYPE-01, 03 ; lot 1.14 : AUDIT-RES-02 à 05, AUDIT-ARCH-06, AUDIT-BUG-13, 14 ; lot 1.13 : AUDIT-BUG-03, 09 à 12, AUDIT-DATA-10, 15, 21, AUDIT-UX-26, AUDIT-UX-27 ; lot 1.12 : AUDIT-ARCH-01, AUDIT-BUG-04, AUDIT-BUG-26, AUDIT-DATA-07 à 09, 13, 14, 16 ; lot 1.11 : AUDIT-DATA-11, 12, 19 ; lot 1.10 : AUDIT-TIME-01 à 10, AUDIT-FIN-37, AUDIT-FIN-38 ; lot 1.9 : AUDIT-FIN-18, 24, 26, 29, 31, 34, AUDIT-BUG-15, AUDIT-BUG-27 ; lot 1.8 : AUDIT-FIN-16, 17, 19, 27, AUDIT-BUG-05, AUDIT-BUG-08 ; lot 1.7 : AUDIT-FIN-12 à 15, 21 à 23, 25, 28, 32, 33, AUDIT-UX-30 ; lot 1.0 : AUDIT-RES-01, AUDIT-SEC-01 ; lot 1.1 : AUDIT-DATA-06, AUDIT-FIN-01 à 06, AUDIT-UX-03 ; lot 1.2 : AUDIT-FIN-07 à 11, AUDIT-BUG-20, AUDIT-BUG-25, AUDIT-DATA-17, AUDIT-UI-22, AUDIT-UX-18, AUDIT-UX-23 ; lot 1.3 : AUDIT-TEST-01, AUDIT-TEST-02, AUDIT-TYPE-02, AUDIT-TEST-04 ; lot 1.4 : AUDIT-DATA-01 à 03, AUDIT-BUG-06, AUDIT-FIN-20 ; lot 1.5 : AUDIT-BUG-01, AUDIT-BUG-02, AUDIT-DATA-04, AUDIT-DATA-05, AUDIT-BUG-18, AUDIT-DATA-20, AUDIT-BUG-19, AUDIT-BUG-24, AUDIT-FIN-30 ; lot 1.6 : AUDIT-BUG-07, AUDIT-BUG-16, AUDIT-BUG-17, AUDIT-BUG-21 à 23, AUDIT-BUG-28, AUDIT-DATA-18).
 
@@ -779,7 +779,7 @@ Constats fermés : 129 sur 209 (lot 2.4 : AUDIT-ARCH-02, 04, 05, 07, AUDIT-FIN-3
 
 <a id="lot-5-1"></a>
 
-- [ ] **Lot 5.1 : Générateur de données extrêmes, strictement isolé**
+- [x] **Lot 5.1 : Générateur de données extrêmes, strictement isolé** (31 décembre 2026, en avance : utile dès le lot 2.7)
   - **But** : Un document de plus de huit ans et 25 000 mouvements, piégé, qui ne peut pas atteindre de vraies données.
   - **Constats revérifiés à grande échelle** : [AUDIT-TEST-01](AUDIT.md#audit-test-01) · [AUDIT-PERF-01](AUDIT.md#audit-perf-01)
   - **Fichiers** : `src/test/chaos/generate.ts` (nouveau), `src/test/chaos/generate.test.ts` (nouveau), `vitest.config.ts`, `.gitignore`
