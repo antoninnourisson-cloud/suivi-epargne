@@ -308,14 +308,16 @@ Avant chaque mise à jour visible, ajoute une entrée **en tête** de [`src/chan
 │   │   ├── payslips/ · settings/ · share/ · sync/   fiches de paie, Paramètres, partage vers Pécule, fenêtres de synchronisation
 │   │   ├── charts/         cadre commun des graphiques (phrase de synthèse, « Voir les données »)
 │   │   ├── motivation/     bons mois, jalons, point de paie, réglages
-│   │   ├── pilot/          Pilotage : budget, remplissage des livrets…
+│   │   ├── pilot/          Pilotage : budget, remplissage des livrets… ; pay/ : rituel « J'ai reçu ma paie »
+│   │   ├── accounts/ · yield/ · lock/   comptes et leur fiche, Rendement, écran de verrouillage
 │   │   ├── simulator/      « Et si… » : éditeur de scénario, graphique
 │   │   ├── update/         Actualiser les soldes, une ligne par compte
 │   │   ├── year/           « Votre année » et clôture de l'année
 │   │   └── dashboard/      Accueil : carte d'épargne, cartes et « Plus de détails », barre
 │   │                       disponible / avec impôt / bloqué
 │   ├── app/                morceaux d'App : session, verrou, navigation, bannières et fenêtres
-│   │                       de synchronisation, écran courant (mémoïsé), actions sur les données
+│   │                       de synchronisation, écran courant (mémoïsé) ; routes/ : un fichier par
+│   │                       groupe d'écrans ; actions/ : ce que font les boutons, par domaine
 │   ├── hooks/              usePortfolioData (façade), useFiscalWatch, useTheme…
 │   │   └── portfolio/      document et setters, synchronisation Drive, copies locales chiffrées
 │   ├── lib/                calculs purs et testés

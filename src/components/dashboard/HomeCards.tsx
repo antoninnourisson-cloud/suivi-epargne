@@ -7,7 +7,7 @@ import { formatEUR, frenchDay } from '../../lib/format';
 import { parseISODate } from '../../lib/dates';
 import { survivalLabel, type EmergencyFund } from '../../lib/planning';
 import type { AgendaEvent } from '../../lib/agenda';
-import type { UpcomingDebit } from '../../lib/home';
+import { debitsTotal, type UpcomingDebit } from '../../lib/home';
 import type { View } from '../../navigation';
 
 const fmtEUR = (v: number) => formatEUR(v, 0);
@@ -164,7 +164,7 @@ const UpcomingDebits: React.FC<{ debits: UpcomingDebit[]; separated: boolean }> 
           {debits.length > 1 ? `${debits.length} prélèvements` : '1 prélèvement'} sous 7 jours
         </span>
         <span className="shrink-0 flex items-center gap-2 font-medium text-on-surface tabular-nums">
-          {formatEUR(debits.reduce((sum, x) => sum + x.s.amount, 0))}
+          {formatEUR(debitsTotal(debits))}
           <ChevronDown
             className={`w-5 h-5 text-on-surface-variant transition-transform ${open ? 'rotate-180' : ''}`}
             aria-hidden="true"

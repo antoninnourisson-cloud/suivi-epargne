@@ -53,7 +53,8 @@ import { requestPaySheet } from './components/pilot/paySheetRequest';
 import type { SearchTarget } from './lib/searchIndex';
 import type { WordId } from './lib/glossary';
 import { GlossaryContext } from './components/glossary/glossaryContext';
-import { ScreenRouter, useAccountForm, useScreenData } from './app/ScreenRouter';
+import { ScreenRouter } from './app/ScreenRouter';
+import { useAccountForm, useScreenData } from './app/screenData';
 import { NoDataScreen } from './app/NoDataScreen';
 import { SyncBanners, useSyncToasts } from './app/SyncBanners';
 import { SyncDialogsHost, useSyncDialogs } from './app/SyncDialogs';
@@ -215,8 +216,8 @@ const AppRoot: React.FC = () => {
   // Veille fiscale hebdomadaire (serveur + Workers AI, sinon Gemini) : propositions à valider.
   const fiscalWatch = useFiscalWatch(
     data.geminiApiKey,
-    data.fiscalConfig,
-    data.accounts,
+    data.doc.fiscalConfig,
+    data.doc.accounts,
     isAuthenticated && data.dataShown && !data.isLoadingData && !locked,
   );
   useAppBadge(
@@ -333,15 +334,15 @@ const AppRoot: React.FC = () => {
             mainRef={mainRef}
             navAction={
               <>
-                {data.accounts.length > 0 && <QuickAddNavButton onClick={() => openQuickAdd()} />}
-                <AskNavButton onClick={openAsk} className={data.accounts.length > 0 ? 'mt-3' : ''} />
+                {data.doc.accounts.length > 0 && <QuickAddNavButton onClick={() => openQuickAdd()} />}
+                <AskNavButton onClick={openAsk} className={data.doc.accounts.length > 0 ? 'mt-3' : ''} />
               </>
             }
             overlays={
               <>
                 {/* Ajout rapide flottant (téléphone), masqué là où l'écran a déjà son propre ajout ou
                 sa barre d'enregistrement (voir showQuickAddFab). Sur ordinateur : navAction. */}
-                {data.accounts.length > 0 && showQuickAddFab(place) && (
+                {data.doc.accounts.length > 0 && showQuickAddFab(place) && (
                   <QuickAddFab
                     scrollRef={mainRef}
                     resetKey={encodePlace(place)}
@@ -353,7 +354,7 @@ const AppRoot: React.FC = () => {
                   <Lazy>
                     <QuickAddModal
                       open
-                      accounts={data.accounts}
+                      accounts={data.doc.accounts}
                       initialKind={quickAddKind}
                       onClose={closeQuickAdd}
                       onSubmit={actions.quickAdd}
@@ -377,9 +378,9 @@ const AppRoot: React.FC = () => {
                 {needOpen && (
                   <Lazy>
                     <NeedMoneySheet
-                      accounts={data.accounts}
+                      accounts={data.doc.accounts}
                       config={data.doc.config}
-                      fiscalConfig={data.fiscalConfig}
+                      fiscalConfig={data.doc.fiscalConfig}
                       emergency={derived.emergency}
                       loanReserve={derived.loanReserve}
                       onClose={closeNeed}
@@ -399,7 +400,7 @@ const AppRoot: React.FC = () => {
                 {searchOpen && (
                   <Lazy>
                     <SearchSheet
-                      accounts={data.accounts}
+                      accounts={data.doc.accounts}
                       hasParental={!hiddenTabs.includes('parents')}
                       onClose={() => setSearchOpen(false)}
                       onGo={goTo}
@@ -441,12 +442,12 @@ const AppRoot: React.FC = () => {
                 {/* Une fois après chaque mise à jour : ce qui a changé. */}
                 {showWhatsNew && (
                   <Lazy>
-                    <WhatsNewModal isNewUser={data.accounts.length === 0} />
+                    <WhatsNewModal isNewUser={data.doc.accounts.length === 0} />
                   </Lazy>
                 )}
                 {/* Première ouverture après la restitution aux parents : une page à lire, une seule fois. */}
                 {!showWhatsNew && data.dataShown && !data.isLoadingData && (
-                  <SoloWelcomeHost restitution={data.doc.parentalRestitution} accounts={data.accounts} />
+                  <SoloWelcomeHost restitution={data.doc.parentalRestitution} accounts={data.doc.accounts} />
                 )}
                 <MovedNotice />
                 <SyncDialogsHost data={data} dialogs={syncDialogs} addToast={addToast} onLogout={auth.logout} />

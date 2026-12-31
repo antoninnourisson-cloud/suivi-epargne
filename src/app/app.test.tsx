@@ -68,7 +68,8 @@ vi.mock('./screens', () => {
     Lazy: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   };
 });
-import { ScreenRouter, type AccountFormState, type ScreenData } from './ScreenRouter';
+import { ScreenRouter } from './ScreenRouter';
+import type { AccountFormState, ScreenData } from './screenData';
 import { placeOf, type Place, type ScreenTab } from '../navigation';
 import type { DerivedData } from './useDerivedData';
 import type { AccountActions } from './useAccountActions';

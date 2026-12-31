@@ -551,6 +551,13 @@ export const likelyInterest = (candidates: AccountMovement[], year: number, amou
 export const sumMovements = (movements: AccountMovement[]): number =>
   round2(movements.reduce((s, m) => s + signedAmount(m), 0));
 
+const AFTER_TAX = 'après impôt et prélèvements sociaux';
+const AFTER_CHARGES = 'après prélèvements sociaux';
+
+/** Cette mention (`taxNote`) dit que la banque ou l'assureur a déjà retenu sa part. */
+export const isAfterWithholding = (taxNote: string | null): boolean =>
+  taxNote === AFTER_TAX || taxNote === AFTER_CHARGES;
+
 /**
  * Ce qui reste de `gross` € d'intérêts de l'année une fois que la banque a retenu sa part : tout
  * sur un livret exonéré ; moins les prélèvements sociaux et l'impôt sur un compte imposé chaque
@@ -579,13 +586,13 @@ export const afterBankTax = (
       gross *
       (1 - socialChargesShareAtWithdrawal(account)) *
       socialChargesRateFor(account, fiscalConfig, new Date(year, 11, 31));
-    return { amount: gross - withheld, taxNote: withheld > 0 ? 'après prélèvements sociaux' : null, taxed: false };
+    return { amount: gross - withheld, taxNote: withheld > 0 ? AFTER_CHARGES : null, taxed: false };
   }
   const tax = computeCapitalGainsTax(account, gross, fiscalConfig, new Date(year, 11, 31));
   const taxed = tax.incomeTax > 0;
   return {
     amount: tax.netInterest,
-    taxNote: taxed ? 'après impôt et prélèvements sociaux' : 'après prélèvements sociaux',
+    taxNote: taxed ? AFTER_TAX : AFTER_CHARGES,
     taxed,
   };
 };

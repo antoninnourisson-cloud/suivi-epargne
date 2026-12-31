@@ -3,7 +3,8 @@
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps, ComponentType } from 'react';
-import { ScreenRouter, type ScreenData } from './ScreenRouter';
+import { ScreenRouter } from './ScreenRouter';
+import type { ScreenData } from './screenData';
 import { useDerivedData } from './useDerivedData';
 import { useAccountActions, type AccountActions } from './useAccountActions';
 import { lazyWithRetry } from '../components/ErrorBoundary';
@@ -225,17 +226,17 @@ describe('ScreenRouter : les gestes partent au bon endroit', () => {
   it("Accueil : « Importer mon avis » ouvre la carte de l'avis, les autres liens leur écran", () => {
     const { props } = setup({ screen: 'dashboard' });
     const home = last(h.Dashboard);
-    act(() => home.onNavigate?.('settings'));
+    act(() => home.actions?.navigate?.('settings'));
     expect(h.openSettingsSection).toHaveBeenCalledWith('tax-notice');
     expect(props.setView).toHaveBeenLastCalledWith('settings');
-    act(() => home.onNavigate?.('update'));
+    act(() => home.actions?.navigate?.('update'));
     expect(props.setView).toHaveBeenLastCalledWith('update');
-    expect(home.onDeleteAccount).toBe(props.actions.deleteAccount);
+    expect(home.actions?.deleteAccount).toBe(props.actions.deleteAccount);
   });
 
   it('Accueil : « Ajouter un compte » ouvre Comptes avec un formulaire vierge', () => {
     const { props } = setup({ screen: 'dashboard' });
-    act(() => last(h.Dashboard).onAddAccount?.());
+    act(() => last(h.Dashboard).actions?.addAccount?.());
     expect(props.setView).toHaveBeenCalledWith('accounts');
     expect(props.accountForm.setEditingAccount).toHaveBeenCalledWith(undefined);
     expect(props.accountForm.setShowForm).toHaveBeenCalledWith(true);
@@ -294,7 +295,7 @@ describe('ScreenRouter : les taux ont changé', () => {
   const openSheet = (actionsOver: Partial<AccountActions> = {}) => {
     const fiscalWatch = makeWatch([rate]);
     const view = setup({ screen: 'dashboard' }, { fiscalWatch }, actionsOver);
-    act(() => last(h.Dashboard).onOpenRateChanges?.());
+    act(() => last(h.Dashboard).actions?.openRateChanges?.());
     return { ...view, fiscalWatch };
   };
   const input = { groups: [{ key: 'livretA', rate: 1.5, date: '2027-02-01' }], accounts: [] };

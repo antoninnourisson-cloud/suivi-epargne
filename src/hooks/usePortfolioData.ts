@@ -8,7 +8,6 @@
 // Ajouter un champ au fichier ne demande que son type, sa valeur par défaut (src/lib/schema.ts)
 // et son interface : les écrans lisent `doc` (normalisé, voir AppDoc) et le modifient par les
 // setters ou `patchConfig`.
-import { useMemo } from 'react';
 import { useDocument } from './portfolio/useDocument';
 import { useDriveSync } from './portfolio/useDriveSync';
 import { useMonthlySnapshots } from './portfolio/useMonthlySnapshots';
@@ -22,35 +21,11 @@ export const usePortfolioData = (isAuthenticated: boolean) => {
   useMonthlySnapshots(docState.doc, docState.setDoc, sync.isLoaded, sync.loadCount);
 
   const { doc } = docState;
-  const c = doc.config;
   const s = sync.status;
-  // Champs du document lus par les écrans (déjà normalisés par migrate()).
-  const fields = useMemo(
-    () => ({
-      accounts: doc.accounts,
-      expenses: doc.expenses,
-      history: doc.history,
-      expensesHistory: doc.expensesHistory,
-      payslips: doc.payslips,
-      recurringMovements: doc.recurringMovements,
-      subscriptions: doc.subscriptions,
-      donations: doc.donations,
-      pays: doc.pays,
-      parentalRestitution: doc.parentalRestitution,
-      activePayslipId: doc.activePayslipId,
-      fiscalConfig: doc.fiscalConfig,
-      workBenefits: doc.workBenefits,
-      config: c,
-      leisureBudget: c.leisureBudget,
-      pickerApiKey: c.pickerApiKey ?? '',
-    }),
-    [doc, c],
-  );
 
   return {
     // Données
     doc,
-    ...fields,
     geminiApiKey: docState.geminiApiKey,
     setGeminiApiKey: docState.setGeminiApiKey,
     lastView: docState.lastView,

@@ -4,21 +4,14 @@ import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { formatEUR } from '../../lib/format';
 import { Button, MoneyText } from '../ui';
-import type { PaySummary } from './usePayReceivedForm';
+import { payDoneView, type PaySummary } from '../../lib/payDraftRecord';
 
 export const PayDone: React.FC<{
   summary: PaySummary;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onClose: () => void;
 }> = ({ summary, headingRef, onClose }) => {
-  const rows = [
-    { label: 'Placés', value: summary.placed },
-    { label: 'Virements', value: summary.transfers },
-    { label: 'Plaisir', value: summary.leisure },
-  ].filter(r => r.value >= 0.005);
-  const nothingDone = summary.placed + summary.transfers < 0.005;
-  // Arrondi à la centaine : c'est un ordre de grandeur.
-  const year = Math.round((summary.monthly * 12) / 100) * 100;
+  const { rows, nothingDone, year } = payDoneView(summary);
   return (
     <div className="flex flex-col min-h-full">
       <CheckCircle2 className="w-10 h-10 text-primary" aria-hidden="true" />

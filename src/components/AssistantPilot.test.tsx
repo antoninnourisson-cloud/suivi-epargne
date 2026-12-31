@@ -24,6 +24,12 @@ const config: PilotConfig = {
 };
 const nb = (s: string | null | undefined) => (s ?? '').replace(/[  ]/g, ' ');
 
+const PAY_LIST: React.ComponentProps<typeof AssistantPilot>['payList'] = {
+  onPayLineCheck: () => true,
+  onPayLineUncheck: () => {},
+  onPayPlanReset: () => {},
+};
+
 const current = (id: string, name: string): SavingsAccount =>
   ({
     id,
@@ -53,9 +59,7 @@ const pilot = (
     onClearActivePayslip={() => {}}
     subscriptions={[]}
     onOpenSubscriptions={() => {}}
-    onPayLineCheck={() => true}
-    onPayLineUncheck={() => {}}
-    onPayPlanReset={() => {}}
+    payList={PAY_LIST}
     {...extra}
   />
 );
@@ -223,9 +227,7 @@ describe('Réglages de la paie', () => {
         onClearActivePayslip={() => {}}
         subscriptions={[]}
         onOpenSubscriptions={() => {}}
-        onPayLineCheck={() => true}
-        onPayLineUncheck={() => {}}
-        onPayPlanReset={() => {}}
+        payList={PAY_LIST}
       />,
     );
     open(/^Épargne(?! projets)/);
@@ -251,9 +253,7 @@ describe('Réglages de la paie', () => {
         onClearActivePayslip={() => {}}
         subscriptions={[]}
         onOpenSubscriptions={() => {}}
-        onPayLineCheck={() => true}
-        onPayLineUncheck={() => {}}
-        onPayPlanReset={() => {}}
+        payList={PAY_LIST}
       />,
     );
     // 50 € de plus que le calcul : le plaisir passe d'environ 250 € à environ 200 € (au-dessus du minimum de 167 €).
@@ -291,7 +291,7 @@ describe('Réglages de la paie', () => {
   });
 
   it('mensualité du prêt payée avec la paie : dite et comptée dans les virements fixes ; absente sinon', () => {
-    const { rerender } = render(pilot(undefined, config, { loanCharge: 310 }));
+    const { rerender } = render(pilot(undefined, config, { loan: { loanCharge: 310 } }));
     const fixed = () => nb(screen.getByRole('button', { name: /^Virements fixes/ }).textContent);
     expect(fixed()).toMatch(/310 €/);
     open(/^Virements fixes/);
@@ -321,9 +321,7 @@ describe('Réglages de la paie', () => {
         onClearActivePayslip={() => {}}
         subscriptions={[]}
         onOpenSubscriptions={() => {}}
-        onPayLineCheck={() => true}
-        onPayLineUncheck={() => {}}
-        onPayPlanReset={() => {}}
+        payList={PAY_LIST}
       />,
     );
 
@@ -359,9 +357,7 @@ describe('Réglages de la paie', () => {
         onClearActivePayslip={() => {}}
         subscriptions={[]}
         onOpenSubscriptions={() => {}}
-        onPayLineCheck={() => true}
-        onPayLineUncheck={() => {}}
-        onPayPlanReset={() => {}}
+        payList={PAY_LIST}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Modifier la charge Loyer' }));

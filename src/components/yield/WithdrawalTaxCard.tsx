@@ -1,0 +1,144 @@
+// « Si vous retiriez vos gains » : brut, net, régime de chaque compte et export CSV.
+import React from 'react';
+import { FileDown, Info, Landmark } from 'lucide-react';
+import { AccountType, type FiscalConfig } from '../../types';
+import { ACCOUNT_TYPE_LABELS } from '../../lib/accountTypes';
+import { AV_ANNUAL_ALLOWANCE } from '../../lib/finance';
+import { legalEUR } from '../../lib/format';
+import { downloadCsv } from '../../services/fileDownload';
+import { Term } from '../glossary/Term';
+import { Button, Card, DataTable, MoneyText, StatTile, type Column } from '../ui';
+import { ProgressiveOptionNote } from './ProgressiveOptionNote';
+import { cryptoThresholdNote, fmt } from './yieldText';
+import { REGIME_LABEL, fiscalCsvRows, flatRate, type TaxRow } from './taxModel';
+import type { YieldModel } from './useYieldModel';
+
+type Props = Pick<YieldModel, 'today' | 'currentYear' | 'taxableRows' | 'netRows' | 'totals' | 'progressiveOption'> & {
+  fiscalConfig: FiscalConfig;
+};
+
+export const WithdrawalTaxCard: React.FC<Props> = ({
+  today,
+  currentYear,
+  fiscalConfig,
+  taxableRows,
+  netRows,
+  totals,
+  progressiveOption,
+}) => {
+  // Format d'Excel en français (voir lib/csv).
+  const exportFiscalCsv = () =>
+    downloadCsv(`gains-nets-si-retrait-${currentYear}.csv`, fiscalCsvRows(taxableRows, currentYear));
+
+  const taxColumns: Column<TaxRow>[] = [
+    {
+      key: 'name',
+      header: 'Compte',
+      cell: r => (
+        <>
+          <span className="block">{r.name}</span>
+          <span className="block text-xs font-normal text-on-surface-variant">
+            {[r.institution, ACCOUNT_TYPE_LABELS[r.type]].filter(Boolean).join(' · ')}
+          </span>
+        </>
+      ),
+    },
+    {
+      key: 'base',
+      header: 'Solde',
+      numeric: true,
+      className: 'max-sm:hidden',
+      cell: r => <MoneyText value={r.base} />,
+    },
+    {
+      key: 'gross',
+      header: `Brut acquis ${currentYear}`,
+      numeric: true,
+      cell: r => <MoneyText value={r.estimatedAnnualInterest} className="text-on-surface-variant" />,
+    },
+    {
+      key: 'net',
+      header: 'Net si retiré',
+      numeric: true,
+      className: 'max-sm:whitespace-normal',
+      cell: r =>
+        r.tax.closesPea ? (
+          <>
+            <span className="block font-medium">Ferme le PEA</span>
+            <span className="block text-xs text-on-surface-variant">
+              {r.tax.closesPea.tax === null ? (
+                "versements à renseigner pour chiffrer l'impôt"
+              ) : (
+                <>
+                  impôt <MoneyText value={r.tax.closesPea.tax} /> sur tout son gain
+                </>
+              )}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="block font-medium">{r.tax.regime === 'NON_MODELISE' ? '—' : fmt(r.tax.netInterest)}</span>
+            <span className="block text-xs text-on-surface-variant">
+              {REGIME_LABEL[r.tax.regime]}
+              {cryptoThresholdNote(r.tax.cryptoThreshold)}
+            </span>
+          </>
+        ),
+    },
+  ];
+
+  return (
+    <Card
+      title={`Si vous retiriez vos gains de ${currentYear}`}
+      icon={Landmark}
+      padding="none"
+      action={
+        <Button variant="tonal" onClick={exportFiscalCsv}>
+          <FileDown className="w-4 h-4" aria-hidden="true" /> Exporter (CSV)
+        </Button>
+      }
+    >
+      <div className="px-5 sm:px-6 space-y-3">
+        <p className="text-xs text-on-surface-variant">
+          <b className="font-medium text-on-surface">Rien à déclarer tant que vous ne retirez rien</b> : le PEA,
+          l'assurance vie et le compte-titres ne sont imposés qu'au moment d'un retrait ou d'une vente (les prélèvements
+          sociaux du fonds euros sont déjà retenus chaque année par l'assureur). Ce tableau estime le net que vous
+          toucheriez si vous retiriez maintenant les gains acquis cette année.
+        </p>
+        <div className="flex flex-wrap gap-x-8 gap-y-3">
+          <StatTile
+            label={`Brut acquis ${currentYear}`}
+            value={<MoneyText value={totals.gross} className="text-on-surface-variant" />}
+          />
+          <StatTile
+            label="Net si retiré maintenant"
+            value={netRows.length > 0 ? <MoneyText value={totals.net} className="text-gain" /> : '—'}
+          />
+        </div>
+        <p className="text-xs text-on-surface-variant flex items-start gap-1.5">
+          <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
+          <span>
+            <Term id="pfu">Taux forfaitaire</Term> ({flatRate(AccountType.CTO, fiscalConfig, today)} prélèvements
+            sociaux compris, {flatRate(AccountType.ASSURANCE_VIE, fiscalConfig, today)} sur l'assurance vie) ou régime
+            réduit selon l'ancienneté du compte.
+            {totals.hasProRata
+              ? ` Quand vos versements cumulés sont connus, c'est un vrai retrait de ce montant : seule sa part de gains est imposée, avec l'abattement annuel de ${legalEUR(AV_ANNUAL_ALLOWANCE)} après ${fiscalConfig.legalMaturity.assuranceVie} ans pour l'assurance vie, et sans les prélèvements sociaux du fonds euros, déjà payés chaque année. Sinon, tout le montant compte comme un gain : le vrai net peut être meilleur.`
+              : " Tout le montant compte ici comme un gain : lors d'un vrai retrait, seule la part de gains qu'il contient est imposée. Renseignez vos versements cumulés (fiche du compte) pour un calcul plus juste."}
+            {totals.hasClosing &&
+              ` Avant ${fiscalConfig.legalMaturity.pea} ans, tout retrait d'un PEA, même petit, le ferme : tout son gain devient imposable. Il est exclu du total net.`}
+            {totals.hasUnmodeled &&
+              ' Certains comptes (immobilier, PER…) ont un régime trop particulier pour être calculé ici : ils sont exclus du total net.'}
+          </span>
+        </p>
+        {progressiveOption && <ProgressiveOptionNote progressiveOption={progressiveOption} />}
+      </div>
+      <DataTable
+        caption={`Gains ${currentYear} bruts et nets si retirés`}
+        columns={taxColumns}
+        rows={taxableRows}
+        rowKey={r => r.id}
+        className="px-5 sm:px-6 pb-2"
+      />
+    </Card>
+  );
+};

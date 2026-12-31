@@ -176,7 +176,7 @@ describe('fichier Drive introuvable', () => {
     expect(result.current.missingFile.getSnapshot()).toBeNull();
     expect(result.current.dataShown).toBe(true);
     expect(result.current.loadFailed).toBe(false);
-    expect(result.current.leisureBudget).toBe(321);
+    expect(result.current.doc.config.leisureBudget).toBe(321);
     // La saisie suivante part sur le nouveau fichier.
     act(() => result.current.patchConfig({ leisureBudget: 400 }));
     await act(async () => {
@@ -199,7 +199,7 @@ describe('fichier Drive introuvable', () => {
     expect(outcome).toBe('done');
     expect(drive.created).toHaveLength(1);
     expect((drive.created[0].content as { accounts: unknown[] }).accounts).toHaveLength(0);
-    expect(result.current.accounts).toHaveLength(0);
+    expect(result.current.doc.accounts).toHaveLength(0);
     const kept = await listSetAside();
     expect(kept.map(e => budgetOf(e.data))).toEqual([321]);
   });
@@ -218,7 +218,7 @@ describe('fichier Drive introuvable', () => {
     expect(outcome).toBe('found');
     expect(drive.created).toHaveLength(0);
     expect(result.current.missingFile.getSnapshot()).toBeNull();
-    expect(result.current.leisureBudget).toBe(500);
+    expect(result.current.doc.config.leisureBudget).toBe(500);
   });
 
   it("création impossible (réseau) : rien n'est changé, le choix reste affiché", async () => {
@@ -281,7 +281,7 @@ describe('fichier Drive illisible ou vide', () => {
     });
     expect(outcome.ok).toBe(false);
     expect(outcome.error).toMatch(/rien n'a été remplacé/);
-    expect(result.current.accounts).toHaveLength(0);
+    expect(result.current.doc.accounts).toHaveLength(0);
     spy.mockRestore();
   });
 
@@ -308,6 +308,6 @@ describe('fichier Drive illisible ou vide', () => {
       outcome = await result.current.restoreMissingFromBackup('copie-nov', 'de novembre');
     });
     expect(outcome).toBe('found');
-    expect(result.current.leisureBudget).toBe(500);
+    expect(result.current.doc.config.leisureBudget).toBe(500);
   });
 });

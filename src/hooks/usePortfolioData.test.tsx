@@ -271,7 +271,7 @@ afterEach(() => {
 describe('synchronisation Drive', () => {
   it("n'écrit rien à l'ouverture si rien n'a changé", async () => {
     const { result } = await load();
-    expect(result.current.accounts).toHaveLength(1);
+    expect(result.current.doc.accounts).toHaveLength(1);
     await flushSave();
     expect(drive.writes).toHaveLength(0);
   });
@@ -366,7 +366,7 @@ describe('synchronisation Drive', () => {
       await waitFor(() => expect(result.current.syncConflict).toBe(true));
       // Les deux versions sont récupérables : la mienne à l'écran et en tête de Drive,
       // la sienne dans la révision précédente et dans la quarantaine locale.
-      expect(result.current.leisureBudget).toBe(5);
+      expect(result.current.doc.config.leisureBudget).toBe(5);
       expect(budgetOf(drive.file)).toBe(5);
       expect(budgetOf(drive.history.get('2'))).toBe(777);
       await waitFor(() => expect(localStorage.getItem('suivi_epargne_pending')).not.toBeNull());
@@ -404,7 +404,7 @@ describe('synchronisation Drive', () => {
       await act(async () => {
         await result.current.resolveConflict('remote');
       });
-      await waitFor(() => expect(result.current.leisureBudget).toBe(777));
+      await waitFor(() => expect(result.current.doc.config.leisureBudget).toBe(777));
       expect(result.current.syncConflict).toBe(false);
       await flushSave();
       await waitFor(() => expect(budgetOf(drive.file)).toBe(777));
@@ -421,13 +421,13 @@ describe('synchronisation Drive', () => {
       act(() => result.current.patchConfig({ leisureBudget: 5 }));
       await flushSave();
       await waitFor(() => expect(result.current.syncConflict).toBe(true));
-      expect(result.current.leisureBudget).toBe(5);
+      expect(result.current.doc.config.leisureBudget).toBe(5);
       await waitFor(() => expect(result.current.conflict?.remote?.data.config.leisureBudget).toBe(777));
 
       await act(async () => {
         await result.current.resolveConflict('remote');
       });
-      await waitFor(() => expect(result.current.leisureBudget).toBe(777));
+      await waitFor(() => expect(result.current.doc.config.leisureBudget).toBe(777));
       expect(result.current.syncConflict).toBe(false);
     });
 
@@ -450,7 +450,7 @@ describe('synchronisation Drive', () => {
       });
       expect(outcome).toBe('unavailable');
       expect(result.current.syncConflict).toBe(true);
-      expect(result.current.leisureBudget).toBe(5);
+      expect(result.current.doc.config.leisureBudget).toBe(5);
       expect(drive.writes).toHaveLength(1);
 
       drive.revisionFail = false;
@@ -491,7 +491,7 @@ describe('synchronisation Drive', () => {
       await act(async () => {
         await result.current.resolveConflict('remote');
       });
-      expect(result.current.leisureBudget).toBe(300);
+      expect(result.current.doc.config.leisureBudget).toBe(300);
       await flushSave();
       expect(drive.writes).toHaveLength(0);
       expect(storedCopy(PENDING)).toBeNull();
@@ -523,13 +523,13 @@ describe('synchronisation Drive', () => {
         outcome = await result.current.resolveConflict('remote');
       });
       expect(outcome).toBe('copy-failed');
-      expect(result.current.leisureBudget).toBe(5);
+      expect(result.current.doc.config.leisureBudget).toBe(5);
       expect(result.current.syncConflict).toBe(true);
       await act(async () => {
         outcome = await result.current.resolveConflict('remote', { withoutCopy: true });
       });
       expect(outcome).toBe('done');
-      expect(result.current.leisureBudget).toBe(300);
+      expect(result.current.doc.config.leisureBudget).toBe(300);
       warn.mockRestore();
     });
 
@@ -599,7 +599,7 @@ describe('synchronisation Drive', () => {
       outcome = await result.current.importData(good);
     });
     expect(outcome.ok).toBe(true);
-    expect(result.current.leisureBudget).toBe(444);
+    expect(result.current.doc.config.leisureBudget).toBe(444);
     // « Annuler » : la version mise de côté juste avant l'import revient.
     expect(outcome.undoId).toEqual(expect.any(String));
     let undone = false;
@@ -607,7 +607,7 @@ describe('synchronisation Drive', () => {
       undone = await result.current.recoverSetAside(outcome.undoId!);
     });
     expect(undone).toBe(true);
-    expect(result.current.leisureBudget).toBe(200);
+    expect(result.current.doc.config.leisureBudget).toBe(200);
   });
 
   it('un fichier au champ illisible est repris, et ce qui est à corriger est nommé', async () => {
@@ -658,7 +658,7 @@ describe('synchronisation Drive', () => {
     expect(outcome.ok).toBe(true);
     expect(result.current.geminiApiKey).toBe('');
     expect(localStorage.getItem('gemini_api_key')).toBeNull();
-    expect(result.current.config.pickerApiKey).toBe('ma-cle-picker');
+    expect(result.current.doc.config.pickerApiKey).toBe('ma-cle-picker');
   });
 
   it('lit un ancien fichier (adresse des parents, restitution « emailed ») sans réécrire ni perdre ces champs', async () => {
@@ -698,7 +698,7 @@ describe('chargement raté', () => {
     const { result } = await load();
     expect(result.current.loadFailed).toBe(true);
     expect(result.current.syncError).toBe(true);
-    expect(result.current.accounts).toHaveLength(0);
+    expect(result.current.doc.accounts).toHaveLength(0);
 
     // Ni l'envoi immédiat, ni « Réessayer » n'écrivent quoi que ce soit.
     await act(async () => {
@@ -716,7 +716,7 @@ describe('chargement raté', () => {
       result.current.retrySync();
       await vi.advanceTimersByTimeAsync(10);
     });
-    await waitFor(() => expect(result.current.accounts).toHaveLength(1));
+    await waitFor(() => expect(result.current.doc.accounts).toHaveLength(1));
     expect(result.current.loadFailed).toBe(false);
     expect(result.current.syncError).toBe(false);
     await flushSave();
@@ -733,7 +733,7 @@ describe('chargement raté', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5500);
     });
-    await waitFor(() => expect(result.current.accounts).toHaveLength(1));
+    await waitFor(() => expect(result.current.doc.accounts).toHaveLength(1));
     expect(drive.writes).toHaveLength(0);
     spy.mockRestore();
   });
@@ -747,9 +747,9 @@ describe('chargement raté', () => {
     };
     const { result } = await load();
     expect(result.current.loadFailed).toBe(false);
-    expect(result.current.accounts).toHaveLength(1);
-    expect(result.current.fiscalConfig.taxBrackets.length).toBeGreaterThan(0);
-    expect(result.current.workBenefits.navigo.active).toBe(true);
+    expect(result.current.doc.accounts).toHaveLength(1);
+    expect(result.current.doc.fiscalConfig.taxBrackets.length).toBeGreaterThan(0);
+    expect(result.current.doc.workBenefits.navigo.active).toBe(true);
   });
 });
 
@@ -865,7 +865,7 @@ describe('plusieurs onglets', () => {
     const { result } = await load();
     remoteWrite(withBudget(300));
     await announce();
-    await waitFor(() => expect(result.current.leisureBudget).toBe(300));
+    await waitFor(() => expect(result.current.doc.config.leisureBudget).toBe(300));
     await flushSave();
     expect(drive.writes).toHaveLength(0);
   });
@@ -878,7 +878,7 @@ describe('plusieurs onglets', () => {
     act(() => result.current.patchConfig({ leisureBudget: 150 }));
     remoteWrite(withBudget(300));
     await announce();
-    expect(result.current.leisureBudget).toBe(150);
+    expect(result.current.doc.config.leisureBudget).toBe(150);
 
     act(() => {
       window.dispatchEvent(new Event('online'));
@@ -887,7 +887,7 @@ describe('plusieurs onglets', () => {
     await waitFor(() => expect(result.current.syncConflict).toBe(true));
     expect(drive.writes).toHaveLength(0);
     expect(budgetOfFile(drive.file)).toBe(300);
-    expect(result.current.leisureBudget).toBe(150);
+    expect(result.current.doc.config.leisureBudget).toBe(150);
     await waitFor(() => expect(storedCopy(PENDING)).not.toBeNull());
     expect(budgetOfFile(storedCopy(PENDING)!.data)).toBe(150);
   });
@@ -900,7 +900,7 @@ describe('plusieurs onglets', () => {
     await waitFor(() => expect(result.current.syncConflict).toBe(true));
     remoteWrite(withBudget(300));
     await announce();
-    expect(result.current.leisureBudget).toBe(5);
+    expect(result.current.doc.config.leisureBudget).toBe(5);
   });
 
   it("un autre onglet écrit dans un format plus récent : lecture seule, rien n'est réécrit", async () => {
@@ -1054,7 +1054,7 @@ describe('retour dans l’app : relecture de Drive', () => {
     const { result } = await load();
     remoteWrite(withBudget(300));
     await focus();
-    await waitFor(() => expect(result.current.leisureBudget).toBe(300));
+    await waitFor(() => expect(result.current.doc.config.leisureBudget).toBe(300));
     expect(result.current.remoteUpdatedAt).not.toBeNull();
     expect(result.current.syncConflict).toBe(false);
     await flushSave();
@@ -1081,7 +1081,7 @@ describe('retour dans l’app : relecture de Drive', () => {
       await result.current.checkRemote();
     });
     await waitFor(() => expect(result.current.conflict?.remoteStatus).toBe('ready'));
-    expect(result.current.leisureBudget).toBe(5);
+    expect(result.current.doc.config.leisureBudget).toBe(5);
     await flushSave();
     expect(drive.writes).toHaveLength(0);
   });
@@ -1094,7 +1094,7 @@ describe('retour dans l’app : relecture de Drive', () => {
       document.dispatchEvent(new Event('pointerdown'));
       await vi.advanceTimersByTimeAsync(20);
     });
-    await waitFor(() => expect(result.current.leisureBudget).toBe(300));
+    await waitFor(() => expect(result.current.doc.config.leisureBudget).toBe(300));
   });
 
   it('révision de référence inconnue : jamais d’écrasement à l’aveugle', async () => {
@@ -1154,7 +1154,7 @@ describe('fichier introuvable (404) et fichiers en double', () => {
   it('au démarrage, le fichier le plus récemment modifié est ouvert et le doublon signalé', async () => {
     drive.extra.set('file-recent', { content: withBudget(450), modifiedTime: '2026-10-14T09:00:00.000Z', revision: 1 });
     const { result } = await load();
-    expect(result.current.leisureBudget).toBe(450);
+    expect(result.current.doc.config.leisureBudget).toBe(450);
     expect(result.current.duplicateFile?.id).toBe('file-1');
     act(() => result.current.dismissDuplicate());
     expect(result.current.duplicateFile).toBeNull();
@@ -1174,7 +1174,7 @@ describe('fichier introuvable (404) et fichiers en double', () => {
     await act(async () => {
       await result.current.resolveConflict('remote');
     });
-    expect(result.current.leisureBudget).toBe(120);
+    expect(result.current.doc.config.leisureBudget).toBe(120);
     await flushSave();
     await waitFor(() => expect(budgetOfFile(drive.file)).toBe(120));
     expect(budgetOfFile(drive.extra.get('file-old')!.content)).toBe(120);
@@ -1253,13 +1253,13 @@ describe('restauration et déconnexion', () => {
     await act(async () => {
       undoId = await result.current.restoreDriveBackup('backup-08', "d'août 2026");
     });
-    expect(result.current.leisureBudget).toBe(80);
+    expect(result.current.doc.config.leisureBudget).toBe(80);
     let ok = false;
     await act(async () => {
       ok = await result.current.recoverSetAside(undoId);
     });
     expect(ok).toBe(true);
-    expect(result.current.leisureBudget).toBe(200);
+    expect(result.current.doc.config.leisureBudget).toBe(200);
     // La version restaurée est à son tour gardée de côté.
     expect((await listSetAside(null)).map(e => budgetOfFile(e.data))).toEqual([80]);
   });
@@ -1326,7 +1326,7 @@ describe('restauration et déconnexion', () => {
       });
     });
     expect((failure as Error | null)?.message).toBe('SET_ASIDE_FAILED');
-    expect(result.current.leisureBudget).toBe(200);
+    expect(result.current.doc.config.leisureBudget).toBe(200);
     // Import d'un fichier (aucune promesse de copie) : il se fait quand même.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let outcome: { ok: boolean; undoId?: string } = { ok: false };
@@ -1334,7 +1334,7 @@ describe('restauration et déconnexion', () => {
       outcome = await result.current.importData(file());
     });
     expect(outcome).toEqual({ ok: true, undoId: undefined }); // rien à annuler : pas de copie
-    expect(result.current.leisureBudget).toBe(80);
+    expect(result.current.doc.config.leisureBudget).toBe(80);
     warn.mockRestore();
     vi.restoreAllMocks();
   });
@@ -1434,7 +1434,7 @@ describe('démarrage rapide et hors ligne', () => {
   it('hors ligne : la dernière copie s’affiche tout de suite, sans appel à Drive ni écriture', async () => {
     const { result } = await startOffline();
     expect(drive.lists).toBe(0);
-    expect(result.current.accounts).toHaveLength(1);
+    expect(result.current.doc.accounts).toHaveLength(1);
     expect(result.current.dataShown).toBe(true);
     expect(result.current.offlineDataAt).not.toBeNull();
     expect(result.current.isOffline).toBe(true);
@@ -1466,7 +1466,7 @@ describe('démarrage rapide et hors ligne', () => {
     await waitFor(() => expect(storedCopy(BACKUP)).not.toBeNull()); // miroir local
     await goOnline();
     await waitFor(() => expect(result.current.offlineDataAt).toBeNull());
-    expect(result.current.leisureBudget).toBe(321);
+    expect(result.current.doc.config.leisureBudget).toBe(321);
     expect(result.current.localBackup).toBeNull(); // son miroir n'est pas proposé en double
     await flushSave();
     await waitFor(() => expect(drive.writes.length).toBe(1));
@@ -1483,7 +1483,7 @@ describe('démarrage rapide et hors ligne', () => {
     await waitFor(() => expect(result.current.syncConflict).toBe(true));
     expect(result.current.conflict?.remoteStatus).toBe('ready');
     expect(budgetOfFile(result.current.conflict?.remote?.data)).toBe(300);
-    expect(result.current.leisureBudget).toBe(5);
+    expect(result.current.doc.config.leisureBudget).toBe(5);
     await flushSave();
     expect(drive.writes).toHaveLength(0);
     // « Garder la version de cet appareil » : écrite par-dessus la version relue, avec contrôle.
@@ -1500,7 +1500,7 @@ describe('démarrage rapide et hors ligne', () => {
     act(() => result.current.setLastView('journal')); // changer d'écran n'est pas une modification
     remoteWrite(withBudget(300));
     await goOnline();
-    await waitFor(() => expect(result.current.leisureBudget).toBe(300));
+    await waitFor(() => expect(result.current.doc.config.leisureBudget).toBe(300));
     expect(result.current.offlineDataAt).toBeNull();
     expect(result.current.syncConflict).toBe(false);
   });
@@ -1516,7 +1516,7 @@ describe('démarrage rapide et hors ligne', () => {
       await result.current.loadDriveData();
     });
     expect(result.current.offlineDataAt).not.toBeNull();
-    expect(result.current.accounts).toHaveLength(1);
+    expect(result.current.doc.accounts).toHaveLength(1);
     expect(result.current.isOffline).toBe(true);
     expect(result.current.syncError).toBe(false);
     drive.listFail = null;
@@ -1559,7 +1559,7 @@ describe('démarrage rapide et hors ligne', () => {
     await act(async () => {
       await result.current.loadDriveData();
     });
-    expect(result.current.leisureBudget).toBe(200);
+    expect(result.current.doc.config.leisureBudget).toBe(200);
     expect(budgetOfFile(result.current.localBackup?.data)).toBe(777);
     await waitFor(() => expect(budgetOfFile(storedCopy(PENDING)?.data)).toBe(777));
     expect(result.current.hasUnsyncedChanges()).toBe(true);
@@ -1574,7 +1574,7 @@ describe('démarrage rapide et hors ligne', () => {
     await goOnline();
     await waitFor(() => expect(result.current.offlineDataAt).toBeNull());
     expect(result.current.syncConflict).toBe(false);
-    expect(result.current.leisureBudget).toBe(300);
+    expect(result.current.doc.config.leisureBudget).toBe(300);
     // Les saisies restent en quarantaine, rattachées à leur fichier (proposées à son compte).
     await waitFor(() => expect(budgetOfFile(storedCopy(PENDING)?.data)).toBe(5));
     expect((storedCopy(PENDING) as { fileId?: string }).fileId).toBe('file-1');
@@ -1640,7 +1640,7 @@ describe('démarrage rapide et hors ligne', () => {
     drive.extra.set('file-b', { content: withBudget(300), modifiedTime: '2026-10-15T08:00:00.000Z', revision: 1 });
     await goOnline();
     await waitFor(() => expect(result.current.offlineDataAt).toBeNull());
-    expect(result.current.leisureBudget).toBe(300);
+    expect(result.current.doc.config.leisureBudget).toBe(300);
     expect(result.current.syncConflict).toBe(false);
     // La copie de file-b est proposée (et gardée de côté, visible pour ce fichier)…
     await waitFor(() => expect(budgetOfFile(result.current.localBackup?.data)).toBe(111));
@@ -1696,14 +1696,14 @@ describe('filets anti-perte', () => {
     const { result } = await load();
     await waitFor(() => expect(result.current.localBackup).not.toBeNull());
     // Rien n'est remplacé ni écrit sans le choix de l'utilisateur.
-    expect(result.current.leisureBudget).toBe(200);
+    expect(result.current.doc.config.leisureBudget).toBe(200);
     await flushSave();
     expect(drive.writes).toHaveLength(0);
 
     await act(async () => {
       await result.current.restoreLocalBackup();
     });
-    expect(result.current.leisureBudget).toBe(111);
+    expect(result.current.doc.config.leisureBudget).toBe(111);
     expect(result.current.localBackup).toBeNull();
     await waitFor(() => expect(localStorage.getItem(PENDING)).toBeNull());
     await flushSave();
@@ -1720,7 +1720,7 @@ describe('filets anti-perte', () => {
     });
     expect(result.current.localBackup).toBeNull();
     await waitFor(() => expect(localStorage.getItem(PENDING)).toBeNull());
-    expect(result.current.leisureBudget).toBe(200);
+    expect(result.current.doc.config.leisureBudget).toBe(200);
     await flushSave();
     expect(drive.writes).toHaveLength(0);
   });
@@ -1782,7 +1782,7 @@ describe('filets anti-perte', () => {
       await vi.advanceTimersByTimeAsync(130_000);
     });
     expect(drive.writes).toHaveLength(0);
-    expect(result.current.leisureBudget).toBe(6);
+    expect(result.current.doc.config.leisureBudget).toBe(6);
     expect(result.current.hasUnsyncedChanges()).toBe(true);
     await waitFor(() => expect(budgetOfFile(storedCopy(BACKUP)?.data ?? withBudget(-1))).toBe(6));
   });
@@ -1807,7 +1807,7 @@ describe('filets anti-perte', () => {
     const { result } = await load();
     expect(result.current.sessionExpired).toBe(true);
     expect(result.current.loadFailed).toBe(true);
-    expect(result.current.accounts).toHaveLength(0);
+    expect(result.current.doc.accounts).toHaveLength(0);
     act(() => result.current.patchConfig({ leisureBudget: 5 }));
     await flushSave();
     expect(drive.writes).toHaveLength(0);
@@ -1832,7 +1832,7 @@ describe('filets anti-perte', () => {
       );
       await vi.advanceTimersByTimeAsync(20);
     });
-    expect(result.current.leisureBudget).toBe(150);
+    expect(result.current.doc.config.leisureBudget).toBe(150);
     await act(async () => {
       drive.writeGate = null;
       release();
@@ -1855,7 +1855,7 @@ describe('filets anti-perte', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'autre_cle', newValue: 'x' }));
       await vi.advanceTimersByTimeAsync(20);
     });
-    expect(result.current.leisureBudget).toBe(200);
+    expect(result.current.doc.config.leisureBudget).toBe(200);
   });
 
   it('déconnexion en effaçant les saisies : copies locales, copie hors ligne et mois de la copie Drive effacés', async () => {
@@ -1867,7 +1867,7 @@ describe('filets anti-perte', () => {
     act(() => result.current.resetData({ discardUnsynced: true }));
     for (const key of [PENDING, BACKUP, 'pecule_offline_copy', 'last_drive_backup_month'])
       expect(localStorage.getItem(key)).toBeNull();
-    expect(result.current.accounts).toHaveLength(0);
+    expect(result.current.doc.accounts).toHaveLength(0);
     await flushSave();
     expect(drive.writes).toHaveLength(0);
     expect(localStorage.getItem(BACKUP)).toBeNull();

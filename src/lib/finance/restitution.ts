@@ -1,7 +1,7 @@
 // Restitution du capital des parents.
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate } from '../clock';
-import { AccountType, AccountMovement, FiscalConfig, SavingsAccount } from '../../types';
+import { AccountType, AccountMovement, FiscalConfig, ParentalRestitution, SavingsAccount } from '../../types';
 import { daysBetween, formatISODay, parseISODate } from '../dates';
 import { round2 } from '../money';
 import { existedAt } from './availability';
@@ -39,6 +39,22 @@ const WORTH_WAITING_DAYS = 100;
 export const suggestedRestitutionDate = (asOfDate: Date = clockDate()): string | undefined => {
   const next = new Date(asOfDate.getFullYear() + 1, 0, 1);
   return daysBetween(asOfDate, next) <= WORTH_WAITING_DAYS ? formatISODay(next) : undefined;
+};
+
+/**
+ * Restitution faite, prévue, ou à prévoir : la date choisie, sinon celle conseillée tant que les parents ont du
+ * capital ici. Sans rien à rendre : `undefined`.
+ */
+export const expectedRestitution = (
+  accounts: readonly Pick<SavingsAccount, 'parentalCapital'>[],
+  restitution: ParentalRestitution | undefined,
+  today: Date,
+): { done?: boolean; plannedDate?: string } | undefined => {
+  if (restitution?.done?.date) return { done: true };
+  const plannedDate =
+    restitution?.plannedDate ??
+    (accounts.some(a => a.parentalCapital > 0) ? suggestedRestitutionDate(today) : undefined);
+  return plannedDate ? { plannedDate } : undefined;
 };
 
 /**

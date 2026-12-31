@@ -20,11 +20,13 @@ import {
   savingsGauge,
   savingsOn,
   savingsProjection,
+  debitsTotal,
   upcomingDebits,
   homeAgenda,
   MAX_SERIES_DAYS,
   type HomeTodoInput,
 } from './home';
+import { must } from './must';
 import { snoozeEndMs, SNOOZE_DEFAULT_MS } from './homeTodos';
 import { findFiscalReview } from './finance/fiscalParams';
 import { buildAgenda } from './agenda';
@@ -134,6 +136,16 @@ describe("signaux de l'Accueil", () => {
       ['today', 0],
       ['in3', 3],
     ]);
+    expect(debitsTotal(list)).toBe(20);
+    // Au centime : 0,10 € + 0,20 € font 0,30 €, sans décimale fantôme.
+    const [first, second] = [must(list[0], 'premier prélèvement'), must(list[1], 'second prélèvement')];
+    expect(
+      debitsTotal([
+        { ...first, s: { ...first.s, amount: 0.1 } },
+        { ...second, s: { ...second.s, amount: 0.2 } },
+      ]),
+    ).toBe(0.3);
+    expect(debitsTotal([])).toBe(0);
   });
 
   it('« Prochaines échéances » ne répète pas un prélèvement déjà dans les 7 prochains jours', () => {

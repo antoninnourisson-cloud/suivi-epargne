@@ -9,9 +9,9 @@ import type { FiscalConfig, PayslipRecord, TaxBracket, WorkBenefits } from '../.
 import { benefitsFromPayslips } from '../../lib/planning';
 import { formatEUR, formatRate, formatNumber, slashDay, capitalize } from '../../lib/format';
 import {
-  clampPercent,
   identifyTaxScale,
   isUnlimited,
+  monthlyBenefitCosts,
   pendingTaxScale,
   sameTaxBrackets,
   applyTaxScale,
@@ -100,13 +100,10 @@ export const BenefitsFields: React.FC<{
     setBenefits(prev => ({ ...prev, [category]: { ...prev[category], [field]: value } }));
   };
   const { navigo, mutuelle, mealVouchers } = benefits;
-  const navigoGain = round2((Math.max(0, navigo.basePrice) * clampPercent(navigo.refundRate)) / 100);
-  const mutuelleCost = round2(Math.max(0, mutuelle.totalCost) * (1 - clampPercent(mutuelle.employerRate) / 100));
-  const mealCost = round2(
-    Math.max(0, mealVouchers.faceValue) *
-      Math.max(0, mealVouchers.daysPerMonth) *
-      (1 - clampPercent(mealVouchers.employerRate) / 100),
-  );
+  const navigoGain = round2(splitTransportRefund(navigo, clockDate().getFullYear(), fiscal).refund);
+  const costs = monthlyBenefitCosts(benefits);
+  const mutuelleCost = round2(costs.mutuelleCost);
+  const mealCost = round2(costs.mealCost);
 
   return (
     <div className="space-y-5">

@@ -232,6 +232,19 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', ...CLOCK_RULES, ...UTC_DAY_RULES, ...IGNORED_ERROR_RULES, ...ROUNDING_RULES],
     },
   },
+  // Écrans découpés au lot 2.5 (AUDIT-ARCH-03) : un écran met en page, un modèle calcule, une action agit.
+  // Un fichier qui dépasse se découpe ; la limite ne se relève pas.
+  {
+    files: [
+      'src/app/**/*.{ts,tsx}',
+      'src/components/{AccountForm,AppLockScreen,AssistantPilot,Dashboard,SettingsPanels,Yield}.tsx',
+      'src/components/{accounts/form,dashboard,lock,pilot,settings/cloud,yield,year/closing}/**/*.{ts,tsx}',
+      'src/components/year/YearClosingSheet.tsx',
+      'src/lib/{accountDraft,payDraft*}.ts',
+    ],
+    ignores: ['**/*.test.ts', '**/*.test.tsx'],
+    rules: { 'max-lines': ['error', { max: 300 }] },
+  },
   // Les fichiers où une règle prend fin gardent toutes les autres.
   ...[
     { files: ['src/lib/money.ts', 'src/lib/cents.ts'], rest: TEXT_FORMAT_RULES },

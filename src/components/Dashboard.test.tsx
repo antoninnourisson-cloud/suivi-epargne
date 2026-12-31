@@ -46,13 +46,15 @@ describe('Accueil', () => {
     const seen = (accounts: SavingsAccount[], closedAccounts?: SavingsAccount[]) => {
       const { unmount } = render(
         <Dashboard
-          accounts={accounts}
-          closedAccounts={closedAccounts}
-          history={[]}
-          fiscalConfig={DEFAULT_FISCAL_CONFIG}
-          onDeleteAccount={() => undefined}
-          monthPlan={500}
-          paydayDay={27}
+          doc={{
+            accounts,
+            closedAccounts,
+            history: [],
+            fiscalConfig: DEFAULT_FISCAL_CONFIG,
+            config: { paydayDay: 27 },
+          }}
+          derived={{ monthPlan: 500 }}
+          actions={{ deleteAccount: () => undefined }}
         />,
       );
       const text = plain();
@@ -84,11 +86,9 @@ describe('Accueil', () => {
     ];
     render(
       <Dashboard
-        accounts={accounts}
-        history={[]}
-        fiscalConfig={DEFAULT_FISCAL_CONFIG}
-        onDeleteAccount={() => undefined}
-        monthPlan={1500}
+        doc={{ accounts, history: [], fiscalConfig: DEFAULT_FISCAL_CONFIG }}
+        derived={{ monthPlan: 1500 }}
+        actions={{ deleteAccount: () => undefined }}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /^Voir tout/ }));

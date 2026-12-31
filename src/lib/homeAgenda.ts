@@ -4,6 +4,7 @@ import { type Subscription } from '../types';
 import type { AgendaEvent } from './agenda';
 import { isSubscriptionRunning, nextSubscriptionDate } from './finance';
 import { daysBetween, formatISODay } from './dates';
+import { sumEuros } from './money';
 
 export interface UpcomingDebit {
   s: Subscription;
@@ -23,6 +24,9 @@ export const upcomingDebits = (subscriptions: Subscription[], now: Date, days = 
     .filter(x => x.inDays <= days)
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 };
+
+/** Total de ces prélèvements, au centime. */
+export const debitsTotal = (debits: readonly UpcomingDebit[]): number => sumEuros(debits.map(d => d.s.amount));
 
 /**
  * « Prochaines échéances » de l'Accueil : les `count` premiers événements de l'agenda, sans

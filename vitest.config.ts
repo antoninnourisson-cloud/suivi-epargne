@@ -10,7 +10,7 @@ const CORE = '{src/lib,worker/src,edge/src}/**/*.ts';
 // mouvements (useAccountActions), la session Google de l'appareil (useAuthSession), les tâches de fond, le
 // verrou et la hausse de salaire (ce qui relie les calculs à l'app).
 const DATA_SAFETY =
-  '{src/hooks/usePortfolioData,src/hooks/portfolio/*,src/services/{googleDriveService,drive/*,localVault,cloudBackup,backendService,setAsideVersions,appLockService},src/app/{useAccountActions,useAuthSession,useBackgroundTasks,useLockFlow,usePayRaise}}.ts';
+  '{src/hooks/usePortfolioData,src/hooks/portfolio/*,src/services/{googleDriveService,drive/*,localVault,cloudBackup,backendService,setAsideVersions,appLockService},src/app/{useAccountActions,actions/*,useAuthSession,useBackgroundTasks,useLockFlow,usePayRaise}}.ts';
 
 // Les tests de bout en bout (Playwright) ont leur propre lanceur.
 const EXCLUDE = [

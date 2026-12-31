@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { Dashboard } from './Dashboard';
+import type { DashboardProps, HomeDoc } from './dashboard/homeProps';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { formatEUR } from '../lib/format';
 import { downloadCsv } from '../services/fileDownload';
@@ -28,8 +29,8 @@ const hero = () => flat(screen.getByLabelText('Mon épargne nette').textContent 
 const la = makeAccount({ id: 'la', name: 'Livret A', ownedAmount: 4000 });
 const ldds = makeAccount({ id: 'ldds', name: 'LDDS', type: AccountType.LDDS, ownedAmount: 1500 });
 
-const mount = (accounts: SavingsAccount[], props: Partial<Parameters<typeof Dashboard>[0]> = {}) =>
-  render(<Dashboard accounts={accounts} history={[]} fiscalConfig={DEFAULT_FISCAL_CONFIG} {...props} />);
+const mount = (accounts: SavingsAccount[], props: Partial<DashboardProps> = {}, doc: Partial<HomeDoc> = {}) =>
+  render(<Dashboard doc={{ accounts, history: [], fiscalConfig: DEFAULT_FISCAL_CONFIG, ...doc }} {...props} />);
 
 const openMore = () => fireEvent.click(screen.getByRole('button', { name: /^Plus de détails/ }));
 
@@ -37,7 +38,7 @@ describe('Accueil : vide', () => {
   it('aucun compte : trois étapes et les deux actions, aucun chiffre ni détail', () => {
     const onAddAccount = vi.fn();
     const onNavigate = vi.fn();
-    mount([], { onAddAccount, onNavigate });
+    mount([], { actions: { addAccount: onAddAccount, navigate: onNavigate } });
     expect(screen.getByRole('heading', { name: 'Bienvenue dans Pécule' })).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter mon premier compte' }));
@@ -78,17 +79,19 @@ describe('Accueil : nominal', () => {
   it('épargne de précaution : ce qui manque est dit et le choix 3 ou 6 mois est transmis', () => {
     const onSetEmergencyMonths = vi.fn();
     mount([la], {
-      onSetEmergencyMonths,
-      emergency: {
-        monthlySpending: 1500,
-        months: 6,
-        target: 9000,
-        current: 4000,
-        cashBuffer: 0,
-        reserved: 0,
-        missing: 5000,
-        pct: 44.4,
-        reached: false,
+      actions: { setEmergencyMonths: onSetEmergencyMonths },
+      derived: {
+        emergency: {
+          monthlySpending: 1500,
+          months: 6,
+          target: 9000,
+          current: 4000,
+          cashBuffer: 0,
+          reserved: 0,
+          missing: 5000,
+          pct: 44.4,
+          reached: false,
+        },
       },
     });
     openMore();
@@ -157,7 +160,7 @@ describe('Accueil : période de la courbe et export', () => {
         makeMovement({ id: 'b', date: '2026-12-01', amount: 800, type: 'OUT' }),
       ],
     });
-    mount([withMove], { closedAccounts: [closed] });
+    mount([withMove], {}, { closedAccounts: [closed] });
     openMore();
     expect(await screen.findByText('CEL (supprimé)', {}, { timeout: 15_000 })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Début de la période'), { target: { value: '2027-01-02' } });

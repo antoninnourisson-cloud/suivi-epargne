@@ -7,7 +7,7 @@ import { clockMs } from '../../lib/clock';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, FileText, KeyRound, Landmark, ReceiptText, Repeat, Smartphone, X } from 'lucide-react';
 import type { StatementImportItem } from '../../lib/commands';
-import type { ScreenData } from '../../app/ScreenRouter';
+import type { ScreenData } from '../../app/screenData';
 import { Modal } from '../Modal';
 import { Button, IconButton } from '../ui';
 import { CaptureReader } from '../capture/CaptureReader';
