@@ -19,6 +19,7 @@ import { parseISODate } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { Modal } from '../Modal';
 import { Button, IconButton, SheetFooter, TextField } from '../ui';
+import { ignore } from '../../lib/ignore';
 
 export interface RateChangesSheetProps {
   accounts: SavingsAccount[];
@@ -40,7 +41,7 @@ const readRate = (text: string): number | null | undefined => {
   return v !== null && v >= 0 && v <= MAX_RATE ? v : null;
 };
 const inputRate = (n: number) => String(n).replace('.', ',');
-const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ignore('adresse illisible : montrée telle quelle', u)(e); } };
 const RATE_ERROR = 'Taux non reconnu (exemple : 1,5)';
 
 export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, proposals, onApply, onIgnore, onClose }) => {
@@ -54,12 +55,13 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, pr
   const [error, setError] = useState<string | null>(null);
 
   const otherAccounts = otherRateAccounts(accounts);
-  const followDate = proposals.length > 0 ? groups[proposals[0].group]?.date ?? today : today;
+  const [firstProposal] = proposals;
+  const followDate = firstProposal ? groups[firstProposal.group]?.date ?? today : today;
   const otherDate = ownDate ?? followDate;
   const title = proposals.length > 0 ? 'Les taux ont changé' : 'Un taux a changé ?';
 
   const groupRows = proposals.map(p => {
-    const d = groups[p.group];
+    const d = groups[p.group] ?? { rate: inputRate(p.value), date: p.effectiveDate };
     const current = groupRatesText(accounts.filter(a => REGULATED_RATE_GROUPS.find(g => g.key === p.group)?.types.includes(a.type)), day);
     return { p, d, rate: readRate(d.rate), dateOk: ISO_DAY.test(d.date), current };
   });
@@ -76,7 +78,7 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, pr
     && (changedOthers.length === 0 || otherDateOk);
   const somethingToDo = groupRows.length > 0 || changedOthers.length > 0;
 
-  const edit = (key: string, field: 'rate' | 'date', value: string) => { setError(null); setGroups(g => ({ ...g, [key]: { ...g[key], [field]: value } })); };
+  const edit = (key: string, shown: { rate: string; date: string }, field: 'rate' | 'date', value: string) => { setError(null); setGroups(g => ({ ...g, [key]: { ...(g[key] ?? shown), [field]: value } })); };
 
   const apply = () => {
     if (!valid || !somethingToDo) return;
@@ -108,9 +110,9 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, pr
               <p className="text-xs text-on-surface-variant mt-0.5">Actuel : {current}</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <TextField label="Nouveau taux" aria-label={`Nouveau taux, ${p.groupLabel}`} suffix="%" inputMode="decimal" value={d.rate}
-                  error={rate === null || rate === undefined ? RATE_ERROR : undefined} onChange={e => edit(p.group, 'rate', e.target.value)} />
+                  error={rate === null || rate === undefined ? RATE_ERROR : undefined} onChange={e => edit(p.group, d, 'rate', e.target.value)} />
                 <TextField label="À partir du" aria-label={`À partir du, ${p.groupLabel}`} type="date" value={d.date}
-                  error={dateOk ? undefined : 'Date à choisir'} onChange={e => edit(p.group, 'date', e.target.value)} />
+                  error={dateOk ? undefined : 'Date à choisir'} onChange={e => edit(p.group, d, 'date', e.target.value)} />
               </div>
               {p.source && (
                 <a href={p.source} target="_blank" rel="noopener noreferrer" className="mt-2 text-xs font-medium text-primary inline-flex items-center gap-1 hover:underline">
@@ -146,7 +148,7 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({ accounts, pr
             <TextField className="mt-2" label="À partir du" aria-label="À partir du, autres comptes" type="date" value={otherDate}
               onChange={e => { setError(null); setOwnDate(e.target.value); }}
               error={changedOthers.length > 0 && !otherDateOk ? 'Date à choisir' : undefined}
-              supporting={ownDate === null && proposals.length > 0 ? `Même date que ${proposals[0].groupLabel}.` : undefined} />
+              supporting={ownDate === null && firstProposal ? `Même date que ${firstProposal.groupLabel}.` : undefined} />
           </>
         )}
       </section>

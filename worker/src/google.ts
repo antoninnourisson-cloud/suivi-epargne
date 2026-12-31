@@ -12,6 +12,7 @@
 import { clockMs } from '../../src/lib/clock';
 import type { GlobalAppData } from '../../src/types';
 import { migrate } from '../../src/lib/schema';
+import { ignore } from '../../src/lib/ignore';
 
 export const OAUTH_SCOPES = [
   'openid',
@@ -53,7 +54,7 @@ const postToken = async (params: Record<string, string>): Promise<TokenResponse>
     if (isTimeout(e)) throw new GoogleAuthError('TIMEOUT', 'Google token endpoint timeout');
     throw new GoogleAuthError('NETWORK', 'Google token endpoint unreachable');
   }
-  const json = await res.json<Partial<TokenResponse> & { error?: string; error_description?: string }>().catch(() => null);
+  const json = await res.json<Partial<TokenResponse> & { error?: string; error_description?: string }>().catch(ignore('corps illisible : le code HTTP suffit', null));
   if (!res.ok) throw new GoogleAuthError(json?.error || `HTTP_${res.status}`, json?.error_description || 'Google token endpoint error', res.status);
   // Réponse coupée ou vide : sans jeton, la suite échouerait chez Drive sous un autre nom.
   if (!json || typeof json.access_token !== 'string' || !json.access_token) throw new GoogleAuthError('BAD_RESPONSE', 'Google token endpoint: no access token', res.status);
@@ -77,6 +78,7 @@ interface IdTokenClaims {
 
 export const decodeIdToken = (idToken: string): IdTokenClaims => {
   const payload = idToken.split('.')[1];
+  if (payload === undefined) throw new Error('id_token sans contenu');
   const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (payload.length % 4)) % 4));
   return JSON.parse(decodeURIComponent(escape(json)));
 };
@@ -103,7 +105,7 @@ export const revokeToken = (token: string) =>
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ token }),
     signal: AbortSignal.timeout(DRIVE_TIMEOUT_MS),
-  }).catch(() => undefined);
+  }).catch(ignore('révocation au mieux : le compte est effacé ici de toute façon'));
 
 /** Délai dépassé ou réseau coupé pendant un appel Drive : classé « drive » (categorizeCronError). */
 const driveFailure = (e: unknown): never => {
@@ -125,11 +127,11 @@ export const readDataFile = async (accessToken: string): Promise<GlobalAppData |
     signal: AbortSignal.timeout(DRIVE_TIMEOUT_MS),
   }).catch(driveFailure);
   if (!list.ok) throw new Error(`DRIVE_LIST_${list.status}`);
-  const files = (((await list.json()) as { files?: { id: string; modifiedTime?: string }[] }).files || [])
+  const [latest] = (((await list.json()) as { files?: { id: string; modifiedTime?: string }[] }).files || [])
     // Tri refait ici, comme dans l'app : l'ordre de l'API n'est pas une garantie.
     .sort((a, b) => (b.modifiedTime || '').localeCompare(a.modifiedTime || ''));
-  if (files.length === 0) return null;
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${files[0].id}?alt=media`, {
+  if (!latest) return null;
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${latest.id}?alt=media`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(DRIVE_TIMEOUT_MS),
   }).catch(driveFailure);

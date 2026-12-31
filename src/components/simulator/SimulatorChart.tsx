@@ -34,7 +34,7 @@ export const simulatorBandOpacity = (dark: boolean) => (dark ? 0.22 : 0.16);
 /** Mêmes valeurs ligne à ligne (un objectif saisi, par exemple, ne change pas les courbes). */
 const sameRows = (a: SimChartRow[], b: SimChartRow[]) => a === b || (a.length === b.length && a.every((r, i) => {
   const s = b[i];
-  return r.label === s.label && r.title === s.title && r.baseline === s.baseline && r.scenario === s.scenario
+  return !!s && r.label === s.label && r.title === s.title && r.baseline === s.baseline && r.scenario === s.scenario
     && r.band?.[0] === s.band?.[0] && r.band?.[1] === s.band?.[1];
 }));
 
@@ -48,7 +48,7 @@ export const SimulatorChart = React.memo(function SimulatorChart({ data, showSce
   const scaleMax = useMemo(() => maxAbs(data.flatMap(r => [r.baseline, r.scenario, r.band?.[1] ?? 0])), [data]);
   const hasNegative = data.some(r => r.scenario < 0 || (r.band && r.band[0] < 0));
   const ticks = useMemo(() => niceTicks(scaleMax), [scaleMax]);
-  const yScale = hasNegative ? {} : { ticks, domain: [0, ticks[ticks.length - 1]] };
+  const yScale = hasNegative ? {} : { ticks, domain: [0, Math.max(0, ...ticks)] };
   const [drawn, setDrawn] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setDrawn(true), ANIMATION_MS);

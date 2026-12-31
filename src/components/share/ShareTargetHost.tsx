@@ -19,6 +19,7 @@ import { readBalances } from '../../services/captureReader';
 import type { StatementData } from '../../lib/statementImport';
 import { discardSharedFile, parseShareMarker, takeSharedFile, type ShareMarker } from '../../services/sharedFile';
 import { stripParam } from '../../app/useAppNavigation';
+import { ignore } from '../../lib/ignore';
 
 export interface ShareTargetHostProps {
   /** Valeur brute de `?partage=` laissée par le service worker. */
@@ -98,11 +99,11 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
     stripParam('partage');
     const parsed = parseShareMarker(marker) ?? 'failed';
     if (parsed !== 'received') {
-      void discardSharedFile().catch(() => undefined);
+      void discardSharedFile().catch(ignore('cache absent : il n\'y a rien à jeter'));
       setPhase({ kind: 'refused', reason: parsed });
       return;
     }
-    taken.current ??= takeSharedFile().catch(() => null);
+    taken.current ??= takeSharedFile().catch(ignore('cache illisible : aucun fichier reçu', null));
     void taken.current.then(file => {
       if (!alive) return;
       if (!file) setPhase({ kind: 'missing' });

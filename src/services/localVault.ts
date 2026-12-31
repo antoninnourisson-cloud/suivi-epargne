@@ -20,6 +20,7 @@
 // lisibles, puis sont réécrites chiffrées dès que la clé est là.
 import { createKeyValueDb } from '../lib/idb';
 import { readContent } from './copyStore';
+import { ignore } from '../lib/ignore';
 
 const DB_NAME = 'pecule-vault';
 const STORE = 'keys';
@@ -29,7 +30,7 @@ const PREFIX = 'enc1:';
 const b64 = (buf: ArrayBuffer | Uint8Array) => {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let s = '';
-  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  for (const byte of bytes) s += String.fromCharCode(byte);
   return btoa(s);
 };
 const unb64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -51,9 +52,7 @@ const getKey = (): Promise<CryptoKey | null> => {
       const fresh = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
       const kept = await keys.getOrPut(KEY_ID, fresh);
       return isKey(kept) ? kept : null;
-    } catch {
-      return null;
-    }
+    } catch (e) { return ignore('IndexedDB bloquée : dit par l\'appelant', null)(e); }
   })();
   // Échec passager (base occupée) : un nouvel essai au prochain appel plutôt qu'un refus définitif.
   void keyPromise.then(k => { if (!k) keyPromise = null; });
@@ -95,6 +94,7 @@ export const openJSON = async <T,>(place: string): Promise<T> => {
   const key = await getKey();
   if (!key) throw new Error('VAULT_UNAVAILABLE');
   const [iv, ct] = stored.slice(PREFIX.length).split('.');
+  if (iv === undefined || ct === undefined) throw new Error('VAULT_COPY_UNREADABLE');
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, key, unb64(ct));
   return JSON.parse(new TextDecoder().decode(plain)) as T;
 };

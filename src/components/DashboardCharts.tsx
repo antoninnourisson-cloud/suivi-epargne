@@ -51,7 +51,7 @@ export const StackedSavingsChart: React.FC<StackedProps> = ({ stackedData, accou
   // Graduations rondes depuis 0, sauf solde négatif (découvert) : échelle automatique.
   const hasNegative = stackedData.some(p => accounts.some(a => num(p[a.id]) < 0));
   const ticks = useMemo(() => niceTicks(scaleMax), [scaleMax]);
-  const yScale = hasNegative ? {} : { ticks, domain: [0, ticks[ticks.length - 1]] };
+  const yScale = hasNegative ? {} : { ticks, domain: [0, Math.max(0, ...ticks)] };
 
   const summary = first && last
     ? describeEvolution('Votre épargne nette', totalOf(first), totalOf(last), first.date, last.date)

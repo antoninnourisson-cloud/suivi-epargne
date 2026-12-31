@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { findWord, GLOSSARY, type WordContext, type WordId } from '../../lib/glossary';
+import { must } from '../../lib/must';
 import { Modal } from '../Modal';
 import { Chip, IconButton } from '../ui';
 
@@ -14,7 +15,7 @@ interface Props extends WordContext {
 export const GlossarySheet: React.FC<Props> = ({ wordId, onClose, ...context }) => {
   const [current, setCurrent] = useState<WordId>(wordId);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const word = findWord(current) ?? GLOSSARY[0];
+  const word = must(findWord(current) ?? GLOSSARY[0], 'mot du lexique');
   const mine = word.mine(context);
   // Autre mot choisi en bas de la feuille : retour en haut, sur son titre.
   const first = useRef(true);

@@ -19,6 +19,7 @@ import { CheckCheck, Save, Wallet, CheckCircle, FileText, Percent } from 'lucide
 import { useSaveFeedback } from '../hooks/useSaveFeedback';
 import { Dialog, emptyDialog, type DialogState } from './Dialog';
 import { parseFrenchNumber, unreadableAmountMessage } from '../lib/numbers';
+import { must } from '../lib/must';
 import { tracksDeposits, depositsAfterWithdrawal } from '../lib/finance';
 import type { BalanceUpdate } from '../lib/commands';
 import { localTodayISO, parseISODate } from '../lib/dates';
@@ -82,21 +83,21 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
   const setUpdates = (fn: (prev: Record<string, Draft>) => Record<string, Draft>) =>
     setUpdatesRaw(prev => {
       const next = fn(prev);
-      for (const id of Object.keys(next)) {
-        if (next[id] === prev[id]) continue;
-        const changed = FIELDS.filter(f => next[id][f] !== prev[id]?.[f]);
-        next[id] = { ...next[id], touched: [...new Set([...(prev[id]?.touched || []), ...changed])] };
+      for (const [id, draft] of Object.entries(next)) {
+        if (draft === prev[id]) continue;
+        const changed = FIELDS.filter(f => draft[f] !== prev[id]?.[f]);
+        next[id] = { ...draft, touched: [...new Set([...(prev[id]?.touched || []), ...changed])] };
       }
       return next;
     });
   useEffect(() => {
     setUpdatesRaw(prev => Object.fromEntries(accounts.map(a => [a.id, mergeDraft(draftFrom(a), prev[a.id])])));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- draftFrom change à chaque rendu : seuls les comptes comptent
   }, [accounts]);
 
   // Lignes dépliées (plusieurs à la fois possibles). Avec un seul compte, il est ouvert ;
   // une saisie restaurée l'est aussi.
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(accounts.length === 1 ? [accounts[0].id] : restoredIds));
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(accounts.length === 1 ? accounts.map(a => a.id) : restoredIds));
   const toggle = (id: string) => setExpanded(prev => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -121,9 +122,12 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
     });
   };
 
+  /** Saisie en cours d'un compte ; à défaut, son brouillon frais (comme à l'affichage). */
+  const draftOf = (drafts: Record<string, Draft>, id: string): Draft =>
+    drafts[id] ?? draftFrom(must(accounts.find(a => a.id === id), 'compte du brouillon'));
   const patchDraft = (id: string, patch: Partial<Draft>) => {
     setSaveError(null);
-    setUpdates(prev => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+    setUpdates(prev => ({ ...prev, [id]: { ...draftOf(prev, id), ...patch } }));
   };
   const handleOwnedChange = (id: string, val: string) => patchDraft(id, { owned: val, bankTotal: undefined });
   const handleParentalChange = (id: string, val: string) => patchDraft(id, { parental: val, bankTotal: undefined });
@@ -153,7 +157,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
       setAdjustErrors(prev => ({ ...prev, [id]: a.amount.trim() === '' || amount !== null ? 'Saisissez un montant supérieur à 0.' : unreadableAmountMessage(a.amount, '250') }));
       return;
     }
-    const current = parseFrenchNumber(updates[id][a.target]);
+    const current = parseFrenchNumber(draftOf(updates, id)[a.target]);
     if (current === null) { setAdjustErrors(prev => ({ ...prev, [id]: 'Corrigez d\'abord le montant saisi plus haut.' })); return; }
     const next = Math.round((current + a.sign * amount) * 100) / 100;
     if (next < 0) {
@@ -161,17 +165,17 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
       return;
     }
     const account = accounts.find(acc => acc.id === id);
-    const draft = updates[id];
+    const draft = draftOf(updates, id);
     const deposits = parseDeposits(draft.deposits);
     const tracksCash = !!account && tracksDeposits(account.type) && typeof deposits === 'number' && a.isCash && a.target === 'owned';
     const valueBefore = (parseFrenchNumber(draft.owned) ?? 0) + (parseFrenchNumber(draft.parental) ?? 0);
     setUpdates(prev => ({
       ...prev,
       [id]: {
-        ...prev[id],
+        ...draftOf(prev, id),
         [a.target]: toInputAmount(next),
         ...(tracksCash ? {
-          cashFlow: prev[id].cashFlow + a.sign * amount,
+          cashFlow: draftOf(prev, id).cashFlow + a.sign * amount,
           cash: undefined,
           deposits: toInputAmount(Math.round((a.sign > 0 ? deposits + amount : depositsAfterWithdrawal(deposits, valueBefore, amount)) * 100) / 100),
         } : {}),
@@ -180,13 +184,15 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
     patchAdjust(id, { amount: '' });
   };
 
-  const breakdowns = Object.fromEntries(accounts.map(account => [account.id, breakdownDraft(account, updates[account.id] ?? draftFrom(account), fiscalConfig, { today, yearClosings })]));
-  const changedCount = accounts.filter(account => breakdowns[account.id].changed).length;
+  const computeBreakdown = (account: SavingsAccount) => breakdownDraft(account, updates[account.id] ?? draftFrom(account), fiscalConfig, { today, yearClosings });
+  const breakdowns = new Map(accounts.map(account => [account.id, computeBreakdown(account)]));
+  const breakdownOf = (account: SavingsAccount) => breakdowns.get(account.id) ?? computeBreakdown(account);
+  const changedCount = accounts.filter(account => breakdownOf(account).changed).length;
   // Confirmés sans écart (une saisie l'emporte sur « Inchangé »).
-  const confirmedCount = accounts.filter(account => confirmed.has(account.id) && !breakdowns[account.id].changed).length;
+  const confirmedCount = accounts.filter(account => confirmed.has(account.id) && !breakdownOf(account).changed).length;
   const pendingCount = changedCount + confirmedCount;
   // « Tout est inchangé » : les comptes qui restent à confirmer, sans ceux déjà modifiés.
-  const unconfirmed = accounts.filter(a => !confirmed.has(a.id) && !breakdowns[a.id].changed && canConfirmInBulk(a, parseISODate(today)));
+  const unconfirmed = accounts.filter(a => !confirmed.has(a.id) && !breakdownOf(a).changed && canConfirmInBulk(a, parseISODate(today)));
   const confirmRest = () => { setSaveError(null); setConfirmed(prev => new Set([...prev, ...unconfirmed.map(a => a.id)])); };
 
   // Saisie directe du total affiché par la banque : la part propre en est déduite, le
@@ -194,7 +200,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
   const handleBankTotalChange = (id: string, val: string) => {
     setSaveError(null);
     setUpdates(prev => {
-      const u = prev[id];
+      const u = draftOf(prev, id);
       const total = parseFrenchNumber(val);
       const parental = parseFrenchNumber(u.parental) ?? 0;
       // Total inférieur à la part des parents : saisie incohérente, la part propre n'est
@@ -215,7 +221,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
   /** `asked` : la question à laquelle on vient de répondre « Oui ». */
   const handleSaveAll = (asked?: string) => {
     const rows = accounts
-      .map(account => ({ account, draft: updates[account.id] ?? draftFrom(account), b: breakdowns[account.id] }))
+      .map(account => ({ account, draft: updates[account.id] ?? draftFrom(account), b: breakdownOf(account) }))
       .filter(r => r.b.changed || confirmed.has(r.account.id));
     const invalid = rows.find(r => r.b.changed && Object.keys(r.b.errors).length > 0);
     if (invalid) {
@@ -324,7 +330,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({ accounts, fiscalCo
               key={account.id}
               account={account}
               draft={updates[account.id] ?? draftFrom(account)}
-              breakdown={breakdowns[account.id]}
+              breakdown={breakdownOf(account)}
               adjust={adjustFor(account.id)}
               adjustError={adjustErrors[account.id]}
               today={today}

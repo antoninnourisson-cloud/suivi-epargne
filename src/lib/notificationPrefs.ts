@@ -27,7 +27,7 @@ export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
 export type NotificationPrefs = Record<string, boolean>;
 
 export const categoryOfKey = (key: string): NotificationCategory | undefined => {
-  const prefix = key.split(':')[0];
+  const [prefix = ''] = key.split(':');
   return NOTIFICATION_CATEGORIES.find(c => c.prefixes.includes(prefix));
 };
 

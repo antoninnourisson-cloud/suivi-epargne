@@ -32,8 +32,9 @@ export const issuedNonces = new WeakMap<Request, string>();
 export const readSession = async (req: Request, env: Env): Promise<AuthedSession | null> => {
   const auth = req.headers.get('Authorization') || '';
   const m = /^Bearer\s+([A-Za-z0-9_-]{20,128})$/.exec(auth);
-  if (!m) return null;
-  const hash = await sha256b64url(m[1]);
+  const token = m?.[1];
+  if (token === undefined) return null;
+  const hash = await sha256b64url(token);
   const session = await loadSession(env.STORE, hash);
   if (!session) return null;
   if (!isEmailAllowed(session.email, env)) {

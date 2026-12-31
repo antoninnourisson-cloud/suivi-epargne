@@ -7,6 +7,7 @@ import { accountStart } from '../finance/balanceAt';
 import { cents } from '../money';
 import { sameContent } from '../sameContent';
 import { fail, type CommandPatch, type CommandResult, type CommandState } from './types';
+import { must } from '../must';
 
 export type RepairableGap = Exclude<DataGap, { kind: 'unreadable' }>;
 /** Une date ou un montant illisible ne se devine pas : il se corrige dans son écran. */
@@ -29,7 +30,7 @@ const absorb = (a: SavingsAccount, part: BalancePart, amount: number): SavingsAc
   const next = start ? cents(start.amount) + cents(amount) : 0;
   if (start && next > 0) return { ...a, movements: a.movements.map(m => (m.id === start.id ? { ...m, amount: next / 100 } : m)) };
   if (start && next === 0) return { ...a, movements: a.movements.filter(m => m.id !== start.id) };
-  const firstDay = accountStart(a) ?? a.movements.reduce((first, m) => (m.date < first ? m.date : first), a.movements[0].date);
+  const firstDay = accountStart(a) ?? a.movements.reduce((first, m) => (m.date < first ? m.date : first), must(a.movements[0], 'mouvement du compte').date);
   const line: AccountMovement = {
     // Un mouvement ne se date pas avant 2000 (isISODay) ; aucun écran ne remonte si loin.
     id: crypto.randomUUID(), date: firstDay < OLDEST_DAY ? OLDEST_DAY : firstDay, amount: Math.abs(amount), label: GAP_LINE_LABEL[part], type: amount > 0 ? 'IN' : 'OUT',
@@ -83,7 +84,7 @@ export const repairGaps = (state: CommandState, input: { keys: readonly string[]
   const accounts = repair(state.accounts);
   const closedAccounts = state.closedAccounts && repair(state.closedAccounts);
   const touched = (['accounts', 'closedAccounts'] as const).flatMap(list => (state[list] ?? []).flatMap((before, i) => {
-    const after = (list === 'accounts' ? accounts : closedAccounts ?? [])[i];
+    const after = must((list === 'accounts' ? accounts : closedAccounts ?? [])[i], 'compte corrigé');
     return after === before ? [] : [{ list, before, after }];
   }));
   const closedTouched = touched.some(t => t.list === 'closedAccounts');

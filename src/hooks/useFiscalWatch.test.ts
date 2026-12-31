@@ -25,7 +25,8 @@ vi.mock('../services/backendService', () => ({
 const gemini = vi.hoisted(() => ({ ask: vi.fn() }));
 vi.mock('../services/geminiService', () => ({ askGeminiWithSearch: gemini.ask }));
 
-import { useFiscalWatch, pickWatchResult, isServerResultFresh, StoredWatch } from './useFiscalWatch';
+import { useFiscalWatch, pickWatchResult, isServerResultFresh } from './useFiscalWatch';
+import type { StoredWatch } from '../lib/fiscalWatchResult';
 import { describeServerWatch, refusedScale } from './fiscalWatchEngine';
 import type { ServerFiscalWatch } from '../services/backendService';
 

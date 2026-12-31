@@ -14,7 +14,10 @@ const backend = vi.hoisted(() => ({
 vi.mock('./backendService', () => ({
   isBackendEnabled: () => backend.enabled,
   hasBackendSession: () => backend.session,
-  fetchAccessToken: async () => { backend.tokenCalls += 1; return backend.fetchAccessToken!(); },
+  fetchAccessToken: async () => {
+    backend.tokenCalls += 1;
+    return backend.fetchAccessToken!();
+  },
   consumeLoginCode: async () => (backend.loginCode ? backend.loginCode() : null),
   saveBackendSession: () => {},
   startBackendLogin: () => {},
@@ -25,9 +28,14 @@ type Service = typeof import('./googleDriveService');
 // État du module (scripts chargés, client de jeton) remis à zéro pour chaque test.
 // Après vi.resetModules, la classe vue par le service n'est plus celle importée ici : on la relit.
 const networkError = async () => new (await import('../lib/networkError')).NetworkError('Failed to fetch');
-const freshService = async (): Promise<Service> => { vi.resetModules(); return import('./googleDriveService'); };
-const googleScripts = () => [...document.querySelectorAll<HTMLScriptElement>('script')].map(s => s.src).filter(src => /google\.com/.test(src));
-const setOnline = (online: boolean) => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+const freshService = async (): Promise<Service> => {
+  vi.resetModules();
+  return import('./googleDriveService');
+};
+const googleScripts = () =>
+  [...document.querySelectorAll<HTMLScriptElement>('script')].map(s => s.src).filter(src => /google\.com/.test(src));
+const setOnline = (online: boolean) =>
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
 const storeToken = (validMs: number) => {
   localStorage.setItem('google_token', JSON.stringify({ access_token: 'old' }));
   localStorage.setItem('token_expiry', String(Date.now() + validMs));
@@ -45,7 +53,10 @@ beforeEach(() => {
   delete (window as unknown as Record<string, unknown>).google;
   delete (window as unknown as Record<string, unknown>).gapi;
 });
-afterEach(() => { delete (navigator as unknown as Record<string, unknown>).onLine; vi.useRealTimers(); });
+afterEach(() => {
+  delete (navigator as unknown as Record<string, unknown>).onLine;
+  vi.useRealTimers();
+});
 
 describe('mode serveur : aucun SDK Google au démarrage', () => {
   it('session et jeton valides : prêt tout de suite, sans script ni appel au serveur', async () => {
@@ -81,14 +92,18 @@ describe('mode serveur : aucun SDK Google au démarrage', () => {
 
   it('Worker injoignable : session gardée (hors ligne), pas de déconnexion', async () => {
     storeToken(-1);
-    backend.fetchAccessToken = async () => { throw await networkError(); };
+    backend.fetchAccessToken = async () => {
+      throw await networkError();
+    };
     const svc = await freshService();
     expect(await svc.resumeSession()).toBe('offline');
   });
 
   it('session refusée par le Worker : écran de connexion', async () => {
     storeToken(-1);
-    backend.fetchAccessToken = async () => { throw new Error('SESSION_EXPIRED'); };
+    backend.fetchAccessToken = async () => {
+      throw new Error('SESSION_EXPIRED');
+    };
     const svc = await freshService();
     expect(await svc.resumeSession()).toBe('signed-out');
   });
@@ -108,14 +123,19 @@ describe('mode serveur : aucun SDK Google au démarrage', () => {
     await svc.resumeSession({ onNewLogin: notNew });
     expect(notNew).not.toHaveBeenCalled();
     backend.session = false;
-    backend.loginCode = async () => { throw await networkError(); };
+    backend.loginCode = async () => {
+      throw await networkError();
+    };
     svc = await freshService();
     await expect(svc.resumeSession()).rejects.toBeInstanceOf(TypeError);
   });
 });
 
 describe('sans serveur : Google Identity Services chargé à la demande', () => {
-  beforeEach(() => { backend.enabled = false; backend.session = false; });
+  beforeEach(() => {
+    backend.enabled = false;
+    backend.session = false;
+  });
 
   it('le script GIS n’est inséré qu’au premier besoin, une seule fois', async () => {
     const svc = await freshService();
@@ -124,7 +144,9 @@ describe('sans serveur : Google Identity Services chargé à la demande', () => 
     const second = svc.initGoogleApi();
     expect(googleScripts()).toEqual(['https://accounts.google.com/gsi/client']);
     const initTokenClient = vi.fn(() => ({ callback: '', requestAccessToken: () => {} }));
-    (window as unknown as Record<string, unknown>).google = { accounts: { oauth2: { initTokenClient, revoke: () => {} } } };
+    (window as unknown as Record<string, unknown>).google = {
+      accounts: { oauth2: { initTokenClient, revoke: () => {} } },
+    };
     document.querySelector('script')!.dispatchEvent(new Event('load'));
     await Promise.all([first, second]);
     expect(initTokenClient).toHaveBeenCalledTimes(1);
@@ -158,5 +180,70 @@ describe('sans serveur : Google Identity Services chargé à la demande', () => 
     await vi.waitFor(() => expect(googleScripts()).toEqual(['https://apis.google.com/js/api.js']));
     document.querySelector('script')!.dispatchEvent(new Event('error'));
     await expect(opening).rejects.toBeInstanceOf(TypeError);
+  });
+});
+
+describe('sans serveur : demande de jeton à Google', () => {
+  beforeEach(() => {
+    backend.enabled = false;
+    backend.session = false;
+  });
+
+  /** Clic sur « Se connecter » : `reply` est la réponse de Google (aucune : fenêtre laissée ouverte). */
+  const signIn = async (reply?: object) => {
+    const client: { callback: (r: object) => void; requestAccessToken: () => void } = {
+      callback: () => {},
+      requestAccessToken: () => reply && client.callback(reply),
+    };
+    const svc = await freshService();
+    const attempt = svc.handleAuthClick();
+    attempt.catch(() => {}); // lu plus bas par chaque test
+    const script = document.querySelector('script');
+    script?.dispatchEvent(new Event('load'));
+    // Le SDK se pose parfois un instant après la fin du chargement du script.
+    await vi.advanceTimersByTimeAsync(150);
+    Object.assign(window, { google: { accounts: { oauth2: { initTokenClient: () => client, revoke: () => {} } } } });
+    await vi.advanceTimersByTimeAsync(150);
+    return attempt;
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it('accordé : le jeton est gardé sur l’appareil', async () => {
+    await signIn({ access_token: 'neuf', expires_in: 3600 });
+    expect(localStorage.getItem('google_token')).toContain('neuf');
+  });
+
+  it('refusé : l’erreur de Google remonte, aucun jeton gardé', async () => {
+    await expect(signIn({ error: 'access_denied' })).rejects.toEqual({ error: 'access_denied' });
+    expect(localStorage.getItem('google_token')).toBeNull();
+  });
+
+  it('stockage de l’appareil refusé : une erreur nommée, pas une connexion figée', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('plein', 'QuotaExceededError');
+    });
+    try {
+      await expect(signIn({ access_token: 'neuf' })).rejects.toThrow('TOKEN_STORAGE_FAILED');
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it('fenêtre de Google laissée sans réponse : la demande échoue au bout de trente secondes', async () => {
+    const attempt = signIn();
+    const outcome = expect(attempt).rejects.toThrow('TOKEN_REQUEST_TIMEOUT');
+    await vi.advanceTimersByTimeAsync(31_000);
+    await outcome;
+  });
+
+  it('SDK chargé mais jamais prêt : traité comme une panne de réseau', async () => {
+    const svc = await freshService();
+    const attempt = svc.initGoogleApi();
+    const outcome = expect(attempt).rejects.toBeInstanceOf(TypeError);
+    document.querySelector('script')?.dispatchEvent(new Event('load'));
+    await vi.advanceTimersByTimeAsync(21_000);
+    await outcome;
   });
 });

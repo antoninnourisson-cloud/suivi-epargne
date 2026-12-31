@@ -3,8 +3,9 @@ import { diffFiscalWatch, parseFiscalWatch, isWatchDue, readTaxBrackets } from '
 import { setDiscreetAmounts } from './format';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { AccountType } from '../types';
+import { makeAccount } from '../test/factories';
 
-const la = { id: 'la', name: 'Livret A', institution: 'B', type: AccountType.LIVRET_A, totalAmount: 1000, ownedAmount: 1000, parentalCapital: 0, interestRate: 1.7, movements: [] } as any;
+const la = makeAccount({ id: 'la', type: AccountType.LIVRET_A, ownedAmount: 1000, interestRate: 1.7 });
 
 const plain = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ');
 
@@ -51,7 +52,7 @@ describe('veille fiscale', () => {
     expect(ps[0].source).toBeUndefined();
   });
   it('vérifie un barème cohérent avant de le proposer', () => {
-    const good = { taxBrackets: { year: 2027, source: 'https://www.service-public.gouv.fr/x', value: [{ limit: 11700, rate: 0 }, { limit: 29800, rate: 11 }, { limit: 85000, rate: 30 }, { limit: 183000, rate: 41 }, { limit: null, rate: 45 }] } } as any;
+    const good = { taxBrackets: { year: 2027, source: 'https://www.service-public.gouv.fr/x', value: [{ limit: 11700, rate: 0 }, { limit: 29800, rate: 11 }, { limit: 85000, rate: 30 }, { limit: 183000, rate: 41 }, { limit: null, rate: 45 }] } };
     const [p] = diffFiscalWatch(good, DEFAULT_FISCAL_CONFIG, [la]);
     const next = p.apply({ fiscal: DEFAULT_FISCAL_CONFIG, accounts: [] });
     expect(next.fiscal.taxBrackets[1]).toEqual({ limit: 29800, rate: 0.11 });
@@ -61,7 +62,7 @@ describe('veille fiscale', () => {
     const CUR = DEFAULT_FISCAL_CONFIG;
     const year = CUR.taxScaleYear ?? 0;
     const propose = (value: { limit: number | null; rate: number }[], over: Record<string, unknown> = {}) =>
-      diffFiscalWatch({ taxBrackets: { year, source: 'https://www.impots.gouv.fr/x', value, ...over } } as any, CUR, []);
+      diffFiscalWatch({ taxBrackets: { year, source: 'https://www.impots.gouv.fr/x', value, ...over } }, CUR, []);
     const with31 = CUR.taxBrackets.map((b, i) => (i === 2 ? { ...b, rate: 0.31 } : b));
     it('un taux seul modifié se voit : seule la tranche changée est écrite, avec son taux', () => {
       const [p] = propose(with31);

@@ -97,10 +97,11 @@ export const averageRateBetween = (
     .filter(d => d > fromISO && d < toISO)
     .sort()
     .map(parseISODate);
-  const points = [from, ...cuts, to];
   let weighted = 0;
-  for (let i = 0; i < points.length - 1; i++) {
-    weighted += rateAtDate(current, account.rateHistory, points[i]) * daysBetween(points[i], points[i + 1]);
+  let start = from;
+  for (const next of [...cuts, to]) {
+    weighted += rateAtDate(current, account.rateHistory, start) * daysBetween(start, next);
+    start = next;
   }
   return weighted / daysBetween(from, to);
 };
@@ -215,8 +216,7 @@ export const computeAccruedInterest = (
   if (REGULATED_TYPES.includes(account.type)) {
     let interest = 0;
     const starts = quinzaineStarts(year);
-    for (let i = 0; i < starts.length; i++) {
-      const q = starts[i];
+    for (const [i, q] of starts.entries()) {
       // Une quinzaine n'est acquise qu'une fois terminée (le 16 ou le 1er suivant) : celle
       // en cours ne compte pas encore, un retrait avant sa fin l'annulerait. Avec `asOfDate`
       // au 1er janvier suivant (« Attendu 31/12 »), les 24 quinzaines comptent.

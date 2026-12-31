@@ -9,6 +9,7 @@ import { frenchDay } from '../../lib/format';
 import { useToast, useUndoableRemove } from '../Toast';
 import { Button, Card, IconButton, MoneyText } from '../ui';
 import { AdvanceSheet } from './AdvanceSheet';
+import { ignore } from '../../lib/ignore';
 
 interface AdvancesCardProps {
   advances: Advance[];
@@ -37,7 +38,7 @@ export const AdvancesCard: React.FC<AdvancesCardProps> = ({ advances, pays, onUp
     const text = settleMessage(b);
     if (navigator.share) {
       // Partage refermé sans rien choisir : rien à dire.
-      try { await navigator.share({ text }); } catch { /* annulé */ }
+      try { await navigator.share({ text }); } catch (e) { ignore('partage annulé')(e); }
       return;
     }
     try { await navigator.clipboard.writeText(text); addToast?.({ message: 'Message copié', kind: 'success' }); }

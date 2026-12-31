@@ -5,6 +5,7 @@
 // Le délai est un délai de SILENCE : il repart à chaque morceau reçu. Un gros fichier sur un réseau lent
 // a donc le temps d'arriver, alors qu'un réseau muet est abandonné.
 import { NetworkError, asNetworkError } from '../lib/networkError';
+import { ignore } from '../lib/ignore';
 
 /** Même un serveur qui répond au compte-gouttes finit par être abandonné. */
 const MAX_TOTAL_MS = 5 * 60_000;
@@ -23,7 +24,7 @@ const readWhole = async (res: Response, signal: AbortSignal, onChunk: () => void
   if (!res.body) return res;
   const reader = res.body.getReader();
   const aborted = new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
-  aborted.catch(() => { /* la réponse est peut-être déjà lue : plus personne n'attend */ });
+  aborted.catch(ignore('la réponse est peut-être déjà lue : plus personne n\'attend'));
   const chunks: BlobPart[] = [];
   try {
     for (;;) {
@@ -33,7 +34,7 @@ const readWhole = async (res: Response, signal: AbortSignal, onChunk: () => void
       onChunk();
     }
   } catch (err) {
-    void reader.cancel().catch(() => { /* connexion déjà coupée */ });
+    void reader.cancel().catch(ignore('connexion déjà coupée'));
     throw err;
   }
   return new Response(await new Blob(chunks).arrayBuffer(), { status: res.status, statusText: res.statusText, headers: res.headers });

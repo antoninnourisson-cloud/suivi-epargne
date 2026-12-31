@@ -4,6 +4,7 @@
 // Ouvrir une carte depuis ailleurs : `openSettingsSection('tax-notice')` puis afficher
 // l'écran Paramètres. Depuis une adresse : `?view=settings&section=tax-notice`.
 import { storageKey } from '../../lib/storageKeys';
+import { ignore } from '../../lib/ignore';
 
 const SETTINGS_SECTIONS = [
   'benefits', 'fiscal', 'tax-notice', 'fiscal-watch',
@@ -34,7 +35,7 @@ const urlSection = (): SettingsSection | null => {
   try {
     const s = new URLSearchParams(window.location.search).get('section');
     return isSettingsSection(s) ? s : null;
-  } catch { return null; }
+  } catch (e) { return ignore('adresse illisible : aucune carte visée', null)(e); }
 };
 
 /** Carte demandée (lien interne, sinon `?section=` de l'adresse), sans la consommer. */
@@ -49,7 +50,7 @@ export const clearRequestedSection = () => {
     params.delete('section');
     const rest = params.toString();
     window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
-  } catch { /* adresse inchangée */ }
+  } catch (e) { ignore('adresse inchangée')(e); }
 };
 
 /** Cartes ouvertes la dernière fois (préférence de cet appareil). */
@@ -57,9 +58,9 @@ export const readOpenSections = (): SettingsSection[] => {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(OPEN_KEY) || '[]');
     return Array.isArray(raw) ? raw.filter(isSettingsSection) : [];
-  } catch { return []; }
+  } catch (e) { return ignore('préférence illisible ou stockage bloqué : tout fermé', [])(e); }
 };
 
 export const writeOpenSections = (ids: SettingsSection[]) => {
-  try { localStorage.setItem(OPEN_KEY, JSON.stringify(ids)); } catch { /* préférence non mémorisée */ }
+  try { localStorage.setItem(OPEN_KEY, JSON.stringify(ids)); } catch (e) { ignore('préférence non mémorisée')(e); }
 };

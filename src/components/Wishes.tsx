@@ -26,6 +26,7 @@ import { wishCategoryIcon } from './wishes/categoryIcon';
 import { WishSheet } from './wishes/WishSheet';
 import { WishCategoriesSheet } from './wishes/WishCategoriesSheet';
 import { Button, Card, Chip, EmptyState, IconButton, ListItem, MoneyText, PageHeader, SegmentedButton } from './ui';
+import { ignore } from '../lib/ignore';
 
 interface WishesProps {
   wishes: Wish[];
@@ -45,7 +46,7 @@ const SORTS: { value: WishSort; label: string }[] = [{ value: 'age', label: 'Par
 
 /** « amazon.fr » : le site d'un lien, pour dire où il mène. */
 const siteOf = (url: string): string => {
-  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ignore('adresse illisible : montrée telle quelle', url)(e); }
 };
 
 export const Wishes: React.FC<WishesProps> = ({ wishes, categories, onUpdateWishes, onUpdateCategories, emergency, monthlyPay = 0, onBuy }) => {

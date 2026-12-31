@@ -22,7 +22,7 @@ export const AVG_DAYS_PER_MONTH = 30.4375;
  * comparaisons avec `new Date()` qui est, lui, local).
  */
 export const parseISODate = (iso: string): Date => {
-  const [y, m, d] = iso.split('-').map(Number);
+  const [y = NaN, m, d] = iso.split('-').map(Number);
   return new Date(y, (m || 1) - 1, d || 1);
 };
 
@@ -69,13 +69,6 @@ export const localTodayISO = (): string => formatISODay(clockDate());
  */
 export const daysBetween = (from: Date, to: Date): number =>
   Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / MS_PER_DAY);
-
-/**
- * Écart en mois (fractionnaire) entre deux dates, basé sur les jours réels.
- * Négatif si `to` est antérieur à `from`, 0 si même jour.
- */
-export const monthsBetween = (from: Date, to: Date): number =>
-  daysBetween(from, to) / AVG_DAYS_PER_MONTH;
 
 /**
  * Le même jour, `months` mois plus tôt ; le dernier jour d'un mois donne le dernier jour de l'autre.

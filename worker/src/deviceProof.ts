@@ -21,6 +21,7 @@
 import { clockMs } from '../../src/lib/clock';
 import { b64urlDecode, b64urlEncode, utf8 } from './crypto';
 import { timingSafeEqual } from './security';
+import { ignore } from '../../src/lib/ignore';
 
 export const PROOF_HEADER = 'X-Pecule-Proof';
 export const NONCE_HEADER = 'X-Pecule-Nonce';
@@ -49,7 +50,7 @@ export const importDeviceKey = async (key: DeviceKey): Promise<CryptoKey | null>
     return await crypto.subtle.importKey(
       'jwk', { kty: 'EC', crv: 'P-256', x: key.x, y: key.y, ext: true },
       { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-  } catch { return null; }
+  } catch (e) { return ignore('clé illisible : preuve refusée', null)(e); }
 };
 
 // ---------- Nonce du serveur ----------
@@ -103,14 +104,15 @@ export const verifyProof = async (
 ): Promise<ProofCheck> => {
   if (!proof) return 'missing';
   const m = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{86})$/.exec(proof);
-  if (!m) return 'invalid';
-  if (!nonces.some(n => timingSafeEqual(n, m[1]))) return 'stale';
+  const nonce = m?.[1], signature = m?.[2];
+  if (nonce === undefined || signature === undefined) return 'invalid';
+  if (!nonces.some(n => timingSafeEqual(n, nonce))) return 'stale';
   const verifier = await importDeviceKey(key);
   if (!verifier) return 'invalid';
   try {
-    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, verifier, b64urlDecode(m[2]), proofMessage(m[1], method, path));
+    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, verifier, b64urlDecode(signature), proofMessage(nonce, method, path));
     return ok ? 'ok' : 'invalid';
-  } catch { return 'invalid'; }
+  } catch (e) { return ignore<ProofCheck>('preuve illisible : refusée', 'invalid')(e); }
 };
 
 /** Pour les tests et outils : signe comme le fait l'app. */
@@ -119,13 +121,15 @@ export const signProof = async (privateKey: CryptoKey, method: string, path: str
   return `${nonce}.${b64urlEncode(sig)}`;
 };
 
+// eslint-disable-next-line no-control-regex -- c'est le but : retirer les caractères de contrôle
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/g;
+
 /**
  * Type d'appareil déclaré par l'app (« téléphone Android (Chrome) ») : texte court, sans
  * caractère de contrôle. Il sert seulement à l'affichage (liste des sessions, alerte).
  */
 export const sanitizeDeviceLabel = (raw: unknown): string | undefined => {
   if (typeof raw !== 'string') return undefined;
-  // eslint-disable-next-line no-control-regex
-  const s = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const s = raw.replace(CONTROL_CHARACTERS, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
   return s || undefined;
 };

@@ -6,17 +6,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { simulate, type SimulatorResult } from '../lib/simulator';
 import type { BackgroundSimInput, SimulatorRequest, SimulatorResponse } from '../workers/simulator.worker';
+import { ignore } from '../lib/ignore';
 
-export type { BackgroundSimInput };
 
 const createWorker = (): Worker | null => {
   if (typeof Worker === 'undefined') return null;
   try {
     // Forme reconnue par Vite (fichier du Worker compilé à part, précaché par le service worker).
     return new Worker(new URL('../workers/simulator.worker.ts', import.meta.url), { type: 'module' });
-  } catch {
-    return null;
-  }
+  } catch (e) { return ignore('pas de Worker ici : calcul sur place', null)(e); }
 };
 
 /**

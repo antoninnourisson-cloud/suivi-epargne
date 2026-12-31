@@ -2,6 +2,7 @@
 // le focus et activent l'onglet. À poser sur l'élément role="tablist" ; chaque onglet garde
 // tabIndex 0 s'il est sélectionné, -1 sinon (une seule tabulation pour entrer dans la liste).
 import type React from 'react';
+import { must } from './must';
 
 export const onTablistKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
   const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]:not([disabled])'));
@@ -14,6 +15,7 @@ export const onTablistKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     e.key === 'End' ? tabs.length - 1 : -1;
   if (next < 0) return;
   e.preventDefault();
-  tabs[next].focus();
-  tabs[next].click();
+  const tab = must(tabs[next], "l'onglet visé");
+  tab.focus();
+  tab.click();
 };

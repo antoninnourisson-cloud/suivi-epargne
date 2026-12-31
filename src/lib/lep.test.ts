@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeLepTimeline, buildLepIncomeYears, describeLepTimeline, lepClosureDate, lepTimelineFromData } from './lep';
 import { AccountType } from '../types';
+import { makeDoc, makePayslip } from '../test/factories';
 import { computeIncome } from './finance';
 import { migrate } from './schema';
 
@@ -44,8 +45,8 @@ describe('éligibilité au LEP dans le temps', () => {
     expect(t.status).toBe('closed-due');
   });
   it('privilégie l\'avis d\'imposition, puis les fiches de paie', () => {
-    const payslips = Array.from({ length: 12 }, (_, i) => ({ id: String(i), extracted: { period: `2025-${String(i + 1).padStart(2, '0')}`, netTaxable: 2000 } }));
-    const years = buildLepIncomeYears({ payslips, config: { rfrByYear: { 2024: 21000 } } } as any, NOW, 26000);
+    const payslips = Array.from({ length: 12 }, (_, i) => makePayslip(`2025-${String(i + 1).padStart(2, '0')}`, { netTaxable: 2000 }));
+    const years = buildLepIncomeYears({ payslips, config: { ...makeDoc().config, rfrByYear: { 2024: 21000 } } }, NOW, 26000);
     expect(years.find(y => y.year === 2024)).toEqual({ year: 2024, rfr: 21000, source: 'avis' });
     expect(years.find(y => y.year === 2025)).toEqual({ year: 2025, rfr: 21600, source: 'fiches' });
     expect(years.find(y => y.year === 2026)?.source).toBe('estimation');

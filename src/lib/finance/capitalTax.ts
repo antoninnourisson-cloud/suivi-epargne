@@ -2,12 +2,13 @@
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate, clockMs } from '../clock';
 import { FiscalConfig, RateChange, AccountType, SavingsAccount, AccountMovement } from '../../types';
-import { MS_PER_DAY, formatISODay, parseISODate } from '../dates';
+import { AVG_DAYS_PER_MONTH, MS_PER_DAY, formatISODay, parseISODate } from '../dates';
 import { SOCIAL_CHARGES_BEFORE_2026, SOCIAL_CHARGES_LIFE_INSURANCE, SOCIAL_CHARGES_RISE_YEAR } from '../../constants';
 import { formatFraction, legalEUR } from '../format';
 import { round2 } from '../money';
 import { isWithdrawalFlow } from './savings';
 import { applyDecote, computeIncomeTax } from './income';
+import { must } from '../must';
 
 // --- FISCALITÉ DU CAPITAL (PFU / prélèvements sociaux) ---
 // Le régime le plus courant par type de compte — volontairement simplifié, pas une simulation
@@ -264,7 +265,7 @@ export const computeMaturityCountdown = (
   // Maturité = date anniversaire (le 5e anniversaire d'un PEA ouvert le 12/03/2021 est le
   // 12/03/2026), et non « ouverture + 5 × 365,25 jours » qui pouvait tomber la veille.
   const maturityDate = new Date(opening.getFullYear() + maturityYears, opening.getMonth(), opening.getDate());
-  const monthsRemaining = Math.max(1, Math.ceil((maturityDate.getTime() - asOfDate.getTime()) / (MS_PER_DAY * 30.4375)));
+  const monthsRemaining = Math.max(1, Math.ceil((maturityDate.getTime() - asOfDate.getTime()) / (MS_PER_DAY * AVG_DAYS_PER_MONTH)));
 
   const regimeBefore = regimeForAge(account.type, ageYearsNow, fiscalConfig);
   // À l'exact instant de maturité, l'ancienneté vaut `maturityYears` par construction : le
@@ -339,14 +340,17 @@ export const computeWeightedAnnualRate = (
   // précédent jusqu'au sien, et le taux COURANT prend le relais depuis le dernier changement
   // jusqu'à la fin de la période — et non depuis aujourd'hui, ce qui lui donnerait quelques
   // heures de poids sur l'année en cours et zéro jour sur une année passée.
-  const segments = changes.map((change, i) => ({
-    // null = "depuis toujours" : le tout premier taux couvre aussi le début de l'année.
-    start: i === 0 ? null : Date.parse(changes[i - 1].date),
-    end: Date.parse(change.date) as number | null,
-    rate: change.rate,
-  }));
+  const segments = changes.map((change, i) => {
+    const previous = changes[i - 1];
+    return {
+      // null = "depuis toujours" : le tout premier taux couvre aussi le début de l'année.
+      start: previous ? Date.parse(previous.date) : null,
+      end: Date.parse(change.date) as number | null,
+      rate: change.rate,
+    };
+  });
   segments.push({
-    start: Date.parse(changes[changes.length - 1].date),
+    start: Date.parse(must(changes.at(-1), 'dernier changement de taux').date),
     end: null,
     rate: currentRate,
   });

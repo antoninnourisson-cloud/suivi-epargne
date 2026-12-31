@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   loanReserveMoves,
   recentPayWindows, savedBetween, savingsByMonth, computeGoodMonths, computeMilestones, nextMilestone,
-  computePayReview, detectPayslipAnomalies, motivationSettings, respitesLeft, validRespites, PAY_WINDOW_DAYS,
+  computePayReview, detectPayslipAnomalies, motivationSettings, respitesLeft, validRespites,
 } from './motivation';
 import { AccountMovement, AccountType, PayslipRecord, SavingsAccount, StudentLoan, type PayRecord } from '../types';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
@@ -42,7 +42,6 @@ describe('fenêtres de 30 jours à partir de la paie', () => {
     const w = recentPayWindows('2026-10-02', 27, [], 3);
     expect(w.map(x => x.start)).toEqual(['2026-07-27', '2026-08-27', '2026-09-25']);
     expect(w[2].end).toBe('2026-10-27');
-    expect(PAY_WINDOW_DAYS).toBe(30);
   });
 });
 

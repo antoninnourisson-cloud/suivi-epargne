@@ -5,7 +5,7 @@ import type { SavingsAccount } from '../types';
 
 const existsSince = (firstYear: number) => (v: unknown): v is string => {
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-  const [y, m, d] = v.split('-').map(Number);
+  const y = Number(v.slice(0, 4)), m = Number(v.slice(5, 7)), d = Number(v.slice(8));
   if (y < firstYear || y > 2100 || m < 1 || m > 12 || d < 1) return false;
   return d <= new Date(y, m, 0).getDate();
 };

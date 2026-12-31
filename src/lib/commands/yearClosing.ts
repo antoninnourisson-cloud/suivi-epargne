@@ -41,10 +41,11 @@ export const yearClosingSummary = (input: Pick<YearClosingInput, 'updates' | 'ra
     { n: count(u => Math.abs(u.cashFlow ?? 0) >= 0.005), one: 'versements', many: 'versements' },
     { n: input.rates.length, one: 'taux servi', many: 'taux servis' },
   ].filter(p => p.n > 0);
-  if (parts.length === 0) return none;
+  const [head] = parts;
+  if (!head) return none;
   const texts = parts.map(p => `${p.n > 1 ? p.many : p.one} de ${comptes(p.n)}`);
-  const sentence = texts.length > 1 ? `${texts.slice(0, -1).join(', ')} et ${texts[texts.length - 1]}` : texts[0];
-  const plural = parts.length > 1 || parts[0].n > 1 || parts[0].one === 'versements';
+  const sentence = texts.length > 1 ? `${texts.slice(0, -1).join(', ')} et ${texts.at(-1)}` : texts.join('');
+  const plural = parts.length > 1 || head.n > 1 || head.one === 'versements';
   return [`${sentence.charAt(0).toUpperCase()}${sentence.slice(1)} enregistré${plural ? 's' : ''}`, none].filter(Boolean).join(' · ');
 };
 

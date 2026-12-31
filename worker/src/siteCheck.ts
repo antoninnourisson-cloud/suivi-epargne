@@ -9,6 +9,7 @@
 // publié à moitié, un fichier manquant ou une page d'erreur servie à sa place sont signalés.
 
 import { clockDate } from '../../src/lib/clock';
+import { ignore } from '../../src/lib/ignore';
 
 const SITE_PAGES = ['', 'presentation.html', 'confidentialite.html'] as const;
 export const SITE_CHECK_KEY = 'health:site';
@@ -38,9 +39,7 @@ export const mainScriptUrl = (html: string, base: string): string | null => {
     try {
       const url = new URL(src, base);
       return url.origin === new URL(base).origin ? url.href : null;
-    } catch {
-      return null;
-    }
+    } catch (e) { return ignore('adresse illisible : script introuvable', null)(e); }
   }
   return null;
 };
@@ -60,7 +59,7 @@ const checkMainScript = async (html: string, base: string, fetcher: typeof fetch
     const res = await fetcher(url, request(signal));
     const type = res.headers.get('content-type') || '';
     // Corps non lu : seul l'en-tête compte (le fichier fait plusieurs centaines de Ko).
-    await res.body?.cancel().catch(() => undefined);
+    await res.body?.cancel().catch(ignore('corps non lu : déjà fermé'));
     if (!res.ok) return `${path} (${res.status})`;
     if (!/javascript|ecmascript/i.test(type)) return `${path} (type ${type.split(';')[0] || 'absent'})`;
     return null;

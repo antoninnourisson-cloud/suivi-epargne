@@ -9,6 +9,7 @@ import { withAssumedRates, type ProjectionHypotheses } from '../lib/performance'
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
 import { SavingsSplit } from '../lib/finance';
 import { closedPeaText } from '../lib/projectionEngine';
+import { must } from '../lib/must';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatEUR } from '../lib/format';
 import { loanOutText, loanReserveAhead, type LoanOutflows } from '../lib/loan';
@@ -54,7 +55,8 @@ export const SoloPlanCard: React.FC<Props> = ({ accounts, fiscalConfig, monthPla
     [accounts, fiscalConfig, monthly, restitutionISO, split, emergencyTarget, cashBuffer, projection.rates, loanOut, depositLeft, loan, loanReserve, today],
   );
   const dark = useIsDark();
-  const [first, last] = [plan.years[0], plan.years[plan.years.length - 1]];
+  const first = must(plan.years[0], 'première année du plan');
+  const last = must(plan.years.at(-1), 'dernière année du plan');
   // Comptes qui portent quelque chose au moins une année, dans l'ordre de vos comptes : une couleur chacun.
   const names = new Map(plan.years.flatMap(y => y.byAccount.map(b => [b.accountId, b.name] as const)));
   const ids = [...accounts.map(a => a.id).filter(id => names.has(id)), ...[...names.keys()].filter(id => !accounts.some(a => a.id === id))];

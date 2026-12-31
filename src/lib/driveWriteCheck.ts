@@ -8,6 +8,8 @@
 // l'on croyait écraser (`expected`). Si c'en est une autre, quelqu'un a écrit entre les deux,
 // et cette révision intermédiaire contient la version de l'autre appareil.
 
+import { must } from './must';
+
 export interface RevisionEntry { id: string; modifiedTime?: string }
 
 export type WriteVerdict =
@@ -44,7 +46,7 @@ export const verifyWriteChain = (revisions: RevisionEntry[], expected: string, o
   const ids = orderRevisions(revisions);
   const i = ids.indexOf(ours);
   if (i > 0) {
-    const previous = ids[i - 1];
+    const previous = must(ids[i - 1], 'révision précédente');
     return previous === expected ? { kind: 'clean' } : { kind: 'intervened', otherRevisionId: previous };
   }
   if (i === 0) {
@@ -54,6 +56,6 @@ export const verifyWriteChain = (revisions: RevisionEntry[], expected: string, o
   // Notre révision n'apparaît pas encore (liste en retard). Si des révisions suivent déjà
   // `expected`, ce ne sont pas les nôtres : quelqu'un d'autre a écrit.
   const e = ids.indexOf(expected);
-  if (e >= 0 && e < ids.length - 1) return { kind: 'intervened', otherRevisionId: ids[ids.length - 1] };
+  if (e >= 0 && e < ids.length - 1) return { kind: 'intervened', otherRevisionId: must(ids.at(-1), 'dernière révision') };
   return { kind: 'unknown' };
 };

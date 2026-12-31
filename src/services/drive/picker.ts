@@ -4,6 +4,7 @@
 // Découpé de googleDriveService.ts sans changement de comportement.
 // ================================================
 import { CLIENT_ID, PickerCallbackData, PickerApi, googleWindow, GAPI_SRC, loadScript, waitFor, getAccessToken, authedFetch } from './session';
+import { must } from '../../lib/must';
 
 // --- GOOGLE PICKER (sélection de fichiers existants sur le Drive de l'utilisateur) ---
 //
@@ -58,7 +59,7 @@ export const openDrivePicker = async (pickerApiKey: string): Promise<PickedDrive
       // numérique du CLIENT_ID), le fichier choisi apparaît sélectionnable dans le
       // Picker mais l'accès n'est en réalité JAMAIS accordé — la lecture suivante
       // échoue avec un 404 "fileId" alors que le fichier existe bel et bien.
-      .setAppId(CLIENT_ID.split('-')[0])
+      .setAppId(must(CLIENT_ID.split('-')[0], 'numéro du projet Google'))
       .setDeveloperKey(pickerApiKey)
       .setCallback((data: PickerCallbackData) => {
         if (data.action === picker.Action.PICKED) {

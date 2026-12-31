@@ -17,6 +17,7 @@
 // ================================================
 
 import { clockDate } from './clock';
+import { must } from './must';
 
 const BACKUP_FORMAT = 'pecule-backup';
 const BACKUP_VERSION = 1;
@@ -50,7 +51,7 @@ export class CloudBackupError extends Error {
 
 export const b64urlEncode = (bytes: Uint8Array): string => {
   let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
 
@@ -134,7 +135,7 @@ export const parseRecoveryCode = (input: string): ParsedCode => {
     if (bits >= 8) { bytes[n++] = (value >>> (bits - 8)) & 0xff; bits -= 8; value &= (1 << bits) - 1; }
   }
   if (value !== 0) return { ok: false, reason: 'typo' }; // bits de remplissage non nuls
-  const check = (vals[DATA_CHARS] << 5) | vals[DATA_CHARS + 1];
+  const check = (must(vals[DATA_CHARS], 'caractère de contrôle') << 5) | must(vals[DATA_CHARS + 1], 'caractère de contrôle');
   if (check !== crc16(bytes) >>> 6) return { ok: false, reason: 'typo' };
   return { ok: true, bytes };
 };

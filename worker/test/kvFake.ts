@@ -13,11 +13,20 @@ export class MemoryKV {
     return e;
   }
 
-  async get(key: string, type?: string | { type?: string }): Promise<any> {
+  /** Comme KVNamespace : l'appelant dit la forme attendue. */
+  async get<T = unknown>(key: string, type?: string | { type?: string }): Promise<T | null> {
     const e = this.live(key);
     if (!e) return null;
     const t = typeof type === 'string' ? type : type?.type;
-    return t === 'json' ? JSON.parse(e.value) : e.value;
+    const value: T = t === 'json' ? JSON.parse(e.value) : e.value;
+    return value;
+  }
+
+  /** Valeur JSON qui doit être là, dans la forme dite par le test. */
+  async json<T>(key: string): Promise<T> {
+    const value = await this.get<T>(key, 'json');
+    if (value === null) throw new Error(`KV : « ${key} » absent`);
+    return value;
   }
 
   async put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> {
@@ -28,7 +37,7 @@ export class MemoryKV {
 
   async delete(key: string): Promise<void> { this.writes++; this.data.delete(key); }
 
-  async list(opts: { prefix?: string; cursor?: string } = {}): Promise<any> {
+  async list(opts: { prefix?: string; cursor?: string } = {}): Promise<{ keys: { name: string }[]; list_complete: true; cursor: string }> {
     const keys = [...this.data.keys()].filter(k => this.live(k) && k.startsWith(opts.prefix || '')).sort().map(name => ({ name }));
     return { keys, list_complete: true, cursor: '' };
   }

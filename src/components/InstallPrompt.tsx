@@ -11,6 +11,7 @@ import { storageKey } from '../lib/storageKeys';
 import { Smartphone, X } from 'lucide-react';
 import { Button, IconButton } from './ui';
 import { canPromptInstall, isStandalone, mobilePlatform, onInstallAvailabilityChange, promptInstall } from '../services/installPrompt';
+import { ignore } from '../lib/ignore';
 
 const DISMISS_KEY = storageKey('installPromptDismissedAt');
 const DISMISS_DAYS = 30;
@@ -19,7 +20,7 @@ const recentlyDismissed = () => {
   try {
     const at = Number(localStorage.getItem(DISMISS_KEY) || 0);
     return clockMs() - at < DISMISS_DAYS * 86_400_000;
-  } catch { return false; }
+  } catch (e) { return ignore('stockage bloqué : la carte se montre', false)(e); }
 };
 
 export const InstallPrompt: React.FC = () => {

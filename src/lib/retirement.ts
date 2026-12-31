@@ -34,7 +34,8 @@ export const marginalTaxRate = (taxableIncome: number, brackets: TaxBracket[]): 
     .map(b => ({ limit: b.limit === null || b.limit === undefined ? Infinity : b.limit, rate: b.rate }))
     .sort((a, b) => (a.limit === b.limit ? 0 : a.limit - b.limit));
   for (const b of sorted) if (taxableIncome <= b.limit) return b.rate;
-  return sorted.length > 0 ? sorted[sorted.length - 1].rate : 0;
+  const top = sorted.at(-1);
+  return top ? top.rate : 0;
 };
 
 /** Lignes d'arrivée des transferts d'un PER vers un autre : marquées, ou dont l'autre moitié sort d'un PER. */

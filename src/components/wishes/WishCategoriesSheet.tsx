@@ -88,7 +88,7 @@ export const WishCategoriesSheet: React.FC<WishCategoriesSheetProps> = ({ catego
               <div className="flex items-center gap-1">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-on-surface break-words">{name}</p>
-                  <p className="text-xs text-on-surface-variant">{(counts[name] ?? 0) === 0 ? 'Aucune envie' : envies(counts[name])}</p>
+                  <p className="text-xs text-on-surface-variant">{(counts[name] ?? 0) === 0 ? 'Aucune envie' : envies(counts[name] ?? 0)}</p>
                 </div>
                 <IconButton icon={Pencil} label={`Renommer ${name}`} onClick={() => { setRemoving(null); setError(null); setEditing({ name, text: name }); }} />
                 {categories.length > 1 && <IconButton icon={Trash2} tone="danger" label={`Retirer ${name}`} onClick={() => { setEditing(null); startRemove(name); }} />}

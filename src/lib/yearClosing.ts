@@ -36,7 +36,7 @@ import { EPS, round2, signedAmount } from './money';
 
 export type YearClosingStepId = 'balances' | 'interest' | 'statements' | 'restitution' | 'review' | 'tax-return' | 'fiscal-params' | 'archive' | 'close';
 type Config = GlobalAppData['config'];
-export { CLOSING_CHECKS, addClosingChecks, noInterestCheck, setClosingCheck, type YearClosings } from './closingChecks';
+export { CLOSING_CHECKS, addClosingChecks, noInterestCheck, setClosingCheck } from './closingChecks';
 
 /** Ce que fait un bouton de la clôture ; l'écran relie chaque action à son gestionnaire. */
 export type YearClosingAction =

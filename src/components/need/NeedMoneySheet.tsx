@@ -83,8 +83,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({ accounts, config
   const dateOk = ISO_DAY.test(needDate) && needDate >= today;
   const step1Ok = amount !== null && amount > 0 && dateOk;
   const future = needDate > today;
-  const asOf = parseISODate(today);
-  const sources = useMemo(() => needSources(accounts, fiscalConfig, asOf), [accounts, fiscalConfig, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sources = useMemo(() => needSources(accounts, fiscalConfig, parseISODate(today)), [accounts, fiscalConfig, today]);
   const dest = payAccountOf({ accounts, config });
   const withParents = hasParentalCapital(accounts);
 

@@ -4,6 +4,7 @@
 // comme sur le graphique d'évolution, pour ne jamais compter sur la seule couleur.
 import React from 'react';
 import { MoneyText } from '../ui';
+import { must } from '../../lib/must';
 import { availabilityShares } from '../../lib/homeSeries';
 
 export interface AvailabilitySegment {
@@ -25,12 +26,13 @@ const pct = (n: number) => `${Math.round(n)} %`;
 
 export const AvailabilityBar: React.FC<{ segments: AvailabilitySegment[]; children?: React.ReactNode }> = ({ segments, children }) => {
   const shares = availabilityShares(segments.map(s => s.amount));
+  const shareOf = (i: number) => must(shares[i], 'part du segment');
   return (
     <div>
       <p className="text-sm font-medium text-on-surface-variant mb-2">Disponibilité</p>
       <div className="flex h-3 w-full gap-0.5 rounded-full overflow-hidden bg-surface-container-highest" aria-hidden="true">
-        {segments.map((s, i) => shares[i] > 0 && (
-          <div key={s.key} className={`h-full ${s.color}`} style={{ width: `${shares[i]}%`, backgroundImage: s.hatch ? HATCH[s.hatch] : undefined }} />
+        {segments.map((s, i) => shareOf(i) > 0 && (
+          <div key={s.key} className={`h-full ${s.color}`} style={{ width: `${shareOf(i)}%`, backgroundImage: s.hatch ? HATCH[s.hatch] : undefined }} />
         ))}
       </div>
       <dl className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-3">
@@ -44,7 +46,7 @@ export const AvailabilityBar: React.FC<{ segments: AvailabilitySegment[]; childr
             </dt>
             <dd className="text-base font-medium text-on-surface">
               <MoneyText value={s.amount} decimals={0} />
-              <span className="ml-1.5 text-xs font-normal text-on-surface-variant tabular-nums">{pct(shares[i])}</span>
+              <span className="ml-1.5 text-xs font-normal text-on-surface-variant tabular-nums">{pct(shareOf(i))}</span>
             </dd>
             <dd className="text-xs text-on-surface-variant">{s.hint}</dd>
           </div>

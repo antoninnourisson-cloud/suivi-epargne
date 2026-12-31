@@ -7,6 +7,7 @@
 import {
   isBackendEnabled, getVapidPublicKey, registerPushSubscription, unregisterPushSubscription, sendTestPush,
 } from './backendService';
+import { ignore } from '../lib/ignore';
 
 export type PushState =
   | 'unavailable'   // pas de serveur configuré
@@ -83,7 +84,7 @@ export const refreshPushRegistration = async (): Promise<boolean> => {
     if (!subscription) return false;
     await registerPushSubscription(subscription.toJSON());
     return true;
-  } catch { return false; }
+  } catch (e) { return ignore('hors ligne : repris à la prochaine ouverture', false)(e); }
 };
 
 export const disablePush = async (): Promise<void> => {
@@ -92,7 +93,7 @@ export const disablePush = async (): Promise<void> => {
   if (!subscription) return;
   // Côté serveur d'abord : même si la désinscription locale échoue, le serveur n'enverra
   // plus rien à cet appareil.
-  await unregisterPushSubscription(subscription.endpoint).catch(() => undefined);
+  await unregisterPushSubscription(subscription.endpoint).catch(ignore('hors ligne : le serveur retire les abonnements morts'));
   await subscription.unsubscribe();
 };
 

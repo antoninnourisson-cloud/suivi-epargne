@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { fractionToPercent, isAmbiguousThousands, parseFrenchNumber, percentToFraction, safeNumber } from './numbers';
+import { fractionToPercent, isAmbiguousThousands, parseFrenchNumber, percentToFraction } from './numbers';
 
 describe('parseFrenchNumber', () => {
   it('accepte la virgule décimale française', () => {
@@ -95,24 +95,6 @@ describe('formats ambigus ou exotiques refusés (FIN-06)', () => {
     fc.assert(fc.property(fc.integer({ min: 1, max: 999 }), fc.integer({ min: 0, max: 999 }), (head, tail) => {
       expect(parseFrenchNumber(`${head}.${String(tail).padStart(3, '0')}`)).toBeNull();
     }), { numRuns: 300 });
-  });
-});
-
-describe('safeNumber', () => {
-  it('ne propage jamais NaN', () => {
-    expect(safeNumber('')).toBe(0);
-    expect(safeNumber('abc')).toBe(0);
-    expect(Number.isNaN(safeNumber('abc'))).toBe(false);
-  });
-
-  it('respecte le fallback fourni', () => {
-    expect(safeNumber('', 0.2232)).toBe(0.2232);
-    expect(safeNumber('abc', 42)).toBe(42);
-  });
-
-  it('parse normalement une valeur valide', () => {
-    expect(safeNumber('0,2232')).toBe(0.2232);
-    expect(safeNumber('12')).toBe(12);
   });
 });
 

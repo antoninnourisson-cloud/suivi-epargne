@@ -12,6 +12,7 @@ import { DAY } from '../sessions';
 import type { PushMessage } from '../webpush';
 import { json } from './http';
 import type { Env } from '../index';
+import { ignore } from '../../../src/lib/ignore';
 
 interface Snooze { snooze: string; until: number }
 
@@ -35,7 +36,7 @@ const readSnooze = async (env: Env, token: unknown): Promise<string | null> => {
     const { plaintext } = await decryptWithFallback(token, env.ENCRYPTION_KEY, env.ENCRYPTION_KEY_PREVIOUS);
     const s = JSON.parse(plaintext) as Partial<Snooze>;
     return typeof s.snooze === 'string' && canSnooze(s.snooze) && Number(s.until) > clockMs() ? s.snooze : null;
-  } catch { return null; } // jeton inventé, abîmé, ou d'une clé disparue : le téléphone dira « trop tard »
+  } catch (e) { return ignore('jeton inventé, abîmé, ou d\'une clé disparue : le téléphone dira « trop tard »', null)(e); }
 };
 
 export const handleSnooze = async (req: Request, env: Env): Promise<Response> => {

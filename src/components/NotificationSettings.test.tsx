@@ -4,9 +4,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
+const pushState = vi.hoisted(() => vi.fn<() => Promise<string>>(() => Promise.resolve('enabled')));
 vi.mock('../services/backendService', () => ({ isBackendEnabled: () => true }));
 vi.mock('../services/pushService', () => ({
-  getPushState: () => Promise.resolve('enabled'),
+  getPushState: () => pushState(),
   enablePush: vi.fn(), disablePush: vi.fn(), sendTestPush: vi.fn(), isIosOutsideHomeScreen: () => false,
 }));
 
@@ -17,6 +18,16 @@ afterEach(cleanup);
 const PARENTS = 'Capital des parents : intérêts et restitution';
 
 describe('NotificationSettings', () => {
+  it('état illisible : dit la panne et « Réessayer », jamais « non disponibles sur cet appareil »', async () => {
+    pushState.mockRejectedValueOnce(new Error('InvalidStateError'));
+    render(<NotificationSettings prefs={{}} onChangePrefs={() => {}} />);
+    expect(await screen.findByText(/n'a pas pu être lu/)).toBeTruthy();
+    expect(screen.queryByText(/ne prend pas en charge/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByRole('button', { name: /Envoyer un test/ })).toBeTruthy();
+    expect(screen.queryByText(/n'a pas pu être lu/)).toBeNull();
+  });
+
   it('propose le type « Capital des parents » tant qu\'il en reste, plus en mode solo', () => {
     const { rerender } = render(<NotificationSettings prefs={{}} onChangePrefs={() => {}} />);
     expect(screen.getByRole('checkbox', { name: PARENTS })).toBeTruthy();

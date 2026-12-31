@@ -8,6 +8,7 @@ import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { accountCeiling, balanceAt, existedAt, internalTransfers, isSavingsAccount, isWithdrawalFlow, settledMovements } from './finance';
 import { formatEUR, formatSignedEUR } from './format';
 import { SAVINGS_TIERS } from './motivation';
+import { must } from './must';
 
 export interface CurveMark {
   /** 'YYYY-MM' : mois du point marqué. */
@@ -57,13 +58,19 @@ export const curveMarks = (history: PortfolioSnapshot[], data: StoryData): Curve
       const ceiling = accountCeiling(a, data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG);
       const full = months.map(month => balanceAt(a, endOf(month), 'total') >= ceiling - 0.5);
       // Ajouté à Pécule déjà plein : il ne s'est pas rempli ce mois-là.
-      const at = full.findIndex((f, i) => i > 0 && f && !full[i - 1] && existedAt(a, endOf(months[i - 1])));
-      if (at > 0) add(months[at], 2, ceiling, `${a.name} plein (${eur(ceiling)}).`);
+      const at = full.findIndex((f, i) => {
+        const previous = months[i - 1];
+        return previous !== undefined && f && !full[i - 1] && existedAt(a, endOf(previous));
+      });
+      if (at > 0) add(must(months[at], 'mois du plafond atteint'), 2, ceiling, `${a.name} plein (${eur(ceiling)}).`);
     }
   }
   for (const tier of SAVINGS_TIERS) {
-    const at = points.findIndex((p, i) => i > 0 && p.ownedAmount >= tier && points[i - 1].ownedAmount < tier);
-    if (at > 0) add(months[at], 3, tier, `${eur(tier)} à vous, pour la première fois.`);
+    const at = points.findIndex((p, i) => {
+      const previous = points[i - 1];
+      return previous !== undefined && p.ownedAmount >= tier && previous.ownedAmount < tier;
+    });
+    if (at > 0) add(must(months[at], 'mois du palier'), 3, tier, `${eur(tier)} à vous, pour la première fois.`);
   }
   for (const p of data.pays ?? []) {
     const extra = p.kind === 'extra' ? p.amount : p.bonus ?? 0;

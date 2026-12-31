@@ -11,6 +11,7 @@ import { Button, TextField } from '../ui';
 import { Hint, useCardSummary } from './SettingsCard';
 import { SwitchRow } from './fields';
 import { fieldClass } from '../ui/TextField';
+import { ignore } from '../../lib/ignore';
 
 // Délai avant verrouillage : mesuré depuis le passage en arrière-plan (voir useAppLock).
 const DELAY_LABEL: Record<LockDelayMs, string> = {
@@ -27,7 +28,7 @@ export const LockSection: React.FC = () => {
   const [lockAvailable, setLockAvailable] = useState(false);
   const [biometricOn, setBiometricOn] = useState(isBiometricEnabled());
   const [lockError, setLockError] = useState<string | null>(null);
-  useEffect(() => { isLockAvailable().then(setLockAvailable).catch(() => setLockAvailable(false)); }, []);
+  useEffect(() => { isLockAvailable().then(setLockAvailable).catch(ignore('empreinte indisponible : le code reste proposé')); }, []);
 
   const toggleBiometric = async () => {
     setLockError(null);

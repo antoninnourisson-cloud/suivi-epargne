@@ -33,6 +33,8 @@
 // Tout autre POST, PUT... est relayé sans modification.
 // ================================================
 
+import { ignore } from '../../src/lib/ignore';
+
 const CANONICAL_HOST = 'pecule-app.com';
 
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -141,18 +143,16 @@ const blockedSite = (raw: unknown): string => {
   try {
     const u = new URL(raw);
     return ['http:', 'https:', 'ws:', 'wss:'].includes(u.protocol) ? u.origin : u.protocol.slice(0, -1).slice(0, 20);
-  } catch {
-    return 'inconnu';
-  }
+  } catch (e) { return ignore('adresse illisible', 'inconnu')(e); }
 };
 
 const pathOf = (raw: unknown): string => {
   if (typeof raw !== 'string') return 'inconnu';
-  try { return new URL(raw).pathname.slice(0, 100); } catch { return 'inconnu'; }
+  try { return new URL(raw).pathname.slice(0, 100); } catch (e) { return ignore('adresse illisible', 'inconnu')(e); }
 };
 
 const directiveOf = (raw: unknown): string => {
-  const first = typeof raw === 'string' ? raw.trim().split(/\s+/)[0] : '';
+  const first = typeof raw === 'string' ? raw.trim().split(/\s+/)[0] ?? '' : '';
   return /^[a-z-]{1,40}$/.test(first) ? first : 'inconnu';
 };
 
@@ -165,7 +165,8 @@ const logViolation = (v: Record<string, unknown>): void => {
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 const handleCspReport = async (request: Request): Promise<Response> => {
-  const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  const [mime = ''] = (request.headers.get('Content-Type') || '').split(';');
+  const type = mime.trim().toLowerCase();
   if (type !== 'application/csp-report' && type !== 'application/reports+json') return new Response(null, { status: 415 });
   if (Number(request.headers.get('Content-Length')) > CSP_REPORT_MAX_BYTES) return new Response(null, { status: 413 });
   const raw = await request.arrayBuffer();
@@ -179,9 +180,7 @@ const handleCspReport = async (request: Request): Promise<Response> => {
         if (isRecord(entry) && entry.type === 'csp-violation' && isRecord(entry.body)) logViolation(entry.body);
       }
     }
-  } catch {
-    // JSON illisible : rien à noter.
-  }
+  } catch (e) { ignore('JSON illisible : rien à noter.')(e); }
   return new Response(null, { status: 204 });
 };
 

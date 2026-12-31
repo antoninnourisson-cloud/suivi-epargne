@@ -15,6 +15,7 @@ import { AuthFailure, issuedNonces, readSession, requireSession, isEmailAllowed,
 import { pushKey, readPushList, writePushList, rememberRemovedSubscriptions, purgeUser } from './pushStore';
 import { scheduleBackupDeletion } from './backup';
 import type { Env } from '../index';
+import { ignore } from '../../../src/lib/ignore';
 
 const LOGIN_CODE_TTL = 60;       // minimum KV ; le code est effacé dès l'échange
 
@@ -67,7 +68,7 @@ export const handleAuthCallback = async (req: Request, env: Env, url: URL): Prom
 
   if (!tokens.id_token) return htmlPage(env, 'Connexion impossible', 'Identité Google manquante.', 502);
   let identity;
-  try { identity = decodeIdToken(tokens.id_token); } catch { identity = null; }
+  try { identity = decodeIdToken(tokens.id_token); } catch (e) { identity = ignore('identité illisible : connexion refusée juste après', null)(e); }
   if (!identity || !verifyIdTokenClaims(identity, env.GOOGLE_CLIENT_ID)) {
     if (tokens.refresh_token) await revokeToken(tokens.refresh_token);
     return htmlPage(env, 'Connexion impossible', 'Identité Google invalide pour cette application.', 502);

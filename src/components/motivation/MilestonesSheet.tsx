@@ -40,6 +40,7 @@ export const MilestonesSheet: React.FC<MilestonesSheetProps> = ({ open, onClose,
       <ul className="mt-5 space-y-2">
         {milestones.map(m => {
           const pct = Math.round((m.progress ?? 0) * 100);
+          const date = forecast?.dates[m.id];
           return (
             <li key={m.id} className={`p-4 rounded-xl ${m.achieved ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-low dark:bg-surface-container'}`}>
               <div className="flex items-start gap-3">
@@ -54,7 +55,7 @@ export const MilestonesSheet: React.FC<MilestonesSheetProps> = ({ open, onClose,
                     </span>
                   </p>
                   <p className="text-sm text-on-surface-variant mt-0.5">{m.detail}</p>
-                  {!m.achieved && forecast?.dates[m.id] && <p className="mt-0.5 text-sm font-medium text-primary">Vers {formatPeriod(forecast.dates[m.id])}</p>}
+                  {!m.achieved && date && <p className="mt-0.5 text-sm font-medium text-primary">Vers {formatPeriod(date)}</p>}
                   {!m.achieved && m.progress !== undefined && (
                     <div className="mt-2 h-1.5 rounded-full bg-surface-container-highest overflow-hidden" role="progressbar" aria-label={m.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
                       <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />

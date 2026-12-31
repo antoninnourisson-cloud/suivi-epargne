@@ -7,6 +7,7 @@
 // ================================================
 import { clockMs } from '../../src/lib/clock';
 import { b64urlDecode, b64urlEncode, randomToken, utf8 } from './crypto';
+import { ignore } from '../../src/lib/ignore';
 
 interface OriginConfig { APP_URL: string; LEGACY_APP_URL?: string; EXTRA_ORIGINS?: string }
 
@@ -47,7 +48,7 @@ export const safeReturnUrl = (candidate: string | null, env: OriginConfig): stri
     if (!ok) return env.APP_URL;
     u.hash = '';
     return u.toString();
-  } catch { return env.APP_URL; }
+  } catch (e) { return ignore('adresse de retour illisible : retour à l\'app', env.APP_URL)(e); }
 };
 
 // ---------- State OAuth signé ----------
@@ -80,15 +81,16 @@ export const signState = async (state: OAuthState, key: CryptoKey): Promise<stri
 export const verifyState = async (token: string | null, key: CryptoKey, nowMs = clockMs()): Promise<OAuthState | null> => {
   if (!token || token.length > 2048) return null;
   const m = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(token);
-  if (!m) return null;
+  const payload = m?.[1], signature = m?.[2];
+  if (payload === undefined || signature === undefined) return null;
   try {
-    const ok = await crypto.subtle.verify('HMAC', key, b64urlDecode(m[2]), utf8(m[1]));
+    const ok = await crypto.subtle.verify('HMAC', key, b64urlDecode(signature), utf8(payload));
     if (!ok) return null;
-    const state = JSON.parse(new TextDecoder().decode(b64urlDecode(m[1]))) as OAuthState;
+    const state = JSON.parse(new TextDecoder().decode(b64urlDecode(payload))) as OAuthState;
     if (typeof state.returnUrl !== 'string' || typeof state.nonce !== 'string' || typeof state.exp !== 'number') return null;
     if (nowMs > state.exp) return null;
     return state;
-  } catch { return null; }
+  } catch (e) { return ignore('adresse illisible : refusée', null)(e); }
 };
 
 export const readCookie = (req: Request, name: string): string | null => {
@@ -133,7 +135,7 @@ export const readBodyText = async (req: Request, max = MAX_BODY_BYTES): Promise<
     if (done) break;
     total += value.byteLength;
     if (total > max) {
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch(ignore('flux déjà coupé'));
       throw new BodyTooLargeError();
     }
     chunks.push(value);
@@ -151,5 +153,5 @@ export const readJsonBody = async (req: Request, max = MAX_BODY_BYTES): Promise<
   try {
     const v = JSON.parse(text);
     return v && typeof v === 'object' ? v : {};
-  } catch { return {}; }
+  } catch (e) { return ignore('JSON illisible : comme un corps vide, refusé par la route', {})(e); }
 };

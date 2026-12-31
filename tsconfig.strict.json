@@ -1,0 +1,8 @@
+{
+  // Le code livré, hors tests : un accès par indice ou par clé peut toujours manquer.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": true
+  },
+  "exclude": ["node_modules", "dist", "worker", "edge", "e2e", "**/*.test.ts", "**/*.test.tsx", "src/test"]
+}

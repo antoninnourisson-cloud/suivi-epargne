@@ -3,6 +3,7 @@
 // salaires seulement, une personne seule, barème connu aujourd'hui.
 import type { Donation, FiscalConfig, PayslipRecord } from '../types';
 import { computeDonationSummary, incomeTaxOnSalaries } from './finance';
+import { must } from './must';
 import { countedPayslips } from './payslipChecks';
 
 /** En dessous, trois primes ou un mois incomplet suffiraient à fausser l'année. */
@@ -34,7 +35,8 @@ export interface WithholdingCheck {
 
 const medianOf = (values: number[]): number => {
   const s = [...values].sort((a, b) => a - b), mid = Math.floor(s.length / 2);
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  const high = must(s[mid], 'une valeur à la médiane');
+  return s.length % 2 ? high : (must(s[mid - 1], 'la valeur sous la médiane') + high) / 2;
 };
 
 /** `months` : fiches utilisables ; le reste n'existe qu'à partir de WITHHOLDING_MIN_MONTHS. */

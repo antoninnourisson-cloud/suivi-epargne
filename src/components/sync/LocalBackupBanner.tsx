@@ -56,7 +56,7 @@ export const LocalBackupBanner: React.FC<{
       } : undefined,
     });
   });
-  const ignore = () => run(async () => {
+  const dismiss = () => run(async () => {
     const kept = await onIgnore();
     toast?.(kept
       ? { message: 'Sauvegarde ignorée. Elle est gardée 30 jours (Paramètres, Sauvegardes).', kind: 'success' }
@@ -74,7 +74,7 @@ export const LocalBackupBanner: React.FC<{
       </div>
       <div className="flex flex-wrap items-center gap-2 shrink-0">
         <Button variant="filled" disabled={busy} onClick={() => void restore()}>Restaurer cette sauvegarde</Button>
-        <Button variant="text" disabled={busy} onClick={() => void ignore()}>Ignorer</Button>
+        <Button variant="text" disabled={busy} onClick={() => void dismiss()}>Ignorer</Button>
       </div>
     </div>
   );

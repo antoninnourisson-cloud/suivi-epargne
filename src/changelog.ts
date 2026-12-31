@@ -13,7 +13,7 @@ export interface ChangelogEntry {
   items: string[];
 }
 
-export const CHANGELOG: ChangelogEntry[] = [
+export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
     version: '2026.12.31-6',
     date: '2026-12-31',

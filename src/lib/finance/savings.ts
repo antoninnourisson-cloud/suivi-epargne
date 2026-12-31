@@ -211,7 +211,8 @@ export const recordedRecurring = (
   const match = (r: RecurringMovement, sameLabel: boolean) => {
     const left = free.get(r.accountId) ?? [];
     const at = left.findIndex(mv => mv.type === r.type && Math.abs(mv.amount - r.amount) < EPS && (!sameLabel || name(mv.label) === name(r.label)));
-    if (at >= 0) { recorded.set(r.id, left[at].id); left.splice(at, 1); }
+    const found = left[at];
+    if (found) { recorded.set(r.id, found.id); left.splice(at, 1); }
   };
   // Le mouvement qui porte le nom d'une échéance est à elle, même écartée ou pas encore venue.
   for (const r of active) match(r, true);

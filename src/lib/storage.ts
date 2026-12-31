@@ -2,16 +2,18 @@
 // navigation privée, stockage bloqué ou quota plein, la lecture rend la valeur par défaut
 // et l'écriture est simplement perdue (préférences, rien d'indispensable).
 
+import { ignore } from './ignore';
+
 export const lsGet = (key: string): string | null => {
-  try { return localStorage.getItem(key); } catch { return null; }
+  try { return localStorage.getItem(key); } catch (e) { return ignore('stockage bloqué', null)(e); }
 };
 
 export const lsSet = (key: string, value: string): void => {
-  try { localStorage.setItem(key, value); } catch { /* quota ou stockage bloqué */ }
+  try { localStorage.setItem(key, value); } catch (e) { ignore('quota ou stockage bloqué')(e); }
 };
 
 export const lsDel = (key: string): void => {
-  try { localStorage.removeItem(key); } catch { /* stockage bloqué */ }
+  try { localStorage.removeItem(key); } catch (e) { ignore('stockage bloqué')(e); }
 };
 
 /**
@@ -24,7 +26,7 @@ export const lsGetJSON = <T>(key: string, fallback: T, isValid?: (v: unknown) =>
     if (!raw) return fallback;
     const value: unknown = JSON.parse(raw);
     return !isValid || isValid(value) ? value as T : fallback;
-  } catch { return fallback; }
+  } catch (e) { return ignore('illisible ou bloqué : valeur par défaut de l\'appelant', fallback)(e); }
 };
 
 export const lsSetJSON = (key: string, value: unknown): void => lsSet(key, JSON.stringify(value));

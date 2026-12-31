@@ -3,6 +3,7 @@ import worker, { Env } from '../src/index';
 import { createSession } from '../src/sessions';
 import { b64urlEncode, encryptString, utf8 } from '../src/crypto';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
+import type { StoredSubscription } from '../src/subscriptions';
 
 const APP = 'https://owner.github.io/suivi-epargne/';
 const ORIGIN = 'https://owner.github.io';
@@ -88,7 +89,7 @@ describe('connexion OAuth', () => {
 
     const ex = await post('/auth/exchange', undefined, { code });
     expect(ex.status).toBe(200);
-    const body = await ex.json() as any;
+    const body = await ex.json<Record<string, unknown>>();
     expect(Object.keys(body).sort()).toEqual(['access_token', 'expires_in', 'session']);
     expect(body.access_token).toBe('ya29.access');
     expect(kv.keysWithPrefix('code:')).toEqual([]);
@@ -197,8 +198,8 @@ describe('déconnexions', () => {
     await post('/push/subscribe', a.token, { subscription: await subscription(1) });
     await post('/push/subscribe', b.token, { subscription: await subscription(2) });
     await post('/auth/logout', a.token);
-    const list = await kv.get('push:u1', 'json');
-    expect(list.map((x: any) => x.endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/device-2']);
+    const list = await kv.json<StoredSubscription[]>('push:u1');
+    expect(list).toMatchObject([{ endpoint: 'https://fcm.googleapis.com/fcm/send/device-2' }]);
     expect(await kv.get('sessions:u1', 'json')).toEqual([b.hash]);
   });
 });
@@ -210,9 +211,9 @@ describe('appareils', () => {
     await post('/push/subscribe', a.token, { subscription: await subscription(1) });
     await post('/push/subscribe', b.token, { subscription: await subscription(2) });
     const res = await call('/push/devices', { token: a.token });
-    const { devices } = await res.json() as any;
+    const { devices } = await res.json<{ devices: { id: string; host: string; current: boolean; createdAt?: string }[] }>();
     expect(devices).toHaveLength(2);
-    expect(devices.map((d: any) => [d.host, d.current])).toEqual([['fcm.googleapis.com', true], ['fcm.googleapis.com', false]]);
+    expect(devices.map(d => [d.host, d.current])).toEqual([['fcm.googleapis.com', true], ['fcm.googleapis.com', false]]);
     expect(typeof devices[0].createdAt).toBe('string');
 
     expect(await (await post('/push/remove', a.token, { id: devices[1].id })).json()).toEqual({ ok: true, removed: true, devices: 1 });
@@ -226,7 +227,7 @@ describe('appareils', () => {
     const keys = await makeKeys();
     expect((await post('/push/subscribe', token, { subscription: { endpoint: 'https://evil.example/x', keys } })).status).toBe(400);
     await post('/push/subscribe', token, { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/z', keys, extra: 'x', expirationTime: null } });
-    const [stored] = await kv.get('push:u1', 'json');
+    const [stored] = await kv.json<StoredSubscription[]>('push:u1');
     expect(Object.keys(stored).sort()).toEqual(['createdAt', 'endpoint', 'keys', 'sessionHash']);
     expect(stored.sessionHash).toBe(hash);
   });
@@ -238,7 +239,7 @@ describe('appareils', () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: 'TOO_MANY_DEVICES' });
     // Un abonnement orphelin (session expirée) ne compte plus.
-    const list = await kv.get('push:u1', 'json');
+    const list = await kv.json<StoredSubscription[]>('push:u1');
     list[0].sessionHash = 'session-disparue';
     await kv.put('push:u1', JSON.stringify(list));
     expect((await post('/push/subscribe', token, { subscription: await subscription(10) })).status).toBe(200);
@@ -249,7 +250,7 @@ describe('appareils', () => {
     await kv.put('push:u1', JSON.stringify([sub]));
     const { token, hash } = await createSession(kv.asKV(), 'u1', 'me@example.com');
     await post('/push/subscribe', token, { subscription: sub });
-    const list = await kv.get('push:u1', 'json');
+    const list = await kv.json<StoredSubscription[]>('push:u1');
     expect(list).toHaveLength(1);
     expect(list[0].sessionHash).toBe(hash);
   });
@@ -264,15 +265,15 @@ describe('suppression des données serveur', () => {
   };
 
   it('POST /account/delete efface tout et révoque le refresh token chez Google', async () => {
-    const f = vi.fn(async () => new Response('', { status: 200 }));
+    const f = vi.fn<typeof fetch>(async () => new Response('', { status: 200 }));
     vi.stubGlobal('fetch', f);
     const a = await createSession(kv.asKV(), 'u1', 'me@example.com');
     await createSession(kv.asKV(), 'u1', 'me@example.com');
     await seed();
     const res = await post('/account/delete', a.token);
     expect(await res.json()).toEqual({ ok: true, googleRevoked: true });
-    expect(String((f.mock.calls[0] as any[])[0])).toBe('https://oauth2.googleapis.com/revoke');
-    expect(String(((f.mock.calls[0] as any[])[1] as RequestInit).body)).toBe('token=1%2F%2Frt');
+    expect(String(f.mock.calls[0][0])).toBe('https://oauth2.googleapis.com/revoke');
+    expect(String(f.mock.calls[0][1]?.body)).toBe('token=1%2F%2Frt');
     expect([...kv.data.keys()].sort()).toEqual(['sent:u11:recap:2026-09']);
   });
 
@@ -305,8 +306,7 @@ describe('tâche quotidienne', () => {
     expect(kv.keysWithPrefix('sent:')).toEqual([]);
     expect(kv.keysWithPrefix('push:')).toEqual([]);
     const health = await kv.get('health:cron', 'json');
-    expect(health).toMatchObject({ ok: true, usersProcessed: 1 });
-    expect(typeof health.lastRunAt).toBe('string');
+    expect(health).toMatchObject({ ok: true, usersProcessed: 1, lastRunAt: expect.any(String) });
   });
 
   it('autre échec Google : prévient de se reconnecter, au plus une fois tous les 3 jours, et retire les abonnements orphelins', async () => {
@@ -318,7 +318,7 @@ describe('tâche quotidienne', () => {
     }));
     const { token } = await createSession(kv.asKV(), 'u1', 'me@example.com');
     await post('/push/subscribe', token, { subscription: await subscription(1) });
-    const list = await kv.get('push:u1', 'json');
+    const list = await kv.json<StoredSubscription[]>('push:u1');
     const legacy = await subscription(2);                                            // ancien, sans session : gardé
     const orphan = { ...(await subscription(3)), sessionHash: 'session-disparue' }; // session disparue : retiré
     await kv.put('push:u1', JSON.stringify([...list, legacy, orphan]));
@@ -326,7 +326,7 @@ describe('tâche quotidienne', () => {
 
     await runCron();
     expect(pushes.sort()).toEqual([list[0].endpoint, legacy.endpoint].sort());
-    expect((await kv.get('push:u1', 'json')).map((x: any) => x.endpoint)).toEqual([list[0].endpoint, legacy.endpoint]);
+    expect((await kv.json<StoredSubscription[]>('push:u1')).map(x => x.endpoint)).toEqual([list[0].endpoint, legacy.endpoint]);
     expect(kv.data.get('sent:u1:reconnect')!.expiresAt! - Date.now()).toBeLessThanOrEqual(3 * 86_400_000);
 
     await runCron(); // le lendemain, rien de plus

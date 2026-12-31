@@ -24,6 +24,7 @@
 // ================================================
 import { AccountType, FiscalConfig, PayRecord, PayslipRecord, SavingsAccount, AccountMovement, StudentLoan } from '../types';
 import { cryptoDisposalsOfYear, SavingsSplit } from './finance';
+import { must } from './must';
 import { netAnnualRate, netMonthlyRateSchedule } from './projection';
 import { loanPayments, type LoanOutflows } from './loan';
 import { prepayLoan, type LoanPrepay } from './loanPrepay';
@@ -311,7 +312,8 @@ const runPath = (ctx: PathContext, plan: PathPlan, record?: PurchaseOutcome[]): 
 const quantile = (sorted: number[], q: number) => {
   const pos = (sorted.length - 1) * q;
   const lo = Math.floor(pos), hi = Math.ceil(pos);
-  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+  const low = must(sorted[lo], 'un tirage sous le quantile');
+  return low + (must(sorted[hi], 'un tirage au-dessus du quantile') - low) * (pos - lo);
 };
 
 const firstReach = (series: number[], target: number): number | null => {
@@ -372,7 +374,7 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
     const repay = runPath(long, scenarioPlan);
     if (!repay.prepay) return undefined;
     const keep = runPath(long, { ...scenarioPlan, prepay: undefined });
-    const endOf = (p: PathResult) => p.series[endMonth] + p.pending;
+    const endOf = (p: PathResult) => must(p.series[endMonth], 'le total à la fin du prêt') + p.pending;
     return { ...repay.prepay, month: prepay.month, endMonth, gapAtEnd: endOf(repay) - endOf(keep) };
   };
 
@@ -393,9 +395,9 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
     const shift = scenarioMonthly - planMonthly;
     const byMonth: number[][] = Array.from({ length: horizon + 1 }, () => []);
     for (let r = 0; r < runs; r++) {
-      const draws = Array.from({ length: horizon + 1 }, () => history[Math.min(history.length - 1, Math.floor(rng() * history.length))]);
-      const path = runPath(ctx, { ...scenarioPlan, deposit: m => (paused(m) ? 0 : draws[m] + shift) }).series;
-      path.forEach((v, m) => byMonth[m].push(v));
+      const draws = Array.from({ length: horizon + 1 }, () => must(history[Math.min(history.length - 1, Math.floor(rng() * history.length))], 'un mois passé tiré'));
+      const path = runPath(ctx, { ...scenarioPlan, deposit: m => (paused(m) ? 0 : must(draws[m], 'le tirage du mois') + shift) }).series;
+      path.forEach((v, m) => must(byMonth[m], 'les tirages du mois').push(v));
     }
     bands = { p10: [], p50: [], p90: [] };
     for (const vals of byMonth) {
@@ -404,20 +406,24 @@ export const simulate = (input: SimulatorInput): SimulatorResult => {
     }
   }
 
+  const scenarioAt = (m: number) => must(scenario[m], 'le total du scénario');
   const points: SimPoint[] = baseline.map((b, m) => ({
-    month: m, date: monthDate(input.today, m), baseline: b, scenario: scenario[m],
+    month: m, date: monthDate(input.today, m), baseline: b, scenario: scenarioAt(m),
     ...(bands ? { p10: bands.p10[m], p50: bands.p50[m], p90: bands.p90[m] } : {}),
   }));
   const target = input.target && input.target > 0 ? input.target : undefined;
   const inHorizon = (m?: number) => (m !== undefined && m <= horizon ? Math.max(1, m) : undefined);
 
+  const baselineEnd = must(baseline[horizon], "le total à l'horizon");
+  const scenarioEnd = scenarioAt(horizon);
+
   return {
     horizon,
     points,
-    start: baseline[0],
-    baselineEnd: baseline[horizon],
-    scenarioEnd: scenario[horizon],
-    gap: scenario[horizon] - baseline[horizon],
+    start: must(baseline[0], 'le total de départ'),
+    baselineEnd,
+    scenarioEnd,
+    gap: scenarioEnd - baselineEnd,
     monthly: { baseline: planMonthly, scenario: scenarioMonthly },
     restitution: { done, baselineMonth: inHorizon(plannedMonth), scenarioMonth: inHorizon(scenarioRestMonth), scenarioIgnored: done && !!restScenario },
     purchases: outcomes,

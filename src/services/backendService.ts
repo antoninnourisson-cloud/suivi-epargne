@@ -31,6 +31,7 @@ import { describeDevice } from '../lib/writeStamp';
 import { NetworkError } from '../lib/networkError';
 import { timedFetch } from './timedFetch';
 import { readServerWatch, type ServerFiscalWatch } from '../lib/fiscalWatchResult';
+import { ignore } from '../lib/ignore';
 
 export const BACKEND_URL: string = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
 export const isBackendEnabled = (): boolean => BACKEND_URL !== '';
@@ -68,7 +69,7 @@ interface DeviceKeyRecord {
 const b64url = (bytes: ArrayBuffer | Uint8Array): string => {
   const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let s = '';
-  for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+  for (const byte of u) s += String.fromCharCode(byte);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
 const sha256 = async (s: string): Promise<string> => b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -103,14 +104,14 @@ class KeyUnreadableError extends Error { constructor() { super('DEVICE_KEY_UNREA
 const loadKeyRecord = async (): Promise<DeviceKeyRecord | null> => {
   if (!keyStorageAvailable()) return null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    try { return (await keyDb<DeviceKeyRecord | undefined>('readonly', s => s.get(KEY_ID))) ?? null; } catch { /* nouvel essai */ }
+    try { return (await keyDb<DeviceKeyRecord | undefined>('readonly', s => s.get(KEY_ID))) ?? null; } catch (e) { ignore('nouvel essai')(e); }
   }
   throw new KeyUnreadableError();
 };
 const saveKeyRecord = (r: DeviceKeyRecord): Promise<unknown> => keyDb('readwrite', s => s.put(r, KEY_ID));
 const deleteKeyRecord = async (): Promise<void> => {
   if (!keyStorageAvailable()) return;
-  try { await keyDb('readwrite', s => s.delete(KEY_ID)); } catch { /* rien à effacer */ }
+  try { await keyDb('readwrite', s => s.delete(KEY_ID)); } catch (e) { ignore('rien à effacer')(e); }
 };
 
 /** Nouvelle paire : clé privée NON exportable (seule la page peut s'en servir, sans la lire). */
@@ -149,7 +150,7 @@ const rememberNonce = (res: Response): void => {
  */
 const learnNonce = async (res: Response): Promise<boolean> => {
   if (res.status !== 401) return false;
-  const body = await res.clone().json().catch(() => null) as { error?: string; nonce?: unknown } | null;
+  const body = await res.clone().json().catch(ignore('corps illisible : le code HTTP suffit', null)) as { error?: string; nonce?: unknown } | null;
   if ((body?.error !== 'PROOF_NONCE' && body?.error !== 'PROOF_REQUIRED') || typeof body.nonce !== 'string' || !NONCE_FORMAT.test(body.nonce)) return false;
   proofNonce = body.nonce;
   return true;
@@ -181,7 +182,7 @@ const bindSession = (token: string, tokenHash: string): Promise<DeviceKeyRecord 
   if (existing?.session === tokenHash) record = existing;
   else {
     record = { ...(await newKeyPair()), session: tokenHash, bound: false };
-    try { await saveKeyRecord(record); } catch { return null; } // stockage refusé : session non liée
+    try { await saveKeyRecord(record); } catch (e) { return ignore('stockage refusé : session non liée', null)(e); }
   }
   for (let attempt = 0; attempt < 2; attempt++) {
     let res: Response;
@@ -192,11 +193,11 @@ const bindSession = (token: string, tokenHash: string): Promise<DeviceKeyRecord 
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ key: record.jwk, ...(proof ? { proof } : {}), device: deviceLabel() }),
       }, BACKEND_SILENCE_MS, 'BACKEND_TIMEOUT');
-    } catch { return null; } // hors ligne : nouvel essai à la prochaine requête
+    } catch (e) { return ignore('hors ligne : nouvel essai à la prochaine requête', null)(e); }
     rememberNonce(res);
     if (res.ok) {
       record = { ...record, bound: true };
-      try { await saveKeyRecord(record); } catch { return null; }
+      try { await saveKeyRecord(record); } catch (e) { return ignore('stockage refusé : session non liée', null)(e); }
       return record;
     }
     if (res.status === 409) throw new BoundElsewhereError();
@@ -271,7 +272,7 @@ const call = async (path: string, init: RequestInit = {}, withSession = true, si
   // Clé illisible pour l'instant et session liée (preuve exigée) : échec passager, traité
   // comme « hors ligne », surtout pas comme une session expirée (qui effacerait la clé).
   if (keyUnreadable && res.status === 401) {
-    const body = await res.clone().json().catch(() => null) as { error?: string } | null;
+    const body = await res.clone().json().catch(ignore('corps illisible : le code HTTP suffit', null)) as { error?: string } | null;
     if (body?.error === 'PROOF_REQUIRED') throw new NetworkError('DEVICE_KEY_UNREADABLE');
   }
   // Pas encore de nonce (démarrage) ou nonce périmé : le serveur en rend un, un seul nouvel essai.
@@ -303,7 +304,7 @@ const prepareLoginKey = async (): Promise<DeviceKeyRecord | null> => {
     const record: DeviceKeyRecord = { ...(await newKeyPair()), bound: false };
     await withKeyLock(() => saveKeyRecord(record));
     return record;
-  } catch { return null; }
+  } catch (e) { return ignore('navigateur sans clé d\'appareil : session non liée', null)(e); }
 };
 
 /**
@@ -325,7 +326,7 @@ export const consumeLoginCode = async (): Promise<(AccessTokenResponse & { sessi
   if (key) {
     // `bound` absent : serveur d'avant la liaison ; elle sera tentée au premier appel.
     const record: DeviceKeyRecord = { ...key, session: await sha256(String(data.session)), bound: data.bound === true };
-    await withKeyLock(() => saveKeyRecord(record)).catch(() => undefined);
+    await withKeyLock(() => saveKeyRecord(record)).catch(ignore('stockage refusé : la liaison sera retentée'));
     boundMemo = record.bound ? record : null;
   }
   // La session n'est PAS enregistrée ici : l'appelant range d'abord le jeton d'accès, puis
@@ -351,7 +352,7 @@ export const fetchAccessToken = async (): Promise<AccessTokenResponse> => {
 };
 
 export const backendLogout = async (): Promise<void> => {
-  try { await call('/auth/logout', { method: 'POST' }); } catch { /* hors ligne : la session locale est effacée quand même */ }
+  try { await call('/auth/logout', { method: 'POST' }); } catch (e) { ignore('hors ligne : la session locale est effacée quand même')(e); }
   clearBackendSession();
 };
 
@@ -397,8 +398,8 @@ export const notifyLockResetRequested = async (requestedAt: Date): Promise<LockR
   try {
     const res = await call('/alert/lock-reset', { method: 'POST', body: JSON.stringify({ requestedAt: requestedAt.toISOString(), device: deviceLabel() }) });
     if (res.ok) return 'sent';
-    return res.status === 401 && !(await res.clone().json().catch(() => null) as { nonce?: unknown } | null)?.nonce ? 'no-session' : 'failed';
-  } catch { return 'failed'; }
+    return res.status === 401 && !(await res.clone().json().catch(ignore('corps illisible : le code HTTP suffit', null)) as { nonce?: unknown } | null)?.nonce ? 'no-session' : 'failed';
+  } catch (e) { return ignore<LockResetAlertResult>('hors ligne : dit par l\'appelant', 'failed')(e); }
 };
 
 // --- Appareils et données côté serveur ---

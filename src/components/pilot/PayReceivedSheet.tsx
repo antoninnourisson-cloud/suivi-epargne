@@ -73,6 +73,7 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
     typed, workAdvances, advanceIds, setAdvanceIds, refund, refundTooHigh, refundGuess,
   } = usePayReceivedForm(props);
   const { doc } = props;
+  const [firstSaving] = savingAccounts;
   const events = useMemo(() => (step === 0 ? buildAgenda(doc, parseISODate(today)).events : []), [step, doc, today]);
 
   // Épargne saisie trop haute : ce n'est pas la paie qui manque, et un geste suffit à corriger.
@@ -514,8 +515,8 @@ export const PayReceivedSheet: React.FC<SheetProps> = (props) => {
                 })}
               </ul>
             )}
-            {savingAccounts.length > 0 && (
-              <Button variant="text" size="sm" className="mt-1 -ml-3" onClick={() => setAdded(list => [...list, { id: `${clockMs()}-${list.length}`, accountId: (savingAccounts.find(a => !lines.some(l => l.accountId === a.id)) ?? savingAccounts[0]).id, amount: '', checked: true }])}>
+            {firstSaving && (
+              <Button variant="text" size="sm" className="mt-1 -ml-3" onClick={() => setAdded(list => [...list, { id: `${clockMs()}-${list.length}`, accountId: (savingAccounts.find(a => !lines.some(l => l.accountId === a.id)) ?? firstSaving).id, amount: '', checked: true }])}>
                 <Plus className="w-4 h-4" aria-hidden="true" /> Autre compte
               </Button>
             )}

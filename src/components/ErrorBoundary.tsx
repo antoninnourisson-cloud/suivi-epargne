@@ -126,8 +126,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode; 
  */
 const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
-// Même contrainte que React.lazy (ComponentType<any>) : tout autre type perd les props des écrans.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- même contrainte que React.lazy (ComponentType<any>) : tout autre type perd les props des écrans
 export const lazyWithRetry = <T extends React.ComponentType<any>>(factory: () => Promise<{ default: T }>): React.ComponentType<React.ComponentProps<T>> => {
   const makeLazy = () => React.lazy(async () => {
     try {

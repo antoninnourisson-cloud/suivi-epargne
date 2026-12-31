@@ -10,6 +10,7 @@ import { clockDate } from './clock';
 import { APP_VERSION } from '../appVersion';
 import { lsDel, lsGetJSON, lsSetJSON } from './storage';
 import { storageKey } from './storageKeys';
+import { ignore } from './ignore';
 
 /** D'où vient l'erreur. */
 export type ErrorSource = 'affichage' | 'script' | 'promesse' | 'chargement' | 'synchronisation';
@@ -65,7 +66,8 @@ export const componentNames = (componentStack: string): string[] => {
   const names: string[] = [];
   for (const line of componentStack.split('\n')) {
     const m = /^\s*(?:at|in)\s+([A-Za-z_$][\w$.]*)/.exec(line);
-    if (m && names[names.length - 1] !== m[1]) names.push(m[1]);
+    const name = m?.[1];
+    if (name !== undefined && names.at(-1) !== name) names.push(name);
   }
   return names;
 };
@@ -76,8 +78,9 @@ export const stackFrames = (stack: string): string[] => {
   for (const line of stack.split('\n')) {
     // Chrome : « at fn (url:1:2) » ou « at url:1:2 » ; Firefox, Safari : « fn@url:1:2 ».
     const m = /^\s*at\s+(?:(\S+)\s+\()?(.+?):(\d+):(\d+)\)?\s*$/.exec(line) ?? /^\s*([^@\s]*)@(.+?):(\d+):(\d+)\s*$/.exec(line);
-    if (!m) continue;
-    frames.push(`${m[1] || '?'} (${fileOf(m[2])}:${m[3]}:${m[4]})`);
+    const url = m?.[2];
+    if (!m || url === undefined) continue;
+    frames.push(`${m[1] || '?'} (${fileOf(url)}:${m[3]}:${m[4]})`);
     if (frames.length === 3) break;
   }
   return frames;
@@ -108,7 +111,7 @@ export const clearErrorJournal = (): void => lsDel(KEY);
 
 /** Note une erreur. Ne lève jamais : le journal ne doit pas devenir une source de pannes. */
 export const recordError = (source: ErrorSource, error: unknown, componentStack?: string | null): void => {
-  try { lsSetJSON(KEY, appendEntry(readErrorJournal(), toEntry(source, error, componentStack))); } catch { /* journal perdu */ }
+  try { lsSetJSON(KEY, appendEntry(readErrorJournal(), toEntry(source, error, componentStack))); } catch (e) { ignore('stockage plein : l\'erreur reste dans la console')(e); }
 };
 
 /** Texte à copier (une erreur par paragraphe). */

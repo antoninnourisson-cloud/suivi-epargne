@@ -9,8 +9,9 @@ export const useSwipeTabs = <T extends string>(tabs: readonly T[], current: T | 
       // Second doigt posé (zoom) : le geste en cours est abandonné, sans en commencer un autre.
       stop.current?.();
       stop.current = null;
-      if (current === undefined || e.touches.length !== 1 || hasOwnGesture(e.target, e.currentTarget)) return;
-      const p = e.touches[0], start = { x: p.clientX, y: p.clientY, t: e.nativeEvent.timeStamp };
+      const p = e.touches[0];
+      if (current === undefined || !p || e.touches.length !== 1 || hasOwnGesture(e.target, e.currentTarget)) return;
+      const start = { x: p.clientX, y: p.clientY, t: e.nativeEvent.timeStamp };
       const cancel = followTouch(e.target, {
         move: m => { if (m.touches.length > 1) cancel(); },
         end: up => {

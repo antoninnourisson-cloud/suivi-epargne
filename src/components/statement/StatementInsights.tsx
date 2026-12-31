@@ -68,7 +68,7 @@ export const StatementInsights: React.FC<StatementInsightsProps> = ({
   const feesDone = !!added.fees;
   const allFeesAfterAdd = [...known.bankFees, ...freshFees];
   const totalForYear = (y: number) => feesOfYear(feesDone ? allFeesAfterAdd : known.bankFees, y);
-  const singleYear = feeYears.length === 1 ? feeYears[0] : null;
+  const singleYear = feeYears.length === 1 ? feeYears[0] ?? null : null;
   const feesByYearText = listFr(feeYears.map(y => `${eur(fees.filter(f => f.date.startsWith(`${y}-`)).reduce((s, f) => s + f.amount, 0))} en ${y}`));
   const totalsByYearText = listFr(feeYears.map(y => `${eur(totalForYear(y))} en ${y}`));
 
@@ -109,7 +109,7 @@ export const StatementInsights: React.FC<StatementInsightsProps> = ({
                 text={<>Frais de la banque sur ce relevé : {singleYear !== null ? eur(fees.reduce((s, f) => s + f.amount, 0)) : feesByYearText}.</>}
                 detail={`${singleYear !== null ? `Total noté en ${singleYear} : ${eur(totalForYear(singleYear))}` : `Total noté : ${totalsByYearText}`}. À retrouver dans Pilotage › Abonnements.`}
                 onToggle={() => {
-                  if (feesDone) { const ids = new Set(added.fees.split(' ')); onUpdateBankFees(prev => prev.filter(f => !ids.has(f.id))); mark('fees', null); return; }
+                  if (added.fees) { const ids = new Set(added.fees.split(' ')); onUpdateBankFees(prev => prev.filter(f => !ids.has(f.id))); mark('fees', null); return; }
                   const next = freshFees.map(f => ({ ...f, id: crypto.randomUUID() }));
                   onUpdateBankFees(prev => [...prev, ...next]);
                   mark('fees', next.map(f => f.id).join(' '));

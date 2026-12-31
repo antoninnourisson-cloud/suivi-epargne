@@ -2,6 +2,7 @@
 // FILE: src/constants.ts
 // ================================================
 import { FiscalConfig, WorkBenefits, TaxBracket } from './types';
+import { must } from './lib/must';
 
 // Barèmes officiels de l'impôt sur le revenu (1 part), du plus ancien au plus récent.
 // `limit` = borne HAUTE de la tranche. Source : service-public.fr. En ajouter un chaque
@@ -36,7 +37,7 @@ export const TAX_SCALES: TaxScale[] = [
     ],
   },
 ];
-export const LATEST_TAX_SCALE = TAX_SCALES[TAX_SCALES.length - 1];
+export const LATEST_TAX_SCALE = must(TAX_SCALES.at(-1), 'barème le plus récent');
 
 // Plafond légal de l'abattement de 10 % sur les salaires. Exporté à part pour servir de
 // repli aux données utilisateur antérieures à l'ajout du champ (rétrocompatibilité).

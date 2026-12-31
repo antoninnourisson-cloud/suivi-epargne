@@ -31,6 +31,7 @@ import { restoreFailureMessage } from '../lib/restoreMessages';
 import {
   attemptMonthlyBackup, monthlyBackupMessage, monthlyBackupProblem, subscribeMonthlyBackup,
 } from '../hooks/portfolio/monthlyBackup';
+import { ignore } from '../lib/ignore';
 
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
@@ -208,7 +209,7 @@ export const CloudBackupPanel: React.FC<{
   const restore = () => run(async () => {
     const json = await decryptServerBackup(restoreDate, codeInput);
     let parsed: unknown;
-    try { parsed = JSON.parse(json); } catch { parsed = null; }
+    try { parsed = JSON.parse(json); } catch (e) { parsed = ignore('JSON illisible : dit juste après', null)(e); }
     if (validateImport(parsed).length > 0) { setError('Copie déchiffrée mais illisible par cette version de Pécule : rien n\'a été remplacé.'); return; }
     const label = dayLabel(restoreDate);
     confirm(`Remplacer vos données par la copie du ${label} ?`,
@@ -297,7 +298,7 @@ export const CloudBackupPanel: React.FC<{
             {enrolled && (backupCodeCheckDue(enrolled, clockDate())
               ? <span className="block font-medium text-tertiary">Votre code de secours n'a pas été retapé depuis un an : vérifiez qu'il est toujours à portée de main.</span>
               : enrolled.codeCheckedAt && <span className="block text-on-surface-variant">{status.openedAt && status.openedAt >= enrolled.codeCheckedAt ? 'Dernier essai réussi' : 'Code de secours vérifié'} le {new Date(enrolled.codeCheckedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</span>)}
-            {dates && <span className="block text-on-surface-variant">{hasCopies ? `${dates.length} copie${dates.length > 1 ? 's' : ''} sur le serveur, la dernière du ${dayLabel(dates[0])}.${enrolled && status.intactAt ? ` Contrôlée le ${new Date(status.intactAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} : intacte.` : ''}` : 'Aucune copie sur le serveur.'}</span>}
+            {dates && <span className="block text-on-surface-variant">{dates[0] !== undefined ? `${dates.length} copie${dates.length > 1 ? 's' : ''} sur le serveur, la dernière du ${dayLabel(dates[0])}.${enrolled && status.intactAt ? ` Contrôlée le ${new Date(status.intactAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} : intacte.` : ''}` : 'Aucune copie sur le serveur.'}</span>}
           </p>
 
           {copies.state === 'failed' && (

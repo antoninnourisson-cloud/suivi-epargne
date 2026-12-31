@@ -28,11 +28,12 @@ export const closedRecord = (account: SavingsAccount, others: readonly SavingsAc
   if (!isSavingsAccount(account.type)) return null;
   const links = new Set(others.filter(a => isSavingsAccount(a.type)).flatMap(a => a.movements.flatMap(m => (m.linkId ? [m.linkId] : []))));
   const legs = account.movements.filter(m => m.linkId && links.has(m.linkId)).sort((a, b) => a.date.localeCompare(b.date));
-  if (legs.length === 0) return null;
+  const [firstLeg] = legs;
+  if (!firstLeg) return null;
   let sum = 0, lowest = 0;
   for (const m of legs) { sum = round2(sum + signedAmount(m)); lowest = Math.min(lowest, sum); }
   const left = round2(sum - lowest);
-  const firstDay = accountStart(account) ?? account.movements.reduce((first, m) => (m.date < first ? m.date : first), legs[0].date);
+  const firstDay = accountStart(account) ?? account.movements.reduce((first, m) => (m.date < first ? m.date : first), firstLeg.date);
   const line = (id: string, date: string, amount: number, over: Pick<AccountMovement, 'label' | 'type'> & Partial<AccountMovement>): AccountMovement[] =>
     (amount < EPS ? [] : [{ id: `${account.id}:${id}`, date, amount, ...over }]);
   return {

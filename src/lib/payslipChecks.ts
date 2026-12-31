@@ -58,9 +58,10 @@ export const payslipConsistency = (f: PayslipExtractedData): PayslipWarning[] =>
     // Navigo remboursé : non soumis à cotisations, il s'ajoute après le brut.
     const ceiling = gross + (f.navigoRefund ?? 0) + NET_AFTER_TAX_TOLERANCE;
     const above = ([['netAmount', net], ['netPaid', netPaid]] as const).filter(([, v]) => has(v) && v > ceiling);
-    if (above.length > 0) {
+    const [firstAbove] = above;
+    if (firstAbove) {
       out.push({ id: 'net-above-gross', fields: [...above.map(([k]) => k), 'grossAmount'],
-        message: `Le net ${above.length > 1 ? 'avant impôt et le net payé dépassent' : above[0][0] === 'netAmount' ? 'avant impôt dépasse' : 'payé dépasse'} le brut (${eur(gross)}) : vérifiez ces montants.` });
+        message: `Le net ${above.length > 1 ? 'avant impôt et le net payé dépassent' : firstAbove[0] === 'netAmount' ? 'avant impôt dépasse' : 'payé dépasse'} le brut (${eur(gross)}) : vérifiez ces montants.` });
     }
     if (has(charges) && has(net)) {
       const expected = gross - charges + (f.navigoRefund ?? 0);

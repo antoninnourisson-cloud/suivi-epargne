@@ -18,6 +18,7 @@ import { createSession, loadSession, readSessionIndex, deleteAllSessions } from 
 import { b64urlEncode, encryptString, decryptString, decryptWithFallback, DecryptError } from '../src/crypto';
 import { CronErrors, appendCronLog, readCronLog } from '../src/cronLog';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
+import type { UserRecord } from '../src/userRecords';
 import { AccountType } from '../../src/types';
 
 const APP = 'https://pecule-app.com/';
@@ -193,7 +194,7 @@ describe('ENCRYPTION_KEY_PREVIOUS', () => {
     const res = await post('/token', token);
     expect(res.status).toBe(200);
     expect(refreshSeen).toEqual(['1//rt-old-key']);
-    const stored = (await kv.get('user:u1', 'json')).refreshTokenEnc as string;
+    const stored = (await kv.json<UserRecord>('user:u1')).refreshTokenEnc;
     expect(await decryptString(stored, env.ENCRYPTION_KEY)).toBe('1//rt-old-key');
     // L'ancienne clé peut maintenant être retirée.
     delete env.ENCRYPTION_KEY_PREVIOUS;
@@ -245,7 +246,7 @@ describe('index des sessions auto-réparé', () => {
 
     await seedUser('1//rt');
     expect((await post('/token', b.token)).status).toBe(200);
-    expect((await kv.get('sessions:u1', 'json')).sort()).toEqual([a.hash, b.hash].sort());
+    expect((await kv.json<string[]>('sessions:u1')).sort()).toEqual([a.hash, b.hash].sort());
     const res = await call('/auth/sessions', a.token);
     expect(((await res.json()) as { sessions: unknown[] }).sessions).toHaveLength(2);
   });

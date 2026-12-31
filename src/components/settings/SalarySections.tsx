@@ -235,7 +235,7 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
         <ol className="mt-4 space-y-3">
           {fiscal.taxBrackets.map((bracket, index) => {
             const last = index === fiscal.taxBrackets.length - 1;
-            const previous = index > 0 ? fiscal.taxBrackets[index - 1].limit : null;
+            const previous = index > 0 ? fiscal.taxBrackets[index - 1]?.limit ?? null : null;
             return (
               <li key={index} className="flex items-start gap-3">
                 {last && isUnlimited(bracket.limit) ? (

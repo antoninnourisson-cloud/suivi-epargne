@@ -87,7 +87,7 @@ export const computeLepTimeline = (
   // Dernière paire d'années consécutives au-dessus du plafond.
   for (let i = years.length - 1; i > 0; i--) {
     const a = years[i - 1], b = years[i];
-    if (a.over && b.over && b.year === a.year + 1) {
+    if (a && b && a.over && b.over && b.year === a.year + 1) {
       const closeBy = lepClosureDate(b.year);
       return { ceiling, years, status: today > closeBy ? 'closed-due' : 'closing', overYear: a.year, closeBy, estimated: a.source !== 'avis' || b.source !== 'avis' };
     }
@@ -106,7 +106,7 @@ export const computeLepTimeline = (
 };
 
 const frDate = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number);
+  const [y = NaN, m = NaN, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 const eur = plainEUR;

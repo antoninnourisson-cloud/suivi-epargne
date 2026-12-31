@@ -5,6 +5,7 @@
 // (impôt, LEP, prélèvement à la source, routine du mois) lisent donc toujours le même mois.
 // ================================================
 import { clockDate } from './clock';
+import { must } from './must';
 
 const PAYSLIP_PERIOD_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
@@ -37,9 +38,9 @@ const yearMonth = (year: string, month: number): string | null =>
 /** « 2026-8 », « 2026/08/31 », « 08/2026 », « 31/08/2026 », « Paie de sept. 2026 » ; `null` : non reconnu. */
 const readPeriod = (s: string): string | null => {
   const ym = /^(\d{4})[-/.](\d{1,2})(?:[-/.]\d{1,2})?$/.exec(s);
-  if (ym) return yearMonth(ym[1], Number(ym[2]));
+  if (ym) return yearMonth(must(ym[1], "l'année lue"), Number(ym[2]));
   const my = /^(?:(\d{1,2})[-/.])?(\d{1,2})[-/.](\d{4})$/.exec(s);
-  if (my) return my[1] !== undefined && (Number(my[1]) < 1 || Number(my[1]) > 31) ? null : yearMonth(my[3], Number(my[2]));
+  if (my) return my[1] !== undefined && (Number(my[1]) < 1 || Number(my[1]) > 31) ? null : yearMonth(must(my[3], "l'année lue"), Number(my[2]));
   const words = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/);
   const year = words.find(w => /^\d{4}$/.test(w));
   const month = words.map(w => (Object.hasOwn(FRENCH_MONTHS, w) ? FRENCH_MONTHS[w] : undefined)).find(m => m !== undefined);

@@ -3,6 +3,8 @@
 // toutes les copies deviennent illisibles pour toujours. On demande donc de recopier deux
 // groupes de 4 caractères, choisis au hasard, sans le code à l'écran.
 
+import { must } from './must';
+
 /** Nombre de groupes d'un code de secours (« XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX »). */
 export const RECOVERY_GROUPS = 7;
 
@@ -14,7 +16,7 @@ export const RECOVERY_GROUPS = 7;
 export const pickCheckGroups = (random: () => number = Math.random): [number, number] => {
   const pairs: [number, number][] = [];
   for (let a = 1; a <= RECOVERY_GROUPS; a++) for (let b = a + 2; b <= RECOVERY_GROUPS; b++) pairs.push([a, b]);
-  return pairs[Math.min(pairs.length - 1, Math.floor(random() * pairs.length))];
+  return must(pairs[Math.min(pairs.length - 1, Math.floor(random() * pairs.length))], 'une paire de groupes');
 };
 
 /** Saisie relue comme le code complet (src/lib/cloudBackupCrypto.ts) : casse, espaces, O → 0, I et L → 1. */
@@ -27,7 +29,7 @@ export const groupOf = (code: string, n: number): string => code.split('-')[n - 
 /** Les groupes recopiés correspondent-ils au code ? */
 export const checkGroups = (code: string, groups: readonly number[], inputs: readonly string[]): boolean =>
   groups.length > 0 && groups.length === inputs.length
-  && groups.every((g, i) => groupOf(code, g).length === 4 && normalizeGroup(inputs[i]) === normalizeGroup(groupOf(code, g)));
+  && groups.every((g, i) => groupOf(code, g).length === 4 && normalizeGroup(inputs[i] ?? '') === normalizeGroup(groupOf(code, g)));
 
 /** Contenu du fichier texte proposé au téléchargement (à ranger hors de l'appareil). */
 export const recoveryCodeFileText = (code: string, createdAt: Date): string => [

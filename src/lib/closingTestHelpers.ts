@@ -13,6 +13,7 @@ import { quickAdd, recordYearClosing, updateBalances } from './commands';
 import { applyPatch } from './commands/testHelpers';
 import { isSavingsFlow } from './finance';
 import { formatISODay } from './dates';
+import { must } from './must';
 
 type Config = Partial<GlobalAppData['config']>;
 
@@ -45,7 +46,7 @@ export const NOTED: Config = { yearClosings: setClosingCheck({}, 2026, 'interest
 
 type Step = { ok: true; next: { accounts?: SavingsAccount[] } } | { ok: false; error: string };
 /** Une commande sur un seul compte ; un refus lève son message. */
-export const apply = (a: SavingsAccount, r: Step): SavingsAccount => { if (!r.ok) throw new Error(r.error); return applyPatch({ accounts: [a] }, r.next).accounts[0]; };
+export const apply = (a: SavingsAccount, r: Step): SavingsAccount => { if (!r.ok) throw new Error(r.error); return must(applyPatch({ accounts: [a] }, r.next).accounts[0], 'compte après la commande'); };
 /** Ajout rapide (« + »). */
 export const deposit = (a: SavingsAccount, amount: number, label: string, date: string, type: 'IN' | 'OUT' = 'IN') =>
   apply(a, quickAdd({ accounts: [a] }, { accountId: a.id, amount, label, date, type }));
@@ -84,7 +85,7 @@ export const closingAt = (now: () => Date) => {
       const after = applyPatch({ accounts: [a] }, done.next).accounts;
       // Annuler rend le compte d'avant, au centime.
       expect(applyPatch({ accounts: after }, done.undo({ accounts: after })).accounts[0]).toMatchObject({ totalAmount: a.totalAmount, ownedAmount: a.ownedAmount, movements: a.movements });
-      return after[0];
+      return must(after[0], 'compte après la clôture');
     },
   };
 };

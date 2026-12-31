@@ -13,6 +13,7 @@ import { json } from './http';
 import { requireSession } from './session';
 import { CronHealth } from './cron';
 import type { Env } from '../index';
+import { ignore } from '../../../src/lib/ignore';
 
 // Pages officielles pour la veille fiscale (mises en cache 3 jours : une lecture par semaine
 // et par appareil suffit, et le cache évite de solliciter les sites publics).
@@ -74,13 +75,13 @@ export const handleStatus = async (req: Request, env: Env): Promise<Response> =>
     readMonitorSeen(env.STORE),
   ]);
   // Avant le premier passage suivi du cron, le dernier relevé réussi tient lieu de dernier succès.
-  const latest = watch ? null : await env.STORE.get<FiscalWatchRun>(LATEST_KEY, 'json').catch(() => null);
+  const latest = watch ? null : await env.STORE.get<FiscalWatchRun>(LATEST_KEY, 'json').catch(ignore('relevé illisible : comme jamais passé', null));
   const fiscalWatch = watch
     ? { lastSuccessAt: watch.lastSuccessAt, lastFailureAt: watch.lastFailureAt, ok: watch.ok }
     : { lastSuccessAt: latest?.checkedAt ?? null, lastFailureAt: null, ok: latest ? true : null };
   // Contrôle du site publié par le serveur (la surveillance GitHub est bloquée par la
   // protection anti-robots de Cloudflare) ; résultat réutilisé 15 min.
-  const site = await cachedSiteCheck(env.STORE, env.APP_URL).catch(() => null);
+  const site = await cachedSiteCheck(env.STORE, env.APP_URL).catch(ignore('contrôle du site impossible à garder : champ vide', null));
   return json(req, env, {
     ok: true, cron: { lastRunAt: health?.lastRunAt ?? null, ok: health?.ok ?? null }, site,
     // Envois de notifications du dernier passage quotidien (nombres seulement) : la

@@ -25,6 +25,7 @@ import { buildAgenda } from './agenda';
 import { savingsByMonth } from './motivation';
 import { payslipMonths } from './payslipChecks';
 import { currentSavingsMonth, shiftMonth } from './payCalendar';
+import { must } from './must';
 
 /** Taille maximale du résumé (caractères JSON) : environ 10 000 jetons au plus. */
 export const ASK_SNAPSHOT_MAX_CHARS = 40_000;
@@ -121,7 +122,8 @@ export const buildAskSnapshot = (
   // Année et trimestre du calendrier, comme « Votre année » : la paie du 24 décembre ouvre l'épargne
   // de janvier, déjà placée pour la suite, et donnée à part.
   const quarter = Math.floor(today.getMonth() / 3) * 3;
-  const [quarterStart, nextQuarter] = [0, 3].map(k => monthKey(new Date(year, quarter + k, 1)));
+  const quarterMonth = (k: number) => monthKey(new Date(year, quarter + k, 1));
+  const quarterStart = quarterMonth(0), nextQuarter = quarterMonth(3);
   const nextYear = `${year + 1}-01`;
   const thisMonth = monthKey(today);
 
@@ -206,7 +208,7 @@ export const buildAskSnapshot = (
         : parentalCapital > 0 ? { faite: false, capitalParentalARendre: round2(parentalCapital) } : undefined,
     pretEtudiant: loan && loan.ahead.length > 0 ? {
       resteAPrelever: loan.toPay, mensualite: loan.monthly, mensualitesRestantes: loan.ahead.length, dontPayeesParLesParents: loan.parentsLeft,
-      prochainPrelevement: loan.ahead[0].date, dernierPrelevement: loan.endsOn, reserveSurMonEpargne: loan.reserved || undefined,
+      prochainPrelevement: must(loan.ahead[0], 'prochain prélèvement du prêt').date, dernierPrelevement: loan.endsOn, reserveSurMonEpargne: loan.reserved || undefined,
     } : undefined,
     comptes,
     epargneParMois,

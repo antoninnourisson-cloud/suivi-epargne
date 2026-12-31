@@ -74,7 +74,8 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
     if (g.accounts.some(a => isUnusualRate(rate, currentRate(a)))) {
       const names = g.accounts.map(a => a.name).join(', ');
       const rates = new Set(g.accounts.map(currentRate));
-      const current = rates.size === 1 ? currentRate(g.accounts[0]) : undefined;
+      const [only] = rates;
+      const current = rates.size === 1 ? only : undefined;
       setConfirmDialog({
         open: true,
         kind: 'confirm',

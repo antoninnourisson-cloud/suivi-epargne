@@ -13,6 +13,7 @@ import type { GlobalAppData } from '../../types';
 import { BACKUP_KEY, HELD_KEY, OFFLINE_KEY, PENDING_KEY } from './keys';
 import { DIVERGED_BASE, withoutMonthPoints } from '../../lib/sync/engine';
 import type { OfflineCopy, StoredSnapshot } from './syncShared';
+import { ignore } from '../../lib/ignore';
 
 /** Erreur de localVault quand le stockage protégé (IndexedDB) est indisponible pour l'instant. */
 const isVaultUnavailable = (err: unknown) => err instanceof Error && err.message === 'VAULT_UNAVAILABLE';
@@ -81,7 +82,7 @@ export const discardUnsent = async (session: Session): Promise<void> => {
   for (const [key, stored] of [...[PENDING_KEY, BACKUP_KEY].map(k => [k, lsGet(k)] as const), ...heldCopies()]) {
     if (!stored) continue;
     if (session.account !== null) {
-      const copy = await openJSON<Tagged | null>(stored).catch(() => null);
+      const copy = await openJSON<Tagged | null>(stored).catch(ignore('illisible : aucun autre compte ne pourra la relire', null));
       if (copy && isOtherAccount(copy, session)) continue;
     }
     removeStoredCopy(key, stored);
@@ -114,7 +115,7 @@ export const createPendingStore = (sessionGen: () => number, account: () => stri
   let chain: Promise<unknown> = Promise.resolve();
   const pendingOp = <T,>(fn: () => Promise<T>): Promise<T> => {
     const next = chain.then(fn, fn);
-    chain = next.catch(() => {});
+    chain = next.catch(ignore('l\'échec est rendu à celui qui a demandé l\'écriture'));
     return next;
   };
   /**
@@ -173,7 +174,7 @@ export const createPendingStore = (sessionGen: () => number, account: () => stri
    */
   const keep = (fileId: string, data: unknown) => {
     replace({ savedAt: clockDate().toISOString(), fileId, account: account() ?? undefined, base: DIVERGED_BASE, data: data as GlobalAppData }, fileId)
-      .catch(() => { /* reste en mémoire et dans le miroir */ });
+      .catch(ignore('reste en mémoire et dans le miroir'));
   };
   return { read, replace, dropIf, keep };
 };
@@ -265,7 +266,7 @@ export const createOfflineStore = (sessionGen: () => number) => {
       const wanted = () => mine === seq && gen === sessionGen();
       sealJSON(copy, { encryptedOnly: true }).then(async sealed => {
         if (wanted()) await writeCopy(OFFLINE_KEY, sealed, { stillWanted: wanted });
-      }).catch(() => { /* pas de copie hors ligne : l'app attendra le réseau */ });
+      }).catch(ignore('pas de copie hors ligne : l\'app attendra le réseau'));
     },
     /** Oublie la copie (une copie en cours de chiffrement n'écrit plus rien). */
     forget() {
@@ -277,7 +278,7 @@ export const createOfflineStore = (sessionGen: () => number) => {
       const stored = lsGet(OFFLINE_KEY);
       if (!stored) return null;
       let copy: OfflineCopy;
-      try { copy = await openJSON<OfflineCopy>(stored); } catch { return null; }
+      try { copy = await openJSON<OfflineCopy>(stored); } catch (e) { return ignore('illisible : comme sans copie hors ligne', null)(e); }
       if (!copy || typeof copy.fileId !== 'string' || typeof copy.savedAt !== 'string' || !copy.data || typeof copy.data !== 'object') return null;
       return copy;
     },

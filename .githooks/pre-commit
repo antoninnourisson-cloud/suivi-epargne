@@ -1,0 +1,3 @@
+#!/bin/sh
+# Format et lint des seuls fichiers du commit (scripts/pre-commit.mjs). Installé par « npm install ».
+exec node scripts/pre-commit.mjs

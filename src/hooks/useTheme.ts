@@ -11,6 +11,7 @@ import { storageKey } from '../lib/storageKeys';
 import {
   THEME_COLOR_FALLBACK, initialPreference, resolveDark, toggledPreference, type ThemePreference,
 } from '../lib/theme';
+import { ignore } from '../lib/ignore';
 
 const CHOICE_KEY = storageKey('themeChoice');
 const LEGACY_KEY = storageKey('theme');
@@ -23,13 +24,13 @@ let systemDark = false;
 const listeners = new Set<() => void>();
 
 const query = (): MediaQueryList | null => {
-  try { return typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null; } catch { return null; }
+  try { return typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null; } catch (e) { return ignore('thème clair par défaut', null)(e); }
 };
 
 /** Couleur de l'en-tête mobile dans le thème affiché (lue sur la page, sinon valeur connue). */
 const syncThemeColor = (dark: boolean) => {
   let color = '';
-  try { color = getComputedStyle(document.documentElement).getPropertyValue('--md-surface-container').trim(); } catch { /* page sans styles */ }
+  try { color = getComputedStyle(document.documentElement).getPropertyValue('--md-surface-container').trim(); } catch (e) { ignore('page sans styles')(e); }
   if (!color) color = dark ? THEME_COLOR_FALLBACK.dark : THEME_COLOR_FALLBACK.light;
   const metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
   metas.forEach((meta, i) => {

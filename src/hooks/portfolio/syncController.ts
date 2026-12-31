@@ -25,6 +25,7 @@ import { createSaveQueue } from './saveQueue';
 import { createSyncConflicts } from './syncConflicts';
 import type { Retries, StatusSnapshot, SyncContext, SyncUi } from './syncContext';
 import type { DocumentState } from './useDocument';
+import { ignore } from '../../lib/ignore';
 
 interface ControllerDeps {
   docState: Pick<DocumentState, 'docRef' | 'currentData' | 'setLastView' | 'applyData' | 'setDoc'>;
@@ -40,7 +41,7 @@ interface ControllerDeps {
 const readAnnouncement = (text: string | null): { fileId: string; revision: string; at: number | null } | null => {
   if (!text) return null;
   let value: unknown;
-  try { value = JSON.parse(text); } catch { return null; }
+  try { value = JSON.parse(text); } catch (e) { return ignore('annonce d\'un autre onglet illisible : ignorée', null)(e); }
   if (!value || typeof value !== 'object' || !('fileId' in value) || !('revision' in value)) return null;
   const { fileId, revision } = value;
   if (typeof fileId !== 'string' || !fileId || (typeof revision !== 'string' && typeof revision !== 'number') || !revision) return null;

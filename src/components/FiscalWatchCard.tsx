@@ -8,6 +8,7 @@ import { FiscalProposal } from '../lib/fiscalWatch';
 import type { ServerWatchReport, WatchSource } from '../hooks/useFiscalWatch';
 import { Button } from './ui';
 import { useCardSummary, useInSettingsCard } from './settings/SettingsCard';
+import { ignore } from '../lib/ignore';
 
 /** État de la veille (useFiscalWatch) : la carte le reçoit tel quel. */
 interface FiscalWatchView {
@@ -50,7 +51,7 @@ const friendlyError = (e: string): string => {
   return e.slice(0, 200);
 };
 
-const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ignore('adresse illisible : montrée telle quelle', u)(e); } };
 
 const SOURCE_LABEL: Record<WatchSource, string> = {
   server: 'IA Cloudflare (veille hebdomadaire du serveur)',

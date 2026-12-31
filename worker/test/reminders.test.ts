@@ -801,8 +801,9 @@ describe('mode discret', () => {
 
   it('ne s’active que si config.discreetNotifications vaut true', () => {
     expect(isDiscreet(base())).toBe(false);
-    expect(isDiscreet(base({ config: { ...base().config, discreetNotifications: true } as any }))).toBe(true);
-    expect(isDiscreet(base({ config: { ...base().config, discreetNotifications: 'yes' } as any }))).toBe(false);
+    expect(isDiscreet(base({ config: { ...base().config, discreetNotifications: true } }))).toBe(true);
+    const typed = JSON.parse('{ "discreetNotifications": "yes" }'); // une valeur imprévue dans le fichier
+    expect(isDiscreet(base({ config: { ...base().config, ...typed } }))).toBe(false);
   });
 
   it('sur des rappels réels, aucun montant ne subsiste', () => {

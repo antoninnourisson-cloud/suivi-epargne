@@ -8,7 +8,8 @@ import { elideDe } from '../../lib/format';
 import { Chip, LoadFailure } from '../ui';
 
 const monthLabel = (m: string) => {
-  const [y, mo] = m.split('-').map(Number);
+  // Partie absente : date invalide, comme un texte illisible.
+  const [y = NaN, mo = NaN] = m.split('-').map(Number);
   return new Date(y, mo - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 };
 

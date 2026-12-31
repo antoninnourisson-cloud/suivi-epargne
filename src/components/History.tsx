@@ -127,6 +127,8 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
 
   const latest = sorted[sorted.length - 1];
   const first = sorted[0];
+  const [oldestExpense] = expensesSorted;
+  const newestExpense = expensesSorted.at(-1);
   // Votre part, jamais le total : l'argent rendu aux parents n'est pas une perte.
   const ownGrowth = latest && first ? round2(latest.ownedAmount - first.ownedAmount) : 0;
   // Prêt étudiant : ce qui reste à prélever, vos parents compris, à côté de votre patrimoine.
@@ -154,7 +156,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
           <div className="space-y-6">
             {/* Un seul point : les chiffres de synthèse sont déjà justes ; seuls la courbe et
                 le tableau exigent au moins deux points. */}
-            {latest && (
+            {latest && first && (
               <dl className="flex flex-wrap justify-between gap-x-4 gap-y-3 px-1">
                 {/* Sans capital des parents, le total EST votre part : un seul chiffre. */}
                 <Figure label={parentsNow ? 'Total actuel' : 'Votre patrimoine'}>{fmt(latest.totalAmount)}</Figure>
@@ -164,7 +166,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
             )}
             {loan && loan.ahead.length > 0 && <p className="px-1 text-base text-on-surface">Prêt étudiant : encore <b className="font-medium"><MoneyText value={loan.toPay} /></b> à prélever, jusqu'en {formatMonth(loan.endsOn.slice(0, 7), true)}.</p>}
             {lastYear && <p className="px-1 text-base text-on-surface">Il y a un an, <MoneyText value={lastYear.then} decimals={0} /> à vous. Aujourd'hui, <b className="font-medium"><MoneyText value={lastYear.now} decimals={0} /></b>.</p>}
-            {sorted.length < 2 ? (
+            {sorted.length < 2 || !first || !latest ? (
               <Card>
                 <EmptyState icon={LineChartIcon} title="L'historique se construit au fil des mois">
                   Revenez après quelques actualisations pour voir la courbe évoluer.
@@ -202,7 +204,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
         )}
 
         {tab === 'charges' && (
-          expensesSorted.length < 2 ? (
+          expensesSorted.length < 2 || !oldestExpense || !newestExpense ? (
             <Card>
               <EmptyState icon={Receipt} title="L'historique des charges se construit au fil des mois">
                 Il se remplit à mesure que vous ajustez vos dépenses fixes dans le Pilotage.
@@ -212,7 +214,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
             <Card title="Évolution de vos charges fixes">
               <ChartFrame
                 chartClassName="h-72 sm:h-80"
-                summary={describeEvolution('Vos charges fixes', expensesSorted[0].total, expensesSorted[expensesSorted.length - 1].total, expensesSorted[0].date, expensesSorted[expensesSorted.length - 1].date, 'fp')}
+                summary={describeEvolution('Vos charges fixes', oldestExpense.total, newestExpense.total, oldestExpense.date, newestExpense.date, 'fp')}
                 table={<DataTable caption="Vos charges fixes mois par mois" columns={expensesColumns} rows={expensesSorted} rowKey={r => r.date} />}
               >
                 <AreaSeriesChart data={expensesChartData} series={[{ key: 'total', label: 'Charges fixes', color: t.terracotta }]} />

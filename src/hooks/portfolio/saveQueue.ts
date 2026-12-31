@@ -222,4 +222,3 @@ export const createSaveQueue = ({ engine, ui, retries, docState, status, makeSta
 
   return { saveNow, scheduleSave, cancelScheduled, flushPendingChanges };
 };
-export type SaveQueue = ReturnType<typeof createSaveQueue>;

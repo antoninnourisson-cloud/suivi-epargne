@@ -18,6 +18,7 @@ import type { GlobalAppData } from '../types';
 import { computeYearReview, type YearReview } from './agenda';
 import { computeGoodMonths, computeMilestones, motivationSettings, type GoodMonthsSummary, type MonthResult } from './motivation';
 import { isSavingsAccount, isSavingsFlow } from './finance';
+import { must } from './must';
 import { plannedYearSaving } from './yearGoal';
 import { formatEUR, formatSignedEUR, longDay } from './format';
 import { formatISODay } from './dates';
@@ -207,7 +208,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   if (review.best && review.best.saved > 0 && review.monthly.length > 1) {
     facts.bestMonth = review.best.month;
     pages.push({
-      id: 'best-month', label: 'Meilleur mois', value: capitalize(MONTHS[review.best.month]),
+      id: 'best-month', label: 'Meilleur mois', value: capitalize(must(MONTHS[review.best.month], 'le nom du mois')),
       text: `${eur(review.best.saved)} mis de côté : votre plus beau mois de l'année.`,
     });
   }
@@ -222,7 +223,8 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
         goodCount: s.good, bestStreak: s.best, streak: 0, current: undefined, lastGood: undefined,
       };
       // Prêt étudiant : son échéancier donne l'avancement au 1er du mois, ou aujourd'hui s'il est à venir.
-      const on = [`${beforeKey}-01`, formatISODay(today)].sort()[0];
+      const monthStart = `${beforeKey}-01`, now = formatISODay(today);
+      const on = monthStart < now ? monthStart : now;
       return computeMilestones({ accounts, fiscalConfig: data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG, mySavings, monthlySpending: 0, goodMonths: summary, loan: data.loan && loanProgress(data.loan, on) })
         .filter(m => m.achieved && /^(savings-|streak-|good-month-|loan-)/.test(m.id));
     };

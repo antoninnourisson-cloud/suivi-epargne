@@ -6,6 +6,7 @@
 import { allowedOrigins } from '../security';
 import { PROOF_HEADER, NONCE_HEADER } from '../deviceProof';
 import type { Env } from '../index';
+import { ignore } from '../../../src/lib/ignore';
 
 /** Même valeur que le site (edge/src/index.ts) : HTTPS imposé un an, sous-domaines compris. */
 export const HSTS = 'max-age=31536000; includeSubDomains';
@@ -70,5 +71,5 @@ export const accountLimited = async (req: Request, env: Env, route: string, sub:
 
 export const rateLimited = async (limiter: RateLimit | undefined, key: string): Promise<boolean> => {
   if (!limiter) return false;
-  try { return !(await limiter.limit({ key })).success; } catch { return false; }
+  try { return !(await limiter.limit({ key })).success; } catch (e) { return ignore('limiteur en panne : la requête passe', false)(e); }
 };

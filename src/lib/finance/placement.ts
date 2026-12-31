@@ -10,6 +10,7 @@ import { accountCeiling, depositRoom, legalCeiling } from './ceilings';
 import { withRateOn } from './interest';
 import { computeIncome, computeSavingsCapacity } from './income';
 import { totalFixedCharges } from './subscriptions';
+import { must } from '../must';
 
 // ---------------------------------------------------------------------------
 // Capacité d'épargne et plan de placement (Pilotage)
@@ -120,14 +121,14 @@ const splitPlacement = (totalToInvest: number, accounts: SavingsAccount[], fisca
   const sum = valid.reduce((t, s) => t + s.pct, 0);
   if (sum <= 0) return null;
   const shares = valid.map(s => round2(totalToInvest * s.pct / sum));
-  const largest = valid.reduce((best, s, i) => (s.pct > valid[best].pct ? i : best), 0);
-  shares[largest] = round2(shares[largest] + totalToInvest - sumEuros(shares));
+  const largest = valid.reduce((best, s, i) => (s.pct > must(valid[best], 'part la plus grosse').pct ? i : best), 0);
+  shares[largest] = round2(must(shares[largest], 'part la plus grosse') + totalToInvest - sumEuros(shares));
   const byId = new Map<string, PlacementStep>();
   let overflow = 0;
   const overflowFrom: string[] = [];
   for (const [i, s] of valid.entries()) {
     const a = accounts.find(x => x.id === s.accountId)!;
-    const share = shares[i];
+    const share = must(shares[i], 'part du compte');
     const room = depositRoom(a, fiscalConfig);
     const take = Math.min(share, room);
     if (share - take > 0.005) { overflow = round2(overflow + share - take); overflowFrom.push(a.name); }

@@ -40,10 +40,11 @@ export const detectSeparator = (text: string): string => {
   let best: string = ';', bestScore = 0;
   for (const sep of SEPARATORS) {
     const widths = parseDelimited(sample, sep).map(r => r.length).filter(n => n > 1);
-    if (widths.length === 0) continue;
     const counts = new Map<number, number>();
     widths.forEach(w => counts.set(w, (counts.get(w) ?? 0) + 1));
-    const [width, lines] = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+    const [top] = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+    if (!top) continue; // aucune ligne à plusieurs champs
+    const [width, lines] = top;
     const score = lines * width;
     if (score > bestScore) { best = sep; bestScore = score; }
   }
@@ -107,9 +108,7 @@ const isAmountLike = (v: string) => /\d/.test(v) && parseAmount(v) !== null;
 
 /** Ligne d'en-tête : la première dont au moins deux noms sont reconnus, y compris la date. */
 const findHeader = (rows: string[][]): number => {
-  const limit = Math.min(rows.length, 40);
-  for (let i = 0; i < limit; i++) {
-    const h = rows[i];
+  for (const [i, h] of rows.slice(0, 40).entries()) {
     if (h.length < 3 || h.some(isDateLike)) continue;
     const roles = (['date', 'label', 'amount', 'debit', 'credit'] as Role[]).filter(r => h.some(c => weight(c, r) > 0));
     if (roles.includes('date') && roles.length >= 3) return i;
@@ -128,8 +127,9 @@ export const guessCsv = (text: string): CsvGuess => {
   const rows = parseDelimited(text, detectSeparator(text));
   const widths = new Map<number, number>();
   rows.forEach(r => { if (r.length > 1) widths.set(r.length, (widths.get(r.length) ?? 0) + 1); });
-  if (widths.size === 0) throw new StatementFileError("Ce fichier n'est pas un relevé CSV lisible (aucune colonne trouvée).");
-  const width = [...widths.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
+  const [top] = [...widths.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  if (!top) throw new StatementFileError("Ce fichier n'est pas un relevé CSV lisible (aucune colonne trouvée).");
+  const [width] = top;
 
   let at = findHeader(rows);
   const found = at >= 0;
@@ -138,7 +138,8 @@ export const guessCsv = (text: string): CsvGuess => {
     at = rows.findIndex(r => r.length === width && !r.some(c => isDateLike(c) || isAmountLike(c)));
   }
   const fit = (r: string[]) => (r.length >= width ? r.slice(0, width) : [...r, ...Array<string>(width - r.length).fill('')]);
-  const header = at >= 0 ? fit(rows[at]).map(c => c.trim()) : Array.from({ length: width }, (_, i) => `Colonne ${i + 1}`);
+  const headerRow = rows[at];
+  const header = headerRow ? fit(headerRow).map(c => c.trim()) : Array.from({ length: width }, (_, i) => `Colonne ${i + 1}`);
   const data = rows.slice(at + 1).filter(r => r.length > 1 || r[0]?.trim()).map(fit);
   if (data.length === 0) throw new StatementFileError("Aucune opération trouvée dans ce fichier : seul l'en-tête est présent.");
   const guess = guessMapping(header);
@@ -172,7 +173,8 @@ const closingInOrder = (rows: DatedRow[]): ClosingBalance | null => {
       running = balance;
     }
   }
-  return running === null ? null : { date: rows[rows.length - 1].date, balance: running };
+  const last = rows.at(-1);
+  return running === null || !last ? null : { date: last.date, balance: running };
 };
 
 /**
@@ -186,14 +188,15 @@ const closingInOrder = (rows: DatedRow[]): ClosingBalance | null => {
  */
 const resolveClosingBalance = (rows: DatedRow[]): { closing?: ClosingBalance; uncertain: boolean } => {
   const written = rows.flatMap(r => (r.balance === null ? [] : [{ date: r.date, balance: r.balance }]));
-  if (written.length === 0) return { uncertain: false };
-  if (written.length === 1) return { closing: written[0], uncertain: false };
+  const [first, second] = written;
+  if (!first) return { uncertain: false };
+  if (!second) return { closing: first, uncertain: false };
 
   const down = closingInOrder(rows);
   const up = closingInOrder([...rows].reverse());
   if (down && up && Math.abs(down.balance - up.balance) >= EPS) {
-    const oldestFirst = rows.every((r, i) => i === 0 || rows[i - 1].date <= r.date);
-    const newestFirst = rows.every((r, i) => i === 0 || rows[i - 1].date >= r.date);
+    const oldestFirst = rows.every((r, i) => { const before = rows[i - 1]; return !before || before.date <= r.date; });
+    const newestFirst = rows.every((r, i) => { const before = rows[i - 1]; return !before || before.date >= r.date; });
     if (oldestFirst !== newestFirst) return { closing: oldestFirst ? down : up, uncertain: false };
   } else if (down || up) {
     // Même solde dans les deux sens : la date la plus récente.
@@ -201,9 +204,9 @@ const resolveClosingBalance = (rows: DatedRow[]): { closing?: ClosingBalance; un
     return { closing: fit, uncertain: false };
   }
 
-  const latest = written.reduce((best, w) => (w.date > best ? w.date : best), written[0].date);
+  const latest = written.reduce((best, w) => (w.date > best ? w.date : best), first.date);
   const onLatestDay = written.filter(w => w.date === latest);
-  if (written.every(w => Math.abs(w.balance - written[0].balance) < EPS)) return { closing: onLatestDay[0], uncertain: false };
+  if (written.every(w => Math.abs(w.balance - first.balance) < EPS)) return { closing: onLatestDay[0], uncertain: false };
   return { closing: onLatestDay.length === 1 ? onLatestDay[0] : undefined, uncertain: true };
 };
 

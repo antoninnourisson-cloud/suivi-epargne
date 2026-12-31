@@ -17,6 +17,7 @@ import { keepReadable, sweepCopies } from '../../services/copyStore';
 import type { FileProblem, MissingFileStore, ReplaceTarget } from './missingFile';
 import type { SyncConflicts } from './syncConflicts';
 import type { SyncContext } from './syncContext';
+import { ignore } from '../../lib/ignore';
 
 interface LoadOptions { keepUnsynced?: boolean; startOffline?: boolean; acceptEmpty?: boolean; openFile?: string }
 
@@ -64,7 +65,7 @@ export const createDriveLoad = ({ engine, ui, retries, docState, pending, offlin
     let newestKept = false;
     if (newest) {
       ui.setLocalBackup(newest);
-      try { newestKept = await pending.replace({ ...newest, fileId, account: opened.account ?? newest.account }, fileId); } catch { /* reste proposée en mémoire */ }
+      try { newestKept = await pending.replace({ ...newest, fileId, account: opened.account ?? newest.account }, fileId); } catch (e) { ignore('reste proposée en mémoire')(e); }
     }
     if (gen !== engine.session) return;
     const stay = await releaseCopies(waiting, newest, newestKept, fileId);
@@ -193,7 +194,7 @@ export const createDriveLoad = ({ engine, ui, retries, docState, pending, offlin
       // jamais un écrasement. En cas d'échec on laisse `null` : la sauvegarde comparera
       // d'abord le contenu de Drive à celui-ci.
       let meta: FileMeta | null = head?.headRevisionId ? { headRevisionId: head.headRevisionId, modifiedTime: head.modifiedTime ?? null } : null;
-      if (!meta) { try { meta = await getFileMeta(fileId); } catch { meta = null; } }
+      if (!meta) { try { meta = await getFileMeta(fileId); } catch (e) { meta = ignore('date du fichier inconnue : le contenu fait foi', null)(e); } }
       let raw: unknown;
       try {
         raw = await readConfigFile(fileId);
@@ -342,4 +343,3 @@ export const createDriveLoad = ({ engine, ui, retries, docState, pending, offlin
 
   return { loadDriveData, loadDemoData };
 };
-export type DriveLoad = ReturnType<typeof createDriveLoad>;

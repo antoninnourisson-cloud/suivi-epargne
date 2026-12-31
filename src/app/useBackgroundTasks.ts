@@ -6,6 +6,7 @@ import { isBackendEnabled } from '../services/backendService';
 import { requestPersistOnce } from '../services/persistentStorage';
 import { useTodayDate } from '../hooks/useToday';
 import type { AppDoc } from '../types';
+import { ignore } from '../lib/ignore';
 
 /**
  * Stockage protégé (services/persistentStorage) demandé une fois les données affichées après
@@ -27,7 +28,7 @@ export const useAppBadge = (fullData: AppDoc, shown: boolean, signedOut: boolean
     if (!shown && !signedOut) return;
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
     const n = shown ? computeBadgeCount(fullData, today) : 0;
-    (n > 0 ? nav.setAppBadge?.(n) : nav.clearAppBadge?.())?.catch(() => { /* non pris en charge */ });
+    (n > 0 ? nav.setAppBadge?.(n) : nav.clearAppBadge?.())?.catch(ignore('pastille de l\'icône non prise en charge'));
   }, [fullData, shown, signedOut, today]);
 };
 
@@ -41,7 +42,7 @@ export const useCloudBackup = (fullData: AppDoc, ready: boolean) => {
   useEffect(() => {
     if (!ready || !isBackendEnabled()) return;
     const t = setTimeout(() => {
-      import('../services/cloudBackup').then(async m => { if (!(await m.maybeAutoUpload(fullData))) await m.checkServerCopy(); }).catch(() => undefined);
+      import('../services/cloudBackup').then(async m => { if (!(await m.maybeAutoUpload(fullData))) await m.checkServerCopy(); }).catch(ignore('l\'échec d\'envoi est noté par cloudBackup et dit sur l\'Accueil'));
     }, 30_000);
     return () => clearTimeout(t);
   }, [ready, fullData]);

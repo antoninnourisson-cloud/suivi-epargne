@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { monthsBetween, daysBetween, parseISODate, AVG_DAYS_PER_MONTH, formatISODay, localMonthKey, monthsEarlier, parisDayOf, utcDayKey } from './dates';
+import { daysBetween, parseISODate, formatISODay, localMonthKey, monthsEarlier, parisDayOf, utcDayKey } from './dates';
 
 describe('parseISODate', () => {
   it("parse 'YYYY-MM-DD' en date locale à minuit (pas de décalage de fuseau)", () => {
@@ -29,37 +29,6 @@ describe('daysBetween', () => {
   it('traverse un changement d’heure sans perdre de jour', () => {
     // Passage à l'heure d'hiver en France : nuit du 24 au 25 octobre 2026.
     expect(daysBetween(parseISODate('2026-10-24'), parseISODate('2026-10-26'))).toBe(2);
-  });
-});
-
-describe('monthsBetween', () => {
-  it('renvoie 0 pour un écart nul', () => {
-    expect(monthsBetween(parseISODate('2026-08-31'), parseISODate('2026-08-31'))).toBe(0);
-  });
-
-  it('reste strictement positif pour une échéance demain (régression 31/08 → 01/09)', () => {
-    const m = monthsBetween(parseISODate('2026-08-31'), parseISODate('2026-09-01'));
-    expect(m).toBeGreaterThan(0);
-    expect(m).toBeCloseTo(1 / AVG_DAYS_PER_MONTH, 6); // ≈ 0,0329
-  });
-
-  it('double bien la valeur pour 2 jours (régression 31/08 → 02/09)', () => {
-    const m = monthsBetween(parseISODate('2026-08-31'), parseISODate('2026-09-02'));
-    expect(m).toBeCloseTo(2 / AVG_DAYS_PER_MONTH, 6); // ≈ 0,0657 et non 0,0333
-  });
-
-  it('renvoie ≈ 12 mois pour un écart d’un an', () => {
-    expect(monthsBetween(parseISODate('2026-01-01'), parseISODate('2027-01-01'))).toBeCloseTo(12, 1);
-  });
-
-  it('renvoie ≈ 1 mois pour un mois plein', () => {
-    expect(monthsBetween(parseISODate('2026-01-01'), parseISODate('2026-02-01'))).toBeCloseTo(31 / AVG_DAYS_PER_MONTH, 6);
-  });
-
-  it('renvoie une valeur négative pour une date passée', () => {
-    const m = monthsBetween(parseISODate('2026-09-01'), parseISODate('2026-08-01'));
-    expect(m).toBeLessThan(0);
-    expect(m).toBeCloseTo(-31 / AVG_DAYS_PER_MONTH, 6);
   });
 });
 

@@ -22,6 +22,7 @@
 // ================================================
 import { clockDate, clockMs } from '../lib/clock';
 import { lsDel, lsGet, lsSet } from '../lib/storage';
+import { ignore } from '../lib/ignore';
 
 const CREDENTIAL_ID_KEY = 'app_lock_credential_id';
 const PIN_HASH_KEY = 'app_lock_pin_hash';
@@ -45,9 +46,7 @@ export const isLockAvailable = async (): Promise<boolean> => {
   }
   try {
     return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-  } catch {
-    return false;
-  }
+  } catch (e) { return ignore('navigateur sans empreinte', false)(e); }
 };
 
 // Lectures sans exception : un stockage bloqué ne doit pas faire planter le démarrage.
@@ -110,9 +109,7 @@ export const verifyBiometric = async (): Promise<boolean> => {
       },
     });
     return !!assertion;
-  } catch {
-    return false; // annulation, échec biométrique, ou credential introuvable sur cet appareil
-  }
+  } catch (e) { return ignore('annulation, échec biométrique, ou credential introuvable sur cet appareil', false)(e); }
 };
 
 // --- PIN (repli si la biométrie n'est pas disponible, ou par préférence) ---
@@ -208,7 +205,7 @@ export const getPinCooldownSeconds = (): number => {
     if (!count || count < 4) return 0;
     const waitMs = Math.min(60_000, 2 ** (count - 3) * 1000);
     return Math.max(0, Math.ceil((at + waitMs - clockMs()) / 1000));
-  } catch { return 0; }
+  } catch (e) { return ignore('compteur d\'essais illisible : pas d\'attente', 0)(e); }
 };
 
 /**
@@ -238,12 +235,12 @@ export const verifyPin = async (pin: string): Promise<boolean> => {
     // Migration transparente de l'ancien format au premier déverrouillage réussi.
     // Un ancien code à 4-5 chiffres ne respecte plus le format : il reste à l'ancien format.
     // Un code à moins d'itérations que le nombre actuel est renforcé de la même façon.
-    if (storedIterations < PIN_ITERATIONS && /^\d{6,8}$/.test(pin)) await storePin(pin).catch(() => { /* le legacy reste valide */ });
+    if (storedIterations < PIN_ITERATIONS && /^\d{6,8}$/.test(pin)) await storePin(pin).catch(ignore('l\'ancien format reste valable, repris au prochain déverrouillage'));
   } else {
     try {
       const prev = JSON.parse(localStorage.getItem(PIN_FAILS_KEY) || '{"count":0}');
       localStorage.setItem(PIN_FAILS_KEY, JSON.stringify({ count: (prev.count || 0) + 1, at: clockMs() }));
-    } catch { /* stockage plein : le backoff ne fonctionne juste pas */ }
+    } catch (e) { ignore('stockage plein : l\'attente entre deux essais ne s\'allonge pas')(e); }
   }
   return ok;
 };
@@ -403,12 +400,11 @@ export const getLastLockReset = (): string | null => lsGet(LAST_RESET_KEY);
 // qui ne tourne pas quand le système met la page en pause. L'ouverture, le rechargement et un
 // nouvel onglet sont toujours verrouillés.
 const LOCK_DELAY_KEY = 'app_lock_delay';
-const MINUTE_MS = 60 * 1000;
 
-/** Délais proposés dans Paramètres (0 : dès le passage en arrière-plan). */
-export const LOCK_DELAYS_MS = [0, MINUTE_MS, 5 * MINUTE_MS, 15 * MINUTE_MS] as const;
+/** Délais proposés dans Paramètres, en millisecondes : dès le passage en arrière-plan, 1, 5 ou 15 minutes. */
+export const LOCK_DELAYS_MS = [0, 60_000, 300_000, 900_000] as const;
 export type LockDelayMs = typeof LOCK_DELAYS_MS[number];
-export const DEFAULT_LOCK_DELAY_MS: LockDelayMs = 5 * MINUTE_MS;
+export const DEFAULT_LOCK_DELAY_MS: LockDelayMs = 300_000;
 
 const isLockDelay = (v: number): v is LockDelayMs => (LOCK_DELAYS_MS as readonly number[]).includes(v);
 

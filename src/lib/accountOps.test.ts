@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { applyMovement, canWithdrawOwn, balanceChangeMovements, snapshotBalances, restoreBalances, isRestitutionMovement, findCancellingGroups, prepareAccountsUndo } from './accountOps';
+import { applyMovement, canWithdrawOwn, balanceChangeMovements, isRestitutionMovement, findCancellingGroups, prepareAccountsUndo } from './accountOps';
 import { quickAdd, linkedTransfer, deleteMovement, removeCancellingMovements, renameMovement, toggleMovementAdjustment, updateBalances, isUndoError, type CommandState } from './commands';
 import { applyPatch } from './commands/testHelpers';
 import { AccountType, SavingsAccount, AccountMovement } from '../types';
+import { makeAccount } from '../test/factories';
 
 const acc = (over: Partial<SavingsAccount> = {}): SavingsAccount => ({
   id: 'a', name: 'A', type: AccountType.LIVRET_A, institution: 'B',
@@ -44,25 +45,10 @@ describe('versement noté en trop (deposit-correction)', () => {
   });
 });
 
-describe('annulation exacte', () => {
-  it("rétablit l'état d'avant même si la part des parents avait été plafonnée à 0", () => {
-    const a = acc({ parentalCapital: 500, movements: [mv({ id: 'p1', amount: 1500, kind: 'parental' }), mv({ id: 'p2', amount: 1000, kind: 'parental', type: 'OUT' })] });
-    const snap = snapshotBalances([a], ['a']);
-    const deleted = applyMovement(a, a.movements![0], -1); // 500 − 1500 → 0
-    expect(deleted.parentalCapital).toBe(0);
-    const [restored] = restoreBalances([deleted], snap);
-    expect(restored.parentalCapital).toBe(500);
-    expect(restored.movements?.length).toBe(2);
-  });
-  it('conserve les mouvements ajoutés entre-temps, mais jette ceux de l’opération annulée', () => {
-    const a = acc();
-    const snap = snapshotBalances([a], ['a']);
-    let cur = applyMovement(a, mv({ id: 'op', amount: 500, kind: 'parental', type: 'OUT', tag: 'restitution' }), 1);
-    cur = applyMovement(cur, mv({ id: 'later', amount: 50 }), 1);
-    const [restored] = restoreBalances([cur], snap, ['op']);
-    expect(restored).toMatchObject({ ownedAmount: 1050, parentalCapital: 500, totalAmount: 1550 });
-    expect(restored.movements?.map(m => m.id)).toEqual(['later']);
+describe('isRestitutionMovement', () => {
+  it('se fie à l’étiquette, même quand le libellé a été renommé', () => {
     expect(isRestitutionMovement(mv({ tag: 'restitution', label: 'renommé' }))).toBe(true);
+    expect(isRestitutionMovement(mv({ label: 'renommé' }))).toBe(false);
   });
 });
 
@@ -178,7 +164,7 @@ describe('annulations dans n’importe quel ordre (AUDIT-DATA-01)', () => {
 });
 
 describe('balanceChangeMovements', () => {
-  const base = { id: 'a', name: 'A', institution: 'B', type: 'Livret A', totalAmount: 150, ownedAmount: 100, parentalCapital: 50, movements: [] } as any;
+  const base = makeAccount({ id: 'a', name: 'A', type: AccountType.LIVRET_A, ownedAmount: 100, parentalCapital: 50 });
   it('trace votre part et celle des parents séparément', () => {
     const m = balanceChangeMovements(base, { ...base, ownedAmount: 120, parentalCapital: 40, totalAmount: 160 }, '2026-10-02', { ownLabel: 'Correction de solde' });
     expect(m.map(x => [x.label, x.type, x.amount, x.kind])).toEqual([
@@ -187,7 +173,7 @@ describe('balanceChangeMovements', () => {
     ]);
   });
   it('sépare versement et variation de valeur sur un placement', () => {
-    const av = { ...base, type: 'Assurance Vie', parentalCapital: 0, totalAmount: 100, totalDeposits: 90 };
+    const av = { ...base, type: AccountType.ASSURANCE_VIE, parentalCapital: 0, totalAmount: 100, totalDeposits: 90 };
     const m = balanceChangeMovements(av, { ...av, ownedAmount: 160, totalAmount: 160 }, '2026-10-02', { ownLabel: 'Actualisation', cashFlow: 50, splitValuation: true });
     expect(m.map(x => [x.label, x.amount, x.kind])).toEqual([['Versement (+)', 50, undefined], ['Valorisation (+)', 10, 'valuation']]);
   });
@@ -205,15 +191,6 @@ describe('versements cumulés et garde-fous', () => {
     const av = acc({ type: AccountType.ASSURANCE_VIE, totalDeposits: 800, parentalCapital: 0, totalAmount: 1000 });
     const initial = mv({ amount: 1000, label: 'Solde initial', tag: 'initial' });
     expect(applyMovement(av, initial, -1, { trackDeposits: true }).totalDeposits).toBe(800);
-  });
-  it('rejoue les mouvements postérieurs avec leurs versements cumulés, et refuse une part propre négative', () => {
-    const av = acc({ type: AccountType.ASSURANCE_VIE, totalDeposits: 800, parentalCapital: 0, totalAmount: 1000 });
-    const snap = snapshotBalances([av], ['a']);
-    let cur = applyMovement(av, mv({ id: 'op', amount: 100 }), 1, { trackDeposits: true });
-    cur = applyMovement(cur, mv({ id: 'later', amount: 50 }), 1, { trackDeposits: true });
-    expect(restoreBalances([cur], snap, ['op'])[0]).toMatchObject({ ownedAmount: 1050, totalDeposits: 850 });
-    const spent = applyMovement(applyMovement(av, mv({ id: 'op', amount: 100 }), 1), mv({ id: 'out', amount: 1100, type: 'OUT' }), 1);
-    expect(restoreBalances([spent], snap, ['op'])[0]).toBe(spent);
   });
 });
 

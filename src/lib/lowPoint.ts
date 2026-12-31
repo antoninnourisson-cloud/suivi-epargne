@@ -110,20 +110,22 @@ export const computeLowPoint = (data: LowPointData, today: string): LowPoint | n
 
   // Versement automatique vers un autre compte : il part du compte courant. Sur le compte courant
   // lui-même, une échéance déjà enregistrée est dans son solde.
-  const months = [0, 1, 2].map(k => new Date(parseISODate(from).getFullYear(), parseISODate(from).getMonth() + k, 1));
-  const recorded = months.map(m => recordedRecurring(data.recurringMovements ?? [], data.accounts ?? [], m));
+  const months = [0, 1, 2].map(k => {
+    const month = new Date(parseISODate(from).getFullYear(), parseISODate(from).getMonth() + k, 1);
+    return { month, recorded: recordedRecurring(data.recurringMovements ?? [], data.accounts ?? [], month) };
+  });
   /** Mouvements d'échéances déjà retirées ci-dessous : cochées « Déjà enregistré », elles ne partent pas deux fois. */
   const counted = new Set<string>();
   for (const r of data.recurringMovements ?? []) {
     if (!r.active || !(data.accounts ?? []).some(a => a.id === r.accountId)) continue;
     const own = r.accountId === account.id;
     if (!own && r.type === 'OUT') continue;
-    for (const [k, month] of months.entries()) {
-      if (own && recorded[k].has(r.id)) continue;
+    for (const { month, recorded } of months) {
+      if (own && recorded.has(r.id)) continue;
       const y = month.getFullYear(), m = month.getMonth();
       const day = Math.min(Math.max(1, Math.round(r.dayOfMonth)), new Date(y, m + 1, 0).getDate());
       const taken = add(formatISODay(new Date(y, m, day)), r.label, own && r.type === 'IN' ? r.amount : -r.amount);
-      const movementId = recorded[k].get(r.id);
+      const movementId = recorded.get(r.id);
       if (taken && movementId) counted.add(movementId);
     }
   }

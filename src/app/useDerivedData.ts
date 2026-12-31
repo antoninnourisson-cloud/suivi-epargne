@@ -20,6 +20,7 @@ import { formatISODay } from '../lib/dates';
 import { payYearOf } from '../lib/payCalendar';
 import { useTodayDate } from '../hooks/useToday';
 import { recordError } from '../lib/errorJournal';
+import { ignore } from '../lib/ignore';
 
 type Seasonal = typeof import('./seasonal');
 let seasonal: Promise<Seasonal> | null = null;
@@ -32,7 +33,7 @@ export const loadSeasonal = (): Promise<Seasonal> =>
 
 // Demandé dès le chargement de l'app, en parallèle du démarrage : le plus souvent prêt avant
 // que les données arrivent, l'Accueil s'affiche alors d'un bloc.
-if (typeof window !== 'undefined') loadSeasonal().catch(() => { /* retenté par useSeasonal */ });
+if (typeof window !== 'undefined') loadSeasonal().catch(ignore('retenté par useSeasonal'));
 
 const NO_EVENTS: AgendaEvent[] = [];
 
@@ -70,12 +71,18 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   const monthGoal = useMemo(() => computeMonthTarget(fullData, today).goal, [fullData, today]);
   const monthlyPay = useMemo(() => computeMonthlyPay(fullData, payYear), [fullData, payYear]);
   // Événements à venir ; l'Accueil n'en montre que les premiers (homeAgenda, lib/home).
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
-  const agendaNext = useMemo(() => (seasonalMod ? seasonalMod.buildAgenda(fullData, today).events : NO_EVENTS), [seasonalMod, fullData, today, discreet]);
+  const agendaNext = useMemo(
+    () => (seasonalMod ? seasonalMod.buildAgenda(fullData, today).events : NO_EVENTS),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
+    [seasonalMod, fullData, today, discreet],
+  );
   const lepTimeline = useMemo(() => lepTimelineFromData(fullData, today), [fullData, today]);
   // Saison de la déclaration de revenus (avril à début juin) : rappel dans « À faire ».
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
-  const taxReturnAlert = useMemo(() => (seasonalMod ? seasonalMod.buildTaxReturnAlert(fullData, today) : null), [seasonalMod, fullData, today, discreet]);
+  const taxReturnAlert = useMemo(
+    () => (seasonalMod ? seasonalMod.buildTaxReturnAlert(fullData, today) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
+    [seasonalMod, fullData, today, discreet],
+  );
   // Somme réservée au prêt étudiant : ni précaution, ni proposée pour un autre besoin.
   const loanReserve = useMemo(() => loanReserveOf(doc.loan, formatISODay(today), reservableOf(doc.accounts)), [doc.loan, doc.accounts, today]);
   // Vos mensualités à venir : ce que les projections retirent de l'épargne prévue.
@@ -126,13 +133,19 @@ export const useDerivedData = (doc: AppDoc, fullData: AppDoc, discreet = false) 
   const hasParental = useMemo(() => doc.accounts.some(a => a.parentalCapital > 0), [doc.accounts]);
   const showParentalScreen = hasParental || !!doc.parentalRestitution?.done;
   // Clôture de l'année écoulée (lib/yearClosing) : la tâche de janvier-février de l'Accueil.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
-  const yearClosing = useMemo(() => (seasonalMod ? seasonalMod.yearClosingStatus(fullData, today) : null), [seasonalMod, fullData, today, discreet]);
+  const yearClosing = useMemo(
+    () => (seasonalMod ? seasonalMod.yearClosingStatus(fullData, today) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
+    [seasonalMod, fullData, today, discreet],
+  );
   // Objectif de l'année (fixé à la clôture) : sa ligne dans la carte de l'objectif du mois.
   const yearGoal = useMemo(() => (seasonalMod ? seasonalMod.yearGoalProgress(fullData, today) : null), [seasonalMod, fullData, today]);
   // Tâches rares de l'Accueil (lib/occasionalTodos).
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
-  const occasionalTodos = useMemo(() => (seasonalMod ? seasonalMod.occasionalTodos(fullData, today) : undefined), [seasonalMod, fullData, today, discreet]);
+  const occasionalTodos = useMemo(
+    () => (seasonalMod ? seasonalMod.occasionalTodos(fullData, today) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- textes avec des montants : réécrits au passage en mode discret
+    [seasonalMod, fullData, today, discreet],
+  );
   // Rendement supposé des placements sans taux saisi (performance observée, prudente) : le
   // même pour le Rendement, le simulateur « Et si… » et le plan solo (lib/performance).
   const projectionHypotheses = useMemo(() => withAssumedRates(doc.accounts), [doc.accounts]);

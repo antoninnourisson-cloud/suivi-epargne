@@ -108,8 +108,7 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
     if (!sharedFile) return;
     openFile(sharedFile);
     onSharedFileTaken?.();
-    // openFile change à chaque rendu : seule l'arrivée d'un fichier compte.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- openFile change à chaque rendu : seule l'arrivée d'un fichier compte
   }, [sharedFile, onSharedFileTaken]);
 
   // Courbe du net payé, un point par mois : deux fiches d'un même mois s'additionnent. Un mois dont
@@ -120,6 +119,8 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
       return net === undefined ? [] : [{ period: m.period, net, brut: m.sum(e => e.grossAmount), label: monthLabel(m.period) }];
     }),
     [payslips]);
+  const [oldestNet] = chartData;
+  const newestNet = chartData.at(-1);
   // Contrôle des fiches : écart net avec la médiane des fiches précédentes.
   const anomalies = useMemo(() => new Map(detectPayslipAnomalies(payslips).map(a => [a.payslipId, a])), [payslips]);
   const netRows = useMemo<AreaRow[]>(() => chartData.map(p => ({ label: p.label, title: formatPeriod(p.period), net: p.net })), [chartData]);
@@ -166,10 +167,10 @@ export const Payslips: React.FC<PayslipsProps> = ({ payslips, onUpdatePayslips, 
       <PayslipDraftCard imp={imp} keysNoteId={KEYS_NOTE_ID} />
 
       {/* --- ÉVOLUTION DU NET --- */}
-      {chartData.length >= 2 && !draft && (
+      {chartData.length >= 2 && oldestNet && newestNet && !draft && (
         <Card title="Évolution du net" icon={TrendingUp}>
           <ChartFrame
-            summary={describeEvolution('Votre net payé', chartData[0].net, chartData[chartData.length - 1].net, chartData[0].period, chartData[chartData.length - 1].period, 'm')}
+            summary={describeEvolution('Votre net payé', oldestNet.net, newestNet.net, oldestNet.period, newestNet.period, 'm')}
             table={<DataTable caption="Net payé et brut, mois par mois" columns={netColumns} rows={chartData} rowKey={p => p.period} />}
           >
             <AreaSeriesChart data={netRows} series={[{ key: 'net', label: 'Net', color: t.brand }]} />

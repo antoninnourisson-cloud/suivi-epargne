@@ -9,7 +9,7 @@ import { b64urlEncode, encryptString, sha256b64url } from '../src/crypto';
 import {
   PROOF_HEADER, NONCE_HEADER, NONCE_PERIOD_S, parseDeviceKey, proofNonces, sanitizeDeviceLabel, signProof, verifyProof,
 } from '../src/deviceProof';
-import { deviceId } from '../src/subscriptions';
+import { deviceId, type StoredSubscription } from '../src/subscriptions';
 import { readBodyText, BodyTooLargeError } from '../src/security';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 
@@ -268,10 +268,11 @@ describe('appareils connectés', () => {
     ]));
     await createSession(kv.asKV(), 'u2', 'me@example.com'); // un autre compte : jamais listé
 
-    const { sessions } = await (await call('/auth/sessions', { token: me.token, device })).json() as { sessions: any[] };
+    type Listed = { id: string; device: string | null; current: boolean; legacy: boolean; createdAt: string; lastUsedAt: string };
+    const { sessions } = await (await call('/auth/sessions', { token: me.token, device })).json<{ sessions: Listed[] }>();
     expect(sessions).toHaveLength(3);
     const current = sessions.find(s => s.current);
-    const unknown = sessions.find(s => !s.current && !s.legacy);
+    const [unknown] = sessions.filter(s => !s.current && !s.legacy);
     expect(current).toMatchObject({ device: 'téléphone Android (Chrome)', bound: true, legacy: false });
     expect(unknown).toMatchObject({ device: null, bound: false, legacy: false });
     expect(sessions.filter(s => s.legacy)).toHaveLength(1);
@@ -282,9 +283,9 @@ describe('appareils connectés', () => {
 
     expect(await (await post('/auth/sessions/revoke', { id: unknown.id }, { token: me.token, device })).json()).toEqual({ ok: true, current: false });
     expect((await call('/backup', { token: other.token })).status).toBe(401);
-    expect((await kv.get('push:u1', 'json')).map((x: any) => x.endpoint)).toEqual([endpoint('moi')]);
+    expect((await kv.json<StoredSubscription[]>('push:u1')).map(x => x.endpoint)).toEqual([endpoint('moi')]);
     // L'appareil déconnecté recevra encore, 30 jours, l'alerte d'effacement des copies.
-    expect((await kv.get('push-removed:u1', 'json')).map((x: any) => x.endpoint)).toEqual([endpoint('autre')]);
+    expect((await kv.json<StoredSubscription[]>('push-removed:u1')).map(x => x.endpoint)).toEqual([endpoint('autre')]);
     expect((await post('/auth/sessions/revoke', { id: unknown.id }, { token: me.token, device })).status).toBe(404);
     expect((await post('/auth/sessions/revoke', {}, { token: me.token, device })).status).toBe(400);
     expect((await call('/auth/sessions', { token: me.token })).status).toBe(401); // preuve exigée
@@ -311,7 +312,7 @@ describe('effacement des copies de secours : impossible à cacher', () => {
     expect(await del.json()).toMatchObject({ ok: true, scheduled: true, copies: 1 });
     expect(sent.sort()).toEqual([endpoint('moi'), endpoint('ordinateur')]);
     // La liste active n'est pas modifiée par l'alerte.
-    expect((await kv.get('push:u1', 'json')).map((x: any) => x.endpoint)).toEqual([endpoint('moi')]);
+    expect((await kv.json<StoredSubscription[]>('push:u1')).map(x => x.endpoint)).toEqual([endpoint('moi')]);
 
     // L'app lit l'effacement programmé à chaque ouverture, et peut l'annuler.
     const read = await (await call('/backup/deletion', { token: me.token, device })).json() as { deletion: { purgeAt: string; copies: number } };
@@ -332,7 +333,7 @@ describe('effacement des copies de secours : impossible à cacher', () => {
     await post('/push/unsubscribe', { endpoint: endpoint('moi') }, { token: me.token, device });
     expect(await kv.get('push-removed:u1', 'json')).toBeNull();
     await post('/auth/logout-all', {}, { token: me.token, device });
-    expect((await kv.get('push-removed:u1', 'json')).map((x: any) => x.endpoint)).toEqual([endpoint('ordinateur')]);
+    expect((await kv.json<StoredSubscription[]>('push-removed:u1')).map(x => x.endpoint)).toEqual([endpoint('ordinateur')]);
   });
 
   it('supprimer ses données serveur prévient aussi les appareils retirés, puis efface leur trace', async () => {

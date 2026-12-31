@@ -7,6 +7,7 @@ import { formatISODay, parseISODate } from './dates';
 import { formatEUR, formatMonth } from './format';
 import { hasLoanTerms, loanCapitalBefore, MAX_LOAN_RATE } from './loanTerms';
 import { cents, round2, sumEuros } from './money';
+import { must } from './must';
 import { currentSavingsMonth, shiftMonth, type PayCalendarData } from './payCalendar';
 import { sameContent } from './sameContent';
 import { isISODay } from './statementDates';
@@ -158,7 +159,8 @@ export const loanOutflows = (
   const index = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7));
   const openMonth = index(loanPayMonth(today, opts.calendar));
   const payments = loan ? loanPayments(loan).filter(p => p.date >= today) : [];
-  const size = payments.length > 0 ? index(payments[payments.length - 1].date) - index(today) + 3 : 0;
+  const lastAhead = payments.at(-1);
+  const size = lastAhead ? index(lastAhead.date) - index(today) + 3 : 0;
   const sums = { pay: Array.from({ length: size }, () => 0), reserve: Array.from({ length: size }, () => 0) };
   let until: string | undefined;
   for (const { by, date, amount } of payments) {
@@ -167,7 +169,7 @@ export const loanOutflows = (
     const moved = by === 'reserve' ? (opts.moves ?? []).filter(x => x.dueOn === date).reduce((sum, x) => sum + cents(x.amount), 0) : 0;
     const left = cents(amount) - moved;
     if (m <= 0 || left <= 0) continue;
-    sums[by][m] += left;
+    sums[by][m] = (sums[by][m] ?? 0) + left;
     until = date;
   }
   return until ? { pay: sums.pay.map(c => c / 100), reserve: sums.reserve.map(c => c / 100), until } : undefined;
@@ -179,7 +181,7 @@ export const loanYearOutflows = (loan: StudentLoan | undefined, year: number, fi
   for (const p of loan ? allLoanPayments(loan) : []) {
     if (!p.date.startsWith(`${year}-`) || p.by === 'parents' || (p.by === 'pay' && fixedSavings)) continue;
     const m = Number(p.date.slice(5, 7));
-    out[p.by][m] = round2(out[p.by][m] + p.amount);
+    out[p.by][m] = round2((out[p.by][m] ?? 0) + p.amount);
   }
   return out;
 };
@@ -203,7 +205,7 @@ export const loanMilestoneDates = (loan: StudentLoan): Record<string, string> =>
 /** Le relais avec vos parents : votre première mensualité après la dernière des leurs, si elle est à venir. */
 export const loanHandover = (loan: StudentLoan, today: string): LoanPayment | undefined => {
   const all = allLoanPayments(loan);
-  return all.filter((p, i) => i > 0 && p.by !== 'parents' && all[i - 1].by === 'parents' && p.date >= today).at(-1);
+  return all.filter((p, i) => i > 0 && p.by !== 'parents' && all[i - 1]?.by === 'parents' && p.date >= today).at(-1);
 };
 
 /** Argent qu'on peut réserver au prêt : votre part, hors immobilier, épargne retraite ou salariale et dépôts à récupérer. */
@@ -271,7 +273,7 @@ export const loanStatus = (loan: StudentLoan, today: string, savings = Infinity)
     monthly: monthly / 100, ahead, parentsLeft: ahead.length - mineLeft, mineLeft,
     toPay: (monthly * ahead.length) / 100, minePay: (monthly * mineLeft) / 100,
     reserved: reserved / 100, noted: noted / 100, spare: (reserved - monthly * mineLeft) / 100,
-    endsOn: all[all.length - 1].date,
+    endsOn: must(all.at(-1), 'la dernière mensualité').date,
   };
 };
 
@@ -283,9 +285,10 @@ export const loanFromToday = (loan: StudentLoan, today: string): StudentLoan => 
   const s = loanStatus(loan, today);
   const paid = allLoanPayments(loan).filter(p => p.date < today).slice(-MAX_PAYMENTS);
   const past = paid.length > 0 ? { past: paid } : {};
-  if (s.ahead.length === 0) return { ...loan, ...past };
+  const [next] = s.ahead;
+  if (next === undefined) return { ...loan, ...past };
   const { parents: _parents, reserve: _reserve, day: _day, fromReserve = [], past: _past, ...rest } = loan;
-  const nextOn = s.ahead[0].date;
+  const nextOn = next.date;
   const chosen = fromReserve.filter(m => m >= nextOn.slice(0, 7));
   return {
     ...rest, nextOn, count: s.ahead.length, ...past,
@@ -314,8 +317,8 @@ const month = (iso: string) => formatMonth(iso.slice(0, 7), true);
 export const relayText = (s: LoanStatus): string | undefined => {
   if (s.parentsLeft === 0) return undefined;
   if (s.mineLeft === 0) return s.parentsLeft > 1 ? `Vos parents paient les ${s.parentsLeft} qui restent.` : 'Vos parents paient la dernière.';
-  const who = s.parentsLeft > 1 ? `Vos parents paient les ${s.parentsLeft} prochaines, jusqu'en ${month(s.ahead[s.parentsLeft - 1].date)}.` : 'Vos parents paient la prochaine.';
-  return `${who} Vous prenez le relais en ${month(s.ahead[s.parentsLeft].date)}.`;
+  const who = s.parentsLeft > 1 ? `Vos parents paient les ${s.parentsLeft} prochaines, jusqu'en ${month(must(s.ahead[s.parentsLeft - 1], 'la dernière de vos parents').date)}.` : 'Vos parents paient la prochaine.';
+  return `${who} Vous prenez le relais en ${month(must(s.ahead[s.parentsLeft], 'votre première mensualité').date)}.`;
 };
 
 /** Ce que la réserve couvre ; rien sans réserve. */

@@ -195,9 +195,8 @@ export const saveAccount = (state: CommandState, input: SaveAccountInput): Comma
  * qu'un mouvement est à venir, l'argent serait encore sur ce compte aujourd'hui.
  */
 export const deleteAccount = (state: CommandState, input: { accountId: string; today: string }): CommandResult => {
-  const index = state.accounts.findIndex(a => a.id === input.accountId);
-  if (index < 0) return fail('not-found', 'Compte introuvable.');
-  const removed = state.accounts[index];
+  const removed = state.accounts.find(a => a.id === input.accountId);
+  if (!removed) return fail('not-found', 'Compte introuvable.');
   const accounts = state.accounts.filter(a => a.id !== removed.id);
   const record = closedRecord(removed, withClosedAccounts({ ...state, accounts }), input.today);
   const coming = record && removed.movements.filter(m => m.date > input.today).map(m => m.date).sort()[0];

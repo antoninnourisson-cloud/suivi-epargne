@@ -12,6 +12,7 @@ import { sealJSON, openJSON } from './localVault';
 import { dropCopy, writeCopy, type WriteOptions } from './copyStore';
 import { lsGet } from '../lib/storage';
 import { storageKey } from '../lib/storageKeys';
+import { ignore } from '../lib/ignore';
 
 type SetAsideReason = 'conflict' | 'restore' | 'import' | 'recover' | 'unsent';
 
@@ -60,7 +61,7 @@ export const pruneSetAside = (list: SetAsideVersion[], nowMs: number): SetAsideV
 let chain: Promise<unknown> = Promise.resolve();
 const exclusive = <T,>(fn: () => Promise<T>): Promise<T> => {
   const next = chain.then(fn, fn);
-  chain = next.catch(() => {});
+  chain = next.catch(ignore('l\'échec est rendu à celui qui a demandé l\'écriture'));
   return next;
 };
 
@@ -109,7 +110,7 @@ export const listSetAside = async (fileId?: string | null, nowMs = clockMs()): P
 };
 
 export const getSetAside = async (id: string): Promise<SetAsideVersion | null> => {
-  try { return (await readAll()).find(e => e.id === id) ?? null; } catch { return null; }
+  try { return (await readAll()).find(e => e.id === id) ?? null; } catch (e) { return ignore('liste illisible : dit par le panneau des versions', null)(e); }
 };
 
 /**
@@ -120,7 +121,7 @@ export const getSetAside = async (id: string): Promise<SetAsideVersion | null> =
 export const clearSetAside = (account: string | null = null): Promise<void> => {
   if (account === null) void dropCopy(KEY);
   return exclusive(async () => {
-    const all = account === null ? [] : await readAll().catch(() => []); // illisibles : à qui elles sont, on ne sait pas
+    const all = account === null ? [] : await readAll().catch(ignore('illisibles : à qui elles sont, on ne sait pas', []));
     const others = all.filter(e => e.account && e.account !== account);
     if ((await writeAll(others)).length === 0) await dropCopy(KEY);
   });
@@ -137,7 +138,7 @@ export const attachSetAside = (id: string, fileId: string): Promise<void> =>
 export const dropUnattachedSetAside = (): Promise<void> =>
   exclusive(async () => {
     let all: SetAsideVersion[];
-    try { all = await readAll(); } catch { return; } // illisibles : personne ne les verra
+    try { all = await readAll(); } catch (e) { return ignore('illisibles : personne ne les verra')(e); }
     if (all.some(e => !e.fileId)) await writeAll(all.filter(e => e.fileId));
   });
 
@@ -148,7 +149,7 @@ export const dropUnattachedSetAside = (): Promise<void> =>
 const inPlaceOfSetAside = (attempt: () => Promise<string | null>): Promise<string | null> =>
   exclusive(async () => {
     let all: SetAsideVersion[];
-    try { all = await readAll(); } catch { return null; } // illisibles : jamais effacées
+    try { all = await readAll(); } catch (e) { return ignore('illisibles : jamais effacées', null)(e); }
     if (all.length === 0) return null;
     const newestFirst = [...all].sort((a, b) => b.setAsideAt.localeCompare(a.setAsideAt));
     await dropCopy(KEY);
@@ -179,6 +180,6 @@ export const storeUnsent = async (key: string, sealed: string, options: WriteOpt
 export const removeSetAside = (id: string): Promise<void> =>
   exclusive(async () => {
     let all: SetAsideVersion[];
-    try { all = await readAll(); } catch { return; }
+    try { all = await readAll(); } catch (e) { return ignore('liste illisible : rien n\'est effacé')(e); }
     await writeAll(all.filter(e => e.id !== id));
   });

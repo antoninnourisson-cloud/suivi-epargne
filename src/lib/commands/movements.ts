@@ -87,7 +87,7 @@ export const planMovementDeletion = (accounts: SavingsAccount[], accountId: stri
   const isGroup = legs.length > 1 && !movement.linkId;
   const account = after.find(a => a.id === accountId);
   const changed = isGroup && !!account && Math.abs(legs.reduce((s, l) => s + signedAmount(l.movement), 0)) >= EPS;
-  const depositsLost = after.find((a, i) => a.totalDeposits === undefined && accounts[i].totalDeposits !== undefined)?.name;
+  const depositsLost = after.find((a, i) => a.totalDeposits === undefined && accounts[i]?.totalDeposits !== undefined)?.name;
   return {
     ok: true, movement, legs, isTransfer: legs.length > 1 && !!movement.linkId, isGroup, isCorrected: legs.some(l => l.movement.correctionOf === movementId),
     ...(changed ? { balance: { name: account.name, amount: account.totalAmount } } : {}),

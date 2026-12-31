@@ -5,6 +5,7 @@ import { formatEUR } from './format';
 import { MAX_PAYMENTS } from './loan';
 import { loanMonthlyCosts, MAX_LOAN_RATE } from './loanTerms';
 import { round2 } from './money';
+import { must } from './must';
 import { isISODay } from './statementDates';
 
 export interface LoanTableRow { date: string; amount: number; /** Capital restant dû après cette échéance. */ left?: number }
@@ -48,16 +49,18 @@ export const readLoanTable = ({ rows, borrowed, rate }: LoanTable, today: string
   const first = rows.findIndex(r => r.date >= today);
   if (first < 0) return { ok: false, error: "Toutes les échéances de ce tableau sont passées. S'il manque des pages, choisissez le document complet." };
   const ahead = rows.slice(first).slice(0, MAX_PAYMENTS);
-  const { date: nextOn, amount: monthly } = ahead[0];
-  const last = ahead[ahead.length - 1];
+  const head = must(ahead[0], 'la prochaine échéance');
+  const { date: nextOn, amount: monthly } = head;
+  const last = ahead.at(-1) ?? head;
+  const previous = first > 0 ? rows[first - 1] : undefined;
   const warnings: string[] = [];
   // Une mensualité par mois : depuis la ligne d'avant (sinon depuis aujourd'hui) jusqu'à la dernière.
-  const sincePrevious = monthNumber(nextOn) - monthNumber(first > 0 ? rows[first - 1].date : today);
+  const sincePrevious = monthNumber(nextOn) - monthNumber(previous?.date ?? today);
   const missing = monthNumber(last.date) - monthNumber(nextOn) + 1 !== ahead.length || sincePrevious > 1;
   if (missing || (last.left ?? 0) > 1) warnings.push("Des échéances semblent manquer : vérifiez le prochain prélèvement et le nombre de mensualités sur le document.");
   const other = ahead.slice(1, -1).find(r => Math.abs(r.amount - monthly) > 0.02);
   if (other) warnings.push(`La mensualité change en cours de route (${formatEUR(monthly)}, puis ${formatEUR(other.amount)}) : Pécule compte toujours la première.`);
-  const capital = first > 0 ? rows[first - 1].left : borrowed;
+  const capital = previous ? previous.left : borrowed;
   const reading: LoanTableReading = { monthly, nextOn, count: ahead.length, warnings };
   // Capital et taux ne servent qu'ensemble, et seulement s'ils expliquent la mensualité.
   if (capital !== undefined && capital > 0 && rate !== undefined) {

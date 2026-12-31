@@ -13,6 +13,7 @@ import { deMonth } from '../motivation/text';
 import { Button, Card, IconButton, TextField } from '../ui';
 import { GeminiKeyLink } from '../GeminiKeyLink';
 import { AMOUNT_FIELDS, PAYSLIP_PERIOD_INPUT_ID, payslipAmountInputId, type PayslipImport } from './usePayslipImport';
+import { ignore } from '../../lib/ignore';
 
 interface PickButtonsProps {
   imp: PayslipImport;
@@ -65,7 +66,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
     if (!el) return;
     const withPicker = el as HTMLInputElement & { showPicker?: () => void };
     if (typeof withPicker.showPicker === 'function') {
-      try { withPicker.showPicker(); return; } catch { /* repli focus/click */ }
+      try { withPicker.showPicker(); return; } catch (e) { ignore('sélecteur refusé : le clic juste après prend le relais')(e); }
     }
     el.focus();
     el.click();

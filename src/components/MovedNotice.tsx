@@ -10,6 +10,7 @@ import { Modal } from './Modal';
 import { Button } from './ui';
 import { disablePush } from '../services/pushService';
 import { storageKey } from '../lib/storageKeys';
+import { ignore } from '../lib/ignore';
 
 const NEW_APP_URL = 'https://pecule-app.com/';
 const OLD_HOST_SUFFIX = '.github.io';
@@ -20,22 +21,49 @@ const oldAddressRedirects = async (): Promise<boolean> => {
   try {
     const res = await fetch(`./?demenagement=${clockMs()}`, { redirect: 'manual', cache: 'no-store' });
     return res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400);
-  } catch { return false; }
+  } catch (e) {
+    return ignore('réseau coupé : aucune redirection constatée', false)(e);
+  }
 };
 
-const hasUnsavedChanges = () => { try { return !!localStorage.getItem(PENDING_KEY); } catch { return false; } };
+const hasUnsavedChanges = () => {
+  try {
+    return !!localStorage.getItem(PENDING_KEY);
+  } catch (e) {
+    return ignore("stockage bloqué : aucune saisie n'y attend", false)(e);
+  }
+};
 
 const leaveOldAddress = async () => {
-  await disablePush().catch(() => undefined);
+  await disablePush().catch(ignore('hors ligne : le serveur retire les abonnements morts'));
   try {
-    const regs = await navigator.serviceWorker?.getRegistrations?.() ?? [];
+    const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
     await Promise.all(regs.map(r => r.unregister()));
-  } catch { /* rien à désinscrire */ }
-  try { await Promise.all((await caches.keys()).map(k => caches.delete(k))); } catch { /* idem */ }
-  try { localStorage.clear(); sessionStorage.clear(); } catch { /* stockage bloqué */ }
-  try { indexedDB.deleteDatabase('pecule-vault'); } catch { /* idem */ }
+  } catch (e) {
+    ignore('rien à désinscrire')(e);
+  }
+  try {
+    await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+  } catch (e) {
+    ignore('cache bloqué : il reste, sans donnée')(e);
+  }
+  try {
+    localStorage.clear();
+    sessionStorage.clear();
+  } catch (e) {
+    ignore('stockage bloqué')(e);
+  }
+  try {
+    indexedDB.deleteDatabase('pecule-vault');
+  } catch (e) {
+    ignore('IndexedDB bloquée : rien à effacer')(e);
+  }
   // Clé de la session serveur de cet appareil (backendService) : la session vient de partir avec localStorage.
-  try { indexedDB.deleteDatabase('pecule-device-key'); } catch { /* idem */ }
+  try {
+    indexedDB.deleteDatabase('pecule-device-key');
+  } catch (e) {
+    ignore('IndexedDB bloquée : rien à effacer')(e);
+  }
   window.location.replace(NEW_APP_URL);
 };
 
@@ -47,8 +75,15 @@ export const MovedNotice: React.FC = () => {
   useEffect(() => {
     if (!window.location.hostname.endsWith(OLD_HOST_SUFFIX)) return;
     let alive = true;
-    void oldAddressRedirects().then(r => { if (alive && r) { setMoved(true); setUnsaved(hasUnsavedChanges()); } });
-    return () => { alive = false; };
+    void oldAddressRedirects().then(r => {
+      if (alive && r) {
+        setMoved(true);
+        setUnsaved(hasUnsavedChanges());
+      }
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // Tant que des modifications attendent d'être écrites sur Drive, on revérifie : la
@@ -59,7 +94,10 @@ export const MovedNotice: React.FC = () => {
     return () => window.clearInterval(t);
   }, [moved, unsaved]);
 
-  const go = async () => { setBusy(true); await leaveOldAddress(); };
+  const go = async () => {
+    setBusy(true);
+    await leaveOldAddress();
+  };
 
   return (
     <Modal open={moved} onClose={() => undefined} label="Pécule a déménagé" className="max-w-md p-6">
@@ -67,7 +105,8 @@ export const MovedNotice: React.FC = () => {
         <Sprout className="w-5 h-5 text-primary" aria-hidden="true" /> Pécule a déménagé
       </h2>
       <p className="text-sm text-on-surface-variant mt-3">
-        L'app a maintenant sa propre adresse : <b>pecule-app.com</b>. Vos données ne bougent pas : elles restent sur votre Google Drive.
+        L'app a maintenant sa propre adresse : <b>pecule-app.com</b>. Vos données ne bougent pas : elles restent sur
+        votre Google Drive.
       </p>
       <ul className="list-disc pl-5 mt-3 space-y-1 text-sm text-on-surface-variant">
         <li>Reconnectez-vous avec le même compte Google.</li>

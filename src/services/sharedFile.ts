@@ -8,6 +8,7 @@
 
 /** Cache du fichier partagé : même nom que dans public/share-sw.js et la déconnexion (useAuthSession). */
 import { clockMs } from '../lib/clock';
+import { ignore } from '../lib/ignore';
 
 export const SHARE_CACHE = 'pecule-partage';
 const ENTRY = 'partage/fichier';
@@ -42,7 +43,7 @@ export const takeSharedFile = async (now = clockMs()): Promise<File | null> => {
     if (!(at > 0) || now - at > SHARE_MAX_AGE_MS) return null;
     const type = res.headers.get('Content-Type') || 'application/octet-stream';
     let name = 'document';
-    try { name = decodeURIComponent(res.headers.get('X-Pecule-Nom') || '') || name; } catch { /* nom illisible : nom par défaut */ }
+    try { name = decodeURIComponent(res.headers.get('X-Pecule-Nom') || '') || name; } catch (e) { ignore('nom illisible : nom par défaut')(e); }
     const blob = await res.blob();
     return new File([blob], name, { type, lastModified: at });
   } finally {

@@ -12,6 +12,7 @@ import { AccountMovement, AccountType, FiscalConfig, PayRecord, PayslipRecord, S
 import { isDepositFlow, isSavingsAccount, isSavingsFlow, isWithdrawalFlow, settledMovements } from './finance/savings';
 import { round2, signedAmount, sumEuros } from './money';
 import { allLoanPayments, loanPaidByPay, type LoanProgress, type LoanReserveMove } from './loan';
+import { must } from './must';
 import { addDays, payWindows, paySavingsMonths, savingsMonthOf, PayCalendarData, PayWindow } from './payCalendar';
 import { frozenSavings } from './payRecords';
 import { computeEmergencyFund } from './planning';
@@ -19,8 +20,6 @@ import { plainEUR } from './format';
 import { hasParentalCapital } from './parentalMode';
 
 export const DEFAULT_GOOD_MONTH_THRESHOLD = 500;
-/** Durée d'un « mois » de suivi, compté à partir de la paie (jusqu'à la paie suivante au plus). */
-export { PAY_WINDOW_DAYS } from './payCalendar';
 
 /** Mois de répit par année d'épargne, en plus du joker. */
 export const RESPITES_PER_YEAR = 2;
@@ -43,7 +42,10 @@ export const respitesLeft = (months: unknown, key: string): number =>
 
 /** Rappels qui poussent à épargner ou à mettre à jour : muets pendant un mois de répit. */
 const RESPITE_QUIET = ['behind', 'payday-followup', 'stale'];
-export const quietInRespite = (reminderKey: string): boolean => RESPITE_QUIET.includes(reminderKey.split(':')[0]);
+export const quietInRespite = (reminderKey: string): boolean => {
+  const [prefix = ''] = reminderKey.split(':');
+  return RESPITE_QUIET.includes(prefix);
+};
 
 export interface MotivationConfig {
   gamification?: boolean;
@@ -59,7 +61,6 @@ export const motivationSettings = (config: MotivationConfig | undefined) => ({
 // Fenêtres de paie : un mois d'épargne, de la paie à la paie suivante (lib/payCalendar)
 // ---------------------------------------------------------------------------
 
-export type { PayWindow } from './payCalendar';
 
 /**
  * Les `count` derniers mois d'épargne (le plus ancien d'abord), celui en cours compris : voir
@@ -206,8 +207,8 @@ export const savingsByMonth = (input: {
   fromKey: string;
   toKey: string;
 }): { key: string; start: string; end: string; saved: number }[] => {
-  const [fy, fm] = input.fromKey.split('-').map(Number);
-  const [ty, tm] = input.today.split('-').map(Number);
+  const [fy = NaN, fm = NaN] = input.fromKey.split('-').map(Number);
+  const [ty = NaN, tm = NaN] = input.today.split('-').map(Number);
   // Assez de fenêtres pour remonter jusqu'à `fromKey` (une de plus : le mois d'épargne en cours
   // peut avoir la clé du mois suivant).
   const count = Math.min(MAX_WINDOWS, Math.max(1, (ty - fy) * 12 + (tm - fm) + 2));
@@ -287,8 +288,8 @@ export const computeGoodMonths = (input: {
 }): GoodMonthsSummary => {
   const threshold = input.threshold ?? DEFAULT_GOOD_MONTH_THRESHOLD;
   const trackingFrom = savingsTrackingFrom(input.accounts, input.trackingStartISO);
-  const [ty, tm] = input.today.split('-').map(Number);
-  const [fy, fm] = (trackingFrom ?? input.today).split('-').map(Number);
+  const [ty = NaN, tm = NaN] = input.today.split('-').map(Number);
+  const [fy = NaN, fm = NaN] = (trackingFrom ?? input.today).split('-').map(Number);
   // Un versement peut compter pour la paie d'avant (payId) : deux mois de marge.
   const all = Math.min(MAX_WINDOWS, Math.max(1, (ty - fy) * 12 + (tm - fm) + 3));
   const windows = payWindows({ paydayDay: input.paydayDay, payslips: input.payslips, pays: input.pays }, input.today, all)
@@ -314,6 +315,7 @@ export const computeGoodMonths = (input: {
     streak = 0;
   }
   const good = months.filter(m => m.good);
+  const lastGood = good.at(-1);
   return {
     threshold,
     months: months.slice(-(input.count ?? 12)),
@@ -321,7 +323,7 @@ export const computeGoodMonths = (input: {
     streak,
     bestStreak,
     goodCount: good.length,
-    ...(good.length > 0 ? { lastGood: good[good.length - 1].key } : {}),
+    ...(lastGood ? { lastGood: lastGood.key } : {}),
     jokersUsed,
   };
 };
@@ -559,7 +561,8 @@ const ANOMALY_MIN_EUR = 50;
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  const high = must(s[mid], 'une valeur à la médiane');
+  return s.length % 2 ? high : (must(s[mid - 1], 'la valeur sous la médiane') + high) / 2;
 };
 
 /**

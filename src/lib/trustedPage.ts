@@ -3,6 +3,7 @@
 import type { SavingsAccount, Subscription } from '../types';
 import { ACCOUNT_TYPE_LABELS } from './accountTypes';
 import { isSubscriptionRunning } from './finance';
+import { must } from './must';
 
 export interface TrustedPageOptions {
   /** Montants arrondis à l'euro (éteint au départ). */
@@ -17,7 +18,7 @@ export interface TrustedPageOptions {
 const euros = (n: number, digits: 0 | 2 = 0): string => `${n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, c => ESCAPES[c]);
+export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, c => must(ESCAPES[c], 'un caractère à échapper'));
 
 /** Suite de chiffres ou de lettres qui ressemble à un numéro de compte, de carte ou à un code. */
 export const looksSecret = (note: string): boolean =>

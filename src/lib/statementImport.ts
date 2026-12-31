@@ -11,6 +11,7 @@ import { isRestitutionMovement } from './accountOps';
 import { daysBetween, parseISODate } from './dates';
 import { isCreditedAtYearEnd, resemblesInterest, sumMovements, tracksDeposits, yearEndInterestMovements, YEARLY_TAXED_INTEREST_TYPES } from './finance';
 import type { StatementImportItem } from './commands/statement';
+import { must } from './must';
 import { isISODay, olderThanBalance, type OlderBalance } from './statementDates';
 
 export interface StatementMovement {
@@ -272,8 +273,9 @@ const creditedYear = (date: string): number | null =>
 const matchYearEndInterest = (lines: StatementMovement[], matches: (AccountMovement | undefined)[], used: Set<string>, account: SavingsAccount, today: string | undefined): void => {
   const at = (test: (m: StatementMovement) => boolean) => lines.flatMap((m, i) => (!matches[i] && test(m) ? [i] : []));
   const isInterest = (m: StatementMovement) => m.type === 'IN' && isInterestLabel(m.label);
-  const net = (group: number[]) => round2(group.reduce((s, i) => s + signedAmount(lines[i]), 0));
-  for (const year of new Set(at(isInterest).map(i => creditedYear(lines[i].date)))) {
+  const line = (i: number) => must(lines[i], 'la ligne du relevé');
+  const net = (group: number[]) => round2(group.reduce((s, i) => s + signedAmount(line(i)), 0));
+  for (const year of new Set(at(isInterest).map(i => creditedYear(line(i).date)))) {
     if (year === null || !isCreditedAtYearEnd(account, year)) continue;
     const noted = yearEndInterestMovements(account, year, today ?? '9999-12-31').interest.filter(m => m.type === 'IN' && !used.has(m.id));
     for (const known of [noted, ...noted.map(m => [m])]) {
@@ -281,7 +283,7 @@ const matchYearEndInterest = (lines: StatementMovement[], matches: (AccountMovem
       const amount = sumMovements(known);
       const all = at(m => isInterest(m) && creditedYear(m.date) === year);
       const single = all.map(i => [i]);
-      const byDay = [...new Set(all.map(i => lines[i].date))].map(day => all.filter(i => lines[i].date === day));
+      const byDay = [...new Set(all.map(i => line(i).date))].map(day => all.filter(i => line(i).date === day));
       const taxes = at(m => m.type === 'OUT' && isInterestTaxLabel(m.label) && creditedYear(m.date) === year);
       const groups = [...single, ...byDay, ...(all.length > 0 ? [all] : [])];
       const nearest = (list: number[][]) => [...list].sort((a, b) => Math.abs(net(a) - amount) - Math.abs(net(b) - amount))[0];

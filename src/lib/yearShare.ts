@@ -1,5 +1,6 @@
 // « Partager mon année » : les lignes de l'image, sans aucun montant. Chaque ligne se décoche ; le
 // taux d'épargne est décoché au départ, il en dit long. Rien sur les parents, les dons, les comptes.
+import { must } from './must';
 import type { YearInReview } from './yearReview';
 
 export interface ShareLine { id: string; big: string; small: string; on: boolean }
@@ -20,7 +21,7 @@ export const shareLines = (story: Pick<YearInReview, 'facts'>): ShareLine[] => {
   const lines: ShareLine[] = [];
   if (f.good) lines.push({ id: 'good', big: `${f.good} ${f.good > 1 ? 'bons mois' : 'bon mois'}`, small: `sur ${f.counted} mois d'épargne`, on: true });
   if (f.bestStreak && f.bestStreak >= 2) lines.push({ id: 'streak', big: `${f.bestStreak} d'affilée`, small: 'ma plus belle série de bons mois', on: true });
-  if (f.bestMonth !== undefined) lines.push({ id: 'best', big: MONTHS[f.bestMonth], small: 'mon mois record', on: true });
+  if (f.bestMonth !== undefined) lines.push({ id: 'best', big: must(MONTHS[f.bestMonth], 'le nom du mois'), small: 'mon mois record', on: true });
   const reached = [...new Set((f.milestones ?? []).map(milestoneText).filter((t): t is string => !!t))];
   if (reached.length > 0) lines.push({ id: 'milestones', big: `${reached.length} ${reached.length > 1 ? 'jalons' : 'jalon'}`, small: reached.join(' · '), on: true });
   if (f.rate) lines.push({ id: 'rate', big: `${f.rate} %`, small: 'de ma paie mise de côté', on: false });
@@ -42,8 +43,9 @@ export const wrapText = (text: string, width: number, measure: (s: string) => nu
   out.push(line);
   if (out.length <= max) return out;
   const kept = out.slice(0, max);
-  while (measure(`${kept[max - 1]}…`) > width && kept[max - 1].includes(' ')) kept[max - 1] = kept[max - 1].replace(/ [^ ]*$/, '');
-  kept[max - 1] += '…';
+  let tail = must(kept[max - 1], 'la dernière ligne gardée');
+  while (measure(`${tail}…`) > width && tail.includes(' ')) tail = tail.replace(/ [^ ]*$/, '');
+  kept[max - 1] = `${tail}…`;
   return kept;
 };
 

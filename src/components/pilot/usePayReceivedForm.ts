@@ -305,8 +305,18 @@ export const usePayReceivedForm = ({ doc, geminiApiKey, pickerApiKey, onRecordPa
   const fitSavings = Object.keys(lowered).length === 0 ? undefined : {
     to: round2([...savingLines.map(l => lowered[l.key] ?? valueOf(l)), ...added.map(a => lowered[`+${a.id}`] ?? parseAmount(a.amount) ?? 0)].reduce((s, v) => s + v, 0)),
     apply: () => {
-      setRows(r => ({ ...r, ...Object.fromEntries(lines.filter(l => l.key in lowered).map(l => [l.key, { ...rowOf(l), amount: toInputAmount(lowered[l.key]) }])) }));
-      setAdded(list => list.map(a => (`+${a.id}` in lowered ? { ...a, amount: toInputAmount(lowered[`+${a.id}`]) } : a)));
+      setRows(r => {
+        const next = { ...r };
+        for (const l of lines) {
+          const to = lowered[l.key];
+          if (to !== undefined) next[l.key] = { ...rowOf(l), amount: toInputAmount(to) };
+        }
+        return next;
+      });
+      setAdded(list => list.map(a => {
+        const to = lowered[`+${a.id}`];
+        return to === undefined ? a : { ...a, amount: toInputAmount(to) };
+      }));
     },
   };
 

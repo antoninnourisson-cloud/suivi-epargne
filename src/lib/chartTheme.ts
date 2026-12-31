@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { APP_COLORS, DEFAULT_COLOR, type AppColor } from './appearance';
 import { prefersReducedMotion } from './reducedMotion';
+import { must } from './must';
 
 /** Suit la classe `dark` posée sur <html> par le sélecteur de thème. */
 export const useIsDark = (): boolean => {
@@ -34,18 +35,18 @@ export const usePrefersReducedMotion = (): boolean => {
 };
 
 /** Palette de comptes (clair) : sapin, or, bleu, terracotta, violet, rose, bleu canard, olive, indigo, framboise. */
-const ACCOUNT_PALETTE = ['#21804a', '#c08b00', '#2f6fb5', '#c0532e', '#6b55b8', '#c2456f', '#008aa8', '#7a8a1e', '#3a4a9e', '#a3274a'];
+const ACCOUNT_PALETTE: readonly [string, string, string, string, ...string[]] = ['#21804a', '#c08b00', '#2f6fb5', '#c0532e', '#6b55b8', '#c2456f', '#008aa8', '#7a8a1e', '#3a4a9e', '#a3274a'];
 /** Mêmes teintes, éclaircies pour la surface sombre (même ordre). */
-const ACCOUNT_PALETTE_DARK = ['#2d8f62', '#bd8a00', '#4a86cc', '#d0623a', '#8b78d8', '#d05c86', '#1e98b2', '#8a9a2c', '#6a7ad0', '#c0405f'];
+const ACCOUNT_PALETTE_DARK: readonly [string, string, string, string, ...string[]] = ['#2d8f62', '#bd8a00', '#4a86cc', '#d0623a', '#8b78d8', '#d05c86', '#1e98b2', '#8a9a2c', '#6a7ad0', '#c0405f'];
 
 /** Couleur stable d'un compte : selon son rang dans la liste (deux comptes n'ont jamais la même tant qu'il y en a ≤ 10). */
-export const accountColor = (ids: string[], id: string): string => ACCOUNT_PALETTE[Math.max(0, ids.indexOf(id)) % ACCOUNT_PALETTE.length];
+export const accountColor = (ids: string[], id: string): string => must(ACCOUNT_PALETTE[Math.max(0, ids.indexOf(id)) % ACCOUNT_PALETTE.length], 'couleur du compte');
 
 /** Version sombre d'une couleur de la palette de comptes (inchangée si elle n'en fait pas partie). */
 export const themedSeriesColor = (color: string, dark: boolean): string => {
   if (!dark) return color;
   const i = ACCOUNT_PALETTE.indexOf(color.toLowerCase());
-  return i >= 0 ? ACCOUNT_PALETTE_DARK[i] : color;
+  return i >= 0 ? must(ACCOUNT_PALETTE_DARK[i], 'teinte sombre du compte') : color;
 };
 
 export interface ChartTheme {

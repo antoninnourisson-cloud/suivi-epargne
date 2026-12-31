@@ -12,7 +12,9 @@
 // - 'device'     état propre à cet appareil (son identifiant, ses tâches de fond), gardé ;
 // - 'preference' réglage d'affichage sans rapport avec vos données (thème, cartes ouvertes).
 import { clockMs } from './clock';
+import { must } from './must';
 import { lsDel, lsGetJSON, lsSetJSON } from './storage';
+import { ignore } from './ignore';
 
 export type StorageKeyKind = 'data' | 'secret' | 'trace' | 'device' | 'preference';
 
@@ -217,15 +219,16 @@ export const cleanUpStorage = (storage: Storage, today: string, now: number = cl
       if (skipped) {
         try {
           const ids: unknown = JSON.parse(storage.getItem(k) || '[]');
-          if (Array.isArray(ids)) for (const id of ids) if (typeof id === 'string') marks[MARK.skippedRecurring(skipped[1], id)] = `${skipped[1]}-01`;
-        } catch { /* illisible : simplement effacée */ }
+          const month = must(skipped[1], 'le mois de la clé');
+          if (Array.isArray(ids)) for (const id of ids) if (typeof id === 'string') marks[MARK.skippedRecurring(month, id)] = `${month}-01`;
+        } catch (e) { ignore('illisible : simplement effacée')(e); }
       } else if (av) marks[MARK.avRateChecked(Number(av[1]))] = `${av[1]}-01-01`;
-      else if (raise) marks[MARK.payRaiseSeen(raise[1])] = today;
+      else if (raise) marks[MARK.payRaiseSeen(must(raise[1], 'la suite de la clé'))] = today;
       if (skipped || av || raise || OBSOLETE_KEYS.includes(k)) storage.removeItem(k);
     }
     const homeMarks = STORAGE_KEYS.homeMarks.key;
     let current: Marks = {};
-    try { const raw: unknown = JSON.parse(storage.getItem(homeMarks) || '{}'); if (isMarks(raw)) current = raw; } catch { /* repris à zéro */ }
+    try { const raw: unknown = JSON.parse(storage.getItem(homeMarks) || '{}'); if (isMarks(raw)) current = raw; } catch (e) { ignore('repris à zéro')(e); }
     const merged = pruneMarks({ ...marks, ...current }, today);
     if (Object.keys(merged).length > 0) storage.setItem(homeMarks, JSON.stringify(merged));
     else storage.removeItem(homeMarks);
@@ -239,7 +242,7 @@ export const cleanUpStorage = (storage: Storage, today: string, now: number = cl
         if (Object.keys(kept).length > 0) storage.setItem(snoozeKey, JSON.stringify(kept)); else storage.removeItem(snoozeKey);
       } catch { storage.removeItem(snoozeKey); }
     }
-  } catch { /* stockage bloqué : rien à faire */ }
+  } catch (e) { ignore('stockage bloqué : rien à faire')(e); }
 };
 
 /**
@@ -255,6 +258,6 @@ export const cleanUpStorage = (storage: Storage, today: string, now: number = cl
 export const clearTraces = (): void => {
   const permanent = Object.fromEntries(Object.entries(readMarks()).filter(([id]) => isPermanentMark(id)));
   for (const key of keysOfKind('trace')) lsDel(key);
-  try { for (const key of keysOfKind('trace')) sessionStorage.removeItem(key); } catch { /* stockage bloqué */ }
+  try { for (const key of keysOfKind('trace')) sessionStorage.removeItem(key); } catch (e) { ignore('stockage bloqué')(e); }
   if (Object.keys(permanent).length > 0) lsSetJSON(STORAGE_KEYS.homeMarks.key, permanent);
 };

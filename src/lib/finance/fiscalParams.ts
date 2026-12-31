@@ -16,7 +16,10 @@ import { formatISODay } from '../dates';
 export const isUnlimited = (limit: number | null | undefined): boolean => limit === null || limit === undefined || limit >= 999_999_999;
 const bracketLimit = (b: TaxBracket) => (isUnlimited(b.limit) ? Infinity : b.limit);
 export const sameTaxBrackets = (a: TaxBracket[], b: TaxBracket[]) =>
-  a.length === b.length && a.every((x, i) => bracketLimit(x) === bracketLimit(b[i]) && Math.abs(x.rate - b[i].rate) < 1e-9);
+  a.length === b.length && a.every((x, i) => {
+    const y = b[i];
+    return y !== undefined && bracketLimit(x) === bracketLimit(y) && Math.abs(x.rate - y.rate) < 1e-9;
+  });
 
 /** Barème officiel correspondant exactement au barème utilisé, s'il y en a un. */
 export const identifyTaxScale = (brackets: TaxBracket[]): TaxScale | undefined =>

@@ -3,6 +3,7 @@
 // les soldes » et la clôture de l'année. Une question, jamais un refus.
 import { AccountType } from '../types';
 import { formatEUR } from './format';
+import { must } from './must';
 
 /**
  * Montant invraisemblable face à celui que Pécule connaît : un chiffre en trop ou en moins
@@ -28,7 +29,7 @@ export interface OddAmount {
 
 /** Textes de la question : titre, une ligne par montant, et les deux réponses. */
 export const oddAmountsQuestion = (odd: OddAmount[]): { title: string; message: string; cancelLabel: string; confirmLabel: string } => ({
-  title: odd.length === 1 ? `Vraiment ${formatEUR(odd[0].amount)} ?` : 'Vraiment ces montants ?',
+  title: odd.length === 1 ? `Vraiment ${formatEUR(must(odd[0], 'le montant douteux').amount)} ?` : 'Vraiment ces montants ?',
   message: odd.map(o => `${o.name} : ${formatEUR(o.amount)}. ${o.known}`).join('\n'),
   cancelLabel: 'Corriger',
   confirmLabel: "Oui, c'est juste",

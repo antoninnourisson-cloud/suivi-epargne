@@ -146,8 +146,8 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, label, children, va
       if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); return; }
       if (e.key !== 'Tab' || !panel) return;
       const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(el => el.offsetParent !== null);
-      if (items.length === 0) { e.preventDefault(); return; }
-      const firstEl = items[0], lastEl = items[items.length - 1];
+      const firstEl = items[0], lastEl = items.at(-1);
+      if (!firstEl || !lastEl) { e.preventDefault(); return; }
       if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
       else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
     };

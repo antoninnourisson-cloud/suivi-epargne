@@ -61,7 +61,6 @@ import { handleFiscalSources, handleFiscalWatch, handleFiscalWatchRun, handleHea
 import { backupRoute } from './handlers/backup';
 import { handleSnooze } from './handlers/snooze';
 import { runDailyReminders, runScheduledFiscalWatch, retryFiscalWatchIfFailed } from './handlers/cron';
-export { BACKUP_MAX_BYTES, BACKUP_DELETION_DELAY_MS, BACKUP_PUTS_PER_DAY } from './handlers/backup';
 
 export interface Env {
   STORE: KVNamespace;

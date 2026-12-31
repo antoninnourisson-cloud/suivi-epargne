@@ -6,6 +6,7 @@ import type { Wish } from '../types';
 import { daysBetween, formatISODay, parseISODate } from './dates';
 import { frenchDay } from './format';
 import { round2 } from './money';
+import { ignore } from './ignore';
 
 /** Catégories proposées tant que l'utilisateur n'a pas fait les siennes. */
 export const DEFAULT_WISH_CATEGORIES: readonly string[] = ['Maison', 'Livres', 'Gros projets', 'Loisirs', 'Tech'];
@@ -32,7 +33,7 @@ export const safeWishUrl = (raw: unknown): string | undefined => {
   try {
     const u = new URL(text);
     return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname ? text : undefined;
-  } catch { return undefined; }
+  } catch (e) { return ignore('adresse illisible : pas de lien', undefined)(e); }
 };
 
 /** Saisie d'un lien : « exemple.fr/livre » devient « https://exemple.fr/livre » ; un autre schéma est refusé. */

@@ -147,7 +147,10 @@ export const Simulator: React.FC<SimulatorProps> = ({
     if (!banded?.band || banded.horizon !== lines.horizon) return { ...lines, band: null, bandUnavailable: banded?.bandUnavailable };
     return {
       ...lines,
-      points: lines.points.map((p, i) => ({ ...p, p10: banded.points[i].p10, p50: banded.points[i].p50, p90: banded.points[i].p90 })),
+      points: lines.points.map((p, i) => {
+        const b = banded.points[i];
+        return { ...p, p10: b?.p10, p50: b?.p50, p90: b?.p90 };
+      }),
       band: banded.band,
       goal: lines.goal && { ...lines.goal, p50Month: fresh ? banded.goal?.p50Month ?? null : null },
     };
@@ -192,7 +195,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
   }
 
   const colors = simulatorColors(dark, withScenario);
-  const last = result.points[result.horizon];
+  // Sans point à l'horizon, pas de fourchette à montrer.
+  const last: Pick<SimulatorResult['points'][number], 'p10' | 'p50' | 'p90'> = result.points[result.horizon] ?? {};
   // Intérêts de livrets gagnés au dernier mois, versés plus tard : ceux du chiffre mis en
   // avant (scenarioEnd, égal au plan actuel sans scénario).
   const pendingLivret = result.pendingInterest.scenario;

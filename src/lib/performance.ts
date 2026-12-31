@@ -11,6 +11,7 @@ import { AccountMovement, AccountType, RateChange, SavingsAccount } from '../typ
 import { MS_PER_DAY, formatISODay } from './dates';
 import { averageRateBetween, balanceAt, tracksDeposits } from './finance';
 import { round2, signedAmount } from './money';
+import { must } from './must';
 
 /** Flux du point de vue de l'épargnant : argent versé négatif, argent retiré ou valeur finale positifs. */
 export interface CashFlow { date: string; amount: number }
@@ -19,7 +20,7 @@ const DAYS_PER_YEAR = 365;
 
 /** Numéro de jour d'une date 'YYYY-MM-DD' (jours civils, sans effet du changement d'heure). */
 const dayNumber = (iso: string): number => {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const [y = NaN, m = NaN, d] = iso.slice(0, 10).split('-').map(Number);
   return Date.UTC(y, m - 1, d) / MS_PER_DAY;
 };
 
@@ -91,7 +92,7 @@ export const accountPerformance = (account: SavingsAccount, asOf: Date = clockDa
   const value = balanceAt(account, asOfISO, 'total');
   const startValue = round2(value - past.reduce((s, m) => s + signedAmount(m), 0));
   if (startValue < -0.01) return null;
-  const since = past[0].date;
+  const since = must(past[0], 'le premier mouvement').date;
   const years = Math.max(0, (dayNumber(asOfISO) - dayNumber(since)) / DAYS_PER_YEAR);
 
   const flows: CashFlow[] = [];
@@ -165,8 +166,8 @@ export const livretAHistoryWithOfficial = (rateHistory: RateChange[] | undefined
   const oldest = own.reduce<string | null>((min, c) => (min === null || c.date < min ? c.date : min), null);
   const official: RateChange[] = [];
   for (let i = 1; i < LIVRET_A_OFFICIAL_RATES.length; i++) {
-    const { date } = LIVRET_A_OFFICIAL_RATES[i];
-    if (oldest === null || date < oldest) official.push({ date, rate: LIVRET_A_OFFICIAL_RATES[i - 1].rate });
+    const before = LIVRET_A_OFFICIAL_RATES[i - 1], change = LIVRET_A_OFFICIAL_RATES[i];
+    if (before && change && (oldest === null || change.date < oldest)) official.push({ date: change.date, rate: before.rate });
   }
   return [...official, ...own];
 };

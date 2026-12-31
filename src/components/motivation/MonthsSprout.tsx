@@ -26,17 +26,20 @@ const Node: React.FC<{ status: Status; down?: boolean }> = ({ status, down }) =>
 
 export const MonthsSprout: React.FC<{ months: MonthResult[]; year: number }> = ({ months, year }) => {
   const shown = months.slice(-SLOTS);
-  const at = shown.map((_, i) => ({ x: 14 + i * STEP, y: Math.round((62 - i * 2.4 + 3 * Math.sin(i * 1.4)) * 10) / 10 }));
-  const stem = at.map((p, i) => (i === 0 ? `M14 86V${p.y}` : `C${p.x - STEP / 2} ${at[i - 1].y} ${p.x - STEP / 2} ${p.y} ${p.x} ${p.y}`)).join('');
+  const at = shown.map((month, i) => ({ month, x: 14 + i * STEP, y: Math.round((62 - i * 2.4 + 3 * Math.sin(i * 1.4)) * 10) / 10 }));
+  const stem = at.map((p, i) => {
+    const before = at[i - 1];
+    return before === undefined ? `M14 86V${p.y}` : `C${p.x - STEP / 2} ${before.y} ${p.x - STEP / 2} ${p.y} ${p.x} ${p.y}`;
+  }).join('');
   return (
     <div className="mt-4 max-w-md">
       <svg viewBox={`0 0 ${STEP * SLOTS} 100`} className="w-full h-auto" aria-hidden="true" data-testid="months-sprout">
         <path d={stem} fill="none" className="stroke-primary" strokeWidth="2.4" strokeLinecap="round" />
         <circle cx="14" cy="88" r="10" fill="#fbbf24" />
         <circle cx="14" cy="88" r="6.5" fill="none" stroke="#b45309" strokeWidth="1.6" />
-        {shown.map((m, i) => {
+        {at.map(({ month: m, x, y }, i) => {
           const s = statusOf(m);
-          return <g key={m.key} data-status={s} transform={`translate(${at[i].x} ${at[i].y})`}><Node status={s} down={i % 2 === 1} /></g>;
+          return <g key={m.key} data-status={s} transform={`translate(${x} ${y})`}><Node status={s} down={i % 2 === 1} /></g>;
         })}
       </svg>
       <ol aria-label="Derniers mois d'épargne" className="grid grid-cols-12">

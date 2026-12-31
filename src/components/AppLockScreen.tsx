@@ -16,6 +16,7 @@ import {
   shouldSuggestStrongerPin, markStrongerPinSuggested, PIN_MIN_DIGITS, type LockResetRequest,
 } from '../services/appLockService';
 import { Button } from './ui';
+import { ignore } from '../lib/ignore';
 
 interface ForgotOptions {
   /** Effacer aussi les modifications pas encore sur Drive (choix explicite). */
@@ -102,7 +103,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     if (checkingBiometric) return;
     setCheckingBiometric(true);
     setAlert('');
-    const ok = await verifyBiometric().catch(() => false);
+    const ok = await verifyBiometric().catch(ignore('empreinte refusée ou annulée : l\'écran reste verrouillé', false));
     setCheckingBiometric(false);
     if (ok) { onUnlock(); return; }
     setAlert(pinOn ? 'Vérification annulée ou refusée. Réessayez, ou saisissez votre code.' : 'Vérification annulée ou refusée. Réessayez.');
@@ -131,7 +132,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     }
     setCheckingPin(true);
     setInfo('');
-    const ok = await verifyPin(value).catch(() => false);
+    const ok = await verifyPin(value).catch(ignore('vérification impossible : le code compte comme faux, jamais comme bon', false));
     setCheckingPin(false);
     if (ok) {
       // Ancien code court : on propose, une fois par jour au plus, d'en choisir un plus long

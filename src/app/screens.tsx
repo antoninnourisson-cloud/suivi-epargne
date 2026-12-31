@@ -5,6 +5,7 @@ import { lazyWithRetry } from '../components/ErrorBoundary';
 import { lsGet } from '../lib/storage';
 import { encodePlace, isView, parsePlace, placeOf } from '../navigation';
 import { LAST_VIEW_KEY } from '../hooks/portfolio/keys';
+import { ignore } from '../lib/ignore';
 
 export const Journal = lazyWithRetry(() => import('../components/Journal').then(m => ({ default: m.Journal })));
 export const Agenda = lazyWithRetry(() => import('../components/agendaQuickAdd').then(m => ({ default: m.Agenda })));
@@ -81,7 +82,7 @@ export const ViewLoader = () => (
 // Endroit affiché au démarrage (lien direct, sinon le dernier ouvert, sinon l'Accueil) : son
 // écran est demandé dès que la session est connue, en même temps que le jeton et Drive plutôt
 // qu'après. Clé : écran, ou « écran/onglet » (voir encodePlace).
-const START_VIEW_LOADERS: Record<string, () => Promise<unknown>> = {
+const START_VIEW_LOADERS: Record<string, () => Promise<unknown>> & Record<'dashboard', () => Promise<unknown>> = {
   dashboard: () => import('../components/Dashboard'),
   update: () => import('../components/AccountUpdate'),
   'accounts/balances': () => import('../components/AccountsView'),
@@ -106,8 +107,8 @@ export const preloadStartView = () => {
   const place = linkedPlace || parsePlace(lsGet(LAST_VIEW_KEY)) || { screen: 'dashboard' as const };
   // Clé venue de l'adresse ou du stockage local : seulement un chargeur connu (jamais une propriété héritée).
   const key = encodePlace(place);
-  const load = Object.hasOwn(START_VIEW_LOADERS, key) ? START_VIEW_LOADERS[key] : START_VIEW_LOADERS.dashboard;
-  load().catch(() => undefined);
+  const load = (Object.hasOwn(START_VIEW_LOADERS, key) ? START_VIEW_LOADERS[key] : undefined) ?? START_VIEW_LOADERS.dashboard;
+  load().catch(ignore('l\'écran le demandera de nouveau, avec son message'));
 };
 
 /**
@@ -120,7 +121,7 @@ export const usePreloadScreens = (enabled: boolean) => {
     const t = setTimeout(() => {
       // Préchargement facultatif : un échec (hors ligne) sera rejoué à l'ouverture de l'écran.
       for (const load of [() => import('../components/AccountUpdate'), () => import('../components/AssistantPilot'), () => import('../components/TransferManager'), () => import('../components/Yield')]) {
-        load().catch(() => undefined);
+        load().catch(ignore('préchargement facultatif, repris à l\'ouverture de l\'écran'));
       }
     }, 1500);
     return () => clearTimeout(t);

@@ -240,13 +240,13 @@ describe('stockage', () => {
     const fetcher = (async (u: string) => new Response(pages[FISCAL_SOURCE_URLS.findIndex(s => s.url === u)])) as unknown as typeof fetch;
     const ok = await runAndStoreFiscalWatch(kv.asKV(), fakeAi().ai, { now: NOW, fetcher });
     expect(ok.ok).toBe(true);
-    expect((await kv.get(LATEST_KEY, 'json')).checkedAt).toBe(NOW.toISOString());
+    expect(await kv.get(LATEST_KEY, 'json')).toMatchObject({ checkedAt: NOW.toISOString() });
     expect(await kv.get(ATTEMPT_KEY)).toBeTruthy();
 
     const bad = await runAndStoreFiscalWatch(kv.asKV(), fakeAi(() => 'rien').ai, { now: new Date('2026-10-19T05:00:00Z'), fetcher });
     expect(bad.ok).toBe(false);
-    expect((await kv.get(LATEST_KEY, 'json')).checkedAt).toBe(NOW.toISOString());
-    expect((await kv.get(FAILURE_KEY, 'json')).ok).toBe(false);
+    expect(await kv.get(LATEST_KEY, 'json')).toMatchObject({ checkedAt: NOW.toISOString() });
+    expect(await kv.get(FAILURE_KEY, 'json')).toMatchObject({ ok: false });
   });
   it('refuse de tourner sans binding AI', async () => {
     await expect(runAndStoreFiscalWatch(new MemoryKV().asKV(), undefined)).rejects.toThrow('AI_BINDING_MISSING');

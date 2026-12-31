@@ -20,6 +20,7 @@ import { formatEUR, slashDay, toInputAmount } from '../../lib/format';
 import { round2 } from '../../lib/money';
 import { isISODay, olderThanBalance } from '../../lib/statementDates';
 import { storageKey } from '../../lib/storageKeys';
+import { ignore } from '../../lib/ignore';
 
 export type DraftField = 'owned' | 'parental' | 'date' | 'deposits' | 'cashFlow' | 'bankTotal' | 'interest' | 'cash';
 export type Draft = {
@@ -177,7 +178,7 @@ export const saveStoredDrafts = (drafts: Record<string, Draft>, now = clockMs())
     const kept = Object.fromEntries(Object.entries(drafts).filter(([, d]) => (d.touched?.length ?? 0) > 0));
     if (Object.keys(kept).length === 0) sessionStorage.removeItem(UPDATE_DRAFTS_KEY);
     else sessionStorage.setItem(UPDATE_DRAFTS_KEY, JSON.stringify({ at: now, drafts: kept }));
-  } catch { /* stockage indisponible : la saisie reste en mémoire seulement */ }
+  } catch (e) { ignore('stockage indisponible : la saisie reste en mémoire seulement')(e); }
 };
 
 export const loadStoredDrafts = (now = clockMs()): Record<string, Draft> => {
@@ -203,7 +204,7 @@ export const loadStoredDrafts = (now = clockMs()): Record<string, Draft> => {
       };
     }
     return out;
-  } catch { return {}; }
+  } catch (e) { return ignore('brouillon illisible ou stockage bloqué : la saisie repart à zéro', {})(e); }
 };
 
 /** Soldes lus sur une capture : ils attendent dans Actualiser, comme une saisie restaurée. Un total sous la part des parents n'est pas repris. */
@@ -226,5 +227,5 @@ export const storeCapturedBalances = (accounts: SavingsAccount[], found: { accou
 
 /** À appeler à la déconnexion : la saisie en cours ne doit pas survivre à la session. */
 export const clearStoredDrafts = () => {
-  try { sessionStorage.removeItem(UPDATE_DRAFTS_KEY); } catch { /* ignoré */ }
+  try { sessionStorage.removeItem(UPDATE_DRAFTS_KEY); } catch (e) { ignore('stockage bloqué : rien n\'y a été gardé')(e); }
 };

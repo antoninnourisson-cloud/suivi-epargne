@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Share2, X } from 'lucide-react';
 import type { YearInReview } from '../../lib/yearReview';
 import { Modal } from '../Modal';
 import { Button, IconButton } from '../ui';
+import { must } from '../../lib/must';
 
 const TONES = [
   'bg-primary-container text-on-primary-container',
@@ -18,7 +19,7 @@ interface Props { story: YearInReview; onClose: () => void; onShare?: () => void
 const Pages: React.FC<Props> = ({ story, onClose, onShare }) => {
   const [index, setIndex] = useState(0);
   const last = story.pages.length - 1;
-  const page = story.pages[index];
+  const page = must(story.pages[index], 'page du récit');
   const go = (delta: number) => setIndex(i => Math.min(last, Math.max(0, i + delta)));
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

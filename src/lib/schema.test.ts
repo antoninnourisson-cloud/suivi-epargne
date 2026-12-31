@@ -13,10 +13,8 @@ describe('migrate', () => {
     expect(d.fiscalConfig?.decote?.single).toBe(897);
   });
   it('conserve les champs inconnus (ajoutés par une version plus récente)', () => {
-    const d = migrate({ accounts: [], config: { grossAnnual: 30000, futureField: 1 }, futureTop: { a: 1 } }) as any;
-    expect(d.futureTop).toEqual({ a: 1 });
-    expect(d.config.futureField).toBe(1);
-    expect(d.config.grossAnnual).toBe(30000);
+    const d = migrate({ accounts: [], config: { grossAnnual: 30000, futureField: 1 }, futureTop: { a: 1 } });
+    expect(d).toMatchObject({ futureTop: { a: 1 }, config: { futureField: 1, grossAnnual: 30000 } });
   });
   it("reprend l'ancien Navigo stocké dans config", () => {
     const d = migrate({ accounts: [], config: { navigoBase: 86.4, navigoRate: 50 } });
@@ -27,7 +25,7 @@ describe('migrate', () => {
     expect(canonicalize(migrate(raw))).toBe(canonicalize(raw));
   });
   it('ne garde pas la vue courante', () => {
-    expect((migrate({ accounts: [], lastView: 'agenda' }) as any).lastView).toBeUndefined();
+    expect(migrate({ accounts: [], lastView: 'agenda' })).not.toHaveProperty('lastView');
   });
 });
 
@@ -93,7 +91,7 @@ describe('garde-fous', () => {
   });
   it('retire la clé Gemini avant tout envoi', () => {
     const d = withoutDeviceOnlyFields(migrate({ accounts: [], config: { geminiApiKey: 'k', pickerApiKey: 'p' } }));
-    expect((d.config as any).geminiApiKey).toBeUndefined();
+    expect(d.config).not.toHaveProperty('geminiApiKey');
     expect(d.config.pickerApiKey).toBe('p');
   });
 });

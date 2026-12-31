@@ -30,8 +30,37 @@ const UTC_DAY_RULES = [{
   message: 'Jour coupé dans un instant universel : formatISODay ou localTodayISO (jour local), parisDayOf (jour à Paris), utcDayKey (clé technique) dans src/lib/dates.ts.',
 }];
 
+/** Une erreur ignorée exprès passe par ignore('raison') (src/lib/ignore.ts) ; les autres se traitent ou se disent à l'écran. */
+const DROPPED = "Erreur ignorée sans raison : ignore('pourquoi', repli) (src/lib/ignore.ts), ou la traiter.";
+const FIXED_VALUES = ['Literal', 'Identifier', 'MemberExpression', 'UnaryExpression', 'ArrayExpression[elements.length=0]', 'ObjectExpression[properties.length=0]'];
+const ZERO_ARG_CATCH = 'CallExpression[callee.property.name="catch"] > ArrowFunctionExpression[params.length=0]';
+const IGNORED_ERROR_RULES = [
+  ...['CatchClause > BlockStatement[body.length=0]', `${ZERO_ARG_CATCH} > BlockStatement[body.length=0]`,
+    ...FIXED_VALUES.flatMap(value => [`CatchClause > BlockStatement[body.length=1] > ReturnStatement > ${value}`, `${ZERO_ARG_CATCH} > ${value}`]),
+    'CatchClause > BlockStatement[body.length=1] > ReturnStatement[argument=null]',
+  ].map(selector => ({ selector, message: DROPPED })),
+  {
+    selector: `${ZERO_ARG_CATCH} > CallExpression[callee.name=/^set[A-Z]/][arguments.0.type="ArrayExpression"][arguments.0.elements.length=0]`,
+    message: "Une liste qui n'a pas pu être lue est une erreur à montrer, pas une liste vide.",
+  },
+  { selector: 'CallExpression[callee.name="ignore"]:not([arguments.0.type="Literal"][arguments.0.value=/\\S{3}/])', message: "ignore() demande une raison écrite en toutes lettres." },
+];
+
+/** Une dérogation nomme sa règle et dit pourquoi, après « -- ». */
+const reasonedDisable = {
+  meta: { type: 'suggestion', schema: [], messages: { reason: "Dérogation sans règle nommée ou sans raison : « eslint-disable-next-line nom-de-la-règle -- pourquoi »." } },
+  create: context => ({
+    Program() {
+      for (const c of context.sourceCode.getAllComments()) {
+        if (/^\s*eslint-disable/.test(c.value) && !/^\s*eslint-disable(-next-line|-line)\s+[\w@/-]+(,\s*[\w@/-]+)*\s+--\s+\S.{8,}/.test(c.value)) context.report({ loc: c.loc, messageId: 'reason' });
+      }
+    },
+  }),
+};
+
 export default tseslint.config(
   { ignores: ['dist', 'dist-e2e', 'node_modules', 'worker/node_modules', 'worker/.wrangler', 'edge/node_modules', 'edge/.wrangler', 'public/push-sw.js', 'public/share-sw.js', 'dev-dist'] },
+  { linterOptions: { reportUnusedDisableDirectives: 'error' }, plugins: { pecule: { rules: { 'reasoned-disable': reasonedDisable } } }, rules: { 'pecule/reasoned-disable': 'error' } },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   // Ajouts de eslint:recommended en ESLint 10 (et nouveau défaut de no-shadow-restricted-names),
@@ -49,9 +78,9 @@ export default tseslint.config(
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
-      '@typescript-eslint/no-explicit-any': 'warn',
+      // Dans les tests aussi : données complètes et typées par src/test/factories.ts.
+      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
-      'no-empty': ['error', { allowEmptyCatch: true }],
       'no-irregular-whitespace': ['error', { skipStrings: true, skipTemplates: true, skipRegExps: true, skipComments: true }],
       'jsx-a11y/alt-text': 'error',
       'jsx-a11y/anchor-is-valid': 'error',
@@ -91,17 +120,13 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.ts', '**/*.test.tsx'],
     rules: {
-      'no-restricted-syntax': ['error', ...CLOCK_RULES, ...UTC_DAY_RULES, {
-        selector: 'CallExpression[callee.name="safeNumber"]',
-        message: 'Ne pas utiliser safeNumber sur une saisie : utiliser NumberInput (ou parseFrenchNumber avec refus explicite).',
-      }, ...[['Literal', 'value'], ['TemplateElement', 'value.raw']].map(([node, attr]) => ({
+      'no-restricted-syntax': ['error', ...CLOCK_RULES, ...UTC_DAY_RULES, ...IGNORED_ERROR_RULES, ...[['Literal', 'value'], ['TemplateElement', 'value.raw']].map(([node, attr]) => ({
         selector: `${node}[${attr}=${LEGACY_PALETTE}]`,
         message: 'Classe de palette brute : utiliser un rôle de couleur du thème (bg-surface-container, text-on-surface-variant, text-primary, text-gain, bg-error-container…) ou un composant de src/components/ui.',
       }))],
     },
   },
-  { files: ['worker/src/**/*.ts', 'edge/src/**/*.ts'], rules: { 'no-restricted-syntax': ['error', ...CLOCK_RULES, ...UTC_DAY_RULES] } },
+  { files: ['worker/src/**/*.ts', 'edge/src/**/*.ts'], rules: { 'no-restricted-syntax': ['error', ...CLOCK_RULES, ...UTC_DAY_RULES, ...IGNORED_ERROR_RULES] } },
   // Après les palettes, dont cette règle garde la liste pour ce seul fichier.
   { files: ['src/lib/clock.ts'], rules: { 'no-restricted-syntax': 'off' } },
-  { files: ['**/*.test.ts', '**/*.test.tsx', 'worker/test/**', 'edge/test/**'], rules: { '@typescript-eslint/no-explicit-any': 'off' } },
 );

@@ -447,6 +447,20 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
     </ul>
   );
 
+  /** Ce que la lecture d'un relevé a dit de ce compte. */
+  const readNote = (accountId: string) => {
+    const note = entry.notes[accountId];
+    return note && (
+      <div aria-live="polite" data-read-note={accountId} className="space-y-1">
+        {note.summary && <p className="text-sm text-on-surface">{note.summary}</p>}
+        {note.warnings.map(w => <p key={w} role="alert" className="text-sm font-medium text-error">{w}</p>)}
+        {note.error && (
+          <p role="alert" className="text-sm font-medium text-error">{note.error}{stillFilled(entry, accountId) && ' Les montants déjà lus restent en place.'}</p>
+        )}
+      </div>
+    );
+  };
+
   const statementsBody = (s: YearClosingStep) => (
     <ul className="mt-2 divide-y divide-outline-variant" aria-label={s.title}>
       {model.statements.map(l => (
@@ -478,15 +492,7 @@ export const YearClosingSheet: React.FC<YearClosingSheetProps> = ({
               </Button>
             </div>
           )}
-          {entry.notes[l.accountId] && (
-            <div aria-live="polite" data-read-note={l.accountId} className="space-y-1">
-              {entry.notes[l.accountId].summary && <p className="text-sm text-on-surface">{entry.notes[l.accountId].summary}</p>}
-              {entry.notes[l.accountId].warnings.map(w => <p key={w} role="alert" className="text-sm font-medium text-error">{w}</p>)}
-              {entry.notes[l.accountId].error && (
-                <p role="alert" className="text-sm font-medium text-error">{entry.notes[l.accountId].error}{stillFilled(entry, l.accountId) && ' Les montants déjà lus restent en place.'}</p>
-              )}
-            </div>
-          )}
+          {readNote(l.accountId)}
           {l.rate && (l.rate.done ? (
             <p className="text-sm text-on-surface-variant flex items-center gap-2"><StepStatus done small /> Taux servi {year} vérifié</p>
           ) : (

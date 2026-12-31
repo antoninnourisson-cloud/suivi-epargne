@@ -14,6 +14,7 @@ import { json, accountLimited } from './http';
 import { requireSession } from './session';
 import { readPushList, writePushList, removedPushKey, rememberRemovedSubscriptions, pruneOrphanSubscriptions } from './pushStore';
 import type { Env } from '../index';
+import { must } from '../../../src/lib/must';
 
 export const handleSubscribe = async (req: Request, env: Env): Promise<Response> => {
   const s = await requireSession(req, env);
@@ -99,9 +100,10 @@ export const deliver = async (
   const gone: string[] = [];
   results.forEach((r, i) => {
     if (r.status === 'rejected') { failed++; console.error('push failed', r.reason); return; }
+    const { endpoint } = must(subs[i], 'abonnement visé');
     if (r.value >= 200 && r.value < 300) delivered++;
-    else if (r.value === 404 || r.value === 410) gone.push(subs[i].endpoint);
-    else { failed++; console.error('push rejected', r.value, new URL(subs[i].endpoint).hostname); }
+    else if (r.value === 404 || r.value === 410) gone.push(endpoint);
+    else { failed++; console.error('push rejected', r.value, new URL(endpoint).hostname); }
   });
   return { delivered, gone, tally: { attempted: subs.length, delivered, failed } };
 };

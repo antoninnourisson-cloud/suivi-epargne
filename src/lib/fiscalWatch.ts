@@ -17,6 +17,7 @@ import { inflationOf } from './inflation';
 import { lateRates, type RateProposalInfo } from './rateChanges';
 import { isISODay } from './statementDates';
 import { readWatchResult, type FiscalWatchResult, type WatchedValue } from './fiscalWatchResult';
+import { ignore } from './ignore';
 
 export type { FiscalWatchResult } from './fiscalWatchResult';
 
@@ -46,12 +47,12 @@ const safeSource = (u?: string) => (u && /^https:\/\//.test(u) ? u : undefined);
  */
 export const isOfficialSource = (u?: string): boolean => {
   if (!safeSource(u)) return false;
-  try { return /(^|\.)gouv\.fr$/.test(new URL(u as string).hostname); } catch { return false; }
+  try { return /(^|\.)gouv\.fr$/.test(new URL(u as string).hostname); } catch (e) { return ignore('adresse illisible : pas officielle', false)(e); }
 };
 /** Source de l'inflation annuelle : l'INSEE (insee.fr) ou un site de l'État. */
 const isInflationSource = (u?: string): boolean => {
   if (!safeSource(u)) return false;
-  try { return isOfficialSource(u) || /(^|\.)insee\.fr$/.test(new URL(u as string).hostname); } catch { return false; }
+  try { return isOfficialSource(u) || /(^|\.)insee\.fr$/.test(new URL(u as string).hostname); } catch (e) { return ignore('adresse illisible : pas officielle', false)(e); }
 };
 const effectiveOr = (d?: string) => (isISODay(d) ? d : localTodayISO());
 
@@ -61,11 +62,12 @@ export const parseFiscalWatch = (text: string): FiscalWatchResult | null => {
     // Virgules finales et citations « [1] » ajoutées par la recherche : tolérées.
     const cleaned = t.replace(/\[\d+(?:,\s*\d+)*\]/g, '').replace(/,\s*([}\]])/g, '$1');
     // Contrôlé champ par champ avant d'être gardé (readWatchResult).
-    try { return readWatchResult(JSON.parse(cleaned)); } catch { return null; /* pas du JSON : la suite de la réponse est essayée */ }
+    try { return readWatchResult(JSON.parse(cleaned)); } catch (e) { return ignore('pas du JSON : la suite de la réponse est essayée', null)(e); }
   };
   // 1. bloc ```json … ```
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced) { const r = tryParse(fenced[1]); if (r) return r; }
+  const block = fenced?.[1];
+  if (block !== undefined) { const r = tryParse(block); if (r) return r; }
   // 2. premier objet { … } équilibré (le texte peut contenir d'autres accolades après)
   const start = text.indexOf('{');
   if (start < 0) return null;
@@ -88,7 +90,7 @@ const UNREADABLE_SCALE = { refused: 'barème incomplet ou illisible' };
  */
 export const readTaxBrackets = (tb: FiscalWatchResult['taxBrackets'], fiscal: FiscalConfig): { brackets: TaxBracket[]; year: number } | { refused: string } | null => {
   if (!tb || tb.value === undefined || tb.value === null) return null;
-  const list: readonly (Partial<TaxBracket> | null | undefined)[] = Array.isArray(tb.value) ? tb.value : [];
+  const list: readonly ({ limit?: number | null; rate?: number } | null | undefined)[] = Array.isArray(tb.value) ? tb.value : [];
   if (list.length < 4 || list.length > 7) return UNREADABLE_SCALE;
   const brackets: TaxBracket[] = [];
   for (const [i, b] of list.entries()) {
@@ -98,7 +100,10 @@ export const readTaxBrackets = (tb: FiscalWatchResult['taxBrackets'], fiscal: Fi
     // Un taux écrit en pourcentage (30 au lieu de 0,3) est ramené à une fraction.
     brackets.push({ limit: unlimited ? Infinity : Number(b.limit), rate: b.rate > 1 ? b.rate / 100 : b.rate });
   }
-  const growing = brackets.every((b, i) => b.rate <= 0.5 && b.limit > (brackets[i - 1]?.limit ?? 0) && (i === 0 ? b.rate === 0 : b.rate > brackets[i - 1].rate));
+  const growing = brackets.every((b, i) => {
+    const previous = brackets[i - 1];
+    return b.rate <= 0.5 && b.limit > (previous?.limit ?? 0) && (previous ? b.rate > previous.rate : b.rate === 0);
+  });
   if (!growing) return UNREADABLE_SCALE;
   if (sameTaxBrackets(brackets, fiscal.taxBrackets)) return null;
   if (!isOfficialSource(tb.source)) return { refused: 'source non officielle' };

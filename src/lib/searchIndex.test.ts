@@ -43,7 +43,10 @@ describe('searchEntries', () => {
 
   it('chaque carte des Paramètres se trouve, sous son titre exact', () => {
     const settings = readFileSync('src/components/Settings.tsx', 'utf8');
-    const cards = [...settings.matchAll(/card\('([a-z-]+)', (?:"([^"]+)"|'([^']+)')/g)].map(m => [m[1], m[2] ?? m[3]]);
+    const cards = [...settings.matchAll(/card\(\s*'([a-z-]+)',\s*(?:"([^"]+)"|'([^']+)')/g)].map(m => [
+      m[1],
+      m[2] ?? m[3],
+    ]);
     expect(cards.length).toBeGreaterThan(10);
     const indexed = SEARCH_ENTRIES.flatMap(e => (e.target.kind === 'section' ? [[e.target.section, e.label]] : []));
     expect(indexed.sort()).toEqual(cards.sort());
@@ -52,7 +55,13 @@ describe('searchEntries', () => {
 
 describe('searchMovements', () => {
   const account: SavingsAccount = {
-    id: 'la', name: 'Livret A', type: AccountType.LIVRET_A, institution: 'Banque', totalAmount: 0, ownedAmount: 0, parentalCapital: 0,
+    id: 'la',
+    name: 'Livret A',
+    type: AccountType.LIVRET_A,
+    institution: 'Banque',
+    totalAmount: 0,
+    ownedAmount: 0,
+    parentalCapital: 0,
     movements: [
       { id: '1', date: '2026-09-15', amount: 250, label: 'Épargne', type: 'IN' },
       { id: '2', date: '2026-10-02', amount: 13.5, label: 'Café', type: 'OUT' },

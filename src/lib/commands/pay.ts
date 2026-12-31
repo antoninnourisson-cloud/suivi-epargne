@@ -610,8 +610,8 @@ export const updatePay = (state: CommandState, input: UpdatePayInput): CommandRe
 export const deletePay = (state: CommandState, input: { payId: string; withMovements: boolean }): CommandResult<{ removed: number }> => {
   const pays = paysOf(state);
   const origIndex = pays.findIndex(p => p.id === input.payId);
-  if (origIndex < 0) return fail('not-found', 'Paie introuvable.');
   const pay = pays[origIndex];
+  if (!pay) return fail('not-found', 'Paie introuvable.');
   const legs = input.withMovements ? payMovements(pay, state.accounts) : [];
   const nextPays = pays.filter(p => p.id !== pay.id);
 

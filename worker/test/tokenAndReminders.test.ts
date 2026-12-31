@@ -16,6 +16,7 @@ import worker, { Env } from '../src/index';
 import { createSession, loadSession } from '../src/sessions';
 import { b64urlEncode, decryptString, encryptString } from '../src/crypto';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
+import type { UserRecord } from '../src/userRecords';
 import { AccountType } from '../../src/types';
 
 const APP = 'https://owner.github.io/suivi-epargne/';
@@ -34,7 +35,7 @@ const post = (path: string, token: string) => worker.fetch(new Request(`${W}${pa
 const seedUser = async (refreshToken: string) => kv.put('user:u1', JSON.stringify({
   email: 'me@example.com', refreshTokenEnc: await encryptString(refreshToken, env.ENCRYPTION_KEY), updatedAt: 0, touchedAt: 0,
 }));
-const storedRefreshToken = async () => decryptString((await kv.get('user:u1', 'json')).refreshTokenEnc, env.ENCRYPTION_KEY);
+const storedRefreshToken = async () => decryptString((await kv.json<UserRecord>('user:u1')).refreshTokenEnc, env.ENCRYPTION_KEY);
 
 // Google : jeton (avec rotation éventuelle du refresh token) et un fichier de données sur Drive.
 interface GoogleFake { refreshSeen: string[]; rotateTo: string | null; tokenStatus: number; tokenError: string; files: { id: string; modifiedTime: string; content: unknown }[]; listQueries: string[] }
@@ -226,7 +227,7 @@ describe('tournée quotidienne des rappels', () => {
       breakGoogle();
       await runCron();
       expect(await health()).toMatchObject({ ok: false, usersProcessed: 1, lastOkAt: '2026-09-27T07:00:00.000Z' });
-      expect((await kv.get('health:cron-log', 'json'))[0]).toMatchObject({ cron: 'daily', ok: false, errors: ['token'] });
+      expect((await kv.json<unknown[]>('health:cron-log'))[0]).toMatchObject({ cron: 'daily', ok: false, errors: ['token'] });
       expect(push.sent).toEqual([]);
       expect(kv.keysWithPrefix('user:')).toEqual(['user:u1']);
       expect(kv.keysWithPrefix('push:')).toEqual(['push:u1']);
@@ -555,7 +556,7 @@ describe('tournée quotidienne des rappels', () => {
       });
       await runCron();
       expect(await kv.get('health:cron', 'json')).toMatchObject({ ok: false, usersProcessed: 2 });
-      const log = await kv.get('health:cron-log', 'json');
+      const log = await kv.json<unknown[]>('health:cron-log');
       expect(log[0]).toMatchObject({ cron: 'daily', ok: false, errors: ['drive'] });
       expect(push.sent.map(x => x.endpoint)).toContain('https://fcm.googleapis.com/fcm/send/device-2');
     });

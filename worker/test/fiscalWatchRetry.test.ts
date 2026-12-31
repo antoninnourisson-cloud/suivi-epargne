@@ -60,18 +60,18 @@ describe('relance de la veille fiscale', () => {
     at('2026-11-03T07:00:00Z');
     await runCron(env, '0 7 * * *');
     await runCron(env, '0 7 * * *');
-    expect((await kv.get(RETRIES_KEY, 'json')).length).toBe(1);
+    expect(await kv.get(RETRIES_KEY, 'json')).toHaveLength(1);
     // Les jours suivants : 6 relances au total, pas de 7e dans la semaine.
     for (let d = 4; d <= 10; d++) {
       at(`2026-11-${String(d).padStart(2, '0')}T07:00:00Z`);
       await runCron(env, '0 7 * * *');
     }
-    expect((await kv.get(RETRIES_KEY, 'json')).length).toBe(6);
+    expect(await kv.get(RETRIES_KEY, 'json')).toHaveLength(6);
     // 7 jours après la première relance, une place se libère.
     at('2026-11-11T07:00:00Z');
     await runCron(env, '0 7 * * *');
-    expect((await kv.get(RETRIES_KEY, 'json')).length).toBe(6);
-    expect((await kv.get(RETRIES_KEY, 'json'))[5]).toBe('2026-11-11T07:00:00.000Z');
+    expect(await kv.get(RETRIES_KEY, 'json')).toHaveLength(6);
+    expect((await kv.json<string[]>(RETRIES_KEY))[5]).toBe('2026-11-11T07:00:00.000Z');
   });
 
   it('ne relance pas si le dernier essai a réussi, ni sans binding AI', async () => {

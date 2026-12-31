@@ -13,7 +13,7 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 const unescapeText = (s: string): string =>
   s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e: string) => {
     if (e[0] === '#') {
-      const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      const code = e.charAt(1).toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
       return Number.isFinite(code) && code > 0 && code < 0x10ffff ? String.fromCodePoint(code) : all;
     }
     return ENTITIES[e.toLowerCase()] ?? all;
@@ -39,7 +39,8 @@ export const parseOfx = (buf: ArrayBuffer): StatementData => {
   const flushStmt = () => { flushTxn(); if (stmt) stmts.push(stmt); stmt = null; };
   const tag = /<(\/?)([A-Za-z0-9_.]+)[^>]*>([^<]*)/g;
   for (let t = tag.exec(body); t; t = tag.exec(body)) {
-    const closing = t[1] === '/', name = t[2].toUpperCase(), value = unescapeText(t[3]);
+    const [, slash, tagName = '', raw = ''] = t;
+    const closing = slash === '/', name = tagName.toUpperCase(), value = unescapeText(raw);
     if (name === 'STMTRS' || name === 'CCSTMTRS') {
       flushStmt();
       if (!closing) stmt = { card: name === 'CCSTMTRS', txns: [] };

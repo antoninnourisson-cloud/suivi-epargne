@@ -50,8 +50,9 @@ export const dailyBrief = ({ savings, weekDelta, todos, today }: {
   const money = `${formatEUR(savings, 0)} à vous${Math.abs(weekDelta) >= 0.5 ? `, ${formatSignedEUR(weekDelta, 0)} cette semaine` : ''}.`;
   const urgent = todos.filter(t => isUrgent(t, today)).map(t => t.due!).sort();
   const now = urgent.filter(d => d <= today).length;
+  const [soonest] = urgent;
   const next = now > 0 ? `${now} chose${now > 1 ? 's' : ''} à faire aujourd'hui.`
-    : urgent.length > 0 ? `Rien à faire aujourd'hui, prochaine échéance ${dueLabel(urgent[0], today)}.`
+    : soonest !== undefined ? `Rien à faire aujourd'hui, prochaine échéance ${dueLabel(soonest, today)}.`
     : "Rien à faire aujourd'hui.";
   return `${money} ${next}`;
 };

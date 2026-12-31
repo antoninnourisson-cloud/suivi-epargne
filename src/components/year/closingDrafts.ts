@@ -7,6 +7,7 @@ import { clockMs } from '../../lib/clock';
 import { storageKey } from '../../lib/storageKeys';
 import type { ClosingDrafts } from '../../lib/yearClosingSheet';
 import { listFr } from '../../lib/format';
+import { ignore } from '../../lib/ignore';
 
 /** Champs tapés de la feuille (`unchanged` est une liste de cases). */
 export type TextField = Exclude<keyof ClosingDrafts, 'unchanged'>;
@@ -89,7 +90,7 @@ const isNote = (x: unknown): x is ReadNote => isRecord(x) && isText(x.summary) &
 let reading: { year: number; accountId: string } | null = null;
 
 export const clearClosingEntry = (): void => {
-  try { sessionStorage.removeItem(KEY); } catch { /* stockage bloqué : rien n'y a été gardé */ }
+  try { sessionStorage.removeItem(KEY); } catch (e) { ignore('stockage bloqué : rien n\'y a été gardé')(e); }
 };
 
 /** `amounts` : ce que « Inchangé » confirme, compte par compte, au moment de la saisie (confirmedAmounts). */
@@ -98,7 +99,7 @@ export const saveClosingEntry = (year: number, entry: ClosingEntry, amounts: Rec
   if (isClosingEntryEmpty(entry) && reading?.year !== year) { clearClosingEntry(); return; }
   try {
     sessionStorage.setItem(KEY, JSON.stringify({ at: now, year, ...entry, amounts }));
-  } catch { /* stockage bloqué ou plein : la saisie reste à l'écran, seulement pas après la fermeture */ }
+  } catch (e) { ignore('stockage bloqué ou plein : la saisie reste à l\'écran, seulement pas après la fermeture')(e); }
 };
 
 /** Saisie gardée pour cette année, ou une saisie vide (rien, autre année, trop ancienne, illisible). */
@@ -121,7 +122,7 @@ export const loadClosingEntry = (year: number, now = clockMs()): { entry: Closin
       },
       amounts: valuesOf(parsed.amounts, isAmount),
     };
-  } catch { return nothing; }
+  } catch (e) { return ignore('brouillon illisible ou stockage bloqué : la saisie repart à vide', nothing)(e); }
 };
 
 /** Ce qu'une lecture de relevé change dans la saisie, et les étapes où elle se voit. */
@@ -152,6 +153,6 @@ export const deliverReading = (year: number, result: ReadingResult): void => {
   reading = null;
   if (sheet?.year === year) { sheet.receive(result); return; }
   const { entry, amounts } = loadClosingEntry(year);
-  try { if (sessionStorage.getItem(KEY) === null) return; } catch { return; /* stockage bloqué : rien n'est gardé après la fermeture */ }
+  try { if (sessionStorage.getItem(KEY) === null) return; } catch (e) { return ignore('stockage bloqué : rien n\'est gardé après la fermeture')(e); }
   saveClosingEntry(year, result.update(entry), amounts);
 };

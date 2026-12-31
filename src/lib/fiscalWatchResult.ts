@@ -24,7 +24,8 @@ export interface FiscalWatchResult {
   donation75Ceiling?: WatchedValue;
   // Dernière année de revenus où le remboursement transport est exonéré jusqu'à 75 % du prix.
   transportExemptUntil?: WatchedValue;
-  taxBrackets?: WatchedValue<TaxBracket[]> & { year?: number };
+  // La dernière tranche arrive sans limite (`null`) ; readTaxBrackets la contrôle avant tout usage.
+  taxBrackets?: WatchedValue<{ limit: number | null; rate: number }[]> & { year?: number };
   // Inflation annuelle moyenne (INSEE, indice des prix à la consommation), en %, et son année.
   inflationAnnual?: WatchedValue & { year?: number };
   inflationYear?: WatchedValue;

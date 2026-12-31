@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import worker, { Env, BACKUP_MAX_BYTES, BACKUP_PUTS_PER_DAY, BACKUP_DELETION_DELAY_MS } from '../src/index';
+import worker, { Env } from '../src/index';
+import { BACKUP_MAX_BYTES, BACKUP_PUTS_PER_DAY, BACKUP_DELETION_DELAY_MS } from '../src/handlers/backup';
 import { BACKUP_MAX_COPIES } from '../src/backupRetention';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 import { createSession } from '../src/sessions';
@@ -117,8 +118,8 @@ describe('sauvegarde de secours : envoi et lecture', () => {
     expect(dates[0]).toBe('2026-10-10');
     // Les premières copies de juin, juillet et août sont toujours là.
     expect(dates).toEqual(expect.arrayContaining(['2026-06-01', '2026-07-06', '2026-08-03']));
-    expect(((await (await call('/backup/2026-06-01', { token })).json()) as any).createdAt).toBe('bonne 0');
-    expect(((await (await call('/backup/2026-10-10', { token })).json()) as any).createdAt).toBe('dernière');
+    expect(await (await call('/backup/2026-06-01', { token })).json()).toMatchObject({ createdAt: 'bonne 0' });
+    expect(await (await call('/backup/2026-10-10', { token })).json()).toMatchObject({ createdAt: 'dernière' });
     expect(kv.keysWithPrefix('backup:u1:')).toHaveLength(dates.length);
   });
 
@@ -193,7 +194,7 @@ describe('sauvegarde de secours : suppression', () => {
     // Une copie envoyée ensuite (réactivation, autre appareil) n'est pas concernée, même si
     // elle remplace celle du jour de la demande.
     expect((await put(token, blob({ createdAt: 'nouvelle du 7' }))).status).toBe(200);
-    expect(((await (await call('/backup', { token })).json()) as any).deletion.copies).toBe(1);
+    expect(await (await call('/backup', { token })).json()).toMatchObject({ deletion: { copies: 1 } });
     vi.setSystemTime(new Date('2026-10-09T10:00:00Z'));
     expect((await put(token, blob({ createdAt: 'nouvelle du 9' }))).status).toBe(200);
 
@@ -228,7 +229,7 @@ describe('sauvegarde de secours : suppression', () => {
     vi.setSystemTime(new Date('2026-10-14T10:00:01Z'));
     await runCron(); // première échéance : seule la copie du 1er part
     expect(kv.keysWithPrefix('backup:u1:')).toEqual(['backup:u1:2026-10-07', 'backup:u1:2026-10-09', 'backup:u1:2026-10-10']);
-    expect(((await (await call('/backup', { token })).json()) as any).deletion).toEqual({ requestedAt: '2026-10-09T10:00:00.000Z', purgeAt: '2026-10-16T10:00:00.000Z', copies: 2 });
+    expect((await (await call('/backup', { token })).json<{ deletion?: unknown }>()).deletion).toEqual({ requestedAt: '2026-10-09T10:00:00.000Z', purgeAt: '2026-10-16T10:00:00.000Z', copies: 2 });
     vi.setSystemTime(new Date('2026-10-16T10:00:01Z'));
     await runCron(); // seconde échéance : aucune copie d'avant la seconde demande ne reste
     expect(kv.keysWithPrefix('backup:u1:')).toEqual(['backup:u1:2026-10-10']);
@@ -256,14 +257,14 @@ describe('sauvegarde de secours : suppression', () => {
     await seed();
     const res = await call('/account/delete', { method: 'POST', token });
     expect(res.status).toBe(200);
-    expect(typeof ((await res.json()) as any).backupsDeletionAt).toBe('string');
+    expect(await res.json()).toMatchObject({ backupsDeletionAt: expect.any(String) });
     expect(kv.keysWithPrefix('backup:u1:')).toHaveLength(2);
     expect(kv.keysWithPrefix('backup-deletion:')).toEqual(['backup-deletion:u1']);
     expect(kv.keysWithPrefix('user:')).toEqual([]);
     expect(kv.keysWithPrefix('session')).toEqual([]);
     // Reconnexion (nouvelle session) : l'effacement est visible et annulable.
     const again = await createSession(kv.asKV(), 'u1', 'me@example.com');
-    expect(((await (await call('/backup', { token: again.token })).json()) as any).deletion).toBeDefined();
+    expect(await (await call('/backup', { token: again.token })).json()).toHaveProperty('deletion');
     expect(await (await call('/backup/deletion', { method: 'DELETE', token: again.token })).json()).toEqual({ ok: true, cancelled: true });
   });
 

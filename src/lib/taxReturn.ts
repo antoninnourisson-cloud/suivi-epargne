@@ -436,11 +436,12 @@ export interface TaxReturnDatedStage { stage: 'may' | 'deadline'; incomeYear: nu
  */
 export const taxReturnDatedStage = (today: { year: number; month: number; day: number }): TaxReturnDatedStage | null => {
   const calendar = TAX_RETURN_CALENDAR[today.year];
-  if (!calendar || calendar.onlineDeadlines.length === 0) return null;
-  const deadlines = [...calendar.onlineDeadlines].sort();
-  const dayN = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86_400_000; };
+  const deadlines = [...(calendar?.onlineDeadlines ?? [])].sort();
+  const [firstDeadline] = deadlines;
+  if (firstDeadline === undefined) return null;
+  const dayN = (iso: string) => { const [y = NaN, m = NaN, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86_400_000; };
   const todayN = Date.UTC(today.year, today.month - 1, today.day) / 86_400_000;
-  const first = dayN(deadlines[0]);
+  const first = dayN(firstDeadline);
   const incomeYear = today.year - 1;
   if (todayN >= first - 6 && todayN <= first) return { stage: 'deadline', incomeYear, deadlines };
   if (today.month === 5 && today.day <= 7 && todayN < first - 6) return { stage: 'may', incomeYear, deadlines };

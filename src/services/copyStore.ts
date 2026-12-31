@@ -9,6 +9,7 @@ import { clockMs } from '../lib/clock';
 import { createKeyValueDb } from '../lib/idb';
 import { lsDel, lsGet } from '../lib/storage';
 import { storageKey } from '../lib/storageKeys';
+import { ignore } from '../lib/ignore';
 
 /** Au-delà, IndexedDB. Trois copies de cette taille tiennent encore à l'aise dans `localStorage`. */
 export const INLINE_MAX_CHARS = 1_000_000;
@@ -26,7 +27,7 @@ const isReferenced = (reference: string) => PLACES.some(place => lsGet(place)?.i
 /** Efface d'IndexedDB la copie que cette valeur désignait, si plus aucune place n'y renvoie. */
 const discard = async (stored: string | null): Promise<void> => {
   if (!stored || !isReference(stored) || isReferenced(stored)) return;
-  try { await db.remove(idOf(stored)); } catch { /* restera chiffrée et sans renvoi : reprise par sweepCopies */ }
+  try { await db.remove(idOf(stored)); } catch (e) { ignore('restera chiffrée et sans renvoi : reprise par sweepCopies')(e); }
 };
 
 // Copies qu'un chargement en cours doit pouvoir lire jusqu'au bout, même si leur place est reprise entre-temps.
@@ -52,14 +53,14 @@ export const keepReadable = (stored: (string | null)[]): (() => void) => {
   const mine = stored.filter((s): s is string => s !== null && isReference(s) && !kept.has(s));
   for (const reference of mine) {
     const content = fetchContent(reference);
-    content.catch(() => { /* dit par celui qui la lira */ });
+    content.catch(ignore('dit par celui qui la lira'));
     kept.set(reference, content);
   }
   return () => { for (const reference of mine) kept.delete(reference); };
 };
 
 const setPlace = (key: string, value: string): boolean => {
-  try { localStorage.setItem(key, value); return true; } catch { return false; } // plein ou bloqué
+  try { localStorage.setItem(key, value); return true; } catch (e) { return ignore('plein ou bloqué', false)(e); }
 };
 
 export interface WriteOptions {
@@ -112,5 +113,5 @@ export const sweepCopies = async (): Promise<void> => {
       const at = entry && typeof entry === 'object' && 'at' in entry && typeof entry.at === 'number' ? entry.at : 0;
       if (Math.abs(clockMs() - at) > STRAY_AFTER_MS && !isReferenced(`${REFERENCE}${id}`)) await db.remove(id);
     }
-  } catch { /* IndexedDB indisponible : il n'y a rien à balayer, ou ce sera pour la prochaine fois */ }
+  } catch (e) { ignore('IndexedDB indisponible : il n\'y a rien à balayer, ou ce sera pour la prochaine fois')(e); }
 };

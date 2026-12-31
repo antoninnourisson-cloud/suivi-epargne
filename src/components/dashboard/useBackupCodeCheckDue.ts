@@ -10,6 +10,7 @@ import { clockDate } from '../../lib/clock';
 import { useEffect, useState } from 'react';
 import { isBackendEnabled } from '../../services/backendService';
 import { backupCodeCheckDue, backupUploadProblem, type BackupUploadProblem } from '../../lib/recoveryCodeCheck';
+import { ignore } from '../../lib/ignore';
 
 interface BackupReminders {
   codeCheckDue: boolean;
@@ -33,7 +34,7 @@ export const useBackupCodeCheckDue = (): BackupReminders => {
         return { codeCheckDue: backupCodeCheckDue(enrollment, now), uploadProblem: problem && { ...problem, ...(reason ? { reason } : {}) } };
       })
       .then(next => { if (alive) setState(next); })
-      .catch(() => undefined);
+      .catch(ignore('rappel facultatif, recalculé à la prochaine ouverture'));
     return () => { alive = false; };
   }, []);
   return state;

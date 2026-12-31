@@ -1,7 +1,7 @@
 // Aides pures pour les graphiques : graduations en euros, phrases de synthèse lues par
 // tous (et par les lecteurs d'écran), échantillonnage des tableaux de données.
 import { formatEUR, formatSignedEUR, isDiscreetAmounts } from './format';
-import { parseISODate } from './dates';
+import { AVG_DAYS_PER_MONTH, parseISODate } from './dates';
 
 const K_FMT = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
@@ -21,7 +21,7 @@ export const durationLabel = (startISO: string, endISO: string): string => {
   const days = Math.max(0, Math.round((parseISODate(endISO).getTime() - parseISODate(startISO).getTime()) / 86_400_000));
   if (!Number.isFinite(days)) return '';
   if (days < 45) return `${days} jour${days > 1 ? 's' : ''}`;
-  const months = Math.round(days / 30.4375);
+  const months = Math.round(days / AVG_DAYS_PER_MONTH);
   return `${months} mois`;
 };
 

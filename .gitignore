@@ -15,7 +15,9 @@ dist-e2e
 *.local
 
 # Editor directories and files
-.claude/
+# Réglages personnels de Claude Code ; les commandes partagées sont versionnées
+.claude/*
+!.claude/commands/
 .vscode/*
 !.vscode/extensions.json
 .idea

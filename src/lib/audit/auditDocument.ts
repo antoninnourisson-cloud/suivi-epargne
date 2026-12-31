@@ -9,6 +9,7 @@ import { isInitialBalance, isSavingsAccount, tracksDeposits } from '../finance';
 import { depositsEffect } from '../accountOps';
 import { cents, signedAmount } from '../money';
 import { isISODay, isOldISODay } from '../statementDates';
+import { must } from '../must';
 
 export type BalancePart = 'own' | 'parental';
 
@@ -23,7 +24,6 @@ export type DataGap =
   | { kind: 'deposits'; key: string; accountId: string; name: string; total: number; noted: number }
   /** Date ou montant illisible, à corriger dans l'écran où se trouve l'entrée. */
   | { kind: 'unreadable'; key: string; name: string; where: 'account' | 'subscription' | 'donation'; what: 'date' | 'montant'; accountId?: string };
-export type GapKind = DataGap['kind'];
 
 export type AccountNote =
   /** Solde de départ jamais noté (compte d'avant cette règle) : déduit du solde d'aujourd'hui. */
@@ -113,7 +113,7 @@ export const auditAccounts = (doc: AccountsDoc): DataAudit => {
     if (isPair(legs)) continue;
     const [only] = legs;
     // Une moitié seule est normale quand l'autre compte n'est plus là : dite, sans être un écart.
-    if (legs.length === 1 && isTransferKind(only) && !namesLiveAccount(only, accounts)) gone.set(only.account.id, (gone.get(only.account.id) ?? 0) + 1);
+    if (only && legs.length === 1 && isTransferKind(only) && !namesLiveAccount(only, accounts)) gone.set(only.account.id, (gone.get(only.account.id) ?? 0) + 1);
     else broken.set(linkId, legs);
   }
   const gaps: DataGap[] = [];
@@ -121,13 +121,14 @@ export const auditAccounts = (doc: AccountsDoc): DataAudit => {
     const notes: AccountNote[] = [];
     const own: DataGap[] = balanceGaps(a, notes);
     for (const [linkId, legs] of broken) {
-      if (legs[0].account.id !== a.id) continue;
-      own.push({ kind: 'transfer', key: `transfer:${linkId}`, accountId: a.id, name: a.name, linkId, legs: legs.length, date: legs[0].m.date, amount: legs[0].m.amount });
+      const first = must(legs[0], 'moitié de virement');
+      if (first.account.id !== a.id) continue;
+      own.push({ kind: 'transfer', key: `transfer:${linkId}`, accountId: a.id, name: a.name, linkId, legs: legs.length, date: first.m.date, amount: first.m.amount });
     }
     const orphans = new Map<string, AccountMovement[]>();
     for (const m of a.movements) if (payIds && m.payId && !payIds.has(m.payId)) orphans.set(m.payId, [...(orphans.get(m.payId) ?? []), m]);
     for (const [payId, moves] of orphans) {
-      own.push({ kind: 'pay', key: `pay:${a.id}:${payId}`, accountId: a.id, name: a.name, payId, count: moves.length, date: moves[0].date });
+      own.push({ kind: 'pay', key: `pay:${a.id}:${payId}`, accountId: a.id, name: a.name, payId, count: moves.length, date: must(moves[0], 'mouvement de la paie').date });
     }
     const noted = notedDeposits(a);
     if (noted !== null && noted > cents(a.totalDeposits ?? 0)) {
@@ -141,7 +142,7 @@ export const auditAccounts = (doc: AccountsDoc): DataAudit => {
   });
   // Virement cassé dont la première moitié est sur un compte supprimé : dit au nom de ce compte.
   for (const [linkId, legs] of broken) {
-    const [{ account, m }] = legs;
+    const { account, m } = must(legs[0], 'moitié de virement');
     if (accounts.some(a => a.id === account.id)) continue;
     gaps.push({ kind: 'transfer', key: `transfer:${linkId}`, accountId: account.id, name: account.name, linkId, legs: legs.length, date: m.date, amount: m.amount });
   }

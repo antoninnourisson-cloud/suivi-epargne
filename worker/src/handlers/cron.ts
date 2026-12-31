@@ -20,6 +20,7 @@ import { deliver, parisDay } from './push';
 import { purgeDueBackupDeletions } from './backup';
 import { snoozeButton } from './snooze';
 import type { Env } from '../index';
+import { ignore } from '../../../src/lib/ignore';
 
 const SENT_TTL = 400 * DAY;
 // Valeur des marques « envoyé ». Les rappels de paie comptaient par mois de VERSEMENT
@@ -200,7 +201,7 @@ export const runDailyReminders = async (env: Env): Promise<void> => {
   const now = clockDate();
   let usersProcessed = 0;
   const errors = new CronErrors();
-  const previous = await env.STORE.get<CronHealth>('health:cron', 'json').catch(() => null);
+  const previous = await env.STORE.get<CronHealth>('health:cron', 'json').catch(ignore('état précédent illisible : pas de rattrapage', null));
   const missedDays = missedDaysSince(previous, now);
   const monitorSilent = await monitorSilentSince(env.STORE, now).catch(e => { console.error('monitor check failed', e); return null; });
   try {

@@ -7,10 +7,9 @@
 // ================================================
 
 export {
-  setOnAuthLost, initGoogleApi, isTokenValid, handleAuthClick, hasStoredSession, completeBackendLoginIfPresent,
+  setOnAuthLost, initGoogleApi, handleAuthClick, hasStoredSession,
   resumeSession, ApiError, driveErrorReason, handleSignOut,
 } from './drive/session';
-export type { SessionStart } from './drive/session';
 
 export {
   findConfigFiles, readConfigFile, getFileRevision, getFileMeta, createConfigFile, ConflictError, ConcurrentWriteError,
@@ -24,4 +23,3 @@ export { listBackups, writeMonthlyBackup } from './drive/backups';
 export type { DriveBackup } from './drive/backups';
 
 export { openDrivePicker, downloadFileAsBase64 } from './drive/picker';
-export type { PickedDriveFile } from './drive/picker';

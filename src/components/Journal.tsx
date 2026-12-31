@@ -115,7 +115,7 @@ export const Journal: React.FC<Props> = ({ accounts, closedAccounts, restitution
       // Historique des taux : une entrée { date, rate } = « rate » courait jusqu'à « date ».
       const hist = [...(a.rateHistory || [])].sort((x, y) => x.date.localeCompare(y.date));
       hist.forEach((h, i) => {
-        const next = i + 1 < hist.length ? hist[i + 1].rate : a.interestRate ?? 0;
+        const next = hist[i + 1]?.rate ?? a.interestRate ?? 0;
         out.push({
           key: `r-${a.id}-${h.date}`, date: h.date, account: a, kind: 'rate',
           title: `Taux : ${formatRate(h.rate)} → ${formatRate(next)}`,

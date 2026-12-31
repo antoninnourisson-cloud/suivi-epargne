@@ -4,6 +4,7 @@
 import type { FiscalConfig, PayslipRecord, WorkBenefits } from '../types';
 import { computeIncome, type IncomeInput } from './finance';
 import { inflationOf } from './inflation';
+import { must } from './must';
 import { countedPayslips } from './payslipChecks';
 
 /**
@@ -28,7 +29,8 @@ export interface SalaryVsPrices {
 
 const medianOf = (values: number[]): number => {
   const s = [...values].sort((a, b) => a - b), mid = Math.floor(s.length / 2);
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  const high = must(s[mid], 'une valeur à la médiane');
+  return s.length % 2 ? high : (must(s[mid - 1], 'la valeur sous la médiane') + high) / 2;
 };
 
 /** Première et dernière année connues dont l'inflation est publiée ; `waitingFor` : l'année dont l'INSEE n'a pas encore donné le chiffre. */
@@ -50,16 +52,16 @@ export const salaryVsPrices = (
     byYear.set(y, [...(byYear.get(y) ?? []), gross]);
   }
   const years = [...byYear].filter(([, g]) => g.length >= MIN_SLIPS).map(([y]) => y).sort((a, b) => a - b);
-  const last = years[years.length - 1];
-  const waitingFor = years.length > 1 && last > latest.year ? last : undefined;
+  const last = years.at(-1);
+  const waitingFor = years.length > 1 && last !== undefined && last > latest.year ? last : undefined;
   const known = years.filter(y => y <= latest.year);
-  const toYear = known[known.length - 1];
+  const toYear = known.at(-1);
   // Pas de trou dans l'inflation connue entre les deux années.
-  const fromYear = known.find(y => y < toYear && Array.from({ length: toYear - y }, (_, k) => y + 1 + k).every(k => rates[k] !== undefined));
-  if (fromYear === undefined) return { result: null, waitingFor };
+  const fromYear = toYear === undefined ? undefined : known.find(y => y < toYear && Array.from({ length: toYear - y }, (_, k) => y + 1 + k).every(k => rates[k] !== undefined));
+  if (toYear === undefined || fromYear === undefined) return { result: null, waitingFor };
   const fromGross = medianOf(byYear.get(fromYear)!), toGross = medianOf(byYear.get(toYear)!);
   let factor = 1;
-  for (let y = fromYear + 1; y <= toYear; y++) factor *= 1 + rates[y] / 100;
+  for (let y = fromYear + 1; y <= toYear; y++) factor *= 1 + must(rates[y], "l'inflation de l'année") / 100;
   return {
     result: {
       fromYear, toYear, fromGross, toGross,

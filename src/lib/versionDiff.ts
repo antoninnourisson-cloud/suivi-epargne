@@ -196,8 +196,10 @@ export const diffHighlights = (diff: VersionDiff, labels: SideLabels, limit = 6)
     if (a.kind === 'only-remote') lines.push(`Compte « ${a.name} » seulement ${labels.remote}`);
   }
   const movementLines = (list: MovementRef[], where: string) => {
-    if (list.length === 1) lines.push(`Seulement ${where} : ${movementText(list[0])}`);
-    else if (list.length > 1) lines.push(`${plural(list.length, 'mouvement', 'mouvements')} seulement ${where}, dont ${movementText(list[0])}`);
+    const [first] = list;
+    if (!first) return;
+    if (list.length === 1) lines.push(`Seulement ${where} : ${movementText(first)}`);
+    else lines.push(`${plural(list.length, 'mouvement', 'mouvements')} seulement ${where}, dont ${movementText(first)}`);
   };
   movementLines(diff.onlyLocal, labels.local);
   movementLines(diff.onlyRemote, labels.remote);

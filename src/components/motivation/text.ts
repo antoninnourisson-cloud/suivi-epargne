@@ -11,7 +11,8 @@ export const describeAnomaly = (a: PayslipAnomaly): string => {
 
 /** « 2026-08 » → « août » (avec l'année si elle diffère de `currentYear`). */
 export const payMonthName = (key: string, currentYear?: number): string => {
-  const [y, m] = key.split('-').map(Number);
+  // Partie absente : date invalide, comme un texte illisible.
+  const [y = NaN, m = NaN] = key.split('-').map(Number);
   const d = new Date(y, m - 1, 1);
   return d.toLocaleDateString('fr-FR', y === currentYear ? { month: 'long' } : { month: 'long', year: 'numeric' });
 };

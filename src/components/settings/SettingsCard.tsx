@@ -46,7 +46,8 @@ export const SettingsCard: React.FC<SettingsCardProps> = ({ id, title, icon: Ico
     setParts(prev => {
       const i = prev.findIndex(([k]) => k === key);
       if (text === null) return i < 0 ? prev : prev.filter(([k]) => k !== key);
-      if (i >= 0) return prev[i][1] === text ? prev : prev.map(p => (p[0] === key ? [key, text] : p));
+      const found = prev[i];
+      if (found) return found[1] === text ? prev : prev.map(p => (p[0] === key ? [key, text] : p));
       return [...prev, [key, text]];
     });
   }, []);

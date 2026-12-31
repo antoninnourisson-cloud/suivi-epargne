@@ -1,6 +1,7 @@
 // Briques communes aux lecteurs de fichiers de relevé (OFX, CSV) : décodage du texte, montants
 // et dates. Fonctions pures : le fichier est lu sur l'appareil, rien n'est envoyé.
 import { round2 } from '../money';
+import { must } from '../must';
 import { isISODay } from '../statementDates';
 
 /** Fichier illisible ou refusé : le message est écrit pour l'écran. */
@@ -53,7 +54,7 @@ export const parseAmount = (raw: string): number | null => {
   } else if (comma >= 0 || dot >= 0) {
     const sep = comma >= 0 ? ',' : '.';
     const parts = s.split(sep);
-    const after = parts[parts.length - 1];
+    const after = must(parts.at(-1), 'la fin du montant');
     const many = parts.length > 2;
     if (many && !parts.slice(1).every(p => p.length === 3)) return null;
     // Un seul séparateur suivi de trois chiffres (« 12.500 ») : milliers ou décimales ? Refusé, pas deviné.
@@ -69,13 +70,14 @@ export const parseAmount = (raw: string): number | null => {
 /** JJ/MM/AAAA, JJ/MM/AA, JJ-MM-AAAA, JJ.MM.AAAA, AAAA-MM-JJ ou AAAAMMJJ (heure ignorée) → AAAA-MM-JJ ; `null` si absent ou impossible. */
 export const parseDate = (raw: string): string | null => {
   const s = raw.trim();
+  // Les trois groupes de chaque motif sont obligatoires : les valeurs par défaut ne servent qu'au compilateur.
   let y: string, m: string, d: string;
   let hit = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:\D.*)?$/.exec(s);
-  if (hit) [, y, m, d] = hit;
+  if (hit) [, y = '', m = '', d = ''] = hit;
   else if ((hit = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?:\D.*)?$/.exec(s))) {
-    [, d, m, y] = hit;
+    [, d = '', m = '', y = ''] = hit;
     if (y.length === 2) y = `20${y}`;
-  } else if ((hit = /^(\d{4})(\d{2})(\d{2})\d{0,6}(?:\D.*)?$/.exec(s))) [, y, m, d] = hit;
+  } else if ((hit = /^(\d{4})(\d{2})(\d{2})\d{0,6}(?:\D.*)?$/.exec(s))) [, y = '', m = '', d = ''] = hit;
   else return null;
   const iso = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
   return isISODay(iso) ? iso : null;

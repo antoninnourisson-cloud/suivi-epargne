@@ -13,7 +13,7 @@ const monthOf = (iso: string) => iso.slice(0, 7);
 
 /** Mois `YYYY-MM` décalé de `delta` mois. */
 export const shiftMonth = (month: string, delta: number): string => {
-  const [y, m] = month.split('-').map(Number);
+  const [y = NaN, m = NaN] = month.split('-').map(Number);
   return localMonthKey(new Date(y, m - 1 + delta, 1));
 };
 

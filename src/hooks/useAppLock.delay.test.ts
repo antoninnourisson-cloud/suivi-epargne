@@ -10,7 +10,7 @@ import fc from 'fast-check';
 vi.mock('../services/googleDriveService', () => ({ hasStoredSession: () => false }));
 
 import { useAppLock, shouldLockOnReturn, FILE_PICKER_GRACE_MS, type HiddenStamp } from './useAppLock';
-import { getLockDelayMs, setLockDelayMs, DEFAULT_LOCK_DELAY_MS, type LockDelayMs } from '../services/appLockService';
+import { getLockDelayMs, setLockDelayMs, DEFAULT_LOCK_DELAY_MS, LOCK_DELAYS_MS, type LockDelayMs } from '../services/appLockService';
 
 const MIN = 60_000;
 let wall = Date.UTC(2026, 9, 29, 12, 0, 0);
@@ -222,9 +222,8 @@ describe('shouldLockOnReturn', () => {
   });
 
   it('propriété : sans suspension ni horloge reculée, verrou si et seulement si l’absence atteint le délai', () => {
-    const delays: LockDelayMs[] = [0, MIN, 5 * MIN, 15 * MIN];
     fc.assert(fc.property(
-      fc.constantFrom(...delays), fc.integer({ min: 0, max: 60 * MIN }), fc.integer({ min: 0, max: 60 * MIN }),
+      fc.constantFrom<LockDelayMs>(...LOCK_DELAYS_MS), fc.integer({ min: 0, max: 60 * MIN }), fc.integer({ min: 0, max: 60 * MIN }),
       (delayMs, wallElapsed, monoElapsed) => {
         const lock = shouldLockOnReturn({ hidden: at(1e9, 1e6), now: at(1e9 + wallElapsed, 1e6 + monoElapsed), delayMs, suspendedUntil: 0 });
         return lock === (Math.max(wallElapsed, monoElapsed) >= delayMs);

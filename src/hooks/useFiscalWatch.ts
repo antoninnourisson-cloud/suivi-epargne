@@ -16,8 +16,9 @@ import type { FiscalProposal } from '../lib/fiscalWatch';
 import { readStoredWatch, type FiscalWatchResult, type StoredWatch } from '../lib/fiscalWatchResult';
 import { getFiscalSources, getServerFiscalWatch, hasBackendSession, isBackendEnabled, runServerFiscalWatch, type ServerFiscalWatch } from '../services/backendService';
 import { recordError } from '../lib/errorJournal';
+import { ignore } from '../lib/ignore';
 
-export type { ServerWatchReport, ServerWatchRow } from './fiscalWatchEngine';
+export type { ServerWatchReport } from './fiscalWatchEngine';
 type Engine = typeof import('./fiscalWatchEngine');
 let engine: Promise<Engine> | null = null;
 /** Moteur de la veille, chargé une fois (un échec est retenté au prochain appel). */
@@ -26,7 +27,6 @@ const loadFiscalWatchEngine = (): Promise<Engine> =>
 
 const KEY = 'fiscal_watch';
 export type WatchSource = 'server' | 'gemini';
-export type { StoredWatch };
 
 const read = (): StoredWatch => readStoredWatch(lsGetJSON<unknown>(KEY, null));
 const write = (s: StoredWatch) => lsSetJSON(KEY, s);
@@ -83,7 +83,7 @@ export const useFiscalWatch = (geminiApiKey: string, fiscal: FiscalConfig | unde
     try {
       // Chargé seulement quand la veille passe par Gemini : rien de plus au démarrage.
       const [{ askFiscalWatch }, { parseFiscalWatch }] = await Promise.all([import('../services/fiscalWatchGemini'), loadFiscalWatchEngine()]);
-      const sources = isBackendEnabled() ? await getFiscalSources().catch(() => []) : [];
+      const sources = isBackendEnabled() ? await getFiscalSources().catch(ignore('le serveur est un renfort : la veille se fait sans ses pages', [])) : [];
       const text = await askFiscalWatch(geminiApiKey, sources.filter(x => x.ok && x.text));
       const result = parseFiscalWatch(text);
       if (!result) { console.warn('Veille fiscale : réponse illisible', text.slice(0, 500)); throw new Error('Réponse de Gemini illisible'); }

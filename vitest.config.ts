@@ -56,10 +56,10 @@ export default mergeConfig(viteConfig, defineConfig({
       // cœur métier : les tests de bout en bout tournent en mode démo ou sur un faux Drive et ne
       // comptent pas dans ce chiffre. Hors mesure : les tests, le thème généré, les déclarations
       // de types, le point d'entrée (src/index.tsx), les données fictives du mode démo
-      // (src/dev) et les couleurs des graphiques (src/lib/chartTheme.ts, des constantes).
+      // (src/dev), les fabriques des tests (src/test) et les couleurs des graphiques (src/lib/chartTheme.ts, des constantes).
       include: ['src/**/*.{ts,tsx}', 'worker/src/**/*.ts', 'edge/src/**/*.ts'],
       exclude: [
-        '**/*.test.{ts,tsx}', '**/*.d.ts', 'src/theme/**', 'src/dev/**', 'src/index.tsx', 'src/lib/chartTheme.ts',
+        '**/*.test.{ts,tsx}', '**/*.d.ts', 'src/theme/**', 'src/dev/**', 'src/test/**', 'src/index.tsx', 'src/lib/chartTheme.ts',
       ],
       // Seuils plancher : la couverture ne doit pas reculer. À relever au fil des tests.
       // Règle (lot 1.3, AUDIT-TEST-04) : mesure du jour moins 0,3 point (arrondie au dixième

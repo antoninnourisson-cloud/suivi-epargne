@@ -1,0 +1,17 @@
+# Écrits par un outil : leur mise en forme est la sienne
+dist
+dist-e2e
+dev-dist
+coverage
+test-results
+playwright-report
+.wrangler
+src/theme/m3.css
+public/themes
+
+# Fichiers d'exemple de chaque époque : gardés tels quels
+src/lib/__fixtures__
+
+# Textes : la mise en page est faite à la main
+*.md
+*.html

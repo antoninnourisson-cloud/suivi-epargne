@@ -11,8 +11,9 @@ import { getPushState, enablePush, disablePush, sendTestPush, isIosOutsideHomeSc
 import { Button } from './ui';
 import { Hint, Notice, useCardSummary } from './settings/SettingsCard';
 
-const STATE_SUMMARY: Record<PushState | 'loading', string | null> = {
+const STATE_SUMMARY: Record<PushState | 'loading' | 'failed', string | null> = {
   loading: null,
+  failed: 'État inconnu',
   unavailable: null,
   enabled: 'Activées sur cet appareil',
   disabled: 'Désactivées sur cet appareil',
@@ -25,11 +26,11 @@ const STATE_SUMMARY: Record<PushState | 'loading', string | null> = {
 // le type « Capital des parents » n'a plus d'objet et n'est plus proposé.
 export const NotificationSettings: React.FC<{ paydayDay?: number; onOpenPayday?: () => void; prefs?: NotificationPrefs; onChangePrefs?: (p: NotificationPrefs) => void; hasParental?: boolean }> = ({ paydayDay, onOpenPayday, prefs = {}, onChangePrefs, hasParental = true }) => {
   const categories = hasParental ? NOTIFICATION_CATEGORIES : NOTIFICATION_CATEGORIES.filter(c => c.id !== 'parents');
-  const [state, setState] = useState<PushState | 'loading'>('loading');
+  const [state, setState] = useState<PushState | 'loading' | 'failed'>('loading');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
-  const refresh = () => getPushState().then(setState).catch(() => setState('unsupported'));
+  const refresh = () => getPushState().then(setState).catch(() => setState('failed'));
   useEffect(() => { void refresh(); }, []);
 
   const off = onChangePrefs ? categories.filter(c => prefs[c.id] === false).length : 0;
@@ -73,6 +74,13 @@ export const NotificationSettings: React.FC<{ paydayDay?: number; onOpenPayday?:
       </Hint>
 
       {state === 'loading' && <Loader2 className="w-4 h-4 animate-spin text-on-surface-variant" aria-label="Chargement" />}
+
+      {state === 'failed' && (
+        <Notice tone="warning" icon={AlertTriangle}>
+          L'état des notifications n'a pas pu être lu. Rien n'a changé : si elles étaient activées, elles le restent.
+          <Button variant="tonal" className="mt-3" onClick={() => { setState('loading'); void refresh(); }}>Réessayer</Button>
+        </Notice>
+      )}
 
       {state === 'unsupported' && (
         <Notice tone="warning" icon={AlertTriangle}>

@@ -2,7 +2,7 @@
 // Partie de src/lib/finance.ts (qui réexporte tout) : importez depuis '../finance'.
 import { clockDate } from '../clock';
 import { AccountType, AccountMovement, FiscalConfig, SavingsAccount } from '../../types';
-import { MS_PER_DAY, formatISODay, parseISODate } from '../dates';
+import { AVG_DAYS_PER_MONTH, MS_PER_DAY, formatISODay, parseISODate } from '../dates';
 import { signedAmount } from '../money';
 import { balanceAt, currentBalance } from './balanceAt';
 import { accountAgeYears } from './capitalTax';
@@ -36,7 +36,7 @@ export interface PeeAvailability {
 }
 
 const monthsUntil = (from: Date, to: Date) =>
-  Math.max(1, Math.ceil((to.getTime() - from.getTime()) / (MS_PER_DAY * 30.4375)));
+  Math.max(1, Math.ceil((to.getTime() - from.getTime()) / (MS_PER_DAY * AVG_DAYS_PER_MONTH)));
 
 /** Mouvements de VOTRE argent (ni la part des parents), à ce jour. */
 const ownMovementsUntil = (movements: AccountMovement[], todayISO: string) =>
@@ -116,8 +116,9 @@ export const computePeeAvailability = (
   let nextRelease: PeeRelease | undefined;
   const upcoming = live.filter(l => !l.uncertain).map(l => ({ at: releaseOf(l.date), amount: l.amount })).filter(l => l.at > asOfDate)
     .sort((a, b) => a.at.getTime() - b.at.getTime());
-  if (upcoming.length > 0 && !(endValid && endValid <= upcoming[0].at)) {
-    const first = upcoming[0].at;
+  const [soonest] = upcoming;
+  if (soonest && !(endValid && endValid <= soonest.at)) {
+    const first = soonest.at;
     const sameDay = upcoming.filter(l => l.at.getTime() === first.getTime()).reduce((s, l) => s + l.amount, 0);
     const last = upcoming.every(l => l.at.getTime() === first.getTime()) && !undated;
     nextRelease = { date: formatISODay(first), monthsRemaining: monthsUntil(asOfDate, first), amount: dated * (sameDay / paid), last };

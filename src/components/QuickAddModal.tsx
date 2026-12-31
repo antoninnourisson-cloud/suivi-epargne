@@ -146,7 +146,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ open, accounts, in
     setLabel('');
     setDate(localTodayISO());
     setTransferError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- remise à zéro à l'ouverture seulement : un compte qui change ne vide pas la saisie
   }, [open, initialKind]);
 
   // Si les comptes changent pendant l'ouverture (synchronisation), on ne corrige que les comptes disparus.

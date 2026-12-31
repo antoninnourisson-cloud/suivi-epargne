@@ -50,7 +50,7 @@ export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({ data, series, 
   // Graduations rondes depuis 0, sauf valeur négative (l'échelle automatique la montre alors).
   const hasNegative = data.some(r => series.some(x => value(r, x.key) < 0));
   const ticks = useMemo(() => niceTicks(scaleMax), [scaleMax]);
-  const yScale = hasNegative ? {} : { ticks, domain: [0, ticks[ticks.length - 1]] };
+  const yScale = hasNegative ? {} : { ticks, domain: [0, Math.max(0, ...ticks)] };
   // Un seul trait : un léger voile ; empilé : un peu plus dense pour distinguer les couches.
   const [top, bottom] = stacked ? [0.4, 0.14] : [0.28, 0.02];
 

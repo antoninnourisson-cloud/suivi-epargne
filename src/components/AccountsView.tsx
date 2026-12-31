@@ -54,11 +54,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     if (!groupSmallMovements) return sorted;
     const small = sorted.filter(m => Math.abs(m.amount) < 1);
     const large = sorted.filter(m => Math.abs(m.amount) >= 1);
-    if (small.length <= 1) return sorted;
+    const [firstSmall] = small;
+    if (!firstSmall || small.length <= 1) return sorted;
     const total = small.reduce((s, m) => s + (signedAmount(m)), 0);
     const synthetic: DisplayMovement = {
       id: '__grouped_small__',
-      date: small[0].date,
+      date: firstSmall.date,
       amount: Math.abs(total),
       label: `${small.length} mouvements < 1 € (total ${formatSignedEUR(total, 2)})`,
       type: total >= 0 ? 'IN' : 'OUT',

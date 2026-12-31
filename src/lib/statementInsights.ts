@@ -5,6 +5,7 @@ import type { BankFee, Expense, PayRecord, Subscription } from '../types';
 import { daysBetween, parseISODate } from './dates';
 import { isSubscriptionRunning } from './finance';
 import { round2 } from './money';
+import { must } from './must';
 import { savingsMonthOf, savingsMonthOfPay } from './payCalendar';
 import { normalizeLabel, type StatementData, type StatementMovement } from './statementImport';
 import { isValidDay } from './wishes';
@@ -44,7 +45,7 @@ export interface FoundPriceChange { sub: Subscription; from: number; to: number;
 /** Nom lisible : « PRLV SEPA SALLE DE SPORT 0042 » → « Salle de sport ». */
 const merchantName = (label: string): string => {
   const kept = normalizeLabel(label).split(' ').filter(w => !/\d/.test(w) && !NOISE.has(w)).slice(0, 4);
-  while (kept.length > 1 && kept[kept.length - 1].length < 3) kept.pop();
+  while (kept.length > 1 && must(kept.at(-1), 'le dernier mot').length < 3) kept.pop();
   return kept.join(' ').replace(/^./, c => c.toUpperCase());
 };
 /** Un mois d'intervalle, week-ends et jours fériés compris. */
@@ -69,8 +70,12 @@ const merchants = (data: StatementData): { key: string; ops: StatementMovement[]
 export const findUntrackedCharges = (data: StatementData, known: { subscriptions: Subscription[]; expenses: Expense[] }): FoundSubscription[] => {
   const tracked = [...known.subscriptions, ...known.expenses];
   return merchants(data).flatMap(({ key, ops }): FoundSubscription[] => {
-    const last = ops[ops.length - 1];
-    const regular = ops.length >= 2 && ops.every((m, i) => i === 0 || (isMonthApart(ops[i - 1].date, m.date) && Math.abs(m.amount - ops[i - 1].amount) <= CLOSE_AMOUNT * m.amount));
+    const last = ops.at(-1);
+    if (!last) return [];
+    const regular = ops.length >= 2 && ops.every((m, i) => {
+      const before = ops[i - 1];
+      return !before || (isMonthApart(before.date, m.date) && Math.abs(m.amount - before.amount) <= CLOSE_AMOUNT * m.amount);
+    });
     if (!regular && !(ops.length === 1 && isDirectDebit(last.label))) return [];
     if (tracked.some(t => hasCommonWord(t.name, last.label) || Math.abs(t.amount - last.amount) < 0.005)) return [];
     return [{ key, name: merchantName(last.label), amount: last.amount, date: last.date, repeated: regular }];
@@ -81,7 +86,7 @@ export const findUntrackedCharges = (data: StatementData, known: { subscriptions
 export const findPriceChanges = (data: StatementData, subscriptions: Subscription[]): FoundPriceChange[] => {
   const groups = merchants(data);
   return subscriptions.flatMap((sub): FoundPriceChange[] => {
-    const op = groups.filter(g => hasCommonWord(sub.name, g.ops[0].label)).flatMap(g => g.ops).sort(byDate).at(-1);
+    const op = groups.filter(g => g.ops.slice(0, 1).some(first => hasCommonWord(sub.name, first.label))).flatMap(g => g.ops).sort(byDate).at(-1);
     if (!op || !isSubscriptionRunning(sub, parseISODate(op.date)) || Math.abs(op.amount - sub.amount) < 0.1) return [];
     const ratio = op.amount / sub.amount;
     // Déjà corrigé depuis ce prélèvement : l'ancien prix du relevé n'est pas une nouvelle.

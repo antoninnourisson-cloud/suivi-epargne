@@ -4,11 +4,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Share2, X } from 'lucide-react';
 import type { YearInReview } from '../../lib/yearReview';
 import { drawYearCard, shareLines } from '../../lib/yearShare';
+import { must } from '../../lib/must';
 import { Modal } from '../Modal';
 import { Button, IconButton } from '../ui';
 
 const toFile = (dataUrl: string, name: string): File => {
-  const bytes = Uint8Array.from(atob(dataUrl.split(',')[1]), c => c.charCodeAt(0));
+  const bytes = Uint8Array.from(atob(must(dataUrl.split(',')[1], 'contenu de l\'image')), c => c.charCodeAt(0));
   return new File([bytes], name, { type: 'image/png' });
 };
 

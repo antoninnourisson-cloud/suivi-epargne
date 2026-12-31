@@ -8,7 +8,8 @@ import { renderHook, act, cleanup } from '@testing-library/react';
 import { simulate } from '../lib/simulator';
 import { DEFAULT_FISCAL_CONFIG as CFG } from '../constants';
 import { AccountType, SavingsAccount } from '../types';
-import { useBackgroundSimulation, type BackgroundSimInput } from './useBackgroundSimulation';
+import { useBackgroundSimulation } from './useBackgroundSimulation';
+import type { BackgroundSimInput } from '../workers/simulator.worker';
 import type { SimulatorRequest } from '../workers/simulator.worker';
 
 const accounts: SavingsAccount[] = [

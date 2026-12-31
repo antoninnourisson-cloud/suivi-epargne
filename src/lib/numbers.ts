@@ -53,15 +53,6 @@ export const unreadableAmountMessage = (text: string, example = '1 250'): string
   isAmbiguousThousands(text) ? ambiguousThousandsMessage(text) : `Montant non reconnu : écrivez par exemple ${example}.`;
 
 /**
- * Variante avec valeur de repli : un champ vidé ou invalide ne propage JAMAIS `NaN` dans les
- * données enregistrées. `fallback` est la valeur retenue dans ce cas.
- */
-export const safeNumber = (raw: string, fallback = 0): number => {
-  const parsed = parseFrenchNumber(raw);
-  return parsed === null ? fallback : parsed;
-};
-
-/**
  * Taux stocké en fraction (0,186) ↔ affiché en pourcentage (18,6 %). Arrondi pour effacer le
  * bruit des nombres à virgule (18,6 / 100 donne 0,18600000000000003) sans perdre une
  * décimale utile (0,2232 → 22,32 %).

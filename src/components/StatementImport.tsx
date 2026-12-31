@@ -236,7 +236,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
     </div>
   );
 
-  const usedBefore = (i: number) => choices.slice(0, i).some(c => c.accountId && c.accountId === choices[i].accountId);
+  const usedBefore = (i: number) => choices.slice(0, i).some(c => c.accountId && c.accountId === choices[i]?.accountId);
 
   const review = data && (
     <div className="space-y-4">
@@ -249,8 +249,8 @@ export const StatementImport: React.FC<StatementImportProps> = ({ accounts, gemi
         const c = choices[i];
         const acc = c?.accountId ? accounts.find(a => a.id === c.accountId) : undefined;
         const gap = statementConsistencyGap(s);
-        const selectedMoves = acc ? c.movements.filter((_, k) => c.selected[k]) : [];
-        const preview = acc ? previewAccountImport(acc, c.updateBalance ? s.closingBalance : undefined, selectedMoves) : null;
+        const selectedMoves = acc && c ? c.movements.filter((_, k) => c.selected[k]) : [];
+        const preview = acc && c ? previewAccountImport(acc, c.updateBalance ? s.closingBalance : undefined, selectedMoves) : null;
         const newCount = c?.movements.filter(m => m.status === 'new').length ?? 0;
         const selectId = `${titleId}-acc-${i}`;
         return (

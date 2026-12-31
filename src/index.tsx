@@ -8,6 +8,7 @@ import { installErrorJournal } from './lib/errorJournal';
 import { RootErrorBoundary } from './components/ErrorBoundary';
 import { startAppearance } from './hooks/useAppearance';
 import './index.css';
+import { ignore, watchIgnored } from './lib/ignore';
 
 // Couleur, contraste et animations choisis sur cet appareil (Paramètres › Affichage).
 startAppearance();
@@ -47,9 +48,12 @@ if ('serviceWorker' in navigator) {
   watchForAppUpdates(navigator.serviceWorker);
 }
 
+// En développement, les erreurs ignorées exprès passent quand même dans la console (lib/ignore).
+if (import.meta.env.DEV) watchIgnored((reason, error) => console.debug('Erreur ignorée :', reason, error));
+
 // Ménage du stockage local, une fois au démarrage : clés d'anciennes versions, repères et
 // reports expirés (voir lib/storageKeys). Sans effet si le stockage est bloqué.
-try { cleanUpStorage(window.localStorage, localTodayISO()); } catch { /* stockage inaccessible */ }
+try { cleanUpStorage(window.localStorage, localTodayISO()); } catch (e) { ignore('stockage inaccessible')(e); }
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

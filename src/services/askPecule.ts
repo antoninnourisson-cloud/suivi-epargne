@@ -67,6 +67,6 @@ export const askPecule = async (
 ): Promise<string> => {
   const turns: ChatTurn[] = [...history.slice(-HISTORY_TURNS), { role: 'user', text: question.trim().slice(0, ASK_QUESTION_MAX) }];
   // Une conversation commence toujours par une question.
-  while (turns.length > 1 && turns[0].role !== 'user') turns.shift();
+  while (turns.length > 1 && turns[0]?.role !== 'user') turns.shift();
   return cleanAnswer(await askGeminiChat(apiKey, buildAskSystemPrompt(snapshot.json, snapshot.asOf), turns, options));
 };

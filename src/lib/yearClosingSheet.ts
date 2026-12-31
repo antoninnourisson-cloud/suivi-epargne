@@ -22,6 +22,7 @@ import {
   type ClosingBalance, type YearClosing,
 } from './yearClosing';
 import { computeYearReview } from './agenda';
+import { must } from './must';
 import { plannedYearSaving } from './yearGoal';
 import { isBalanceReading, isDepositFlow, isInitialBalance, isSavingsFlow, currentBalance, tracksDeposits } from './finance';
 import { couldBeInterest, coversInterest, interestMargin, isInterestMovement, likelyInterest, rateOn, resemblesInterest, sumMovements } from './finance/interest';
@@ -246,7 +247,7 @@ export const restoreDrafts = (model: ClosingSheetModel, stored: ClosingDrafts, a
     unchanged: stored.unchanged.filter(id => ids(lines.filter(l => !l.done)).includes(id)),
   };
   const now = confirmedAmounts(model, drafts);
-  const changed = drafts.unchanged.filter(id => amounts[id] === undefined || Math.abs(now[id] - amounts[id]) >= EPS);
+  const changed = drafts.unchanged.filter(id => amounts[id] === undefined || Math.abs(must(now[id], 'le montant proposé') - amounts[id]) >= EPS);
   return {
     drafts: { ...drafts, unchanged: drafts.unchanged.filter(id => !changed.includes(id)) },
     changed: lines.filter(l => changed.includes(l.accountId)),
@@ -668,7 +669,7 @@ export const closingQuestion = (model: ClosingSheetModel, accounts: SavingsAccou
   if (doubts.length === 0) return question;
   return {
     ...question,
-    title: doubts.length === 1 && odd.length === 0 ? doubts[0].title : 'À vérifier avant d\'enregistrer',
+    title: doubts.length === 1 && odd.length === 0 ? must(doubts[0], 'le doute à afficher').title : 'À vérifier avant d\'enregistrer',
     message: [...doubts.map(d => d.text), ...(odd.length > 0 ? [question.message] : [])].join('\n\n'),
   };
 });

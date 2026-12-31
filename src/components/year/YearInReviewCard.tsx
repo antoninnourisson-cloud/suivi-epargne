@@ -11,6 +11,7 @@ import { Button } from '../ui';
 import { YearInReviewSheet } from './YearInReviewSheet';
 import { YearShareSheet } from './YearShareSheet';
 import { YearStory } from './YearStory';
+import { ignore } from '../../lib/ignore';
 
 /** Année demandée par un lien direct (`?year=2026`), à ouvrir une seule fois. */
 const readLinkedYear = (): number | null => {
@@ -18,7 +19,7 @@ const readLinkedYear = (): number | null => {
     const raw = new URLSearchParams(window.location.search).get('year');
     const y = raw && /^\d{4}$/.test(raw) ? Number(raw) : null;
     return y;
-  } catch { return null; }
+  } catch (e) { return ignore('adresse illisible : année par défaut', null)(e); }
 };
 
 export const YearInReviewCard: React.FC<{ data: GlobalAppData }> = ({ data }) => {

@@ -8,7 +8,7 @@
 // ================================================
 import { clockDate } from './clock';
 import { AccountMovement, AccountType, SavingsAccount } from '../types';
-import { MS_PER_DAY, formatISODay, parseISODate } from './dates';
+import { AVG_DAYS_PER_MONTH, MS_PER_DAY, formatISODay, parseISODate } from './dates';
 import { isBalanceReading, isStartingBalance } from './finance';
 
 /**
@@ -96,7 +96,7 @@ export const describeCheckAge = (days: number | null): string => {
   if (days <= 0) return "vérifié aujourd'hui";
   if (days === 1) return 'vérifié hier';
   if (days < 60) return `vérifié il y a ${days} jours`;
-  const months = Math.round(days / 30.4375);
+  const months = Math.round(days / AVG_DAYS_PER_MONTH);
   return `vérifié il y a ${months} mois`;
 };
 

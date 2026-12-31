@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { haptic } from '../lib/haptics';
 import { PULL_TRIGGER, followTouch, hasOwnGesture } from '../lib/swipe';
+import { ignore } from '../lib/ignore';
 
 interface PullToSyncProps {
   scrollRef: React.RefObject<HTMLElement | null>;
@@ -31,13 +32,15 @@ export const PullToSync: React.FC<PullToSyncProps> = ({ scrollRef, onSync }) => 
     const atTop = () => el.scrollTop <= 0 && window.scrollY <= 0;
     const onStart = (e: TouchEvent) => {
       drop();
-      if (busy || !e.target || e.touches.length !== 1 || !atTop() || hasOwnGesture(e.target, el)) return;
-      start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      const touch = e.touches[0];
+      if (busy || !e.target || !touch || e.touches.length !== 1 || !atTop() || hasOwnGesture(e.target, el)) return;
+      start = { x: touch.clientX, y: touch.clientY };
       stop = followTouch(e.target, { move: onMove, end: () => { void onEnd(); }, cancel: drop });
     };
     const onMove = (e: TouchEvent) => {
-      if (!start) return;
-      const dy = e.touches[0].clientY - start.y, dx = Math.abs(e.touches[0].clientX - start.x);
+      const touch = e.touches[0];
+      if (!start || !touch) return;
+      const dy = touch.clientY - start.y, dx = Math.abs(touch.clientX - start.x);
       if (e.touches.length > 1 || !atTop() || dy < -4 || dx > Math.max(12, dy)) { drop(); return; }
       distance = Math.max(0, dy);
       setPull(distance);
@@ -49,7 +52,7 @@ export const PullToSync: React.FC<PullToSyncProps> = ({ scrollRef, onSync }) => 
       busy = true;
       setPhase('busy');
       haptic('saved');
-      await Promise.all([syncRef.current().catch(() => { /* l'en-tête dit l'état de la synchronisation */ }), new Promise(r => setTimeout(r, MIN_SPIN_MS))]);
+      await Promise.all([syncRef.current().catch(ignore('l\'en-tête dit l\'état de la synchronisation')), new Promise(r => setTimeout(r, MIN_SPIN_MS))]);
       busy = false;
       if (!gone) setPhase('done');
     };

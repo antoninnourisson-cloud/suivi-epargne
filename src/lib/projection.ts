@@ -113,8 +113,6 @@ export interface ProjectionResult {
   unplaced: number;
 }
 
-export { IDLE_ACCOUNT_ID } from './projectionEngine';
-
 /**
  * Projection mois par mois : versement mensuel réparti selon `split` (plafonds des livrets
  * respectés, excédent reporté), intérêts nets composés mensuellement (taux mûr à partir de
@@ -172,11 +170,12 @@ export const projectSavings = (
  */
 export const detectPayRaise = (payslips: PayslipRecord[]): { latest: PayslipRecord; previousNet: number; latestNet: number; delta: number } | null => {
   const dated = payslipMonths(payslips).flatMap(({ slips: [p] }) => {
+    if (!p) return []; // un mois sans fiche n'a pas de net à comparer
     const net = p.addsToPeriod ? undefined : payslipSuperNet(p.extracted);
     return net === undefined ? [] : [{ p, net }];
   });
-  if (dated.length < 2) return null;
-  const last = dated[dated.length - 1], prev = dated[dated.length - 2];
+  const last = dated.at(-1), prev = dated.at(-2);
+  if (!last || !prev) return null;
   const delta = last.net - prev.net;
   return delta >= 20 ? { latest: last.p, previousNet: prev.net, latestNet: last.net, delta } : null;
 };

@@ -5,6 +5,7 @@
 // ================================================
 import { authedFetch } from './session';
 import { createConfigFile } from './dataFile';
+import { ignore } from '../../lib/ignore';
 
 // --- SAUVEGARDES MENSUELLES ---
 // Drive ne garde les anciennes révisions d'un fichier que 30 jours (ou 100 révisions), et
@@ -34,7 +35,7 @@ export const writeMonthlyBackup = async (monthKey: string, data: unknown): Promi
   for (const b of stale) {
     await authedFetch(`https://www.googleapis.com/drive/v3/files/${b.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }),
-    }).catch(() => { /* une copie de trop n'est pas grave */ });
+    }).catch(ignore('une copie de trop n\'est pas grave'));
   }
   return true;
 };

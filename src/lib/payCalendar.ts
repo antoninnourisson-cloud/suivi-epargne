@@ -20,7 +20,7 @@ import type { PayRecord, PayslipRecord } from '../types';
 import { formatISODay, parisDayOf, parseISODate, MS_PER_DAY, localMonthKey } from './dates';
 
 /** Durée de la fenêtre en cours tant que la paie suivante n'est pas tombée. */
-export const PAY_WINDOW_DAYS = 30;
+const PAY_WINDOW_DAYS = 30;
 /** Écart toléré entre la date d'enregistrement d'une fiche et le jour de paie attendu. */
 const PAYSLIP_TOLERANCE_DAYS = 7;
 /** À partir de ce jour du mois, une paie finance l'épargne du mois suivant. */
@@ -60,7 +60,7 @@ const monthKeyOf = (y: number, month0: number) => localMonthKey(new Date(y, mont
 
 /** Mois `key` décalé de `delta` mois ('2026-12', +1 → '2027-01'). */
 export const shiftMonth = (key: string, delta: number) => {
-  const [y, m] = key.split('-').map(Number);
+  const [y = NaN, m = NaN] = key.split('-').map(Number);
   return monthKeyOf(y, m - 1 + delta);
 };
 
@@ -81,7 +81,7 @@ export const validPayday = (paydayDay: unknown): number | undefined =>
  * versée le vendredi 13 → mois suivant).
  */
 export const savingsMonthOf = (receivedOn: string, paydayDay?: number): string => {
-  const [y, m, d] = receivedOn.split('-').map(Number);
+  const [y = NaN, m = NaN, d = NaN] = receivedOn.split('-').map(Number);
   const early = (validPayday(paydayDay) ?? 0) >= SAVINGS_MONTH_CUTOFF_DAY && receivedOn >= expectedPayDate(paydayDay, receivedOn.slice(0, 7));
   return monthKeyOf(y, m - 1 + (d >= SAVINGS_MONTH_CUTOFF_DAY || early ? 1 : 0));
 };
@@ -104,7 +104,7 @@ export const isBankDay = (d: Date): boolean => {
 
 /** Jour de paie du mois `payMonth` ('YYYY-MM') tel que réglé, sans tenir compte des week-ends ; sinon le 1er. */
 export const usualPayDate = (paydayDay: number | undefined, payMonth: string): string => {
-  const [y, m] = payMonth.split('-').map(Number);
+  const [y = NaN, m = NaN] = payMonth.split('-').map(Number);
   const day = validPayday(paydayDay);
   return formatISODay(new Date(y, m - 1, day ? effectivePayday(day, y, m - 1) : 1));
 };
@@ -207,7 +207,8 @@ export const isPayOverdue = (start: string, today: string): boolean => dayDiff(t
 /** Mois d'épargne en cours : la dernière fenêtre ouverte à `today`. */
 export const currentSavingsMonth = (data: PayCalendarData, today: string): PayWindow => {
   const windows = payWindows(data, today, 1);
-  if (windows.length > 0) return windows[0];
+  const [current] = windows;
+  if (current) return current;
   // Filet : jamais atteint (la paie du mois précédent est toujours tombée).
   const key = today.slice(0, 7);
   return { key, start: `${key}-01`, end: addDays(`${key}-01`, PAY_WINDOW_DAYS), source: 'calendar', payMonth: key };

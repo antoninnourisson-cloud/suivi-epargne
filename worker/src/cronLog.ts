@@ -4,6 +4,7 @@
 //   health:fiscal-watch   dernier succès et dernier échec de la veille fiscale du lundi (cron)
 //   health:cron-log       les CRON_LOG_SIZE derniers passages des deux crons, le plus récent d'abord
 import { GoogleAuthError } from './google';
+import { ignore } from '../../src/lib/ignore';
 
 /** Les deux tâches planifiées (wrangler.toml) : rappels quotidiens et veille fiscale du lundi. */
 type CronName = 'daily' | 'fiscal-watch';
@@ -69,7 +70,7 @@ const isEntry = (x: unknown): x is CronLogEntry =>
   !!x && typeof x === 'object' && typeof (x as CronLogEntry).at === 'string' && typeof (x as CronLogEntry).ok === 'boolean';
 
 export const readCronLog = async (store: KVNamespace): Promise<CronLogEntry[]> => {
-  const raw = await store.get<unknown>(CRON_LOG_KEY, 'json').catch(() => null);
+  const raw = await store.get<unknown>(CRON_LOG_KEY, 'json').catch(ignore('historique illisible : il repart à vide', null));
   return Array.isArray(raw) ? raw.filter(isEntry).slice(0, CRON_LOG_SIZE) : [];
 };
 
@@ -89,7 +90,7 @@ export const appendCronLog = async (store: KVNamespace, entry: CronLogEntry): Pr
 };
 
 export const readFiscalWatchHealth = (store: KVNamespace): Promise<FiscalWatchHealth | null> =>
-  store.get<FiscalWatchHealth>(FISCAL_WATCH_HEALTH_KEY, 'json').catch(() => null);
+  store.get<FiscalWatchHealth>(FISCAL_WATCH_HEALTH_KEY, 'json').catch(ignore('état illisible : comme jamais passé', null));
 
 /** Passage du cron de la veille fiscale : dernier succès ou dernier échec, et l'historique. */
 export const recordFiscalWatchCron = async (store: KVNamespace, at: Date, ok: boolean): Promise<void> => {

@@ -9,6 +9,8 @@
 // d'heure. Si une version est trouvée, elle s'installe et prend la main seule (autoUpdate) :
 // la page se recharge alors (createSafeReload), mais jamais au milieu d'une saisie.
 
+import { ignore } from '../lib/ignore';
+
 /** Écart minimal entre deux vérifications. */
 export const UPDATE_CHECK_MIN_GAP_MS = 15 * 60_000;
 /** Vérification périodique, app ouverte et visible. */
@@ -30,7 +32,7 @@ export const watchForAppUpdates = (sw: Registrations, now: () => number = Date.n
     sw.getRegistration()
       .then(reg => reg?.update())
       // Hors ligne, serveur injoignable : on réessaiera au prochain retour ou à l'heure suivante.
-      .catch(() => undefined);
+      .catch(ignore('hors ligne : nouvel essai au retour ou à l\'heure suivante'));
   };
   document.addEventListener('visibilitychange', check);
   const timer = setInterval(check, UPDATE_CHECK_INTERVAL_MS);
@@ -63,7 +65,7 @@ export const isBusyForReload = (doc: Document = document): boolean => {
   const el = doc.activeElement as HTMLElement | null;
   if (el && (el.isContentEditable || EDITABLE.test(el.tagName))) return true; // saisie en cours
   for (const blocked of reloadBlockers) {
-    try { if (blocked()) return true; } catch { /* une vérification en échec ne bloque pas */ }
+    try { if (blocked()) return true; } catch (e) { ignore('une vérification en échec ne bloque pas')(e); }
   }
   return false;
 };

@@ -161,8 +161,9 @@ const generate = async (
   let lastFailure = '';
   outer: for (const model of models) {
     const modelBody = withThinking(body, model, extra.thinkingLevel);
-    for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
-      if (attempt > 0) await sleep(retryDelays[attempt - 1]);
+    // Premier essai sans attente, puis un nouvel essai après chaque délai.
+    for (const [attempt, delay] of [0, ...retryDelays].entries()) {
+      if (attempt > 0) await sleep(delay);
       // Moins de 5 s avant la limite totale : inutile de lancer une requête de plus.
       const remaining = deadline - clockMs();
       if (remaining < 5_000) { lastFailure ||= 'durée maximale atteinte'; break outer; }

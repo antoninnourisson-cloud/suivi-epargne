@@ -28,7 +28,9 @@ describe('classement des erreurs de synchronisation', () => {
   });
 
   it('une autre TypeError (bug de code) est une erreur inattendue, pas « hors ligne »', () => {
-    const bug = (() => { try { (undefined as unknown as { x: number }).x.toFixed(); } catch (e) { return e; } })();
+    const missing: Partial<{ x: number }>[] = [];
+    let bug: unknown;
+    try { missing[0].x?.toFixed(); } catch (e) { bug = e; }
     expect(bug).toBeInstanceOf(TypeError);
     expect(classifySyncError(bug)).toBe('error');
     expect(classifySyncError(new TypeError('Failed to fetch'))).toBe('error');

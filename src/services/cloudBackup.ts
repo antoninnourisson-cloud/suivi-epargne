@@ -24,6 +24,7 @@ import {
 } from '../lib/cloudBackupCrypto';
 import { backendFetch, hasBackendSession, isBackendEnabled } from './backendService';
 import { NetworkError } from '../lib/networkError';
+import { ignore } from '../lib/ignore';
 
 export { generateRecoveryCode } from '../lib/cloudBackupCrypto';
 
@@ -124,7 +125,7 @@ const idb = async <T,>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDB
 
 const loadKey = async (): Promise<StoredKey | null> => {
   if (typeof indexedDB === 'undefined') return null;
-  try { return (await idb<StoredKey | undefined>('readonly', s => s.get(KEY_ID))) ?? null; } catch { return null; }
+  try { return (await idb<StoredKey | undefined>('readonly', s => s.get(KEY_ID))) ?? null; } catch (e) { return ignore('clé illisible : le code de secours sera redemandé', null)(e); }
 };
 const saveKey = (k: StoredKey) => idb<unknown>('readwrite', s => s.put(k, KEY_ID));
 const deleteKey = async () => {
@@ -220,7 +221,7 @@ export const enableWithNewCode = async (code: string): Promise<void> => {
 export const enableWithExistingCode = async (code: string): Promise<void> => {
   const bytes = readCode(code);
   const [latest] = await listServerBackups();
-  if (!latest) fail('NO_BACKUP');
+  if (!latest) return fail('NO_BACKUP');
   const blob = await fetchBlob(latest);
   const { key, kcv } = await deriveBackupKey(bytes, b64urlDecode(blob.salt), ['encrypt']);
   if (kcv !== blob.kcv) fail('WRONG_CODE');
@@ -291,9 +292,7 @@ export const maybeAutoUpload = async (data: GlobalAppData, now = clockDate()): P
     if (!shouldAutoUpload(readStatus(), hash, now)) return false;
     await uploadNow(data);
     return true;
-  } catch {
-    return false;
-  }
+  } catch (e) { return ignore('noté par uploadNow et dit sur l\'Accueil', false)(e); }
 };
 
 // ---------- Contrôles ----------

@@ -10,6 +10,7 @@ import { depositsAfterCashFlow, isBalanceReading, isInitialBalance, tracksDeposi
 import { EPS, round2, signedAmount } from './money';
 import { revertFields, sameContent } from './sameContent';
 import type { CommandError } from './commands/types';
+import { must } from './must';
 
 export { round2 };
 
@@ -125,10 +126,11 @@ const settleDeposits = (acc: SavingsAccount, movements: AccountMovement[], total
   if (short <= 0) return { totalDeposits: total, movements };
   const next = [...movements];
   for (let i = next.length - 1; i >= 0 && short > 0; i--) {
-    const effect = depositsEffect(acc, next[i]) ?? 0;
+    const movement = must(next[i], 'mouvement du compte');
+    const effect = depositsEffect(acc, movement) ?? 0;
     if (effect >= 0) continue;
     const back = Math.min(short, -effect);
-    next[i] = withDepositsEffect(acc, next[i], round2(effect + back));
+    next[i] = withDepositsEffect(acc, movement, round2(effect + back));
     short = round2(short - back);
   }
   return { totalDeposits: 0, movements: next };
@@ -181,37 +183,6 @@ export const applyMovement = (
 export const removeMovements = (acc: SavingsAccount, ids: ReadonlySet<string>): SavingsAccount =>
   [...acc.movements].reverse().filter(m => ids.has(m.id))
     .reduce((cur, m) => applyMovement(cur, m, -1, { trackDeposits: true }), acc);
-
-/** Instantané des champs de solde de quelques comptes, pour une annulation exacte. */
-export type BalanceSnapshot = Record<string, Pick<SavingsAccount, 'ownedAmount' | 'parentalCapital' | 'totalAmount' | 'totalDeposits' | 'movements'>>;
-
-export const snapshotBalances = (accounts: SavingsAccount[], ids: string[]): BalanceSnapshot =>
-  Object.fromEntries(accounts.filter(a => ids.includes(a.id)).map(a => [a.id, {
-    ownedAmount: a.ownedAmount, parentalCapital: a.parentalCapital, totalAmount: a.totalAmount,
-    totalDeposits: a.totalDeposits, movements: [...a.movements],
-  }]));
-
-/**
- * Remet ces comptes dans l'état de l'instantané en conservant les mouvements ajoutés depuis
- * (hors `createdIds`). Conservée pour compatibilité des tests unitaires directs ; les commandes
- * passent désormais par `prepareAccountsUndo`, qui respecte aussi les suppressions, renommages
- * et virements faits dans le désordre.
- */
-export const restoreBalances = (accounts: SavingsAccount[], snap: BalanceSnapshot, createdIds: string[] = []): SavingsAccount[] => {
-  const created = new Set(createdIds);
-  let broken = false;
-  const next = accounts.map(a => {
-    const s = snap[a.id];
-    if (!s) return a;
-    const known = new Set(s.movements.map(m => m.id));
-    const later = a.movements.filter(m => !known.has(m.id) && !created.has(m.id));
-    let restored: SavingsAccount = { ...a, ...s, movements: [...s.movements] };
-    for (const m of later) restored = applyMovement(restored, m, 1, { trackDeposits: true });
-    if (restored.ownedAmount < -EPS && a.ownedAmount >= -EPS) broken = true;
-    return restored;
-  });
-  return broken ? accounts : next;
-};
 
 // ---------------------------------------------------------------------------
 // Annulation par opérations inverses (lot 1.4, AUDIT-DATA-01 et AUDIT-DATA-03)
@@ -339,7 +310,8 @@ export const prepareAccountsUndo = (beforeAccounts: SavingsAccount[], afterAccou
         const peerBefore = beforeAccounts.find(a => a.id !== rem.id && a.movements.some(x => x.linkId === m.linkId));
         const peerCur = peerBefore ? curMap.get(peerBefore.id) : undefined;
         const peers = currentAccounts.flatMap(a => a.movements.filter(x => x.linkId === m.linkId));
-        if (peers.length > 1 || (peers.length === 1 && (peers[0].type === m.type || peers[0].amount !== m.amount || peers[0].date !== m.date))) {
+        const [peer, ...extra] = peers;
+        if (extra.length > 0 || (peer && (peer.type === m.type || peer.amount !== m.amount || peer.date !== m.date))) {
           return undoFailure(`Annulation impossible : un virement lié à « ${rem.name} » a changé depuis sa suppression.`);
         }
         if (peers.length === 0 && peerCur) {

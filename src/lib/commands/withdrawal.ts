@@ -40,7 +40,8 @@ export const recordNeedWithdrawal = (state: CommandState, input: NeedWithdrawalI
   }
   const total = lines.reduce((s, l) => s + l.amount, 0);
   const dest = input.destId ? state.accounts.find(a => a.id === input.destId) : undefined;
-  const one = lines.length === 1 ? state.accounts.find(a => a.id === lines[0].accountId) : undefined;
+  const [only, ...others] = lines;
+  const one = only && others.length === 0 ? state.accounts.find(a => a.id === only.accountId) : undefined;
   // Le montant figure dans le message : une faute de frappe se voit (et s'annule) tout de suite.
   const message = (one ? `Retrait de ${formatEUR(total)} sur ${elideLe(one.name)}` : `${lines.length} retraits, ${formatEUR(total)} au total`)
     + (dest ? `, viré sur ${dest.name}` : '');

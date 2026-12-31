@@ -8,6 +8,7 @@ import { isBackendEnabled, hasBackendSession, fetchAccessToken, startBackendLogi
 import { storageKey } from '../../lib/storageKeys';
 import { NetworkError } from '../../lib/networkError';
 import { timedFetch } from '../timedFetch';
+import { ignore } from '../../lib/ignore';
 
 const TOKEN_KEY = storageKey('googleToken');
 const TOKEN_EXPIRY_KEY = storageKey('googleTokenExpiry');
@@ -214,7 +215,7 @@ export const handleAuthClick = async (silent: boolean = false, opts: LoginOption
 
 /** Cet appareil garde-t-il de quoi accéder à Drive (jeton Google ou session serveur) ? */
 export const hasStoredSession = (): boolean => {
-  try { if (localStorage.getItem(TOKEN_KEY)) return true; } catch { /* stockage bloqué */ }
+  try { if (localStorage.getItem(TOKEN_KEY)) return true; } catch (e) { ignore('stockage bloqué')(e); }
   return isBackendEnabled() && hasBackendSession();
 };
 
@@ -230,7 +231,7 @@ export const completeBackendLoginIfPresent = async (): Promise<boolean> => {
   saveBackendSession(result.session);
   // Notifications déjà activées sur cet appareil : rattachées à la nouvelle session (sinon
   // elles s'arrêteraient avec l'ancienne). En arrière-plan, sans bloquer la connexion.
-  void import('../pushService').then(m => m.refreshPushRegistration()).catch(() => undefined);
+  void import('../pushService').then(m => m.refreshPushRegistration()).catch(ignore('abonnement repris à la prochaine connexion'));
   return true;
 };
 
@@ -272,7 +273,7 @@ export const resumeSession = async (opts: { onNewLogin?: () => void } = {}): Pro
     if (!hasBackendSession()) return 'signed-out';
   } else {
     let persisted = false;
-    try { persisted = !!localStorage.getItem(TOKEN_KEY) && localStorage.getItem(AUTH_PERSISTENCE_KEY) === 'true'; } catch { /* stockage bloqué */ }
+    try { persisted = !!localStorage.getItem(TOKEN_KEY) && localStorage.getItem(AUTH_PERSISTENCE_KEY) === 'true'; } catch (e) { ignore('stockage bloqué')(e); }
     if (!persisted) return 'signed-out';
   }
   if (isTokenValid()) return 'ready';
@@ -328,12 +329,12 @@ export const driveErrorReason = (body: string): string | undefined => {
     const err = (JSON.parse(body) as { error?: { errors?: { reason?: unknown }[]; status?: unknown } }).error;
     const reason = err?.errors?.[0]?.reason ?? err?.status;
     return typeof reason === 'string' && reason ? reason : undefined;
-  } catch { return undefined; }
+  } catch (e) { return ignore('corps illisible : le code HTTP suffit', undefined)(e); }
 };
 
 const ensureOk = async (res: Response): Promise<Response> => {
   if (res.ok) return res;
-  const body = await res.text().catch(() => '');
+  const body = await res.text().catch(ignore('corps illisible : le code HTTP suffit', ''));
   throw new ApiError(`Google API ${res.status} ${res.statusText} — ${body.slice(0, 300)}`, res.status, driveErrorReason(body));
 };
 
@@ -388,7 +389,7 @@ export const handleSignOut = async () => {
         method: 'POST', mode: 'no-cors',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ token }).toString(),
-      }).catch(() => { /* hors ligne : le jeton expire seul dans l'heure */ });
+      }).catch(ignore('hors ligne : le jeton expire seul dans l\'heure'));
     }
-  } catch { /* no-op */ }
+  } catch (e) { ignore('révocation au mieux : la session locale est effacée ensuite')(e); }
 };

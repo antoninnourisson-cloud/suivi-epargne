@@ -7,6 +7,7 @@ import { type MonthSavingsRate } from './finance';
 import { daysBetween, parseISODate } from './dates';
 import { round2 } from './money';
 import { elideDe, formatMonth, frenchDay } from './format';
+import { must } from './must';
 
 /** Moyenne du taux d'épargne des mois COMPLETS où quelque chose a bougé (le mois en cours n'est pas fini). */
 export const averageFullMonthRate = (history: MonthSavingsRate[]): number | null => {
@@ -69,12 +70,13 @@ export const payPeriodSavings = (opts: {
     // Libellé « Épargne de novembre » : le mois d'épargne de la fenêtre.
     return { month: w.key, saved, rate: monthlyPay > 0 ? (saved / monthlyPay) * 100 : 0 };
   });
-  const current = windows[windows.length - 1];
+  const current = must(windows.at(-1), 'fenêtre de paie en cours');
   const byPay = current.source !== 'calendar';
   // Fin de la fenêtre en cours : la prochaine paie attendue (bornée au dernier jour du mois),
   // sinon le 1er du mois suivant ; d'après une fiche seule, 30 jours.
   const end = paydayDay || current.source === 'calendar' ? expectedPayDate(paydayDay, shiftMonth(current.payMonth, 1)) : current.end;
   const startDay = frenchDay(parseISODate(current.start));
+  const latest = must(history.at(-1), 'mois en cours');
   return {
     key: current.key,
     declared: current.source === 'received',
@@ -82,8 +84,8 @@ export const payPeriodSavings = (opts: {
     end,
     byPay,
     since: byPay ? `depuis la paie du ${startDay}` : `depuis le ${startDay}`,
-    saved: history[history.length - 1].saved,
-    rate: monthlyPay > 0 ? history[history.length - 1].rate : null,
+    saved: latest.saved,
+    rate: monthlyPay > 0 ? latest.rate : null,
     history,
     avgRate: monthlyPay > 0 ? averageFullMonthRate(history) : null,
     avgCount: history.slice(0, -1).filter(m => m.saved !== 0).length,

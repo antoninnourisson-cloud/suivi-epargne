@@ -5,6 +5,8 @@
 // L'adresse ne change jamais (pushState sans adresse) : ?partage=, ?demo=1 et les alias
 // d'anciennes adresses restent intacts. Un seul écouteur `popstate` dispatche les gestes.
 
+import { ignore } from '../lib/ignore';
+
 interface PecState { pecNav?: number; pecModal?: boolean }
 
 const readState = (): PecState => {
@@ -44,7 +46,7 @@ const listen = () => {
 
 /** Pose l'entrée d'une fenêtre (à son ouverture ou quand un Retour refusé la remet). */
 export const pushModalEntry = () => {
-  try { window.history.pushState({ pecModal: true, pecNav: navDepth } satisfies PecState, ''); } catch { /* historique indisponible */ }
+  try { window.history.pushState({ pecModal: true, pecNav: navDepth } satisfies PecState, ''); } catch (e) { ignore('historique indisponible : le bouton retour quitte l\'app')(e); }
 };
 
 /** Enregistre la fenêtre la plus haute ; renvoie le retrait de l'écouteur. */
@@ -93,7 +95,7 @@ export const pushNavEntry = (): number => {
   try {
     if (readState().pecModal) { window.history.replaceState(state, ''); surrendered++; }
     else window.history.pushState(state, '');
-  } catch { /* historique indisponible */ }
+  } catch (e) { ignore('historique indisponible : le bouton retour quitte l\'app')(e); }
   navDepth = depth;
   return depth;
 };

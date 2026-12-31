@@ -32,7 +32,7 @@ export const groupTodos = <T extends Sortable>(items: T[], today: string): TodoG
   const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
   const nextEnd = new Date(now.getFullYear(), now.getMonth() + 2, 0);
   const nextMonth = nextEnd.toLocaleDateString('fr-FR', { month: 'long' });
-  const groups: TodoGroup<T>[] = [
+  const groups: [TodoGroup<T>, TodoGroup<T>, TodoGroup<T>, TodoGroup<T>] = [
     { key: 'month', title: `D'ici le ${frenchDay(monthEnd)}`, items: [] },
     { key: 'next', title: `En ${nextMonth}`, items: [] },
     { key: 'later', title: `Après ${nextMonth}`, items: [] },

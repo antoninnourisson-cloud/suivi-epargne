@@ -20,7 +20,8 @@ import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS, TAX_SCALES, LATEST_TAX_SC
 // Les valeurs attendues ci-dessous ont été calculées avec le barème 2024 : on le fige ici
 // pour que ces tests vérifient l'algorithme, pas le barème de l'année.
 const LEGACY_CFG = { ...DEFAULT_FISCAL_CONFIG, taxBrackets: TAX_SCALES[0].brackets };
-import { FiscalConfig, TaxBracket, WorkBenefits, AccountType } from '../types';
+import { FiscalConfig, TaxBracket, WorkBenefits, AccountType, type AccountMovement, type SavingsAccount } from '../types';
+import { makeMovement } from '../test/factories';
 
 const NO_BENEFITS: WorkBenefits = {
   navigo: { active: false, basePrice: 0, refundRate: 0 },
@@ -681,7 +682,7 @@ describe('payslipSuperNet', () => {
 
 describe('computeAccruedInterest (règle des quinzaines)', () => {
   const AFTER = new Date('2026-06-01T00:00:00'); // 2025 est une année révolue vue d'ici
-  const livret = (over: any = {}) => ({
+  const livret = (over: Partial<SavingsAccount> = {}) => ({
     type: AccountType.LIVRET_A, totalAmount: 1000, interestRate: 3, movements: [], ...over,
   });
 
@@ -796,7 +797,7 @@ describe('lastRateRevision / findStaleRegulatedRates', () => {
 
 describe('findDueRecurring', () => {
   const rec = { id: 'r1', accountId: 'a1', amount: 200, type: 'IN' as const, label: 'Épargne auto', dayOfMonth: 5, active: true };
-  const acc = (movements: any[] = []) => [{ id: 'a1', movements }];
+  const acc = (movements: AccountMovement[] = []) => [{ id: 'a1', movements }];
 
   it("n'est pas due avant son jour", () => {
     expect(findDueRecurring([rec], acc(), new Date(2026, 8, 4))).toEqual([]);
@@ -815,8 +816,8 @@ describe('findDueRecurring', () => {
 
   it('deux échéances identiques se valident une par une (AUDIT-BUG-05)', () => {
     const twin = { ...rec, id: 'r2', label: 'Vacances', dayOfMonth: 3 };
-    const on = (movements: any[]) => findDueRecurring([rec, twin], acc(movements), new Date(2026, 8, 10)).map(d => d.recurring.id);
-    const paid = (id: string, label: string) => ({ id, date: '2026-09-06', amount: 200, type: 'IN', label });
+    const on = (movements: AccountMovement[]) => findDueRecurring([rec, twin], acc(movements), new Date(2026, 8, 10)).map(d => d.recurring.id);
+    const paid = (id: string, label: string): AccountMovement => ({ id, date: '2026-09-06', amount: 200, type: 'IN', label });
     expect(on([])).toEqual(['r1', 'r2']);
     // Le libellé désigne la sienne ; sans lui, la première du mois.
     expect(on([paid('a', 'épargne auto ')])).toEqual(['r2']);
@@ -829,8 +830,9 @@ describe('findDueRecurring', () => {
   });
 
   it('des intérêts, une correction, des cours, un solde de départ ou la part des parents n’enregistrent rien', () => {
-    for (const over of [{ kind: 'adjustment' }, { kind: 'adjustment', tag: 'interest' }, { kind: 'valuation' }, { kind: 'parental' }, { tag: 'initial' }]) {
-      expect(findDueRecurring([rec], acc([{ id: 'm', date: '2026-09-06', amount: 200, type: 'IN', label: 'Épargne auto', ...over }]), new Date(2026, 8, 10)), JSON.stringify(over)).toHaveLength(1);
+    const kinds: Partial<AccountMovement>[] = [{ kind: 'adjustment' }, { kind: 'adjustment', tag: 'interest' }, { kind: 'valuation' }, { kind: 'parental' }, { tag: 'initial' }];
+    for (const over of kinds) {
+      expect(findDueRecurring([rec], acc([makeMovement({ date: '2026-09-06', amount: 200, label: 'Épargne auto', ...over })]), new Date(2026, 8, 10)), JSON.stringify(over)).toHaveLength(1);
     }
   });
 

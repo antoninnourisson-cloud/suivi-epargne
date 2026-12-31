@@ -12,7 +12,10 @@ export interface TodoSnooze { isSnoozed: (key: string) => boolean; snooze: (key:
 export const useTodoSnooze = (): TodoSnooze => {
   const [snoozed, setSnoozed] = useState(readSnoozed);
   return {
-    isSnoozed: key => snoozed[key] > clockMs(),
+    isSnoozed: key => {
+      const until = snoozed[key];
+      return until !== undefined && until > clockMs();
+    },
     snooze: useCallback((key, until) => {
       // Les reports finis sont retirés au passage : la liste ne grossit plus sans fin.
       const next = { ...pruneSnoozed(readSnoozed(), clockMs()), [key]: until };

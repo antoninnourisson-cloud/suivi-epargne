@@ -55,7 +55,7 @@ describe('GET /status', () => {
 describe('/status : la surveillance laisse une trace', () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
   const from = (env: Env, query: string) => worker.fetch(new Request(`https://api.example.workers.dev/status${query}`), env);
-  const seen = async (kv: MemoryKV) => (await kv.get('health:monitor', 'json'))?.seenAt ?? null;
+  const seen = async (kv: MemoryKV) => (await kv.get<{ seenAt: number }>('health:monitor', 'json'))?.seenAt ?? null;
 
   it('seule la surveillance compte, et la date ne change qu\'une fois par heure', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

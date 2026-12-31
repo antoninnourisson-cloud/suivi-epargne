@@ -11,6 +11,7 @@
 import { clockMs } from '../../src/lib/clock';
 import { b64urlDecode, sha256b64url } from './crypto';
 import type { PushSubscriptionJSON } from './webpush';
+import { ignore } from '../../src/lib/ignore';
 
 export const MAX_SUBSCRIPTIONS = 10;
 const MAX_ENDPOINT_LENGTH = 1024;
@@ -33,14 +34,14 @@ export const isAllowedPushEndpoint = (endpoint: unknown): endpoint is string => 
     if (u.protocol !== 'https:' || u.port !== '' || u.username || u.password) return false;
     const host = u.hostname.toLowerCase();
     return EXACT_HOSTS.includes(host) || SUFFIX_HOSTS.some(s => host.endsWith(s) && host.length > s.length);
-  } catch { return false; }
+  } catch (e) { return ignore('adresse illisible : refusée', false)(e); }
 };
 
 const B64URL = /^[A-Za-z0-9_-]+={0,2}$/;
 
 const decodedLength = (s: unknown, max = MAX_KEY_LENGTH): number => {
   if (typeof s !== 'string' || s.length === 0 || s.length > max || !B64URL.test(s)) return -1;
-  try { return b64urlDecode(s).length; } catch { return -1; }
+  try { return b64urlDecode(s).length; } catch (e) { return ignore('clé illisible : longueur refusée', -1)(e); }
 };
 
 /**

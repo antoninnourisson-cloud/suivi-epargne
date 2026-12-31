@@ -27,7 +27,7 @@ export const useCountUp = (target: number): { value: number; counting: boolean }
     };
     frame.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- start se lit au changement de montant, pas à chaque rendu
   }, [target]);
   return { value, counting: value !== target };
 };

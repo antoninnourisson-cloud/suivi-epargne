@@ -3,7 +3,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { setDiscreetAmounts } from '../../lib/format';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { useState } from 'react';
-import { DataTable, DeltaBadge, InTabPanelContext, MoneyText, PageHeader, SegmentedButton, Tabs, TextField, sparkPath } from './index';
+import { DataTable, DeltaBadge, InTabPanelContext, MoneyText, PageHeader, SegmentedButton, Tabs, TextField } from './index';
+import { sparkPath } from './Sparkline';
 
 describe('sparkPath', () => {
   it('trace la série de gauche à droite, le maximum en haut', () => {

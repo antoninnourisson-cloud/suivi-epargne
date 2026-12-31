@@ -13,6 +13,7 @@
 // Les retraits prévus (config.plannedWithdrawals) sont dans lib/plannedWithdrawals.
 import { AccountType, type AccountMovement, type FiscalConfig, type PlannedWithdrawalLine, type SavingsAccount } from '../types';
 import { afterBankTax, computeAccruedInterest, computeWithdrawalTax, quinzaineWithdrawalTip, rateOn } from './finance';
+import { must } from './must';
 import { emergencySavingsOf } from './planning';
 import { formatISODay, parseISODate } from './dates';
 import { EPS, round2, sumEuros } from './money';
@@ -98,7 +99,7 @@ export const planNeed = (accounts: SavingsAccount[], fiscal: FiscalConfig, amoun
     });
     scored.sort((x, y) => x.rank - y.rank || x.key - y.key || Number(y.covers) - Number(x.covers) || y.a.ownedAmount - x.a.ownedAmount);
     // Même rang et même coût : un compte qui couvre tout passe devant.
-    const first = scored[0];
+    const first = must(scored[0], 'un compte où puiser');
     const tie = scored.filter(s => s.rank === first.rank && Math.abs(s.key - first.key) < 1e-9);
     const pick = tie.find(s => s.covers) ?? first;
     const take = round2(Math.min(left, pick.a.ownedAmount, free[side(pick.a)]));

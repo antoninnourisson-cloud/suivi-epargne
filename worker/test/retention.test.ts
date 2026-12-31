@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { Env } from '../src/index';
 import { createSession } from '../src/sessions';
 import { b64urlEncode, encryptString, decryptString, utf8 } from '../src/crypto';
-import { USER_TTL, RECENT_WRITE_GRACE_MS, isUserInUse, releaseUserIfUnused, touchUser, writeUser } from '../src/userRecords';
+import { USER_TTL, RECENT_WRITE_GRACE_MS, isUserInUse, releaseUserIfUnused, touchUser, writeUser, type UserRecord } from '../src/userRecords';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 
 const APP = 'https://owner.github.io/suivi-epargne/';
@@ -96,7 +96,7 @@ describe('connexion : choix du compte', () => {
     const cb = await worker.fetch(new Request(`${W}/auth/callback?state=${state}&code=abc`, { headers: { Cookie: cookie } }), env);
     expect(cb.status).toBe(302);
     expect(userExpiry('g-42')! - NOW).toBe(USER_TTL * 1000);
-    const stored = await kv.get('user:g-42', 'json');
+    const stored = await kv.json<UserRecord>('user:g-42');
     expect(stored.touchedAt).toBe(NOW);
     expect(await decryptString(stored.refreshTokenEnc, env.ENCRYPTION_KEY)).toBe('1//refresh');
     const userWrite = writes.indexOf('user:g-42');
@@ -129,7 +129,7 @@ describe('durée de vie du compte', () => {
     const { token } = await createSession(kv.asKV(), 'u1', 'me@example.com');
     await seedUser('u1');
     expect((await post('/token', token)).status).toBe(200);
-    const stored = await kv.get('user:u1', 'json');
+    const stored = await kv.json<UserRecord>('user:u1');
     expect(await decryptString(stored.refreshTokenEnc, env.ENCRYPTION_KEY)).toBe('1//rotated');
     expect(userExpiry()! - NOW).toBe(USER_TTL * 1000);
   });
@@ -145,7 +145,7 @@ describe('durée de vie du compte', () => {
   it('touchUser écrit un compte sans date de prolongation (comptes d’avant la règle)', async () => {
     await seedUser('u1');
     expect(userExpiry()).toBeUndefined();
-    await touchUser(kv.asKV(), 'u1', await kv.get('user:u1', 'json'));
+    await touchUser(kv.asKV(), 'u1', await kv.json<UserRecord>('user:u1'));
     expect(userExpiry()! - NOW).toBe(USER_TTL * 1000);
   });
 });
