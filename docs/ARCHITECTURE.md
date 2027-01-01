@@ -117,7 +117,20 @@ Un conseil ou une information n'a pas de couleur : fond neutre et icône. Un ret
 
 **Aucune couleur brute.** Plus généralement, aucune classe de palette brute (`bg-slate-800`, `text-indigo-700`…), sans exception : le lint (`no-restricted-syntax` dans `eslint.config.js`, chaînes et gabarits de `src`) les refuse pendant l'écriture, et `src/components/paletteGuard.test.ts` vérifie tout `src`, `src/theme/m3.css` et `src/index.css`. En dernier filet, `src/index.css` retire du thème les échelles numérotées de Tailwind (`--color-slate-*: initial`…) : une classe brute qui passerait ne produirait aucun style. Le test vérifie que le lint et ce retrait couvrent toutes les palettes et tous les utilitaires de couleur de la version installée de Tailwind (à relancer après une mise à jour de Tailwind).
 
-**Boutons** : `Button` (variantes `filled`, `tonal`, `outlined`, `text`, `danger` ; taille `sm` de 32 px pour une action secondaire dans une ligne), `ui/IconButton` pour une icône seule, `ui/Chip` pour une puce. Un bouton texte a 12 px de marge intérieure (un `-ml-3` aligne son texte au bord). Restent des `<button>` faits main là où le kit n'a pas d'équivalent : barre et rail de navigation, bouton flottant, en-têtes repliables, lignes de liste cliquables, clavier du code, interrupteur, barres du graphique d'épargne, actions de la notification (surface inversée) et liens en ligne dans une phrase.
+**Formes** (`src/components/ui`) :
+
+| Élément | Sert à | Règle |
+|---|---|---|
+| `HeroCard` | le chiffre de l'écran | un seul par écran |
+| `Section` | un titre et une liste | sans cadre ; c'est le cas courant |
+| `Card` | ce qui se décide ou se règle | jamais autour d'une simple liste |
+| `SheetHeader` | le titre d'une feuille et sa croix | toutes les feuilles ; il reçoit le focus à l'ouverture s'il n'y a pas de champ |
+| `Badge` | un état en un ou deux mots | la seule pastille |
+| `AmountField` | un montant dans une rangée | avec l'unité et l'erreur |
+
+`src/components/kitGuard.test.ts` refuse un titre de feuille, une pastille ou un chiffre principal refait à la main ; une exception s'y ajoute avec sa raison. Trois tailles de titre : écran 28 px, feuille 22, carte 16. Les tailles sont en rem et suivent le réglage de texte de l'appareil ; les deux plus grandes s'arrêtent avant le bord de l'écran, un montant ne se coupe pas. Une largeur minimale s'écrit `basis-48 min-w-0`, jamais `min-w-48`, qui déborde quand le texte double. `e2e/display.spec.ts` passe les 15 écrans à 320 px et avec un texte à 200 %.
+
+**Boutons** : `Button` (variantes `filled`, `tonal`, `outlined`, `text`, `danger`), `ui/IconButton` pour une icône seule, `ui/Chip` pour une puce, `ui/SegmentedButton` pour un choix (`width` : à la taille du texte, ou toute la largeur). Tailles : 48 px au téléphone, puis 40 px, ou 32 px en `sm`, dès 640 px de large ; `lg` fait 56 px, à côté d'un champ. Ce sont des minimums : le bouton grandit quand son libellé passe à la ligne, et un écran ne corrige jamais une hauteur (le lint le refuse). Un bouton texte a 12 px de marge intérieure (un `-ml-3` aligne son texte au bord). Restent des `<button>` faits main là où le kit n'a pas d'équivalent : barre et rail de navigation, bouton flottant, en-têtes repliables, lignes de liste cliquables, clavier du code, interrupteur, barres du graphique d'épargne, actions de la notification (surface inversée) et liens en ligne dans une phrase.
 
 **Thème** : « Automatique » (par défaut) suit le réglage clair ou sombre de l'appareil, y compris en direct ; « Clair » et « Sombre » sont des choix explicites, enregistrés seulement quand l'utilisateur les fait (Paramètres, carte « Affichage », ou le bouton soleil/lune de l'en-tête). Règles pures dans `src/lib/theme.ts`, application à la page (classe `dark`, couleur de la barre d'état `meta theme-color` toujours accordée au thème affiché) dans `src/hooks/useTheme.ts`. Avant le démarrage de l'app, `public/theme-boot.js` (petit fichier à part : la CSP interdit un script intégré) pose déjà la classe `dark` selon la même règle, pour éviter un éclair clair ; `src/lib/themeBoot.test.ts` vérifie qu'il décide comme `src/lib/theme.ts`.
 

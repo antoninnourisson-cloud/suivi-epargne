@@ -96,7 +96,7 @@ export const MovementSearch: React.FC<MovementSearchProps> = ({ accounts }) => {
             options={DIRECTIONS}
             value={direction}
             onChange={setDirection}
-            className="w-full sm:w-auto [&>button]:whitespace-nowrap max-sm:[&>button]:flex-1 max-sm:[&>button]:h-12 max-sm:[&>button]:px-1 max-sm:[&>button]:gap-1"
+            width="phone"
           />
         )}
       </div>

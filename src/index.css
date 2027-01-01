@@ -79,11 +79,23 @@
   --font-weight-bold: 600;
   --font-weight-semibold: 560;
 
+  /* Tailles de titre et de chiffre au-delà de 16 px : quatre, en rem pour suivre le texte agrandi du
+     téléphone. Écran 28, feuille 22, grand chiffre 44, chiffre moyen 32. */
+  --text-screen: 1.75rem;
+  --text-screen--line-height: 2.25rem;
+  --text-sheet: 1.375rem;
+  --text-sheet--line-height: 1.75rem;
+  /* Un montant ne se coupe pas : avec le texte agrandi à 200 %, il s'arrête avant le bord de l'écran. */
+  --text-hero: min(2.75rem, 11vw);
+  --text-hero--line-height: 1.2;
+  --text-figure: min(2rem, 11vw);
+  --text-figure--line-height: 1.25;
+
   /* Formes Material : 4 (très petit), 8 (petit), 12 (moyen), 16 (grand), 20 (grand+),
      28 (très grand). */
   --radius-xs: 4px;
   --radius-sm: 8px;
-  --radius-md: 12px;
+  --radius-md: initial; /* un seul rayon de 12 px : « lg » */
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-2xl: 20px;
@@ -140,6 +152,13 @@ html :focus-visible {
    sous-titre (ouverture depuis une notification, navigation au clavier). */
 :is(h1, h2)[tabindex='-1']:focus-visible {
   outline: none;
+}
+
+/* Petites tuiles de chiffres : deux par ligne sur téléphone, une seule quand le texte est agrandi. */
+@utility tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  gap: 1.25rem 1rem;
 }
 
 /* Cible tactile Material : 48 px au moins, même quand le contrôle paraît plus petit (puce de

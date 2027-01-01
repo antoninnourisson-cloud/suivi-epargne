@@ -1,6 +1,6 @@
 import { clockMs } from '../lib/clock';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, X, AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { haptic } from '../lib/haptics';
 
 interface ToastAction {
@@ -11,6 +11,8 @@ interface ToastAction {
 export interface ToastItem {
   id: string;
   message: string;
+  /** Icône : coche pour une réussite, « i » pour une information, alerte pour une erreur. Absent (une suppression, avec
+   *  « Annuler ») : aucune icône. */
   kind?: 'success' | 'error' | 'info';
   action?: ToastAction;
   durationMs?: number;
@@ -127,17 +129,20 @@ const ToastView: React.FC<{ t: ToastItem; onDismiss: (id: string) => void }> = (
     >
       {t.kind === 'error' ? (
         <AlertCircle className="w-5 h-5 shrink-0 text-inverse-error" aria-hidden="true" />
-      ) : (
+      ) : t.kind === 'success' ? (
         <CheckCircle2 className="w-5 h-5 shrink-0 text-inverse-primary" aria-hidden="true" />
-      )}
-      <span className="flex-1">{t.message}</span>
+      ) : t.kind === 'info' ? (
+        <Info className="w-5 h-5 shrink-0" aria-hidden="true" />
+      ) : null}
+      {/* Un très long nom ne repousse pas « Annuler » : trois lignes. Un message sans bouton se lit en entier. */}
+      <span className={`flex-1 min-w-0 break-words ${t.action ? 'line-clamp-3' : ''}`}>{t.message}</span>
       {t.action && (
         <button
           onClick={() => {
             t.action!.onClick();
             onDismiss(t.id);
           }}
-          className="h-10 px-3 rounded-full font-medium text-inverse-primary hover:bg-inverse-primary/10 shrink-0"
+          className="h-10 px-3 rounded-full font-medium text-inverse-primary hover:bg-inverse-primary/8 shrink-0"
         >
           {t.action.label}
         </button>
@@ -145,7 +150,7 @@ const ToastView: React.FC<{ t: ToastItem; onDismiss: (id: string) => void }> = (
       <button
         onClick={() => onDismiss(t.id)}
         aria-label="Fermer la notification"
-        className="p-2 rounded-full opacity-80 hover:opacity-100 hover:bg-inverse-on-surface/10 shrink-0"
+        className="p-2 rounded-full opacity-80 hover:opacity-100 hover:bg-inverse-on-surface/8 shrink-0"
       >
         <X className="w-4 h-4" aria-hidden="true" />
       </button>
@@ -205,7 +210,6 @@ export const useUndoableRemove = () => {
       set(prev => prev.filter(x => x.id !== item.id));
       addToast?.({
         message,
-        kind: 'success',
         durationMs: lastInputWasKeyboard ? UNDO_TOAST_KEYBOARD_MS : UNDO_TOAST_MS,
         action: {
           label: 'Annuler',

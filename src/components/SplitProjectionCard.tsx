@@ -12,7 +12,6 @@ import { projectSavings, netAnnualRate } from '../lib/projection';
 import { closedPeaText } from '../lib/projectionEngine';
 import { formatEUR, formatRate } from '../lib/format';
 import { loanOutText, type LoanOutflows } from '../lib/loan';
-import { LineChart } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { Card, SegmentedButton, TextField } from './ui';
 
@@ -91,7 +90,7 @@ export const SplitProjectionCard: React.FC<Props> = ({
   const best = Math.max(...scenarios.map(s => s.result.total), 0);
 
   return (
-    <Card title="Projection selon la répartition" icon={LineChart}>
+    <Card title="Projection selon la répartition">
       <p className="-mt-2 text-sm text-on-surface-variant">
         Taux nets : {la.name} {formatRate(netAnnualRate(la, fiscalConfig))} · {av.name}{' '}
         {formatRate(
@@ -145,7 +144,8 @@ export const SplitProjectionCard: React.FC<Props> = ({
           options={DURATIONS}
           value={duration}
           onChange={setDuration}
-          className="max-sm:w-full [&>button]:whitespace-nowrap max-sm:[&>button]:flex-1 max-sm:[&>button]:h-12 max-sm:[&>button]:px-1 max-sm:[&>button]:gap-1 sm:mt-[26px]"
+          width="phone"
+          className="sm:mt-6.5"
         />
       </div>
       {!monthlyUnreadable && (monthlyEmpty || monthlyValue <= 0) ? (

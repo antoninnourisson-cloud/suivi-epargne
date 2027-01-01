@@ -1,7 +1,7 @@
 // Fiche du prêt étudiant (feuille du bas) : ce que dit la banque, puis qui paie. Ce que ces chiffres
 // donnent s'affiche avant d'enregistrer. Un champ illisible ou vide bloque avec sa raison.
 import React, { useState } from 'react';
-import { ChevronDown, FileSearch, X } from 'lucide-react';
+import { ChevronDown, FileSearch } from 'lucide-react';
 import type { StudentLoan } from '../../types';
 import { loanStatus, MAX_PAYMENTS, relayText, reserveText } from '../../lib/loan';
 import { formatEUR, longDay } from '../../lib/format';
@@ -12,7 +12,7 @@ import { readLoanDocument } from '../../services/captureReader';
 import { CaptureReader } from '../capture/CaptureReader';
 import { Modal } from '../Modal';
 import { NumberInput } from '../NumberInput';
-import { Button, IconButton, SheetFooter, TextField } from '../ui';
+import { Button, SheetFooter, TextField, SheetHeader } from '../ui';
 
 interface LoanSheetProps {
   /** Prêt à modifier, dit à partir d'aujourd'hui (`loanFromToday`) ; absent : nouveau prêt. */
@@ -192,12 +192,9 @@ export const LoanSheet: React.FC<LoanSheetProps> = ({
   const title = loan ? 'Modifier le prêt' : 'Votre prêt étudiant';
   return (
     <Modal open onClose={onClose} label={title} variant="sheet" closeOnScrim={false} className="sm:max-w-lg p-4 sm:p-6">
-      <div className="flex items-start justify-between gap-2 mb-4">
-        <h2 className="text-xl font-normal text-on-surface">{title}</h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
-      </div>
+      <SheetHeader title={title} onClose={onClose} />
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Button variant="tonal" className="max-sm:h-12" onClick={() => setReading(true)}>
+        <Button variant="tonal" onClick={() => setReading(true)}>
           <FileSearch className="w-4 h-4" aria-hidden="true" /> Lire le tableau d'amortissement
         </Button>
         {readNotes && (
@@ -271,16 +268,14 @@ export const LoanSheet: React.FC<LoanSheetProps> = ({
         )}
         <SheetFooter>
           {onRemove && (
-            <Button variant="text" onClick={onRemove} className="mr-auto max-sm:h-12">
+            <Button variant="text" onClick={onRemove} className="mr-auto">
               Retirer
             </Button>
           )}
-          <Button variant="text" onClick={onClose} className="max-sm:h-12">
+          <Button variant="text" onClick={onClose}>
             Annuler
           </Button>
-          <Button type="submit" className="max-sm:h-12">
-            {loan ? 'Enregistrer' : 'Ajouter le prêt'}
-          </Button>
+          <Button type="submit">{loan ? 'Enregistrer' : 'Ajouter le prêt'}</Button>
         </SheetFooter>
       </form>
     </Modal>

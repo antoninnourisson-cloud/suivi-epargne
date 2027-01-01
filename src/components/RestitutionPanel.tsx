@@ -17,7 +17,7 @@ import { monthsToPlace } from '../lib/projectionEngine';
 import { isISODay, parseISODate } from '../lib/dates';
 import { formatEUR, longDay as dayLabel } from '../lib/format';
 import { useToday } from '../hooks/useToday';
-import { HandCoins, CalendarCheck, Lightbulb, CheckCircle2, FileDown, RotateCcw, Info } from 'lucide-react';
+import { CalendarCheck, Lightbulb, CheckCircle2, FileDown, RotateCcw, Info } from 'lucide-react';
 import { Dialog } from './Dialog';
 import { KeptParentalMoney } from './KeptParentalMoney';
 import { downloadCsv } from '../services/fileDownload';
@@ -198,7 +198,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
   const interestYears = plan.interests.map(i => i.year);
 
   return (
-    <Card title="Restitution du capital" icon={HandCoins}>
+    <Card title="Restitution du capital">
       <div className="space-y-5">
         <p className="text-sm text-on-surface-variant -mt-2">
           Votre part ne bouge pas : seul l'argent de vos parents est retiré.
@@ -217,13 +217,14 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
             variant={plannedHere || due || confirming ? 'tonal' : 'filled'}
             disabled={!dateOk}
             onClick={() => onPlan(plannedHere ? undefined : date)}
-            className="h-14 max-sm:w-full"
+            size="lg"
+            className="max-sm:w-full"
           >
             <CalendarCheck className="w-4 h-4" aria-hidden="true" />{' '}
             {plannedHere ? 'Retirer les rappels' : isPlanned ? 'Changer la date' : 'Planifier (rappels)'}
           </Button>
           {plan.bestDate && date !== plan.bestDate && (
-            <Button variant="text" onClick={() => setDate(plan.bestDate!)} className="h-14 max-sm:h-12">
+            <Button variant="text" size="lg" onClick={() => setDate(plan.bestDate!)}>
               Utiliser la date conseillée ({dayLabel(plan.bestDate)})
             </Button>
           )}
@@ -311,7 +312,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
               setWithdrawDate(defaultWithdrawDate());
               setConfirming(true);
             }}
-            className="w-full max-sm:h-12"
+            className="w-full"
           >
             J'ai rendu l'argent : enregistrer la restitution
           </Button>
@@ -333,7 +334,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
               <Button
                 variant="text"
                 onClick={() => setConfirming(false)}
-                className="text-on-parents-container! enabled:hover:bg-on-parents-container/8! max-sm:h-12"
+                className="text-on-parents-container! enabled:hover:bg-on-parents-container/8!"
               >
                 Annuler
               </Button>
@@ -342,7 +343,6 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
                 onClick={() => {
                   if (onRestitute(withdrawDate)) setConfirming(false);
                 }}
-                className="max-sm:h-12"
               >
                 Confirmer la restitution
               </Button>

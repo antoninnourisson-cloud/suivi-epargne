@@ -212,7 +212,7 @@ export const AssistantPilot: React.FC<AssistantPilotProps> = ({
   );
 
   return (
-    <div className="animate-fade-in pb-20">
+    <div className="animate-fade-in">
       <PageHeader title="Pilotage" subtitle="Ce que devient votre paie, et où va votre épargne." />
       {monthTab}
     </div>

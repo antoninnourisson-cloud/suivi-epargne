@@ -8,7 +8,7 @@ import { localTodayISO } from '../../lib/dates';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Download, Loader2, Smartphone, Cloud } from 'lucide-react';
 import { Modal } from '../Modal';
-import { Button } from '../ui';
+import { Button, SheetHeader } from '../ui';
 import { Notice } from '../settings/SettingsCard';
 import { diffVersions, diffHighlights, summarizeVersion } from '../../lib/versionDiff';
 import { formatEUR, dayAndTime } from '../../lib/format';
@@ -195,10 +195,11 @@ export const ConflictDialog: React.FC<{
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} label={w.title} variant="sheet" className="max-w-3xl p-6">
-      <h2 className="text-2xl text-on-surface mb-2 max-sm:mt-3 flex items-start gap-2">
-        <AlertTriangle className="w-6 h-6 mt-0.5 shrink-0 text-attention" aria-hidden="true" /> {w.title}
-      </h2>
-      <p className="text-sm text-on-surface-variant mb-4">{w.intro}</p>
+      <SheetHeader
+        title={w.title}
+        subtitle={w.intro}
+        icon={<AlertTriangle className="w-6 h-6 mt-0.5 shrink-0 text-attention" aria-hidden="true" />}
+      />
 
       <div className="grid gap-3 md:grid-cols-2">
         <VersionCard

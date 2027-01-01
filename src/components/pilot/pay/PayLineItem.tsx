@@ -4,7 +4,7 @@ import type { PayChecklistLine } from '../../../types';
 import { placementReason } from '../../../lib/pilotView';
 import { parseAmount } from '../../../lib/payDraft';
 import { isProjectsReduced } from '../../../lib/payDraftPlan';
-import { MoneyText } from '../../ui';
+import { MoneyText, AmountField } from '../../ui';
 import type { PayForm } from '../usePayReceivedForm';
 
 export const PayLineItem: React.FC<{ line: PayChecklistLine; plan: PayForm['plan']; ids: string }> = ({
@@ -94,20 +94,13 @@ export const PayLineItem: React.FC<{ line: PayChecklistLine; plan: PayForm['plan
           )}
         </div>
         {!before && (
-          <label className="flex items-center gap-1 shrink-0 pt-1">
-            <span className="sr-only">Montant fait pour {l.label}</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={row.amount}
-              onChange={e => patchRow(l, { amount: e.target.value })}
-              aria-invalid={invalid || undefined}
-              className="w-24 h-12 sm:h-10 px-2 text-right text-sm tabular-nums font-medium rounded-xs bg-transparent border border-outline text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none aria-[invalid=true]:border-error aria-[invalid=true]:border-2"
-            />
-            <span className="text-sm text-on-surface-variant" aria-hidden="true">
-              €
-            </span>
-          </label>
+          <AmountField
+            label={`Montant fait pour ${l.label}`}
+            value={row.amount}
+            onChange={v => patchRow(l, { amount: v })}
+            invalid={invalid}
+            className="pt-1"
+          />
         )}
       </div>
     </li>

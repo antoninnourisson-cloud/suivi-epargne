@@ -69,13 +69,13 @@ export const PlanStep: React.FC<{
         paie ». « Tout marquer fait » coche tout, comme conseillé.
       </p>
       <SheetFooter>
-        <Button variant="text" onClick={() => moment.setStep(1)} className="mr-auto -ml-3 max-sm:h-12">
+        <Button variant="text" onClick={() => moment.setStep(1)} className="mr-auto -ml-3">
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Retour
         </Button>
-        <Button variant="tonal" onClick={() => submit(false)} className="max-sm:h-12">
+        <Button variant="tonal" onClick={() => submit(false)}>
           <Wallet className="w-4 h-4" aria-hidden="true" /> Enregistrer les cases cochées
         </Button>
-        <Button onClick={() => submit(true)} className="max-sm:h-12">
+        <Button onClick={() => submit(true)}>
           <CheckCheck className="w-4 h-4" aria-hidden="true" /> Tout marquer fait
         </Button>
       </SheetFooter>

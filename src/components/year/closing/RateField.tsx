@@ -32,7 +32,8 @@ export const RateField: React.FC<{
       />
       <Button
         variant="text"
-        className="h-14 shrink-0"
+        size="lg"
+        className="shrink-0"
         onClick={() => edit('rates', l.accountId, rateText(rate.current))}
       >
         Taux inchangé

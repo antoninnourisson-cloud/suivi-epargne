@@ -282,4 +282,63 @@ test.describe('Affichage (démo)', () => {
       expect(await sheet.evaluate(el => el.scrollWidth - el.clientWidth), 'feuille').toBeLessThanOrEqual(0);
     });
   }
+
+  // Tous les écrans, aux deux extrêmes (CLAUDE.md § 5) : rien ne sort de l'écran, aucun bouton ne coupe son texte.
+  const EVERY_VIEW = [
+    ['dashboard', 'update', 'accounts', 'journal', 'parental'],
+    ['pilot', 'subscriptions', 'payslips', 'wishes', 'taxes'],
+    ['history', 'yield', 'agenda', 'simulator', 'settings'],
+  ];
+  for (const [what, width, size] of [
+    ['écran de 320 px', 320, '100%'],
+    ['texte à 200 % sur 412 px', 412, '200%'],
+  ] as const) {
+    for (const views of EVERY_VIEW) {
+      test(`${what} : rien ne déborde, aucun bouton coupé (${views.join(', ')})`, async ({ page, isMobile }) => {
+        test.skip(!isMobile, 'écran de téléphone seulement');
+        await page.setViewportSize({ width, height: 915 });
+        await page.addInitScript(v => localStorage.setItem('last_seen_version', v), LATEST_VERSION);
+        for (const view of views) {
+          await page.goto(`/?demo=1&view=${view}`);
+          await expect(page.locator('main h2').first()).toBeAttached();
+          await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+          await page.addStyleTag({ content: `html { font-size: ${size} }` });
+          // Les graphiques et les cartes chargées à part s'installent : on relit jusqu'à ce que ce soit stable.
+          await expect.poll(() => page.evaluate(faults), { message: view, timeout: 8000 }).toEqual([]);
+        }
+      });
+    }
+  }
 });
+
+/** Dans la page : ce qui dépasse à droite ou à gauche, et les boutons dont le texte sort du cadre. */
+function faults(): string[] {
+  const main = document.querySelector('main');
+  if (!main) return ['pas de page'];
+  const name = (el: Element) => `${el.tagName} « ${(el.textContent ?? '').trim().slice(0, 40)} »`;
+  // Un tableau qui défile, ou un texte abrégé par « … », a le droit d'être plus large que sa place.
+  const clipped = (el: Element) => {
+    for (let a = el.parentElement; a && a !== main; a = a.parentElement)
+      if (getComputedStyle(a).overflowX !== 'visible') return true;
+    return false;
+  };
+  const found = new Set<string>();
+  for (const el of main.querySelectorAll('*')) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || el.closest('.sr-only')) continue;
+    if ((r.right > window.innerWidth + 1 || r.left < -1) && !clipped(el)) found.add(`dépasse : ${name(el)}`);
+    if (el.tagName !== 'BUTTON') continue;
+    const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = words.nextNode(); n; n = words.nextNode()) {
+      // Abrégé par « … », ou réservé aux lecteurs d'écran (un point de 1 px).
+      const box = n.parentElement?.getBoundingClientRect();
+      if (!box || box.width <= 1 || n.parentElement?.closest('.truncate')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const t = range.getBoundingClientRect();
+      if (t.width && (t.top < r.top - 1 || t.bottom > r.bottom + 1 || t.left < r.left - 1 || t.right > r.right + 1))
+        found.add(`coupé : ${name(el)}`);
+    }
+  }
+  return [...found].slice(0, 8);
+}

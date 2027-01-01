@@ -31,7 +31,7 @@ export const BootSkeleton: React.FC<{ message?: string }> = ({ message = 'Charge
       </div>
     </aside>
     <header className="md:hidden sticky top-0 z-30 bg-surface-container px-4 h-16 flex items-center" aria-hidden="true">
-      <div className="text-[22px] font-bold text-primary dark:text-on-surface flex items-center gap-2">
+      <div className="text-sheet font-bold text-primary dark:text-on-surface flex items-center gap-2">
         <Logo className="w-8 h-8" /> Pécule
       </div>
     </header>

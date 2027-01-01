@@ -58,7 +58,7 @@ test('un mois de répit se prend, puis s’annule', async ({ page }) => {
 
 test('votre année en plein écran, puis l’image à partager sans montant', async ({ page }) => {
   await openDemo(page, 'history');
-  await page.getByRole('button', { name: /plein écran/i }).click();
+  await page.getByRole('button', { name: /^Voir votre année \d{4}/ }).click();
   const story = page.getByRole('dialog', { name: /page par page/ });
   await expect(story).toBeVisible();
   const next = story.getByRole('button', { name: 'Suivant' });

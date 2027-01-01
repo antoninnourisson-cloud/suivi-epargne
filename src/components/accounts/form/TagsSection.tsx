@@ -45,7 +45,7 @@ export const TagsSection = ({ draft }: { draft: AccountDraft }) => {
           placeholder="Ex : Précaution, Voyage, Apport…"
           aria-describedby="acc-tags-help"
         />
-        <Button type="button" variant="tonal" onClick={addTag} className="h-14">
+        <Button type="button" variant="tonal" size="lg" onClick={addTag}>
           Ajouter
         </Button>
       </div>

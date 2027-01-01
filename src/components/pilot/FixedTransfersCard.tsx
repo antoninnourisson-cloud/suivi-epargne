@@ -54,7 +54,6 @@ export const FixedTransfersCard = ({
               resetExpenseForm();
               setIsAddingExpense(true);
             }}
-            className="h-9 px-4"
           >
             <Plus className="w-4 h-4" aria-hidden="true" /> Ajouter une charge fixe
           </Button>

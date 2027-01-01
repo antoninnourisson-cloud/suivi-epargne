@@ -10,12 +10,7 @@ export const TypePresets = ({ draft }: { draft: AccountDraft }) => {
       <p className="text-sm font-medium text-on-surface-variant mb-2">Type de compte</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Raccourcis de type de compte">
         {ACCOUNT_PRESETS.map(p => (
-          <Chip
-            key={p.type}
-            selected={type === p.type}
-            onClick={() => applyPreset(p.type, p.label)}
-            className="max-sm:h-12"
-          >
+          <Chip key={p.type} selected={type === p.type} onClick={() => applyPreset(p.type, p.label)}>
             {p.label}
           </Chip>
         ))}

@@ -30,7 +30,7 @@ export const ClosingSaveBar: React.FC<{ form: ClosingForm }> = ({ form }) => {
           onClick={() => form.save()}
           disabled={!somethingToSave}
           aria-describedby="closing-save-note"
-          className="max-sm:h-12 shrink-0"
+          className="shrink-0"
         >
           <Check className="w-4 h-4" aria-hidden="true" /> Enregistrer mes saisies
         </Button>

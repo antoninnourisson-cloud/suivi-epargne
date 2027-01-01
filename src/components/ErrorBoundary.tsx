@@ -77,7 +77,7 @@ export class RootErrorBoundary extends React.Component<{ children: React.ReactNo
           >
             <AlertTriangle className="w-6 h-6" />
           </span>
-          <h1 className="text-[22px] leading-7 font-normal mb-2">Pécule a rencontré un problème</h1>
+          <h1 className="text-sheet font-normal mb-2">Pécule a rencontré un problème</h1>
           <p className="text-sm text-on-surface-variant mb-2">
             Vos données sont sur votre Google Drive. Une modification pas encore envoyée est gardée, chiffrée, sur cet
             appareil : Pécule vous la proposera après le rechargement (seule une saisie de la toute dernière seconde
@@ -102,7 +102,7 @@ const NeedsNetworkNotice: React.FC<{ onRetry: () => void }> = ({ onRetry }) => (
     className="max-w-md w-full mx-auto mt-12 bg-surface-container-low text-on-surface rounded-3xl p-6 text-center"
   >
     <WifiOff className="w-8 h-8 mx-auto mb-3 text-on-surface-variant" aria-hidden="true" />
-    <h2 className="text-[22px] leading-7 font-normal mb-1">Pas de réseau</h2>
+    <h2 className="text-sheet font-normal mb-1">Pas de réseau</h2>
     <p className="text-sm text-on-surface-variant mb-4">Cet écran a besoin du réseau la première fois.</p>
     <Button variant="filled" onClick={onRetry}>
       <RotateCw className="w-4 h-4" aria-hidden="true" /> Réessayer
@@ -144,7 +144,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode; 
         className="max-w-md mx-auto mt-12 bg-surface-container-low text-on-surface rounded-3xl p-6 text-center"
       >
         <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-error" aria-hidden="true" />
-        <h2 className="text-[22px] leading-7 font-normal mb-1">Cet écran n'a pas pu s'afficher</h2>
+        <h2 className="text-sheet font-normal mb-1">Cet écran n'a pas pu s'afficher</h2>
         <p className="text-sm mb-4">
           Une nouvelle version de Pécule est peut-être disponible. Vos données ne sont pas touchées.
         </p>

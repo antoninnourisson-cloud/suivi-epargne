@@ -2,7 +2,7 @@
 // lu par Gemini, ou corrigés à la main. Rien n'est enregistré sans validation.
 import { clockDate } from '../lib/clock';
 import React, { useEffect, useRef, useState } from 'react';
-import { FileSearch, Loader2, Check, X, Upload } from 'lucide-react';
+import { Loader2, Check, X, Upload } from 'lucide-react';
 import { describeKeyError, extractTaxNotice, TaxNoticeData } from '../services/geminiService';
 import { formatEUR, formatNumber } from '../lib/format';
 import { taxBalanceSentence } from '../lib/taxNoticeBalance';
@@ -190,11 +190,5 @@ export const TaxNoticePanel: React.FC<Props> = ({
     </>
   );
 
-  return embedded ? (
-    body
-  ) : (
-    <Card title="Avis d'imposition (LEP)" icon={FileSearch}>
-      {body}
-    </Card>
-  );
+  return embedded ? body : <Card title="Avis d'imposition (LEP)">{body}</Card>;
 };

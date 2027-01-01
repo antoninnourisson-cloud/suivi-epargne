@@ -6,21 +6,7 @@
 // ================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BankFee, Subscription, SubscriptionFrequency } from '../types';
-import {
-  CalendarClock,
-  Camera,
-  ChevronDown,
-  Landmark,
-  Plus,
-  Trash2,
-  AlertCircle,
-  Pause,
-  Play,
-  Pencil,
-  X,
-  ListChecks,
-  Check,
-} from 'lucide-react';
+import { Camera, ChevronDown, Plus, Trash2, AlertCircle, Pause, Play, Pencil, X, Check } from 'lucide-react';
 import { parseFrenchNumber } from '../lib/numbers';
 import { formatISODay, localTodayISO, daysBetween, isOldISODay } from '../lib/dates';
 import {
@@ -45,7 +31,7 @@ import { billToForm, type BillData } from '../lib/captures';
 import { feesOfYear } from '../lib/bankFees';
 import { readBill } from '../services/captureReader';
 import { CaptureReader } from './capture/CaptureReader';
-import { Button, Card, IconButton, ListItem, MoneyText, PageHeader, StatTile, TextField } from './ui';
+import { Button, Card, IconButton, ListItem, MoneyText, PageHeader, StatTile, TextField, Badge, Section } from './ui';
 
 interface SubscriptionsProps {
   subscriptions: Subscription[];
@@ -288,7 +274,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
   const parsedAmount = parseFrenchNumber(form.amount);
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Abonnements"
         subtitle={
@@ -333,25 +319,16 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
       )}
 
       {rows.length > 0 && (
-        <Card padding="none" title="Vos abonnements" icon={CalendarClock} className="pb-1">
+        <Section title="Vos abonnements">
           <ul ref={listRef} className="divide-y divide-outline-variant">
             {rows.map(({ s, next, inDays, running, end }) => (
               <ListItem
                 key={s.id}
-                className="px-4 sm:px-6"
                 headline={
                   <>
                     {s.name}
-                    {!s.active && (
-                      <span className="ml-2 inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium bg-surface-container-highest text-on-surface-variant align-middle">
-                        En pause
-                      </span>
-                    )}
-                    {s.active && !running && (
-                      <span className="ml-2 inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium bg-surface-container-highest text-on-surface-variant align-middle">
-                        Terminé
-                      </span>
-                    )}
+                    {!s.active && <Badge className="ml-2 align-middle">En pause</Badge>}
+                    {s.active && !running && <Badge className="ml-2 align-middle">Terminé</Badge>}
                   </>
                 }
                 supporting={
@@ -412,11 +389,11 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
               />
             ))}
           </ul>
-        </Card>
+        </Section>
       )}
 
       {review.length > 0 && (
-        <Card title="Revue des abonnements" icon={ListChecks}>
+        <Card title="Revue des abonnements">
           <p className="-mt-2 text-sm text-on-surface-variant">
             Du plus cher au moins cher sur un an. Tous les six mois, confirmez ceux qui vous servent encore.
           </p>
@@ -474,7 +451,6 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                   r.reviewDue ? (
                     <Button
                       variant="tonal"
-                      className="max-sm:h-12"
                       onClick={() =>
                         onUpdate(
                           subscriptions.map(x => (x.id === r.sub.id ? { ...x, reviewedAt: localTodayISO() } : x)),
@@ -492,7 +468,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
       )}
 
       {yearFees.length > 0 && (
-        <Card title="Frais de la banque" icon={Landmark}>
+        <Card title="Frais de la banque">
           <p className="-mt-2 text-sm text-on-surface">
             Votre banque vous a pris <MoneyText value={feesOfYear(yearFees, feeYear)} className="font-medium" /> en{' '}
             {feeYear}, d'après les relevés lus.
@@ -545,7 +521,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
         title={editingId ? "Modifier l'abonnement" : 'Nouvel abonnement'}
         action={
           editingId ? (
-            <Button variant="text" className="max-sm:h-12" onClick={cancelEdit}>
+            <Button variant="text" onClick={cancelEdit}>
               <X className="w-4 h-4" aria-hidden="true" /> Annuler
             </Button>
           ) : undefined
@@ -558,7 +534,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                 Rempli d'après la facture. Relisez, puis ajoutez l'abonnement.
               </p>
             ) : (
-              <Button variant="tonal" className="max-sm:w-full max-sm:h-12" onClick={() => setBill({})}>
+              <Button variant="tonal" className="max-sm:w-full" onClick={() => setBill({})}>
                 <Camera className="w-4 h-4" aria-hidden="true" /> Remplir avec une facture
               </Button>
             ))}
@@ -653,7 +629,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
               <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" /> {error}
             </p>
           )}
-          <Button type="submit" className="w-full h-12!">
+          <Button type="submit" className="w-full">
             <Plus className="w-4 h-4" aria-hidden="true" /> {editingId ? 'Enregistrer' : "Ajouter l'abonnement"}
           </Button>
         </form>

@@ -22,7 +22,19 @@ import { signedAmount } from '../lib/money';
 import { movementTone, type MoneyTone } from '../lib/movementTone';
 import { compareText } from '../lib/compareText';
 import { hasParentalHistory } from '../lib/parentalMode';
-import { Button, Card, Chip, EmptyState, IconButton, ListItem, MoneyText, PageHeader, TextField } from './ui';
+import {
+  Button,
+  Chip,
+  EmptyState,
+  IconButton,
+  ListItem,
+  MoneyText,
+  PageHeader,
+  TextField,
+  Badge,
+  type BadgeTone,
+  Section,
+} from './ui';
 
 type Filter = 'all' | 'own' | 'parental' | 'valuation' | 'rates';
 
@@ -56,14 +68,14 @@ interface Props {
 }
 
 // Pastilles de nature : l'or (« parents ») ne parle que de l'argent des parents.
-const BADGE: Record<Entry['kind'], { label: string; cls: string }> = {
-  own: { label: 'Votre part', cls: 'bg-secondary-container text-on-secondary-container' },
-  parental: { label: 'Parents', cls: 'bg-parents-container text-on-parents-container' },
-  valuation: { label: 'Valorisation', cls: 'border border-outline-variant text-on-surface-variant' },
-  adjustment: { label: "Correction (pas de l'épargne)", cls: 'bg-surface-container-highest text-on-surface-variant' },
-  initial: { label: 'Solde initial', cls: 'bg-surface-container-highest text-on-surface-variant' },
-  rate: { label: 'Taux', cls: 'border border-outline-variant text-on-surface-variant' },
-  restitution: { label: 'Restitution', cls: 'bg-parents-container text-on-parents-container' },
+const BADGE: Record<Entry['kind'], { label: string; tone: BadgeTone }> = {
+  own: { label: 'Votre part', tone: 'savings' },
+  parental: { label: 'Parents', tone: 'parents' },
+  valuation: { label: 'Valorisation', tone: 'outline' },
+  adjustment: { label: "Correction (pas de l'épargne)", tone: 'neutral' },
+  initial: { label: 'Solde initial', tone: 'neutral' },
+  rate: { label: 'Taux', tone: 'outline' },
+  restitution: { label: 'Restitution', tone: 'parents' },
 };
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -190,7 +202,7 @@ export const Journal: React.FC<Props> = ({
   );
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Journal"
         subtitle={`Tout ce qui a changé sur vos comptes : versements et retraits, ${withParents ? 'part des parents, ' : ''}variations de valeur, taux. Chaque mouvement peut être supprimé, avec annulation possible.`}
@@ -228,7 +240,6 @@ export const Journal: React.FC<Props> = ({
             />
             <Button
               variant="tonal"
-              className="max-sm:h-12"
               onClick={() => {
                 if (trackingDraft) onSetTrackingStart(trackingDraft);
               }}
@@ -236,7 +247,7 @@ export const Journal: React.FC<Props> = ({
               {trackingStartDate ? 'Changer la date' : 'Repartir de cette date'}
             </Button>
             {trackingStartDate && (
-              <Button variant="text" className="max-sm:h-12" onClick={() => onSetTrackingStart(undefined)}>
+              <Button variant="text" onClick={() => onSetTrackingStart(undefined)}>
                 Retirer le point de départ
               </Button>
             )}
@@ -255,15 +266,10 @@ export const Journal: React.FC<Props> = ({
             doute des tests.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outlined"
-              className="max-sm:h-12"
-              aria-expanded={showCleanup}
-              onClick={() => setShowCleanup(v => !v)}
-            >
+            <Button variant="outlined" aria-expanded={showCleanup} onClick={() => setShowCleanup(v => !v)}>
               {showCleanup ? 'Masquer' : 'Voir'}
             </Button>
-            <Button variant="filled" className="max-sm:h-12" onClick={() => onRemoveCancelling(cancelling)}>
+            <Button variant="filled" onClick={() => onRemoveCancelling(cancelling)}>
               Les supprimer
             </Button>
           </div>
@@ -327,13 +333,13 @@ export const Journal: React.FC<Props> = ({
           {shown.length} entrée{shown.length > 1 ? 's' : ''}
         </p>
         {accounts.some(a => a.movements.length > 0) && (
-          <Button variant="text" className="-mr-3 max-sm:h-12" onClick={exportMovements}>
+          <Button variant="text" className="-mr-3" onClick={exportMovements}>
             <FileSpreadsheet className="w-4 h-4" aria-hidden="true" /> Vers un tableur
           </Button>
         )}
       </div>
 
-      <Card padding="none">
+      <Section>
         {shown.length === 0 ? (
           <EmptyState icon={History} title="Rien à afficher">
             {entries.length === 0
@@ -350,16 +356,11 @@ export const Journal: React.FC<Props> = ({
               return (
                 <ListItem
                   key={e.key}
-                  className="px-4 sm:px-6"
                   headline={e.title}
                   supporting={
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <time dateTime={e.date}>{slashDay(e.date)}</time>
-                      <span
-                        className={`inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium ${BADGE[e.kind].cls}`}
-                      >
-                        {BADGE[e.kind].label}
-                      </span>
+                      <Badge tone={BADGE[e.kind].tone}>{BADGE[e.kind].label}</Badge>
                       {acc && <span>{acc.name}</span>}
                     </span>
                   }
@@ -370,7 +371,7 @@ export const Journal: React.FC<Props> = ({
                         {canToggle && (
                           <Button
                             variant="text"
-                            className="max-sm:h-12 px-3! text-on-surface-variant!"
+                            className="px-3! text-on-surface-variant!"
                             onClick={() => onToggleAdjustment(acc!.id, e.movementId!)}
                             title={
                               e.kind === 'adjustment'
@@ -405,9 +406,9 @@ export const Journal: React.FC<Props> = ({
             })}
           </ul>
         )}
-      </Card>
+      </Section>
       {shown.length > limit && (
-        <Button variant="outlined" className="w-full max-sm:h-12" onClick={() => setLimit(l => l + PAGE)}>
+        <Button variant="outlined" className="w-full" onClick={() => setLimit(l => l + PAGE)}>
           Afficher plus ({shown.length - limit} restante{shown.length - limit > 1 ? 's' : ''})
         </Button>
       )}

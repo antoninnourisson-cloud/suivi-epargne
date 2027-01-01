@@ -1,7 +1,7 @@
 // Vos parents vous laissent leur capital : la proposition (avant), puis le relevé (après), qui
 // s'annule. Rien ne bouge à la banque ; la règle est dans lib/commands/restitution (keepParentalMoney).
 import React, { useState } from 'react';
-import { CheckCircle2, Gift, GraduationCap, RotateCcw } from 'lucide-react';
+import { CheckCircle2, GraduationCap, RotateCcw } from 'lucide-react';
 import type { ParentalRestitution, SavingsAccount } from '../types';
 import { formatEUR, longDay } from '../lib/format';
 import { sumEuros } from '../lib/money';
@@ -17,12 +17,12 @@ export const KeepParentalCard: React.FC<{ accounts: SavingsAccount[]; onKeep: ()
   const total = sumEuros(accounts.map(a => a.parentalCapital));
   if (total <= 0) return null;
   return (
-    <Card title="Vos parents vous le laissent ?" icon={Gift}>
+    <Card title="Vos parents vous le laissent ?">
       <p className="text-sm text-on-surface-variant -mt-2">
         Leur part devient la vôtre, compte par compte, et les rappels de restitution s'arrêtent. Rien ne bouge à la
         banque.
       </p>
-      <Button variant="tonal" className="mt-4 w-full sm:w-auto max-sm:h-12" onClick={() => setConfirming(true)}>
+      <Button variant="tonal" className="mt-4 w-full sm:w-auto" onClick={() => setConfirming(true)}>
         Garder cet argent
       </Button>
       <Dialog
@@ -73,13 +73,13 @@ export const KeptParentalMoney: React.FC<{
           </p>
         )}
         {onOpenLoan && (
-          <Button variant="tonal" className="w-full sm:w-auto max-sm:h-12" onClick={onOpenLoan}>
+          <Button variant="tonal" className="w-full sm:w-auto" onClick={onOpenLoan}>
             <GraduationCap className="w-4 h-4" aria-hidden="true" /> Le réserver à mon prêt étudiant
           </Button>
         )}
         <div className="pt-3 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-on-surface-variant">Fait par erreur ?</p>
-          <Button variant="text" className="max-sm:h-12" onClick={() => setConfirming(true)}>
+          <Button variant="text" onClick={() => setConfirming(true)}>
             <RotateCcw className="w-4 h-4" aria-hidden="true" /> Remettre la part de vos parents
           </Button>
         </div>

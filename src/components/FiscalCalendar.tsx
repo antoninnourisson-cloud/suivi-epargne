@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import type { FiscalConfig, SavingsAccount } from '../types';
 import { computeFiscalClock, type FiscalClockItem } from '../lib/fiscalClock';
 import { Hourglass, Lock, Unlock } from 'lucide-react';
-import { Card, EmptyState, PageHeader, StatTile } from './ui';
+import { Badge, Card, EmptyState, PageHeader, StatTile } from './ui';
 
 const FiscalClock: React.FC<{ items: FiscalClockItem[] }> = ({ items }) => {
   if (items.length === 0) {
@@ -35,12 +35,9 @@ const FiscalClock: React.FC<{ items: FiscalClockItem[] }> = ({ items }) => {
               className="rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low p-5 text-on-surface flex flex-col gap-4"
             >
               <div className="flex items-start justify-between gap-3">
-                <span
-                  className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-sm text-xs font-medium ${item.isAvailable ? 'bg-gain-container text-on-gain-container' : 'bg-secondary-container text-on-secondary-container'}`}
-                >
-                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                <Badge tone={item.isAvailable ? 'gain' : 'neutral'} icon={Icon}>
                   {item.isAvailable ? 'Disponible' : 'Bloqué'}
-                </span>
+                </Badge>
                 <span className="text-xs font-medium text-on-surface-variant">{item.type}</span>
               </div>
               <h3 className="text-base font-medium text-on-surface">{item.name}</h3>
@@ -72,7 +69,7 @@ export const FiscalCalendar: React.FC<{ accounts: SavingsAccount[]; fiscalConfig
 }) => {
   const items = useMemo(() => computeFiscalClock(accounts, fiscalConfig), [accounts, fiscalConfig]);
   return (
-    <div className="animate-fade-in pb-20">
+    <div className="animate-fade-in">
       <PageHeader
         title="Calendrier fiscal"
         subtitle="Quand chaque PEA, PEE ou assurance-vie devient disponible sans surcoût d'impôt."

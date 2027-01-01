@@ -1,7 +1,6 @@
 // Réglages « Motivation » : bons mois et jalons (activés par défaut) et seuil d'un bon mois.
 // Le contrôle des fiches de paie n'en dépend pas : c'est une sécurité, pas un jeu.
 import React from 'react';
-import { Sprout } from 'lucide-react';
 import { DEFAULT_GOOD_MONTH_THRESHOLD } from '../../lib/motivation';
 import { formatEUR } from '../../lib/format';
 import { Card } from '../ui';
@@ -49,11 +48,5 @@ export const MotivationSettings: React.FC<MotivationSettingsProps> = ({
     </>
   );
 
-  return embedded ? (
-    body
-  ) : (
-    <Card title="Motivation" icon={Sprout}>
-      {body}
-    </Card>
-  );
+  return embedded ? body : <Card title="Motivation">{body}</Card>;
 };

@@ -38,7 +38,7 @@ export const SetAsideVersionsPanel: React.FC<{
       async () => {
         try {
           await clear();
-          toast?.({ message: 'Versions illisibles supprimées', kind: 'success' });
+          toast?.({ message: 'Versions illisibles supprimées' });
         } catch (err) {
           console.warn('Versions mises de côté non supprimées', err);
           toast?.({

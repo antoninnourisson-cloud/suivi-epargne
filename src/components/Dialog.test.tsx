@@ -103,18 +103,20 @@ describe('Button', () => {
 
   it('tailles Material : 40 px (24 px de marge, 12 px pour un bouton texte) ou 32 px en « sm »', () => {
     const tokens = (c: string) => c.split(/\s+/);
-    expect(tokens(buttonClass('filled'))).toEqual(expect.arrayContaining(['h-10', 'px-6']));
-    expect(tokens(buttonClass('text'))).toEqual(expect.arrayContaining(['h-10', 'px-3']));
+    expect(tokens(buttonClass('filled'))).toEqual(expect.arrayContaining(['min-h-12', 'sm:min-h-10', 'px-6']));
+    expect(tokens(buttonClass('text'))).toEqual(expect.arrayContaining(['min-h-12', 'sm:min-h-10', 'px-3']));
     expect(tokens(buttonClass('text'))).not.toContain('px-6');
-    expect(tokens(buttonClass('outlined', '', 'sm'))).toEqual(expect.arrayContaining(['h-12', 'sm:h-8', 'px-3']));
-    expect(tokens(buttonClass('outlined', '', 'sm'))).not.toContain('h-10');
+    expect(tokens(buttonClass('outlined', '', 'sm'))).toEqual(
+      expect.arrayContaining(['min-h-12', 'sm:min-h-8', 'px-3']),
+    );
+    expect(tokens(buttonClass('outlined', '', 'sm'))).not.toContain('sm:min-h-10');
     render(
       <Button size="sm" variant="tonal">
         Exporter
       </Button>,
     );
     expect(screen.getByRole('button', { name: 'Exporter' }).className.split(/\s+/)).toEqual(
-      expect.arrayContaining(['h-12', 'sm:h-8']),
+      expect.arrayContaining(['min-h-12', 'sm:min-h-8']),
     );
   });
 

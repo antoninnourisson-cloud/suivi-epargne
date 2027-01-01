@@ -4,7 +4,7 @@
 // déconnexion (la fenêtre est alors retirée). Le verrou la recouvre sans l'effacer.
 import { clockDate } from '../../lib/clock';
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyRound, MessageCircleQuestion, Send, Sparkles, X } from 'lucide-react';
+import { KeyRound, MessageCircleQuestion, Send } from 'lucide-react';
 import type { GlobalAppData } from '../../types';
 import type { SalaryTaxEstimate } from '../../lib/finance';
 import { buildAskSnapshot } from '../../lib/askSnapshot';
@@ -12,7 +12,7 @@ import { askDateLabel, askPecule, describeAskError, ASK_QUESTION_MAX, type ChatT
 import { describeKeyError } from '../../services/geminiService';
 import { GeminiKeyLink } from '../GeminiKeyLink';
 import { Modal } from '../Modal';
-import { Button, Chip, IconButton, fieldClass } from '../ui';
+import { Button, Chip, fieldClass, SheetHeader } from '../ui';
 
 /** Quatre questions de toute l'année ; les deux dernières places suivent le mois (askSuggestions). */
 const BASE_SUGGESTIONS = [
@@ -134,12 +134,7 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
       className="max-w-2xl p-4 sm:p-6"
       initialFocusRef={snapshot ? inputRef : undefined}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h2 className="text-2xl font-normal text-on-surface flex items-center gap-2 min-w-0">
-          <Sparkles className="w-6 h-6 shrink-0 text-primary" aria-hidden="true" /> Demander à Pécule
-        </h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mt-1 -mr-2 shrink-0" />
-      </div>
+      <SheetHeader title="Demander à Pécule" onClose={onClose} />
 
       {!snapshot ? (
         <div className="mt-4 space-y-4">
@@ -174,12 +169,7 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
                 <p className="text-xs font-medium text-on-surface-variant mb-2">Suggestions</p>
                 <div className="flex flex-wrap gap-2">
                   {suggestions.map(s => (
-                    <Chip
-                      key={s}
-                      kind="suggestion"
-                      onClick={() => void ask(s)}
-                      className="max-w-full text-left h-auto! min-h-8 py-1.5 whitespace-normal"
-                    >
+                    <Chip key={s} kind="suggestion" onClick={() => void ask(s)}>
                       {s}
                     </Chip>
                   ))}
@@ -242,7 +232,8 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
             <Button
               type="submit"
               disabled={pending || !question.trim()}
-              className="shrink-0 h-14!"
+              size="lg"
+              className="shrink-0"
               aria-label="Envoyer la question"
             >
               <Send className="w-4 h-4" aria-hidden="true" /> <span className="hidden sm:inline">Envoyer</span>

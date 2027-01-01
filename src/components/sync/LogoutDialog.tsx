@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CloudUpload } from 'lucide-react';
 import { Modal } from '../Modal';
-import { Button } from '../ui';
+import { Button, SheetHeader } from '../ui';
 import { Notice } from '../settings/SettingsCard';
 
 export const LogoutDialog: React.FC<{
@@ -51,7 +51,7 @@ export const LogoutDialog: React.FC<{
       label="Modifications pas encore sur Drive"
       className="max-w-md p-6"
     >
-      <h2 className="text-2xl text-on-surface mb-2">Modifications pas encore sur Drive</h2>
+      <SheetHeader title="Modifications pas encore sur Drive" className="mb-2" />
       <p className="text-sm text-on-surface-variant">
         Des modifications faites sur cet appareil ne sont pas encore enregistrées sur votre Drive. Envoyez-les avant de
         vous déconnecter pour les retrouver sur vos autres appareils.

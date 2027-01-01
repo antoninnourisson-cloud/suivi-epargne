@@ -3,6 +3,7 @@
 import React from 'react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { formatEUR, formatRate } from '../../lib/format';
+import { Badge } from './Badge';
 
 interface DeltaBadgeProps {
   value: number;
@@ -20,23 +21,15 @@ export const DeltaBadge: React.FC<DeltaBadgeProps> = ({ value, unit = 'eur', per
     down = value < -0.004;
   const Icon = up ? TrendingUp : down ? TrendingDown : Minus;
   const text = unit === 'pct' ? pct(value) : formatEUR(Math.abs(value), 0);
-  const tone = up
-    ? 'bg-gain-container text-on-gain-container'
-    : down
-      ? 'bg-loss-container text-on-loss-container'
-      : 'bg-surface-container-high text-on-surface-variant';
   const spoken = `${up ? 'en hausse de' : down ? 'en baisse de' : 'stable'}${up || down ? ` ${text}` : ''}${period ? ` ${period}` : ''}`;
   return (
-    <span
-      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-sm text-xs font-medium tabular-nums ${tone} ${className}`}
-    >
-      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+    <Badge tone={up ? 'gain' : down ? 'loss' : 'neutral'} icon={Icon} className={className}>
       <span aria-hidden="true">
         {up ? '+' : down ? '−' : ''}
         {text}
         {period ? ` ${period}` : ''}
       </span>
       <span className="sr-only">{spoken}</span>
-    </span>
+    </Badge>
   );
 };

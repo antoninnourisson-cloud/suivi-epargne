@@ -5,7 +5,7 @@
 // rituel. Les calculs sont dans lib/home (payPeriodSavings, savingsGauge).
 import { clockDate } from '../../lib/clock';
 import React, { useState } from 'react';
-import { CalendarCheck, Percent, PiggyBank, Target, Wallet } from 'lucide-react';
+import { CalendarCheck, Percent, Target, Wallet } from 'lucide-react';
 import { Button, Card } from '../ui';
 import { formatEUR, formatSignedEUR, frenchDay, formatMonth, capitalize } from '../../lib/format';
 import { formatISODay, parseISODate } from '../../lib/dates';
@@ -75,7 +75,6 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
   return (
     <Card
       title={title}
-      icon={PiggyBank}
       action={
         <p className="text-base font-medium text-on-surface tabular-nums whitespace-nowrap">
           {saved < 0 ? formatSignedEUR(saved, 0) : fmtEUR(saved)}

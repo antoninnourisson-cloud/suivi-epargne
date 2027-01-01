@@ -2,7 +2,7 @@
 // (calcul dans lib/withholding).
 import { clockDate } from '../../lib/clock';
 import React, { useMemo } from 'react';
-import { ExternalLink, Percent } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import type { Donation, FiscalConfig, PayslipRecord } from '../../types';
 import { formatEUR, formatFraction, formatRate } from '../../lib/format';
 import {
@@ -65,7 +65,7 @@ const Result: React.FC<{ c: WithholdingCheck; current: boolean }> = ({ c, curren
           </>
         )}
       </p>
-      <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5">
+      <div className="mt-5 tiles">
         <StatTile
           label={c.months === 12 ? `Retenu en ${c.year}` : 'Déjà retenu'}
           value={<MoneyText value={c.withheld} decimals={0} />}
@@ -121,7 +121,7 @@ export const WithholdingCard: React.FC<Props> = ({ payslips, donations, fiscalCo
     return last && isFullCheck(last) ? { check: last, current: false } : { check: now, current: true };
   }, [payslips, donations, fiscalConfig]);
   return (
-    <Card id="withholding" title={`Impôt à la source ${check.year}`} icon={Percent} className="scroll-mt-20">
+    <Card id="withholding" title={`Impôt à la source ${check.year}`} className="scroll-mt-20">
       {isFullCheck(check) ? (
         <Result c={check} current={current} />
       ) : (
@@ -131,7 +131,7 @@ export const WithholdingCard: React.FC<Props> = ({ payslips, donations, fiscalCo
             {WITHHOLDING_MIN_MONTHS} fiches de {check.year} avec le net imposable et l'impôt prélevé
             {check.months > 0 ? ` ; vous en avez ${check.months}` : ''}.
           </p>
-          <Button variant="text" onClick={onOpenPayslips} className="mt-2 -ml-3 max-sm:h-12">
+          <Button variant="text" onClick={onOpenPayslips} className="mt-2 -ml-3">
             Mes fiches de paie
           </Button>
         </>

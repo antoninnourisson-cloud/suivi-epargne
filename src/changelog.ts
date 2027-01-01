@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01-3',
+    date: '2027-01-01',
+    title: 'La même forme partout',
+    items: [
+      'Toutes les fenêtres ont le même titre et la même croix, au même endroit.',
+      'Les listes (comptes, mouvements, échéances, envies) ne sont plus enfermées dans un cadre : moins de traits, plus de place.',
+      'Texte agrandi ou petit écran : plus aucun bouton coupé, plus rien qui dépasse, sur tous les écrans.',
+      "« Votre année » n'a plus qu'un bouton : en plein écran sur téléphone, en fenêtre sur ordinateur.",
+      "Supprimer une ligne n'affiche plus la coche d'une réussite, et « Annuler » reste toujours visible.",
+      "La révision des taux du 1er février n'est annoncée qu'à ceux qui ont un livret concerné.",
+    ],
+  },
+  {
     version: '2027.01.01-2',
     date: '2027-01-01',
     title: 'Une couleur, un sens',

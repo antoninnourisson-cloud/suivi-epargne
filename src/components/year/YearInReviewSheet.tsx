@@ -3,10 +3,9 @@
 // ne défile tout seul, tout est lisible au clavier et par les lecteurs d'écran.
 import { clockDate } from '../../lib/clock';
 import React, { useId } from 'react';
-import { Sparkles, X } from 'lucide-react';
 import type { YearInReview, YearPage } from '../../lib/yearReview';
 import { Modal } from '../Modal';
-import { Button, IconButton } from '../ui';
+import { Button, SheetHeader } from '../ui';
 import { frenchDay } from '../../lib/format';
 
 interface YearInReviewSheetProps {
@@ -35,9 +34,7 @@ const PageCard: React.FC<{ page: YearPage; index: number; total: number; first: 
           <span className="sr-only">{`Page ${index + 1} sur ${total} : `}</span>
           {page.label}
         </h3>
-        <p
-          className={`mt-1 ${first ? 'text-[44px] leading-[52px]' : 'text-[32px] leading-10'} font-normal tracking-tight tabular-nums`}
-        >
+        <p className={`mt-1 ${first ? 'text-hero' : 'text-figure'} font-normal tracking-tight tabular-nums`}>
           {page.value}
         </p>
         <p className={`mt-2 text-sm ${first ? '' : 'text-on-surface-variant'}`}>{page.text}</p>
@@ -63,19 +60,15 @@ export const YearInReviewSheet: React.FC<YearInReviewSheetProps> = ({ open, onCl
   const today = frenchDay(clockDate());
   return (
     <Modal open={open} onClose={onClose} label={title} variant="sheet" className="max-w-lg p-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[22px] leading-7 font-normal text-on-surface flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-primary" aria-hidden="true" /> {title}
-          </h2>
-          <p className="mt-1 text-sm text-on-surface-variant">
-            {story.complete
-              ? `L'année ${story.year} en quelques chiffres.`
-              : `Année en cours : chiffres arrêtés au ${today}.`}
-          </p>
-        </div>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-m-3" />
-      </div>
+      <SheetHeader
+        title={title}
+        subtitle={
+          story.complete
+            ? `L'année ${story.year} en quelques chiffres.`
+            : `Année en cours : chiffres arrêtés au ${today}.`
+        }
+        onClose={onClose}
+      />
 
       {story.empty ? (
         <p className="mt-5 text-sm text-on-surface-variant">

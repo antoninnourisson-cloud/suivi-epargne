@@ -15,11 +15,7 @@ export const PayDone: React.FC<{
   return (
     <div className="flex flex-col min-h-full">
       <CheckCircle2 className="w-10 h-10 text-primary" aria-hidden="true" />
-      <h2
-        ref={headingRef}
-        tabIndex={-1}
-        className="mt-3 text-[28px] leading-9 font-normal text-on-surface outline-none"
-      >
+      <h2 ref={headingRef} tabIndex={-1} className="mt-3 text-screen font-normal text-on-surface outline-none">
         {summary.left > 0 || nothingDone ? 'Paie enregistrée' : 'Paie répartie'}
       </h2>
       {rows.length > 0 && (
@@ -53,7 +49,7 @@ export const PayDone: React.FC<{
           </p>
         )}
       </div>
-      <Button onClick={onClose} className="mt-8 w-full max-sm:h-12">
+      <Button onClick={onClose} className="mt-8 w-full">
         Terminé
       </Button>
     </div>

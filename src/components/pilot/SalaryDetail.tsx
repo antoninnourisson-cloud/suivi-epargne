@@ -97,7 +97,7 @@ export const SalaryDetail = ({
           <TextField
             label="Votre taux de prélèvement (%)"
             supporting="Celui de votre fiche de paie. 0 = calcul automatique."
-            className="w-56"
+            className="w-56 max-w-full"
             render={p => (
               <NumberInput
                 id={p.id}

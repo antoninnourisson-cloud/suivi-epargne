@@ -40,7 +40,18 @@ import { Term } from './glossary/Term';
 import { wishCategoryIcon } from './wishes/categoryIcon';
 import { WishSheet } from './wishes/WishSheet';
 import { WishCategoriesSheet } from './wishes/WishCategoriesSheet';
-import { Button, Card, Chip, EmptyState, IconButton, ListItem, MoneyText, PageHeader, SegmentedButton } from './ui';
+import {
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  IconButton,
+  ListItem,
+  MoneyText,
+  PageHeader,
+  SegmentedButton,
+  Section,
+} from './ui';
 import { ignore } from '../lib/ignore';
 
 interface WishesProps {
@@ -158,7 +169,7 @@ export const Wishes: React.FC<WishesProps> = ({
   };
 
   const addButton = (
-    <Button ref={addButtonRef} onClick={() => setSheet({})} className="max-sm:h-12">
+    <Button ref={addButtonRef} onClick={() => setSheet({})}>
       <Plus className="w-4 h-4" aria-hidden="true" /> Ajouter une envie
     </Button>
   );
@@ -174,7 +185,6 @@ export const Wishes: React.FC<WishesProps> = ({
     return (
       <ListItem
         key={w.id}
-        className="px-4 sm:px-6"
         headline={w.name}
         supporting={
           w.note || w.url || stale || work || askAgain || affordable ? (
@@ -208,7 +218,6 @@ export const Wishes: React.FC<WishesProps> = ({
                   <span className="font-medium text-on-surface">Encore envie ?</span>
                   <Chip
                     kind="suggestion"
-                    className="max-sm:h-12"
                     onClick={() =>
                       onUpdateWishes(list =>
                         list.map(x => (x.id === w.id ? { ...x, stillWantedAt: localTodayISO() } : x)),
@@ -217,7 +226,7 @@ export const Wishes: React.FC<WishesProps> = ({
                   >
                     Toujours
                   </Chip>
-                  <Chip kind="suggestion" className="max-sm:h-12" onClick={() => remove(w)}>
+                  <Chip kind="suggestion" onClick={() => remove(w)}>
                     Plus vraiment
                   </Chip>
                 </span>
@@ -236,12 +245,7 @@ export const Wishes: React.FC<WishesProps> = ({
           <>
             {/* Sans prix, rien à retirer : on complète d'abord (crayon). */}
             {price !== undefined && (
-              <Button
-                variant="tonal"
-                onClick={() => buy(w, price)}
-                aria-label={`Je l'achète : ${w.name}`}
-                className="max-sm:h-12"
-              >
+              <Button variant="tonal" onClick={() => buy(w, price)} aria-label={`Je l'achète : ${w.name}`}>
                 <ShoppingBag className="w-4 h-4" aria-hidden="true" /> Je l'achète
               </Button>
             )}
@@ -259,13 +263,13 @@ export const Wishes: React.FC<WishesProps> = ({
   };
 
   return (
-    <div ref={listRef} className="space-y-6 animate-fade-in pb-20">
+    <div ref={listRef} className="space-y-6 animate-fade-in">
       <PageHeader
         title="Envies"
         subtitle="Ce que vous aimeriez acheter un jour. Rien ici ne modifie vos soldes."
         actions={
           <>
-            <Button variant="outlined" onClick={() => setCategoriesOpen(true)} className="max-sm:h-12">
+            <Button variant="outlined" onClick={() => setCategoriesOpen(true)}>
               <Tags className="w-4 h-4" aria-hidden="true" /> Catégories
             </Button>
             {hasWishes && addButton}
@@ -333,18 +337,16 @@ export const Wishes: React.FC<WishesProps> = ({
       {open.length > 1 && <SegmentedButton label="Trier les envies" options={SORTS} value={sort} onChange={setSort} />}
 
       {groups.map(g => (
-        <Card
+        <Section
           key={g.category}
-          padding="none"
           title={g.category}
           icon={wishCategoryIcon(g.category)}
           action={<MoneyText value={g.total} className="text-base font-medium" />}
-          className="pb-1"
         >
           <ul className="divide-y divide-outline-variant" aria-label={`Envies : ${g.category}`}>
             {g.wishes.map(wishRow)}
           </ul>
-        </Card>
+        </Section>
       ))}
 
       {bought.length > 0 && (
@@ -355,7 +357,7 @@ export const Wishes: React.FC<WishesProps> = ({
               aria-expanded={boughtOpen}
               aria-controls="wishes-bought-list"
               onClick={() => setBoughtOpen(o => !o)}
-              className="w-full min-h-12 flex items-center justify-between gap-2 rounded-xl px-1 text-left hover:bg-on-surface/8"
+              className="w-full min-h-12 flex items-center justify-between gap-2 rounded-xl text-left hover:bg-on-surface/8"
             >
               <span>Achetées ({bought.length})</span>
               <ChevronDown
@@ -366,12 +368,11 @@ export const Wishes: React.FC<WishesProps> = ({
           </h3>
           <div id="wishes-bought-list" hidden={!boughtOpen}>
             {boughtOpen && (
-              <Card padding="none" className="mt-2 pb-1">
+              <Section>
                 <ul className="divide-y divide-outline-variant" aria-label="Envies achetées">
                   {bought.map(w => (
                     <ListItem
                       key={w.id}
-                      className="px-4 sm:px-6"
                       headline={w.name}
                       supporting={
                         <>
@@ -390,7 +391,6 @@ export const Wishes: React.FC<WishesProps> = ({
                             variant="text"
                             onClick={() => onUpdateWishes(list => restoreWish(list, w.id))}
                             aria-label={`Remettre en envie : ${w.name}`}
-                            className="max-sm:h-12"
                             data-focus-after-removal
                           >
                             <Undo2 className="w-4 h-4" aria-hidden="true" /> Remettre en envie
@@ -406,7 +406,7 @@ export const Wishes: React.FC<WishesProps> = ({
                     />
                   ))}
                 </ul>
-              </Card>
+              </Section>
             )}
           </div>
         </section>

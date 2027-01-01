@@ -41,8 +41,8 @@ export const ChartFrame: React.FC<ChartFrameProps> = ({
       aria-expanded={showData}
       aria-controls={tableId}
       onClick={() => setShowData(v => !v)}
-      // Bouton texte compact (12 px) : il accompagne le graphique sans lui voler la place.
-      className={`text-xs ${compact ? 'h-7! px-2! -mr-2' : '-ml-3'}`}
+      // Petit texte (12 px) et marges négatives : 48 px à toucher sans voler la place du graphique.
+      className={`text-xs ${compact ? '-my-2.5 px-2! -mr-2' : '-ml-3'}`}
     >
       {fill && showData ? (
         <>

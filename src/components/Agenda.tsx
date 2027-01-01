@@ -25,7 +25,7 @@ import {
   ShieldAlert,
   GraduationCap,
 } from 'lucide-react';
-import { Button, Card, EmptyState, MoneyText, PageHeader } from './ui';
+import { Button, Card, EmptyState, MoneyText, PageHeader, Section } from './ui';
 import { CalendarSheet } from './agenda/CalendarSheet';
 
 interface AgendaProps {
@@ -100,7 +100,7 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
     return n === 0 ? "aujourd'hui" : n === 1 ? 'demain' : `dans ${n} jours`;
   };
 
-  const rowClass = 'w-full min-h-14 flex items-center gap-3 py-2 px-4 sm:px-6 text-left';
+  const rowClass = 'w-full min-h-14 flex items-center gap-3 py-2 text-left';
 
   /** Ligne d'événement : un bouton s'il ouvre un écran, sinon une simple ligne (pas un bouton désactivé). */
   const rowShell = (key: string, e: { view?: string }, content: React.ReactNode) => (
@@ -153,7 +153,7 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Agenda"
         subtitle="Les douze prochains mois : paies, prélèvements, révisions de taux et rendez-vous fiscaux. Les abonnements mensuels sont affichés sur deux mois."
@@ -174,15 +174,15 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
       )}
 
       {groups.map(([month, list]) => (
-        <Card key={month} padding="none" title={monthTitle(`${month}-01`)} className="pb-2">
+        <Section key={month} title={monthTitle(`${month}-01`)}>
           <ul className="divide-y divide-outline-variant">
             {list.map((e, i) => row(e, `${e.kind}-${e.date}-${e.title}-${i}`))}
           </ul>
-        </Card>
+        </Section>
       ))}
 
       {later.length > 0 && (
-        <Card padding="none" title="Plus tard" className="pb-2">
+        <Section title="Plus tard">
           <ul className="divide-y divide-outline-variant">
             {later.map((e, i) =>
               rowShell(
@@ -200,7 +200,7 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
               ),
             )}
           </ul>
-        </Card>
+        </Section>
       )}
     </div>
   );

@@ -7,7 +7,6 @@
 import React from 'react';
 import type { SavingsAccount, FiscalConfig } from '../types';
 import { Dialog, emptyDialog } from './Dialog';
-import { PlusCircle, Save } from 'lucide-react';
 import { Card } from './ui';
 import { useAccountDraft, type AccountSaveMeta } from './accounts/form/useAccountDraft';
 import { TypePresets } from './accounts/form/TypePresets';
@@ -41,11 +40,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
   const { question, setQuestion, handleSubmit, toRecover, whyDisabled } = draft;
 
   return (
-    <Card
-      title={initialData ? `Modifier « ${initialData.name} »` : 'Nouveau compte'}
-      icon={initialData ? Save : PlusCircle}
-      headingLevel={3}
-    >
+    <Card title={initialData ? `Modifier « ${initialData.name} »` : 'Nouveau compte'} headingLevel={3}>
       <Dialog state={question} onClose={() => setQuestion(emptyDialog)} />
       <form onSubmit={handleSubmit} className="space-y-5">
         {!initialData && <TypePresets draft={draft} />}

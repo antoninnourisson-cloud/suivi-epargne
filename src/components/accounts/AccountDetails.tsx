@@ -9,7 +9,7 @@ import { computeMaturityCountdown, computePeeAvailability, describeMaturity } fr
 import { formatEUR, formatRate, monthYear } from '../../lib/format';
 import { accountPerformance, isMarketAccount } from '../../lib/performance';
 import { AccountTotal } from '../AccountTotal';
-import { MoneyText } from '../ui';
+import { MoneyText, Badge } from '../ui';
 
 const pctText = (fraction: number) => formatRate(Math.round(fraction * 1000) / 10).replace(/^(?=\d)/, '+');
 
@@ -98,12 +98,9 @@ export const AccountDetails: React.FC<{ account: SavingsAccount; fiscalConfig: F
     {account.tags && account.tags.length > 0 && (
       <p className="flex flex-wrap gap-1">
         {account.tags.map(t => (
-          <span
-            key={t}
-            className="text-xs bg-secondary-container text-on-secondary-container px-2 py-0.5 rounded-sm font-medium"
-          >
+          <Badge key={t} tone="savings">
             {t}
-          </span>
+          </Badge>
         ))}
       </p>
     )}

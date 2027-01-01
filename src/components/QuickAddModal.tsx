@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { lsGet, lsSet } from '../lib/storage';
 import { SavingsAccount, type Wish } from '../types';
-import { X, ArrowUpCircle, ArrowDownCircle, ArrowRightLeft, Gift, Lightbulb, AlertCircle } from 'lucide-react';
+import { ArrowUpCircle, ArrowDownCircle, ArrowRightLeft, Gift, Lightbulb, AlertCircle } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { localTodayISO, parseISODate, isISODay } from '../lib/dates';
 import { quinzaineWithdrawalTip } from '../lib/finance';
@@ -15,7 +15,7 @@ import { Modal } from './Modal';
 import { canWithdrawOwn } from '../lib/accountOps';
 import { isQuickAddInterest } from '../lib/commands/quickAdd';
 import { normalizeWishUrl } from '../lib/wishes';
-import { Button, Chip, IconButton, SegmentedButton, SheetFooter, TextField } from './ui';
+import { Button, Chip, SegmentedButton, SheetFooter, TextField, SheetHeader } from './ui';
 
 /** Choix de la feuille : dépôt, retrait, virement entre deux comptes ou envie d'achat. */
 export type QuickAddKind = 'IN' | 'OUT' | 'TRANSFER' | 'WISH';
@@ -321,12 +321,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       {/* Hauteur fixe sur téléphone : la feuille est ancrée en bas, et un choix plus court (Virement)
           ferait glisser les boutons Dépôt, Retrait, Virement, Envie sous le doigt. */}
       <form onSubmit={submit} noValidate className="flex-1 flex flex-col">
-        <div className="flex items-center justify-between gap-2 mb-5">
-          <h2 className="min-w-0 hyphens-auto break-words text-2xl font-normal text-on-surface">
-            Ajouter un mouvement
-          </h2>
-          <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3" />
-        </div>
+        <SheetHeader title="Ajouter un mouvement" onClose={onClose} />
 
         <div className="space-y-5">
           {/* Texte agrandi (html { font-size: 200% }) : la largeur de la feuille, comptée en rem
@@ -342,7 +337,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 setTransferError(null);
                 setType(k);
               }}
-              className="w-full [&>button]:flex-1 [&>button]:px-2 max-sm:[&>button]:h-12 max-[359px]:[&>button]:px-1 max-[359px]:[&>button]:text-xs max-[359px]:[&>button>svg]:hidden @max-[19rem]:min-[360px]:grid @max-[19rem]:min-[360px]:grid-cols-2 @max-[19rem]:min-[360px]:gap-2 @max-[19rem]:min-[360px]:rounded-none @max-[19rem]:min-[360px]:border-0 @max-[19rem]:min-[360px]:overflow-visible @max-[19rem]:min-[360px]:[&>button]:rounded-full @max-[19rem]:min-[360px]:[&>button]:border @max-[19rem]:min-[360px]:[&>button]:border-outline"
+              width="full"
+              className="max-[359px]:[&>button]:text-xs max-[359px]:[&>button>svg]:hidden @max-[19rem]:min-[360px]:grid @max-[19rem]:min-[360px]:grid-cols-2 @max-[19rem]:min-[360px]:gap-2 @max-[19rem]:min-[360px]:rounded-none @max-[19rem]:min-[360px]:border-0 @max-[19rem]:min-[360px]:overflow-visible @max-[19rem]:min-[360px]:[&>button]:rounded-full @max-[19rem]:min-[360px]:[&>button]:border @max-[19rem]:min-[360px]:[&>button]:border-outline"
             />
           </div>
           {/* Retrait guidé : un lien sous les choix, pas un choix de plus. Sous 360 px, les quatre choix perdent leur icône pour tenir. */}
@@ -564,7 +560,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             type="submit"
             disabled={!canSubmit}
             aria-describedby={whyDisabled ? 'quick-add-why' : undefined}
-            className="w-full h-12!"
+            className="w-full"
           >
             {transfer ? 'Enregistrer le virement' : 'Ajouter'}
           </Button>

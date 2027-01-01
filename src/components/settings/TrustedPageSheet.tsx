@@ -2,12 +2,12 @@
 // fabriqué ici, sur l'appareil. Rien n'est envoyé ni gardé (texte : lib/trustedPage).
 import { clockDate } from '../../lib/clock';
 import React, { useId, useRef, useState } from 'react';
-import { Download, HeartHandshake, X } from 'lucide-react';
+import { Download, HeartHandshake } from 'lucide-react';
 import type { SavingsAccount, Subscription } from '../../types';
 import { looksSecret, trustedPageHtml } from '../../lib/trustedPage';
 import { downloadBlob } from '../../services/fileDownload';
 import { Modal } from '../Modal';
-import { Button, fieldClass, IconButton, SheetFooter } from '../ui';
+import { Button, fieldClass, SheetFooter, SheetHeader } from '../ui';
 import { SwitchRow } from './fields';
 import { Hint } from './SettingsCard';
 
@@ -42,16 +42,12 @@ export const TrustedPageSheet: React.FC<Props> = ({ accounts, subscriptions, onC
       className="sm:max-w-lg p-4 sm:p-6"
       initialFocusRef={titleRef}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h2 ref={titleRef} tabIndex={-1} className="text-xl font-normal text-on-surface outline-none">
-          Une page pour un proche
-        </h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
-      </div>
-      <p className="mt-2 text-sm text-on-surface-variant">
-        Vos banques, vos comptes et où est la sauvegarde, à imprimer ou à confier à quelqu'un de confiance. Aucun mot de
-        passe, aucun numéro de compte. Le fichier est créé sur cet appareil.
-      </p>
+      <SheetHeader
+        title="Une page pour un proche"
+        titleRef={titleRef}
+        subtitle="Vos banques, vos comptes et où est la sauvegarde, à imprimer ou à confier à quelqu'un de confiance. Aucun mot de passe, aucun numéro de compte. Le fichier est créé sur cet appareil."
+        onClose={onClose}
+      />
       <div className="mt-5 space-y-4">
         <SwitchRow
           label="Écrire les montants"
@@ -108,7 +104,7 @@ export const TrustedPageSheet: React.FC<Props> = ({ accounts, subscriptions, onC
           )
         }
       >
-        <Button onClick={save} disabled={secret || accounts.length === 0} className="w-full h-12!">
+        <Button onClick={save} disabled={secret || accounts.length === 0} className="w-full">
           <Download className="w-4 h-4" aria-hidden="true" /> {done ? 'Enregistrer à nouveau' : 'Enregistrer la page'}
         </Button>
       </SheetFooter>

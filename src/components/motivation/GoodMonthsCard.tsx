@@ -4,7 +4,7 @@
 // montant.
 // Ton positif : on montre ce qui est acquis, jamais la menace de perdre la série.
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, Coffee, Flag, ShieldCheck, Sparkles } from 'lucide-react';
+import { Coffee, Flag, ShieldCheck, Sparkles } from 'lucide-react';
 import type { GoodMonthsSummary, Milestone } from '../../lib/motivation';
 import { haptic } from '../../lib/haptics';
 import { Button, Card } from '../ui';
@@ -57,12 +57,12 @@ export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({
   }, [celebrating]);
 
   return (
-    <Card title="Bons mois" icon={CalendarCheck}>
+    <Card title="Bons mois">
       <div role="status">
         {mounted && fresh.length > 0 && (
           <div className="mb-4 -mt-1 p-3 rounded-xl bg-primary-container text-on-primary-container flex flex-wrap items-center gap-x-3 gap-y-2">
             <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <p className="flex-1 min-w-40 text-sm">
+            <p className="grow basis-40 min-w-0 text-sm">
               <span className="font-medium">Nouveau jalon : </span>
               {fresh.map(m => m.title).join(', ')}.
             </p>
@@ -104,22 +104,18 @@ export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({
         !current.good &&
         (current.respite ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 text-sm">
-            <p className="flex-1 min-w-48 text-on-surface">
+            <p className="grow basis-48 min-w-0 text-on-surface">
               <Coffee className="inline w-4 h-4 mr-1 align-text-bottom text-secondary" aria-hidden="true" />
               Répit en {payMonthName(current.key, year)} : la série continue, et les rappels d'épargne se taisent
               jusqu'à la prochaine paie.
             </p>
-            <Button variant="text" className="h-12! -ml-3" onClick={() => onSetRespite(current.key, false)}>
+            <Button variant="text" className="-ml-3" onClick={() => onSetRespite(current.key, false)}>
               Annuler le répit
             </Button>
           </div>
         ) : (
           respiteLeft > 0 && (
-            <Button
-              variant="text"
-              className="mt-1 h-12! -ml-3 text-left"
-              onClick={() => onSetRespite(current.key, true)}
-            >
+            <Button variant="text" className="mt-1 -ml-3" onClick={() => onSetRespite(current.key, true)}>
               <Coffee className="w-4 h-4 shrink-0" aria-hidden="true" /> Mois difficile ? Prendre un répit (
               {respiteLeft} {respiteLeft > 1 ? 'restants' : 'restant'} en {current.key.slice(0, 4)})
             </Button>

@@ -1,12 +1,12 @@
 // « Partager votre année » : une image sans aucun montant, dont chaque ligne se décoche. Elle est
 // dessinée sur l'appareil ; rien ne part avant l'appui sur « Partager ».
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Share2, X } from 'lucide-react';
+import { Download, Share2 } from 'lucide-react';
 import type { YearInReview } from '../../lib/yearReview';
 import { drawYearCard, shareLines } from '../../lib/yearShare';
 import { must } from '../../lib/must';
 import { Modal } from '../Modal';
-import { Button, IconButton } from '../ui';
+import { Button, SheetHeader } from '../ui';
 
 const toFile = (dataUrl: string, name: string): File => {
   const bytes = Uint8Array.from(atob(must(dataUrl.split(',')[1], "contenu de l'image")), c => c.charCodeAt(0));
@@ -70,14 +70,11 @@ const Panel: React.FC<{ story: YearInReview; onClose: () => void }> = ({ story, 
 
   return (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-[22px] leading-7 font-normal text-on-surface">Partager votre année {story.year}</h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-m-3" />
-      </div>
-      <p className="mt-1 text-sm text-on-surface-variant">
-        Une image sans aucun montant, ni rien sur vos comptes ou vos parents. Décochez ce que vous préférez garder pour
-        vous.
-      </p>
+      <SheetHeader
+        title={`Partager votre année ${story.year}`}
+        subtitle="Une image sans aucun montant, ni rien sur vos comptes ou vos parents. Décochez ce que vous préférez garder pour vous."
+        onClose={onClose}
+      />
       <div className="mt-4 grid grid-cols-[7.5rem_minmax(0,1fr)] sm:grid-cols-[11rem_minmax(0,1fr)] gap-4 items-start">
         {image ? (
           <img
@@ -110,21 +107,11 @@ const Panel: React.FC<{ story: YearInReview; onClose: () => void }> = ({ story, 
         {error}
       </p>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Button
-          variant={canShare ? 'text' : 'filled'}
-          className="h-12!"
-          disabled={!image || chosen.length === 0}
-          onClick={save}
-        >
+        <Button variant={canShare ? 'text' : 'filled'} disabled={!image || chosen.length === 0} onClick={save}>
           <Download className="w-4 h-4" aria-hidden="true" /> Enregistrer l'image
         </Button>
         {canShare && (
-          <Button
-            variant="filled"
-            className="h-12!"
-            disabled={!image || chosen.length === 0}
-            onClick={() => void share()}
-          >
+          <Button variant="filled" disabled={!image || chosen.length === 0} onClick={() => void share()}>
             <Share2 className="w-4 h-4" aria-hidden="true" /> Partager
           </Button>
         )}

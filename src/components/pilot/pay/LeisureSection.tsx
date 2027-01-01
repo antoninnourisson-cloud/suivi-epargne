@@ -24,7 +24,7 @@ export const LeisureSection: React.FC<{
         <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {overText}
       </p>
       {fitSavings && (
-        <Button variant="tonal" onClick={fitSavings.apply} className="mt-2 max-sm:h-12">
+        <Button variant="tonal" onClick={fitSavings.apply} className="mt-2">
           Ramener l'épargne à <MoneyText value={fitSavings.to} />
         </Button>
       )}

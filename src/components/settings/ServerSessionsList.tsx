@@ -80,7 +80,7 @@ export const ServerSessionsList: React.FC<{
               </span>
               <Button
                 variant="text"
-                className="shrink-0 min-h-12 sm:min-h-10"
+                className="shrink-0"
                 onClick={() => disconnect(s)}
                 aria-label={s.current ? 'Déconnecter cet appareil' : `Déconnecter l'appareil ${s.device ?? 'inconnu'}`}
               >

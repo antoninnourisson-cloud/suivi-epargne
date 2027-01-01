@@ -82,7 +82,7 @@ export const Yield: React.FC<YieldProps> = ({
   const { today, currentYear, lastYearRows, performance, per, projection, latentRows, missingDeposits } = model;
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Rendement"
         subtitle={

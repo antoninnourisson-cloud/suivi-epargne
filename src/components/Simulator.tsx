@@ -6,7 +6,7 @@
 // pour que la saisie reste fluide.
 import { useToday } from '../hooks/useToday';
 import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { FlaskConical, Plus, Info, Wallet, Loader2 } from 'lucide-react';
+import { Plus, Info, Wallet, Loader2 } from 'lucide-react';
 import type {
   FiscalConfig,
   ParentalRestitution,
@@ -414,7 +414,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
 
       {/* grid-cols-1 (minmax(0, 1fr)) : sur téléphone, la colonne ne s'élargit jamais au-delà de l'écran. */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start">
-        <Card title="Scénarios" icon={FlaskConical}>
+        <Card title="Scénarios">
           <div className="space-y-5">
             <div>
               <p id={`${resultId}-add`} className="text-sm text-on-surface-variant mb-2">
@@ -511,7 +511,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 label="Horizon"
                 value={horizon}
                 onChange={setHorizon}
-                className="w-full [&>button]:flex-1 [&>button]:px-1.5 [&>button]:gap-1 [&>button]:whitespace-nowrap"
+                width="full"
                 options={HORIZONS.map(v => ({
                   value: v,
                   label: (
@@ -681,7 +681,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                   // En haut à gauche, là où une courbe qui monte ne passe pas. Indication visuelle
                   // seulement (le graphique est masqué aux lecteurs d'écran,
                   // qui ont la synthèse et le tableau).
-                  <span className="pointer-events-none absolute left-18 top-0 inline-flex items-center gap-1.5 rounded-full bg-surface-container-high px-2.5 py-1 text-xs text-on-surface-variant">
+                  <span className="pointer-events-none absolute left-18 right-0 top-0 w-fit inline-flex items-center gap-1.5 rounded-full bg-surface-container-high px-2.5 py-1 text-xs text-on-surface-variant">
                     <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                     Calcul de la fourchette…
                   </span>

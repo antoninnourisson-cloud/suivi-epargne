@@ -5,7 +5,7 @@
 import React, { useId, useState } from 'react';
 import { AlertTriangle, ArchiveRestore, RefreshCw, Smartphone } from 'lucide-react';
 import { Modal } from '../Modal';
-import { Button } from '../ui';
+import { Button, SheetHeader } from '../ui';
 import { CardSubheading, Hint, Notice } from '../settings/SettingsCard';
 import { useLoaded } from '../../hooks/useLoaded';
 import { MonthlyCopies } from './MonthlyCopies';
@@ -130,7 +130,7 @@ export const MissingFileDialog: React.FC<{
 
   return (
     <Modal open onClose={() => {}} closeOnScrim={false} variant="sheet" label={t.title} className="max-w-md p-6">
-      <h2 className="text-2xl text-on-surface mb-2">{t.title}</h2>
+      <SheetHeader title={t.title} className="mb-2" />
       <p className="text-sm text-on-surface-variant">
         {info.problem === 'empty' && !info.copyAt ? EMPTY_WITHOUT_COPY : t.explain}
       </p>

@@ -50,7 +50,7 @@ export const PayslipPickButtons: React.FC<PickButtonsProps> = ({ imp, keysNoteId
         aria-hidden="true"
         data-testid="payslip-file"
       />
-      <Button ref={deviceRef} variant="tonal" onClick={() => fileRef.current?.click()} className="max-sm:h-12">
+      <Button ref={deviceRef} variant="tonal" onClick={() => fileRef.current?.click()}>
         <Smartphone className="w-4 h-4" aria-hidden="true" /> Choisir sur l'appareil
       </Button>
       {/* Désactivé sans clé Picker : la raison est écrite à côté (aria-describedby). */}
@@ -59,7 +59,6 @@ export const PayslipPickButtons: React.FC<PickButtonsProps> = ({ imp, keysNoteId
         onClick={imp.handlePick}
         disabled={!imp.hasPicker || imp.pickerBusy}
         aria-describedby={!imp.hasPicker ? keysNoteId : undefined}
-        className="max-sm:h-12"
       >
         {imp.pickerBusy ? (
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -75,12 +74,10 @@ export const PayslipPickButtons: React.FC<PickButtonsProps> = ({ imp, keysNoteId
 interface DraftCardProps {
   imp: PayslipImport;
   keysNoteId?: string;
-  /** Rituel de paie : carte posée dans la feuille (sans ombre). */
-  variant?: 'elevated' | 'outlined';
 }
 
 /** L'import en cours : analyse par l'IA, relecture obligatoire, puis enregistrement. */
-export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, variant }) => {
+export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId }) => {
   const {
     draft,
     badFields,
@@ -120,7 +117,6 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
 
   return (
     <Card
-      variant={variant}
       title={<span className="break-all">{title}</span>}
       icon={draft.status === 'error' ? AlertTriangle : FileText}
       action={
@@ -152,11 +148,11 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
                 onClick={imp.handleExtract}
                 disabled={!imp.hasGemini}
                 aria-describedby={!imp.hasGemini ? keysNoteId : undefined}
-                className="flex-1 max-sm:h-12"
+                className="flex-1"
               >
                 <Sparkles className="w-4 h-4" aria-hidden="true" /> Analyser avec l'IA
               </Button>
-              <Button variant="text" onClick={imp.toReviewing} className="max-sm:h-12">
+              <Button variant="text" onClick={imp.toReviewing}>
                 <PenLine className="w-4 h-4" aria-hidden="true" /> Saisir à la main
               </Button>
             </div>
@@ -197,7 +193,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
                   )}
                   {draft.keyProblem && <GeminiKeyLink className="mt-1" />}
                   {draft.retryable && (
-                    <Button variant="tonal" onClick={imp.handleExtract} className="mt-3 max-sm:h-12">
+                    <Button variant="tonal" onClick={imp.handleExtract} className="mt-3">
                       <Sparkles className="w-4 h-4" aria-hidden="true" /> Réessayer l'analyse
                     </Button>
                   )}
@@ -247,7 +243,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
                   icon={Calendar}
                   label="Choisir le mois dans le calendrier"
                   onClick={openMonthPicker}
-                  className="absolute right-1 top-[29px]"
+                  className="absolute right-1 top-7.25"
                 />
               </div>
               {AMOUNT_FIELDS.map(f => {
@@ -308,7 +304,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
               </p>
             )}
             <div className="flex flex-wrap justify-end gap-2 pt-2">
-              <Button variant="text" onClick={imp.closeDraft} className="max-sm:h-12">
+              <Button variant="text" onClick={imp.closeDraft}>
                 Annuler
               </Button>
               {samePeriod.length > 0 ? (
@@ -318,7 +314,6 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
                     disabled={!canSave}
                     aria-describedby={!canSave ? reasonId : undefined}
                     onClick={() => imp.saveDraft('add')}
-                    className="max-sm:h-12"
                   >
                     Ajouter (deux fiches ce mois-ci)
                   </Button>
@@ -326,7 +321,6 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
                     disabled={!canSave}
                     aria-describedby={!canSave ? reasonId : undefined}
                     onClick={() => imp.saveDraft('replace')}
-                    className="max-sm:h-12"
                   >
                     <Check className="w-4 h-4" aria-hidden="true" /> Remplacer{' '}
                     {samePeriod.length > 1 ? `les ${samePeriod.length} fiches` : 'la fiche'} {deMonth(periodLabel)}
@@ -337,7 +331,6 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
                   disabled={!canSave}
                   aria-describedby={!canSave ? reasonId : undefined}
                   onClick={() => imp.saveDraft('new')}
-                  className="max-sm:h-12"
                 >
                   <Check className="w-4 h-4" aria-hidden="true" /> Enregistrer la fiche
                 </Button>

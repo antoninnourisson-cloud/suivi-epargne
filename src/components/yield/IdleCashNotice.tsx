@@ -29,12 +29,7 @@ export const IdleCashNotice: React.FC<Props> = ({ staleCurrent, hasCash, idle, o
           </span>
         </p>
         {onConfirmBalance && (
-          <Button
-            type="button"
-            variant="tonal"
-            className="max-sm:h-12"
-            onClick={() => onConfirmBalance(staleCurrent.a)}
-          >
+          <Button type="button" variant="tonal" onClick={() => onConfirmBalance(staleCurrent.a)}>
             <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Confirmer le solde
             <span className="sr-only"> {elideDe(staleCurrent.a.name)} : il est à jour aujourd'hui</span>
           </Button>

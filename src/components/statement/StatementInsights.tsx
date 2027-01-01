@@ -53,7 +53,7 @@ const Row: React.FC<{
     {detail && <p className="text-xs text-on-surface-variant">{detail}</p>}
     <Button
       variant={done ? 'text' : 'tonal'}
-      className={`mt-2 max-sm:h-12 ${done ? '-ml-3' : ''}`}
+      className={`mt-2 ${done ? '-ml-3' : ''}`}
       onClick={onToggle}
       aria-pressed={done}
       aria-label={`${done ? `${doneLabel}, annuler` : label} : ${name}`}

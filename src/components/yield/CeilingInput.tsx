@@ -32,7 +32,7 @@ export const CeilingInput: React.FC<{
       <Button
         type="button"
         variant="tonal"
-        className="h-14"
+        size="lg"
         disabled={unreadable}
         aria-describedby={unreadable ? 'ceiling-why' : undefined}
         onClick={() => onSave(value > 0 ? value : undefined)}

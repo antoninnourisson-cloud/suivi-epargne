@@ -2082,7 +2082,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-PERF-02 · `[P2 - Craft & Polish Pro]` · Accueil : quand le grand chiffre monte, tout l'écran est redessiné à chaque image
 
-**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`CountUpAmount` (`src/components/dashboard/HeroCard.tsx`) contient l'animation et n'affiche que le montant. Test : `src/components/Dashboard.test.tsx`, une hausse ne redessine l'Accueil qu'une fois) · **Lot** : 2.7 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 31 décembre 2026 (`CountUpAmount` (`src/components/dashboard/HomeHero.tsx`) contient l'animation et n'affiche que le montant. Test : `src/components/Dashboard.test.tsx`, une hausse ne redessine l'Accueil qu'une fois) · **Lot** : 2.7 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/Dashboard.tsx:188`, `src/components/Dashboard.tsx:285`, `src/hooks/useCountUp.ts:18`
 - **Preuve** : Mesureb-prod (React en mode production, 6 comptes, 900 mouvements, sur ce PC, DOM simulé) :<br>
@@ -2607,7 +2607,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-03 · `[P2 - Craft & Polish Pro]` · Kit d'interface contourné : hauteur des boutons corrigée à la main 89 fois, champs montant et fonds de carte recopiés
 
-**Statut** : `[OUVERT]` · **Lot** : 3.2 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.2) : `Button` et `Chip` font 48 px au téléphone sans surcharge, et grandissent avec leur texte ; champ montant unique `AmountField` ; les 108 corrections de hauteur ont disparu, le lint les refuse. Tests : `src/components/ui/kit.test.tsx`, `src/components/kitGuard.test.ts`, `src/components/Dialog.test.tsx` · **Lot** : 3.2 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/QuickAddModal.tsx:218`, `src/components/advances/AdvanceSheet.tsx:49`, `src/components/need/NeedMoneySheet.tsx:142`, `src/components/pilot/PayReceivedSheet.tsx:162`, `src/components/MovedNotice.tsx:66`, `src/components/dashboard/HomeCards.tsx:28`, `src/components/AppLockScreen.tsx:256`, `src/components/PayChecklist.tsx:231`, `src/components/pilot/PayReceivedSheet.tsx:148`, `src/components/pilot/PayReceivedSheet.tsx:491`, `src/components/dashboard/HomeMore.tsx:104`, `src/components/FiscalCalendar.tsx:33`, `src/components/pilot/Disclosure.tsx:37`, `src/components/Button.tsx:42`, `src/components/Button.tsx`, `src/components/motivation/MilestonesSheet.tsx:64`, `src/components/motivation/PayReviewCard.tsx:87`, `src/components/motivation/GoodMonthsCard.tsx:95`, `src/components/RestitutionPanel.tsx:115`, `src/components/AssistantPilot.tsx:493`, `src/components/year/YearInReviewCard.tsx:79`
 - **Preuve** : Titres de feuilles : text-xl (AdvanceSheet, NeedMoney, rituel), text-2xl (Mouvement, partage), text-[22px] (MovedNotice, nouveautés), text-[28px] (bienvenue), text-2xl font-bold (verrou). « max-sm:h-12 » écrit sur 89 lignes de composants alors que Button size="sm" l'a déjà. Le même champ montant (« w-24 h-12 sm:h-10 px-2 … ») est copié trois fois. Le fond de carte est réécrit dans FiscalCalendar, FiscalWatchCard et Disclosure.
@@ -2625,7 +2625,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-04 · `[P2 - Craft & Polish Pro]` · Le même élément change de forme d'un écran à l'autre : titres de feuille, carte du chiffre principal, survol
 
-**Statut** : `[OUVERT]` · **Lot** : 3.2 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.2) : `SheetHeader` dans toutes les feuilles (titre de 22 px, une place pour la croix, focus sur le titre à l'ouverture) ; `HeroCard` pour le chiffre principal ; un seul survol, 8 % ; tailles déclarées en rem dans `src/index.css`, valeurs arbitraires refusées par le lint. Tests : `src/components/kitGuard.test.ts`, `src/components/Modal.test.tsx` · **Lot** : 3.2 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/SoloWelcome.tsx:25`, `src/components/ask/AskPecule.tsx:97`, `src/components/capture/CaptureReader.tsx:89`, `src/components/motivation/MilestonesSheet.tsx:24`, `src/components/WhatsNew.tsx:49`, `src/components/year/YearInReviewSheet.tsx:52`, `src/components/year/YearShareSheet.tsx:55`, `src/components/agenda/CalendarSheet.tsx:20`, `src/components/wishes/WishCategoriesSheet.tsx:58`, `src/components/wishes/WishSheet.tsx:65`, `src/components/year/YearClosingSheet.tsx:491`, `src/components/year/YearStory.tsx:43`, `src/components/Dashboard.tsx:436`, `src/components/Yield.tsx:335`, `src/components/Simulator.tsx:271`, `src/components/BottomNav.tsx:51`, `src/components/rates/RateChangesSheet.tsx:93`, `src/components/settings/TrustedPageSheet.tsx:34`, `src/components/StatementImport.tsx:363`, `src/components/glossary/GlossarySheet.tsx:25`, `src/components/AccountsView.tsx:133`, `src/components/settings/SettingsCard.tsx:68`, `src/components/Agenda.tsx:85`
 - **Preuve** : 28 px (SoloWelcome), 24 px (AskPecule, CaptureReader), 22 px (4 feuilles), 20 px (4 feuilles), 16 px (YearStory). Tailles arbitraires text-[28px], text-[22px], text-[44px], text-[32px]. Croix : -mr-3, -mr-3 -mt-2, -m-3 ; marges p-4 sm:p-6, p-6 ou p-0.
@@ -2644,7 +2644,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-05 · `[P2 - Craft & Polish Pro]` · Pastilles, rayons et retraits différents pour le même élément
 
-**Statut** : `[OUVERT]` · **Lot** : 3.2 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.2) : `Badge` est la seule pastille ; un seul rayon pour les cartes ; listes posées à même la page, alignées sur leur titre. Tests : `src/components/ui/kit.test.tsx`, `src/components/kitGuard.test.ts` · **Lot** : 3.2 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/TaxReturnHelper.tsx:72`, `src/components/TaxReturnHelper.tsx:62`, `src/components/Payslips.tsx:200`, `src/components/Subscriptions.tsx:188`, `src/components/year/YearInReviewCard.tsx:71`, `src/components/year/YearInReviewCard.tsx:65`, `src/components/accounts/AccountDetails.tsx:83`, `src/components/motivation/PayReviewCard.tsx:46`
 - **Preuve** : Pastille d'état : rounded-full (TaxReturnHelper), rounded-sm h-6 (Payslips, Subscriptions), rounded-sm sans hauteur (AccountDetails), rounded-lg (YearInReviewCard), h-8 (PayReviewCard). Carte rounded-3xl contre rounded-2xl ailleurs.<br>
@@ -2798,7 +2798,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-15 · `[P2 - Craft & Polish Pro]` · Tout est une carte bordée de même poids : l'œil ne sait pas où se poser, et l'ensemble rappelle un gabarit
 
-**Statut** : `[OUVERT]` · **Lot** : 3.2 · **Effort** : grand · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.2) : `Section`, sans cadre, pour les listes ; `Card` réservée à ce qui se décide ou se règle ; un seul `HeroCard` par écran ; 37 icônes de titre décoratives retirées. Tests : `src/components/kitGuard.test.ts`, `src/components/ui/kit.test.tsx` · **Lot** : 3.2 · **Effort** : grand · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/ui/Card.tsx:9`, `src/components/Dashboard.tsx:436`, `src/index.css:62`
 - **Preuve** : 72 utilisations de `<Card>` dans les écrans, presque toutes en variante « outlined » avec le même en-tête (icône verte, titre 16 px, phrase grise). Relevé des classes : text-sm 467 fois, text-xs 247, text-base 57 ; font-medium 426 ; 122 icônes de titre. Quatre tailles de texte seulement sur une page entière (12, 14, 16, 28), plus le grand chiffre. Accueil : 521 mots et 27 boutons ; Rendement : 682 mots. Espacements de mt-0.5 à mt-6 sans échelle, et deux rayons de même valeur (`--radius-md` et `--radius-lg`, 12 px).
@@ -2825,7 +2825,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-19 · `[P2 - Craft & Polish Pro]` · Notification à l'écran : l'information porte l'icône de réussite, et un long nom d'un seul tenant déborde
 
-**Statut** : `[OUVERT]` · **Lot** : 3.2 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.2) : une icône par sens, aucune coche pour une suppression ; le message rétrécit et se coupe à trois lignes, « Annuler » reste visible à 360 px avec un nom de 150 caractères d'un seul tenant. Tests : `src/components/Toast.test.tsx`, `e2e/wishes.spec.ts` · **Lot** : 3.2 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Toast.tsx:104`, `src/components/Toast.tsx:105`
 - **Preuve** : t.kind === 'error' ? &lt;AlertCircle/> : &lt;CheckCircle2/> ; &lt;span className="flex-1">{t.message}&lt;/span> sans min-w-0 ni break-words.
@@ -2915,7 +2915,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-26 · `[P3 - Évolution Produit]` · Sélecteur à segments : sur un écran de 320 ou 360 px, il touche le bord de sa carte ou en dépasse
 
-**Statut** : `[OUVERT]` · **Lot** : 3.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.2) : le sélecteur rétrécit, puis passe à la ligne ; largeur réglée par le kit (`width`). Mesuré sur les 15 écrans à 320 px et avec un texte à 200 %. Test : `e2e/display.spec.ts` · **Lot** : 3.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : sélecteur à segments du kit ; `src/components/SavingsSplitEditor.tsx` (choix en tête), Paramètres › Affichage (« Thème », « Contraste »)
 - **Preuve** : mode démo, Pilotage › Répartition, écran de 320 px : les deux segments remplissent toute la largeur et arrivent sur la bordure de la carte. Paramètres › Affichage, mesuré : « Thème » dépasse de sa carte de 67 px à 320 px et de 27 px à 360 px, « Contraste » de 14 px à 320 px ; rien ne dépasse à 412 px.
@@ -2954,7 +2954,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-20 · `[P3 - Évolution Produit]` · Petites finitions des feuilles
 
-**Statut** : `[OUVERT]` · **Lot** : 3.2 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.2) : « Autre fichier » après un PDF ; un seul bouton pour l'année, plein écran sur téléphone. La liste vide de « Mettre dans Google Agenda » ne peut pas arriver : la déclaration de revenus est toujours à venir, vérifié jour par jour sur un an ; ce qui manquait de sens, la révision des taux annoncée à qui n'a aucun livret concerné, a disparu. Tests : `src/components/capture/CaptureReader.test.tsx`, `src/components/year/YearInReviewCard.test.tsx`, `src/components/agenda/CalendarSheet.test.tsx`, `src/lib/agenda.test.ts` · **Lot** : 3.2 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/capture/CaptureReader.tsx:120`, `src/components/agenda/CalendarSheet.tsx:24`, `src/components/year/YearInReviewCard.tsx:77`, `src/components/year/YearInReviewCard.tsx:79`
 - **Preuve** : {file ? 'Autre image' : 'Choisir'} même pour un PDF ; CalendarSheet affiche une liste vide sans texte si dates est vide ; « Voir votre année 2026 » et « En plein écran » ouvrent deux présentations de la même histoire.
@@ -4022,15 +4022,15 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 2.8 | [AUDIT-DOC-01](#audit-doc-01) | P2 | README en retard sur l'app et très long, sans image ni fichier d'exemple pour la configuration | `[RÉSOLU]` |
 | 2.8 | [AUDIT-DOC-02](#audit-doc-02) | P2 | Deux feuilles de route, et quatre documents qui se recouvrent | `[RÉSOLU]` |
 | 2.8 | [AUDIT-REPO-05](#audit-repo-05) | P3 | Présentation du dépôt minimale sur GitHub | `[OUVERT]` |
-| 3.1 | [AUDIT-UI-01](#audit-ui-01) | P2 | L'ambre a six sens différents : argent des parents, alerte, joker, jalon, gain estimé, épargne projets | `[OUVERT]` |
-| 3.1 | [AUDIT-UI-02](#audit-ui-02) | P2 | Boutons secondaires, bouton flottant et option choisie paraissent éteints ; en sombre, les deux plus grosses parts de la paie ont la même luminosité | `[OUVERT]` |
-| 3.2 | [AUDIT-UI-03](#audit-ui-03) | P2 | Kit d'interface contourné : hauteur des boutons corrigée à la main 89 fois, champs montant et fonds de carte recopiés | `[OUVERT]` |
-| 3.2 | [AUDIT-UI-04](#audit-ui-04) | P2 | Le même élément change de forme d'un écran à l'autre : titres de feuille, carte du chiffre principal, survol | `[OUVERT]` |
-| 3.2 | [AUDIT-UI-05](#audit-ui-05) | P2 | Pastilles, rayons et retraits différents pour le même élément | `[OUVERT]` |
-| 3.2 | [AUDIT-UI-15](#audit-ui-15) | P2 | Tout est une carte bordée de même poids : l'œil ne sait pas où se poser, et l'ensemble rappelle un gabarit | `[OUVERT]` |
-| 3.2 | [AUDIT-UI-19](#audit-ui-19) | P2 | Notification à l'écran : l'information porte l'icône de réussite, et un long nom d'un seul tenant déborde | `[OUVERT]` |
-| 3.2 | [AUDIT-UI-20](#audit-ui-20) | P3 | Petites finitions des feuilles | `[OUVERT]` |
-| 3.2 | [AUDIT-UI-26](#audit-ui-26) | P3 | Sélecteur à segments : sur un écran de 320 ou 360 px, il touche le bord de sa carte ou en dépasse | `[OUVERT]` |
+| 3.1 | [AUDIT-UI-01](#audit-ui-01) | P2 | L'ambre a six sens différents : argent des parents, alerte, joker, jalon, gain estimé, épargne projets | `[RÉSOLU]` |
+| 3.1 | [AUDIT-UI-02](#audit-ui-02) | P2 | Boutons secondaires, bouton flottant et option choisie paraissent éteints ; en sombre, les deux plus grosses parts de la paie ont la même luminosité | `[RÉSOLU]` |
+| 3.2 | [AUDIT-UI-03](#audit-ui-03) | P2 | Kit d'interface contourné : hauteur des boutons corrigée à la main 89 fois, champs montant et fonds de carte recopiés | `[RÉSOLU]` |
+| 3.2 | [AUDIT-UI-04](#audit-ui-04) | P2 | Le même élément change de forme d'un écran à l'autre : titres de feuille, carte du chiffre principal, survol | `[RÉSOLU]` |
+| 3.2 | [AUDIT-UI-05](#audit-ui-05) | P2 | Pastilles, rayons et retraits différents pour le même élément | `[RÉSOLU]` |
+| 3.2 | [AUDIT-UI-15](#audit-ui-15) | P2 | Tout est une carte bordée de même poids : l'œil ne sait pas où se poser, et l'ensemble rappelle un gabarit | `[RÉSOLU]` |
+| 3.2 | [AUDIT-UI-19](#audit-ui-19) | P2 | Notification à l'écran : l'information porte l'icône de réussite, et un long nom d'un seul tenant déborde | `[RÉSOLU]` |
+| 3.2 | [AUDIT-UI-20](#audit-ui-20) | P3 | Petites finitions des feuilles | `[RÉSOLU]` |
+| 3.2 | [AUDIT-UI-26](#audit-ui-26) | P3 | Sélecteur à segments : sur un écran de 320 ou 360 px, il touche le bord de sa carte ou en dépasse | `[RÉSOLU]` |
 | 3.3 | [AUDIT-UI-06](#audit-ui-06) | P2 | Signes et arrondis incohérents : « -0 € », « +0 € », « en hausse de 0 € », deux signes moins différents, parts qui font 101 % | `[OUVERT]` |
 | 3.3 | [AUDIT-UI-07](#audit-ui-07) | P2 | Le même argent s'écrit de trois façons, parfois sur un même écran | `[OUVERT]` |
 | 3.3 | [AUDIT-UI-08](#audit-ui-08) | P2 | Typographie : signes et unités seuls en début de ligne | `[OUVERT]` |

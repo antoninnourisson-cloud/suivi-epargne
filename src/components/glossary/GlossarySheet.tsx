@@ -1,11 +1,10 @@
 // Un mot de finance expliqué avec les chiffres de l'utilisateur, puis la liste des autres mots
 // (textes et calculs : lib/glossary).
 import React, { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
 import { findWord, GLOSSARY, type WordContext, type WordId } from '../../lib/glossary';
 import { must } from '../../lib/must';
 import { Modal } from '../Modal';
-import { Chip, IconButton } from '../ui';
+import { Chip, SheetHeader } from '../ui';
 
 interface Props extends WordContext {
   wordId: WordId;
@@ -36,12 +35,7 @@ export const GlossarySheet: React.FC<Props> = ({ wordId, onClose, ...context }) 
       className="max-w-lg p-4 sm:p-6"
       initialFocusRef={titleRef}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h2 ref={titleRef} tabIndex={-1} className="text-2xl font-normal text-on-surface outline-none">
-          {word.word}
-        </h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
-      </div>
+      <SheetHeader title={word.word} titleRef={titleRef} onClose={onClose} />
       <p className="mt-3 text-base text-on-surface">{word.rule}</p>
       {mine && (
         <div className="mt-4 rounded-2xl bg-secondary-container text-on-secondary-container p-4">

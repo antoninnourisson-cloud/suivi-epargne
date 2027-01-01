@@ -9,13 +9,25 @@
 // ================================================
 import React, { useEffect, useMemo, useRef } from 'react';
 import { PayslipRecord } from '../types';
-import { FileText, Trash2, ExternalLink, AlertTriangle, KeyRound, TrendingUp, Wand2 } from 'lucide-react';
+import { FileText, Trash2, ExternalLink, AlertTriangle, KeyRound, Wand2 } from 'lucide-react';
 import { elideDe, formatEUR, formatPeriod, shortMonthYear } from '../lib/format';
 import { useIsDark, chartTheme } from '../lib/chartTheme';
 import { describeEvolution } from '../lib/chartData';
 import { AreaSeriesChart, type AreaRow } from './charts/AreaSeriesChart';
 import { ChartFrame } from './charts/ChartFrame';
-import { Button, Card, DataTable, EmptyState, IconButton, ListItem, MoneyText, PageHeader, type Column } from './ui';
+import {
+  Button,
+  Card,
+  DataTable,
+  EmptyState,
+  IconButton,
+  ListItem,
+  MoneyText,
+  PageHeader,
+  type Column,
+  Badge,
+  Section,
+} from './ui';
 import { detectPayslipAnomalies } from '../lib/motivation';
 import { describeAnomaly } from './motivation/text';
 import { payslipMonths } from '../lib/payslipChecks';
@@ -173,7 +185,7 @@ export const Payslips: React.FC<PayslipsProps> = ({
     );
   };
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Fiches de paie"
         subtitle="Importez une fiche depuis cet appareil ou depuis votre Drive : l'IA en lit les montants, vous les vérifiez avant d'enregistrer."
@@ -190,7 +202,7 @@ export const Payslips: React.FC<PayslipsProps> = ({
           <div className="min-w-0">
             <p id={KEYS_NOTE_ID}>{keysNote(!!pickerApiKey, !!geminiApiKey)}</p>
             {onOpenKeys && (
-              <Button variant="text" onClick={onOpenKeys} className="mt-1 -ml-3 px-3! max-sm:h-12">
+              <Button variant="text" onClick={onOpenKeys} className="mt-1 -ml-3 px-3!">
                 Ouvrir « Clés et services »
               </Button>
             )}
@@ -203,7 +215,7 @@ export const Payslips: React.FC<PayslipsProps> = ({
 
       {/* --- ÉVOLUTION DU NET --- */}
       {chartData.length >= 2 && oldestNet && newestNet && !draft && (
-        <Card title="Évolution du net" icon={TrendingUp}>
+        <Card title="Évolution du net">
           <ChartFrame
             summary={describeEvolution(
               'Votre net payé',
@@ -240,8 +252,8 @@ export const Payslips: React.FC<PayslipsProps> = ({
       )}
 
       {sorted.length > 0 && (
-        <Card title="Vos fiches" icon={FileText} padding="none" className="pb-1">
-          <ul ref={listRef} className="divide-y divide-outline-variant border-t border-outline-variant">
+        <Section title="Vos fiches">
+          <ul ref={listRef} className="divide-y divide-outline-variant">
             {sorted.map(p => {
               const isActive = p.id === activePayslipId;
               const anomaly = anomalies.get(p.id);
@@ -251,24 +263,24 @@ export const Payslips: React.FC<PayslipsProps> = ({
               return (
                 <ListItem
                   key={p.id}
-                  className={`px-4 sm:px-6 ${isActive ? 'bg-secondary-container/50' : ''}`}
+                  className={isActive ? '-mx-3 px-3 rounded-xl bg-secondary-container/50' : ''}
                   headline={
                     <>
                       {name}
                       {isActive && (
-                        <span className="ml-2 inline-flex items-center h-6 px-2 rounded-sm text-xs font-medium bg-secondary-container text-on-secondary-container align-middle">
+                        <Badge tone="savings" className="ml-2 align-middle">
                           Référence du Pilotage
-                        </span>
+                        </Badge>
                       )}
                       {uncounted && (
-                        <span className="ml-2 inline-flex items-center gap-1 h-6 px-2 rounded-sm text-xs font-medium bg-error-container text-on-error-container align-middle whitespace-nowrap">
-                          <AlertTriangle className="w-3 h-3" aria-hidden="true" /> Non comptée : corrigez le mois
-                        </span>
+                        <Badge tone="error" icon={AlertTriangle} className="ml-2 align-middle">
+                          Non comptée : corrigez le mois
+                        </Badge>
                       )}
                       {anomaly && (
-                        <span className="ml-2 inline-flex items-center gap-1 h-6 px-2 rounded-sm text-xs font-medium bg-attention-container text-on-attention-container align-middle whitespace-nowrap">
-                          <AlertTriangle className="w-3 h-3" aria-hidden="true" /> À vérifier
-                        </span>
+                        <Badge tone="attention" icon={AlertTriangle} className="ml-2 align-middle">
+                          À vérifier
+                        </Badge>
                       )}
                     </>
                   }
@@ -302,18 +314,17 @@ export const Payslips: React.FC<PayslipsProps> = ({
                             imp.editExisting(p);
                             setTimeout(() => document.getElementById(PAYSLIP_PERIOD_INPUT_ID)?.focus(), 0);
                           }}
-                          className="max-sm:h-12"
                         >
                           Corriger le mois
                         </Button>
                       )}
                       {isActive ? (
-                        <Button variant="tonal" onClick={onClearActivePayslip} className="max-sm:h-12">
+                        <Button variant="tonal" onClick={onClearActivePayslip}>
                           <Wand2 className="w-4 h-4" aria-hidden="true" /> Revenir à l'estimation
                         </Button>
                       ) : (
                         p.extracted.grossAmount !== undefined && (
-                          <Button variant="text" onClick={() => onApplyToPilotage(p)} className="max-sm:h-12">
+                          <Button variant="text" onClick={() => onApplyToPilotage(p)}>
                             <Wand2 className="w-4 h-4" aria-hidden="true" /> Utiliser pour le Pilotage{' '}
                             <span className="sr-only">(fiche {elideDe(name)})</span>
                           </Button>
@@ -346,7 +357,7 @@ export const Payslips: React.FC<PayslipsProps> = ({
               );
             })}
           </ul>
-        </Card>
+        </Section>
       )}
     </div>
   );

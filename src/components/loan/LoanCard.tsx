@@ -87,11 +87,11 @@ export const LoanCard: React.FC<LoanCardProps> = ({
   return (
     <>
       {!status ? (
-        <Button id={CARD_ID} variant="text" className="-ml-3 max-sm:h-12" onClick={() => setEditing(true)}>
+        <Button id={CARD_ID} variant="text" className="-ml-3" onClick={() => setEditing(true)}>
           <GraduationCap className="w-4 h-4" aria-hidden="true" /> Suivre un prêt étudiant
         </Button>
       ) : (
-        <Card id={CARD_ID} title="Prêt étudiant" icon={GraduationCap} data-testid="loan">
+        <Card id={CARD_ID} title="Prêt étudiant" data-testid="loan">
           {!next ? (
             <p className="text-sm text-on-surface">
               Dernière mensualité le {longDay(status.endsOn)} : il ne reste rien à prélever.
@@ -148,7 +148,7 @@ export const LoanCard: React.FC<LoanCardProps> = ({
               )}
             </div>
           )}
-          <Button variant="tonal" className="mt-4 max-sm:h-12" onClick={() => setEditing(true)}>
+          <Button variant="tonal" className="mt-4" onClick={() => setEditing(true)}>
             <Pencil className="w-4 h-4" aria-hidden="true" /> Modifier
           </Button>
         </Card>

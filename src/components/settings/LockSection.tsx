@@ -188,7 +188,7 @@ export const LockSection: React.FC = () => {
                 onChange={e => setPinDraft(e.target.value.replace(/\D/g, ''))}
                 placeholder="Nouveau code (6 à 8 chiffres)"
                 aria-invalid={pinError ? true : undefined}
-                className={`${fieldClass} flex-1 min-w-48 h-12! tracking-widest`}
+                className={`${fieldClass} grow basis-48 min-w-0 h-12! tracking-widest`}
                 autoFocus
               />
               <div className="flex gap-2 py-1">

@@ -48,14 +48,15 @@ export const Disclosure: React.FC<DisclosureProps> = ({
   const inline = appearance === 'inline';
   return (
     <section id={id} className={`text-on-surface ${shell}`}>
-      <H className="m-0">
+      {/* Le débord vient du titre : sur un bouton à 100 %, il décalerait le chevron vers la gauche. */}
+      <H className={inline ? 'my-0 -mx-2' : 'm-0'}>
         <button
           type="button"
           id={`${base}-btn`}
           aria-expanded={open}
           aria-controls={`${base}-panel`}
           onClick={toggle}
-          className={`w-full py-3 flex items-center gap-3 text-left hover:bg-on-surface/5 transition-colors ${inline ? 'min-h-12 px-2 -mx-2 rounded-xl' : 'min-h-14 px-5 sm:px-6'} ${appearance === 'card' ? (open ? 'rounded-t-2xl' : 'rounded-2xl') : ''}`}
+          className={`w-full py-3 flex items-center gap-3 text-left hover:bg-on-surface/8 transition-colors ${inline ? 'min-h-12 px-2 rounded-xl' : 'min-h-14 px-5 sm:px-6'} ${appearance === 'card' ? (open ? 'rounded-t-2xl' : 'rounded-2xl') : ''}`}
         >
           {Icon && <Icon className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />}
           <span className={`flex-1 min-w-0 font-medium text-on-surface ${inline ? 'text-sm' : 'text-base'}`}>

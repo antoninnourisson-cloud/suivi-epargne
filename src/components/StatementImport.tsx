@@ -6,10 +6,10 @@
 // « Importer », qui passe par la commande importStatement (annulation exacte). Les calculs
 // sont dans lib/statementImport ; ici, seulement l'affichage et les choix.
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileText, KeyRound, Loader2, Upload, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileText, KeyRound, Loader2, Upload } from 'lucide-react';
 import { AccountType, type SavingsAccount } from '../types';
 import { Modal } from './Modal';
-import { Button, fieldClass, IconButton, MoneyText, SheetFooter } from './ui';
+import { Button, fieldClass, MoneyText, SheetFooter, SheetHeader } from './ui';
 import {
   balanceOnlyByDefault,
   buildImportItems,
@@ -596,20 +596,13 @@ export const StatementImport: React.FC<StatementImportProps> = ({
       initialFocusRef={pickRef}
       closeOnScrim={step === 'pick'}
     >
-      <div className="flex justify-between items-start gap-2 mb-4">
-        {step === 'review' ? (
-          <h2 ref={reviewTitleRef} tabIndex={-1} className="text-2xl font-normal text-on-surface outline-none">
-            Relecture du relevé
-          </h2>
-        ) : step === 'columns' ? (
-          <h2 ref={reviewTitleRef} tabIndex={-1} className="text-2xl font-normal text-on-surface outline-none">
-            Colonnes du fichier
-          </h2>
-        ) : (
-          <h2 className="text-2xl font-normal text-on-surface">Lire un relevé</h2>
-        )}
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3" />
-      </div>
+      <SheetHeader
+        title={
+          step === 'review' ? 'Relecture du relevé' : step === 'columns' ? 'Colonnes du fichier' : 'Lire un relevé'
+        }
+        titleRef={reviewTitleRef}
+        onClose={onClose}
+      />
       {step === 'review' ? review : step === 'columns' && csv ? columns : pick}
       {step !== 'review' && error && (
         <div

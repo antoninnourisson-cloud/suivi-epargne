@@ -18,7 +18,7 @@ interface ModalProps {
    */
   variant?: 'center' | 'sheet' | 'page';
   className?: string;
-  /** Élément à focaliser à l'ouverture (sinon le premier champ ou bouton). */
+  /** Élément à focaliser à l'ouverture (sinon le premier champ, puis le titre de la feuille, puis un bouton). */
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   /**
    * `false` : un clic sur le voile ne ferme pas (formulaire déjà commencé, qu'un toucher
@@ -153,6 +153,7 @@ export const Modal: React.FC<ModalProps> = ({
     const first =
       initialFocusRef?.current ??
       panel?.querySelector<HTMLElement>('input:not([disabled]), select, textarea') ??
+      panel?.querySelector<HTMLElement>('[data-sheet-title]') ??
       panel?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? panel)?.focus();
     const prevOverflow = document.body.style.overflow;
@@ -181,10 +182,15 @@ export const Modal: React.FC<ModalProps> = ({
         e.preventDefault();
         return;
       }
-      if (e.shiftKey && document.activeElement === firstEl) {
+      // Rien avant : premier élément, ou titre de la feuille, qui a le focus sans être dans l'ordre de tabulation.
+      const active = document.activeElement;
+      const nothingBefore = !items.some(
+        el => !!active && !!(active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING),
+      );
+      if (e.shiftKey && nothingBefore) {
         e.preventDefault();
         lastEl.focus();
-      } else if (!e.shiftKey && document.activeElement === lastEl) {
+      } else if (!e.shiftKey && active === lastEl) {
         e.preventDefault();
         firstEl.focus();
       }

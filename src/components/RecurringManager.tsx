@@ -157,7 +157,7 @@ export const RecurringManager: React.FC<RecurringManagerProps> = ({ accounts, re
           label="Sens de l'échéance"
           value={type}
           onChange={setType}
-          className="w-full [&>button]:flex-1 max-sm:[&>button]:h-12"
+          width="full"
           options={[
             { value: 'IN', label: 'Versement' },
             { value: 'OUT', label: 'Retrait' },
@@ -215,7 +215,7 @@ export const RecurringManager: React.FC<RecurringManagerProps> = ({ accounts, re
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" /> {error}
           </p>
         )}
-        <Button type="submit" className="w-full h-12!">
+        <Button type="submit" className="w-full">
           <Plus className="w-4 h-4" aria-hidden="true" /> Ajouter l'échéance
         </Button>
       </form>

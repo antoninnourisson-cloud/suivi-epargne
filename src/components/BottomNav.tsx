@@ -2,7 +2,7 @@
 // « Plus », une feuille avec « Demander à Pécule », Analyses, Impôts et Paramètres. Chaque
 // entrée rouvre le dernier onglet de son écran (voir navigation.ts).
 import React from 'react';
-import { MoreHorizontal, X } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import {
   BAR_SCREENS,
   MORE_SCREENS,
@@ -13,7 +13,7 @@ import {
   type Screen,
 } from '../navigation';
 import { Modal } from './Modal';
-import { IconButton } from './ui';
+import { SheetHeader } from './ui';
 import { AskNavButton } from './AskNavButton';
 
 interface BottomNavProps {
@@ -99,10 +99,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ place, onOpenScreen, moreO
         variant="sheet"
         className="md:hidden p-4"
       >
-        <div className="flex items-center justify-between mb-2 px-2">
-          <h2 className="text-base font-medium text-on-surface">Plus d'écrans</h2>
-          <IconButton label="Fermer le menu" icon={X} onClick={() => setMoreOpen(false)} className="-my-1 -mr-2" />
-        </div>
+        <SheetHeader title="Plus d'écrans" closeLabel="Fermer le menu" onClose={() => setMoreOpen(false)} />
         {onAsk && (
           <AskNavButton
             onClick={() => {

@@ -1,9 +1,9 @@
 // Plus-values latentes : valeur moins versements, et ce qu'il en resterait en retirant tout.
 import React from 'react';
-import { Info, TrendingUp } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { AccountType, type FiscalConfig, type SavingsAccount } from '../../types';
 import { ACCOUNT_TYPE_LABELS } from '../../lib/accountTypes';
-import { Card, DataTable, MoneyText, type Column } from '../ui';
+import { DataTable, MoneyText, type Column, Section } from '../ui';
 import { cryptoThresholdNote, fmt } from './yieldText';
 import { peaRoom, type LatentRow } from './placementModel';
 
@@ -63,8 +63,8 @@ export const LatentGainsCard: React.FC<Props> = ({ latentRows, missingDeposits, 
   ];
 
   return (
-    <Card title="Plus-values latentes" icon={TrendingUp} padding="none">
-      <p className="px-5 sm:px-6 -mt-2 mb-3 text-xs text-on-surface-variant">
+    <Section title="Plus-values latentes">
+      <p className="mb-3 text-xs text-on-surface-variant">
         Valeur − versements cumulés. En cas de retrait, seule cette part est imposée ; « Gain net si tout retiré » donne
         ce qu'il resterait de la plus-value en vidant le compte aujourd'hui, en plus de vos versements.
       </p>
@@ -74,17 +74,16 @@ export const LatentGainsCard: React.FC<Props> = ({ latentRows, missingDeposits, 
           columns={latentColumns}
           rows={latentRows}
           rowKey={r => r.account.id}
-          className="px-5 sm:px-6"
         />
       )}
       {missingDeposits.length > 0 && (
-        <p className="px-5 sm:px-6 py-4 text-xs text-on-surface-variant flex items-start gap-1.5">
+        <p className="py-4 text-xs text-on-surface-variant flex items-start gap-1.5">
           <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
           Versements cumulés à renseigner (fiche du compte ou Actualiser) :{' '}
           {missingDeposits.map(a => a.name).join(', ')}.
         </p>
       )}
-    </Card>
+    </Section>
   );
 };
 

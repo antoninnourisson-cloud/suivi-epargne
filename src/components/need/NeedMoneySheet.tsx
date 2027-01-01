@@ -9,7 +9,7 @@
 //     fois (un seul « Annuler ») ; plus tard : « Prévoir le retrait » crée la tâche de l'Accueil.
 import { clockMs } from '../../lib/clock';
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CalendarClock, Info, Lightbulb, Plus, Trash2, Wallet, X } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Info, Lightbulb, Plus, Trash2, Wallet } from 'lucide-react';
 import type {
   FiscalConfig,
   GlobalAppData,
@@ -36,7 +36,7 @@ import { parseFrenchNumber } from '../../lib/numbers';
 import { EPS, round2 } from '../../lib/money';
 import { elideLe, formatEUR, frenchDay, toInputAmount } from '../../lib/format';
 import { Modal } from '../Modal';
-import { Button, Chip, fieldClass, IconButton, SheetFooter, TextField } from '../ui';
+import { Button, Chip, fieldClass, SheetFooter, TextField, SheetHeader } from '../ui';
 
 /** Parcours ouvert pour une envie d'achat (onglet Envies) : montant prérempli, rappel du nom, et suite à donner. */
 export interface NeedPrefill {
@@ -207,14 +207,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
     onClose();
   };
 
-  const heading = (text: string) => (
-    <div className="flex items-start justify-between gap-2 mb-4">
-      <h2 ref={headingRef} tabIndex={-1} className="text-xl font-normal text-on-surface outline-none">
-        {text}
-      </h2>
-      <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
-    </div>
-  );
+  const heading = (text: string) => <SheetHeader title={text} titleRef={headingRef} onClose={onClose} />;
 
   return (
     <Modal
@@ -247,12 +240,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
             />
             <div role="group" aria-label="Montants rapides" className="flex flex-wrap gap-2 -mt-2">
               {QUICK_AMOUNTS.map(v => (
-                <Chip
-                  key={v}
-                  selected={amount === v}
-                  onClick={() => setAmountText(toInputAmount(v))}
-                  className="max-sm:h-12"
-                >
+                <Chip key={v} selected={amount === v} onClick={() => setAmountText(toInputAmount(v))}>
                   {formatEUR(v, 0)}
                 </Chip>
               ))}
@@ -270,10 +258,10 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
             />
           </div>
           <SheetFooter>
-            <Button variant="text" onClick={onClose} className="max-sm:h-12">
+            <Button variant="text" onClick={onClose}>
               Annuler
             </Button>
-            <Button onClick={propose} disabled={!step1Ok} className="max-sm:h-12">
+            <Button onClick={propose} disabled={!step1Ok}>
               Voir où le prendre
             </Button>
           </SheetFooter>
@@ -455,10 +443,10 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
             </p>
           )}
           <SheetFooter>
-            <Button variant="text" onClick={() => setStep(1)} className="mr-auto -ml-3 max-sm:h-12">
+            <Button variant="text" onClick={() => setStep(1)} className="mr-auto -ml-3">
               <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Retour
             </Button>
-            <Button onClick={submit} disabled={!rowsOk} className="max-sm:h-12">
+            <Button onClick={submit} disabled={!rowsOk}>
               {future ? (
                 <>
                   <CalendarClock className="w-4 h-4" aria-hidden="true" /> Prévoir le retrait

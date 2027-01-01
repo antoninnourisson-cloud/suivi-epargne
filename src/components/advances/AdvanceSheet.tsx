@@ -1,13 +1,12 @@
 // Feuille « Argent avancé » : pour le travail (remboursé avec une paie) ou pour quelqu'un
 // (« on me doit », « je dois »). Un pense-bête : aucun solde ne change (lib/advances).
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
 import type { Advance } from '../../types';
 import { localTodayISO } from '../../lib/dates';
 import { isValidDay } from '../../lib/wishes';
 import { Modal } from '../Modal';
 import { NumberInput } from '../NumberInput';
-import { Button, Chip, IconButton, SegmentedButton, SheetFooter, TextField } from '../ui';
+import { Button, Chip, SegmentedButton, SheetFooter, TextField, SheetHeader } from '../ui';
 
 interface AdvanceSheetProps {
   /** Ligne à modifier ; absente : nouvelle ligne. */
@@ -55,17 +54,13 @@ export const AdvanceSheet: React.FC<AdvanceSheetProps> = ({ advance, people, onS
   const title = advance ? 'Modifier la ligne' : 'Argent avancé';
   return (
     <Modal open onClose={onClose} label={title} variant="sheet" closeOnScrim={false} className="sm:max-w-lg p-4 sm:p-6">
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <h2 className="text-xl font-normal text-on-surface">{title}</h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
-      </div>
-      <p className="mb-4 text-sm text-on-surface-variant">Un pense-bête : vos soldes ne changent pas.</p>
+      <SheetHeader title={title} subtitle="Un pense-bête : vos soldes ne changent pas." onClose={onClose} />
       <form onSubmit={submit} className="space-y-4" noValidate>
         <SegmentedButton
           label="Avancé pour"
           value={kind}
           onChange={setKind}
-          className="w-full [&>button]:flex-1"
+          width="full"
           options={[
             { value: 'work', label: 'Mon travail' },
             { value: 'person', label: "Quelqu'un" },
@@ -94,7 +89,6 @@ export const AdvanceSheet: React.FC<AdvanceSheetProps> = ({ advance, people, onS
                   <Chip
                     key={p}
                     selected={who.trim() === p}
-                    className="max-sm:h-12"
                     onClick={() => {
                       setWho(p);
                       setErrors(x => ({ ...x, who: undefined }));
@@ -109,7 +103,7 @@ export const AdvanceSheet: React.FC<AdvanceSheetProps> = ({ advance, people, onS
               label="Qui doit"
               value={side}
               onChange={setSide}
-              className="w-full [&>button]:flex-1"
+              width="full"
               options={[
                 { value: 'they', label: 'On me doit' },
                 { value: 'me', label: 'Je dois' },
@@ -159,7 +153,7 @@ export const AdvanceSheet: React.FC<AdvanceSheetProps> = ({ advance, people, onS
           error={errors.date}
         />
         <SheetFooter>
-          <Button type="submit" className="w-full h-12!">
+          <Button type="submit" className="w-full">
             {advance ? 'Enregistrer' : 'Noter'}
           </Button>
         </SheetFooter>

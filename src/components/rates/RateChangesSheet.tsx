@@ -9,7 +9,7 @@
 //  - « Appliquer » fait tout en une commande (un seul « Annuler »), « Ignorer ces taux »
 //    écarte les propositions. Rien ne change sans un clic.
 import React, { useState } from 'react';
-import { Check, ExternalLink, Percent, X } from 'lucide-react';
+import { Check, ExternalLink, Percent } from 'lucide-react';
 import type { SavingsAccount } from '../../types';
 import { REGULATED_RATE_GROUPS } from '../../lib/finance';
 import { groupRatesText, otherRateAccounts, rateText, type RateProposalInfo } from '../../lib/rateChanges';
@@ -18,7 +18,7 @@ import { useToday } from '../../hooks/useToday';
 import { parseISODate, isOldISODay } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { Modal } from '../Modal';
-import { Button, IconButton, SheetFooter, TextField } from '../ui';
+import { Button, SheetFooter, TextField, SheetHeader } from '../ui';
 import { ignore } from '../../lib/ignore';
 
 export interface RateChangesSheetProps {
@@ -114,10 +114,7 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({
 
   return (
     <Modal open onClose={onClose} label={title} variant="page" closeOnScrim={false} className="sm:max-w-xl p-4 sm:p-6">
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <h2 className="text-xl font-normal text-on-surface">{title}</h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
-      </div>
+      <SheetHeader title={title} onClose={onClose} />
       <p className="text-sm text-on-surface-variant mb-4">
         {proposals.length > 0
           ? 'La veille fiscale a relevé de nouveaux taux officiels. Vérifiez-les (et corrigez-les si besoin) : rien ne change avant « Appliquer ».'
@@ -241,12 +238,12 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({
               onIgnore();
               onClose();
             }}
-            className="mr-auto -ml-3 max-sm:h-12"
+            className="mr-auto -ml-3"
           >
             Ignorer ces taux
           </Button>
         )}
-        <Button onClick={apply} disabled={!valid || !somethingToDo} className="max-sm:h-12">
+        <Button onClick={apply} disabled={!valid || !somethingToDo}>
           <Check className="w-4 h-4" aria-hidden="true" /> Appliquer
         </Button>
       </SheetFooter>

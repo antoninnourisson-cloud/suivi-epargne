@@ -3,13 +3,12 @@
 // (le prix est alors celui d'aujourd'hui) ; la date reste modifiable à la main. Une envie notée
 // sans prix (ajout rapide) s'ouvre avec le champ Prix vide : le prix reste obligatoire ici, c'est là qu'on le complète.
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
 import type { Wish } from '../../types';
 import { localTodayISO } from '../../lib/dates';
 import { isValidDay, normalizeWishUrl } from '../../lib/wishes';
 import { Modal } from '../Modal';
 import { NumberInput } from '../NumberInput';
-import { Button, IconButton, SheetFooter, TextField } from '../ui';
+import { Button, SheetFooter, TextField, SheetHeader } from '../ui';
 
 interface WishSheetProps {
   /** Envie à modifier ; absente : nouvelle envie. */
@@ -74,10 +73,7 @@ export const WishSheet: React.FC<WishSheetProps> = ({ wish, categories, defaultC
 
   return (
     <Modal open onClose={onClose} label={title} variant="sheet" closeOnScrim={false} className="sm:max-w-lg p-4 sm:p-6">
-      <div className="flex items-start justify-between gap-2 mb-4">
-        <h2 className="text-xl font-normal text-on-surface">{title}</h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
-      </div>
+      <SheetHeader title={title} onClose={onClose} />
       <form onSubmit={submit} className="space-y-4" noValidate>
         <TextField
           label="Nom"
@@ -155,12 +151,10 @@ export const WishSheet: React.FC<WishSheetProps> = ({ wish, categories, defaultC
           autoComplete="off"
         />
         <SheetFooter>
-          <Button variant="text" onClick={onClose} className="max-sm:h-12">
+          <Button variant="text" onClick={onClose}>
             Annuler
           </Button>
-          <Button type="submit" className="max-sm:h-12">
-            {wish ? 'Enregistrer' : "Ajouter l'envie"}
-          </Button>
+          <Button type="submit">{wish ? 'Enregistrer' : "Ajouter l'envie"}</Button>
         </SheetFooter>
       </form>
     </Modal>

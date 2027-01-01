@@ -142,7 +142,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
           aria-expanded={expanded}
           aria-controls={panelId}
           onClick={onToggle}
-          className="w-full flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3.5 min-h-[72px] text-left hover:bg-on-surface/5 focus-visible:outline-2 focus-visible:-outline-offset-2"
+          className="-mx-3 px-3 w-[calc(100%+1.5rem)] rounded-xl flex items-center gap-3 sm:gap-4 py-3.5 min-h-18 text-left hover:bg-on-surface/8 focus-visible:outline-2 focus-visible:-outline-offset-2"
         >
           <span className="flex-1 min-w-0">
             <span className="block text-base font-medium text-on-surface truncate">{account.name}</span>
@@ -183,13 +183,8 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
         </button>
       </h3>
       {offerConfirm && (
-        <div className="px-4 sm:px-6 pb-3 -mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Chip
-            selected={confirmed}
-            onClick={onToggleConfirmed}
-            className="max-sm:h-12"
-            aria-label={`Solde ${elideDe(account.name)} inchangé`}
-          >
+        <div className="pb-3 -mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Chip selected={confirmed} onClick={onToggleConfirmed} aria-label={`Solde ${elideDe(account.name)} inchangé`}>
             Inchangé
           </Chip>
           <span className="text-xs text-on-surface-variant">
@@ -198,13 +193,13 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
         </div>
       )}
 
-      <div id={panelId} hidden={!expanded} className="px-4 sm:px-6 pb-5 pt-1 space-y-5">
+      <div id={panelId} hidden={!expanded} className="pb-5 pt-1 space-y-5">
         <SegmentedButton<EntryMode>
           label={`Façon de saisir le solde ${elideDe(account.name)}`}
           options={modes}
           value={activeMode}
           onChange={setMode}
-          className="max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2"
+          width="phone"
         />
 
         {activeMode === 'balance' && (
@@ -293,14 +288,15 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
                   if (e.key === 'Enter') onApplyAdjust();
                 }}
                 error={adjustError || undefined}
-                className="w-48"
+                className="w-48 max-w-full"
               />
               <Button
                 type="button"
                 variant="tonal"
                 onClick={onApplyAdjust}
                 aria-label={`Appliquer l'ajustement sur ${account.name}`}
-                className="mt-7 h-14 sm:h-10 sm:mt-[34px]"
+                size="lg"
+                className="mt-7"
               >
                 Appliquer
               </Button>

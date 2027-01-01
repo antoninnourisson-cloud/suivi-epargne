@@ -23,6 +23,7 @@ import {
   ownedTotalAt,
   computeMonthlyPay,
   computeDonationSummary,
+  REGULATED_TYPES,
 } from './finance';
 import { currentSavingsMonth, expectedPayDate, expectedSavingsMonth, savingsMonthOfPay } from './payCalendar';
 import { elideDe, formatMonth } from './format';
@@ -180,21 +181,16 @@ export const buildAgenda = (
     }
   }
 
-  // Révisions des taux réglementés (1er février, 1er août).
-  for (let y = today.getFullYear(); y <= horizon.getFullYear(); y++) {
-    push(new Date(y, 1, 1), {
-      kind: 'rates',
-      title: 'Révision des taux réglementés',
-      detail: 'Livret A, LDDS, LEP : reportez les nouveaux taux',
-      view: 'accounts',
-    });
-    push(new Date(y, 7, 1), {
-      kind: 'rates',
-      title: 'Révision des taux réglementés',
-      detail: 'Livret A, LDDS, LEP : reportez les nouveaux taux',
-      view: 'accounts',
-    });
-  }
+  // Révisions des taux réglementés (1er février, 1er août), pour qui a un livret concerné.
+  if (accounts.some(a => REGULATED_TYPES.includes(a.type)))
+    for (let y = today.getFullYear(); y <= horizon.getFullYear(); y++)
+      for (const month of [1, 7])
+        push(new Date(y, month, 1), {
+          kind: 'rates',
+          title: 'Révision des taux réglementés',
+          detail: 'Livret A, LDDS, LEP : reportez les nouveaux taux',
+          view: 'accounts',
+        });
 
   // Fermeture probable du LEP (revenus au-dessus du plafond deux années de suite).
   const lep = lepTimelineFromData(data, asOfDate);

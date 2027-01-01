@@ -2,7 +2,7 @@
 // (calculs dans lib/taxReturn, aucun ici).
 import { clockDate } from '../lib/clock';
 import React, { useMemo, useState } from 'react';
-import { ClipboardCheck, ExternalLink, Info } from 'lucide-react';
+import { ExternalLink, Info } from 'lucide-react';
 import { GlobalAppData } from '../types';
 import {
   buildTaxReturnChecklist,
@@ -12,7 +12,7 @@ import {
   TaxReturnLine,
 } from '../lib/taxReturn';
 import { formatEUR } from '../lib/format';
-import { Card } from './ui';
+import { Card, Badge, type BadgeTone } from './ui';
 
 interface Props {
   data: Pick<GlobalAppData, 'payslips' | 'donations' | 'accounts'>;
@@ -23,12 +23,12 @@ interface Props {
   ceiling75?: number;
 }
 
-const BADGE: Record<TaxReturnLine['confidence'], { label: string; className: string }> = {
-  exact: { label: 'à reporter', className: 'bg-primary-container text-on-primary-container' },
-  estimate: { label: 'estimation', className: 'bg-secondary-container text-on-secondary-container' },
-  todo: { label: 'à faire', className: 'bg-attention-container text-on-attention-container' },
-  check: { label: 'à vérifier', className: 'bg-attention-container text-on-attention-container' },
-  info: { label: 'à savoir', className: 'bg-surface-container-highest text-on-surface-variant' },
+const BADGE: Record<TaxReturnLine['confidence'], { label: string; tone: BadgeTone }> = {
+  exact: { label: 'à reporter', tone: 'milestone' },
+  estimate: { label: 'estimation', tone: 'savings' },
+  todo: { label: 'à faire', tone: 'attention' },
+  check: { label: 'à vérifier', tone: 'attention' },
+  info: { label: 'à savoir', tone: 'neutral' },
 };
 
 const OfficialLink: React.FC<{ link: { label: string; url: string } }> = ({ link }) => (
@@ -67,7 +67,6 @@ export const TaxReturnHelper: React.FC<Props> = ({ data, taxEstimates, allowance
     <Card
       id="tax-return"
       title="Déclaration de revenus"
-      icon={ClipboardCheck}
       action={
         <label className="text-xs font-medium text-on-surface-variant flex items-center gap-2">
           Revenus de
@@ -112,20 +111,16 @@ export const TaxReturnHelper: React.FC<Props> = ({ data, taxEstimates, allowance
             </h4>
             <ul className="mt-1 divide-y divide-outline-variant">
               {s.lines.map(l => (
-                <li key={l.id} className="py-3 flex gap-3" data-testid={`tax-line-${l.id}`}>
+                <li key={l.id} className="py-3 flex flex-wrap gap-x-3 gap-y-1" data-testid={`tax-line-${l.id}`}>
                   <span className="w-24 shrink-0 text-xs font-medium text-primary tabular-nums pt-0.5">{l.box}</span>
-                  <div className="flex-1 min-w-0">
+                  <div className="grow basis-48 min-w-0">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <p className="text-sm font-medium text-on-surface">{l.label}</p>
-                      <span className="flex items-center gap-2">
+                      <span className="flex flex-wrap items-center gap-2">
                         {l.amount !== undefined && (
                           <span className="font-medium text-on-surface tabular-nums">{formatEUR(l.amount, 0)}</span>
                         )}
-                        <span
-                          className={`text-xs font-medium px-2 py-0.5 rounded-full ${BADGE[l.confidence].className}`}
-                        >
-                          {BADGE[l.confidence].label}
-                        </span>
+                        <Badge tone={BADGE[l.confidence].tone}>{BADGE[l.confidence].label}</Badge>
                       </span>
                     </div>
                     <p className="text-xs text-on-surface-variant mt-0.5">{l.note}</p>

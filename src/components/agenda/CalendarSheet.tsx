@@ -1,13 +1,13 @@
 // « Mettre dans Google Agenda » (Analyses › Agenda) : un lien par rendez-vous. Pécule ne se connecte
 // pas à l'agenda (aucune autorisation de plus) : Google Agenda s'ouvre déjà rempli.
 import React, { useMemo, useState } from 'react';
-import { CalendarPlus, Check, X } from 'lucide-react';
+import { CalendarPlus, Check } from 'lucide-react';
 import type { GlobalAppData } from '../../types';
 import { calendarDates, googleCalendarUrl } from '../../lib/calendarLinks';
 import { parseISODate } from '../../lib/dates';
 import { frenchDay, longDay, ordinalDay } from '../../lib/format';
 import { Modal } from '../Modal';
-import { IconButton } from '../ui';
+import { SheetHeader } from '../ui';
 
 interface Props {
   data: GlobalAppData;
@@ -20,15 +20,12 @@ export const CalendarSheet: React.FC<Props> = ({ data, today, onClose }) => {
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   return (
     <Modal open onClose={onClose} label="Mettre dans Google Agenda" variant="sheet" className="sm:max-w-lg p-4 sm:p-6">
-      <div className="flex items-start justify-between gap-2">
-        <h2 className="text-xl font-normal text-on-surface">Mettre dans Google Agenda</h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
-      </div>
-      <p className="mt-2 text-sm text-on-surface-variant">
-        Touchez une date : Google Agenda s'ouvre, déjà rempli. Choisissez l'alarme, puis enregistrez. Le titre et la
-        date partent chez Google, jamais les montants.
-      </p>
-      <ul className="mt-4 divide-y divide-outline-variant">
+      <SheetHeader
+        title="Mettre dans Google Agenda"
+        subtitle="Touchez une date : Google Agenda s'ouvre, déjà rempli. Choisissez l'alarme, puis enregistrez. Le titre et la date partent chez Google, jamais les montants."
+        onClose={onClose}
+      />
+      <ul className="divide-y divide-outline-variant">
         {dates.map(d => {
           const key = `${d.date} ${d.title}`,
             done = opened.has(key),

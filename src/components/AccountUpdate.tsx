@@ -9,7 +9,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { FiscalConfig, SavingsAccount } from '../types';
 import { Button } from './Button';
-import { Card, EmptyState, PageHeader } from './ui';
+import { Card, EmptyState, PageHeader, Section } from './ui';
 import { AccountUpdateRow } from './update/AccountUpdateRow';
 import {
   DEFAULT_ADJUST,
@@ -383,13 +383,13 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({
       <Dialog state={question} onClose={() => setQuestion(emptyDialog)} />
 
       {unconfirmed.length > 1 && (
-        <Button variant="tonal" onClick={confirmRest} className="mb-4 max-sm:w-full max-sm:h-12">
+        <Button variant="tonal" onClick={confirmRest} className="mb-4 max-sm:w-full">
           <CheckCheck className="w-4 h-4" aria-hidden="true" />{' '}
           {pendingCount > 0 ? 'Le reste est inchangé' : 'Tout est inchangé'}
         </Button>
       )}
 
-      <Card padding="none" className="overflow-hidden">
+      <Section>
         <ul className="divide-y divide-outline-variant" aria-label="Comptes à actualiser">
           {listed.map(account => (
             <AccountUpdateRow
@@ -416,7 +416,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({
             />
           ))}
         </ul>
-      </Card>
+      </Section>
 
       {onRateChanged && (
         <Button variant="text" size="sm" onClick={onRateChanged} className="mt-2 -ml-3">
@@ -431,7 +431,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({
             <Button
               variant="text"
               onClick={resetDrafts}
-              className="text-inverse-primary! enabled:hover:bg-inverse-primary/10!"
+              className="text-inverse-primary! enabled:hover:bg-inverse-primary/8!"
             >
               Abandonner
             </Button>

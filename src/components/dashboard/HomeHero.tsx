@@ -2,7 +2,7 @@
 import { type AvailabilitySegment, AvailabilityBar } from './AvailabilityBar';
 import { useCountUp } from '../../hooks/useCountUp';
 import { availabilitySlices } from '../../lib/home';
-import { Card, StatTile, DeltaBadge, MoneyText, Sparkline } from '../ui';
+import { DeltaBadge, HeroCard, MoneyText, Sparkline } from '../ui';
 import { formatEUR, slashDay } from '../../lib/format';
 import { AlertTriangle } from 'lucide-react';
 import type { HomeFigures } from './useHomeFigures';
@@ -26,7 +26,7 @@ const CountUpAmount = ({ amount }: { amount: number }) => {
   );
 };
 
-interface HeroCardProps {
+interface HomeHeroProps {
   figures: HomeFigures;
   /** Une part appartient aux parents : la phrase le dit. */
   hasParentalCapital: boolean;
@@ -34,7 +34,7 @@ interface HeroCardProps {
   moment?: string | null;
 }
 
-export const HeroCard = ({ figures, hasParentalCapital, moment }: HeroCardProps) => {
+export const HomeHero = ({ figures, hasParentalCapital, moment }: HomeHeroProps) => {
   const { mySavings, delta30, monthDelta, spark, availability, unlockCost } = figures;
   const segments: AvailabilitySegment[] = availabilitySlices(availability).map(s => ({ ...s, ...SLICE_STYLE[s.key] }));
   const showUnlockDetails =
@@ -42,39 +42,38 @@ export const HeroCard = ({ figures, hasParentalCapital, moment }: HeroCardProps)
     (unlockCost.extraTax >= 1 || unlockCost.closesPea || !!unlockCost.nextFree || unlockCost.unknown.length > 0);
 
   return (
-    <Card variant="elevated" aria-label="Mon épargne nette">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <StatTile
-          size="hero"
-          label="Mon épargne nette"
-          value={<CountUpAmount amount={mySavings} />}
-          delta={<DeltaBadge value={delta30} period="sur 30 jours" />}
-          hint={
+    <HeroCard
+      regionLabel="Mon épargne nette"
+      label="Mon épargne nette"
+      value={<CountUpAmount amount={mySavings} />}
+      delta={<DeltaBadge value={delta30} period="sur 30 jours" />}
+      hint={
+        <>
+          {/* Mode solo (après la restitution) : plus de mention des parents. */}
+          {hasParentalCapital ? 'Votre part, hors capital de vos parents' : 'Le total de vos comptes'}
+          {monthDelta !== null && (
             <>
-              {/* Mode solo (après la restitution) : plus de mention des parents. */}
-              {hasParentalCapital ? 'Votre part, hors capital de vos parents' : 'Le total de vos comptes'}
-              {monthDelta !== null && (
-                <>
-                  {' '}
-                  · <MoneyText value={monthDelta} signed decimals={0} tone="auto" className="font-medium" /> depuis le
-                  début du mois
-                </>
-              )}
-              {moment && <span className="block mt-1 text-sm font-medium text-on-surface">{moment}</span>}
+              {' '}
+              · <MoneyText value={monthDelta} signed decimals={0} tone="auto" className="font-medium" /> depuis le début
+              du mois
             </>
-          }
-        />
-        {spark.length >= 2 && (
+          )}
+          {moment && <span className="block mt-1 text-sm font-medium text-on-surface">{moment}</span>}
+        </>
+      }
+      aside={
+        spark.length >= 2 && (
           <div className="shrink-0 flex flex-col items-start sm:items-end gap-1">
             <Sparkline values={spark} width={200} height={56} className="max-w-full" />
             <p className="text-xs text-on-surface-variant">Tendance sur {spark.length} mois</p>
           </div>
-        )}
-      </div>
+        )
+      }
+    >
       <div className="mt-6 pt-5 border-t border-outline-variant">
         <AvailabilityBar segments={segments}>
           {showUnlockDetails && (
-            <div className="mt-4 rounded-xl bg-surface-container p-3 text-sm text-on-surface-variant space-y-1">
+            <div className="mt-4 rounded-xl bg-surface-container-lowest dark:bg-surface-container-high p-3 text-sm text-on-surface-variant space-y-1">
               {unlockCost.extraTax >= 1 && (
                 <p>
                   Tout retirer aujourd'hui :{' '}
@@ -103,6 +102,6 @@ export const HeroCard = ({ figures, hasParentalCapital, moment }: HeroCardProps)
           )}
         </AvailabilityBar>
       </div>
-    </Card>
+    </HeroCard>
   );
 };

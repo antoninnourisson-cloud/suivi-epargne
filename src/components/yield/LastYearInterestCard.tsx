@@ -1,6 +1,5 @@
 // Intérêts de l'année passée, compte par compte (premier trimestre).
 import React from 'react';
-import { Coins } from 'lucide-react';
 import { Card, MoneyText } from '../ui';
 import type { LastYearRow } from './interestModel';
 
@@ -9,7 +8,7 @@ export const LastYearInterestCard: React.FC<{ lastYear: number; rows: LastYearRo
   rows,
   total,
 }) => (
-  <Card title={`Intérêts de ${lastYear}`} icon={Coins}>
+  <Card title={`Intérêts de ${lastYear}`}>
     <ul aria-label={`Intérêts de ${lastYear} par compte`} className="divide-y divide-outline-variant">
       {rows.map(r => (
         <li key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">

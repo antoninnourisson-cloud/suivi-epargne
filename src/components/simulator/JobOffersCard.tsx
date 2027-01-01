@@ -2,7 +2,6 @@
 // compris (calcul dans lib/jobOffers). Rien n'est enregistré.
 import { clockDate } from '../../lib/clock';
 import React, { useId, useMemo, useState } from 'react';
-import { BriefcaseBusiness } from 'lucide-react';
 import type { FiscalConfig, WorkBenefits } from '../../types';
 import { formatEUR } from '../../lib/format';
 import { currentJob, evaluateOffer, type JobOffer } from '../../lib/jobOffers';
@@ -77,7 +76,7 @@ export const JobOffersCard: React.FC<Props> = ({ grossAnnual, workBenefits, fisc
     </tr>
   );
   return (
-    <Card title="Comparer deux emplois" icon={BriefcaseBusiness}>
+    <Card title="Comparer deux emplois">
       <p role="status" className="text-base text-on-surface">
         {Math.abs(diff) < 1 ? (
           "Changez un chiffre de l'offre : Pécule dit ce qu'il en reste vraiment."
@@ -88,49 +87,45 @@ export const JobOffersCard: React.FC<Props> = ({ grossAnnual, workBenefits, fisc
           </>
         )}
       </p>
-      <table className="mt-4 w-full text-sm">
-        <caption className="sr-only">Chaque mois, pour les deux emplois</caption>
-        <thead>
-          <tr>
-            <td />
-            {SIDES.map(s => (
-              <th
-                key={s.value}
-                scope="col"
-                className="pb-2 pl-2 text-right text-xs font-medium text-on-surface-variant"
-              >
-                {s.label}
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-sm">
+          <caption className="sr-only">Chaque mois, pour les deux emplois</caption>
+          <thead>
+            <tr>
+              <td />
+              {SIDES.map(s => (
+                <th
+                  key={s.value}
+                  scope="col"
+                  className="pb-2 pl-2 text-right text-xs font-medium text-on-surface-variant"
+                >
+                  {s.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {row('Versé, impôt déduit', r => r.net)}
+            {(results.current.meals > 0 || results.offer.meals > 0) && row('Tickets à dépenser', r => r.meals)}
+            {(results.current.transport > 0 || results.offer.transport > 0) &&
+              row('Transport à payer', r => -r.transport, true)}
+          </tbody>
+          <tfoot>
+            <tr className="border-t border-outline font-medium text-on-surface">
+              <th scope="row" className="py-2 pr-2 text-left font-medium">
+                Reste par mois
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {row('Versé, impôt déduit', r => r.net)}
-          {(results.current.meals > 0 || results.offer.meals > 0) && row('Tickets à dépenser', r => r.meals)}
-          {(results.current.transport > 0 || results.offer.transport > 0) &&
-            row('Transport à payer', r => -r.transport, true)}
-        </tbody>
-        <tfoot>
-          <tr className="border-t border-outline font-medium text-on-surface">
-            <th scope="row" className="py-2 pr-2 text-left font-medium">
-              Reste par mois
-            </th>
-            {SIDES.map(s => (
-              <td key={s.value} className="py-2 pl-2 text-right tabular-nums">
-                <MoneyText value={results[s.value].total} decimals={0} />
-              </td>
-            ))}
-          </tr>
-        </tfoot>
-      </table>
+              {SIDES.map(s => (
+                <td key={s.value} className="py-2 pl-2 text-right tabular-nums">
+                  <MoneyText value={results[s.value].total} decimals={0} />
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
       <div className="mt-6 space-y-4">
-        <SegmentedButton
-          label="Emploi à remplir"
-          options={SIDES}
-          value={side}
-          onChange={setSide}
-          className="w-full [&>button]:flex-1"
-        />
+        <SegmentedButton label="Emploi à remplir" options={SIDES} value={side} onChange={setSide} width="full" />
         {field('grossAnnual', 'Salaire brut par an, primes comprises', '€')}
         <Disclosure title="Tickets, mutuelle, transport" appearance="inline" headingLevel={4}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{PERKS.map(p => field(p.key, p.label, p.suffix))}</div>

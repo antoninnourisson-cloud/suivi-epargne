@@ -5,7 +5,7 @@ import type { ExtraNature } from '../../../types';
 import { clockMs } from '../../../lib/clock';
 import { parseAmount } from '../../../lib/payDraft';
 import { newAddedRow, type AddedRow } from '../../../lib/payDraftPlan';
-import { Button, IconButton } from '../../ui';
+import { Button, IconButton, AmountField } from '../../ui';
 import type { PayForm } from '../usePayReceivedForm';
 import { PayGroupHeading } from './PayGroupHeading';
 import { PayLineItem } from './PayLineItem';
@@ -105,20 +105,12 @@ const AddedAccountItem: React.FC<{ row: AddedRow; plan: PayForm['plan'] }> = ({ 
           </option>
         ))}
       </select>
-      <label className="flex items-center gap-1">
-        <span className="sr-only">Montant versé sur l'autre compte</span>
-        <input
-          type="text"
-          inputMode="decimal"
-          value={a.amount}
-          onChange={e => patch({ amount: e.target.value })}
-          aria-invalid={invalid || undefined}
-          className="w-24 h-12 sm:h-10 px-2 text-right text-sm tabular-nums rounded-xs bg-transparent border border-outline text-on-surface aria-[invalid=true]:border-error aria-[invalid=true]:border-2"
-        />
-        <span className="text-sm text-on-surface-variant" aria-hidden="true">
-          €
-        </span>
-      </label>
+      <AmountField
+        label="Montant versé sur l'autre compte"
+        value={a.amount}
+        onChange={v => patch({ amount: v })}
+        invalid={invalid}
+      />
       <IconButton
         icon={X}
         label="Retirer cet autre compte"

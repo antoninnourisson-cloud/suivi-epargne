@@ -166,3 +166,27 @@ test('Lien direct ?action=wish : la feuille s’ouvre sur Envie, le clavier va s
   await expect(dialog.getByLabel('Nom')).toBeFocused();
   await expect(dialog.getByLabel('Montant')).toHaveCount(0);
 });
+
+test('un nom de 150 caractères sans espace : la suppression s’annule toujours, à 360 px', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'écran de téléphone seulement');
+  await page.setViewportSize({ width: 360, height: 780 });
+  await openDemo(page);
+  await goTo(page, 'Envies', isMobile);
+  const name = 'Reference'.padEnd(150, '0123456789');
+  await page.getByRole('button', { name: 'Ajouter une envie' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Nouvelle envie' });
+  await sheet.getByLabel('Nom').fill(name);
+  await sheet.getByRole('textbox', { name: 'Prix', exact: true }).fill('249,90');
+  await sheet.getByRole('button', { name: "Ajouter l'envie" }).click();
+  await expect(sheet).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await page.getByRole('button', { name: `Supprimer ${name}` }).click();
+  const undo = page.getByRole('button', { name: 'Annuler' });
+  await expect(undo).toBeInViewport({ ratio: 1 });
+  await undo.click();
+  await expect(page.getByRole('button', { name: `Supprimer ${name}` })).toHaveCount(1);
+});

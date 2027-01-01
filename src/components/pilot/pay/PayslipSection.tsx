@@ -44,7 +44,7 @@ export const PayslipSection: React.FC<{
         </p>
       ) : imp.draft ? (
         <div className="mt-3">
-          <PayslipDraftCard imp={imp} keysNoteId={`${ids}-keys`} variant="outlined" />
+          <PayslipDraftCard imp={imp} keysNoteId={`${ids}-keys`} />
         </div>
       ) : (
         <>
@@ -53,7 +53,7 @@ export const PayslipSection: React.FC<{
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <PayslipPickButtons imp={imp} keysNoteId={`${ids}-keys`} />
-            <Button variant="text" onClick={imp.startManual} className="max-sm:h-12">
+            <Button variant="text" onClick={imp.startManual}>
               <PenLine className="w-4 h-4" aria-hidden="true" /> Saisir à la main
             </Button>
           </div>

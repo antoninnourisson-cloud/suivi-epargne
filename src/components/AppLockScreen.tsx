@@ -108,7 +108,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = props => {
             {biometricOn && (
               <Button
                 variant="filled"
-                className="w-full h-14!"
+                size="lg"
+                className="w-full"
                 onClick={() => {
                   void attemptBiometric();
                 }}

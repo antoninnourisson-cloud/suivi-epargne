@@ -25,6 +25,16 @@ const base = (over: Partial<GlobalAppData> = {}): GlobalAppData => ({
 const NOW = new Date(2026, 9, 1, 9); // 1er octobre 2026
 
 describe('buildAgenda', () => {
+  it('la révision des taux ne concerne que les livrets réglementés', () => {
+    const rates = (type: AccountType) =>
+      buildAgenda(base({ accounts: [acc({ id: 'c', type })] }), NOW)
+        .events.filter(e => e.kind === 'rates')
+        .map(e => e.date);
+    expect(rates(AccountType.LDDS)).toEqual(['2027-02-01', '2027-08-01']);
+    expect(rates(AccountType.PEA)).toEqual([]);
+    expect(buildAgenda(base(), NOW).events.some(e => e.kind === 'rates')).toBe(false);
+  });
+
   it('rassemble paies, prélèvements, révisions de taux, restitution et rendez-vous annuels', () => {
     const data = base({
       accounts: [

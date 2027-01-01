@@ -25,7 +25,7 @@ export const StatTile: React.FC<StatTileProps> = ({
     <p className="text-sm font-medium text-on-surface-variant">{label}</p>
     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
       <p
-        className={`${size === 'hero' ? 'text-[44px] leading-[52px] font-normal tracking-tight' : 'text-[28px] leading-9 font-normal'} text-on-surface tabular-nums`}
+        className={`${size === 'hero' ? 'text-hero font-normal tracking-tight' : 'text-screen font-normal'} text-on-surface tabular-nums`}
       >
         {value}
       </p>

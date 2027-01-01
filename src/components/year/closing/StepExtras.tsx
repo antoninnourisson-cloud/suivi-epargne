@@ -17,7 +17,7 @@ const ActionButton: React.FC<{
   variant: 'tonal' | 'outlined' | 'text' | 'filled';
   run: (action: YearClosingAction) => void;
 }> = ({ button: b, variant, run }) => (
-  <Button variant={variant} className="max-sm:h-12" onClick={() => run(b.action)}>
+  <Button variant={variant} onClick={() => run(b.action)}>
     {b.label}
   </Button>
 );

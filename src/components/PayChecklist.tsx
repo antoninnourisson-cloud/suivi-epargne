@@ -38,7 +38,7 @@ import { elideDe, formatEUR, formatMonth, frenchDay, toInputAmount } from '../li
 import { parseFrenchNumber } from '../lib/numbers';
 import { EPS, round2 } from '../lib/money';
 import { Info, CheckCircle2, RotateCcw, Wallet, PenLine, Plus, Sigma, ListChecks } from 'lucide-react';
-import { Button, Card, MoneyText } from './ui';
+import { AmountField, Badge, Button, Card, MoneyText } from './ui';
 import { allocationSentence, payBalanceBefore, type PayAllocation, type PayDistribution } from '../lib/payDistribution';
 import {
   barDecimals,
@@ -301,23 +301,13 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
           {isDone ? (
             <MoneyText value={entry.amount} className="shrink-0 text-sm font-medium text-on-surface pt-2.5" />
           ) : (
-            <label className="flex items-center gap-1 shrink-0">
-              <span className="sr-only">Montant réel {elideDe(l.label)}</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={drafts[l.key] ?? toInputAmount(l.amount)}
-                onChange={e => setDrafts(d => ({ ...d, [l.key]: e.target.value }))}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') check(l);
-                }}
-                aria-invalid={invalid || undefined}
-                className="w-24 h-12 sm:h-10 px-2 text-right text-sm tabular-nums font-medium rounded-xs bg-transparent border border-outline text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none aria-[invalid=true]:border-error aria-[invalid=true]:border-2"
-              />
-              <span className="text-sm text-on-surface-variant" aria-hidden="true">
-                €
-              </span>
-            </label>
+            <AmountField
+              label={`Montant réel ${elideDe(l.label)}`}
+              value={drafts[l.key] ?? toInputAmount(l.amount)}
+              onChange={v => setDrafts(d => ({ ...d, [l.key]: v }))}
+              onEnter={() => check(l)}
+              invalid={invalid}
+            />
           )}
         </div>
         {/* Hors du <label> : un bouton ne se place pas dans la zone qui coche la ligne. */}
@@ -335,17 +325,9 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
   };
 
   const progress = declared && checkable.length > 0 && (
-    <span
-      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-sm text-xs font-medium tabular-nums ${allDone ? 'bg-primary-container text-on-primary-container' : 'bg-secondary-container text-on-secondary-container'}`}
-    >
-      {allDone ? (
-        <>
-          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Tout est fait
-        </>
-      ) : (
-        `${doneLines.length}/${checkable.length} faits`
-      )}
-    </span>
+    <Badge tone={allDone ? 'milestone' : 'savings'} icon={allDone ? CheckCircle2 : undefined}>
+      {allDone ? 'Tout est fait' : `${doneLines.length}/${checkable.length} faits`}
+    </Badge>
   );
   // Paie attendue (pas encore déclarée) : date du jour de paie, sinon rien à annoncer.
   const expectedOn =
@@ -395,7 +377,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
   );
 
   return (
-    <Card id="pay-checklist" title="Ma paie" icon={Wallet} action={progress}>
+    <Card id="pay-checklist" title="Ma paie" action={progress}>
       <p className="text-sm text-on-surface -mt-1">{headline}</p>
       <PayBar bar={bar} decimals={decimals} notes={{ savings: savingsNote }} settled={allDone} className="mt-4" />
       {cutSentence && <p className="mt-3 text-sm text-on-surface-variant max-w-2xl">{cutSentence}</p>}
@@ -511,7 +493,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
             setDrafts({});
             onReset();
           }}
-          className="mt-2 -ml-3 max-sm:h-12"
+          className="mt-2 -ml-3"
         >
           <RotateCcw className="w-4 h-4" aria-hidden="true" /> Recalculer le plan sur les soldes actuels
         </Button>
@@ -538,15 +520,15 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
         <div className="mt-4 flex flex-wrap gap-2">
           {declared ? (
             <>
-              <Button variant="outlined" onClick={() => setSheet({ editPayId: pay!.id })} className="max-sm:h-12">
+              <Button variant="outlined" onClick={() => setSheet({ editPayId: pay!.id })}>
                 <PenLine className="w-4 h-4" aria-hidden="true" /> Modifier la paie
               </Button>
-              <Button variant="text" onClick={() => setSheet({})} className="max-sm:h-12">
+              <Button variant="text" onClick={() => setSheet({})}>
                 <Plus className="w-4 h-4" aria-hidden="true" /> Autre argent reçu
               </Button>
             </>
           ) : (
-            <Button onClick={() => setSheet({})} className="max-sm:h-12">
+            <Button onClick={() => setSheet({})}>
               <Wallet className="w-4 h-4" aria-hidden="true" /> J'ai reçu ma paie
             </Button>
           )}

@@ -2,7 +2,6 @@
 // laisse vraiment sur le compte (calculs dans lib/salaryPower).
 import { clockDate } from '../../lib/clock';
 import React, { useId, useMemo, useState } from 'react';
-import { TrendingUp } from 'lucide-react';
 import type { FiscalConfig, PayslipRecord, WorkBenefits } from '../../types';
 import type { IncomeInput } from '../../lib/finance';
 import { netOfRaise, salaryVsPrices } from '../../lib/salaryPower';
@@ -28,7 +27,7 @@ export const SalaryPowerCard: React.FC<Props> = ({ payslips, income, fiscalConfi
     : 0;
   if (!result && !waitingFor && !hasSalary) return null;
   return (
-    <Card title="Préparer une augmentation" icon={TrendingUp}>
+    <Card title="Préparer une augmentation">
       {result && (
         <p className="text-base text-on-surface">
           De {result.fromYear} à {result.toYear}, votre salaire brut : {pct(result.salary)}. Les prix :{' '}

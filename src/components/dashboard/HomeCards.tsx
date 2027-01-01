@@ -1,8 +1,8 @@
 // Cartes simples de l'Accueil : premier lancement, épargne de précaution, prochaines
 // échéances, prélèvements des 7 prochains jours. Rendu seul : les calculs viennent de lib.
 import React, { useId, useState } from 'react';
-import { CalendarDays, ChevronDown, LifeBuoy, Sprout } from 'lucide-react';
-import { Button, Card, MoneyText, SegmentedButton } from '../ui';
+import { ChevronDown, Sprout } from 'lucide-react';
+import { Button, Card, MoneyText, SegmentedButton, Section } from '../ui';
 import { formatEUR, frenchDay } from '../../lib/format';
 import { parseISODate } from '../../lib/dates';
 import { survivalLabel, type EmergencyFund } from '../../lib/planning';
@@ -31,7 +31,7 @@ export const WelcomeCard: React.FC<{ onAddAccount?: () => void; onNavigate?: (vi
     <span className="mx-auto mb-4 w-14 h-14 rounded-2xl bg-primary-container text-on-primary-container flex items-center justify-center">
       <Sprout className="w-7 h-7" aria-hidden="true" />
     </span>
-    <h2 id="welcome-title" className="text-[28px] leading-9 font-normal text-on-surface">
+    <h2 id="welcome-title" className="text-screen font-normal text-on-surface">
       Bienvenue dans Pécule
     </h2>
     <p className="text-on-surface-variant mt-2">Trois étapes pour faire pousser votre épargne :</p>
@@ -65,7 +65,6 @@ export const EmergencyCard: React.FC<{ emergency: EmergencyFund; onSetMonths?: (
 }) => (
   <Card
     title="Épargne de précaution"
-    icon={LifeBuoy}
     action={
       <p className="text-base font-medium text-on-surface tabular-nums whitespace-nowrap">
         {fmtEUR(emergency.current)}{' '}
@@ -125,9 +124,8 @@ export const AgendaCard: React.FC<{
   debits?: UpcomingDebit[];
   onNavigate?: (view: View) => void;
 }> = ({ events, debits = [], onNavigate }) => (
-  <Card
+  <Section
     title="Prochaines échéances"
-    icon={CalendarDays}
     action={
       onNavigate && (
         <Button variant="text" onClick={() => onNavigate('agenda')} className="-my-2">
@@ -145,7 +143,7 @@ export const AgendaCard: React.FC<{
       ))}
     </ul>
     {debits.length > 0 && <UpcomingDebits debits={debits} separated={events.length > 0} />}
-  </Card>
+  </Section>
 );
 
 const UpcomingDebits: React.FC<{ debits: UpcomingDebit[]; separated: boolean }> = ({ debits, separated }) => {
@@ -158,7 +156,7 @@ const UpcomingDebits: React.FC<{ debits: UpcomingDebit[]; separated: boolean }> 
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         aria-controls={listId}
-        className="w-full min-h-12 flex items-center justify-between gap-3 text-sm text-left rounded-xl hover:bg-on-surface/4"
+        className="w-full min-h-12 flex items-center justify-between gap-3 text-sm text-left rounded-xl hover:bg-on-surface/8"
       >
         <span className="min-w-0 font-medium text-on-surface">
           {debits.length > 1 ? `${debits.length} prélèvements` : '1 prélèvement'} sous 7 jours

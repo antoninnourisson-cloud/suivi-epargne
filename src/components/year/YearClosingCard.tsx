@@ -50,7 +50,7 @@ export const YearClosingCard: React.FC<YearClosingCardProps> = ({ data, onOpen, 
             </p>
           </div>
           {applies && (
-            <Button variant="text" className="max-sm:h-12" onClick={onOpen}>
+            <Button variant="text" onClick={onOpen}>
               Revoir {year}
             </Button>
           )}
@@ -78,7 +78,7 @@ export const YearClosingCard: React.FC<YearClosingCardProps> = ({ data, onOpen, 
             {summary}
           </p>
         </div>
-        <Button variant={closing.closedOn ? 'text' : 'tonal'} className="max-sm:h-12" onClick={onOpen}>
+        <Button variant={closing.closedOn ? 'text' : 'tonal'} onClick={onOpen}>
           {closing.closedOn ? 'Voir la clôture' : 'Ouvrir la clôture'}
         </Button>
       </div>

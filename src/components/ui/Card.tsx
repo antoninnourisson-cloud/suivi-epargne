@@ -1,16 +1,15 @@
-// Carte Material 3. Trois variantes :
-// - outlined (défaut) : surface claire bordée, pour les blocs d'information ;
-// - filled : surface teintée, pour regrouper sans bordure ;
-// - elevated : légère ombre, pour ce qui doit ressortir.
+// Carte : « ici, on décide quelque chose ». Une simple liste est une `Section` ; le chiffre de l'écran, une
+// `HeroCard`. Deux variantes, sans ombre (réservée à ce qui flotte) :
+// - outlined (défaut) : surface claire bordée ;
+// - filled : surface teintée, pour un état vide ou un rappel.
 // `title` crée un en-tête titré (h3 par défaut) relié à la section pour les lecteurs d'écran.
 import React, { useId } from 'react';
 
-type Variant = 'outlined' | 'filled' | 'elevated';
+type Variant = 'outlined' | 'filled';
 
 const VARIANTS: Record<Variant, string> = {
   outlined: 'bg-surface-container-lowest dark:bg-surface-container-low border border-outline-variant',
   filled: 'bg-surface-container-highest dark:bg-surface-container-high',
-  elevated: 'bg-surface-container-low shadow-sm',
 };
 
 interface CardProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {

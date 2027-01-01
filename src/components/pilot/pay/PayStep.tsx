@@ -73,16 +73,16 @@ export const PayStep: React.FC<{
               onClose();
               onDeletePay(existing.id);
             }}
-            className="mr-auto -ml-3 text-error! max-sm:h-12"
+            className="mr-auto -ml-3 text-error!"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />{' '}
             {existing.kind === 'extra' ? 'Supprimer ce versement' : 'Supprimer cette paie'}
           </Button>
         )}
-        <Button variant="text" onClick={onClose} className="max-sm:h-12">
+        <Button variant="text" onClick={onClose}>
           Annuler
         </Button>
-        <Button onClick={goToPlan} disabled={!step1Ok || !!imp.draft} className="max-sm:h-12">
+        <Button onClick={goToPlan} disabled={!step1Ok || !!imp.draft}>
           Voir la répartition
         </Button>
       </SheetFooter>

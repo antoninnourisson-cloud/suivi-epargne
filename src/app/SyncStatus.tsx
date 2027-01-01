@@ -8,7 +8,7 @@ import { RefreshCw } from 'lucide-react';
 import type { SyncBlockReason, SyncPhase } from '../lib/sync/syncStatus';
 import { syncErrorText } from '../lib/syncErrors';
 import { Modal } from '../components/Modal';
-import { Button } from '../components/ui';
+import { Button, SheetHeader } from '../components/ui';
 import { timeOf, shortDay } from '../lib/format';
 
 const DOT: Record<SyncPhase['kind'], string> = {
@@ -185,7 +185,7 @@ const SyncDetail: React.FC<Omit<SyncDetailSheetProps, 'open'>> = ({
   const reconnect = phase.kind === 'blocked' && phase.reason === 'session';
   return (
     <>
-      <h2 className="text-2xl text-on-surface mb-3">Synchronisation avec Drive</h2>
+      <SheetHeader title="Synchronisation avec Drive" className="mb-3" />
       <p className="flex items-start gap-2 text-on-surface">
         <span className={`w-2.5 h-2.5 mt-1.5 rounded-full shrink-0 ${DOT[phase.kind]}`} aria-hidden="true"></span>
         {syncHeadline(phase, pending, atRisk)}

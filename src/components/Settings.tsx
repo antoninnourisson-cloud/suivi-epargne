@@ -305,7 +305,7 @@ export const Settings: React.FC<SettingsProps> = ({
   );
 
   return (
-    <div className="max-w-3xl mx-auto animate-fade-in pb-20">
+    <div className="max-w-3xl mx-auto animate-fade-in">
       <PageHeader
         title="Paramètres"
         subtitle="Vos avantages et la fiscalité, les préférences de l'app, la sécurité et vos sauvegardes. Ouvrez une carte pour la modifier."

@@ -1,9 +1,9 @@
 // Feuille « Catégories » des envies : ajouter, renommer, retirer. Une catégorie qui a encore
 // des envies (à acheter ou achetées) ne se retire qu'en les déplaçant dans une autre.
 import React, { useRef, useState } from 'react';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Modal } from '../Modal';
-import { Button, IconButton, TextField } from '../ui';
+import { Button, IconButton, TextField, SheetHeader } from '../ui';
 
 interface WishCategoriesSheetProps {
   categories: string[];
@@ -78,13 +78,13 @@ export const WishCategoriesSheet: React.FC<WishCategoriesSheetProps> = ({
       closeOnScrim={false}
       className="sm:max-w-lg p-4 sm:p-6"
     >
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-normal text-on-surface outline-none">
-          Catégories
-        </h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3 -mt-2" />
-      </div>
-      <p className="text-sm text-on-surface-variant mb-2">Renommer une catégorie la change aussi pour ses envies.</p>
+      <SheetHeader
+        title="Catégories"
+        titleRef={headingRef}
+        subtitle="Renommer une catégorie la change aussi pour ses envies."
+        onClose={onClose}
+        className="mb-2"
+      />
 
       <ul aria-label="Catégories" className="divide-y divide-outline-variant">
         {categories.map(name => (
@@ -107,11 +107,10 @@ export const WishCategoriesSheet: React.FC<WishCategoriesSheetProps> = ({
                       setEditing(null);
                       setError(null);
                     }}
-                    className="max-sm:h-12"
                   >
                     Annuler
                   </Button>
-                  <Button type="submit" className="max-sm:h-12">
+                  <Button type="submit">
                     <Check className="w-4 h-4" aria-hidden="true" /> Enregistrer
                   </Button>
                 </div>
@@ -141,12 +140,10 @@ export const WishCategoriesSheet: React.FC<WishCategoriesSheetProps> = ({
                   )}
                 />
                 <div className="flex flex-wrap justify-end gap-2">
-                  <Button variant="text" onClick={() => setRemoving(null)} className="max-sm:h-12">
+                  <Button variant="text" onClick={() => setRemoving(null)}>
                     Annuler
                   </Button>
-                  <Button onClick={confirmRemove} className="max-sm:h-12">
-                    Déplacer et retirer
-                  </Button>
+                  <Button onClick={confirmRemove}>Déplacer et retirer</Button>
                 </div>
               </div>
             ) : (
@@ -195,7 +192,7 @@ export const WishCategoriesSheet: React.FC<WishCategoriesSheetProps> = ({
           autoComplete="off"
           className="flex-1"
         />
-        <Button type="submit" variant="tonal" className="mt-7 max-sm:h-12">
+        <Button type="submit" variant="tonal" className="mt-7">
           <Plus className="w-4 h-4" aria-hidden="true" /> Ajouter
         </Button>
       </form>
@@ -205,9 +202,7 @@ export const WishCategoriesSheet: React.FC<WishCategoriesSheetProps> = ({
         </p>
       )}
       <div className="mt-6 flex justify-end">
-        <Button onClick={onClose} className="max-sm:h-12">
-          Terminé
-        </Button>
+        <Button onClick={onClose}>Terminé</Button>
       </div>
     </Modal>
   );

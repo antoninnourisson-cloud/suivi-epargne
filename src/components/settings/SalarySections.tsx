@@ -480,7 +480,7 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
                   icon={Trash2}
                   tone="danger"
                   onClick={() => removeBracket(index)}
-                  className="mt-[30px]"
+                  className="mt-7.5"
                 />
               </li>
             );

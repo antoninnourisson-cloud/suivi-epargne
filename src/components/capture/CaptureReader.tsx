@@ -2,11 +2,11 @@
 // aperçu, haut et bas à cacher avant l'envoi, puis lecture par Gemini. Rien ne part avant
 // « Lire l'image ». La suite (remplir Actualiser, ou l'abonnement) est à l'appelant.
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyRound, Upload, X } from 'lucide-react';
+import { KeyRound, Upload } from 'lucide-react';
 import { CaptureError, describeCaptureError } from '../../services/captureReader';
 import { isDemoSession } from '../../services/statementReader';
 import { Modal } from '../Modal';
-import { Button, IconButton, SheetFooter } from '../ui';
+import { Button, SheetFooter, SheetHeader } from '../ui';
 import { cropImage } from './cropImage';
 import { fileToDataUrl } from '../../lib/readFile';
 
@@ -123,11 +123,7 @@ export const CaptureReader = <T,>({
 
   return (
     <Modal open onClose={onClose} label={title} variant="sheet" className="max-w-lg p-4 sm:p-6" closeOnScrim={!busy}>
-      <div className="flex justify-between items-start gap-2">
-        <h2 className="text-2xl font-normal text-on-surface">{title}</h2>
-        <IconButton icon={X} label="Fermer" onClick={onClose} className="-mr-3" />
-      </div>
-      <p className="mt-2 text-sm text-on-surface-variant">{intro}</p>
+      <SheetHeader title={title} subtitle={intro} onClose={onClose} />
       {isDemoSession() ? (
         <p className="mt-3 text-xs text-on-surface-variant">Mode démo : une lecture fictive, rien n'est envoyé.</p>
       ) : (
@@ -191,7 +187,7 @@ export const CaptureReader = <T,>({
           </Button>
         )}
         <Button variant={file ? 'text' : 'filled'} onClick={() => inputRef.current?.click()} disabled={busy}>
-          <Upload className="w-4 h-4" aria-hidden="true" /> {file ? 'Autre image' : 'Choisir'}
+          <Upload className="w-4 h-4" aria-hidden="true" /> {file ? 'Autre fichier' : 'Choisir'}
         </Button>
         {file && (
           <Button onClick={() => void submit()} disabled={!canRead || busy} isLoading={busy} loadingLabel="Lecture…">

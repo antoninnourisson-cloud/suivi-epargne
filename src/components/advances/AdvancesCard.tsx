@@ -1,7 +1,7 @@
 // « Argent avancé » (Comptes) : frais de travail en attente et un solde par personne, avec un
 // message prêt à envoyer. La carte n'existe que s'il y a quelque chose à régler.
 import React, { useMemo, useState } from 'react';
-import { Check, HandCoins, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { Check, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import type { Advance, PayRecord } from '../../types';
 import { knownPeople, pendingAdvances, personBalances, settleMessage, type PersonBalance } from '../../lib/advances';
 import { localTodayISO, parseISODate } from '../../lib/dates';
@@ -93,7 +93,7 @@ export const AdvancesCard: React.FC<AdvancesCardProps> = ({ advances, pays, onUp
   return (
     <>
       {pending.length > 0 && (
-        <Card title="Argent avancé" icon={HandCoins} data-testid="advances">
+        <Card title="Argent avancé" data-testid="advances">
           <div className="space-y-5">
             {work.length > 0 && (
               <section aria-label="Pour votre travail">
@@ -101,7 +101,7 @@ export const AdvancesCard: React.FC<AdvancesCardProps> = ({ advances, pays, onUp
                   Votre travail vous doit <MoneyText value={work.reduce((s, a) => s + a.amount, 0)} />
                 </h4>
                 <ul className="mt-1">{work.map(row)}</ul>
-                <Button variant="tonal" className="mt-1 max-sm:h-12" onClick={() => settle(work, 'Frais remboursés')}>
+                <Button variant="tonal" className="mt-1" onClick={() => settle(work, 'Frais remboursés')}>
                   <Check className="w-4 h-4" aria-hidden="true" /> Remboursé
                 </Button>
               </section>
@@ -123,22 +123,18 @@ export const AdvancesCard: React.FC<AdvancesCardProps> = ({ advances, pays, onUp
                 </h4>
                 <ul className="mt-1">{b.items.map(row)}</ul>
                 <div className="mt-1 flex flex-wrap gap-2">
-                  <Button
-                    variant="tonal"
-                    className="max-sm:h-12"
-                    onClick={() => settle(b.items, `Réglé avec ${b.who}`)}
-                  >
+                  <Button variant="tonal" onClick={() => settle(b.items, `Réglé avec ${b.who}`)}>
                     <Check className="w-4 h-4" aria-hidden="true" /> Réglé
                   </Button>
                   {Math.abs(b.net) >= 0.005 && (
-                    <Button variant="outlined" className="max-sm:h-12" onClick={() => void send(b)}>
+                    <Button variant="outlined" onClick={() => void send(b)}>
                       <Send className="w-4 h-4" aria-hidden="true" /> Envoyer un message
                     </Button>
                   )}
                 </div>
               </section>
             ))}
-            <Button variant="text" className="-ml-3 max-sm:h-12" onClick={() => setSheet({})}>
+            <Button variant="text" className="-ml-3" onClick={() => setSheet({})}>
               <Plus className="w-4 h-4" aria-hidden="true" /> Ajouter une ligne
             </Button>
           </div>

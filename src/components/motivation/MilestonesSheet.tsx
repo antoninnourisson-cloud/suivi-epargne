@@ -1,11 +1,11 @@
 // Feuille « Vos jalons » : chaque jalon, atteint ou non, avec son avancement. Sobre : pas
 // d'animation ni de son, l'état est toujours écrit (jamais porté par la seule couleur).
 import React from 'react';
-import { Check, Flag, X } from 'lucide-react';
+import { Check, Flag } from 'lucide-react';
 import type { Milestone } from '../../lib/motivation';
 import { formatEUR, formatPeriod } from '../../lib/format';
 import { Modal } from '../Modal';
-import { Button, IconButton } from '../ui';
+import { Button, SheetHeader } from '../ui';
 
 export interface MilestoneForecastView {
   dates: Record<string, string>;
@@ -28,17 +28,11 @@ export const MilestonesSheet: React.FC<MilestonesSheetProps> = ({ open, onClose,
   const estimated = Object.keys(forecast?.dates ?? {}).some(id => !id.startsWith('loan-'));
   return (
     <Modal open={open} onClose={onClose} label="Vos jalons" variant="sheet" className="max-w-lg p-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[22px] leading-7 font-normal text-on-surface flex items-center gap-2">
-            <Flag className="w-5 h-5 text-primary" aria-hidden="true" /> Vos jalons
-          </h2>
-          <p className="mt-1 text-sm text-on-surface-variant">
-            {achieved} atteint{achieved > 1 ? 's' : ''} sur {milestones.length}
-          </p>
-        </div>
-        <IconButton label="Fermer" icon={X} onClick={onClose} className="-m-3" />
-      </div>
+      <SheetHeader
+        title="Vos jalons"
+        subtitle={`${achieved} atteint${achieved > 1 ? 's' : ''} sur ${milestones.length}`}
+        onClose={onClose}
+      />
       <ul className="mt-5 space-y-2">
         {milestones.map(m => {
           const pct = Math.round((m.progress ?? 0) * 100);

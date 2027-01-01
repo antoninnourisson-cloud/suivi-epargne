@@ -157,7 +157,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
                     { accountId: eligible.find(a => !split!.some(r => r.accountId === a.id))!.id, pct: 0 },
                   ])
                 }
-                className="-ml-3 max-sm:h-12"
+                className="-ml-3"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" /> Ajouter un compte
               </Button>

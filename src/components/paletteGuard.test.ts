@@ -147,12 +147,12 @@ describe('un rôle, un sens', () => {
   const PARENTS = [
     'components/AccountsView.tsx',
     'components/Agenda.tsx',
-    'components/Journal.tsx',
     'components/ParentalShare.tsx',
     'components/RestitutionPanel.tsx',
     'components/accounts/AccountDetails.tsx',
     'components/accounts/form/CapitalSection.tsx',
     'components/pilot/BookletFill.tsx',
+    'components/ui/Badge.tsx',
     'components/update/AccountUpdateRow.tsx',
     'components/yield/InterestSummary.tsx',
   ];
@@ -162,6 +162,8 @@ describe('un rôle, un sens', () => {
 
   it('l’or n’habille que l’argent des parents', () => {
     expect(using(role('parents'))).toEqual(PARENTS);
+    // La pastille du kit porte la couleur : ceux qui la demandent sont déclarés aussi.
+    expect(using(/tone(?:=|: )["'{]*parents/)).toEqual(['components/Journal.tsx']);
   });
 
   it('plus de rôle « tertiaire », ni de couleur écrite en dur dans un écran', () => {
@@ -178,10 +180,11 @@ describe('un rôle, un sens', () => {
   it('le rouge d’une perte ne vient que d’un montant qui baisse, jamais d’un retrait voulu', () => {
     expect(using(role('loss'))).toEqual([
       'components/dashboard/SavingsCard.tsx',
-      'components/ui/DeltaBadge.tsx',
+      'components/ui/Badge.tsx',
       'components/ui/MoneyText.tsx',
       'components/yield/RateTableCard.tsx',
     ]);
+    expect(using(/<Badge[^>]*tone=[^>]*loss/)).toEqual(['components/ui/DeltaBadge.tsx']);
   });
 });
 

@@ -19,7 +19,7 @@ import { withBalanceCheck } from '../lib/commands/accounts';
 import { localTodayISO } from '../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../lib/freshness';
 import { ACCOUNT_TYPE_LABELS, totalsForTag } from '../lib/accountTypes';
-import { Button, Card, Chip, MoneyText, OverflowMenu, PageHeader } from './ui';
+import { Button, Chip, MoneyText, OverflowMenu, PageHeader, Section } from './ui';
 
 interface AccountsViewProps {
   accounts: SavingsAccount[];
@@ -103,7 +103,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     handleSaveAccount(withBalanceCheck(acc, localTodayISO(), clockDate().toISOString()));
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Mes comptes"
         subtitle={
@@ -143,7 +143,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <div className="space-y-2">
               <div role="group" aria-label="Filtrer par étiquette" className="flex flex-wrap items-center gap-2">
                 <Tag className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
-                <Chip selected={!effectiveTagFilter} onClick={() => setActiveTagFilter(null)} className="max-sm:h-12">
+                <Chip selected={!effectiveTagFilter} onClick={() => setActiveTagFilter(null)}>
                   Tous
                 </Chip>
                 {allTags.map(t => (
@@ -151,7 +151,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     key={t}
                     selected={effectiveTagFilter === t}
                     onClick={() => setActiveTagFilter(t === effectiveTagFilter ? null : t)}
-                    className="max-sm:h-12"
                   >
                     {t}
                   </Chip>
@@ -174,13 +173,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </p>
             </div>
           )}
-          <Card padding="none" className="overflow-hidden">
+          <Section>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm md:min-w-136">
                 <caption className="sr-only">Vos comptes</caption>
-                <thead className="bg-surface-container border-b border-outline-variant">
+                <thead className="border-b border-outline-variant">
                   <tr>
-                    <th scope="col" className="px-4 md:px-6 py-3 text-xs font-medium text-on-surface-variant">
+                    <th scope="col" className="py-3 text-xs font-medium text-on-surface-variant">
                       Compte
                     </th>
                     <th
@@ -210,8 +209,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     const toCheck = fresh.limit !== null && offersBalanceCheck(acc.type, fresh);
                     return (
                       <React.Fragment key={acc.id}>
-                        <tr className="hover:bg-on-surface/4 transition-colors">
-                          <td className="pl-4 md:pl-6 py-2 align-middle">
+                        <tr className="hover:bg-on-surface/8 transition-colors">
+                          <td className="py-2 align-middle">
                             <button
                               type="button"
                               onClick={() => setEditingAccount(open ? undefined : acc)}
@@ -244,7 +243,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                                   variant="text"
                                   size="sm"
                                   onClick={() => markChecked(acc)}
-                                  className="-ml-3 -mb-2 max-md:h-12! text-left"
+                                  className="-ml-3 -mb-2"
                                 >
                                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />{' '}
                                   {acc.parentalCapital > 0
@@ -266,7 +265,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                               {formatEUR(acc.parentalCapital)}
                             </td>
                           )}
-                          <td className="w-12 pr-1 md:pr-4 py-2 align-middle">
+                          <td className="w-12 py-2 align-middle">
                             <OverflowMenu
                               label={`Actions pour ${acc.name}`}
                               actions={[
@@ -336,7 +335,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 </tbody>
               </table>
             </div>
-          </Card>
+          </Section>
         </>
       )}
       {/* Après les comptes : un réglage de deux fois par an ne passe pas devant eux. */}

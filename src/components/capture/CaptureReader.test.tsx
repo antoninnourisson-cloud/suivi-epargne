@@ -36,6 +36,13 @@ describe('CaptureReader', () => {
     await waitFor(() => expect(p.onRead).toHaveBeenCalledWith('lu'));
     expect(p.read).toHaveBeenCalledWith(image, 'k');
   });
+  it('un PDF se nomme un fichier, pas une image, et ne se recadre pas', async () => {
+    const pdf = new File(['x'], 'avis.pdf', { type: 'application/pdf' });
+    setup({ file: pdf, accept: 'image/*,application/pdf' });
+    expect(await screen.findByRole('button', { name: 'Autre fichier' })).toBeTruthy();
+    expect(screen.queryByLabelText('Couper le haut')).toBeNull();
+    expect(screen.queryByText(/Autre image/)).toBeNull();
+  });
   it('sans clé : le bouton ne lit pas et mène aux Paramètres', () => {
     const p = setup({ file: image, geminiApiKey: '' });
     expect((screen.getByRole('button', { name: "Lire l'image" }) as HTMLButtonElement).disabled).toBe(true);

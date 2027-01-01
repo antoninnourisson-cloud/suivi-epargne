@@ -92,6 +92,28 @@ describe('toastDurationMs', () => {
   });
 });
 
+describe('ToastContainer : icône et place du bouton', () => {
+  const icon = (t: Omit<ToastItem, 'id'>) => {
+    const { container } = render(<ToastContainer toasts={[{ id: 't', ...t }]} onDismiss={() => {}} />);
+    const svg = container.querySelector('[role="status"] > div > svg');
+    return svg?.getAttribute('class') ?? null;
+  };
+  it('coche pour une réussite seulement : une information a la sienne, une suppression aucune', () => {
+    expect(icon({ message: 'Enregistré', kind: 'success' })).toMatch(/circle-check/);
+    cleanup();
+    expect(icon({ message: 'À savoir', kind: 'info' })).toMatch(/lucide-info/);
+    cleanup();
+    expect(icon({ message: 'Raté', kind: 'error' })).toMatch(/circle-alert/);
+    cleanup();
+    expect(icon({ message: 'Livret supprimé', action: { label: 'Annuler', onClick: () => {} } })).toBeNull();
+  });
+  it('une suppression annulable ne se présente pas comme une réussite', () => {
+    const toasts = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer B' }));
+    expect(toasts[0]).not.toHaveProperty('kind');
+  });
+});
+
 describe('ToastContainer : durée réelle', () => {
   afterEach(() => vi.useRealTimers());
   const mount = (t: Omit<ToastItem, 'id'>) => {

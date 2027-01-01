@@ -1,10 +1,10 @@
 // Performance des placements : valeur, versements, gain et rendement annuel mesuré.
 import React from 'react';
-import { Info, LineChart } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { ACCOUNT_TYPE_LABELS } from '../../lib/accountTypes';
 import { formatRate, monthYear } from '../../lib/format';
 import { round2 } from '../../lib/money';
-import { Card, DataTable, MoneyText, type Column } from '../ui';
+import { DataTable, MoneyText, type Column, Section } from '../ui';
 import { signedPct } from './yieldText';
 import type { PerfRow } from './placementModel';
 
@@ -92,15 +92,14 @@ export const PerformanceCard: React.FC<{ performance: PerfRow[] }> = ({ performa
   ];
 
   return (
-    <Card title="Performance de vos placements" icon={LineChart} padding="none">
+    <Section title="Performance de vos placements">
       <DataTable
         caption="Valeur, versements, gain et rendement annuel de chaque placement"
         columns={perfColumns}
         rows={performance}
         rowKey={r => r.account.id}
-        className="px-5 sm:px-6"
       />
-      <p className="px-5 sm:px-6 py-4 text-xs text-on-surface-variant flex items-start gap-1.5">
+      <p className="py-4 text-xs text-on-surface-variant flex items-start gap-1.5">
         <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
         <span>
           Rendement : gain annuel moyen tenant compte de la date de chaque versement et retrait (taux de rendement
@@ -110,6 +109,6 @@ export const PerformanceCard: React.FC<{ performance: PerfRow[] }> = ({ performa
             " Sous chaque rendement : ce qu'aurait rapporté le Livret A sur la même période, sans impôt, d'après les taux notés sur votre Livret A."}
         </span>
       </p>
-    </Card>
+    </Section>
   );
 };

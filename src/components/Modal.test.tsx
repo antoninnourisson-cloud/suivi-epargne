@@ -5,6 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { Modal } from './Modal';
 import { Dialog } from './Dialog';
+import { SheetHeader } from './ui';
 
 afterEach(cleanup);
 
@@ -49,6 +50,34 @@ describe('Feuille du bas : poignée', () => {
       </Modal>,
     );
     expect(document.querySelector('[data-sheet-handle]')).toBeNull();
+  });
+});
+
+describe('Focus à l’ouverture', () => {
+  const Sheet = ({ field }: { field?: boolean }) => (
+    <Modal open onClose={() => {}} label="Feuille" variant="sheet">
+      <SheetHeader title="Votre prêt" onClose={() => {}} />
+      {field && <input aria-label="Montant" />}
+      <button>Dernier</button>
+    </Modal>
+  );
+  // jsdom ne mesure rien : sans cela, aucun élément ne compte comme visible.
+  const visible = () => vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
+
+  it('sur le premier champ, sinon sur le titre, jamais sur la croix', () => {
+    const { unmount } = render(<Sheet />);
+    expect(document.activeElement?.textContent).toBe('Votre prêt');
+    unmount();
+    render(<Sheet field />);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Montant');
+  });
+
+  it('Maj+Tab depuis le titre va au dernier bouton au lieu de quitter la feuille', () => {
+    const spy = visible();
+    render(<Sheet />);
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement?.textContent).toBe('Dernier');
+    spy.mockRestore();
   });
 });
 

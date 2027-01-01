@@ -208,7 +208,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           lecteurs d'écran), sous 14 rem le nom aussi (lu quand même). Au texte normal, un écran d'au
           moins 320 px offre 20 rem : rien ne change. */}
       <header className="@container md:hidden sticky top-0 z-30 bg-surface-container text-on-surface px-4 h-16 flex items-center justify-between">
-        <h1 className="text-[22px] font-bold text-primary dark:text-on-surface flex items-center gap-2">
+        <h1 className="text-sheet font-bold text-primary dark:text-on-surface flex items-center gap-2">
           <span className="relative">
             <Logo className="w-8 h-8" />
             <SeasonMark />

@@ -30,7 +30,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, subtitle, actions
   return (
     <header className="flex flex-wrap items-end justify-between gap-3 mb-6">
       <div className="min-w-0">
-        <h2 className="text-[28px] leading-9 font-normal text-on-surface">{title}</h2>
+        <h2 className="text-screen font-normal text-on-surface">{title}</h2>
         {subtitle && <p className="mt-1 text-sm text-on-surface-variant max-w-2xl">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

@@ -27,7 +27,7 @@ test.describe('Alertes chiffrées (démo)', () => {
     const alert = list.getByRole('listitem').filter({ hasText: /dorment sur votre compte courant/ });
     await expect(alert).toBeVisible();
     // Puce du gain : « +39 €/an », avec le texte complet pour les lecteurs d'écran.
-    const chip = alert.getByTestId('gain-chip');
+    const chip = alert.locator('[data-badge="gain"]');
     await expect(chip).toContainText(/\+\d[\d\s]*\s€\/an/);
     await expect(chip).toContainText(/Gain estimé : \d[\d\s]*\s€ d'intérêts par an/);
     await alert.getByRole('button', { name: 'Plus tard' }).click();
@@ -47,7 +47,7 @@ test.describe('Alertes chiffrées (démo)', () => {
       .getByRole('listitem')
       .filter({ hasText: /Après la restitution|Une fois la restitution enregistrée/ });
     await expect(alert).toContainText(/7\s000\s€ de place sur le Livret A/);
-    await expect(alert.getByTestId('gain-chip')).toContainText(/€\/an/);
+    await expect(alert.locator('[data-badge="gain"]')).toContainText(/€\/an/);
     // Le gain n'est que l'écart de taux ; les intérêts offerts par les parents s'arrêtent.
     await expect(alert).toContainText(/de plus que sur l'Assurance vie/);
     await expect(alert).toContainText(/s'arrêtent à la restitution/);

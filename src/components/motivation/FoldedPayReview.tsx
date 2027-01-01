@@ -30,7 +30,7 @@ export const FoldedPayReview: React.FC<FoldedPayReviewProps> = ({
       type="button"
       onClick={onOpen}
       aria-expanded={false}
-      className="w-full min-h-14 flex items-center gap-3 px-5 py-3 rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low text-left hover:bg-on-surface/4 transition-colors"
+      className="w-full min-h-14 flex items-center gap-3 px-5 py-3 rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low text-left hover:bg-on-surface/8 transition-colors"
     >
       <ClipboardCheck className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />
       <span className="flex-1 min-w-0">

@@ -22,7 +22,7 @@ export const InterestDone: React.FC<{
           </p>
           <Button
             variant="text"
-            className="-ml-3 max-sm:h-12"
+            className="-ml-3"
             aria-label={`Effacer le montant tapé, ${l.name}`}
             onClick={() => edit('credited', l.accountId, null)}
           >
@@ -33,7 +33,7 @@ export const InterestDone: React.FC<{
       {l.none && (
         <Button
           variant="text"
-          className="ml-3 max-sm:h-12"
+          className="ml-3"
           aria-label={`Corriger les intérêts, ${l.name}`}
           onClick={() => {
             touch('interest');

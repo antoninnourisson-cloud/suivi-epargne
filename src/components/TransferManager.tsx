@@ -36,7 +36,7 @@ export const TransferManager: React.FC<TransferManagerProps> = ({
       {(accounts.length >= 2 || onOpenNeed) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {accounts.length >= 2 && (
-            <Button variant="tonal" onClick={onOpenTransfer} className="pointer-coarse:h-12">
+            <Button variant="tonal" onClick={onOpenTransfer}>
               <ArrowRightLeft className="w-4 h-4" aria-hidden="true" /> Faire un virement
             </Button>
           )}

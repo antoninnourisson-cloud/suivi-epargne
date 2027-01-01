@@ -11,7 +11,7 @@ import { formatEUR } from '../lib/format';
 import { AccountTotal } from './AccountTotal';
 import { KeepParentalCard } from './KeptParentalMoney';
 import type { LoanOutflows } from '../lib/loan';
-import { Button, Card, EmptyState, MoneyText, PageHeader, StatTile } from './ui';
+import { Button, Card, EmptyState, MoneyText, PageHeader, StatTile, Section } from './ui';
 
 interface ParentalShareProps {
   accounts: SavingsAccount[];
@@ -85,7 +85,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
   const ownedPct = grand > 0 ? (totalOwned / grand) * 100 : 0;
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Part parentale"
         subtitle={
@@ -147,13 +147,13 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
             </p>
           </Card>
 
-          <Card title="Compte par compte" padding="none">
+          <Section title="Compte par compte">
             <div className="overflow-x-auto">
               <table className="w-full text-sm tabular-nums">
                 <caption className="sr-only">Votre part et celle de vos parents, compte par compte</caption>
                 <thead>
                   <tr className="border-y border-outline-variant">
-                    <th scope="col" className="px-5 sm:px-6 py-2 text-left text-xs font-medium text-on-surface-variant">
+                    <th scope="col" className="pr-3 py-2 text-left text-xs font-medium text-on-surface-variant">
                       Compte
                     </th>
                     <th scope="col" className="px-3 py-2 text-right text-xs font-medium text-on-surface-variant">
@@ -161,13 +161,13 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
                     </th>
                     <th
                       scope="col"
-                      className="px-5 sm:px-3 py-2 text-right text-xs font-medium text-on-surface-variant"
+                      className="pl-3 sm:pr-3 py-2 text-right text-xs font-medium text-on-surface-variant"
                     >
                       Parents
                     </th>
                     <th
                       scope="col"
-                      className="hidden md:table-cell pl-3 pr-6 py-2 text-left text-xs font-medium text-on-surface-variant w-1/3"
+                      className="hidden md:table-cell pl-3 py-2 text-left text-xs font-medium text-on-surface-variant w-1/3"
                     >
                       Répartition
                     </th>
@@ -178,7 +178,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
                     const pct = r.total > 0 ? (r.owned / r.total) * 100 : 0;
                     return (
                       <tr key={r.id}>
-                        <th scope="row" className="px-5 sm:px-6 py-3 text-left align-top font-normal">
+                        <th scope="row" className="pr-3 py-3 text-left align-top font-normal">
                           <div className="font-medium text-on-surface">{r.name}</div>
                           <div className="text-xs text-on-surface-variant">{r.type}</div>
                         </th>
@@ -186,10 +186,10 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
                           <MoneyText value={r.owned} className="text-primary font-medium" />
                           <AccountTotal account={{ ownedAmount: r.owned, parentalCapital: r.parental }} />
                         </td>
-                        <td className="px-5 sm:px-3 py-3 text-right align-top">
+                        <td className="pl-3 sm:pr-3 py-3 text-right align-top">
                           <MoneyText value={r.parental} className="text-parents font-medium" />
                         </td>
-                        <td className="hidden md:table-cell pl-3 pr-6 py-3 align-middle">
+                        <td className="hidden md:table-cell pl-3 py-3 align-middle">
                           <SplitBar ownedPct={pct} className="h-2.5" />
                           <span className="sr-only">{pct.toFixed(0)} % à vous</span>
                         </td>
@@ -199,7 +199,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
                 </tbody>
               </table>
             </div>
-          </Card>
+          </Section>
           {onKeepMoney && !restitution?.done && <KeepParentalCard accounts={accounts} onKeep={onKeepMoney} />}
         </>
       )}

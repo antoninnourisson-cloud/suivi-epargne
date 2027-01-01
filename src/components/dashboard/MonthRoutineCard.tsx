@@ -3,7 +3,7 @@
 // bouton qui mène au rituel ou à l'écran existant. Une fois tout fait, la carte se replie en
 // une ligne, jusqu'à la paie suivante.
 import React from 'react';
-import { CheckCircle2, Circle, ListChecks } from 'lucide-react';
+import { CheckCircle2, Circle } from 'lucide-react';
 import type { MonthRoutine, RoutineStepKey } from '../../lib/monthRoutine';
 import { elideDe } from '../../lib/format';
 import { Button, Card, ListItem } from '../ui';
@@ -29,7 +29,7 @@ export const MonthRoutineCard: React.FC<MonthRoutineCardProps> = ({ routine, onO
     );
   }
   return (
-    <Card title={`${title} : ${routine.doneCount}/${routine.steps.length}`} icon={ListChecks}>
+    <Card title={`${title} : ${routine.doneCount}/${routine.steps.length}`}>
       <ol className="-my-3 divide-y divide-outline-variant">
         {routine.steps.map(step => (
           <ListItem

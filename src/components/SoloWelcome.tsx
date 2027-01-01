@@ -28,7 +28,7 @@ export const SoloWelcome: React.FC<Props> = ({ done, accounts, onClose }) => {
       className="max-w-md p-6"
     >
       <Sprout className="w-8 h-8 text-primary" aria-hidden="true" />
-      <h2 className="mt-3 text-[28px] leading-9 font-normal text-on-surface">Cette épargne est entièrement la vôtre</h2>
+      <h2 className="mt-3 text-screen font-normal text-on-surface">Cette épargne est entièrement la vôtre</h2>
       <div className="mt-5 rounded-2xl bg-secondary-container p-5">
         <StatTile size="hero" label="Votre épargne aujourd'hui" value={<MoneyText value={total} decimals={0} />} />
       </div>
@@ -61,7 +61,7 @@ export const SoloWelcome: React.FC<Props> = ({ done, accounts, onClose }) => {
           {done.kept ? '' : ', et leur place sur vos livrets est libre'}.
         </p>
       </div>
-      <Button className="mt-6 w-full max-sm:h-12" onClick={onClose}>
+      <Button className="mt-6 w-full" onClick={onClose}>
         C'est parti
       </Button>
     </Modal>

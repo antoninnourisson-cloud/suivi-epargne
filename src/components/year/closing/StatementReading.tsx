@@ -39,7 +39,7 @@ export const StatementReading: React.FC<{ form: ClosingForm; line: ClosingValueL
       <div>
         <Button
           variant="text"
-          className="-ml-3 max-sm:h-12"
+          className="-ml-3"
           disabled={reader.reading !== null}
           aria-label={`Lire le relevé, ${l.name}`}
           onClick={() => {

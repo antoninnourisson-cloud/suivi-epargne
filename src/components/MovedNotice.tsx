@@ -5,9 +5,9 @@
 // vers la nouvelle adresse.
 import { clockMs } from '../lib/clock';
 import React, { useEffect, useState } from 'react';
-import { Sprout, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Modal } from './Modal';
-import { Button } from './ui';
+import { Button, SheetHeader } from './ui';
 import { disablePush } from '../services/pushService';
 import { storageKey } from '../lib/storageKeys';
 import { ignore } from '../lib/ignore';
@@ -100,10 +100,8 @@ export const MovedNotice: React.FC = () => {
 
   return (
     <Modal open={moved} onClose={() => undefined} label="Pécule a déménagé" className="max-w-md p-6">
-      <h2 className="text-[22px] leading-7 font-normal text-on-surface flex items-center gap-2">
-        <Sprout className="w-5 h-5 text-primary" aria-hidden="true" /> Pécule a déménagé
-      </h2>
-      <p className="text-sm text-on-surface-variant mt-3">
+      <SheetHeader title="Pécule a déménagé" className="mb-3" />
+      <p className="text-sm text-on-surface-variant">
         L'app a maintenant sa propre adresse : <b>pecule-app.com</b>. Vos données ne bougent pas : elles restent sur
         votre Google Drive.
       </p>

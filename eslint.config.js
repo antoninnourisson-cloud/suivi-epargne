@@ -120,6 +120,22 @@ const reasonedDisable = {
   }),
 };
 
+// Échelle (AUDIT-UI-03, UI-15) : une taille de texte ou un interligne vient du thème (`text-sheet`, `text-hero`…,
+// src/index.css), et la hauteur d'un bouton ou d'une puce vient du kit (`size`), jamais de l'écran.
+const SIZE_MESSAGE =
+  'Taille hors échelle : text-hero, text-figure, text-screen, text-sheet, ou une taille de Tailwind (src/index.css).';
+const HEIGHT_MESSAGE =
+  'La hauteur de Button et de Chip vient du kit : `size` (sm, md, lg) ; elle grandit seule avec le texte.';
+const ARBITRARY_SIZE = '\\b(text|leading)-\\[[0-9.]+(px|rem|em)\\]';
+const OWN_HEIGHT = '(^|[\\s:])(min-)?h-[0-9]';
+const KIT_BUTTON = 'JSXOpeningElement[name.name=/^(Button|Chip)$/] > JSXAttribute[name.name="className"]';
+const SCALE_RULES = [
+  { selector: `Literal[value=/${ARBITRARY_SIZE}/]`, message: SIZE_MESSAGE },
+  { selector: `TemplateElement[value.raw=/${ARBITRARY_SIZE}/]`, message: SIZE_MESSAGE },
+  { selector: `${KIT_BUTTON} Literal[value=/${OWN_HEIGHT}/]`, message: HEIGHT_MESSAGE },
+  { selector: `${KIT_BUTTON} TemplateElement[value.raw=/${OWN_HEIGHT}/]`, message: HEIGHT_MESSAGE },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -221,6 +237,7 @@ export default tseslint.config(
         ...UTC_DAY_RULES,
         ...IGNORED_ERROR_RULES,
         ...PALETTE_RULES,
+        ...SCALE_RULES,
         ...ROUNDING_RULES,
         ...TEXT_FORMAT_RULES,
       ],
@@ -258,6 +275,7 @@ export default tseslint.config(
         ...UTC_DAY_RULES,
         ...IGNORED_ERROR_RULES,
         ...PALETTE_RULES,
+        ...SCALE_RULES,
         ...rest,
       ],
     },

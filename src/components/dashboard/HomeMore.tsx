@@ -5,7 +5,7 @@
 import { withClosedAccounts } from '../../lib/closedAccounts';
 import { clockDate } from '../../lib/clock';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
-import { ChartLine, Download, Landmark, TrendingDown, TrendingUp } from 'lucide-react';
+import { Download, TrendingDown, TrendingUp } from 'lucide-react';
 import type { SavingsAccount } from '../../types';
 import { Button, Card, StatTile } from '../ui';
 import { lazyWithRetry } from '../ErrorBoundary';
@@ -93,7 +93,7 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, closedAccounts, pr
     <div id="home-more" className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       {emergency}
       {projection && (
-        <Card title="Projection de trajectoire" icon={TrendingUp}>
+        <Card title="Projection de trajectoire">
           <p className="text-sm text-on-surface-variant -mt-2 mb-4">
             Votre part d'aujourd'hui, plus ce que vous avez placé ces trois derniers mois (
             {projection.monthlyRate >= 0 ? '+' : ''}
@@ -131,7 +131,7 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, closedAccounts, pr
         </Card>
       )}
 
-      <Card title="Par établissement" icon={Landmark}>
+      <Card title="Par établissement">
         <div style={{ height: Math.max(190, byInstitution.length * 44 + 70) }}>
           <Suspense fallback={chartFallback}>
             <InstitutionChart data={byInstitution} withParents={hasParentalCapital(accounts)} />
@@ -139,7 +139,7 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, closedAccounts, pr
         </div>
       </Card>
 
-      <Card className="lg:col-span-2" title="Évolution de mon épargne nette" icon={ChartLine}>
+      <Card className="lg:col-span-2" title="Évolution de mon épargne nette">
         <div className="flex flex-col gap-3 -mt-2 mb-4">
           <p className="text-sm text-on-surface-variant">
             {accounts.some(a => isConstrainedAccount(a.type))

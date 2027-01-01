@@ -1,13 +1,13 @@
 // « Si vous retiriez vos gains » : brut, net, régime de chaque compte et export CSV.
 import React from 'react';
-import { FileDown, Info, Landmark } from 'lucide-react';
+import { FileDown, Info } from 'lucide-react';
 import { AccountType, type FiscalConfig } from '../../types';
 import { ACCOUNT_TYPE_LABELS } from '../../lib/accountTypes';
 import { AV_ANNUAL_ALLOWANCE } from '../../lib/finance';
 import { legalEUR } from '../../lib/format';
 import { downloadCsv } from '../../services/fileDownload';
 import { Term } from '../glossary/Term';
-import { Button, Card, DataTable, MoneyText, StatTile, type Column } from '../ui';
+import { Button, DataTable, MoneyText, StatTile, type Column, Section } from '../ui';
 import { ProgressiveOptionNote } from './ProgressiveOptionNote';
 import { cryptoThresholdNote, fmt } from './yieldText';
 import { REGIME_LABEL, fiscalCsvRows, flatRate, type TaxRow } from './taxModel';
@@ -88,17 +88,15 @@ export const WithdrawalTaxCard: React.FC<Props> = ({
   ];
 
   return (
-    <Card
+    <Section
       title={`Si vous retiriez vos gains de ${currentYear}`}
-      icon={Landmark}
-      padding="none"
       action={
         <Button variant="tonal" onClick={exportFiscalCsv}>
           <FileDown className="w-4 h-4" aria-hidden="true" /> Exporter (CSV)
         </Button>
       }
     >
-      <div className="px-5 sm:px-6 space-y-3">
+      <div className="space-y-3">
         <p className="text-xs text-on-surface-variant">
           <b className="font-medium text-on-surface">Rien à déclarer tant que vous ne retirez rien</b> : le PEA,
           l'assurance vie et le compte-titres ne sont imposés qu'au moment d'un retrait ou d'une vente (les prélèvements
@@ -137,8 +135,8 @@ export const WithdrawalTaxCard: React.FC<Props> = ({
         columns={taxColumns}
         rows={taxableRows}
         rowKey={r => r.id}
-        className="px-5 sm:px-6 pb-2"
+        className="mt-3"
       />
-    </Card>
+    </Section>
   );
 };

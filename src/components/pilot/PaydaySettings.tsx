@@ -81,7 +81,7 @@ export const PaydaySettings = ({
           " Ce jour-là, une notification rappelle la répartition, recalculée sur vos soldes du moment (notifications activées sur l'appareil)."}
       </p>
       {backend && onOpenNotifications && (
-        <Button variant="text" onClick={onOpenNotifications} className="mt-1 -ml-3 max-sm:h-12">
+        <Button variant="text" onClick={onOpenNotifications} className="mt-1 -ml-3">
           <BellRing className="w-4 h-4" aria-hidden="true" /> Rappel par notification : Paramètres › Notifications
         </Button>
       )}

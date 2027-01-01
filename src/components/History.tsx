@@ -21,7 +21,7 @@ import { CurveStory } from './history/CurveStory';
 import { AreaSeriesChart, type AreaRow, type AreaSeries } from './charts/AreaSeriesChart';
 import { ChartFrame } from './charts/ChartFrame';
 import { ChartLegend } from './charts/ChartParts';
-import { Card, DataTable, EmptyState, MoneyText, PageHeader, SegmentedButton, type Column } from './ui';
+import { Card, DataTable, EmptyState, MoneyText, PageHeader, SegmentedButton, type Column, Section } from './ui';
 
 interface HistoryProps {
   history: PortfolioSnapshot[];
@@ -198,7 +198,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   );
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Évolution"
         subtitle="L'évolution de votre patrimoine et de vos charges fixes. Un point est enregistré automatiquement chaque mois."
@@ -213,7 +213,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
             {/* Un seul point : les chiffres de synthèse sont déjà justes ; seuls la courbe et
                 le tableau exigent au moins deux points. */}
             {latest && first && (
-              <dl className="flex flex-wrap justify-between gap-x-4 gap-y-3 px-1">
+              <dl className="flex flex-wrap justify-between gap-x-4 gap-y-3">
                 {/* Sans capital des parents, le total EST votre part : un seul chiffre. */}
                 <Figure label={parentsNow ? 'Total actuel' : 'Votre patrimoine'}>{fmt(latest.totalAmount)}</Figure>
                 {parentsNow && <Figure label="Votre part">{fmt(latest.ownedAmount)}</Figure>}
@@ -223,7 +223,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
               </dl>
             )}
             {loan && loan.ahead.length > 0 && (
-              <p className="px-1 text-base text-on-surface">
+              <p className="text-base text-on-surface">
                 Prêt étudiant : encore{' '}
                 <b className="font-medium">
                   <MoneyText value={loan.toPay} />
@@ -232,7 +232,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
               </p>
             )}
             {lastYear && (
-              <p className="px-1 text-base text-on-surface">
+              <p className="text-base text-on-surface">
                 Il y a un an, <MoneyText value={lastYear.then} decimals={0} /> à vous. Aujourd'hui,{' '}
                 <b className="font-medium">
                   <MoneyText value={lastYear.now} decimals={0} />
@@ -299,7 +299,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                   {marks.length > 0 && <CurveStory marks={marks} />}
                 </Card>
 
-                <Card title="Mois par mois">
+                <Section title="Mois par mois">
                   <p className="mb-3 text-sm text-on-surface-variant">
                     Tout ce qui a fait bouger votre argent dans le mois : épargne, intérêts, cours des placements,
                     retraits. L'Accueil, lui, ne compte que l'épargne, et celle de décembre commence dès la paie de fin
@@ -311,7 +311,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                     rows={deltas}
                     rowKey={r => r.date}
                   />
-                </Card>
+                </Section>
               </>
             )}
           </div>

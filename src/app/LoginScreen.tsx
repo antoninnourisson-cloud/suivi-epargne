@@ -29,7 +29,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   <main className="min-h-screen bg-sapin flex flex-col items-center justify-center p-4">
     <div className="bg-surface-container-low text-on-surface p-8 rounded-3xl shadow-xl max-w-md w-full text-center">
       <Logo className="w-16 h-16 mx-auto mb-6 shadow-lg" />
-      <h1 className="text-[32px] leading-10 font-bold text-on-surface mb-1">Pécule</h1>
+      <h1 className="text-figure font-bold text-on-surface mb-1">Pécule</h1>
       <p className="text-sm font-bold text-primary mb-4">Faites pousser votre épargne</p>
       <p className="text-on-surface-variant mb-8">
         Vos données sont stockées en sécurité sur votre Google Drive personnel.
@@ -41,7 +41,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" /> Impossible de charger les services Google
           </p>
           <p className="text-sm mb-3">Vérifiez votre connexion (ou un bloqueur de scripts) puis réessayez.</p>
-          <Button variant="danger" onClick={() => window.location.reload()} className="w-full min-h-12">
+          <Button variant="danger" onClick={() => window.location.reload()} className="w-full">
             Recharger l'application
           </Button>
         </div>
@@ -50,7 +50,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <Loader2 className="animate-spin" aria-hidden="true" /> Connexion à Google…
         </div>
       ) : (
-        <Button variant="outlined" onClick={onLogin} className="w-full min-h-12">
+        <Button variant="outlined" onClick={onLogin} className="w-full">
           Continuer avec Google
         </Button>
       )}

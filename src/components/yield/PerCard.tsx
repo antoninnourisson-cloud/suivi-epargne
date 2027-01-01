@@ -1,6 +1,5 @@
 // PER : versements de l'année, économie d'impôt estimée et plafond de déduction.
 import React from 'react';
-import { Landmark } from 'lucide-react';
 import { formatFraction } from '../../lib/format';
 import { PER_CEILING_RATE, type computePerAdvantage } from '../../lib/retirement';
 import { Card, MoneyText, StatTile } from '../ui';
@@ -15,7 +14,7 @@ interface Props {
 }
 
 export const PerCard: React.FC<Props> = ({ per, currentYear, retirementCeiling, onSaveRetirementCeiling }) => (
-  <Card title={`PER : économie d'impôt ${currentYear}`} icon={Landmark}>
+  <Card title={`PER : économie d'impôt ${currentYear}`}>
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-5">
       <StatTile
         label={`Versé en ${currentYear}`}

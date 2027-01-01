@@ -33,7 +33,7 @@ import { csvAmount } from '../lib/csv';
 import { downloadCsv } from '../services/fileDownload';
 import { UNDO_TOAST_MS, useToast, useUndoableRemove } from './Toast';
 import { revealElementById } from './revealElement';
-import { Button, Card, EmptyState, IconButton, MoneyText, PageHeader, StatTile, TextField } from './ui';
+import { Button, Card, EmptyState, IconButton, MoneyText, PageHeader, StatTile, TextField, Section } from './ui';
 import { focusAfterRemoval } from './focusAfterRemoval';
 
 interface DonationsProps {
@@ -289,7 +289,7 @@ export const Donations: React.FC<DonationsProps> = ({
     ]);
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
+    <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Dons et impôts"
         subtitle="Notez vos dons au fil de l'année : au printemps, tout est prêt pour la déclaration. Rappel début avril."
@@ -302,7 +302,7 @@ export const Donations: React.FC<DonationsProps> = ({
                   revealElementById('donation-form', { delayMs: 0 });
                   focusOrgField();
                 }}
-                className="h-14 max-sm:h-12"
+                size="lg"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" /> Noter un don
               </Button>
@@ -324,8 +324,8 @@ export const Donations: React.FC<DonationsProps> = ({
         }
       />
 
-      <Card title={`Dons ${year} et réduction d'impôt`} icon={HandHeart}>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5">
+      <Card title={`Dons ${year} et réduction d'impôt`}>
+        <div className="tiles">
           <StatTile label={`Total ${year}`} value={<MoneyText value={summary.total} />} />
           <StatTile
             label="Réduction estimée"
@@ -371,16 +371,12 @@ export const Donations: React.FC<DonationsProps> = ({
         {(rows.length > 0 || taxHelper) && (
           <div className="mt-4 flex flex-wrap gap-2">
             {rows.length > 0 && (
-              <Button variant="tonal" onClick={exportCsv} className="max-sm:h-12">
+              <Button variant="tonal" onClick={exportCsv}>
                 <FileDown className="w-4 h-4" aria-hidden="true" /> Exporter {year} (CSV)
               </Button>
             )}
             {taxHelper && (
-              <Button
-                variant="text"
-                onClick={() => revealElementById('tax-return', { delayMs: 0 })}
-                className="max-sm:h-12"
-              >
+              <Button variant="text" onClick={() => revealElementById('tax-return', { delayMs: 0 })}>
                 <ClipboardCheck className="w-4 h-4" aria-hidden="true" /> Voir l'aide à la déclaration
               </Button>
             )}
@@ -389,10 +385,10 @@ export const Donations: React.FC<DonationsProps> = ({
       </Card>
 
       {rows.length > 0 ? (
-        <Card title="Détail des dons" padding="none">
-          <ul ref={listRef} className="divide-y divide-outline-variant border-t border-outline-variant">
+        <Section title="Détail des dons">
+          <ul ref={listRef} className="divide-y divide-outline-variant">
             {rows.map(d => (
-              <li key={d.id} className="flex items-center gap-1 pl-5 sm:pl-6 pr-2 py-2">
+              <li key={d.id} className="flex items-center gap-1 -mr-3 py-2">
                 <div className="flex-1 min-w-0 py-1">
                   <p className="text-sm font-medium text-on-surface truncate">
                     {d.organization} · <MoneyText value={d.amount} />{' '}
@@ -453,7 +449,7 @@ export const Donations: React.FC<DonationsProps> = ({
               </li>
             ))}
           </ul>
-        </Card>
+        </Section>
       ) : (
         <Card variant="filled" padding="none">
           <EmptyState
@@ -474,7 +470,6 @@ export const Donations: React.FC<DonationsProps> = ({
       <Card
         id="donation-form"
         title={editing ? 'Modifier le don' : 'Nouveau don'}
-        icon={editing ? Pencil : Plus}
         action={
           editing ? (
             <Button variant="text" onClick={cancelEdit}>
@@ -552,13 +547,7 @@ export const Donations: React.FC<DonationsProps> = ({
                 />
               </span>
             ) : (
-              <Button
-                type="button"
-                variant="text"
-                onClick={attachReceipt}
-                disabled={pickerBusy}
-                className="-ml-3 max-sm:h-12"
-              >
+              <Button type="button" variant="text" onClick={attachReceipt} disabled={pickerBusy} className="-ml-3">
                 <Paperclip className="w-4 h-4" aria-hidden="true" /> Joindre le reçu depuis Drive
               </Button>
             )}
@@ -569,7 +558,7 @@ export const Donations: React.FC<DonationsProps> = ({
               <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" /> {error}
             </p>
           )}
-          <Button type="submit" className="w-full max-sm:h-12">
+          <Button type="submit" className="w-full">
             <Plus className="w-4 h-4" aria-hidden="true" /> {editing ? 'Enregistrer' : 'Ajouter le don'}
           </Button>
         </form>

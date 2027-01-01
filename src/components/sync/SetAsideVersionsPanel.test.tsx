@@ -33,7 +33,7 @@ describe('SetAsideVersionsPanel', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(clear).toHaveBeenCalled());
     expect(await screen.findByText('Aucune version mise de côté.')).toBeTruthy();
-    expect(toast).toHaveBeenCalledWith({ message: 'Versions illisibles supprimées', kind: 'success' });
+    expect(toast).toHaveBeenCalledWith({ message: 'Versions illisibles supprimées' });
   });
 
   it("stockage protégé indisponible pour l'instant : « Réessayer », rien à supprimer", async () => {

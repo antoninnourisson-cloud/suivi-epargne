@@ -1,13 +1,13 @@
 // Tableau des taux de vos comptes, bruts, nets et après inflation.
 import React from 'react';
-import { Coins, ExternalLink, Info } from 'lucide-react';
+import { ExternalLink, Info } from 'lucide-react';
 import { ACCOUNT_TYPE_LABELS } from '../../lib/accountTypes';
 import { ESTIMATED_NOTE } from '../../lib/finance';
 import { formatRate } from '../../lib/format';
 import { isInflationOutdated, type inflationOf } from '../../lib/inflation';
 import { round2 } from '../../lib/money';
 import { nextRateText } from '../../lib/rateChanges';
-import { Card, DataTable, MoneyText, type Column } from '../ui';
+import { DataTable, MoneyText, type Column, Section } from '../ui';
 import { signedPct } from './yieldText';
 import type { RateRow } from './interestModel';
 
@@ -105,21 +105,20 @@ export const RateTableCard: React.FC<Props> = ({ rows, today, currentYear, infla
   ];
 
   return (
-    <Card title="Taux de vos comptes" icon={Coins} padding="none">
+    <Section title="Taux de vos comptes">
       {rows.length > 0 ? (
         <DataTable
           caption="Taux brut, net et après inflation de chaque compte rémunéré"
           columns={rateColumns}
           rows={rows}
           rowKey={r => r.id}
-          className="px-5 sm:px-6"
         />
       ) : (
-        <p className="px-5 sm:px-6 pb-4 text-sm text-on-surface-variant">
+        <p className="pb-4 text-sm text-on-surface-variant">
           Aucun compte rémunéré : renseignez un taux d'intérêt sur vos comptes.
         </p>
       )}
-      <p className="px-5 sm:px-6 py-4 text-xs text-on-surface-variant flex items-start gap-1.5">
+      <p className="py-4 text-xs text-on-surface-variant flex items-start gap-1.5">
         <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
         <span>
           Après inflation : taux net corrigé de la hausse des prix de {inflation.year}, {formatRate(inflation.rate)}{' '}
@@ -141,6 +140,6 @@ export const RateTableCard: React.FC<Props> = ({ rows, today, currentYear, infla
             ` Le chiffre de ${currentYear - 1} est attendu : la veille fiscale vous le proposera.`}
         </span>
       </p>
-    </Card>
+    </Section>
   );
 };

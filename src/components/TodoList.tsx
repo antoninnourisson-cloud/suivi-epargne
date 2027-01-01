@@ -5,7 +5,7 @@ import { clockMs } from '../lib/clock';
 import React, { useState } from 'react';
 import { lsGet, lsSet } from '../lib/storage';
 import { CalendarClock, ChevronDown, ListTodo } from 'lucide-react';
-import { Button, Card, Chip } from './ui';
+import { Badge, Button, Card, Chip } from './ui';
 import { formatEUR } from '../lib/format';
 import type { AlertGain } from '../lib/alerts';
 import { localTodayISO } from '../lib/dates';
@@ -46,10 +46,7 @@ const PER: Record<AlertGain['per'], { short: string; long: string }> = {
 const GainChip: React.FC<{ gain: AlertGain }> = ({ gain }) => {
   const amount = formatEUR(Math.round(gain.amount), 0);
   return (
-    <span
-      className="inline-flex items-center h-6 px-2 rounded-sm bg-gain-container text-on-gain-container text-xs font-medium tabular-nums whitespace-nowrap"
-      data-testid="gain-chip"
-    >
+    <Badge tone="gain" className="whitespace-nowrap">
       <span aria-hidden="true">
         +{amount}
         {PER[gain.per].short}
@@ -57,7 +54,7 @@ const GainChip: React.FC<{ gain: AlertGain }> = ({ gain }) => {
       <span className="sr-only">
         Gain estimé : {amount} {gain.label || PER[gain.per].long}
       </span>
-    </span>
+    </Badge>
   );
 };
 
@@ -93,7 +90,7 @@ export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze }> = ({
         onClick={toggle}
         aria-expanded={open}
         aria-controls="todo-list"
-        className="w-full flex items-center justify-between gap-3 px-5 py-4 sm:px-6 text-left rounded-2xl hover:bg-on-surface/4 transition-colors"
+        className="w-full flex items-center justify-between gap-3 px-5 py-4 sm:px-6 text-left rounded-2xl hover:bg-on-surface/8 transition-colors"
       >
         <span className="flex items-center gap-2 min-w-0">
           <ListTodo className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />
@@ -133,7 +130,7 @@ export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze }> = ({
                         >
                           <item.icon className="w-[18px] h-[18px]" aria-hidden="true" />
                         </span>
-                        <div className="flex-1 min-w-48 pt-1.5">
+                        <div className="grow basis-48 min-w-0 pt-1.5">
                           <p className="font-medium text-on-surface">{item.text}</p>
                           {item.due && (
                             <p
@@ -192,7 +189,6 @@ export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze }> = ({
                             <Chip
                               key={c.label}
                               kind="suggestion"
-                              className="max-sm:h-12"
                               onClick={() => {
                                 setAsking(null);
                                 postpone(item.key, c.until);

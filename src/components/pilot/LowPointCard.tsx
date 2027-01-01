@@ -1,7 +1,6 @@
 // « Avant la paie » (Pilotage › Ce mois) : le solde le plus bas du compte courant d'ici la
 // prochaine paie, ce qui est compté, et le plancher sous lequel prévenir (lib/lowPoint).
 import React, { useMemo } from 'react';
-import { TrendingDown } from 'lucide-react';
 import type { GlobalAppData, SavingsAccount } from '../../types';
 import { localTodayISO, parseISODate } from '../../lib/dates';
 import { formatEUR, frenchDay, listFr } from '../../lib/format';
@@ -28,14 +27,14 @@ export const LowPointCard: React.FC<Props> = ({ doc, onFloor, onUpdateBalance, o
   const under = !p.stale && p.low < floor;
   const unsure = p.lines.filter(l => l.unsure);
   return (
-    <Card title="Avant la paie" icon={TrendingDown} data-testid="low-point">
+    <Card title="Avant la paie" data-testid="low-point">
       {p.stale ? (
         <>
           <p className="text-sm text-on-surface-variant">
             Dernier solde de {p.account.name} : le {day(p.checkedOn)}. Notez celui d'aujourd'hui pour voir ce qu'il
             restera avant la paie.
           </p>
-          <Button variant="tonal" className="mt-3 max-sm:h-12" onClick={onUpdateBalance}>
+          <Button variant="tonal" className="mt-3" onClick={onUpdateBalance}>
             Noter le solde
           </Button>
         </>
@@ -71,7 +70,7 @@ export const LowPointCard: React.FC<Props> = ({ doc, onFloor, onUpdateBalance, o
                 Retiré en plus, car coché depuis ce solde : {listFr(unsure.map(l => l.label))}. Votre solde en tenait
                 déjà compte ?
               </p>
-              <Button variant="text" className="-ml-3 max-sm:h-12" onClick={() => onConfirmBalance(p.account)}>
+              <Button variant="text" className="-ml-3" onClick={() => onConfirmBalance(p.account)}>
                 Oui, déjà compté
               </Button>
             </div>

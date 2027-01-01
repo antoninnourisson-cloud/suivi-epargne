@@ -37,7 +37,7 @@ import { HomeMore } from './dashboard/HomeMore';
 import React from 'react';
 import { DailyBrief } from './dashboard/DailyBrief';
 import type { DashboardProps, HomeActions } from './dashboard/homeProps';
-import { HeroCard } from './dashboard/HeroCard';
+import { HomeHero } from './dashboard/HomeHero';
 import { useHomeModel, type HomeModel } from './dashboard/useHomeModel';
 
 const TODO_ICONS: Record<HomeTodoIcon, TodoSpec['icon']> = {
@@ -158,7 +158,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ askSlot, ...props }) => {
       {brief && <DailyBrief today={today} text={brief} />}
 
       {/* 1. Où j'en suis : le chiffre principal, sa tendance et sa disponibilité. */}
-      <HeroCard
+      <HomeHero
         figures={figures}
         hasParentalCapital={doc.accounts.some(a => a.parentalCapital > 0)}
         moment={model.moment}
@@ -176,7 +176,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ askSlot, ...props }) => {
           onClick={choices.toggleMore}
           aria-expanded={choices.moreOpen}
           aria-controls="home-more"
-          className="w-full flex items-center justify-between gap-3 px-5 py-3 rounded-2xl border border-outline-variant text-left hover:bg-on-surface/4 transition-colors"
+          className="w-full flex items-center justify-between gap-3 px-5 py-3 rounded-2xl border border-outline-variant text-left hover:bg-on-surface/8 transition-colors"
         >
           <span className="min-w-0">
             <span className="block text-base font-medium text-on-surface">Plus de détails</span>

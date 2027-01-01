@@ -5,11 +5,11 @@
 // Gemini, le fichier est abandonné.
 import { clockMs } from '../../lib/clock';
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, FileText, KeyRound, Landmark, ReceiptText, Repeat, Smartphone, X } from 'lucide-react';
+import { AlertTriangle, FileText, Landmark, ReceiptText, Repeat, Smartphone, X } from 'lucide-react';
 import type { StatementImportItem } from '../../lib/commands';
 import type { ScreenData } from '../../app/screenData';
 import { Modal } from '../Modal';
-import { Button, IconButton } from '../ui';
+import { Button, IconButton, SheetHeader } from '../ui';
 import { CaptureReader } from '../capture/CaptureReader';
 import { StatementImport, type StatementImportProps } from '../StatementImport';
 import { TaxNoticePanel } from '../TaxNoticePanel';
@@ -229,7 +229,7 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
     const { file } = phase;
     return (
       <Modal open onClose={onDone} label="Que voulez-vous importer ?" variant="sheet" className="max-w-lg p-6">
-        <h2 className="text-2xl font-normal text-on-surface">Que voulez-vous importer ?</h2>
+        <SheetHeader title="Que voulez-vous importer ?" className="mb-2" />
         {/* N'importe quel site peut envoyer un fichier sur `partager` : nom, taille et heure
             permettent de reconnaître (ou non) son propre partage avant toute lecture. */}
         <p className="mt-2 text-sm font-medium text-on-surface break-all">{file.name}</p>
@@ -280,15 +280,11 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
       : REFUSED_TEXT[phase.reason];
   return (
     <Modal open onClose={onDone} label="Fichier non importé" variant="sheet" className="max-w-lg p-6">
-      <h2 className="text-2xl font-normal text-on-surface flex items-center gap-3">
-        {noKey ? (
-          <KeyRound className="w-6 h-6 shrink-0 text-primary" aria-hidden="true" />
-        ) : (
-          <AlertTriangle className="w-6 h-6 shrink-0 text-attention" aria-hidden="true" />
-        )}
-        Fichier non importé
-      </h2>
-      <p className="mt-3 text-sm text-on-surface-variant">{text}</p>
+      <SheetHeader
+        title="Fichier non importé"
+        subtitle={text}
+        icon={noKey ? undefined : <AlertTriangle className="w-6 h-6 shrink-0 text-attention" aria-hidden="true" />}
+      />
       <div className="mt-6 flex flex-wrap justify-end gap-2">
         {noKey && (
           <Button

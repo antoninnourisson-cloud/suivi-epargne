@@ -78,19 +78,19 @@ const Pages: React.FC<Props> = ({ story, onClose, onShare }) => {
         </div>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <Button variant="text" className="h-12! -ml-3 text-current!" disabled={index === 0} onClick={() => go(-1)}>
+        <Button variant="text" className="-ml-3 text-current!" disabled={index === 0} onClick={() => go(-1)}>
           <ChevronLeft className="w-4 h-4" aria-hidden="true" /> Précédent
         </Button>
         {index < last ? (
-          <Button variant="filled" className="h-12!" onClick={() => go(1)}>
+          <Button variant="filled" onClick={() => go(1)}>
             Suivant <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </Button>
         ) : onShare ? (
-          <Button variant="filled" className="h-12!" onClick={onShare}>
+          <Button variant="filled" onClick={onShare}>
             <Share2 className="w-4 h-4" aria-hidden="true" /> Partager sans montant
           </Button>
         ) : (
-          <Button variant="filled" className="h-12!" onClick={onClose}>
+          <Button variant="filled" onClick={onClose}>
             Terminer
           </Button>
         )}

@@ -118,7 +118,7 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
             key={g.key}
             className="flex flex-wrap items-start gap-3 p-4 rounded-xl bg-surface-container-low border border-outline-variant"
           >
-            <div className="min-w-40 flex-1 basis-full sm:basis-auto">
+            <div className="grow basis-full sm:basis-40 min-w-0">
               <p className="font-medium text-sm text-on-surface flex items-center gap-1.5">
                 <Percent className="w-4 h-4 text-primary" aria-hidden="true" /> {g.label}
               </p>
@@ -135,7 +135,7 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
               onChange={e => edit(g.key, 'rate', e.target.value)}
             />
             <TextField
-              className="w-44"
+              className="w-44 max-w-full"
               label="À partir du"
               aria-label={`À partir du, ${g.label}`}
               type="date"
@@ -144,7 +144,7 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
               onChange={e => edit(g.key, 'date', e.target.value)}
             />
             <Button
-              className="sm:mt-[30px]"
+              className="sm:mt-7.5"
               onClick={() => apply(g.key)}
               disabled={parsed === null || parsed < 0 || parsed > MAX_RATE || !isISODay(d.date)}
             >
