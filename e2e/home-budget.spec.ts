@@ -69,6 +69,24 @@ const underFab = () => {
   return out;
 };
 
+/** Tout en bas de la page : place vide entre le contenu et la barre du bas, et hauteur de la page. */
+const bottomGap = () => {
+  window.scrollTo(0, document.documentElement.scrollHeight);
+  const content = document.querySelector('main')?.firstElementChild;
+  const bar = document.querySelector('nav[aria-label="Navigation principale"].fixed');
+  if (!content || !bar) throw new Error('écran absent');
+  // Le contenu d'un bloc replié n'est pas affiché.
+  const bottoms = [...content.querySelectorAll('*')]
+    .filter(e => e.checkVisibility())
+    .map(e => e.getBoundingClientRect())
+    .filter(r => r.height > 0 && r.width > 1)
+    .map(r => r.bottom);
+  return {
+    empty: bar.getBoundingClientRect().top - Math.max(...bottoms),
+    height: document.documentElement.scrollHeight,
+  };
+};
+
 // Chaque écran et chaque onglet du téléphone.
 const SCREENS = [
   'dashboard',
@@ -99,19 +117,13 @@ for (const { view, now } of OPENINGS)
     await open(page, now, view);
     // Le bouton glisse en 0,3 s jusqu'à sa place : c'est là qu'on le mesure.
     await expect.poll(() => page.evaluate(underFab), { timeout: 3_000 }).toEqual([]);
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const empty = await page.evaluate(() => {
-      const main = document.querySelector('main');
-      const bar = document.querySelector('nav[aria-label="Navigation principale"].fixed');
-      const last = main?.firstElementChild;
-      if (!last || !bar) throw new Error('écran absent');
-      // Le contenu d'un bloc replié n'est pas affiché.
-      const bottoms = [...last.querySelectorAll('*')]
-        .filter(e => e.checkVisibility())
-        .map(e => e.getBoundingClientRect())
-        .filter(r => r.height > 0 && r.width > 1)
-        .map(r => r.bottom);
-      return bar.getBoundingClientRect().top - Math.max(...bottoms);
-    });
-    expect.soft(empty).toBeLessThan(96);
+    // L'écran grandit tant qu'il se charge : la mesure compte quand sa hauteur ne bouge plus, en bas de page.
+    let height = 0;
+    const gap = async () => {
+      const now = await page.evaluate(bottomGap);
+      const settled = now.height === height && now.empty >= 0;
+      height = now.height;
+      return settled ? now.empty : Number.POSITIVE_INFINITY;
+    };
+    await expect.poll(gap, { intervals: [250], timeout: 10_000 }).toBeLessThan(96);
   });

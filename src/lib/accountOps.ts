@@ -148,7 +148,7 @@ const withDepositsEffect = (
 /**
  * Effet qu'un mouvement a eu sur les versements cumulés du compte. Retrait d'avant la note : la
  * valeur et les versements juste après lui se retrouvent en défaisant ce qui a été saisi depuis,
- * et il en avait emporté sa part. `undefined` : compte vidé par ce retrait, introuvable.
+ * et il en avait emporté sa part. `undefined` : compte vidé, ou presque, par ce retrait, introuvable.
  */
 const effectOnDeposits = (acc: SavingsAccount, m: AccountMovement): Cents | undefined => {
   const known = knownDepositsEffect(acc, m);
@@ -159,13 +159,12 @@ const effectOnDeposits = (acc: SavingsAccount, m: AccountMovement): Cents | unde
   for (const x of at < 0 ? [] : acc.movements.slice(at + 1).reverse()) {
     const flow = signedCents(x);
     const effect =
-      knownDepositsEffect(acc, x) ??
-      (x.depositsDelta !== null && value > ZERO ? proportion(deposits, flow, value) : undefined);
+      knownDepositsEffect(acc, x) ?? (x.depositsDelta !== null ? proportion(deposits, flow, value) : undefined);
     if (effect === undefined) return undefined;
     deposits = atLeastZero(minus(deposits, effect));
     value = minus(value, flow);
   }
-  return value > ZERO ? proportion(deposits, signedCents(m), value) : undefined;
+  return proportion(deposits, signedCents(m), value);
 };
 
 /** Le même effet, en euros (vérificateur du document). */

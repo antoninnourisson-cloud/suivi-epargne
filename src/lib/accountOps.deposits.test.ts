@@ -401,3 +401,14 @@ describe('retraits notés par Actualiser et par la fiche', () => {
     expect(only(remove(s1, out.id)).totalDeposits).toBe(4000);
   });
 });
+
+describe('retrait ancien qui a presque vidé le compte : un centime resté pour des milliards sortis', () => {
+  it('effet introuvable, jamais un plantage : se supprime, et les versements cumulés sont à ressaisir', () => {
+    const huge = mv({ id: 'sortie', amount: 1e12, type: 'OUT' });
+    const state = { ...migrate({}), accounts: [pea(0.01, 1e12, { movements: [huge] })] };
+    expect(depositsEffect(only(state), huge)).toBeUndefined();
+    const after = only(remove(state, 'sortie'));
+    expect(after.movements).toEqual([]);
+    expect(after.totalDeposits).toBeUndefined();
+  });
+});

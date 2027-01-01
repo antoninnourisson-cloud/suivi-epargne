@@ -411,7 +411,24 @@ describe('fichiers abîmés tirés au hasard', () => {
         expect(buildAskSnapshot(d, NOW).json).not.toMatch(/NaN|undefined|Infinity/);
         expect(performance.now() - began).toBeLessThan(1000);
       }),
-      { numRuns: 400 },
+      {
+        numRuns: 400,
+        // Tiré par la CI le 1er janvier 2027 : un retrait énorme a presque vidé le compte (un centime resté).
+        examples: [
+          [
+            {
+              accounts: [
+                {
+                  type: 'Assurance Vie',
+                  parentalCapital: 1,
+                  totalDeposits: 1e12,
+                  movements: [{ date: '2020-01-01', amount: 1e12, type: 'OUT' }],
+                },
+              ],
+            },
+          ],
+        ],
+      },
     );
   }, 60_000);
 });

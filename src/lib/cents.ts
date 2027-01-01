@@ -53,8 +53,19 @@ export const signedCents = (m: Pick<AccountMovement, 'type' | 'amount'>): Cents 
 export const scaled = (amount: Cents, factor: number, divisor = 1): Cents =>
   toCents((raw(amount) * factor) / divisor / 100);
 
-/** `amount` × `part` ÷ `total`, au centime le plus proche : ce qu'un retrait emporte des versements, par exemple. */
-export const proportion = (amount: Cents, part: Cents, total: Cents): Cents => scaled(amount, raw(part), raw(total));
+/** Mille milliards d'euros, en centimes : au-delà, une proportion ne dit plus rien d'un compte. */
+const MAX_PROPORTION = 1e14;
+
+/**
+ * `amount` × `part` ÷ `total`, au centime le plus proche : ce qu'un retrait emporte des versements, par exemple.
+ * `undefined` : pas de réponse, le total est nul ou négatif, ou si petit (un centime resté sur un compte
+ * presque vidé) que le résultat dépasserait mille milliards d'euros, puis ce qu'un nombre garde exactement.
+ */
+export const proportion = (amount: Cents, part: Cents, total: Cents): Cents | undefined => {
+  if (!(raw(total) > 0)) return undefined; // illisible compris
+  const exact = (raw(amount) * raw(part)) / raw(total);
+  return Math.abs(exact) > MAX_PROPORTION ? undefined : toCents(exact / 100);
+};
 
 /**
  * Répartit `total` selon des poids, au centime : les parts totalisent exactement `total`. Chaque part est

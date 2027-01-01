@@ -71,7 +71,17 @@ describe('centimes entiers', () => {
   it('un taux, un nombre de mois, une proportion : au centime le plus proche', () => {
     expect(fromCents(scaled(toCents(100), 0.017))).toBe(1.7);
     expect(fromCents(scaled(toCents(102.9), 1, 12))).toBe(8.58);
-    expect(fromCents(proportion(toCents(300), toCents(1000), toCents(1500)))).toBe(200);
+    expect(proportion(toCents(300), toCents(1000), toCents(1500))).toBe(toCents(200));
+  });
+
+  it('une proportion sans réponse le dit, sans planter : total nul, négatif, ou un centime pour des millions', () => {
+    const [million, cent] = [toCents(1_000_000), toCents(0.01)];
+    expect(proportion(million, million, ZERO)).toBeUndefined();
+    expect(proportion(million, million, toCents(-5))).toBeUndefined();
+    expect(proportion(million, million, toCents(Number.NaN))).toBeUndefined();
+    expect(proportion(million, opposite(million), cent)).toBeUndefined();
+    expect(proportion(toCents(1e12), toCents(1e12), cent)).toBeUndefined();
+    expect(proportion(toCents(1000), toCents(-500), cent)).toBe(toCents(-50_000_000));
   });
 });
 
