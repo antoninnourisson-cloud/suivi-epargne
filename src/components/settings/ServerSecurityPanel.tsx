@@ -1,7 +1,7 @@
 // Panneau de Paramètres : notifications discrètes, appareils notifiés, sessions et données du serveur.
 import React from 'react';
-import { Smartphone, Loader2, Trash2, LogOut, Activity } from 'lucide-react';
-import { Button, IconButton, LoadFailure } from '../ui';
+import { Smartphone, Trash2, LogOut, Activity } from 'lucide-react';
+import { Button, IconButton, StateView } from '../ui';
 import {
   isBackendEnabled,
   listPushDevices,
@@ -55,45 +55,42 @@ export const ServerSecurityPanel: React.FC<{
         <>
           <div className="pt-5 mt-5 border-t border-outline-variant">
             <CardSubheading icon={Smartphone}>Appareils qui reçoivent les notifications</CardSubheading>
-            {devices.state === 'loading' ? (
-              <Loader2 className="w-4 h-4 animate-spin mt-3 text-on-surface-variant" aria-label="Chargement" />
-            ) : devices.state === 'failed' ? (
-              <LoadFailure
-                onRetry={() => {
-                  void retryDevices();
-                  void retryHealth();
-                }}
-              >
-                La liste des appareils n'a pas pu être lue : serveur injoignable pour l'instant.
-              </LoadFailure>
-            ) : devices.value.length === 0 ? (
-              <p className="text-sm text-on-surface-variant mt-2">Aucun appareil.</p>
-            ) : (
-              <ul className="mt-2 divide-y divide-outline-variant">
-                {devices.value.map(d => (
-                  <li key={d.id} className="flex items-center justify-between gap-2 py-1.5 text-sm text-on-surface">
-                    <span>
-                      {deviceName(d.host)}
-                      {d.current && <span className="ml-1 font-medium text-primary">(cet appareil)</span>}
-                      {d.createdAt && (
-                        <span className="text-on-surface-variant"> · depuis le {slashDay(d.createdAt)}</span>
+            <StateView
+              of={devices}
+              onRetry={() => {
+                void retryDevices();
+                void retryHealth();
+              }}
+              failed="La liste des appareils n'a pas pu être lue : serveur injoignable pour l'instant."
+              empty="Aucun appareil."
+            >
+              {list => (
+                <ul className="mt-2 divide-y divide-outline-variant">
+                  {list.map(d => (
+                    <li key={d.id} className="flex items-center justify-between gap-2 py-1.5 text-sm text-on-surface">
+                      <span>
+                        {deviceName(d.host)}
+                        {d.current && <span className="ml-1 font-medium text-primary">(cet appareil)</span>}
+                        {d.createdAt && (
+                          <span className="text-on-surface-variant"> · depuis le {slashDay(d.createdAt)}</span>
+                        )}
+                      </span>
+                      {!d.current && (
+                        <IconButton
+                          label={`Retirer l'appareil ${d.host}`}
+                          icon={Trash2}
+                          tone="danger"
+                          className="-my-2"
+                          onClick={() => {
+                            void remove(d);
+                          }}
+                        />
                       )}
-                    </span>
-                    {!d.current && (
-                      <IconButton
-                        label={`Retirer l'appareil ${d.host}`}
-                        icon={Trash2}
-                        tone="danger"
-                        className="-my-2"
-                        onClick={() => {
-                          void remove(d);
-                        }}
-                      />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </StateView>
 
             {health.state === 'ready' && (
               <p className="mt-3 text-xs text-on-surface-variant flex items-center gap-2">

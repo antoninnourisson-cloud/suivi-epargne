@@ -1,7 +1,7 @@
 // Barre du bas : message, ce qu'il reste à enregistrer et « Enregistrer mes saisies ».
 import React from 'react';
 import { Check } from 'lucide-react';
-import { Button } from '../../ui';
+import { Button, Notice } from '../../ui';
 import { saveHint, toTickNote } from './closingSave';
 import type { ClosingForm } from './useYearClosingForm';
 
@@ -11,9 +11,9 @@ export const ClosingSaveBar: React.FC<{ form: ClosingForm }> = ({ form }) => {
   return (
     <div className="sticky bottom-0 px-4 sm:px-6 py-3 border-t border-outline-variant bg-surface-container-high">
       {error && (
-        <p role="alert" className="mb-3 bg-error-container text-on-error-container p-3 rounded-xl text-sm font-medium">
+        <Notice tone="error" className="mb-3">
           {error}
-        </p>
+        </Notice>
       )}
       {/* Écran étroit : la phrase passe au-dessus du bouton plutôt que de s'écraser à côté. */}
       <div className="flex flex-wrap items-center justify-between gap-3">

@@ -8,7 +8,7 @@ import { RefreshCw } from 'lucide-react';
 import type { SyncBlockReason, SyncPhase } from '../lib/sync/syncStatus';
 import { syncErrorText } from '../lib/syncErrors';
 import { Modal } from '../components/Modal';
-import { Button, SheetHeader } from '../components/ui';
+import { Button, SheetHeader, Notice } from '../components/ui';
 import { timeOf, shortDay } from '../lib/format';
 
 const DOT: Record<SyncPhase['kind'], string> = {
@@ -191,9 +191,9 @@ const SyncDetail: React.FC<Omit<SyncDetailSheetProps, 'open'>> = ({
         {syncHeadline(phase, pending, atRisk)}
       </p>
       {atRisk && (
-        <p className="mt-3 rounded-2xl bg-error-container p-3 text-sm font-medium text-on-error-container">
+        <Notice tone="error" className="mt-3">
           {AT_RISK_TEXT}
-        </p>
+        </Notice>
       )}
       <dl className="mt-4 space-y-2 text-sm">
         <div>

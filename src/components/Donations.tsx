@@ -33,7 +33,18 @@ import { csvAmount } from '../lib/csv';
 import { downloadCsv } from '../services/fileDownload';
 import { UNDO_TOAST_MS, useToast, useUndoableRemove } from './Toast';
 import { revealElementById } from './revealElement';
-import { Button, Card, EmptyState, IconButton, MoneyText, PageHeader, StatTile, TextField, Section } from './ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  MoneyText,
+  PageHeader,
+  StatTile,
+  TextField,
+  Section,
+  Notice,
+} from './ui';
 import { focusAfterRemoval } from './focusAfterRemoval';
 
 interface DonationsProps {
@@ -348,13 +359,12 @@ export const Donations: React.FC<DonationsProps> = ({
           <StatTile label="À déclarer à 66 %" value={<MoneyText value={summary.total66} />} hint="case 7UF" />
         </div>
         {summary.missingReceipts.length > 0 && (
-          <p className="mt-5 text-sm bg-attention-container text-on-attention-container rounded-xl p-3 flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-            <span>
+          <Notice tone="attention" className="mt-5">
+            <p>
               Reçu fiscal manquant : {summary.missingReceipts.map(d => d.organization).join(', ')}. Il n'est pas à
               envoyer, mais à garder en cas de contrôle.
-            </span>
-          </p>
+            </p>
+          </Notice>
         )}
         <p className="mt-4 text-xs text-on-surface-variant flex items-start gap-1.5">
           <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />

@@ -9,7 +9,7 @@ import { AlertTriangle, FileText, Landmark, ReceiptText, Repeat, Smartphone, X }
 import type { StatementImportItem } from '../../lib/commands';
 import type { ScreenData } from '../../app/screenData';
 import { Modal } from '../Modal';
-import { Button, IconButton, SheetHeader } from '../ui';
+import { Button, IconButton, SheetHeader, Notice } from '../ui';
 import { CaptureReader } from '../capture/CaptureReader';
 import { StatementImport, type StatementImportProps } from '../StatementImport';
 import { TaxNoticePanel } from '../TaxNoticePanel';
@@ -236,10 +236,9 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
         <p className="mt-0.5 text-sm text-on-surface-variant">
           {describeFileSize(file.size)} · {describeReceivedAt(file.lastModified)}
         </p>
-        <p className="mt-3 rounded-xl bg-attention-container text-on-attention-container p-3 text-sm flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>Vous n'avez rien partagé ? Annulez : le fichier sera effacé sans être lu.</span>
-        </p>
+        <Notice tone="attention" className="mt-3">
+          Vous n'avez rien partagé ? Annulez : le fichier sera effacé sans être lu.
+        </Notice>
         <p className="mt-3 text-xs text-on-surface-variant">
           {isDemoSession()
             ? "Mode démo : rien n'est envoyé."

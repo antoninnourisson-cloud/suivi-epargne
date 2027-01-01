@@ -16,7 +16,7 @@ import { loanOutText, loanReserveAhead, type LoanOutflows } from '../lib/loan';
 import { accountColor, themedSeriesColor, useIsDark } from '../lib/chartTheme';
 import { ChartFrame } from './charts/ChartFrame';
 import { ChartLegend } from './charts/ChartParts';
-import { DataTable, TextField, type Column } from './ui';
+import { DataTable, TextField, type Column, Notice } from './ui';
 
 interface Props {
   accounts: SavingsAccount[];
@@ -204,16 +204,14 @@ export const SoloPlanCard: React.FC<Props> = ({
             ))}
           </ul>
         )}
-        {plan.closedPeas.length > 0 && (
-          <p className="text-sm rounded-xl p-3 bg-attention-container text-on-attention-container">
-            {closedPeaText(plan.closedPeas)}
-          </p>
-        )}
+        {plan.closedPeas.length > 0 && <Notice tone="attention">{closedPeaText(plan.closedPeas)}</Notice>}
         {plan.unplaced >= 1 && (
-          <p className="text-sm rounded-xl p-3 bg-attention-container text-on-attention-container">
-            {formatEUR(plan.unplaced, 0)} versés ne trouvent pas de place (livrets pleins, ni assurance vie ni PEA) :
-            ils restent sur le compte courant, sans intérêts, et sont comptés dans les totaux.
-          </p>
+          <Notice tone="attention">
+            <p>
+              {formatEUR(plan.unplaced, 0)} versés ne trouvent pas de place (livrets pleins, ni assurance vie ni PEA) :
+              ils restent sur le compte courant, sans intérêts, et sont comptés dans les totaux.
+            </p>
+          </Notice>
         )}
         <ProjectionAssumptionsNote assumptions={projection.assumptions} />
         <p className="text-xs text-on-surface-variant flex items-start gap-1.5">

@@ -18,7 +18,7 @@ import { useToday } from '../../hooks/useToday';
 import { parseISODate, isOldISODay } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { Modal } from '../Modal';
-import { Button, SheetFooter, TextField, SheetHeader } from '../ui';
+import { Button, SheetFooter, TextField, SheetHeader, Notice } from '../ui';
 import { ignore } from '../../lib/ignore';
 
 export interface RateChangesSheetProps {
@@ -226,9 +226,9 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({
       </section>
 
       {error && (
-        <p role="alert" className="mt-4 bg-error-container text-on-error-container p-3 rounded-xl text-sm font-medium">
+        <Notice tone="error" className="mt-4">
           {error}
-        </p>
+        </Notice>
       )}
       <SheetFooter>
         {proposals.length > 0 && onIgnore && (

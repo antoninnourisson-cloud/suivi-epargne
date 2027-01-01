@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { findWord, GLOSSARY, type WordContext, type WordId } from '../../lib/glossary';
 import { must } from '../../lib/must';
 import { Modal } from '../Modal';
-import { Chip, SheetHeader } from '../ui';
+import { Chip, SheetHeader, Notice } from '../ui';
 
 interface Props extends WordContext {
   wordId: WordId;
@@ -38,10 +38,9 @@ export const GlossarySheet: React.FC<Props> = ({ wordId, onClose, ...context }) 
       <SheetHeader title={word.word} titleRef={titleRef} onClose={onClose} />
       <p className="mt-3 text-base text-on-surface">{word.rule}</p>
       {mine && (
-        <div className="mt-4 rounded-2xl bg-secondary-container text-on-secondary-container p-4">
-          <p className="text-sm font-medium">Chez vous</p>
-          <p className="mt-1 text-base">{mine}</p>
-        </div>
+        <Notice tone="good" size="lg" icon={null} className="mt-4" title="Chez vous">
+          <p className="text-base">{mine}</p>
+        </Notice>
       )}
       <section aria-label="Autres mots" className="mt-6">
         <h3 className="text-sm font-medium text-on-surface-variant">Autres mots</h3>

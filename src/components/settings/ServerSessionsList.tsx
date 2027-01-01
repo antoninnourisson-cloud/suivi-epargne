@@ -2,10 +2,10 @@
 // « Déconnecter cet appareil » pour fermer une session qu'on ne reconnaît pas (par exemple
 // après une alerte « retrait du verrou demandé » reçue sur un autre appareil).
 import React from 'react';
-import { Laptop, Loader2, LogOut } from 'lucide-react';
+import { Laptop, LogOut } from 'lucide-react';
 import { listServerSessions, revokeServerSession, type ServerSession } from '../../services/backendService';
 import { useLoaded } from '../../hooks/useLoaded';
-import { Button, LoadFailure } from '../ui';
+import { Button, StateView } from '../ui';
 import { CardSubheading, Hint } from './SettingsCard';
 import { useToast } from '../Toast';
 import { longDay } from '../../lib/format';
@@ -48,48 +48,53 @@ export const ServerSessionsList: React.FC<{
       <Hint className="mt-1">
         Chaque appareil où vous êtes connecté à Pécule. Vous n'en reconnaissez pas un ? Déconnectez-le.
       </Hint>
-      {sessions.state === 'loading' ? (
-        <Loader2 className="w-4 h-4 animate-spin mt-3 text-on-surface-variant" aria-label="Chargement" />
-      ) : sessions.state === 'failed' ? (
-        <LoadFailure onRetry={retry}>Liste indisponible : serveur injoignable pour l'instant.</LoadFailure>
-      ) : (
-        <ul className="mt-2 divide-y divide-outline-variant" aria-label="Appareils connectés">
-          {sessions.value.map(s => (
-            <li key={s.id} className="flex items-center justify-between gap-2 py-2 text-sm text-on-surface">
-              <span className="min-w-0">
-                <span className="font-medium">{s.device ?? 'Appareil inconnu'}</span>
-                {s.current && <span className="ml-1 font-medium text-primary">(cet appareil)</span>}
-                <span className="block text-xs text-on-surface-variant">
-                  {s.createdAt ? `Connecté le ${day(s.createdAt)}` : 'Connecté'} · utilisé le {day(s.lastUsedAt)}
-                </span>
-                {/* Session ouverte avant la liaison à l'appareil (octobre 2026) : refusée par le
+      <StateView
+        of={sessions}
+        onRetry={retry}
+        failed="Liste indisponible : serveur injoignable pour l'instant."
+        empty="Aucun appareil connecté."
+      >
+        {list => (
+          <ul className="mt-2 divide-y divide-outline-variant" aria-label="Appareils connectés">
+            {list.map(s => (
+              <li key={s.id} className="flex items-center justify-between gap-2 py-2 text-sm text-on-surface">
+                <span className="min-w-0">
+                  <span className="font-medium">{s.device ?? 'Appareil inconnu'}</span>
+                  {s.current && <span className="ml-1 font-medium text-primary">(cet appareil)</span>}
+                  <span className="block text-xs text-on-surface-variant">
+                    {s.createdAt ? `Connecté le ${day(s.createdAt)}` : 'Connecté'} · utilisé le {day(s.lastUsedAt)}
+                  </span>
+                  {/* Session ouverte avant la liaison à l'appareil (octobre 2026) : refusée par le
                       serveur, l'appareil devra se reconnecter. Sinon, session sans clé (navigateur
                       qui ne peut pas la garder) : utilisable sans l'appareil. */}
-                {s.legacy ? (
-                  <span className="block text-xs text-on-surface-variant">
-                    Ancienne connexion, plus acceptée : cet appareil devra se reconnecter. Vous pouvez la retirer.
-                  </span>
-                ) : (
-                  !s.bound && (
+                  {s.legacy ? (
                     <span className="block text-xs text-on-surface-variant">
-                      Connexion moins protégée (navigateur sans clé d'appareil) : déconnectez-la si vous ne la
-                      reconnaissez pas.
+                      Ancienne connexion, plus acceptée : cet appareil devra se reconnecter. Vous pouvez la retirer.
                     </span>
-                  )
-                )}
-              </span>
-              <Button
-                variant="text"
-                className="shrink-0"
-                onClick={() => disconnect(s)}
-                aria-label={s.current ? 'Déconnecter cet appareil' : `Déconnecter l'appareil ${s.device ?? 'inconnu'}`}
-              >
-                <LogOut className="w-4 h-4" aria-hidden="true" /> Déconnecter
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+                  ) : (
+                    !s.bound && (
+                      <span className="block text-xs text-on-surface-variant">
+                        Connexion moins protégée (navigateur sans clé d'appareil) : déconnectez-la si vous ne la
+                        reconnaissez pas.
+                      </span>
+                    )
+                  )}
+                </span>
+                <Button
+                  variant="text"
+                  className="shrink-0"
+                  onClick={() => disconnect(s)}
+                  aria-label={
+                    s.current ? 'Déconnecter cet appareil' : `Déconnecter l'appareil ${s.device ?? 'inconnu'}`
+                  }
+                >
+                  <LogOut className="w-4 h-4" aria-hidden="true" /> Déconnecter
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </StateView>
     </div>
   );
 };

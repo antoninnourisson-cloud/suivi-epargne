@@ -2,8 +2,7 @@
 // issues sans perte. Les restaurer met de côté l'état affiché (« Annuler » le remet) ; les ignorer les
 // garde 30 jours dans « Versions mises de côté ».
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
-import { Button } from '../ui';
+import { Button, Notice } from '../ui';
 import { useToast } from '../Toast';
 import { diffVersions, localBackupSummary } from '../../lib/versionDiff';
 import { NOT_LOADED_MESSAGE, SET_ASIDE_FAILED_MESSAGE } from '../../lib/restoreMessages';
@@ -88,31 +87,32 @@ export const LocalBackupBanner: React.FC<{
     });
 
   return (
-    <div
+    <Notice
       role="status"
-      className="mb-4 bg-secondary-container text-on-secondary-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      tone="attention"
+      size="lg"
+      className="mb-4"
+      title={
+        <>
+          Des saisies faites sur cet appareil jusqu'au {dayAndTime(backup.savedAt)} ne sont jamais arrivées sur Drive.
+        </>
+      }
+      action={
+        <>
+          <Button variant="filled" disabled={busy} onClick={() => void restore()}>
+            Restaurer cette sauvegarde
+          </Button>
+          <Button variant="text" disabled={busy} onClick={() => void dismiss()}>
+            Ignorer
+          </Button>
+        </>
+      }
     >
-      <div className="flex items-start gap-2 text-sm min-w-0">
-        <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
-        <div className="min-w-0 wrap-anywhere">
-          <p className="font-medium">
-            Des saisies faites sur cet appareil jusqu'au {dayAndTime(backup.savedAt)} ne sont jamais arrivées sur Drive.
-          </p>
-          {lines.map(line => (
-            <p key={line} className="mt-1">
-              {line}
-            </p>
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Button variant="filled" disabled={busy} onClick={() => void restore()}>
-          Restaurer cette sauvegarde
-        </Button>
-        <Button variant="text" disabled={busy} onClick={() => void dismiss()}>
-          Ignorer
-        </Button>
-      </div>
-    </div>
+      {lines.map(line => (
+        <p key={line} className="wrap-anywhere">
+          {line}
+        </p>
+      ))}
+    </Notice>
   );
 };

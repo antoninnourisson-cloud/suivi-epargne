@@ -12,7 +12,7 @@ import { readLoanDocument } from '../../services/captureReader';
 import { CaptureReader } from '../capture/CaptureReader';
 import { Modal } from '../Modal';
 import { NumberInput } from '../NumberInput';
-import { Button, SheetFooter, TextField, SheetHeader } from '../ui';
+import { Button, SheetFooter, TextField, SheetHeader, Notice } from '../ui';
 
 interface LoanSheetProps {
   /** Prêt à modifier, dit à partir d'aujourd'hui (`loanFromToday`) ; absent : nouveau prêt. */
@@ -198,17 +198,14 @@ export const LoanSheet: React.FC<LoanSheetProps> = ({
           <FileSearch className="w-4 h-4" aria-hidden="true" /> Lire le tableau d'amortissement
         </Button>
         {readNotes && (
-          <div
-            role="status"
-            className="rounded-xl bg-secondary-container p-3 text-sm text-on-secondary-container space-y-1"
-          >
+          <Notice role="status" tone="good">
             <p>Fiche remplie d'après le document : vérifiez avant d'enregistrer.</p>
             {readNotes.map(n => (
               <p key={n} className="font-medium">
                 {n}
               </p>
             ))}
-          </div>
+          </Notice>
         )}
         {number('monthly', 'Mensualité (€)', 'Le montant prélevé, assurance comprise.')}
         <TextField

@@ -7,9 +7,9 @@
 import React, { useId, useMemo, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
 import { computePlacementStrategy, isSavingsAccount, missingSplitAccounts, splitHasShares } from '../lib/finance';
-import { Plus, X, Info } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { NumberInput } from './NumberInput';
-import { Button, IconButton, SegmentedButton, MoneyText } from './ui';
+import { Badge, Button, IconButton, SegmentedButton, MoneyText, Notice } from './ui';
 import { formatRate, slashDay } from '../lib/format';
 
 type Split = { accountId: string; pct: number }[];
@@ -75,19 +75,21 @@ export const SavingsSplitEditor: React.FC<Props> = ({
       />
 
       {missingSplitAccounts(split, accounts).length > 0 && (
-        <p className="text-sm bg-attention-container text-on-attention-container rounded-xl p-3">
-          Un compte de votre répartition a été supprimé : sa part est redistribuée sur les autres.{' '}
-          <button
-            type="button"
-            onClick={() => {
-              setGeneration(g => g + 1);
-              setRows(split!.filter(r => accounts.some(a => a.id === r.accountId)));
-            }}
-            className="underline font-medium"
-          >
-            Le retirer
-          </button>
-        </p>
+        <Notice tone="attention">
+          <p>
+            Un compte de votre répartition a été supprimé : sa part est redistribuée sur les autres.{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setGeneration(g => g + 1);
+                setRows(split!.filter(r => accounts.some(a => a.id === r.accountId)));
+              }}
+              className="underline font-medium"
+            >
+              Le retirer
+            </button>
+          </p>
+        </Notice>
       )}
       {!custom ? (
         <p className="text-sm text-on-surface-variant">
@@ -162,10 +164,12 @@ export const SavingsSplitEditor: React.FC<Props> = ({
                 <Plus className="w-4 h-4" aria-hidden="true" /> Ajouter un compte
               </Button>
             )}
-            <span
-              className={`text-sm tabular-nums ${Math.abs(total - 100) < 0.01 ? 'text-on-surface-variant' : 'bg-attention-container text-on-attention-container rounded-sm px-2 py-0.5'}`}
-            >
-              Total : {formatRate(total)}
+            <span className="text-sm tabular-nums text-on-surface-variant">
+              {Math.abs(total - 100) < 0.01 ? (
+                <>Total : {formatRate(total)}</>
+              ) : (
+                <Badge tone="attention">Total : {formatRate(total)}</Badge>
+              )}
               {!splitHasShares(split!, accounts)
                 ? ' (plan automatique tant que toutes les parts sont à 0)'
                 : Math.abs(total - 100) >= 0.01 && ' (ramené à 100 % dans le calcul)'}
@@ -201,13 +205,9 @@ export const SavingsSplitEditor: React.FC<Props> = ({
               {preview
                 .filter(p => p.infoOnly && p.hint)
                 .map(p => (
-                  <p
-                    key={p.accountName}
-                    className="mt-2 bg-surface-container text-on-surface rounded-lg p-2 flex items-start gap-2"
-                  >
-                    <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <Notice key={p.accountName} className="mt-2">
                     {p.hint}
-                  </p>
+                  </Notice>
                 ))}
             </div>
           )}

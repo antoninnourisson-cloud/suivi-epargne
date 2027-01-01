@@ -4,8 +4,7 @@
 import { clockDate } from '../../lib/clock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
-import { Button, TextField } from '../ui';
-import { Notice } from './SettingsCard';
+import { Button, Notice, TextField } from '../ui';
 import { checkGroups, pickCheckGroups, recoveryCodeFileText } from '../../lib/recoveryCodeCheck';
 import { downloadBlob } from '../../services/fileDownload';
 
@@ -52,9 +51,9 @@ export const RecoveryCodeCheck: React.FC<{
   const setInput = (i: 0 | 1, v: string) => setInputs(prev => (i === 0 ? [v, prev[1]] : [prev[0], v]));
 
   return (
-    <Notice tone="warning" className="mt-3 p-4!">
+    <Notice tone="attention" size="lg" icon={null} className="mt-3">
       <form onSubmit={submit} aria-labelledby="recovery-check-title">
-        <p id="recovery-check-title" ref={titleRef} tabIndex={-1} className="text-sm font-medium outline-none">
+        <p id="recovery-check-title" ref={titleRef} tabIndex={-1} className="font-medium outline-none">
           Vérifions que le code est bien noté
         </p>
         <p className="mt-2">

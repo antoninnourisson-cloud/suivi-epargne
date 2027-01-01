@@ -46,6 +46,7 @@ import {
   SegmentedButton,
   StatTile,
   TextField,
+  Notice,
 } from './ui';
 import { NumberInput } from './NumberInput';
 import { ChartFrame } from './charts/ChartFrame';
@@ -578,11 +579,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                   <MoneyText value={Math.round(result.gap)} decimals={0} signed tone="auto" className="font-medium" />
                 </p>
               )}
-              {result.closedPeas.length > 0 && (
-                <p className="text-sm rounded-xl p-3 bg-attention-container text-on-attention-container">
-                  {closedPeaText(result.closedPeas)}
-                </p>
-              )}
+              {result.closedPeas.length > 0 && <Notice tone="attention">{closedPeaText(result.closedPeas)}</Notice>}
               {result.purchases.map(p => (
                 <p key={p.id} className="text-sm text-on-surface-variant">
                   Achat de {eur(p.amount)} {inMonths(p.month)} : pris sur{' '}

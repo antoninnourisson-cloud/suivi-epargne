@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Calculator, Info, FileCheck2, Wand2 } from 'lucide-react';
 import type { FiscalConfig, PayslipRecord, SavingsAccount, WorkBenefits } from '../../types';
 import { Disclosure } from './Disclosure';
-import { Button } from '../ui';
+import { Button, Notice } from '../ui';
 import { elideDe, formatPeriod } from '../../lib/format';
 import { PAY_SETTINGS_INCOME_ID } from './paySettingsRequest';
 import { IncomeFields } from './IncomeFields';
@@ -56,17 +56,21 @@ export const IncomeCard = ({
       summary={incomeSummary}
     >
       {activePayslip && (
-        <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-surface-container text-on-surface p-3">
-          <p className="flex items-start gap-2 text-sm">
-            <FileCheck2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <Notice
+          icon={FileCheck2}
+          className="mb-4"
+          action={
+            <Button variant="text" className="-ml-3" onClick={onClearActivePayslip}>
+              <Wand2 className="w-4 h-4" aria-hidden="true" /> Repasser en estimation
+            </Button>
+          }
+        >
+          <p>
             Chiffres exacts de votre fiche{' '}
             {elideDe(activePayslip.extracted.period ? formatPeriod(activePayslip.extracted.period) : 'paie')} (
             {activePayslip.extracted.employer || activePayslip.fileName}) — recopiés tels quels, sans calcul.
           </p>
-          <Button variant="text" onClick={onClearActivePayslip} className="shrink-0">
-            <Wand2 className="w-4 h-4" aria-hidden="true" /> Repasser en estimation
-          </Button>
-        </div>
+        </Notice>
       )}
 
       {activePayslip && display.effectiveMonthlyTax === undefined && (

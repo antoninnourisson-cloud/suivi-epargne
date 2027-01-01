@@ -21,7 +21,7 @@ import {
 import { formatPeriod, toInputAmount } from '../../lib/format';
 import { STATEMENT_ACCEPT } from '../../services/statementReader';
 import { deMonth } from '../motivation/text';
-import { Button, Card, IconButton, TextField } from '../ui';
+import { Button, Card, IconButton, TextField, Notice } from '../ui';
 import { GeminiKeyLink } from '../GeminiKeyLink';
 import { AMOUNT_FIELDS, PAYSLIP_PERIOD_INPUT_ID, payslipAmountInputId, type PayslipImport } from './usePayslipImport';
 import { ignore } from '../../lib/ignore';
@@ -181,24 +181,16 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId }) 
         {draft.status === 'reviewing' && (
           <>
             {draft.error && (
-              <div
-                role="alert"
-                className="rounded-xl bg-attention-container text-on-attention-container p-3 text-sm flex items-start gap-2"
-              >
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="min-w-0">
-                  <p>{draft.error}</p>
-                  {draft.errorDetail && (
-                    <p className="mt-1 text-xs break-all">Détail technique : {draft.errorDetail}</p>
-                  )}
-                  {draft.keyProblem && <GeminiKeyLink className="mt-1" />}
-                  {draft.retryable && (
-                    <Button variant="tonal" onClick={imp.handleExtract} className="mt-3">
-                      <Sparkles className="w-4 h-4" aria-hidden="true" /> Réessayer l'analyse
-                    </Button>
-                  )}
-                </div>
-              </div>
+              <Notice role="alert" tone="attention">
+                <p>{draft.error}</p>
+                {draft.errorDetail && <p className="mt-1 text-xs break-all">Détail technique : {draft.errorDetail}</p>}
+                {draft.keyProblem && <GeminiKeyLink className="mt-1" />}
+                {draft.retryable && (
+                  <Button variant="tonal" onClick={imp.handleExtract} className="mt-3">
+                    <Sparkles className="w-4 h-4" aria-hidden="true" /> Réessayer l'analyse
+                  </Button>
+                )}
+              </Notice>
             )}
             <p className="text-sm text-on-surface-variant">
               Vérifiez et corrigez les montants avant d'enregistrer : la lecture automatique peut se tromper.
@@ -269,19 +261,16 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId }) 
               })}
             </div>
             {warnings.length > 0 && (
-              <div
+              <Notice
                 role="status"
-                className="rounded-xl bg-attention-container text-on-attention-container p-3 text-sm flex items-start gap-2"
+                tone="attention"
+                title="Ces montants ne se recoupent pas : relisez-les sur la fiche."
               >
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="min-w-0 space-y-1">
-                  <p className="font-medium">Ces montants ne se recoupent pas : relisez-les sur la fiche.</p>
-                  {warnings.map(w => (
-                    <p key={w.id}>{w.message}</p>
-                  ))}
-                  <p className="text-xs">Vous pouvez enregistrer quand même.</p>
-                </div>
-              </div>
+                {warnings.map(w => (
+                  <p key={w.id}>{w.message}</p>
+                ))}
+                <p className="text-xs">Vous pouvez enregistrer quand même.</p>
+              </Notice>
             )}
             {samePeriod.length > 0 && (
               <p role="status" className="text-sm text-on-surface-variant flex items-start gap-2">

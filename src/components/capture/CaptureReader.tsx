@@ -6,7 +6,7 @@ import { KeyRound, Upload } from 'lucide-react';
 import { CaptureError, describeCaptureError } from '../../services/captureReader';
 import { isDemoSession } from '../../services/statementReader';
 import { Modal } from '../Modal';
-import { Button, SheetFooter, SheetHeader } from '../ui';
+import { Button, SheetFooter, SheetHeader, Notice } from '../ui';
 import { cropImage } from './cropImage';
 import { fileToDataUrl } from '../../lib/readFile';
 
@@ -170,9 +170,9 @@ export const CaptureReader = <T,>({
         <p className="mt-4 text-sm text-on-surface">La lecture demande une clé Gemini, gardée sur cet appareil.</p>
       )}
       {error && (
-        <p role="alert" className="mt-4 rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium">
+        <Notice tone="error" className="mt-4">
           {error.text}
-        </p>
+        </Notice>
       )}
       <SheetFooter>
         {(!canRead || error?.key) && onOpenKeys && (

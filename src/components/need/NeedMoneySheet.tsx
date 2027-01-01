@@ -9,7 +9,7 @@
 //     fois (un seul « Annuler ») ; plus tard : « Prévoir le retrait » crée la tâche de l'Accueil.
 import { clockMs } from '../../lib/clock';
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CalendarClock, Info, Lightbulb, Plus, Trash2, Wallet } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Lightbulb, Plus, Trash2, Wallet } from 'lucide-react';
 import type {
   FiscalConfig,
   GlobalAppData,
@@ -36,7 +36,7 @@ import { parseFrenchNumber } from '../../lib/numbers';
 import { EPS, round2 } from '../../lib/money';
 import { elideLe, formatEUR, frenchDay, toInputAmount } from '../../lib/format';
 import { Modal } from '../Modal';
-import { Button, Chip, fieldClass, SheetFooter, TextField, SheetHeader } from '../ui';
+import { Button, Chip, fieldClass, SheetFooter, TextField, SheetHeader, Notice } from '../ui';
 
 /** Parcours ouvert pour une envie d'achat (onglet Envies) : montant prérempli, rappel du nom, et suite à donner. */
 export interface NeedPrefill {
@@ -364,11 +364,13 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
 
           <div className="mt-4 space-y-3 text-sm">
             {missing > EPS && (
-              <p role="status" className="rounded-xl p-3 bg-error-container text-on-error-container">
-                Votre épargne disponible ne suffit pas : il manque {formatEUR(missing)}.{' '}
-                {withParents ? "La part de vos parents et l'épargne bloquée" : "L'épargne bloquée"} (retraite, PEL,
-                épargne salariale…) {withParents ? 'ne sont pas proposées' : "n'est pas proposée"}.
-              </p>
+              <Notice role="status" tone="attention">
+                <p>
+                  Votre épargne disponible ne suffit pas : il manque {formatEUR(missing)}.{' '}
+                  {withParents ? "La part de vos parents et l'épargne bloquée" : "L'épargne bloquée"} (retraite, PEL,
+                  épargne salariale…) {withParents ? 'ne sont pas proposées' : "n'est pas proposée"}.
+                </p>
+              </Notice>
             )}
             {lines.length > 0 && amount !== null && Math.abs(total - amount) >= 0.005 && missing <= EPS && (
               <p className="text-on-surface-variant">
@@ -376,14 +378,13 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
               </p>
             )}
             {quinzaineGain >= 0.5 && (
-              <p className="rounded-xl p-3 flex items-start gap-2 bg-surface-container-low text-on-surface">
-                <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
+              <Notice icon={Lightbulb}>
+                <p>
                   Le meilleur jour : le {dayOf(day)}. Retiré ce jour-là plutôt qu'aujourd'hui, l'argent garde environ{' '}
                   {formatEUR(quinzaineGain, 0)} d'intérêts : un livret compte par quinzaine, du 1er au 15 et du 16 à la
                   fin du mois.
-                </span>
-              </p>
+                </p>
+              </Notice>
             )}
             {rowsOk && (
               <p role="status" className="text-on-surface">
@@ -403,25 +404,17 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
               </p>
             )}
             {fromLoan > 0 && (
-              <p
-                role="status"
-                className="rounded-xl p-3 flex items-start gap-2 bg-attention-container text-on-attention-container"
-              >
-                <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>Ces lignes prennent {formatEUR(fromLoan)} sur la somme réservée à votre prêt étudiant.</span>
-              </p>
+              <Notice role="status" tone="attention">
+                <p>Ces lignes prennent {formatEUR(fromLoan)} sur la somme réservée à votre prêt étudiant.</p>
+              </Notice>
             )}
             {precaution && (
-              <p
-                role="status"
-                className="rounded-xl p-3 flex items-start gap-2 bg-surface-container-low text-on-surface"
-              >
-                <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
+              <Notice role="status">
+                <p>
                   Votre épargne de précaution passera à {formatEUR(precaution.after, 0)}, sous son objectif de{' '}
                   {formatEUR(precaution.target, 0)}.
-                </span>
-              </p>
+                </p>
+              </Notice>
             )}
             {lines.length > 0 && (
               <p className="text-on-surface-variant">
@@ -435,12 +428,9 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
           </div>
 
           {error && (
-            <p
-              role="alert"
-              className="mt-4 bg-error-container text-on-error-container p-3 rounded-xl text-sm font-medium"
-            >
+            <Notice tone="error" className="mt-4">
               {error}
-            </p>
+            </Notice>
           )}
           <SheetFooter>
             <Button variant="text" onClick={() => setStep(1)} className="mr-auto -ml-3">

@@ -3,8 +3,8 @@
 // illisible), et les toasts
 // discrets qui suivent la synchronisation.
 import React, { useEffect, useRef } from 'react';
-import { AlertTriangle, WifiOff } from 'lucide-react';
-import { Button } from '../components/ui';
+import { WifiOff } from 'lucide-react';
+import { Button, Notice } from '../components/ui';
 import { syncErrorText } from '../lib/syncErrors';
 import { AT_RISK_TEXT } from './SyncStatus';
 import { LazyBanner, LocalBackupBanner } from './screens';
@@ -52,135 +52,143 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
   <>
     {data.offlineDataAt ? (
       // Démarrage hors ligne : dernière copie connue, saisies gardées sur l'appareil.
-      <div
+      <Notice
         role="status"
-        className="mb-4 bg-surface-container-high text-on-surface rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        size="lg"
+        className="mb-4"
+        icon={WifiOff}
+        action={
+          <Button variant="tonal" isLoading={data.isLoadingData} onClick={data.retrySync}>
+            {data.isLoadingData ? 'Connexion à Drive…' : 'Réessayer'}
+          </Button>
+        }
       >
-        <p className="flex items-start gap-2 text-sm">
-          <WifiOff className="w-5 h-5 shrink-0 text-on-surface-variant" aria-hidden="true" />
-          <span>
-            <strong className="font-bold">Hors ligne : données du {dayAndTime(data.offlineDataAt)}</strong>, la dernière
-            fois que Pécule a pu joindre Drive.
-            {!data.entriesAtRisk &&
-              ' Vos modifications restent sur cet appareil et partiront sur Drive au retour du réseau.'}
-          </span>
+        <p>
+          <strong className="font-bold">Hors ligne : données du {dayAndTime(data.offlineDataAt)}</strong>, la dernière
+          fois que Pécule a pu joindre Drive.
+          {!data.entriesAtRisk &&
+            ' Vos modifications restent sur cet appareil et partiront sur Drive au retour du réseau.'}
         </p>
-        <Button variant="tonal" className="shrink-0" isLoading={data.isLoadingData} onClick={data.retrySync}>
-          {data.isLoadingData ? 'Connexion à Drive…' : 'Réessayer'}
-        </Button>
-      </div>
+      </Notice>
     ) : (
       data.isOffline && (
-        <div
+        <Notice
           role="status"
-          className="mb-4 inline-flex flex-wrap items-center gap-2 bg-surface-container text-on-surface-variant rounded-2xl px-3 py-1.5 text-sm font-medium"
+          size="lg"
+          className="mb-4"
+          icon={WifiOff}
+          action={
+            <Button variant="tonal" onClick={data.retrySync}>
+              Réessayer
+            </Button>
+          }
         >
-          <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />{' '}
           {data.dataShown
             ? data.entriesAtRisk
               ? "Hors ligne ou Drive injoignable : rien ne part sur Drive pour l'instant."
               : 'Hors ligne ou Drive injoignable : vos modifications restent sur cet appareil et partiront sur Drive dès que possible.'
             : "Hors ligne : vos données s'afficheront dès que Drive sera joignable."}
-          <button onClick={data.retrySync} className="underline underline-offset-2 text-on-surface hover:no-underline">
-            Réessayer
-          </button>
-        </div>
+        </Notice>
       )
     )}
     {data.entriesAtRisk && (
-      <div
-        role="alert"
-        className="mb-4 bg-error-container text-on-error-container rounded-2xl p-4 flex items-start gap-2 text-sm font-medium"
-      >
-        <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" /> <span>{AT_RISK_TEXT}</span>
-      </div>
+      <Notice tone="error" size="lg" className="mb-4">
+        {AT_RISK_TEXT}
+      </Notice>
     )}
     {data.appOutdated && (
-      <div
+      <Notice
         role="alert"
-        className="mb-4 bg-attention-container text-on-attention-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        tone="attention"
+        size="lg"
+        className="mb-4"
+        action={
+          <Button variant="filled" onClick={() => window.location.reload()}>
+            Mettre à jour
+          </Button>
+        }
       >
-        <div className="flex items-center gap-2 text-sm font-medium">
-          <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" /> Vos données ont été enregistrées par une
-          version plus récente de Pécule. Mettez l'app à jour : rien ne sera enregistré d'ici là.
-        </div>
-        <Button variant="filled" className="shrink-0" onClick={() => window.location.reload()}>
-          Mettre à jour
-        </Button>
-      </div>
+        Vos données ont été enregistrées par une version plus récente de Pécule. Mettez l'app à jour : rien ne sera
+        enregistré d'ici là.
+      </Notice>
     )}
     {data.sessionExpired && (
-      <div
+      <Notice
         role="alert"
-        className="mb-4 bg-attention-container text-on-attention-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        tone="attention"
+        size="lg"
+        className="mb-4"
+        action={
+          <Button variant="filled" onClick={onReconnect}>
+            Se reconnecter
+          </Button>
+        }
       >
-        <div className="flex items-center gap-2 text-sm font-medium">
-          <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />{' '}
-          {data.syncErrorInfo?.reason === 'other-account'
-            ? 'Pécule est maintenant connecté à un autre compte Google que celui de ces données : rien ne lui est envoyé. Reconnectez-vous avec le bon compte.'
-            : 'Votre session Google a expiré. Reconnectez-vous pour continuer à sauvegarder.'}
-        </div>
-        <Button variant="filled" className="shrink-0" onClick={onReconnect}>
-          Se reconnecter
-        </Button>
-      </div>
+        {data.syncErrorInfo?.reason === 'other-account'
+          ? 'Pécule est maintenant connecté à un autre compte Google que celui de ces données : rien ne lui est envoyé. Reconnectez-vous avec le bon compte.'
+          : 'Votre session Google a expiré. Reconnectez-vous pour continuer à sauvegarder.'}
+      </Notice>
     )}
     {data.syncConflict && (
-      <div
+      <Notice
         role="alert"
-        className="mb-4 bg-attention-container text-on-attention-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        tone="attention"
+        size="lg"
+        className="mb-4"
+        action={
+          <Button variant="filled" onClick={onOpenConflict}>
+            Comparer et choisir
+          </Button>
+        }
       >
-        <div className="flex items-center gap-2 text-sm font-medium">
-          <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" /> Vos données ont changé ici et sur un autre
-          appareil. Rien n'est enregistré tant que vous n'avez pas choisi la version à garder.
-        </div>
-        <Button variant="filled" className="shrink-0" onClick={onOpenConflict}>
-          Comparer et choisir
-        </Button>
-      </div>
+        Vos données ont changé ici et sur un autre appareil. Rien n'est enregistré tant que vous n'avez pas choisi la
+        version à garder.
+      </Notice>
     )}
     {data.duplicateFile && !data.syncConflict && (
-      <div
+      <Notice
         role="status"
-        className="mb-4 bg-surface-container text-on-surface rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        size="lg"
+        className="mb-4"
+        action={
+          <>
+            <Button variant="text" onClick={data.dismissDuplicate}>
+              Ignorer
+            </Button>
+            <Button
+              variant="tonal"
+              onClick={() => {
+                data.compareDuplicate();
+                onOpenConflict();
+              }}
+            >
+              Comparer
+            </Button>
+          </>
+        }
       >
-        <div className="flex items-center gap-2 text-sm">
-          <AlertTriangle className="w-5 h-5 shrink-0 text-on-surface-variant" aria-hidden="true" /> Un autre fichier de
-          données Pécule existe sur votre Drive
+        <p>
+          Un autre fichier de données Pécule existe sur votre Drive
           {data.duplicateFile.modifiedTime ? ` (modifié le ${longDay(data.duplicateFile.modifiedTime)})` : ''}.
           Comparez-les pour garder le bon.
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Button variant="text" onClick={data.dismissDuplicate}>
-            Ignorer
-          </Button>
-          <Button
-            variant="tonal"
-            onClick={() => {
-              data.compareDuplicate();
-              onOpenConflict();
-            }}
-          >
-            Comparer
-          </Button>
-        </div>
-      </div>
+        </p>
+      </Notice>
     )}
     {data.syncError && !data.sessionExpired && !data.syncConflict && !data.isOffline && (
-      <div
-        role="alert"
-        className="mb-4 bg-error-container text-on-error-container rounded-2xl p-4 text-sm font-medium flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      <Notice
+        tone="error"
+        size="lg"
+        className="mb-4"
+        action={
+          // Recharge si le chargement a échoué, sinon réécrit avec contrôle de révision : jamais d'écriture
+          // forcée ici.
+          <Button variant="danger" onClick={data.retrySync}>
+            Réessayer
+          </Button>
+        }
       >
-        <span className="flex items-center gap-2">
-          <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />{' '}
-          {syncErrorText(data.loadFailed ? 'load' : 'save', data.syncErrorInfo?.reason)}
-        </span>
-        {/* Recharge si le chargement a échoué, sinon réécrit avec contrôle de révision :
-            jamais d'écriture forcée ici. */}
-        <Button variant="danger" className="shrink-0" onClick={data.retrySync}>
-          Réessayer
-        </Button>
-      </div>
+        {syncErrorText(data.loadFailed ? 'load' : 'save', data.syncErrorInfo?.reason)}
+      </Notice>
     )}
     {data.localBackup && (
       <LazyBanner>
@@ -196,18 +204,18 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
     {data.unreadableLocalCopy && (
       // Copie locale jamais envoyée sur Drive, mais illisible : on le dit (sinon elle serait
       // écrasée sans prévenir par la copie suivante).
-      <div
-        role="alert"
-        className="mb-4 bg-surface-container-high text-on-surface rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      <Notice
+        tone="error"
+        size="lg"
+        className="mb-4"
+        action={
+          <Button variant="filled" onClick={data.dismissUnreadableCopy}>
+            Compris
+          </Button>
+        }
       >
-        <p className="flex items-start gap-2 text-sm">
-          <AlertTriangle className="w-5 h-5 shrink-0 text-error" aria-hidden="true" />
-          <span>{UNREADABLE_TEXT[data.unreadableLocalCopy]}</span>
-        </p>
-        <Button variant="tonal" className="shrink-0" onClick={data.dismissUnreadableCopy}>
-          Compris
-        </Button>
-      </div>
+        {UNREADABLE_TEXT[data.unreadableLocalCopy]}
+      </Notice>
     )}
   </>
 );

@@ -1,9 +1,9 @@
 // Versions mises de côté (Paramètres, Sauvegardes) : ce qui a été remplacé par un choix
 // entre deux versions, une restauration ou un import, gardé 30 jours sur cet appareil.
 import React, { useState } from 'react';
-import { AlertTriangle, Download, History, Loader2, Trash2 } from 'lucide-react';
-import { Button, LoadFailure } from '../ui';
-import { CardSubheading, Hint, Notice } from '../settings/SettingsCard';
+import { Download, History, Trash2 } from 'lucide-react';
+import { Button, Notice, StateView } from '../ui';
+import { CardSubheading, Hint } from '../settings/SettingsCard';
 import { useLoaded } from '../../hooks/useLoaded';
 import { summarizeVersion } from '../../lib/versionDiff';
 import { formatISODay } from '../../lib/dates';
@@ -59,11 +59,9 @@ export const SetAsideVersionsPanel: React.FC<{
         Quand vous choisissez entre deux versions, revenez à une copie ou importez un fichier, les données remplacées
         sont gardées ici 30 jours, sur cet appareil seulement. « Se déconnecter » les efface.
       </Hint>
-      {items.state === 'loading' ? (
-        <Loader2 className="w-4 h-4 animate-spin mt-3 text-on-surface-variant" aria-label="Chargement" />
-      ) : lost ? (
-        <Notice tone="warning" icon={AlertTriangle} className="mt-3">
-          <p role="status">
+      {lost ? (
+        <Notice role="status" tone="attention" className="mt-3">
+          <p>
             Des versions existent, mais elles ne peuvent plus être lues sur cet appareil (la clé qui les protégeait a
             été effacée). Tant qu'elles sont là, Pécule refuse de restaurer ou de remplacer vos données, faute de
             pouvoir les mettre de côté.
@@ -72,73 +70,79 @@ export const SetAsideVersionsPanel: React.FC<{
             <Trash2 className="w-4 h-4" aria-hidden="true" /> Les supprimer
           </Button>
         </Notice>
-      ) : items.state === 'failed' ? (
-        <LoadFailure onRetry={retry}>
-          Des versions existent, mais elles ne peuvent pas être lues pour l'instant : le stockage protégé du navigateur
-          est indisponible (navigation privée ?).
-        </LoadFailure>
-      ) : items.value.length === 0 ? (
-        <p className="text-sm text-on-surface-variant mt-3">Aucune version mise de côté.</p>
       ) : (
-        <ul className="mt-3 space-y-2">
-          {items.value.map(e => {
-            const s = summarizeVersion(e.data);
-            return (
-              <li
-                key={e.id}
-                className="rounded-xl bg-surface-container p-3 flex flex-col sm:flex-row sm:items-center gap-2 justify-between"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm text-on-surface font-medium">{e.label}</p>
-                  <p className="text-xs text-on-surface-variant">
-                    Mise de côté le {when(e.setAsideAt)} · épargne {formatEUR(s.totalSavings)} · {s.accountCount} compte
-                    {s.accountCount > 1 ? 's' : ''}
-                  </p>
-                </div>
-                <div className="flex gap-1 shrink-0">
-                  <Button
-                    variant="text"
-                    size="sm"
-                    onClick={() => downloadJSON(`pecule-version-${formatISODay(new Date(e.setAsideAt))}.json`, e.data)}
-                    aria-label={`Exporter : ${e.label}`}
+        <StateView
+          of={items}
+          onRetry={retry}
+          rows={1}
+          failed="Des versions existent, mais elles ne peuvent pas être lues pour l'instant : le stockage protégé du navigateur est indisponible (navigation privée ?)."
+          empty="Aucune version mise de côté."
+        >
+          {versions => (
+            <ul className="mt-3 space-y-2">
+              {versions.map(e => {
+                const s = summarizeVersion(e.data);
+                return (
+                  <li
+                    key={e.id}
+                    className="rounded-xl bg-surface-container p-3 flex flex-col sm:flex-row sm:items-center gap-2 justify-between"
                   >
-                    <Download className="w-4 h-4" aria-hidden="true" /> Exporter
-                  </Button>
-                  <Button
-                    variant="outlined"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() =>
-                      confirm(
-                        'Récupérer cette version ?',
-                        "Vos données actuelles seront remplacées par cette version, puis enregistrées sur Drive. Elles sont d'abord mises de côté à leur tour : vous pourrez y revenir ici.",
-                        async () => {
-                          setBusy(true);
-                          try {
-                            const ok = await recover(e.id);
-                            toast?.({
-                              message: ok
-                                ? 'Version récupérée'
-                                : "Version illisible ou données actuelles impossibles à mettre de côté : rien n'a été remplacé.",
-                              kind: ok ? 'success' : 'error',
-                            });
-                          } finally {
-                            setBusy(false);
-                            await reload();
-                          }
-                        },
-                        true,
-                        'Récupérer cette version',
-                      )
-                    }
-                  >
-                    Récupérer
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    <div className="min-w-0">
+                      <p className="text-sm text-on-surface font-medium">{e.label}</p>
+                      <p className="text-xs text-on-surface-variant">
+                        Mise de côté le {when(e.setAsideAt)} · épargne {formatEUR(s.totalSavings)} · {s.accountCount}{' '}
+                        compte
+                        {s.accountCount > 1 ? 's' : ''}
+                      </p>
+                    </div>
+                    <div className="flex gap-1 shrink-0">
+                      <Button
+                        variant="text"
+                        size="sm"
+                        onClick={() =>
+                          downloadJSON(`pecule-version-${formatISODay(new Date(e.setAsideAt))}.json`, e.data)
+                        }
+                        aria-label={`Exporter : ${e.label}`}
+                      >
+                        <Download className="w-4 h-4" aria-hidden="true" /> Exporter
+                      </Button>
+                      <Button
+                        variant="outlined"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          confirm(
+                            'Récupérer cette version ?',
+                            "Vos données actuelles seront remplacées par cette version, puis enregistrées sur Drive. Elles sont d'abord mises de côté à leur tour : vous pourrez y revenir ici.",
+                            async () => {
+                              setBusy(true);
+                              try {
+                                const ok = await recover(e.id);
+                                toast?.({
+                                  message: ok
+                                    ? 'Version récupérée'
+                                    : "Version illisible ou données actuelles impossibles à mettre de côté : rien n'a été remplacé.",
+                                  kind: ok ? 'success' : 'error',
+                                });
+                              } finally {
+                                setBusy(false);
+                                await reload();
+                              }
+                            },
+                            true,
+                            'Récupérer cette version',
+                          )
+                        }
+                      >
+                        Récupérer
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </StateView>
       )}
     </div>
   );

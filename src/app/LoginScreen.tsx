@@ -1,10 +1,11 @@
 // Écran de connexion (avant toute session).
 import React from 'react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { Button } from '../components/Button';
 import { LockResetNotice } from '../components/LockResetNotice';
 import { APP_VERSION } from '../appVersion';
+import { Notice } from '../components/ui';
 
 interface LoginScreenProps {
   /** Le bouton de connexion peut être utilisé (services Google chargés, ou mode serveur). */
@@ -36,15 +37,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </p>
       {lockResetPending && <LockResetNotice onCancel={onCancelLockReset} />}
       {apiError ? (
-        <div role="alert" className="text-left bg-error-container text-on-error-container rounded-xl p-4">
-          <p className="text-sm font-bold mb-2 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" /> Impossible de charger les services Google
-          </p>
-          <p className="text-sm mb-3">Vérifiez votre connexion (ou un bloqueur de scripts) puis réessayez.</p>
-          <Button variant="danger" onClick={() => window.location.reload()} className="w-full">
-            Recharger l'application
-          </Button>
-        </div>
+        <Notice
+          tone="error"
+          size="lg"
+          className="text-left"
+          title="Impossible de charger les services Google"
+          action={
+            <Button variant="danger" onClick={() => window.location.reload()}>
+              Recharger l'application
+            </Button>
+          }
+        >
+          Vérifiez votre connexion (ou un bloqueur de scripts) puis réessayez.
+        </Notice>
       ) : !ready ? (
         <div role="status" className="flex justify-center gap-2 text-primary font-bold">
           <Loader2 className="animate-spin" aria-hidden="true" /> Connexion à Google…

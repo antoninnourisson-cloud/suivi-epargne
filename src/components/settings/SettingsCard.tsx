@@ -137,23 +137,3 @@ export const Hint: React.FC<{ children: React.ReactNode; className?: string; id?
     {children}
   </p>
 );
-
-/** Encadré sobre : information (neutre), chose à vérifier (orange), erreur (rouge). */
-export const Notice: React.FC<{
-  children: React.ReactNode;
-  tone?: 'info' | 'warning' | 'error';
-  className?: string;
-  icon?: React.ComponentType<{ className?: string }>;
-}> = ({ children, tone = 'info', className = '', icon: Icon }) => {
-  const tones = {
-    info: 'bg-surface-container text-on-surface-variant',
-    warning: 'bg-attention-container text-on-attention-container',
-    error: 'bg-error-container text-on-error-container',
-  };
-  return (
-    <div className={`rounded-xl p-3 flex gap-2 items-start text-xs leading-relaxed ${tones[tone]} ${className}`}>
-      {Icon && <Icon className="w-4 h-4 mt-px shrink-0" aria-hidden="true" />}
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-};

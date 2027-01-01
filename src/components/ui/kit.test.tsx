@@ -3,7 +3,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Trash2 } from 'lucide-react';
-import { AmountField, Badge, Button, Card, Chip, HeroCard, Section, SegmentedButton, SheetHeader } from './index';
+import {
+  AmountField,
+  Badge,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  HeroCard,
+  Notice,
+  Section,
+  SegmentedButton,
+  SheetHeader,
+  StateView,
+} from './index';
+import type { Loaded } from '../../hooks/useLoaded';
 
 afterEach(cleanup);
 
@@ -119,5 +133,116 @@ describe('Button, Chip et SegmentedButton : hauteurs', () => {
     );
     expect(screen.getByRole('group', { name: 'Sens' }).className).toContain('w-full');
     expect(classOf('Entrées')).toContain('flex-1');
+  });
+});
+
+describe('Notice', () => {
+  it('une erreur est annoncée d’office ; les autres tons seulement sur demande', () => {
+    const { rerender } = render(<Notice tone="error">Envoi impossible.</Notice>);
+    expect(screen.getByRole('alert').textContent).toBe('Envoi impossible.');
+    for (const tone of ['info', 'good', 'attention'] as const) {
+      rerender(<Notice tone={tone}>À savoir.</Notice>);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByRole('status')).toBeNull();
+    }
+    rerender(
+      <Notice tone="attention" role="status">
+        À vérifier.
+      </Notice>,
+    );
+    expect(screen.getByRole('status').getAttribute('data-notice')).toBe('attention');
+  });
+  it('montre le titre, le texte et l’action ; l’icône n’est pas lue, et s’enlève', () => {
+    const onClick = vi.fn();
+    const { container, rerender } = render(
+      <Notice title="Deux versions" action={<Button onClick={onClick}>Comparer</Button>}>
+        Choisissez celle à garder.
+      </Notice>,
+    );
+    expect(screen.getByText('Deux versions')).toBeTruthy();
+    expect(screen.getByText('Choisissez celle à garder.').tagName).toBe('P');
+    expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Comparer' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    rerender(<Notice icon={null}>Sans icône.</Notice>);
+    expect(container.querySelector('svg')).toBeNull();
+  });
+  it('un titre de section garde son niveau', () => {
+    render(<Notice title={<h2>Retrait demandé</h2>} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Retrait demandé' }).closest('p')).toBeNull();
+  });
+  it('un mot de 150 lettres se coupe au lieu de déborder', () => {
+    const word = 'a'.repeat(150);
+    render(<Notice>{word}</Notice>);
+    expect(screen.getByText(word).parentElement?.className).toMatch(/min-w-0.*break-words/);
+  });
+});
+
+describe('StateView', () => {
+  const view = (of: Loaded<string[]>, onRetry = vi.fn()) => (
+    <StateView
+      of={of}
+      onRetry={onRetry}
+      failed={e => `Liste illisible : ${e instanceof Error ? e.message : '?'}.`}
+      empty="Aucun appareil."
+    >
+      {list => (
+        <ul>
+          {list.map(x => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
+    </StateView>
+  );
+  it('attente : annoncée, sans rien affirmer', () => {
+    render(view({ state: 'loading' }));
+    expect(screen.getByRole('status', { name: 'Chargement' }).getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByText('Aucun appareil.')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+  it('erreur : dit ce qui manque, jamais « vide », et « Réessayer » garde la place du clavier', () => {
+    const onRetry = vi.fn();
+    const { container, rerender } = render(view({ state: 'failed', error: new Error('réseau') }, onRetry));
+    expect(screen.getByRole('status').textContent).toBe('Liste illisible : réseau.');
+    expect(screen.queryByText('Aucun appareil.')).toBeNull();
+    const retry = screen.getByRole('button', { name: 'Réessayer' });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    rerender(view({ state: 'loading' }, onRetry));
+    expect(document.activeElement).toBe(container.firstElementChild);
+  });
+  it('vide : une phrase, ou un état vide complet avec son action', () => {
+    render(view({ state: 'ready', value: [] }));
+    expect(screen.getByText('Aucun appareil.')).toBeTruthy();
+    expect(screen.queryByRole('list')).toBeNull();
+    cleanup();
+    render(
+      <StateView
+        of={{ state: 'ready', value: { total: 0 } }}
+        onRetry={vi.fn()}
+        failed="Illisible."
+        isEmpty={v => v.total === 0}
+        empty={<EmptyState icon={Trash2} title="Rien ici" action={<Button>Ajouter</Button>} />}
+      >
+        {v => v.total}
+      </StateView>,
+    );
+    expect(screen.getByText('Rien ici')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ajouter' })).toBeTruthy();
+  });
+  it('contenu : la liste seule', () => {
+    render(view({ state: 'ready', value: ['Téléphone', 'Ordinateur'] }));
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Téléphone', 'Ordinateur']);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+  it('sans phrase de vide, le contenu dit lui-même ce qu’il en est', () => {
+    render(
+      <StateView of={{ state: 'ready', value: [] as string[] }} onRetry={vi.fn()} failed="Illisible.">
+        {list => <p>{list.length} copie</p>}
+      </StateView>,
+    );
+    expect(screen.getByText('0 copie')).toBeTruthy();
   });
 });

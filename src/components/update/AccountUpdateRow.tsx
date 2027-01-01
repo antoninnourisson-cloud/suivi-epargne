@@ -6,7 +6,7 @@ import React, { useId, useState } from 'react';
 import { ChevronDown, Lightbulb, Users, User, Pencil } from 'lucide-react';
 import { SavingsAccount } from '../../types';
 import { Button } from '../Button';
-import { Chip, DeltaBadge, MoneyText, SegmentedButton, TextField } from '../ui';
+import { Chip, DeltaBadge, MoneyText, SegmentedButton, TextField, Notice } from '../ui';
 import { ESTIMATED_NOTE, quinzaineWithdrawalTip } from '../../lib/finance';
 import { parseISODate } from '../../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../../lib/freshness';
@@ -393,13 +393,12 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
         )}
 
         {tip && (
-          <p className="flex items-start gap-2 text-sm text-on-surface rounded-xl bg-secondary-container/60 p-3">
-            <Lightbulb className="w-4 h-4 shrink-0 mt-0.5 text-primary" aria-hidden="true" />
-            <span>
+          <Notice icon={Lightbulb}>
+            <p>
               Retiré le {frenchDay(when)}, ce montant ne rapporte déjà plus rien depuis le {since}. En attendant le{' '}
               {frenchDay(parseISODate(tip.waitUntil))}, vous gardez ~{formatEUR(tip.gain, 0)} d'intérêts.
-            </span>
-          </p>
+            </p>
+          </Notice>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

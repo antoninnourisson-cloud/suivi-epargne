@@ -5,7 +5,7 @@ import type { SavingsAccount } from '../../types';
 import { describeIdleDestinations, type computeIdleCash } from '../../lib/idleCash';
 import { describeCheckAge } from '../../lib/freshness';
 import { elideDe, formatEUR, formatRate } from '../../lib/format';
-import { Button } from '../ui';
+import { Button, Notice } from '../ui';
 import { fmt } from './yieldText';
 import type { StaleCurrent } from './cashModel';
 
@@ -37,18 +37,14 @@ export const IdleCashNotice: React.FC<Props> = ({ staleCurrent, hasCash, idle, o
       </div>
     ) : null;
   return idle ? (
-    <div role="note" className="bg-surface-container text-on-surface rounded-2xl p-5 flex items-start gap-3">
-      <Lightbulb className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
-      <div className="text-sm">
-        <p className="font-medium mb-1">Manque à gagner</p>
-        <p>
-          Vous avez <b className="font-medium">{formatEUR(idle.cash, 0)}</b> sur compte courant. Pécule y garde{' '}
-          {formatEUR(idle.buffer, 0)} pour les dépenses du quotidien (un mois et demi de dépenses). En plaçant{' '}
-          <b className="font-medium">{formatEUR(idle.placed, 0)}</b> sur {describeIdleDestinations(idle)} (jusqu'à{' '}
-          {formatRate(idle.bestRate)}), vous gagneriez environ{' '}
-          <b className="font-medium">{formatEUR(idle.gain, 0)}/an</b> d'intérêts en plus.
-        </p>
-      </div>
-    </div>
+    <Notice role="note" size="lg" icon={Lightbulb} title="Manque à gagner">
+      <p>
+        Vous avez <b className="font-medium">{formatEUR(idle.cash, 0)}</b> sur compte courant. Pécule y garde{' '}
+        {formatEUR(idle.buffer, 0)} pour les dépenses du quotidien (un mois et demi de dépenses). En plaçant{' '}
+        <b className="font-medium">{formatEUR(idle.placed, 0)}</b> sur {describeIdleDestinations(idle)} (jusqu'à{' '}
+        {formatRate(idle.bestRate)}), vous gagneriez environ <b className="font-medium">{formatEUR(idle.gain, 0)}/an</b>{' '}
+        d'intérêts en plus.
+      </p>
+    </Notice>
   ) : null;
 };

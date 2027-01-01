@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { lsGet, lsSet } from '../lib/storage';
 import { SavingsAccount, type Wish } from '../types';
-import { ArrowUpCircle, ArrowDownCircle, ArrowRightLeft, Gift, Lightbulb, AlertCircle } from 'lucide-react';
+import { ArrowUpCircle, ArrowDownCircle, ArrowRightLeft, Gift, Lightbulb } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { localTodayISO, parseISODate, isISODay } from '../lib/dates';
 import { quinzaineWithdrawalTip } from '../lib/finance';
@@ -15,7 +15,7 @@ import { Modal } from './Modal';
 import { canWithdrawOwn } from '../lib/accountOps';
 import { isQuickAddInterest } from '../lib/commands/quickAdd';
 import { normalizeWishUrl } from '../lib/wishes';
-import { Button, Chip, SegmentedButton, SheetFooter, TextField, SheetHeader } from './ui';
+import { Button, Chip, SegmentedButton, SheetFooter, TextField, SheetHeader, Notice } from './ui';
 
 /** Choix de la feuille : dépôt, retrait, virement entre deux comptes ou envie d'achat. */
 export type QuickAddKind = 'IN' | 'OUT' | 'TRANSFER' | 'WISH';
@@ -471,13 +471,12 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 )}
               />
               {tip && (
-                <p className="mt-2 text-sm rounded-xl p-3 flex items-start gap-2 bg-surface-container-low text-on-surface">
-                  <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>
+                <Notice icon={Lightbulb} className="mt-2">
+                  <p>
                     Retiré à cette date, ce montant ne rapporte déjà plus rien depuis le {since}. En attendant le{' '}
                     {frenchDay(parseISODate(tip.waitUntil))}, vous gardez environ {formatEUR(tip.gain, 0)} d'intérêts.
-                  </span>
-                </p>
+                  </p>
+                </Notice>
               )}
             </div>
           )}
@@ -539,12 +538,9 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         </div>
 
         {transferError && (
-          <p
-            role="alert"
-            className="mt-5 bg-error-container text-on-error-container p-3 rounded-xl text-sm font-medium flex items-center gap-2"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" /> {transferError}
-          </p>
+          <Notice tone="error" className="mt-5">
+            {transferError}
+          </Notice>
         )}
         <div className="flex-1" />
         <SheetFooter

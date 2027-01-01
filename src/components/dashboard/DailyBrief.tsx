@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { lsGet, lsSet } from '../../lib/storage';
 import { storageKey } from '../../lib/storageKeys';
-import { IconButton } from '../ui';
+import { IconButton, Notice } from '../ui';
 
 const SHOWN_KEY = storageKey('dailyBriefShown');
 const OFF_KEY = storageKey('dailyBriefOff');
@@ -18,9 +18,20 @@ export const DailyBrief: React.FC<{ today: string; text: string }> = ({ today, t
   }, [open, today]);
   if (!open) return null;
   return (
-    <div className="flex items-center gap-2 rounded-2xl bg-secondary-container text-on-secondary-container pl-4 pr-1 py-1">
-      <p className="flex-1 min-w-0 py-2.5 text-sm">{text}</p>
-      <IconButton icon={X} label="Fermer l'essentiel du jour" onClick={() => setOpen(false)} />
-    </div>
+    <Notice
+      tone="good"
+      size="lg"
+      icon={null}
+      action={
+        <IconButton
+          icon={X}
+          label="Fermer l'essentiel du jour"
+          onClick={() => setOpen(false)}
+          className="-my-3 -mr-3"
+        />
+      }
+    >
+      {text}
+    </Notice>
   );
 };

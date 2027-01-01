@@ -9,7 +9,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileText, KeyRound, Loader2, Upload } from 'lucide-react';
 import { AccountType, type SavingsAccount } from '../types';
 import { Modal } from './Modal';
-import { Button, fieldClass, MoneyText, SheetFooter, SheetHeader } from './ui';
+import { Button, fieldClass, MoneyText, SheetFooter, SheetHeader, Notice } from './ui';
 import {
   balanceOnlyByDefault,
   buildImportItems,
@@ -578,11 +578,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({
           </section>
         );
       })}
-      {(blocking || error) && (
-        <p role="alert" className="rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium">
-          {blocking || error?.text}
-        </p>
-      )}
+      {(blocking || error) && <Notice tone="error">{blocking || error?.text}</Notice>}
     </div>
   );
 
@@ -605,10 +601,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({
       />
       {step === 'review' ? review : step === 'columns' && csv ? columns : pick}
       {step !== 'review' && error && (
-        <div
-          role="alert"
-          className="mt-3 rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium space-y-2"
-        >
+        <Notice tone="error" className="mt-3">
           <p>{error.text}</p>
           {error.key && (
             <div className="flex flex-wrap items-center gap-x-4">
@@ -616,7 +609,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({
               <GeminiKeyLink />
             </div>
           )}
-        </div>
+        </Notice>
       )}
       <SheetFooter
         note={

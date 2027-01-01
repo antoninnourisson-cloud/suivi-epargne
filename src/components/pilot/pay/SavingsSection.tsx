@@ -1,11 +1,11 @@
 // Étape 2 : l'épargne par compte, les conseils et « + Autre compte ».
 import React from 'react';
-import { Info, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import type { ExtraNature } from '../../../types';
 import { clockMs } from '../../../lib/clock';
 import { parseAmount } from '../../../lib/payDraft';
 import { newAddedRow, type AddedRow } from '../../../lib/payDraftPlan';
-import { Button, IconButton, AmountField } from '../../ui';
+import { Button, IconButton, AmountField, Notice } from '../../ui';
 import type { PayForm } from '../usePayReceivedForm';
 import { PayGroupHeading } from './PayGroupHeading';
 import { PayLineItem } from './PayLineItem';
@@ -36,13 +36,9 @@ export const SavingsSection: React.FC<{
         </ul>
       )}
       {suggestions.map(st => (
-        <p
-          key={st.accountName}
-          className="mt-2 text-sm bg-surface-container-low text-on-surface rounded-xl p-3 flex items-start gap-2"
-        >
-          <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <Notice key={st.accountName} className="mt-2">
           {st.hint}
-        </p>
+        </Notice>
       ))}
       {savingLines.length === 0 && suggestions.length === 0 && added.length === 0 && (
         <p className="mt-3 text-sm text-on-surface-variant">

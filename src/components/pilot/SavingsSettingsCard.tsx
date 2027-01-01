@@ -1,12 +1,12 @@
 // Réglages de la paie › Épargne : montant visé, répartition entre les comptes, livrets.
-import { Info, PieChart, PiggyBank } from 'lucide-react';
+import { PieChart, PiggyBank } from 'lucide-react';
 import type { FiscalConfig, SavingsAccount } from '../../types';
 import { NumberInput } from '../NumberInput';
 import { SavingsSplitEditor } from '../SavingsSplitEditor';
 import { formatEUR } from '../../lib/format';
 import { fixedSavingsNote } from '../../lib/pilotView';
 import type { PayAllocation } from '../../lib/payDistribution';
-import { SegmentedButton, TextField } from '../ui';
+import { SegmentedButton, TextField, Notice } from '../ui';
 import { Disclosure } from './Disclosure';
 import { BookletFill } from './BookletFill';
 import { useFixedSavings } from './useFixedSavings';
@@ -119,11 +119,7 @@ export const SavingsSettingsCard = ({
           />
         </div>
       )}
-      {fixedNote && (
-        <p className="mt-3 text-sm bg-surface-container text-on-surface rounded-xl p-3 flex items-start gap-2 max-w-xl">
-          <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {fixedNote}
-        </p>
-      )}
+      {fixedNote && <Notice className="mt-3 max-w-xl">{fixedNote}</Notice>}
 
       <h5 className="mt-6 mb-2 text-sm font-medium text-on-surface flex items-center gap-2">
         <PieChart className="w-4 h-4 text-on-surface-variant" aria-hidden="true" /> Répartition entre les comptes

@@ -1,7 +1,7 @@
 // Étape « Retirer le verrou » (délai écoulé), avec le choix pour les modifications pas sur Drive.
 import React from 'react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
-import { Button } from '../ui';
+import { Loader2 } from 'lucide-react';
+import { Button, Notice } from '../ui';
 
 export const ForgotConfirm: React.FC<{
   titleRef: React.Ref<HTMLHeadingElement>;
@@ -41,15 +41,14 @@ export const ForgotConfirm: React.FC<{
     <p className="text-sm text-on-surface-variant mb-4">Vos données restent intactes sur votre Drive.</p>
 
     {hasUnsyncedChanges && (
-      <div
+      <Notice
         role="radiogroup"
         aria-labelledby="lock-unsynced-title"
-        className="mb-4 rounded-2xl bg-attention-container text-on-attention-container p-4 text-sm"
+        tone="attention"
+        size="lg"
+        className="mb-4"
+        title={<p id="lock-unsynced-title">Des modifications faites sur cet appareil ne sont pas encore sur Drive.</p>}
       >
-        <p id="lock-unsynced-title" className="font-medium mb-3 flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-          Des modifications faites sur cet appareil ne sont pas encore sur Drive.
-        </p>
         <label className="flex items-start gap-3 mb-2 cursor-pointer">
           <input
             type="radio"
@@ -78,7 +77,7 @@ export const ForgotConfirm: React.FC<{
             Elles seront perdues.
           </span>
         </label>
-      </div>
+      </Notice>
     )}
 
     <div className="flex flex-wrap justify-end gap-2">

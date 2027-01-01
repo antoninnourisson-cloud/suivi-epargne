@@ -15,8 +15,8 @@ import {
   isIosOutsideHomeScreen,
   PushState,
 } from '../services/pushService';
-import { Button } from './ui';
-import { Hint, Notice, useCardSummary } from './settings/SettingsCard';
+import { Button, Notice, StateView } from './ui';
+import { Hint, useCardSummary } from './settings/SettingsCard';
 
 const STATE_SUMMARY: Record<PushState | 'loading' | 'failed', string | null> = {
   loading: null,
@@ -99,28 +99,22 @@ export const NotificationSettings: React.FC<{
         montant.
       </Hint>
 
-      {state === 'loading' && (
-        <Loader2 className="w-4 h-4 animate-spin text-on-surface-variant" aria-label="Chargement" />
-      )}
-
-      {state === 'failed' && (
-        <Notice tone="warning" icon={AlertTriangle}>
-          L'état des notifications n'a pas pu être lu. Rien n'a changé : si elles étaient activées, elles le restent.
-          <Button
-            variant="tonal"
-            className="mt-3"
-            onClick={() => {
-              setState('loading');
-              void refresh();
-            }}
-          >
-            Réessayer
-          </Button>
-        </Notice>
+      {(state === 'loading' || state === 'failed') && (
+        <StateView
+          of={state === 'loading' ? { state } : { state, error: null }}
+          onRetry={() => {
+            setState('loading');
+            void refresh();
+          }}
+          rows={1}
+          failed="L'état des notifications n'a pas pu être lu. Rien n'a changé : si elles étaient activées, elles le restent."
+        >
+          {() => null}
+        </StateView>
       )}
 
       {state === 'unsupported' && (
-        <Notice tone="warning" icon={AlertTriangle}>
+        <Notice tone="attention">
           {isIosOutsideHomeScreen()
             ? "Sur iPhone, les notifications ne fonctionnent que dans l'app installée : Partager → « Sur l'écran d'accueil », puis ouvrez-la depuis l'icône."
             : "Ce navigateur ne prend pas en charge les notifications push (ou l'app n'est pas encore installée comme application)."}
@@ -128,7 +122,7 @@ export const NotificationSettings: React.FC<{
       )}
 
       {state === 'denied' && (
-        <Notice tone="warning" icon={AlertTriangle}>
+        <Notice tone="attention">
           Les notifications sont bloquées pour ce site. Réautorisez-les dans les réglages du navigateur (icône à gauche
           de l'adresse), puis revenez ici.
         </Notice>

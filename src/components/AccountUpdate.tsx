@@ -9,7 +9,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { FiscalConfig, SavingsAccount } from '../types';
 import { Button } from './Button';
-import { Card, EmptyState, PageHeader, Section } from './ui';
+import { Card, EmptyState, PageHeader, Section, Notice } from './ui';
 import { AccountUpdateRow } from './update/AccountUpdateRow';
 import {
   DEFAULT_ADJUST,
@@ -375,9 +375,9 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({
       />
 
       {saveError && (
-        <p role="alert" className="mb-4 rounded-xl bg-error-container text-on-error-container p-3 text-sm font-medium">
+        <Notice tone="error" className="mb-4">
           {saveError}
-        </p>
+        </Notice>
       )}
 
       <Dialog state={question} onClose={() => setQuestion(emptyDialog)} />

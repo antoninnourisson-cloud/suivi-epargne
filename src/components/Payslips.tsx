@@ -27,6 +27,7 @@ import {
   type Column,
   Badge,
   Section,
+  Notice,
 } from './ui';
 import { detectPayslipAnomalies } from '../lib/motivation';
 import { describeAnomaly } from './motivation/text';
@@ -197,17 +198,19 @@ export const Payslips: React.FC<PayslipsProps> = ({
       />
 
       {keysMissing && (
-        <div className="rounded-2xl bg-surface-container text-on-surface p-4 text-sm flex items-start gap-3">
-          <KeyRound className="w-5 h-5 shrink-0" aria-hidden="true" />
-          <div className="min-w-0">
-            <p id={KEYS_NOTE_ID}>{keysNote(!!pickerApiKey, !!geminiApiKey)}</p>
-            {onOpenKeys && (
-              <Button variant="text" onClick={onOpenKeys} className="mt-1 -ml-3 px-3!">
+        <Notice
+          size="lg"
+          icon={KeyRound}
+          action={
+            onOpenKeys && (
+              <Button variant="text" className="-ml-3" onClick={onOpenKeys}>
                 Ouvrir « Clés et services »
               </Button>
-            )}
-          </div>
-        </div>
+            )
+          }
+        >
+          <p id={KEYS_NOTE_ID}>{keysNote(!!pickerApiKey, !!geminiApiKey)}</p>
+        </Notice>
       )}
 
       {/* --- IMPORT EN COURS --- */}

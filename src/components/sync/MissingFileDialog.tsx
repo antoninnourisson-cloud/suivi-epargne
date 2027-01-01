@@ -3,10 +3,10 @@
 // copie de cet appareil, revenir à une copie mensuelle Drive, ou repartir de zéro (après confirmation). La
 // fenêtre ne se ferme pas toute seule : il faut choisir, ou réessayer (fichier sorti de la corbeille…).
 import React, { useId, useState } from 'react';
-import { AlertTriangle, ArchiveRestore, RefreshCw, Smartphone } from 'lucide-react';
+import { ArchiveRestore, RefreshCw, Smartphone } from 'lucide-react';
 import { Modal } from '../Modal';
-import { Button, SheetHeader } from '../ui';
-import { CardSubheading, Hint, Notice } from '../settings/SettingsCard';
+import { Button, SheetHeader, Notice } from '../ui';
+import { CardSubheading, Hint } from '../settings/SettingsCard';
 import { useLoaded } from '../../hooks/useLoaded';
 import { MonthlyCopies } from './MonthlyCopies';
 import type { DriveBackup } from '../../services/googleDriveService';
@@ -135,19 +135,17 @@ export const MissingFileDialog: React.FC<{
         {info.problem === 'empty' && !info.copyAt ? EMPTY_WITHOUT_COPY : t.explain}
       </p>
       {info.unreadable && (
-        <Notice tone="warning" icon={AlertTriangle} className="mt-3">
+        <Notice tone="attention" className="mt-3">
           {info.copyAt
             ? "Une autre copie gardée sur cet appareil n'a pas pu être relue (la clé qui la protégeait n'est plus disponible)."
             : "Cet appareil garde une copie de vos données, mais elle ne peut pas être relue (la clé qui la protégeait n'est plus disponible)."}
         </Notice>
       )}
-      <div aria-live="assertive" className="mt-3 empty:hidden">
-        {failure && (
-          <Notice tone="error" icon={AlertTriangle}>
-            {failure}
-          </Notice>
-        )}
-      </div>
+      {failure && (
+        <Notice tone="error" className="mt-3">
+          {failure}
+        </Notice>
+      )}
 
       {confirmingZero ? (
         <div
@@ -157,14 +155,16 @@ export const MissingFileDialog: React.FC<{
             info.problem === 'empty' ? "Confirmer l'ouverture du fichier vide" : 'Confirmer le départ de zéro'
           }
         >
-          <Notice tone="error" icon={AlertTriangle}>
-            {t.zeroWarning}{' '}
-            {info.copyAt ? 'La copie de cet appareil est mise de côté 30 jours (Paramètres, Sauvegardes).' : ''}
-            {copies.state === 'failed' &&
-              " La liste de vos copies mensuelles n'a pas pu être lue : il en existe peut-être une à reprendre."}
-            {copies.state === 'ready' &&
-              copies.value.length > 0 &&
-              ' Des copies mensuelles existent sur votre Drive : vous pouvez en reprendre une à la place.'}
+          <Notice tone="error">
+            <p>
+              {t.zeroWarning}{' '}
+              {info.copyAt ? 'La copie de cet appareil est mise de côté 30 jours (Paramètres, Sauvegardes).' : ''}
+              {copies.state === 'failed' &&
+                " La liste de vos copies mensuelles n'a pas pu être lue : il en existe peut-être une à reprendre."}
+              {copies.state === 'ready' &&
+                copies.value.length > 0 &&
+                ' Des copies mensuelles existent sur votre Drive : vous pouvez en reprendre une à la place.'}
+            </p>
           </Notice>
           <Button variant="danger" disabled={busy} onClick={() => void run(onStartOver)}>
             {busy ? 'Un instant…' : t.zeroYes}

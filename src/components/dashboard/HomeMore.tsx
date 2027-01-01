@@ -7,7 +7,7 @@ import { clockDate } from '../../lib/clock';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { Download, TrendingDown, TrendingUp } from 'lucide-react';
 import type { SavingsAccount } from '../../types';
-import { Button, Card, StatTile } from '../ui';
+import { Button, Card, StatTile, Notice } from '../ui';
 import { lazyWithRetry } from '../ErrorBoundary';
 import { accountColor } from '../../lib/chartTheme';
 import { groupByInstitution } from '../../lib/chartData';
@@ -113,20 +113,17 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, closedAccounts, pr
             />
           </div>
           {projection.drift && (
-            <div
-              className={`mt-4 flex items-start gap-2 p-3 rounded-xl text-sm ${projection.drift.changeRatio < 0 ? 'bg-attention-container text-on-attention-container' : 'bg-gain-container text-on-gain-container'}`}
+            <Notice
+              className="mt-4"
+              tone={projection.drift.changeRatio < 0 ? 'attention' : 'good'}
+              icon={projection.drift.changeRatio < 0 ? TrendingDown : TrendingUp}
             >
-              {projection.drift.changeRatio < 0 ? (
-                <TrendingDown className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              ) : (
-                <TrendingUp className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              )}
-              <span>
+              <p>
                 Votre rythme d'épargne a {projection.drift.changeRatio < 0 ? 'ralenti' : 'accéléré'} de{' '}
                 {Math.abs(Math.round(projection.drift.changeRatio * 100))} % par rapport aux trois mois d'avant (
                 {fmtEUR(projection.drift.previousMonthlyRate)} par mois → {fmtEUR(projection.monthlyRate)} par mois).
-              </span>
-            </div>
+              </p>
+            </Notice>
           )}
         </Card>
       )}

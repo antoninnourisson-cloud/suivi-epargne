@@ -8,7 +8,7 @@ import { formatEUR, formatNumber } from '../lib/format';
 import { taxBalanceSentence } from '../lib/taxNoticeBalance';
 import type { TaxNoticeBalance } from '../types';
 import { GeminiKeyLink } from './GeminiKeyLink';
-import { Button, Card } from './ui';
+import { Button, Card, Notice } from './ui';
 import { Hint, useCardSummary, useInSettingsCard } from './settings/SettingsCard';
 import { NumberField } from './settings/fields';
 import { openSettingsSection } from './settings/sections';
@@ -143,13 +143,20 @@ export const TaxNoticePanel: React.FC<Props> = ({
       {keyProblem && <GeminiKeyLink className="text-primary" />}
 
       {draft && draft.incomeYear && draft.rfr !== undefined && (
-        <div className="mt-4 p-4 rounded-xl bg-secondary-container text-on-secondary-container">
-          <p className="text-sm font-medium">
-            Revenus {draft.incomeYear} : RFR {formatEUR(draft.rfr, 0)}
-            {draft.parts ? ` · ${formatNumber(draft.parts)} part${draft.parts > 1 ? 's' : ''}` : ''}
-          </p>
-          {draft.balance && <p className="text-sm mt-1">{taxBalanceSentence(draft.balance)}</p>}
-          <p className="text-xs mt-1">Vérifiez ces valeurs sur votre avis avant d'enregistrer.</p>
+        <Notice
+          tone="good"
+          size="lg"
+          icon={null}
+          className="mt-4"
+          title={
+            <p>
+              Revenus {draft.incomeYear} : RFR {formatEUR(draft.rfr, 0)}
+              {draft.parts ? ` · ${formatNumber(draft.parts)} part${draft.parts > 1 ? 's' : ''}` : ''}
+            </p>
+          }
+        >
+          {draft.balance && <p>{taxBalanceSentence(draft.balance)}</p>}
+          <p className="text-xs">Vérifiez ces valeurs sur votre avis avant d'enregistrer.</p>
           <div className="flex flex-wrap gap-2 mt-3">
             <Button
               type="button"
@@ -166,7 +173,7 @@ export const TaxNoticePanel: React.FC<Props> = ({
               <X className="w-4 h-4" aria-hidden="true" /> Annuler
             </Button>
           </div>
-        </div>
+        </Notice>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">

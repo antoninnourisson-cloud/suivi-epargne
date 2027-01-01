@@ -1,7 +1,7 @@
 // Panneau de Paramètres « Sauvegarde de secours chiffrée » : mise en page, un composant par mode.
 import React from 'react';
-import { Loader2, ShieldCheck } from 'lucide-react';
-import { LoadFailure } from '../../ui';
+import { ShieldCheck } from 'lucide-react';
+import { LoadFailure, StateView } from '../../ui';
 import { CardSubheading, Hint } from '../SettingsCard';
 import { RecoveryCodeCheck } from '../RecoveryCodeCheck';
 import { useCloudBackupPanel, type CloudBackupPanelProps } from './useCloudBackupPanel';
@@ -23,7 +23,7 @@ import { CloudCheckForm } from './CloudCheckForm';
  */
 export const CloudBackupPanel: React.FC<CloudBackupPanelProps> = props => {
   const panel = useCloudBackupPanel(props);
-  const { enrolled, device, copies, deletion, dates, mode, newCode, busy, error, reset } = panel;
+  const { device, copies, deletion, dates, mode, newCode, busy, error, reset } = panel;
 
   if (!panel.available) return null;
 
@@ -48,81 +48,79 @@ export const CloudBackupPanel: React.FC<CloudBackupPanelProps> = props => {
 
       {deletion && <CloudDeletionNotice deletion={deletion} busy={busy} onCancel={panel.cancelDeletion} />}
 
-      {device.state === 'failed' ? (
-        <LoadFailure onRetry={panel.retryDevice}>{errorMessage(device.error)}</LoadFailure>
-      ) : enrolled === undefined ? (
-        <Loader2 className="w-4 h-4 animate-spin mt-3 text-on-surface-variant" aria-label="Chargement" />
-      ) : (
-        <>
-          <CloudStatusLine enrolled={enrolled} status={panel.status} dates={dates} />
+      <StateView of={device} onRetry={panel.retryDevice} failed={errorMessage}>
+        {enrolled => (
+          <>
+            <CloudStatusLine enrolled={enrolled} status={panel.status} dates={dates} />
 
-          {copies.state === 'failed' && (
-            <LoadFailure onRetry={panel.retryCopies}>
-              Les copies gardées par le serveur n'ont pas pu être lues : {errorMessage(copies.error)} Il en existe
-              peut-être.
-            </LoadFailure>
-          )}
+            {copies.state === 'failed' && (
+              <LoadFailure onRetry={panel.retryCopies}>
+                Les copies gardées par le serveur n'ont pas pu être lues : {errorMessage(copies.error)} Il en existe
+                peut-être.
+              </LoadFailure>
+            )}
 
-          {mode === 'idle' && (
-            <CloudIdleActions
-              enrolled={!!enrolled}
-              maybeCopies={panel.maybeCopies}
-              busy={busy}
-              onSendNow={panel.sendNow}
-              onCheck={() => panel.openMode('check')}
-              onRestore={panel.startRestore}
-              onDisable={panel.disable}
-              onEnable={panel.startEnable}
-              onJoin={() => panel.openMode('join')}
-            />
-          )}
+            {mode === 'idle' && (
+              <CloudIdleActions
+                enrolled={!!enrolled}
+                maybeCopies={panel.maybeCopies}
+                busy={busy}
+                onSendNow={panel.sendNow}
+                onCheck={() => panel.openMode('check')}
+                onRestore={panel.startRestore}
+                onDisable={panel.disable}
+                onEnable={panel.startEnable}
+                onJoin={() => panel.openMode('join')}
+              />
+            )}
 
-          {mode === 'newCode' && newCode && (
-            <CloudNewCode
-              code={newCode}
-              hasCopies={panel.hasCopies}
-              copied={panel.copied}
-              busy={busy}
-              onCopy={panel.copyCode}
-              onSaved={() => {
-                panel.setError(null);
-                panel.setMode('verify');
-              }}
-              onCancel={reset}
-            />
-          )}
+            {mode === 'newCode' && newCode && (
+              <CloudNewCode
+                code={newCode}
+                hasCopies={panel.hasCopies}
+                copied={panel.copied}
+                busy={busy}
+                onCopy={panel.copyCode}
+                onSaved={() => {
+                  panel.setError(null);
+                  panel.setMode('verify');
+                }}
+                onCancel={reset}
+              />
+            )}
 
-          {mode === 'verify' && newCode && (
-            <RecoveryCodeCheck
-              code={newCode}
-              busy={busy}
-              onConfirmed={() => {
-                void panel.confirmSaved();
-              }}
-              onShowAgain={() => panel.setMode('newCode')}
-              onCancel={reset}
-            />
-          )}
+            {mode === 'verify' && newCode && (
+              <RecoveryCodeCheck
+                code={newCode}
+                busy={busy}
+                onConfirmed={() => {
+                  void panel.confirmSaved();
+                }}
+                onShowAgain={() => panel.setMode('newCode')}
+                onCancel={reset}
+              />
+            )}
 
-          {mode === 'join' && <CloudJoinForm {...form} onSubmit={panel.join} />}
-          {mode === 'restore' && (
-            <CloudRestoreForm
-              {...form}
-              dates={dates}
-              restoreDate={panel.restoreDate}
-              onDateChange={panel.setRestoreDate}
-              onSubmit={panel.restore}
-            />
-          )}
-          {mode === 'check' && <CloudCheckForm {...form} onSubmit={panel.checkCode} />}
+            {mode === 'join' && <CloudJoinForm {...form} onSubmit={panel.join} />}
+            {mode === 'restore' && (
+              <CloudRestoreForm
+                {...form}
+                dates={dates}
+                restoreDate={panel.restoreDate}
+                onDateChange={panel.setRestoreDate}
+                onSubmit={panel.restore}
+              />
+            )}
+            {mode === 'check' && <CloudCheckForm {...form} onSubmit={panel.checkCode} />}
 
-          {error && mode !== 'join' && mode !== 'restore' && mode !== 'check' && (
-            <p role="alert" className="mt-2 text-xs font-medium text-error">
-              {error}
-            </p>
-          )}
-        </>
-      )}
+            {error && mode !== 'join' && mode !== 'restore' && mode !== 'check' && (
+              <p role="alert" className="mt-2 text-xs font-medium text-error">
+                {error}
+              </p>
+            )}
+          </>
+        )}
+      </StateView>
     </div>
   );
 };

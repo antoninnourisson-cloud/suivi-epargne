@@ -1,8 +1,7 @@
 // Mode « nouveau code » : le code de secours, montré une seule fois.
 import React from 'react';
 import { Copy } from 'lucide-react';
-import { Button } from '../../ui';
-import { Notice } from '../SettingsCard';
+import { Button, Notice } from '../../ui';
 import { DownloadCodeButton } from '../RecoveryCodeCheck';
 
 export const CloudNewCode: React.FC<{
@@ -14,8 +13,7 @@ export const CloudNewCode: React.FC<{
   onSaved: () => void;
   onCancel: () => void;
 }> = ({ code: newCode, hasCopies, copied, busy, onCopy: copyCode, onSaved, onCancel: reset }) => (
-  <Notice tone="warning" className="mt-3 p-4!">
-    <p className="text-sm font-medium">Votre code de secours</p>
+  <Notice tone="attention" size="lg" icon={null} className="mt-3" title="Votre code de secours">
     <p
       className="mt-2 font-code text-base sm:text-lg font-medium tracking-wider text-on-surface break-all select-all"
       data-testid="recovery-code"

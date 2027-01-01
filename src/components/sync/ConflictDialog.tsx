@@ -8,8 +8,7 @@ import { localTodayISO } from '../../lib/dates';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Download, Loader2, Smartphone, Cloud } from 'lucide-react';
 import { Modal } from '../Modal';
-import { Button, SheetHeader } from '../ui';
-import { Notice } from '../settings/SettingsCard';
+import { Button, SheetHeader, Notice } from '../ui';
 import { diffVersions, diffHighlights, summarizeVersion } from '../../lib/versionDiff';
 import { formatEUR, dayAndTime } from '../../lib/format';
 import { downloadJSON } from '../../services/fileDownload';
@@ -247,25 +246,23 @@ export const ConflictDialog: React.FC<{
       )}
 
       {localBlocked && (
-        <Notice tone="warning" icon={AlertTriangle} className="mt-4">
+        <Notice tone="attention" className="mt-4">
           La version de Drive a été enregistrée par une version plus récente de Pécule : mettez l'app à jour avant de
           pouvoir la remplacer. Vous pouvez déjà la garder.
         </Notice>
       )}
 
-      <div aria-live="assertive" className="mt-4 empty:hidden">
-        {error === 'copy-failed' && (
-          <Notice tone="error" icon={AlertTriangle}>
-            Impossible de mettre l'autre version de côté sur cet appareil (stockage plein ou bloqué) : rien n'a été
-            changé. Exportez-la d'abord avec « Exporter l'autre version », puis continuez sans copie.
-          </Notice>
-        )}
-        {error === 'unavailable' && (
-          <Notice tone="error" icon={AlertTriangle}>
-            Les versions ont changé entre-temps : rien n'a été appliqué. Comparez à nouveau avant de choisir.
-          </Notice>
-        )}
-      </div>
+      {error === 'copy-failed' && (
+        <Notice tone="error" className="mt-4">
+          Impossible de mettre l'autre version de côté sur cet appareil (stockage plein ou bloqué) : rien n'a été
+          changé. Exportez-la d'abord avec « Exporter l'autre version », puis continuez sans copie.
+        </Notice>
+      )}
+      {error === 'unavailable' && (
+        <Notice tone="error" className="mt-4">
+          Les versions ont changé entre-temps : rien n'a été appliqué. Comparez à nouveau avant de choisir.
+        </Notice>
+      )}
 
       {!choice ? (
         <div className="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">

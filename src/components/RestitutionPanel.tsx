@@ -22,7 +22,7 @@ import { Dialog } from './Dialog';
 import { KeptParentalMoney } from './KeptParentalMoney';
 import { downloadCsv } from '../services/fileDownload';
 import { csvAmount } from '../lib/csv';
-import { Button, Card, TextField } from './ui';
+import { Button, Card, TextField, Notice } from './ui';
 
 interface RestitutionPanelProps {
   accounts: SavingsAccount[];
@@ -237,12 +237,9 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
           </p>
         )}
 
-        <p
-          className={`text-sm rounded-xl p-3 flex items-start gap-2 ${early ? 'bg-attention-container text-on-attention-container' : 'bg-primary-container text-on-primary-container'}`}
-        >
-          <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <Notice tone={early ? 'attention' : 'good'} icon={Lightbulb}>
           {adviceOn(plan, shownDate)}
-        </p>
+        </Notice>
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular-nums">

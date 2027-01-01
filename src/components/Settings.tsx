@@ -7,7 +7,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiscalConfig, PayslipRecord, WorkBenefits } from '../types';
 import {
-  AlertTriangle,
   Download,
   Upload,
   Database,
@@ -37,8 +36,8 @@ import { GeminiModelField } from './SettingsPanels';
 import { isBackendEnabled } from '../services/backendService';
 import { LATEST_VERSION } from '../changelog';
 import { IMPORT_MAX_BYTES, IMPORT_TOO_LARGE_MESSAGE } from '../lib/schema';
-import { Button, PageHeader, TextField } from './ui';
-import { SettingsCard, Hint, Notice } from './settings/SettingsCard';
+import { Button, Notice, PageHeader, TextField } from './ui';
+import { SettingsCard, Hint } from './settings/SettingsCard';
 import { BenefitsFields, FiscalFields, benefitsSummary, fiscalSummary } from './settings/SalarySections';
 import { LockSection } from './settings/LockSection';
 import { AboutSection } from './settings/AboutSection';
@@ -392,7 +391,7 @@ export const Settings: React.FC<SettingsProps> = ({
                 placeholder="AIza..."
                 supporting="Permet de choisir une fiche déjà présente sur votre Drive. Créée dans Google Cloud Console, restreinte à l'API Picker."
               />
-              <Notice icon={AlertTriangle}>
+              <Notice>
                 La clé Gemini reste sur cet appareil : elle n'est ni dans votre fichier Drive, ni dans les exports (à
                 ressaisir sur chaque appareil). La clé Picker, publique par nature, est synchronisée. Chaque analyse
                 utilise votre propre quota Gemini.
@@ -429,24 +428,28 @@ export const Settings: React.FC<SettingsProps> = ({
               )}
 
               {pendingImport && (
-                <Notice tone="error" className="mt-4 p-4!">
-                  <p className="text-sm font-medium flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" /> Remplacer toutes vos données ?
-                  </p>
-                  <p className="mt-2">
+                <Notice
+                  tone="error"
+                  size="lg"
+                  className="mt-4"
+                  title="Remplacer toutes vos données ?"
+                  action={
+                    <>
+                      <Button variant="danger" onClick={confirmImport}>
+                        Remplacer mes données
+                      </Button>
+                      <Button variant="text" onClick={() => setPendingImport(null)}>
+                        Annuler
+                      </Button>
+                    </>
+                  }
+                >
+                  <p>
                     « {pendingImport.name} » va écraser <strong className="font-medium">l'intégralité</strong> de vos
                     comptes, mouvements, fiches de paie et réglages actuels, puis être synchronisé sur Drive. Vos
                     données actuelles sont d'abord mises de côté sur cet appareil si la place le permet : vous pourrez
                     annuler juste après. En cas de doute, faites d'abord un export.
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button variant="danger" onClick={confirmImport}>
-                      Remplacer mes données
-                    </Button>
-                    <Button variant="text" onClick={() => setPendingImport(null)}>
-                      Annuler
-                    </Button>
-                  </div>
                 </Notice>
               )}
               {backupSlot}

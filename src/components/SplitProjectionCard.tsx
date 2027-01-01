@@ -13,7 +13,7 @@ import { closedPeaText } from '../lib/projectionEngine';
 import { formatEUR, formatRate } from '../lib/format';
 import { loanOutText, type LoanOutflows } from '../lib/loan';
 import { NumberInput } from './NumberInput';
-import { Card, SegmentedButton, TextField } from './ui';
+import { Card, SegmentedButton, TextField, Notice } from './ui';
 
 interface Props {
   accounts: SavingsAccount[];
@@ -178,15 +178,17 @@ export const SplitProjectionCard: React.FC<Props> = ({
                   · {sc.result.byAccount.map(b => `${b.name} ${formatEUR(b.amount, 0)}`).join(' · ')}
                 </p>
                 {sc.result.closedPeas.length > 0 && (
-                  <p className="mt-2 text-xs rounded-lg p-2 bg-attention-container text-on-attention-container">
+                  <Notice tone="attention" className="mt-2">
                     {closedPeaText(sc.result.closedPeas)}
-                  </p>
+                  </Notice>
                 )}
                 {sc.result.unplaced >= 1 && (
-                  <p className="mt-2 text-xs rounded-lg p-2 bg-attention-container text-on-attention-container">
-                    {formatEUR(sc.result.unplaced, 0)} versés ne trouvent pas de place (livrets pleins) : ils restent
-                    sur le compte courant, sans intérêts.
-                  </p>
+                  <Notice tone="attention" className="mt-2">
+                    <p>
+                      {formatEUR(sc.result.unplaced, 0)} versés ne trouvent pas de place (livrets pleins) : ils restent
+                      sur le compte courant, sans intérêts.
+                    </p>
+                  </Notice>
                 )}
               </li>
             );

@@ -37,8 +37,8 @@ import { formatISODay, parseISODate } from '../lib/dates';
 import { elideDe, formatEUR, formatMonth, frenchDay, toInputAmount } from '../lib/format';
 import { parseFrenchNumber } from '../lib/numbers';
 import { EPS, round2 } from '../lib/money';
-import { Info, CheckCircle2, RotateCcw, Wallet, PenLine, Plus, Sigma, ListChecks } from 'lucide-react';
-import { AmountField, Badge, Button, Card, MoneyText } from './ui';
+import { CheckCircle2, RotateCcw, Wallet, PenLine, Plus, Sigma, ListChecks } from 'lucide-react';
+import { AmountField, Badge, Button, Card, MoneyText, Notice } from './ui';
 import { allocationSentence, payBalanceBefore, type PayAllocation, type PayDistribution } from '../lib/payDistribution';
 import {
   barDecimals,
@@ -390,13 +390,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
       {suggestions.length > 0 && (
         <div className="mt-3 space-y-2">
           {suggestions.map(st => (
-            <p
-              key={st.accountName}
-              className="text-sm bg-surface-container-low text-on-surface rounded-xl p-3 flex items-start gap-2"
-            >
-              <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              {st.hint}
-            </p>
+            <Notice key={st.accountName}>{st.hint}</Notice>
           ))}
         </div>
       )}

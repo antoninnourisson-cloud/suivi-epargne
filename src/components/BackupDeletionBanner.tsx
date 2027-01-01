@@ -1,8 +1,7 @@
 // Bandeau de l'effacement programmé des copies de secours : chargé seulement quand il y en a un
 // (BackupDeletionNotice.tsx).
 import React, { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
-import { Button } from './ui';
+import { Button, Notice } from './ui';
 import { useToast } from './Toast';
 import { openSettingsSection } from './settings/sections';
 import type { ServerDeletion } from '../services/cloudBackup';
@@ -33,34 +32,34 @@ export const BackupDeletionBanner: React.FC<{
   };
 
   return (
-    <div
-      role="alert"
+    <Notice
+      tone="error"
+      size="lg"
       data-testid="backup-deletion-notice"
-      className="mb-4 bg-error-container text-on-error-container rounded-2xl p-4 flex flex-col gap-3"
+      className="mb-4"
+      title={<>Vos copies de secours seront effacées le {frenchDay(deletion.purgeAt)}.</>}
+      action={
+        <>
+          <Button variant="filled" isLoading={busy} loadingLabel="Annulation…" onClick={() => void cancel()}>
+            Annuler l'effacement
+          </Button>
+          <Button
+            variant="text"
+            onClick={() => {
+              openSettingsSection('data');
+              onOpenSettings();
+            }}
+          >
+            Voir dans Paramètres
+          </Button>
+        </>
+      }
     >
-      <p className="flex items-start gap-2 text-sm">
-        <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
-        <span>
-          <strong className="font-bold">Vos copies de secours seront effacées le {frenchDay(deletion.purgeAt)}.</strong>{' '}
-          L'effacement a été demandé le {dayAndTime(deletion.requestedAt)}. Ce n'est pas vous ? Annulez-le, puis
-          déconnectez dans Paramètres les appareils que vous ne reconnaissez pas.
-        </span>
+      <p>
+        L'effacement a été demandé le {dayAndTime(deletion.requestedAt)}. Ce n'est pas vous ? Annulez-le, puis
+        déconnectez dans Paramètres les appareils que vous ne reconnaissez pas.
       </p>
-      {error && <p className="text-sm font-medium">{error}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="filled" isLoading={busy} loadingLabel="Annulation…" onClick={() => void cancel()}>
-          Annuler l'effacement
-        </Button>
-        <Button
-          variant="text"
-          onClick={() => {
-            openSettingsSection('data');
-            onOpenSettings();
-          }}
-        >
-          Voir dans Paramètres
-        </Button>
-      </div>
-    </div>
+      {error && <p className="font-medium">{error}</p>}
+    </Notice>
   );
 };

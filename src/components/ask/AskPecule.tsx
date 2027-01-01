@@ -12,7 +12,7 @@ import { askDateLabel, askPecule, describeAskError, ASK_QUESTION_MAX, type ChatT
 import { describeKeyError } from '../../services/geminiService';
 import { GeminiKeyLink } from '../GeminiKeyLink';
 import { Modal } from '../Modal';
-import { Button, Chip, fieldClass, SheetHeader } from '../ui';
+import { Button, Chip, fieldClass, SheetHeader, Notice } from '../ui';
 
 /** Quatre questions de toute l'année ; les deux dernières places suivent le mois (askSuggestions). */
 const BASE_SUGGESTIONS = [
@@ -201,10 +201,10 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
               </p>
             )}
             {error && (
-              <div className="rounded-xl bg-error-container text-on-error-container px-4 py-3 text-sm" role="alert">
+              <Notice tone="error">
                 <p>{error.message}</p>
                 {error.key && <GeminiKeyLink />}
-              </div>
+              </Notice>
             )}
             <div ref={endRef} />
           </div>

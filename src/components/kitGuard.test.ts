@@ -38,6 +38,31 @@ const HEROES: Record<string, string> = {
   'components/yield/InterestSummary.tsx': 'Rendement',
 };
 
+/** Fonds de sens (orange, rouge, vert) posés hors du kit : tout autre message passe par `Notice` ou `Badge`. */
+const OWN_CONTAINER: Record<string, string> = {
+  'app/AppShell.tsx': 'entrée active du menu',
+  'components/Agenda.tsx': "icône ronde d'une échéance, par nature",
+  'components/AskNavButton.tsx': 'bouton du menu',
+  'components/BottomNav.tsx': 'entrée active de la barre',
+  'components/Button.tsx': 'variante du bouton',
+  'components/ErrorBoundary.tsx': "icône ronde d'un écran en panne",
+  'components/Payslips.tsx': 'fiche utilisée, dans la liste',
+  'components/SoloWelcome.tsx': "chiffres d'une fin de parcours",
+  'components/SplitProjectionCard.tsx': 'meilleure répartition, parmi plusieurs',
+  'components/ask/AskPecule.tsx': 'champ qui ouvre la question',
+  'components/motivation/MilestonesSheet.tsx': 'jalon atteint, dans la liste',
+  'components/pilot/PayDone.tsx': "chiffres d'une fin de parcours",
+  'components/settings/DisplaySection.tsx': 'choix sélectionné',
+  'components/settings/SettingsCard.tsx': "icône ronde d'une carte",
+  'components/year/YearInReviewSheet.tsx': "étiquettes d'une page de « Votre année »",
+  'components/year/YearStory.tsx': 'pages à feuilleter',
+};
+
+/** `LoadFailure` seul : la panne d'une partie, quand le reste de l'endroit sert encore. */
+const OWN_FAILURE: Record<string, string> = {
+  'components/settings/cloud/CloudBackupPanel.tsx': "l'état de la sauvegarde reste affiché sans la liste des copies",
+};
+
 describe('le kit ne se contourne pas', () => {
   it('un titre de feuille passe par SheetHeader', () => {
     expect(filesWith(/<h2\b/)).toEqual(Object.keys(OWN_TITLE).sort());
@@ -53,6 +78,18 @@ describe('le kit ne se contourne pas', () => {
     // Fond de rôle + coins de 8 px + petit texte : la forme de la pastille, écrite à la main.
     const handMade = filesWith(/<span[^>]*className=(?:"|\{`)(?=[^"`]*rounded-sm)(?=[^"`]*text-xs)(?=[^"`]*px-2)/);
     expect(handMade).toEqual([]);
+  });
+
+  it('un bandeau est un Notice', () => {
+    expect(filesWith(/\bbg-(?:attention|error|secondary)-container\b/)).toEqual(Object.keys(OWN_CONTAINER).sort());
+    // Une seule pièce de ce nom : les Paramètres ont eu la leur.
+    expect(filesWith(/\b(?:const|function) Notice\b/)).toEqual([]);
+  });
+
+  it('une liste lue ailleurs passe par StateView', () => {
+    expect(filesWith(/<LoadFailure\b/)).toEqual(Object.keys(OWN_FAILURE).sort());
+    // L'attente d'un écran entier a sa propre forme.
+    expect(filesWith(/aria-label="Chargement"/)).toEqual(['app/screens.tsx']);
   });
 
   it('la place sous le bouton « Mouvement » vient d’AppShell, pas de chaque écran', () => {

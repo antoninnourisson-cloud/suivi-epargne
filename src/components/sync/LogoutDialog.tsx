@@ -2,10 +2,9 @@
 // « Envoyer puis se déconnecter » ou « Se déconnecter sans envoyer » (elles sont alors
 // effacées de cet appareil), et « Annuler ».
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CloudUpload } from 'lucide-react';
+import { CloudUpload } from 'lucide-react';
 import { Modal } from '../Modal';
-import { Button, SheetHeader } from '../ui';
-import { Notice } from '../settings/SettingsCard';
+import { Button, SheetHeader, Notice } from '../ui';
 
 export const LogoutDialog: React.FC<{
   open: boolean;
@@ -57,18 +56,16 @@ export const LogoutDialog: React.FC<{
         vous déconnecter pour les retrouver sur vos autres appareils.
       </p>
       {!canSend && cannotSendReason && (
-        <Notice tone="warning" icon={AlertTriangle} className="mt-3">
+        <Notice tone="attention" className="mt-3">
           {cannotSendReason}
         </Notice>
       )}
-      <div aria-live="assertive" className="mt-3 empty:hidden">
-        {failed && (
-          <Notice tone="error" icon={AlertTriangle}>
-            L'envoi n'a pas abouti : vos modifications sont toujours sur cet appareil. Réessayez dans un moment, ou
-            déconnectez-vous sans envoyer.
-          </Notice>
-        )}
-      </div>
+      {failed && (
+        <Notice tone="error" className="mt-3">
+          L'envoi n'a pas abouti : vos modifications sont toujours sur cet appareil. Réessayez dans un moment, ou
+          déconnectez-vous sans envoyer.
+        </Notice>
+      )}
       <div className="mt-5 flex flex-col gap-2">
         <Button variant="filled" onClick={() => void send()} disabled={!canSend || busy}>
           <CloudUpload className="w-4 h-4" aria-hidden="true" />{' '}

@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Coffee, Flag, ShieldCheck, Sparkles } from 'lucide-react';
 import type { GoodMonthsSummary, Milestone } from '../../lib/motivation';
 import { haptic } from '../../lib/haptics';
-import { Button, Card } from '../ui';
+import { Button, Card, Notice } from '../ui';
 import { MilestonesSheet, type MilestoneForecastView } from './MilestonesSheet';
 import { MonthsSprout } from './MonthsSprout';
 import { deMonth, payMonthName } from './text';
@@ -60,23 +60,28 @@ export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({
     <Card title="Bons mois">
       <div role="status">
         {mounted && fresh.length > 0 && (
-          <div className="mb-4 -mt-1 p-3 rounded-xl bg-primary-container text-on-primary-container flex flex-wrap items-center gap-x-3 gap-y-2">
-            <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <p className="grow basis-40 min-w-0 text-sm">
+          <Notice
+            tone="good"
+            className="mb-4 -mt-1"
+            icon={Sparkles}
+            action={
+              onAcknowledge && (
+                <Button
+                  variant="text"
+                  size="sm"
+                  className="text-on-secondary-container! enabled:hover:bg-on-secondary-container/8!"
+                  onClick={onAcknowledge}
+                >
+                  Merci
+                </Button>
+              )
+            }
+          >
+            <p>
               <span className="font-medium">Nouveau jalon : </span>
               {fresh.map(m => m.title).join(', ')}.
             </p>
-            {onAcknowledge && (
-              <Button
-                variant="text"
-                size="sm"
-                className="text-on-primary-container! enabled:hover:bg-on-primary-container/8!"
-                onClick={onAcknowledge}
-              >
-                Merci
-              </Button>
-            )}
-          </div>
+          </Notice>
         )}
       </div>
 

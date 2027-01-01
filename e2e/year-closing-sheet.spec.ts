@@ -43,7 +43,7 @@ const field = (n: number) => n.toFixed(2).replace('.', ',');
 /** Remplace le montant d'un champ (le champ passe du format « 2 539 » à la saisie brute au focus : fill() perdrait la sélection). */
 const setAmount = async (input: ReturnType<Page['locator']>, text: string) => {
   await input.click();
-  await input.press('Control+A');
+  await input.press('ControlOrMeta+A');
   await input.pressSequentially(text);
 };
 

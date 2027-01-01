@@ -4,7 +4,7 @@
 // jamais en renvoyant une copie de ce qui est affiché.
 import { clockDate } from '../../lib/clock';
 import React, { useState } from 'react';
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import type { FiscalConfig, PayslipRecord, TaxBracket, WorkBenefits } from '../../types';
 import { benefitsFromPayslips } from '../../lib/payslipBenefits';
 import { formatEUR, formatRate, formatNumber, slashDay, capitalize } from '../../lib/format';
@@ -22,9 +22,9 @@ import {
 } from '../../lib/finance';
 import { LATEST_TAX_SCALE, SOCIAL_CHARGES_LIFE_INSURANCE } from '../../constants';
 import { EPS, round2 } from '../../lib/money';
-import { Button, IconButton, MoneyText } from '../ui';
+import { Button, IconButton, MoneyText, Notice } from '../ui';
 import { fractionToPercent } from '../../lib/numbers';
-import { CardSubheading, Hint, Notice } from './SettingsCard';
+import { CardSubheading, Hint } from './SettingsCard';
 import { NumberField, SwitchRow } from './fields';
 
 /** Modification fonctionnelle : ne touche que les champs voulus de l'état le plus récent. */
@@ -486,7 +486,7 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
             );
           })}
         </ol>
-        <Notice tone="warning" icon={AlertTriangle} className="mt-4">
+        <Notice className="mt-4">
           Les tranches doivent être ordonnées, de la plus basse à la plus haute. Le taux s'écrit en % (11 pour 11 %). La
           dernière tranche n'a pas de limite.
         </Notice>

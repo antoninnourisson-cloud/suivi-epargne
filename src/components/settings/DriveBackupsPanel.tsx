@@ -1,11 +1,11 @@
 // Panneau de Paramètres : copies mensuelles du fichier sur Drive, restaurables et annulables.
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArchiveRestore, Loader2 } from 'lucide-react';
+import { ArchiveRestore, Loader2 } from 'lucide-react';
 import type { DriveBackup } from '../../services/googleDriveService';
 import type { GlobalAppData } from '../../types';
-import { Button } from '../ui';
+import { Button, Notice } from '../ui';
 import { useToast } from '../Toast';
-import { CardSubheading, Hint, Notice, useCardSummary } from './SettingsCard';
+import { CardSubheading, Hint, useCardSummary } from './SettingsCard';
 import { MonthlyCopies } from '../sync/MonthlyCopies';
 import { useLoaded } from '../../hooks/useLoaded';
 import { restoreFailureMessage } from '../../lib/restoreMessages';
@@ -99,8 +99,8 @@ export const DriveBackupsPanel: React.FC<{
         Choisissez un mois pour y revenir.
       </Hint>
       {problem && (
-        <Notice tone="warning" icon={AlertTriangle} className="mt-3">
-          <p role="status">{monthlyBackupMessage(problem)}</p>
+        <Notice role="status" tone="attention" className="mt-3">
+          <p>{monthlyBackupMessage(problem)}</p>
           {getData && (
             <Button
               variant="tonal"

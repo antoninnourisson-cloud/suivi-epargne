@@ -1,9 +1,9 @@
 // Réglages de la paie › Virements fixes : charges saisies, abonnements, prêt et total.
 import type React from 'react';
-import { Receipt, Info, Plus } from 'lucide-react';
+import { Receipt, Plus } from 'lucide-react';
 import type { Expense } from '../../types';
 import { formatEUR } from '../../lib/format';
-import { Button, MoneyText } from '../ui';
+import { Button, MoneyText, Notice } from '../ui';
 import { Disclosure } from './Disclosure';
 import { ExpenseForm } from './ExpenseForm';
 import { ExpenseList } from './ExpenseList';
@@ -64,14 +64,15 @@ export const FixedTransfersCard = ({
 
       <ExpenseList expenses={expenses} form={form} />
       {expenses.some(e => duplicateNames.has(e.id)) && (
-        <p className="mt-2 text-sm bg-attention-container text-on-attention-container rounded-xl p-3 flex items-start gap-2">
-          <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />{' '}
-          {expenses
-            .filter(e => duplicateNames.has(e.id))
-            .map(e => e.name)
-            .join(', ')}{' '}
-          : aussi dans vos abonnements, donc compté deux fois. Supprimez la charge saisie.
-        </p>
+        <Notice tone="attention" className="mt-2">
+          <p>
+            {expenses
+              .filter(e => duplicateNames.has(e.id))
+              .map(e => e.name)
+              .join(', ')}{' '}
+            : aussi dans vos abonnements, donc compté deux fois. Supprimez la charge saisie.
+          </p>
+        </Notice>
       )}
 
       {/* Abonnements : le total seulement, la liste vit dans l'onglet Abonnements. */}

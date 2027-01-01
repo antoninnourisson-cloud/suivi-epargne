@@ -15,6 +15,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01-4',
+    date: '2027-01-01',
+    title: 'Des messages qui se ressemblent',
+    items: [
+      'Un conseil, une chose à vérifier ou une erreur a la même forme sur tous les écrans : une icône, une phrase, et le bouton à côté.',
+      "Dans Paramètres, une liste en cours de lecture montre sa place au lieu d'un petit rond.",
+      "Quand une liste n'a pas pu être lue, « Réessayer » garde votre place dans la page.",
+    ],
+  },
+  {
     version: '2027.01.01-3',
     date: '2027-01-01',
     title: 'La même forme partout',
