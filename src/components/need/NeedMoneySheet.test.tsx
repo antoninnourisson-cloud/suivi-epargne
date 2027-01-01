@@ -189,6 +189,22 @@ describe('NeedMoneySheet', () => {
     });
   });
 
+  it('dit pourquoi « Voir où le prendre » est inactif : montant, date effacée, date passée', () => {
+    const { dialog } = setup();
+    const why = () => {
+      const button = within(dialog).getByRole('button', { name: 'Voir où le prendre' });
+      return document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent;
+    };
+    const day = (value: string) => fireEvent.change(within(dialog).getByLabelText('Pour le'), { target: { value } });
+    expect(why()).toBe('Indiquez le montant dont vous avez besoin.');
+    fireEvent.change(within(dialog).getByLabelText("Montant dont j'ai besoin"), { target: { value: '800' } });
+    expect(why()).toBeUndefined();
+    day('');
+    expect(why()).toBe('Indiquez pour quand il vous faut cet argent.');
+    day('2026-11-01');
+    expect(why()).toMatch(/un jour à venir/);
+  });
+
   it('date passée refusée, montant illisible signalé, retour à la saisie', () => {
     const { dialog } = setup();
     fireEvent.change(within(dialog).getByLabelText("Montant dont j'ai besoin"), { target: { value: 'abc' } });

@@ -85,7 +85,7 @@ describe('Pilotage › Ce mois : deux cartes', () => {
     const settings = screen.getByRole('region', { name: 'Réglages de la paie' });
     const groups = within(settings)
       .getAllByRole('heading', { level: 4 })
-      .map(h => h.querySelector('span.flex-1')?.textContent);
+      .map(h => h.querySelector('span.flex-1 > span')?.textContent);
     expect(groups).toEqual(['Paie habituelle', 'Virements fixes', 'Épargne', 'Épargne projets', 'Plaisir']);
     expect(screen.queryByText('Durée de survie')).toBeNull();
     expect(screen.queryByRole('region', { name: 'À placer ce mois' })).toBeNull();

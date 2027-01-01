@@ -22,7 +22,7 @@ import { Dialog } from './Dialog';
 import { KeptParentalMoney } from './KeptParentalMoney';
 import { downloadCsv } from '../services/fileDownload';
 import { csvAmount } from '../lib/csv';
-import { Button, Card, TextField, Notice } from './ui';
+import { Button, Card, TextField, Notice, WhyDisabled } from './ui';
 
 interface RestitutionPanelProps {
   accounts: SavingsAccount[];
@@ -213,16 +213,21 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
             className="w-full sm:w-56"
             error={dateOk ? undefined : 'Choisissez une date : les rappels partent de ce jour-là.'}
           />
-          <Button
-            variant={plannedHere || due || confirming ? 'tonal' : 'filled'}
-            disabled={!dateOk}
-            onClick={() => onPlan(plannedHere ? undefined : date)}
-            size="lg"
-            className="max-sm:w-full"
+          <WhyDisabled
+            reason={!dateOk && 'Choisissez une date pour planifier.'}
+            className="order-last basis-full text-sm text-on-surface-variant"
           >
-            <CalendarCheck className="w-4 h-4" aria-hidden="true" />{' '}
-            {plannedHere ? 'Retirer les rappels' : isPlanned ? 'Changer la date' : 'Planifier (rappels)'}
-          </Button>
+            <Button
+              variant={plannedHere || due || confirming ? 'tonal' : 'filled'}
+              disabled={!dateOk}
+              onClick={() => onPlan(plannedHere ? undefined : date)}
+              size="lg"
+              className="max-sm:w-full"
+            >
+              <CalendarCheck className="w-4 h-4" aria-hidden="true" />{' '}
+              {plannedHere ? 'Retirer les rappels' : isPlanned ? 'Changer la date' : 'Planifier (rappels)'}
+            </Button>
+          </WhyDisabled>
           {plan.bestDate && date !== plan.bestDate && (
             <Button variant="text" size="lg" onClick={() => setDate(plan.bestDate!)}>
               Utiliser la date conseillée ({dayLabel(plan.bestDate)})
@@ -331,23 +336,25 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
               onChange={e => setWithdrawDate(e.target.value)}
               className="w-full sm:w-56 [&_label]:text-on-parents-container [&_input]:text-on-parents-container [&_input]:border-on-parents-container/60"
             />
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                variant="text"
-                onClick={() => setConfirming(false)}
-                className="text-on-parents-container! enabled:hover:bg-on-parents-container/8!"
-              >
-                Annuler
-              </Button>
-              <Button
-                disabled={!!withdrawError}
-                onClick={() => {
-                  if (onRestitute(withdrawDate)) setConfirming(false);
-                }}
-              >
-                Confirmer la restitution
-              </Button>
-            </div>
+            <WhyDisabled reason={withdrawError && 'Corrigez la date pour confirmer.'} className="text-sm">
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="text"
+                  onClick={() => setConfirming(false)}
+                  className="text-on-parents-container! enabled:hover:bg-on-parents-container/8!"
+                >
+                  Annuler
+                </Button>
+                <Button
+                  disabled={!!withdrawError}
+                  onClick={() => {
+                    if (onRestitute(withdrawDate)) setConfirming(false);
+                  }}
+                >
+                  Confirmer la restitution
+                </Button>
+              </div>
+            </WhyDisabled>
           </div>
         )}
       </div>

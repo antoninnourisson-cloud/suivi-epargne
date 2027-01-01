@@ -171,6 +171,20 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
           (p.value <= p.account.ownedAmount + EPS &&
             (takenByAccount.get(p.account.id) ?? 0) <= p.account.ownedAmount + EPS)),
     ) && lines.length > 0;
+  const whyStep1 = step1Ok
+    ? null
+    : amount === null || amount <= 0
+      ? 'Indiquez le montant dont vous avez besoin.'
+      : needDate === ''
+        ? 'Indiquez pour quand il vous faut cet argent.'
+        : "Choisissez aujourd'hui ou un jour à venir.";
+  const whyRows = rowsOk
+    ? null
+    : parsed.some(p => p.value === null)
+      ? 'Indiquez un montant sur chaque ligne, ou retirez la ligne.'
+      : lines.length === 0
+        ? 'Indiquez au moins un montant à retirer.'
+        : 'Une ligne dépasse ce que vous avez sur ce compte.';
   const fromLoan = reserveTouched(accounts, fiscalConfig, lines, loanReserve, today);
   const precaution = precautionAfter(accounts, lines, emergency);
   const precautionKept = (() => {
@@ -276,7 +290,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
                 }
               />
             </div>
-            <SheetFooter>
+            <SheetFooter reason={whyStep1}>
               <Button variant="text" onClick={guard.close}>
                 Annuler
               </Button>
@@ -454,7 +468,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
                 {error}
               </Notice>
             )}
-            <SheetFooter>
+            <SheetFooter reason={whyRows}>
               <Button variant="text" onClick={() => setStep(1)} className="mr-auto -ml-3">
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Retour
               </Button>

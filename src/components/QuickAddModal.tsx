@@ -584,21 +584,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             </Notice>
           )}
           <div className="flex-1" />
-          <SheetFooter
-            note={
-              whyDisabled && (
-                <p id="quick-add-why" className="mb-2 text-sm text-on-surface-variant text-center">
-                  {whyDisabled}
-                </p>
-              )
-            }
-          >
-            <Button
-              type="submit"
-              disabled={!canSubmit}
-              aria-describedby={whyDisabled ? 'quick-add-why' : undefined}
-              className="w-full"
-            >
+          <SheetFooter reason={whyDisabled}>
+            <Button type="submit" disabled={!canSubmit} className="w-full">
               {transfer ? 'Enregistrer le virement' : 'Ajouter'}
             </Button>
           </SheetFooter>

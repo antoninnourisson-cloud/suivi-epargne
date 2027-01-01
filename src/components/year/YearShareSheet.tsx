@@ -6,7 +6,7 @@ import type { YearInReview } from '../../lib/yearReview';
 import { drawYearCard, shareLines } from '../../lib/yearShare';
 import { must } from '../../lib/must';
 import { Modal } from '../Modal';
-import { Button, SheetHeader } from '../ui';
+import { Button, SheetHeader, WhyDisabled } from '../ui';
 
 const toFile = (dataUrl: string, name: string): File => {
   const bytes = Uint8Array.from(atob(must(dataUrl.split(',')[1], "contenu de l'image")), c => c.charCodeAt(0));
@@ -106,16 +106,21 @@ const Panel: React.FC<{ story: YearInReview; onClose: () => void }> = ({ story, 
       <p role="alert" className="mt-2 text-sm text-error empty:hidden">
         {error}
       </p>
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Button variant={canShare ? 'text' : 'filled'} disabled={!image || chosen.length === 0} onClick={save}>
-          <Download className="w-4 h-4" aria-hidden="true" /> Enregistrer l'image
-        </Button>
-        {canShare && (
-          <Button variant="filled" disabled={!image || chosen.length === 0} onClick={() => void share()}>
-            <Share2 className="w-4 h-4" aria-hidden="true" /> Partager
+      <WhyDisabled
+        reason={chosen.length === 0 && "Cochez au moins une ligne pour faire l'image."}
+        className="mt-4 text-sm text-on-surface-variant"
+      >
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button variant={canShare ? 'text' : 'filled'} disabled={!image || chosen.length === 0} onClick={save}>
+            <Download className="w-4 h-4" aria-hidden="true" /> Enregistrer l'image
           </Button>
-        )}
-      </div>
+          {canShare && (
+            <Button variant="filled" disabled={!image || chosen.length === 0} onClick={() => void share()}>
+              <Share2 className="w-4 h-4" aria-hidden="true" /> Partager
+            </Button>
+          )}
+        </div>
+      </WhyDisabled>
     </>
   );
 };

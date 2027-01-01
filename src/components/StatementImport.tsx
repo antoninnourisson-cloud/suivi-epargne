@@ -662,15 +662,12 @@ export const StatementImport: React.FC<StatementImportProps> = ({
           </Notice>
         )}
         <SheetFooter
-          note={
+          reason={
             step === 'review' &&
             items.length === 0 &&
             !after &&
-            !applied && (
-              <p id={`${titleId}-why`} className="mb-2 text-right text-xs text-on-surface-variant">
-                Choisissez au moins un compte, avec son solde ou des opérations.
-              </p>
-            )
+            !applied &&
+            'Choisissez au moins un compte, avec son solde ou des opérations.'
           }
         >
           {(step === 'review' || step === 'columns') && (
@@ -683,11 +680,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({
           </Button>
           {step === 'columns' && <Button onClick={confirmColumns}>Continuer</Button>}
           {step === 'review' && (
-            <Button
-              onClick={submit}
-              disabled={(items.length === 0 && !after) || !!blocking}
-              aria-describedby={items.length === 0 && !after ? `${titleId}-why` : undefined}
-            >
+            <Button onClick={submit} disabled={(items.length === 0 && !after) || !!blocking}>
               {!after ? 'Importer' : items.length > 0 ? 'Importer, puis noter la paie' : 'Noter la paie'}
             </Button>
           )}

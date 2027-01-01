@@ -5,10 +5,10 @@
 // (notification la veille sous 100 €, une semaine avant au-delà — voir findDueSubscriptions).
 // ================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { BankFee, Subscription, SubscriptionFrequency } from '../types';
-import { Camera, ChevronDown, Plus, Trash2, AlertCircle, Pause, Play, Pencil, X, Check } from 'lucide-react';
-import { parseFrenchNumber } from '../lib/numbers';
-import { formatISODay, localTodayISO, daysBetween, isOldISODay } from '../lib/dates';
+import type { BankFee, Subscription } from '../types';
+import { Camera, ChevronDown, Plus, Trash2, Pause, Play, Pencil, Check } from 'lucide-react';
+import { formatISODay, localTodayISO, daysBetween } from '../lib/dates';
+import { createKeptState, useKeptState } from '../lib/keptState';
 import {
   isMonthlyCharge,
   isSubscriptionRunning,
@@ -24,14 +24,23 @@ import {
 import { useTodayDate } from '../hooks/useToday';
 import { isBackendEnabled } from '../services/backendService';
 import { formatEUR, frenchDay, slashDay, formatNumber } from '../lib/format';
-import { useUndoableRemove } from './Toast';
+import { useUndoableRemove, useUndoToast } from './Toast';
 import { focusAfterRemoval } from './focusAfterRemoval';
 import { reviewSubscriptions } from '../lib/subscriptionReview';
 import { billToForm, type BillData } from '../lib/captures';
 import { feesOfYear } from '../lib/bankFees';
 import { readBill } from '../services/captureReader';
 import { CaptureReader } from './capture/CaptureReader';
-import { Button, Card, IconButton, ListItem, MoneyText, PageHeader, StatTile, TextField, Badge, Section } from './ui';
+import { SubscriptionFields } from './subscriptions/SubscriptionFields';
+import { SubscriptionSheet } from './subscriptions/SubscriptionSheet';
+import {
+  EMPTY_FORM,
+  FREQUENCY_LABEL,
+  readForm,
+  type SubscriptionError,
+  type SubscriptionForm,
+} from './subscriptions/subscriptionForm';
+import { Button, Card, IconButton, ListItem, MoneyText, PageHeader, StatTile, Badge, Section } from './ui';
 
 interface SubscriptionsProps {
   subscriptions: Subscription[];
@@ -51,30 +60,8 @@ const NO_FEES: BankFee[] = [];
 const fmt = (n: number) => formatEUR(n);
 const NAME_FIELD_ID = 'subscription-name';
 
-const FREQUENCY_LABEL: Record<SubscriptionFrequency, string> = {
-  weekly: 'Hebdomadaire',
-  monthly: 'Mensuel',
-  quarterly: 'Trimestriel',
-  semiannual: 'Semestriel',
-  yearly: 'Annuel',
-};
-
-/** Formulaire vide, à la date du jour où il s'ouvre. */
-const emptyForm = () => ({
-  name: '',
-  amount: '',
-  debitAccount: '',
-  frequency: 'monthly' as SubscriptionFrequency,
-  anchorDate: localTodayISO(),
-  noticeDays: '',
-  share: '',
-  payments: '',
-});
-type SubscriptionForm = ReturnType<typeof emptyForm>;
-/** Au-delà, ce n'est plus un paiement en plusieurs fois. */
-const MAX_PAYMENTS = 60;
-/** Au-delà d'un an, c'est une faute de frappe. */
-const MAX_NOTICE_FORM = 365;
+/** Abonnement en cours de saisie, gardé d'un écran à l'autre : une facture lue a coûté du quota (AUDIT-UX-22). */
+const newSubscription = createKeptState<{ form: SubscriptionForm; fromBill: boolean } | null>(null);
 
 export const Subscriptions: React.FC<SubscriptionsProps> = ({
   subscriptions,
@@ -93,21 +80,12 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
     setBill({ file: sharedBill });
     onSharedBillTaken?.();
   }, [sharedBill, onSharedBillTaken]);
-  const [fromBill, setFromBill] = useState(false);
-  const [form, setForm] = useState(emptyForm);
+  const { form, fromBill } = useKeptState(newSubscription) ?? { form: EMPTY_FORM, fromBill: false };
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SubscriptionError | null>(null);
 
-  // L'app reste ouverte plusieurs jours sur un téléphone : le jour change, l'écran suit. Une date déjà
-  // préremplie et pas touchée suit aussi.
   const today = useTodayDate();
   const todayISO = formatISODay(today);
-  const [formDay, setFormDay] = useState(todayISO);
-  if (formDay !== todayISO) {
-    setFormDay(todayISO);
-    if (!editingId && form.anchorDate === formDay) setForm({ ...form, anchorDate: todayISO });
-  }
-  const formNext = nextSubscriptionDate({ frequency: form.frequency, anchorDate: form.anchorDate }, today);
   const rows = useMemo(
     () =>
       subscriptions
@@ -146,88 +124,26 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
   const knownAccounts = Array.from(new Set(subscriptions.map(s => s.debitAccount).filter(Boolean)));
 
   const set = (patch: Partial<SubscriptionForm>) => {
-    setForm(f => ({ ...f, ...patch }));
+    newSubscription.set({ form: { ...form, ...patch }, fromBill });
     setError(null);
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const name = form.name.trim();
-    if (!name) {
-      setError("Donnez un nom à l'abonnement.");
+    const read = readForm(form, todayISO);
+    if ('error' in read) {
+      setError(read.error);
       return;
     }
-    const amount = parseFrenchNumber(form.amount);
-    if (amount === null || amount <= 0) {
-      setError('Saisissez un montant supérieur à 0.');
-      return;
-    }
-    if (!isOldISODay(form.anchorDate)) {
-      setError("Indiquez la date d'un prélèvement.");
-      return;
-    }
-    const share = form.share.trim() ? parseFrenchNumber(form.share) : undefined;
-    if (share === null || (share !== undefined && (share <= 0 || share >= amount))) {
-      setError('Votre part doit être plus petite que le montant prélevé.');
-      return;
-    }
-    const payments = form.payments.trim() ? parseFrenchNumber(form.payments) : undefined;
-    if (
-      payments === null ||
-      (payments !== undefined && (!Number.isInteger(payments) || payments < 2 || payments > MAX_PAYMENTS))
-    ) {
-      setError(`Paiement en plusieurs fois : indiquez un nombre entre 2 et ${MAX_PAYMENTS}.`);
-      return;
-    }
-    const hasNotice = !isMonthlyCharge({ frequency: form.frequency }) && !!form.noticeDays.trim();
-    const notice = hasNotice ? parseFrenchNumber(form.noticeDays) : undefined;
-    if (
-      notice === null ||
-      (notice !== undefined && (!Number.isInteger(notice) || notice < 1 || notice > MAX_NOTICE_FORM))
-    ) {
-      setError(`Préavis : indiquez un nombre de jours entre 1 et ${MAX_NOTICE_FORM}, ou laissez vide.`);
-      return;
-    }
-    const entry: Omit<Subscription, 'id' | 'active'> = {
-      name,
-      amount,
-      debitAccount: form.debitAccount.trim(),
-      frequency: form.frequency,
-      anchorDate: form.anchorDate,
-      noticeDays: notice,
-      share,
-      payments,
-    };
-    if (editingId) {
-      // Prix changé : l'ancien est gardé (repère les hausses dans la revue).
-      onUpdate(
-        subscriptions.map(s =>
-          s.id === editingId
-            ? {
-                ...s,
-                ...entry,
-                priceHistory:
-                  Math.abs(s.amount - amount) > 0.004
-                    ? [...(s.priceHistory || []), { date: localTodayISO(), amount: s.amount }]
-                    : s.priceHistory,
-              }
-            : s,
-        ),
-      );
-    } else {
-      onUpdate([...subscriptions, { ...entry, id: crypto.randomUUID(), active: true }]);
-    }
-    setForm({ ...emptyForm(), debitAccount: form.debitAccount });
-    setEditingId(null);
-    setFromBill(false);
+    const added: Subscription = { ...read.entry, id: crypto.randomUUID(), active: true };
+    onUpdate(prev => [...prev, added]);
+    newSubscription.set({ form: { ...EMPTY_FORM, debitAccount: form.debitAccount }, fromBill: false });
   };
   const onBillRead = (b: BillData): string | null => {
     if (!b.name && b.amount === undefined)
       return "Ni nom ni montant lisibles sur ce document. Remplissez l'abonnement à la main.";
-    setEditingId(null);
-    setForm({ ...emptyForm(), ...billToForm(b) });
+    newSubscription.set({ form: { ...EMPTY_FORM, ...billToForm(b) }, fromBill: true });
     setError(null);
-    setFromBill(true);
     setBill(null);
     window.setTimeout(() => document.getElementById(NAME_FIELD_ID)?.focus(), 0);
     return null;
@@ -235,26 +151,18 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
   const feeYear = today.getFullYear();
   const yearFees = bankFees.filter(f => f.date.startsWith(`${feeYear}-`)).sort((a, b) => b.date.localeCompare(a.date));
 
-  const edit = (s: Subscription) => {
-    setEditingId(s.id);
-    setForm({
-      name: s.name,
-      amount: String(s.amount),
-      debitAccount: s.debitAccount,
-      frequency: s.frequency,
-      anchorDate: s.anchorDate,
-      noticeDays: s.noticeDays ? String(s.noticeDays) : '',
-      share: s.share ? String(s.share).replace('.', ',') : '',
-      payments: s.payments ? String(s.payments) : '',
-    });
-    setError(null);
-  };
-  const cancelEdit = () => {
+  const undoToast = useUndoToast();
+  const change = (id: string, next: (s: Subscription) => Subscription) =>
+    onUpdate(prev => prev.map(s => (s.id === id ? next(s) : s)));
+  const editing = subscriptions.find(s => s.id === editingId);
+  const saveEdit = (next: Subscription) => {
+    const before = editing;
     setEditingId(null);
-    setForm(emptyForm());
-    setError(null);
+    if (!before) return;
+    change(next.id, () => next);
+    undoToast('Abonnement modifié', () => change(before.id, () => before));
   };
-  const toggle = (id: string) => onUpdate(subscriptions.map(s => (s.id === id ? { ...s, active: !s.active } : s)));
+  const toggle = (id: string) => change(id, s => ({ ...s, active: !s.active }));
   const removeWithUndo = useUndoableRemove();
   const listRef = useRef<HTMLUListElement>(null);
   // Le focus va sur l'abonnement voisin, sinon sur le champ « Nom de l'abonnement » (WCAG 2.4.3).
@@ -262,7 +170,6 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
     const sub = subscriptions.find(s => s.id === id);
     if (!sub) return;
     removeWithUndo(subscriptions, sub, onUpdate, `Abonnement « ${sub.name} » supprimé`);
-    if (editingId === id) cancelEdit();
     focusAfterRemoval(
       () => listRef.current,
       rows.findIndex(r => r.s.id === id),
@@ -271,7 +178,6 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
   };
 
   const when = (inDays: number) => (inDays === 0 ? "aujourd'hui" : inDays === 1 ? 'demain' : `dans ${inDays} jours`);
-  const parsedAmount = parseFrenchNumber(form.amount);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -367,7 +273,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                     <IconButton
                       icon={Pencil}
                       label={`Modifier ${s.name}`}
-                      onClick={() => edit(s)}
+                      onClick={() => setEditingId(s.id)}
                       data-focus-after-removal
                     />
                     <IconButton
@@ -448,11 +354,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                   r.reviewDue ? (
                     <Button
                       variant="tonal"
-                      onClick={() =>
-                        onUpdate(
-                          subscriptions.map(x => (x.id === r.sub.id ? { ...x, reviewedAt: localTodayISO() } : x)),
-                        )
-                      }
+                      onClick={() => change(r.sub.id, x => ({ ...x, reviewedAt: localTodayISO() }))}
                     >
                       Toujours utile
                     </Button>
@@ -514,120 +416,38 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
         />
       )}
 
-      <Card
-        title={editingId ? "Modifier l'abonnement" : 'Nouvel abonnement'}
-        action={
-          editingId ? (
-            <Button variant="text" onClick={cancelEdit}>
-              <X className="w-4 h-4" aria-hidden="true" /> Annuler
-            </Button>
-          ) : undefined
-        }
-      >
-        <form onSubmit={submit} className="space-y-4">
-          {!editingId &&
-            (fromBill ? (
-              <p role="status" className="text-sm text-on-surface-variant">
-                Rempli d'après la facture. Relisez, puis ajoutez l'abonnement.
-              </p>
-            ) : (
-              <Button variant="tonal" className="max-sm:w-full" onClick={() => setBill({})}>
-                <Camera className="w-4 h-4" aria-hidden="true" /> Remplir avec une facture
-              </Button>
-            ))}
-          <TextField
-            id={NAME_FIELD_ID}
-            label="Nom de l'abonnement"
-            value={form.name}
-            onChange={e => set({ name: e.target.value })}
-            placeholder="Netflix, assurance auto…"
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <TextField
-              label="Montant"
-              suffix="€"
-              inputMode="decimal"
-              value={form.amount}
-              onChange={e => set({ amount: e.target.value })}
-              placeholder="0,00"
-            />
-            <TextField
-              label="Régularité"
-              render={p => (
-                <select
-                  id={p.id}
-                  className={p.className}
-                  value={form.frequency}
-                  onChange={e => set({ frequency: e.target.value as SubscriptionFrequency })}
-                >
-                  {(Object.keys(FREQUENCY_LABEL) as SubscriptionFrequency[]).map(f => (
-                    <option key={f} value={f}>
-                      {FREQUENCY_LABEL[f]}
-                    </option>
-                  ))}
-                </select>
-              )}
-            />
-            <TextField
-              label={form.payments.trim() ? 'Date du premier prélèvement' : "Date d'un prélèvement"}
-              type="date"
-              value={form.anchorDate}
-              onChange={e => set({ anchorDate: e.target.value })}
-              supporting={
-                formNext && parsedAmount !== null
-                  ? `Prochain prélèvement : ${slashDay(formatISODay(formNext))}`
-                  : undefined
-              }
-            />
-            <TextField
-              label="Compte prélevé"
-              list="subscription-accounts"
-              value={form.debitAccount}
-              onChange={e => set({ debitAccount: e.target.value })}
-              placeholder="Ex : compte courant BP"
-            />
-            <datalist id="subscription-accounts">
-              {knownAccounts.map(a => (
-                <option key={a} value={a} />
-              ))}
-            </datalist>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <TextField
-              label="Votre part, si c'est partagé (facultatif)"
-              suffix="€"
-              inputMode="decimal"
-              value={form.share}
-              onChange={e => set({ share: e.target.value })}
-              placeholder="0,00"
-              supporting="Le budget compte votre part, le rappel annonce le prélèvement entier."
-            />
-            <TextField
-              label="Payé en plusieurs fois (facultatif)"
-              suffix="fois"
-              inputMode="numeric"
-              value={form.payments}
-              onChange={e => set({ payments: e.target.value })}
-              placeholder="4"
-              supporting="La charge sort du budget toute seule après la dernière."
-            />
-          </div>
-          {!isMonthlyCharge({ frequency: form.frequency }) && (
-            <TextField
-              label="Préavis de résiliation (jours, facultatif)"
-              inputMode="numeric"
-              value={form.noticeDays}
-              onChange={e => set({ noticeDays: e.target.value })}
-              placeholder="30"
-            />
-          )}
-          {error && (
-            <p role="alert" className="text-sm font-medium text-error flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" /> {error}
+      {editing && (
+        <SubscriptionSheet
+          key={editing.id}
+          subscription={editing}
+          today={today}
+          knownAccounts={knownAccounts}
+          onSave={saveEdit}
+          onClose={() => setEditingId(null)}
+        />
+      )}
+
+      <Card title="Nouvel abonnement">
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          {fromBill ? (
+            <p role="status" className="text-sm text-on-surface-variant">
+              Rempli d'après la facture. Relisez, puis ajoutez l'abonnement.
             </p>
+          ) : (
+            <Button variant="tonal" className="max-sm:w-full" onClick={() => setBill({})}>
+              <Camera className="w-4 h-4" aria-hidden="true" /> Remplir avec une facture
+            </Button>
           )}
+          <SubscriptionFields
+            form={form}
+            onChange={set}
+            error={error}
+            today={today}
+            knownAccounts={knownAccounts}
+            nameId={NAME_FIELD_ID}
+          />
           <Button type="submit" className="w-full">
-            <Plus className="w-4 h-4" aria-hidden="true" /> {editingId ? 'Enregistrer' : "Ajouter l'abonnement"}
+            <Plus className="w-4 h-4" aria-hidden="true" /> Ajouter l'abonnement
           </Button>
         </form>
       </Card>

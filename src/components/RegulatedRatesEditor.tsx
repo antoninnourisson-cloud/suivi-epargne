@@ -16,7 +16,7 @@ import { parseFrenchNumber } from '../lib/numbers';
 import { formatISODay, isISODay } from '../lib/dates';
 import { Percent, Check } from 'lucide-react';
 import { Dialog, emptyDialog, type DialogState } from './Dialog';
-import { Button, TextField } from './ui';
+import { Button, TextField, WhyDisabled } from './ui';
 
 interface Props {
   accounts: SavingsAccount[];
@@ -143,19 +143,24 @@ export const RegulatedRatesEditor: React.FC<Props> = ({ accounts, onApplyRates }
               error={isISODay(d.date) ? undefined : 'Indiquez la date'}
               onChange={e => edit(g.key, 'date', e.target.value)}
             />
-            <Button
-              className="sm:mt-7.5"
-              onClick={() => apply(g.key)}
-              disabled={parsed === null || parsed < 0 || parsed > MAX_RATE || !isISODay(d.date)}
+            <WhyDisabled
+              reason={(error || !isISODay(d.date)) && "Indiquez un taux et une date lisibles pour l'appliquer."}
+              className="order-last basis-full text-sm text-on-surface-variant"
             >
-              {saved === g.key ? (
-                <>
-                  <Check className="w-4 h-4" aria-hidden="true" /> Appliqué
-                </>
-              ) : (
-                'Appliquer'
-              )}
-            </Button>
+              <Button
+                className="sm:mt-7.5"
+                onClick={() => apply(g.key)}
+                disabled={parsed === null || parsed < 0 || parsed > MAX_RATE || !isISODay(d.date)}
+              >
+                {saved === g.key ? (
+                  <>
+                    <Check className="w-4 h-4" aria-hidden="true" /> Appliqué
+                  </>
+                ) : (
+                  'Appliquer'
+                )}
+              </Button>
+            </WhyDisabled>
             {refusal?.key === g.key && (
               <p role="alert" className="basis-full text-sm font-medium text-error">
                 {refusal.message}

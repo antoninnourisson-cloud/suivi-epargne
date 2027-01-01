@@ -3104,7 +3104,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-06 · `[P2 - Craft & Polish Pro]` · Réglages repliés du Pilotage : leur valeur est cachée sur téléphone
 
-**Statut** : `[OUVERT]` · **Lot** : 4.3 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 4.3) : le résumé passe sous le titre au téléphone, jamais caché ni coupé, et se lit dans le nom du bouton. Tests : `Disclosure.test.tsx`, `e2e/pilot-settings.spec.ts` (360 px) · **Lot** : 4.3 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/pilot/Disclosure.tsx:54`, `src/components/AssistantPilot.tsx:358`, `src/components/AssistantPilot.tsx:488`, `src/components/AssistantPilot.tsx:552`, `src/components/AssistantPilot.tsx:600`, `src/components/AssistantPilot.tsx:604`, `src/components/PayChecklist.tsx:300`, `src/components/pilot/LowPointCard.tsx:41`, `src/components/pilot/Disclosure.tsx:52`
 - **Preuve** : &lt;span className="hidden sm:inline text-sm …">{summary}&lt;/span><br>
@@ -3122,7 +3122,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-07 · `[P2 - Craft & Polish Pro]` · Boutons grisés sans explication, contre la règle écrite du kit
 
-**Statut** : `[OUVERT]` · **Lot** : 4.3 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 4.3) : un seul composant, `WhyDisabled` (`reason` de `SheetFooter`), écrit la raison et y relie le bouton inactif. `WhyDisabled.test.tsx` parcourt le code et refuse un bouton inactif muet · **Lot** : 4.3 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/need/NeedMoneySheet.tsx:161`, `src/components/need/NeedMoneySheet.tsx:166`, `src/components/need/NeedMoneySheet.tsx:253`, `src/components/pilot/PayReceivedSheet.tsx:422`, `src/components/RegulatedRatesEditor.tsx:72`
 - **Preuve** : Button.tsx:12 : « Dire POURQUOI à côté du bouton (texte d'aide visible, relié par aria-describedby) ». Ici : &lt;Button onClick={propose} disabled={!step1Ok}> sans texte. error={needDate !== '' && !dateOk ? … : undefined} : une date effacée ne donne aucun message.
@@ -3325,7 +3325,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-22 · `[P2 - Craft & Polish Pro]` · Abonnements : « Modifier » semble ne rien faire sur téléphone
 
-**Statut** : `[OUVERT]` · **Lot** : 4.3 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 4.3) : « Modifier » ouvre la feuille « Modifier Netflix », le curseur dans le nom, le montant avec une virgule ; une erreur s’écrit sous son champ ; « Abonnement modifié » s’annule. Tests : `Subscriptions.test.tsx`, `e2e/pilot-settings.spec.ts` · **Lot** : 4.3 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/Subscriptions.tsx:137`, `src/components/Subscriptions.tsx:131`, `src/components/Subscriptions.tsx:115`
 - **Preuve** : Mesure : champ rempli : Netflix | montant : 13.99 | focus sur : BUTTON Modifier Netflix | défilements : 0<br>
@@ -4094,9 +4094,9 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 4.2 | [AUDIT-UX-10](#audit-ux-10) | P2 | Journal : recherche, filtre par compte et filtre par type sont trois outils séparés | `[RÉSOLU]` |
 | 4.2 | [AUDIT-FIN-35](#audit-fin-35) | P3 | Noter un retrait sur un PEA de moins de 5 ans ne dit pas que le plan se ferme | `[RÉSOLU]` |
 | 4.2 | [AUDIT-FIN-40](#audit-fin-40) | P3 | Un versement dont le libellé parle d’intérêts compte à la fois comme épargne et comme intérêts | `[RÉSOLU]` |
-| 4.3 | [AUDIT-UX-06](#audit-ux-06) | P2 | Réglages repliés du Pilotage : leur valeur est cachée sur téléphone | `[OUVERT]` |
-| 4.3 | [AUDIT-UX-07](#audit-ux-07) | P2 | Boutons grisés sans explication, contre la règle écrite du kit | `[OUVERT]` |
-| 4.3 | [AUDIT-UX-22](#audit-ux-22) | P2 | Abonnements : « Modifier » semble ne rien faire sur téléphone | `[OUVERT]` |
+| 4.3 | [AUDIT-UX-06](#audit-ux-06) | P2 | Réglages repliés du Pilotage : leur valeur est cachée sur téléphone | `[RÉSOLU]` |
+| 4.3 | [AUDIT-UX-07](#audit-ux-07) | P2 | Boutons grisés sans explication, contre la règle écrite du kit | `[RÉSOLU]` |
+| 4.3 | [AUDIT-UX-22](#audit-ux-22) | P2 | Abonnements : « Modifier » semble ne rien faire sur téléphone | `[RÉSOLU]` |
 | 4.4 | [AUDIT-UI-25](#audit-ui-25) | P2 | Envies : « 0 € » pour une catégorie sans prix, et la même phrase répétée sur chaque ligne | `[RÉSOLU]` |
 | 4.4 | [AUDIT-UX-29](#audit-ux-29) | P2 | « Demander à Pécule » : souvent plusieurs minutes d'attente possibles, sans bouton pour arrêter | `[RÉSOLU]` |
 | 4.5 | [AUDIT-UX-19](#audit-ux-19) | P2 | Verrou : le code PIN se tape une seule fois, à l'aveugle | `[RÉSOLU]` |

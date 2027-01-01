@@ -24,6 +24,7 @@ import { RateChangesSheet } from './rates/RateChangesSheet';
 import { TrustedPageSheet } from './settings/TrustedPageSheet';
 import { ShareTargetHost } from './share/ShareTargetHost';
 import { StatementImport } from './StatementImport';
+import { SubscriptionSheet } from './subscriptions/SubscriptionSheet';
 import { WishCategoriesSheet } from './wishes/WishCategoriesSheet';
 import { WishSheet } from './wishes/WishSheet';
 
@@ -92,6 +93,28 @@ const SHEETS: Sheet[] = [
     name: 'Argent avancé',
     show: onClose => <AdvanceSheet people={[]} onSave={() => {}} onClose={onClose} />,
     start: field(/^Pour quoi/, 'Train'),
+  },
+  {
+    file: 'components/subscriptions/SubscriptionSheet.tsx',
+    name: 'Modifier Netflix',
+    show: onClose => (
+      <SubscriptionSheet
+        subscription={{
+          id: 'n',
+          name: 'Netflix',
+          amount: 13.99,
+          debitAccount: '',
+          frequency: 'monthly',
+          anchorDate: '2026-01-05',
+          active: true,
+        }}
+        today={new Date(2027, 0, 2)}
+        knownAccounts={[]}
+        onSave={() => {}}
+        onClose={onClose}
+      />
+    ),
+    start: field('Montant', '15,99'),
   },
   {
     file: 'components/wishes/WishSheet.tsx',

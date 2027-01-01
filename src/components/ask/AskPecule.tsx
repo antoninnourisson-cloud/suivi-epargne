@@ -146,7 +146,9 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    void ask(question);
+    // Rien d'écrit : le bouton reste actif et mène au champ, au lieu d'être gris sans raison.
+    if (!question.trim()) inputRef.current?.focus();
+    else void ask(question);
   };
 
   return (
@@ -267,13 +269,7 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
                   <Square className="w-4 h-4" aria-hidden="true" /> Arrêter
                 </Button>
               ) : (
-                <Button
-                  type="submit"
-                  disabled={!question.trim()}
-                  size="lg"
-                  className="shrink-0"
-                  aria-label="Envoyer la question"
-                >
+                <Button type="submit" size="lg" className="shrink-0" aria-label="Envoyer la question">
                   <Send className="w-4 h-4" aria-hidden="true" /> <span className="hidden sm:inline">Envoyer</span>
                 </Button>
               )}

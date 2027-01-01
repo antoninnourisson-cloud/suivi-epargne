@@ -5,7 +5,7 @@ import { ChevronDown } from 'lucide-react';
 
 interface DisclosureProps {
   title: React.ReactNode;
-  /** Résumé affiché à droite du titre quand le panneau est fermé (ex. « 1 250 €/mois »). */
+  /** Valeur du réglage (« 1 250 € par mois ») : sous le titre au téléphone, à sa droite ailleurs. Jamais coupée. */
   summary?: React.ReactNode;
   icon?: React.ComponentType<{ className?: string }>;
   headingLevel?: 3 | 4;
@@ -59,14 +59,16 @@ export const Disclosure: React.FC<DisclosureProps> = ({
           className={`w-full py-3 flex items-center gap-3 text-left hover:bg-on-surface/8 transition-colors ${inline ? 'min-h-12 px-2 rounded-xl' : 'min-h-14 px-5 sm:px-6'} ${appearance === 'card' ? (open ? 'rounded-t-2xl' : 'rounded-2xl') : ''}`}
         >
           {Icon && <Icon className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />}
-          <span className={`flex-1 min-w-0 font-medium text-on-surface ${inline ? 'text-sm' : 'text-base'}`}>
-            {title}
+          <span className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
+            <span className={`min-w-0 font-medium text-on-surface ${inline ? 'text-sm' : 'text-base'}`}>{title}</span>
+            {summary !== undefined && summary !== null && summary !== '' && (
+              <span className="min-w-0 text-sm text-on-surface-variant tabular-nums sm:text-right sm:max-w-[60%]">
+                {/* Le nom lu du bouton : « Virements fixes, 821 € par mois ». */}
+                <span className="sr-only">, </span>
+                {summary}
+              </span>
+            )}
           </span>
-          {summary !== undefined && summary !== null && (
-            <span className="hidden sm:inline text-sm text-on-surface-variant tabular-nums truncate max-w-[50%]">
-              {summary}
-            </span>
-          )}
           <ChevronDown
             className={`w-5 h-5 shrink-0 text-on-surface-variant transition-transform ${open ? 'rotate-180' : ''}`}
             aria-hidden="true"

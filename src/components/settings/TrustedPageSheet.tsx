@@ -99,6 +99,11 @@ export const TrustedPageSheet: React.FC<Props> = ({ accounts, subscriptions, onC
           </div>
         </div>
         <SheetFooter
+          reason={
+            secret
+              ? 'Retirez le code ou le numéro de compte pour enregistrer la page.'
+              : accounts.length === 0 && 'Ajoutez un compte à Pécule : la page les présente.'
+          }
           note={
             done && (
               <p role="status" className="mb-2 text-sm text-on-surface-variant">

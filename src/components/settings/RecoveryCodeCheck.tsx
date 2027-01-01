@@ -4,7 +4,7 @@
 import { clockDate } from '../../lib/clock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
-import { Button, Notice, TextField } from '../ui';
+import { Button, Notice, TextField, WhyDisabled } from '../ui';
 import { checkGroups, pickCheckGroups, recoveryCodeFileText } from '../../lib/recoveryCodeCheck';
 import { downloadBlob } from '../../services/fileDownload';
 
@@ -78,22 +78,24 @@ export const RecoveryCodeCheck: React.FC<{
         <p role="alert" className="mt-2 min-h-4 text-xs font-medium text-error">
           {error}
         </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Button
-            type="submit"
-            disabled={busy || inputs.some(v => !v.trim())}
-            isLoading={busy}
-            loadingLabel="Vérification…"
-          >
-            Vérifier et activer
-          </Button>
-          <Button type="button" variant="outlined" onClick={onShowAgain} disabled={busy}>
-            Revoir le code
-          </Button>
-          <Button type="button" variant="text" onClick={onCancel} disabled={busy}>
-            Annuler
-          </Button>
-        </div>
+        <WhyDisabled reason={!busy && inputs.some(v => !v.trim()) && 'Recopiez les deux groupes pour vérifier.'}>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button
+              type="submit"
+              disabled={busy || inputs.some(v => !v.trim())}
+              isLoading={busy}
+              loadingLabel="Vérification…"
+            >
+              Vérifier et activer
+            </Button>
+            <Button type="button" variant="outlined" onClick={onShowAgain} disabled={busy}>
+              Revoir le code
+            </Button>
+            <Button type="button" variant="text" onClick={onCancel} disabled={busy}>
+              Annuler
+            </Button>
+          </div>
+        </WhyDisabled>
       </form>
     </Notice>
   );

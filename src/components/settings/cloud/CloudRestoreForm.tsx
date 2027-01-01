@@ -1,6 +1,6 @@
 // Mode « restaurer » : choisir la copie, retaper le code, déchiffrer.
 import React from 'react';
-import { Button } from '../../ui';
+import { Button, WhyDisabled } from '../../ui';
 import { longDay } from '../../../lib/format';
 import { CloudCodeForm, type CodeFormProps } from './CloudCodeForm';
 
@@ -11,9 +11,18 @@ export const CloudRestoreForm: React.FC<
     {...form}
     supporting="Le déchiffrement a lieu sur cet appareil ; le code n'est pas envoyé."
     action={
-      <Button onClick={onSubmit} disabled={form.busy || !form.codeInput.trim() || !restoreDate}>
-        {form.busy ? 'Déchiffrement…' : 'Déchiffrer et restaurer'}
-      </Button>
+      <WhyDisabled
+        reason={
+          !form.busy &&
+          (!restoreDate
+            ? 'Choisissez la copie à restaurer.'
+            : !form.codeInput.trim() && 'Retapez votre code pour ouvrir la copie.')
+        }
+      >
+        <Button onClick={onSubmit} disabled={form.busy || !form.codeInput.trim() || !restoreDate}>
+          {form.busy ? 'Déchiffrement…' : 'Déchiffrer et restaurer'}
+        </Button>
+      </WhyDisabled>
     }
   >
     {dates && (

@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02-4',
+    date: '2027-01-02',
+    title: 'Chaque réglage montre sa valeur',
+    items: [
+      'Pilotage : au téléphone, chaque réglage replié écrit sa valeur sous son titre.',
+      'Abonnements : le crayon ouvre une feuille à son nom, et « Annuler » défait la modification.',
+      'Abonnements : une erreur s’écrit sous le champ à corriger, et une saisie commencée reste quand vous changez d’écran.',
+      'Un bouton grisé dit toujours ce qui manque.',
+    ],
+  },
+  {
     version: '2027.01.02-3',
     date: '2027-01-02',
     title: 'Une question ne fait plus attendre',

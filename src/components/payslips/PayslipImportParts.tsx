@@ -5,7 +5,7 @@
 // contrôles, enregistrement). Les mêmes dans l'écran Fiches de paie et dans le rituel
 // « J'ai reçu ma paie ».
 // ================================================
-import React, { useId, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -21,7 +21,7 @@ import {
 import { formatPeriod, toInputAmount } from '../../lib/format';
 import { STATEMENT_ACCEPT } from '../../services/statementReader';
 import { deMonth } from '../motivation/text';
-import { Button, Card, IconButton, TextField, Notice } from '../ui';
+import { Button, Card, IconButton, TextField, Notice, WhyDisabled } from '../ui';
 import { GeminiKeyLink } from '../GeminiKeyLink';
 import { AMOUNT_FIELDS, PAYSLIP_PERIOD_INPUT_ID, payslipAmountInputId, type PayslipImport } from './usePayslipImport';
 import { useCloseGuard } from '../useCloseGuard';
@@ -93,7 +93,6 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId }) 
   } = imp;
   const monthPickerRef = useRef<HTMLInputElement>(null);
   const [periodTouched, setPeriodTouched] = useState(false);
-  const reasonId = useId();
   const reading = draft?.status === 'extracting';
   const paid = reading || !!draft?.read;
   const guard = useCloseGuard({
@@ -301,48 +300,28 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId }) 
                   </span>
                 </p>
               )}
-              {blockingReason && (
-                <p
-                  id={reasonId}
-                  role="status"
-                  className="text-xs font-medium text-on-surface-variant flex items-center justify-end gap-1.5"
-                >
-                  {blockingReason}
-                </p>
-              )}
-              <div className="flex flex-wrap justify-end gap-2 pt-2">
-                <Button variant="text" onClick={guard.close}>
-                  Annuler
-                </Button>
-                {samePeriod.length > 0 ? (
-                  <>
-                    <Button
-                      variant="tonal"
-                      disabled={!canSave}
-                      aria-describedby={!canSave ? reasonId : undefined}
-                      onClick={() => imp.saveDraft('add')}
-                    >
-                      Ajouter (deux fiches ce mois-ci)
-                    </Button>
-                    <Button
-                      disabled={!canSave}
-                      aria-describedby={!canSave ? reasonId : undefined}
-                      onClick={() => imp.saveDraft('replace')}
-                    >
-                      <Check className="w-4 h-4" aria-hidden="true" /> Remplacer{' '}
-                      {samePeriod.length > 1 ? `les ${samePeriod.length} fiches` : 'la fiche'} {deMonth(periodLabel)}
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    disabled={!canSave}
-                    aria-describedby={!canSave ? reasonId : undefined}
-                    onClick={() => imp.saveDraft('new')}
-                  >
-                    <Check className="w-4 h-4" aria-hidden="true" /> Enregistrer la fiche
+              <WhyDisabled reason={blockingReason} className="text-xs font-medium text-on-surface-variant text-right">
+                <div className="flex flex-wrap justify-end gap-2 pt-2">
+                  <Button variant="text" onClick={guard.close}>
+                    Annuler
                   </Button>
-                )}
-              </div>
+                  {samePeriod.length > 0 ? (
+                    <>
+                      <Button variant="tonal" disabled={!canSave} onClick={() => imp.saveDraft('add')}>
+                        Ajouter (deux fiches ce mois-ci)
+                      </Button>
+                      <Button disabled={!canSave} onClick={() => imp.saveDraft('replace')}>
+                        <Check className="w-4 h-4" aria-hidden="true" /> Remplacer{' '}
+                        {samePeriod.length > 1 ? `les ${samePeriod.length} fiches` : 'la fiche'} {deMonth(periodLabel)}
+                      </Button>
+                    </>
+                  ) : (
+                    <Button disabled={!canSave} onClick={() => imp.saveDraft('new')}>
+                      <Check className="w-4 h-4" aria-hidden="true" /> Enregistrer la fiche
+                    </Button>
+                  )}
+                </div>
+              </WhyDisabled>
             </>
           )}
         </div>

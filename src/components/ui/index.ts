@@ -17,6 +17,7 @@ export { SameDecimals } from './SameDecimals';
 export { Notice } from './Notice';
 export { OverflowMenu } from './OverflowMenu';
 export { SheetFooter } from './SheetFooter';
+export { WhyDisabled } from './WhyDisabled';
 export { SheetHeader } from './SheetHeader';
 export { PageHeader } from './PageHeader';
 export { SearchField } from './SearchField';

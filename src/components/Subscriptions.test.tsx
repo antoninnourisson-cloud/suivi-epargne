@@ -3,11 +3,16 @@
 // « Nom de l'abonnement » quand la liste est vide (WCAG 2.4.3), jamais sur <body>.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import React, { useState } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Subscription } from '../types';
 import { Subscriptions } from './Subscriptions';
+import { ToastContext, useToasts } from './Toast';
+import { forgetKeptStates } from '../lib/keptState';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetKeptStates();
+});
 
 const sub = (id: string, name: string, amount: number): Subscription => ({
   id,
@@ -138,6 +143,79 @@ describe('Abonnements : app ouverte plusieurs jours, préavis', () => {
     expect(onUpdate).not.toHaveBeenCalled();
     fill('Préavis de résiliation (jours, facultatif)', '30');
     fireEvent.click(screen.getByRole('button', { name: "Ajouter l'abonnement" }));
-    expect(onUpdate.mock.calls[0][0][0]).toMatchObject({ name: 'Assurance', noticeDays: 30 });
+    const added = onUpdate.mock.calls[0][0] as (prev: Subscription[]) => Subscription[];
+    expect(added([])[0]).toMatchObject({ name: 'Assurance', noticeDays: 30 });
   });
+});
+
+const ToastHost: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { toasts, addToast } = useToasts();
+  return (
+    <ToastContext.Provider value={addToast}>
+      {children}
+      {toasts.map(t => (
+        <div key={t.id}>
+          <p>{t.message}</p>
+          <button onClick={t.action?.onClick}>{t.action?.label}</button>
+        </div>
+      ))}
+    </ToastContext.Provider>
+  );
+};
+
+describe('Modifier un abonnement (AUDIT-UX-22)', () => {
+  const open = () => {
+    render(
+      <ToastHost>
+        <Harness initial={[sub('n', 'Netflix', 13.99), sub('m', 'Musique', 10)]} />
+      </ToastHost>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier Netflix' }));
+    return screen.getByRole('dialog', { name: 'Modifier Netflix' });
+  };
+  const save = (sheet: HTMLElement) => fireEvent.click(within(sheet).getByRole('button', { name: 'Enregistrer' }));
+  const rows = () => screen.getAllByRole('listitem').map(r => (r.textContent ?? '').replace(/\s+/g, ' '));
+
+  it('ouvre une feuille à son nom, le focus dans le nom, le montant avec une virgule', () => {
+    const sheet = open();
+    expect(document.activeElement).toBe(within(sheet).getByLabelText("Nom de l'abonnement"));
+    expect((within(sheet).getByLabelText('Montant') as HTMLInputElement).value).toBe('13,99');
+  });
+
+  it('enregistre, le dit, et « Annuler » remet l’ancien sans toucher au reste', () => {
+    const sheet = open();
+    fireEvent.change(within(sheet).getByLabelText('Montant'), { target: { value: '15,99' } });
+    save(sheet);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    screen.getByText('Abonnement modifié');
+    expect(rows().some(r => r.includes('Netflix') && r.includes('15,99'))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Mettre en pause Musique' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(rows().some(r => r.includes('Netflix') && r.includes('13,99'))).toBe(true);
+    screen.getByRole('button', { name: 'Réactiver Musique' });
+  });
+
+  it('une erreur s’écrit sous son champ, qui reçoit le focus ; la feuille reste ouverte', () => {
+    const sheet = open();
+    const amount = within(sheet).getByLabelText('Montant');
+    fireEvent.change(amount, { target: { value: '0' } });
+    save(sheet);
+    const alert = within(sheet).getByRole('alert');
+    expect(alert.textContent).toMatch(/supérieur à 0/);
+    expect(amount.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(document.activeElement).toBe(amount);
+  });
+});
+
+it("un abonnement commencé est gardé quand on change d'écran, oublié à la déconnexion", () => {
+  const name = () => (screen.getByLabelText("Nom de l'abonnement") as HTMLInputElement).value;
+  const first = render(<Harness initial={[]} />);
+  fireEvent.change(screen.getByLabelText("Nom de l'abonnement"), { target: { value: 'Internet' } });
+  first.unmount();
+  const second = render(<Harness initial={[]} />);
+  expect(name()).toBe('Internet');
+  second.unmount();
+  forgetKeptStates();
+  render(<Harness initial={[]} />);
+  expect(name()).toBe('');
 });

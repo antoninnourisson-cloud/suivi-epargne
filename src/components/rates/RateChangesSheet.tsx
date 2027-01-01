@@ -244,7 +244,13 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({
             {error}
           </Notice>
         )}
-        <SheetFooter>
+        <SheetFooter
+          reason={
+            !valid
+              ? 'Corrigez le taux ou la date en rouge pour pouvoir appliquer.'
+              : !somethingToDo && 'Aucun taux à changer : tout est déjà à jour.'
+          }
+        >
           {proposals.length > 0 && onIgnore && (
             <Button
               variant="text"

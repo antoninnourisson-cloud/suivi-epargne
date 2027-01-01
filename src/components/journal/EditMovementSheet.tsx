@@ -152,21 +152,8 @@ export const EditMovementSheet: React.FC<EditMovementSheetProps> = ({ state, acc
               )}
             </div>
           </div>
-          <SheetFooter
-            note={
-              why && (
-                <p id="edit-movement-why" className="mb-2 text-sm text-on-surface-variant text-center">
-                  {why}
-                </p>
-              )
-            }
-          >
-            <Button
-              type="submit"
-              disabled={!!why || !!error}
-              aria-describedby={why ? 'edit-movement-why' : undefined}
-              className="w-full"
-            >
+          <SheetFooter reason={why}>
+            <Button type="submit" disabled={!!why || !!error} className="w-full">
               Enregistrer
             </Button>
           </SheetFooter>

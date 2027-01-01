@@ -199,7 +199,7 @@ export const CaptureReader = <T,>({
             {error.text}
           </Notice>
         )}
-        <SheetFooter>
+        <SheetFooter reason={!canRead && file && 'Ajoutez votre clé Gemini pour lire ce document.'}>
           {(!canRead || error?.key) && onOpenKeys && (
             <Button
               variant="tonal"

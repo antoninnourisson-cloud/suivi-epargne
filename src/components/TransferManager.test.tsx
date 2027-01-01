@@ -4,7 +4,7 @@
 // abonnements ajoutés, modifiés (ancien prix gardé), mis en pause et supprimés avec « Annuler ».
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { AccountType, type SavingsAccount, type Subscription } from '../types';
 import { ToastContext } from './Toast';
 import { TransferManager } from './TransferManager';
@@ -88,9 +88,10 @@ describe('Subscriptions', () => {
     expect(screen.getByRole('region', { name: 'Vos abonnements' }).textContent).toMatch(/Netflix.*Mensuel/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Modifier Netflix' }));
-    expect(screen.getByRole('heading', { name: "Modifier l'abonnement" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '15,99' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Modifier Netflix' }));
+    fireEvent.change(sheet.getByLabelText('Montant'), { target: { value: '15,99' } });
+    fireEvent.click(sheet.getByRole('button', { name: 'Enregistrer' }));
+    expect(addToast.mock.lastCall?.[0].message).toBe('Abonnement modifié');
     expect(screen.getByRole('region', { name: 'Revue des abonnements' }).textContent).toMatch(
       /Hausse : 13,49\s€ → 15,99\s€/,
     );
@@ -101,6 +102,7 @@ describe('Subscriptions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Supprimer Netflix' }));
     expect(screen.queryByRole('region', { name: 'Vos abonnements' })).toBeNull();
-    expect(addToast.mock.calls[0][0].action?.label).toBe('Annuler');
+    expect(addToast.mock.lastCall?.[0].message).toMatch(/Netflix » supprimé/);
+    expect(addToast.mock.lastCall?.[0].action?.label).toBe('Annuler');
   });
 });

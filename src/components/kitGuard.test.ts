@@ -45,7 +45,6 @@ const OWN_CUT: Record<string, string> = {
   'components/Donations.tsx': '« Modifier » montre le nom entier',
   'components/StatementColumns.tsx': "aperçu d'un relevé, que la personne a sous les yeux",
   'components/Toast.tsx': "trois lignes, puis l'écran concerné",
-  'components/pilot/Disclosure.tsx': 'résumé : le panneau ouvert dit tout',
   'components/settings/SettingsCard.tsx': 'résumé : la carte ouverte dit tout',
 };
 

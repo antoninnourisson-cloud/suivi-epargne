@@ -67,7 +67,16 @@ export const PayStep: React.FC<{
         )}
       </div>
 
-      <SheetFooter>
+      <SheetFooter
+        reason={
+          imp.draft
+            ? 'Enregistrez la fiche de paie lue plus haut, ou abandonnez-la, pour voir la répartition.'
+            : !step1Ok &&
+              (pay.amountText.trim() === ''
+                ? 'Indiquez le montant reçu.'
+                : 'Corrigez ou complétez le champ signalé plus haut.')
+        }
+      >
         {existing && (
           <Button
             variant="text"
