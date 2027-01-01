@@ -29,7 +29,7 @@ const indexOf = (movements: Movements): Index => {
 };
 
 /** Combien de mouvements sont datés d'avant `day`, ou jusqu'à lui `included` (recherche par moitiés). */
-const countBefore = (sorted: Movements, day: string, included = false): number => {
+export const countBefore = (sorted: Movements, day: string, included = false): number => {
   let low = 0;
   let high = sorted.length;
   while (low < high) {
@@ -54,12 +54,6 @@ export const movementsBetween = (movements: Movements, from: string, to: string)
 export const movementsSince = (movements: Movements, after: string, upTo: string): Movements => {
   const sorted = movementsByDate(movements);
   return sorted.slice(countBefore(sorted, after, true), countBefore(sorted, upTo, true));
-};
-
-/** Mouvements d'après le jour `after`, exclu, même à venir. */
-export const movementsAfter = (movements: Movements, after: string): Movements => {
-  const sorted = movementsByDate(movements);
-  return sorted.slice(countBefore(sorted, after, true));
 };
 
 /** Mouvements faits au titre d'une paie : ils comptent dans son mois d'épargne, quelle que soit leur date. */

@@ -14,6 +14,7 @@ export const BUDGETS = {
   'relire le fichier': 1,
   'première mise en forme': 7,
   'premiers calculs': 4,
+  'Évolution : ouvrir': 4,
   'ajout : mise en forme': 2.5,
   'ajout : calculs': 2,
   'une lettre de plus dans la recherche': 0.5,

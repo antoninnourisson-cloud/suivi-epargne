@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02',
+    date: '2027-01-02',
+    title: 'Évolution s’ouvre plus vite',
+    items: [
+      'Analyses › Évolution ne fige plus l’écran à l’ouverture, même après dix ans de mouvements.',
+      'Un graphique s’affiche juste après le texte de la page, sans la retarder.',
+    ],
+  },
+  {
     version: '2027.01.01-11',
     date: '2027-01-01',
     title: 'Corriger sans effacer',

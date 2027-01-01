@@ -247,6 +247,38 @@ describe('buildYearInReview', () => {
 });
 
 describe('yearsWithData / defaultReviewYear', () => {
+  const current = (movements: AccountMovement[]) =>
+    acc({ id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT, movements });
+  it('laisse de côté une année sans épargne, même avec des mouvements sur le compte courant', () => {
+    const d = base();
+    d.accounts.push(current([mv('2022-05-10', 40), mv('2023-05-10', 40)]));
+    expect(yearsWithData(d, NOW)).toEqual([2026, 2025]);
+    expect(buildYearInReview(d, 2023, NOW).empty).toBe(true);
+  });
+  it("garde une année qui n'a que le versement de la paie du 27 décembre d'avant", () => {
+    const d = base();
+    const pay: NonNullable<GlobalAppData['pays']>[number] = {
+      id: 'p1',
+      receivedOn: '2022-12-27',
+      amount: 1500,
+      savingsMonth: '2023-01',
+      lines: [],
+      done: {},
+    };
+    d.pays = [pay];
+    d.accounts[0]?.movements.push({ ...mv('2022-12-27', 300), payId: 'p1' });
+    d.accounts.push(current([mv('2023-05-10', 40)]));
+    expect(yearsWithData(d, NOW)).toEqual([2026, 2025, 2023, 2022]);
+    expect(buildYearInReview(d, 2023, NOW).empty).toBe(false);
+  });
+  it("garde une année qui n'a qu'un relevé, ou que la restitution aux parents", () => {
+    const d = base({ history: [{ date: '2023-06-30', totalAmount: 10, ownedAmount: 10 }] });
+    d.accounts.push(current([mv('2022-05-10', 40)]));
+    d.parentalRestitution = {
+      done: { date: '2022-07-01', accounts: [{ accountId: 'la', amount: 50 }] },
+    } as unknown as GlobalAppData['parentalRestitution'];
+    expect(yearsWithData(d, NOW)).toEqual([2026, 2025, 2023, 2022]);
+  });
   it("liste les années racontables, la plus récente d'abord", () => {
     expect(yearsWithData(base(), NOW)).toEqual([2026, 2025]);
   });

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateChaos } from '../test/chaos/generate';
 import { makeMovement } from '../test/factories';
-import { movementsAfter, movementsBetween, movementsByDate, movementsSince, movementsWithPay } from './movementIndex';
+import { countBefore, movementsBetween, movementsByDate, movementsSince, movementsWithPay } from './movementIndex';
 
 const doc = generateChaos({ seed: 3, movements: 2_000 });
 const DAYS = [
@@ -21,7 +21,9 @@ describe('mouvements rangés par date', () => {
   it('chaque période donne les mêmes mouvements que la lecture de toute la liste', () => {
     for (const { movements } of doc.accounts)
       for (const from of DAYS) {
-        expect(ids(movementsAfter(movements, from))).toEqual(ids(movements.filter(m => m.date > from)));
+        const sorted = movementsByDate(movements);
+        expect(countBefore(sorted, from)).toBe(movements.filter(m => m.date < from).length);
+        expect(countBefore(sorted, from, true)).toBe(movements.filter(m => m.date <= from).length);
         for (const to of DAYS) {
           expect(ids(movementsBetween(movements, from, to))).toEqual(
             ids(movements.filter(m => m.date >= from && m.date < to)),

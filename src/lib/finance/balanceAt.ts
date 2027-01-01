@@ -4,7 +4,7 @@
 import type { AccountMovement } from '../../types';
 import { round2, signedAmount, sumEuros } from '../money';
 import { isOldISODay } from '../dates';
-import { movementsAfter, movementsByDate, movementsSince } from '../movementIndex';
+import { countBefore, movementsByDate, movementsSince } from '../movementIndex';
 import { isInitialBalance, isStartingBalance } from './savings';
 
 /** Votre part, celle des parents, ou les deux. */
@@ -50,14 +50,48 @@ export const accountStart = (a: Dated): string | undefined => {
   return opened && earliest(a, opened);
 };
 
+interface Later {
+  /** À chaque rang de la liste rangée : la somme de ce rang jusqu'au dernier, hors soldes de départ. */
+  own: number[];
+  parental: number[];
+  starting: AccountMovement[];
+}
+/** Une entrée par liste rangée, qui change dès que le compte change (movementIndex). */
+const laterSums = new WeakMap<readonly AccountMovement[], Later>();
+
+/**
+ * Ce qui est arrivé après chaque mouvement, additionné une fois pour toutes : la courbe et ses repères
+ * demandent le solde de chaque mois, et relire à chaque fois tous les mouvements d'après figeait l'écran.
+ */
+const laterOf = (sorted: readonly AccountMovement[]): Later => {
+  const known = laterSums.get(sorted);
+  if (known) return known;
+  const later: Later = { own: [0], parental: [0], starting: [] };
+  let own = 0;
+  let parental = 0;
+  for (const m of [...sorted].reverse()) {
+    if (isStartingBalance(m)) later.starting.push(m);
+    else if (IN_PART.parental(m)) parental += signedAmount(m);
+    else own += signedAmount(m);
+    later.own.push(own);
+    later.parental.push(parental);
+  }
+  later.own.reverse();
+  later.parental.reverse();
+  laterSums.set(sorted, later);
+  return later;
+};
+
 /** Montant d'aujourd'hui (`now`) moins ce qui est arrivé après `iso` : `countsFrom` n'est jamais après la date du mouvement. */
-const rewind = (a: Dated, now: number, iso: string, part: BalancePart): number =>
-  round2(
-    movementsAfter(a.movements, iso).reduce(
-      (s, m) => (IN_PART[part](m) && countsFrom(a, m) > iso ? s - signedAmount(m) : s),
-      now,
-    ),
-  );
+const rewind = (a: Dated, now: number, iso: string, part: BalancePart): number => {
+  const sorted = movementsByDate(a.movements);
+  const later = laterOf(sorted);
+  const rank = countBefore(sorted, iso, true);
+  const own = part === 'parental' ? 0 : (later.own[rank] ?? 0);
+  const parental = part === 'own' ? 0 : (later.parental[rank] ?? 0);
+  const starting = later.starting.filter(m => IN_PART[part](m) && countsFrom(a, m) > iso);
+  return round2(starting.reduce((s, m) => s - signedAmount(m), now - own - parental));
+};
 
 /**
  * Solde d'un compte à la FIN du jour `iso`, mouvements du jour compris. Ce que l'historique

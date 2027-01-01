@@ -15,7 +15,7 @@ import { withClosedAccounts } from './closedAccounts';
 import { clockDate } from './clock';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import type { GlobalAppData } from '../types';
-import { computeYearReview, type YearReview } from './agenda';
+import { computeYearReview, yearMonths, yearRestitution, type YearReview } from './agenda';
 import {
   computeGoodMonths,
   computeMilestones,
@@ -89,9 +89,10 @@ export const yearsWithData = (data: GlobalAppData, today: Date = clockDate()): n
   const set = new Set<number>([current]);
   for (const a of withClosedAccounts(data)) for (const m of a.movements) set.add(Number(m.date.slice(0, 4)));
   for (const s of data.history || []) set.add(Number(s.date.slice(0, 4)));
+  const onFile = yearsOnFile(data);
   return [...set]
     .filter(y => y > 2000 && y <= current)
-    .filter(y => y === current || !isEmptyYear(data, y, computeYearReview(data, y, today)))
+    .filter(y => y === current || !isEmptyYear(data, y, today, onFile))
     .sort((a, b) => b - a);
 };
 
@@ -101,24 +102,25 @@ export const defaultReviewYear = (years: number[], today: Date = clockDate()): n
   return today.getMonth() <= 2 && years.includes(y - 1) ? y - 1 : y;
 };
 
+/** Années qui ont un mouvement d'épargne ou un relevé mensuel : une seule lecture, pour toutes. */
+const yearsOnFile = (data: GlobalAppData): ReadonlySet<number> => {
+  const trackingStart = data.config?.trackingStartDate;
+  const years = new Set((data.history || []).map(s => Number(s.date.slice(0, 4))));
+  for (const a of withClosedAccounts(data))
+    if (isSavingsAccount(a.type))
+      for (const m of a.movements) if (isSavingsFlow(m, trackingStart)) years.add(Number(m.date.slice(0, 4)));
+  return years;
+};
+
 /**
  * Rien à raconter : aucun mouvement d'épargne ni relevé mensuel dans l'année (ni épargne sur
  * ses mois d'épargne : la paie du 27 décembre ouvre janvier), pas de restitution. (Les
  * intérêts d'une année sans aucune donnée seraient une reconstitution à partir des soldes
- * d'aujourd'hui : ils ne suffisent pas à la raconter.)
+ * d'aujourd'hui : ils ne suffisent pas à la raconter.) Surtout pas le bilan entier de chaque année pour
+ * le savoir : la liste des années figeait Évolution plus d'une demi-seconde.
  */
-const isEmptyYear = (data: GlobalAppData, year: number, review: YearReview) => {
-  const trackingStart = data.config?.trackingStartDate;
-  const hasFlows =
-    review.monthly.some(m => m.saved !== 0) ||
-    withClosedAccounts(data).some(
-      a =>
-        isSavingsAccount(a.type) &&
-        a.movements.some(m => m.date.startsWith(`${year}-`) && isSavingsFlow(m, trackingStart)),
-    );
-  const hasSnapshots = (data.history || []).some(s => s.date.startsWith(`${year}-`));
-  return !hasFlows && !hasSnapshots && !review.restitution;
-};
+const isEmptyYear = (data: GlobalAppData, year: number, today: Date, onFile = yearsOnFile(data)) =>
+  !onFile.has(year) && !yearRestitution(data, year) && !yearMonths(data, year, today).some(m => m.saved !== 0);
 
 interface StreakStats {
   good: number;
@@ -157,7 +159,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   const Y = String(year);
   const trackingStart = config.trackingStartDate;
 
-  const empty = isEmptyYear(data, year, review);
+  const empty = isEmptyYear(data, year, today);
   // Suivi commencé dans l'année : les moyennes portent sur les mois suivis, et le texte le dit.
   const firstMonth = review.monthly[0]?.month ?? 0;
   const since = firstMonth > 0 ? monthName(firstMonth) : undefined;

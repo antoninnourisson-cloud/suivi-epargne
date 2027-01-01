@@ -2,7 +2,7 @@
 // dégradé doux, trait de 2 px, quadrillage horizontal discret, graduations en euros
 // (k€ sur les grandes échelles), infobulle en carte qui écrit chaque série.
 // Animation coupée si l'utilisateur a demandé moins de mouvement.
-import React, { useId, useMemo } from 'react';
+import React, { useDeferredValue, useId, useMemo } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -15,7 +15,7 @@ import {
 } from 'recharts';
 import { formatEUR } from '../../lib/format';
 import { useIsDark, chartTheme, usePrefersReducedMotion, axisTick } from '../../lib/chartTheme';
-import { formatAxisEUR, maxAbs, niceTicks } from '../../lib/chartData';
+import { axisLabels, formatAxisEUR, maxAbs, niceTicks } from '../../lib/chartData';
 import { ChartTooltipCard } from './ChartParts';
 
 export interface AreaSeries {
@@ -48,6 +48,10 @@ const value = (row: AreaRow, key: string): number => {
   return typeof v === 'number' && Number.isFinite(v) ? v : 0;
 };
 
+/** Les axes d'abord, le tracé juste après : en un seul bloc, le premier dessin figeait l'écran. */
+const AfterAxes: React.FC<{ children: React.ReactNode }> = ({ children }) =>
+  useDeferredValue(true, false) ? children : null;
+
 export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({
   data,
   series,
@@ -69,6 +73,7 @@ export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({
   );
   // Graduations rondes depuis 0, sauf valeur négative (l'échelle automatique la montre alors).
   const hasNegative = data.some(r => series.some(x => value(r, x.key) < 0));
+  const labels = useMemo(() => axisLabels(data.map(r => r.label)), [data]);
   const ticks = useMemo(() => niceTicks(scaleMax), [scaleMax]);
   const yScale = hasNegative ? {} : { ticks, domain: [0, Math.max(0, ...ticks)] };
   // Un seul trait : un léger voile ; empilé : un peu plus dense pour distinguer les couches.
@@ -92,6 +97,7 @@ export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({
         <CartesianGrid vertical={false} stroke={t.grid} strokeWidth={1} />
         <XAxis
           dataKey="label"
+          ticks={labels}
           tick={axisTick(t)}
           tickLine={false}
           axisLine={{ stroke: t.grid }}
@@ -137,42 +143,44 @@ export const AreaSeriesChart: React.FC<AreaSeriesChartProps> = ({
             );
           }}
         />
-        {series.map(s => (
-          <Area
-            key={s.key}
-            type="monotone"
-            dataKey={s.key}
-            name={s.label}
-            stackId={stacked ? 'stack' : undefined}
-            stroke={s.color}
-            strokeWidth={2}
-            fill={`url(#${uid}-${s.key})`}
-            fillOpacity={1}
-            dot={data.length <= 12 ? { r: 4, fill: s.color, stroke: t.surface, strokeWidth: 2 } : false}
-            activeDot={{ r: 6, fill: s.color, stroke: t.surface, strokeWidth: 2 }}
-            isAnimationActive={!reduced}
-            animationDuration={700}
-            animationEasing="ease-out"
-          />
-        ))}
-        {marks.map(m => {
-          const row = data.find(r => r.label === m.label);
-          if (!row) return null;
-          const values = series.map(s => value(row, s.key));
-          return (
-            <ReferenceDot
-              key={m.label}
-              x={m.label}
-              y={stacked ? values.reduce((a, b) => a + b, 0) : Math.max(...values)}
-              r={10}
-              fill={t.surface}
-              stroke={t.text}
+        <AfterAxes>
+          {series.map(s => (
+            <Area
+              key={s.key}
+              type="monotone"
+              dataKey={s.key}
+              name={s.label}
+              stackId={stacked ? 'stack' : undefined}
+              stroke={s.color}
               strokeWidth={2}
-              ifOverflow="visible"
-              label={{ value: m.n, position: 'center', fontSize: 12, fontWeight: 500, fill: t.text }}
+              fill={`url(#${uid}-${s.key})`}
+              fillOpacity={1}
+              dot={data.length <= 12 ? { r: 4, fill: s.color, stroke: t.surface, strokeWidth: 2 } : false}
+              activeDot={{ r: 6, fill: s.color, stroke: t.surface, strokeWidth: 2 }}
+              isAnimationActive={!reduced}
+              animationDuration={700}
+              animationEasing="ease-out"
             />
-          );
-        })}
+          ))}
+          {marks.map(m => {
+            const row = data.find(r => r.label === m.label);
+            if (!row) return null;
+            const values = series.map(s => value(row, s.key));
+            return (
+              <ReferenceDot
+                key={m.label}
+                x={m.label}
+                y={stacked ? values.reduce((a, b) => a + b, 0) : Math.max(...values)}
+                r={10}
+                fill={t.surface}
+                stroke={t.text}
+                strokeWidth={2}
+                ifOverflow="visible"
+                label={{ value: m.n, position: 'center', fontSize: 12, fontWeight: 500, fill: t.text }}
+              />
+            );
+          })}
+        </AfterAxes>
       </AreaChart>
     </ResponsiveContainer>
   );

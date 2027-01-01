@@ -2112,6 +2112,24 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 - **Tests attendus** : Test de charge : fichier synthétique de dix ans, avec un plafond large sur le temps médian de migrate + computeReminders, pour détecter une dérive.
 - **Nuance** : Aucun signe de dépassement en production sur près de six semaines : le défaut est une affirmation non mesurée, pas un risque démontré. Une mesure Node sur un ordinateur partagé ne vaut pas le temps de calcul de Cloudflare. Correctif suffisant : relever une fois la vraie mesure et l'écrire.
 
+#### Mesure de chaque écran (lot 5.4)
+
+Relevé du 2 janvier 2027 sur le document inventé du lot 5.1, processeur ralenti quatre fois, chaque écran ouvert trois fois. Plus long blocage de l'écran, en millisecondes : première ouverture, puis les suivantes ; 0 veut dire moins de 50 ms, le navigateur ne signale rien en dessous. Budget : 200 ms avec 2 500 mouvements, 500 ms avec 25 000. « Avant » (lot 4.6) et « après » mesurés dans les mêmes minutes, avec le même étalon.
+
+| Écran | 2 500, avant | 2 500, après | 25 000, avant | 25 000, après |
+|---|---|---|---|---|
+| Évolution | **270**, 172, 161 | 85, 68, 59 | **612**, **524**, **530** | 123, 138, 114 |
+| Accueil | 51, 0, 0 | 0, 0, 0 | 120, 100, 103 | 85, 75, 74 |
+| Rendement | 76, 0, 0 | 0, 0, 0 | 102, 53, 0 | 64, 53, 0 |
+| Mouvements | 0, 0, 0 | 0, 0, 0 | 110, 141, 118 | 111, 140, 129 |
+
+Les douze autres écrans, mesurés après seulement, ne dépassent jamais 100 ms. Un ajout bloque moins de 65 ms avec 2 500 mouvements et environ 100 ms avec 25 000 ; une lettre cherchée, moins de 50 ms.
+
+- **Mémoire** : avec 2 500 mouvements, 17 Mo puis 20 Mo après 336 changements d'écran. La hausse ralentit à chaque relevé (1,4 Mo, puis 1,0, 0,3, 0,2, 0,1, 0,1) : elle se stabilise. Ni élément ni écouteur gardés.
+- **Causes et corrections** : la liste des années de « Votre année » refaisait le bilan complet de chaque année (`yearsWithData`) ; chaque solde passé relisait tous les mouvements d'après (`balanceAt`, maintenant une somme gardée par liste) ; l'arrondi au centime passait toujours par un texte (`roundTo`) ; les 110 étiquettes de mois étaient toutes mesurées (`axisLabels`) ; la page et son graphique se dessinaient d'un seul bloc (`ChartFrame`). Anciens et nouveaux calculs comparés sur des dizaines de documents inventés : mêmes montants.
+- **Mesures du lot 2.7** : elles comptaient l'enregistreur de Playwright, qui photographie l'écran à chaque geste. Il est coupé depuis : ne pas comparer les durées d'AUDIT-PERF-01 à celles-ci.
+- **Protégé par** : `npm run bench` (« Évolution : ouvrir », 4 fois le témoin ; l'ancien calcul en prenait 8) et `e2e/mesures/ecrans.mesure.ts`.
+
 ### Tests
 
 | Constat | Sév. | Titre | Lot |

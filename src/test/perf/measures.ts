@@ -11,6 +11,9 @@ import { computeGoodMonths, loanReserveMoves } from '../../lib/motivation';
 import { filterEntries, journalEntries, NO_FILTER } from '../../components/journal/journalEntries';
 import { searchMovements } from '../../lib/movementSearch';
 import { must } from '../../lib/must';
+import { curveMarks } from '../../lib/curveStory';
+import { buildYearClosing } from '../../lib/yearClosing';
+import { buildYearInReview, yearsWithData } from '../../lib/yearReview';
 import { computeMonthTarget } from '../../lib/payAdjustment';
 import { withAssumedRates } from '../../lib/performance';
 import { canonicalize, migrate } from '../../lib/schema';
@@ -43,6 +46,17 @@ const derive = (doc: AppDoc) => {
     withAssumedRates(accounts),
     computeGoodMonths({ ...common, threshold: 500, loan }),
     payPeriodSavings({ ...common, monthlyPay: computeMonthlyPay(doc, 2026) }),
+  ];
+};
+
+/** Ce qu'Évolution calcule à son ouverture : les années, le bilan, la clôture, les repères de la courbe. */
+const openEvolution = (doc: AppDoc) => {
+  const day = parseISODate(TODAY);
+  return [
+    yearsWithData(doc, day),
+    buildYearInReview(doc, 2026, day),
+    buildYearClosing(doc, 2026, day),
+    curveMarks(doc.history, doc),
   ];
 };
 
@@ -79,6 +93,7 @@ export const measureAll = (movements = 25_000): { witness: number; measures: Mea
       { name: 'relire le fichier', ms: timed(() => JSON.parse(text) as unknown, migrate) },
       { name: 'première mise en forme', ms: timed(load, canonicalize) },
       { name: 'premiers calculs', ms: timed(load, derive) },
+      { name: 'Évolution : ouvrir', ms: timed(load, openEvolution) },
       { name: 'ajout : mise en forme', ms: timed(add, canonicalize) },
       { name: 'ajout : calculs', ms: timed(add, derive) },
       {

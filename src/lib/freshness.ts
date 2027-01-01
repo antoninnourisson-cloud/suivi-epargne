@@ -10,6 +10,7 @@ import { clockDate } from './clock';
 import { AccountMovement, AccountType, SavingsAccount } from '../types';
 import { AVG_DAYS_PER_MONTH, MS_PER_DAY, formatISODay, parseISODate } from './dates';
 import { isBalanceReading, isStartingBalance } from './finance';
+import { countBefore, movementsByDate } from './movementIndex';
 
 /**
  * Délai, en jours, au-delà duquel le solde d'un compte est à revérifier (`null` : jamais).
@@ -52,15 +53,16 @@ export const lastBalanceCheck = (
   account: Pick<SavingsAccount, 'balanceCheckedAt' | 'movements'>,
   todayISO: string,
 ): string | undefined => {
-  let latest = account.balanceCheckedAt
-    ? account.balanceCheckedAt > todayISO
-      ? todayISO
-      : account.balanceCheckedAt
-    : undefined;
-  for (const m of account.movements) {
-    if (m.date <= todayISO && isObservation(m) && (!latest || m.date > latest)) latest = m.date;
+  const checked = account.balanceCheckedAt;
+  const told = checked && checked > todayISO ? todayISO : checked;
+  // Du plus récent au plus ancien : le premier solde lu est le dernier en date.
+  const sorted = movementsByDate(account.movements);
+  for (let i = countBefore(sorted, todayISO, true) - 1; i >= 0; i--) {
+    const m = sorted[i];
+    if (!m || (told && m.date <= told)) break;
+    if (isObservation(m)) return m.date;
   }
-  return latest;
+  return told || undefined;
 };
 
 export interface BalanceFreshness {

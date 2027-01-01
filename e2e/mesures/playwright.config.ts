@@ -7,6 +7,8 @@ const cwd = fileURLToPath(new URL('../..', import.meta.url));
 
 export default defineConfig({
   ...base,
+  // L'enregistreur de Playwright photographie chaque écran : il fausserait les durées et la mémoire.
+  use: { ...base.use, trace: 'off', screenshot: 'off', video: 'off' },
   testDir: '.',
   testMatch: /\.mesure\.ts$/,
   workers: 1,

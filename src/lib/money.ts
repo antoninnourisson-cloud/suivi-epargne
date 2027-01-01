@@ -2,6 +2,9 @@
 // Un seul endroit plutôt qu'une vingtaine de copies de `Math.round(x * 100) / 100`.
 import type { AccountMovement } from '../types';
 
+/** Jusqu'ici, 15 chiffres significatifs gardent au moins deux décimales de l'unité. */
+const SURE = 1e12;
+
 /**
  * Arrondi à `decimals` décimales, au plus proche, les demi-unités s'éloignant de zéro (comme à la
  * main) : au centime, 1,005 → 1,01 et −1,005 → −1,01.
@@ -10,11 +13,17 @@ import type { AccountMovement } from '../types';
  * (Math.round(−100,5) = −100). Le produit est donc ramené à 15 chiffres significatifs
  * (la précision d'un double) avant l'arrondi, ce qui efface ce bruit sans changer les autres
  * nombres. Jamais de « −0 » (affiché « −0,00 € »).
+ * Ce passage par un texte ne sert qu'aux alentours d'une demi-unité : ailleurs, le bruit effacé (moins
+ * d'un centième d'unité sous `SURE`) ne change pas l'arrondi. L'app arrondit des dizaines de milliers
+ * de montants par écran, presque tous déjà au centime.
  */
 export const roundTo = (n: number, decimals: number): number => {
   if (!Number.isFinite(n)) return n;
   const factor = 10 ** decimals;
-  const units = Math.round(Number((Math.abs(n) * factor).toPrecision(15)));
+  const exact = Math.abs(n) * factor;
+  const nearest = Math.round(exact);
+  const clear = exact < SURE && Math.abs(exact - nearest) < 0.25;
+  const units = clear ? nearest : Math.round(Number(exact.toPrecision(15)));
   return units === 0 ? 0 : (Math.sign(n) * units) / factor;
 };
 

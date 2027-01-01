@@ -97,3 +97,14 @@ export const niceTicks = (max: number, count = 5): number[] => {
   for (let v = 0; v < max + step - 1e-9; v += step) ticks.push(round2(v));
   return ticks;
 };
+
+const MAX_LABELS = 24;
+/**
+ * Étiquettes proposées à l'axe, qui écrit celles qui tiennent : mesurer les 110 mois d'un long suivi pour
+ * en montrer cinq ralentissait l'écran. Le dernier mois y est toujours. `undefined` : toutes.
+ */
+export const axisLabels = (labels: readonly string[]): string[] | undefined => {
+  if (labels.length <= MAX_LABELS) return undefined;
+  const step = Math.ceil(labels.length / MAX_LABELS);
+  return labels.filter((_, i) => (labels.length - 1 - i) % step === 0);
+};

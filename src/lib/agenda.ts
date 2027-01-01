@@ -382,12 +382,10 @@ const snapshotGap = (
   return low > 0 ? low : high < 0 ? high : 0;
 };
 
-export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: Date = clockDate()): YearReview => {
-  const accounts = withClosedAccounts(data);
-  const complete = asOfDate >= new Date(year + 1, 0, 1);
-  // Mois d'épargne de l'année déjà ouverts (mois civils sans jour de paie ni paie déclarée).
-  const monthly = savingsByMonth({
-    accounts,
+/** Épargne de chaque mois de l'année déjà ouvert (mois civils sans jour de paie ni paie déclarée). */
+export const yearMonths = (data: GlobalAppData, year: number, asOfDate: Date): YearReview['monthly'] =>
+  savingsByMonth({
+    accounts: withClosedAccounts(data),
     today: formatISODay(asOfDate),
     paydayDay: data.config?.paydayDay,
     payslips: data.payslips,
@@ -396,11 +394,27 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
     fromKey: `${year}-01`,
     toKey: `${year}-12`,
   }).map(w => ({ month: Number(w.key.slice(5, 7)) - 1, saved: w.saved }));
+
+/** Restitution aux parents faite dans l'année (le 1er janvier suivant compris). */
+export const yearRestitution = (data: GlobalAppData, year: number): YearReview['restitution'] => {
+  const done = data.parentalRestitution?.done;
+  return done && (done.date.startsWith(`${year}-`) || done.date === `${year + 1}-01-01`)
+    ? {
+        date: done.date,
+        amount: sumEuros(done.accounts.map(a => a.amount)),
+        ...(done.kept ? { kept: done.kept } : {}),
+      }
+    : undefined;
+};
+
+export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: Date = clockDate()): YearReview => {
+  const accounts = withClosedAccounts(data);
+  const complete = asOfDate >= new Date(year + 1, 0, 1);
+  const monthly = yearMonths(data, year, asOfDate);
   const saved = sumEuros(monthly.map(m => m.saved));
   const sorted = [...monthly].sort((a, b) => b.saved - a.saved);
   const pay = computeMonthlyPay(data, year);
   const { total: interest, parental: parentalInterest } = yearInterest(data, year, asOfDate);
-  const done = data.parentalRestitution?.done;
   const endISO = complete ? `${year}-12-31` : formatISODay(asOfDate);
   // Toujours la reconstruction, jamais le relevé de décembre : il ignore les intérêts du 31 décembre
   // saisis en janvier, qui comptaient alors deux fois (AUDIT-FIN-23).
@@ -408,14 +422,6 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
   const netStart = ownedTotalAt(accounts, startISO);
   const netEnd = ownedTotalAt(accounts, endISO);
   const gap = snapshotGap(accounts, data.history ?? [], year, endISO);
-  const restitutionThisYear =
-    done && (done.date.startsWith(`${year}-`) || done.date === `${year + 1}-01-01`)
-      ? {
-          date: done.date,
-          amount: sumEuros(done.accounts.map(a => a.amount)),
-          ...(done.kept ? { kept: done.kept } : {}),
-        }
-      : undefined;
   return {
     year,
     complete,
@@ -430,6 +436,6 @@ export const computeYearReview = (data: GlobalAppData, year: number, asOfDate: D
     addedInYear: round2(netEnd - netStart - ownedChange(accounts, startISO, endISO)),
     unexplainedGap: Math.abs(gap) >= 100 ? gap : undefined,
     donations: computeDonationSummary(data.donations || [], year).total,
-    restitution: restitutionThisYear,
+    restitution: yearRestitution(data, year),
   };
 };

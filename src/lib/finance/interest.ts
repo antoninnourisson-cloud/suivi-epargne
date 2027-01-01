@@ -13,6 +13,7 @@ import {
 } from './capitalTax';
 import { existedAt } from './availability';
 import { balanceAt } from './balanceAt';
+import { movementsBetween } from '../movementIndex';
 import { isBalanceReading, isInitialBalance, isStartingBalance, settledMovements } from './savings';
 import { isInterestLabel } from '../labels';
 
@@ -252,14 +253,15 @@ export const computeAccruedInterest = (
   // viennent ensuite s'y appliquer à leur date d'effet.
   // Les départs portent déjà leur vraie date (plus haut) : l'ouverture n'a plus rien à dire ici.
   const startBalance = balanceAt({ ...account, openingDate: undefined }, `${year - 1}-12-31`, 'total');
-  const yearMovements = settledMovements(account.movements).filter(m => {
-    const d = parseISODate(m.date);
-    return d >= yearStart && d < yearEnd;
-  });
+  const yearMovements = movementsBetween(settledMovements(account.movements), `${year}-01-01`, `${year + 1}-01-01`);
 
   if (REGULATED_TYPES.includes(account.type)) {
     let interest = 0;
     const starts = quinzaineStarts(year);
+    const effective = yearMovements.map(m => ({
+      on: quinzaineEffectiveDate(parseISODate(m.date), m.type === 'IN'),
+      amount: signedAmount(m),
+    }));
     for (const [i, q] of starts.entries()) {
       // Une quinzaine n'est acquise qu'une fois terminée (le 16 ou le 1er suivant) : celle
       // en cours ne compte pas encore, un retrait avant sa fin l'annulerait. Avec `asOfDate`
@@ -267,19 +269,13 @@ export const computeAccruedInterest = (
       const qEnd = starts[i + 1] ?? yearEnd;
       if (qEnd > end) break;
       let balance = startBalance;
-      for (const m of yearMovements) {
-        const isDeposit = m.type === 'IN';
-        if (quinzaineEffectiveDate(parseISODate(m.date), isDeposit) <= q) {
-          balance += isDeposit ? m.amount : -m.amount;
-        }
-      }
+      for (const e of effective) if (e.on <= q) balance += e.amount;
       if (balance > 0) interest += (balance * (rateAtDate(currentRate, account.rateHistory, q) / 100)) / 24;
     }
     return interest;
   }
 
   // Prorata journalier : on avance de mouvement en mouvement.
-  const events = [...yearMovements].sort((a, b) => a.date.localeCompare(b.date));
   let balance = startBalance;
   let cursor = yearStart;
   let interest = 0;
@@ -305,7 +301,7 @@ export const computeAccruedInterest = (
     }
     accrueSpan(start, to, bal);
   };
-  for (const m of events) {
+  for (const m of yearMovements) {
     const at = parseISODate(m.date);
     if (at >= end) break;
     accrue(cursor, at, balance);
@@ -426,8 +422,8 @@ const paidDuringYear = (
   year: number,
 ): boolean =>
   !REGULATED_TYPES.includes(account.type) &&
-  account.movements.filter(m => isInterestMovement(m) && m.date >= `${year}-04-01` && m.date < `${year}-12-31`)
-    .length >= (account.openingDate && account.openingDate >= `${year}-10-01` ? 1 : 2);
+  movementsBetween(account.movements, `${year}-04-01`, `${year}-12-31`).filter(isInterestMovement).length >=
+    (account.openingDate && account.openingDate >= `${year}-10-01` ? 1 : 2);
 
 /** Les intérêts de `year` s'ajoutent à ce compte en une fois, le 31 décembre. */
 export const isCreditedAtYearEnd = (account: Parameters<typeof paidDuringYear>[0], year: number): boolean =>

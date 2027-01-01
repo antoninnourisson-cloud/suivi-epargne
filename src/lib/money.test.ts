@@ -1,3 +1,4 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { isRoundEuros, round2, roundTo, signedAmount, sumEuros } from './money';
 
@@ -35,6 +36,28 @@ describe('round2', () => {
     expect(Object.is(round2(-0), 0)).toBe(true);
     expect(round2(Number.NaN)).toBeNaN();
     expect(round2(Infinity)).toBe(Infinity);
+  });
+});
+
+describe('raccourci de roundTo', () => {
+  // Le calcul d'origine, sans raccourci : seul juge.
+  const slow = (n: number, decimals: number) => {
+    const factor = 10 ** decimals;
+    const units = Math.round(Number((Math.abs(n) * factor).toPrecision(15)));
+    return units === 0 ? 0 : (Math.sign(n) * units) / factor;
+  };
+  it('donne toujours le même nombre que le calcul complet', () => {
+    const amount = fc.oneof(
+      fc.double({ noNaN: true, min: -1e15, max: 1e15 }),
+      fc.integer({ min: -1e9, max: 1e9 }).map(n => n / 1000), // demi-centimes compris
+      fc.integer({ min: -1e13, max: 1e13 }).map(n => n / 8),
+    );
+    fc.assert(
+      fc.property(amount, fc.integer({ min: 0, max: 4 }), (n, decimals) => {
+        expect(roundTo(n, decimals)).toBe(slow(n, decimals));
+      }),
+      { numRuns: 5000 },
+    );
   });
 });
 

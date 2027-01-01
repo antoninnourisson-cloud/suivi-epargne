@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DISCREET_AMOUNT, setDiscreetAmounts } from './format';
 import {
+  axisLabels,
   formatAxisEUR,
   maxAbs,
   durationLabel,
@@ -95,5 +96,21 @@ describe('niceTicks', () => {
     expect(niceTicks(24400)).toEqual([0, 5000, 10000, 15000, 20000, 25000]);
     expect(niceTicks(2100)).toEqual([0, 500, 1000, 1500, 2000, 2500]);
     expect(niceTicks(0)).toEqual([0, 1]);
+  });
+});
+
+describe("étiquettes de l'axe des mois", () => {
+  const months = (n: number) => Array.from({ length: n }, (_, i) => `mois ${i + 1}`);
+  it('toutes, tant que le suivi est court', () => {
+    expect(axisLabels(months(24))).toBeUndefined();
+  });
+  it('au plus 24 ensuite, à intervalle régulier, le dernier mois compris', () => {
+    expect(axisLabels(months(25))).toEqual(months(25).filter((_, i) => i % 2 === 0));
+    for (const n of [25, 48, 49, 110, 400]) {
+      const shown = axisLabels(months(n)) ?? [];
+      expect(shown.length).toBeLessThanOrEqual(24);
+      expect(shown.length).toBeGreaterThan(12);
+      expect(shown.at(-1)).toBe(`mois ${n}`);
+    }
   });
 });

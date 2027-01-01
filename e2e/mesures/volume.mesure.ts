@@ -4,47 +4,19 @@
 // Chaque geste est répété ; on garde le tour le plus calme, le seul que l'ordinateur n'a pas dérangé.
 import { generateChaos } from '../../src/test/chaos/generate';
 import { goTo } from '../nav';
-import { expect, test, type Page } from '../fixtures';
+import { expect, test } from '../fixtures';
 import { installFakeDrive } from '../fakeDrive';
+import { longestBlock, slowDown, watch, witness } from './outils';
 
 const VOLUMES = (process.env.VOLUMES ?? '25,2500,25000').split(',').map(Number);
 const ROUNDS = 5;
 test.setTimeout(600_000);
 
-declare global {
-  interface Window {
-    __blocs: number[];
-  }
-}
-const watch = (page: Page) =>
-  page.addInitScript(() => {
-    window.__blocs = [];
-    new PerformanceObserver(list => {
-      for (const e of list.getEntries()) window.__blocs.push(Math.round(e.duration));
-    }).observe({ type: 'longtask', buffered: true });
-  });
-/** Plus long blocage de l'écran pendant un geste, et ce qui le suit. */
-const longestBlock = async (page: Page, act: () => Promise<unknown>, settle: number): Promise<number> => {
-  await page.evaluate(() => void (window.__blocs = []));
-  await act();
-  await page.waitForTimeout(settle);
-  return page.evaluate(() => Math.max(0, ...window.__blocs));
-};
-/** Étalon : un travail fixe, au même moment. S'il double d'un tour à l'autre, l'ordinateur est occupé. */
-const witness = (page: Page) =>
-  page.evaluate(() => {
-    const doc = Array.from({ length: 20_000 }, (_, i) => ({ id: String(i), date: '2026-01-01', amount: i / 7 }));
-    const start = performance.now();
-    JSON.parse(JSON.stringify(doc));
-    return Math.round(performance.now() - start);
-  });
-
 for (const n of VOLUMES)
   test(`${n} mouvements`, async ({ page, isMobile }) => {
     await installFakeDrive(page, generateChaos({ seed: 1, movements: n }));
     await watch(page);
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await slowDown(page);
     const say = (what: string, values: number[]) =>
       process.stdout.write(`${n} | ${what} : ${Math.min(...values)} ms (${values.join(', ')})\n`);
 

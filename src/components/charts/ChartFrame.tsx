@@ -4,7 +4,7 @@
 // - `fill` : le cadre remplit la hauteur imposée par son parent ; le tableau prend alors
 //   la place du graphique (défilable) au lieu de déborder sous la carte.
 // - sinon : le graphique a la hauteur `chartClassName` et le tableau s'ouvre dessous.
-import React, { useId, useState } from 'react';
+import React, { useDeferredValue, useId, useState } from 'react';
 import { Table2, ChartArea } from 'lucide-react';
 import { Button } from '../Button';
 
@@ -32,6 +32,9 @@ export const ChartFrame: React.FC<ChartFrameProps> = ({
   const [showData, setShowData] = useState(false);
   const tableId = useId();
   const swapped = fill && showData;
+  // La page d'abord, le tracé juste après, dans la hauteur déjà réservée : dessinés d'un seul bloc, ils
+  // figeaient l'écran un tiers de seconde sur un téléphone.
+  const pageShown = useDeferredValue(true, false);
 
   const toggle = (
     <Button
@@ -70,7 +73,7 @@ export const ChartFrame: React.FC<ChartFrameProps> = ({
       {!swapped && legend}
       {!swapped && (
         <div aria-hidden="true" className={fill ? 'flex-1 min-h-0' : chartClassName}>
-          {children}
+          {pageShown && children}
         </div>
       )}
       <div id={tableId} hidden={!showData} className={swapped ? 'flex-1 min-h-0 overflow-auto' : ''}>
