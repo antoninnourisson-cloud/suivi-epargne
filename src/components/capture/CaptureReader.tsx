@@ -6,6 +6,7 @@ import { KeyRound, Upload } from 'lucide-react';
 import { CaptureError, describeCaptureError } from '../../services/captureReader';
 import { isDemoSession } from '../../services/statementReader';
 import { Modal } from '../Modal';
+import { useCloseGuard } from '../useCloseGuard';
 import { Button, SheetFooter, SheetHeader, Notice } from '../ui';
 import { cropImage } from './cropImage';
 import { fileToDataUrl } from '../../lib/readFile';
@@ -103,6 +104,22 @@ export const CaptureReader = <T,>({
       if (alive.current) setBusy(false);
     }
   };
+  const guard = useCloseGuard({
+    dirty: busy || file !== null,
+    onClose,
+    ...(busy
+      ? {
+          title: 'Arrêter la lecture ?',
+          message: 'La lecture a déjà compté dans votre quota Gemini : ce qui a été lu sera perdu.',
+          confirmLabel: 'Arrêter',
+          cancelLabel: 'Attendre la lecture',
+        }
+      : {
+          title: 'Abandonner ce fichier ?',
+          message: "Il n'a pas été lu. Pour le lire plus tard, il faudra le choisir ou le partager à nouveau.",
+          cancelLabel: 'Garder le fichier',
+        }),
+  });
   const slider = (side: 'top' | 'bottom', label: string) => (
     <label className="block text-sm text-on-surface">
       {label}
@@ -122,79 +139,89 @@ export const CaptureReader = <T,>({
   );
 
   return (
-    <Modal open onClose={onClose} label={title} variant="sheet" className="max-w-lg p-4 sm:p-6" closeOnScrim={!busy}>
-      <SheetHeader title={title} subtitle={intro} onClose={onClose} />
-      {isDemoSession() ? (
-        <p className="mt-3 text-xs text-on-surface-variant">Mode démo : une lecture fictive, rien n'est envoyé.</p>
-      ) : (
-        <p className="mt-3 rounded-xl bg-surface-container-low text-on-surface p-3 text-sm">{privacy}</p>
-      )}
-      <input
-        ref={inputRef}
-        type="file"
-        accept={accept}
-        onChange={pick}
-        className="hidden"
-        tabIndex={-1}
-        aria-hidden="true"
-        data-testid="capture-file"
-      />
-      {file && (
-        <div className="mt-4 space-y-3">
-          <p className="text-sm font-medium text-on-surface break-all">{file.name}</p>
-          {isImage && preview && (
-            <>
-              <div className="flex justify-center">
-                <div className="relative overflow-hidden rounded-xl border border-outline-variant">
-                  <img
-                    ref={imgRef}
-                    src={preview}
-                    alt="Aperçu de ce qui sera envoyé"
-                    className="block max-h-72 w-auto"
-                  />
-                  <div className="absolute inset-x-0 top-0 bg-inverse-surface" style={{ height: `${hidden.top}%` }} />
-                  <div
-                    className="absolute inset-x-0 bottom-0 bg-inverse-surface"
-                    style={{ height: `${hidden.bottom}%` }}
-                  />
-                </div>
-              </div>
-              {slider('top', 'Couper le haut')}
-              {slider('bottom', 'Couper le bas')}
-              <p className="text-xs text-on-surface-variant">Ce qui est coupé ne quitte pas votre téléphone.</p>
-            </>
-          )}
-        </div>
-      )}
-      {!canRead && (
-        <p className="mt-4 text-sm text-on-surface">La lecture demande une clé Gemini, gardée sur cet appareil.</p>
-      )}
-      {error && (
-        <Notice tone="error" className="mt-4">
-          {error.text}
-        </Notice>
-      )}
-      <SheetFooter>
-        {(!canRead || error?.key) && onOpenKeys && (
-          <Button
-            variant="tonal"
-            onClick={() => {
-              onClose();
-              onOpenKeys();
-            }}
-          >
-            <KeyRound className="w-4 h-4" aria-hidden="true" /> Ajouter la clé Gemini
-          </Button>
+    <>
+      <Modal
+        open
+        onClose={guard.close}
+        label={title}
+        variant="sheet"
+        className="max-w-lg p-4 sm:p-6"
+        closeOnScrim={!busy && !file}
+      >
+        <SheetHeader title={title} subtitle={intro} onClose={guard.close} />
+        {isDemoSession() ? (
+          <p className="mt-3 text-xs text-on-surface-variant">Mode démo : une lecture fictive, rien n'est envoyé.</p>
+        ) : (
+          <p className="mt-3 rounded-xl bg-surface-container-low text-on-surface p-3 text-sm">{privacy}</p>
         )}
-        <Button variant={file ? 'text' : 'filled'} onClick={() => inputRef.current?.click()} disabled={busy}>
-          <Upload className="w-4 h-4" aria-hidden="true" /> {file ? 'Autre fichier' : 'Choisir'}
-        </Button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept={accept}
+          onChange={pick}
+          className="hidden"
+          tabIndex={-1}
+          aria-hidden="true"
+          data-testid="capture-file"
+        />
         {file && (
-          <Button onClick={() => void submit()} disabled={!canRead || busy} isLoading={busy} loadingLabel="Lecture…">
-            {isImage ? "Lire l'image" : 'Lire le document'}
-          </Button>
+          <div className="mt-4 space-y-3">
+            <p className="text-sm font-medium text-on-surface break-all">{file.name}</p>
+            {isImage && preview && (
+              <>
+                <div className="flex justify-center">
+                  <div className="relative overflow-hidden rounded-xl border border-outline-variant">
+                    <img
+                      ref={imgRef}
+                      src={preview}
+                      alt="Aperçu de ce qui sera envoyé"
+                      className="block max-h-72 w-auto"
+                    />
+                    <div className="absolute inset-x-0 top-0 bg-inverse-surface" style={{ height: `${hidden.top}%` }} />
+                    <div
+                      className="absolute inset-x-0 bottom-0 bg-inverse-surface"
+                      style={{ height: `${hidden.bottom}%` }}
+                    />
+                  </div>
+                </div>
+                {slider('top', 'Couper le haut')}
+                {slider('bottom', 'Couper le bas')}
+                <p className="text-xs text-on-surface-variant">Ce qui est coupé ne quitte pas votre téléphone.</p>
+              </>
+            )}
+          </div>
         )}
-      </SheetFooter>
-    </Modal>
+        {!canRead && (
+          <p className="mt-4 text-sm text-on-surface">La lecture demande une clé Gemini, gardée sur cet appareil.</p>
+        )}
+        {error && (
+          <Notice tone="error" className="mt-4">
+            {error.text}
+          </Notice>
+        )}
+        <SheetFooter>
+          {(!canRead || error?.key) && onOpenKeys && (
+            <Button
+              variant="tonal"
+              onClick={() => {
+                onClose();
+                onOpenKeys();
+              }}
+            >
+              <KeyRound className="w-4 h-4" aria-hidden="true" /> Ajouter la clé Gemini
+            </Button>
+          )}
+          <Button variant={file ? 'text' : 'filled'} onClick={() => inputRef.current?.click()} disabled={busy}>
+            <Upload className="w-4 h-4" aria-hidden="true" /> {file ? 'Autre fichier' : 'Choisir'}
+          </Button>
+          {file && (
+            <Button onClick={() => void submit()} disabled={!canRead || busy} isLoading={busy} loadingLabel="Lecture…">
+              {isImage ? "Lire l'image" : 'Lire le document'}
+            </Button>
+          )}
+        </SheetFooter>
+      </Modal>
+      {guard.question}
+    </>
   );
 };

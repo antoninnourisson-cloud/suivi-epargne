@@ -14,6 +14,7 @@ import { usePayMoment } from './pay/usePayMoment';
 import { usePayForm } from './pay/usePayForm';
 import { usePayBalanceForm } from './pay/usePayBalanceForm';
 import { usePayPlan } from './pay/usePayPlan';
+import { useChanged } from '../useCloseGuard';
 
 /** Ce que le rituel lit et écrit (passé par le Pilotage, depuis ScreenRouter). */
 export interface PayRitualProps {
@@ -80,7 +81,9 @@ export const usePayReceivedForm = ({
   });
   const { month, kind, nature, typed, amount, bonusRaw } = pay;
   // « Ce n'est pas ma paie » (étape du bilan) : rien à valider, le mois continue.
+  const [restarts, setRestarts] = useState(0);
   const startExtra = () => {
+    setRestarts(n => n + 1);
     pay.setKindChoice('extra');
     moment.setReceivedOn(today);
     pay.setAmountText('');
@@ -128,12 +131,33 @@ export const usePayReceivedForm = ({
     headingRef.current?.focus();
   }, [moment.step]);
 
+  // Retour à l'étape 1 sans rien y changer : les lignes cochées et corrigées sont retrouvées.
+  const planBase = JSON.stringify([receivedOn, month, kind, nature, amount, bonus, before]);
+  const [plannedFor, setPlannedFor] = useState<string | null>(null);
   const goToPlan = () => {
     if (!step1Ok) return;
-    plan.setRows({});
+    if (planBase !== plannedFor) plan.setRows({});
+    setPlannedFor(planBase);
     setError(null);
     setStep(2);
   };
+
+  /** Une saisie serait perdue en fermant (la fiche de paie déjà enregistrée, elle, est gardée). */
+  const typedSomething = useChanged(
+    [
+      pay.amountText.trim(),
+      pay.bonusText.trim(),
+      receivedOn,
+      pay.monthChoice,
+      pay.advanceIds,
+      account.balanceText,
+      transferDate,
+      existing ? nature : null,
+    ],
+    restarts,
+  );
+  const dirty =
+    !summary && (typedSomething || pay.imp.hasWork || plan.added.length > 0 || Object.keys(plan.rows).length > 0);
 
   const submit = (all: boolean) => {
     setError(null);
@@ -198,6 +222,7 @@ export const usePayReceivedForm = ({
     transferDate,
     setTransferDate,
     error,
+    dirty,
     submit,
   };
 };

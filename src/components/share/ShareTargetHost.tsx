@@ -9,6 +9,7 @@ import { AlertTriangle, FileText, Landmark, ReceiptText, Repeat, Smartphone, X }
 import type { StatementImportItem } from '../../lib/commands';
 import type { ScreenData } from '../../app/screenData';
 import { Modal } from '../Modal';
+import { useCloseGuard } from '../useCloseGuard';
 import { Button, IconButton, SheetHeader, Notice } from '../ui';
 import { CaptureReader } from '../capture/CaptureReader';
 import { StatementImport, type StatementImportProps } from '../StatementImport';
@@ -116,6 +117,18 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
   // Le fichier n'est pris qu'une fois, même si l'effet est rejoué (mode strict).
   const taken = useRef<Promise<File | null> | null>(null);
   const canRead = isDemoSession() || !!geminiApiKey;
+  // Avis d'impôt : la lecture part dès l'ouverture, puis le panneau dit où il en est.
+  const [noticePending, setNoticePending] = useState(true);
+  const guard = useCloseGuard({
+    dirty: phase.kind === 'choose' || (phase.kind === 'tax' && noticePending),
+    onClose: onDone,
+    title: phase.kind === 'tax' ? 'Abandonner cet avis ?' : 'Abandonner ce fichier ?',
+    message:
+      phase.kind === 'tax'
+        ? "La lecture a déjà compté dans votre quota Gemini, et rien n'est encore enregistré."
+        : "Il sera effacé sans être lu. Pour l'importer, il faudra le partager à nouveau.",
+    cancelLabel: phase.kind === 'tax' ? "Revenir à l'avis" : 'Garder le fichier',
+  });
 
   useEffect(() => {
     if (!ready) return;
@@ -193,80 +206,94 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
   if (phase.kind === 'tax') {
     const rfrByYear = doc.config.rfrByYear || {};
     return (
-      <Modal
-        open
-        onClose={onDone}
-        label="Avis d'imposition"
-        variant="sheet"
-        className="max-w-2xl p-4 sm:p-6"
-        closeOnScrim={false}
-      >
-        <div className="flex justify-end -mt-2 -mr-1 sm:-mr-3">
-          <IconButton icon={X} label="Fermer" onClick={onDone} />
-        </div>
-        <TaxNoticePanel
-          geminiApiKey={geminiApiKey}
-          rfrByYear={rfrByYear}
-          householdParts={doc.fiscalConfig.lepHouseholdParts}
-          onSave={(y, v) => data.patchConfig({ rfrByYear: { ...rfrByYear, [String(y)]: v } })}
-          balances={doc.config.taxNoticeBalances}
-          onSaveBalance={(y, b) =>
-            data.patchConfig({ taxNoticeBalances: withTaxNoticeBalance(doc.config.taxNoticeBalances, y, b) })
-          }
-          onSetParts={parts => data.setFiscalConfig(prev => ({ ...prev, lepHouseholdParts: parts }))}
-          initialFile={phase.file}
-        />
-        <div className="mt-4 flex justify-end">
-          <Button variant="text" onClick={onDone}>
-            Fermer
-          </Button>
-        </div>
-      </Modal>
+      <>
+        <Modal
+          open
+          onClose={guard.close}
+          label="Avis d'imposition"
+          variant="sheet"
+          className="max-w-2xl p-4 sm:p-6"
+          closeOnScrim={false}
+        >
+          <div className="flex justify-end -mt-2 -mr-1 sm:-mr-3">
+            <IconButton icon={X} label="Fermer" onClick={guard.close} />
+          </div>
+          <TaxNoticePanel
+            geminiApiKey={geminiApiKey}
+            rfrByYear={rfrByYear}
+            householdParts={doc.fiscalConfig.lepHouseholdParts}
+            onSave={(y, v) => data.patchConfig({ rfrByYear: { ...rfrByYear, [String(y)]: v } })}
+            balances={doc.config.taxNoticeBalances}
+            onSaveBalance={(y, b) =>
+              data.patchConfig({ taxNoticeBalances: withTaxNoticeBalance(doc.config.taxNoticeBalances, y, b) })
+            }
+            onSetParts={parts => data.setFiscalConfig(prev => ({ ...prev, lepHouseholdParts: parts }))}
+            initialFile={phase.file}
+            onPending={setNoticePending}
+          />
+          <div className="mt-4 flex justify-end">
+            <Button variant="text" onClick={guard.close}>
+              Fermer
+            </Button>
+          </div>
+        </Modal>
+        {guard.question}
+      </>
     );
   }
 
   if (phase.kind === 'choose') {
     const { file } = phase;
     return (
-      <Modal open onClose={onDone} label="Que voulez-vous importer ?" variant="sheet" className="max-w-lg p-6">
-        <SheetHeader title="Que voulez-vous importer ?" className="mb-2" />
-        {/* N'importe quel site peut envoyer un fichier sur `partager` : nom, taille et heure
+      <>
+        <Modal
+          open
+          closeOnScrim={false}
+          onClose={guard.close}
+          label="Que voulez-vous importer ?"
+          variant="sheet"
+          className="max-w-lg p-6"
+        >
+          <SheetHeader title="Que voulez-vous importer ?" className="mb-2" />
+          {/* N'importe quel site peut envoyer un fichier sur `partager` : nom, taille et heure
             permettent de reconnaître (ou non) son propre partage avant toute lecture. */}
-        <p className="mt-2 text-sm font-medium text-on-surface break-all">{file.name}</p>
-        <p className="mt-0.5 text-sm text-on-surface-variant">
-          {describeFileSize(file.size)} · {describeReceivedAt(file.lastModified)}
-        </p>
-        <Notice tone="attention" className="mt-3">
-          Vous n'avez rien partagé ? Annulez : le fichier sera effacé sans être lu.
-        </Notice>
-        <p className="mt-3 text-xs text-on-surface-variant">
-          {isDemoSession()
-            ? "Mode démo : rien n'est envoyé."
-            : "Le fichier reste sur cet appareil le temps de l'import. Il n'est envoyé à Google Gemini, avec votre clé, qu'après votre choix."}
-        </p>
-        <ul className="mt-4 space-y-2">
-          {CHOICES.filter(c => c.key !== 'balances' || file.type.startsWith('image/')).map(c => (
-            <li key={c.key}>
-              <button
-                type="button"
-                onClick={() => choose(file, c.key)}
-                className="w-full min-h-16 flex items-start gap-4 rounded-2xl bg-surface-container-low hover:bg-on-surface/8 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary"
-              >
-                <c.icon className="w-6 h-6 mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block text-base font-medium text-on-surface">{c.label}</span>
-                  <span className="block text-sm text-on-surface-variant">{c.supporting}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-6 flex justify-end">
-          <Button variant="text" onClick={onDone}>
-            Annuler
-          </Button>
-        </div>
-      </Modal>
+          <p className="mt-2 text-sm font-medium text-on-surface break-all">{file.name}</p>
+          <p className="mt-0.5 text-sm text-on-surface-variant">
+            {describeFileSize(file.size)} · {describeReceivedAt(file.lastModified)}
+          </p>
+          <Notice tone="attention" className="mt-3">
+            Vous n'avez rien partagé ? Annulez : le fichier sera effacé sans être lu.
+          </Notice>
+          <p className="mt-3 text-xs text-on-surface-variant">
+            {isDemoSession()
+              ? "Mode démo : rien n'est envoyé."
+              : "Le fichier reste sur cet appareil le temps de l'import. Il n'est envoyé à Google Gemini, avec votre clé, qu'après votre choix."}
+          </p>
+          <ul className="mt-4 space-y-2">
+            {CHOICES.filter(c => c.key !== 'balances' || file.type.startsWith('image/')).map(c => (
+              <li key={c.key}>
+                <button
+                  type="button"
+                  onClick={() => choose(file, c.key)}
+                  className="w-full min-h-16 flex items-start gap-4 rounded-2xl bg-surface-container-low hover:bg-on-surface/8 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary"
+                >
+                  <c.icon className="w-6 h-6 mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-base font-medium text-on-surface">{c.label}</span>
+                    <span className="block text-sm text-on-surface-variant">{c.supporting}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6 flex justify-end">
+            <Button variant="text" onClick={onDone}>
+              Annuler
+            </Button>
+          </div>
+        </Modal>
+        {guard.question}
+      </>
     );
   }
 

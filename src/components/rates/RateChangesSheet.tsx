@@ -18,6 +18,7 @@ import { useToday } from '../../hooks/useToday';
 import { parseISODate, isOldISODay } from '../../lib/dates';
 import { parseFrenchNumber } from '../../lib/numbers';
 import { Modal } from '../Modal';
+import { useChanged, useCloseGuard } from '../useCloseGuard';
 import { Button, SheetFooter, TextField, SheetHeader, Notice } from '../ui';
 import { ignore } from '../../lib/ignore';
 
@@ -66,6 +67,9 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({
   const [ownDate, setOwnDate] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const changed = useChanged([groups, Object.entries(others).filter(([, text]) => text.trim() !== ''), ownDate]);
+  const guard = useCloseGuard({ dirty: changed, onClose });
+
   const otherAccounts = otherRateAccounts(accounts);
   const [firstProposal] = proposals;
   const followDate = firstProposal ? (groups[firstProposal.group]?.date ?? today) : today;
@@ -113,140 +117,152 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({
   };
 
   return (
-    <Modal open onClose={onClose} label={title} variant="page" closeOnScrim={false} className="sm:max-w-xl p-4 sm:p-6">
-      <SheetHeader title={title} onClose={onClose} />
-      <p className="text-sm text-on-surface-variant mb-4">
-        {proposals.length > 0
-          ? 'La veille fiscale a relevé de nouveaux taux officiels. Vérifiez-les (et corrigez-les si besoin) : rien ne change avant « Appliquer ».'
-          : "Votre banque ou votre assureur a changé un taux ? Corrigez-le ici, avec sa date d'effet. Les intérêts sont recalculés avec l'ancien taux avant cette date et le nouveau après."}
-      </p>
+    <>
+      <Modal
+        open
+        onClose={guard.close}
+        label={title}
+        variant="page"
+        closeOnScrim={false}
+        className="sm:max-w-xl p-4 sm:p-6"
+      >
+        <SheetHeader title={title} onClose={guard.close} />
+        <p className="text-sm text-on-surface-variant mb-4">
+          {proposals.length > 0
+            ? 'La veille fiscale a relevé de nouveaux taux officiels. Vérifiez-les (et corrigez-les si besoin) : rien ne change avant « Appliquer ».'
+            : "Votre banque ou votre assureur a changé un taux ? Corrigez-le ici, avec sa date d'effet. Les intérêts sont recalculés avec l'ancien taux avant cette date et le nouveau après."}
+        </p>
 
-      {groupRows.length > 0 && (
-        <ul className="space-y-3" aria-label="Taux réglementés">
-          {groupRows.map(({ p, d, rate, dateOk, current }) => (
-            <li key={p.group} className="p-4 rounded-xl bg-surface-container-low border border-outline-variant">
-              <p className="font-medium text-sm text-on-surface flex items-center gap-1.5">
-                <Percent className="w-4 h-4 text-primary" aria-hidden="true" /> {p.groupLabel}
-              </p>
-              <p className="text-xs text-on-surface-variant mt-0.5">Actuel : {current}</p>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <TextField
-                  label="Nouveau taux"
-                  aria-label={`Nouveau taux, ${p.groupLabel}`}
-                  suffix="%"
-                  inputMode="decimal"
-                  value={d.rate}
-                  error={rate === null || rate === undefined ? RATE_ERROR : undefined}
-                  onChange={e => edit(p.group, d, 'rate', e.target.value)}
-                />
-                <TextField
-                  label="À partir du"
-                  aria-label={`À partir du, ${p.groupLabel}`}
-                  type="date"
-                  value={d.date}
-                  error={dateOk ? undefined : 'Date à choisir'}
-                  onChange={e => edit(p.group, d, 'date', e.target.value)}
-                />
-              </div>
-              {p.source && (
-                <a
-                  href={p.source}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 text-xs font-medium text-primary inline-flex items-center gap-1 hover:underline"
-                >
-                  Source : {hostOf(p.source)} <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <section aria-labelledby="rate-others-title" className={groupRows.length > 0 ? 'mt-6' : ''}>
-        <h3 id="rate-others-title" className="text-base font-medium text-on-surface">
-          Vos autres comptes
-        </h3>
-        {otherRows.length === 0 ? (
-          <p className="text-sm text-on-surface-variant mt-1">
-            Aucun livret bancaire ni assurance vie : rien d'autre à corriger.
-          </p>
-        ) : (
-          <>
-            <p className="text-sm text-on-surface-variant mt-1">
-              Livrets bancaires et assurance vie (fonds euros) : leur taux est fixé par la banque ou l'assureur. Une
-              ligne laissée vide ne change rien.
-            </p>
-            <ul className="mt-2 divide-y divide-outline-variant" aria-label="Vos autres comptes">
-              {otherRows.map(({ a, text, rate }) => (
-                <li key={a.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-on-surface break-words">{a.name}</p>
-                    <p className="text-xs text-on-surface-variant">
-                      Actuel : {rateText({ ...a, interestRate: a.interestRate ?? 0 }, day)}
-                    </p>
-                    {rate === null && (
-                      <p role="alert" className="text-xs font-medium text-error">
-                        {RATE_ERROR}
-                      </p>
-                    )}
-                  </div>
+        {groupRows.length > 0 && (
+          <ul className="space-y-3" aria-label="Taux réglementés">
+            {groupRows.map(({ p, d, rate, dateOk, current }) => (
+              <li key={p.group} className="p-4 rounded-xl bg-surface-container-low border border-outline-variant">
+                <p className="font-medium text-sm text-on-surface flex items-center gap-1.5">
+                  <Percent className="w-4 h-4 text-primary" aria-hidden="true" /> {p.groupLabel}
+                </p>
+                <p className="text-xs text-on-surface-variant mt-0.5">Actuel : {current}</p>
+                <div className="mt-3 grid grid-cols-2 gap-3">
                   <TextField
-                    className="w-32 shrink-0"
                     label="Nouveau taux"
-                    aria-label={`Nouveau taux, ${a.name}`}
+                    aria-label={`Nouveau taux, ${p.groupLabel}`}
                     suffix="%"
                     inputMode="decimal"
-                    value={text}
-                    placeholder={inputRate(a.interestRate || 0)}
-                    aria-invalid={rate === null ? true : undefined}
-                    onChange={e => {
-                      setError(null);
-                      setOthers(o => ({ ...o, [a.id]: e.target.value }));
-                    }}
+                    value={d.rate}
+                    error={rate === null || rate === undefined ? RATE_ERROR : undefined}
+                    onChange={e => edit(p.group, d, 'rate', e.target.value)}
                   />
-                </li>
-              ))}
-            </ul>
-            <TextField
-              className="mt-2"
-              label="À partir du"
-              aria-label="À partir du, autres comptes"
-              type="date"
-              value={otherDate}
-              onChange={e => {
-                setError(null);
-                setOwnDate(e.target.value);
-              }}
-              error={changedOthers.length > 0 && !otherDateOk ? 'Date à choisir' : undefined}
-              supporting={ownDate === null && firstProposal ? `Même date que ${firstProposal.groupLabel}.` : undefined}
-            />
-          </>
+                  <TextField
+                    label="À partir du"
+                    aria-label={`À partir du, ${p.groupLabel}`}
+                    type="date"
+                    value={d.date}
+                    error={dateOk ? undefined : 'Date à choisir'}
+                    onChange={e => edit(p.group, d, 'date', e.target.value)}
+                  />
+                </div>
+                {p.source && (
+                  <a
+                    href={p.source}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 text-xs font-medium text-primary inline-flex items-center gap-1 hover:underline"
+                  >
+                    Source : {hostOf(p.source)} <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
-      </section>
 
-      {error && (
-        <Notice tone="error" className="mt-4">
-          {error}
-        </Notice>
-      )}
-      <SheetFooter>
-        {proposals.length > 0 && onIgnore && (
-          <Button
-            variant="text"
-            onClick={() => {
-              onIgnore();
-              onClose();
-            }}
-            className="mr-auto -ml-3"
-          >
-            Ignorer ces taux
-          </Button>
+        <section aria-labelledby="rate-others-title" className={groupRows.length > 0 ? 'mt-6' : ''}>
+          <h3 id="rate-others-title" className="text-base font-medium text-on-surface">
+            Vos autres comptes
+          </h3>
+          {otherRows.length === 0 ? (
+            <p className="text-sm text-on-surface-variant mt-1">
+              Aucun livret bancaire ni assurance vie : rien d'autre à corriger.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-on-surface-variant mt-1">
+                Livrets bancaires et assurance vie (fonds euros) : leur taux est fixé par la banque ou l'assureur. Une
+                ligne laissée vide ne change rien.
+              </p>
+              <ul className="mt-2 divide-y divide-outline-variant" aria-label="Vos autres comptes">
+                {otherRows.map(({ a, text, rate }) => (
+                  <li key={a.id} className="py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-on-surface break-words">{a.name}</p>
+                      <p className="text-xs text-on-surface-variant">
+                        Actuel : {rateText({ ...a, interestRate: a.interestRate ?? 0 }, day)}
+                      </p>
+                      {rate === null && (
+                        <p role="alert" className="text-xs font-medium text-error">
+                          {RATE_ERROR}
+                        </p>
+                      )}
+                    </div>
+                    <TextField
+                      className="w-32 shrink-0"
+                      label="Nouveau taux"
+                      aria-label={`Nouveau taux, ${a.name}`}
+                      suffix="%"
+                      inputMode="decimal"
+                      value={text}
+                      placeholder={inputRate(a.interestRate || 0)}
+                      aria-invalid={rate === null ? true : undefined}
+                      onChange={e => {
+                        setError(null);
+                        setOthers(o => ({ ...o, [a.id]: e.target.value }));
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+              <TextField
+                className="mt-2"
+                label="À partir du"
+                aria-label="À partir du, autres comptes"
+                type="date"
+                value={otherDate}
+                onChange={e => {
+                  setError(null);
+                  setOwnDate(e.target.value);
+                }}
+                error={changedOthers.length > 0 && !otherDateOk ? 'Date à choisir' : undefined}
+                supporting={
+                  ownDate === null && firstProposal ? `Même date que ${firstProposal.groupLabel}.` : undefined
+                }
+              />
+            </>
+          )}
+        </section>
+
+        {error && (
+          <Notice tone="error" className="mt-4">
+            {error}
+          </Notice>
         )}
-        <Button onClick={apply} disabled={!valid || !somethingToDo}>
-          <Check className="w-4 h-4" aria-hidden="true" /> Appliquer
-        </Button>
-      </SheetFooter>
-    </Modal>
+        <SheetFooter>
+          {proposals.length > 0 && onIgnore && (
+            <Button
+              variant="text"
+              onClick={() => {
+                onIgnore();
+                onClose();
+              }}
+              className="mr-auto -ml-3"
+            >
+              Ignorer ces taux
+            </Button>
+          )}
+          <Button onClick={apply} disabled={!valid || !somethingToDo}>
+            <Check className="w-4 h-4" aria-hidden="true" /> Appliquer
+          </Button>
+        </SheetFooter>
+      </Modal>
+      {guard.question}
+    </>
   );
 };

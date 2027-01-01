@@ -21,6 +21,7 @@ import { preloadStartView } from './screens';
 import { demoRequested } from '../lib/demoMode';
 import type { AddToast, DialogApi } from './UiProviders';
 import { ignore } from '../lib/ignore';
+import { forgetKeptStates } from '../lib/keptState';
 
 // Fichier reçu par « Partager vers Pécule » et pas encore lu (cache `pecule-partage`, voir
 // public/share-sw.js et services/sharedFile) : il ne survit pas à la déconnexion. Nom écrit
@@ -218,6 +219,8 @@ export const useAuthSession = ({
         ignore('stockage bloqué')(e);
       }
       forgetGemini();
+      // Lectures pas encore enregistrées, gardées en mémoire d'un écran à l'autre.
+      forgetKeptStates();
       // Traces d'usage liées aux données (dernière vue, identifiants de compte ou de fichier,
       // choix de l'Accueil… : registre lib/storageKeys) : elles ne passent pas au compte Google
       // qui se connectera ensuite sur cet appareil, peut-être partagé. « Code oublié » passe

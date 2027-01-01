@@ -32,6 +32,26 @@ export const sameTaxBrackets = (a: TaxBracket[], b: TaxBracket[]) =>
     return y !== undefined && bracketLimit(x) === bracketLimit(y) && Math.abs(x.rate - y.rate) < 1e-9;
   });
 
+/** Écart de la limite proposée pour une tranche ajoutée, à corriger aussitôt. */
+const NEW_BRACKET_WIDTH = 10_000;
+/**
+ * Une tranche de plus, au taux de la dernière : l'impôt ne change pas tant qu'elle n'est pas corrigée.
+ * Elle se place avant « et au-delà », au-dessus de la limite précédente. Sans tranche « et au-delà »
+ * (supprimée), la nouvelle la recrée : sinon le revenu au-dessus de la dernière limite ne serait plus imposé.
+ */
+export const withNewBracket = (list: TaxBracket[]): TaxBracket[] => {
+  const last = list.at(-1);
+  if (!last || !isUnlimited(last.limit)) return [...list, { limit: Infinity, rate: last?.rate ?? 0 }];
+  const below = list.at(-2)?.limit ?? 0;
+  return [...list.slice(0, -1), { limit: below + NEW_BRACKET_WIDTH, rate: last.rate }, last];
+};
+
+/** « Annuler » une suppression : la tranche revient à sa place, sauf si une tranche de même limite existe déjà. */
+export const withBracketBack = (list: TaxBracket[], bracket: TaxBracket, index: number): TaxBracket[] =>
+  list.some(b => bracketLimit(b) === bracketLimit(bracket))
+    ? list
+    : [...list.slice(0, index), bracket, ...list.slice(index)];
+
 /** Barème officiel correspondant exactement au barème utilisé, s'il y en a un. */
 export const identifyTaxScale = (brackets: TaxBracket[]): TaxScale | undefined =>
   TAX_SCALES.find(sc => sameTaxBrackets(sc.brackets, brackets));

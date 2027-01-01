@@ -3,6 +3,7 @@
 // Gemini (champs reliés, montant illisible signalé), liste avec actions libellées, retrait
 // annulable qui garde le focus dans la liste.
 import * as readFile from '../lib/readFile';
+import * as geminiService from '../services/geminiService';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -22,8 +23,12 @@ vi.mock('../services/geminiService', () => ({
 }));
 
 import { Payslips } from './Payslips';
+import { forgetKeptStates } from '../lib/keptState';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetKeptStates();
+});
 
 const slip = (id: string, period: string, net: number, gross?: number): PayslipRecord => ({
   id,
@@ -87,6 +92,81 @@ describe('Fiches de paie', () => {
     expect(onOpenKeys).toHaveBeenCalled();
   });
 
+  describe('une fiche lue ne se perd pas (AUDIT-UX-02)', () => {
+    const shared = (name: string) => new File(['%PDF'], name, { type: 'application/pdf' });
+    const screenWith = (file?: File) => (
+      <Payslips
+        payslips={[]}
+        onUpdatePayslips={() => {}}
+        geminiApiKey="g"
+        pickerApiKey=""
+        onApplyToPilotage={() => {}}
+        onClearActivePayslip={() => {}}
+        sharedFile={file ?? null}
+      />
+    );
+    const net = () => screen.getByLabelText<HTMLInputElement>(/^Net payé/);
+    const read = async () => {
+      vi.mocked(geminiService.extractPayslipData).mockResolvedValueOnce({ period: '2026-08', netPaid: 1950 });
+      const view = render(screenWith(shared('aout.pdf')));
+      fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" }));
+      await waitFor(() => expect(net().value).toBe('1950'));
+      return view;
+    };
+
+    it('« Annuler » et la croix demandent d’abord ; non : les montants sont là', async () => {
+      await read();
+      for (const name of ['Annuler', 'Abandonner cette fiche']) {
+        fireEvent.click(screen.getByRole('button', { name }));
+        fireEvent.click(screen.getByRole('button', { name: 'Continuer la relecture' }));
+        expect(net().value).toBe('1950');
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Abandonner' }));
+      expect(screen.queryByLabelText(/^Net payé/)).toBeNull();
+    });
+
+    it('changer d’écran pendant la lecture, puis revenir : la fiche lue est là', async () => {
+      let done: (d: { period: string; netPaid: number }) => void = () => {};
+      vi.mocked(geminiService.extractPayslipData).mockReturnValueOnce(
+        new Promise(r => {
+          done = r;
+        }),
+      );
+      const { unmount } = render(screenWith(shared('aout.pdf')));
+      fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" }));
+      await waitFor(() => expect(geminiService.extractPayslipData).toHaveBeenCalled());
+      unmount();
+      await act(async () => done({ period: '2026-08', netPaid: 1950 }));
+      render(screenWith());
+      expect(net().value).toBe('1950');
+    });
+
+    it('autre fiche partagée pendant la relecture : elle ne remplace pas la première sans accord', async () => {
+      const { rerender } = await read();
+      rerender(screenWith(shared('septembre.pdf')));
+      fireEvent.click(screen.getByRole('button', { name: 'Garder la fiche en cours' }));
+      expect(net().value).toBe('1950');
+    });
+
+    it('lecture abandonnée : sa réponse tardive ne remplit pas la fiche suivante', async () => {
+      let done: (d: { period: string; netPaid: number }) => void = () => {};
+      vi.mocked(geminiService.extractPayslipData).mockReturnValueOnce(
+        new Promise(r => {
+          done = r;
+        }),
+      );
+      const { rerender } = render(screenWith(shared('aout.pdf')));
+      fireEvent.click(screen.getByRole('button', { name: "Analyser avec l'IA" }));
+      await waitFor(() => expect(geminiService.extractPayslipData).toHaveBeenCalled());
+      fireEvent.click(screen.getByRole('button', { name: "Fermer l'import" }));
+      fireEvent.click(screen.getByRole('button', { name: 'Arrêter' }));
+      rerender(screenWith(shared('septembre.pdf')));
+      await act(async () => done({ period: '2026-08', netPaid: 1950 }));
+      expect(screen.getByRole('button', { name: "Analyser avec l'IA" })).toBeTruthy();
+    });
+  });
+
   it('sans clé Gemini : saisie à la main, montant illisible signalé, fiche enregistrée', async () => {
     let latest: PayslipRecord[] = [];
     render(
@@ -139,6 +219,7 @@ describe('Fiches de paie', () => {
     expect(screen.getByRole('button', { name: "Remplacer la fiche d'août 2026" })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ajouter (deux fiches ce mois-ci)' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Abandonner cette fiche' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Abandonner' }));
     expect(screen.queryByLabelText('Brut')).toBeNull();
   });
 

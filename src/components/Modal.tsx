@@ -4,7 +4,7 @@
 // fenêtre du dessus (une entrée d'historique par fenêtre, voir app/backHistory.ts) et les
 // feuilles du bas remontent au-dessus du clavier.
 import React, { useEffect, useRef } from 'react';
-import { pushModalEntry, registerModal, releaseModalEntry } from '../app/backHistory';
+import { pushModalEntry, registerModal, releaseModalEntry, settlePoppedEntry } from '../app/backHistory';
 
 interface ModalProps {
   open: boolean;
@@ -22,10 +22,12 @@ interface ModalProps {
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   /**
    * `false` : un clic sur le voile ne ferme pas (formulaire déjà commencé, qu'un toucher
-   * maladroit effacerait). Échap et le bouton Fermer restent disponibles ; le geste Retour
-   * se comporte de même (la fenêtre reste ouverte).
+   * maladroit effacerait). Le voile seul : Échap, le bouton Fermer et le geste Retour passent
+   * par `onClose`, à protéger avec useCloseGuard quand une saisie serait perdue.
    */
   closeOnScrim?: boolean;
+  /** Geste Retour dans une feuille à étapes : l'étape précédente. Absent : Retour = `onClose`. */
+  onBack?: () => void;
 }
 
 const FOCUSABLE =
@@ -83,33 +85,45 @@ export const Modal: React.FC<ModalProps> = ({
   className = '',
   initialFocusRef,
   closeOnScrim = true,
+  onBack,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const closeOnScrimRef = useRef(closeOnScrim);
-  closeOnScrimRef.current = closeOnScrim;
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
   const sheetVariant = variant === 'sheet';
 
   // Geste Retour : la fenêtre pose une entrée d'historique à l'ouverture. Retour sur cette
-  // entrée = toucher le voile (fermeture, ou rien si le voile ne ferme pas : l'entrée est
-  // remise). Fermée autrement (bouton, Échap), la fenêtre retire elle-même son entrée.
+  // entrée = étape précédente s'il y en a une, sinon fermeture (ou la question d'une saisie
+  // commencée) : tant que la fenêtre reste, son entrée est remise. Fermée autrement (bouton,
+  // Échap), elle la retire elle-même.
   useEffect(() => {
     if (!open) return;
     pushModalEntry();
     let popped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unregister = registerModal(() => {
+      clearTimeout(timer);
+      if (popped) settlePoppedEntry();
       popped = true;
-      // Sous le verrou (fenêtre inerte) ou voile « sans fermeture » : on reste, l'entrée revient.
-      if (!closeOnScrimRef.current || panelRef.current?.closest('[inert]')) {
+      // Sous le verrou (fenêtre inerte) : on reste, l'entrée revient.
+      if (panelRef.current?.closest('[inert]')) {
         popped = false;
         pushModalEntry();
         return;
       }
+      // Étape précédente : la fenêtre reste, son entrée revient aussitôt. Remise plus tard, un second
+      // Retour immédiat partirait de l'écran d'avant.
+      if (onBackRef.current) {
+        popped = false;
+        pushModalEntry();
+        onBackRef.current();
+        return;
+      }
       onCloseRef.current();
-      // La fenêtre est toujours là (confirmation d'abandon, par exemple) : l'entrée revient.
+      // La fenêtre est toujours là (question d'abandon) : l'entrée revient.
       timer = setTimeout(() => {
         if (popped) {
           popped = false;

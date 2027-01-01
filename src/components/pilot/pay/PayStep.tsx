@@ -16,9 +16,11 @@ export const PayStep: React.FC<{
   form: Omit<PayForm, 'headingRef'>;
   headingRef: PayForm['headingRef'];
   sheet: SheetProps;
-}> = ({ form, headingRef, sheet }) => {
+  /** Fermer la feuille (avec la question, si une saisie est commencée). */
+  onClose: () => void;
+}> = ({ form, headingRef, sheet, onClose }) => {
   const { today, existing, ids, moment, pay, account, step1Ok, goToPlan } = form;
-  const { geminiApiKey, pickerApiKey, onDeletePay, onOpenKeys, onClose } = sheet;
+  const { geminiApiKey, pickerApiKey, onDeletePay, onOpenKeys } = sheet;
   const { kind, nature, suggestion, kindChoice, workAdvances, imp } = pay;
   return (
     <>
@@ -70,7 +72,7 @@ export const PayStep: React.FC<{
           <Button
             variant="text"
             onClick={() => {
-              onClose();
+              sheet.onClose();
               onDeletePay(existing.id);
             }}
             className="mr-auto -ml-3 text-error!"

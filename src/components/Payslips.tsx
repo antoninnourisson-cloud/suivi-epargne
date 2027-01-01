@@ -33,10 +33,11 @@ import { detectPayslipAnomalies } from '../lib/motivation';
 import { describeAnomaly } from './motivation/text';
 import { payslipMonths } from '../lib/payslipChecks';
 import { isValidPayslipPeriod } from '../lib/payslipPeriod';
-import { PAYSLIP_PERIOD_INPUT_ID, usePayslipImport } from './payslips/usePayslipImport';
+import { PAYSLIP_PERIOD_INPUT_ID, payslipScreenDraft, usePayslipImport } from './payslips/usePayslipImport';
 import { withSavedPayslip } from '../lib/payslipList';
 import { PayslipDraftCard, PayslipPickButtons } from './payslips/PayslipImportParts';
 import { useUndoableRemove } from './Toast';
+import { useCloseGuard } from './useCloseGuard';
 import { focusAfterRemoval } from './focusAfterRemoval';
 
 interface PayslipsProps {
@@ -121,6 +122,7 @@ export const Payslips: React.FC<PayslipsProps> = ({
     payslips,
     geminiApiKey,
     pickerApiKey,
+    store: payslipScreenDraft,
     onSave: (record, replaced) => {
       onUpdatePayslips(prev => withSavedPayslip(prev, record, replaced));
       if (activePayslipId && replaced.has(activePayslipId)) onClearActivePayslip();
@@ -128,13 +130,21 @@ export const Payslips: React.FC<PayslipsProps> = ({
     },
   });
   const { draft, openFile } = imp;
+  const guard = useCloseGuard({
+    dirty: imp.hasWork,
+    onClose: imp.closeDraft,
+    title: 'Remplacer la fiche en cours ?',
+    message: "Une fiche n'est pas encore enregistrée. Ouvrir celle que vous venez de partager la fera perdre.",
+    confirmLabel: 'Remplacer',
+    cancelLabel: 'Garder la fiche en cours',
+  });
 
   const keysMissing = !geminiApiKey || !pickerApiKey;
 
   // Fiche partagée vers Pécule : elle devient l'import en cours (sans référence Drive).
   useEffect(() => {
     if (!sharedFile) return;
-    openFile(sharedFile);
+    guard.leave(() => openFile(sharedFile));
     onSharedFileTaken?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- openFile change à chaque rendu : seule l'arrivée d'un fichier compte
   }, [sharedFile, onSharedFileTaken]);
@@ -221,6 +231,7 @@ export const Payslips: React.FC<PayslipsProps> = ({
 
       {/* --- IMPORT EN COURS --- */}
       <PayslipDraftCard imp={imp} keysNoteId={KEYS_NOTE_ID} />
+      {guard.question}
 
       {/* --- ÉVOLUTION DU NET --- */}
       {chartData.length >= 2 && oldestNet && newestNet && !draft && (

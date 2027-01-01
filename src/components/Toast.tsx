@@ -195,6 +195,22 @@ const trackInputModality = () => {
   );
 };
 
+/** Message avec « Annuler », pour un geste déjà fait : `undo` le défait. */
+export const useUndoToast = () => {
+  const addToast = useContext(ToastContext);
+  useEffect(() => trackInputModality(), []);
+  return useCallback(
+    (message: string, undo: () => void) => {
+      addToast?.({
+        message,
+        durationMs: lastInputWasKeyboard ? UNDO_TOAST_KEYBOARD_MS : UNDO_TOAST_MS,
+        action: { label: 'Annuler', onClick: undo },
+      });
+    },
+    [addToast],
+  );
+};
+
 /**
  * Suppression annulable : l'élément disparaît tout de suite, un toast « Annuler » le remet
  * à sa place (10 s, ou 30 s si la suppression vient du clavier). La restauration part de
@@ -202,26 +218,19 @@ const trackInputModality = () => {
  * n'est pas écrasée.
  */
 export const useUndoableRemove = () => {
-  const addToast = useContext(ToastContext);
-  useEffect(() => trackInputModality(), []);
+  const undoToast = useUndoToast();
   return useCallback(
     <T extends { id: string }>(list: T[], item: T, set: ListSetter<T>, message: string) => {
       const index = list.findIndex(x => x.id === item.id);
       set(prev => prev.filter(x => x.id !== item.id));
-      addToast?.({
-        message,
-        durationMs: lastInputWasKeyboard ? UNDO_TOAST_KEYBOARD_MS : UNDO_TOAST_MS,
-        action: {
-          label: 'Annuler',
-          onClick: () =>
-            set(prev =>
-              prev.some(x => x.id === item.id)
-                ? prev
-                : [...prev.slice(0, Math.max(0, index)), item, ...prev.slice(Math.max(0, index))],
-            ),
-        },
-      });
+      undoToast(message, () =>
+        set(prev =>
+          prev.some(x => x.id === item.id)
+            ? prev
+            : [...prev.slice(0, Math.max(0, index)), item, ...prev.slice(Math.max(0, index))],
+        ),
+      );
     },
-    [addToast],
+    [undoToast],
   );
 };

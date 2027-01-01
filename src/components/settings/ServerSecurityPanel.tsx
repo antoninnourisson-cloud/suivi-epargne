@@ -23,7 +23,13 @@ import { deviceName, notifiedSummary, reminderCheckLine } from './serverPanelTex
 export const ServerSecurityPanel: React.FC<{
   discreet: boolean;
   onToggleDiscreet: (v: boolean) => void;
-  confirm: (title: string, message: string, onOk: () => void | Promise<void>, danger?: boolean) => void;
+  confirm: (
+    title: string,
+    message: string,
+    onOk: () => void | Promise<void>,
+    danger?: boolean,
+    confirmLabel?: string,
+  ) => void;
   onSignedOutEverywhere: () => void;
 }> = ({ discreet, onToggleDiscreet, confirm, onSignedOutEverywhere }) => {
   const toast = useToast();
@@ -33,6 +39,7 @@ export const ServerSecurityPanel: React.FC<{
   const remove = async (d: PushDevice) => {
     try {
       await removePushDevice(d.id);
+      toast?.({ message: `${deviceName(d.host)} ne recevra plus de notifications`, kind: 'success' });
     } catch (err) {
       console.warn('Appareil notifié non retiré', err);
       toast?.({ message: "Serveur injoignable : l'appareil n'a pas été retiré. Réessayez.", kind: 'error' });
@@ -77,13 +84,19 @@ export const ServerSecurityPanel: React.FC<{
                       </span>
                       {!d.current && (
                         <IconButton
-                          label={`Retirer l'appareil ${d.host}`}
+                          label={`Retirer l'appareil ${deviceName(d.host)}`}
                           icon={Trash2}
                           tone="danger"
                           className="-my-2"
-                          onClick={() => {
-                            void remove(d);
-                          }}
+                          onClick={() =>
+                            confirm(
+                              `Ne plus notifier ${deviceName(d.host)} ?`,
+                              'Cet appareil ne recevra plus vos rappels. Pour les retrouver, il faudra les réactiver depuis cet appareil. Vos données et votre session ne changent pas.',
+                              () => remove(d),
+                              true,
+                              "Retirer l'appareil",
+                            )
+                          }
                         />
                       )}
                     </li>

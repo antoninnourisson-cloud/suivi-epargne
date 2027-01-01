@@ -188,7 +188,12 @@ export const Settings: React.FC<SettingsProps> = ({
   const localBenefits = useMemo(() => applyEdits(workBenefits, benefitEdits), [workBenefits, benefitEdits]);
   const localGeminiKey = geminiDraft ?? (geminiApiKey || '');
   const localPickerKey = pickerDraft ?? (pickerApiKey || '');
-  const editFiscal = useCallback((edit: Edit<FiscalConfig>) => setFiscalEdits(prev => [...prev, edit]), []);
+  const left = useRef(false);
+  // « Annuler » d'un message touché après avoir quitté l'écran : plus de brouillon, enregistré tout de suite.
+  const editFiscal = useCallback((edit: Edit<FiscalConfig>) => {
+    if (left.current) saversRef.current.onUpdateFiscal(edit);
+    else setFiscalEdits(prev => [...prev, edit]);
+  }, []);
   const editBenefits = useCallback((edit: Edit<WorkBenefits>) => setBenefitEdits(prev => [...prev, edit]), []);
 
   // Enregistrement automatique, comme partout ailleurs dans l'app (plus de bouton « Tout
@@ -225,7 +230,13 @@ export const Settings: React.FC<SettingsProps> = ({
     }, 700);
     return () => clearTimeout(t);
   }, [hasPending, fiscalEdits, benefitEdits, geminiDraft, pickerDraft, flush]);
-  useEffect(() => () => flush(), [flush]);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      flush();
+    };
+  }, [flush]);
 
   // --- Cartes ouvertes (mémorisées sur cet appareil) et liens vers une carte ---
   const [openIds, setOpenIds] = useState<SettingsSection[]>(readOpenSections);

@@ -44,6 +44,42 @@ test.describe('Geste Retour', () => {
     expect(page.url()).toContain('demo=1');
   });
 
+  test('saisie commencée : Retour demande d’abord ; feuille à étapes : Retour mène à l’étape d’avant', async ({
+    page,
+  }) => {
+    await openDemo(page);
+    await page.getByRole('button', { name: 'Ajouter un mouvement' }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
+    await sheet.getByLabel('Montant').fill('42');
+    const question = page.getByRole('dialog', { name: 'Abandonner cette saisie ?' });
+    for (const answer of ['Continuer la saisie', 'Abandonner']) {
+      await page.goBack();
+      await expect(question).toBeVisible();
+      await expect(sheet.getByLabel('Montant')).toHaveValue('42');
+      await question.getByRole('button', { name: answer }).click();
+      await expect(question).toBeHidden();
+    }
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveTitle(placeTitle('Accueil'));
+
+    await page.getByRole('navigation').getByRole('button', { name: 'Comptes', exact: true }).click();
+    await page.getByRole('button', { name: 'Ajouter un mouvement' }).first().click();
+    await sheet.getByRole('button', { name: "J'ai besoin d'argent : où le prendre ?" }).click();
+    const need = page.getByRole('dialog', { name: "J'ai besoin d'argent" });
+    await need.getByLabel("Montant dont j'ai besoin").fill('300');
+    await need.getByRole('button', { name: 'Voir où le prendre' }).click();
+    await expect(need.getByRole('heading', { name: /^Où prendre/ })).toBeVisible();
+    await page.goBack();
+    await expect(need.getByLabel("Montant dont j'ai besoin")).toHaveValue('300');
+    await page.goBack();
+    await question.getByRole('button', { name: 'Abandonner' }).click();
+    await expect(need).toBeHidden();
+    // Les entrées des fenêtres sont parties : un seul Retour mène à l'écran d'avant.
+    await expect(page).toHaveTitle(placeTitle('Mes comptes'));
+    await page.goBack();
+    await expect(page).toHaveTitle(placeTitle('Accueil'));
+  });
+
   test("changer d'écran après avoir défilé : le nouvel écran s'ouvre en haut, barre et bouton visibles", async ({
     page,
   }) => {

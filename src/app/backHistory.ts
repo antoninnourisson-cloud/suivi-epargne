@@ -100,6 +100,14 @@ export const releaseModalEntry = (entryPopped: boolean) => {
   }
 };
 
+/**
+ * Un Retour est arrivé avant que la fenêtre ait remis son entrée : c'est l'entrée d'une fenêtre déjà
+ * fermée qui est partie. Elle n'est plus à retirer, sinon la fermeture reculerait d'un cran de trop.
+ */
+export const settlePoppedEntry = () => {
+  if (debt > 0) debt--;
+};
+
 /** Écoute les retours vers un écran précédent (une seule fois, par useViewState). */
 export const registerNav = (handler: (state: PecState) => void): (() => void) => {
   listen();

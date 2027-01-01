@@ -12,6 +12,7 @@ import { askDateLabel, askPecule, describeAskError, ASK_QUESTION_MAX, type ChatT
 import { describeKeyError } from '../../services/geminiService';
 import { GeminiKeyLink } from '../GeminiKeyLink';
 import { Modal } from '../Modal';
+import { useCloseGuard } from '../useCloseGuard';
 import { Button, Chip, fieldClass, SheetHeader, Notice } from '../ui';
 
 /** Quatre questions de toute l'année ; les deux dernières places suivent le mois (askSuggestions). */
@@ -120,134 +121,152 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
     }
   };
 
+  const unsent = question.trim() !== '';
+  const guard = useCloseGuard({
+    dirty: pending || unsent,
+    onClose,
+    title: pending ? 'Partir avant la réponse ?' : 'Abandonner votre question ?',
+    message: pending
+      ? 'La question a déjà compté dans votre quota Gemini : la réponse sera perdue.'
+      : "Elle n'a pas été envoyée et sera perdue.",
+    confirmLabel: pending ? 'Partir' : 'Abandonner',
+    cancelLabel: pending ? 'Attendre la réponse' : 'Revenir à la question',
+  });
+
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void ask(question);
   };
 
   return (
-    <Modal
-      open
-      onClose={onClose}
-      label="Demander à Pécule"
-      variant="sheet"
-      className="max-w-2xl p-4 sm:p-6"
-      initialFocusRef={snapshot ? inputRef : undefined}
-    >
-      <SheetHeader title="Demander à Pécule" onClose={onClose} />
+    <>
+      <Modal
+        open
+        onClose={guard.close}
+        label="Demander à Pécule"
+        variant="sheet"
+        className="max-w-2xl p-4 sm:p-6"
+        initialFocusRef={snapshot ? inputRef : undefined}
+        // Une conversation commencée ne s'efface pas d'un toucher à côté.
+        closeOnScrim={!pending && !unsent && turns.length === 0}
+      >
+        <SheetHeader title="Demander à Pécule" onClose={guard.close} />
 
-      {!snapshot ? (
-        <div className="mt-4 space-y-4">
-          <p className="text-sm text-on-surface-variant">
-            Pour répondre à vos questions, Pécule envoie un résumé de vos données à Google Gemini avec votre propre clé.
-            Ajoutez-la dans Paramètres, rubrique « Clés et services » : elle est gratuite et reste sur cet appareil.
-          </p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="text" onClick={onClose}>
-              Fermer
-            </Button>
-            <Button
-              variant="tonal"
-              onClick={() => {
-                onOpenSettings('keys');
-                onClose();
-              }}
-            >
-              <KeyRound className="w-4 h-4" aria-hidden="true" /> Ajouter ma clé Gemini
-            </Button>
+        {!snapshot ? (
+          <div className="mt-4 space-y-4">
+            <p className="text-sm text-on-surface-variant">
+              Pour répondre à vos questions, Pécule envoie un résumé de vos données à Google Gemini avec votre propre
+              clé. Ajoutez-la dans Paramètres, rubrique « Clés et services » : elle est gratuite et reste sur cet
+              appareil.
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="text" onClick={guard.close}>
+                Fermer
+              </Button>
+              <Button
+                variant="tonal"
+                onClick={() => {
+                  onOpenSettings('keys');
+                  onClose();
+                }}
+              >
+                <KeyRound className="w-4 h-4" aria-hidden="true" /> Ajouter ma clé Gemini
+              </Button>
+            </div>
           </div>
-        </div>
-      ) : (
-        <>
-          <p className="mt-1 text-sm text-on-surface-variant">
-            Posez une question sur vos comptes, votre épargne ou vos échéances. Pécule ne modifie rien.
-          </p>
+        ) : (
+          <>
+            <p className="mt-1 text-sm text-on-surface-variant">
+              Posez une question sur vos comptes, votre épargne ou vos échéances. Pécule ne modifie rien.
+            </p>
 
-          <div className="mt-4 space-y-3" aria-live="polite">
-            {turns.length === 0 && !pending && (
-              <div>
-                <p className="text-xs font-medium text-on-surface-variant mb-2">Suggestions</p>
-                <div className="flex flex-wrap gap-2">
-                  {suggestions.map(s => (
-                    <Chip key={s} kind="suggestion" onClick={() => void ask(s)}>
-                      {s}
-                    </Chip>
-                  ))}
+            <div className="mt-4 space-y-3" aria-live="polite">
+              {turns.length === 0 && !pending && (
+                <div>
+                  <p className="text-xs font-medium text-on-surface-variant mb-2">Suggestions</p>
+                  <div className="flex flex-wrap gap-2">
+                    {suggestions.map(s => (
+                      <Chip key={s} kind="suggestion" onClick={() => void ask(s)}>
+                        {s}
+                      </Chip>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-            {turns.map((t, i) =>
-              t.role === 'user' ? (
-                <p
-                  key={i}
-                  className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-primary-container text-on-primary-container px-4 py-2 text-sm break-words"
-                >
-                  <span className="sr-only">Vous : </span>
-                  {t.text}
+              )}
+              {turns.map((t, i) =>
+                t.role === 'user' ? (
+                  <p
+                    key={i}
+                    className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-primary-container text-on-primary-container px-4 py-2 text-sm break-words"
+                  >
+                    <span className="sr-only">Vous : </span>
+                    {t.text}
+                  </p>
+                ) : (
+                  <div
+                    key={i}
+                    className="max-w-[95%] rounded-2xl rounded-bl-sm bg-surface-container-high text-on-surface px-4 py-3 text-sm whitespace-pre-line break-words"
+                  >
+                    <span className="sr-only">Pécule : </span>
+                    {t.text}
+                  </div>
+                ),
+              )}
+              {pending && (
+                <p className="text-sm text-on-surface-variant" role="status">
+                  Pécule réfléchit…
                 </p>
-              ) : (
-                <div
-                  key={i}
-                  className="max-w-[95%] rounded-2xl rounded-bl-sm bg-surface-container-high text-on-surface px-4 py-3 text-sm whitespace-pre-line break-words"
-                >
-                  <span className="sr-only">Pécule : </span>
-                  {t.text}
-                </div>
-              ),
-            )}
-            {pending && (
-              <p className="text-sm text-on-surface-variant" role="status">
-                Pécule réfléchit…
-              </p>
-            )}
-            {error && (
-              <Notice tone="error">
-                <p>{error.message}</p>
-                {error.key && <GeminiKeyLink />}
-              </Notice>
-            )}
-            <div ref={endRef} />
-          </div>
+              )}
+              {error && (
+                <Notice tone="error">
+                  <p>{error.message}</p>
+                  {error.key && <GeminiKeyLink />}
+                </Notice>
+              )}
+              <div ref={endRef} />
+            </div>
 
-          <form onSubmit={onSubmit} className="mt-4 flex items-end gap-2">
-            <label htmlFor="ask-question" className="sr-only">
-              Votre question
-            </label>
-            <textarea
-              id="ask-question"
-              ref={inputRef}
-              rows={2}
-              maxLength={ASK_QUESTION_MAX}
-              value={question}
-              onChange={e => setQuestion(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  void ask(question);
-                }
-              }}
-              placeholder="Votre question…"
-              className={`${fieldClass} h-auto min-h-14 py-3 resize-none flex-1 min-w-0`}
-            />
-            <Button
-              type="submit"
-              disabled={pending || !question.trim()}
-              size="lg"
-              className="shrink-0"
-              aria-label="Envoyer la question"
-            >
-              <Send className="w-4 h-4" aria-hidden="true" /> <span className="hidden sm:inline">Envoyer</span>
-            </Button>
-          </form>
+            <form onSubmit={onSubmit} className="mt-4 flex items-end gap-2">
+              <label htmlFor="ask-question" className="sr-only">
+                Votre question
+              </label>
+              <textarea
+                id="ask-question"
+                ref={inputRef}
+                rows={2}
+                maxLength={ASK_QUESTION_MAX}
+                value={question}
+                onChange={e => setQuestion(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    void ask(question);
+                  }
+                }}
+                placeholder="Votre question…"
+                className={`${fieldClass} h-auto min-h-14 py-3 resize-none flex-1 min-w-0`}
+              />
+              <Button
+                type="submit"
+                disabled={pending || !question.trim()}
+                size="lg"
+                className="shrink-0"
+                aria-label="Envoyer la question"
+              >
+                <Send className="w-4 h-4" aria-hidden="true" /> <span className="hidden sm:inline">Envoyer</span>
+              </Button>
+            </form>
 
-          <p className="mt-3 text-xs text-on-surface-variant">
-            Réponses de Google Gemini, d'après vos données du {askDateLabel(snapshot.asOf)}
-            {snapshot.truncated ? ' (résumé raccourci)' : ''}. Elles peuvent contenir des erreurs et ne sont pas un
-            conseil financier. La conversation n'est pas enregistrée.
-          </p>
-        </>
-      )}
-    </Modal>
+            <p className="mt-3 text-xs text-on-surface-variant">
+              Réponses de Google Gemini, d'après vos données du {askDateLabel(snapshot.asOf)}
+              {snapshot.truncated ? ' (résumé raccourci)' : ''}. Elles peuvent contenir des erreurs et ne sont pas un
+              conseil financier. La conversation n'est pas enregistrée.
+            </p>
+          </>
+        )}
+      </Modal>
+      {guard.question}
+    </>
   );
 };
 

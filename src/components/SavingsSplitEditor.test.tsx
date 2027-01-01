@@ -2,8 +2,9 @@
 // Répartition de l'épargne : ce que chaque geste transmet à l'app, et ce que l'exemple en euros annonce.
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { SavingsSplitEditor } from './SavingsSplitEditor';
+import { ToastContext, type ToastItem } from './Toast';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { formatEUR } from '../lib/format';
 import { legalCeiling, type SavingsSplit } from '../lib/finance';
@@ -47,8 +48,13 @@ const mount = (options: { accounts?: SavingsAccount[]; split?: SavingsSplit; fro
       />
     );
   };
-  render(<Harness />);
-  return { onChange };
+  const toast = vi.fn<(t: Omit<ToastItem, 'id'>) => string>(() => 't');
+  render(
+    <ToastContext.Provider value={toast}>
+      <Harness />
+    </ToastContext.Provider>,
+  );
+  return { onChange, undo: () => must(toast.mock.lastCall?.[0].action, 'Annuler').onClick() };
 };
 
 const percents = () => screen.getAllByLabelText<HTMLInputElement>(/^Pourcentage pour /);
@@ -102,12 +108,32 @@ describe('Répartition : mode automatique et passage en personnalisé', () => {
     expect(screen.queryByLabelText(/^Pourcentage/)).toBeNull();
   });
 
-  it('revenir en automatique efface la répartition et sa date ; recliquer « Personnalisée » ne remet rien à 50/50', () => {
-    const { onChange } = mount({ split: [{ accountId: 'ldds', pct: 100 }], from: '2027-03-01' });
+  const mine: SavingsSplit = [
+    { accountId: 'la', pct: 35 },
+    { accountId: 'av', pct: 65 },
+  ];
+
+  it('passer en automatique pour comparer, puis revenir : 35 %, 65 % et la date sont retrouvés (AUDIT-UX-15)', () => {
+    const { onChange } = mount({ split: mine, from: '2027-03-01' });
     press('Personnalisée');
     expect(onChange).not.toHaveBeenCalled();
     press('Automatique');
     expect(onChange).toHaveBeenLastCalledWith(undefined, undefined);
+    press('Personnalisée');
+    expect(onChange).toHaveBeenLastCalledWith(mine, '2027-03-01');
+  });
+
+  it('« Annuler » rend l’état exact ; une répartition refaite entre-temps n’est pas écrasée', () => {
+    const { onChange, undo } = mount({ split: mine, from: '2027-03-01' });
+    press('Automatique');
+    act(undo);
+    expect(onChange).toHaveBeenLastCalledWith(mine, '2027-03-01');
+    press('Automatique');
+    press('Personnalisée');
+    fill(0, '40');
+    onChange.mockClear();
+    act(undo);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
 

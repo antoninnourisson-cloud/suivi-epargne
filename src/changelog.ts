@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01-9',
+    date: '2027-01-01',
+    title: 'Rien ne se perd sans prévenir',
+    items: [
+      'Une saisie commencée ne s’efface plus d’un geste : la croix, « Annuler » et le geste Retour demandent d’abord.',
+      'Dans une feuille en plusieurs étapes, le geste Retour mène à l’étape d’avant, et vos montants corrigés sont gardés.',
+      'Une fiche de paie ou un avis d’impôt lu et pas encore enregistré vous attend si vous changez d’écran.',
+      '« Annuler » remet une tranche d’impôt supprimée, un avis remplacé ou votre répartition personnalisée.',
+      'Retirer un appareil qui reçoit vos rappels se confirme.',
+    ],
+  },
+  {
     version: '2027.01.01-8',
     date: '2027-01-01',
     title: 'Un écran d’ordinateur mieux rempli',

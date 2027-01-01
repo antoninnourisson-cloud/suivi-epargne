@@ -27,6 +27,7 @@
 import React from 'react';
 import { paySheetLabel } from '../../lib/payDraftRecord';
 import { Modal } from '../Modal';
+import { useCloseGuard } from '../useCloseGuard';
 import { PayDone } from './PayDone';
 import { BilanStep } from './pay/BilanStep';
 import { PayStep } from './pay/PayStep';
@@ -39,33 +40,48 @@ export const PayReceivedSheet: React.FC<SheetProps> = props => {
   const { doc, onClose } = props;
   const { headingRef, ...form } = usePayReceivedForm(props);
   const { summary, moment } = form;
+  const guard = useCloseGuard({
+    dirty: form.dirty,
+    onClose,
+    title: form.existing ? 'Abandonner vos changements ?' : 'Quitter sans enregistrer ?',
+    message: form.existing
+      ? "La paie reste telle que vous l'aviez enregistrée."
+      : "Cette paie n'est pas encore enregistrée : votre saisie sera perdue.",
+    confirmLabel: form.existing ? 'Abandonner' : 'Quitter',
+  });
 
   return (
-    // Dernier écran : la paie est dans le document, la suivante serait « Argent reçu » ; le nom ne change pas.
-    <Modal
-      open
-      onClose={onClose}
-      label={paySheetLabel(!!summary, form.existing, form.pay.kind)}
-      variant="page"
-      closeOnScrim={false}
-      className="sm:max-w-2xl p-4 sm:p-6"
-    >
-      {summary && <PayDone summary={summary} headingRef={headingRef} onClose={onClose} />}
-      {!summary && moment.step === 0 && (
-        <BilanStep
-          doc={doc}
-          today={form.today}
-          moment={moment}
-          headingRef={headingRef}
-          onStartExtra={form.startExtra}
-          onClose={onClose}
-        />
-      )}
+    <>
+      {/* Dernier écran : la paie est dans le document, la suivante serait « Argent reçu » ; le nom ne change pas. */}
+      <Modal
+        open
+        onClose={guard.close}
+        label={paySheetLabel(!!summary, form.existing, form.pay.kind)}
+        variant="page"
+        closeOnScrim={false}
+        onBack={!summary && moment.step === 2 ? () => moment.setStep(1) : undefined}
+        className="sm:max-w-2xl p-4 sm:p-6"
+      >
+        {summary && <PayDone summary={summary} headingRef={headingRef} onClose={guard.close} />}
+        {!summary && moment.step === 0 && (
+          <BilanStep
+            doc={doc}
+            today={form.today}
+            moment={moment}
+            headingRef={headingRef}
+            onStartExtra={form.startExtra}
+            onClose={guard.close}
+          />
+        )}
 
-      {!summary && moment.step === 1 && <PayStep form={form} headingRef={headingRef} sheet={props} />}
+        {!summary && moment.step === 1 && (
+          <PayStep form={form} headingRef={headingRef} sheet={props} onClose={guard.close} />
+        )}
 
-      {!summary && moment.step === 2 && <PlanStep form={form} headingRef={headingRef} onClose={onClose} />}
-    </Modal>
+        {!summary && moment.step === 2 && <PlanStep form={form} headingRef={headingRef} onClose={guard.close} />}
+      </Modal>
+      {guard.question}
+    </>
   );
 };
 

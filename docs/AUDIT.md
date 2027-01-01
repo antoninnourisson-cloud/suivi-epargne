@@ -3021,7 +3021,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-02 · `[P2 - Craft & Polish Pro]` · Des saisies et des lectures payées en quota sont perdues sans confirmation ni « Annuler »
 
-**Statut** : `[OUVERT]` · **Lot** : 4.1 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.1 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/payslips/PayslipImportParts.tsx:62`, `src/components/payslips/PayslipImportParts.tsx:161`, `src/components/payslips/usePayslipImport.ts:201`, `src/components/share/ShareTargetHost.tsx:158`, `src/components/pilot/usePayReceivedForm.ts:290`, `src/components/TaxNoticePanel.tsx:100`, `src/components/StatementImport.tsx:360`, `src/components/StatementImport.tsx:367`, `src/components/StatementImport.tsx:377`, `src/components/Modal.tsx:94`
 - **Preuve** : closeDraft = () => { setDraft(null); setBadFields({}); } ; choix du partage : &lt;Modal open onClose={onDone}> fermable en touchant le voile ; goToPlan : setRows({}) à chaque passage à l'étape 2 ; TaxNoticePanel enregistre d'un geste RFR, parts et solde, à la place des valeurs existantes.
@@ -3051,7 +3051,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-04 · `[P2 - Craft & Polish Pro]` · Geste Retour d'Android sans effet dans les feuilles en plusieurs étapes
 
-**Statut** : `[OUVERT]` · **Lot** : 4.1 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.1 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Modal.tsx:93`, `src/components/pilot/PayReceivedSheet.tsx:170`, `src/components/need/NeedMoneySheet.tsx:148`, `src/components/advances/AdvanceSheet.tsx:46`
 - **Preuve** : if (!closeOnScrimRef.current || …) { popped = false; pushModalEntry(); return; } : avec closeOnScrim={false}, l'entrée d'historique est simplement remise.
@@ -3189,7 +3189,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-14 · `[P2 - Craft & Polish Pro]` · Barème de l'impôt : une tranche se supprime d'un toucher, sans question ni « Annuler »
 
-**Statut** : `[OUVERT]` · **Lot** : 4.1 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` · **Lot** : 4.1 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/settings/SalarySections.tsx:148`, `src/components/settings/SalarySections.tsx:247`, `src/components/settings/SalarySections.tsx:142`
 - **Preuve** : const removeBracket = (index) => setFiscal(prev => ({ ...prev, taxBrackets: prev.taxBrackets.filter((_, i) => i !== index) }));<br>
@@ -3205,7 +3205,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-15 · `[P2 - Craft & Polish Pro]` · Répartition de l'épargne : toucher « Automatique » efface la répartition personnalisée et sa date
 
-**Statut** : `[OUVERT]` · **Lot** : 4.1 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` · **Lot** : 4.1 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/SavingsSplitEditor.tsx:54`, `src/components/AssistantPilot.tsx:83`
 - **Preuve** : onChange={v => { if (v === 'auto') onChange(undefined, undefined); ... }}<br>
@@ -3219,7 +3219,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-16 · `[P2 - Craft & Polish Pro]` · Retirer un appareil notifié : ni confirmation, ni « Annuler », ni message en cas d'échec
 
-**Statut** : `[OUVERT]` · **Lot** : 4.1 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.1 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/SettingsPanels.tsx:441`
 - **Preuve** : onClick={async () => { await removePushDevice(d.id).catch(() => undefined); refresh(); }}
@@ -4063,11 +4063,11 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.8 | [AUDIT-UX-25](#audit-ux-25) | P2 | Projection selon la répartition : liste vide sans explication, et « le plus élevé » affiché plusieurs fois à égalité | `[OUVERT]` |
 | 3.8 | [AUDIT-UX-31](#audit-ux-31) | P3 | L'écran d'attente ne ressemble à aucun écran réel | `[OUVERT]` |
 | 3.9 | [AUDIT-UI-16](#audit-ui-16) | P3 | Sur ordinateur, l'app est une seule colonne étirée | `[RÉSOLU]` |
-| 4.1 | [AUDIT-UX-02](#audit-ux-02) | P2 | Des saisies et des lectures payées en quota sont perdues sans confirmation ni « Annuler » | `[OUVERT]` |
-| 4.1 | [AUDIT-UX-04](#audit-ux-04) | P2 | Geste Retour d'Android sans effet dans les feuilles en plusieurs étapes | `[OUVERT]` |
-| 4.1 | [AUDIT-UX-14](#audit-ux-14) | P2 | Barème de l'impôt : une tranche se supprime d'un toucher, sans question ni « Annuler » | `[OUVERT]` |
-| 4.1 | [AUDIT-UX-15](#audit-ux-15) | P2 | Répartition de l'épargne : toucher « Automatique » efface la répartition personnalisée et sa date | `[OUVERT]` |
-| 4.1 | [AUDIT-UX-16](#audit-ux-16) | P2 | Retirer un appareil notifié : ni confirmation, ni « Annuler », ni message en cas d'échec | `[OUVERT]` |
+| 4.1 | [AUDIT-UX-02](#audit-ux-02) | P2 | Des saisies et des lectures payées en quota sont perdues sans confirmation ni « Annuler » | `[RÉSOLU]` |
+| 4.1 | [AUDIT-UX-04](#audit-ux-04) | P2 | Geste Retour d'Android sans effet dans les feuilles en plusieurs étapes | `[RÉSOLU]` |
+| 4.1 | [AUDIT-UX-14](#audit-ux-14) | P2 | Barème de l'impôt : une tranche se supprime d'un toucher, sans question ni « Annuler » | `[RÉSOLU]` |
+| 4.1 | [AUDIT-UX-15](#audit-ux-15) | P2 | Répartition de l'épargne : toucher « Automatique » efface la répartition personnalisée et sa date | `[RÉSOLU]` |
+| 4.1 | [AUDIT-UX-16](#audit-ux-16) | P2 | Retirer un appareil notifié : ni confirmation, ni « Annuler », ni message en cas d'échec | `[RÉSOLU]` |
 | 4.2 | [AUDIT-UI-18](#audit-ui-18) | P2 | Dons : un nom d'association un peu long cache le montant | `[OUVERT]` |
 | 4.2 | [AUDIT-UX-08](#audit-ux-08) | P2 | Recherche : résultats annoncés mais non montrés, et un mouvement trouvé ouvre la fiche du compte | `[OUVERT]` |
 | 4.2 | [AUDIT-UX-09](#audit-ux-09) | P2 | Journal : deux actions sous chaque ligne, dont une qui se lit comme un état | `[OUVERT]` |

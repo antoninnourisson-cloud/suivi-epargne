@@ -12,6 +12,7 @@ import { localTodayISO, parseISODate, isISODay } from '../lib/dates';
 import { quinzaineWithdrawalTip } from '../lib/finance';
 import { formatEUR, frenchDay } from '../lib/format';
 import { Modal } from './Modal';
+import { useCloseGuard } from './useCloseGuard';
 import { canWithdrawOwn } from '../lib/accountOps';
 import { isQuickAddInterest } from '../lib/commands/quickAdd';
 import { normalizeWishUrl } from '../lib/wishes';
@@ -241,10 +242,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             : !validDate
               ? `Choisissez une date pour pouvoir ${verb}.`
               : null;
-  // Saisie commencée : un toucher sur le voile ne doit pas l'effacer.
+  // Saisie commencée : un toucher sur le voile ne l'efface pas, et la quitter se confirme.
   const dirty = wish
-    ? wishName.trim() !== '' || wishUrl.trim() !== '' || wishPrice > 0
-    : amount > 0 || label.trim() !== '' || (transfer && destId !== '');
+    ? wishName.trim() !== '' || wishUrl.trim() !== '' || wishPrice > 0 || wishPriceUnreadable
+    : amount > 0 || amountUnreadable || label.trim() !== '' || (transfer && destId !== '');
+  const guard = useCloseGuard({ dirty: open && dirty, onClose });
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -310,259 +312,262 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   );
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      label={title}
-      variant="sheet"
-      className="max-w-md p-4 sm:p-6 max-sm:h-[85dvh] flex flex-col"
-      initialFocusRef={initialKind === 'WISH' ? nameRef : amountRef}
-      closeOnScrim={!dirty}
-    >
-      {/* Hauteur fixe sur téléphone : la feuille est ancrée en bas, et un choix plus court (Virement)
+    <>
+      <Modal
+        open={open}
+        onClose={guard.close}
+        label={title}
+        variant="sheet"
+        className="max-w-md p-4 sm:p-6 max-sm:h-[85dvh] flex flex-col"
+        initialFocusRef={initialKind === 'WISH' ? nameRef : amountRef}
+        closeOnScrim={!dirty}
+      >
+        {/* Hauteur fixe sur téléphone : la feuille est ancrée en bas, et un choix plus court (Virement)
           ferait glisser les boutons Dépôt, Retrait, Virement, Envie sous le doigt. */}
-      <form onSubmit={submit} noValidate className="flex-1 flex flex-col">
-        <SheetHeader title={title} onClose={onClose} />
+        <form onSubmit={submit} noValidate className="flex-1 flex flex-col">
+          <SheetHeader title={title} onClose={guard.close} />
 
-        <div className="space-y-5">
-          {/* Texte agrandi (html { font-size: 200% }) : la largeur de la feuille, comptée en rem
+          <div className="space-y-5">
+            {/* Texte agrandi (html { font-size: 200% }) : la largeur de la feuille, comptée en rem
               (requête de conteneur), tombe sous 19 rem et les quatre choix passent en grille de
               2 colonnes, chacun en pilule. Au texte normal, un écran d'au moins 360 px offre plus de
               19 rem : rien ne change. */}
-          <div className="@container">
-            <SegmentedButton
-              label="Type de mouvement"
-              options={kinds}
-              value={type}
-              onChange={k => {
-                setTransferError(null);
-                setType(k);
-              }}
-              width="full"
-              className="max-[359px]:[&>button]:text-xs max-[359px]:[&>button>svg]:hidden @max-[19rem]:min-[360px]:grid @max-[19rem]:min-[360px]:grid-cols-2 @max-[19rem]:min-[360px]:gap-2 @max-[19rem]:min-[360px]:rounded-none @max-[19rem]:min-[360px]:border-0 @max-[19rem]:min-[360px]:overflow-visible @max-[19rem]:min-[360px]:[&>button]:rounded-full @max-[19rem]:min-[360px]:[&>button]:border @max-[19rem]:min-[360px]:[&>button]:border-outline"
-            />
-          </div>
-          {/* Retrait guidé : un lien sous les choix, pas un choix de plus. Sous 360 px, les quatre choix perdent leur icône pour tenir. */}
-          {(onOpenNeed || onOpenAdvance) && !wish && (
-            <div className="-mt-2 flex flex-col items-start">
-              {onOpenNeed && (
-                <button type="button" onClick={onOpenNeed} className={GUIDED_LINK}>
-                  J'ai besoin d'argent : où le prendre ?
-                </button>
-              )}
-              {onOpenAdvance && (
-                <button type="button" onClick={onOpenAdvance} className={GUIDED_LINK}>
-                  J'ai avancé de l'argent : le noter
-                </button>
-              )}
-            </div>
-          )}
-
-          {wish ? (
-            <>
-              <TextField
-                label="Nom"
-                render={p => (
-                  <input
-                    id={p.id}
-                    ref={nameRef}
-                    className={p.className}
-                    value={wishName}
-                    onChange={e => setWishName(e.target.value)}
-                    placeholder="Aspirateur robot, un roman…"
-                    autoComplete="off"
-                    enterKeyHint="next"
-                  />
-                )}
-              />
-              <TextField
-                label="Prix (facultatif)"
-                supporting="Sans prix, l'envie reste à compléter plus tard."
-                render={p => (
-                  <NumberInput
-                    id={p.id}
-                    describedBy={p.describedBy}
-                    invalid={p.invalid}
-                    value={wishPrice}
-                    onChange={setWishPrice}
-                    onUnreadableChange={setWishPriceUnreadable}
-                    min={0}
-                    suffix="€"
-                    placeholder="0,00"
-                    className={`${p.className} tabular-nums`}
-                  />
-                )}
-              />
-              <TextField
-                label="Lien (facultatif)"
-                type="url"
-                inputMode="url"
-                value={wishUrl}
-                onChange={e => {
-                  setWishUrl(e.target.value);
-                  setWishUrlError(null);
+            <div className="@container">
+              <SegmentedButton
+                label="Type de mouvement"
+                options={kinds}
+                value={type}
+                onChange={k => {
+                  setTransferError(null);
+                  setType(k);
                 }}
-                placeholder="https://…"
-                autoComplete="off"
-                error={wishUrlError ?? undefined}
+                width="full"
+                className="max-[359px]:[&>button]:text-xs max-[359px]:[&>button>svg]:hidden @max-[19rem]:min-[360px]:grid @max-[19rem]:min-[360px]:grid-cols-2 @max-[19rem]:min-[360px]:gap-2 @max-[19rem]:min-[360px]:rounded-none @max-[19rem]:min-[360px]:border-0 @max-[19rem]:min-[360px]:overflow-visible @max-[19rem]:min-[360px]:[&>button]:rounded-full @max-[19rem]:min-[360px]:[&>button]:border @max-[19rem]:min-[360px]:[&>button]:border-outline"
               />
-              {wishCategories.length > 0 && (
-                <div>
-                  <p id="quick-wish-category" className="block text-sm font-medium text-on-surface-variant mb-1.5">
-                    Catégorie
-                  </p>
-                  <div
-                    role="group"
-                    aria-labelledby="quick-wish-category"
-                    className="flex flex-wrap gap-x-2 gap-y-4 py-1"
-                  >
-                    {wishCategories.map(c => (
-                      <Chip
-                        key={c}
-                        selected={wishCategory === c}
-                        className={CHIP_TARGET}
-                        onClick={() => setWishCategory(c)}
-                      >
-                        {c}
-                      </Chip>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
-          ) : transfer ? (
-            <>
-              {accountSelect('Compte de départ', accountId, v => {
-                setAccountId(v);
-                if (v === destId) setDestId('');
-              })}
-              {accountSelect("Compte d'arrivée", destId, setDestId, accountId)}
-            </>
-          ) : (
-            accountSelect('Compte', accountId, setAccountId)
-          )}
-
-          {!wish && (
-            <div>
-              <TextField
-                label="Montant"
-                error={
-                  !tooMuch
-                    ? undefined
-                    : account!.parentalCapital > 0
-                      ? `Votre part sur ce compte est de ${formatEUR(account!.ownedAmount)} : la part de vos parents ne peut pas être retirée.`
-                      : `Le solde de ce compte est de ${formatEUR(account!.ownedAmount)} : impossible de retirer davantage.`
-                }
-                render={p => (
-                  <NumberInput
-                    id={p.id}
-                    inputRef={amountRef}
-                    value={amount}
-                    onChange={v => {
-                      setAmount(v);
-                      setAmountSource(v > 0 ? 'typed' : 'empty');
-                    }}
-                    onUnreadableChange={setAmountUnreadable}
-                    suffix="€"
-                    min={0}
-                    describedBy={p.describedBy}
-                    invalid={p.invalid}
-                    className={`${p.className} text-2xl tabular-nums`}
-                  />
+            </div>
+            {/* Retrait guidé : un lien sous les choix, pas un choix de plus. Sous 360 px, les quatre choix perdent leur icône pour tenir. */}
+            {(onOpenNeed || onOpenAdvance) && !wish && (
+              <div className="-mt-2 flex flex-col items-start">
+                {onOpenNeed && (
+                  <button type="button" onClick={onOpenNeed} className={GUIDED_LINK}>
+                    J'ai besoin d'argent : où le prendre ?
+                  </button>
                 )}
-              />
-              {tip && (
-                <Notice icon={Lightbulb} className="mt-2">
-                  <p>
-                    Retiré à cette date, ce montant ne rapporte déjà plus rien depuis le {since}. En attendant le{' '}
-                    {frenchDay(parseISODate(tip.waitUntil))}, vous gardez environ {formatEUR(tip.gain, 0)} d'intérêts.
-                  </p>
-                </Notice>
-              )}
-            </div>
-          )}
-
-          {!transfer && !wish && (
-            <div>
-              <TextField
-                label="Libellé (facultatif)"
-                value={label}
-                onChange={e => setLabel(e.target.value)}
-                placeholder={SUGGESTIONS[dir][0]}
-              />
-              <div role="group" aria-label="Libellés proposés" className="flex flex-wrap gap-x-2 gap-y-4 mt-3 py-1">
-                {chips.map(sug => (
-                  <Chip
-                    key={sug.label}
-                    selected={label === sug.label}
-                    className={CHIP_TARGET}
-                    // Un libellé récent ne reprend son dernier montant que si aucun montant n'a été tapé à la main.
-                    onClick={() => {
-                      if (label === sug.label) {
-                        setLabel('');
-                        return;
-                      }
-                      setLabel(sug.label);
-                      if (sug.amount > 0 && (amount === 0 || amountSource !== 'typed')) prefillAmount(sug.amount);
-                    }}
-                  >
-                    {sug.amount > 0 ? `${sug.label} · ${formatEUR(sug.amount)}` : sug.label}
-                  </Chip>
-                ))}
+                {onOpenAdvance && (
+                  <button type="button" onClick={onOpenAdvance} className={GUIDED_LINK}>
+                    J'ai avancé de l'argent : le noter
+                  </button>
+                )}
               </div>
-              {offerRecentAmount && selectedRecent && (
-                <button
-                  type="button"
-                  onClick={() => prefillAmount(selectedRecent.amount)}
-                  className={`${GUIDED_LINK} mt-1`}
-                >
-                  Reprendre {formatEUR(selectedRecent.amount)}
-                </button>
-              )}
-              {isQuickAddInterest({ type: dir, label }) && (
-                <p className="mt-2 text-sm text-on-surface-variant">
-                  Compté comme intérêts : hors épargne (ni « Placé », ni taux d'épargne).
+            )}
+
+            {wish ? (
+              <>
+                <TextField
+                  label="Nom"
+                  render={p => (
+                    <input
+                      id={p.id}
+                      ref={nameRef}
+                      className={p.className}
+                      value={wishName}
+                      onChange={e => setWishName(e.target.value)}
+                      placeholder="Aspirateur robot, un roman…"
+                      autoComplete="off"
+                      enterKeyHint="next"
+                    />
+                  )}
+                />
+                <TextField
+                  label="Prix (facultatif)"
+                  supporting="Sans prix, l'envie reste à compléter plus tard."
+                  render={p => (
+                    <NumberInput
+                      id={p.id}
+                      describedBy={p.describedBy}
+                      invalid={p.invalid}
+                      value={wishPrice}
+                      onChange={setWishPrice}
+                      onUnreadableChange={setWishPriceUnreadable}
+                      min={0}
+                      suffix="€"
+                      placeholder="0,00"
+                      className={`${p.className} tabular-nums`}
+                    />
+                  )}
+                />
+                <TextField
+                  label="Lien (facultatif)"
+                  type="url"
+                  inputMode="url"
+                  value={wishUrl}
+                  onChange={e => {
+                    setWishUrl(e.target.value);
+                    setWishUrlError(null);
+                  }}
+                  placeholder="https://…"
+                  autoComplete="off"
+                  error={wishUrlError ?? undefined}
+                />
+                {wishCategories.length > 0 && (
+                  <div>
+                    <p id="quick-wish-category" className="block text-sm font-medium text-on-surface-variant mb-1.5">
+                      Catégorie
+                    </p>
+                    <div
+                      role="group"
+                      aria-labelledby="quick-wish-category"
+                      className="flex flex-wrap gap-x-2 gap-y-4 py-1"
+                    >
+                      {wishCategories.map(c => (
+                        <Chip
+                          key={c}
+                          selected={wishCategory === c}
+                          className={CHIP_TARGET}
+                          onClick={() => setWishCategory(c)}
+                        >
+                          {c}
+                        </Chip>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : transfer ? (
+              <>
+                {accountSelect('Compte de départ', accountId, v => {
+                  setAccountId(v);
+                  if (v === destId) setDestId('');
+                })}
+                {accountSelect("Compte d'arrivée", destId, setDestId, accountId)}
+              </>
+            ) : (
+              accountSelect('Compte', accountId, setAccountId)
+            )}
+
+            {!wish && (
+              <div>
+                <TextField
+                  label="Montant"
+                  error={
+                    !tooMuch
+                      ? undefined
+                      : account!.parentalCapital > 0
+                        ? `Votre part sur ce compte est de ${formatEUR(account!.ownedAmount)} : la part de vos parents ne peut pas être retirée.`
+                        : `Le solde de ce compte est de ${formatEUR(account!.ownedAmount)} : impossible de retirer davantage.`
+                  }
+                  render={p => (
+                    <NumberInput
+                      id={p.id}
+                      inputRef={amountRef}
+                      value={amount}
+                      onChange={v => {
+                        setAmount(v);
+                        setAmountSource(v > 0 ? 'typed' : 'empty');
+                      }}
+                      onUnreadableChange={setAmountUnreadable}
+                      suffix="€"
+                      min={0}
+                      describedBy={p.describedBy}
+                      invalid={p.invalid}
+                      className={`${p.className} text-2xl tabular-nums`}
+                    />
+                  )}
+                />
+                {tip && (
+                  <Notice icon={Lightbulb} className="mt-2">
+                    <p>
+                      Retiré à cette date, ce montant ne rapporte déjà plus rien depuis le {since}. En attendant le{' '}
+                      {frenchDay(parseISODate(tip.waitUntil))}, vous gardez environ {formatEUR(tip.gain, 0)} d'intérêts.
+                    </p>
+                  </Notice>
+                )}
+              </div>
+            )}
+
+            {!transfer && !wish && (
+              <div>
+                <TextField
+                  label="Libellé (facultatif)"
+                  value={label}
+                  onChange={e => setLabel(e.target.value)}
+                  placeholder={SUGGESTIONS[dir][0]}
+                />
+                <div role="group" aria-label="Libellés proposés" className="flex flex-wrap gap-x-2 gap-y-4 mt-3 py-1">
+                  {chips.map(sug => (
+                    <Chip
+                      key={sug.label}
+                      selected={label === sug.label}
+                      className={CHIP_TARGET}
+                      // Un libellé récent ne reprend son dernier montant que si aucun montant n'a été tapé à la main.
+                      onClick={() => {
+                        if (label === sug.label) {
+                          setLabel('');
+                          return;
+                        }
+                        setLabel(sug.label);
+                        if (sug.amount > 0 && (amount === 0 || amountSource !== 'typed')) prefillAmount(sug.amount);
+                      }}
+                    >
+                      {sug.amount > 0 ? `${sug.label} · ${formatEUR(sug.amount)}` : sug.label}
+                    </Chip>
+                  ))}
+                </div>
+                {offerRecentAmount && selectedRecent && (
+                  <button
+                    type="button"
+                    onClick={() => prefillAmount(selectedRecent.amount)}
+                    className={`${GUIDED_LINK} mt-1`}
+                  >
+                    Reprendre {formatEUR(selectedRecent.amount)}
+                  </button>
+                )}
+                {isQuickAddInterest({ type: dir, label }) && (
+                  <p className="mt-2 text-sm text-on-surface-variant">
+                    Compté comme intérêts : hors épargne (ni « Placé », ni taux d'épargne).
+                  </p>
+                )}
+              </div>
+            )}
+
+            {!wish && (
+              <TextField
+                label="Date"
+                type="date"
+                value={date}
+                onChange={e => setDate(e.target.value)}
+                error={!validDate ? 'Choisissez une date.' : undefined}
+              />
+            )}
+          </div>
+
+          {transferError && (
+            <Notice tone="error" className="mt-5">
+              {transferError}
+            </Notice>
+          )}
+          <div className="flex-1" />
+          <SheetFooter
+            note={
+              whyDisabled && (
+                <p id="quick-add-why" className="mb-2 text-sm text-on-surface-variant text-center">
+                  {whyDisabled}
                 </p>
-              )}
-            </div>
-          )}
-
-          {!wish && (
-            <TextField
-              label="Date"
-              type="date"
-              value={date}
-              onChange={e => setDate(e.target.value)}
-              error={!validDate ? 'Choisissez une date.' : undefined}
-            />
-          )}
-        </div>
-
-        {transferError && (
-          <Notice tone="error" className="mt-5">
-            {transferError}
-          </Notice>
-        )}
-        <div className="flex-1" />
-        <SheetFooter
-          note={
-            whyDisabled && (
-              <p id="quick-add-why" className="mb-2 text-sm text-on-surface-variant text-center">
-                {whyDisabled}
-              </p>
-            )
-          }
-        >
-          <Button
-            type="submit"
-            disabled={!canSubmit}
-            aria-describedby={whyDisabled ? 'quick-add-why' : undefined}
-            className="w-full"
+              )
+            }
           >
-            {transfer ? 'Enregistrer le virement' : 'Ajouter'}
-          </Button>
-        </SheetFooter>
-      </form>
-    </Modal>
+            <Button
+              type="submit"
+              disabled={!canSubmit}
+              aria-describedby={whyDisabled ? 'quick-add-why' : undefined}
+              className="w-full"
+            >
+              {transfer ? 'Enregistrer le virement' : 'Ajouter'}
+            </Button>
+          </SheetFooter>
+        </form>
+      </Modal>
+      {guard.question}
+    </>
   );
 };

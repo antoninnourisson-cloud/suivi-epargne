@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Geste Retour (une entrée d'historique par fenêtre) et clavier à l'écran (la feuille du bas
 // remonte au-dessus du clavier).
+import { useState } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Modal } from './Modal';
 
 const settle = () => new Promise<void>(r => setTimeout(r, 30));
@@ -76,19 +77,90 @@ describe('Geste Retour', () => {
     expect(low).not.toHaveBeenCalled();
   });
 
-  it("voile qui ne ferme pas : Retour laisse la fenêtre ouverte et remet l'entrée", async () => {
+  it('feuille à étapes : Retour mène à l’étape 1, puis ferme (le voile qui ne ferme pas n’y change rien)', async () => {
     const onClose = vi.fn();
+    const Steps = () => {
+      const [step, setStep] = useState(2);
+      return (
+        <Modal
+          open
+          onClose={onClose}
+          label="Parcours"
+          variant="page"
+          closeOnScrim={false}
+          onBack={step === 2 ? () => setStep(1) : undefined}
+        >
+          <button>Étape {step}</button>
+        </Modal>
+      );
+    };
+    render(<Steps />);
+    await goBack();
+    expect(screen.getByRole('button', { name: 'Étape 1' })).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    await goBack();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('étape précédente : l’entrée est remise aussitôt, un second Retour immédiat ne quitte pas l’écran', async () => {
     render(
-      <Modal open onClose={onClose} label="Parcours" variant="page" closeOnScrim={false}>
+      <Modal open onClose={() => {}} label="Parcours" onBack={() => {}}>
         <button>Ok</button>
       </Modal>,
     );
+    const seen: unknown[] = [];
+    const look = () => seen.push(entryState()?.pecModal);
+    window.addEventListener('popstate', look);
     await goBack();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'Parcours' })).toBeTruthy();
+    window.removeEventListener('popstate', look);
+    expect(seen).toEqual([true]);
+  });
+
+  it('deux Retours très rapprochés sous une question : l’historique ne recule jamais d’un cran de trop', async () => {
+    window.history.replaceState({ avant: true }, '');
+    // Horloge des fenêtres arrêtée : le second Retour arrive toujours avant que l'entrée soit remise.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const Host = () => {
+      const [asking, setAsking] = useState(false);
+      return (
+        <>
+          <Modal open onClose={() => setAsking(true)} label="Saisie">
+            <button>A</button>
+          </Modal>
+          <Modal open={asking} onClose={() => setAsking(false)} label="Question">
+            <button onClick={() => setAsking(false)}>Continuer</button>
+          </Modal>
+        </>
+      );
+    };
+    render(<Host />);
+    const quickBack = async () => {
+      // `act` et non `findBy` : l'attente de Testing Library compte sur l'horloge arrêtée.
+      await act(async () => {
+        const served = new Promise<void>(r => window.addEventListener('popstate', () => r(), { once: true }));
+        window.history.back();
+        await served;
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Continuer' }));
+    };
+    await quickBack();
+    await quickBack();
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    vi.useRealTimers();
     expect(entryState()?.pecModal).toBe(true);
+    cleanup();
+    await vi.waitFor(() => expect(window.history.state).toEqual({ avant: true }));
+    // Un Retour compté en trop ne mange pas le geste suivant.
+    const onClose = vi.fn();
+    render(
+      <Modal open onClose={onClose} label="Suivante">
+        <button>B</button>
+      </Modal>,
+    );
     await goBack();
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("fenêtre qui reste ouverte après Retour (confirmation d'abandon) : l'entrée revient", async () => {

@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { NeedMoneySheet, type NeedMoneySheetProps } from './NeedMoneySheet';
 import { emptyData } from '../../lib/schema';
 import { DEFAULT_FISCAL_CONFIG } from '../../constants';
+import { must } from '../../lib/must';
 import { AccountType, type SavingsAccount } from '../../types';
 import type { EmergencyFund } from '../../lib/planning';
 
@@ -201,6 +202,19 @@ describe('NeedMoneySheet', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Voir où le prendre' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Retour' }));
     expect(within(dialog).getByLabelText("Montant dont j'ai besoin")).toBeTruthy();
+  });
+
+  it('revenir à l’étape 1 garde une ligne corrigée, sauf si le montant change', () => {
+    const { dialog } = setup();
+    ask(dialog, '800');
+    const taken = () => must(within(dialog).getAllByRole<HTMLInputElement>('textbox')[0], 'montant de la ligne');
+    fireEvent.change(taken(), { target: { value: '650' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retour' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Voir où le prendre' }));
+    expect(taken().value).toBe('650');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retour' }));
+    ask(dialog, '900');
+    expect(taken().value).toBe('900');
   });
 
   it('sans compte courant : de simples retraits ; sans épargne : rien à proposer', () => {

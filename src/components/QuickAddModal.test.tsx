@@ -53,15 +53,18 @@ describe('QuickAddModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('saisie commencée : le voile ne ferme plus, Échap et « Fermer » si', () => {
+  it('saisie commencée : le voile ne ferme plus, Échap et « Fermer » demandent d’abord', () => {
     const { onClose, scrim } = setup();
     fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '42' } });
     fireEvent.click(scrim);
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuer la saisie' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Abandonner' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('un libellé proposé suffit aussi à protéger la saisie', () => {

@@ -286,6 +286,25 @@ describe('Rituel : répartition et enregistrement', () => {
     expect(screen.getByText(/reste(nt)? à faire : la carte « Ma paie » les? garde\.$/)).toBeTruthy();
   });
 
+  it('retour à l’étape 1 sans rien changer : montants corrigés retrouvés ; autre montant reçu : remis au conseil (AUDIT-UX-02)', () => {
+    setup(makeDoc());
+    toPlan();
+    const advised = toSaveValue();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Montant fait pour Livret A' }), { target: { value: '123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
+    toPlan();
+    expect(toSaveValue()).toBe(123);
+    fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
+    const received = amountField().value;
+    fireEvent.change(amountField(), { target: { value: '2100' } });
+    toPlan();
+    expect(toSaveValue()).not.toBe(123);
+    fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
+    fireEvent.change(amountField(), { target: { value: received } });
+    toPlan();
+    expect(toSaveValue()).toBe(advised);
+  });
+
   it('« + Autre compte » : une ligne ajoutée, faite, hors plan conseillé', () => {
     const props = setup(makeDoc());
     toPlan();

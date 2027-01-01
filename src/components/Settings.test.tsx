@@ -6,7 +6,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useState } from 'react';
 import { render, screen, fireEvent, act, cleanup, within } from '@testing-library/react';
 import { Settings } from './Settings';
-import { ToastContext } from './Toast';
+import { ToastContext, type ToastItem } from './Toast';
 import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
 import type { FiscalConfig, WorkBenefits } from '../types';
 import { computeIncome } from '../lib/finance';
@@ -226,6 +226,26 @@ describe('Paramètres : affichage des taux et du thème', () => {
     expect(screen.queryByDisplayValue(/999\s?999\s?999/)).toBeNull();
   });
 
+  it('tranche supprimée par erreur : « Annuler » rend le barème exact (AUDIT-UX-14)', () => {
+    const toast = vi.fn<(t: Omit<ToastItem, 'id'>) => string>(() => 't');
+    render(
+      <ToastContext.Provider value={toast}>
+        <Harness />
+      </ToastContext.Provider>,
+    );
+    const before = latest.fiscal.taxBrackets;
+    fireEvent.click(screen.getByRole('button', { name: /^Fiscalité et barème/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer la tranche 2' }));
+    fireEvent.click(screen.getByText('quitter-ecran'));
+    expect(latest.fiscal.taxBrackets).toHaveLength(before.length - 1);
+    const undo = toast.mock.lastCall?.[0];
+    expect(undo?.message).toMatch(/^Tranche à 11\s% supprimée$/);
+    act(() => undo?.action?.onClick());
+    expect(latest.fiscal.taxBrackets).toEqual(before);
+    // Cartes ouvertes mémorisées sur l'appareil : le test suivant part d'un écran neuf.
+    localStorage.clear();
+  });
+
   it('recrée la tranche « et au-delà » si elle a été supprimée, et ajoute les autres avant elle', () => {
     render(<Harness />);
     const count = DEFAULT_FISCAL_CONFIG.taxBrackets.length;
@@ -238,7 +258,10 @@ describe('Paramètres : affichage des taux et du thème', () => {
     fireEvent.click(screen.getByText('quitter-ecran'));
     const brackets = latest.fiscal.taxBrackets;
     expect(brackets).toHaveLength(count + 1);
-    expect(brackets[count - 1]).toEqual({ limit: 0, rate: 0 });
+    // Au-dessus de la limite précédente et au taux de la dernière : l'impôt ne change pas avant la saisie.
+    expect(brackets[count - 1].limit).toBeGreaterThan(brackets[count - 2].limit);
+    expect(brackets[count - 1].rate).toBe(brackets[count].rate);
+    expect(screen.queryByText(/Au-delà de 0/)).toBeNull();
     expect(brackets[count].limit).toBe(Infinity);
   });
 

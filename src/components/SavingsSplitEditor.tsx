@@ -4,11 +4,12 @@
 // plafond) ou personnalisée (ex. 50 % Livret A, 50 % Assurance Vie), avec une date de
 // début facultative (ex. après la restitution du capital parental).
 // ================================================
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { SavingsAccount, AccountType, FiscalConfig } from '../types';
 import { computePlacementStrategy, isSavingsAccount, missingSplitAccounts, splitHasShares } from '../lib/finance';
 import { Plus, X } from 'lucide-react';
 import { NumberInput } from './NumberInput';
+import { useUndoToast } from './Toast';
 import { Badge, Button, IconButton, SegmentedButton, MoneyText, Notice } from './ui';
 import { formatRate, slashDay } from '../lib/format';
 
@@ -45,8 +46,23 @@ export const SavingsSplitEditor: React.FC<Props> = ({
   );
 
   const nameOf = (id: string) => accounts.find(a => a.id === id)?.name ?? 'Compte supprimé';
-  const setRows = (rows: Split) => onChange(rows.length > 0 ? rows : undefined, rows.length > 0 ? from : undefined);
+  // Passer en automatique vide la répartition du fichier : l'écran la garde, pour y revenir.
+  const [aside, setAside] = useState<{ split: Split; from: string | undefined } | null>(null);
+  const undoToast = useUndoToast();
+  const latest = useRef({ custom, onChange });
+  latest.current = { custom, onChange };
+  const toAuto = () => {
+    if (!split || !custom) return;
+    setAside({ split, from });
+    onChange(undefined, undefined);
+    undoToast('Répartition automatique : vos pourcentages ne servent plus', () => {
+      // Une répartition refaite entre-temps est plus récente : elle reste.
+      if (!latest.current.custom) latest.current.onChange(split, from);
+    });
+  };
+  const setRows = (rows: Split) => (rows.length > 0 ? onChange(rows, from) : toAuto());
   const enableCustom = () => {
+    if (aside) return onChange(aside.split, aside.from);
     const la = eligible.find(a => a.type === AccountType.LIVRET_A);
     const av = eligible.find(a => a.type === AccountType.ASSURANCE_VIE);
     const rows =
@@ -65,7 +81,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
         label="Mode de répartition"
         value={custom ? 'custom' : 'auto'}
         onChange={v => {
-          if (v === 'auto') onChange(undefined, undefined);
+          if (v === 'auto') toAuto();
           else if (!custom) enableCustom();
         }}
         options={[

@@ -3,7 +3,7 @@
 // de paie, relevé, avis d'imposition, annuler), la clé Gemini manquante, le fichier
 // introuvable et le partage refusé. L'adresse est nettoyée dans tous les cas.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { emptyData } from '../../lib/schema';
 
 const take = vi.fn<() => Promise<File | null>>();
@@ -132,6 +132,11 @@ describe('Partager vers Pécule', () => {
     (stubProps.TaxNoticePanel.onSetParts as (p: number) => void)(2);
     const update = vi.mocked(props.data.setFiscalConfig).mock.calls[0][0] as (prev: object) => object;
     expect(update({ a: 1 })).toEqual({ a: 1, lepHouseholdParts: 2 });
+    // Lecture en cours ou pas encore enregistrée : la croix demande d'abord.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fermer' })[0]);
+    expect(props.onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: "Revenir à l'avis" }));
+    act(() => (stubProps.TaxNoticePanel.onPending as (p: boolean) => void)(false));
     fireEvent.click(screen.getAllByRole('button', { name: 'Fermer' })[0]);
     expect(props.onDone).toHaveBeenCalled();
   });

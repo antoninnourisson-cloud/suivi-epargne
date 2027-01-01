@@ -76,7 +76,12 @@ test.describe('J’ai besoin d’argent (démo, téléphone)', () => {
     await expect(lines.last()).toContainText(/d'impôt et de prélèvements sociaux/);
     await expect(sheet.getByText(/^Votre épargne de précaution passera à .*, sous son objectif de/)).toBeVisible();
     await shot(page, 'r2-precaution');
+    // Besoin commencé : la croix demande d'abord.
     await sheet.getByRole('button', { name: 'Fermer' }).click();
+    await page
+      .getByRole('dialog', { name: 'Abandonner cette saisie ?' })
+      .getByRole('button', { name: 'Abandonner' })
+      .click();
 
     sheet = await openNeed(page);
     await sheet.getByLabel("Montant dont j'ai besoin").fill('800');

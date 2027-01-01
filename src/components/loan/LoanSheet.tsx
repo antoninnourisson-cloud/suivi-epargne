@@ -11,6 +11,7 @@ import { isISODay } from '../../lib/dates';
 import { readLoanDocument } from '../../services/captureReader';
 import { CaptureReader } from '../capture/CaptureReader';
 import { Modal } from '../Modal';
+import { useChanged, useCloseGuard } from '../useCloseGuard';
 import { NumberInput } from '../NumberInput';
 import { Button, SheetFooter, TextField, SheetHeader, Notice } from '../ui';
 
@@ -58,6 +59,12 @@ export const LoanSheet: React.FC<LoanSheetProps> = ({
   const [unreadable, setUnreadable] = useState<Partial<Record<NumberField, boolean>>>({});
   const [nextOn, setNextOn] = useState(loan?.nextOn ?? '');
   const [submitted, setSubmitted] = useState(false);
+
+  const changed = useChanged([values, nextOn]);
+  const guard = useCloseGuard({
+    dirty: changed || readNotes !== null || Object.values(unreadable).some(Boolean),
+    onClose,
+  });
 
   const { monthly, count } = values;
   // Champs facultatifs : laissés vides, ils valent « aucun ».
@@ -191,90 +198,100 @@ export const LoanSheet: React.FC<LoanSheetProps> = ({
 
   const title = loan ? 'Modifier le prêt' : 'Votre prêt étudiant';
   return (
-    <Modal open onClose={onClose} label={title} variant="sheet" closeOnScrim={false} className="sm:max-w-lg p-4 sm:p-6">
-      <SheetHeader title={title} onClose={onClose} />
-      <form onSubmit={submit} className="space-y-4" noValidate>
-        <Button variant="tonal" onClick={() => setReading(true)}>
-          <FileSearch className="w-4 h-4" aria-hidden="true" /> Lire le tableau d'amortissement
-        </Button>
-        {readNotes && (
-          <Notice role="status" tone="good">
-            <p>Fiche remplie d'après le document : vérifiez avant d'enregistrer.</p>
-            {readNotes.map(n => (
-              <p key={n} className="font-medium">
-                {n}
-              </p>
-            ))}
-          </Notice>
-        )}
-        {number('monthly', 'Mensualité (€)', 'Le montant prélevé, assurance comprise.')}
-        <TextField
-          label="Prochain prélèvement"
-          type="date"
-          min={today}
-          value={nextOn}
-          onChange={e => setNextOn(e.target.value)}
-          error={shown('nextOn')}
-        />
-        {number('count', 'Mensualités restantes', 'Celle du prochain prélèvement comprise.')}
-        {number('parents', 'Dont payées par vos parents', "Les premières. Vide s'ils n'en paient aucune.")}
-        {number(
-          'reserve',
-          'Réservé au prêt (€)',
-          'Une part de votre épargne, gardée pour vos mensualités. Elle reste sur vos comptes.',
-        )}
-        <details open={termsOpen} onToggle={e => setTermsOpen(e.currentTarget.open)} className="group">
-          <summary className="list-none cursor-pointer min-h-12 flex items-center justify-between gap-3 text-sm font-medium text-on-surface [&::-webkit-details-marker]:hidden">
-            Pour simuler un remboursement d'avance (facultatif)
-            <ChevronDown
-              className="w-5 h-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180"
-              aria-hidden="true"
-            />
-          </summary>
-          <div className="space-y-4 pt-2">
-            {number(
-              'capital',
-              'Capital restant dû (€)',
-              "Avant le prochain prélèvement, écrit sur le tableau d'amortissement.",
-              true,
-            )}
-            {number(
-              'rate',
-              'Taux du prêt (%)',
-              terms?.ok
-                ? `Assurance et frais : environ ${formatEUR(terms.costs)} par mois.`
-                : 'Le taux annuel, hors assurance.',
-              true,
-            )}
-          </div>
-        </details>
-        {preview && (
-          <div className="rounded-xl bg-surface-container p-4 text-sm text-on-surface space-y-1.5" aria-live="polite">
-            <p className="font-medium">
-              {formatEUR(preview.toPay)} à prélever, jusqu'au {longDay(preview.endsOn)}.
-            </p>
-            {[relayText(preview), reserveText(preview)].map(
-              text =>
-                text && (
-                  <p key={text} className="text-on-surface-variant">
-                    {text}
-                  </p>
-                ),
-            )}
-          </div>
-        )}
-        <SheetFooter>
-          {onRemove && (
-            <Button variant="text" onClick={onRemove} className="mr-auto">
-              Retirer
-            </Button>
-          )}
-          <Button variant="text" onClick={onClose}>
-            Annuler
+    <>
+      <Modal
+        open
+        onClose={guard.close}
+        label={title}
+        variant="sheet"
+        closeOnScrim={false}
+        className="sm:max-w-lg p-4 sm:p-6"
+      >
+        <SheetHeader title={title} onClose={guard.close} />
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          <Button variant="tonal" onClick={() => setReading(true)}>
+            <FileSearch className="w-4 h-4" aria-hidden="true" /> Lire le tableau d'amortissement
           </Button>
-          <Button type="submit">{loan ? 'Enregistrer' : 'Ajouter le prêt'}</Button>
-        </SheetFooter>
-      </form>
-    </Modal>
+          {readNotes && (
+            <Notice role="status" tone="good">
+              <p>Fiche remplie d'après le document : vérifiez avant d'enregistrer.</p>
+              {readNotes.map(n => (
+                <p key={n} className="font-medium">
+                  {n}
+                </p>
+              ))}
+            </Notice>
+          )}
+          {number('monthly', 'Mensualité (€)', 'Le montant prélevé, assurance comprise.')}
+          <TextField
+            label="Prochain prélèvement"
+            type="date"
+            min={today}
+            value={nextOn}
+            onChange={e => setNextOn(e.target.value)}
+            error={shown('nextOn')}
+          />
+          {number('count', 'Mensualités restantes', 'Celle du prochain prélèvement comprise.')}
+          {number('parents', 'Dont payées par vos parents', "Les premières. Vide s'ils n'en paient aucune.")}
+          {number(
+            'reserve',
+            'Réservé au prêt (€)',
+            'Une part de votre épargne, gardée pour vos mensualités. Elle reste sur vos comptes.',
+          )}
+          <details open={termsOpen} onToggle={e => setTermsOpen(e.currentTarget.open)} className="group">
+            <summary className="list-none cursor-pointer min-h-12 flex items-center justify-between gap-3 text-sm font-medium text-on-surface [&::-webkit-details-marker]:hidden">
+              Pour simuler un remboursement d'avance (facultatif)
+              <ChevronDown
+                className="w-5 h-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="space-y-4 pt-2">
+              {number(
+                'capital',
+                'Capital restant dû (€)',
+                "Avant le prochain prélèvement, écrit sur le tableau d'amortissement.",
+                true,
+              )}
+              {number(
+                'rate',
+                'Taux du prêt (%)',
+                terms?.ok
+                  ? `Assurance et frais : environ ${formatEUR(terms.costs)} par mois.`
+                  : 'Le taux annuel, hors assurance.',
+                true,
+              )}
+            </div>
+          </details>
+          {preview && (
+            <div className="rounded-xl bg-surface-container p-4 text-sm text-on-surface space-y-1.5" aria-live="polite">
+              <p className="font-medium">
+                {formatEUR(preview.toPay)} à prélever, jusqu'au {longDay(preview.endsOn)}.
+              </p>
+              {[relayText(preview), reserveText(preview)].map(
+                text =>
+                  text && (
+                    <p key={text} className="text-on-surface-variant">
+                      {text}
+                    </p>
+                  ),
+              )}
+            </div>
+          )}
+          <SheetFooter>
+            {onRemove && (
+              <Button variant="text" onClick={onRemove} className="mr-auto">
+                Retirer
+              </Button>
+            )}
+            <Button variant="text" onClick={guard.close}>
+              Annuler
+            </Button>
+            <Button type="submit">{loan ? 'Enregistrer' : 'Ajouter le prêt'}</Button>
+          </SheetFooter>
+        </form>
+      </Modal>
+      {guard.question}
+    </>
   );
 };

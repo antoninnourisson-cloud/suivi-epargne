@@ -14,19 +14,28 @@ import { NumberField } from './settings/fields';
 import { openSettingsSection } from './settings/sections';
 import { FILE_MAX_BYTES } from '../lib/fileLimit';
 import { fileToBase64 } from '../lib/readFile';
+import { createKeptState, createState, useKeptState } from '../lib/keptState';
+import { useUndoToast } from './Toast';
+import { useCloseGuard } from './useCloseGuard';
+
+/** Avis lu dans les Paramètres et pas encore enregistré : gardé quand on change d'écran. */
+const settingsDraft = createKeptState<TaxNoticeData | null>(null);
 
 interface Props {
   geminiApiKey: string;
   rfrByYear: Record<string, number>;
   householdParts?: number;
   onSave: (year: number, rfr: number) => void;
-  onSetParts: (parts: number) => void;
+  /** `undefined` : aucune valeur, comme avant le premier avis. */
+  onSetParts: (parts: number | undefined) => void;
   /** Soldes déjà enregistrés par année de revenus (facultatif : sans, le solde lu n'est pas gardé). */
   balances?: Record<string, TaxNoticeBalance>;
   /** Garde le solde lu sur l'avis (`undefined` : l'avis n'en donne pas, l'ancien est retiré). */
   onSaveBalance?: (year: number, balance: TaxNoticeBalance | undefined) => void;
   /** Avis déjà reçu (« Partager vers Pécule ») : lu dès l'ouverture. */
   initialFile?: File;
+  /** Une lecture est en cours, ou lue et pas enregistrée : la feuille qui contient le panneau demande avant de fermer. */
+  onPending?: (pending: boolean) => void;
 }
 
 export const TaxNoticePanel: React.FC<Props> = ({
@@ -38,11 +47,27 @@ export const TaxNoticePanel: React.FC<Props> = ({
   balances,
   onSaveBalance,
   initialFile,
+  onPending,
 }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [keyProblem, setKeyProblem] = useState(false);
-  const [draft, setDraft] = useState<TaxNoticeData | null>(null);
+  const [kept] = useState(() => (initialFile ? createState<TaxNoticeData | null>(null) : settingsDraft));
+  const draft = useKeptState(kept);
+  const setDraft = kept.set;
+  const undoToast = useUndoToast();
+  // « Annuler » arrive plus tard : il compare et écrit avec les valeurs du moment.
+  const latest = useRef({ rfrByYear, householdParts, balances, onSave, onSetParts, onSaveBalance });
+  latest.current = { rfrByYear, householdParts, balances, onSave, onSetParts, onSaveBalance };
+  const pending = busy || draft !== null;
+  useEffect(() => onPending?.(pending), [pending, onPending]);
+  const guard = useCloseGuard({
+    dirty: true,
+    onClose: () => setDraft(null),
+    title: 'Abandonner cet avis ?',
+    message: 'La lecture a déjà compté dans votre quota Gemini : il faudra la refaire pour retrouver ces valeurs.',
+    cancelLabel: 'Continuer la relecture',
+  });
   const fileRef = useRef<HTMLInputElement>(null);
   const embedded = useInSettingsCard();
   const thisYear = clockDate().getFullYear();
@@ -94,6 +119,22 @@ export const TaxNoticePanel: React.FC<Props> = ({
       setBusy(false);
     }
   }
+
+  const saveNotice = (year: number, rfr: number, data: TaxNoticeData) => {
+    const before = { rfr: rfrByYear[String(year)] ?? 0, parts: householdParts, balance: balances?.[String(year)] };
+    const newParts = data.parts && data.parts !== householdParts ? data.parts : undefined;
+    onSave(year, rfr);
+    if (newParts !== undefined) onSetParts(newParts);
+    onSaveBalance?.(year, data.balance);
+    setDraft(null);
+    undoToast(`Avis sur les revenus ${year} enregistré`, () => {
+      const now = latest.current;
+      // Une valeur corrigée entre-temps est plus récente que l'avis : elle reste.
+      if (now.rfrByYear[String(year)] === rfr) now.onSave(year, before.rfr);
+      if (newParts !== undefined && now.householdParts === newParts) now.onSetParts(before.parts);
+      now.onSaveBalance?.(year, before.balance);
+    });
+  };
 
   const body = (
     <>
@@ -158,18 +199,10 @@ export const TaxNoticePanel: React.FC<Props> = ({
           {draft.balance && <p>{taxBalanceSentence(draft.balance)}</p>}
           <p className="text-xs">Vérifiez ces valeurs sur votre avis avant d'enregistrer.</p>
           <div className="flex flex-wrap gap-2 mt-3">
-            <Button
-              type="button"
-              onClick={() => {
-                onSave(draft.incomeYear!, draft.rfr!);
-                if (draft.parts && draft.parts !== householdParts) onSetParts(draft.parts);
-                onSaveBalance?.(draft.incomeYear!, draft.balance);
-                setDraft(null);
-              }}
-            >
+            <Button type="button" onClick={() => saveNotice(draft.incomeYear!, draft.rfr!, draft)}>
               <Check className="w-4 h-4" aria-hidden="true" /> Enregistrer
             </Button>
-            <Button type="button" variant="text" onClick={() => setDraft(null)}>
+            <Button type="button" variant="text" onClick={guard.close}>
               <X className="w-4 h-4" aria-hidden="true" /> Annuler
             </Button>
           </div>
@@ -193,6 +226,7 @@ export const TaxNoticePanel: React.FC<Props> = ({
           Revenus {lastBalance[0]} · {taxBalanceSentence(lastBalance[1])}
         </p>
       )}
+      {guard.question}
       <Hint className="mt-2">Vide (0) = estimé d'après vos fiches de paie ou votre salaire.</Hint>
     </>
   );

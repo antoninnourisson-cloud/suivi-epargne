@@ -359,6 +359,7 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
     fireEvent.click(screen.getByRole('button', { name: 'Importer' }));
     expect(screen.getByRole('alert').textContent).toBe('Refusé par la commande');
     fireEvent.click(screen.getByRole('button', { name: 'Autre relevé' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Abandonner' }));
     expect(screen.getByRole('button', { name: /Choisir le relevé/ })).toBeTruthy();
   });
 

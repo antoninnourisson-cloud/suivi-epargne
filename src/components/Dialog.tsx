@@ -49,6 +49,7 @@ export const Dialog: React.FC<{ state: DialogState; onClose: () => void }> = ({ 
       onClose={onClose}
       label={state.title}
       className="max-w-sm sm:max-w-md p-6"
+      closeOnScrim={state.kind !== 'prompt' || value === (state.defaultValue || '')}
       initialFocusRef={state.danger && state.kind === 'confirm' ? cancelRef : undefined}
     >
       {state.danger && <AlertTriangle className="w-6 h-6 mx-auto mb-4 text-error" aria-hidden="true" />}

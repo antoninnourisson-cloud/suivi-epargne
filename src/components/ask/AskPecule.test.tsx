@@ -138,6 +138,8 @@ describe('Demander à Pécule', () => {
     fireEvent.click(screen.getByRole('button', { name: ASK_SUGGESTIONS[1] }));
     expect(screen.getByRole('status').textContent).toMatch(/réfléchit/);
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Partir' }));
     expect(props.onClose).toHaveBeenCalled();
     unmount();
     resolve('trop tard');

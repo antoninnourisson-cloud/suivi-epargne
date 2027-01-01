@@ -19,10 +19,13 @@ import {
   transportExemptShare,
   transportExemptUntil,
   TRANSPORT_MANDATORY_SHARE,
+  withBracketBack,
+  withNewBracket,
 } from '../../lib/finance';
 import { LATEST_TAX_SCALE, SOCIAL_CHARGES_LIFE_INSURANCE } from '../../constants';
 import { EPS, round2 } from '../../lib/money';
 import { Button, IconButton, MoneyText, Notice } from '../ui';
+import { useUndoToast } from '../Toast';
 import { fractionToPercent } from '../../lib/numbers';
 import { CardSubheading, Hint } from './SettingsCard';
 import { NumberField, SwitchRow } from './fields';
@@ -284,19 +287,14 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
       ...prev,
       taxBrackets: prev.taxBrackets.map((b, i) => (i === index ? { ...b, [field]: value } : b)),
     }));
-  // Nouvelle tranche : avant la dernière si celle-ci est « et au-delà » (l'ordre reste juste).
-  // Sans tranche « et au-delà » (supprimée), la nouvelle la recrée : sinon le revenu au-dessus
-  // de la dernière limite ne serait plus imposé.
-  const addBracket = () =>
-    setFiscal(prev => {
-      const list = prev.taxBrackets;
-      const last = list[list.length - 1];
-      if (last && isUnlimited(last.limit))
-        return { ...prev, taxBrackets: [...list.slice(0, -1), { limit: 0, rate: 0 }, last] };
-      return { ...prev, taxBrackets: [...list, { limit: Infinity, rate: last?.rate ?? 0 }] };
-    });
-  const removeBracket = (index: number) =>
+  const addBracket = () => setFiscal(prev => ({ ...prev, taxBrackets: withNewBracket(prev.taxBrackets) }));
+  const undoToast = useUndoToast();
+  const removeBracket = (index: number, bracket: TaxBracket) => {
     setFiscal(prev => ({ ...prev, taxBrackets: prev.taxBrackets.filter((_, i) => i !== index) }));
+    undoToast(`Tranche à ${pctText(bracket.rate)} supprimée`, () =>
+      setFiscal(prev => ({ ...prev, taxBrackets: withBracketBack(prev.taxBrackets, bracket, index) })),
+    );
+  };
   const changeDecote = (field: 'single' | 'threshold', value: number) =>
     setFiscal(prev => ({
       ...prev,
@@ -479,7 +477,7 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
                   label={`Supprimer la tranche ${index + 1}`}
                   icon={Trash2}
                   tone="danger"
-                  onClick={() => removeBracket(index)}
+                  onClick={() => removeBracket(index, bracket)}
                   className="mt-7.5"
                 />
               </li>

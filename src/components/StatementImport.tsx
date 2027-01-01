@@ -9,6 +9,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileText, KeyRound, Loader2, Upload } from 'lucide-react';
 import { AccountType, type SavingsAccount } from '../types';
 import { Modal } from './Modal';
+import { useCloseGuard } from './useCloseGuard';
 import { Button, fieldClass, MoneyText, SheetFooter, SheetHeader, Notice } from './ui';
 import { Disclosure } from './pilot/Disclosure';
 import { Term } from './glossary/Term';
@@ -246,6 +247,44 @@ export const StatementImport: React.FC<StatementImportProps> = ({
   // avant de valider, avec le message même qu'aurait l'enregistrement.
   const check = useMemo(() => (items.length > 0 ? importStatement({ accounts }, { items }) : null), [items, accounts]);
   const blocking = check && !check.ok ? check.error : null;
+
+  // Déjà repris autrement (« Ajouter aux abonnements »…) et plus rien à importer : rien à perdre.
+  const allUsed = applied && items.length === 0 && !after;
+  const guard = useCloseGuard({
+    dirty: step === 'reading' || step === 'columns' || (step === 'review' && !allUsed),
+    onClose,
+    title: step === 'reading' ? 'Arrêter la lecture ?' : 'Abandonner ce relevé ?',
+    message:
+      step === 'reading'
+        ? 'Ce qui a été lu sera perdu, et il faudra recommencer.'
+        : "Rien n'est encore importé : il faudra relire le fichier pour retrouver ces lignes.",
+    confirmLabel: step === 'reading' ? 'Arrêter' : 'Abandonner',
+    cancelLabel: step === 'reading' ? 'Attendre la lecture' : 'Continuer la relecture',
+  });
+  const toPick = () => {
+    setStep('pick');
+    setData(null);
+    setChoices([]);
+    setCsv(null);
+    setError(null);
+    setAfter(null);
+    setApplied(false);
+  };
+  // Relecture d'un tableau CSV : Retour mène à ses colonnes, gardées telles quelles.
+  const toColumns = () => {
+    setStep('columns');
+    setData(null);
+    setChoices([]);
+    setError(null);
+    setAfter(null);
+    setApplied(false);
+  };
+  const back =
+    step === 'review'
+      ? () => guard.leave(csv ? toColumns : toPick)
+      : step === 'columns'
+        ? () => guard.leave(toPick)
+        : undefined;
 
   const submit = () => {
     if ((items.length === 0 && !after) || blocking) return;
@@ -592,76 +631,69 @@ export const StatementImport: React.FC<StatementImportProps> = ({
   );
 
   return (
-    <Modal
-      open
-      onClose={onClose}
-      label="Lire un relevé"
-      variant="sheet"
-      className="max-w-2xl p-4 sm:p-6"
-      initialFocusRef={pickRef}
-      closeOnScrim={step === 'pick'}
-    >
-      <SheetHeader
-        title={
-          step === 'review' ? 'Relecture du relevé' : step === 'columns' ? 'Colonnes du fichier' : 'Lire un relevé'
-        }
-        titleRef={reviewTitleRef}
-        onClose={onClose}
-      />
-      {step === 'review' ? review : step === 'columns' && csv ? columns : pick}
-      {step !== 'review' && error && (
-        <Notice tone="error" className="mt-3">
-          <p>{error.text}</p>
-          {error.key && (
-            <div className="flex flex-wrap items-center gap-x-4">
-              {openKeys}
-              <GeminiKeyLink />
-            </div>
-          )}
-        </Notice>
-      )}
-      <SheetFooter
-        note={
-          step === 'review' &&
-          items.length === 0 &&
-          !after &&
-          !applied && (
-            <p id={`${titleId}-why`} className="mb-2 text-right text-xs text-on-surface-variant">
-              Choisissez au moins un compte, avec son solde ou des opérations.
-            </p>
-          )
-        }
+    <>
+      <Modal
+        open
+        onClose={guard.close}
+        label="Lire un relevé"
+        variant="sheet"
+        className="max-w-2xl p-4 sm:p-6"
+        initialFocusRef={pickRef}
+        closeOnScrim={step === 'pick'}
+        onBack={back}
       >
-        {(step === 'review' || step === 'columns') && (
-          <Button
-            variant="text"
-            onClick={() => {
-              setStep('pick');
-              setData(null);
-              setChoices([]);
-              setCsv(null);
-              setError(null);
-              setAfter(null);
-              setApplied(false);
-            }}
-          >
-            Autre relevé
-          </Button>
+        <SheetHeader
+          title={
+            step === 'review' ? 'Relecture du relevé' : step === 'columns' ? 'Colonnes du fichier' : 'Lire un relevé'
+          }
+          titleRef={reviewTitleRef}
+          onClose={guard.close}
+        />
+        {step === 'review' ? review : step === 'columns' && csv ? columns : pick}
+        {step !== 'review' && error && (
+          <Notice tone="error" className="mt-3">
+            <p>{error.text}</p>
+            {error.key && (
+              <div className="flex flex-wrap items-center gap-x-4">
+                {openKeys}
+                <GeminiKeyLink />
+              </div>
+            )}
+          </Notice>
         )}
-        <Button variant="text" onClick={onClose}>
-          {applied ? 'Fermer' : 'Annuler'}
-        </Button>
-        {step === 'columns' && <Button onClick={confirmColumns}>Continuer</Button>}
-        {step === 'review' && (
-          <Button
-            onClick={submit}
-            disabled={(items.length === 0 && !after) || !!blocking}
-            aria-describedby={items.length === 0 && !after ? `${titleId}-why` : undefined}
-          >
-            {!after ? 'Importer' : items.length > 0 ? 'Importer, puis noter la paie' : 'Noter la paie'}
+        <SheetFooter
+          note={
+            step === 'review' &&
+            items.length === 0 &&
+            !after &&
+            !applied && (
+              <p id={`${titleId}-why`} className="mb-2 text-right text-xs text-on-surface-variant">
+                Choisissez au moins un compte, avec son solde ou des opérations.
+              </p>
+            )
+          }
+        >
+          {(step === 'review' || step === 'columns') && (
+            <Button variant="text" onClick={() => guard.leave(toPick)}>
+              Autre relevé
+            </Button>
+          )}
+          <Button variant="text" onClick={guard.close}>
+            {applied ? 'Fermer' : 'Annuler'}
           </Button>
-        )}
-      </SheetFooter>
-    </Modal>
+          {step === 'columns' && <Button onClick={confirmColumns}>Continuer</Button>}
+          {step === 'review' && (
+            <Button
+              onClick={submit}
+              disabled={(items.length === 0 && !after) || !!blocking}
+              aria-describedby={items.length === 0 && !after ? `${titleId}-why` : undefined}
+            >
+              {!after ? 'Importer' : items.length > 0 ? 'Importer, puis noter la paie' : 'Noter la paie'}
+            </Button>
+          )}
+        </SheetFooter>
+      </Modal>
+      {guard.question}
+    </>
   );
 };

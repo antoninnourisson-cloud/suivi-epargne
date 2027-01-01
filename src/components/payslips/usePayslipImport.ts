@@ -8,6 +8,7 @@
 // ================================================
 import { clockDate } from '../../lib/clock';
 import React, { useMemo, useState } from 'react';
+import { createKeptState, createState, useKeptState, type KeptState } from '../../lib/keptState';
 import type { PayslipExtractedData, PayslipRecord } from '../../types';
 import { openDrivePicker, downloadFileAsBase64 } from '../../services/googleDriveService';
 import { describeKeyError, extractPayslipData, GeminiError } from '../../services/geminiService';
@@ -26,6 +27,14 @@ const TOO_LARGE = 'Ce fichier est trop lourd : 15 Mo au plus.';
 
 // Fiche en cours d'import, avant d'être définitivement enregistrée dans `payslips`.
 interface DraftPayslip {
+  /** Cet import-là : une lecture finie après son abandon ne remplit pas l'import suivant. */
+  key: string;
+  /** Fiche déjà enregistrée que l'on corrige. */
+  editingId?: string;
+  /** Montants lus par Gemini (quota déjà compté). */
+  read?: boolean;
+  /** Un champ a été corrigé ou rempli à la main. */
+  touched?: boolean;
   fileId: string;
   fileName: string;
   mimeType: string;
@@ -60,6 +69,12 @@ export const AMOUNT_FIELDS: { key: AmountField; label: string; supporting?: stri
   },
   { key: 'netPaid', label: 'Net payé', supporting: 'Le montant viré sur votre compte.' },
 ];
+
+/**
+ * Import en cours sur l'écran Fiches de paie : gardé quand on change d'écran. Une fiche lue et pas encore
+ * enregistrée, ou une lecture en cours, se retrouve au retour. Le rituel de paie a le sien, avec sa feuille.
+ */
+export const payslipScreenDraft = createKeptState<DraftPayslip | null>(null);
 
 type PayslipSaveMode = 'new' | 'replace' | 'add';
 
@@ -102,6 +117,8 @@ interface PayslipImportOptions {
   onSave: (record: PayslipRecord, replacedIds: ReadonlySet<string>) => void;
   /** Mois proposé pour une saisie à la main ('YYYY-MM'), si la lecture n'en donne pas. */
   defaultPeriod?: string;
+  /** Où garder l'import en cours (défaut : avec la feuille qui l'affiche). */
+  store?: KeptState<DraftPayslip | null>;
 }
 
 export const usePayslipImport = ({
@@ -110,9 +127,14 @@ export const usePayslipImport = ({
   pickerApiKey,
   onSave,
   defaultPeriod,
+  store,
 }: PayslipImportOptions) => {
-  const [draft, setDraft] = useState<DraftPayslip | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [own] = useState(() => createState<DraftPayslip | null>(null));
+  const kept = store ?? own;
+  const draft = useKeptState(kept);
+  const setDraft = kept.set;
+  const startDraft = (d: Omit<DraftPayslip, 'key'>) => setDraft({ ...d, key: crypto.randomUUID() });
+  const editingId = draft?.editingId ?? null;
   const [pickerBusy, setPickerBusy] = useState(false);
   // Montants saisis mais illisibles (« 12a ») : signalés sous le champ, valeur précédente gardée.
   const [badFields, setBadFields] = useState<Partial<Record<AmountField, boolean>>>({});
@@ -120,8 +142,7 @@ export const usePayslipImport = ({
 
   /** Fichier déjà sur l'appareil (partagé vers Pécule) : il devient l'import en cours. */
   const openFile = (file: File) => {
-    setEditingId(null);
-    setDraft({
+    startDraft({
       fileId: '',
       fileName: file.name,
       mimeType: file.type || 'application/pdf',
@@ -142,8 +163,7 @@ export const usePayslipImport = ({
     try {
       const picked = await openDrivePicker(pickerApiKey);
       if (picked) {
-        setEditingId(null);
-        setDraft({
+        startDraft({
           fileId: picked.id,
           fileName: picked.name,
           mimeType: picked.mimeType,
@@ -154,7 +174,7 @@ export const usePayslipImport = ({
       }
     } catch (e) {
       console.error('Ouverture du sélecteur Drive échouée', e);
-      setDraft({
+      startDraft({
         fileId: '',
         fileName: '',
         mimeType: '',
@@ -183,7 +203,7 @@ export const usePayslipImport = ({
         ? TOO_LARGE
         : null;
     if (refused || !mimeType) {
-      setDraft({
+      startDraft({
         fileId: '',
         fileName: file.name,
         mimeType: '',
@@ -193,26 +213,24 @@ export const usePayslipImport = ({
       });
       return;
     }
-    setEditingId(null);
-    setDraft({ fileId: '', fileName: file.name, mimeType, status: 'picked', fields: emptyFields(), localFile: file });
+    startDraft({ fileId: '', fileName: file.name, mimeType, status: 'picked', fields: emptyFields(), localFile: file });
   };
 
   /** Saisie de la fiche à la main, sans fichier (rituel de paie, sans clé Gemini). */
   const startManual = () => {
-    setEditingId(null);
     setBadFields({});
-    setDraft({ fileId: '', fileName: '', mimeType: '', status: 'reviewing', fields: emptyFields() });
+    startDraft({ fileId: '', fileName: '', mimeType: '', status: 'reviewing', fields: emptyFields() });
   };
 
   /** Ouvre une fiche déjà enregistrée (ex. mois manquant ou illisible) pour la corriger. */
   const editExisting = (record: PayslipRecord) => {
-    setEditingId(record.id);
     setBadFields({});
-    setDraft({
+    startDraft({
       fileId: record.fileId,
       fileName: record.fileName,
       mimeType: 'application/pdf',
       status: 'reviewing',
+      editingId: record.id,
       fields: { ...record.extracted, period: record.extracted.period ?? '' },
     });
   };
@@ -233,24 +251,22 @@ export const usePayslipImport = ({
     // l'appareil). Étape 2 : analyse Gemini. Chacune est diagnostiquée séparément, avec la
     // cause technique exacte affichée à l'écran.
     const local = draft.localFile;
+    const update = (patch: Partial<DraftPayslip>) =>
+      setDraft(d => (d?.key === draft.key && d.status === 'extracting' ? { ...d, ...patch } : d));
     const download = await withCspWatch(() => (local ? fileToBase64(local) : downloadFileAsBase64(draft.fileId)));
     if (download.error instanceof FileTooLargeError) {
-      setDraft(d => d && { ...d, status: 'error', error: TOO_LARGE });
+      update({ status: 'error', error: TOO_LARGE });
       return;
     }
     if (download.error !== undefined) {
       console.error('Lecture fiche de paie échouée', download.error);
       const error = local ? 'La lecture du fichier a échoué.' : 'Le téléchargement du fichier depuis Drive a échoué.';
-      setDraft(
-        d =>
-          d && {
-            ...d,
-            status: 'reviewing',
-            error,
-            errorDetail: describeError(download.error, download.blocked),
-            retryable: true,
-          },
-      );
+      update({
+        status: 'reviewing',
+        error,
+        errorDetail: describeError(download.error, download.blocked),
+        retryable: true,
+      });
       return;
     }
     const analysis = await withCspWatch(() =>
@@ -264,26 +280,22 @@ export const usePayslipImport = ({
         code === 'OVERLOADED'
           ? "Gemini n'a pas répondu à temps ou est très sollicité en ce moment (plusieurs modèles essayés automatiquement). Réessayez dans quelques minutes, ou saisissez les montants à la main."
           : (keyError ?? "L'extraction automatique a échoué. Vous pouvez saisir les montants manuellement ci-dessous.");
-      setDraft(
-        d =>
-          d && {
-            ...d,
-            status: 'reviewing',
-            error,
-            errorDetail: describeError(analysis.error, analysis.blocked),
-            retryable: !keyError,
-            keyProblem: !!keyError,
-          },
-      );
+      update({
+        status: 'reviewing',
+        error,
+        errorDetail: describeError(analysis.error, analysis.blocked),
+        retryable: !keyError,
+        keyProblem: !!keyError,
+      });
       return;
     }
     // Mois lu, déjà ramené à AAAA-MM (sanitizePayslip) ; non lu : celui proposé par l'appelant.
     const read = analysis.result!;
-    setDraft(d => d && { ...d, status: 'reviewing', fields: { ...read, period: read.period ?? defaultPeriod } });
+    update({ status: 'reviewing', read: true, fields: { ...read, period: read.period ?? defaultPeriod } });
   };
 
   const patchDraftField = (field: 'employer' | 'period', value: string) => {
-    setDraft(d => d && { ...d, fields: { ...d.fields, [field]: value } });
+    setDraft(d => d && { ...d, touched: true, fields: { ...d.fields, [field]: value } });
   };
   const normalizeDraftPeriod = () => {
     setDraft(d => {
@@ -304,13 +316,19 @@ export const usePayslipImport = ({
       return;
     }
     setBadFields(b => ({ ...b, [field]: false }));
-    setDraft(d => d && { ...d, fields: { ...d.fields, [field]: parsed } });
+    // Le champ est relu aussi à sa sortie : la même valeur n'est pas une correction.
+    setDraft(d =>
+      !d || d.fields[field] === parsed ? d : { ...d, touched: true, fields: { ...d.fields, [field]: parsed } },
+    );
   };
   const closeDraft = () => {
     setDraft(null);
-    setEditingId(null);
     setBadFields({});
   };
+  /** Abandonner l'import perdrait une lecture payée en quota ou une saisie. */
+  const hasWork =
+    draft?.status === 'extracting' ||
+    (draft?.status === 'reviewing' && (!!draft.read || !!draft.touched || Object.values(badFields).some(Boolean)));
   const toReviewing = () => setDraft(d => d && { ...d, status: 'reviewing' });
 
   const rawPeriod = (draft?.fields.period ?? '').trim();
@@ -395,6 +413,7 @@ export const usePayslipImport = ({
     normalizeDraftPeriod,
     patchAmount,
     closeDraft,
+    hasWork,
     toReviewing,
     saveDraft,
     hasGemini: !!geminiApiKey,

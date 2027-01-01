@@ -76,6 +76,7 @@ export const usePayBalanceForm = ({
   return {
     prefill,
     balanceShown,
+    balanceText,
     setBalanceText,
     includesPay,
     setIncludesPay,
