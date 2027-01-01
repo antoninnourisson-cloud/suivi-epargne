@@ -400,7 +400,7 @@ export const Donations: React.FC<DonationsProps> = ({
             {rows.map(d => (
               <li key={d.id} className="flex items-center gap-1 -mr-3 py-2">
                 <div className="flex-1 min-w-0 py-1">
-                  <p className="text-sm font-medium text-on-surface truncate">
+                  <p className="text-sm font-medium text-on-surface break-words">
                     {d.organization} · <MoneyText value={d.amount} />{' '}
                     <span className="ml-1 text-xs font-normal text-on-surface-variant">{d.rate} %</span>
                   </p>
@@ -441,7 +441,7 @@ export const Donations: React.FC<DonationsProps> = ({
                         )}
                       </button>
                     )}
-                    {d.note && <span className="truncate">{d.note}</span>}
+                    {d.note && <span className="min-w-0 break-words">{d.note}</span>}
                   </div>
                 </div>
                 <IconButton

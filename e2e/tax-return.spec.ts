@@ -2,7 +2,7 @@
 // compte détenu à l'étranger (3916-bis) et ventes de crypto (2086) dans « Dons et impôts ».
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
-import { goTo } from './nav';
+import { goTo, openTodos } from './nav';
 
 const openDemo = async (page: Page, now: Date) => {
   await page.clock.setFixedTime(now);
@@ -22,10 +22,7 @@ test.describe('Déclaration de revenus (démo)', () => {
   test("en avril, « À faire » rappelle la déclaration ; « C'est déclaré » l'éteint", async ({ page, isMobile }) => {
     await openDemo(page, new Date('2027-04-15T12:00:00'));
     const findAlert = async () => {
-      const list = page.locator('#todo-list');
-      await expect(list).toBeVisible();
-      const more = list.getByRole('button', { name: /^Voir tout/ });
-      if (await more.count()) await more.click();
+      const list = await openTodos(page);
       return list.getByRole('listitem').filter({ hasText: 'Déclaration des revenus 2026' });
     };
     const alert = await findAlert();

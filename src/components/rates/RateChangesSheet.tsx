@@ -181,7 +181,7 @@ export const RateChangesSheet: React.FC<RateChangesSheetProps> = ({
               {otherRows.map(({ a, text, rate }) => (
                 <li key={a.id} className="py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-on-surface truncate">{a.name}</p>
+                    <p className="text-sm font-medium text-on-surface break-words">{a.name}</p>
                     <p className="text-xs text-on-surface-variant">
                       Actuel : {rateText({ ...a, interestRate: a.interestRate ?? 0 }, day)}
                     </p>

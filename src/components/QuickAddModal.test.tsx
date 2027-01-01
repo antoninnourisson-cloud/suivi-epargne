@@ -5,7 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AccountType, type SavingsAccount } from '../types';
 import { QuickAddModal, type TransferRequest } from './QuickAddModal';
-import { QuickAddFab, QuickAddNavButton, showQuickAddFab } from './QuickAddFab';
+import { QuickAddFab, QuickAddNavButton, QuickAddPageButton, quickAddInPage, showQuickAddFab } from './QuickAddFab';
 import { placeOf } from '../navigation';
 import { Modal } from './Modal';
 
@@ -248,30 +248,33 @@ describe('Modal', () => {
 });
 
 describe('bouton d’ajout rapide', () => {
-  it('masqué sur les écrans qui ont déjà leur ajout ou leur enregistrement', () => {
-    for (const v of ['update', 'subscriptions', 'donations', 'payslips', 'parental', 'settings'] as const)
-      expect(showQuickAddFab(placeOf(v))).toBe(false);
-    // Comptes › Mouvements (ex-Journal et ex-Virements) le garde.
-    for (const v of ['dashboard', 'accounts', 'journal', 'transfers', 'pilot', 'history', 'agenda'] as const)
-      expect(showQuickAddFab(placeOf(v))).toBe(true);
-    expect(showQuickAddFab({ screen: 'taxes', tab: 'calendar' })).toBe(true);
+  it('flottant sur l’Accueil et les deux listes de Comptes ; nulle part où il cacherait un chiffre pour rien', () => {
+    const views = ['update', 'subscriptions', 'donations', 'payslips', 'parental', 'settings'] as const;
+    for (const v of [...views, 'pilot', 'wishes', 'history', 'yield', 'agenda', 'simulator', 'taxes'] as const)
+      expect(showQuickAddFab(placeOf(v)), v).toBe(false);
+    expect(showQuickAddFab({ screen: 'taxes', tab: 'calendar' })).toBe(false);
+    for (const v of ['dashboard', 'accounts', 'journal', 'transfers'] as const)
+      expect(showQuickAddFab(placeOf(v)), v).toBe(true);
+    // Les deux listes ont le bouton dans leur en-tête ; l'Accueil n'a que celui qui flotte.
+    expect(quickAddInPage(placeOf('accounts'))).toBe(true);
+    expect(quickAddInPage(placeOf('journal'))).toBe(true);
+    expect(quickAddInPage(placeOf('dashboard'))).toBe(false);
   });
 
-  it('téléphone : « Mouvement » visible, nom complet pour les lecteurs d’écran ; ordinateur : libellé complet', () => {
+  it('même nom partout : flottant et en-tête sur téléphone, menu sur ordinateur', () => {
     const onClick = vi.fn();
     render(
       <>
         <QuickAddFab scrollRef={{ current: document.body }} resetKey="dashboard" onClick={onClick} />
+        <QuickAddPageButton onClick={onClick} />
         <QuickAddNavButton onClick={onClick} />
       </>,
     );
-    const [fab, nav] = screen.getAllByRole('button', { name: 'Ajouter un mouvement' });
-    expect(fab.textContent).toContain('Mouvement');
-    expect(fab.className).toContain('md:hidden');
-    expect(nav.textContent).toContain('Ajouter un mouvement');
-    fireEvent.click(fab);
-    fireEvent.click(nav);
-    expect(onClick).toHaveBeenCalledTimes(2);
+    const buttons = screen.getAllByRole('button', { name: 'Ajouter un mouvement' });
+    expect(buttons.map(b => b.textContent?.trim())).toEqual(['', 'Mouvement', 'Ajouter un mouvement']);
+    expect(buttons.map(b => b.className.includes('md:hidden'))).toEqual([true, true, false]);
+    for (const b of buttons) fireEvent.click(b);
+    expect(onClick).toHaveBeenCalledTimes(3);
   });
 });
 

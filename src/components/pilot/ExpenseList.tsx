@@ -11,7 +11,7 @@ export const ExpenseList = ({ expenses, form }: { expenses: Expense[]; form: Exp
       <ul ref={expenseListRef} className="divide-y divide-outline-variant max-h-72 overflow-y-auto">
         {expenses.map((e, index) => (
           <li key={e.id} className="flex items-center gap-3 py-1.5 text-sm">
-            <span className="flex-1 min-w-0 truncate text-on-surface">
+            <span className="flex-1 min-w-0 break-words text-on-surface">
               {e.name}
               {e.paymentMethod && <span className="ml-2 text-xs text-on-surface-variant">{e.paymentMethod}</span>}
             </span>

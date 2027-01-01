@@ -34,6 +34,7 @@ export interface HomeTodoSources extends Pick<DashboardProps, 'doc' | 'payRaise'
   yearEndTax: HomeTodoInput['yearEndTax'];
   backupCodeCheckDue: HomeTodoInput['backupCodeCheckDue'];
   backupProblem: HomeTodoInput['backupProblem'];
+  routine: HomeTodoInput['routine'];
   now: Date;
   /** Jour affiché, AAAA-MM-JJ. */
   today: string;
@@ -53,6 +54,7 @@ export const homeTodoList = ({
   yearEndTax,
   backupCodeCheckDue,
   backupProblem,
+  routine,
   now,
   today,
 }: HomeTodoSources): HomeTodo[] => {
@@ -87,6 +89,7 @@ export const homeTodoList = ({
     yearClosing: yearClosing ?? null,
     backupCodeCheckDue,
     backupProblem,
+    routine,
     plannedWithdrawals: duePlannedWithdrawals(plannedWithdrawals, today),
     rateChanges,
     wishesToComplete: wishesToComplete(wishes),

@@ -33,14 +33,17 @@ const TabButton: React.FC<{
   onClick: () => void;
   icon: React.ComponentType<{ className?: string }>;
   label: string;
+  /** Nom lu par les lecteurs d'écran, quand le libellé ne dit pas tout. */
+  name?: string;
   current?: boolean;
   expanded?: boolean;
-}> = ({ active, onClick, icon: Icon, label, current, expanded }) => (
+}> = ({ active, onClick, icon: Icon, label, name, current, expanded }) => (
   // Barre de navigation Material 3 : l'onglet actif porte un indicateur en pilule. Texte agrandi
   // (html { font-size: 200% }) : le bouton peut rétrécir (min-w-0), la pilule (w-16, en rem)
   // rétrécit avec lui (max-w-full) et le libellé se tronque au lieu de pousser la barre hors écran.
   <button
     onClick={onClick}
+    aria-label={name}
     aria-current={current ? 'page' : undefined}
     aria-haspopup={expanded === undefined ? undefined : 'dialog'}
     aria-expanded={expanded}
@@ -61,7 +64,7 @@ const TabButton: React.FC<{
 
 export const BottomNav: React.FC<BottomNavProps> = ({ place, onOpenScreen, moreOpen, setMoreOpen, onAsk }) => {
   const current = place.screen;
-  // « Plus » porte la pilule quand Analyses, Impôts ou Paramètres est affiché.
+  // Analyses, Impôts ou Paramètres affiché : la dernière entrée porte la pilule et le nom de l'écran.
   const moreActive = MORE_SCREENS.includes(current);
   const go = (s: Screen) => {
     onOpenScreen(s);
@@ -87,7 +90,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({ place, onOpenScreen, moreO
           active={moreOpen || moreActive}
           onClick={() => setMoreOpen(true)}
           icon={MoreHorizontal}
-          label="Plus"
+          label={moreActive ? SCREEN_LABELS[current] : 'Plus'}
+          name={moreActive ? `${SCREEN_LABELS[current]}, plus d'écrans` : undefined}
+          current={moreActive}
           expanded={moreOpen}
         />
       </nav>

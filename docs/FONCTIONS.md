@@ -6,12 +6,13 @@ Sept écrans : Accueil, Actualiser, Comptes, Pilotage, Analyses, Impôts, Param�
 
 ## Accueil
 
-- **Votre épargne** : un chiffre, sa variation sur 30 jours, sa courbe sur un an. Puis ce qui est disponible, disponible avec impôt (assurance vie et PEA récents) ou bloqué (PER, PEE).
-- **À faire** : le plus utile d'abord, en euros quand c'est possible, rangé par date. « Plus tard » laisse choisir quand.
+- **Votre épargne** : un chiffre, sa variation sur 30 jours, sa courbe sur un an, et ce qui est disponible tout de suite. Un toucher ouvre le reste : disponible avec impôt (assurance vie et PEA récents), bloqué (PER, PEE).
+- **À faire** : trois lignes, une phrase et une action chacune. La paie à noter ou à répartir en tête, puis par date, en euros quand c'est possible. La routine du mois (paie, fiche de paie, soldes) en fait partie. « Voir tout » montre la suite, les explications et « Plus tard », qui laisse choisir quand.
 - **L'essentiel**, à la première ouverture du jour, en une phrase. Se coupe dans les Paramètres.
-- **Bilan du mois**, **bons mois**, **routine du mois** (paie, fiche de paie, soldes), **épargne de précaution** et projection à 6 et 12 mois.
+- **Bilan du mois**, en une ligne jusqu'à sa validation ; **épargne du mois**, une jauge de la paie reçue à la suivante ; **Bientôt**, les trois prochaines échéances ; **bons mois**, la série et sa pousse.
+- **Plus de détails** : taux d'épargne mois par mois, jalons, joker et répit, épargne de précaution, projection à 6 et 12 mois, évolution.
 - **Demander à Pécule** : une question en français sur vos chiffres. Gemini répond avec votre clé, d'après un résumé sans nom ni texte libre. Il ne modifie rien.
-- **Bouton « Mouvement »** : dépôt, retrait, virement, envie, argent avancé, « J'ai besoin d'argent ».
+- **Bouton « + »** : dépôt, retrait, virement, envie, argent avancé, « J'ai besoin d'argent ». Il flotte sur l'Accueil ; dans Comptes, c'est le bouton « Mouvement » en haut de page.
 - **« J'ai besoin d'argent »** : sur quel compte le prendre, du moins cher au plus cher, avec le coût et le meilleur jour ([`src/lib/needMoney.ts`](../src/lib/needMoney.ts)). Jamais dans la part des parents, ni dans la somme réservée à un prêt.
 
 ## Actualiser

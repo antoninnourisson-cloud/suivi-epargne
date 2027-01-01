@@ -33,9 +33,9 @@ export const FoldedPayReview: React.FC<FoldedPayReviewProps> = ({
       className="w-full min-h-14 flex items-center gap-3 px-5 py-3 rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low text-left hover:bg-on-surface/8 transition-colors"
     >
       <ClipboardCheck className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />
-      <span className="flex-1 min-w-0">
-        <span className="block text-base font-medium text-on-surface">Bilan {elideDe(formatMonth(review.key))}</span>
-        <span className="block text-sm text-on-surface-variant">
+      <span className="flex-1 min-w-0 flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="text-base font-medium text-on-surface">Bilan {elideDe(formatMonth(review.key))}</span>
+        <span className="text-sm text-on-surface-variant">
           {formatEUR(review.saved, 0)} mis de côté{review.loan ? ` · ${formatEUR(review.loan, 0)} de prêt` : ''}
           {review.good ? ' · bon mois' : ''}
         </span>

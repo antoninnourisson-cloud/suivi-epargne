@@ -1,5 +1,5 @@
-// Section « Plus de détails » de l'Accueil : projection, répartition par établissement et
-// courbe d'épargne sur une période choisie. Montée seulement quand la section est ouverte :
+// Section « Plus de détails » de l'Accueil : taux d'épargne, série et jalons, projection,
+// répartition par établissement et courbe d'épargne sur une période choisie. Montée seulement quand la section est ouverte :
 // la courbe (une boucle par jour, jusqu'à cinq ans) n'est pas recalculée à chaque saisie
 // tant qu'elle est repliée.
 import { withClosedAccounts } from '../../lib/closedAccounts';
@@ -7,7 +7,7 @@ import { clockDate } from '../../lib/clock';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { Download, TrendingDown, TrendingUp } from 'lucide-react';
 import type { SavingsAccount } from '../../types';
-import { Button, Card, StatTile, Notice } from '../ui';
+import { Button, Card, MoneyText, StatTile, Notice } from '../ui';
 import { lazyWithRetry } from '../ErrorBoundary';
 import { accountColor } from '../../lib/chartTheme';
 import { groupByInstitution } from '../../lib/chartData';
@@ -48,9 +48,23 @@ interface HomeMoreProps {
   projection: SavingsProjection | null;
   /** Épargne de précaution (manquante, elle a aussi sa ligne dans « À faire »). */
   emergency?: React.ReactNode;
+  /** Taux d'épargne, une barre par mois d'épargne. */
+  savingsRate?: React.ReactNode;
+  /** Série, joker, répit et jalons. */
+  goodMonths?: React.ReactNode;
+  /** Variation de votre part depuis le 1er du mois ; `null` : inconnue. */
+  monthDelta?: number | null;
 }
 
-export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, closedAccounts, projection, emergency }) => {
+export const HomeMore: React.FC<HomeMoreProps> = ({
+  accounts,
+  closedAccounts,
+  projection,
+  emergency,
+  savingsRate,
+  goodMonths,
+  monthDelta = null,
+}) => {
   // Période du graphique, mémorisée sur l'appareil (une valeur abîmée est ignorée).
   const [range, setRange] = useState<DateRange>(() => lsGetJSON(RANGE_KEY, defaultDateRange(clockDate()), isDateRange));
   useEffect(() => {
@@ -91,6 +105,8 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, closedAccounts, pr
 
   return (
     <div id="home-more" className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      {savingsRate}
+      {goodMonths}
       {emergency}
       {projection && (
         <Card title="Projection de trajectoire">
@@ -142,6 +158,13 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, closedAccounts, pr
             {accounts.some(a => isConstrainedAccount(a.type))
               ? 'Zones hachurées : épargne disponible seulement avec impôt ou bloquée.'
               : 'Votre part, compte par compte.'}
+            {monthDelta !== null && (
+              <>
+                {' '}
+                <MoneyText value={monthDelta} signed decimals={0} tone="auto" className="font-medium" /> depuis le début
+                du mois.
+              </>
+            )}
           </p>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
             <span className="flex flex-wrap items-center gap-2">

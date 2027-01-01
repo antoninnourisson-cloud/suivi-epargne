@@ -9,11 +9,14 @@ import { ArrowRightLeft, Repeat } from 'lucide-react';
 import { RecurringManager } from './RecurringManager';
 import { Button } from './ui';
 import { Disclosure } from './pilot/Disclosure';
+import { QuickAddPageButton } from './QuickAddFab';
 
 interface TransferManagerProps {
   accounts: SavingsAccount[];
   /** Ouvre la feuille « Ajouter un mouvement » sur Virement. */
   onOpenTransfer: () => void;
+  /** « Mouvement » (téléphone) : la même feuille, sur Dépôt. */
+  onAddMovement?: () => void;
   /** « J'ai besoin d'argent : où le prendre ? » : le retrait guidé. */
   onOpenNeed?: () => void;
   recurringMovements: RecurringMovement[];
@@ -23,6 +26,7 @@ interface TransferManagerProps {
 export const TransferManager: React.FC<TransferManagerProps> = ({
   accounts,
   onOpenTransfer,
+  onAddMovement,
   onOpenNeed,
   recurringMovements,
   onUpdateRecurring,
@@ -33,8 +37,9 @@ export const TransferManager: React.FC<TransferManagerProps> = ({
   return (
     <div className="space-y-3">
       {/* Un virement demande deux comptes. */}
-      {(accounts.length >= 2 || onOpenNeed) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {(accounts.length >= 2 || onOpenNeed || onAddMovement) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {onAddMovement && <QuickAddPageButton onClick={onAddMovement} />}
           {accounts.length >= 2 && (
             <Button variant="tonal" onClick={onOpenTransfer}>
               <ArrowRightLeft className="w-4 h-4" aria-hidden="true" /> Faire un virement

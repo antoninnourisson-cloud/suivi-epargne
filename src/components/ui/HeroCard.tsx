@@ -31,10 +31,18 @@ export const HeroCard: React.FC<HeroCardProps> = ({
     data-hero
     className={`rounded-2xl bg-surface-container text-on-surface p-5 sm:p-6 ${className}`}
   >
-    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <StatTile size="hero" label={label} value={value} delta={delta} hint={hint} />
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-4">
+      {/* Chiffre et variation l'un sous l'autre quand la courbe tient à côté ; un très grand montant la renvoie dessous. */}
+      <StatTile
+        size="hero"
+        label={label}
+        value={value}
+        delta={delta}
+        className={aside ? 'grow basis-44 min-w-min!' : ''}
+      />
       {aside}
     </div>
+    {hint && <p className="mt-2 text-xs text-on-surface-variant">{hint}</p>}
     {children}
   </section>
 );

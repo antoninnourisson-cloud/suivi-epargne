@@ -116,6 +116,31 @@ describe('routine du mois', () => {
     expect(r.complete).toBe(true);
   });
 
+  it('chaque étape restante se dit comme une tâche ; la paie porte le jour où elle était attendue', () => {
+    const todos = (over: Partial<Parameters<typeof computeMonthRoutine>[0]>) =>
+      computeMonthRoutine({ ...base, ...over })?.steps.map(s => [s.key, s.todo, s.due]);
+    const at = (day: number) => todos({ now: new Date(2026, 9, day, 12) })?.[0];
+    expect(at(27)).toEqual(['pay', 'Jour de paie : 2 minutes pour la répartir.', '2026-10-27']);
+    expect(at(28)).toEqual(['pay', 'Paie attendue le 27 octobre : reçue ?', '2026-10-27']);
+    // 1er novembre : cinq jours après, elle est encore attendue ; le 2, elle est oubliée.
+    expect(todos({ now: new Date(2026, 10, 1, 12) })?.[0]?.[1]).toBe('Paie attendue le 27 octobre : reçue ?');
+    expect(todos({ now: new Date(2026, 10, 2, 12) })?.[0]?.[1]).toBe('Paie du 27 octobre pas encore notée.');
+    // Mois civil : aucun jour de paie connu, donc aucune date.
+    expect(todos({ paydayDay: undefined, payslips: [] })?.[0]).toEqual([
+      'pay',
+      'Paie du mois pas encore notée.',
+      undefined,
+    ]);
+    expect(todos({ pays: [pay(['t:Loyer'])] })?.[0]?.[1]).toBe('Paie à répartir : 1 sur 2 faits.');
+    // Il ne reste que le bilan : il a sa propre ligne sur l'Accueil, on ne le dit pas deux fois.
+    expect(todos({ pays: [pay(['t:Loyer', 's:a'])] })?.[0]?.[1]).toBeUndefined();
+    expect(todos({})?.[1]?.[1]).toBe("Fiche de paie d'octobre 2026 à importer.");
+    expect(todos({})?.[2]?.[1]).toBeUndefined();
+    expect(todos({ accounts: [acc({ balanceCheckedAt: '2026-10-20' })] })?.[2]?.[1]).toBe(
+      '1 compte à actualiser depuis la paie.',
+    );
+  });
+
   it('un versement supprimé à la main décoche sa ligne', () => {
     const p = pay(['t:Loyer'], { done: { 't:Loyer': { amount: 700 }, 's:a': { amount: 300, movementId: 'disparu' } } });
     const r = computeMonthRoutine({ ...base, payReviewsDone: ['2026-10'], pays: [p] })!;

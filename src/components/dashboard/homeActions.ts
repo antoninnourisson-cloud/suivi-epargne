@@ -29,12 +29,13 @@ export interface HomeActionContext {
   accounts: SavingsAccount[];
   choices: Pick<ReturnType<typeof useHomeChoices>, 'skipRecurring' | 'dismissRateRevision' | 'markTaxReturnFiled'>;
   toggleRatesEditor: () => void;
+  openStep: (step: RoutineStepKey) => void;
 }
 
 /** Bouton d'une tâche touché. */
 export const runHomeAction = (
   a: HomeAction,
-  { actions, accounts, choices, toggleRatesEditor }: HomeActionContext,
+  { actions, accounts, choices, toggleRatesEditor, openStep }: HomeActionContext,
 ): void => {
   switch (a.type) {
     case 'navigate':
@@ -118,6 +119,9 @@ export const runHomeAction = (
     case 'show-withholding':
       actions.navigate?.('donations');
       revealElementById('withholding');
+      break;
+    case 'routine-step':
+      openStep(a.step);
       break;
     case 'open-url':
       window.open(a.url, '_blank', 'noopener,noreferrer');

@@ -5,7 +5,7 @@
 // de plus de 3 mois), Gros projets (Vélo électrique 1 490 €) ; Casque audio déjà acheté.
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
-import { goTo } from './nav';
+import { goTo, openTodos } from './nav';
 
 const openDemo = async (page: Page) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
@@ -93,15 +93,6 @@ test('Envies : totaux, ajout, « Je l’achète » prérempli puis envie acheté
   expect(errors).toEqual([]);
 });
 
-/** Les tâches de l'Accueil, dépliées si besoin. */
-const todoList = async (page: Page) => {
-  const list = page.locator('#todo-list');
-  await expect(list).toBeVisible();
-  const more = list.getByRole('button', { name: /^Voir tout/ });
-  if (await more.count()) await more.click();
-  return list;
-};
-
 test('Envie à la volée : ajout sans prix par le raccourci, tâche de l’Accueil, prix complété, tâche disparue', async ({
   page,
   isMobile,
@@ -126,7 +117,7 @@ test('Envie à la volée : ajout sans prix par le raccourci, tâche de l’Accue
   await expect(page.getByRole('status').filter({ hasText: 'Envie ajoutée' })).toBeVisible();
 
   // Accueil : la démo avait déjà une envie sans prix (Valise cabine), celle-ci fait deux.
-  const todo = (await todoList(page)).getByRole('listitem').filter({ hasText: 'Envies à compléter' });
+  const todo = (await openTodos(page)).getByRole('listitem').filter({ hasText: 'Envies à compléter' });
   await expect(todo).toContainText('2 envies sans prix');
   await todo.getByRole('button', { name: 'Compléter' }).click();
   await expect(page.locator('main').getByRole('tab', { name: 'Envies', exact: true })).toHaveAttribute(

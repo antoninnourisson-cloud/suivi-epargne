@@ -10,7 +10,7 @@ import { test, expect, type Page } from './fixtures';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { LATEST_VERSION } from '../src/changelog';
-import { screenReady } from './nav';
+import { moreButton, screenReady } from './nav';
 
 // axe-core est déjà installé avec eslint-plugin-jsx-a11y (dépendance de développement).
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
@@ -106,6 +106,7 @@ test.describe('Accessibilité WCAG A et AA (thème clair)', () => {
 
   test('feuille « Ajouter un mouvement »', async ({ page }) => {
     await page.goto('/?demo=1&view=journal');
+    await screenReady(page);
     await page.getByRole('button', { name: 'Ajouter un mouvement' }).click();
     await expect(page.getByRole('dialog', { name: 'Ajouter un mouvement' })).toBeVisible();
     expect(await nouvelles(page, 'feuille Ajouter un mouvement')).toEqual([]);
@@ -137,10 +138,7 @@ test.describe('Accessibilité WCAG A et AA (thème clair)', () => {
   test('feuille « Plus » (téléphone)', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'La feuille « Plus » n’existe que sur téléphone.');
     await page.goto('/?demo=1&view=dashboard');
-    await page
-      .getByRole('navigation', { name: 'Navigation principale' })
-      .getByRole('button', { name: 'Plus', exact: true })
-      .click();
+    await moreButton(page).click();
     await expect(page.getByRole('dialog', { name: "Plus d'écrans" })).toBeVisible();
     expect(await nouvelles(page, 'feuille Plus')).toEqual([]);
   });

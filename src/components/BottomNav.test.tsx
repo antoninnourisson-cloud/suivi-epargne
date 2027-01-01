@@ -6,7 +6,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { BottomNav } from './BottomNav';
-import type { Place, Screen } from '../navigation';
+import { SCREEN_LABELS, type Place, type Screen } from '../navigation';
 
 afterEach(cleanup);
 
@@ -89,7 +89,7 @@ describe('BottomNav', () => {
     }
   });
 
-  it('onglet actif : l’écran de la barre pour tous ses onglets, « Plus » pour Analyses, Impôts et Paramètres', () => {
+  it('onglet actif : l’écran de la barre pour tous ses onglets, la dernière entrée prend le nom de l’écran ouvert', () => {
     const { rerender } = render(<Harness place={{ screen: 'pilot', tab: 'subscriptions' }} />);
     expect(current()).toEqual(['Pilotage']);
     rerender(<Harness place={{ screen: 'accounts', tab: 'movements' }} />);
@@ -100,8 +100,9 @@ describe('BottomNav', () => {
       { screen: 'settings' },
     ] as Place[]) {
       rerender(<Harness place={place} />);
-      expect(current()).toEqual([]);
-      const pill = screen.getByRole('button', { name: 'Plus' }).querySelector('span');
+      const name = SCREEN_LABELS[place.screen];
+      expect(current()).toEqual([name]);
+      const pill = screen.getByRole('button', { name: `${name}, plus d'écrans` }).querySelector('span');
       expect(pill?.className).toMatch(/bg-secondary-container/);
     }
   });

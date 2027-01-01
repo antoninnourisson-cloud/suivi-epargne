@@ -27,7 +27,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const openAll = () => fireEvent.click(screen.getByRole('button', { name: /^Voir (tout|plus)/ }));
 const later = (choice: string) => {
+  openAll();
   fireEvent.click(screen.getByRole('button', { name: 'Plus tard' }));
   fireEvent.click(
     within(screen.getByRole('group', { name: 'Me le redemander' })).getByRole('button', { name: choice }),
@@ -41,11 +43,15 @@ const choices = () =>
 describe('TodoList : « Plus tard »', () => {
   it('propose demain, la semaine prochaine ou le mois prochain ; rien n’est reporté avant le choix', () => {
     render(<TodoList items={[spec('a')]} />);
+    // Repliée : une phrase et une action ; « Plus tard » vient avec le détail.
+    expect(screen.queryByRole('button', { name: 'Plus tard' })).toBeNull();
+    openAll();
     fireEvent.click(screen.getByRole('button', { name: 'Plus tard' }));
     expect(choices()).toEqual(['Demain', 'La semaine prochaine', 'Le mois prochain']);
     expect(snoozed()).toEqual({});
     fireEvent.click(screen.getByRole('button', { name: 'Plus tard' }));
     expect(screen.queryByRole('group', { name: 'Me le redemander' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Voir moins' }));
     later('La semaine prochaine');
     expect(snoozed().a).toBe(new Date(2026, 10, 20, 10).getTime() + 7 * 86_400_000);
     expect(screen.queryByText('Tâche a')).toBeNull();
@@ -65,18 +71,20 @@ describe('TodoList : « Plus tard »', () => {
     expect(snoozed().b).toBe(new Date(2026, 11, 15).getTime());
     cleanup();
     render(<TodoList items={[spec('c', { snoozeUntil: '2026-11-01' })]} />);
+    openAll();
     fireEvent.click(screen.getByRole('button', { name: 'Plus tard' }));
     expect(choices()).toEqual(['Demain', 'La semaine prochaine', 'Le mois prochain']);
   });
   it('un report qui dépasserait l’échéance n’est pas proposé', () => {
     render(<TodoList items={[spec('d', { due: '2026-11-28' })]} />);
+    openAll();
     fireEvent.click(screen.getByRole('button', { name: 'Plus tard' }));
     expect(choices()).toEqual(['Demain', 'La semaine prochaine']);
   });
 });
 
 describe('TodoList : par échéance', () => {
-  it('repliée : les deux plus proches, avec leur date ; dépliée : un titre par groupe', () => {
+  it('repliée : les trois plus proches, avec leur date ; dépliée : un titre par groupe', () => {
     render(
       <TodoList
         items={[
@@ -88,14 +96,19 @@ describe('TodoList : par échéance', () => {
         ]}
       />,
     );
-    expect(screen.getAllByText(/^Tâche /).map(el => el.textContent)).toEqual(['Tâche retard', 'Tâche bientôt']);
+    expect(screen.getAllByText(/^Tâche /).map(el => el.textContent)).toEqual([
+      'Tâche retard',
+      'Tâche bientôt',
+      'Tâche décembre',
+    ]);
     expect(screen.getAllByTestId('todo-due').map(el => el.textContent)).toEqual([
       'prévu il y a 3 jours',
       'dans 8 jours',
+      'dans 41 jours',
     ]);
     expect(screen.queryByText("D'ici le 30 novembre")).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Voir tout (5)' }));
-    expect(screen.getAllByRole('heading', { level: 3 }).map(el => el.textContent)).toEqual([
+    expect(screen.getAllByRole('heading', { level: 4 }).map(el => el.textContent)).toEqual([
       "D'ici le 30 novembre",
       'En décembre',
       'Après décembre',
@@ -105,6 +118,36 @@ describe('TodoList : par échéance', () => {
     expect(within(screen.getByRole('list', { name: 'Après décembre' })).getByTestId('todo-due').textContent).toBe(
       'le 31 mars',
     );
+  });
+});
+
+describe('TodoList : une phrase et une action par ligne (AUDIT-UX-01)', () => {
+  it('repliée : ni explication, ni seconde action ; « Voir plus » les montre', () => {
+    const over = {
+      detail: 'Pourquoi le faire',
+      primary: { label: 'Faire', onClick: vi.fn() },
+      secondary: { label: 'Autre', onClick: vi.fn() },
+    };
+    render(<TodoList items={[spec('a', over)]} note="Routine de novembre : 1/3" />);
+    expect(screen.getByText('Routine de novembre : 1/3')).toBeTruthy();
+    const labels = () => screen.getAllByRole('button').map(b => b.textContent);
+    expect(labels()).toEqual(['Faire', 'Voir plus']);
+    expect(screen.queryByText('Pourquoi le faire')).toBeNull();
+    openAll();
+    expect(labels()).toEqual(['Faire', 'Autre', 'Plus tard', 'Voir moins']);
+    expect(screen.getByText('Pourquoi le faire')).toBeTruthy();
+  });
+  it('rien de plus à montrer : pas de bouton pour déplier', () => {
+    render(<TodoList items={[spec('a', { snoozable: false })]} />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+  it('la paie à répartir passe avant tout, même devant un retard', () => {
+    render(
+      <TodoList
+        items={[spec('retard', { due: '2026-11-01', pinned: true }), spec('paie', { lead: true, due: '2026-11-20' })]}
+      />,
+    );
+    expect(screen.getAllByText(/^Tâche /).map(el => el.textContent)).toEqual(['Tâche paie', 'Tâche retard']);
   });
 });
 

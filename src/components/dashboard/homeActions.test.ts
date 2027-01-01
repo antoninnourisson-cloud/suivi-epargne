@@ -45,8 +45,9 @@ const run = (a: HomeAction, over?: HomeActions) => {
   const actions = allActions();
   const choices = { skipRecurring: vi.fn(), dismissRateRevision: vi.fn(), markTaxReturnFiled: vi.fn() };
   const toggleRatesEditor = vi.fn();
-  runHomeAction(a, { actions: over ?? actions, accounts: [empty], choices, toggleRatesEditor });
-  return { actions, choices, toggleRatesEditor };
+  const openStep = vi.fn();
+  runHomeAction(a, { actions: over ?? actions, accounts: [empty], choices, toggleRatesEditor, openStep });
+  return { actions, choices, toggleRatesEditor, openStep };
 };
 
 describe('homeCapabilities', () => {
@@ -62,6 +63,9 @@ describe('homeCapabilities', () => {
 });
 
 describe('runHomeAction', () => {
+  it.each(['pay', 'payslip', 'balances'] as const)('étape « %s » de la routine : ouverte par l’Accueil', step => {
+    expect(run({ type: 'routine-step', step }).openStep).toHaveBeenCalledWith(step);
+  });
   it.each<[HomeAction, keyof ReturnType<typeof allActions>, unknown[]]>([
     [{ type: 'navigate', view: 'update' }, 'navigate', ['update']],
     [{ type: 'delete-account', accountId: 'vide' }, 'deleteAccount', [empty]],

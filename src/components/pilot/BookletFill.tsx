@@ -34,7 +34,7 @@ export const BookletFill: React.FC<{ booklets: BookletStat[]; className?: string
           {booklets.map(b => (
             <li key={b.id} className="space-y-1.5">
               <div className="flex justify-between gap-3 text-sm">
-                <span className="text-on-surface min-w-0 truncate">{b.name}</span>
+                <span className="text-on-surface min-w-0 break-words">{b.name}</span>
                 <span className="tabular-nums text-on-surface">
                   {b.totalPct >= 100 ? Math.round(b.totalPct) : progressPct(b.totalPct / 100)} %
                   {b.totalPct >= 100 && <span className="ml-2 text-gain font-medium">Plein</span>}

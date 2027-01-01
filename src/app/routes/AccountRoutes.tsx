@@ -35,7 +35,7 @@ const NO_ADVANCES: Advance[] = [];
 const NO_PAYS: PayRecord[] = [];
 
 export const BalancesRoute = ({ ctx }: RouteProps) => {
-  const { data, derived, actions, accountForm, setView, openStatement } = ctx;
+  const { data, derived, actions, accountForm, setView, openStatement, onAddMovement } = ctx;
   const { doc } = data;
   const { editingAccount, setEditingAccount, showForm, setShowForm } = accountForm;
   const advances = doc.advances ?? NO_ADVANCES;
@@ -61,6 +61,7 @@ export const BalancesRoute = ({ ctx }: RouteProps) => {
         handleRenameMovement={actions.renameMovement}
         hasParental={derived.hasParental}
         onReadStatement={accountId => openStatement({ accountId })}
+        onAddMovement={onAddMovement}
       />
       {!showForm && advances.length > 0 && (
         <div className="mt-6">
@@ -74,7 +75,7 @@ export const BalancesRoute = ({ ctx }: RouteProps) => {
 };
 
 export const MovementsRoute = ({ ctx }: RouteProps) => {
-  const { data, actions, onOpenTransfer, onOpenNeed } = ctx;
+  const { data, actions, onOpenTransfer, onAddMovement, onOpenNeed } = ctx;
   const { doc } = data;
   const c = doc.config;
   return (
@@ -92,6 +93,7 @@ export const MovementsRoute = ({ ctx }: RouteProps) => {
         <TransferManager
           accounts={doc.accounts}
           onOpenTransfer={onOpenTransfer}
+          onAddMovement={onAddMovement}
           onOpenNeed={onOpenNeed}
           recurringMovements={doc.recurringMovements}
           onUpdateRecurring={data.setRecurringMovements}

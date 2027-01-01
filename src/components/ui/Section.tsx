@@ -26,7 +26,7 @@ export const Section: React.FC<SectionProps> = ({
   return (
     <section aria-labelledby={title ? titleId : undefined} className={`text-on-surface ${className}`} {...rest}>
       {title && (
-        <div className="flex items-center justify-between gap-3 mb-1 min-h-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 mb-1 min-h-8">
           <H id={titleId} className="text-base font-medium text-on-surface flex items-center gap-2 min-w-0">
             {Icon && <Icon className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />}
             <span className="min-w-0">{title}</span>

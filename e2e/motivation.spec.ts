@@ -1,7 +1,7 @@
 // Motivation en mode démo (?demo=1) : bons mois, point de paie, jalons et leur réglage.
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
-import { goTo } from './nav';
+import { goTo, openDetails } from './nav';
 
 const openDemo = async (page: Page) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
@@ -32,22 +32,28 @@ test.describe('Motivation (démo)', () => {
     await openDemo(page);
     const card = page.getByRole('region', { name: 'Bons mois', exact: true });
     await expect(card).toBeVisible();
-    await expect(card).toContainText(/Série\s: \d+ bons? mois/);
-    await expect(card).toContainText(/Joker \d{4}/);
-    await expect(card.getByRole('list', { name: "Derniers mois d'épargne" }).getByRole('listitem')).not.toHaveCount(0);
-    await expect(card).toContainText('Prochain jalon');
+    await expect(card).toContainText(/\d+ d'affilée · record \d+/);
+    // Le joker, les mois un par un et le prochain jalon sont dans « Plus de détails ».
+    await expect(card).not.toContainText(/Joker/);
+    await openDetails(page);
+    const detail = page.getByRole('region', { name: 'Série et jalons' });
+    await expect(detail).toContainText(/Joker \d{4}/);
+    await expect(detail.getByRole('list', { name: "Derniers mois d'épargne" }).getByRole('listitem')).not.toHaveCount(
+      0,
+    );
+    await expect(detail).toContainText('Prochain jalon');
     // Plus de seconde jauge du même montant : le seuil « bon mois » est sur la jauge de la paie.
     await expect(card.getByRole('progressbar')).toHaveCount(0);
     // La carte porte le nom du mois d'épargne ; son début (la paie) est rappelé dessous.
     const savings = page.getByRole('region', { name: SAVINGS_MONTH });
-    await expect(savings).toContainText(/Depuis la paie du/);
+    await expect(savings).toContainText(/Du .+ à la paie du .+/);
     await expect(savings.getByRole('progressbar', { name: SAVINGS_MONTH })).toHaveAttribute(
       'aria-valuetext',
       /bon mois dès 500\s€/,
     );
     await expect(savings).toContainText(/Bon mois (dès 500\s€|acquis)/);
     // Le taux d'épargne lit la même fenêtre (la paie), plus le mois civil.
-    await expect(savings).toContainText(/Cette paie \d+\s%/);
+    await expect(savings).toContainText(/Taux d'épargne\s: \d+\s%/);
   });
 
   test('le bilan du mois se valide puis disparaît', async ({ page }) => {
@@ -66,6 +72,7 @@ test.describe('Motivation (démo)', () => {
 
   test("la feuille des jalons s'ouvre et liste les jalons", async ({ page }) => {
     await openDemo(page);
+    await openDetails(page);
     await page.getByRole('button', { name: 'Voir vos jalons' }).click();
     const sheet = page.getByRole('dialog', { name: 'Vos jalons' });
     await expect(sheet).toBeVisible();

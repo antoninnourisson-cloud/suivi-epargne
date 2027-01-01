@@ -32,6 +32,7 @@ export interface RouteContext {
   /** « Lire un relevé », pour un compte précis ou non. */
   openStatement: (forAccount: { accountId?: string }) => void;
   onOpenTransfer: () => void;
+  onAddMovement?: () => void;
   onOpenNeed?: () => void;
   onBuyWish?: (prefill: NeedPrefill) => void;
   /** « Confirmer le solde » : le solde affiché est celui d'aujourd'hui, à cet instant. */

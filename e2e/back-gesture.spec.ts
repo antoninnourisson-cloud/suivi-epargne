@@ -44,13 +44,16 @@ test.describe('Geste Retour', () => {
     expect(page.url()).toContain('demo=1');
   });
 
-  test("changer d'écran après avoir défilé : le nouvel écran s'ouvre en haut, bouton « Mouvement » visible", async ({
+  test("changer d'écran après avoir défilé : le nouvel écran s'ouvre en haut, barre et bouton visibles", async ({
     page,
   }) => {
     await openDemo(page);
     const scrolled = () => page.evaluate(() => document.scrollingElement?.scrollTop ?? 0);
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-    for (const name of ['Pilotage', 'Accueil']) {
+    for (const [name, label] of [
+      ['Comptes', 'Mes comptes'],
+      ['Accueil', 'Accueil'],
+    ] as const) {
       // Écran chargé à la demande : la page n'est pas tout de suite assez longue pour défiler.
       await expect
         .poll(async () => {
@@ -59,7 +62,7 @@ test.describe('Geste Retour', () => {
         })
         .toBeGreaterThan(200);
       await nav.getByRole('button', { name, exact: true }).click();
-      await expect(page).toHaveTitle(placeTitle(name));
+      await expect(page).toHaveTitle(placeTitle(label));
       await expect.poll(scrolled).toBe(0);
       await expect(page.getByRole('button', { name: 'Ajouter un mouvement' })).toBeVisible();
     }

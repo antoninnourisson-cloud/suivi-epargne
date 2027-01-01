@@ -49,7 +49,7 @@ const SummaryLine: React.FC<{
   <div className={`flex items-center justify-between gap-3 py-1.5 ${className}`}>
     <dt className="flex items-center gap-2 text-sm min-w-0">
       <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 break-words">{label}</span>
     </dt>
     <dd className="flex items-center gap-2 text-sm font-medium">
       <MoneyText value={value} decimals={2} />
@@ -145,8 +145,8 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
           className="-mx-3 px-3 w-[calc(100%+1.5rem)] rounded-xl flex items-center gap-3 sm:gap-4 py-3.5 min-h-18 text-left hover:bg-on-surface/8 focus-visible:outline-2 focus-visible:-outline-offset-2"
         >
           <span className="flex-1 min-w-0">
-            <span className="block text-base font-medium text-on-surface truncate">{account.name}</span>
-            <span className="block text-sm text-on-surface-variant truncate">
+            <span className="block text-base font-medium text-on-surface break-words">{account.name}</span>
+            <span className="block text-sm text-on-surface-variant break-words">
               {account.institution}
               {isChanged && (
                 <span className="inline-flex items-center gap-1 ml-2 text-primary font-medium">
@@ -155,7 +155,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
               )}
             </span>
             <span
-              className={`block text-xs truncate ${fresh.stale && !isChanged && !confirmed ? 'font-medium text-attention' : 'text-on-surface-variant'}`}
+              className={`block text-xs break-words ${fresh.stale && !isChanged && !confirmed ? 'font-medium text-attention' : 'text-on-surface-variant'}`}
             >
               Solde {describeCheckAge(fresh.days)}
             </span>

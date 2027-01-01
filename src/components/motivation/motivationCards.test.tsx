@@ -3,7 +3,7 @@
 // « Novembre : bon mois », bilan « Bilan d'octobre »), pas par le mois de versement.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { GoodMonthsCard } from './GoodMonthsCard';
+import { GoodMonthsCard, GoodMonthsLine } from './GoodMonthsCard';
 import { FoldedPayReview } from './FoldedPayReview';
 import { MilestonesSheet } from './MilestonesSheet';
 import { PayReviewCard } from './PayReviewCard';
@@ -35,13 +35,42 @@ describe('GoodMonthsCard', () => {
       goodCount: 1,
       jokersUsed: ['2027'],
     };
-    render(<GoodMonthsCard summary={summary} today="2027-02-02" milestones={[]} fresh={[]} />);
+    render(<GoodMonthsCard summary={summary} today="2027-02-02" milestones={[]} />);
     const list = screen.getByRole('list', { name: "Derniers mois d'épargne" });
     expect(list.textContent).toMatch(/Décembre 2026 : bon mois, 600/);
     // L'épargne de janvier 2027 (paie du 27 décembre) : joker de 2027.
     expect(list.textContent).toMatch(/Janvier : joker utilisé, 100/);
     expect(list.textContent).toMatch(/Février : en cours/);
     expect(screen.getByText(/Joker 2027 utilisé pour l'épargne de janvier/)).toBeTruthy();
+  });
+});
+
+describe('GoodMonthsLine', () => {
+  const summary = (over: Partial<GoodMonthsSummary> = {}): GoodMonthsSummary => ({
+    threshold: 500,
+    months: [month('2027-01', '2026-12', '2026-12-24', '2027-01-27')],
+    streak: 3,
+    bestStreak: 5,
+    goodCount: 9,
+    jokersUsed: [],
+    ...over,
+  });
+  it('une ligne et la pousse ; les mois, le joker et les jalons restent dans le détail', () => {
+    const { rerender } = render(<GoodMonthsLine summary={summary()} today="2027-02-02" fresh={[]} />);
+    expect(screen.getByText(/3 d'affilée/).textContent).toBe("3 d'affilée · record 5");
+    expect(screen.getByTestId('months-sprout')).toBeTruthy();
+    expect(screen.queryByText(/Joker/)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    rerender(<GoodMonthsLine summary={summary({ streak: 0 })} today="2027-02-02" fresh={[]} />);
+    expect(screen.getByText('La série démarre au prochain bon mois.')).toBeTruthy();
+  });
+  it('jalon tout juste atteint : annoncé, puis rangé par « Merci »', async () => {
+    const onAcknowledge = vi.fn();
+    const fresh = [{ id: 'x', title: 'Un livret au plafond', detail: '', achieved: true }];
+    render(<GoodMonthsLine summary={summary()} today="2027-02-02" fresh={fresh} onAcknowledge={onAcknowledge} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Merci' }));
+    expect(screen.getByRole('status').textContent).toContain('Nouveau jalon : Un livret au plafond.');
+    expect(onAcknowledge).toHaveBeenCalledOnce();
   });
 });
 
@@ -62,7 +91,7 @@ describe('mois de répit', () => {
   });
   it('se prend, puis s’annule ; plus de bouton quand les deux sont pris', () => {
     const onSetRespite = vi.fn();
-    const props = { today: '2027-02-02', milestones: [], fresh: [], onSetRespite };
+    const props = { today: '2027-02-02', milestones: [], onSetRespite };
     const { rerender } = render(<GoodMonthsCard {...props} summary={summaryOf(inProgress)} respiteLeft={2} />);
     fireEvent.click(screen.getByRole('button', { name: /Prendre un répit \(2 restants en 2027\)/ }));
     expect(onSetRespite).toHaveBeenCalledWith('2027-02', true);
@@ -81,7 +110,7 @@ describe('mois de répit', () => {
       <GoodMonthsCard
         today="2027-02-02"
         milestones={[]}
-        fresh={[]}
+
         summary={{
           ...summaryOf(inProgress),
           months: [
@@ -155,7 +184,6 @@ describe('PayReviewCard', () => {
         summary={{ threshold: 500, months: [m], streak: 1, bestStreak: 1, goodCount: 1, jokersUsed: [] }}
         today="2027-02-02"
         milestones={[]}
-        fresh={[]}
       />,
     );
     expect(screen.getByRole('list', { name: "Derniers mois d'épargne" }).textContent!.replace(/\s/g, ' ')).toMatch(

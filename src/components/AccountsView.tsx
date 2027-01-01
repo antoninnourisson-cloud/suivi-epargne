@@ -20,6 +20,7 @@ import { localTodayISO } from '../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../lib/freshness';
 import { ACCOUNT_TYPE_LABELS, totalsForTag } from '../lib/accountTypes';
 import { Button, Chip, MoneyText, OverflowMenu, PageHeader, Section } from './ui';
+import { QuickAddPageButton } from './QuickAddFab';
 
 interface AccountsViewProps {
   accounts: SavingsAccount[];
@@ -39,6 +40,8 @@ interface AccountsViewProps {
   hasParental: boolean;
   /** « Lire un relevé » depuis la fiche d'un compte (proposé pour ce compte). */
   onReadStatement?: (accountId: string) => void;
+  /** « Mouvement » à côté de « Ajouter un compte » (téléphone). */
+  onAddMovement?: () => void;
 }
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
@@ -56,6 +59,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   handleRenameMovement,
   hasParental,
   onReadStatement,
+  onAddMovement,
 }) => {
   const [groupSmallMovements, setGroupSmallMovements] = useState(true);
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
@@ -122,9 +126,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         }
         actions={
           !showForm ? (
-            <Button onClick={() => openForm(undefined)}>
-              <PlusCircle className="w-4 h-4" aria-hidden="true" /> Ajouter un compte
-            </Button>
+            <>
+              <Button onClick={() => openForm(undefined)}>
+                <PlusCircle className="w-4 h-4" aria-hidden="true" /> Ajouter un compte
+              </Button>
+              {onAddMovement && accounts.length > 0 && <QuickAddPageButton onClick={onAddMovement} />}
+            </>
           ) : undefined
         }
       />

@@ -3,6 +3,7 @@
 // elle n'est plus là. L'horloge est figée (page.clock) comme dans les autres parcours datés.
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
+import { openTodos } from './nav';
 
 const openDemo = async (page: Page, now: string) => {
   await page.clock.setFixedTime(new Date(now));
@@ -15,15 +16,6 @@ const openDemo = async (page: Page, now: string) => {
   }, LATEST_VERSION);
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
-};
-
-/** Liste « À faire » dépliée en entier. */
-const openTodos = async (page: Page) => {
-  const header = page.getByRole('button', { name: /^À faire/ });
-  if ((await header.count()) === 0) return;
-  if ((await header.getAttribute('aria-expanded')) === 'false') await header.click();
-  const more = page.getByRole('button', { name: /^Voir tout \(/ });
-  if (await more.count()) await more.click();
 };
 
 test.describe('Avant le 31 décembre (démo)', () => {

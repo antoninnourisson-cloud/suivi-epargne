@@ -33,6 +33,8 @@ import { buildAgenda } from './agenda';
 import type { Alert } from './alerts';
 import { computeRestitutionPlan } from './finance';
 import { formatEUR } from './format';
+import { findStaleBalances } from './freshness';
+import { makeAccount } from '../test/factories';
 
 const fiscal = { ...DEFAULT_FISCAL_CONFIG, ceilings: { livretA: 22950, ldds: 12000, lep: 10000 } };
 let seq = 0;
@@ -177,6 +179,12 @@ describe("signaux de l'Accueil", () => {
       ['Paie attendue · épargne de novembre', '2026-10-27'],
       ['Assurance', '2026-11-05'],
       ['Musique', '2026-11-22'],
+    ]);
+    // Paie déjà dite dans « À faire » : elle n'est pas annoncée une seconde fois.
+    expect(homeAgenda(events, debits, { withoutPay: true }).map(e => e.title)).toEqual([
+      'Assurance',
+      'Musique',
+      "Paramètres fiscaux de l'année",
     ]);
     expect(homeAgenda(events, []).map(e => e.title)).toEqual([
       'Musique',
@@ -360,33 +368,43 @@ describe('rythme et projection', () => {
   });
 
   it('follows the pay period when a payday is known', () => {
-    const period = { key: '2026-10', end: '2026-10-27', byPay: true, since: 'depuis la paie du 27 septembre' };
+    const period = {
+      key: '2026-10',
+      start: '2026-09-27',
+      end: '2026-10-27',
+      byPay: true,
+      since: 'depuis la paie du 27 septembre',
+    };
     const g = savingsGauge({ saved: 300, goal: 600, period, today: '2026-10-01' });
     // Nommée par le mois d'épargne (paie du 27 septembre → épargne d'octobre).
     expect(g.title).toBe("Épargne d'octobre");
-    expect(g.since).toBe('Depuis la paie du 27 septembre');
+    expect(g.since).toBe('Du 27 septembre à la paie du 27 octobre');
     expect(g.daysLeft).toBe(26);
-    expect(g.until).toBe('la prochaine paie');
     expect(g.pct).toBe(50);
     expect(g.done).toBe(false);
     expect(g.tick).toBeNull();
     const m = savingsGauge({
       saved: 700,
       goal: 600,
-      period: { end: '2026-11-01', byPay: false, since: 'depuis le 1er octobre' },
+      period: { start: '2026-10-01', end: '2026-11-01', byPay: false, since: 'depuis le 1er octobre' },
       today: '2026-10-20',
     });
     expect(m.title).toBe('Placé depuis le 1er octobre');
     expect(m.since).toBeNull();
     expect(m.daysLeft).toBe(12);
-    expect(m.until).toBe('la fin du mois');
     expect(m.pct).toBe(100);
     expect(m.done).toBe(true);
     expect(savingsGauge({ saved: 0, period, today: '2026-10-01' }).hasPlan).toBe(false);
   });
 
   it('prêt étudiant remboursé : il compte pour le « bon mois », comme sur la carte « Bons mois »', () => {
-    const period = { key: '2027-01', end: '2027-01-27', byPay: true, since: 'depuis la paie du 27 décembre' };
+    const period = {
+      key: '2027-01',
+      start: '2026-12-27',
+      end: '2027-01-27',
+      byPay: true,
+      since: 'depuis la paie du 27 décembre',
+    };
     const at = (saved: number, loan?: number) =>
       savingsGauge({ saved, goal: 190, threshold: 500, loan, period, today: '2027-01-10' });
     expect(at(215, 310)).toMatchObject({ good: true, done: true, threshold: 190, loan: 310, max: 190, pct: 100 });
@@ -400,7 +418,7 @@ describe('rythme et projection', () => {
   });
 
   it('puts the goal and the good-month threshold on one gauge', () => {
-    const period = { end: '2026-10-27', byPay: true, since: 'depuis la paie du 27 septembre' };
+    const period = { start: '2026-09-27', end: '2026-10-27', byPay: true, since: 'depuis la paie du 27 septembre' };
     // Objectif 773 €, seuil 500 € : la barre va jusqu'à l'objectif, un trait marque le seuil.
     const g = savingsGauge({ saved: 320, goal: 773, threshold: 500, period, today: '2026-10-02' });
     expect(g.max).toBe(773);
@@ -612,6 +630,32 @@ describe('liste « À faire »', () => {
     ...over,
   });
 
+  it('routine du mois : la paie en tête, puis fiche et soldes ; un compte déjà nommé n’est pas redemandé', () => {
+    const step = (key: 'pay' | 'payslip' | 'balances', todo?: string, due?: string) =>
+      ({ key, label: key, detail: '', done: !todo, action: `Ouvrir ${key}`, todo, due }) as const;
+    const routine = {
+      periodKey: '2026-11',
+      monthName: 'novembre',
+      payDeclared: false,
+      steps: [step('pay', 'Paie ?', '2026-10-27'), step('payslip'), step('balances', '2 comptes à actualiser.')],
+      doneCount: 1,
+      complete: false,
+    };
+    const todos = buildHomeTodos(base({ routine }));
+    expect(todos.map(t => [t.key, t.text, t.due, !!t.lead, t.snoozable])).toEqual([
+      ['routine-pay-2026-11', 'Paie ?', '2026-10-27', true, false],
+      ['routine-balances-2026-11', '2 comptes à actualiser.', undefined, false, true],
+    ]);
+    expect(todos[0]?.primary).toEqual({ label: 'Ouvrir pay', action: { type: 'routine-step', step: 'pay' } });
+    const staleBalances = findStaleBalances(
+      [makeAccount({ id: 'la', totalAmount: 100, ownedAmount: 100 })],
+      new Date(2026, 9, 28),
+    );
+    const keys = buildHomeTodos(base({ routine, staleBalances })).map(t => t.key);
+    expect(keys).not.toContain('routine-balances-2026-11');
+    expect(keys).toHaveLength(2);
+  });
+
   it('is empty when there is nothing to do', () => {
     expect(buildHomeTodos(base())).toEqual([]);
   });
@@ -667,7 +711,7 @@ describe('liste « À faire »', () => {
       const t = todo(at(10, 15), figures);
       expect(t).toMatchObject({
         key: 'year-end-tax-2026-early',
-        text: 'Avant le 31 décembre',
+        text: 'Avant le 31 décembre : réduire votre impôt 2026.',
         snoozable: true,
         primary: { label: 'Voir mes dons', action: { type: 'navigate', view: 'donations' } },
       });
@@ -951,11 +995,11 @@ describe('liste « À faire »', () => {
       tone: 'action',
       snoozable: true,
       pinned: true,
-      text: "Clôture de l'année 2026 : 1 étape sur 8 faite.",
+      text: "Clôture de l'année 2026 : 1 étape sur 8.",
     });
     expect(open[0].primary?.action).toEqual({ type: 'open-year-closing' });
     expect(january({ year: 2026, closed: false, inSeason: true, done: 3, total: 7 })[0].text).toBe(
-      "Clôture de l'année 2026 : 3 étapes sur 8 faites.",
+      "Clôture de l'année 2026 : 3 étapes sur 8.",
     );
     // Clôturée : plus de tâche de clôture ni de taux servi ; barème, paramètres fiscaux et copie
     // trimestrielle reviennent à part s'ils restent à faire.

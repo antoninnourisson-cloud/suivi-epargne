@@ -268,7 +268,7 @@ export const AskPeculeEntry: React.FC<Omit<AskPeculeProps, 'onClose'>> = props =
         <MessageCircleQuestion className="w-5 h-5 shrink-0" aria-hidden="true" />
         <span className="min-w-0">
           <span className="block text-sm font-medium">Demander à Pécule</span>
-          <span className="block text-xs">Une question sur vos comptes ? L'IA répond d'après vos données.</span>
+          <span className="block text-xs">Une question à l'IA sur vos comptes</span>
         </span>
       </button>
       {open && <AskPecule {...props} onClose={() => setOpen(false)} />}

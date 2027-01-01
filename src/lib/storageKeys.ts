@@ -111,7 +111,6 @@ export const STORAGE_KEYS = {
   seasonTouch: { key: 'season_touch', kind: 'preference' },
   dashboardDateRange: { key: 'dashboard_date_range', kind: 'preference' },
   homeMoreOpen: { key: 'home_more_open', kind: 'preference' },
-  todoOpen: { key: 'todo_open', kind: 'preference' },
   settingsOpenCards: { key: 'settings_open_cards', kind: 'preference' },
   /** Dernier onglet de chaque écran à onglets (rouvert par la barre du bas et les menus). */
   screenTabs: { key: 'screen_tabs', kind: 'preference' },
@@ -144,6 +143,7 @@ export const OBSOLETE_KEYS = [
   'financing_interest',
   'goal_prompt',
   'dashboard_todo_open',
+  'todo_open',
 ];
 const LEGACY_SKIPPED = /^skipped_recurring_(\d{4}-\d{2})$/;
 const LEGACY_AV_RATE = /^av_rate_checked_(\d{4})$/;

@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01-6',
+    date: '2027-01-01',
+    title: 'Un Accueil presque deux fois plus court',
+    items: [
+      'L’essentiel d’abord : votre épargne, ce qu’il y a à faire, votre mois, ce qui arrive. Le reste est dans « Plus de détails ».',
+      '« À faire » montre trois lignes, une action chacune. La routine du mois en fait partie, et la paie n’est annoncée qu’une fois, tout en haut.',
+      '« Voir tout » affiche les autres tâches, les explications et « Plus tard ».',
+      'Le bouton « + » ne cache plus un montant à l’ouverture. Dans Comptes, il est en haut de page : « Mouvement ». Il n’est plus dans Pilotage ni dans Analyses.',
+      'En bas de l’écran, « Plus » prend le nom de l’écran ouvert : « Analyses », « Impôts » ou « Paramètres ».',
+      'Un nom long passe à la ligne au lieu d’être coupé, et les pages ne finissent plus sur un grand vide.',
+    ],
+  },
+  {
     version: '2027.01.01-5',
     date: '2027-01-01',
     title: 'Le même montant, écrit pareil partout',

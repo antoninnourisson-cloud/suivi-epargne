@@ -38,6 +38,15 @@ const HEROES: Record<string, string> = {
   'components/yield/InterestSummary.tsx': 'Rendement',
 };
 
+/** Textes qui peuvent se couper, et où ils se lisent en entier. Ailleurs, un nom passe à la ligne. */
+const OWN_CUT: Record<string, string> = {
+  'components/BottomNav.tsx': "texte à 200 % : le titre de l'écran ouvert le redit",
+  'components/StatementColumns.tsx': "aperçu d'un relevé, que la personne a sous les yeux",
+  'components/Toast.tsx': "trois lignes, puis l'écran concerné",
+  'components/pilot/Disclosure.tsx': 'résumé : le panneau ouvert dit tout',
+  'components/settings/SettingsCard.tsx': 'résumé : la carte ouverte dit tout',
+};
+
 /** Fonds de sens (orange, rouge, vert) posés hors du kit : tout autre message passe par `Notice` ou `Badge`. */
 const OWN_CONTAINER: Record<string, string> = {
   'app/AppShell.tsx': 'entrée active du menu',
@@ -94,7 +103,12 @@ describe('le kit ne se contourne pas', () => {
 
   it('la place sous le bouton « Mouvement » vient d’AppShell, pas de chaque écran', () => {
     // Ajoutée aussi par l'écran, elle laisse un grand vide dès qu'une carte le suit.
-    expect(filesWith(/\bpb-(?:20|24|28)\b/)).toEqual(['app/AppShell.tsx', 'components/BootSkeleton.tsx']);
+    expect(filesWith(/\bpb-(?:20|24|28)\b/)).toEqual(['components/BootSkeleton.tsx']);
+    expect(filesWith(/\bpb-\[calc\(10rem/)).toEqual(['app/AppShell.tsx']);
+  });
+
+  it('un texte coupé a un endroit où le lire en entier (AUDIT-UX-11)', () => {
+    expect(filesWith(/[\s"'`](?:truncate|line-clamp-\d)\b/)).toEqual(Object.keys(OWN_CUT).sort());
   });
 
   it('une largeur minimale ne peut pas dépasser l’écran quand le texte est agrandi', () => {

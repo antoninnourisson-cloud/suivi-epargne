@@ -1,6 +1,7 @@
-// Accueil : votre épargne et sa disponibilité, la liste « À faire », le mois en cours et ce qui
-// arrive, puis « Plus de détails » (repliable). Les règles sont dans lib/home (fonctions pures
-// testées), le modèle dans dashboard/useHomeModel ; ici, seulement le rendu.
+// Accueil, dans un ordre fixe : votre épargne, « À faire », le mois en cours, ce qui arrive, les bons
+// mois en une ligne, puis « Plus de détails » (repliable). Rien n'y est dit deux fois. Les règles
+// sont dans lib/home (fonctions pures testées), le modèle dans dashboard/useHomeModel ; ici,
+// seulement le rendu.
 import type { HomeTodoIcon } from '../lib/home';
 import { type TodoSpec, TodoList } from './TodoList';
 import {
@@ -24,13 +25,12 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useCountUp } from '../hooks/useCountUp';
-import { WelcomeCard, AgendaCard, EmergencyCard } from './dashboard/HomeCards';
+import { WelcomeCard, AgendaCard, EmergencyCard, RoutineDone } from './dashboard/HomeCards';
 import { RegulatedRatesEditor } from './RegulatedRatesEditor';
-import { GoodMonthsCard } from './motivation/GoodMonthsCard';
-import type { HomeBlock } from '../lib/homeMoment';
-import { MonthRoutineCard } from './dashboard/MonthRoutineCard';
+import { GoodMonthsCard, GoodMonthsLine } from './motivation/GoodMonthsCard';
+import { capitalize, elideDe } from '../lib/format';
 import { FoldedPayReview } from './motivation/FoldedPayReview';
-import { SavingsCard } from './dashboard/SavingsCard';
+import { SavingsCard, SavingsRateCard } from './dashboard/SavingsCard';
 import { PageHeader } from './ui';
 import { InstallPrompt } from './InstallPrompt';
 import { HomeMore } from './dashboard/HomeMore';
@@ -66,9 +66,9 @@ const EmptyHome = ({ actions }: { actions: HomeActions }) => {
   return <WelcomeCard onAddAccount={actions.addAccount} onNavigate={actions.navigate} />;
 };
 
-/** « À faire » : chaque tâche avec son icône et ses boutons ; l'éditeur de taux s'ouvre sous la sienne. */
+/** « À faire » : chaque tâche avec son icône et ses boutons, la routine du mois à côté du titre. */
 const HomeTodos = ({ model, doc, actions }: { model: HomeModel; doc: DashboardProps['doc']; actions: HomeActions }) => {
-  const { todos, runTodo: run, ratesEditorOpen, snooze } = model;
+  const { todos, runTodo: run, ratesEditorOpen, snooze, routine } = model;
   const { applyRates } = actions;
   const items: TodoSpec[] = todos.map(({ icon, primary, secondary, ...t }) => ({
     ...t,
@@ -80,33 +80,35 @@ const HomeTodos = ({ model, doc, actions }: { model: HomeModel; doc: DashboardPr
         <RegulatedRatesEditor accounts={doc.accounts} onApplyRates={applyRates} />
       ) : undefined,
   }));
-  return <TodoList items={items} snooze={snooze} />;
+  const name = routine && `Routine ${elideDe(routine.monthName)}`;
+  if (!model.hasTodos) return routine?.complete ? <RoutineDone label={`${name} faite`} /> : null;
+  const note = routine
+    ? routine.complete
+      ? `${name} faite`
+      : `${name} : ${routine.doneCount}/${routine.steps.length}`
+    : undefined;
+  return <TodoList items={items} snooze={snooze} note={note} />;
 };
 
-/** Bons mois et prochaines échéances, côte à côte sur un grand écran. */
+/** Ce qui arrive, et les bons mois : côte à côte sur un grand écran. */
 const HomeRest = ({ model, actions }: { model: HomeModel; actions: HomeActions }) => {
-  const { goodMonths, milestones, upcomingMilestone, freshMilestones, forecastMilestones } = model.motivation;
-  const { agenda, debits } = model.figures;
+  const { goodMonths, freshMilestones } = model.motivation;
+  const { debits } = model.figures;
   const { markMilestonesSeen } = actions;
-  const goodMonthsCard = goodMonths && goodMonths.months.length > 0 && (
-    <GoodMonthsCard
-      summary={goodMonths}
-      today={model.today}
-      milestones={milestones}
-      next={upcomingMilestone}
-      fresh={freshMilestones}
-      respiteLeft={model.respiteLeft}
-      onSetRespite={actions.setRespite}
-      forecastMilestones={forecastMilestones}
-      onAcknowledge={markMilestonesSeen ? () => markMilestonesSeen(freshMilestones.map(m => m.id)) : undefined}
-    />
-  );
-  const hasAgenda = agenda.length > 0 || debits.length > 0;
-  if (!goodMonthsCard && !hasAgenda) return null;
+  const hasMonths = !!goodMonths && goodMonths.months.length > 0;
+  const hasAgenda = model.agenda.length > 0 || debits.length > 0;
+  if (!hasMonths && !hasAgenda) return null;
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-      {goodMonthsCard}
-      {hasAgenda && <AgendaCard events={agenda} debits={debits} onNavigate={actions.navigate} />}
+      {hasAgenda && <AgendaCard events={model.agenda} debits={debits} onNavigate={actions.navigate} />}
+      {hasMonths && (
+        <GoodMonthsLine
+          summary={goodMonths}
+          today={model.today}
+          fresh={freshMilestones}
+          onAcknowledge={markMilestonesSeen ? () => markMilestonesSeen(freshMilestones.map(m => m.id)) : undefined}
+        />
+      )}
     </div>
   );
 };
@@ -119,57 +121,53 @@ export const Dashboard: React.FC<DashboardProps> = ({ askSlot, ...props }) => {
   const model = useHomeModel(props);
   if (!model) return <EmptyHome actions={actions} />;
 
-  const { today, choices, figures, routine, brief } = model;
-  const { projection } = figures;
-  const { payReview, showPayReview } = model.motivation;
-  const moreSummary = `${projection ? 'Projection, évolution' : 'Évolution'}${emergency ? ', épargne de précaution' : ''} et répartition par établissement`;
-  const blocks: Record<HomeBlock, React.ReactNode> = {
-    ask: askSlot,
-    // Routine du mois d'épargne, étape par étape ; repliée en une ligne une fois faite.
-    routine: routine && <MonthRoutineCard routine={routine} onOpen={model.openStep} />,
-    // Bilan du mois d'épargne précédent, s'il n'a pas été vu dans le rituel de paie.
-    review: showPayReview && payReview && (
-      <FoldedPayReview
-        review={payReview}
-        open={model.reviewOpen}
-        lines={model.reviewLines}
-        onOpen={model.openReview}
-        onAction={actions.navigate}
-        onValidate={() => actions.validatePayReview?.(payReview.key)}
-      />
-    ),
-    todo: <HomeTodos model={model} doc={doc} actions={actions} />,
-    month: model.showSavingsCard && (
-      <SavingsCard
-        gauge={model.gauge}
-        period={figures.period}
-        monthlyPay={monthlyPay}
-        onPayReceived={model.openPaySheet}
-        yearGoal={yearGoal ?? undefined}
-      />
-    ),
-    rest: <HomeRest model={model} actions={actions} />,
-  };
+  const { today, choices, figures, brief } = model;
+  const { projection, period } = figures;
+  const { payReview, showPayReview, goodMonths, milestones, upcomingMilestone, forecastMilestones } = model.motivation;
+  const hasRate = monthlyPay > 0;
+  const hasMonths = !!goodMonths && goodMonths.months.length > 0;
+  const moreSummary = capitalize(
+    [
+      hasRate && "taux d'épargne",
+      hasMonths && 'jalons',
+      emergency && 'épargne de précaution',
+      projection && 'projection',
+      'évolution',
+    ]
+      .filter(Boolean)
+      .join(', '),
+  );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader visuallyHidden title="Accueil" />
-      <InstallPrompt />
       {brief && <DailyBrief today={today} text={brief} />}
 
       {/* 1. Où j'en suis : le chiffre principal, sa tendance et sa disponibilité. */}
-      <HomeHero
-        figures={figures}
-        hasParentalCapital={doc.accounts.some(a => a.parentalCapital > 0)}
-        moment={model.moment}
-      />
+      <HomeHero figures={figures} hasParentalCapital={doc.accounts.some(a => a.parentalCapital > 0)} />
 
-      {/* 2. Les blocs du mois, dans l'ordre du moment (lib/homeMoment). */}
-      {model.blockOrder.map(key => (
-        <React.Fragment key={key}>{blocks[key]}</React.Fragment>
-      ))}
+      {/* 2. Ce qu'il y a à faire : la paie, la routine du mois et les alertes, dans une seule liste. */}
+      <HomeTodos model={model} doc={doc} actions={actions} />
 
-      {/* 3. Pour aller plus loin : repliable, mémorisé ; rien n'est calculé tant que c'est replié. */}
+      {/* 3. Le mois : bilan du précédent (s'il n'a pas été vu dans le rituel de paie), puis celui en cours. */}
+      {showPayReview && payReview && (
+        <FoldedPayReview
+          review={payReview}
+          open={model.reviewOpen}
+          lines={model.reviewLines}
+          onOpen={model.openReview}
+          onAction={actions.navigate}
+          onValidate={() => actions.validatePayReview?.(payReview.key)}
+        />
+      )}
+      {model.showSavingsCard && <SavingsCard gauge={model.gauge} period={period} yearGoal={yearGoal ?? undefined} />}
+
+      {/* 4. Ce qui arrive, et les bons mois. */}
+      <HomeRest model={model} actions={actions} />
+      {askSlot}
+      <InstallPrompt />
+
+      {/* 5. Pour aller plus loin : repliable, mémorisé ; rien n'est calculé tant que c'est replié. */}
       <div>
         <button
           type="button"
@@ -192,6 +190,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ askSlot, ...props }) => {
             accounts={doc.accounts}
             closedAccounts={doc.closedAccounts}
             projection={projection}
+            monthDelta={figures.monthDelta}
+            savingsRate={hasRate && <SavingsRateCard period={period} monthlyPay={monthlyPay} />}
+            goodMonths={
+              hasMonths && (
+                <GoodMonthsCard
+                  summary={goodMonths}
+                  today={today}
+                  milestones={milestones}
+                  next={upcomingMilestone}
+                  respiteLeft={model.respiteLeft}
+                  onSetRespite={actions.setRespite}
+                  forecastMilestones={forecastMilestones}
+                />
+              )
+            }
             emergency={emergency && <EmergencyCard emergency={emergency} onSetMonths={actions.setEmergencyMonths} />}
           />
         )}

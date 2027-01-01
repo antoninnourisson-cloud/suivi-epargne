@@ -5,6 +5,7 @@
 // l'en-tête s'ouvre en feuille de détail.
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
+import { moreButton } from './nav';
 
 const openDemo = async (page: Page) => {
   await page.addInitScript(v => {
@@ -29,7 +30,7 @@ const addDeposit = async (page: Page) => {
 
 const askLogout = async (page: Page, isMobile: boolean) => {
   if (isMobile) {
-    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Plus' }).click();
+    await moreButton(page).click();
     await page.getByRole('dialog', { name: "Plus d'écrans" }).getByRole('button', { name: 'Paramètres' }).click();
     await page.locator('main').getByRole('button', { name: 'Se déconnecter' }).click();
   } else await page.locator('aside').getByRole('button', { name: 'Déconnexion' }).click();

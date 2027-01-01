@@ -14,6 +14,7 @@ import { computeRestitutionPlan, type DueRecurring, type FiscalReview } from './
 import { daysBetween, formatISODay, parseISODate } from './dates';
 import { describeFiscalAnniversary, findFiscalAnniversaries } from './fiscalClock';
 import type { RateProposalInfo } from './rateChanges';
+import type { MonthRoutine, RoutineStepKey } from './monthRoutine';
 import type { AdvanceReminder } from './advances';
 import type { BackupUploadProblem } from './recoveryCodeCheck';
 import { isYearEndFinalReminder, isYearEndTaxSeason, type YearEndTaxFigures } from './yearEndTax';
@@ -70,6 +71,8 @@ export type HomeAction =
   | { type: 'open-rate-changes' }
   /** Impôts › Dons et déclaration, carte « Impôt à la source ». */
   | { type: 'show-withholding' }
+  /** Étape de la routine du mois : rituel de paie, fiche de paie, soldes. */
+  | { type: 'routine-step'; step: RoutineStepKey }
   /** Site officiel, dans un nouvel onglet. */
   | { type: 'open-url'; url: string };
 
@@ -89,6 +92,8 @@ export interface HomeTodo {
   snoozeUntil?: string;
   /** En tête de son groupe, avant le tri par montant (clôture de l'année en janvier-février). */
   pinned?: boolean;
+  /** Tout en haut de la liste, quelle que soit la date des autres : la paie à répartir. */
+  lead?: boolean;
   /** Échéance (AAAA-MM-JJ), jamais inventée : absente, la tâche se fait « quand vous voulez ». */
   due?: string;
   primary?: { label: string; action: HomeAction };
@@ -181,6 +186,8 @@ export interface HomeTodoInput {
   yearEndTax?: YearEndTaxFigures | null;
   /** Tâches rares, déjà prêtes (lib/occasionalTodos, chargé à part). */
   occasional?: HomeTodo[];
+  /** Routine du mois (lib/monthRoutine) : ses étapes qui restent sont des tâches comme les autres. */
+  routine?: MonthRoutine | null;
 }
 
 /** Durée habituelle d'un « Plus tard » : 7 jours. */
@@ -218,6 +225,25 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
   const go = (label: string, view: View) =>
     i.can.navigate ? { label, action: { type: 'navigate', view } as HomeAction } : undefined;
 
+  // Routine du mois : la paie à répartir tout en haut, puis la fiche de paie et les soldes. Des
+  // comptes déjà nommés par le rappel de fraîcheur ne sont pas redemandés une seconde fois.
+  const stale = i.staleBalances ? describeStaleBalances(i.staleBalances) : null;
+  for (const step of i.routine?.steps ?? []) {
+    if (!step.todo || (step.key === 'balances' && stale)) continue;
+    const isPay = step.key === 'pay';
+    out.push({
+      key: `routine-${step.key}-${i.routine?.periodKey ?? ''}`,
+      icon: isPay ? 'wallet' : step.key === 'payslip' ? 'clipboard' : 'clock',
+      tone: 'action',
+      lead: isPay,
+      pinned: true,
+      snoozable: !isPay,
+      due: step.due,
+      text: step.todo,
+      primary: i.can.navigate ? { label: step.action, action: { type: 'routine-step', step: step.key } } : undefined,
+    });
+  }
+
   // Clôture de l'année écoulée (janvier-février, année pas encore clôturée) : une tâche pour
   // toute la liste ; ses étapes (taux servi, archive) ne sont pas rappelées en plus.
   const closing = i.yearClosing ?? null;
@@ -232,21 +258,20 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
       // La clôture n'est proposée qu'en janvier et février (inSeason).
       due: formatISODay(new Date(year, 2, 0)),
       // Même compte que la feuille (closingProgress) : l'étape « Clôturer » compte aussi, d'où + 1.
-      text: `Clôture de l'année ${closing.year} : ${closing.done} étape${closing.done > 1 ? 's' : ''} sur ${closing.total + 1} faite${closing.done > 1 ? 's' : ''}.`,
+      text: `Clôture de l'année ${closing.year} : ${closing.done} étape${closing.done > 1 ? 's' : ''} sur ${closing.total + 1}.`,
       detail: "Soldes au 31 décembre, intérêts, relevés, bilan et archive : tout au même endroit, dans l'ordre.",
       primary: i.can.navigate ? { label: 'Ouvrir la clôture', action: { type: 'open-year-closing' } } : undefined,
     });
 
   // Fraîcheur compte par compte (lib/freshness) : le rappel nomme les comptes à revérifier.
   // Sans cette liste (anciens appelants), repli sur le dernier mouvement, tous comptes confondus.
-  const staleText = i.staleBalances ? describeStaleBalances(i.staleBalances) : null;
-  if (staleText)
+  if (stale)
     out.push({
       key: 'stale-update',
       icon: 'clock',
       tone: 'action',
       snoozable: true,
-      text: staleText,
+      text: stale,
       primary: go('Actualiser', 'update'),
       secondary: go('Voir les comptes', 'accounts'),
     });
@@ -410,7 +435,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
       due: `${year}-12-31`,
       // « Plus tard » avant le 15 décembre : masquée jusqu'au 15 décembre, où revient le dernier rappel.
       snoozeUntil: finalReminder ? undefined : `${year}-12-15`,
-      text: 'Avant le 31 décembre',
+      text: `Avant le 31 décembre : réduire votre impôt ${year}.`,
       detail:
         sentences.length > 0
           ? `${sentences.join(' ')} Estimation d'après votre salaire.`

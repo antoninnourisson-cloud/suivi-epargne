@@ -30,7 +30,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const title = "Installez l'app sur votre téléphone";
+const title = "Installez l'app pour recevoir vos rappels";
 
 describe('Invitation à installer', () => {
   it('rien sur ordinateur ni dans l’app déjà installée', () => {

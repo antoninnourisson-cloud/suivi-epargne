@@ -48,11 +48,10 @@ export const InstallPrompt: React.FC = () => {
       tone="good"
       size="lg"
       icon={Smartphone}
-      title="Installez l'app sur votre téléphone"
+      title="Installez l'app pour recevoir vos rappels"
       action={<IconButton onClick={dismiss} label="Masquer pendant 30 jours" icon={X} className="-my-3 -mr-3" />}
     >
       <p>
-        Pour recevoir les rappels (jour de paie, abonnements…) et l'ouvrir en un geste.{' '}
         {platform === 'ios' ? (
           <>
             Dans Safari : bouton <b>Partager</b>, puis <b>« Sur l'écran d'accueil »</b>. Les notifications ne marchent

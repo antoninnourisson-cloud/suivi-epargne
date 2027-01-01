@@ -1,6 +1,5 @@
 // Où j'en suis, et le mois en cours : les chiffres de l'Accueil (règles dans lib/home, fonctions pures testées).
 import type { PayslipRecord, Subscription, SavingsAccount } from '../../types';
-import type { AgendaEvent } from '../../lib/agenda';
 import { useMemo, useCallback } from 'react';
 import {
   savingsOn,
@@ -9,7 +8,6 @@ import {
   payPeriodSavings,
   savingsProjection,
   upcomingDebits as findUpcomingDebits,
-  homeAgenda,
 } from '../../lib/home';
 import { currentBalance, computeAvailabilityBreakdown, computeUnlockCost } from '../../lib/finance';
 import { withClosedAccounts } from '../../lib/closedAccounts';
@@ -19,13 +17,12 @@ import type { HomeDerived, HomeDoc } from './homeProps';
 
 const NO_PAYSLIPS: PayslipRecord[] = [];
 const NO_SUBSCRIPTIONS: Subscription[] = [];
-const NO_EVENTS: AgendaEvent[] = [];
 
 /** `today` : AAAA-MM-JJ local. */
 export const useHomeFigures = (doc: HomeDoc, derived: HomeDerived, today: string) => {
   const { accounts, closedAccounts, history, fiscalConfig, pays } = doc;
   const { payslips = NO_PAYSLIPS, subscriptions = NO_SUBSCRIPTIONS } = doc;
-  const { monthlyPay = 0, agendaNext = NO_EVENTS } = derived;
+  const { monthlyPay = 0 } = derived;
   const { paydayDay, trackingStartDate } = doc.config ?? {};
 
   const mySavings = useMemo(() => savingsOn(accounts, today), [accounts, today]);
@@ -73,7 +70,6 @@ export const useHomeFigures = (doc: HomeDoc, derived: HomeDerived, today: string
     [pastAccounts, middayToday, trackingStartDate],
   );
   const debits = useMemo(() => findUpcomingDebits(subscriptions, middayToday), [subscriptions, middayToday]);
-  const agenda = useMemo(() => homeAgenda(agendaNext, debits), [agendaNext, debits]);
 
   return {
     mySavings,
@@ -88,7 +84,6 @@ export const useHomeFigures = (doc: HomeDoc, derived: HomeDerived, today: string
     middayToday,
     projection,
     debits,
-    agenda,
   };
 };
 export type HomeFigures = ReturnType<typeof useHomeFigures>;

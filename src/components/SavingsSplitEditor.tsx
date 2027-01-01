@@ -197,7 +197,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
                   .filter(p => !p.infoOnly)
                   .map(p => (
                     <li key={p.accountName} className="flex justify-between gap-3 text-on-surface">
-                      <span className="min-w-0 truncate">{p.accountName}</span>
+                      <span className="min-w-0 break-words">{p.accountName}</span>
                       <MoneyText value={p.fillAmount} />
                     </li>
                   ))}

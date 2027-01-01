@@ -2,6 +2,7 @@
 // faire défiler, et une règle `overscroll-behavior` posée sur <main> a pu bloquer toute la page.
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
+import { openDetails } from './nav';
 
 const openDemo = async (page: Page, view: string) => {
   await page.addInitScript(v => {
@@ -61,6 +62,7 @@ for (const view of [
 
 test('une longue feuille défile au doigt, pas la page derrière', async ({ page }) => {
   await openDemo(page, 'dashboard');
+  await openDetails(page);
   // Repère de la page, à sa place à l'écran : la position de défilement, elle, change aussi sans aucun geste
   // quand une carte chargée à la demande s'ajoute plus haut (le navigateur compense, rien ne bouge à l'œil).
   const card = page.locator('button', { hasText: 'Voir vos jalons' });

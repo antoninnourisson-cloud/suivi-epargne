@@ -4,6 +4,7 @@
 // 2027 s'affiche dans la carte de l'objectif du mois.
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
+import { openTodos } from './nav';
 
 const NOW = new Date('2027-01-10T10:00:00');
 
@@ -27,11 +28,8 @@ const shot = async (page: Page, name: string) => {
 
 /** Ouvre la feuille depuis la tâche « Clôture de l'année 2026 » de l'Accueil. */
 const openSheet = async (page: Page) => {
-  const header = page.getByRole('button', { name: /^À faire/ });
-  if ((await header.getAttribute('aria-expanded')) === 'false') await header.click();
-  const more = page.getByRole('button', { name: /^Voir tout \(/ });
-  if (await more.count()) await more.click();
-  const todo = page.locator('#todo-list li').filter({ hasText: /^Clôture de l'année 2026/ });
+  const list = await openTodos(page);
+  const todo = list.getByRole('listitem').filter({ hasText: /^Clôture de l'année 2026/ });
   await todo.getByRole('button', { name: 'Ouvrir la clôture' }).click();
   const sheet = page.getByRole('dialog', { name: "Clôture de l'année 2026" });
   await expect(sheet).toBeVisible();

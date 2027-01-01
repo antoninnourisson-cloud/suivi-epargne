@@ -9,6 +9,7 @@ interface Sortable {
   tone: 'action' | 'info';
   gain?: AlertGain;
   pinned?: boolean;
+  lead?: boolean;
   due?: string;
 }
 
@@ -52,6 +53,13 @@ export const groupTodos = <T extends Sortable>(items: T[], today: string): TodoG
   for (const item of sortAlerts(items))
     groups[!item.due ? 3 : item.due <= end1 ? 0 : item.due <= end2 ? 1 : 2].items.push(item);
   for (const g of groups.slice(0, 3)) g.items.sort((a, b) => (a.due! < b.due! ? -1 : a.due! > b.due! ? 1 : 0)); // tri stable : à date égale, l'ordre habituel
+  // La paie à répartir ouvre la liste, même devant une échéance plus ancienne.
+  for (const g of groups) {
+    const lead = g.items.filter(x => x.lead);
+    if (lead.length === 0) continue;
+    g.items = g.items.filter(x => !x.lead);
+    groups[0].items.unshift(...lead);
+  }
   return groups.filter(g => g.items.length > 0);
 };
 

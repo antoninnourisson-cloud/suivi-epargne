@@ -1,56 +1,18 @@
-// L'Accueil selon le moment du mois : phrase, ordre des blocs, phrase de la première ouverture.
+// L'Accueil selon le moment du mois : la paie qui attend, la phrase de la première ouverture.
 import { describe, it, expect } from 'vitest';
-import { dailyBrief, homeMoment, homeOrder, isPayPending } from './homeMoment';
+import { dailyBrief, isPayPending } from './homeMoment';
 
 const T = '2026-12-24';
 const nb = (s?: string) => s?.replace(/\s/g, ' ');
-const period = { byPay: true, declared: true, start: '2026-11-27', saved: 305 };
-const gauge = { hasPlan: true, plan: 500, done: false, daysLeft: 3, until: 'la paie' };
 
-describe('homeMoment', () => {
-  it('paie arrivée et pas notée : deux minutes pour la répartir', () => {
-    expect(homeMoment({ ...period, declared: false, start: T }, gauge, T)).toBe(
-      'Jour de paie : 2 minutes pour la répartir.',
-    );
-    expect(homeMoment({ ...period, declared: false, start: '2026-12-22' }, gauge, T)).toBe(
-      'Paie du 22 décembre : 2 minutes pour la répartir.',
-    );
-    expect(isPayPending({ ...period, declared: false, start: '2026-12-27' }, T)).toBe(false);
-    expect(isPayPending({ byPay: false, declared: false, start: '2026-12-01' }, T)).toBe(false);
-  });
-  it('en cours de mois : où en est l’objectif ; rien sans objectif', () => {
-    expect(homeMoment(period, gauge, T)).toBe("61 % de l'objectif du mois, 3 jours avant la paie.");
-    expect(homeMoment({ ...period, saved: -40 }, { ...gauge, daysLeft: 1 }, T)).toBe(
-      "0 % de l'objectif du mois, 1 jour avant la paie.",
-    );
-    expect(homeMoment(period, { ...gauge, done: true }, T)).toBe('Objectif du mois atteint.');
-    expect(homeMoment(period, { ...gauge, hasPlan: false, plan: 0 }, T)).toBeUndefined();
-  });
-});
-
-describe('homeOrder', () => {
-  it('chaque bloc une seule fois, la paie puis l’urgent en tête', () => {
-    for (const payPending of [true, false])
-      for (const urgent of [true, false]) {
-        expect([...homeOrder({ payPending, urgent })].sort()).toEqual([
-          'ask',
-          'month',
-          'rest',
-          'review',
-          'routine',
-          'todo',
-        ]);
-      }
-    expect(homeOrder({ payPending: true, urgent: true }).slice(0, 2)).toEqual(['month', 'todo']);
-    expect(homeOrder({ payPending: false, urgent: true })[0]).toBe('todo');
-    expect(homeOrder({ payPending: false, urgent: false })).toEqual([
-      'ask',
-      'routine',
-      'review',
-      'todo',
-      'month',
-      'rest',
-    ]);
+describe('isPayPending', () => {
+  it('la paie attendue est arrivée, et pas encore notée', () => {
+    const pay = { byPay: true, declared: false, start: T };
+    expect(isPayPending(pay, T)).toBe(true);
+    expect(isPayPending({ ...pay, start: '2026-12-22' }, T)).toBe(true);
+    expect(isPayPending({ ...pay, start: '2026-12-27' }, T)).toBe(false);
+    expect(isPayPending({ ...pay, declared: true }, T)).toBe(false);
+    expect(isPayPending({ ...pay, byPay: false }, T)).toBe(false);
   });
 });
 

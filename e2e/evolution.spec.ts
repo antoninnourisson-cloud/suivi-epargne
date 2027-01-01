@@ -1,6 +1,7 @@
 // Évolution et Agenda (mode démo) : repères de la courbe, « il y a un an », Google Agenda, jalons datés.
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
+import { openDetails } from './nav';
 
 const openDemo = async (page: Page, view?: string) => {
   await page.addInitScript(v => {
@@ -37,6 +38,7 @@ test('les rendez-vous s’ouvrent dans Google Agenda, sans montant', async ({ pa
 
 test('les jalons en euros portent une date estimée', async ({ page }) => {
   await openDemo(page);
+  await openDetails(page);
   await page.getByRole('button', { name: 'Voir vos jalons' }).click();
   await expect(
     page
@@ -48,8 +50,7 @@ test('les jalons en euros portent une date estimée', async ({ page }) => {
 
 test('un mois de répit se prend, puis s’annule', async ({ page }) => {
   await openDemo(page);
-  const card = page.getByTestId('months-sprout');
-  await card.scrollIntoViewIfNeeded();
+  await openDetails(page);
   await page.getByRole('button', { name: /Prendre un répit/ }).click();
   await expect(page.getByText(/^Répit en .*\s: la série continue/)).toBeVisible();
   await page.getByRole('button', { name: 'Annuler le répit' }).click();

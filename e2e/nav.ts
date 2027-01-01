@@ -34,6 +34,27 @@ const TARGETS: Record<string, Target> = {
   Paramètres: { menu: 'Paramètres', screen: 'Paramètres' },
 };
 
+/** Dernière entrée de la barre du bas : « Plus », ou le nom de l'écran ouvert depuis ce panneau. */
+export const moreButton = (page: Page) =>
+  page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('button', { name: /^Plus$|, plus d'écrans$/ });
+
+/** Les tâches de l'Accueil, avec leur détail et « Plus tard » : la liste dépliée en entier. */
+export const openTodos = async (page: Page) => {
+  const list = page.locator('#todo-list');
+  await expect(list).toBeVisible();
+  const more = page.getByRole('region', { name: /^À faire/ }).getByRole('button', { name: /^Voir (tout|plus)/ });
+  if (await more.count()) await more.click();
+  return list;
+};
+
+/** « Plus de détails » de l'Accueil, ouvert. */
+export const openDetails = async (page: Page) => {
+  const more = page.getByRole('button', { name: /^Plus de détails/ });
+  if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
+};
+
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Titre de l'onglet du navigateur pour un endroit (« Comptes · Mouvements · Pécule »). */
@@ -53,7 +74,7 @@ export const goTo = async (page: Page, label: string, isMobile: boolean) => {
     const button = bar.getByRole('button', { name: t.bar ?? t.menu, exact: true });
     if (await button.count()) await button.click();
     else {
-      await bar.getByRole('button', { name: 'Plus', exact: true }).click();
+      await moreButton(page).click();
       await page
         .getByRole('dialog', { name: "Plus d'écrans" })
         .getByRole('button', { name: t.menu, exact: true })

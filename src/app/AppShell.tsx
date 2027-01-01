@@ -240,9 +240,10 @@ export const AppShell: React.FC<AppShellProps> = ({
         ref={mainRef}
         id="contenu"
         tabIndex={-1}
-        className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto relative h-dvh pb-40 md:pb-24"
+        // La seule marge de bas de page de l'app : la barre (80 px) et le bouton « Mouvement » (80 px).
+        className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto relative h-dvh pb-[calc(10rem+env(safe-area-inset-bottom))] md:pb-12"
       >
-        <div className="max-w-7xl mx-auto pb-20">{children}</div>
+        <div className="max-w-7xl mx-auto">{children}</div>
       </main>
       {overlays}
       <SyncDetailSheet

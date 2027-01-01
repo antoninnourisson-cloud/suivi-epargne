@@ -162,6 +162,7 @@ const LONG_MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'long' });
 const SHORT_MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
 const NARROW_MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'narrow' });
 const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' });
+const SHORT_WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' });
 const TIME = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const SLASH = new Intl.DateTimeFormat('fr-FR');
 
@@ -182,6 +183,10 @@ export const frenchDay = (value: DayLike, withWeekday = false): string =>
     value,
     d => `${withWeekday ? `${WEEKDAY.format(d)} ` : ''}${ordinalDay(d.getDate())} ${LONG_MONTH.format(d)}`,
   );
+
+/** « ven. 1er janv. » : une échéance dans une liste. */
+export const weekdayShort = (value: DayLike): string =>
+  written(value, d => `${SHORT_WEEKDAY.format(d)} ${shortDay(d)}`);
 
 /** « 30 décembre 2026 », « 1er janvier 2027 ». */
 export const longDay = (value: DayLike): string => written(value, d => `${frenchDay(d)} ${d.getFullYear()}`);

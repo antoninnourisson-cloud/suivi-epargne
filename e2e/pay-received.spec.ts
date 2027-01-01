@@ -203,19 +203,21 @@ test('fiche de paie saisie dans le rituel : son net payé devient le montant, et
   await expect(page.getByText(/2\s600,40\s€/).first()).toBeVisible();
 });
 
-test("Accueil : la routine et la carte du mois d'épargne ouvrent le rituel, puis suivent la paie déclarée", async ({
+test('Accueil : « À faire » annonce la paie une seule fois, ouvre le rituel, puis suit la paie déclarée', async ({
   page,
   isMobile,
 }) => {
   await openDemo(page, 'view=dashboard');
-  const routine = page.getByRole('region', { name: /^Routine (de |d')\S+\s: \d\/3$/ });
-  await expect(routine).toBeVisible();
-  await expect(routine.getByText('Paie reçue et répartie')).toBeVisible();
+  const todo = page.getByRole('region', { name: /^À faire/ });
+  await expect(todo.getByText(/^Routine (de |d')\S+\s: \d\/3$/)).toBeVisible();
+  // La paie se dit une seule fois : première ligne de « À faire ».
+  const payLine = page.getByText(/^(Jour de paie|Paie (attendue le|du) .*)/);
   const savings = page.getByRole('region', {
     name: /^Épargne (de |d')(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)$/,
   });
-  await expect(savings.getByText(/^Paie (attendue le .*\s: reçue\s\?|du .* pas encore notée\.)$/)).toBeVisible();
-  await savings.getByRole('button', { name: "J'ai reçu ma paie", exact: true }).click();
+  await expect(payLine).toHaveCount(1);
+  await expect(savings.getByRole('button')).toHaveCount(0);
+  await todo.getByRole('listitem').first().getByRole('button', { name: "J'ai reçu ma paie", exact: true }).click();
 
   const dialog = await ritual(page);
   await dialog.getByRole('button', { name: 'Voir la répartition' }).click();
@@ -225,8 +227,8 @@ test("Accueil : la routine et la carte du mois d'épargne ouvrent le rituel, pui
   // De retour sur l'Accueil : plus d'invitation, l'étape « Paie reçue et répartie » est faite.
   await goTo(page, 'Accueil', isMobile);
   await expect(savings).toBeVisible();
-  await expect(savings.getByRole('button', { name: "J'ai reçu ma paie", exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^J'ai reçu ma paie\s: / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: "J'ai reçu ma paie", exact: true })).toHaveCount(0);
+  await expect(payLine).toHaveCount(0);
   // Bilan validé dans le rituel : la carte de l'Accueil ne revient pas.
   await expect(page.getByRole('region', { name: /^Bilan d/ })).toHaveCount(0);
 });
@@ -314,8 +316,7 @@ test('paie déclarée avant son jour habituel : le rituel commence par le bilan 
   // novembre, dont le bilan est proposé dans le rituel, puis ne revient pas sur l'Accueil.
   await page.clock.setFixedTime(new Date('2026-11-24T10:00:00'));
   await openDemo(page, 'view=dashboard');
-  const savings = page.getByRole('region', { name: /^Épargne de novembre$/ });
-  await savings.getByRole('button', { name: "J'ai reçu ma paie", exact: true }).click();
+  await page.getByRole('button', { name: "J'ai reçu ma paie", exact: true }).click();
   const dialog = page.getByRole('dialog', { name: "J'ai reçu ma paie" });
   await expect(dialog.getByRole('heading', { name: /^Bilan de novembre/ })).toBeVisible();
   await dialog.getByRole('button', { name: 'Continuer' }).click();

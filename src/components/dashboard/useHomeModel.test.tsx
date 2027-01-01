@@ -50,11 +50,17 @@ describe('useHomeModel', () => {
     expect(withButtons({ doc: old, actions: { navigate: vi.fn() } })).toBeGreaterThan(0);
   });
 
-  it('l’ordre des blocs se décide une fois par jour : rien ne bouge quand une donnée change', () => {
-    const { result, rerender } = model();
-    const first = must(result.current, 'modèle').blockOrder;
-    rerender({ doc: docOf({ config: { paydayDay: 15 } }), actions: { navigate: vi.fn() } });
-    expect(must(result.current, 'modèle').blockOrder).toBe(first);
+  it('la paie ne s’annonce qu’une fois : dans « À faire » le jour même, jamais aussi dans « Bientôt »', () => {
+    const doc = docOf({ config: { paydayDay: 15 } });
+    const pay = { date: '2027-02-15', kind: 'payday' as const, title: 'Paie attendue' };
+    const { current } = model({
+      doc,
+      derived: { monthlyPay: 2000, agendaNext: [pay, { date: '2027-02-16', kind: 'review', title: 'Révision' }] },
+      actions: { navigate: vi.fn() },
+    }).result;
+    const home = must(current, 'modèle');
+    expect(home.todos.filter(t => t.lead).map(t => t.text)).toEqual(['Jour de paie : 2 minutes pour la répartir.']);
+    expect(home.agenda.map(e => e.title)).toEqual(['Révision']);
   });
 
   it('les lignes du bilan ne sont calculées qu’une fois le bilan ouvert', () => {

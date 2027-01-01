@@ -6,7 +6,7 @@
 import { test, expect, type Page } from './fixtures';
 import { readFile } from 'node:fs/promises';
 import { LATEST_VERSION } from '../src/changelog';
-import { goTo } from './nav';
+import { goTo, openTodos } from './nav';
 
 // 10 janvier 2027 : saison de la clôture de 2026 (les données de démo sont datées à partir
 // de cette date).
@@ -27,11 +27,8 @@ const openDemo = async (page: Page) => {
 
 /** La tâche « Clôture de l'année 2026 » de l'Accueil (liste dépliée au besoin). */
 const closingTodo = async (page: Page) => {
-  const header = page.getByRole('button', { name: /^À faire/ });
-  if ((await header.getAttribute('aria-expanded')) === 'false') await header.click();
-  const more = page.getByRole('button', { name: /^Voir tout \(/ });
-  if (await more.count()) await more.click();
-  return page.locator('#todo-list li').filter({ hasText: /^Clôture de l'année 2026/ });
+  const list = await openTodos(page);
+  return list.getByRole('listitem').filter({ hasText: /^Clôture de l'année 2026/ });
 };
 
 const step = (page: Page, id: string) => page.locator(`[data-step="${id}"]`);
@@ -45,7 +42,7 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     // --- Accueil : une seule tâche de clôture, rien sur le taux servi à part ---
     const todo = await closingTodo(page);
     await expect(todo).toHaveCount(1);
-    await expect(todo).toContainText(/^Clôture de l'année 2026\s: 0 étape sur 9 faite\./);
+    await expect(todo).toContainText(/^Clôture de l'année 2026\s: 0 étape sur 9\./);
     // Taux servi, paramètres fiscaux et copie de sauvegarde : des étapes, pas des tâches à part.
     await expect(page.locator('#todo-list')).not.toContainText('Taux servi 2026');
     await expect(page.locator('#todo-list')).not.toContainText('vérifiez vos paramètres fiscaux');

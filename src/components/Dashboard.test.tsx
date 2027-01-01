@@ -70,11 +70,11 @@ describe('Accueil', () => {
       );
       const text = plain();
       unmount();
-      return [/Épargne de janvier.{0,40}/.exec(text)?.[0], /Série : [^·]+· record \d+/.exec(text)?.[0]];
+      return [/Épargne de janvier.{0,40}/.exec(text)?.[0], /\d+ d'affilée · record \d+/.exec(text)?.[0]];
     };
     const before = seen([emptied, ldds]);
     expect(before[0]).toContain('600 €');
-    expect(before[1]).toBe('Série : 3 bons mois · record 3');
+    expect(before[1]).toBe("3 d'affilée · record 3");
     expect(seen([ldds], [emptied])).toEqual(before);
     // Sans la trace du compte supprimé : 1 700 € d'épargne qui n'ont jamais existé.
     expect(seen([ldds])).not.toEqual(before);
@@ -105,6 +105,7 @@ describe('Accueil', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Voir tout/ }));
     const month = /Votre Livret A sera plein vers ([a-zéû]+ \d{4})/.exec(plain())?.[1];
     expect(month).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: /^Plus de détails/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Voir vos jalons' }));
     expect(screen.getByRole('dialog').textContent!.replace(/\s/g, ' ')).toContain(month);
   });

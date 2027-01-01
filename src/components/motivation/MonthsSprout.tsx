@@ -41,7 +41,11 @@ const Node: React.FC<{ status: Status; down?: boolean }> = ({ status, down }) =>
   return <circle r="3.5" className="fill-surface-container-lowest stroke-outline" strokeWidth="1.6" />;
 };
 
-export const MonthsSprout: React.FC<{ months: MonthResult[]; year: number }> = ({ months, year }) => {
+export const MonthsSprout: React.FC<{ months: MonthResult[]; year: number; legend?: boolean }> = ({
+  months,
+  year,
+  legend = true,
+}) => {
   const shown = months.slice(-SLOTS);
   const at = shown.map((month, i) => ({
     month,
@@ -57,8 +61,8 @@ export const MonthsSprout: React.FC<{ months: MonthResult[]; year: number }> = (
     })
     .join('');
   return (
-    <div className="mt-4 max-w-md">
-      <svg viewBox={`0 0 ${STEP * SLOTS} 100`} className="w-full h-auto" aria-hidden="true" data-testid="months-sprout">
+    <div className={`${legend ? 'mt-4' : ''} max-w-md`}>
+      <svg viewBox={`0 12 ${STEP * SLOTS} 88`} className="w-full h-auto" aria-hidden="true" data-testid="months-sprout">
         <path d={stem} fill="none" className="stroke-primary" strokeWidth="2.4" strokeLinecap="round" />
         <circle cx="14" cy="88" r="10" className="fill-or" />
         <circle cx="14" cy="88" r="6.5" fill="none" stroke="#b45309" strokeWidth="1.6" />
@@ -83,22 +87,24 @@ export const MonthsSprout: React.FC<{ months: MonthResult[]; year: number }> = (
           );
         })}
       </ol>
-      <p className="mt-2 text-xs text-on-surface-variant flex flex-wrap gap-x-3 gap-y-1" aria-hidden="true">
-        {ORDER.filter(s => shown.some(m => statusOf(m) === s)).map(s => (
-          <span key={s} className="inline-flex items-center gap-1">
-            <svg viewBox="-12 -12 24 24" className="w-4 h-4">
-              <g
-                transform={
-                  s === 'good' || s === 'pending' ? 'translate(-9 9)' : s === 'respite' ? 'translate(0 6)' : undefined
-                }
-              >
-                <Node status={s} />
-              </g>
-            </svg>
-            {LABEL[s]}
-          </span>
-        ))}
-      </p>
+      {legend && (
+        <p className="mt-2 text-xs text-on-surface-variant flex flex-wrap gap-x-3 gap-y-1" aria-hidden="true">
+          {ORDER.filter(s => shown.some(m => statusOf(m) === s)).map(s => (
+            <span key={s} className="inline-flex items-center gap-1">
+              <svg viewBox="-12 -12 24 24" className="w-4 h-4">
+                <g
+                  transform={
+                    s === 'good' || s === 'pending' ? 'translate(-9 9)' : s === 'respite' ? 'translate(0 6)' : undefined
+                  }
+                >
+                  <Node status={s} />
+                </g>
+              </svg>
+              {LABEL[s]}
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   );
 };

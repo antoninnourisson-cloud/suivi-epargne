@@ -1,6 +1,6 @@
 // ================================================
 // FILE: src/lib/monthRoutine.ts
-// « Routine de novembre » de l'Accueil : la suite d'étapes de chaque mois d'épargne (de la paie
+// « Routine de novembre », dans « À faire » : la suite d'étapes de chaque mois d'épargne (de la paie
 // reçue à la suivante, lib/payCalendar). Chaque étape est déduite des données déjà là, sans
 // case à cocher en plus :
 //  1. la paie est reçue et répartie : déclarée dans le rituel « J'ai reçu ma paie », ses
@@ -18,6 +18,7 @@ import { formatISODay, parseISODate } from './dates';
 import { elideDe, formatMonth, formatPeriod, frenchDay } from './format';
 import { isPayReviewDone, liveDone, openPay, payslipPeriodOf } from './payRecords';
 import { isPayTodoLine } from './finance/payPlan';
+import { isPayOverdue } from './payCalendar';
 
 export type RoutineStepKey = 'pay' | 'payslip' | 'balances';
 
@@ -29,6 +30,10 @@ export interface RoutineStep {
   done: boolean;
   /** Bouton qui mène à l'étape (absent une fois faite). */
   action: string;
+  /** L'étape dite comme une tâche (« À faire ») ; absente quand elle est faite, ou dite ailleurs (bilan du mois). */
+  todo?: string;
+  /** Jour où la paie était attendue (AAAA-MM-JJ). */
+  due?: string;
 }
 
 export interface MonthRoutine {
@@ -71,15 +76,25 @@ export const computeMonthRoutine = (input: {
   const reviewPending = !!input.payReviewKey && !isPayReviewDone(input.payReviewKey, input.payReviewsDone, pays);
   if ((input.monthlyPay ?? 0) > 0 || pay || input.payReviewKey) {
     const done = pay ? liveDone(pay.done, accounts) : {};
-    const todo = pay ? pay.lines.filter(isPayTodoLine) : [];
-    const total = todo.length;
-    const checked = todo.filter(l => done[l.key]).length;
+    const transfers = pay ? pay.lines.filter(isPayTodoLine) : [];
+    const total = transfers.length;
+    const checked = transfers.filter(l => done[l.key]).length;
     const review = reviewPending ? `Bilan ${elideDe(formatMonth(input.payReviewKey!))} à valider` : '';
-    let detail: string, action: string;
+    let detail: string, action: string, todo: string | undefined, due: string | undefined;
     if (!pay) {
       detail = review ? `${review}, puis paie à déclarer` : 'Pas encore déclarée';
       action = "J'ai reçu ma paie";
+      due = window.source === 'calendar' ? undefined : window.start;
+      todo =
+        due === undefined
+          ? 'Paie du mois pas encore notée.'
+          : due === formatISODay(now)
+            ? 'Jour de paie : 2 minutes pour la répartir.'
+            : isPayOverdue(due, formatISODay(now))
+              ? `Paie du ${frenchDay(parseISODate(due))} pas encore notée.`
+              : `Paie attendue le ${frenchDay(parseISODate(due))} : reçue ?`;
     } else if (checked < total) {
+      todo = `Paie à répartir : ${checked} sur ${total} faits.`;
       detail = `${checked} sur ${total} faits${review ? ` · ${review.charAt(0).toLowerCase()}${review.slice(1)}` : ''}`;
       action = 'Voir';
     } else if (review) {
@@ -95,6 +110,8 @@ export const computeMonthRoutine = (input: {
       detail,
       done: !!pay && checked === total && !reviewPending,
       action,
+      todo,
+      due,
     });
   }
 
@@ -110,6 +127,7 @@ export const computeMonthRoutine = (input: {
       detail: done ? 'Importée' : 'À importer',
       done,
       action: 'Importer',
+      todo: done ? undefined : `Fiche de paie ${elideDe(formatPeriod(period))} à importer.`,
     });
   }
 
@@ -128,6 +146,7 @@ export const computeMonthRoutine = (input: {
     detail: toCheck.size === 0 ? 'À jour' : `${plural(toCheck.size, 'compte')} à actualiser`,
     done: toCheck.size === 0,
     action: 'Actualiser',
+    todo: toCheck.size === 0 ? undefined : `${plural(toCheck.size, 'compte')} à actualiser depuis la paie.`,
   });
 
   // Une seule étape : pas une routine, la liste « À faire » suffit.

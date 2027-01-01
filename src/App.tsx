@@ -15,7 +15,7 @@ import { LastSaveContext } from './hooks/useSaveFeedback';
 import { BootSkeleton } from './components/BootSkeleton';
 import { BottomNav } from './components/BottomNav';
 import { BackupDeletionNotice } from './components/BackupDeletionNotice';
-import { QuickAddFab, QuickAddNavButton, showQuickAddFab } from './components/QuickAddFab';
+import { QuickAddFab, QuickAddNavButton, quickAddInPage, showQuickAddFab } from './components/QuickAddFab';
 import { AskNavButton } from './components/AskNavButton';
 import { whatsNewPending } from './components/whatsNewGate';
 import { SoloWelcomeHost } from './app/SoloWelcomeHost';
@@ -96,6 +96,7 @@ const AppRoot: React.FC = () => {
   const [quickAddKind, setQuickAddKind] = useState<QuickAddKind | null>(null);
   const openQuickAdd = useCallback((kind: QuickAddKind = 'IN') => setQuickAddKind(kind), []);
   const openTransfer = useCallback(() => setQuickAddKind('TRANSFER'), []);
+  const openMovement = useCallback(() => setQuickAddKind('IN'), []);
   // Envie notée à la volée (choix « Envie » de la feuille) : « Annuler » la retire.
   const { setWishes } = data;
   const addWish = useCallback(
@@ -346,7 +347,7 @@ const AppRoot: React.FC = () => {
                   <QuickAddFab
                     scrollRef={mainRef}
                     resetKey={encodePlace(place)}
-                    small={place.screen !== 'dashboard'}
+                    inPage={quickAddInPage(place)}
                     onClick={() => openQuickAdd()}
                   />
                 )}
@@ -489,6 +490,7 @@ const AppRoot: React.FC = () => {
                 shareMarker={shareMarker}
                 shareReady={data.dataShown && !data.isLoadingData}
                 onShareDone={endShare}
+                onAddMovement={openMovement}
                 onOpenTransfer={openTransfer}
                 onOpenNeed={openNeed}
                 onBuyWish={openNeedFor}

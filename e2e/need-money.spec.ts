@@ -5,7 +5,7 @@
 // Démo : Livret A 8 200 € à vous (7 000 € aux parents), LDDS 3 000 €, LEP 7 500 €, compte courant.
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
-import { goTo } from './nav';
+import { goTo, openTodos } from './nav';
 
 // Date figée : le meilleur jour d'un livret dépend des quinzaines (1er et 16 du mois).
 const NOW = new Date('2026-11-04T12:00:00');
@@ -120,6 +120,7 @@ test.describe('J’ai besoin d’argent (démo, téléphone)', () => {
       .locator('li')
       .filter({ hasText: /^Retrait prévu\s: prendre 2\s400\s€ sur le Livret A, pour le 20 novembre\./ });
     await expect(task).toBeVisible();
+    await openTodos(page);
     await expect(task).toContainText('garde les intérêts de la quinzaine');
     await task.scrollIntoViewIfNeeded();
     await shot(page, 'r2-tache-accueil');

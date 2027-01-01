@@ -8,6 +8,7 @@ import {
   monthName,
   monthYear,
   shortDay,
+  weekdayShort,
   shortMonthYear,
   slashDay,
   timeOf,
@@ -147,6 +148,7 @@ describe('dates : une seule écriture dans toute l’app', () => {
       '29 février 2028',
       '4 octobre 2026',
     ]);
+    expect(DAYS.map(d => weekdayShort(d))).toEqual(['jeu. 31 déc.', 'ven. 1er janv.', 'mar. 29 févr.', 'dim. 4 oct.']);
     expect(DAYS.map(d => shortDay(d))).toEqual(['31 déc.', '1er janv.', '29 févr.', '4 oct.']);
     expect(shortDay('2027-01-01', true)).toBe('1er janv. 2027');
     expect(frenchDay('2026-10-04', true)).toBe('dimanche 4 octobre');

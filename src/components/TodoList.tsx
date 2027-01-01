@@ -1,16 +1,14 @@
-// Carte « À faire » de l'accueil : un seul modèle pour toutes les alertes (une phrase, une
-// action principale, « Plus tard »), les deux plus proches d'abord, le reste derrière
-// « Voir tout », rangé par échéance (lib/todoDue).
+// Carte « À faire » de l'accueil : un seul modèle pour toutes les alertes. Repliée, trois lignes au
+// plus, une phrase et une action chacune ; « Voir tout » montre le reste, rangé par échéance
+// (lib/todoDue), avec l'explication, la seconde action et « Plus tard ».
 import { clockMs } from '../lib/clock';
 import React, { useState } from 'react';
-import { lsGet, lsSet } from '../lib/storage';
-import { CalendarClock, ChevronDown, ListTodo } from 'lucide-react';
+import { CalendarClock } from 'lucide-react';
 import { Badge, Button, Card, Chip } from './ui';
 import { formatEUR } from '../lib/format';
 import type { AlertGain } from '../lib/alerts';
 import { localTodayISO } from '../lib/dates';
 import { dueLabel, groupTodos, isUrgent, snoozeChoices } from '../lib/todoDue';
-import { storageKey } from '../lib/storageKeys';
 import { useTodoSnooze, type TodoSnooze } from './useTodoSnooze';
 
 export interface TodoSpec {
@@ -32,6 +30,8 @@ export interface TodoSpec {
   gain?: AlertGain;
   /** En tête de son groupe quel que soit son montant (lu par sortAlerts : clôture, retrait prévu, taux, restitution). */
   pinned?: boolean;
+  /** Tout en haut de la liste (la paie à répartir). */
+  lead?: boolean;
   /** Échéance (AAAA-MM-JJ) : le groupe et la date affichée (« dans 8 jours »). Absent : « Quand vous voulez ». */
   due?: string;
 }
@@ -58,163 +58,165 @@ const GainChip: React.FC<{ gain: AlertGain }> = ({ gain }) => {
   );
 };
 
-const OPEN_KEY = storageKey('todoOpen');
-const SHOWN_BY_DEFAULT = 2;
+const SHOWN_BY_DEFAULT = 3;
 
-/** `snooze` : les reports tenus par l'écran, qui en a besoin pour son ordre ; absent : ceux de la liste. */
-export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze }> = ({ items, snooze }) => {
+/** Ce que la ligne repliée ne montre pas. */
+const hasMore = (i: TodoSpec) => !!(i.detail || i.secondary || i.snoozable);
+
+/**
+ * `snooze` : les reports tenus par l'écran ; absent : ceux de la liste. `note` : à droite du titre,
+ * où en est la routine du mois.
+ */
+export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze; note?: string }> = ({
+  items,
+  snooze,
+  note,
+}) => {
   const own = useTodoSnooze();
   const { isSnoozed, snooze: postpone } = snooze ?? own;
   const [asking, setAsking] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [open, setOpen] = useState(() => lsGet(OPEN_KEY) !== '0');
   const today = localTodayISO();
   const visible = items.filter(i => !isSnoozed(i.key));
   if (visible.length === 0) return null;
   // Par échéance ; à date égale : épinglées, puis actions avant informations, puis la plus
-  // grosse somme en euros. Repliée, la liste montre les deux premières, sans titres de groupe.
+  // grosse somme en euros. Repliée, la liste montre les premières, sans titres de groupe.
   const groups = groupTodos(visible, today);
-  const folded = [{ key: 'first', title: '', items: groups.flatMap(g => g.items).slice(0, SHOWN_BY_DEFAULT) }];
-
-  const toggle = () =>
-    setOpen(o => {
-      lsSet(OPEN_KEY, o ? '0' : '1');
-      return !o;
-    });
-  const count = `${visible.length} élément${visible.length > 1 ? 's' : ''}`;
+  const first = groups.flatMap(g => g.items).slice(0, SHOWN_BY_DEFAULT);
+  const folded = [{ key: 'first', title: '', items: first }];
 
   return (
-    <Card variant="filled" padding="none" aria-labelledby="todo-title">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        aria-controls="todo-list"
-        className="w-full flex items-center justify-between gap-3 px-5 py-4 sm:px-6 text-left rounded-2xl hover:bg-on-surface/8 transition-colors"
-      >
-        <span className="flex items-center gap-2 min-w-0">
-          <ListTodo className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />
-          <span id="todo-title" className="text-base font-medium text-on-surface">
-            À faire
-          </span>
+    <Card variant="filled" padding="none" aria-labelledby="todo-title" className="px-3 pb-2 sm:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 px-2 py-3">
+        <h3 id="todo-title" className="text-base font-medium text-on-surface flex items-center gap-2">
+          À faire
           <span className="min-w-6 h-6 px-2 rounded-full bg-primary text-on-primary text-xs font-medium tabular-nums inline-flex items-center justify-center">
             <span aria-hidden="true">{visible.length}</span>
-            <span className="sr-only">{count}</span>
+            <span className="sr-only">{`${visible.length} élément${visible.length > 1 ? 's' : ''}`}</span>
           </span>
-        </span>
-        <ChevronDown
-          className={`w-5 h-5 shrink-0 text-on-surface-variant transition-transform ${open ? 'rotate-180' : ''}`}
-          aria-hidden="true"
-        />
-      </button>
-      {open && (
-        <div id="todo-list" className="px-3 pb-3 sm:px-4 sm:pb-4">
-          {(showAll ? groups : folded).map(g => (
-            <React.Fragment key={g.key}>
-              {g.title && (
-                <h3 id={`todo-group-${g.key}`} className="px-2 pt-3 pb-2 text-sm font-medium text-on-surface-variant">
-                  {g.title}
-                </h3>
-              )}
-              <ul className="space-y-2" aria-labelledby={g.title ? `todo-group-${g.key}` : undefined}>
-                {g.items.map(item => {
-                  const isAction = item.tone === 'action';
-                  return (
-                    <li
-                      key={item.key}
-                      className="p-4 rounded-xl bg-surface-container-lowest dark:bg-surface-container-low text-sm"
-                    >
-                      <div className="flex flex-wrap items-start gap-3">
-                        <span
-                          className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center ${isAction ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-high text-on-surface-variant'}`}
-                        >
-                          <item.icon className="w-[18px] h-[18px]" aria-hidden="true" />
-                        </span>
-                        <div className="grow basis-48 min-w-0 pt-1.5">
-                          <p className="font-medium text-on-surface">{item.text}</p>
-                          {item.due && (
-                            <p
-                              className={`mt-1 flex items-center gap-1 text-xs font-medium ${isUrgent(item, today) ? 'text-primary' : 'text-on-surface-variant'}`}
-                              data-testid="todo-due"
-                            >
-                              <CalendarClock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                              {dueLabel(item.due, today)}
-                            </p>
-                          )}
-                          {item.gain && (
-                            <p className="mt-1.5">
-                              <GainChip gain={item.gain} />
-                            </p>
-                          )}
-                          {item.detail && <p className="text-xs mt-1 text-on-surface-variant">{item.detail}</p>}
-                        </div>
-                      </div>
-                      {(item.primary || item.secondary || item.snoozable) && (
-                        // Action principale pleine d'abord, puis les actions discrètes ; à 412 px, trois
-                        // boutons passent à la ligne proprement, alignés à gauche, cibles de 48 px.
-                        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {item.primary && (
-                            <Button size="sm" variant="filled" className="px-5!" onClick={item.primary.onClick}>
-                              {item.primary.label}
-                            </Button>
-                          )}
-                          {item.secondary && (
-                            <Button size="sm" variant="text" onClick={item.secondary.onClick}>
-                              {item.secondary.label}
-                            </Button>
-                          )}
-                          {item.snoozable && (
-                            <Button
-                              size="sm"
-                              variant="text"
-                              className="ml-auto text-on-surface-variant!"
-                              aria-expanded={asking === item.key}
-                              onClick={() => setAsking(k => (k === item.key ? null : item.key))}
-                            >
-                              Plus tard
-                            </Button>
-                          )}
-                        </div>
-                      )}
-                      {asking === item.key && (
-                        <div
-                          role="group"
-                          aria-label="Me le redemander"
-                          className="mt-2 flex flex-wrap items-center gap-2"
-                        >
-                          <span className="text-xs text-on-surface-variant" aria-hidden="true">
-                            Me le redemander :
-                          </span>
-                          {snoozeChoices(item, clockMs()).map(c => (
-                            <Chip
-                              key={c.label}
-                              kind="suggestion"
-                              onClick={() => {
-                                setAsking(null);
-                                postpone(item.key, c.until);
-                              }}
-                            >
-                              {c.label}
-                            </Chip>
-                          ))}
-                        </div>
-                      )}
-                      {item.extra && <div className="mt-3">{item.extra}</div>}
-                    </li>
-                  );
-                })}
-              </ul>
-            </React.Fragment>
-          ))}
-          {visible.length > SHOWN_BY_DEFAULT && (
-            <div className="mt-2 flex justify-center">
-              <Button variant="text" onClick={() => setShowAll(s => !s)} aria-expanded={showAll}>
-                {showAll ? 'Voir moins' : `Voir tout (${visible.length})`}
-              </Button>
-            </div>
-          )}
+        </h3>
+        {note && <p className="text-sm text-on-surface-variant tabular-nums">{note}</p>}
+      </div>
+      <div id="todo-list">
+        {(showAll ? groups : folded).map(g => (
+          <React.Fragment key={g.key}>
+            {g.title && (
+              <h4 id={`todo-group-${g.key}`} className="px-2 pt-3 pb-2 text-sm font-medium text-on-surface-variant">
+                {g.title}
+              </h4>
+            )}
+            <ul className="space-y-2" aria-labelledby={g.title ? `todo-group-${g.key}` : 'todo-title'}>
+              {g.items.map(item => (
+                <TodoRow
+                  key={item.key}
+                  item={item}
+                  today={today}
+                  full={showAll}
+                  asking={asking === item.key}
+                  onAsk={() => setAsking(k => (k === item.key ? null : item.key))}
+                  onPostpone={until => {
+                    setAsking(null);
+                    postpone(item.key, until);
+                  }}
+                />
+              ))}
+            </ul>
+          </React.Fragment>
+        ))}
+      </div>
+      {(visible.length > SHOWN_BY_DEFAULT || first.some(hasMore)) && (
+        <div className="mt-1 flex justify-center">
+          <Button
+            variant="text"
+            onClick={() => {
+              setAsking(null);
+              setShowAll(s => !s);
+            }}
+            aria-expanded={showAll}
+            aria-controls="todo-list"
+          >
+            {showAll ? 'Voir moins' : visible.length > SHOWN_BY_DEFAULT ? `Voir tout (${visible.length})` : 'Voir plus'}
+          </Button>
         </div>
       )}
     </Card>
+  );
+};
+
+/** Une tâche. Repliée : sa phrase, sa date, ce qu'elle rapporte et son action. `full` : tout. */
+const TodoRow: React.FC<{
+  item: TodoSpec;
+  today: string;
+  full: boolean;
+  asking: boolean;
+  onAsk: () => void;
+  onPostpone: (until: number) => void;
+}> = ({ item, today, full, asking, onAsk, onPostpone }) => {
+  const isAction = item.tone === 'action';
+  const secondary = full ? item.secondary : undefined;
+  const snoozable = full && item.snoozable;
+  return (
+    <li className="px-4 py-3 rounded-xl bg-surface-container-lowest dark:bg-surface-container-low text-sm">
+      <div className="flex items-start gap-3">
+        <item.icon
+          className={`w-5 h-5 shrink-0 ${isAction ? 'text-primary' : 'text-on-surface-variant'}`}
+          aria-hidden="true"
+        />
+        <div className="grow min-w-0">
+          <p className="font-medium text-on-surface break-words">{item.text}</p>
+          {full && item.detail && <p className="text-xs mt-1 text-on-surface-variant">{item.detail}</p>}
+          {(item.primary || secondary || snoozable || item.due || item.gain) && (
+            // Action principale d'abord, puis la date et le gain sur la même ligne, puis les actions
+            // discrètes ; à 412 px, tout passe à la ligne proprement, cibles de 48 px.
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              {item.primary && (
+                <Button size="sm" variant={isAction ? 'filled' : 'tonal'} onClick={item.primary.onClick}>
+                  {item.primary.label}
+                </Button>
+              )}
+              {item.due && (
+                <p
+                  className={`flex items-center gap-1 text-xs font-medium ${isUrgent(item, today) ? 'text-primary' : 'text-on-surface-variant'}`}
+                  data-testid="todo-due"
+                >
+                  <CalendarClock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {dueLabel(item.due, today)}
+                </p>
+              )}
+              {item.gain && <GainChip gain={item.gain} />}
+              {secondary && (
+                <Button size="sm" variant="text" onClick={secondary.onClick}>
+                  {secondary.label}
+                </Button>
+              )}
+              {snoozable && (
+                <Button
+                  size="sm"
+                  variant="text"
+                  className="ml-auto text-on-surface-variant!"
+                  aria-expanded={asking}
+                  onClick={onAsk}
+                >
+                  Plus tard
+                </Button>
+              )}
+            </div>
+          )}
+          {asking && (
+            <div role="group" aria-label="Me le redemander" className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-on-surface-variant" aria-hidden="true">
+                Me le redemander :
+              </span>
+              {snoozeChoices(item, clockMs()).map(c => (
+                <Chip key={c.label} kind="suggestion" onClick={() => onPostpone(c.until)}>
+                  {c.label}
+                </Chip>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      {item.extra && <div className="mt-3">{item.extra}</div>}
+    </li>
   );
 };

@@ -6,7 +6,7 @@ import { expectedPayDate, payWindows, type PayCalendarData } from './payCalendar
 import { type MonthSavingsRate } from './finance';
 import { daysBetween, parseISODate, shiftMonth } from './dates';
 import { round2 } from './money';
-import { elideDe, formatMonth, frenchDay, capitalize } from './format';
+import { elideDe, formatMonth, frenchDay } from './format';
 import { must } from './must';
 
 /** Moyenne du taux d'épargne des mois COMPLETS où quelque chose a bougé (le mois en cours n'est pas fini). */
@@ -105,7 +105,7 @@ export interface GaugeTick {
 export interface SavingsGauge {
   /** « Épargne de novembre » (mois d'épargne) ou « Placé depuis le 1er octobre » (mois civil). */
   title: string;
-  /** « Depuis la paie du 27 octobre », sous le titre d'un mois d'épargne (null en mois civil). */
+  /** « Du 27 octobre à la paie du 27 novembre », sous le titre (null en mois civil). */
   since: string | null;
   hasPlan: boolean;
   plan: number;
@@ -124,8 +124,6 @@ export interface SavingsGauge {
   /** Seuil « bon mois » atteint. */
   good: boolean;
   daysLeft: number;
-  /** « la prochaine paie » ou « la fin du mois ». */
-  until: string;
 }
 
 /**
@@ -140,7 +138,7 @@ export const savingsGauge = (opts: {
   threshold?: number;
   /** Prêt étudiant remboursé depuis le début de la fenêtre (computeGoodMonths). */
   loan?: number;
-  period: Pick<PayPeriodSavings, 'end' | 'byPay' | 'since'> & Partial<Pick<PayPeriodSavings, 'key'>>;
+  period: Pick<PayPeriodSavings, 'start' | 'end' | 'byPay' | 'since'> & Partial<Pick<PayPeriodSavings, 'key'>>;
   today: string;
 }): SavingsGauge => {
   const { saved, goal, period, today } = opts;
@@ -159,7 +157,10 @@ export const savingsGauge = (opts: {
       : null;
   return {
     title: period.byPay && period.key ? `Épargne ${elideDe(formatMonth(period.key))}` : `Placé ${period.since}`,
-    since: period.byPay && period.key ? capitalize(period.since) : null,
+    since:
+      period.byPay && period.key
+        ? `Du ${frenchDay(parseISODate(period.start))} à la paie du ${frenchDay(parseISODate(period.end))}`
+        : null,
     hasPlan,
     plan,
     threshold,
@@ -170,6 +171,5 @@ export const savingsGauge = (opts: {
     done: hasPlan && saved >= plan - 0.004,
     good: fullThreshold > 0 && saved + loan >= fullThreshold - 0.004,
     daysLeft: Math.max(0, daysBetween(parseISODate(today), parseISODate(period.end))),
-    until: period.byPay ? 'la prochaine paie' : 'la fin du mois',
   };
 };

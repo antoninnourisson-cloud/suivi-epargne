@@ -40,12 +40,10 @@ export const BootSkeleton: React.FC<{ message?: string }> = ({ message = 'Charge
         <p role="status" className="text-sm font-medium text-on-surface-variant">
           {message}
         </p>
-        <Block className="h-28" />
-        <div className="grid grid-cols-2 gap-4">
-          <Block className="h-28" />
-          <Block className="h-28" />
-        </div>
-        <Block className="h-64" />
+        {/* L'Accueil qui arrive : le chiffre, « À faire », l'épargne du mois. */}
+        <Block className="h-60" />
+        <Block className="h-96" />
+        <Block className="h-48" />
       </div>
     </main>
     <div

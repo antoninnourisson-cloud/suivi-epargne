@@ -68,7 +68,7 @@ export const ChartLegend: React.FC<{ items: LegendItem[]; label?: string }> = ({
     {items.map(i => (
       <li key={i.key} className="inline-flex items-center gap-1.5 min-w-0">
         <SeriesSwatch color={i.color} striped={i.striped} shape={i.shape} bandOpacity={i.bandOpacity} />
-        <span className="truncate">{i.label}</span>
+        <span className="min-w-0 break-words">{i.label}</span>
         {i.value !== undefined && (
           <span className="font-medium text-on-surface tabular-nums whitespace-nowrap">{i.value}</span>
         )}
@@ -98,7 +98,7 @@ export const ChartTooltipCard: React.FC<{
         <li key={r.key} className="flex items-center justify-between gap-4">
           <span className="inline-flex items-center gap-1.5 min-w-0">
             {r.color && <SeriesSwatch color={r.color} striped={r.striped} />}
-            <span className="truncate">{r.label}</span>
+            <span className="min-w-0 break-words">{r.label}</span>
           </span>
           <span className="font-medium whitespace-nowrap">{r.value}</span>
         </li>

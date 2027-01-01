@@ -103,7 +103,7 @@ export const PayReviewCard: React.FC<PayReviewCardProps> = ({
         <ul aria-label="Par compte" className="mt-4 divide-y divide-outline-variant">
           {review.byAccount.map(a => (
             <li key={a.accountId} className="flex items-center justify-between gap-3 py-2 text-sm">
-              <span className="min-w-0 truncate text-on-surface">{a.name}</span>
+              <span className="min-w-0 break-words text-on-surface">{a.name}</span>
               <MoneyText value={a.net} signed decimals={0} tone="flow" className="font-medium" />
             </li>
           ))}

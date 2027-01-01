@@ -14,7 +14,7 @@ export const LastYearInterestCard: React.FC<{ lastYear: number; rows: LastYearRo
         {rows.map(r => (
           <li key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">
             <span className="min-w-0 text-on-surface">
-              <span className="block truncate">{r.name}</span>
+              <span className="block break-words">{r.name}</span>
               {r.note && <span className="block text-xs text-on-surface-variant">{r.note}</span>}
             </span>
             <MoneyText value={r.amount} className="font-medium" />

@@ -1,10 +1,10 @@
 // Cartes simples de l'Accueil : premier lancement, épargne de précaution, prochaines
 // échéances, prélèvements des 7 prochains jours. Rendu seul : les calculs viennent de lib.
 import React, { useId, useState } from 'react';
-import { ChevronDown, Sprout } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Sprout } from 'lucide-react';
 import { Button, Card, MoneyText, SegmentedButton, Section } from '../ui';
-import { approxEUR, formatEUR, frenchDay, progressPct } from '../../lib/format';
-import { parseISODate } from '../../lib/dates';
+import { approxEUR, formatEUR, frenchDay, progressPct, weekdayShort } from '../../lib/format';
+
 import { survivalLabel, type EmergencyFund } from '../../lib/planning';
 import type { AgendaEvent } from '../../lib/agenda';
 import { debitsTotal, type UpcomingDebit } from '../../lib/home';
@@ -118,6 +118,19 @@ export const EmergencyCard: React.FC<{ emergency: EmergencyFund; onSetMonths?: (
   </Card>
 );
 
+/** Plus rien à faire, et la routine du mois est bouclée : une ligne. */
+export const RoutineDone: React.FC<{ label: string }> = ({ label }) => (
+  <Card padding="sm" aria-label={label}>
+    <p className="flex items-center gap-2 text-sm text-on-surface">
+      <CheckCircle2 className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />
+      <span>
+        <span className="font-medium">{label}</span>
+        <span className="text-on-surface-variant"> · tout est à jour pour cette paie.</span>
+      </span>
+    </p>
+  </Card>
+);
+
 /** Ce qui arrive : les prochaines échéances et, repliés en une ligne, les prélèvements de la semaine. */
 export const AgendaCard: React.FC<{
   events: AgendaEvent[];
@@ -125,7 +138,7 @@ export const AgendaCard: React.FC<{
   onNavigate?: (view: View) => void;
 }> = ({ events, debits = [], onNavigate }) => (
   <Section
-    title="Prochaines échéances"
+    title="Bientôt"
     action={
       onNavigate && (
         <Button variant="text" onClick={() => onNavigate('agenda')} className="-my-2">
@@ -136,9 +149,13 @@ export const AgendaCard: React.FC<{
   >
     <ul className="divide-y divide-outline-variant -my-2">
       {events.map(e => (
-        <li key={`${e.date}-${e.title}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-          <span className="min-w-0 truncate text-on-surface font-medium">{e.title}</span>
-          <span className="shrink-0 text-on-surface-variant tabular-nums">{frenchDay(parseISODate(e.date), true)}</span>
+        // Le titre passe à la ligne, jamais coupé ; texte agrandi, la date se range dessous.
+        <li
+          key={`${e.date}-${e.title}`}
+          className="flex flex-wrap items-baseline justify-between gap-x-3 py-2.5 text-sm"
+        >
+          <span className="grow basis-40 min-w-0 break-words text-on-surface font-medium">{e.title}</span>
+          <span className="text-on-surface-variant tabular-nums">{weekdayShort(e.date)}</span>
         </li>
       ))}
     </ul>
@@ -172,7 +189,7 @@ const UpcomingDebits: React.FC<{ debits: UpcomingDebit[]; separated: boolean }> 
       <ul id={listId} hidden={!open} className="divide-y divide-outline-variant">
         {debits.map(({ s, date, inDays }) => (
           <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-            <span className="min-w-0 truncate">
+            <span className="min-w-0 break-words">
               <span className="font-medium text-on-surface">{s.name}</span>
               {s.debitAccount && <span className="text-on-surface-variant"> · {s.debitAccount}</span>}
             </span>

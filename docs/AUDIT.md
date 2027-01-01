@@ -2783,7 +2783,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-14 · `[P2 - Craft & Polish Pro]` · 320 px de vide à la fin de chaque écran du téléphone
 
-**Statut** : `[OUVERT]` · **Lot** : 3.5 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.5) : une seule marge de bas de page, dans `AppShell` (barre, bouton, zone de sécurité) ; 80 px vides au plus sur les 16 écrans et onglets. Tests : `e2e/home-budget.spec.ts` (moins de 96 px partout), `src/components/kitGuard.test.ts` · **Lot** : 3.5 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/app/AppShell.tsx:137`, `src/app/AppShell.tsx:138`, `src/components/AssistantPilot.tsx:618`, `src/components/Subscriptions.tsx:159`, `src/components/Settings.tsx:217`, `src/components/ParentalShare.tsx:53`, `src/components/Payslips.tsx:139`
 - **Preuve** : main pb-40 (160 px) + conteneur pb-20 (80 px) + écran pb-20 (80 px) = 320 px.<br>
@@ -2941,7 +2941,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-17 · `[P3 - Évolution Produit]` · Le bouton « Mouvement » recouvre du contenu, et « Plus » s'allume au lieu de dire où l'on est
 
-**Statut** : `[OUVERT]` · **Lot** : 3.5 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.5) : le bouton est toujours une icône ; à l'ouverture de l'Accueil il se pose là où il ne cache ni chiffre ni action (`src/lib/clearSpot.ts`) ; Soldes et Mouvements ont le bouton dans leur en-tête, et celui qui flotte n'y vient qu'après défilement ; il n'est plus sur Pilotage, Analyses et Calendrier fiscal. La dernière entrée de la barre prend le nom de l'écran ouvert. Tests : `src/lib/clearSpot.test.ts`, `src/components/QuickAddFab.test.tsx`, `src/components/BottomNav.test.tsx`, `e2e/home-budget.spec.ts` · **Lot** : 3.5 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/QuickAddFab.tsx:20`, `src/components/BottomNav.tsx:40`
 - **Preuve** : Captures à 412 px : à l'arrêt en haut de page, le bouton large couvre le chiffre « 320 € / 773 € » de l'Accueil, du texte dans Agenda et Rendement, et la fin de la dernière ligne de Comptes. Il se réduit à une icône dès 80 px de défilement. Dans Analyses, Impôts et Paramètres, seule l'entrée « Plus » est allumée.
@@ -3004,7 +3004,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-01 · `[P2 - Craft & Polish Pro]` · Accueil : près de quatre écrans de haut, et la même information y revient jusqu'à quatre fois
 
-**Statut** : `[OUVERT]` · **Lot** : 3.5 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.5) : la routine entre dans « À faire », trois lignes d'une phrase et une action ; la paie s'y annonce une seule fois ; un seul bloc pour le mois, une ligne pour les bons mois, le reste dans « Plus de détails ». Mesuré en démo à 412 × 915, aux trois dates : de 3,9 écrans, 477 à 500 mots et 27 boutons à 2,18 écrans, 243 à 261 mots et 12 boutons. Tests : `e2e/home-budget.spec.ts`, `e2e/pay-received.spec.ts`, `src/components/TodoList.test.tsx`, `src/components/dashboard/useHomeModel.test.tsx` · **Lot** : 3.5 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Dashboard.tsx:448`, `src/components/dashboard/SavingsCard.tsx:78`, `src/components/dashboard/MonthRoutineCard.tsx:28`, `src/components/dashboard/HomeCards.tsx:77`, `src/components/dashboard/SavingsCard.tsx:100`, `src/components/dashboard/SavingsCard.tsx:105`, `src/components/History.tsx:186`, `src/components/Dashboard.tsx:436`, `src/components/Dashboard.tsx:445`, `src/components/Dashboard.tsx:396`
 - **Preuve** : Capture mobile-clair-dashboard : 412 × 3517 px. Le jour de paie on y lit « Jour de paie : 2 minutes pour la répartir », « Paie attendue le 24 décembre : reçue ? [J'ai reçu ma paie] », « Paie reçue et répartie [J'ai reçu ma paie] », « Paie attendue · épargne de j… jeudi 24 décembre ». Le seuil de 500 € est expliqué deux fois dans la carte Épargne puis repris par Bons mois ; la restitution est dans À faire et dans Prochaines échéances.
@@ -3159,7 +3159,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-11 · `[P2 - Craft & Polish Pro]` · Libellés coupés sans moyen de les lire en entier
 
-**Statut** : `[OUVERT]` · **Lot** : 3.5 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.5) : les échéances passent à la ligne, date en court (« ven. 1er janv. ») ; même correction aux dix autres endroits qui coupaient un nom. Une coupe restante s'inscrit avec sa raison dans `src/components/kitGuard.test.ts`. Tests : le même, et `src/components/dashboard/HomeCards.test.tsx` (libellé de plus de 150 caractères) · **Lot** : 3.5 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/dashboard/HomeCards.tsx:82`, `src/components/dashboard/HomeCards.tsx:107`, `src/components/pilot/BookletFill.tsx:31`
 - **Preuve** : &lt;span className="min-w-0 truncate …">{e.title}&lt;/span>. Capture mobile-clair-dashboard, texte normal, 412 px : « Paie attendue · épargne de j… », « Restitution du capital de vo… ».
@@ -4040,10 +4040,10 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.4 | [AUDIT-UI-12](#audit-ui-12) | P2 | Barres du taux d'épargne : cibles qui se recouvrent, retraits dessinés vers le haut, aucun repère d'échelle | `[OUVERT]` |
 | 3.4 | [AUDIT-UI-13](#audit-ui-13) | P2 | Évolution : la courbe or se lit comme « capital des parents » alors qu'elle montre le total, et le tableau s'allonge sans fin | `[OUVERT]` |
 | 3.4 | [AUDIT-FIN-36](#audit-fin-36) | P3 | Évolution : le repère « Livret A plein » disparaît si la loi relève ensuite le plafond | `[OUVERT]` |
-| 3.5 | [AUDIT-UI-14](#audit-ui-14) | P2 | 320 px de vide à la fin de chaque écran du téléphone | `[OUVERT]` |
-| 3.5 | [AUDIT-UX-01](#audit-ux-01) | P2 | Accueil : près de quatre écrans de haut, et la même information y revient jusqu'à quatre fois | `[OUVERT]` |
-| 3.5 | [AUDIT-UX-11](#audit-ux-11) | P2 | Libellés coupés sans moyen de les lire en entier | `[OUVERT]` |
-| 3.5 | [AUDIT-UI-17](#audit-ui-17) | P3 | Le bouton « Mouvement » recouvre du contenu, et « Plus » s'allume au lieu de dire où l'on est | `[OUVERT]` |
+| 3.5 | [AUDIT-UI-14](#audit-ui-14) | P2 | 320 px de vide à la fin de chaque écran du téléphone | `[RÉSOLU]` |
+| 3.5 | [AUDIT-UX-01](#audit-ux-01) | P2 | Accueil : près de quatre écrans de haut, et la même information y revient jusqu'à quatre fois | `[RÉSOLU]` |
+| 3.5 | [AUDIT-UX-11](#audit-ux-11) | P2 | Libellés coupés sans moyen de les lire en entier | `[RÉSOLU]` |
+| 3.5 | [AUDIT-UI-17](#audit-ui-17) | P3 | Le bouton « Mouvement » recouvre du contenu, et « Plus » s'allume au lieu de dire où l'on est | `[RÉSOLU]` |
 | 3.6 | [AUDIT-UI-21](#audit-ui-21) | P2 | Types de compte affichés avec leur valeur enregistrée au lieu de leur nom | `[OUVERT]` |
 | 3.6 | [AUDIT-UX-05](#audit-ux-05) | P2 | Vocabulaire instable (Ma part, Votre part, Mon épargne nette, Moi) et textes trop longs avant d'agir | `[OUVERT]` |
 | 3.6 | [AUDIT-UX-12](#audit-ux-12) | P2 | Calendrier fiscal : une assurance vie ou un PEA retirables sont affichés « Bloqué » avec un cadenas | `[OUVERT]` |

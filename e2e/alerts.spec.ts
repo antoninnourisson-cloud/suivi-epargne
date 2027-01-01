@@ -1,6 +1,7 @@
 // Alertes chiffrées en euros (lib/alerts) dans « À faire », en mode démo (?demo=1).
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
+import { openTodos } from './nav';
 
 const openDemo = async (page: Page) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
@@ -18,12 +19,7 @@ const openDemo = async (page: Page) => {
 test.describe('Alertes chiffrées (démo)', () => {
   test("l'argent qui dort sur le compte courant est chiffré, et « Plus tard » le masque", async ({ page }) => {
     await openDemo(page);
-    const list = page.locator('#todo-list');
-    await expect(list).toBeVisible();
-    // En décembre, les tâches épinglées (restitution, intérêts des parents, « Avant le 31 décembre »)
-    // passent devant : l'alerte peut être dans la partie repliée.
-    const more = list.getByRole('button', { name: /^Voir tout/ });
-    if (await more.count()) await more.click();
+    const list = await openTodos(page);
     const alert = list.getByRole('listitem').filter({ hasText: /dorment sur votre compte courant/ });
     await expect(alert).toBeVisible();
     // Puce du gain : « +39 €/an », avec le texte complet pour les lecteurs d'écran.
@@ -40,9 +36,7 @@ test.describe('Alertes chiffrées (démo)', () => {
 
   test('la place libérée par la restitution est annoncée avec sa valeur', async ({ page }) => {
     await openDemo(page);
-    const list = page.locator('#todo-list');
-    const more = list.getByRole('button', { name: /^Voir tout/ });
-    if (await more.count()) await more.click();
+    const list = await openTodos(page);
     const alert = list
       .getByRole('listitem')
       .filter({ hasText: /Après la restitution|Une fois la restitution enregistrée/ });

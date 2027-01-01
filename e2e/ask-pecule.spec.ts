@@ -4,6 +4,7 @@
 // et lien vers « Clés et services ».
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
+import { moreButton } from './nav';
 
 const open = async (page: Page, key: string | null) => {
   await page.addInitScript(
@@ -87,7 +88,7 @@ test.describe('Demander à Pécule (démo)', () => {
     await expect(page.getByRole('main').getByRole('button', { name: /Demander à Pécule/ })).toBeVisible({
       timeout: 20_000,
     });
-    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Plus' }).click();
+    await moreButton(page).click();
     await page
       .getByRole('dialog', { name: "Plus d'écrans" })
       .getByRole('button', { name: 'Demander à Pécule' })

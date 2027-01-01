@@ -4,6 +4,7 @@
 // compte lisibles sur téléphone (deux niveaux, menu « ⋮ », « Voir plus »).
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
+import { openTodos } from './nav';
 
 const open = async (page: Page, view?: string) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
@@ -35,10 +36,7 @@ const editAccount = async (page: Page, name: string) => {
 test.describe('Comptes (démo)', () => {
   test("« À faire » nomme le compte à revérifier, et « Confirmer le solde » l'éteint", async ({ page }) => {
     await open(page);
-    const list = page.locator('#todo-list');
-    await expect(list).toBeVisible();
-    const more = list.getByRole('button', { name: /^Voir tout/ });
-    if (await more.count()) await more.click();
+    const list = await openTodos(page);
     await expect(
       list.getByRole('listitem').filter({ hasText: 'Solde à vérifier : LEP (vérifié il y a 4 mois).' }),
     ).toBeVisible();

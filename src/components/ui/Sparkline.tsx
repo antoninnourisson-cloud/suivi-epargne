@@ -29,6 +29,8 @@ export const Sparkline: React.FC<SparklineProps> = ({ values, width = 160, heigh
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
+      // La largeur peut suivre l'écran (classe) : la courbe s'étire, son trait garde son épaisseur.
+      preserveAspectRatio="none"
       width={width}
       height={height}
       className={`text-primary ${className}`}

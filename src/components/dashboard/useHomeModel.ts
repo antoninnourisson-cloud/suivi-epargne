@@ -5,7 +5,7 @@ import { useHomeChoices } from './useHomeChoices';
 import { useBackupCodeCheckDue } from './useBackupCodeCheckDue';
 import { useState, useMemo } from 'react';
 import { useTodoSnooze } from '../useTodoSnooze';
-import { type HomeBlock, isPayPending, homeOrder, dailyBrief, homeMoment } from '../../lib/homeMoment';
+import { isPayPending, dailyBrief } from '../../lib/homeMoment';
 import { useHomeFigures } from './useHomeFigures';
 import { useHomeMotivation } from './useHomeMotivation';
 import { computeMonthRoutine, type RoutineStepKey } from '../../lib/monthRoutine';
@@ -14,10 +14,9 @@ import { parseISODate } from '../../lib/dates';
 import { lepStillEligible } from '../../lib/idleCash';
 import { isYearEndTaxSeason, computeYearEndTax } from '../../lib/yearEndTax';
 import { homeTodoList } from './homeTodoList';
-import { homeCapabilities, paySheetOpener, runHomeAction, openRoutineStep } from './homeActions';
+import { homeCapabilities, runHomeAction, openRoutineStep } from './homeActions';
 import { clockDate } from '../../lib/clock';
-import { savingsGauge, type HomeAction } from '../../lib/home';
-import { isUrgent } from '../../lib/todoDue';
+import { homeAgenda, savingsGauge, type HomeAction } from '../../lib/home';
 import { respitesLeft } from '../../lib/motivation';
 import { monthSummary } from '../../lib/monthSummary';
 import type { DashboardProps } from './homeProps';
@@ -40,7 +39,6 @@ export const useHomeModel = ({
   const [ratesEditorOpen, setRatesEditorOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const snooze = useTodoSnooze();
-  const [order, setOrder] = useState<{ day: string; blocks: HomeBlock[] } | null>(null);
 
   const { accounts, fiscalConfig, payslips, pays, donations } = doc;
   const { paydayDay, payReviewsDone, savingsSplit, retirementCeiling } = doc.config ?? {};
@@ -132,11 +130,12 @@ export const useHomeModel = ({
     yearEndTax,
     backupCodeCheckDue,
     backupProblem,
+    routine,
     now: clockDate(),
     today,
   });
 
-  // --- Selon le moment du mois : la phrase sous le chiffre, et l'ordre des blocs ---
+  // --- Le mois en cours ---
   const goal = derived.monthGoal ?? monthPlan;
   const { enabled, threshold } = motivation.motivation;
   const gauge = savingsGauge({
@@ -147,13 +146,21 @@ export const useHomeModel = ({
     period,
     today,
   });
-  const openPaySheet = paySheetOpener(actions);
-  const payPending = isPayPending(period, today) && !!openPaySheet;
   const waiting = todos.filter(t => !snooze.isSnoozed(t.key));
-  // L'ordre se décide une fois par jour, à l'ouverture de l'écran : rien ne se déplace sous le doigt.
-  const blockOrder =
-    order?.day === today ? order.blocks : homeOrder({ payPending, urgent: waiting.some(t => isUrgent(t, today)) });
-  if (order?.day !== today) setOrder({ day: today, blocks: blockOrder });
+  const showSavingsCard = (goal !== undefined && goal > 0) || monthlyPay > 0 || enabled || !!yearGoal;
+  // La paie ne s'annonce qu'une fois : à noter, elle est dans « À faire » ; à venir, sous le titre
+  // de la carte du mois. Sans l'une ni l'autre, elle reste une échéance.
+  const payTodo = !!routine?.steps.some(s => s.key === 'pay' && s.due);
+  const agenda = homeAgenda(derived.agendaNext ?? [], figures.debits, {
+    withoutPay: period.byPay && (showSavingsCard || payTodo),
+  });
+  const openStep = (step: RoutineStepKey) =>
+    openRoutineStep(step, {
+      actions,
+      payDeclared: !!routine?.payDeclared,
+      showPayReview,
+      openReview: () => setReviewOpen(true),
+    });
 
   return {
     today,
@@ -163,16 +170,16 @@ export const useHomeModel = ({
     motivation,
     routine,
     todos,
+    /** Des tâches sont affichées (pas toutes remises à plus tard). */
+    hasTodos: waiting.length > 0,
+    agenda,
     gauge,
-    blockOrder,
-    /** Paie à répartir : la phrase sous le grand chiffre le dit déjà. */
-    brief: payPending
+    /** Paie à répartir : la première ligne de « À faire » suffit. */
+    brief: isPayPending(period, today)
       ? null
       : dailyBrief({ savings: figures.mySavings, weekDelta: figures.weekDelta, todos: waiting, today }),
-    moment: homeMoment(period, gauge, today),
-    showSavingsCard: (goal !== undefined && goal > 0) || monthlyPay > 0 || enabled || !!yearGoal,
+    showSavingsCard,
     respiteLeft: goodMonths?.current ? respitesLeft(doc.config?.respiteMonths, goodMonths.current.key) : 0,
-    openPaySheet: paydayDay ? openPaySheet : undefined,
     ratesEditorOpen,
     reviewOpen,
     openReview: () => setReviewOpen(true),
@@ -188,14 +195,7 @@ export const useHomeModel = ({
           })
         : undefined,
     runTodo: (a: HomeAction) =>
-      runHomeAction(a, { actions, accounts, choices, toggleRatesEditor: () => setRatesEditorOpen(o => !o) }),
-    openStep: (step: RoutineStepKey) =>
-      openRoutineStep(step, {
-        actions,
-        payDeclared: !!routine?.payDeclared,
-        showPayReview,
-        openReview: () => setReviewOpen(true),
-      }),
+      runHomeAction(a, { actions, accounts, choices, toggleRatesEditor: () => setRatesEditorOpen(o => !o), openStep }),
   };
 };
 export type HomeModel = NonNullable<ReturnType<typeof useHomeModel>>;

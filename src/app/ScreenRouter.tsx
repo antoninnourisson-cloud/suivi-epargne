@@ -74,6 +74,8 @@ interface ScreenRouterProps {
   onShareDone: () => void;
   /** « Faire un virement » (Comptes › Mouvements) : la feuille « Ajouter un mouvement » sur Virement. */
   onOpenTransfer: () => void;
+  /** « Mouvement », en tête de Comptes (téléphone) : la feuille « Ajouter un mouvement ». */
+  onAddMovement?: () => void;
   /** « J'ai besoin d'argent : où le prendre ? » (Comptes › Mouvements, près de « Faire un virement »). */
   onOpenNeed?: () => void;
   /** « Je l'achète » (Pilotage › Envies) : « J'ai besoin d'argent » prérempli avec le prix et le nom de l'envie. */
@@ -96,6 +98,7 @@ export const ScreenRouter = memo(function ScreenRouter({
   shareReady,
   onShareDone,
   onOpenTransfer,
+  onAddMovement,
   onOpenNeed,
   onBuyWish,
 }: ScreenRouterProps) {
@@ -148,6 +151,7 @@ export const ScreenRouter = memo(function ScreenRouter({
     openClosing,
     openStatement: setStatementFor,
     onOpenTransfer,
+    onAddMovement,
     onOpenNeed,
     onBuyWish,
     confirmBalance: acc => {

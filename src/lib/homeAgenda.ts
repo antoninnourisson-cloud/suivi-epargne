@@ -1,4 +1,4 @@
-// Prélèvements à venir et « Prochaines échéances » de l'Accueil.
+// Prélèvements à venir et « Bientôt », les prochaines échéances de l'Accueil.
 // (Extrait de home.ts, code déplacé tel quel ; home.ts le ré-exporte.)
 import { type Subscription } from '../types';
 import type { AgendaEvent } from './agenda';
@@ -29,11 +29,19 @@ export const upcomingDebits = (subscriptions: Subscription[], now: Date, days = 
 export const debitsTotal = (debits: readonly UpcomingDebit[]): number => sumEuros(debits.map(d => d.s.amount));
 
 /**
- * « Prochaines échéances » de l'Accueil : les `count` premiers événements de l'agenda, sans
+ * « Bientôt » de l'Accueil : les `count` premiers événements de l'agenda, sans
  * les prélèvements déjà listés dans « Prélèvements des 7 prochains jours » (même abonnement,
- * même jour). Une échéance n'apparaît qu'une fois sur l'écran.
+ * même jour), ni la paie quand une autre carte l'annonce déjà (`withoutPay`). Une échéance
+ * n'apparaît qu'une fois sur l'écran.
  */
-export const homeAgenda = (events: AgendaEvent[], debits: UpcomingDebit[], count = 3): AgendaEvent[] => {
+export const homeAgenda = (
+  events: AgendaEvent[],
+  debits: UpcomingDebit[],
+  { count = 3, withoutPay = false }: { count?: number; withoutPay?: boolean } = {},
+): AgendaEvent[] => {
   const listed = new Set(debits.map(d => `${d.s.name}|${formatISODay(d.date)}`));
-  return events.filter(e => !(e.kind === 'subscription' && listed.has(`${e.title}|${e.date}`))).slice(0, count);
+  return events
+    .filter(e => !(e.kind === 'subscription' && listed.has(`${e.title}|${e.date}`)))
+    .filter(e => !(withoutPay && e.kind === 'payday'))
+    .slice(0, count);
 };
