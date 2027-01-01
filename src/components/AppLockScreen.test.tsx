@@ -69,11 +69,21 @@ describe('AppLockScreen : ancien code court', () => {
     expect(onUnlock).not.toHaveBeenCalled();
     expect(svc.marked).toBe(1);
 
-    const field = screen.getByLabelText('Nouveau code (6 à 8 chiffres)');
-    fireEvent.change(field, { target: { value: '12345' } });
-    expect((screen.getByRole('button', { name: 'Changer le code' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(field, { target: { value: '246813' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Changer le code' }));
+    expect(document.activeElement?.textContent).toContain('Renforcez votre code');
+    typeDigits('12345');
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(screen.getByText('Le code doit faire entre 6 et 8 chiffres.')).toBeTruthy();
+    typeDigits('6');
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    // Retapé autrement : rien n'est enregistré, et l'on recommence (AUDIT-UX-19).
+    typeDigits('123457');
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(screen.getByText(/Les deux codes sont différents/)).toBeTruthy();
+    expect(svc.enablePin).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i++) {
+      typeDigits('246813');
+      fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    }
     await waitFor(() => expect(onUnlock).toHaveBeenCalledTimes(1));
     expect(svc.enablePin).toHaveBeenCalledWith('246813');
   });

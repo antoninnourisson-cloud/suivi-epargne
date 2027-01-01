@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02-2',
+    date: '2027-01-02',
+    title: 'Un code qu’on ne peut plus mal taper',
+    items: [
+      'Verrou : le code se tape deux fois, sur le même clavier que l’écran de verrouillage. Deux codes différents ne sont jamais enregistrés.',
+      '« Afficher le code » montre les chiffres pendant que vous le choisissez.',
+      'Le clavier du code tient en entier à l’écran du téléphone.',
+      'L’empreinte n’est plus annoncée « non disponible » avant la réponse du téléphone.',
+      'Paramètres : quatre familles, « Salaire et impôts », « Affichage et rappels », « Compte et sécurité », « Données et application ».',
+    ],
+  },
+  {
     version: '2027.01.02',
     date: '2027-01-02',
     title: 'Évolution s’ouvre plus vite',

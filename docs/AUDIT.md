@@ -3281,7 +3281,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-19 · `[P2 - Craft & Polish Pro]` · Verrou : le code PIN se tape une seule fois, à l'aveugle
 
-**Statut** : `[OUVERT]` · **Lot** : 4.5 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 4.5) : le code se tape deux fois, sur le clavier de l'écran de verrouillage, avec « Afficher le code ». Deux codes différents : rien n'est enregistré. Un seul composant, `CreatePin`, pour les Paramètres et « Renforcez votre code ». Tests : `LockSection.test.tsx`, `AppLockScreen.test.tsx`, `e2e/app-lock.spec.ts` · **Lot** : 4.5 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/settings/LockSection.tsx:54`, `src/components/settings/LockSection.tsx:126`, `src/components/AppLockScreen.tsx:199`, `src/components/AppLockScreen.tsx:275`
 - **Preuve** : &lt;input id="pin-setup" type="password" … /> puis « Définir » appelle directement enablePin(pinDraft). Même chose pour « Changer le code » à l'écran verrouillé.
@@ -3295,7 +3295,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-20 · `[P2 - Craft & Polish Pro]` · Verrou : « non disponible sur cet appareil » s'affiche à chaque ouverture avant la vérification
 
-**Statut** : `[OUVERT]` · **Lot** : 4.5 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 4.5) : tant que l'appareil n'a pas répondu, l'interrupteur est à sa place, désactivé, et rien n'est affirmé. Tests : `LockSection.test.tsx` · **Lot** : 4.5 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/settings/LockSection.tsx:27`, `src/components/settings/LockSection.tsx:103`
 - **Preuve** : const [lockAvailable, setLockAvailable] = useState(false);<br>
@@ -4099,8 +4099,8 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 4.3 | [AUDIT-UX-22](#audit-ux-22) | P2 | Abonnements : « Modifier » semble ne rien faire sur téléphone | `[OUVERT]` |
 | 4.4 | [AUDIT-UI-25](#audit-ui-25) | P2 | Envies : « 0 € » pour une catégorie sans prix, et la même phrase répétée sur chaque ligne | `[OUVERT]` |
 | 4.4 | [AUDIT-UX-29](#audit-ux-29) | P2 | « Demander à Pécule » : souvent plusieurs minutes d'attente possibles, sans bouton pour arrêter | `[OUVERT]` |
-| 4.5 | [AUDIT-UX-19](#audit-ux-19) | P2 | Verrou : le code PIN se tape une seule fois, à l'aveugle | `[OUVERT]` |
-| 4.5 | [AUDIT-UX-20](#audit-ux-20) | P2 | Verrou : « non disponible sur cet appareil » s'affiche à chaque ouverture avant la vérification | `[OUVERT]` |
+| 4.5 | [AUDIT-UX-19](#audit-ux-19) | P2 | Verrou : le code PIN se tape une seule fois, à l'aveugle | `[RÉSOLU]` |
+| 4.5 | [AUDIT-UX-20](#audit-ux-20) | P2 | Verrou : « non disponible sur cet appareil » s'affiche à chaque ouverture avant la vérification | `[RÉSOLU]` |
 | 4.6 | [AUDIT-PROD-01](#audit-prod-01) | P3 | Évolutions utiles : total des comptes, scénarios gardés, plafond du LDDS, suppression en un geste | `[RÉSOLU]` |
 | 4.6 | [AUDIT-PROD-02](#audit-prod-02) | P3 | L'agenda n'affiche pas les retraits prévus par « J'ai besoin d'argent » | `[RÉSOLU]` |
 | 4.6 | [AUDIT-PROD-03](#audit-prod-03) | P3 | Évolution : rapprocher chaque compte de sa banque, et dire « expliqué au centime » ou « 12,40 € sans explication » | `[RÉSOLU]` |

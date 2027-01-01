@@ -6,14 +6,13 @@ import {
   verifyBiometric,
   verifyPin,
   getPinCooldownSeconds,
-  enablePin,
   shouldSuggestStrongerPin,
   markStrongerPinSuggested,
-  PIN_MIN_DIGITS,
   type LockResetRequest,
 } from '../../services/appLockService';
 import { ignore } from '../../lib/ignore';
 import { forgetFailureMessage, PIN_MAX_LENGTH, PIN_MIN_LENGTH, waitMessage, wrongPinMessage } from './lockText';
+import { handlePinKey } from './pinKeys';
 
 interface ForgotOptions {
   /** Effacer aussi les modifications pas encore sur Drive (choix explicite). */
@@ -51,9 +50,6 @@ export const useLockScreen = ({
   // unlock : code ou biométrie ; request : explication, puis demande de retrait ;
   // confirm : retrait (délai écoulé), avec le choix pour les modifications pas sur Drive.
   const [stage, setStage] = useState<'unlock' | 'request' | 'confirm' | 'strengthen'>('unlock');
-  // Nouveau code saisi à l'étape « Renforcez votre code ».
-  const [newPin, setNewPin] = useState('');
-  const [savingPin, setSavingPin] = useState(false);
   const hasRequest = !!resetRequest;
   // Message d'erreur annoncé (role="alert") ; vidé avant chaque essai pour qu'un même
   // message soit annoncé de nouveau.
@@ -137,7 +133,6 @@ export const useLockScreen = ({
       if (shouldSuggestStrongerPin()) {
         markStrongerPinSuggested();
         setPin('');
-        setNewPin('');
         setAlert('');
         setInfo('');
         setStage('strengthen');
@@ -177,27 +172,11 @@ export const useLockScreen = ({
     if (value.length >= PIN_MIN_LENGTH) void submitPin(value);
   };
 
-  // Clavier physique : chiffres (rangée du haut ou pavé numérique), retour arrière, Entrée.
-  // Entrée sur un bouton reste l'action de ce bouton ; les raccourcis (Ctrl, Cmd, Alt) ne
-  // sont pas interceptés.
+  // Clavier physique (lock/pinKeys).
   useEffect(() => {
     if (!pinOn || stage !== 'unlock') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
-      if (/^[0-9]$/.test(e.key)) {
-        e.preventDefault();
-        pressDigit(e.key);
-      } else if (e.key === 'Backspace') {
-        e.preventDefault();
-        pressBackspace();
-      } else if (e.key === 'Enter' && tag !== 'BUTTON' && tag !== 'A') {
-        e.preventDefault();
-        pressValidate();
-      }
-    };
+    const onKey = (e: KeyboardEvent) =>
+      handlePinKey(e, { digit: pressDigit, backspace: pressBackspace, validate: pressValidate });
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
@@ -215,23 +194,6 @@ export const useLockScreen = ({
   const closeForgot = () => {
     setAlert('');
     setStage('unlock');
-  };
-
-  const submitStrongerPin = async () => {
-    if (savingPin) return;
-    if (newPin.length < PIN_MIN_DIGITS || newPin.length > PIN_MAX_LENGTH) {
-      setAlert(`Le code doit faire entre ${PIN_MIN_DIGITS} et ${PIN_MAX_LENGTH} chiffres.`);
-      return;
-    }
-    setSavingPin(true);
-    setAlert('');
-    try {
-      await enablePin(newPin);
-      onUnlock();
-    } catch {
-      setAlert("Le code n'a pas pu être enregistré sur cet appareil. Réessayez, ou gardez votre code actuel.");
-      setSavingPin(false);
-    }
   };
 
   const submitRequest = () => {
@@ -266,9 +228,6 @@ export const useLockScreen = ({
     biometricOn,
     pinOn,
     stage,
-    newPin,
-    setNewPin,
-    savingPin,
     alert,
     info,
     checkingBiometric,
@@ -292,7 +251,6 @@ export const useLockScreen = ({
     openForgot,
     openConfirm,
     closeForgot,
-    submitStrongerPin,
     submitRequest,
     cancelRequest,
     confirmForgot,

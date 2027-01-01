@@ -24,9 +24,6 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = props => {
     biometricOn,
     pinOn,
     stage,
-    newPin,
-    setNewPin,
-    savingPin,
     alert,
     info,
     checkingBiometric,
@@ -50,7 +47,6 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = props => {
     openForgot,
     openConfirm,
     closeForgot,
-    submitStrongerPin,
     submitRequest,
     cancelRequest,
     confirmForgot,
@@ -86,14 +82,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = props => {
         </p>
 
         {stage === 'strengthen' ? (
-          <StrengthenPin
-            titleRef={forgotTitleRef}
-            newPin={newPin}
-            onChange={setNewPin}
-            saving={savingPin}
-            onSubmit={submitStrongerPin}
-            onLater={onUnlock}
-          />
+          <StrengthenPin titleRef={forgotTitleRef} onDone={onUnlock} onLater={onUnlock} />
         ) : stage === 'unlock' ? (
           <>
             {resetRequest && (

@@ -356,7 +356,7 @@ export const Settings: React.FC<SettingsProps> = ({
           fiscalWatchSlot && card('fiscal-watch', 'Veille fiscale', Radar, fiscalWatchSlot),
         ])}
 
-        {group('Préférences', [
+        {group('Affichage et rappels', [
           card('display', 'Affichage', Palette, <DisplaySection />, displaySummary(themePreference, discreet)),
           motivationSlot && card('motivation', 'Motivation', Sprout, motivationSlot),
           backend &&
@@ -372,50 +372,29 @@ export const Settings: React.FC<SettingsProps> = ({
                 hasParental={hasParental}
               />,
             ),
-          card(
-            'keys',
-            'Clés et services',
-            KeyRound,
-            <div className="space-y-5">
-              <Hint>
-                <Term id="gemini">Gemini</Term> lit vos documents avec votre clé ; la{' '}
-                <Term id="cle-picker">clé Picker</Term> sert à choisir un fichier de votre Drive.
-              </Hint>
-              <TextField
-                id="gemini-key"
-                label="Clé API Gemini (cet appareil)"
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={localGeminiKey}
-                onChange={e => setGeminiDraft(e.target.value)}
-                placeholder="AIza..."
-                supporting="Créée sur Google AI Studio ; limitez-la à l'API « Generative Language »."
-              />
-              <GeminiKeyLink className="px-1 text-primary" />
-              <GeminiModelField />
-              <TextField
-                id="picker-key"
-                label="Clé API Google Picker"
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={localPickerKey}
-                onChange={e => setPickerDraft(e.target.value)}
-                placeholder="AIza..."
-                supporting="Créée dans Google Cloud Console ; limitez-la à l'API Picker."
-              />
-              <Notice>
-                La clé Gemini reste sur cet appareil et s'efface à la déconnexion : ressaisissez-la sur chaque appareil.
-                La clé Picker, elle, suit votre fichier Drive.
-              </Notice>
-            </div>,
-            keysSummary,
+        ])}
+
+        {group('Compte et sécurité', [
+          card('lock', "Verrou de l'appareil", Fingerprint, <LockSection />),
+          securitySlot && card('account', 'Compte et appareils', Smartphone, securitySlot),
+          onRequestLogout && (
+            <div key="logout" className="px-1 pt-1">
+              <Button
+                variant="outlined"
+                className="text-error! border-error/40! enabled:hover:bg-error/8!"
+                onClick={onRequestLogout}
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" /> Se déconnecter
+              </Button>
+              <p className="mt-2 px-1 text-xs text-on-surface-variant">
+                Vos données restent sur votre Drive ; il faudra vous reconnecter avec Google. La clé Gemini de cet
+                appareil est effacée.
+              </p>
+            </div>
           ),
         ])}
 
-        {group('Sécurité et données', [
-          card('lock', "Verrou de l'appareil", Fingerprint, <LockSection />),
+        {group('Données et application', [
           card(
             'data',
             'Sauvegardes et données',
@@ -468,26 +447,49 @@ export const Settings: React.FC<SettingsProps> = ({
               {backupSlot}
             </div>,
           ),
-          securitySlot && card('account', 'Compte et appareils', Smartphone, securitySlot),
-          card('device', 'Appareil', HardDrive, <DeviceSection />),
-          onRequestLogout && (
-            <div key="logout" className="px-1 pt-1">
-              <Button
-                variant="outlined"
-                className="text-error! border-error/40! enabled:hover:bg-error/8!"
-                onClick={onRequestLogout}
-              >
-                <LogOut className="w-4 h-4" aria-hidden="true" /> Se déconnecter
-              </Button>
-              <p className="mt-2 px-1 text-xs text-on-surface-variant">
-                Vos données restent sur votre Drive ; il faudra vous reconnecter avec Google. La clé Gemini de cet
-                appareil est effacée.
-              </p>
-            </div>
+          card(
+            'keys',
+            'Clés et services',
+            KeyRound,
+            <div className="space-y-5">
+              <Hint>
+                <Term id="gemini">Gemini</Term> lit vos documents avec votre clé ; la{' '}
+                <Term id="cle-picker">clé Picker</Term> sert à choisir un fichier de votre Drive.
+              </Hint>
+              <TextField
+                id="gemini-key"
+                label="Clé API Gemini (cet appareil)"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={localGeminiKey}
+                onChange={e => setGeminiDraft(e.target.value)}
+                placeholder="AIza..."
+                supporting="Créée sur Google AI Studio ; limitez-la à l'API « Generative Language »."
+              />
+              <GeminiKeyLink className="px-1 text-primary" />
+              <GeminiModelField />
+              <TextField
+                id="picker-key"
+                label="Clé API Google Picker"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={localPickerKey}
+                onChange={e => setPickerDraft(e.target.value)}
+                placeholder="AIza..."
+                supporting="Créée dans Google Cloud Console ; limitez-la à l'API Picker."
+              />
+              <Notice>
+                La clé Gemini reste sur cet appareil et s'efface à la déconnexion : ressaisissez-la sur chaque appareil.
+                La clé Picker, elle, suit votre fichier Drive.
+              </Notice>
+            </div>,
+            keysSummary,
           ),
+          card('device', 'Appareil', HardDrive, <DeviceSection />),
+          card('about', 'À propos', Info, <AboutSection onReplayTour={onReplayTour} />, `Version ${LATEST_VERSION}`),
         ])}
-
-        {card('about', 'À propos', Info, <AboutSection onReplayTour={onReplayTour} />, `Version ${LATEST_VERSION}`)}
       </div>
     </div>
   );

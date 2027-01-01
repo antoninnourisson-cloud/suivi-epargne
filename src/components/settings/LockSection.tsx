@@ -1,7 +1,7 @@
 // Verrou de l'appareil (biométrie et/ou code PIN) : réglage 100 % local à cet appareil
 // (localStorage), donc en dehors du circuit onSave/Drive du reste des Paramètres — une
 // empreinte ou un code enregistrés sur ce téléphone n'ont aucun sens sur un autre appareil.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Fingerprint, Hash } from 'lucide-react';
 import {
   isLockAvailable,
@@ -9,7 +9,6 @@ import {
   isPinEnabled,
   enableLock,
   disableBiometric,
-  enablePin,
   disablePin,
   getLastLockReset,
   getLockDelayMs,
@@ -17,10 +16,10 @@ import {
   LOCK_DELAYS_MS,
   type LockDelayMs,
 } from '../../services/appLockService';
-import { Button, TextField } from '../ui';
+import { TextField } from '../ui';
+import { CreatePin } from '../lock/CreatePin';
 import { Hint, useCardSummary } from './SettingsCard';
 import { SwitchRow } from './fields';
-import { fieldClass } from '../ui/TextField';
 import { ignore } from '../../lib/ignore';
 import { longDay } from '../../lib/format';
 
@@ -39,11 +38,14 @@ export const LockSection: React.FC = () => {
     setDelay(getLockDelayMs());
   };
 
-  const [lockAvailable, setLockAvailable] = useState(false);
+  // `null` : l'appareil n'a pas encore répondu. Rien n'est affirmé avant (AUDIT-UX-20).
+  const [lockAvailable, setLockAvailable] = useState<boolean | null>(null);
   const [biometricOn, setBiometricOn] = useState(isBiometricEnabled());
   const [lockError, setLockError] = useState<string | null>(null);
   useEffect(() => {
-    isLockAvailable().then(setLockAvailable).catch(ignore('empreinte indisponible : le code reste proposé'));
+    void isLockAvailable()
+      .catch(ignore('empreinte indisponible : le code reste proposé', false))
+      .then(setLockAvailable);
   }, []);
 
   const toggleBiometric = async () => {
@@ -66,28 +68,18 @@ export const LockSection: React.FC = () => {
   };
 
   const [pinOn, setPinOn] = useState(isPinEnabled());
-  const [pinDraft, setPinDraft] = useState('');
-  const [pinError, setPinError] = useState<string | null>(null);
   const [settingPin, setSettingPin] = useState(false);
-
-  const submitPinSetup = async () => {
-    setPinError(null);
-    if (!/^\d{6,8}$/.test(pinDraft)) {
-      setPinError(
-        "Le code doit faire entre 6 et 8 chiffres (un code court se devine en quelques minutes si quelqu'un copie les données du navigateur).",
-      );
-      return;
-    }
-    try {
-      await enablePin(pinDraft);
-    } catch {
-      setPinError("Le code n'a pas pu être enregistré sur cet appareil. Réessayez.");
-      return;
-    }
+  const pinSwitch = useRef<HTMLDivElement>(null);
+  /** Le clavier disparaît : la main revient à l'interrupteur qui l'a ouvert. */
+  const closePinSetup = () => {
+    setSettingPin(false);
+    pinSwitch.current?.querySelector<HTMLButtonElement>('[role="switch"]')?.focus();
+  };
+  const pinSaved = () => {
+    // Relu : un nouveau verrou termine une réinitialisation en attente (anciennes méthodes retirées).
     setPinOn(isPinEnabled());
     setBiometricOn(isBiometricEnabled());
-    setSettingPin(false);
-    setPinDraft('');
+    closePinSetup();
   };
 
   const togglePin = () => {
@@ -130,7 +122,7 @@ export const LockSection: React.FC = () => {
         </p>
       )}
 
-      {!lockAvailable ? (
+      {lockAvailable === false && !biometricOn ? (
         <p className="text-sm text-on-surface-variant flex items-start gap-2">
           <Fingerprint className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" /> Face ID / empreinte / Windows Hello non
           disponible sur cet appareil ou ce navigateur — seul le code PIN est proposé.
@@ -140,6 +132,7 @@ export const LockSection: React.FC = () => {
           label="Verrou biométrique"
           hint="Face ID / empreinte / Windows Hello à chaque ouverture de l'app."
           checked={biometricOn}
+          disabled={lockAvailable === null}
           onChange={() => {
             void toggleBiometric();
           }}
@@ -147,7 +140,7 @@ export const LockSection: React.FC = () => {
         />
       )}
 
-      <div className="pt-5 border-t border-outline-variant">
+      <div ref={pinSwitch} className="pt-5 border-t border-outline-variant">
         <SwitchRow
           label={
             <span className="inline-flex items-center gap-1.5">
@@ -159,58 +152,15 @@ export const LockSection: React.FC = () => {
           onChange={() => {
             if (settingPin && !pinOn) {
               setSettingPin(false);
-              setPinDraft('');
-              setPinError(null);
               return;
             }
             togglePin();
           }}
         >
           {settingPin && (
-            <form
-              className="mt-3 flex flex-wrap items-start gap-2"
-              onSubmit={e => {
-                e.preventDefault();
-                void submitPinSetup();
-              }}
-            >
-              <label htmlFor="pin-setup" className="sr-only">
-                Nouveau code PIN
-              </label>
-              <input
-                id="pin-setup"
-                type="password"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={8}
-                autoComplete="new-password"
-                value={pinDraft}
-                onChange={e => setPinDraft(e.target.value.replace(/\D/g, ''))}
-                placeholder="Nouveau code (6 à 8 chiffres)"
-                aria-invalid={pinError ? true : undefined}
-                className={`${fieldClass} grow basis-48 min-w-0 h-12! tracking-widest`}
-                autoFocus
-              />
-              <div className="flex gap-2 py-1">
-                <Button type="submit">Définir</Button>
-                <Button
-                  type="button"
-                  variant="text"
-                  onClick={() => {
-                    setSettingPin(false);
-                    setPinDraft('');
-                    setPinError(null);
-                  }}
-                >
-                  Annuler
-                </Button>
-              </div>
-            </form>
-          )}
-          {pinError && (
-            <p role="alert" className="text-xs font-medium text-error mt-2">
-              {pinError}
-            </p>
+            <div className="mt-4">
+              <CreatePin onDone={pinSaved} onCancel={closePinSetup} />
+            </div>
           )}
         </SwitchRow>
       </div>

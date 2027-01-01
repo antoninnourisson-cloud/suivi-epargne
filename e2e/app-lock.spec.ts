@@ -25,8 +25,8 @@ const elapse = (page: Page, ms: number) =>
     performance.now = () => perf() + off;
   }, ms);
 
-const typePin = async (page: Page) => {
-  for (const d of PIN) await page.getByRole('button', { name: d, exact: true }).click();
+const typePin = async (page: Page, pin = PIN) => {
+  for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();
   await page.getByRole('button', { name: 'OK', exact: true }).click();
 };
 
@@ -43,9 +43,10 @@ const setUpPin = async (page: Page, delay: string) => {
   const card = page.locator('main').getByRole('region', { name: "Verrou de l'appareil", exact: true });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await card.getByRole('switch', { name: 'Code PIN' }).click();
-  await card.getByLabel('Nouveau code PIN').fill(PIN);
-  await card.getByRole('button', { name: 'Définir' }).click();
-  await expect(card.getByLabel('Nouveau code PIN')).toBeHidden();
+  await typePin(page);
+  await expect(card.getByRole('heading', { name: 'Retapez le même code' })).toBeFocused();
+  await typePin(page);
+  await expect(card.getByRole('button', { name: 'OK', exact: true })).toBeHidden();
   const select = card.getByLabel('Verrouiller');
   await expect(select).toHaveValue(String(5 * 60_000));
   await select.selectOption({ label: delay });
@@ -68,10 +69,27 @@ test.describe("Verrou de l'appareil (démo)", () => {
     // Écran chargé à la demande : le serveur de dev le compile à la première ouverture.
     await expect(card).toBeVisible({ timeout: 20_000 });
     await card.getByRole('switch', { name: 'Code PIN' }).click();
-    await card.getByLabel('Nouveau code PIN').fill('246813');
-    await card.getByRole('button', { name: 'Définir' }).click();
-    // Enregistré (dérivation du code terminée) : le champ disparaît, le résumé change.
-    await expect(card.getByLabel('Nouveau code PIN')).toBeHidden();
+    // Le clavier entier est à l'écran, au-dessus de la barre du bas : rien à faire défiler.
+    const ok = card.getByRole('button', { name: 'OK', exact: true });
+    await expect
+      .poll(() =>
+        ok.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 2));
+        }),
+      )
+      .toBe(true);
+    // Deux codes différents : rien n'est enregistré, on recommence.
+    await typePin(page, '246813');
+    await typePin(page, '246814');
+    await expect(card.getByRole('alert')).toContainText('Les deux codes sont différents');
+    // Au clavier de l'ordinateur, puis avec les touches.
+    await page.keyboard.type('246813');
+    await page.keyboard.press('Enter');
+    await expect(card.getByRole('heading', { name: 'Retapez le même code' })).toBeFocused();
+    await typePin(page, '246813');
+    // Enregistré (dérivation du code terminée) : le clavier disparaît, le résumé change.
+    await expect(card.getByRole('button', { name: 'OK', exact: true })).toBeHidden();
     await expect(
       page.locator('main').getByRole('button', { name: "Verrou de l'appareil", exact: true }),
     ).toHaveAccessibleDescription(/Code PIN activé/);

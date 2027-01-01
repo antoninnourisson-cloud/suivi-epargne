@@ -10,6 +10,10 @@ const keyClass =
 
 export const PinPad: React.FC<{
   pin: string;
+  /** Chiffres lisibles au lieu des points (code en cours de création seulement). */
+  shown?: boolean;
+  /** Points dessinés au départ. */
+  minDots?: number;
   checkingPin: boolean;
   cooldown: number;
   canValidate: boolean;
@@ -18,6 +22,8 @@ export const PinPad: React.FC<{
   onValidate: () => void;
 }> = ({
   pin,
+  shown = false,
+  minDots = PIN_MIN_LENGTH,
   checkingPin,
   cooldown,
   canValidate,
@@ -29,13 +35,17 @@ export const PinPad: React.FC<{
     <p id="lock-pin-label" className="sr-only">
       Code PIN : tapez les chiffres au clavier ou avec les touches ci-dessous, puis validez.
     </p>
-    <div className="flex justify-center gap-2 mb-2" aria-hidden="true">
-      {Array.from({ length: Math.max(PIN_MIN_LENGTH, pin.length) }).map((_, i) => (
-        <div
-          key={i}
-          className={`w-3 h-3 rounded-full ${i < pin.length ? 'bg-primary' : 'bg-surface-container-highest'}`}
-        />
-      ))}
+    <div className="h-7 flex items-center justify-center gap-2 mb-2" aria-hidden={!shown || undefined}>
+      {shown && pin ? (
+        <span className="text-xl font-medium tracking-widest tabular-nums text-on-surface">{pin}</span>
+      ) : (
+        Array.from({ length: Math.max(minDots, pin.length) }).map((_, i) => (
+          <div
+            key={i}
+            className={`w-3 h-3 rounded-full ${i < pin.length ? 'bg-primary' : 'bg-surface-container-highest'}`}
+          />
+        ))
+      )}
     </div>
     <p role="status" className="sr-only">
       {digitsStatus(pin.length)}
