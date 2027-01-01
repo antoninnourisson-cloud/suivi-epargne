@@ -6,6 +6,7 @@
 //
 // Chaque écran est un composant de ./routes, qui reçoit le même contexte ; ici, le choix de
 // l'écran et les feuilles ouvertes depuis plusieurs d'entre eux.
+import type { JournalRequest } from '../components/journal/target';
 import type { ScreenTab, Screen, Place, View } from '../navigation';
 import type { DerivedData } from './useDerivedData';
 import type { AccountActions } from './useAccountActions';
@@ -72,6 +73,8 @@ interface ScreenRouterProps {
   shareMarker: string | null;
   shareReady: boolean;
   onShareDone: () => void;
+  /** Mouvement ou recherche demandés par la loupe. */
+  journal: JournalRequest;
   /** « Faire un virement » (Comptes › Mouvements) : la feuille « Ajouter un mouvement » sur Virement. */
   onOpenTransfer: () => void;
   /** « Mouvement », en tête de Comptes (téléphone) : la feuille « Ajouter un mouvement ». */
@@ -97,6 +100,7 @@ export const ScreenRouter = memo(function ScreenRouter({
   shareMarker,
   shareReady,
   onShareDone,
+  journal,
   onOpenTransfer,
   onAddMovement,
   onOpenNeed,
@@ -150,6 +154,7 @@ export const ScreenRouter = memo(function ScreenRouter({
     openRates,
     openClosing,
     openStatement: setStatementFor,
+    journal,
     onOpenTransfer,
     onAddMovement,
     onOpenNeed,

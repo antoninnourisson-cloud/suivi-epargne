@@ -171,6 +171,7 @@ const setup = (place: Place, over: Partial<RouterProps> = {}, actionsOver: Parti
     shareMarker: null,
     shareReady: false,
     onShareDone: vi.fn(),
+    journal: { seq: 0, target: null, taken: vi.fn() },
     onOpenTransfer: vi.fn(),
     ...over,
   };

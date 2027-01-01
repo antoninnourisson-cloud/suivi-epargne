@@ -746,6 +746,7 @@ describe('écran mémoïsé', () => {
   const onShareDone = () => {};
   const home: Place = { screen: 'dashboard' };
   const noTabs: ScreenTab[] = [];
+  const journal = { seq: 0, target: null, taken: () => {} };
 
   it('un changement d’état d’App sans rapport (fenêtre, toast, sauvegarde) ne re-rend pas l’écran', () => {
     for (const k of Object.keys(renders)) delete renders[k];
@@ -771,6 +772,7 @@ describe('écran mémoïsé', () => {
             shareMarker={null}
             shareReady
             onShareDone={onShareDone}
+            journal={journal}
             onOpenTransfer={onShareDone}
           />
         </>
@@ -828,6 +830,7 @@ describe('partage vers Pécule (aiguillage)', () => {
             onShareDone();
             setMarker(null);
           }}
+          journal={{ seq: 0, target: null, taken: () => {} }}
           onOpenTransfer={() => {}}
         />
       );
@@ -890,6 +893,7 @@ describe('écrans à onglets', () => {
           shareMarker={null}
           shareReady
           onShareDone={() => {}}
+          journal={{ seq: 0, target: null, taken: () => {} }}
           onOpenTransfer={() => {}}
         />
       </UiProviders>,

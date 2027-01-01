@@ -86,7 +86,7 @@ test.describe('Pécule en mode démo', () => {
     const toast = page.getByRole('status').filter({ hasText: /^Dépôt\s: \+123,45\s€ sur LDDS/ });
     await expect(toast).toBeVisible();
     // Une seule ligne, du bon montant, sur le bon compte.
-    const line = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Supprimer « Dépôt »' }) });
+    const line = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Dépôt\s?\d/ }) });
     await expect(line).toHaveCount(1);
     await expect(line).toContainText('LDDS');
     await expect(line).toContainText(/\+123,45\s€/);
@@ -97,7 +97,7 @@ test.describe('Pécule en mode démo', () => {
     await expect(ldds).toHaveText(/^3\s000\s€$/);
     await goTo(page, 'Journal', isMobile);
     await expect(page.getByRole('heading', { name: 'Journal', level: 3, exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Supprimer « Dépôt »' })).toHaveCount(0);
+    await expect(line).toHaveCount(0);
   });
 
   test('un retrait ne peut pas entamer la part des parents', async ({ page }) => {

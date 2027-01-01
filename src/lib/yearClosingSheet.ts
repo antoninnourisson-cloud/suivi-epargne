@@ -633,7 +633,7 @@ const depositCorrections = (
       .filter(
         m =>
           m.type === 'IN' &&
-          !m.tag &&
+          (!m.tag || m.tag === 'deposit') &&
           isSavingsFlow(m) &&
           m.date.startsWith(`${year}-`) &&
           m.amount - lowered(m.id) >= amount - EPS,
@@ -980,7 +980,7 @@ const accountDoubts = (model: ClosingSheetModel, a: SavingsAccount, drafts: Clos
       : a.movements.filter(
           m =>
             m.kind === 'adjustment' &&
-            !m.tag &&
+            (!m.tag || m.tag === 'deposit') &&
             m.date.startsWith(`${year}-`) &&
             !isBalanceReading(m) &&
             !isInitialBalance(m) &&

@@ -28,7 +28,6 @@ describe('recherche dans les mouvements', () => {
   it('un mot du libellé ou du nom du compte, sans accent, du plus récent au plus ancien', () => {
     expect(ids(searchMovements(accounts, 'epargne'))).toEqual(['a2', 'b1', 'a1']);
     expect(ids(searchMovements(accounts, 'VIREMENT'))).toEqual(['a2', 'b2']);
-    expect(ids(searchMovements(accounts, 'epargne', 'OUT'))).toEqual(['a2']);
   });
   it('un montant, un jour ou un mois ne cherchent ni dans les libellés ni dans les noms', () => {
     expect(ids(searchMovements(accounts, '250'))).toEqual(['a1']);

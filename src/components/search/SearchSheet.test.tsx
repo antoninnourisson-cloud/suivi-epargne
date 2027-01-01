@@ -23,7 +23,7 @@ const account: SavingsAccount = {
   })),
 };
 const open = () => {
-  const props = { onClose: vi.fn(), onGo: vi.fn(), onOpenAccount: vi.fn() };
+  const props = { onClose: vi.fn(), onGo: vi.fn(), onOpenAccount: vi.fn(), onOpenJournal: vi.fn() };
   render(<SearchSheet accounts={[account]} hasParental={false} {...props} />);
   return {
     ...props,
@@ -49,10 +49,33 @@ describe('SearchSheet', () => {
   it('un compte, ses mouvements (20 au plus) et le nombre de résultats annoncé', () => {
     const { type, onOpenAccount } = open();
     type('livret a');
-    expect(group(/^Mouvements \(20 plus récents sur 25\)$/).getAllByRole('button')).toHaveLength(20);
+    const found = group(/^Mouvements \(20 plus récents sur 25\)$/);
+    expect(found.getAllByRole('button', { name: /Course/ })).toHaveLength(20);
     fireEvent.click(group('Comptes').getByRole('button', { name: /Livret A/ }));
     expect(onOpenAccount).toHaveBeenCalledWith(account);
     expect(screen.getByRole('status').textContent).toMatch(/^\d+ résultats$/);
+  });
+
+  it('un mouvement touché s’ouvre dans le journal ; au-delà de vingt, tous y sont repris (AUDIT-UX-08)', () => {
+    const { type, onOpenJournal, onOpenAccount } = open();
+    type('course 7');
+    fireEvent.click(group(/^Mouvements/).getByRole('button', { name: /Course 7/ }));
+    expect(onOpenJournal).toHaveBeenCalledWith({ kind: 'movement', accountId: 'la', movementId: 'm6' });
+    expect(onOpenAccount).not.toHaveBeenCalled();
+    type(' course ');
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 25 dans Mouvements' }));
+    expect(onOpenJournal).toHaveBeenLastCalledWith({ kind: 'search', query: 'course' });
+  });
+
+  it('plus de huit écrans ou réglages : le reste est annoncé et s’affiche à la demande', () => {
+    const { type } = open();
+    type('a');
+    const found = group("Dans l'app");
+    expect(found.getAllByRole('button')).toHaveLength(9);
+    const more = found.getByRole('button', { name: /^Afficher les \d+ autres$/ });
+    const hidden = Number(/\d+/.exec(more.textContent)?.[0]);
+    fireEvent.click(more);
+    expect(group("Dans l'app").getAllByRole('button')).toHaveLength(8 + hidden);
   });
 
   it('rien trouvé : une piste ; « Effacer » revient aux raccourcis', () => {

@@ -682,7 +682,7 @@ export const findCancellingGroups = (accounts: SavingsAccount[]): CancellingGrou
   for (const a of accounts) {
     const byDate = new Map<string, AccountMovement[]>();
     for (const m of a.movements) {
-      if (m.kind || m.linkId || m.payId || (m.tag && m.tag !== 'reading')) continue;
+      if (m.kind || m.linkId || m.payId || (m.tag && m.tag !== 'reading' && m.tag !== 'deposit')) continue;
       byDate.set(m.date, [...(byDate.get(m.date) || []), m]);
     }
     for (const [date, list] of byDate) {

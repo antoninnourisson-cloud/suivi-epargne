@@ -5,11 +5,11 @@
 // le message de confirmation propose « Annuler » (voir useAccountActions).
 import React, { useEffect, useRef, useState } from 'react';
 import { lsGet, lsSet } from '../lib/storage';
-import { SavingsAccount, type Wish } from '../types';
+import { SavingsAccount, type FiscalConfig, type Wish } from '../types';
 import { ArrowUpCircle, ArrowDownCircle, ArrowRightLeft, Gift, Lightbulb } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { localTodayISO, parseISODate, isISODay } from '../lib/dates';
-import { quinzaineWithdrawalTip } from '../lib/finance';
+import { computeWithdrawalTax, quinzaineWithdrawalTip } from '../lib/finance';
 import { formatEUR, frenchDay } from '../lib/format';
 import { Modal } from './Modal';
 import { useCloseGuard } from './useCloseGuard';
@@ -32,6 +32,8 @@ export interface TransferRequest {
 interface QuickAddModalProps {
   open: boolean;
   accounts: SavingsAccount[];
+  /** Règles fiscales : un retrait sur un PEA trop récent le ferme. */
+  fiscalConfig: FiscalConfig;
   /** Choix affiché à l'ouverture (« Faire un virement » : TRANSFER) ; dépôt par défaut. */
   initialKind?: QuickAddKind;
   onClose: () => void;
@@ -103,6 +105,7 @@ const CHIP_TARGET = 'relative after:absolute after:inset-x-0 after:-inset-y-2';
 export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   open,
   accounts,
+  fiscalConfig,
   initialKind = 'IN',
   onClose,
   onSubmit,
@@ -213,6 +216,14 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     !!selectedRecent && amount > 0 && amountSource === 'typed' && Math.abs(selectedRecent.amount - amount) > 0.004;
   // Un retrait, comme un virement, ne prend que sur votre part du compte (de départ).
   const tooMuch = (type === 'OUT' || transfer) && !!account && amount > 0 && !canWithdrawOwn(account, amount);
+  // PEA trop récent : n'importe quel retrait, même de quelques euros, ferme le plan.
+  const closesPea =
+    (type === 'OUT' || transfer) &&
+    !!account &&
+    amount > 0 &&
+    !tooMuch &&
+    validDate &&
+    computeWithdrawalTax(account, amount, fiscalConfig, parseISODate(date)).closesPea;
   const canSubmit = wish
     ? wishName.trim() !== '' && !wishPriceUnreadable
     : !!accountId &&
@@ -474,6 +485,32 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                     />
                   )}
                 />
+                {closesPea && account && (
+                  <Notice
+                    tone="attention"
+                    className="mt-2"
+                    action={
+                      account.ownedAmount - amount > 0.004 ? (
+                        <Button
+                          variant="tonal"
+                          onClick={() => {
+                            prefillAmount(account.ownedAmount);
+                            setAmountSource('typed');
+                          }}
+                        >
+                          Retirer tout le solde ({formatEUR(account.ownedAmount)})
+                        </Button>
+                      ) : undefined
+                    }
+                  >
+                    <p>
+                      {account.openingDate
+                        ? `Ce PEA a moins de ${fiscalConfig.legalMaturity.pea} ans : ce retrait le ferme.`
+                        : `Si ce PEA a moins de ${fiscalConfig.legalMaturity.pea} ans, ce retrait le ferme (sa date d'ouverture n'est pas renseignée).`}{' '}
+                      La banque vous verse alors tout le solde, et non ce seul montant.
+                    </p>
+                  </Notice>
+                )}
                 {tip && (
                   <Notice icon={Lightbulb} className="mt-2">
                     <p>

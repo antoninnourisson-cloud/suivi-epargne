@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { AccountType, type SavingsAccount } from '../../types';
-import { renameMovement, revertRateChange, toggleMovementAdjustment } from './edits';
+import { asksIfInterest } from '../finance/interest';
+import { renameMovement, revertRateChange, setMovementNature, toggleMovementAdjustment } from './edits';
+import { quickAdd } from './quickAdd';
 import { applyPatch } from './testHelpers';
 
 const account = (id: string, type: AccountType, extra: Partial<SavingsAccount> = {}): SavingsAccount => ({
@@ -208,5 +210,68 @@ describe('annuler un changement de taux', () => {
     expect(r.ok && r.message).toBe('Changement de taux annulé');
     const missing = revertRateChange(state(), { accountId: 'absent', entryDate: change });
     expect(missing).toMatchObject({ ok: false, code: 'not-found' });
+  });
+});
+
+describe('setMovementNature (AUDIT-UX-09, AUDIT-FIN-40)', () => {
+  const pea = account('pea', AccountType.PEA, {
+    totalAmount: 1012.35,
+    ownedAmount: 1012.35,
+    totalDeposits: 1012.35,
+    movements: [
+      { id: 'd', date: '2026-01-05', amount: 1000, label: 'Versement', type: 'IN' },
+      { id: 'i', date: '2026-02-05', amount: 12.35, label: 'Intérêts créditeurs', type: 'IN' },
+    ],
+  });
+  const answer = (accounts: SavingsAccount[], nature: 'savings' | 'interest' | 'aside', movementId = 'i') => {
+    const r = setMovementNature({ accounts }, { accountId: 'pea', movementId, nature });
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  };
+
+  it('« intérêts » puis « versement » : les versements cumulés suivent, les soldes jamais', () => {
+    const interest = answer([pea], 'interest').next.accounts![0];
+    expect(interest.movements[1]).toMatchObject({ kind: 'adjustment', tag: 'interest' });
+    expect(interest).toMatchObject({ totalDeposits: 1000, totalAmount: 1012.35, ownedAmount: 1012.35 });
+    const back = answer([interest], 'savings').next.accounts![0];
+    expect(back).toMatchObject({ totalDeposits: 1012.35, totalAmount: 1012.35, ownedAmount: 1012.35 });
+    expect(back.movements[1].kind).toBeUndefined();
+  });
+
+  it('la réponse « versement » reste avec le mouvement : la question n’est plus posée', () => {
+    expect(asksIfInterest(pea.movements[1])).toBe(true);
+    const said = answer([pea], 'savings').next.accounts![0];
+    expect(asksIfInterest(said.movements[1])).toBe(false);
+    expect(said.totalDeposits).toBe(1012.35);
+  });
+
+  it.each(['savings', 'interest', 'aside'] as const)('« %s » : annoncé, et « Annuler » rend l’état exact', nature => {
+    const r = answer([pea], nature);
+    expect(r.message).toMatch(/^« Intérêts créditeurs » \(12,35\s€\) /);
+    const undone = r.undo({ accounts: r.next.accounts! });
+    expect('accounts' in undone && undone.accounts).toEqual([pea]);
+  });
+
+  it('« Annuler » après une autre saisie sur le même placement : elle reste, et les versements cumulés sont justes', () => {
+    const r = answer([pea], 'interest');
+    const after = r.next.accounts!;
+    const added = quickAdd(
+      { accounts: after },
+      { accountId: 'pea', amount: 100, type: 'IN', label: 'Versement', date: '2026-03-05', id: 'n' },
+    );
+    if (!added.ok) throw new Error(added.error);
+    const undone = r.undo({ accounts: added.next.accounts! });
+    if (!('accounts' in undone)) throw new Error('annulation refusée');
+    const [a] = undone.accounts!;
+    expect(a).toMatchObject({ totalDeposits: 1112.35, totalAmount: 1112.35 });
+    expect(a.movements.find(m => m.id === 'i')).toEqual(pea.movements[1]);
+  });
+
+  it('mouvement disparu entre-temps : refus, rien d’écrit', () => {
+    expect(
+      setMovementNature({ accounts: [pea] }, { accountId: 'pea', movementId: 'x', nature: 'aside' }),
+    ).toMatchObject({
+      ok: false,
+    });
   });
 });

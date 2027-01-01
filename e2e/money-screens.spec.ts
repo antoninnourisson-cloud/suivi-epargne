@@ -43,16 +43,19 @@ test.describe('Dons et impôts (démo)', () => {
     await page.getByLabel('Montant', { exact: true }).fill('50,5');
     await page.getByRole('button', { name: 'Ajouter le don' }).click();
 
-    const remove = page.getByRole('button', { name: 'Supprimer le don à Restos du cœur' });
-    await expect(remove).toBeVisible();
+    const actions = page.getByRole('button', { name: 'Actions pour le don à Restos du cœur' });
+    await expect(actions).toBeVisible();
     // Le formulaire est vidé, l'association est une suggestion de la prochaine saisie.
     await expect(page.getByLabel('Association', { exact: true })).toHaveValue('');
 
-    await remove.focus();
+    await actions.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Modifier' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     const toast = page.getByRole('status').filter({ hasText: 'Don à Restos du cœur supprimé' });
     await expect(toast).toBeVisible();
-    await expect(remove).toHaveCount(0);
+    await expect(actions).toHaveCount(0);
     await expect.poll(() => focusIsInMain(page)).toBe(true);
 
     // L'ajout s'annule aussi : on prend le bouton du message de suppression, pas celui de l'ajout.
@@ -61,7 +64,7 @@ test.describe('Dons et impôts (démo)', () => {
       .locator('xpath=..')
       .getByRole('button', { name: 'Annuler' })
       .click();
-    await expect(remove).toBeVisible();
+    await expect(actions).toBeVisible();
   });
 
   test('erreur de saisie annoncée, champs reliés à leur libellé', async ({ page }) => {

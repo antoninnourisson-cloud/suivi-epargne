@@ -3,6 +3,7 @@
 import type { SavingsAccount } from '../../types';
 import type { View } from '../../navigation';
 import type { FiscalWatch } from '../../hooks/useFiscalWatch';
+import type { JournalRequest } from '../../components/journal/target';
 import type { NeedPrefill } from '../../components/need/NeedMoneySheet';
 import type { SettingsSection } from '../../components/settings/sections';
 import type { RateProposalInfo } from '../../lib/rateChanges';
@@ -31,6 +32,8 @@ export interface RouteContext {
   openClosing: () => void;
   /** « Lire un relevé », pour un compte précis ou non. */
   openStatement: (forAccount: { accountId?: string }) => void;
+  /** Mouvement ou recherche demandés par la loupe. */
+  journal: JournalRequest;
   onOpenTransfer: () => void;
   onAddMovement?: () => void;
   onOpenNeed?: () => void;

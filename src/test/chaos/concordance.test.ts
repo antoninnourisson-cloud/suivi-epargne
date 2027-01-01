@@ -1,5 +1,6 @@
 // Concordance entre les vues (lot 5.2) : un même chiffre, calculé par le témoin et par chaque écran,
 // est le même partout, au centime, sur 10 graines et 24 dates.
+import { setMovementNature } from '../../lib/commands';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountType, type GlobalAppData } from '../../types';
@@ -623,34 +624,47 @@ describe('écarts trouvés par la concordance : reproductions minimales', () => 
     expect(res.headline.value).toBe(formatEUR(fromCents(w.saved), 0));
   });
 
-  // Constat ouvert : ce test échoue tant que le même argent compte deux fois, et devra devenir un test ordinaire.
-  it.fails(
-    'AUDIT-FIN-40, ouvert : un versement dont le libellé parle d’intérêts compte comme épargne ET comme intérêts',
-    () => {
-      const la = makeAccount({
-        id: 'la',
-        type: AccountType.LIVRET_A,
-        interestRate: 0,
-        ownedAmount: 12.35,
-        movements: [
-          makeMovement({
-            id: 'm1',
-            date: '2020-02-29',
-            type: 'IN',
-            amount: 12.35,
-            label: 'Régularisation trimestrielle des intérêts créditeurs',
+  describe('un versement dont le libellé parle d’intérêts ne compte jamais deux fois (AUDIT-FIN-40)', () => {
+    const asked = (type: AccountType) =>
+      makeDoc({
+        accounts: [
+          makeAccount({
+            id: 'la',
+            type,
+            interestRate: 0,
+            ownedAmount: 12.35,
+            movements: [
+              makeMovement({
+                id: 'm1',
+                date: '2020-02-29',
+                type: 'IN',
+                amount: 12.35,
+                label: 'Régularisation trimestrielle des intérêts créditeurs',
+              }),
+            ],
           }),
         ],
       });
-      const minDoc = makeDoc({ accounts: [la] });
-      // Le même mouvement est compté comme versement d'épargne en 2020 :
-      expect(toCents(buildYearInReview(minDoc, 2020, parseISODate('2020-12-31')).review.saved)).toBe(toCents(12.35));
-      // Le témoin attend donc 0 € d'intérêts en 2019 :
-      const w2019 = witnessYearSavings(minDoc, 2019, '2020-12-31');
-      expect(w2019.civil.recordedInterests).toBe(ZERO);
-      expect(toCents(yearInterest(minDoc, 2019, parseISODate('2020-12-31')).total)).toBe(w2019.civil.recordedInterests);
-    },
-  );
+    it.each([
+      [AccountType.LIVRET_A, undefined, 12.35, 0],
+      [AccountType.LIVRET_A, 'savings', 12.35, 0],
+      [AccountType.LIVRET_A, 'interest', 0, 12.35],
+      [AccountType.PEA, undefined, 12.35, 0],
+      [AccountType.PEA, 'savings', 12.35, 0],
+      // Un PEA n'a pas d'intérêts d'une année : ils font partie de son gain, hors de ce total.
+      [AccountType.PEA, 'interest', 0, 0],
+    ] as const)('%s, réponse %s : %s € d’épargne, %s € d’intérêts', (type, answer, saved, interest) => {
+      let doc = asked(type);
+      if (answer) {
+        const r = setMovementNature({ accounts: doc.accounts }, { accountId: 'la', movementId: 'm1', nature: answer });
+        if (!r.ok) throw new Error(r.error);
+        doc = { ...doc, ...r.next };
+      }
+      expect(toCents(buildYearInReview(doc, 2020, parseISODate('2020-12-31')).review.saved)).toBe(toCents(saved));
+      // Crédités en février : les intérêts de 2019.
+      expect(toCents(yearInterest(doc, 2019, parseISODate('2020-12-31')).total)).toBe(toCents(interest));
+    });
+  });
 
   it('résumé donné à Gemini : un mouvement daté de plus tard n’est pas encore dans les totaux', () => {
     const la = makeAccount({

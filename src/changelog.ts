@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01-10',
+    date: '2027-01-01',
+    title: 'Retrouver un mouvement en deux gestes',
+    items: [
+      'Comptes › Mouvements : un seul champ de recherche, qui se cumule avec le type, le compte et la période.',
+      'La liste est plus serrée : environ dix lignes par écran. Touchez une ligne pour la renommer, la supprimer ou la sortir de votre épargne.',
+      'Un mouvement trouvé avec la loupe s’ouvre dans sa liste, et non plus dans la fiche du compte.',
+      'Un versement nommé « intérêts » ne compte plus deux fois : Pécule vous demande une fois ce que c’est.',
+      'Un retrait sur un PEA de moins de 5 ans prévient que le plan se ferme.',
+      'Dons : un nom très long ne cache plus le montant.',
+    ],
+  },
+  {
     version: '2027.01.01-9',
     date: '2027-01-01',
     title: 'Rien ne se perd sans prévenir',

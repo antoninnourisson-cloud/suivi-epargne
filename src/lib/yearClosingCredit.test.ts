@@ -172,6 +172,14 @@ describe('versements corrigés plusieurs fois', () => {
     expect(asked(gift, drafts({ deposits: { av: '300' }, values: { av: '5 300' } }))).toMatch(
       /« Versement » \(\+300,00\s€, le 1er mars\) est déjà noté, hors épargne\. Cet enregistrement ajoute encore 300,00\s€ à vos versements : si c'est le même argent, laissez 0,00\s€/,
     );
+    // La réponse « c'est de l'argent que j'ai versé » (AUDIT-FIN-40) n'y change rien.
+    const said = {
+      ...gift,
+      movements: gift.movements.map(m => (m.id === 'v0' ? { ...m, tag: 'deposit' as const } : m)),
+    };
+    expect(asked(said, drafts({ deposits: { av: '300' }, values: { av: '5 300' } }))).toMatch(
+      /est déjà noté, hors épargne/,
+    );
     const out = aside(
       av(5000, [['2026-09-12', -500]], {
         movements: [

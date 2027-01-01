@@ -37,7 +37,9 @@ import {
   Card,
   EmptyState,
   IconButton,
+  ListItem,
   MoneyText,
+  OverflowMenu,
   PageHeader,
   StatTile,
   TextField,
@@ -397,13 +399,22 @@ export const Donations: React.FC<DonationsProps> = ({
         <Section title="Détail des dons">
           <ul ref={listRef} className="divide-y divide-outline-variant">
             {rows.map(d => (
-              <li key={d.id} className="flex items-center gap-1 -mr-3 py-2">
-                <div className="flex-1 min-w-0 py-1">
-                  <p className="text-sm font-medium text-on-surface break-words">
-                    {d.organization} · <MoneyText value={d.amount} />{' '}
-                    <span className="ml-1 text-xs font-normal text-on-surface-variant">{d.rate} %</span>
-                  </p>
-                  <div className="text-xs text-on-surface-variant flex flex-wrap items-center gap-x-3">
+              <ListItem
+                key={d.id}
+                headline={<span className="line-clamp-2">{d.organization}</span>}
+                trailing={<MoneyText value={d.amount} />}
+                menu={
+                  <OverflowMenu
+                    label={`Actions pour le don à ${d.organization}`}
+                    actions={[
+                      { label: 'Modifier', icon: Pencil, onClick: () => edit(d) },
+                      { label: 'Supprimer', icon: Trash2, tone: 'danger', onClick: () => remove(d.id) },
+                    ]}
+                  />
+                }
+                supporting={
+                  <div className="flex flex-wrap items-center gap-x-3">
+                    <span>Réduction de {d.rate} %</span>
                     {isImpossibleDate(d.date) ? (
                       <span className="inline-flex items-center gap-1 font-medium text-error">
                         <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />{' '}
@@ -442,20 +453,8 @@ export const Donations: React.FC<DonationsProps> = ({
                     )}
                     {d.note && <span className="min-w-0 break-words">{d.note}</span>}
                   </div>
-                </div>
-                <IconButton
-                  label={`Modifier le don à ${d.organization}`}
-                  icon={Pencil}
-                  onClick={() => edit(d)}
-                  data-focus-after-removal
-                />
-                <IconButton
-                  label={`Supprimer le don à ${d.organization}`}
-                  icon={Trash2}
-                  tone="danger"
-                  onClick={() => remove(d.id)}
-                />
-              </li>
+                }
+              />
             ))}
           </ul>
         </Section>

@@ -33,6 +33,7 @@ import { useDeepLinks, useViewFocus, useViewState } from './app/useAppNavigation
 import { useDerivedData } from './app/useDerivedData';
 import { useAccountActions } from './app/useAccountActions';
 import { useAppBadge, useCloudBackup, usePersistentStorage } from './app/useBackgroundTasks';
+import type { JournalTarget } from './components/journal/target';
 import type { NeedPrefill } from './components/need/NeedMoneySheet';
 import { knownPeople } from './lib/advances';
 import {
@@ -177,6 +178,18 @@ const AppRoot: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   if (searchOpen && !isAuthenticated) setSearchOpen(false);
   const openSearch = useCallback(() => setSearchOpen(true), []);
+  // Mouvement trouvé avec la loupe : le journal l'ouvre dans sa liste.
+  const [journalAsked, setJournalAsked] = useState<{ seq: number; target: JournalTarget | null }>({
+    seq: 0,
+    target: null,
+  });
+  const journalTaken = useCallback(() => setJournalAsked(j => (j.target ? { ...j, target: null } : j)), []);
+  const journal = useMemo(() => ({ ...journalAsked, taken: journalTaken }), [journalAsked, journalTaken]);
+  const openJournal = (target: JournalTarget) => {
+    setSearchOpen(false);
+    setJournalAsked(j => ({ seq: j.seq + 1, target }));
+    setView('journal');
+  };
   // Mot de finance expliqué : touché dans un texte (glossary/Term) ou trouvé avec la loupe.
   const [word, setWord] = useState<WordId | null>(null);
   if (word && !isAuthenticated) setWord(null);
@@ -356,6 +369,7 @@ const AppRoot: React.FC = () => {
                     <QuickAddModal
                       open
                       accounts={data.doc.accounts}
+                      fiscalConfig={data.doc.fiscalConfig}
                       initialKind={quickAddKind}
                       onClose={closeQuickAdd}
                       onSubmit={actions.quickAdd}
@@ -405,6 +419,7 @@ const AppRoot: React.FC = () => {
                       hasParental={!hiddenTabs.includes('parents')}
                       onClose={() => setSearchOpen(false)}
                       onGo={goTo}
+                      onOpenJournal={openJournal}
                       onOpenAccount={a => {
                         setSearchOpen(false);
                         accountForm.setShowForm(false);
@@ -491,6 +506,7 @@ const AppRoot: React.FC = () => {
                 shareReady={data.dataShown && !data.isLoadingData}
                 onShareDone={endShare}
                 onAddMovement={openMovement}
+                journal={journal}
                 onOpenTransfer={openTransfer}
                 onOpenNeed={openNeed}
                 onBuyWish={openNeedFor}

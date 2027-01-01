@@ -7,7 +7,8 @@ import {
   planMovementDeletion,
   deleteMovement,
   renameMovement,
-  toggleMovementAdjustment,
+  setMovementNature,
+  type MovementNature,
   removeCancellingMovements,
   type StatementImportItem,
   importStatement,
@@ -142,8 +143,15 @@ export const movementsActions = ({
       });
     },
 
-    toggleAdjustment: (accountId: string, movementId: string) =>
-      s().setAccounts(prev => toggleMovementAdjustment(prev, accountId, movementId)),
+    /** Épargne, intérêts, ou ni l'un ni l'autre : annoncé, avec « Annuler ». */
+    setNature: (accountId: string, movementId: string, nature: MovementNature) => {
+      const r = setMovementNature(state(), { accountId, movementId, nature });
+      if (!r.ok) {
+        showCommandError(r);
+        return;
+      }
+      record(r);
+    },
 
     removeCancelling: (groups: CancellingGroup[]) => {
       // Mouvements qui s'annulent : leur somme est nulle, les soldes ne bougent pas.

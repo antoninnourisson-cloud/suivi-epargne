@@ -3,7 +3,7 @@
 // action, suppression qui garde le focus dans la liste (WCAG 2.4.3), aide à la déclaration.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { useState } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Donation } from '../types';
 
 vi.mock('../services/googleDriveService', () => ({ openDrivePicker: vi.fn() }));
@@ -47,6 +47,13 @@ const undo = (t = toasts.at(-1)) => act(() => t!.action!.onClick());
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
+/** Actions d'un don : repliées sous « ⋮ ». */
+const menuOf = (name: string) => screen.getByRole('button', { name: `Actions pour le don à ${name}` });
+const pick = (action: 'Modifier' | 'Supprimer', name: string) => {
+  fireEvent.click(menuOf(name));
+  fireEvent.click(screen.getByRole('menuitem', { name: action }));
+};
+
 describe('Dons et impôts', () => {
   it('état vide : une action mène au formulaire, dont les champs sont reliés', () => {
     render(<Harness initial={[]} />);
@@ -65,7 +72,7 @@ describe('Dons et impôts', () => {
     fireEvent.change(screen.getByLabelText('Association'), { target: { value: 'Restos du cœur' } });
     fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '50,5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter le don' }));
-    expect(screen.getByRole('button', { name: 'Supprimer le don à Restos du cœur' })).toBeTruthy();
+    expect(menuOf('Restos du cœur')).toBeTruthy();
   });
 
   it('refuse une date hors bornes (« 0024 », « 2062 »), arrondit le montant au centime et annonce l’ajout avec « Annuler » (AUDIT-BUG-23)', () => {
@@ -113,7 +120,7 @@ describe('Dons et impôts', () => {
     );
     expect([...(screen.getByLabelText('Année') as HTMLSelectElement).options].map(o => o.text)).toEqual([String(year)]);
     expect(screen.getByText('Date à corriger')).toBeTruthy();
-    click('Modifier le don à Perdu');
+    pick('Modifier', 'Perdu');
     expect((screen.getByLabelText('Date du don') as HTMLInputElement).value).toBe('');
     click('Enregistrer');
     expect(screen.getByText('Indiquez la date du don.')).toBeTruthy();
@@ -142,12 +149,12 @@ describe('Dons et impôts', () => {
     ]) {
       fireEvent.change(select, { target: { value: y } });
       expect(screen.getByText(/Date à corriger/)).toBeTruthy();
-      expect(screen.getByRole('button', { name: `Supprimer le don à ${name}` })).toBeTruthy();
+      expect(menuOf(name)).toBeTruthy();
     }
     // Un don ancien, juste, se corrige sans qu'on lui réclame une autre date.
     fireEvent.change(select, { target: { value: String(year - 11) } });
     expect(screen.queryByText(/Date à corriger/)).toBeNull();
-    click('Modifier le don à Ancien');
+    pick('Modifier', 'Ancien');
     type('Montant', '45');
     click('Enregistrer');
     expect(saved.find(d => d.id === 'Ancien')).toMatchObject({ amount: 45, date: `${year - 11}-02-01` });
@@ -164,7 +171,7 @@ describe('Dons et impôts', () => {
       />,
     );
     const correct = (amount: string) => {
-      click('Modifier le don à Croix-Rouge');
+      pick('Modifier', 'Croix-Rouge');
       type('Montant', amount);
       click('Enregistrer');
       return toasts.at(-1);
@@ -193,7 +200,7 @@ describe('Dons et impôts', () => {
     type('Montant', '30');
     click('Ajouter le don');
     const added = toasts.at(-1);
-    click('Modifier le don à Restos');
+    pick('Modifier', 'Restos');
     undo(added);
     expect(saved).toHaveLength(0);
     expect(screen.getByRole('heading', { name: 'Nouveau don' })).toBeTruthy();
@@ -204,11 +211,23 @@ describe('Dons et impôts', () => {
     expect(toasts.at(-1)!.message).toMatch(/noté/);
   });
 
+  it('un nom très long ne cache jamais le montant, et les actions sont dans le menu (AUDIT-UI-18)', () => {
+    const name = 'Fondation pour le logement des défavorisés '.repeat(4).trim();
+    render(<Harness initial={[don('a', name, '03-01', 20)]} />);
+    const line = within(screen.getByText(name).closest('li')!);
+    const amount = line.getByText(/^20\s€$/);
+    expect(amount.closest('.line-clamp-2')).toBeNull();
+    expect(screen.getByText(name).closest('.line-clamp-2')).toBeTruthy();
+    expect(line.getByText('Réduction de 66 %')).toBeTruthy();
+    fireEvent.click(menuOf(name));
+    expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Modifier', 'Supprimer']);
+  });
+
   it('suppression : le focus va sur le don voisin, puis sur le formulaire quand la liste est vide', async () => {
     render(<Harness initial={[don('a', 'Alpha', '03-01'), don('b', 'Bravo', '02-01')]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Supprimer le don à Alpha' }));
-    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Modifier le don à Bravo'));
-    fireEvent.click(screen.getByRole('button', { name: 'Supprimer le don à Bravo' }));
+    pick('Supprimer', 'Alpha');
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Actions pour le don à Bravo'));
+    pick('Supprimer', 'Bravo');
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Association')));
   });
 

@@ -59,7 +59,15 @@ const SHEETS: Sheet[] = [
   {
     file: 'components/QuickAddModal.tsx',
     name: 'Ajouter un mouvement',
-    show: onClose => <QuickAddModal open accounts={accounts} onClose={onClose} onSubmit={() => {}} />,
+    show: onClose => (
+      <QuickAddModal
+        open
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        accounts={accounts}
+        onClose={onClose}
+        onSubmit={() => {}}
+      />
+    ),
     start: field('Montant', '42'),
   },
   {
@@ -359,6 +367,7 @@ describe('aucune feuille n’échappe à la règle', () => {
     'components/WhatsNew.tsx': 'à lire',
     'components/agenda/CalendarSheet.tsx': 'un choix, puis un bouton',
     'components/glossary/GlossarySheet.tsx': 'à lire',
+    'components/journal/EntrySheet.tsx': 'à lire, et des boutons',
     'components/motivation/MilestonesSheet.tsx': 'à lire',
     'components/search/SearchSheet.tsx': 'une recherche se retape',
     'components/sync/ConflictDialog.tsx': 'une décision, sans saisie',

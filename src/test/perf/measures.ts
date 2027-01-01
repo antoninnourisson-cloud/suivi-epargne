@@ -8,6 +8,7 @@ import { parseISODate } from '../../lib/dates';
 import { computeMonthlyPay, computeMonthlySavingsCapacity } from '../../lib/finance';
 import { payPeriodSavings } from '../../lib/home';
 import { computeGoodMonths, loanReserveMoves } from '../../lib/motivation';
+import { filterEntries, journalEntries, NO_FILTER } from '../../components/journal/journalEntries';
 import { searchMovements } from '../../lib/movementSearch';
 import { must } from '../../lib/must';
 import { computeMonthTarget } from '../../lib/payAdjustment';
@@ -85,6 +86,20 @@ export const measureAll = (movements = 25_000): { witness: number; measures: Mea
         ms: timed(
           () => warm.accounts,
           accounts => searchMovements(accounts, 'vir'),
+        ),
+      },
+      {
+        name: 'journal : ouvrir la liste',
+        ms: timed(
+          () => warm.accounts,
+          accounts => journalEntries(accounts, warm.parentalRestitution),
+        ),
+      },
+      {
+        name: 'journal : une lettre de plus',
+        ms: timed(
+          () => journalEntries(warm.accounts, warm.parentalRestitution),
+          entries => filterEntries(entries, { ...NO_FILTER, query: 'vir' }),
         ),
       },
     ],

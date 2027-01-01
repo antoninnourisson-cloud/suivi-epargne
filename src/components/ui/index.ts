@@ -19,6 +19,7 @@ export { OverflowMenu } from './OverflowMenu';
 export { SheetFooter } from './SheetFooter';
 export { SheetHeader } from './SheetHeader';
 export { PageHeader } from './PageHeader';
+export { SearchField } from './SearchField';
 export { Section } from './Section';
 export { SegmentedButton } from './SegmentedButton';
 export { Sparkline } from './Sparkline';

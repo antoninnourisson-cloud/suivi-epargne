@@ -1,7 +1,15 @@
 // Modifications sans effet sur les soldes : libellé d'un mouvement, marque « ajustement »,
 // annulation d'un changement de taux des livrets.
 import type { AccountMovement, SavingsAccount } from '../../types';
-import { isRestitutionMovement, keepDepositsEffect } from '../accountOps';
+import {
+  applyMovement,
+  isRestitutionMovement,
+  keepDepositsEffect,
+  livePayIdsOf,
+  prepareAccountsUndo,
+} from '../accountOps';
+import { formatEUR } from '../format';
+import { isInterestLabel } from '../labels';
 import { correctedDepositLines, readingLines, REGULATED_RATE_GROUPS } from '../finance';
 import { sameContent } from '../sameContent';
 import { CommandResult, CommandState, fail } from './types';
@@ -28,41 +36,96 @@ export const renameMovement = (
   );
 };
 
-/** Mouvement déclaré comme de l'épargne : ni ajustement, ni marque d'intérêts. */
-const asSavings = ({ kind: _kind, tag, ...m }: AccountMovement): AccountMovement => ({
-  ...m,
-  ...(tag && tag !== 'interest' ? { tag } : {}),
-});
+/**
+ * Ce que vous dites d'un mouvement : de l'épargne, des intérêts de la banque, ou ni l'un ni l'autre
+ * (correction, argent qui n'a fait que passer).
+ */
+export type MovementNature = 'savings' | 'interest' | 'aside';
+
+/** Libellé qui parle d'intérêts : la réponse « c'est de l'épargne » se garde avec le mouvement, pour ne pas la redemander. */
+const asSavings = ({ kind: _kind, tag, ...m }: AccountMovement): AccountMovement => {
+  if (tag && tag !== 'interest') return { ...m, tag };
+  return m.type === 'IN' && !m.linkId && isInterestLabel(m.label) ? { ...m, tag: 'deposit' } : m;
+};
+
+/** Le mouvement `next` à la place de `m`, versements cumulés compris, comme s'il avait été noté ainsi. */
+const restated = (a: SavingsAccount, m: AccountMovement, next: AccountMovement): SavingsAccount => {
+  const { depositsDelta: _noted, ...bare } = next;
+  const track = { trackDeposits: true };
+  const redone = applyMovement(applyMovement(a, m, -1, track), bare, 1, track);
+  const byId = new Map(redone.movements.map(x => [x.id, x]));
+  return { ...redone, movements: a.movements.map(x => byId.get(x.id) ?? x) };
+};
 
 /**
- * Marque (ou démarque) un mouvement comme ajustement : il ne compte plus comme épargne. L'écart
+ * Change la nature d'un mouvement. Épargne ou non : l'écart
  * d'un solde relu et sa reprise par la clôture (readingLines) changent ensemble : seuls, ils
  * laisseraient un versement ou un retrait qui n'a jamais eu lieu. De même pour un versement et ses
  * corrections (correctedDepositLines). Les versements cumulés ne bougent pas ; l'effet que chaque
  * ligne y a eu reste noté avec elle, pour que sa suppression le rende (keepDepositsEffect).
  */
-export const toggleMovementAdjustment = (
+export const withMovementNature = (
   accounts: SavingsAccount[],
   accountId: string,
   movementId: string,
+  nature: MovementNature,
 ): SavingsAccount[] =>
   accounts.map(a => {
     const target = a.id === accountId ? a.movements.find(m => m.id === movementId) : undefined;
     if (!target || isRestitutionMovement(target)) return a;
+    // Des intérêts ne sont pas un versement : sur un placement, les versements cumulés suivent la réponse.
+    if (nature === 'interest' || (nature === 'savings' && target.tag === 'interest'))
+      return restated(
+        a,
+        target,
+        nature === 'interest' ? { ...target, kind: 'adjustment', tag: 'interest' } : asSavings(target),
+      );
     const together = [...readingLines(a.movements, target), ...correctedDepositLines(a.movements, target)];
     return {
       ...a,
       movements: a.movements.map(m =>
         !together.includes(m)
           ? m
-          : keepDepositsEffect(
-              a,
-              m,
-              target.kind === 'adjustment' ? asSavings(m) : { ...m, kind: 'adjustment' as const },
-            ),
+          : keepDepositsEffect(a, m, nature === 'savings' ? asSavings(m) : { ...m, kind: 'adjustment' as const }),
       ),
     };
   });
+
+/** Passe d'une nature à l'autre : épargne, ou non. */
+export const toggleMovementAdjustment = (
+  accounts: SavingsAccount[],
+  accountId: string,
+  movementId: string,
+): SavingsAccount[] => {
+  const target = accounts.find(a => a.id === accountId)?.movements.find(m => m.id === movementId);
+  return withMovementNature(accounts, accountId, movementId, target?.kind === 'adjustment' ? 'savings' : 'aside');
+};
+
+const NATURE_MESSAGE: Record<MovementNature, string> = {
+  savings: 'compte dans votre épargne',
+  interest: 'compte comme des intérêts, plus dans votre épargne',
+  aside: 'ne compte plus dans votre épargne',
+};
+
+/** La même chose depuis l'écran : annoncé, et « Annuler » rend l'état exact. Les soldes ne bougent pas. */
+export const setMovementNature = (
+  state: CommandState,
+  req: { accountId: string; movementId: string; nature: MovementNature },
+): CommandResult => {
+  const movement = state.accounts.find(a => a.id === req.accountId)?.movements.find(m => m.id === req.movementId);
+  if (!movement) return fail('not-found', 'Mouvement introuvable.');
+  const accounts = withMovementNature(state.accounts, req.accountId, req.movementId, req.nature);
+  const undoAccounts = prepareAccountsUndo(state.accounts, accounts);
+  return {
+    ok: true,
+    next: { accounts },
+    message: `« ${movement.label} » (${formatEUR(movement.amount)}) ${NATURE_MESSAGE[req.nature]}`,
+    undo: current => {
+      const r = undoAccounts(current.accounts, livePayIdsOf(current));
+      return r.ok ? { accounts: r.accounts } : r;
+    },
+  };
+};
 
 /**
  * Annule un changement de taux (entrée `entryDate` de l'historique des taux) sur TOUT le

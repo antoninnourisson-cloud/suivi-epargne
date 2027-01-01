@@ -48,6 +48,7 @@ import {
   isCreditedAtYearEnd,
   sumMovements,
   yearEndInterestMovements,
+  countsAsInterest,
 } from './finance/interest';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { freshnessLimitDays, lastBalanceCheck } from './freshness';
@@ -200,6 +201,8 @@ export const upcomingClosing = (data: Pick<GlobalAppData, 'accounts' | 'history'
   now.getMonth() === 11 && closingApplies(data, now.getFullYear()) ? now.getFullYear() : null;
 
 export interface ClosingInterestRow {
+  /** Part des intérêts reconnus comme tels (réponse donnée ou nature enregistrée) : elle seule entre dans les totaux. */
+  counted: number;
   account: SavingsAccount;
   /** Intérêts de l'année que la banque a dû créditer, après impôt quand elle le retient. */
   expected: number;
@@ -256,6 +259,7 @@ export const closingInterestRows = (
         account: a,
         expected,
         recorded,
+        counted: Math.max(0, sumMovements(noted.filter(countsAsInterest))),
         none,
         asDeposit: noted.some(m => !m.kind),
         taxNote: credited.taxNote,
@@ -404,9 +408,9 @@ export const yearInterestByAccount = (
     const expected = computeCreditedParentalInterest([account], year, fiscal);
     const row = rows.get(account.id);
     const recorded = row
-      ? row.recorded
+      ? row.counted
       : todayISO > `${year}-12-31` && isCreditedAtYearEnd(account, year)
-        ? Math.max(0, sumMovements(yearEndInterestMovements(account, year, todayISO).interest))
+        ? Math.max(0, sumMovements(yearEndInterestMovements(account, year, todayISO).interest.filter(countsAsInterest)))
         : 0;
     // Au centime, compte par compte, comme la banque les verse : les lignes écrites font le total écrit.
     const amount = round2(recorded > 0 ? recorded : row?.none ? 0 : expected.total);

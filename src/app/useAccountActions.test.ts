@@ -337,14 +337,16 @@ describe('mouvements', () => {
     expect(setters.setAccounts).not.toHaveBeenCalled();
   });
 
-  it('marquer comme correction : bascule appliquée à l’état du moment', () => {
+  it('ne pas compter comme épargne : écrit, annoncé, et « Annuler » remet tout (AUDIT-UX-09)', () => {
     const doc = withAccounts(
-      account('a', { movements: [{ id: 'm', date: '2026-10-01', amount: 5, label: 'Intérêts', type: 'IN' }] }),
+      account('a', { movements: [{ id: 'm', date: '2026-10-01', amount: 5, label: 'Remboursement', type: 'IN' }] }),
     );
-    const { result, setters } = setup(doc);
-    act(() => result.current.toggleAdjustment('a', 'm'));
-    const update = setters.setAccounts.mock.calls[0][0] as (prev: SavingsAccount[]) => SavingsAccount[];
-    expect(update(doc.accounts)[0].movements![0].kind).toBe('adjustment');
+    const { result, lastToast, accountsWritten } = setup(doc);
+    act(() => result.current.setNature('a', 'm', 'aside'));
+    expect(accountsWritten(0)[0].movements[0].kind).toBe('adjustment');
+    expect(lastToast().message).toMatch(/Remboursement.*ne compte plus dans votre épargne/);
+    act(() => lastToast().action!.onClick());
+    expect(accountsWritten(1)[0].movements).toEqual(doc.accounts[0].movements);
   });
 
   it('mouvements qui s’annulent : retirés avec « Annuler » ; refus si leur somme n’est pas nulle', () => {

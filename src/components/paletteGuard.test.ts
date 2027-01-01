@@ -163,7 +163,7 @@ describe('un rôle, un sens', () => {
   it('l’or n’habille que l’argent des parents', () => {
     expect(using(role('parents'))).toEqual(PARENTS);
     // La pastille du kit porte la couleur : ceux qui la demandent sont déclarés aussi.
-    expect(using(/tone(?:=|: )["'{]*parents/)).toEqual(['components/Journal.tsx']);
+    expect(using(/tone(?:=|: )["'{]*parents/)).toEqual(['components/journal/natures.ts']);
   });
 
   it('plus de rôle « tertiaire », ni de couleur écrite en dur dans un écran', () => {

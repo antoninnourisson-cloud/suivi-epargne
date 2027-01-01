@@ -67,14 +67,13 @@ describe('searchMovements', () => {
       { id: '2', date: '2026-10-02', amount: 13.5, label: 'Café', type: 'OUT' },
     ],
   };
-  const ids = (q: string, d?: 'IN' | 'OUT') => searchMovements([account], q, d).map(h => h.m.id);
-  it('par mot, montant, mois, jour, nom du compte et sens ; rien sans saisie', () => {
+  const ids = (q: string) => searchMovements([account], q).map(h => h.m.id);
+  it('par mot, montant, mois, jour, nom du compte ; rien sans saisie', () => {
     expect(ids('epargne')).toEqual(['1']);
     expect(ids('13,50')).toEqual(['2']);
     expect(ids('09/2026')).toEqual(['1']);
     expect(ids('02/10/2026')).toEqual(['2']);
     expect(ids('livret')).toEqual(['2', '1']);
-    expect(ids('livret', 'IN')).toEqual(['1']);
     expect(ids(' ')).toEqual([]);
   });
 });

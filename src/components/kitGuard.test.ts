@@ -41,6 +41,7 @@ const HEROES: Record<string, string> = {
 /** Textes qui peuvent se couper, et où ils se lisent en entier. Ailleurs, un nom passe à la ligne. */
 const OWN_CUT: Record<string, string> = {
   'components/BottomNav.tsx': "texte à 200 % : le titre de l'écran ouvert le redit",
+  'components/Donations.tsx': '« Modifier » montre le nom entier',
   'components/StatementColumns.tsx': "aperçu d'un relevé, que la personne a sous les yeux",
   'components/Toast.tsx': "trois lignes, puis l'écran concerné",
   'components/pilot/Disclosure.tsx': 'résumé : le panneau ouvert dit tout',
@@ -54,6 +55,7 @@ const OWN_CONTAINER: Record<string, string> = {
   'components/BottomNav.tsx': 'entrée active de la barre',
   'components/Button.tsx': 'variante du bouton',
   'components/ErrorBoundary.tsx': "icône ronde d'un écran en panne",
+  'components/Journal.tsx': 'mouvement cherché avec la loupe, dans la liste',
   'components/Payslips.tsx': 'fiche utilisée, dans la liste',
   'components/SoloWelcome.tsx': "chiffres d'une fin de parcours",
   'components/SplitProjectionCard.tsx': 'meilleure répartition, parmi plusieurs',

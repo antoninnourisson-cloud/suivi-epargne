@@ -397,10 +397,23 @@ export const findAccountsAwaitingAnnualStatement = (
 /**
  * Mouvement d'intérêts : marqué comme tel par l'app (`tag`), ou, pour les saisies d'avant cette
  * marque et les libellés libres, une ENTRÉE dont le libellé parle d'intérêts (« Retrait des
- * intérêts » est un retrait). Ni la part des parents, ni un virement entre deux de vos comptes.
+ * intérêts » est un retrait). Ni la part des parents, ni un virement entre deux de vos comptes, ni ce
+ * que vous avez dit avoir versé (`deposit`).
  */
 export const isInterestMovement = (m: Pick<AccountMovement, 'kind' | 'label' | 'tag' | 'type' | 'linkId'>): boolean =>
-  m.kind !== 'parental' && (m.tag === 'interest' || (m.type === 'IN' && !m.linkId && isInterestLabel(m.label)));
+  m.kind !== 'parental' &&
+  (m.tag === 'interest' || (m.tag !== 'deposit' && m.type === 'IN' && !m.linkId && isInterestLabel(m.label)));
+
+/**
+ * Le même, pour un total d'intérêts : seulement s'il ne compte pas déjà dans l'épargne. Un versement que
+ * rien ne range, hors son libellé, reste de l'épargne tant que vous n'avez pas répondu (asksIfInterest).
+ */
+export const countsAsInterest = (m: Parameters<typeof isInterestMovement>[0]): boolean =>
+  isInterestMovement(m) && (m.tag === 'interest' || m.kind !== undefined);
+
+/** « Ce sont des intérêts, ou de l'argent que vous avez versé ? » : à demander une fois, sur ce mouvement. */
+export const asksIfInterest = (m: Parameters<typeof isInterestMovement>[0] & Pick<AccountMovement, 'payId'>): boolean =>
+  isInterestMovement(m) && !m.kind && !m.tag && !m.payId;
 
 /**
  * Compte payé en cours d'année (chaque mois ou chaque trimestre) : au moins deux versements

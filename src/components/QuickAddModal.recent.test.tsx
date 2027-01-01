@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Mouvement rapide : les trois derniers libellés du compte en tête des puces, avec leur
 // dernier montant au toucher ; les puces fixes suivent, sans doublon.
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AccountType, type AccountMovement, type SavingsAccount } from '../types';
@@ -43,7 +44,15 @@ const accounts: SavingsAccount[] = [
 ];
 
 const open = () => {
-  render(<QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={vi.fn()} />);
+  render(
+    <QuickAddModal
+      open
+      fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      accounts={accounts}
+      onClose={vi.fn()}
+      onSubmit={vi.fn()}
+    />,
+  );
   return screen.getByRole('group', { name: 'Libellés proposés' });
 };
 const nb = (s: string | null | undefined) => (s ?? '').replace(/\s/g, ' ');

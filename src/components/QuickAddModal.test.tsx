@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // Ajout rapide : saisie protégée d'un toucher hors de la feuille, part des parents jamais
 // retirable ni virée, virement entre deux comptes, libellés proposés, bouton d'ajout selon l'écran (téléphone / ordinateur).
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AccountType, type SavingsAccount } from '../types';
+import { must } from '../lib/must';
 import { QuickAddModal, type TransferRequest } from './QuickAddModal';
 import { QuickAddFab, QuickAddNavButton, QuickAddPageButton, quickAddInPage, showQuickAddFab } from './QuickAddFab';
 import { placeOf } from '../navigation';
@@ -40,7 +42,15 @@ const accounts: SavingsAccount[] = [
 const setup = () => {
   const onClose = vi.fn();
   const onSubmit = vi.fn();
-  render(<QuickAddModal open accounts={accounts} onClose={onClose} onSubmit={onSubmit} />);
+  render(
+    <QuickAddModal
+      open
+      fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      accounts={accounts}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />,
+  );
   const dialog = screen.getByRole('dialog', { name: 'Ajouter un mouvement' });
   const scrim = dialog.parentElement!;
   return { onClose, onSubmit, dialog, scrim };
@@ -108,7 +118,15 @@ describe('QuickAddModal', () => {
 
   it('une mise à jour des comptes reçue pendant la saisie ne vide ni le montant, ni le libellé, ni la date (AUDIT-BUG-19)', () => {
     const onSubmit = vi.fn();
-    const { rerender } = render(<QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={onSubmit} />);
+    const { rerender } = render(
+      <QuickAddModal
+        open
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        accounts={accounts}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
     fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '300' } });
     fireEvent.change(screen.getByLabelText('Libellé (facultatif)'), { target: { value: 'Cadeau' } });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-10-12' } });
@@ -118,7 +136,15 @@ describe('QuickAddModal', () => {
       ownedAmount: a.ownedAmount + 50,
       totalAmount: a.totalAmount + 50,
     }));
-    rerender(<QuickAddModal open accounts={syncedAccounts} onClose={vi.fn()} onSubmit={onSubmit} />);
+    rerender(
+      <QuickAddModal
+        open
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        accounts={syncedAccounts}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
 
     expect((screen.getByLabelText('Montant') as HTMLInputElement).value.replace(/\s/g, ' ')).toBe('300');
     expect((screen.getByLabelText('Libellé (facultatif)') as HTMLInputElement).value).toBe('Cadeau');
@@ -151,6 +177,7 @@ describe('QuickAddModal, virement', () => {
     render(
       <QuickAddModal
         open
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
         accounts={accounts}
         onClose={onClose}
         onSubmit={onSubmit}
@@ -287,6 +314,7 @@ describe('QuickAddModal, « J’ai besoin d’argent »', () => {
     render(
       <QuickAddModal
         open
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
         accounts={accounts}
         onClose={vi.fn()}
         onSubmit={vi.fn()}
@@ -301,13 +329,28 @@ describe('QuickAddModal, « J’ai besoin d’argent »', () => {
   it('« J’ai avancé de l’argent » ouvre le pense-bête', () => {
     const onOpenAdvance = vi.fn();
     render(
-      <QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={vi.fn()} onOpenAdvance={onOpenAdvance} />,
+      <QuickAddModal
+        open
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        accounts={accounts}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onOpenAdvance={onOpenAdvance}
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: "J'ai avancé de l'argent : le noter" }));
     expect(onOpenAdvance).toHaveBeenCalledTimes(1);
   });
   it('absent sans gestionnaire', () => {
-    render(<QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    render(
+      <QuickAddModal
+        open
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        accounts={accounts}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
     expect(screen.queryByRole('button', { name: /besoin d'argent|avancé/ })).toBeNull();
   });
 });
@@ -320,6 +363,7 @@ describe('QuickAddModal : choix Envie', () => {
     render(
       <QuickAddModal
         open
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
         accounts={accounts}
         onClose={onClose}
         onSubmit={onSubmit}
@@ -333,7 +377,15 @@ describe('QuickAddModal : choix Envie', () => {
   const chooseWish = () => fireEvent.click(screen.getByRole('button', { name: 'Envie' }));
 
   it('sans gestionnaire : pas de choix « Envie »', () => {
-    render(<QuickAddModal open accounts={accounts} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    render(
+      <QuickAddModal
+        open
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        accounts={accounts}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
     expect(screen.queryByRole('button', { name: 'Envie' })).toBeNull();
   });
 
@@ -452,5 +504,46 @@ describe('QuickAddModal : choix Envie', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
     expect(onSubmit).toHaveBeenCalledWith('la', 20, 'IN', 'Dépôt', expect.any(String));
     expect(onAddWish).not.toHaveBeenCalled();
+  });
+
+  describe('retrait sur un PEA : la banque ferme un plan de moins de 5 ans (AUDIT-FIN-35)', () => {
+    const CLOSES = /ce retrait le ferme/;
+    const show = (openingDate?: string) => {
+      const pea = { ...must(accounts[1], 'un compte'), id: 'pea', name: 'PEA', type: AccountType.PEA, openingDate };
+      render(
+        <QuickAddModal
+          open
+          fiscalConfig={DEFAULT_FISCAL_CONFIG}
+          accounts={[pea, must(accounts[1], 'un compte')]}
+          onClose={vi.fn()}
+          onSubmit={vi.fn()}
+          onTransfer={vi.fn()}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText('Montant'), { target: { value: '1000' } });
+    };
+    const choose = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const yearsAgo = (n: number) => `${new Date().getFullYear() - n}-01-01`;
+
+    it('moins de 5 ans : dit pour un retrait et un virement, jamais pour un dépôt ; tout le solde en un geste', () => {
+      show(yearsAgo(2));
+      expect(screen.queryByText(CLOSES)).toBeNull();
+      choose('Virement');
+      expect(screen.getByText(CLOSES)).toBeTruthy();
+      choose('Retrait');
+      expect(screen.getByText(CLOSES).textContent).toMatch(/^Ce PEA a moins de 5 ans/);
+      fireEvent.click(screen.getByRole('button', { name: /^Retirer tout le solde/ }));
+      expect((screen.getByLabelText('Montant') as HTMLInputElement).value.replace(/\s/g, '')).toMatch(/^3000/);
+      expect(screen.queryByRole('button', { name: /^Retirer tout le solde/ })).toBeNull();
+    });
+    it('plus de 5 ans : rien à dire ; date d’ouverture inconnue : au conditionnel', () => {
+      show(yearsAgo(6));
+      choose('Retrait');
+      expect(screen.queryByText(CLOSES)).toBeNull();
+      cleanup();
+      show();
+      choose('Retrait');
+      expect(screen.getByText(CLOSES).textContent).toMatch(/^Si ce PEA a moins de 5 ans/);
+    });
   });
 });

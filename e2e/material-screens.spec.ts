@@ -95,20 +95,55 @@ test.describe('écrans Material 3 (démo)', () => {
     }
   });
 
-  test('Journal sur téléphone : titre en entier, actions sous le titre', async ({ page, isMobile }) => {
+  test('Journal sur téléphone : dix lignes par écran, montants entiers, actions dans le détail (AUDIT-UX-09)', async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(!isMobile, 'mise en page du téléphone');
+    await page.setViewportSize({ width: 412, height: 915 });
     await openDemo(page, 'journal');
-    const row = page
-      .getByRole('listitem')
-      .filter({ has: page.getByRole('button', { name: "Pas de l'épargne" }) })
+    const lines = page.locator('main li').filter({ has: page.locator('time') });
+    await expect.poll(() => lines.count()).toBeGreaterThan(20);
+    // La liste en haut de l'écran : autant de lignes entières que l'écran en montre, barres comprises.
+    await lines.first().evaluate(el => el.scrollIntoView({ block: 'start' }));
+    const seen = await lines.evaluateAll(all => {
+      const bar = document.querySelector('nav')?.getBoundingClientRect().top ?? window.innerHeight;
+      const whole = all.filter(
+        li => li.getBoundingClientRect().bottom <= Math.min(window.innerHeight, bar || Infinity),
+      );
+      const cut = all.filter(li => [...li.querySelectorAll('*')].some(c => c.getBoundingClientRect().right > 412));
+      return { whole: whole.length, cut: cut.length };
+    });
+    expect(seen.whole).toBeGreaterThanOrEqual(10);
+    expect(seen.cut).toBe(0);
+
+    await lines.first().getByRole('button').click();
+    const sheet = page.getByRole('dialog');
+    const rename = await sheet.getByRole('button', { name: 'Renommer' }).boundingBox();
+    expect(rename?.height).toBeGreaterThanOrEqual(48);
+  });
+
+  test('un mouvement trouvé avec la loupe s’ouvre dans sa liste ; « Pas de l’épargne » s’annule', async ({ page }) => {
+    await openDemo(page);
+    await page.getByRole('button', { name: 'Rechercher', exact: true }).click();
+    const search = page.getByRole('dialog');
+    await search.getByLabel('Rechercher dans Pécule').fill('epargne');
+    const found = search
+      .getByRole('region', { name: /^Mouvements/ })
+      .getByRole('button')
       .first();
-    const title = row.locator('p').first();
-    const action = row.getByRole('button', { name: "Pas de l'épargne" });
-    const [t, a] = [await title.boundingBox(), await action.boundingBox()];
-    // Le titre n'est pas réduit à une lettre : au moins la moitié de la ligne.
-    expect(t!.width).toBeGreaterThan(150);
-    expect(a!.y).toBeGreaterThanOrEqual(t!.y + t!.height - 1);
-    expect(a!.height).toBeGreaterThanOrEqual(48);
+    const label = ((await found.locator('span.text-base').textContent()) ?? '').trim();
+    await found.click();
+    const sheet = page.getByRole('dialog', { name: label });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: "Pas de l'épargne" }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const toast = page.getByRole('status').filter({ hasText: 'ne compte plus dans votre épargne' });
+    const line = page.locator('main li.bg-secondary-container');
+    await expect(line).toBeInViewport();
+    await expect(line).toContainText('Hors épargne');
+    await toast.getByRole('button', { name: 'Annuler' }).click();
+    await expect(line).not.toContainText('Hors épargne');
   });
 
   test('ajout rapide : un toucher hors de la feuille garde la saisie, puis « Annuler » après l’ajout', async ({

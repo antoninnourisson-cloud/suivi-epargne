@@ -3,7 +3,7 @@
 // suivi repris quand il change ailleurs.
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { AccountType, type SavingsAccount } from '../types';
 import * as files from '../services/fileDownload';
 import { recordRestitution } from '../lib/commands';
@@ -48,7 +48,8 @@ const setup = (trackingStartDate?: string) => {
     onRevertRate: vi.fn(),
     onRemoveCancelling: vi.fn(),
     onSetTrackingStart: vi.fn(),
-    onToggleAdjustment: vi.fn(),
+    onRenameMovement: vi.fn(),
+    onSetNature: vi.fn(),
     trackingStartDate,
   };
   const view = render(<Journal {...props} />);
@@ -66,7 +67,8 @@ describe('Journal', () => {
         onRevertRate={() => {}}
         onRemoveCancelling={() => {}}
         onSetTrackingStart={() => {}}
-        onToggleAdjustment={() => {}}
+        onRenameMovement={() => {}}
+        onSetNature={() => {}}
       />,
     );
     expect(screen.getAllByText(/^Dépôt \d+$/)).toHaveLength(60);
@@ -101,7 +103,8 @@ describe('Journal', () => {
       onRevertRate: vi.fn(),
       onRemoveCancelling: vi.fn(),
       onSetTrackingStart: vi.fn(),
-      onToggleAdjustment: vi.fn(),
+      onRenameMovement: vi.fn(),
+      onSetNature: vi.fn(),
     };
     const out = (from: SavingsAccount[]) => {
       const { container, unmount } = render(
@@ -121,23 +124,128 @@ describe('Journal', () => {
     setup();
     expect(screen.getByRole('heading', { name: 'Journal', level: 2 })).toBeTruthy();
     const items = screen.getAllByRole('listitem');
-    const titles = items.map(i => i.querySelector('p')?.textContent);
+    const titles = items.map(i => i.querySelector('.line-clamp-2')?.textContent);
     expect(titles.slice(0, 2)).toEqual(['Épargne du mois', 'Versement des parents']);
     expect(titles[2]).toMatch(/^Taux : 2,4\d?\s%\s→\s1,7\d?\s%$/);
     expect(screen.getByText('3 entrées')).toBeTruthy();
   });
 
-  it('actions nommées d’après la ligne : pas de l’épargne, suppression, taux', () => {
+  const openLine = (name: RegExp) => {
+    fireEvent.click(within(screen.getByRole('list')).getByRole('button', { name }));
+    return within(screen.getByRole('dialog'));
+  };
+
+  it('toucher une ligne ouvre son détail, et ses actions y sont toutes (AUDIT-UX-09)', () => {
     const p = setup();
-    const own = screen.getAllByRole('listitem')[0];
-    fireEvent.click(within(own).getByRole('button', { name: "Pas de l'épargne" }));
-    expect(p.onToggleAdjustment).toHaveBeenCalledWith('la', 'm1');
-    fireEvent.click(screen.getByRole('button', { name: 'Supprimer « Épargne du mois »' }));
+    let sheet = openLine(/^Épargne du mois/);
+    expect(sheet.getByText('Votre épargne')).toBeTruthy();
+    expect(sheet.getByText('Livret A · B')).toBeTruthy();
+    fireEvent.click(sheet.getByRole('button', { name: 'Renommer' }));
+    expect(p.onRenameMovement).toHaveBeenCalledWith('la', 'm1', 'Épargne du mois');
+    fireEvent.click(sheet.getByRole('button', { name: 'Supprimer' }));
     expect(p.onDeleteMovement).toHaveBeenCalledWith('la', 'm1');
-    // La part des parents ne se requalifie pas en correction.
-    expect(within(screen.getAllByRole('listitem')[1]).queryByRole('button', { name: "Pas de l'épargne" })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Annuler ce changement de taux' }));
+    fireEvent.click(sheet.getByRole('button', { name: "Pas de l'épargne" }));
+    expect(p.onSetNature).toHaveBeenCalledWith('la', 'm1', 'aside');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // La part des parents ne se requalifie pas.
+    sheet = openLine(/^Versement des parents/);
+    expect(sheet.queryByRole('button', { name: /épargne/ })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Fermer' }));
+
+    sheet = openLine(/^Taux/);
+    expect(sheet.queryByRole('button', { name: 'Supprimer' })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Revenir au taux précédent' }));
     expect(p.onRevertRate).toHaveBeenCalledWith('la', '2026-08-01');
+  });
+
+  it('mouvement supprimé depuis son détail : la feuille se ferme et le focus va à la ligne voisine', () => {
+    const p = setup();
+    openLine(/^Épargne du mois/);
+    const [la, ldds] = accounts;
+    const first = must(la, 'un compte');
+    p.rerender(
+      <Journal
+        {...p}
+        accounts={[{ ...first, movements: first.movements.filter(m => m.id !== 'm1') }, must(ldds, 'un autre')]}
+      />,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement?.textContent).toContain('Versement des parents');
+  });
+
+  it('recherche, type, compte et période se cumulent, avec le solde net (AUDIT-UX-10)', () => {
+    setup();
+    const search = screen.getByLabelText('Rechercher un mouvement');
+    const count = () => screen.getByRole('status').textContent.replace(/\s/g, ' ');
+    fireEvent.change(search, { target: { value: 'epargne' } });
+    expect(count()).toMatch(/^1 entrée · solde net \+250 €$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Sorties' }));
+    expect(count()).toMatch(/^0 entrée/);
+    fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+    expect(count()).toBe('3 entrées');
+    fireEvent.change(search, { target: { value: '10/09/2026' } });
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.change(search, { target: { value: '250' } });
+    fireEvent.change(screen.getByLabelText('Période'), { target: { value: '2026' } });
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('Compte'), { target: { value: 'ldds' } });
+    expect(count()).toMatch(/^0 entrée/);
+  });
+
+  describe('venu de la loupe', () => {
+    afterEach(() => vi.useRealTimers());
+    it('un mouvement au fond d’une longue liste : sa ligne est là, en couleur, et son détail s’ouvre (AUDIT-UX-08)', () => {
+      vi.useFakeTimers();
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      const taken = vi.fn();
+      const movements = Array.from({ length: 200 }, (_, i) => makeMovement({ id: `n${i}`, label: `Dépôt ${i}` }));
+      render(
+        <Journal
+          accounts={[{ ...must(accounts[0], 'un compte'), movements, rateHistory: [] }]}
+          onDeleteMovement={() => {}}
+          onRenameMovement={() => {}}
+          onRevertRate={() => {}}
+          onRemoveCancelling={() => {}}
+          onSetTrackingStart={() => {}}
+          onSetNature={() => {}}
+          target={{ kind: 'movement', accountId: 'la', movementId: 'n3' }}
+          onTargetTaken={taken}
+        />,
+      );
+      expect(taken).toHaveBeenCalledTimes(1);
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByRole('dialog', { name: 'Dépôt 3' })).toBeTruthy();
+      expect(scroll).toHaveBeenCalled();
+      const line = Array.from(document.querySelectorAll('li')).find(
+        li => li.querySelector('.line-clamp-2')?.textContent === 'Dépôt 3',
+      );
+      expect(line?.className).toContain('bg-secondary-container');
+    });
+    it('une recherche est reprise dans le champ', () => {
+      const p = setup();
+      p.rerender(<Journal key="2" {...p} target={{ kind: 'search', query: 'parents' }} />);
+      expect((screen.getByLabelText('Rechercher un mouvement') as HTMLInputElement).value).toBe('parents');
+      expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    });
+  });
+
+  it('« intérêts » dans le nom : la question est posée une fois, et la réponse enregistrée (AUDIT-FIN-40)', () => {
+    const p = setup();
+    expect(screen.queryByRole('button', { name: 'Des intérêts' })).toBeNull();
+    const first = must(accounts[0], 'un compte');
+    const named = { ...first, movements: [makeMovement({ id: 'i1', amount: 12.35, label: 'Intérêts créditeurs' })] };
+    p.rerender(<Journal {...p} accounts={[named]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Des intérêts' }));
+    expect(p.onSetNature).toHaveBeenLastCalledWith('la', 'i1', 'interest');
+    fireEvent.click(screen.getByRole('button', { name: "De l'argent versé" }));
+    expect(p.onSetNature).toHaveBeenLastCalledWith('la', 'i1', 'savings');
+    const answered = { ...named, movements: named.movements.map(m => ({ ...m, tag: 'deposit' as const })) };
+    p.rerender(<Journal {...p} accounts={[answered]} />);
+    expect(screen.queryByRole('button', { name: 'Des intérêts' })).toBeNull();
   });
 
   it('filtres par type et par compte', () => {
@@ -148,7 +256,7 @@ describe('Journal', () => {
     expect(screen.getAllByRole('listitem')[0].textContent).toContain('Taux');
     fireEvent.click(screen.getByRole('button', { name: 'Tout' }));
     fireEvent.change(screen.getByLabelText('Compte'), { target: { value: 'ldds' } });
-    expect(screen.getByText('Aucune entrée ne correspond à ces filtres.')).toBeTruthy();
+    expect(screen.getByText('Aucune entrée ne correspond à cette recherche et à ces filtres.')).toBeTruthy();
     expect(screen.getByText('0 entrée')).toBeTruthy();
   });
 

@@ -721,7 +721,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 <a id="audit-fin-35"></a>
 #### AUDIT-FIN-35 · `[P3 - Évolution Produit]` · Noter un retrait sur un PEA de moins de 5 ans ne dit pas que le plan se ferme
 
-**Statut** : `[OUVERT]` · **Lot** : 4.2 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.2 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/QuickAddModal.tsx`, `src/lib/commands/movements.ts` (`quickAdd`), `src/lib/commands/transfer.ts`
 - **Preuve** : un retrait de 1 000 € noté sur un PEA ouvert en 2025 s'enregistre comme sur un livret. Rendement, lui, annonce que tout retrait ferme le plan.
@@ -785,14 +785,14 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 
 #### AUDIT-FIN-40 · `[P3 - Évolution Produit]` · Un versement dont le libellé parle d’intérêts compte à la fois comme épargne et comme intérêts
 
-**Statut** : `[OUVERT]` · **Lot** : 4.2 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` · **Lot** : 4.2 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/finance/savings.ts` (`isSavingsFlow`), `src/lib/finance/interest.ts` (`isInterestMovement`)
 - **Preuve** : trouvé par la concordance du lot 5.2. Un versement de 12,35 € sans marque, nommé « Régularisation trimestrielle des intérêts créditeurs », figure dans « mis de côté » et dans les intérêts de « Votre année ». L’ajout rapide, « Actualiser », la lecture d’un relevé et la clôture posent la marque ; un mouvement renommé après coup, ou saisi avant le 29 octobre 2026, ne l’a pas.
 - **Conséquence** : le même argent est annoncé deux fois, jusqu’à ce que la clôture de l’année le range en intérêts.
 - **Cause racine** : la nature d’un mouvement se lit dans sa marque pour l’épargne, et dans son libellé pour les intérêts.
 - **Remédiation cible** : ne pas deviner : un virement d’intérêts fait à la main entre deux comptes porte le même libellé et reste de l’épargne. Demander une fois, sur le mouvement (« Ce sont des intérêts, ou de l’argent que vous avez versé ? »), garder la réponse avec lui, et la faire lire par les deux règles.
-- **Tests attendus** : réponse « intérêts », réponse « versement », sans réponse ; compte de placement ; le test marqué « AUDIT-FIN-40, ouvert » de `src/test/chaos/concordance.test.ts` redevient ordinaire.
+- **Tests attendus** : réponse « intérêts », réponse « versement », sans réponse ; compte de placement ; le test marqué « AUDIT-FIN-40, ouvert » de `src/test/chaos/concordance.test.ts` est redevenu ordinaire.
 
 <a id="audit-fin-41"></a>
 
@@ -2811,7 +2811,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-18 · `[P2 - Craft & Polish Pro]` · Dons : un nom d'association un peu long cache le montant
 
-**Statut** : `[OUVERT]` · **Lot** : 4.2 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.2 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Donations.tsx:186`
 - **Preuve** : &lt;p className="text-sm font-medium text-on-surface truncate">{d.organization} · &lt;MoneyText value={d.amount} /> &lt;span>{d.rate} %&lt;/span>&lt;/p>
@@ -3117,7 +3117,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-08 · `[P2 - Craft & Polish Pro]` · Recherche : résultats annoncés mais non montrés, et un mouvement trouvé ouvre la fiche du compte
 
-**Statut** : `[OUVERT]` · **Lot** : 4.2 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.2 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/search/SearchSheet.tsx:22`, `src/components/search/SearchSheet.tsx:42`, `src/components/search/SearchSheet.tsx:59`, `src/components/search/SearchSheet.tsx:63`, `src/components/search/SearchSheet.tsx:75`
 - **Preuve** : entries.slice(0, 8) sans mention du reste, alors que le nombre annoncé au lecteur d'écran compte tout. onClick={() => onOpenAccount(account)} pour un mouvement : App.tsx:228 ouvre le formulaire de modification du compte.
@@ -3131,7 +3131,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-09 · `[P2 - Craft & Polish Pro]` · Journal : deux actions sous chaque ligne, dont une qui se lit comme un état
 
-**Statut** : `[OUVERT]` · **Lot** : 4.2 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.2 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Journal.tsx:235`, `src/app/useAccountActions.ts:322`
 - **Preuve** : {e.kind === 'adjustment' ? 'Compter comme épargne' : "Pas de l'épargne"} + IconButton Trash2 sur chaque ligne.<br>
@@ -3146,7 +3146,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-10 · `[P2 - Craft & Polish Pro]` · Journal : recherche, filtre par compte et filtre par type sont trois outils séparés
 
-**Statut** : `[OUVERT]` · **Lot** : 4.2 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.2 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/MovementSearch.tsx:60`, `src/components/Journal.tsx:128`
 - **Preuve** : &lt;ul className="… max-h-96 overflow-y-auto" aria-label="Mouvements trouvés"> : résultats dans une autre carte, liste du journal inchangée dessous.
@@ -4068,12 +4068,12 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 4.1 | [AUDIT-UX-14](#audit-ux-14) | P2 | Barème de l'impôt : une tranche se supprime d'un toucher, sans question ni « Annuler » | `[RÉSOLU]` |
 | 4.1 | [AUDIT-UX-15](#audit-ux-15) | P2 | Répartition de l'épargne : toucher « Automatique » efface la répartition personnalisée et sa date | `[RÉSOLU]` |
 | 4.1 | [AUDIT-UX-16](#audit-ux-16) | P2 | Retirer un appareil notifié : ni confirmation, ni « Annuler », ni message en cas d'échec | `[RÉSOLU]` |
-| 4.2 | [AUDIT-UI-18](#audit-ui-18) | P2 | Dons : un nom d'association un peu long cache le montant | `[OUVERT]` |
-| 4.2 | [AUDIT-UX-08](#audit-ux-08) | P2 | Recherche : résultats annoncés mais non montrés, et un mouvement trouvé ouvre la fiche du compte | `[OUVERT]` |
-| 4.2 | [AUDIT-UX-09](#audit-ux-09) | P2 | Journal : deux actions sous chaque ligne, dont une qui se lit comme un état | `[OUVERT]` |
-| 4.2 | [AUDIT-UX-10](#audit-ux-10) | P2 | Journal : recherche, filtre par compte et filtre par type sont trois outils séparés | `[OUVERT]` |
-| 4.2 | [AUDIT-FIN-35](#audit-fin-35) | P3 | Noter un retrait sur un PEA de moins de 5 ans ne dit pas que le plan se ferme | `[OUVERT]` |
-| 4.2 | [AUDIT-FIN-40](#audit-fin-40) | P3 | Un versement dont le libellé parle d’intérêts compte à la fois comme épargne et comme intérêts | `[OUVERT]` |
+| 4.2 | [AUDIT-UI-18](#audit-ui-18) | P2 | Dons : un nom d'association un peu long cache le montant | `[RÉSOLU]` |
+| 4.2 | [AUDIT-UX-08](#audit-ux-08) | P2 | Recherche : résultats annoncés mais non montrés, et un mouvement trouvé ouvre la fiche du compte | `[RÉSOLU]` |
+| 4.2 | [AUDIT-UX-09](#audit-ux-09) | P2 | Journal : deux actions sous chaque ligne, dont une qui se lit comme un état | `[RÉSOLU]` |
+| 4.2 | [AUDIT-UX-10](#audit-ux-10) | P2 | Journal : recherche, filtre par compte et filtre par type sont trois outils séparés | `[RÉSOLU]` |
+| 4.2 | [AUDIT-FIN-35](#audit-fin-35) | P3 | Noter un retrait sur un PEA de moins de 5 ans ne dit pas que le plan se ferme | `[RÉSOLU]` |
+| 4.2 | [AUDIT-FIN-40](#audit-fin-40) | P3 | Un versement dont le libellé parle d’intérêts compte à la fois comme épargne et comme intérêts | `[RÉSOLU]` |
 | 4.3 | [AUDIT-UX-06](#audit-ux-06) | P2 | Réglages repliés du Pilotage : leur valeur est cachée sur téléphone | `[OUVERT]` |
 | 4.3 | [AUDIT-UX-07](#audit-ux-07) | P2 | Boutons grisés sans explication, contre la règle écrite du kit | `[OUVERT]` |
 | 4.3 | [AUDIT-UX-22](#audit-ux-22) | P2 | Abonnements : « Modifier » semble ne rien faire sur téléphone | `[OUVERT]` |

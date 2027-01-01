@@ -75,18 +75,22 @@ export const BalancesRoute = ({ ctx }: RouteProps) => {
 };
 
 export const MovementsRoute = ({ ctx }: RouteProps) => {
-  const { data, actions, onOpenTransfer, onAddMovement, onOpenNeed } = ctx;
+  const { data, actions, onOpenTransfer, onAddMovement, onOpenNeed, journal } = ctx;
   const { doc } = data;
   const c = doc.config;
   return (
     <Journal
+      key={journal.seq}
+      target={journal.target}
+      onTargetTaken={journal.taken}
       accounts={doc.accounts}
       closedAccounts={doc.closedAccounts}
       restitution={doc.parentalRestitution}
       onDeleteMovement={actions.deleteMovement}
+      onRenameMovement={actions.renameMovement}
       trackingStartDate={c.trackingStartDate}
       onSetTrackingStart={actions.setTrackingStart}
-      onToggleAdjustment={actions.toggleAdjustment}
+      onSetNature={actions.setNature}
       onRemoveCancelling={actions.removeCancelling}
       onRevertRate={actions.revertRate}
       toolsSlot={

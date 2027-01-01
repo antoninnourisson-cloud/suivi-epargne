@@ -60,7 +60,8 @@ export interface AccountMovement {
   // (lib/finance : settledMovements), jamais comme un versement ou un retrait à part.
   // 'kept' : argent des parents gardé (leur part sort, la vôtre monte d'autant, le même jour et sur le
   // même compte) : rien n'a bougé à la banque, et ce n'est pas de l'épargne.
-  tag?: 'initial' | 'restitution' | 'kept' | 'interest' | 'reading' | 'deposit-correction' | 'reread';
+  // 'deposit' : « c'est de l'argent que j'ai versé », répondu pour un mouvement dont le libellé parle d'intérêts.
+  tag?: 'initial' | 'restitution' | 'kept' | 'interest' | 'reading' | 'deposit-correction' | 'reread' | 'deposit';
   // Lignes d'une même saisie qui se compensent (clôture : intérêts au 31 décembre et leur reprise
   // sur le solde relu) : supprimées ensemble, sinon le solde du jour deviendrait faux.
   groupId?: string;

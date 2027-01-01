@@ -17,6 +17,8 @@ export const BUDGETS = {
   'ajout : mise en forme': 2.5,
   'ajout : calculs': 2,
   'une lettre de plus dans la recherche': 0.5,
+  'journal : ouvrir la liste': 2,
+  'journal : une lettre de plus': 0.5,
   'rappels du serveur, fichier de dix ans': 1,
 };
 

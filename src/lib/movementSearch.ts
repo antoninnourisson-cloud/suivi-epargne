@@ -14,9 +14,12 @@ export const normalizeSearch = (s: string) =>
     .toLowerCase()
     .trim();
 
+/** Ce qui se cherche dans une ligne : un mouvement, ou un changement de taux (sans montant : `NaN`). */
+export type Searchable = Pick<AccountMovement, 'date' | 'label' | 'amount'>;
+
 /** Libellé prêt à comparer, préparé une fois par mouvement : une frappe ne relit pas des milliers d'accents. */
-const labels = new WeakMap<AccountMovement, string>();
-const searchableLabel = (m: AccountMovement): string => {
+const labels = new WeakMap<Searchable, string>();
+const searchableLabel = (m: Searchable): string => {
   let label = labels.get(m);
   if (label === undefined) labels.set(m, (label = normalizeSearch(m.label)));
   return label;
@@ -33,36 +36,37 @@ const toIsoFragment = (q: string): string | null => {
   return null;
 };
 
-export type MovementDirection = 'all' | 'IN' | 'OUT';
 export interface MovementHit {
   account: SavingsAccount;
   m: AccountMovement;
 }
 
-export const searchMovements = (
-  accounts: SavingsAccount[],
-  query: string,
-  direction: MovementDirection = 'all',
-): MovementHit[] => {
+/**
+ * La recherche `query`, préparée une fois : pour un compte, le test de ses lignes. `null` : rien à
+ * chercher. SEULE règle : la loupe de l'en-tête et la liste des mouvements s'en servent toutes les deux.
+ */
+export const movementMatcher = (query: string): ((accountName: string) => (m: Searchable) => boolean) | null => {
   const q = query.trim();
-  if (!q) return [];
+  if (!q) return null;
   const text = normalizeSearch(q);
   const isoFragment = toIsoFragment(q);
   const amount = isoFragment ? null : parseFrenchNumber(q);
   const digits = q.replace(',', '.');
-  const matches = (m: AccountMovement): boolean => {
+  const matches = (m: Searchable): boolean => {
     if (isoFragment) return m.date.startsWith(isoFragment);
     if (amount !== null) return Math.abs(m.amount - amount) < 0.005 || String(m.amount).startsWith(digits);
     return searchableLabel(m).includes(text);
   };
+  // Le nom du compte répond pour tous ses mouvements : comparé une fois, pas une fois par ligne.
+  return accountName =>
+    !isoFragment && amount === null && normalizeSearch(accountName).includes(text) ? () => true : matches;
+};
+
+export const searchMovements = (accounts: SavingsAccount[], query: string): MovementHit[] => {
+  const matcher = movementMatcher(query);
+  if (!matcher) return [];
   return accounts
-    .flatMap(account => {
-      // Le nom du compte répond pour tous ses mouvements : comparé une fois, pas une fois par ligne.
-      const all = !isoFragment && amount === null && normalizeSearch(account.name).includes(text);
-      return account.movements
-        .filter(m => (direction === 'all' || m.type === direction) && (all || matches(m)))
-        .map(m => ({ account, m }));
-    })
+    .flatMap(account => account.movements.filter(matcher(account.name)).map(m => ({ account, m })))
     .sort((x, y) => compareText(y.m.date, x.m.date));
 };
 

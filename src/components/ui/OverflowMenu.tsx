@@ -104,6 +104,7 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({ label, actions, clas
         icon={EllipsisVertical}
         label={label}
         aria-haspopup="menu"
+        data-focus-after-removal
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => (open ? close() : setOpen(true))}

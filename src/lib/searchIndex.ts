@@ -20,7 +20,10 @@ export interface SearchEntry {
   target: SearchTarget;
   /** Seulement tant que les parents ont du capital. */
   parental?: boolean;
+  /** Proposé avant de taper : ce qui se cherche le plus. */
+  suggested?: boolean;
 }
+const suggest = (e: SearchEntry): SearchEntry => ({ ...e, suggested: true });
 const view = (label: string, where: string, v: View, words: string, parental?: boolean): SearchEntry => ({
   label,
   where,
@@ -42,14 +45,16 @@ const act = (label: string, action: SearchAction, words: string): SearchEntry =>
 });
 
 export const SEARCH_ENTRIES: readonly SearchEntry[] = [
-  act("J'ai reçu ma paie", 'pay', 'paie salaire virement employeur repartir prime 13e mois'),
+  suggest(act("J'ai reçu ma paie", 'pay', 'paie salaire virement employeur repartir prime 13e mois')),
   act('Ajouter un mouvement', 'quickadd', 'depot retrait versement ajouter argent mouvement'),
   act('Faire un virement', 'transfer', 'virement transferer deplacer argent entre comptes'),
   act("J'ai besoin d'argent", 'need', 'retirer depense imprevu ou prendre argent besoin'),
   act("J'ai avancé de l'argent", 'advance', 'avance frais remboursement note de frais doit dette pret ami'),
   act('Demander à Pécule', 'ask', 'question ia gemini assistant chat aide'),
   view('Accueil', 'Écran', 'dashboard', 'patrimoine total a faire rappels'),
-  view('Actualiser les soldes', 'Écran', 'update', 'solde mettre a jour releve banque capture inchange taux change'),
+  suggest(
+    view('Actualiser les soldes', 'Écran', 'update', 'solde mettre a jour releve banque capture inchange taux change'),
+  ),
   view(
     'Mes comptes',
     'Comptes › Soldes',
@@ -75,11 +80,13 @@ export const SEARCH_ENTRIES: readonly SearchEntry[] = [
     'pilot',
     'budget plaisir charges fixes loyer epargne du mois objectif reste a vivre avant la paie solde le plus bas plancher decouvert',
   ),
-  view(
-    'Abonnements',
-    'Pilotage',
-    'subscriptions',
-    'abonnement netflix telephone internet assurance facture resilier preavis plusieurs fois credit frais de la banque prelevement',
+  suggest(
+    view(
+      'Abonnements',
+      'Pilotage',
+      'subscriptions',
+      'abonnement netflix telephone internet assurance facture resilier preavis plusieurs fois credit frais de la banque prelevement',
+    ),
   ),
   view(
     'Fiches de paie',
@@ -114,9 +121,11 @@ export const SEARCH_ENTRIES: readonly SearchEntry[] = [
     'don association recu fiscal reduction impot declaration revenus cases impot a la source prelevement taux',
   ),
   view('Calendrier fiscal', 'Impôts', 'taxes', 'impot dates declaration avis solde prelevement'),
-  setting('Affichage', 'display', 'theme sombre clair couleur montants masquer discret contraste animation police'),
-  setting('Notifications', 'notifications', 'rappels alertes prevenir push heure silence'),
-  setting("Verrou de l'appareil", 'lock', 'verrou code pin empreinte biometrie securite'),
+  suggest(
+    setting('Affichage', 'display', 'theme sombre clair couleur montants masquer discret contraste animation police'),
+  ),
+  suggest(setting('Notifications', 'notifications', 'rappels alertes prevenir push heure silence')),
+  suggest(setting("Verrou de l'appareil", 'lock', 'verrou code pin empreinte biometrie securite')),
   setting(
     'Sauvegardes et données',
     'data',
