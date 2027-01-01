@@ -135,7 +135,7 @@ export const QuickAddFab: React.FC<{
       tabIndex={hidden ? -1 : undefined}
       // Toujours réduit à son icône : plus large, il cachait un chiffre à l'ouverture.
       aria-label={LABEL}
-      className={`md:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-40 h-14 w-14 justify-center rounded-2xl bg-primary-container text-on-primary-container shadow-lg hover:shadow-xl flex items-center transition-all duration-300 ${hidden ? 'translate-y-28 opacity-0 pointer-events-none' : ''}`}
+      className={`md:hidden fixed bottom-[calc(var(--bottom-bar)+1rem)] right-4 z-40 h-14 w-14 justify-center rounded-2xl bg-primary-container text-on-primary-container shadow-lg hover:shadow-xl flex items-center transition-all duration-300 ${hidden ? 'translate-y-28 opacity-0 pointer-events-none' : ''}`}
     >
       <Plus className="w-6 h-6" aria-hidden="true" />
     </button>

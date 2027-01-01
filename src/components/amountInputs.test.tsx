@@ -2,7 +2,7 @@
 // Garde-fous des saisies de montants dans RecurringManager et SplitProjectionCard (AUDIT-BUG-02) :
 // un seul composant NumberInput, refus explicite de « 1.250 », « -5 », « abc » et vide.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { RecurringManager } from './RecurringManager';
 import { SplitProjectionCard } from './SplitProjectionCard';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
@@ -66,28 +66,48 @@ describe('RecurringManager : montants contrôlés (AUDIT-BUG-02)', () => {
 });
 
 describe('SplitProjectionCard : montants contrôlés (AUDIT-BUG-02)', () => {
-  it('signale « 1.200 », « -5 » ou « abc », et explique pourquoi la liste est masquée à 0 € ou vide', () => {
+  it('signale « 1.200 », « -5 » ou « abc » ; vide ou à 0 €, les trois lignes restent sur le dernier montant (AUDIT-UX-25)', () => {
     render(<SplitProjectionCard accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} />);
     const input = screen.getByLabelText('Épargne par mois');
-    expect(screen.getByRole('list', { name: /Trois répartitions/ })).toBeTruthy();
+    const rows = () => within(screen.getByRole('list', { name: /Trois répartitions/ })).getAllByRole('listitem');
+    const before = rows().map(r => r.textContent);
+    expect(before).toHaveLength(3);
+    expect(screen.getByRole('status').textContent).toBe('');
 
     for (const bad of ['1.200', '-5', 'abc']) {
       fireEvent.focus(input);
       fireEvent.change(input, { target: { value: bad } });
       fireEvent.blur(input);
       expect(screen.getByRole('alert')).toBeTruthy();
+      expect(rows().map(r => r.textContent)).toEqual(before);
     }
 
     for (const emptyOrZero of ['', '0']) {
       fireEvent.focus(input);
       fireEvent.change(input, { target: { value: emptyOrZero } });
       fireEvent.blur(input);
-      expect(screen.getByRole('status').textContent).toMatch(/supérieure à 0 €/);
+      expect(screen.getByRole('status').textContent).toMatch(/supérieure à 0 €.*garde 500\s€ par mois/);
+      expect(rows().map(r => r.textContent)).toEqual(before);
     }
 
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: '1 250,50' } });
     fireEvent.blur(input);
-    expect(screen.getByRole('list', { name: /Trois répartitions/ })).toBeTruthy();
+    expect(rows().map(r => r.textContent)).not.toEqual(before);
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('deux répartitions au même montant : « à égalité », aucune n’est mise en avant', () => {
+    render(
+      <SplitProjectionCard
+        accounts={accounts.map(a => (a.id === 'av' ? { ...a, interestRate: 0.1 } : a))}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        monthPlan={100}
+        savingsSplit={[{ accountId: 'la', pct: 100 }]}
+      />,
+    );
+    // « Votre répartition » vaut ici « 100 % Livret A ».
+    expect(screen.getAllByText('(à égalité)')).toHaveLength(2);
+    expect(screen.queryByText('(le plus élevé)')).toBeNull();
   });
 });

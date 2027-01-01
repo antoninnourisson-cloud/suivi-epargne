@@ -35,6 +35,7 @@ export const SimulatorRoute = ({ ctx }: RouteProps) => {
   return (
     <>
       <Simulator
+        onAddAccount={ctx.openNewAccount}
         loan={doc.loan}
         loanOut={derived.loanOut}
         pays={doc.pays}

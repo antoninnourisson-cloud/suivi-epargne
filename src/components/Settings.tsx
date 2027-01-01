@@ -29,6 +29,7 @@ import { prefersReducedMotion } from '../lib/reducedMotion';
 import { DisplaySection, displaySummary } from './settings/DisplaySection';
 import { useTheme } from '../hooks/useTheme';
 import { useDiscreetMode } from '../hooks/useDiscreetMode';
+import { useSaveFeedback } from '../hooks/useSaveFeedback';
 import { NotificationSettings } from './NotificationSettings';
 import { useToast } from './Toast';
 import { GeminiKeyLink } from './GeminiKeyLink';
@@ -53,6 +54,13 @@ import {
   writeOpenSections,
   type SettingsSection,
 } from './settings/sections';
+
+const SAVE_TEXT = {
+  idle: 'Enregistrement automatique',
+  pending: 'Enregistrement…',
+  saved: 'Enregistré sur Drive',
+  key: 'Clé gardée sur cet appareil',
+};
 
 interface SettingsProps {
   payslips?: PayslipRecord[];
@@ -203,7 +211,11 @@ export const Settings: React.FC<SettingsProps> = ({
   // enregistrer » à ne pas oublier), 700 ms après la dernière frappe. Les cartes repliées
   // gardent leurs champs montés : un brouillon n'est jamais perdu en refermant une carte,
   // ni en quittant l'écran avant la fin du délai.
-  const [savedHint, setSavedHint] = useState(false);
+  const { status: saveStatus, markPending } = useSaveFeedback();
+  const markPendingRef = useRef(markPending);
+  markPendingRef.current = markPending;
+  /** La clé Gemini ne part pas sur Drive : gardée ici, elle se dit ici. */
+  const [keyKept, setKeyKept] = useState(false);
   const pending = { fiscalEdits, benefitEdits, geminiDraft, pickerDraft };
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
@@ -217,6 +229,10 @@ export const Settings: React.FC<SettingsProps> = ({
     pendingRef.current = { fiscalEdits: [], benefitEdits: [], geminiDraft: null, pickerDraft: null };
     if (p.fiscalEdits.length > 0) save.onUpdateFiscal(prev => applyEdits(prev, p.fiscalEdits));
     if (p.benefitEdits.length > 0) save.onUpdateBenefits(prev => applyEdits(prev, p.benefitEdits));
+    // « Enregistré » attend l'écriture sur Drive (AUDIT-UX-24).
+    const toDrive = p.fiscalEdits.length > 0 || p.benefitEdits.length > 0 || p.pickerDraft !== null;
+    if (toDrive) markPendingRef.current();
+    setKeyKept(!toDrive);
     if (p.geminiDraft !== null) save.onSaveGeminiKey(p.geminiDraft.trim());
     if (p.pickerDraft !== null) save.onSavePickerKey(p.pickerDraft.trim());
     setFiscalEdits([]);
@@ -227,10 +243,7 @@ export const Settings: React.FC<SettingsProps> = ({
   const hasPending = fiscalEdits.length > 0 || benefitEdits.length > 0 || geminiDraft !== null || pickerDraft !== null;
   useEffect(() => {
     if (!hasPending) return;
-    const t = setTimeout(() => {
-      flush();
-      setSavedHint(true);
-    }, 700);
+    const t = setTimeout(flush, 700);
     return () => clearTimeout(t);
   }, [hasPending, fiscalEdits, benefitEdits, geminiDraft, pickerDraft, flush]);
   useEffect(() => {
@@ -326,7 +339,7 @@ export const Settings: React.FC<SettingsProps> = ({
         actions={
           <p role="status" className="text-sm text-on-surface-variant flex items-center gap-1.5">
             <Save className="w-4 h-4" aria-hidden="true" />{' '}
-            {savedHint ? 'Modifications enregistrées' : 'Enregistrement automatique'}
+            {SAVE_TEXT[saveStatus === 'idle' && keyKept ? 'key' : saveStatus]}
           </p>
         }
       />

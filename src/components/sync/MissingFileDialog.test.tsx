@@ -123,6 +123,21 @@ describe('MissingFileDialog', () => {
     await waitFor(() => expect(p.onDone).toHaveBeenCalledWith('found'));
   });
 
+  it('« Chercher à nouveau » : « Recherche… », une seule à la fois (AUDIT-UX-17)', async () => {
+    const p = setup('2026-11-03T10:00:00.000Z');
+    let answer: (found: FindOutcome) => void = () => {};
+    p.onRetryFind.mockImplementationOnce(() => new Promise(r => (answer = r)));
+    fireEvent.click(screen.getByRole('button', { name: /Chercher à nouveau/ }));
+    const waiting = screen.getByRole<HTMLButtonElement>('button', { name: 'Recherche…' });
+    expect(waiting.disabled).toBe(true);
+    fireEvent.click(waiting);
+    expect(p.onRetryFind).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Restaurer la copie/ }).disabled).toBe(true);
+    answer('still');
+    expect(await screen.findByText('Le fichier est toujours introuvable.')).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /Chercher à nouveau/ }).disabled).toBe(false);
+  });
+
   it("« Chercher à nouveau » sans pouvoir joindre Drive : une panne n'est pas « toujours introuvable »", async () => {
     const p = setup(null);
     p.onRetryFind.mockResolvedValueOnce('unreachable');

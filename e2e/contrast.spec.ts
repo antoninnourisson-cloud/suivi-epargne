@@ -174,7 +174,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: /^LDDS/ }).click();
       await page.getByLabel('Votre part sur LDDS').fill('3250');
       await expect(page.getByText('1 compte modifié')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Tout enregistrer', exact: true })).toBeVisible();
       expect(await contrastViolations(page), 'barre d’enregistrement').toEqual([]);
       expect(await iconContrastViolations(page), 'icônes, Actualiser').toEqual([]);
     });

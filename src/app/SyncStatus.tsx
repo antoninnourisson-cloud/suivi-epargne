@@ -133,7 +133,7 @@ export const SyncStatus: React.FC<SyncStatusProps> = ({ phase, lastSavedAt, atRi
       {variant === 'full' ? (
         label
       ) : (
-        <span className="text-xs font-medium text-on-surface-variant @max-[18rem]:sr-only">{label}</span>
+        <span className="text-xs font-medium text-on-surface-variant @max-[20rem]:sr-only">{label}</span>
       )}
     </button>
   );

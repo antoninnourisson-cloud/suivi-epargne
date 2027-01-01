@@ -156,11 +156,17 @@ html :focus-visible {
   outline: none;
 }
 
-/* Petites tuiles de chiffres : deux par ligne sur téléphone, une seule quand le texte est agrandi. */
+/* Petites tuiles de chiffres : deux par ligne sur téléphone, une seule quand le texte est agrandi ou
+   quand un montant à sept chiffres prend toute la place (jamais écrit sur son voisin). */
 @utility tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1.25rem 1rem;
+  /* `:nth-child(n)` : plus précis que le `min-w-0` de la tuile. */
+  & > :nth-child(n) {
+    flex: 1 1 min(7rem, 100%);
+    min-width: min-content;
+  }
 }
 
 /* Cible tactile Material : 48 px au moins, même quand le contrôle paraît plus petit (puce de
@@ -203,6 +209,8 @@ html :focus-visible {
 /* Contrôles natifs (barres de défilement, champs date…) accordés au thème. */
 :root {
   color-scheme: light;
+  /* Hauteur de la barre du bas au téléphone, zone de gestes comprise : tout ce qui flotte se pose dessus. */
+  --bottom-bar: calc(5rem + env(safe-area-inset-bottom, 0px));
 }
 html.dark {
   color-scheme: dark;

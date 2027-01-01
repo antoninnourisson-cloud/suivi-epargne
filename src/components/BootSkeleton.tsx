@@ -6,12 +6,12 @@
 // ================================================
 import React from 'react';
 import { Logo } from './Logo';
+import { ScreenSkeleton, type SkeletonKind } from './ScreenSkeleton';
 
-const Block: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div className={`rounded-3xl bg-surface-container-high motion-safe:animate-pulse ${className}`} />
-);
-
-export const BootSkeleton: React.FC<{ message?: string }> = ({ message = 'Chargement de vos données…' }) => (
+export const BootSkeleton: React.FC<{ message?: string; kind: SkeletonKind }> = ({
+  message = 'Chargement de vos données…',
+  kind,
+}) => (
   <div className="min-h-screen bg-surface flex flex-col md:flex-row font-sans text-on-surface">
     <aside className="hidden md:flex bg-surface-container-low w-72 shrink-0 flex-col" aria-hidden="true">
       <div className="px-7 pt-6 pb-3">
@@ -40,13 +40,9 @@ export const BootSkeleton: React.FC<{ message?: string }> = ({ message = 'Charge
         <p role="status" className="text-sm font-medium text-on-surface-variant">
           {message}
         </p>
-        {/* L'Accueil qui arrive : le chiffre, « À faire », l'épargne du mois. */}
-        <div className="flex flex-col gap-4 wide:flex-row wide:items-start">
-          <div className="wide:flex-1 space-y-4">
-            <Block className="h-60" />
-            <Block className="h-96" />
-          </div>
-          <Block className="h-48 wide:flex-1" />
+        {/* L'écran qui arrive (le dernier ouvert, ou celui du lien), à sa largeur. */}
+        <div className="max-w-180">
+          <ScreenSkeleton kind={kind} />
         </div>
       </div>
     </main>

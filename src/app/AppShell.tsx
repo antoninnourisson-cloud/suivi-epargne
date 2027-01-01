@@ -212,9 +212,9 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* En-tête compact mobile (la barre latérale est masquée en dessous de md) */}
       {/* Texte agrandi (html { font-size: 200% }) : les boutons (en rem) ne tiennent plus avec le nom et
           le libellé de synchronisation. Requêtes de conteneur en rem, donc suivant la taille du texte :
-          sous 18 rem le libellé de synchronisation disparaît (le point reste, avec son nom pour les
-          lecteurs d'écran), sous 14 rem le nom aussi (lu quand même). Au texte normal, un écran d'au
-          moins 320 px offre 20 rem : rien ne change. */}
+          sous 20 rem (écran de 320 px) le libellé de synchronisation disparaît (le point reste, avec son nom pour les
+          lecteurs d'écran), sous 14 rem le nom aussi (lu quand même). « Sauvegarde… » à 320 px
+          poussait le dernier bouton dehors et élargissait tout l'écran. */}
       <header className="@container md:hidden sticky top-0 z-30 bg-surface-container text-on-surface px-4 h-16 flex items-center justify-between">
         <h1 className="text-sheet font-bold text-primary dark:text-on-surface flex items-center gap-2">
           <span className="relative">
@@ -249,7 +249,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         id="contenu"
         tabIndex={-1}
         // La seule marge de bas de page de l'app : la barre (80 px) et le bouton « Mouvement » (80 px).
-        className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto relative h-dvh pb-[calc(10rem+env(safe-area-inset-bottom))] md:pb-12"
+        className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto relative h-dvh pb-[calc(var(--bottom-bar)+5rem)] md:pb-12"
       >
         <div className="max-w-7xl mx-auto">
           <div className={isWidePlace(place) ? undefined : 'max-w-180'}>{children}</div>

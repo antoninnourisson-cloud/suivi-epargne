@@ -1,6 +1,7 @@
 import { type Place, type ScreenTab, tabsOf, SCREEN_LABELS } from '../navigation';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ViewLoader } from './screens';
+import { skeletonOf } from './skeletons';
 import { useSwipeTabs } from './useSwipeTabs';
 import { PageHeader, Tabs, InTabPanelContext } from '../components/ui';
 import { Suspense, type ReactNode } from 'react';
@@ -23,7 +24,7 @@ export const ScreenFrame = ({
 }) => {
   const content = (
     <ErrorBoundary resetKey={`${place.screen}/${place.tab ?? ''}`}>
-      <Suspense fallback={<ViewLoader />}>{children}</Suspense>
+      <Suspense fallback={<ViewLoader kind={skeletonOf(place)} />}>{children}</Suspense>
     </ErrorBoundary>
   );
   const tabs = tabsOf(place.screen).filter(t => !hiddenTabs.includes(t.key));

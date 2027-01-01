@@ -35,6 +35,7 @@ import { loanOutText, loanStatus, type LoanOutflows } from '../lib/loan';
 import { prepayTexts } from '../lib/loanPrepay';
 import { hasLoanTerms, loanMonthlyCosts } from '../lib/loanTerms';
 import {
+  Button,
   Card,
   Chip,
   DataTable,
@@ -58,6 +59,8 @@ import { SimulatorChart, simulatorBandOpacity, simulatorColors, type SimChartRow
 import { ScenarioEditor, SCENARIO_META } from './simulator/ScenarioEditor';
 
 interface SimulatorProps {
+  /** Aucun compte : ouvre la fiche d'un nouveau. */
+  onAddAccount: () => void;
   accounts: SavingsAccount[];
   /** Comptes supprimés (lib/closedAccounts) : lus par l'épargne des mois passés. */
   closedAccounts?: SavingsAccount[];
@@ -133,6 +136,7 @@ const tableRows = (r: SimulatorResult) =>
   r.points.filter(p => r.horizon <= 24 || p.month % 3 === 0 || p.month === r.horizon);
 
 export const Simulator: React.FC<SimulatorProps> = ({
+  onAddAccount,
   accounts,
   closedAccounts,
   fiscalConfig,
@@ -289,7 +293,11 @@ export const Simulator: React.FC<SimulatorProps> = ({
     return (
       <div>
         <PageHeader title="Et si…" />
-        <EmptyState icon={Wallet} title="Aucun compte pour l'instant">
+        <EmptyState
+          icon={Wallet}
+          title="Aucun compte pour l'instant"
+          action={<Button onClick={onAddAccount}>Ajouter un compte</Button>}
+        >
           Ajoutez vos comptes pour simuler votre épargne.
         </EmptyState>
       </div>

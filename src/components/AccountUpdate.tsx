@@ -241,6 +241,7 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({
     setUpdatesRaw(Object.fromEntries(accounts.map(a => [a.id, draftFrom(a)])));
     setConfirmed(new Set());
     setRestoredIds([]);
+    setSaveError(null);
     clearStoredDrafts();
   };
 
@@ -337,9 +338,15 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({
   ]
     .filter(Boolean)
     .join(' · ');
-  const saved = saveStatus === 'saved' && (
+  const saved = saveStatus !== 'idle' && (
     <span role="status" className="text-sm font-medium text-primary flex items-center gap-1">
-      <CheckCircle className="w-4 h-4" aria-hidden="true" /> Enregistré sur Drive
+      {saveStatus === 'pending' ? (
+        'Enregistrement…'
+      ) : (
+        <>
+          <CheckCircle className="w-4 h-4" aria-hidden="true" /> Enregistré sur Drive
+        </>
+      )}
     </span>
   );
 
@@ -356,29 +363,9 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({
                 <FileText className="w-4 h-4" aria-hidden="true" /> Lire un relevé
               </Button>
             )}
-            {/* Bouton désactivé : on dit pourquoi (Button, état désactivé Material 3). */}
-            {pendingCount === 0 && saveStatus === 'idle' && (
-              <span id="update-save-why" className="text-sm text-on-surface-variant">
-                Aucun solde modifié ni confirmé
-              </span>
-            )}
-            <Button
-              onClick={() => handleSaveAll()}
-              isLoading={saveStatus === 'pending'}
-              disabled={pendingCount === 0}
-              aria-describedby={pendingCount === 0 && saveStatus === 'idle' ? 'update-save-why' : undefined}
-            >
-              <Save className="w-4 h-4" aria-hidden="true" /> Tout enregistrer
-            </Button>
           </>
         }
       />
-
-      {saveError && (
-        <Notice tone="error" className="mb-4">
-          {saveError}
-        </Notice>
-      )}
 
       <Dialog state={question} onClose={() => setQuestion(emptyDialog)} />
 
@@ -424,10 +411,19 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({
         </Button>
       )}
 
+      {/* Le seul bouton d'enregistrement (AUDIT-UI-24) : sous le pouce, avec ce qui va être enregistré et ce qui l'empêche. */}
       {pendingCount > 0 && (
-        <div className="fixed left-4 right-4 bottom-20 md:bottom-6 md:left-auto md:right-8 md:w-[28rem] z-30 flex items-center justify-between gap-2 p-3 pl-5 rounded-2xl bg-inverse-surface text-inverse-on-surface shadow-lg">
-          <span className="text-sm font-medium">{changedLabel}</span>
-          <span className="flex items-center gap-1 shrink-0">
+        <div
+          data-save-bar
+          className="fixed left-4 right-4 bottom-[calc(var(--bottom-bar)+0.5rem)] md:bottom-6 md:left-auto md:right-8 md:w-[28rem] z-30 flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-inverse-surface text-inverse-on-surface shadow-lg"
+        >
+          {saveError && (
+            <Notice tone="error" className="basis-full">
+              {saveError}
+            </Notice>
+          )}
+          <span className="pl-2 text-sm font-medium">{changedLabel}</span>
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
             <Button
               variant="text"
               onClick={resetDrafts}
@@ -435,12 +431,8 @@ export const AccountUpdate: React.FC<AccountUpdateProps> = ({
             >
               Abandonner
             </Button>
-            <Button
-              onClick={() => handleSaveAll()}
-              isLoading={saveStatus === 'pending'}
-              className="bg-inverse-primary! text-inverse-surface!"
-            >
-              <Save className="w-4 h-4" aria-hidden="true" /> Enregistrer
+            <Button onClick={() => handleSaveAll()} className="bg-inverse-primary! text-inverse-surface!">
+              <Save className="w-4 h-4" aria-hidden="true" /> Tout enregistrer
             </Button>
           </span>
         </div>

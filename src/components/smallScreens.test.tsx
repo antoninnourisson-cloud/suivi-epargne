@@ -91,12 +91,12 @@ describe('Invitation à installer', () => {
 
 describe('Écran de démarrage', () => {
   it('attente annoncée, aucune action possible avant le chargement', () => {
-    const { rerender } = render(<BootSkeleton />);
+    const { rerender } = render(<BootSkeleton kind="figure" />);
     expect(screen.getByRole('status').textContent).toBe('Chargement de vos données…');
     expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
-    rerender(<BootSkeleton message="Connexion à Google…" />);
+    rerender(<BootSkeleton kind="list" message="Connexion à Google…" />);
     expect(screen.getByRole('status').textContent).toBe('Connexion à Google…');
   });
 });

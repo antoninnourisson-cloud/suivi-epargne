@@ -3,7 +3,8 @@
 import React, { Suspense, useEffect } from 'react';
 import { ErrorBoundary, lazyWithRetry } from '../components/ErrorBoundary';
 import { lsGet } from '../lib/storage';
-import { encodePlace, isView, parsePlace, placeOf } from '../navigation';
+import { ScreenSkeleton, type SkeletonKind } from '../components/ScreenSkeleton';
+import { encodePlace, isView, parsePlace, placeOf, type Place } from '../navigation';
 import { LAST_VIEW_KEY } from '../hooks/portfolio/keys';
 import { ignore } from '../lib/ignore';
 
@@ -184,15 +185,10 @@ export const LazyBanner = ({ children }: { children: React.ReactNode }) => (
 /** Morceau chargé à part : rien ne s'affiche à sa place le temps de son chargement. */
 export const Lazy = ({ children }: { children: React.ReactNode }) => <Suspense fallback={null}>{children}</Suspense>;
 
-/** Squelette pendant le chargement d'un écran : la mise en page ne saute pas. */
-export const ViewLoader = () => (
-  <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Chargement">
-    <div className="h-24 rounded-2xl bg-surface-container-high" />
-    <div className="grid grid-cols-2 gap-4">
-      <div className="h-28 rounded-2xl bg-surface-container-high" />
-      <div className="h-28 rounded-2xl bg-surface-container-high" />
-    </div>
-    <div className="h-64 rounded-2xl bg-surface-container-high" />
+/** Attente pendant le chargement d'un écran : sa forme, pour que la page ne saute pas. */
+export const ViewLoader = ({ kind }: { kind: SkeletonKind }) => (
+  <div role="status" aria-busy="true" aria-label="Chargement">
+    <ScreenSkeleton kind={kind} />
   </div>
 );
 
@@ -217,11 +213,15 @@ const START_VIEW_LOADERS: Record<string, () => Promise<unknown>> & Record<'dashb
   'taxes/calendar': () => import('../components/FiscalCalendar'),
   settings: () => import('../components/Settings'),
 };
-export const preloadStartView = () => {
+/** Endroit qui va s'ouvrir, connu avant les données. */
+export const startPlace = (): Place => {
   const params = new URLSearchParams(window.location.search);
   const linked = params.get('view');
   const linkedPlace = isView(linked) ? placeOf(linked, params.get('tab')) : null;
-  const place = linkedPlace || parsePlace(lsGet(LAST_VIEW_KEY)) || { screen: 'dashboard' as const };
+  return linkedPlace || parsePlace(lsGet(LAST_VIEW_KEY)) || { screen: 'dashboard' };
+};
+export const preloadStartView = () => {
+  const place = startPlace();
   // Clé venue de l'adresse ou du stockage local : seulement un chargeur connu (jamais une propriété héritée).
   const key = encodePlace(place);
   const load =

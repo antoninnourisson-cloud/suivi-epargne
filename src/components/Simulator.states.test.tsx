@@ -34,7 +34,16 @@ const past = makeAccount({
 });
 
 const mount = (over: Partial<ComponentProps<typeof Simulator>> = {}) =>
-  render(<Simulator pays={undefined} accounts={[la]} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} {...over} />);
+  render(
+    <Simulator
+      onAddAccount={() => {}}
+      pays={undefined}
+      accounts={[la]}
+      fiscalConfig={DEFAULT_FISCAL_CONFIG}
+      monthPlan={500}
+      {...over}
+    />,
+  );
 const hero = (months: number) => flat(screen.getByText(`Dans ${months} mois`).parentElement?.textContent ?? '');
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const wait = (ms: number) =>
@@ -44,10 +53,12 @@ const wait = (ms: number) =>
 
 describe('Et si : vide', () => {
   it('aucun compte : la phrase dit quoi faire, rien n’est simulé', () => {
-    mount({ accounts: [] });
+    const onAddAccount = vi.fn();
+    mount({ accounts: [], onAddAccount });
     expect(screen.getByText("Aucun compte pour l'instant")).toBeTruthy();
     expect(screen.getByText('Ajoutez vos comptes pour simuler votre épargne.')).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
+    press('Ajouter un compte');
+    expect(onAddAccount).toHaveBeenCalledTimes(1);
   });
 });
 

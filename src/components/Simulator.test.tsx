@@ -36,7 +36,15 @@ const plain = () => document.body.textContent!.replace(/\s/g, ' ');
 
 describe('Simulator, scénarios gardés (AUDIT-PROD-01)', () => {
   const show = () =>
-    render(<Simulator pays={undefined} accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={100} />);
+    render(
+      <Simulator
+        onAddAccount={() => {}}
+        pays={undefined}
+        accounts={accounts}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        monthPlan={100}
+      />,
+    );
   const input = (label: RegExp) => screen.getByLabelText<HTMLInputElement>(label);
 
   it('objectif vide au départ ; achat, horizon et objectif retrouvés en revenant sur l’écran', () => {
@@ -81,7 +89,13 @@ describe('Simulator, achat et PEA de moins de 5 ans', () => {
     });
     const buy = (openingDate?: string) => {
       render(
-        <Simulator pays={undefined} accounts={[pea(openingDate)]} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={0} />,
+        <Simulator
+          onAddAccount={() => {}}
+          pays={undefined}
+          accounts={[pea(openingDate)]}
+          fiscalConfig={DEFAULT_FISCAL_CONFIG}
+          monthPlan={0}
+        />,
       );
       fireEvent.click(screen.getByRole('button', { name: 'Achat' }));
       fireEvent.change(screen.getByLabelText(/^Montant/), { target: { value: '1000' } });
@@ -101,12 +115,19 @@ describe('Simulator, achat et PEA de moins de 5 ans', () => {
 describe('Simulator, prêt étudiant', () => {
   it('sans prêt, puis avec : cinq mensualités de moins, et la phrase le dit', () => {
     const { rerender } = render(
-      <Simulator pays={undefined} accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={500} />,
+      <Simulator
+        onAddAccount={() => {}}
+        pays={undefined}
+        accounts={accounts}
+        fiscalConfig={DEFAULT_FISCAL_CONFIG}
+        monthPlan={500}
+      />,
     );
     expect(screen.getByText('Dans 24 mois').parentElement!.textContent!.replace(/\s/g, ' ')).toContain('17 000 €');
     expect(plain()).not.toContain('prêt étudiant');
     rerender(
       <Simulator
+        onAddAccount={() => {}}
         pays={undefined}
         accounts={accounts}
         fiscalConfig={DEFAULT_FISCAL_CONFIG}
@@ -128,6 +149,7 @@ describe('Simulator, prêt étudiant', () => {
     const terms: StudentLoan = { monthly: 256.14, nextOn: '2027-02-05', count: 24, capital: 6000, rate: 1.2 };
     const show = (l: StudentLoan) => (
       <Simulator
+        onAddAccount={() => {}}
         pays={undefined}
         accounts={accounts}
         fiscalConfig={DEFAULT_FISCAL_CONFIG}
@@ -163,6 +185,7 @@ describe('Simulator, prêt étudiant', () => {
     const terms: StudentLoan = { monthly: 256.14, nextOn: '2027-02-05', count: 24, capital: 6000, rate: 1.2 };
     render(
       <Simulator
+        onAddAccount={() => {}}
         pays={undefined}
         accounts={accounts}
         fiscalConfig={DEFAULT_FISCAL_CONFIG}
@@ -183,6 +206,7 @@ describe('Simulator, prêt étudiant', () => {
   it('prêt fini : plus de bouton', () => {
     render(
       <Simulator
+        onAddAccount={() => {}}
         pays={undefined}
         accounts={accounts}
         fiscalConfig={DEFAULT_FISCAL_CONFIG}

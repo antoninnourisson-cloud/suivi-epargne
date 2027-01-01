@@ -13,7 +13,7 @@ import { RegulatedRatesEditor } from './RegulatedRatesEditor';
 import { AccountMovementList, type DisplayMovement } from './AccountMovementList';
 import { AccountTotal } from './AccountTotal';
 import { columnDecimals, elideDe, formatEUR, formatSignedEUR } from '../lib/format';
-import { PlusCircle, Pencil, Trash2, ChevronDown, Tag, CheckCircle2, FileText } from 'lucide-react';
+import { PlusCircle, Pencil, Trash2, ChevronDown, Tag, CheckCircle2, FileText, Wallet } from 'lucide-react';
 import { bankTotal } from '../lib/accountSplit';
 import { signedAmount } from '../lib/money';
 import { clockDate } from '../lib/clock';
@@ -21,7 +21,7 @@ import { withBalanceCheck } from '../lib/commands/accounts';
 import { localTodayISO } from '../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../lib/freshness';
 import { accountTotals, ACCOUNT_TYPE_LABELS, totalsForTag } from '../lib/accountTypes';
-import { Button, Chip, MoneyText, OverflowMenu, PageHeader, Section } from './ui';
+import { Button, Card, Chip, EmptyState, MoneyText, OverflowMenu, PageHeader, Section } from './ui';
 import { QuickAddPageButton } from './QuickAddFab';
 
 interface AccountsViewProps {
@@ -113,6 +113,26 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   // « Confirmer le solde » : le solde affiché est bien celui de la banque, aujourd'hui.
   const markChecked = (acc: SavingsAccount) =>
     handleSaveAccount(withBalanceCheck(acc, localTodayISO(), clockDate().toISOString()));
+
+  if (accounts.length === 0 && !showForm)
+    return (
+      <div className="animate-fade-in">
+        <PageHeader title="Mes comptes" />
+        <Card>
+          <EmptyState
+            icon={Wallet}
+            title="Ajoutez votre premier compte"
+            action={
+              <Button onClick={() => openForm(undefined)}>
+                <PlusCircle className="w-4 h-4" aria-hidden="true" /> Ajouter un compte
+              </Button>
+            }
+          >
+            Livret, compte courant ou placement : son nom et son solde suffisent pour commencer.
+          </EmptyState>
+        </Card>
+      </div>
+    );
 
   return (
     <div className="space-y-6 animate-fade-in">

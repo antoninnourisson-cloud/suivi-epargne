@@ -6,6 +6,8 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useState } from 'react';
 import { render, screen, fireEvent, act, cleanup, within } from '@testing-library/react';
 import { Settings } from './Settings';
+import { LastSaveContext } from '../hooks/useSaveFeedback';
+import type { LastSave } from '../hooks/portfolio/syncContext';
 import { ToastContext, type ToastItem } from './Toast';
 import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
 import type { FiscalConfig, WorkBenefits } from '../types';
@@ -97,6 +99,36 @@ describe('Paramètres : enregistrement champ par champ', () => {
     expect(latest.fiscal.salaryChargesRate).toBe(DEFAULT_FISCAL_CONFIG.salaryChargesRate);
     fireEvent.click(screen.getByText('quitter-ecran'));
     expect(latest.fiscal.salaryChargesRate).toBe(0.3);
+  });
+});
+
+describe('Paramètres : « Enregistré » seulement après l’écriture (AUDIT-UX-24)', () => {
+  const save = (at: number, complete = true): LastSave => ({ at: new Date(at), complete, quiet: false });
+  const tree = (last: LastSave | null) => (
+    <LastSaveContext.Provider value={last}>
+      <Harness />
+    </LastSaveContext.Provider>
+  );
+  const shown = () => screen.getByText(/^Enregistr|^Clé gardée/).textContent?.trim();
+
+  it('rien n’est annoncé tant que Drive n’a pas répondu, ni à la réponse d’un envoi incomplet', async () => {
+    const before = save(1);
+    const { rerender } = render(tree(before));
+    expect(shown()).toBe('Enregistrement automatique');
+    fireEvent.change(screen.getByLabelText('Charges salariales'), { target: { value: '25' } });
+    await waitDebounce();
+    expect(shown()).toBe('Enregistrement…');
+    rerender(tree(save(2, false)));
+    expect(shown()).toBe('Enregistrement…');
+    rerender(tree(save(3)));
+    expect(shown()).toBe('Enregistré sur Drive');
+  });
+
+  it('la clé Gemini, qui ne part pas sur Drive, se dit gardée sur l’appareil', async () => {
+    render(tree(null));
+    fireEvent.change(document.getElementById('gemini-key')!, { target: { value: 'AIzaTEST' } });
+    await waitDebounce();
+    expect(shown()).toBe('Clé gardée sur cet appareil');
   });
 });
 

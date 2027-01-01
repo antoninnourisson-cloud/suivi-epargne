@@ -2889,7 +2889,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-23 · `[P2 - Craft & Polish Pro]` · Mes comptes : aucun état vide, un tableau sans lignes quand il n'y a pas de compte
 
-**Statut** : `[OUVERT]` · **Lot** : 3.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.8) : Comptes sans compte : un accueil et un seul bouton, sans tableau ni lien vers les mouvements. · **Lot** : 3.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/AccountsView.tsx:114`, `src/app/ScreenRouter.tsx:342`
 - **Preuve** : Mesure-tag, 0 compte : « Mes comptes · 0 compte · voir les mouvements · Ajouter un compte · Vos comptes · Compte · Ma part · Actions »
@@ -2903,7 +2903,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-24 · `[P2 - Craft & Polish Pro]` · Actualiser : deux boutons d'enregistrement, et une barre flottante qui ignore la zone de gestes du téléphone
 
-**Statut** : `[OUVERT]` · **Lot** : 3.8 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.8) : un seul bouton, « Tout enregistrer », dans la barre du bas, avec l’erreur au même endroit. La hauteur de la barre du bas, zone de gestes comprise, est une seule variable (`--bottom-bar`) que tout élément flottant utilise. · **Lot** : 3.8 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/AccountUpdate.tsx:344`, `src/components/AccountUpdate.tsx:290`, `src/components/BottomNav.tsx:42`, `index.html:5`
 - **Preuve** : barre : « fixed left-4 right-4 bottom-20 … z-30 »<br>
@@ -3250,7 +3250,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-17 · `[P2 - Craft & Polish Pro]` · Fichier introuvable : « Chercher à nouveau » ne répond rien
 
-**Statut** : `[OUVERT]` · **Lot** : 3.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.8) : « Chercher à nouveau » dit « Recherche… », une seule à la fois, puis le résultat ; les appareils connectés se relisent avec « Réessayer ». · **Lot** : 3.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/sync/MissingFileDialog.tsx:85`, `src/hooks/portfolio/useMissingFile.ts:139`, `src/components/settings/ServerSessionsList.tsx:45`
 - **Preuve** : onClick={() => { setFailure(null); void onRetryFind(); }}<br>
@@ -3353,7 +3353,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-24 · `[P2 - Craft & Polish Pro]` · Paramètres : « Modifications enregistrées » s'affiche avant l'écriture sur Drive
 
-**Statut** : `[OUVERT]` · **Lot** : 3.8 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.8) : « Enregistré sur Drive » seulement après une écriture complète ; une clé Gemini se dit « gardée sur cet appareil ». · **Lot** : 3.8 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Settings.tsx:133`, `src/components/Settings.tsx:156`, `src/components/Settings.tsx:223`, `src/hooks/useSaveFeedback.ts:14`
 - **Preuve** : setTimeout(() => { flush(); setSavedHint(true); }, 700)<br>
@@ -3368,7 +3368,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-25 · `[P2 - Craft & Polish Pro]` · Projection selon la répartition : liste vide sans explication, et « le plus élevé » affiché plusieurs fois à égalité
 
-**Statut** : `[OUVERT]` · **Lot** : 3.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.8) : champ vidé : le calcul garde le dernier montant compris et l’écrit ; deux répartitions au même total sont « à égalité », sans gagnante. · **Lot** : 3.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/SplitProjectionCard.tsx:43`, `src/components/SplitProjectionCard.tsx:64`, `src/components/SplitProjectionCard.tsx:73`
 - **Preuve** : Mesure : montants « 0 », « 1.200 » et vide → 0 ligne affichée, aucune erreur.<br>
@@ -3469,7 +3469,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-31 · `[P3 - Évolution Produit]` · L'écran d'attente ne ressemble à aucun écran réel
 
-**Statut** : `[OUVERT]` · **Lot** : 3.8 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.8) : trois attentes (chiffre, liste, formulaire), une par écran, sans décalage mesuré. · **Lot** : 3.8 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/BootSkeleton.tsx:33`, `src/app/screens.tsx:71`
 - **Preuve** : Un même gabarit sert partout : un bloc, deux blocs côte à côte, un grand bloc. L'Accueil n'a pas de blocs côte à côte, les Mouvements sont une liste. Les coins font 28 px au démarrage et 20 px entre deux écrans. Le décalage de mise en page mesuré reste nul, car le contenu remplace le gabarit d'un coup.
@@ -4076,12 +4076,12 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.7 | [AUDIT-A11Y-03](#audit-a11y-03) | P2 | À faire : après « Plus tard », le focus tombe dans le vide et rien n'est annoncé | `[OUVERT]` |
 | 3.7 | [AUDIT-A11Y-04](#audit-a11y-04) | P2 | Tirer pour synchroniser annonce « Synchronisation vérifiée » même hors ligne ou session expirée | `[OUVERT]` |
 | 3.7 | [AUDIT-A11Y-05](#audit-a11y-05) | P2 | Taille de texte du navigateur à 200 % : les titres ne grandissent pas | `[OUVERT]` |
-| 3.8 | [AUDIT-UI-23](#audit-ui-23) | P2 | Mes comptes : aucun état vide, un tableau sans lignes quand il n'y a pas de compte | `[OUVERT]` |
-| 3.8 | [AUDIT-UI-24](#audit-ui-24) | P2 | Actualiser : deux boutons d'enregistrement, et une barre flottante qui ignore la zone de gestes du téléphone | `[OUVERT]` |
-| 3.8 | [AUDIT-UX-17](#audit-ux-17) | P2 | Fichier introuvable : « Chercher à nouveau » ne répond rien | `[OUVERT]` |
-| 3.8 | [AUDIT-UX-24](#audit-ux-24) | P2 | Paramètres : « Modifications enregistrées » s'affiche avant l'écriture sur Drive | `[OUVERT]` |
-| 3.8 | [AUDIT-UX-25](#audit-ux-25) | P2 | Projection selon la répartition : liste vide sans explication, et « le plus élevé » affiché plusieurs fois à égalité | `[OUVERT]` |
-| 3.8 | [AUDIT-UX-31](#audit-ux-31) | P3 | L'écran d'attente ne ressemble à aucun écran réel | `[OUVERT]` |
+| 3.8 | [AUDIT-UI-23](#audit-ui-23) | P2 | Mes comptes : aucun état vide, un tableau sans lignes quand il n'y a pas de compte | `[RÉSOLU]` |
+| 3.8 | [AUDIT-UI-24](#audit-ui-24) | P2 | Actualiser : deux boutons d'enregistrement, et une barre flottante qui ignore la zone de gestes du téléphone | `[RÉSOLU]` |
+| 3.8 | [AUDIT-UX-17](#audit-ux-17) | P2 | Fichier introuvable : « Chercher à nouveau » ne répond rien | `[RÉSOLU]` |
+| 3.8 | [AUDIT-UX-24](#audit-ux-24) | P2 | Paramètres : « Modifications enregistrées » s'affiche avant l'écriture sur Drive | `[RÉSOLU]` |
+| 3.8 | [AUDIT-UX-25](#audit-ux-25) | P2 | Projection selon la répartition : liste vide sans explication, et « le plus élevé » affiché plusieurs fois à égalité | `[RÉSOLU]` |
+| 3.8 | [AUDIT-UX-31](#audit-ux-31) | P3 | L'écran d'attente ne ressemble à aucun écran réel | `[RÉSOLU]` |
 | 3.9 | [AUDIT-UI-16](#audit-ui-16) | P3 | Sur ordinateur, l'app est une seule colonne étirée | `[RÉSOLU]` |
 | 4.1 | [AUDIT-UX-02](#audit-ux-02) | P2 | Des saisies et des lectures payées en quota sont perdues sans confirmation ni « Annuler » | `[RÉSOLU]` |
 | 4.1 | [AUDIT-UX-04](#audit-ux-04) | P2 | Geste Retour d'Android sans effet dans les feuilles en plusieurs étapes | `[RÉSOLU]` |

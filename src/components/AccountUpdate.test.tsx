@@ -89,14 +89,12 @@ describe('Actualiser : « Inchangé »', () => {
 
   it('« Tout enregistrer » marche avec seulement des soldes confirmés : constat daté du jour, aucun mouvement', () => {
     const { onCommit } = setup([lep, ldds]);
-    const save = screen.getByRole('button', { name: /Tout enregistrer/ }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /enregistrer/i })).toBeNull();
     const chip = screen.getByRole('button', { name: 'Solde de LEP inchangé' });
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('1 solde confirmé')).toBeTruthy();
-    expect(save.disabled).toBe(false);
-    fireEvent.click(save);
+    fireEvent.click(screen.getByRole('button', { name: 'Tout enregistrer' }));
     expect(onCommit).toHaveBeenCalledTimes(1);
     const next = applyPatch({ accounts: [lep, ldds] }, onCommit.mock.calls[0][0]);
     expect(next.accounts[0]).toMatchObject({ balanceCheckedAt: localTodayISO(), ownedAmount: 5000, movements: [] });

@@ -46,7 +46,6 @@ describe('raison d’un bouton inactif', () => {
   const ALLOWED: Record<string, string> = {
     'dashboard/HomeMore.tsx': 'message de période, relié',
     'year/closing/ClosingSaveBar.tsx': 'phrase de la barre, reliée',
-    'AccountUpdate.tsx': "« Aucun solde modifié », reliée, dans l'en-tête",
     'TaxNoticePanel.tsx': 'phrase avec son bouton « Ajouter la clé », reliée',
     'yield/CeilingInput.tsx': 'phrase sous le champ, reliée',
     'sync/LogoutDialog.tsx': 'avertissement juste au-dessus',

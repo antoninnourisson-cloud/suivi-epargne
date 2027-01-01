@@ -60,7 +60,7 @@ export const ToastContainer: React.FC<{ toasts: ToastItem[]; onDismiss: (id: str
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 -translate-x-1/2 md:left-auto md:right-4 md:translate-x-0 z-60 flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none"
+      className="fixed bottom-[calc(var(--bottom-bar)+1.5rem)] md:bottom-4 left-1/2 -translate-x-1/2 md:left-auto md:right-4 md:translate-x-0 z-60 flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none"
     >
       {toasts.map(t => (
         <ToastView key={t.id} t={t} onDismiss={onDismiss} />

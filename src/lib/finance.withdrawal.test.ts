@@ -503,6 +503,11 @@ describe('LDDS et taux servi', () => {
     const steps = computePlacementStrategy(500, [fullLep, fullLa], CFG);
     expect(steps.map(s => [s.accountName, s.fillAmount, !!s.infoOnly])).toEqual([['Ouvrir un LDDS', 500, false]]);
   });
+  it('« Vos livrets sont pleins » seulement quand il y en a un', () => {
+    const hint = (list: SavingsAccount[]) => computePlacementStrategy(500, list, CFG)[0]?.hint;
+    expect(hint([fullLa])).toMatch(/^Vos livrets sont pleins : ouvrez un LDDS/);
+    expect(hint([])).toMatch(/^Vous n'avez pas encore de livret : ouvrez un LDDS/);
+  });
   it("demande le nouveau taux servi de l'AV après le 15 janvier", () => {
     expect(findAvRateUpdatesDue([av], new Date(2027, 0, 20)).map(a => a.id)).toEqual(['av']);
     expect(

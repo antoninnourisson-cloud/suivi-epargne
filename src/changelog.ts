@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02-5',
+    date: '2027-01-02',
+    title: 'Chaque écran, même vide ou en attente',
+    items: [
+      'Actualiser : un seul bouton « Tout enregistrer », en bas, toujours au-dessus de la barre de gestes.',
+      'Comptes et « Et si… », sans aucun compte : une phrase et le bouton pour ajouter le premier.',
+      'Paramètres : « Enregistré sur Drive » s’affiche quand c’est vraiment écrit.',
+      'Pendant un chargement, l’écran a déjà la forme de celui qui arrive.',
+      'Petits téléphones : l’en-tête ne déborde plus, et les très grands montants ne se chevauchent plus.',
+    ],
+  },
+  {
     version: '2027.01.02-4',
     date: '2027-01-02',
     title: 'Chaque réglage montre sa valeur',

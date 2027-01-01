@@ -308,6 +308,10 @@ export const computePlacementStrategy = (
   // Livrets existants pleins et pas de LDDS : en ouvrir un garderait le surplus disponible
   // à tout moment, sans impôt (12 000 €, même taux que le Livret A).
   let ldds: PlacementStep | undefined;
+  const livretsState =
+    userLiquidAccounts.length + availableAccounts.length > 0
+      ? 'Vos livrets sont pleins'
+      : "Vous n'avez pas encore de livret";
   if (remainingMoney > ZERO && !accounts.some(a => a.type === AccountType.LDDS)) {
     const livretA = accounts.find(a => a.type === AccountType.LIVRET_A);
     // Ce que vos comptes ne peuvent pas prendre : seul ce manque attendrait sur le compte courant.
@@ -326,7 +330,7 @@ export const computePlacementStrategy = (
       isLiquid: true,
       alert: true,
       infoOnly: hasDestination,
-      hint: `Vos livrets sont pleins : ouvrez un LDDS (même taux que le Livret A, disponible à tout moment, sans impôt) pour y placer ${formatEUR2(fromCents(amount))}.`,
+      hint: `${livretsState} : ouvrez un LDDS (même taux que le Livret A, disponible à tout moment, sans impôt) pour y placer ${formatEUR2(fromCents(amount))}.`,
     };
     steps.push(ldds);
     if (!hasDestination) remainingMoney = minus(remainingMoney, amount);
@@ -361,7 +365,7 @@ export const computePlacementStrategy = (
       .slice(steps.indexOf(ldds) + 1)
       .filter(st => st.accountId)
       .map(st => st.accountName);
-    ldds.hint = `Vos livrets sont pleins : un LDDS (même taux que le Livret A, disponible à tout moment, sans impôt) accueillerait ${formatEUR2(ldds.fillAmount)} sans les bloquer. En attendant, ce surplus va sur ${listFr(names)}.`;
+    ldds.hint = `${livretsState} : un LDDS (même taux que le Livret A, disponible à tout moment, sans impôt) accueillerait ${formatEUR2(ldds.fillAmount)} sans les bloquer. En attendant, ce surplus va sur ${listFr(names)}.`;
   }
   return steps;
 };

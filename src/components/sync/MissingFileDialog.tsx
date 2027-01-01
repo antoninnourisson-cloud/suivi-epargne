@@ -92,6 +92,7 @@ export const MissingFileDialog: React.FC<{
   onDone: (outcome: MissingFileOutcome) => void;
 }> = ({ info, onRestoreDevice, onStartOver, onRetryFind, listBackups, restoreBackup, confirm, onDone }) => {
   const [busy, setBusy] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [confirmingZero, setConfirmingZero] = useState(false);
   const { result: copies, retry: retryCopies } = useLoaded(listBackups);
@@ -120,13 +121,16 @@ export const MissingFileDialog: React.FC<{
       setConfirmingZero(false);
       return FAILURES[outcome] ?? t.failed;
     });
-  const lookAgain = () =>
-    attempt(async () => {
+  const lookAgain = async () => {
+    setSearching(true);
+    await attempt(async () => {
       const found = await onRetryFind();
       if (found !== 'found') return found === 'still' ? t.stillThere : UNREACHABLE;
       onDone('found');
       return null;
     });
+    setSearching(false);
+  };
 
   return (
     <Modal open onClose={() => {}} closeOnScrim={false} variant="sheet" label={t.title} className="max-w-md p-6">
@@ -185,14 +189,20 @@ export const MissingFileDialog: React.FC<{
                   onClick={() => void run(onRestoreDevice)}
                 >
                   <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />{' '}
-                  {busy ? 'Un instant…' : 'Restaurer la copie de cet appareil'}
+                  {busy && !searching ? 'Un instant…' : 'Restaurer la copie de cet appareil'}
                 </Button>
                 <p id={copyId} className="text-xs text-on-surface-variant mb-2">
                   Copie du {when(info.copyAt)}.
                 </p>
               </>
             )}
-            <Button variant="tonal" disabled={busy} onClick={() => void lookAgain()}>
+            <Button
+              variant="tonal"
+              disabled={busy}
+              isLoading={searching}
+              loadingLabel="Recherche…"
+              onClick={() => void lookAgain()}
+            >
               <RefreshCw className="w-4 h-4" aria-hidden="true" /> {t.retry}
             </Button>
             {t.retryHint && <p className="text-xs text-on-surface-variant">{t.retryHint}</p>}

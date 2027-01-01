@@ -56,6 +56,13 @@ const detailsOf = (name: string) => rowOf(name).nextElementSibling as HTMLElemen
 const rowOf = (name: string) => screen.getByRole('button', { name: `${name} : voir les mouvements` }).closest('tr')!;
 
 describe('Mes comptes', () => {
+  it('aucun compte : un accueil et son bouton, sans tableau ni lien vers les mouvements (AUDIT-UI-23)', () => {
+    setup([]);
+    expect(screen.getByText('Ajoutez votre premier compte')).toBeTruthy();
+    expect(screen.getAllByRole('button').map(b => b.textContent?.trim())).toEqual(['Ajouter un compte']);
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
   it('fraîcheur : « Confirmer le solde » sur un compte en retard date le solde du jour', () => {
     const { handleSaveAccount } = setup([
       acc({ id: 'lep', name: 'LEP', type: AccountType.LEP, balanceCheckedAt: daysAgo(120) }),

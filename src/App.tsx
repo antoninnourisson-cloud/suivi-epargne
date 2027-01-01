@@ -47,8 +47,10 @@ import {
   QuickAddModal,
   SearchSheet,
   WhatsNewModal,
+  startPlace,
   usePreloadScreens,
 } from './app/screens';
+import { skeletonOf } from './app/skeletons';
 import { openSettingsSection } from './components/settings/sections';
 import { requestPaySheet } from './components/pilot/paySheetRequest';
 import type { SearchTarget } from './lib/searchIndex';
@@ -307,7 +309,8 @@ const AppRoot: React.FC = () => {
 
   function renderApp() {
     // Session enregistrée en cours de vérification : la structure de l'app tout de suite.
-    if (!isAuthenticated && auth.sessionPending) return <BootSkeleton message="Ouverture de votre session…" />;
+    if (!isAuthenticated && auth.sessionPending)
+      return <BootSkeleton kind={skeletonOf(startPlace())} message="Ouverture de votre session…" />;
     if (!isAuthenticated) {
       return (
         <LoginScreen
@@ -319,7 +322,7 @@ const AppRoot: React.FC = () => {
         />
       );
     }
-    if (booting) return <BootSkeleton />;
+    if (booting) return <BootSkeleton kind={skeletonOf(startPlace())} />;
 
     return (
       <LastSaveContext.Provider value={data.lastSave}>

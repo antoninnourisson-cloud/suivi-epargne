@@ -105,7 +105,9 @@ describe('le kit ne se contourne pas', () => {
   it('la place sous le bouton « Mouvement » vient d’AppShell, pas de chaque écran', () => {
     // Ajoutée aussi par l'écran, elle laisse un grand vide dès qu'une carte le suit.
     expect(filesWith(/\bpb-(?:20|24|28)\b/)).toEqual(['components/BootSkeleton.tsx']);
-    expect(filesWith(/\bpb-\[calc\(10rem/)).toEqual(['app/AppShell.tsx']);
+    // Ce qui flotte se pose sur la barre, zone de gestes comprise (AUDIT-UI-24).
+    expect(filesWith(/\bfixed [^"'`]*(?<!:)bottom-(?:1[6-9]|2\d|\[calc\(\d)/)).toEqual([]);
+    expect(filesWith(/\bpb-\[calc\(var\(--bottom-bar/)).toEqual(['app/AppShell.tsx']);
   });
 
   it('un texte coupé a un endroit où le lire en entier (AUDIT-UX-11)', () => {

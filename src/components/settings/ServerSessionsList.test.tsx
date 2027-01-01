@@ -95,6 +95,8 @@ describe('Appareils connectés', () => {
     backend.listServerSessions.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     setup();
     expect(await screen.findByText(/Liste indisponible/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByRole('list', { name: 'Appareils connectés' })).toBeTruthy();
   });
 
   it('échec de la déconnexion : message d’erreur', async () => {

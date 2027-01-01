@@ -56,7 +56,8 @@ const mount = (accounts: SavingsAccount[], over: Partial<Props> = {}) => {
 };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const saveAll = () => screen.getByRole<HTMLButtonElement>('button', { name: /Tout enregistrer/ });
+/** Les boutons d'enregistrement à l'écran : un seul dès qu'il y a quelque chose à enregistrer, sinon aucun. */
+const saves = () => screen.queryAllByRole('button', { name: /enregistrer/i });
 const page = () => flat(document.body.textContent);
 
 describe('Actualiser : vide', () => {
@@ -71,19 +72,19 @@ describe('Actualiser : vide', () => {
 });
 
 describe('Actualiser : nominal', () => {
-  it('rien de saisi : « Tout enregistrer » est inactif et dit pourquoi', () => {
+  it('un seul bouton d’enregistrement, qui arrive avec la première saisie (AUDIT-UI-24)', () => {
     mount([lep]);
-    expect(saveAll().disabled).toBe(true);
-    expect(document.getElementById(saveAll().getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Aucun solde modifié ni confirmé',
-    );
+    expect(saves()).toHaveLength(0);
+    press(/^LEP/);
+    type('Votre part sur LEP', '5 100');
+    expect(saves()).toHaveLength(1);
   });
 
   it('une saisie transmet le compte, sa part au centime et la date du jour ; lui seul', () => {
     const { onSave } = mount([lep, ldds]);
     press(/^LEP/);
     type('Votre part sur LEP', '5 100,55');
-    press(/^Enregistrer$/);
+    press('Tout enregistrer');
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0]?.[0]).toEqual([
       expect.objectContaining({ accountId: 'lep', owned: 5100.55, parental: 0, date: '2027-01-10' }),
@@ -95,7 +96,7 @@ describe('Actualiser : nominal', () => {
     type('Votre part sur LEP', '9999');
     press('Abandonner');
     expect(screen.getByLabelText<HTMLInputElement>('Votre part sur LEP').value).toMatch(/^5\s?000$/);
-    expect(saveAll().disabled).toBe(true);
+    expect(saves()).toHaveLength(0);
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -105,7 +106,7 @@ describe('Actualiser : nominal', () => {
     fireEvent.click(chip());
     press('Abandonner');
     expect(chip().getAttribute('aria-pressed')).toBe('false');
-    expect(saveAll().disabled).toBe(true);
+    expect(saves()).toHaveLength(0);
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -149,14 +150,8 @@ describe('Actualiser : attente et erreur', () => {
     );
     const view = render(screenWith(null));
     type('Votre part sur LEP', '5100');
-    press(/^Enregistrer$/);
-    // En haut de l'écran et dans la barre du bas.
-    const busy = must(
-      screen.getAllByRole<HTMLButtonElement>('button', { name: 'Enregistrement…' })[0],
-      'bouton en attente',
-    );
-    expect(busy.getAttribute('aria-busy')).toBe('true');
-    expect(busy.disabled).toBe(true);
+    press('Tout enregistrer');
+    expect(screen.getByRole('status').textContent).toContain('Enregistrement…');
     view.rerender(screenWith({ at: new Date(), complete: false, quiet: false }));
     expect(screen.queryByText('Enregistré sur Drive')).toBeNull();
     view.rerender(screenWith({ at: new Date(), complete: true, quiet: false }));
@@ -166,7 +161,7 @@ describe('Actualiser : attente et erreur', () => {
   it('refus à l’enregistrement : la phrase s’affiche et la saisie reste', () => {
     mount([lep], { onSave: () => 'LEP : refus inventé.' });
     type('Votre part sur LEP', '5100');
-    press(/^Enregistrer$/);
+    press('Tout enregistrer');
     expect(screen.getByRole('alert').textContent).toBe('LEP : refus inventé.');
     expect(screen.getByLabelText<HTMLInputElement>('Votre part sur LEP').value).toBe('5100');
   });
@@ -175,7 +170,7 @@ describe('Actualiser : attente et erreur', () => {
     const { onSave } = mount([lep, ldds]);
     press(/^LDDS/);
     type('Votre part sur LDDS', 'douze');
-    press(/^Enregistrer$/);
+    press('Tout enregistrer');
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getAllByRole('alert').some(a => /^LDDS : .*Montant non reconnu/.test(a.textContent ?? ''))).toBe(
       true,
@@ -197,7 +192,7 @@ describe('Actualiser : « Ajuster »', () => {
       type(amount, value);
       apply();
       expect(screen.getByRole('alert').textContent).toMatch(/supérieur à 0|non reconnu/i);
-      expect(saveAll().disabled).toBe(true);
+      expect(saves()).toHaveLength(0);
     }
   });
 
@@ -218,14 +213,14 @@ describe('Actualiser : « Ajuster »', () => {
     expect(flat(screen.getByRole('alert').textContent)).toContain(
       `Impossible : votre part deviendrait négative (${flat(formatEUR(-1000))}).`,
     );
-    expect(saveAll().disabled).toBe(true);
+    expect(saves()).toHaveLength(0);
   });
 
   it('total banque : votre part est le total moins celle des parents, qui ne bouge pas', () => {
     const { onSave } = mount([shared]);
     press('Total banque');
     type('Total affiché par la banque pour Livret A', '10 500');
-    press(/^Enregistrer$/);
+    press('Tout enregistrer');
     expect(onSave.mock.calls[0]?.[0]).toEqual([expect.objectContaining({ owned: 7500, parental: 3000 })]);
   });
 });
@@ -237,7 +232,7 @@ describe('Actualiser : extrêmes', () => {
     expect(screen.getByRole('heading', { level: 3 }).textContent).toContain(name);
     expect(page()).toContain(euros(1_234_567.89));
     type(`Votre part sur ${name}`, '-50');
-    press(/^Enregistrer$/);
+    press('Tout enregistrer');
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
   });
@@ -289,7 +284,7 @@ describe('Actualiser : « Annuler » une fois l’écran quitté', () => {
     render(<Harness />);
     press(/^LEP/);
     type('Votre part sur LEP', '5100');
-    press(/^Enregistrer$/);
+    press('Tout enregistrer');
     press('Quitter');
     const account = (id: string) =>
       must(
