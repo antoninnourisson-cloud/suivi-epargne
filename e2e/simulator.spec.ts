@@ -34,7 +34,7 @@ test.describe('Simulateur « Et si… » (démo)', () => {
 
     await expect(result).not.toHaveText(before);
     await expect(page.getByText('Écart avec votre plan actuel')).toContainText('−3');
-    await expect(page.getByText(/Achat de 3\s000\s€ dans 6 mois : pris sur/)).toBeVisible();
+    await expect(page.getByText(/Achat de 3\s000\s€ dans 6 mois\s: pris sur/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Voir les données' }).click();
     const table = page.getByRole('table', { name: /Votre épargne sur 24 mois/ });
@@ -79,7 +79,7 @@ test.describe('Simulateur « Et si… » (démo)', () => {
       else await expect(attente).toHaveCount(0);
       expect(workers.some(u => /simulator\.worker/.test(u))).toBe(true);
       // Sous le chiffre du plan, le résultat probable (rythme passé) est dit, avec sa fourchette.
-      await expect(page.getByText(/À votre rythme des \d+ derniers mois : plutôt/)).toBeVisible();
+      await expect(page.getByText(/À votre rythme des \d+ derniers mois\s: plutôt/)).toBeVisible();
       await expect(page.getByText(/À votre rythme des \d+ derniers mois/)).toContainText('dans 8 cas sur 10');
       // Légende : la courbe en trait, la fourchette en aire pâle (plus deux carrés identiques).
       const swatches = page.getByRole('list', { name: 'Légende' }).locator('[data-shape]');

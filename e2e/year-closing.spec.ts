@@ -45,7 +45,7 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     // --- Accueil : une seule tâche de clôture, rien sur le taux servi à part ---
     const todo = await closingTodo(page);
     await expect(todo).toHaveCount(1);
-    await expect(todo).toContainText(/^Clôture de l'année 2026 : 0 étape sur 9 faite\./);
+    await expect(todo).toContainText(/^Clôture de l'année 2026\s: 0 étape sur 9 faite\./);
     // Taux servi, paramètres fiscaux et copie de sauvegarde : des étapes, pas des tâches à part.
     await expect(page.locator('#todo-list')).not.toContainText('Taux servi 2026');
     await expect(page.locator('#todo-list')).not.toContainText('vérifiez vos paramètres fiscaux');
@@ -70,7 +70,7 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     await expect(step(page, 'balances')).toContainText(/LEP\s*dernier solde constaté le/);
     await expect(step(page, 'balances')).toContainText(/Livret A\s*vérifié le 31 décembre 2026/);
     await expect(step(page, 'restitution')).toContainText(
-      /Elle était prévue le 1er janvier : rendez l'argent \(9\s500\s€\)/,
+      /Elle était prévue le 1er janvier\s: rendez l'argent \(9\s500\s€\)/,
     );
     await expect(step(page, 'restitution')).toContainText(
       /y compris les \d+\s€ produits par le capital de vos parents/,
@@ -81,11 +81,11 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
 
     // --- Déclaration : coche à la main ---
     await step(page, 'tax-return').getByRole('checkbox', { name: "C'est noté" }).click();
-    await expect(step(page, 'tax-return')).toContainText(/^Fait : /);
+    await expect(step(page, 'tax-return')).toContainText(/^Fait\s: /);
 
     // --- Paramètres fiscaux de la nouvelle année : confirmés ---
     await step(page, 'fiscal-params').getByRole('button', { name: "C'est à jour" }).click();
-    await expect(step(page, 'fiscal-params')).toContainText(/^Fait : /);
+    await expect(step(page, 'fiscal-params')).toContainText(/^Fait\s: /);
 
     // --- Archive : JSON (réimportable) et CSV pour Excel ---
     const [json] = await Promise.all([
@@ -106,11 +106,11 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     expect(text).toContain('Mouvements 2026');
     expect(text).toContain('Soldes au 31/12/2026');
     expect(text).toContain('Compte;Type;Établissement;Votre part (€);Part des parents (€);Total (€)');
-    await expect(step(page, 'archive')).toContainText(/^Fait : /);
+    await expect(step(page, 'archive')).toContainText(/^Fait\s: /);
 
     // --- Un seul « Enregistrer » : intérêts confirmés un par un et taux servi ---
     // Un montant seulement proposé n'est pas enregistré : l'étape reste à faire.
-    await expect(step(page, 'interest')).toContainText(/^À faire : /);
+    await expect(step(page, 'interest')).toContainText(/^À faire\s: /);
     const right = step(page, 'interest').getByRole('checkbox', { name: /^C'est juste, / });
     expect(await right.count()).toBeGreaterThan(0);
     for (const box of await right.all()) await box.check();
@@ -119,16 +119,16 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     await expect(sheet).toBeVisible();
     await expect(sheet).toContainText(/Intérêts de \d+ comptes et taux servi de 1 compte enregistrés/);
     // Confirmer des intérêts ne vérifie pas le solde : l'étape 1 garde le compte jamais relu.
-    await expect(step(page, 'balances')).toContainText(/^À faire : /);
-    await expect(step(page, 'statements')).toContainText(/^Fait : /);
-    await expect(step(page, 'interest')).toContainText(/^Fait : /);
+    await expect(step(page, 'balances')).toContainText(/^À faire\s: /);
+    await expect(step(page, 'statements')).toContainText(/^Fait\s: /);
+    await expect(step(page, 'interest')).toContainText(/^Fait\s: /);
     await sheet.getByRole('button', { name: 'Fermer' }).click();
     await expect(sheet).toBeHidden();
 
     // --- « Votre année » s'ouvre depuis la clôture (Analyses › Évolution) ---
     await (await closingTodo(page)).getByRole('button', { name: 'Ouvrir la clôture' }).click();
-    await expect(step(page, 'statements')).toContainText(/^Fait : /);
-    await expect(step(page, 'interest')).toContainText(/^Fait : /);
+    await expect(step(page, 'statements')).toContainText(/^Fait\s: /);
+    await expect(step(page, 'interest')).toContainText(/^Fait\s: /);
     await step(page, 'review').getByRole('button', { name: 'Voir votre année 2026' }).click();
     await expect(page).toHaveTitle('Analyses · Évolution · Pécule');
     const review = page.getByRole('dialog', { name: 'Votre année 2026' });
@@ -144,7 +144,7 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     await step(page, 'close').getByRole('button', { name: 'Clôturer 2026' }).click();
     const confirm = page.getByRole('dialog', { name: "Clôturer l'année 2026 ?" });
     await expect(confirm).toContainText(
-      /Il reste (\d+ étapes|une étape) :\s*•[\s\S]*Restitution du capital de vos parents/,
+      /Il reste (\d+ étapes|une étape)\s:\s*•[\s\S]*Restitution du capital de vos parents/,
     );
     await confirm.getByRole('button', { name: 'Clôturer 2026' }).click();
     await expect(sheet).toContainText('Année clôturée : plus de rappel de clôture.');
@@ -188,7 +188,7 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
       .getByRole('region', { name: "Clôture de l'année 2026" })
       .getByRole('button', { name: 'Ouvrir la clôture' })
       .click();
-    await expect(step(page, 'restitution')).toContainText(/^Fait : /);
+    await expect(step(page, 'restitution')).toContainText(/^Fait\s: /);
     await expect(step(page, 'restitution')).toContainText(/9\s500\s€ rendus le 1er janvier\. Vous continuez en solo\./);
   });
 });

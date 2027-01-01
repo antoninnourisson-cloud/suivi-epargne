@@ -15,7 +15,7 @@ import {
 import type { LoanOutflows } from '../lib/loan';
 import { monthsToPlace } from '../lib/projectionEngine';
 import { isISODay, parseISODate } from '../lib/dates';
-import { formatEUR, longDay as dayLabel } from '../lib/format';
+import { approxEUR, columnDecimals, formatEUR, longDay as dayLabel } from '../lib/format';
 import { useToday } from '../hooks/useToday';
 import { CalendarCheck, Lightbulb, CheckCircle2, FileDown, RotateCcw, Info } from 'lucide-react';
 import { Dialog } from './Dialog';
@@ -40,7 +40,6 @@ interface RestitutionPanelProps {
 }
 
 const fmt = (n: number) => formatEUR(n);
-const approxEUR = (n: number) => formatEUR(n, n > 0 && n < 1 ? 2 : 0);
 
 /** Ce que la date choisie change aux intérêts, en une ou deux phrases. */
 const adviceOn = (plan: RestitutionPlan, dateISO: string): string => {
@@ -90,6 +89,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
     () => computeRestitutionPlan(accounts, shownDate, fiscalConfig),
     [accounts, shownDate, fiscalConfig],
   );
+  const cents = columnDecimals(plan.rows.map(r => r.amount));
   const withdrawError = !isISODay(withdrawDate)
     ? 'Indiquez le jour du retrait.'
     : withdrawDate > today
@@ -261,7 +261,9 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
               {plan.rows.map(r => (
                 <tr key={r.accountId}>
                   <td className="py-2.5 pr-3 font-medium text-on-surface">{r.name}</td>
-                  <td className="py-2.5 px-3 text-right font-medium text-parents whitespace-nowrap">{fmt(r.amount)}</td>
+                  <td className="py-2.5 px-3 text-right font-medium text-parents whitespace-nowrap">
+                    {formatEUR(r.amount, cents)}
+                  </td>
                   <td className="py-2.5 pl-3 text-right text-on-surface-variant whitespace-nowrap">
                     ≈ {approxEUR(r.interest)}
                   </td>
@@ -269,7 +271,9 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
               ))}
               <tr className="font-medium">
                 <td className="py-2.5 pr-3 text-on-surface">Total</td>
-                <td className="py-2.5 px-3 text-right text-parents whitespace-nowrap">{fmt(plan.total)}</td>
+                <td className="py-2.5 px-3 text-right text-parents whitespace-nowrap">
+                  {formatEUR(plan.total, cents)}
+                </td>
                 <td className="py-2.5 pl-3 text-right text-on-surface whitespace-nowrap">
                   ≈ {approxEUR(plan.totalInterest)}
                 </td>
@@ -292,7 +296,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
                 {hasCustomSplit
                   ? " Votre répartition personnalisée s'appliquera : ce livret ne sera rempli que s'il en fait partie."
                   : r.months !== null &&
-                    ` Le plan du jour de paie le remplira en priorité : environ ${r.months} mois à ${fmt(monthPlan!)} par mois${loanOut ? ', mensualités de prêt déduites' : ''}.`}
+                    ` Le plan du jour de paie le remplira en priorité : environ ${r.months} mois à ${approxEUR(monthPlan!)} par mois${loanOut ? ', mensualités de prêt déduites' : ''}.`}
               </p>
             ))}
             <p className="text-xs text-on-surface-variant flex items-start gap-1.5 pt-1">

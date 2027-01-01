@@ -69,8 +69,8 @@ describe('RateChangesSheet', () => {
         .getAllByRole('listitem')
         .map(li => li.textContent),
     ).toEqual([
-      expect.stringMatching(/^Livret PlusActuel : 3 %/),
-      expect.stringMatching(/^Assurance vieActuel : 2,6 %/),
+      expect.stringMatching(/^Livret PlusActuel : 3\s%/),
+      expect.stringMatching(/^Assurance vieActuel : 2,6\s%/),
     ]);
     // Même date d'effet que le Livret A, tant qu'elle n'est pas changée.
     expect((within(dialog).getByLabelText('À partir du, autres comptes') as HTMLInputElement).value).toBe('2027-02-01');

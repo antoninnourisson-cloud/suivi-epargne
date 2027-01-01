@@ -13,6 +13,7 @@ export { IconButton } from './IconButton';
 export { ListItem } from './ListItem';
 export { LoadFailure } from './LoadFailure';
 export { MoneyText } from './MoneyText';
+export { SameDecimals } from './SameDecimals';
 export { Notice } from './Notice';
 export { OverflowMenu } from './OverflowMenu';
 export { SheetFooter } from './SheetFooter';

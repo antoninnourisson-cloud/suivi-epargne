@@ -10,7 +10,7 @@ import { AccountDetails } from './accounts/AccountDetails';
 import { RegulatedRatesEditor } from './RegulatedRatesEditor';
 import { AccountMovementList, type DisplayMovement } from './AccountMovementList';
 import { AccountTotal } from './AccountTotal';
-import { elideDe, formatEUR, formatSignedEUR } from '../lib/format';
+import { columnDecimals, elideDe, formatEUR, formatSignedEUR } from '../lib/format';
 import { PlusCircle, Pencil, Trash2, ChevronDown, Tag, CheckCircle2, FileText } from 'lucide-react';
 import { bankTotal } from '../lib/accountSplit';
 import { signedAmount } from '../lib/money';
@@ -92,6 +92,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     if (!effectiveTagFilter) return accounts;
     return accounts.filter(a => (a.tags || []).includes(effectiveTagFilter));
   }, [accounts, effectiveTagFilter]);
+  // Une seule écriture pour tout le tableau : des centimes partout, ou nulle part.
+  const cents = columnDecimals(filteredAccounts.flatMap(a => [a.ownedAmount, a.parentalCapital]));
   const tagTotal = effectiveTagFilter ? totalsForTag(accounts, effectiveTagFilter) : null;
 
   const openForm = (acc?: SavingsAccount) => {
@@ -256,13 +258,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                           </td>
                           <td className="pl-2 pr-1 md:px-6 py-2 text-right align-middle">
                             <div className="text-base font-medium text-on-surface whitespace-nowrap tabular-nums">
-                              {formatEUR(acc.ownedAmount)}
+                              {formatEUR(acc.ownedAmount, cents)}
                             </div>
-                            <AccountTotal account={acc} className="max-sm:hidden" />
+                            <AccountTotal account={acc} decimals={cents} className="max-sm:hidden" />
                           </td>
                           {hasParental && (
                             <td className="hidden md:table-cell px-6 py-2 text-right align-middle font-medium text-parents tabular-nums">
-                              {formatEUR(acc.parentalCapital)}
+                              {formatEUR(acc.parentalCapital, cents)}
                             </td>
                           )}
                           <td className="w-12 py-2 align-middle">

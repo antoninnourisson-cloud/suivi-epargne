@@ -33,12 +33,14 @@ export const LatentGainsCard: React.FC<Props> = ({ latentRows, missingDeposits, 
       header: 'Versé',
       numeric: true,
       className: 'max-sm:hidden',
+      amount: r => r.account.totalDeposits,
       cell: ({ account: a }) => <MoneyText value={a.totalDeposits || 0} />,
     },
     {
       key: 'gain',
       header: 'Plus-value',
       numeric: true,
+      amount: r => r.gain,
       cell: ({ gain }) => <MoneyText value={gain} signed tone="auto" className="font-medium" />,
     },
     {
@@ -46,6 +48,7 @@ export const LatentGainsCard: React.FC<Props> = ({ latentRows, missingDeposits, 
       header: 'Gain net si tout retiré',
       numeric: true,
       className: 'max-sm:whitespace-normal',
+      amount: r => (r.tax.known ? r.netGain : null),
       cell: ({ account: a, netGain, totalTax, tax }) =>
         tax.known ? (
           <>

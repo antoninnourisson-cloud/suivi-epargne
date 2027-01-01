@@ -5,6 +5,7 @@ import { readdirSync } from 'node:fs';
 import { DEFAULT_FISCAL_CONFIG as fiscal } from '../../constants';
 import { AccountType } from '../../types';
 import { makeAccount, makeMovement } from '../../test/factories';
+import { yearInterest } from '../../lib/yearClosing';
 import { must } from '../../lib/must';
 import { readNear } from '../../test/readNear';
 import {
@@ -59,6 +60,18 @@ describe('taux et intérêts', () => {
     expect(lastYearTotal(rows)).toBe(must(rows[0], 'ligne').amount);
     expect(buildLastYearRows(input, 2026, new Date(2027, 3, 1))).toEqual([]);
     expect(lastYearTotal([])).toBe(0);
+  });
+
+  it('année passée : les lignes écrites font le total écrit, au centime', () => {
+    // 16,70 € à 2 % : 0,334 € par compte. Trois lignes de 0,33 € font 0,99 €, pas 1 €.
+    const accounts = ['x', 'y', 'z'].map(id =>
+      makeAccount({ id, interestRate: 2, ownedAmount: 16.7, movements: [{ ...opening, amount: 16.7 }] }),
+    );
+    const data = { accounts, fiscalConfig: fiscal };
+    const rows = buildLastYearRows(data, 2026, new Date(2027, 1, 1));
+    expect(rows.map(r => r.amount)).toEqual([0.33, 0.33, 0.33]);
+    expect(lastYearTotal(rows)).toBe(0.99);
+    expect(yearInterest(data, 2026, new Date(2027, 1, 1)).total).toBe(0.99);
   });
 
   it('impôt à la source, fonds euros non noté et part des parents', () => {
@@ -156,7 +169,7 @@ describe('retrait des gains', () => {
     expect(cryptoThresholdNote('with-this-sale')).toContain('dépasserait');
     expect(signedPct(1.234)).toMatch(/^\+1,23\s%$/);
     expect(signedPct(0)).toMatch(/^0\s%$/);
-    expect(signedPct(-1)).toMatch(/^-1\s%$/);
+    expect(signedPct(-1)).toMatch(/^−1\s%$/);
   });
 });
 

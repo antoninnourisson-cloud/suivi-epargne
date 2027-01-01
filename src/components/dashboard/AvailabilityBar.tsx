@@ -5,7 +5,7 @@
 import React from 'react';
 import { HATCH, MoneyText, type Hatch } from '../ui';
 import { must } from '../../lib/must';
-import { availabilityShares } from '../../lib/homeSeries';
+import { availabilityShares, wholeShares } from '../../lib/homeSeries';
 
 export interface AvailabilitySegment {
   key: string;
@@ -17,13 +17,12 @@ export interface AvailabilitySegment {
   hatch?: Hatch;
 }
 
-const pct = (n: number) => `${Math.round(n)} %`;
-
 export const AvailabilityBar: React.FC<{ segments: AvailabilitySegment[]; children?: React.ReactNode }> = ({
   segments,
   children,
 }) => {
   const shares = availabilityShares(segments.map(s => s.amount));
+  const written = wholeShares(segments.map(s => s.amount));
   const shareOf = (i: number) => must(shares[i], 'part du segment');
   return (
     <div>
@@ -58,7 +57,7 @@ export const AvailabilityBar: React.FC<{ segments: AvailabilitySegment[]; childr
             </dt>
             <dd className="text-base font-medium text-on-surface">
               <MoneyText value={s.amount} decimals={0} />
-              <span className="ml-1.5 text-xs font-normal text-on-surface-variant tabular-nums">{pct(shareOf(i))}</span>
+              <span className="ml-1.5 text-xs font-normal text-on-surface-variant tabular-nums">{written[i]} %</span>
             </dd>
             <dd className="text-xs text-on-surface-variant">{s.hint}</dd>
           </div>

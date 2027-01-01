@@ -83,7 +83,7 @@ test.describe('Pécule en mode démo', () => {
     await dialog.getByLabel('Montant').fill('123,45');
     await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
     await expect(dialog).toBeHidden();
-    const toast = page.getByRole('status').filter({ hasText: /^Dépôt : \+123,45\s€ sur LDDS/ });
+    const toast = page.getByRole('status').filter({ hasText: /^Dépôt\s: \+123,45\s€ sur LDDS/ });
     await expect(toast).toBeVisible();
     // Une seule ligne, du bon montant, sur le bon compte.
     const line = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Supprimer « Dépôt »' }) });

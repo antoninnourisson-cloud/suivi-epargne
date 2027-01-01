@@ -38,8 +38,8 @@ describe('inflation INSEE dans la veille fiscale', () => {
     expect(p).toMatchObject({
       key: 'inflation',
       label: 'Inflation annuelle (INSEE)',
-      current: '0,9 % (2025)',
-      proposed: '1,4 % (2026)',
+      current: '0,9\u00A0% (2025)',
+      proposed: '1,4\u00A0% (2026)',
       source: INSEE,
     });
     const next = p.apply({ fiscal: DEFAULT_FISCAL_CONFIG, accounts: [] });
@@ -61,7 +61,7 @@ describe('inflation INSEE dans la veille fiscale', () => {
   it('année absente : la dernière année close ; valeurs aberrantes écartées', () => {
     at(new Date(2027, 1, 1));
     const [p] = diffFiscalWatch({ inflationAnnual: { value: 1.1, source: INSEE } }, DEFAULT_FISCAL_CONFIG, []);
-    expect(p.proposed).toBe('1,1 % (2026)');
+    expect(p.proposed).toBe('1,1\u00A0% (2026)');
     expect(diffFiscalWatch({ inflationAnnual: { value: 45, source: INSEE } }, DEFAULT_FISCAL_CONFIG, [])).toEqual([]);
   });
 

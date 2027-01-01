@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01-5',
+    date: '2027-01-01',
+    title: 'Le même montant, écrit pareil partout',
+    items: [
+      'Dans un tableau, tous les montants d’une colonne ont leurs centimes, ou aucun : ils s’alignent et se comparent d’un coup d’œil.',
+      'Il vous manque 40 centimes pour un bon mois ? Pécule écrit « encore 0,40 € », plus « encore 0 € ».',
+      'Les intérêts de l’année passée : les lignes font exactement le total, au centime.',
+      'Un jalon ou un livret n’affiche 100 % qu’une fois atteint.',
+      'Une échéance de 50,50 € s’affiche 50,50 €, plus 51 €.',
+      'Un « : » ou un « % » ne se retrouve plus seul au début d’une ligne.',
+    ],
+  },
+  {
     version: '2027.01.01-4',
     date: '2027-01-01',
     title: 'Des messages qui se ressemblent',

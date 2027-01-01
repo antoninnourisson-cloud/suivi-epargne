@@ -51,7 +51,7 @@ test('un mois de répit se prend, puis s’annule', async ({ page }) => {
   const card = page.getByTestId('months-sprout');
   await card.scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: /Prendre un répit/ }).click();
-  await expect(page.getByText(/^Répit en .* : la série continue/)).toBeVisible();
+  await expect(page.getByText(/^Répit en .*\s: la série continue/)).toBeVisible();
   await page.getByRole('button', { name: 'Annuler le répit' }).click();
   await expect(page.getByRole('button', { name: /Prendre un répit \(2 restants/ })).toBeVisible();
 });

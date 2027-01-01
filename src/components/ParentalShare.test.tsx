@@ -90,7 +90,7 @@ describe('Part parentale', () => {
     const rows = within(table).getAllByRole('row');
     // En-tête, puis le compte qui porte le plus de capital parental en premier.
     expect(within(rows[1]).getByRole('rowheader').textContent).toContain('Livret A');
-    expect(rows[1].textContent).toMatch(/Total banque : 10\s000,00\s€/);
+    expect(rows[1].textContent).toMatch(/Total banque : 10\s000\s€/);
     expect(rows[1].textContent).toContain('30 % à vous');
     // Aucune ancienne palette de couleurs dans l'écran.
     expect(document.body.innerHTML).not.toMatch(/(amber|slate|indigo|emerald)-\d/);

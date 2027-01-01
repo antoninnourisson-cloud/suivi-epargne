@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Coffee, Flag, ShieldCheck, Sparkles } from 'lucide-react';
 import type { GoodMonthsSummary, Milestone } from '../../lib/motivation';
+import { progressPct } from '../../lib/format';
 import { haptic } from '../../lib/haptics';
 import { Button, Card, Notice } from '../ui';
 import { MilestonesSheet, type MilestoneForecastView } from './MilestonesSheet';
@@ -133,7 +134,7 @@ export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({
             <Flag className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
               Prochain jalon : <span className="text-on-surface font-medium">{next.title}</span>{' '}
-              <span className="tabular-nums">{Math.round((next.progress ?? 0) * 100)} %</span>
+              <span className="tabular-nums">{progressPct(next.progress ?? 0)} %</span>
             </span>
           </p>
         ) : (

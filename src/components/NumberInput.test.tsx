@@ -6,6 +6,18 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { NumberInput } from './NumberInput';
 afterEach(cleanup);
 
+describe('NumberInput : écriture hors saisie', () => {
+  it('des euros avec centimes ont deux décimales ; un taux garde les siennes', () => {
+    const { rerender } = render(<NumberInput value={90.8} onChange={vi.fn()} suffix="€" />);
+    const shown = () => screen.getByRole<HTMLInputElement>('textbox').value;
+    expect(shown()).toBe('90,80');
+    rerender(<NumberInput value={90} onChange={vi.fn()} suffix="€" />);
+    expect(shown()).toBe('90');
+    rerender(<NumberInput value={2.5} onChange={vi.fn()} suffix="%" />);
+    expect(shown()).toBe('2,5');
+  });
+});
+
 describe('NumberInput : saisie ambiguë', () => {
   it('« 12.500 » : rien n’est retenu, les deux lectures sont proposées', () => {
     const onChange = vi.fn();

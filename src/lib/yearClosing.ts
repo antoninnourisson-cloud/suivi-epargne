@@ -408,7 +408,8 @@ export const yearInterestByAccount = (
       : todayISO > `${year}-12-31` && isCreditedAtYearEnd(account, year)
         ? Math.max(0, sumMovements(yearEndInterestMovements(account, year, todayISO).interest))
         : 0;
-    const amount = recorded > 0 ? recorded : row?.none ? 0 : expected.total;
+    // Au centime, compte par compte, comme la banque les verse : les lignes écrites font le total écrit.
+    const amount = round2(recorded > 0 ? recorded : row?.none ? 0 : expected.total);
     return {
       account,
       amount,
@@ -437,6 +438,7 @@ export const yearInterest = (
     parental += r.parental;
   }
   const offered = data.parentalRestitution?.done?.interestsOffered.find(i => i.year === year)?.amount;
+  total = round2(total);
   return { total, parental: Math.min(total, offered ?? parental) };
 };
 

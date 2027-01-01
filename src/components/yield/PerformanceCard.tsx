@@ -25,6 +25,7 @@ export const PerformanceCard: React.FC<{ performance: PerfRow[] }> = ({ performa
       header: 'Valeur',
       numeric: true,
       className: 'max-sm:hidden',
+      amount: r => r.account.totalAmount,
       cell: ({ account: a }) => <MoneyText value={a.totalAmount} />,
     },
     {
@@ -32,6 +33,7 @@ export const PerformanceCard: React.FC<{ performance: PerfRow[] }> = ({ performa
       header: 'Versé',
       numeric: true,
       className: 'max-sm:hidden',
+      amount: r => r.account.totalDeposits ?? r.perf?.contributions,
       cell: ({ account: a, perf }) =>
         a.totalDeposits !== undefined ? (
           <MoneyText value={a.totalDeposits} />
@@ -48,6 +50,7 @@ export const PerformanceCard: React.FC<{ performance: PerfRow[] }> = ({ performa
       key: 'gain',
       header: 'Gain',
       numeric: true,
+      amount: r => r.perf?.gain,
       cell: ({ account: a, perf }) =>
         perf && (perf.measured || a.totalDeposits !== undefined) ? (
           <MoneyText value={perf.gain} signed tone="auto" className="font-medium" />

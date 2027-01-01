@@ -7,7 +7,16 @@ import { clockDate } from '../../lib/clock';
 import React, { useState } from 'react';
 import { CalendarCheck, Percent, Target, Wallet } from 'lucide-react';
 import { Button, Card } from '../ui';
-import { formatEUR, formatSignedEUR, frenchDay, formatMonth, capitalize } from '../../lib/format';
+import {
+  approxEUR,
+  formatEUR,
+  formatRate,
+  formatSignedEUR,
+  progressPct,
+  frenchDay,
+  formatMonth,
+  capitalize,
+} from '../../lib/format';
 import { formatISODay, parseISODate } from '../../lib/dates';
 import { isPayOverdue } from '../../lib/payCalendar';
 import type { PayPeriodSavings, SavingsGauge } from '../../lib/home';
@@ -15,6 +24,13 @@ import type { YearGoalProgress } from '../../lib/yearGoal';
 import { deMonth } from '../motivation/text';
 
 const fmtEUR = (v: number) => formatEUR(v, 0);
+/** 499,60 € pour un seuil de 500 € : écrit 500 €, le seuil aurait l'air atteint. */
+const savedText = (g: SavingsGauge, saved: number): string => {
+  const looksReached = [g.hasPlan && !g.done ? g.plan : 0, g.good ? 0 : g.threshold].some(
+    goal => goal > 0 && saved < goal && Math.round(saved) >= Math.round(goal),
+  );
+  return saved < 0 ? formatSignedEUR(saved, 0) : formatEUR(saved, looksReached ? 'auto' : 0);
+};
 const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const days = (n: number) => `${n} jour${n > 1 ? 's' : ''}`;
 // Hachures du mois en cours : il n'est pas fini (comme sur la courbe de l'Accueil).
@@ -37,14 +53,16 @@ const gaugeSentences = (g: SavingsGauge, saved: number): string[] => {
   if (saved < 0) out.push(`Vous avez plus retiré que versé (${formatSignedEUR(saved, 0)}).`);
   if (g.hasPlan) {
     out.push(
-      g.done ? 'Objectif atteint.' : `Reste ${fmtEUR(g.plan - saved)} pour l'objectif de ${fmtEUR(g.plan)}, ${left}.`,
+      g.done
+        ? 'Objectif atteint.'
+        : `Reste ${approxEUR(g.plan - saved)} pour l'objectif de ${fmtEUR(g.plan)}, ${left}.`,
     );
   }
   const loan = g.loan > 0 ? `, avec ${fmtEUR(g.loan)} de prêt remboursés` : '';
   if (g.good) out.push(loan ? `Bon mois acquis${loan}.` : `Bon mois acquis : ${fmtEUR(g.threshold)} dépassés.`);
   else if (g.threshold > 0) {
     out.push(
-      `Bon mois dès ${fmtEUR(g.threshold)}${loan} : encore ${fmtEUR(g.threshold - saved)}${g.hasPlan ? '' : `, ${left}`}.`,
+      `Bon mois dès ${fmtEUR(g.threshold)}${loan} : encore ${approxEUR(g.threshold - saved)}${g.hasPlan ? '' : `, ${left}`}.`,
     );
   }
   return out;
@@ -66,7 +84,7 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
     byPay ? `Épargne ${deMonth(formatMonth(month, withYear))}` : capitalize(formatMonth(month, withYear));
   const askPay = byPay && !period.declared && !!onPayReceived;
   const valueText = [
-    `${fmtEUR(saved)} placés`,
+    `${savedText(gauge, saved)} placés`,
     gauge.hasPlan && `objectif ${fmtEUR(gauge.plan)}`,
     gauge.threshold > 0 && `bon mois dès ${fmtEUR(gauge.threshold)}`,
   ]
@@ -77,7 +95,7 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
       title={title}
       action={
         <p className="text-base font-medium text-on-surface tabular-nums whitespace-nowrap">
-          {saved < 0 ? formatSignedEUR(saved, 0) : fmtEUR(saved)}
+          {savedText(gauge, saved)}
           {max > 0 && <span className="text-on-surface-variant font-normal"> / {fmtEUR(max)}</span>}
         </p>
       }
@@ -105,7 +123,7 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
               aria-label={title}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={Math.round(pct)}
+              aria-valuenow={progressPct(pct / 100)}
               aria-valuetext={valueText}
             >
               <div
@@ -153,14 +171,14 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
             <p className="text-sm text-on-surface-variant">
               {byPay ? 'Cette paie' : 'Ce mois-ci'}{' '}
               <span className="font-medium text-on-surface tabular-nums whitespace-nowrap">
-                {Math.round(period.rate ?? 0)} %
+                {formatRate(period.rate ?? 0, 0)}
               </span>
               {avgRate !== null && (
                 <>
                   {' '}
                   · moyenne sur {avgCount > 1 ? `${avgCount} ${unit === 'paie' ? 'paies' : 'mois'}` : `1 ${unit}`}{' '}
                   <span className="font-medium text-on-surface tabular-nums whitespace-nowrap">
-                    {Math.round(avgRate)} %
+                    {formatRate(avgRate, 0)}
                   </span>
                 </>
               )}
@@ -176,7 +194,7 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
                   key={m.month}
                   onClick={() => setRateMonth(rateMonth === m.month ? null : m.month)}
                   aria-pressed={rateMonth === m.month}
-                  aria-label={`${label(m.month, true)}${current ? ' (en cours)' : ''} : ${Math.round(m.rate)} %, ${fmtEUR(m.saved)}${m.rate < 0 ? ', retrait net' : ''}`}
+                  aria-label={`${label(m.month, true)}${current ? ' (en cours)' : ''} : ${formatRate(m.rate, 0)}, ${fmtEUR(m.saved)}${m.rate < 0 ? ', retrait net' : ''}`}
                   className="flex-1 flex flex-col items-center justify-end h-full gap-1 rounded-xs"
                 >
                   <div
@@ -198,7 +216,7 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
           </div>
           <p className="text-xs text-on-surface-variant mt-2 min-h-5" aria-live="polite">
             {selected
-              ? `${label(selected.month, false)} : ${Math.round(selected.rate)} % de la paie, ${formatSignedEUR(selected.saved, 0)}.`
+              ? `${label(selected.month, false)} : ${formatRate(selected.rate, 0)} de la paie, ${formatSignedEUR(selected.saved, 0)}.`
               : `Touchez une barre pour le détail. Part de votre paie nette (${fmtEUR(monthlyPay)}) mise de côté, ${byPay ? 'de paie en paie' : 'mois par mois'} ; ${byPay ? 'paie' : 'mois'} en cours hachuré${byPay ? 'e' : ''}, retraits en rouge.`}
           </p>
         </div>

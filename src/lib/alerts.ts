@@ -208,7 +208,7 @@ const livretFullForecast = (input: AlertsInput): Alert | null => {
           ? next.rate || 0
           : 0;
       const nextText = nextAccount
-        ? `prévoyez la suite sur ${nextAccount.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${nextAccount.name}`
+        ? `prévoyez la suite sur ${elideLe(nextAccount.name)}`
         : next?.type === AccountType.LDDS
           ? "prévoyez d'ouvrir un LDDS pour la suite"
           : sim.some(a => a.type === AccountType.PEA)
@@ -262,7 +262,7 @@ const fallbackDestination = (input: AlertsInput, asOf: Date): { label: string; r
   const account = step?.accountId ? full.find(a => a.id === step.accountId) : undefined;
   if (account)
     return {
-      label: `${account.type === AccountType.ASSURANCE_VIE ? "l'" : 'le '}${account.name}`,
+      label: elideLe(account.name),
       rate: netAnnualRate(withRateOn(growthView(account, input.assumedRates), asOf), fiscal, asOf),
     };
   if (step?.type === AccountType.LDDS) return { label: 'un LDDS à ouvrir', rate: step.rate || 0 };

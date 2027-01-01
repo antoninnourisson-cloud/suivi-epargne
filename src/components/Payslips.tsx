@@ -161,8 +161,14 @@ export const Payslips: React.FC<PayslipsProps> = ({
   );
   const netColumns: Column<(typeof chartData)[number]>[] = [
     { key: 'period', header: 'Mois', cell: p => formatPeriod(p.period) },
-    { key: 'net', header: 'Net payé', numeric: true, cell: p => fmt(p.net) },
-    { key: 'brut', header: 'Brut', numeric: true, cell: p => fmt(p.brut) },
+    { key: 'net', header: 'Net payé', numeric: true, amount: p => p.net, cell: p => <MoneyText value={p.net} /> },
+    {
+      key: 'brut',
+      header: 'Brut',
+      numeric: true,
+      amount: p => p.brut,
+      cell: p => (p.brut === undefined ? '—' : <MoneyText value={p.brut} />),
+    },
   ];
 
   const sorted = useMemo(

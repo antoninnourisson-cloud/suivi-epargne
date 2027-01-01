@@ -40,7 +40,7 @@ test('argent gardé, réservé au prêt, carte du Pilotage, puis retrait annulab
   await expect(card).toContainText(/20 mensualités, la dernière le 31 août 2028/);
   await expect(card).toContainText(/Vous prenez le relais en mars 2027\./);
   await expect(card).toContainText(
-    /Vos 18 mensualités font 9\s222,12\s€ : la réserve couvre tout, et il restera 277,88\s€\./,
+    /Vos 18 mensualités font 9\s222,12\s€\s: la réserve couvre tout, et il restera 277,88\s€\./,
   );
   // Rien ne déborde sur le téléphone.
   expect(
@@ -138,7 +138,7 @@ test('tableau d’amortissement lu (démo), puis « Et si… » : rembourser d�
   await expect(sheet.getByLabel('Mensualité (€)')).toHaveValue('256,14');
   await expect(sheet.getByLabel('Prochain prélèvement')).toHaveValue('2027-01-05');
   await expect(sheet.getByLabel('Mensualités restantes')).toHaveValue('20');
-  await expect(sheet.getByText(/^Assurance et frais : environ 3\s€ par mois\.$/)).toBeVisible();
+  await expect(sheet.getByText(/^Assurance et frais\s: environ 3\s€ par mois\.$/)).toBeVisible();
   await sheet.getByRole('button', { name: 'Ajouter le prêt' }).click();
   await expect(page.getByTestId('loan')).toContainText(/20 mensualités, la dernière le 5 août 2028/);
 
@@ -146,7 +146,7 @@ test('tableau d’amortissement lu (démo), puis « Et si… » : rembourser d�
   await page.getByRole('button', { name: 'Rembourser le prêt', exact: true }).click();
   await page.getByLabel("Montant remboursé d'avance").fill('1000');
   await expect(
-    page.getByText(/^1\s000\s€ remboursés dans un mois : dernière mensualité en avril 2028 au lieu d'août 2028\.$/),
+    page.getByText(/^1\s000\s€ remboursés dans un mois\s: dernière mensualité en avril 2028 au lieu d'août 2028\.$/),
   ).toBeVisible();
   await expect(page.getByText(/^Une fois le prêt fini, vous auriez .* qu'en gardant cet argent placé/)).toBeVisible();
   expect(

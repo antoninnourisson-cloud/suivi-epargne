@@ -167,7 +167,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
                   <span className="sr-only">Nouveau solde : </span>
                   <MoneyText value={newTotal} decimals={2} />
                 </span>
-                <DeltaBadge value={diffTotal} />
+                <DeltaBadge value={diffTotal} decimals={2} />
               </>
             ) : (
               <span className="text-base font-medium text-on-surface">

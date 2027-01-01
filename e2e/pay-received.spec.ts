@@ -100,7 +100,7 @@ test('compte courant : solde prérempli, reste du mois dernier à répartir, mon
   const current = dialog.getByRole('region', { name: /^Compte courant/ });
   // Le solde connu de la démo a deux jours au plus (moins les jours de paie) : estimation, solde + paie.
   await expect(current).toContainText(
-    /Estimation : 3\s900\s€ le .* \((il y a 2 jours|hier|aujourd'hui)\), plus votre paie\./,
+    /Estimation\s: 3\s900\s€ le .* \((il y a 2 jours|hier|aujourd'hui)\), plus votre paie\./,
   );
   await dialog.getByLabel('Montant reçu').fill('2400');
   await dialog.getByLabel('Solde maintenant, paie comprise').fill('2 430');
@@ -109,9 +109,9 @@ test('compte courant : solde prérempli, reste du mois dernier à répartir, mon
   await expect(
     dialog.getByText(/^2\s400\s€ de paie \+ 30\s€ déjà sur le compte = 2\s430\s€ à répartir$/),
   ).toBeVisible();
-  await expect(dialog.getByRole('img', { name: /^Répartition de 2\s430\s€ : virements fixes/ })).toBeVisible();
+  await expect(dialog.getByRole('img', { name: /^Répartition de 2\s430\s€\s: virements fixes/ })).toBeVisible();
   // Le plaisir est la ligne d'équilibre : pas de case, son montant suit les autres.
-  const leisure = dialog.getByRole('region', { name: /^Plaisir : reste sur le compte courant/ });
+  const leisure = dialog.getByRole('region', { name: /^Plaisir\s: reste sur le compte courant/ });
   await expect(leisure.getByRole('checkbox')).toHaveCount(0);
   const before = euros((await leisure.getByRole('heading').textContent())!.replace(/^[^\d]*/, ''));
   const livret = dialog.getByRole('textbox', { name: 'Montant fait pour Livret A' });
@@ -123,7 +123,7 @@ test('compte courant : solde prérempli, reste du mois dernier à répartir, mon
   // Épargne trop haute de 100 € : c'est dit, et un geste la ramène au maximum possible.
   await livret.fill((euros(advised) + before + 100).toFixed(2).replace('.', ','));
   await expect(leisure.getByRole('status')).toHaveText(
-    /^\s*Vous répartissez 100\s€ de plus que les 2\s430\s€ disponibles : baissez l'épargne\.$/,
+    /^\s*Vous répartissez 100\s€ de plus que les 2\s430\s€ disponibles\s: baissez l'épargne\.$/,
   );
   await leisure.getByRole('button', { name: /^Ramener l'épargne à/ }).click();
   await expect(leisure.getByRole('status')).not.toContainText('Vous répartissez');
@@ -142,7 +142,7 @@ test('compte courant : solde prérempli, reste du mois dernier à répartir, mon
   await card(page).getByRole('button', { name: "J'ai reçu ma paie" }).click();
   const again = await ritual(page);
   await receivedToday(page, again);
-  await expect(again.getByRole('region', { name: /^Compte courant/ })).toContainText(/Estimation : 3\s900\s€/);
+  await expect(again.getByRole('region', { name: /^Compte courant/ })).toContainText(/Estimation\s: 3\s900\s€/);
 });
 
 test('lien direct : prime placée en entier, « Tout est fait », et l’Accueil reprend l’objectif', async ({
@@ -197,7 +197,7 @@ test('fiche de paie saisie dans le rituel : son net payé devient le montant, et
   await dialog.getByRole('button', { name: 'Voir la répartition' }).click();
   await dialog.getByRole('button', { name: 'Enregistrer les cases cochées' }).click();
   await finish(dialog, 'Paie enregistrée');
-  await expect(card(page).getByText(/^Paie reçue le .* : 2\s600,40\s€/)).toBeVisible();
+  await expect(card(page).getByText(/^Paie reçue le .*\s: 2\s600,40\s€/)).toBeVisible();
 
   await goTo(page, 'Fiches de paie', isMobile);
   await expect(page.getByText(/2\s600,40\s€/).first()).toBeVisible();
@@ -208,13 +208,13 @@ test("Accueil : la routine et la carte du mois d'épargne ouvrent le rituel, pui
   isMobile,
 }) => {
   await openDemo(page, 'view=dashboard');
-  const routine = page.getByRole('region', { name: /^Routine (de |d')\S+ : \d\/3$/ });
+  const routine = page.getByRole('region', { name: /^Routine (de |d')\S+\s: \d\/3$/ });
   await expect(routine).toBeVisible();
   await expect(routine.getByText('Paie reçue et répartie')).toBeVisible();
   const savings = page.getByRole('region', {
     name: /^Épargne (de |d')(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)$/,
   });
-  await expect(savings.getByText(/^Paie (attendue le .* : reçue \?|du .* pas encore notée\.)$/)).toBeVisible();
+  await expect(savings.getByText(/^Paie (attendue le .*\s: reçue\s\?|du .* pas encore notée\.)$/)).toBeVisible();
   await savings.getByRole('button', { name: "J'ai reçu ma paie", exact: true }).click();
 
   const dialog = await ritual(page);
@@ -226,7 +226,7 @@ test("Accueil : la routine et la carte du mois d'épargne ouvrent le rituel, pui
   await goTo(page, 'Accueil', isMobile);
   await expect(savings).toBeVisible();
   await expect(savings.getByRole('button', { name: "J'ai reçu ma paie", exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^J'ai reçu ma paie : / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^J'ai reçu ma paie\s: / })).toHaveCount(0);
   // Bilan validé dans le rituel : la carte de l'Accueil ne revient pas.
   await expect(page.getByRole('region', { name: /^Bilan d/ })).toHaveCount(0);
 });
@@ -273,7 +273,7 @@ test('autre argent reçu : la nature d’abord, un cadeau placé (avec la questi
   await dialog.getByLabel('Montant reçu').fill('150');
   await dialog.getByRole('button', { name: 'Voir la répartition' }).click();
   await expect(dialog.getByRole('heading', { level: 2, name: 'Que faire de ce cadeau' })).toBeVisible();
-  await expect(dialog.getByText(/^150\s€ reçus en plus : tout est placé$/)).toBeVisible();
+  await expect(dialog.getByText(/^150\s€ reçus en plus\s: tout est placé$/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Tout marquer fait' }).click();
   await expect(dialog).toBeHidden();
   await expect(
@@ -289,7 +289,7 @@ test('autre argent reçu : la nature d’abord, un cadeau placé (avec la questi
   await dialog.getByLabel('Montant reçu').fill('40');
   await dialog.getByRole('button', { name: 'Voir la répartition' }).click();
   await expect(dialog.getByRole('heading', { level: 2, name: 'Que faire de ce remboursement' })).toBeVisible();
-  await expect(dialog.getByText(/^Rien à placer : un remboursement/)).toBeVisible();
+  await expect(dialog.getByText(/^Rien à placer\s: un remboursement/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Tout marquer fait' }).click();
   await expect(dialog).toBeHidden();
 
@@ -298,10 +298,10 @@ test('autre argent reçu : la nature d’abord, un cadeau placé (avec la questi
     .getByRole('button', { name: /^Voir le détail/ })
     .click();
   const history = card(page).getByRole('list', { name: 'Argent reçu en plus' });
-  await expect(history.getByRole('listitem').filter({ hasText: /^Cadeau reçu le .* : 150\s€/ })).toContainText(
+  await expect(history.getByRole('listitem').filter({ hasText: /^Cadeau reçu le .*\s: 150\s€/ })).toContainText(
     'placés',
   );
-  await expect(history.getByRole('listitem').filter({ hasText: /^Remboursement reçu le .* : 40\s€/ })).toContainText(
+  await expect(history.getByRole('listitem').filter({ hasText: /^Remboursement reçu le .*\s: 40\s€/ })).toContainText(
     'Resté sur le compte courant',
   );
   expect(errors).toEqual([]);

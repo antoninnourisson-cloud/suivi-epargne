@@ -128,7 +128,7 @@ test.describe('Synchronisation avec Drive (faux Drive)', () => {
       await page.goto('/');
       const banner = page.getByRole('status').filter({ hasText: 'ne sont jamais arrivées sur Drive' });
       await expect(banner).toBeVisible({ timeout: 20_000 });
-      await expect(banner).toContainText(/LDDS : 3\s999\s€ dans cette sauvegarde, 3\s000\s€ à l'écran/);
+      await expect(banner).toContainText(/LDDS\s: 3\s999\s€ dans cette sauvegarde, 3\s000\s€ à l'écran/);
       await banner.getByRole('button', { name: 'Ignorer' }).click();
       await expect(banner).toBeHidden();
       await page.waitForTimeout(SAVE_WAIT_MS);

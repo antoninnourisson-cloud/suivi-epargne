@@ -19,7 +19,8 @@ import {
   LabelList,
 } from 'recharts';
 import { SavingsAccount } from '../types';
-import { formatEUR, longDay } from '../lib/format';
+import { formatEUR, formatRate, longDay } from '../lib/format';
+import { wholeShares } from '../lib/homeSeries';
 import { useIsDark, chartTheme, usePrefersReducedMotion, themedSeriesColor, axisTick } from '../lib/chartTheme';
 import { formatAxisEUR, maxAbs, niceTicks, describeEvolution, lastPointPerMonth } from '../lib/chartData';
 import { DataTable, type Column } from './ui/DataTable';
@@ -212,7 +213,8 @@ export const InstitutionChart: React.FC<{ data: { name: string; value: number }[
   const reduced = usePrefersReducedMotion();
   const data = useMemo(() => [...dataByInstitution].sort((a, b) => b.value - a.value), [dataByInstitution]);
   const total = data.reduce((s, d) => s + d.value, 0);
-  const share = (v: number) => (total > 0 ? `${Math.round((v / total) * 100)} %` : '—');
+  const shares = new Map(wholeShares(data.map(d => d.value)).map((pct, i) => [data[i]?.name, pct]));
+  const share = (name: string) => (total > 0 ? formatRate(shares.get(name) ?? 0) : '—');
   // Largeur de l'axe des noms : selon le plus long, bornée (les noms longs sont tronqués par recharts).
   const nameWidth = Math.min(140, Math.max(64, Math.max(0, ...data.map(d => d.name.length)) * 8 + 8));
 
@@ -229,7 +231,7 @@ export const InstitutionChart: React.FC<{ data: { name: string; value: number }[
   const columns: Column<{ name: string; value: number }>[] = [
     { key: 'name', header: 'Établissement', cell: d => d.name },
     { key: 'value', header: withParents ? 'Votre part' : 'Montant', numeric: true, cell: d => fmt0(d.value) },
-    { key: 'share', header: 'Part du total', numeric: true, cell: d => share(d.value) },
+    { key: 'share', header: 'Part du total', numeric: true, cell: d => share(d.name) },
   ];
 
   return (
@@ -277,7 +279,7 @@ export const InstitutionChart: React.FC<{ data: { name: string; value: number }[
                   title={d.name}
                   rows={[
                     { key: 'v', label: 'Votre part', value: fmt0(d.value), color: t.brand },
-                    { key: 's', label: 'Part du total', value: share(d.value) },
+                    { key: 's', label: 'Part du total', value: share(d.name) },
                   ]}
                 />
               );

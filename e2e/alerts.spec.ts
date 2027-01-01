@@ -29,7 +29,7 @@ test.describe('Alertes chiffrées (démo)', () => {
     // Puce du gain : « +39 €/an », avec le texte complet pour les lecteurs d'écran.
     const chip = alert.locator('[data-badge="gain"]');
     await expect(chip).toContainText(/\+\d[\d\s]*\s€\/an/);
-    await expect(chip).toContainText(/Gain estimé : \d[\d\s]*\s€ d'intérêts par an/);
+    await expect(chip).toContainText(/Gain estimé\s: \d[\d\s]*\s€ d'intérêts par an/);
     await alert.getByRole('button', { name: 'Plus tard' }).click();
     await alert
       .getByRole('group', { name: 'Me le redemander' })

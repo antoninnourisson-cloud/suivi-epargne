@@ -68,13 +68,21 @@ const deltaCell = (value: number | null, monthsGap: number) =>
 // de la restitution, −9 500 € s'afficheraient à côté d'une « Votre part » stable.
 const DELTA_COLUMNS: Column<DeltaRow>[] = [
   { key: 'date', header: 'Mois', cell: r => shortMonthYear(r.date) },
-  { key: 'total', header: 'Total', numeric: true, className: 'max-sm:hidden', cell: r => fmt(r.total) },
-  { key: 'owned', header: 'Votre part', numeric: true, cell: r => fmt(r.owned) },
+  {
+    key: 'total',
+    header: 'Total',
+    numeric: true,
+    className: 'max-sm:hidden',
+    amount: r => r.total,
+    cell: r => <MoneyText value={r.total} />,
+  },
+  { key: 'owned', header: 'Votre part', numeric: true, amount: r => r.owned, cell: r => <MoneyText value={r.owned} /> },
   {
     key: 'deltaOwned',
     header: 'Variation tout compris',
     numeric: true,
     className: 'sm:hidden',
+    amount: r => r.deltaOwned,
     cell: r => deltaCell(r.deltaOwned, r.monthsGap),
   },
   {
@@ -82,6 +90,7 @@ const DELTA_COLUMNS: Column<DeltaRow>[] = [
     header: 'Variation du total, tout compris',
     numeric: true,
     className: 'max-sm:hidden',
+    amount: r => r.deltaTotal,
     cell: r => deltaCell(r.deltaTotal, r.monthsGap),
   },
 ];
@@ -117,18 +126,31 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   const showParents = sorted.some(s => s.totalAmount - s.ownedAmount > 0.5);
   const wealthColumns: Column<PortfolioSnapshot>[] = [
     { key: 'date', header: 'Mois', cell: r => monthYear(r.date) },
-    { key: 'owned', header: 'Votre part', numeric: true, cell: r => fmt(r.ownedAmount) },
+    {
+      key: 'owned',
+      header: 'Votre part',
+      numeric: true,
+      amount: r => r.ownedAmount,
+      cell: r => <MoneyText value={r.ownedAmount} />,
+    },
     ...(showParents
       ? [
           {
             key: 'parents',
             header: 'Capital de vos parents',
             numeric: true,
-            cell: (r: PortfolioSnapshot) => fmt(Math.max(0, r.totalAmount - r.ownedAmount)),
+            amount: (r: PortfolioSnapshot) => Math.max(0, r.totalAmount - r.ownedAmount),
+            cell: (r: PortfolioSnapshot) => <MoneyText value={Math.max(0, r.totalAmount - r.ownedAmount)} />,
           },
         ]
       : []),
-    { key: 'total', header: 'Total', numeric: true, cell: r => fmt(r.totalAmount) },
+    {
+      key: 'total',
+      header: 'Total',
+      numeric: true,
+      amount: r => r.totalAmount,
+      cell: r => <MoneyText value={r.totalAmount} />,
+    },
   ];
 
   const expensesSorted = useMemo(
@@ -141,7 +163,13 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   );
   const expensesColumns: Column<ExpenseSnapshot>[] = [
     { key: 'date', header: 'Mois', cell: r => monthYear(r.date) },
-    { key: 'total', header: 'Charges fixes', numeric: true, cell: r => fmt(r.total) },
+    {
+      key: 'total',
+      header: 'Charges fixes',
+      numeric: true,
+      amount: r => r.total,
+      cell: r => <MoneyText value={r.total} />,
+    },
   ];
 
   const deltas = useMemo(() => {

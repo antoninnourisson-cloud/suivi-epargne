@@ -23,7 +23,7 @@ test('la démo ne montre aucun écart, avec le détail de chaque compte', async 
   await expect(result(page)).toHaveText("Aucun écart : l'historique de vos 5 comptes explique leurs soldes.");
   await page.getByText('Détail par compte').click();
   await expect(
-    page.getByText(/^aucun mouvement · aucun écart · solde de départ jamais noté : 10\s000,00\s€/),
+    page.getByText(/^aucun mouvement · aucun écart · solde de départ jamais noté\s: 10\s000,00\s€/),
   ).toBeVisible();
 });
 
@@ -73,7 +73,7 @@ test('un fichier abîmé s’ouvre, nomme ce qui est à corriger, et son écart 
 
   await check(page);
   await expect(result(page)).toHaveText("2 écarts trouvés. Rien n'est modifié tant que vous ne corrigez pas.");
-  await page.getByRole('button', { name: /^Corriger l'historique : Livret A/ }).click();
+  await page.getByRole('button', { name: /^Corriger l'historique\s: Livret A/ }).click();
   await expect(result(page)).toHaveText("1 écart trouvé. Rien n'est modifié tant que vous ne corrigez pas.");
   // Le message de l'import est encore là, avec son propre « Annuler » : le dernier est celui de la correction.
   await expect(page.getByText("Écart corrigé, vos soldes n'ont pas bougé")).toBeVisible();

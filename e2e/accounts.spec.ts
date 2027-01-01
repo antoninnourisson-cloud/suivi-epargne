@@ -90,7 +90,7 @@ test.describe('Comptes (démo)', () => {
       .getByRole('group', { name: 'Raccourcis de type de compte' })
       .getByRole('button', { name: 'Livret bancaire' })
       .click();
-    await expect(page.getByText(/Intérêts imposés chaque année : 12,8\s%/)).toBeVisible();
+    await expect(page.getByText(/Intérêts imposés chaque année\s: 12,8\s%/)).toBeVisible();
     await page.getByLabel(/^Banque/).fill('Banque Boost');
     await page.getByLabel('Solde total').fill('2000');
     await page.getByLabel('Taux actuel').fill('3,5');
@@ -148,6 +148,6 @@ test.describe('Comptes (démo)', () => {
 
     await dialog.getByLabel('Date').fill('2026-11-05');
     await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
-    await expect(page.getByText(/Épargne du mois : \+500\s€ sur Livret A/)).toBeVisible();
+    await expect(page.getByText(/Épargne du mois\s: \+500\s€ sur Livret A/)).toBeVisible();
   });
 });

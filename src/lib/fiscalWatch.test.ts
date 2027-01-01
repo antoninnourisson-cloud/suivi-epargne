@@ -27,7 +27,7 @@ describe('veille fiscale', () => {
     expect(p.rate).toEqual({
       group: 'livretA',
       groupLabel: 'Livret A et LDDS',
-      from: 'Livret A 1,7 %',
+      from: 'Livret A 1,7\u00A0%',
       value: 1.5,
       effectiveDate: '2027-02-01',
       source: 'https://www.service-public.fr/x',

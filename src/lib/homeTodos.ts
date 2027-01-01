@@ -17,7 +17,7 @@ import type { RateProposalInfo } from './rateChanges';
 import type { AdvanceReminder } from './advances';
 import type { BackupUploadProblem } from './recoveryCodeCheck';
 import { isYearEndFinalReminder, isYearEndTaxSeason, type YearEndTaxFigures } from './yearEndTax';
-import { elideDe, elideLe, formatEUR, formatPeriod, formatRate, frenchDay } from './format';
+import { approxEUR, elideDe, elideLe, formatEUR, formatPeriod, formatRate, frenchDay, progressPct } from './format';
 
 // ---------------------------------------------------------------------------
 // Liste « À faire »
@@ -268,7 +268,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
         icon: 'repeat',
         tone: 'action',
         due: due.dueDate,
-        text: `Échéance du ${dayMonth(due.dueDate)} : ${r.label}, ${r.type === 'IN' ? '+' : '−'}${eur0(r.amount)} sur ${account}`,
+        text: `Échéance du ${dayMonth(due.dueDate)} : ${r.label}, ${r.type === 'IN' ? '+' : '−'}${formatEUR(r.amount)} sur ${account}`,
         primary: { label: 'Enregistrer', action: { type: 'record-recurring', due } },
         secondary: { label: 'Pas ce mois-ci', action: { type: 'skip-recurring', recurringId: r.id } },
       });
@@ -617,7 +617,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
         icon: 'alert',
         tone: 'info',
         snoozable: true,
-        text: `${c.name} est rempli à ${Math.round(c.pct)} % : il reste ${eur0(c.remaining)} avant le plafond.`,
+        text: `${c.name} est rempli à ${progressPct(c.pct / 100)} % : il reste ${approxEUR(c.remaining)} avant le plafond.`,
         primary: go('Voir le plan', 'pilot'),
       });
   if (i.can.exportData && !closingOpen && (!i.lastExportAt || daysBetween(parseISODate(i.lastExportAt), i.now) >= 90))
@@ -682,7 +682,7 @@ export const buildHomeTodos = (i: HomeTodoInput): HomeTodo[] => {
       icon: 'life-buoy',
       tone: 'info',
       snoozable: true,
-      text: `Épargne de précaution : il manque ${eur0(i.emergency.missing)} pour couvrir ${i.emergency.months} mois de dépenses.`,
+      text: `Épargne de précaution : il manque ${approxEUR(i.emergency.missing)} pour couvrir ${i.emergency.months} mois de dépenses.`,
       detail: "Gardez-la sur des livrets disponibles à tout moment avant de placer sur l'assurance vie.",
     });
   out.push(...(i.occasional ?? []));

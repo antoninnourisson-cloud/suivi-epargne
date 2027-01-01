@@ -70,7 +70,7 @@ test.describe('Les taux ont changé (démo, téléphone)', () => {
     await openDemo(page);
     const task = page
       .locator('li')
-      .filter({ hasText: /^Les taux ont changé : Livret A et LDDS 1,7 % → 1,25 % au 1er février 2027\./ });
+      .filter({ hasText: /^Les taux ont changé\s: Livret A et LDDS 1,7\s% → 1,25\s% au 1er février 2027\./ });
     await expect(task).toBeVisible();
     // Le taux ne passe plus par la carte générique de la veille.
     await expect(page.getByRole('heading', { name: 'Veille fiscale' })).toHaveCount(0);
@@ -80,11 +80,11 @@ test.describe('Les taux ont changé (démo, téléphone)', () => {
     await task.getByRole('button', { name: 'Voir et appliquer' }).click();
     const sheet = page.getByRole('dialog', { name: 'Les taux ont changé' });
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByText(/Actuel : 1,7 % · Livret A, LDDS/)).toBeVisible();
+    await expect(sheet.getByText(/Actuel\s: 1,7\s% · Livret A, LDDS/)).toBeVisible();
     await expect(sheet.getByLabel('Nouveau taux, Livret A et LDDS')).toHaveValue('1,25');
     await expect(sheet.getByLabel('À partir du, Livret A et LDDS')).toHaveValue('2027-02-01');
     const others = sheet.getByRole('list', { name: 'Vos autres comptes' });
-    await expect(others).toContainText(/Assurance vie\s*Actuel : 2,6 %/);
+    await expect(others).toContainText(/Assurance vie\s*Actuel\s: 2,6\s%/);
     await sheet.getByRole('heading', { name: 'Vos autres comptes' }).scrollIntoViewIfNeeded();
     await shot(page, 'r3-feuille-autres-comptes');
 
@@ -99,7 +99,7 @@ test.describe('Les taux ont changé (démo, téléphone)', () => {
       'LDDS',
       '1,25',
       'Dernier taux noté',
-      /Aujourd'hui 1,7 %, puis 1,25 % .*1er février 2027/,
+      /Aujourd'hui 1,7\s%, puis 1,25\s% .*1er février 2027/,
     );
 
     // Un seul « Annuler » : les deux livrets reviennent à 1,7 %, et la tâche revient.

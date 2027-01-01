@@ -41,7 +41,7 @@ test('Envies : totaux, ajout, « Je l’achète » prérempli puis envie acheté
   expect(await flat(page.getByRole('region', { name: 'Maison' }))).toContain('438€');
   expect(await flat(page.getByRole('region', { name: 'Livres' }))).toContain('45€');
   expect(await flat(page.getByRole('region', { name: 'Gros projets' }))).toContain('1490€');
-  await expect(page.getByText(/^prix du .+ : à revérifier$/)).toHaveCount(1);
+  await expect(page.getByText(/^prix du .+\s: à revérifier$/)).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Achetées (1)' })).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('list', { name: 'Envies achetées' })).toHaveCount(0);
   // Lien : nouvel onglet, rel sécurisé.

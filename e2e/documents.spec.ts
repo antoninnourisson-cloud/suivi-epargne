@@ -46,7 +46,7 @@ ${line('20261103', '-29.90', 'PRLV SALLE DE SPORT')}${line('20261103', '-45.00',
     const found = dialog.getByTestId('statement-insights');
     await found.getByRole('button', { name: /Suivre cet abonnement/ }).click();
     await found.getByRole('button', { name: /Ajouter au total de 2026/ }).click();
-    await expect(found.getByText(/Total noté en 2026 : 45/)).toBeVisible();
+    await expect(found.getByText(/Total noté en 2026\s: 45/)).toBeVisible();
     await found.getByRole('button', { name: /Noter ma paie ensuite/ }).click();
     await dialog.getByRole('button', { name: /oter la paie/ }).click();
     // Le rituel commence par le bilan du mois qui s'achève, à la date de la paie du relevé.
@@ -73,7 +73,7 @@ ${line('20261103', '-29.90', 'PRLV SALLE DE SPORT')}${line('20261103', '-45.00',
       ),
     });
     const found = dialog.getByTestId('statement-insights');
-    await found.getByRole('button', { name: /Suivre cet abonnement : Salle de sport/ }).click();
+    await found.getByRole('button', { name: /Suivre cet abonnement\s: Salle de sport/ }).click();
     await found.getByRole('button', { name: /Ajouter au total de 2026/ }).click();
     await dialog.getByRole('button', { name: 'Fermer' }).last().click();
     await goTo(page, 'Abonnements', isMobile);
@@ -90,7 +90,7 @@ ${line('20261103', '-29.90', 'PRLV SALLE DE SPORT')}${line('20261103', '-45.00',
     await sheet.getByLabel('Couper le haut').fill('20');
     await sheet.getByRole('button', { name: "Lire l'image" }).click();
     await expect(page.getByRole('heading', { name: 'Actualiser les soldes', level: 2 })).toBeVisible();
-    await expect(page.getByText(/Pas reconnu : Carte cadeau/)).toBeVisible();
+    await expect(page.getByText(/Pas reconnu\s: Carte cadeau/)).toBeVisible();
     await expect(page.getByText(/1 compte modifié \(saisie restaurée\)/)).toBeVisible();
     await page.getByRole('button', { name: 'Tout enregistrer' }).first().click();
     await expect(page.getByRole('button', { name: /^Livret A/ })).toContainText('15 350');

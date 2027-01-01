@@ -83,7 +83,7 @@ describe('élision (« d’octobre », « l’Assurance vie »)', () => {
 
 describe('taux et listes', () => {
   it('fraction en pourcentage, au dixième', () => {
-    expect([0.186, 0.128, 0.3, 0.075, 0, 0.314].map(formatFraction)).toEqual([
+    expect([0.186, 0.128, 0.3, 0.075, 0, 0.314].map(f => norm(formatFraction(f)))).toEqual([
       '18,6 %',
       '12,8 %',
       '30 %',

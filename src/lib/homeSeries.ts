@@ -78,3 +78,13 @@ export const availabilityShares = (amounts: number[]): number[] => {
   const total = pos.reduce((s, a) => s + a, 0);
   return pos.map(a => (total > 0 ? (a / total) * 100 : 0));
 };
+
+/** Les mêmes parts en pourcentages entiers, qui totalisent 100 : les points restants vont aux plus gros restes. */
+export const wholeShares = (amounts: number[]): number[] => {
+  const shares = availabilityShares(amounts);
+  const whole = shares.map(Math.floor);
+  const missing = Math.round(shares.reduce((s, x) => s + x, 0)) - whole.reduce((s, x) => s + x, 0);
+  const byRest = shares.map((x, i) => ({ i, rest: x - Math.floor(x) })).sort((a, b) => b.rest - a.rest || a.i - b.i);
+  const raised = new Set(byRest.slice(0, missing).map(x => x.i));
+  return whole.map((x, i) => (raised.has(i) ? x + 1 : x));
+};

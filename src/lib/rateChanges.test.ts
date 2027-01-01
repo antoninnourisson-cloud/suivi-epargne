@@ -81,8 +81,8 @@ describe('rituel « Les taux ont changé »', () => {
 
   it('taux actuels d’un groupe : une fois s’ils sont égaux, chacun le sien sinon', () => {
     const at = (name: string, interestRate?: number) => ({ name, interestRate });
-    expect(groupRatesText([at('Livret A', 1.7), at('LDDS', 1.7)], TODAY)).toBe('1,7 % · Livret A, LDDS');
-    expect(groupRatesText([at('Livret A', 1.5), at('LDDS', 1.7)], TODAY)).toBe('Livret A 1,5 %, LDDS 1,7 %');
+    expect(groupRatesText([at('Livret A', 1.7), at('LDDS', 1.7)], TODAY)).toBe('1,7\u00A0% · Livret A, LDDS');
+    expect(groupRatesText([at('Livret A', 1.5), at('LDDS', 1.7)], TODAY)).toBe('Livret A 1,5\u00A0%, LDDS 1,7\u00A0%');
     expect([groupRatesText([], TODAY), groupRatesText([at('LEP')], TODAY)]).toEqual(['—', '— · LEP']);
   });
 

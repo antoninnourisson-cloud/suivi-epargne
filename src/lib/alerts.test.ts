@@ -105,7 +105,7 @@ describe('taux sous-optimal', () => {
     const [a] = byKind(run({ accounts: [ldds(3000), lep(8000)] }), 'better-rate');
     // 2 000 € de place sur le LEP : 2 000 × (2,5 − 1,7) % = 16 €.
     expect(a.title).toMatch(
-      /^2\s000\s€ du LDDS rapporteraient plus sur le LEP \(2,5 % au lieu de 1,7 %\) : environ 16\s€ de plus par an\.$/,
+      /^2\s000\s€ du LDDS rapporteraient plus sur le LEP \(2,5\s% au lieu de 1,7\s%\) : environ 16\s€ de plus par an\.$/,
     );
     expect(a.gain?.amount).toBeCloseTo(16, 6);
     expect(a.id).toBe('better-rate-ldds-lep');
@@ -136,6 +136,24 @@ describe('livret plein prévu', () => {
     expect(a.accountId).toBe('lep');
     // Suite laissée sur le compte courant : 500 × 1,7 % × 6,5 mois.
     expect(a.gain?.amount).toBeCloseTo(500 * 0.017 * 6.5, 6);
+  });
+
+  it('l’article suit le nom du compte, pas son type', () => {
+    const next = (name: string) =>
+      byKind(
+        run({
+          accounts: [
+            lep(9000),
+            la(22950),
+            ldds(12000),
+            acc(name, AccountType.ASSURANCE_VIE, 100, { id: 'av', interestRate: 2 }),
+          ],
+          monthlyPlan: 500,
+        }),
+        'livret-full',
+      )[0].title;
+    expect(next('Linxea Spirit')).toContain('la suite sur le Linxea Spirit.');
+    expect(next('Assurance vie')).toContain("la suite sur l'Assurance vie.");
   });
 
   it('information seulement quand c’est loin, et suggestion d’un LDDS à ouvrir', () => {
@@ -223,7 +241,7 @@ describe('place libérée après la restitution', () => {
     );
     // Livret A 1,7 % < 2,1 % : rien ; LEP : 2 500 € × (2,5 − 2,1) % = 10 €.
     expect(a.gain?.amount).toBeCloseTo(10, 6);
-    expect(a.detail).toContain("de plus que sur l'Assurance vie (2,1 % net)");
+    expect(a.detail).toContain("de plus que sur l'Assurance vie (2,1\u00A0% net)");
   });
 
   it('assurance vie en unités de compte sans taux saisi : son rendement observé, comme au Rendement', () => {

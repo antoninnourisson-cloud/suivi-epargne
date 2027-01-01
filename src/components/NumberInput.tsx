@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ambiguousThousandsMessage, isAmbiguousThousands, parseFrenchNumber } from '../lib/numbers';
-import { roundTo } from '../lib/money';
+import { isRoundEuros, roundTo } from '../lib/money';
 import { formatNumber } from '../lib/format';
 
 interface NumberInputProps {
@@ -56,7 +56,9 @@ interface NumberInputProps {
   decimals?: number;
 }
 
-const fmt = (n: number, decimals: number) => (isNaN(n) ? '' : formatNumber(n, decimals));
+/** Des euros ont deux décimales dès qu'il y a des centimes : « 90,80 », jamais « 90,8 ». */
+const fmt = (n: number, decimals: number, suffix?: string) =>
+  isNaN(n) ? '' : formatNumber(n, decimals, suffix === '€' && !isRoundEuros(n) ? 2 : 0);
 /** Valeur brute à la française pour la saisie : « 0,186 », jamais « 0.186 ». */
 const rawFrench = (n: number | undefined | null): string =>
   n === undefined || n === null || isNaN(n) ? '' : String(n).replace('.', ',');
@@ -134,7 +136,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   const outOfBoundsMsg = (n: number): string | null => {
     if (min !== undefined && n < min) return minMessage ?? NEGATIVE;
     if (max !== undefined && n > max)
-      return maxMessage ?? `Maximum : ${fmt(max, decimals)}${suffix ? ` ${suffix}` : ''}.`;
+      return maxMessage ?? `Maximum : ${fmt(max, decimals, suffix)}${suffix ? ` ${suffix}` : ''}.`;
     return null;
   };
 
@@ -204,7 +206,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         inputMode="decimal"
         aria-invalid={invalid || !!error || undefined}
         aria-describedby={[describedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined}
-        value={focused || badInput !== null ? raw : (pending ?? fmt(value, decimals))}
+        value={focused || badInput !== null ? raw : (pending ?? fmt(value, decimals, suffix))}
         placeholder={placeholder}
         onFocus={() => {
           setFocused(true);

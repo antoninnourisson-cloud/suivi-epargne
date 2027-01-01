@@ -5,7 +5,7 @@ import { AccountType } from '../types';
 import { accountCeiling } from './finance/ceilings';
 import { clockDate } from './clock';
 import { computeIncomeTax, PFU_INCOME_TAX_RATE, rateOn, type SalaryTaxEstimate } from './finance';
-import { elideDe, formatEUR, formatFraction, formatPeriod, formatRate, formatNumber } from './format';
+import { approxEUR, elideDe, formatEUR, formatFraction, formatPeriod, formatRate, formatNumber } from './format';
 import { inflationOf, realRate } from './inflation';
 import type { EmergencyFund } from './planning';
 
@@ -175,7 +175,7 @@ export const GLOSSARY: readonly GlossaryWord[] = [
     rule: "L'argent gardé disponible pour un coup dur : panne, soin, perte de revenu. Il reste sur des livrets, avant tout placement qui peut baisser.",
     mine: ({ emergency: e }) =>
       e && e.target > 0
-        ? `Votre objectif : ${e.months} mois de dépenses, soit ${eur0(e.target)}. ${e.reached ? 'Il est atteint.' : `Il manque ${eur0(e.missing)}.`}`
+        ? `Votre objectif : ${e.months} mois de dépenses, soit ${eur0(e.target)}. ${e.reached ? 'Il est atteint.' : `Il manque ${approxEUR(e.missing)}.`}`
         : null,
   },
   {

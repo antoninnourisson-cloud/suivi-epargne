@@ -9,7 +9,7 @@ import { downloadCsv } from '../../services/fileDownload';
 import { Term } from '../glossary/Term';
 import { Button, DataTable, MoneyText, StatTile, type Column, Section } from '../ui';
 import { ProgressiveOptionNote } from './ProgressiveOptionNote';
-import { cryptoThresholdNote, fmt } from './yieldText';
+import { cryptoThresholdNote } from './yieldText';
 import { REGIME_LABEL, fiscalCsvRows, flatRate, type TaxRow } from './taxModel';
 import type { YieldModel } from './useYieldModel';
 
@@ -48,12 +48,14 @@ export const WithdrawalTaxCard: React.FC<Props> = ({
       header: 'Solde',
       numeric: true,
       className: 'max-sm:hidden',
+      amount: r => r.base,
       cell: r => <MoneyText value={r.base} />,
     },
     {
       key: 'gross',
       header: `Brut acquis ${currentYear}`,
       numeric: true,
+      amount: r => r.estimatedAnnualInterest,
       cell: r => <MoneyText value={r.estimatedAnnualInterest} className="text-on-surface-variant" />,
     },
     {
@@ -61,6 +63,7 @@ export const WithdrawalTaxCard: React.FC<Props> = ({
       header: 'Net si retiré',
       numeric: true,
       className: 'max-sm:whitespace-normal',
+      amount: r => (r.tax.closesPea || r.tax.regime === 'NON_MODELISE' ? null : r.tax.netInterest),
       cell: r =>
         r.tax.closesPea ? (
           <>
@@ -77,7 +80,9 @@ export const WithdrawalTaxCard: React.FC<Props> = ({
           </>
         ) : (
           <>
-            <span className="block font-medium">{r.tax.regime === 'NON_MODELISE' ? '—' : fmt(r.tax.netInterest)}</span>
+            <span className="block font-medium">
+              {r.tax.regime === 'NON_MODELISE' ? '—' : <MoneyText value={r.tax.netInterest} />}
+            </span>
             <span className="block text-xs text-on-surface-variant">
               {REGIME_LABEL[r.tax.regime]}
               {cryptoThresholdNote(r.tax.cryptoThreshold)}

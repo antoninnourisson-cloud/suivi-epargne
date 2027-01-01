@@ -46,7 +46,7 @@ test.describe('Virements (démo)', () => {
 
     await amount.fill('500');
     await submit.click();
-    await expect(page.getByText(/^Virement de 500,00\s€ : Livret A → LDDS$/)).toBeVisible();
+    await expect(page.getByText(/^Virement de 500,00\s€\s: Livret A → LDDS$/)).toBeVisible();
     await expect(sheet).toHaveCount(0);
 
     await openAccounts(page, isMobile);

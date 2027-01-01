@@ -3,7 +3,7 @@
 import React from 'react';
 import { Check, Flag } from 'lucide-react';
 import type { Milestone } from '../../lib/motivation';
-import { formatEUR, formatPeriod } from '../../lib/format';
+import { formatEUR, formatPeriod, progressPct } from '../../lib/format';
 import { Modal } from '../Modal';
 import { Button, SheetHeader } from '../ui';
 
@@ -35,7 +35,7 @@ export const MilestonesSheet: React.FC<MilestonesSheetProps> = ({ open, onClose,
       />
       <ul className="mt-5 space-y-2">
         {milestones.map(m => {
-          const pct = Math.round((m.progress ?? 0) * 100);
+          const pct = m.achieved ? 100 : Math.min(99, progressPct(m.progress ?? 0));
           const date = forecast?.dates[m.id];
           return (
             <li

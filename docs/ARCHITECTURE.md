@@ -90,6 +90,7 @@ Liste complète et raisons : [MAINTENANCE.md §1](../MAINTENANCE.md#1-invariants
 | `src/app` | assemblage : session, verrou, navigation, bandeaux, `screens.tsx` (écrans chargés à la demande), `routes` (un fichier par groupe d'écrans), `actions` (ce que font les boutons, par domaine) |
 | `src/hooks` · `src/hooks/portfolio` | thème, veille fiscale… ; document, synchronisation, copies locales, derrière `usePortfolioData` |
 | `src/services` | Google (`drive`), Gemini, serveur, sauvegarde de secours, notifications, verrou, partage vers Pécule |
+| `src/jsx` | JSX de l'app : pose les espaces insécables des textes affichés (`src/lib/typography.ts`) |
 | `src/theme/m3.css` · `src/workers` · `src/dev` · `src/test` | couleurs générées ; simulateur hors de l'écran ; données de la démo ; fabriques, données extrêmes et bancs d'essai |
 | `public` | icônes, polices, pages publiques, `push-sw.js`, `share-sw.js`, `theme-boot.js` |
 | `scripts` | contrôles lancés par la CI (poids, rapidité, documents, serveur et site en ligne) et `m3-theme.mjs`, qui produit les couleurs |

@@ -93,7 +93,10 @@ export default defineConfig({
     __E2E_DEMO__: JSON.stringify(process.env.PECULE_E2E_BUILD === '1'),
   },
   plugins: [
-    react(),
+    // Les textes de la page reçoivent leurs espaces insécables en passant par src/jsx. Les tests unitaires
+    // gardent le JSX de React : ils comparent des phrases tapées au clavier. src/jsx a ses propres tests, et
+    // e2e/typography.spec.ts contrôle l'app construite.
+    react({ jsxImportSource: process.env.VITEST ? 'react' : '#pecule' }),
     backendOriginPlugin(),
     appVersionPlugin(),
     VitePWA({

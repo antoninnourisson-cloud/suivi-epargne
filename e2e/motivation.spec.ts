@@ -32,7 +32,7 @@ test.describe('Motivation (démo)', () => {
     await openDemo(page);
     const card = page.getByRole('region', { name: 'Bons mois', exact: true });
     await expect(card).toBeVisible();
-    await expect(card).toContainText(/Série : \d+ bons? mois/);
+    await expect(card).toContainText(/Série\s: \d+ bons? mois/);
     await expect(card).toContainText(/Joker \d{4}/);
     await expect(card.getByRole('list', { name: "Derniers mois d'épargne" }).getByRole('listitem')).not.toHaveCount(0);
     await expect(card).toContainText('Prochain jalon');
@@ -47,7 +47,7 @@ test.describe('Motivation (démo)', () => {
     );
     await expect(savings).toContainText(/Bon mois (dès 500\s€|acquis)/);
     // Le taux d'épargne lit la même fenêtre (la paie), plus le mois civil.
-    await expect(savings).toContainText(/Cette paie \d+ %/);
+    await expect(savings).toContainText(/Cette paie \d+\s%/);
   });
 
   test('le bilan du mois se valide puis disparaît', async ({ page }) => {

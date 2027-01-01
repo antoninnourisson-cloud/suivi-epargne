@@ -93,7 +93,7 @@ test.describe('Demander à Pécule (démo)', () => {
       .getByRole('button', { name: 'Demander à Pécule' })
       .click();
     const sheet = page.getByRole('dialog', { name: 'Demander à Pécule' });
-    await expect(sheet.getByText(/rubrique « Clés et services »/)).toBeVisible();
+    await expect(sheet.getByText(/rubrique «\sClés et services\s»/)).toBeVisible();
     await sheet.getByRole('button', { name: /Ajouter ma clé Gemini/ }).click();
     await expect(sheet).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Paramètres', level: 2 })).toBeVisible({ timeout: 20_000 });

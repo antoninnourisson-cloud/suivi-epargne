@@ -3,7 +3,7 @@
 // Formatage des montants, identique sur tous les écrans : « 13,50 € », « 1 250 € ».
 // ================================================
 import { parseISODate } from './dates';
-import { isRoundEuros, round2 } from './money';
+import { isRoundEuros, round2, roundTo } from './money';
 
 const EUR_CENTS = new Intl.NumberFormat('fr-FR', {
   style: 'currency',
@@ -43,25 +43,60 @@ export const withClearAmounts = <T>(build: () => T): T => {
   }
 };
 
+/** Centimes : s'il y en a, jamais, ou toujours. */
+export type EurDecimals = 'auto' | 0 | 2;
+
+/** Le signe moins, aussi large que « + » ; un trait d'union se coupe en fin de ligne. */
+const MINUS = '−';
+
 /**
- * Montant en euros, format français.
+ * Montant en euros, format français. La règle, pour tous les écrans :
+ * - un solde de banque, un mouvement ou une saisie s'écrit au centime près ('auto') ;
+ * - une synthèse, une moyenne, une projection ou un rythme s'écrit à l'euro (0) ;
+ * - dans une colonne, les centimes sont partout ou nulle part (`columnDecimals`).
  * - 'auto' (défaut) : centimes affichés sur deux chiffres seulement s'il y en a
  *   (13,50 € mais 250 €) — jamais « 13,5 € » ;
  * - 2 : toujours les centimes ;
  * - 0 : arrondi à l'euro, pour les estimations et les totaux.
  */
-export const formatEUR = (n: number, decimals: 'auto' | 0 | 2 = 'auto'): string => {
+export const formatEUR = (n: number, decimals: EurDecimals = 'auto'): string => {
   if (!Number.isFinite(n)) return '—';
   if (discreetAmounts) return DISCREET_AMOUNT;
+  return `${shownSign(n, decimals) < 0 ? MINUS : ''}${unsignedEUR(Math.abs(n), decimals)}`;
+};
+
+const unsignedEUR = (n: number, decimals: EurDecimals): string => {
   // Au centime d'abord : 199 999,4999… € issu d'une somme vaut 199 999,50 €, donc 200 000 €, comme avec les centimes.
   if (decimals === 0) return EUR_ROUND.format(round2(n));
   if (decimals === 2) return EUR_CENTS.format(n);
   return isRoundEuros(n) ? EUR_ROUND.format(n) : EUR_CENTS.format(n);
 };
 
+/**
+ * Sens d'un montant tel qu'il est écrit : 0,30 € arrondi à l'euro s'écrit « 0 € », ce n'est ni une hausse ni
+ * une baisse. À demander avant de choisir un signe, une couleur ou un mot.
+ */
+export const shownSign = (n: number, decimals: EurDecimals = 'auto'): -1 | 0 | 1 => {
+  const shown = decimals === 0 ? Math.round(Math.abs(round2(n))) : Math.abs(round2(n));
+  return shown === 0 || Number.isNaN(shown) ? 0 : n > 0 ? 1 : -1;
+};
+
 /** Idem avec un signe explicite : « +13,50 € », « −250 € » (« +•••• € » en mode discret). */
-export const formatSignedEUR = (n: number, decimals: 'auto' | 0 | 2 = 'auto'): string =>
-  `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatEUR(Math.abs(n), decimals)}`;
+export const formatSignedEUR = (n: number, decimals: EurDecimals = 'auto'): string =>
+  `${['−', '', '+'][shownSign(n, decimals) + 1]}${formatEUR(Math.abs(n), decimals)}`;
+
+/**
+ * Arrondi à l'euro, sauf sous un euro : « il manque 0,40 € », jamais « il manque 0 € ». Pour ce qui reste
+ * avant un objectif, ou une petite estimation.
+ */
+export const approxEUR = (n: number): string => formatEUR(n, Math.abs(n) < 1 ? 'auto' : 0);
+
+/**
+ * Décimales communes d'une colonne : les centimes partout dès qu'un montant en a, sinon nulle part. 'auto' et
+ * non 0 : un montant secondaire de la même case (« attendu 12,40 € ») garde les siens au lieu d'être arrondi.
+ */
+export const columnDecimals = (amounts: readonly (number | null | undefined)[]): 'auto' | 2 =>
+  amounts.some(n => typeof n === 'number' && Number.isFinite(n) && !isRoundEuros(n)) ? 2 : 'auto';
 
 /**
  * Arrondi à l'euro, en texte simple (« 1 250 € », espace ordinaire avant le symbole) :
@@ -89,11 +124,20 @@ export const formatNumber = (n: number, max = 2, min = 0): string => {
     format = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: min, maximumFractionDigits: max });
     NUMBERS.set(key, format);
   }
-  return format.format(n);
+  // Arrondi à zéro, un nombre négatif perd son signe : « 0 », jamais « -0 ».
+  const text = format.format(n);
+  return /[1-9]/.test(text) ? text : text.replace('-', '');
 };
 
 /** Taux en pourcentage, à la française : « 2,5 % ». */
-export const formatRate = (pct: number, digits = 2): string => `${formatNumber(pct, digits)} %`;
+export const formatRate = (pct: number, digits = 2): string =>
+  `${formatNumber(pct, digits).replace('-', MINUS)}\u00A0%`;
+
+/**
+ * Progression vers un seuil, en pourcentage entier : 99,6 % s'écrit 99 tant que le seuil n'est pas atteint.
+ */
+export const progressPct = (fraction: number): number =>
+  fraction >= 1 ? 100 : Math.max(0, Math.min(99, Math.floor(roundTo(fraction * 100, 6))));
 
 /** Fraction en pourcentage, au dixième : 0,186 → « 18,6 % ». */
 export const formatFraction = (fraction: number): string => formatRate(Math.round(fraction * 1000) / 10);

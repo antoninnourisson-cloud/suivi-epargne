@@ -35,6 +35,19 @@ describe('MoneyText et DeltaBadge', () => {
     render(<DeltaBadge value={120} period="sur 30 jours" />);
     expect(screen.getByText('en hausse de 120 € sur 30 jours')).toBeTruthy();
   });
+  it('« stable » quand la variation écrite vaut zéro, le sens dès qu’on voit les centimes', () => {
+    cleanup();
+    const { container, rerender } = render(<DeltaBadge value={0.3} />);
+    expect(container.textContent).toMatch(/stable/);
+    rerender(<DeltaBadge value={0.3} decimals={2} />);
+    expect(container.textContent).toMatch(/en hausse de 0,30/);
+    rerender(<DeltaBadge value={-0.04} unit="pct" />);
+    expect(container.textContent).toMatch(/stable/);
+  });
+  it('pas de couleur de gain ni de perte pour un montant qui s’écrit « 0 € »', () => {
+    const { container } = render(<MoneyText value={-0.3} decimals={0} signed tone="auto" />);
+    expect(container.innerHTML).not.toMatch(/text-loss|−/);
+  });
 });
 
 describe('MoneyText en mode discret', () => {
@@ -61,6 +74,51 @@ describe('MoneyText en mode discret', () => {
 });
 
 describe('DataTable', () => {
+  it('écrit toute une colonne de montants avec des centimes, ou sans', () => {
+    cleanup();
+    const table = (amounts: number[]) => (
+      <DataTable
+        caption="Soldes"
+        rowKey={r => r.id}
+        rows={amounts.map((v, i) => ({ id: `c${i}`, v }))}
+        columns={[
+          { key: 'id', header: 'Compte', cell: r => r.id },
+          { key: 'v', header: 'Solde', numeric: true, amount: r => r.v, cell: r => <MoneyText value={r.v} /> },
+        ]}
+      />
+    );
+    const written = () => screen.getAllByRole('cell').map(c => c.textContent?.replace(/\s/g, ' '));
+    const { rerender } = render(table([90, 12.5]));
+    expect(written()).toEqual(['90,00 €', '12,50 €']);
+    rerender(table([90, 12]));
+
+    expect(written()).toEqual(['90 €', '12 €']);
+    cleanup();
+  });
+  it('une colonne ronde n’arrondit pas un montant secondaire de la même case', () => {
+    render(
+      <DataTable
+        caption="Intérêts"
+        rowKey={r => r.id}
+        rows={[{ id: 'a', v: 10, expected: 12.4 }]}
+        columns={[
+          { key: 'id', header: 'Compte', cell: r => r.id },
+          {
+            key: 'v',
+            header: 'Acquis',
+            amount: r => r.v,
+            cell: r => (
+              <>
+                <MoneyText value={r.v} /> attendu <MoneyText value={r.expected} />
+              </>
+            ),
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('cell').textContent?.replace(/\s/g, ' ')).toBe('10 € attendu 12,40 €');
+    cleanup();
+  });
   it('a une légende, des en-têtes de colonne et de ligne', () => {
     render(
       <DataTable

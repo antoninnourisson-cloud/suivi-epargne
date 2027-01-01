@@ -100,7 +100,7 @@ describe('Lire le relevé', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lire le relevé, Assurance vie' }));
     pick();
     await waitFor(() => expect(note()).toBeTruthy());
-    expect(field('Valeur au 31 décembre, Assurance vie')).toBe('5230,5');
+    expect(field('Valeur au 31 décembre, Assurance vie')).toBe('5230,50');
     expect(field('Versements 2026, Assurance vie')).toBe('1200');
     expect(field('Taux servi 2026, Assurance vie')).toBe('2,6');
     expect(within(note()).queryByRole('alert')).toBeNull();
@@ -186,7 +186,7 @@ describe('Lire le relevé', () => {
       const done = start();
       fireEvent.change(screen.getByLabelText(DEPOSITS), { target: { value: '1300' } });
       await done;
-      expect(field(VALUE)).toBe('5230,5');
+      expect(field(VALUE)).toBe('5230,50');
       expect(field(DEPOSITS)).toBe('1300');
       expect(note().textContent).toMatch(
         /versements 1\s200,00\s€.*Modifié pendant la lecture, donc gardé : versements\./,
@@ -222,7 +222,7 @@ describe('Lire le relevé', () => {
         (screen.getByRole('button', { name: 'Lire le relevé, Assurance vie' }) as HTMLButtonElement).disabled,
       ).toBe(true);
       await done;
-      expect(field(VALUE)).toBe('5230,5');
+      expect(field(VALUE)).toBe('5230,50');
       expect(field(RATE)).toBe('2,6');
       expect(
         (screen.getByRole('button', { name: 'Lire le relevé, Assurance vie' }) as HTMLButtonElement).disabled,
@@ -235,7 +235,7 @@ describe('Lire le relevé', () => {
       first.unmount();
       await done;
       sheet(data('cle'));
-      expect(field(VALUE)).toBe('5230,5');
+      expect(field(VALUE)).toBe('5230,50');
       expect(note().textContent).toMatch(/^Lu sur le relevé/);
       expect(document.getElementById('closing-save-note')!.textContent).toMatch(/^Saisie restaurée/);
     });
@@ -259,7 +259,7 @@ describe('Lire le relevé', () => {
       pick();
     };
     read();
-    await waitFor(() => expect(field('Valeur au 31 décembre, Assurance vie')).toBe('5230,5'));
+    await waitFor(() => expect(field('Valeur au 31 décembre, Assurance vie')).toBe('5230,50'));
     fireEvent.change(screen.getByLabelText('Valeur au 31 décembre, Assurance vie'), { target: { value: '5 250' } });
     vi.mocked(extractAnnualStatement).mockRejectedValueOnce(new TypeError('Failed to fetch'));
     read();

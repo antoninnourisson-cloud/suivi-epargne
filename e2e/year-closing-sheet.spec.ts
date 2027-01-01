@@ -75,14 +75,14 @@ test.describe("Clôture de l'année : la feuille (démo, téléphone)", () => {
     await expect(interest).not.toContainText('Causes possibles');
     await setAmount(credited, field(computed - 8));
     await expect(interest).toContainText(
-      /8,00\s€ de moins que prévu\. Causes possibles : un retrait en milieu de quinzaine/,
+      /8,00\s€ de moins que prévu\. Causes possibles\s: un retrait en milieu de quinzaine/,
     );
     await interest.scrollIntoViewIfNeeded();
     await shot(page, 'r4-feuille-interets');
 
     // Restitution : capital des parents compte par compte, intérêts qui vous restent ; objectif.
     const restitution = sheet.locator('[data-step="restitution"]');
-    await expect(restitution).toContainText(/Total à rendre : 9\s500\s€/);
+    await expect(restitution).toContainText(/Total à rendre\s: 9\s500\s€/);
     await expect(restitution).toContainText(
       /Les intérêts 2026 vous restent, y compris les \d+\s€ produits par le capital de vos parents\./,
     );
@@ -99,7 +99,7 @@ test.describe("Clôture de l'année : la feuille (démo, téléphone)", () => {
     await expect(sheet).toContainText(/ntérêts? de \d+ comptes?/);
     await sheet.getByRole('button', { name: 'Fermer' }).click();
     await expect(sheet).toBeHidden();
-    await expect(goalLine).toContainText(/Objectif 2027 : .* sur 9\s000\s€/);
+    await expect(goalLine).toContainText(/Objectif 2027\s: .* sur 9\s000\s€/);
     const status = page.getByRole('status').filter({ hasText: /enregistrés?/ });
     await status.getByRole('button', { name: 'Annuler' }).click();
     await expect(goalLine).toHaveCount(0);
@@ -117,7 +117,7 @@ test.describe("Clôture de l'année : la feuille (démo, téléphone)", () => {
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: 'Fermer' }).click();
     await expect(sheet).toBeHidden();
-    await expect(goalLine).toContainText(/^Objectif 2027 : .* sur 9\s000\s€$/);
+    await expect(goalLine).toContainText(/^Objectif 2027\s: .* sur 9\s000\s€$/);
     await goalLine.scrollIntoViewIfNeeded();
     await shot(page, 'r4-accueil-objectif');
     expect(errors).toEqual([]);

@@ -37,7 +37,7 @@ export const FixedTransfersCard = ({
       headingLevel={4}
       title="Virements fixes"
       icon={Receipt}
-      summary={`${formatEUR(totalFixed, 0)} par mois`}
+      summary={`${formatEUR(totalFixed)} par mois`}
     >
       <p className="text-sm text-on-surface-variant mb-3">
         Ajoutez une charge fixe par virement sortant (ex. « Revolut commun »), sans détailler ce qu'elle paie. Les

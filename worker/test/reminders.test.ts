@@ -298,7 +298,7 @@ describe('computeReminders', () => {
       expect(r?.message.title).toBe('Bilan de septembre');
       expect(r?.message.body).toMatch(/\+300\s€ placés \(objectif 300\s€\)/);
       expect(r?.message.body).not.toContain('% de ta paie'); // paie inconnue dans ce jeu de test
-      expect(r?.message.body).toMatch(/\+30 %/);
+      expect(r?.message.body).toMatch(/\+30\s%/);
       expect(computeReminders(data, new Date(2026, 9, 4, 9), APP).some(x => x.key.startsWith('recap:'))).toBe(false);
     });
 
@@ -457,7 +457,7 @@ describe('computeReminders', () => {
         new Date(2026, 9, 1, 9),
         APP,
       ).find(x => x.key === 'recap:2026-09');
-      expect(calendar?.message.body).toMatch(/\(\+5 %\)/);
+      expect(calendar?.message.body).toMatch(/\(\+5\s%\)/);
     });
   });
 
@@ -500,7 +500,7 @@ describe('computeReminders', () => {
       const r = at(paid({ notificationPrefs: { payday: false } }), 27).find(x => x.key === 'recap:2026-10');
       expect(r?.message.title).toBe("Bilan d'octobre");
       expect(r?.message.body).toMatch(
-        /^\+620\s€ mis de côté \(objectif 650\s€, bon mois ✓\) · série de 2 · épargne 1\s620\s€ \(\+62 %\) · ≈ \d+\s€ d'intérêts sur vos livrets\.$/,
+        /^\+620\s€ mis de côté \(objectif 650\s€, bon mois ✓\) · série de 2 · épargne 1\s620\s€ \(\+62\s%\) · ≈ \d+\s€ d'intérêts sur vos livrets\.$/,
       );
       expect(r?.message.url).toBe(APP);
       // Ancienne clé (mois de versement de la paie) : pas de doublon le jour de la mise en service.
@@ -775,7 +775,7 @@ describe('computeReminders', () => {
       const body = (d: GlobalAppData) => at(d, 27).find(x => x.key === 'recap:2026-10')?.message.body;
       const quiet = data({ notificationPrefs: { payday: false } });
       const both = body({ ...quiet, accounts: [emptied, ldds] });
-      expect(both).toMatch(/^\+620\s€ mis de côté .* · épargne 1\s620\s€ \(\+62 %\)/);
+      expect(both).toMatch(/^\+620\s€ mis de côté .* · épargne 1\s620\s€ \(\+62\s%\)/);
       expect(body({ ...quiet, accounts: [ldds], closedAccounts: [emptied] })).toBe(both);
     });
 

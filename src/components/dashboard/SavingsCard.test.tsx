@@ -55,13 +55,27 @@ describe('SavingsCard', () => {
     expect(screen.getByText(/Bon mois dès 500 € : encore 180 €/)).toBeTruthy();
     expect(screen.getByText(/Le trait sur la jauge marque le seuil « bon mois »/)).toBeTruthy();
     // Taux d'épargne sur la même fenêtre : la paie, pas le mois civil (16 %, pas 0 %).
-    expect(screen.getByText(/Cette paie/).textContent).toMatch(/Cette paie 16 %/);
+    expect(screen.getByText(/Cette paie/).textContent).toMatch(/Cette paie 16\s%/);
     // La moyenne dit sur combien de paies elle porte (ici une seule paie terminée).
-    expect(screen.getByText(/Cette paie/).textContent).toMatch(/moyenne sur 1 paie 25 %/);
-    fireEvent.click(screen.getByRole('button', { name: /Épargne de septembre 2026 : 25 %/ }));
-    expect(screen.getByText(/Épargne de septembre : 25 % de la paie/)).toBeTruthy();
+    expect(screen.getByText(/Cette paie/).textContent).toMatch(/moyenne sur 1 paie 25\s%/);
+    fireEvent.click(screen.getByRole('button', { name: /Épargne de septembre 2026 : 25\s%/ }));
+    expect(screen.getByText(/Épargne de septembre : 25\s% de la paie/)).toBeTruthy();
     // Paie déclarée : pas d'invitation à la déclarer.
     expect(screen.queryByRole('button', { name: "J'ai reçu ma paie" })).toBeNull();
+  });
+
+  it('499,60 € : ni « 500 € », ni « encore 0 € » pour un seuil de 500 €', () => {
+    const p = period({ saved: 499.6 });
+    render(
+      <SavingsCard
+        gauge={savingsGauge({ saved: p.saved, goal: 773, threshold: 500, period: p, today: '2026-10-02' })}
+        period={p}
+        monthlyPay={2000}
+      />,
+    );
+    const plain = document.body.textContent?.replace(/\s/g, ' ');
+    expect(plain).toContain('499,60 €');
+    expect(plain).toContain('Bon mois dès 500 € : encore 0,40 €');
   });
 
   it('prêt étudiant : le bon mois compte ce qui a été remboursé, et la phrase le dit', () => {

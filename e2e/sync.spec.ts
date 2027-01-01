@@ -42,7 +42,7 @@ test.describe('En-tête : état de la synchronisation (démo)', () => {
     if (isMobile) await expect(page.getByRole('banner').getByRole('button', { name: 'Se déconnecter' })).toHaveCount(0);
     await addDeposit(page);
     const zone = isMobile ? page.getByRole('banner') : page.locator('aside');
-    await zone.getByRole('button', { name: /^Synchronisation : / }).click();
+    await zone.getByRole('button', { name: /^Synchronisation\s: / }).click();
     const sheet = page.getByRole('dialog', { name: 'Synchronisation avec Drive' });
     await expect(sheet.getByText('Dernière écriture sur votre Drive')).toBeVisible();
     await expect(sheet.getByText('Modifications en attente')).toBeVisible();

@@ -183,6 +183,13 @@ describe('PayReviewCard', () => {
     expect(plain()).not.toContain('Dates estimées');
   });
 
+  it('« Vos jalons » : 99 % à 100 € du but, jamais 100 % avant de l’atteindre', () => {
+    const m: Milestone = { id: 'savings-25000', title: '25 000 €', detail: '', achieved: false, progress: 0.996 };
+    render(<MilestonesSheet open onClose={() => undefined} milestones={[m]} />);
+    expect(document.body.textContent).toMatch(/99\s%/);
+    expect(document.body.textContent).not.toMatch(/100\s%/);
+  });
+
   it("s'intitule « Bilan d'octobre » (mois d'épargne), ou le titre donné par le rituel", () => {
     const onValidate = vi.fn();
     render(<PayReviewCard review={review} onValidate={onValidate} />);

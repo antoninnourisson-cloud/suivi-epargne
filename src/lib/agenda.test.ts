@@ -201,7 +201,7 @@ describe('buildAgenda', () => {
     const { events, later } = buildAgenda(data, NOW);
     expect(events.some(e => e.kind === 'maturity')).toBe(false);
     expect(later[0]).toMatchObject({ kind: 'maturity', date: '2033-11-28' });
-    expect(later[0].detail).toContain('prélèvements sociaux (17,2 %) toujours dus');
+    expect(later[0].detail).toContain('prélèvements sociaux (17,2\u00A0%) toujours dus');
   });
 
   it('PEE : annonce le déblocage du prochain versement, pas une « maturité fiscale »', () => {
@@ -249,9 +249,8 @@ describe('computeYearReview', () => {
     expect(r.netEnd).toBe(1400);
     // Livret A à 2 %, règle des quinzaines : 1 000 € sur les 24 quinzaines (20 €), + 500 € à
     // partir du 16 février sur 21 quinzaines (8,75 €), − 100 € à partir du 1er mai sur 16
-    // quinzaines (− 1,33 €) : 27,42 €.
-    expect(r.interest).toBeCloseTo(20 + 8.75 - (100 * 0.02 * 16) / 24, 10);
-    expect(r.interest).toBeCloseTo(27.42, 2);
+    // quinzaines (− 1,3333 €) : 27,4167 €, soit 27,42 € au centime, comme la banque les verse.
+    expect(r.interest).toBe(27.42);
   });
 
   it("compte par mois d'épargne : la paie du 27 décembre ouvre janvier de l'année suivante, les intérêts restent à la date réelle", () => {

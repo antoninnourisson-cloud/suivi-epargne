@@ -64,7 +64,7 @@ test.describe('J’ai besoin d’argent (démo, téléphone)', () => {
     const lines = sheet.getByRole('list', { name: 'Retraits proposés' }).getByRole('listitem');
     await expect(lines).toHaveCount(1);
     await expect(lines.first()).toContainText(/Prendre 800\s€ sur le Livret A/);
-    await expect(lines.first()).toContainText(/Coût : environ \d+\s€ d'intérêts perdus d'ici la fin de l'année\./);
+    await expect(lines.first()).toContainText(/Coût\s: environ \d+\s€ d'intérêts perdus d'ici la fin de l'année\./);
     await expect(sheet.getByText('Chaque montant sera viré sur Compte courant.')).toBeVisible();
     await shot(page, 'r2-proposition');
 
@@ -106,19 +106,19 @@ test.describe('J’ai besoin d’argent (démo, téléphone)', () => {
     await sheet.getByLabel("Montant dont j'ai besoin").fill('2400');
     await sheet.getByLabel('Pour le').fill('2026-11-20');
     await sheet.getByRole('button', { name: 'Voir où le prendre' }).click();
-    await expect(sheet.getByText(/^Le meilleur jour : le 16 novembre\./)).toBeVisible();
+    await expect(sheet.getByText(/^Le meilleur jour\s: le 16 novembre\./)).toBeVisible();
     await sheet.getByRole('button', { name: 'Prévoir le retrait' }).click();
     await expect(sheet).toBeHidden();
     await expect(page.getByRole('status').filter({ hasText: /Retrait prévu le 16 novembre/ })).toBeVisible();
     // Pas encore le jour : pas de tâche.
-    await expect(page.getByText(/^Retrait prévu : prendre/)).toHaveCount(0);
+    await expect(page.getByText(/^Retrait prévu\s: prendre/)).toHaveCount(0);
 
     // Le 16 novembre : l'app reprise au premier plan relit la date du jour.
     await page.clock.setFixedTime(new Date('2026-11-16T09:00:00'));
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     const task = page
       .locator('li')
-      .filter({ hasText: /^Retrait prévu : prendre 2\s400\s€ sur le Livret A, pour le 20 novembre\./ });
+      .filter({ hasText: /^Retrait prévu\s: prendre 2\s400\s€ sur le Livret A, pour le 20 novembre\./ });
     await expect(task).toBeVisible();
     await expect(task).toContainText('garde les intérêts de la quinzaine');
     await task.scrollIntoViewIfNeeded();

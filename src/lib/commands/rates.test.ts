@@ -54,9 +54,9 @@ describe('applyRateChanges', () => {
 
   it('un seul compte : le message le nomme ; groupe LEP seul', () => {
     const r = applyRateChanges(state(), { groups: [], accounts: [{ accountId: 'av', rate: 2.4, date: '2026-11-04' }] });
-    expect(r.ok && r.message).toBe("Taux de l'Assurance vie : 2,4 %");
+    expect(r.ok && r.message).toBe("Taux de l'Assurance vie : 2,4\u00A0%");
     const lep = applyRateChanges(state(), { groups: [{ key: 'lep', rate: 2.2, date: '2027-02-01' }], accounts: [] });
-    expect(lep.ok && lep.message).toBe('Taux du LEP : 2,2 %');
+    expect(lep.ok && lep.message).toBe('Taux du LEP : 2,2\u00A0%');
   });
 
   it('refus : rien à changer, taux ou date illisible, groupe inconnu ; compte disparu ignoré', () => {

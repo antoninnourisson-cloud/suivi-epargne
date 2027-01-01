@@ -7,6 +7,9 @@
   "engines": {
     "node": ">=24"
   },
+  "imports": {
+    "#pecule/*": "./src/jsx/*.ts"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

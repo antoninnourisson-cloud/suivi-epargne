@@ -62,7 +62,7 @@ describe('Rendement', () => {
         fiscalConfig={{ ...DEFAULT_FISCAL_CONFIG, inflation: { rate: 3, year: 2026 } }}
       />,
     );
-    expect(screen.getByText(inflationLine(/^après inflation -1,26\s%$/))).toBeTruthy();
+    expect(screen.getByText(inflationLine(/^après inflation −1,26\s%$/))).toBeTruthy();
     expect(screen.getByText(/hausse des prix de 2026, 3\s% selon l'INSEE/)).toBeTruthy();
   });
 
@@ -125,7 +125,7 @@ describe('Rendement', () => {
       within(list)
         .getAllByRole('listitem')
         .map(li => li.textContent?.replace(/\s/g, ' ')),
-    ).toEqual(['LEP20 €', 'Livret Anoté à la clôture19,20 €', 'Total39,20 €']);
+    ).toEqual(['LEP20,00 €', 'Livret Anoté à la clôture19,20 €', 'Total39,20 €']);
   });
 
   it("compte vidé puis supprimé en cours d'année : ses intérêts comptent dans l'attendu, et c'est dit", () => {
@@ -411,7 +411,7 @@ describe('Rendement', () => {
     render(<Yield accounts={[boom, recent, crypto]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);
     const note = screen.getByText('Hypothèses de rendement de la projection').parentElement!;
     expect(note.textContent).toMatch(
-      /Compte-titres : \+8\s% par an\. Sa performance observée depuis janvier 2022 \(\+[\d,]+\s% par an\) est ramenée, par prudence, entre -5\s% et \+8\s% par an/,
+      /Compte-titres : \+8\s% par an\. Sa performance observée depuis janvier 2022 \(\+[\d,]+\s% par an\) est ramenée, par prudence, entre −5\s% et \+8\s% par an/,
     );
     expect(note.textContent).toMatch(/PEA récent, Crypto : rendement à renseigner/);
     expect(note.textContent).toMatch(/crypto varie trop/);

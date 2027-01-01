@@ -67,7 +67,7 @@ test.describe('Actualiser les soldes (démo)', () => {
     // Démo : LDDS à 3 000 €, sans part parentale.
     await page.getByLabel('Ma part sur LDDS').fill('3250');
     const row = page.getByRole('button', { name: /^LDDS/ });
-    await expect(row).toContainText('en hausse de 250 €');
+    await expect(row).toContainText('en hausse de 250,00 €');
     await expect(page.getByText('1 compte modifié')).toBeVisible();
     await page.getByRole('button', { name: 'Tout enregistrer' }).click();
     await expect(page.getByText('1 compte modifié')).toBeHidden();
@@ -97,7 +97,7 @@ test.describe('Actualiser les soldes (démo)', () => {
     await expect(page.getByRole('alert')).toContainText('la part des parents deviendrait négative');
     await amount.fill('500');
     await amount.press('Enter');
-    await expect(page.getByRole('button', { name: /^Livret A/ })).toContainText('en baisse de 500 €');
+    await expect(page.getByRole('button', { name: /^Livret A/ })).toContainText('en baisse de 500,00 €');
   });
 
   test('en janvier, les intérêts de l’année écoulée sont proposés à part (hors épargne)', async ({

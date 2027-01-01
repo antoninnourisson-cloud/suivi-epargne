@@ -10,4 +10,4 @@ export const cryptoThresholdNote = (t?: CryptoThreshold) =>
     : t === 'with-this-sale'
       ? ` · avec vos ventes de l'année, ce retrait dépasserait le seuil de ${legalEUR(CRYPTO_EXEMPT_DISPOSALS)}`
       : '';
-export const signedPct = (pctValue: number) => `${pctValue > 0 ? '+' : ''}${formatRate(round2(pctValue))}`;
+export const signedPct = (pctValue: number) => `${round2(pctValue) > 0 ? '+' : ''}${formatRate(round2(pctValue))}`;

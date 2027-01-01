@@ -2658,7 +2658,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-06 · `[P2 - Craft & Polish Pro]` · Signes et arrondis incohérents : « -0 € », « +0 € », « en hausse de 0 € », deux signes moins différents, parts qui font 101 %
 
-**Statut** : `[OUVERT]` · **Lot** : 3.3 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.3) : `formatEUR` et `formatSignedEUR` décident du signe sur la valeur écrite (`shownSign`), avec le seul signe « − » ; `DeltaBadge` dit « stable » quand l'écart écrit vaut zéro ; `approxEUR` garde les centimes sous un euro ; `wholeShares` répartit des parts qui totalisent 100. Tests : `src/lib/amountRules.test.ts`, `src/components/ui/ui.test.tsx`, `src/components/dashboard/SavingsCard.test.tsx` · **Lot** : 3.3 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/format.ts:29`, `src/components/ui/DeltaBadge.tsx:19`, `src/components/dashboard/SavingsCard.tsx:37`, `src/components/dashboard/SavingsCard.tsx:71`, `src/components/dashboard/HomeMore.tsx:69`, `src/components/dashboard/AvailabilityBar.tsx:27`, `src/lib/format.ts:29-39`, `src/lib/yearReview.ts:168`, `src/lib/chartData.ts:43`, `src/components/ui/DeltaBadge.tsx:21`, `src/components/update/AccountUpdateRow.tsx:133`
 - **Preuve** : Sortie :<br>
@@ -2682,7 +2682,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-07 · `[P2 - Craft & Polish Pro]` · Le même argent s'écrit de trois façons, parfois sur un même écran
 
-**Statut** : `[OUVERT]` · **Lot** : 3.3 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.3) : règle écrite en tête de `formatEUR` ; `DataTable` choisit les centimes pour toute la colonne (`amount`), `SameDecimals` pour une liste ; `NumberInput` écrit « 90,80 ». Tests : `src/components/ui/ui.test.tsx`, `src/components/NumberInput.test.tsx`, `e2e/typography.spec.ts` (même solde sur Mes comptes, Parents et Rendement) · **Lot** : 3.3 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/format.ts:29`, `src/components/AccountTotal.tsx:17`, `src/components/AccountsView.tsx:151`, `src/components/Yield.tsx:301`, `src/components/NumberInput.tsx:19`, `src/components/ParentalShare.tsx:117`, `src/components/RestitutionPanel.tsx:171`, `src/components/AccountTotal.tsx`, `src/components/AssistantPilot.tsx:600`
 - **Preuve** : Mesure-divers : 250 € / 204,35 € / 95,07 € | 8 200 € | 8 200,00 €<br>
@@ -2701,7 +2701,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-08 · `[P2 - Craft & Polish Pro]` · Typographie : signes et unités seuls en début de ligne
 
-**Statut** : `[OUVERT]` · **Lot** : 3.3 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.3) : les textes de la page reçoivent leurs espaces insécables dans le JSX de l'app (`src/jsx`, `src/lib/typography.ts`) : aucune phrase à retoucher, aucune règle à retenir ; `formatRate` rend une espace insécable. Tests : `src/lib/typography.test.ts`, `src/jsx/jsx.test.tsx`, `e2e/typography.spec.ts` (320, 360 et 412 px) · **Lot** : 3.3 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/lib/agenda.ts:115`, `src/components/Yield.tsx:340`, `src/components/Donations.tsx:166`, `src/components/Donations.tsx:246`
 - **Preuve** : Captures en 412 px : « Livret A, LDDS, LEP / : reportez », « Rythme actuel / : ≈ 652,78 € », « dans la limite de 20 / % du revenu », « au lieu de 66 / %. »
@@ -2715,7 +2715,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-09 · `[P2 - Craft & Polish Pro]` · Échéance à l'Accueil arrondie à l'euro alors que le montant exact est enregistré
 
-**Statut** : `[OUVERT]` · **Lot** : 3.3 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.3) : l'échéance s'écrit avec ses centimes. Test : `src/lib/home.test.ts` · **Lot** : 3.3 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/homeTodos.ts:234`, `src/lib/homeTodos.ts:187`
 - **Preuve** : Mesure : échéance de 50,50 € → « Échéance du 5 janvier : Virement auto, +51 € sur Livret A ». Les tâches voisines (l.243 et l.290) montrent les centimes.
@@ -2728,7 +2728,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-10 · `[P2 - Craft & Polish Pro]` · Alertes de placement : « l'Linxea Spirit » au lieu de « le Linxea Spirit »
 
-**Statut** : `[OUVERT]` · **Lot** : 3.3 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.3) : les deux alertes passent par `elideLe`. Test : `src/lib/alerts.test.ts` · **Lot** : 3.3 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/alerts.ts:193`, `src/lib/alerts.ts:230`
 - **Preuve** : Mesure : « Votre Livret A sera plein vers mai 2027 : prévoyez la suite sur l'Linxea Spirit. »
@@ -2741,7 +2741,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-11 · `[P2 - Craft & Polish Pro]` · Jalons : « 100 % » alors que le jalon n'est pas atteint
 
-**Statut** : `[OUVERT]` · **Lot** : 3.3 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.3) : `progressPct` arrondit vers le bas et s'arrête à 99 tant que le but n'est pas atteint ; aussi pour le remplissage des livrets et les jauges. Tests : `src/lib/amountRules.test.ts`, `src/components/motivation/motivationCards.test.tsx` · **Lot** : 3.3 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/motivation/GoodMonthsCard.tsx:92`, `src/components/motivation/MilestonesSheet.tsx:33`
 - **Preuve** : Math.round((next.progress ?? 0) \* 100) dans les deux fichiers.
@@ -4031,12 +4031,12 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.2 | [AUDIT-UI-19](#audit-ui-19) | P2 | Notification à l'écran : l'information porte l'icône de réussite, et un long nom d'un seul tenant déborde | `[RÉSOLU]` |
 | 3.2 | [AUDIT-UI-20](#audit-ui-20) | P3 | Petites finitions des feuilles | `[RÉSOLU]` |
 | 3.2 | [AUDIT-UI-26](#audit-ui-26) | P3 | Sélecteur à segments : sur un écran de 320 ou 360 px, il touche le bord de sa carte ou en dépasse | `[RÉSOLU]` |
-| 3.3 | [AUDIT-UI-06](#audit-ui-06) | P2 | Signes et arrondis incohérents : « -0 € », « +0 € », « en hausse de 0 € », deux signes moins différents, parts qui font 101 % | `[OUVERT]` |
-| 3.3 | [AUDIT-UI-07](#audit-ui-07) | P2 | Le même argent s'écrit de trois façons, parfois sur un même écran | `[OUVERT]` |
-| 3.3 | [AUDIT-UI-08](#audit-ui-08) | P2 | Typographie : signes et unités seuls en début de ligne | `[OUVERT]` |
-| 3.3 | [AUDIT-UI-09](#audit-ui-09) | P2 | Échéance à l'Accueil arrondie à l'euro alors que le montant exact est enregistré | `[OUVERT]` |
-| 3.3 | [AUDIT-UI-10](#audit-ui-10) | P2 | Alertes de placement : « l'Linxea Spirit » au lieu de « le Linxea Spirit » | `[OUVERT]` |
-| 3.3 | [AUDIT-UI-11](#audit-ui-11) | P2 | Jalons : « 100 % » alors que le jalon n'est pas atteint | `[OUVERT]` |
+| 3.3 | [AUDIT-UI-06](#audit-ui-06) | P2 | Signes et arrondis incohérents : « -0 € », « +0 € », « en hausse de 0 € », deux signes moins différents, parts qui font 101 % | `[RÉSOLU]` |
+| 3.3 | [AUDIT-UI-07](#audit-ui-07) | P2 | Le même argent s'écrit de trois façons, parfois sur un même écran | `[RÉSOLU]` |
+| 3.3 | [AUDIT-UI-08](#audit-ui-08) | P2 | Typographie : signes et unités seuls en début de ligne | `[RÉSOLU]` |
+| 3.3 | [AUDIT-UI-09](#audit-ui-09) | P2 | Échéance à l'Accueil arrondie à l'euro alors que le montant exact est enregistré | `[RÉSOLU]` |
+| 3.3 | [AUDIT-UI-10](#audit-ui-10) | P2 | Alertes de placement : « l'Linxea Spirit » au lieu de « le Linxea Spirit » | `[RÉSOLU]` |
+| 3.3 | [AUDIT-UI-11](#audit-ui-11) | P2 | Jalons : « 100 % » alors que le jalon n'est pas atteint | `[RÉSOLU]` |
 | 3.4 | [AUDIT-UI-12](#audit-ui-12) | P2 | Barres du taux d'épargne : cibles qui se recouvrent, retraits dessinés vers le haut, aucun repère d'échelle | `[OUVERT]` |
 | 3.4 | [AUDIT-UI-13](#audit-ui-13) | P2 | Évolution : la courbe or se lit comme « capital des parents » alors qu'elle montre le total, et le tableau s'allonge sans fin | `[OUVERT]` |
 | 3.4 | [AUDIT-FIN-36](#audit-fin-36) | P3 | Évolution : le repère « Livret A plein » disparaît si la loi relève ensuite le plafond | `[OUVERT]` |

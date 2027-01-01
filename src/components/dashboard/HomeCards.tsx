@@ -3,7 +3,7 @@
 import React, { useId, useState } from 'react';
 import { ChevronDown, Sprout } from 'lucide-react';
 import { Button, Card, MoneyText, SegmentedButton, Section } from '../ui';
-import { formatEUR, frenchDay } from '../../lib/format';
+import { approxEUR, formatEUR, frenchDay, progressPct } from '../../lib/format';
 import { parseISODate } from '../../lib/dates';
 import { survivalLabel, type EmergencyFund } from '../../lib/planning';
 import type { AgendaEvent } from '../../lib/agenda';
@@ -78,7 +78,7 @@ export const EmergencyCard: React.FC<{ emergency: EmergencyFund; onSetMonths?: (
       aria-label="Épargne de précaution"
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(emergency.pct)}
+      aria-valuenow={progressPct(emergency.pct / 100)}
     >
       <div
         className={`h-full rounded-full ${emergency.reached ? 'bg-gain' : 'bg-primary'}`}
@@ -86,7 +86,7 @@ export const EmergencyCard: React.FC<{ emergency: EmergencyFund; onSetMonths?: (
       />
     </div>
     <p className="text-sm text-on-surface-variant mt-2">
-      {emergency.reached ? 'Atteinte. ' : `Il manque ${fmtEUR(emergency.missing)}. `}
+      {emergency.reached ? 'Atteinte. ' : `Il manque ${approxEUR(emergency.missing)}. `}
       {emergency.months} mois de dépenses ({fmtEUR(emergency.monthlySpending)} par mois), sur vos livrets et comptes
       courants, votre part seulement.
       {emergency.cashBuffer

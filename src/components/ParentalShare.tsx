@@ -7,7 +7,8 @@ import React, { useMemo } from 'react';
 import { SavingsAccount, ParentalRestitution, type FiscalConfig } from '../types';
 import { RestitutionPanel } from './RestitutionPanel';
 import { Users, User, Wallet } from 'lucide-react';
-import { formatEUR } from '../lib/format';
+import { columnDecimals, formatEUR } from '../lib/format';
+import { wholeShares } from '../lib/homeSeries';
 import { AccountTotal } from './AccountTotal';
 import { KeepParentalCard } from './KeptParentalMoney';
 import type { LoanOutflows } from '../lib/loan';
@@ -79,6 +80,8 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
   }, [accounts]);
 
   const grand = totalOwned + totalParental;
+  const [ownedShare = 0, parentalShare = 0] = wholeShares([totalOwned, totalParental]);
+  const cents = columnDecimals(rows.flatMap(r => [r.owned, r.parental]));
   // Après restitution il n'y a plus de part parentale : on ne garde que le relevé.
   const noParental = totalParental <= 0;
   const holding = accounts.filter(a => a.parentalCapital > 0).length;
@@ -129,7 +132,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
                   </span>
                 }
                 value={<MoneyText value={totalOwned} className="text-primary" />}
-                hint={`${ownedPct.toFixed(0)} % du total géré`}
+                hint={`${ownedShare} % du total géré`}
               />
               <StatTile
                 label={
@@ -138,7 +141,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
                   </span>
                 }
                 value={<MoneyText value={totalParental} className="text-parents" />}
-                hint={`${(100 - ownedPct).toFixed(0)} % du total géré`}
+                hint={`${parentalShare} % du total géré`}
               />
             </div>
             <SplitBar ownedPct={ownedPct} className="h-3 mt-5" />
@@ -183,11 +186,14 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
                           <div className="text-xs text-on-surface-variant">{r.type}</div>
                         </th>
                         <td className="px-3 py-3 text-right align-top">
-                          <MoneyText value={r.owned} className="text-primary font-medium" />
-                          <AccountTotal account={{ ownedAmount: r.owned, parentalCapital: r.parental }} />
+                          <MoneyText value={r.owned} decimals={cents} className="text-primary font-medium" />
+                          <AccountTotal
+                            account={{ ownedAmount: r.owned, parentalCapital: r.parental }}
+                            decimals={cents}
+                          />
                         </td>
                         <td className="pl-3 sm:pr-3 py-3 text-right align-top">
-                          <MoneyText value={r.parental} className="text-parents font-medium" />
+                          <MoneyText value={r.parental} decimals={cents} className="text-parents font-medium" />
                         </td>
                         <td className="hidden md:table-cell pl-3 py-3 align-middle">
                           <SplitBar ownedPct={pct} className="h-2.5" />

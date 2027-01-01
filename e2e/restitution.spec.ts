@@ -67,7 +67,7 @@ const readAccounts = async (page: Page, isMobile: boolean): Promise<Figures> => 
       const toggle = page.getByRole('button', { name: `${name} : voir les mouvements`, exact: true });
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      const tag = row.locator('xpath=following-sibling::tr[1]').getByText(/^Parents : /);
+      const tag = row.locator('xpath=following-sibling::tr[1]').getByText(/^Parents\s: /);
       parental = (await tag.count()) ? euros(await tag.textContent()) : 0;
       await toggle.click();
     } else {
@@ -102,7 +102,7 @@ test.describe('Répétition générale de la restitution', () => {
   // Le lendemain du 1er janvier, puis quinze jours plus tard : 2027 a alors commencé à rapporter.
   for (const [day, dayText, years] of [
     ['2027-01-02', '2 janvier 2027', '2026'],
-    ['2027-01-16', '16 janvier 2027', '2026 : .*2027'],
+    ['2027-01-16', '16 janvier 2027', '2026\\s: .*2027'],
   ] as const)
     test(`le ${dayText} : planifier, enregistrer, vérifier le mode solo et le relevé, puis annuler`, async ({
       page,
@@ -161,7 +161,7 @@ test.describe('Répétition générale de la restitution', () => {
       // --- 1er passage : enregistrer puis annuler aussitôt par le toast ---
       await recordRestitution(page, day);
       const toast = page.getByRole('status').filter({ hasText: 'Restitution enregistrée' });
-      await expect(toast).toContainText(/Restitution enregistrée : 9\s500\s€/);
+      await expect(toast).toContainText(/Restitution enregistrée\s: 9\s500\s€/);
       await toast.getByRole('button', { name: 'Annuler' }).click();
       await expect(page.getByRole('heading', { name: 'Restitution du capital' })).toBeVisible();
       expect(await readAccounts(page, isMobile)).toEqual(before);
@@ -173,7 +173,7 @@ test.describe('Répétition générale de la restitution', () => {
       await expect(doneTitle).toBeVisible();
       await expect(page.getByText(/rendus à vos parents\. Votre part n'a pas bougé\./)).toContainText(/^9\s500\s€/);
       await expect(page.getByText(/^Intérêts de leur capital qu'ils vous ont offerts/)).toHaveText(
-        new RegExp(` : ${years}`),
+        new RegExp(`\\s: ${years}`),
       );
       // Plus de part parentale : les cartes « Mon capital / Capital parents » disparaissent.
       await expect(page.getByText('Capital parents')).toHaveCount(0);

@@ -1,5 +1,6 @@
 // Calculs des intérêts de « Rendement » : taux de chaque compte, année en cours et année passée.
 import { AccountType, type FiscalConfig, type GlobalAppData, type SavingsAccount } from '../../types';
+import { round2 } from '../../lib/money';
 import { yearInterestByAccount } from '../../lib/yearClosing';
 import {
   nextRateChange,
@@ -93,7 +94,7 @@ export const buildLastYearRows = (
 
 export type LastYearRow = ReturnType<typeof buildLastYearRows>[number];
 
-export const lastYearTotal = (rows: readonly { amount: number }[]) => rows.reduce((s, r) => s + r.amount, 0);
+export const lastYearTotal = (rows: readonly { amount: number }[]) => round2(rows.reduce((s, r) => s + r.amount, 0));
 
 /** Un compte au moins est imposé à la source chaque année : les montants sont ceux d'après l'impôt. */
 export const isTaxedAtCredit = (accounts: SavingsAccount[], year: number, fiscalConfig: FiscalConfig) =>

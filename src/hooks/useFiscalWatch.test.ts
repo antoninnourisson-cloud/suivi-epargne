@@ -106,7 +106,7 @@ describe('choix de la source (fonctions pures)', () => {
       ['lddsCeiling', true],
       ['socialChargesGeneral', true],
     ]);
-    expect(r.rows[2].value).toBe('18,6 %');
+    expect(r.rows[2].value).toBe('18,6\u00A0%');
     expect(r.issues).toEqual(['Dons : réponse illisible']);
     expect(r.neurons).toBe(1500);
   });
@@ -161,6 +161,35 @@ describe('useFiscalWatch', () => {
     gemini.ask.mockReset();
   });
   afterEach(cleanup);
+
+  it('une proposition écartée avant le changement d’espaces reste écartée, et « Annuler » la rend', async () => {
+    backend.getServer.mockResolvedValue(
+      server(new Date().toISOString(), {
+        inflation: { value: 1.4, year: 2026, source: 'https://www.insee.fr/fr/statistiques', quote: '1,4 %' },
+        livretACeiling: {
+          value: 23500,
+          source: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2365',
+          quote: 'est de 23 500 €',
+        },
+      }),
+    );
+    const first = renderHook(() => useFiscalWatch('', DEFAULT_FISCAL_CONFIG, [la], true));
+    await waitFor(() => expect(first.result.current.proposals.length).toBeGreaterThan(0));
+    const [proposal] = first.result.current.proposals;
+    act(() => first.result.current.dismiss(proposal));
+    first.unmount();
+    // Texte enregistré par une ancienne version, avec d'autres espaces.
+    const stored = JSON.parse(localStorage.getItem('fiscal_watch') ?? '{}') as StoredWatch;
+    const old = (stored.dismissed ?? []).map(s => s.replace(/\s/g, '\u00A0'));
+    expect(old).toHaveLength(1);
+    localStorage.setItem('fiscal_watch', JSON.stringify({ ...stored, dismissed: old }));
+    const { result } = renderHook(() => useFiscalWatch('', DEFAULT_FISCAL_CONFIG, [la], true));
+    await waitFor(() => expect(result.current.checkedAt).toBeTruthy());
+    await act(async () => Promise.resolve());
+    expect(result.current.proposals.map(p => p.key)).not.toContain(proposal.key);
+    act(() => result.current.restore([proposal]));
+    await waitFor(() => expect(result.current.proposals.map(p => p.key)).toContain(proposal.key));
+  });
 
   it("utilise le résultat récent du serveur, sans appeler Gemini, et propose l'écart", async () => {
     backend.getServer.mockResolvedValue(server(new Date(Date.now() - 86_400_000).toISOString()));

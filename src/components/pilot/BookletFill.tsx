@@ -2,6 +2,7 @@
 // qu'il explique) : part des parents (rôle « parents », l'or de Pécule partout), part propre
 // (primaire), plafond.
 import React, { useId } from 'react';
+import { progressPct } from '../../lib/format';
 import { MoneyText } from '../ui';
 
 interface BookletStat {
@@ -35,7 +36,7 @@ export const BookletFill: React.FC<{ booklets: BookletStat[]; className?: string
               <div className="flex justify-between gap-3 text-sm">
                 <span className="text-on-surface min-w-0 truncate">{b.name}</span>
                 <span className="tabular-nums text-on-surface">
-                  {Math.round(b.totalPct)} %
+                  {b.totalPct >= 100 ? Math.round(b.totalPct) : progressPct(b.totalPct / 100)} %
                   {b.totalPct >= 100 && <span className="ml-2 text-gain font-medium">Plein</span>}
                 </span>
               </div>

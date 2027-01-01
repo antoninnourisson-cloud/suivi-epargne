@@ -40,7 +40,9 @@ export type WatchSource = 'server' | 'gemini';
 
 const read = (): StoredWatch => readStoredWatch(lsGetJSON<unknown>(KEY, null));
 const write = (s: StoredWatch) => lsSetJSON(KEY, s);
-const signature = (p: FiscalProposal) => `${p.key}=${p.proposed}`;
+/** Une proposition écartée le reste, quelle que soit l'espace (ordinaire ou insécable) de sa mise en forme. */
+const plainSpaces = (s: string) => s.replace(/\s/g, ' ');
+const signature = (p: FiscalProposal) => plainSpaces(`${p.key}=${p.proposed}`);
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const SERVER_RESULT_MAX_AGE_DAYS = 8;
@@ -205,7 +207,7 @@ export const useFiscalWatch = (
 
   const proposals = useMemo(() => {
     if (!eng || !picked.result || !fiscal) return NO_PROPOSALS;
-    const dismissed = new Set(stored.dismissed || []);
+    const dismissed = new Set((stored.dismissed || []).map(plainSpaces));
     return eng.diffFiscalWatch(picked.result, fiscal, accounts).filter(p => !dismissed.has(signature(p)));
   }, [eng, picked.result, stored.dismissed, fiscal, accounts]);
 
@@ -236,7 +238,7 @@ export const useFiscalWatch = (
     (ps: readonly FiscalProposal[]) =>
       setStored(prev => {
         const gone = new Set(ps.map(signature));
-        const next = { ...prev, dismissed: (prev.dismissed || []).filter(x => !gone.has(x)) };
+        const next = { ...prev, dismissed: (prev.dismissed || []).filter(x => !gone.has(plainSpaces(x))) };
         write(next);
         return next;
       }),

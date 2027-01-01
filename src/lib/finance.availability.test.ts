@@ -326,7 +326,9 @@ describe('libellé de maturité', () => {
     )!;
     const t = describeMaturity({ type: AccountType.PEA }, m, CFG);
     expect(t.short).toBe('Sans impôt sur le revenu dans 3 mois');
-    expect(t.detail).toBe('Gains sans impôt sur le revenu ; les prélèvements sociaux (18,6 %) restent dus au retrait');
+    expect(t.detail).toBe(
+      'Gains sans impôt sur le revenu ; les prélèvements sociaux (18,6\u00A0%) restent dus au retrait',
+    );
   });
 
   it('assurance vie : impôt réduit au-delà de l’abattement, 17,2 % de prélèvements sociaux', () => {
@@ -338,7 +340,7 @@ describe('libellé de maturité', () => {
     const t = describeMaturity({ type: AccountType.ASSURANCE_VIE }, m, CFG);
     expect(t.short).toBe('Impôt réduit dans 27 mois');
     expect(t.detail).toMatch(
-      /^Impôt sur le revenu réduit à 7,5 % au-delà de 4\s600\s€ de gains retirés par an ; prélèvements sociaux \(17,2 %\) toujours dus$/,
+      /^Impôt sur le revenu réduit à 7,5\s% au-delà de 4\s600\s€ de gains retirés par an ; prélèvements sociaux \(17,2\s%\) toujours dus$/,
     );
   });
 });

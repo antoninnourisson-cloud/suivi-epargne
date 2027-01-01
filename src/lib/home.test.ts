@@ -844,6 +844,32 @@ describe('liste « À faire »', () => {
     });
   });
 
+  it('échéance : le montant exact qui sera enregistré, avec ses centimes', () => {
+    const la = acc('la', AccountType.LIVRET_A, 100, { name: 'Livret A' });
+    const text = (amount: number) =>
+      buildHomeTodos(
+        base({
+          accounts: [la],
+          dueRecurring: [
+            {
+              recurring: {
+                id: 'r1',
+                label: 'Virement',
+                amount,
+                type: 'IN',
+                accountId: 'la',
+                dayOfMonth: 5,
+                active: true,
+              },
+              dueDate: '2026-10-05',
+            },
+          ],
+        }),
+      ).find(t => t.key.startsWith('rec-'))?.text;
+    expect(text(50.5)).toMatch(/: Virement, \+50,50\s€ sur Livret A$/);
+    expect(text(50)).toMatch(/: Virement, \+50\s€ sur Livret A$/);
+  });
+
   it('keeps the historic keys (snoozes depend on them) and names actions', () => {
     const la = acc('la', AccountType.LIVRET_A, 100, { name: 'Livret A' });
     const recurring = {
@@ -1084,7 +1110,7 @@ describe('liste « À faire »', () => {
     const todos = buildHomeTodos(base({ rateChanges, staleRates, can: { ...can, rateChanges: true } }));
     const t = todos.find(x => x.key === 'rate-changes')!;
     expect(t.text).toBe(
-      'Les taux ont changé : LDDS 1,7 % → 1,5 % au 1er février 2027 ; LEP 2,7 % → 2,5 % au 1er novembre.',
+      'Les taux ont changé : LDDS 1,7 % → 1,5\u00A0% au 1er février 2027 ; LEP 2,7 % → 2,5\u00A0% au 1er novembre.',
     );
     expect(t.pinned).toBe(true);
     expect(t.primary).toEqual({ label: 'Voir et appliquer', action: { type: 'open-rate-changes' } });

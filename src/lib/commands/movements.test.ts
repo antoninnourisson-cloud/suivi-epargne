@@ -122,7 +122,7 @@ describe('deleteMovement', () => {
     const s0 = state(); // ajout de 9 000 €, il leur reste 7 000 €
     const r = deleteMovement(s0, { accountId: 'la', movementId: 'p+' });
     expect(r).toMatchObject({ ok: false, code: 'forbidden' });
-    expect(r.ok ? '' : r.error).toMatch(/la part de vos parents sur Livret A passerait à -2\s000,00\s€/);
+    expect(r.ok ? '' : r.error).toMatch(/la part de vos parents sur Livret A passerait à −2\s000,00\s€/);
   });
 
   it('un ajout des parents encore entier se supprime, et s’annule à l’identique', () => {
@@ -189,7 +189,7 @@ describe('deleteMovement', () => {
     };
     const plan = planMovementDeletion(s0.accounts, 'l', 'i');
     expect(plan).toMatchObject({ ok: false, code: 'forbidden' });
-    expect(!plan.ok && plan.error).toMatch(/passerait à -4\s900,00\s€/);
+    expect(!plan.ok && plan.error).toMatch(/passerait à −4\s900,00\s€/);
     expect(deleteMovement(s0, { accountId: 'l', movementId: 'i' })).toMatchObject({ ok: false, code: 'forbidden' });
     // Le retrait, lui, se supprime.
     expect(deleteMovement(s0, { accountId: 'l', movementId: 'o' }).ok).toBe(true);
