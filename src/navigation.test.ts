@@ -15,6 +15,7 @@ import {
   SCREEN_SHORT_LABELS,
   SCREEN_TABS,
   SIDE_SCREENS,
+  isWidePlace,
   tabsOf,
   VIEW_ALIASES,
   visiblePlace,
@@ -80,6 +81,16 @@ describe('écrans et onglets', () => {
       tab: 'balances',
     });
     expect(visiblePlace({ screen: 'accounts', tab: 'parents' }, [])).toEqual({ screen: 'accounts', tab: 'parents' });
+  });
+});
+
+describe('largeur', () => {
+  it('toute la largeur pour comparer, une colonne de lecture ailleurs, onglet par onglet', () => {
+    expect(isWidePlace({ screen: 'dashboard' })).toBe(true);
+    expect(isWidePlace({ screen: 'analyses', tab: 'yield' })).toBe(true);
+    expect(isWidePlace({ screen: 'analyses', tab: 'simulator' })).toBe(true);
+    expect(isWidePlace({ screen: 'analyses', tab: 'agenda' })).toBe(false);
+    expect(isWidePlace({ screen: 'settings' })).toBe(false);
   });
 });
 

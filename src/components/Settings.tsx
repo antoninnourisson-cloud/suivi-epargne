@@ -305,7 +305,7 @@ export const Settings: React.FC<SettingsProps> = ({
   );
 
   return (
-    <div className="max-w-3xl mx-auto animate-fade-in">
+    <div className="animate-fade-in">
       <PageHeader
         title="Paramètres"
         subtitle="Touchez une carte pour l'ouvrir."

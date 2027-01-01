@@ -66,7 +66,7 @@ export const RateTableCard: React.FC<Props> = ({ rows, today, currentYear, infla
       key: 'base',
       header: 'Solde',
       numeric: true,
-      className: 'max-sm:hidden',
+      className: '@max-xl:hidden',
       amount: r => r.base,
       cell: r => <MoneyText value={r.base} />,
     },
@@ -80,7 +80,7 @@ export const RateTableCard: React.FC<Props> = ({ rows, today, currentYear, infla
       cell: r => (
         <>
           <MoneyText value={r.accrued} className="block font-medium text-gain" />
-          <span className="sm:hidden block text-xs text-on-surface-variant">
+          <span className="@xl:hidden block text-xs text-on-surface-variant">
             attendu <MoneyText value={r.expected} />
             {r.estimated && ESTIMATED_NOTE}
           </span>
@@ -91,7 +91,7 @@ export const RateTableCard: React.FC<Props> = ({ rows, today, currentYear, infla
       key: 'expected',
       header: 'Attendu 31/12',
       numeric: true,
-      className: 'max-sm:hidden',
+      className: '@max-xl:hidden',
       amount: r => r.expected,
       cell: r => (
         <>
@@ -104,7 +104,7 @@ export const RateTableCard: React.FC<Props> = ({ rows, today, currentYear, infla
       key: 'annual',
       header: 'Rythme / an',
       numeric: true,
-      className: 'max-sm:hidden',
+      className: '@max-xl:hidden',
       amount: r => r.annual,
       cell: r => <MoneyText value={r.annual} className="text-on-surface-variant" />,
     },

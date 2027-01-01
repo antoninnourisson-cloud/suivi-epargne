@@ -84,67 +84,74 @@ export const Yield: React.FC<YieldProps> = ({
     <div className="space-y-6 animate-fade-in">
       <PageHeader title="Rendement" subtitle="Ce que vos comptes vous rapportent." />
 
-      <InterestSummary
-        currentYear={currentYear}
-        expected={model.expected}
-        accruedTotal={model.accruedTotal}
-        closedTotal={model.closedTotal}
-        taxedAtCredit={model.taxedAtCredit}
-        beforeCharges={model.beforeCharges}
-        totalAnnual={model.totalAnnual}
-        showParental={model.showParental}
-      />
+      {/* Grand écran : ce que l'argent rapporte à gauche, ce qui peut changer à droite. */}
+      <div className="grid grid-cols-1 wide:grid-cols-2 gap-6 items-start">
+        <div className="min-w-0 space-y-6">
+          <InterestSummary
+            currentYear={currentYear}
+            expected={model.expected}
+            accruedTotal={model.accruedTotal}
+            closedTotal={model.closedTotal}
+            taxedAtCredit={model.taxedAtCredit}
+            beforeCharges={model.beforeCharges}
+            totalAnnual={model.totalAnnual}
+            showParental={model.showParental}
+          />
 
-      {lastYearRows.length > 0 && (
-        <LastYearInterestCard lastYear={model.lastYear} rows={lastYearRows} total={model.lastYearTotal} />
-      )}
+          {lastYearRows.length > 0 && (
+            <LastYearInterestCard lastYear={model.lastYear} rows={lastYearRows} total={model.lastYearTotal} />
+          )}
 
-      <IdleCashNotice
-        staleCurrent={model.staleCurrent}
-        hasCash={model.hasCash}
-        idle={model.idle}
-        onConfirmBalance={onConfirmBalance}
-      />
+          <IdleCashNotice
+            staleCurrent={model.staleCurrent}
+            hasCash={model.hasCash}
+            idle={model.idle}
+            onConfirmBalance={onConfirmBalance}
+          />
 
-      <RateTableCard rows={model.rows} today={today} currentYear={currentYear} inflation={model.inflation} />
+          <RateTableCard rows={model.rows} today={today} currentYear={currentYear} inflation={model.inflation} />
 
-      {performance.length > 0 && <PerformanceCard performance={performance} />}
+          {performance.length > 0 && <PerformanceCard performance={performance} />}
+        </div>
 
-      {per && (
-        <PerCard
-          per={per}
-          currentYear={currentYear}
-          retirementCeiling={retirementCeiling}
-          onSaveRetirementCeiling={onSaveRetirementCeiling}
-        />
-      )}
+        <div className="min-w-0 space-y-6">
+          {per && (
+            <PerCard
+              per={per}
+              currentYear={currentYear}
+              retirementCeiling={retirementCeiling}
+              onSaveRetirementCeiling={onSaveRetirementCeiling}
+            />
+          )}
 
-      <ProjectionAssumptionsNote assumptions={projection.assumptions} />
-      <SplitProjectionCard
-        loanOut={loanOut}
-        accounts={accounts}
-        assumedRates={projection.rates}
-        fiscalConfig={fiscalConfig}
-        monthPlan={monthPlan}
-        savingsSplit={savingsSplit}
-        restitutionInMonths={restitutionInMonths}
-      />
+          <ProjectionAssumptionsNote assumptions={projection.assumptions} />
+          <SplitProjectionCard
+            loanOut={loanOut}
+            accounts={accounts}
+            assumedRates={projection.rates}
+            fiscalConfig={fiscalConfig}
+            monthPlan={monthPlan}
+            savingsSplit={savingsSplit}
+            restitutionInMonths={restitutionInMonths}
+          />
 
-      {(latentRows.length > 0 || missingDeposits.length > 0) && (
-        <LatentGainsCard latentRows={latentRows} missingDeposits={missingDeposits} fiscalConfig={fiscalConfig} />
-      )}
+          {(latentRows.length > 0 || missingDeposits.length > 0) && (
+            <LatentGainsCard latentRows={latentRows} missingDeposits={missingDeposits} fiscalConfig={fiscalConfig} />
+          )}
 
-      {model.taxableRows.length > 0 && (
-        <WithdrawalTaxCard
-          today={today}
-          currentYear={currentYear}
-          fiscalConfig={fiscalConfig}
-          taxableRows={model.taxableRows}
-          netRows={model.netRows}
-          totals={model.totals}
-          progressiveOption={model.progressiveOption}
-        />
-      )}
+          {model.taxableRows.length > 0 && (
+            <WithdrawalTaxCard
+              today={today}
+              currentYear={currentYear}
+              fiscalConfig={fiscalConfig}
+              taxableRows={model.taxableRows}
+              netRows={model.netRows}
+              totals={model.totals}
+              progressiveOption={model.progressiveOption}
+            />
+          )}
+        </div>
+      </div>
     </div>
   );
 };

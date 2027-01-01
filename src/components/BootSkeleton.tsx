@@ -41,9 +41,13 @@ export const BootSkeleton: React.FC<{ message?: string }> = ({ message = 'Charge
           {message}
         </p>
         {/* L'Accueil qui arrive : le chiffre, « À faire », l'épargne du mois. */}
-        <Block className="h-60" />
-        <Block className="h-96" />
-        <Block className="h-48" />
+        <div className="flex flex-col gap-4 wide:flex-row wide:items-start">
+          <div className="wide:flex-1 space-y-4">
+            <Block className="h-60" />
+            <Block className="h-96" />
+          </div>
+          <Block className="h-48 wide:flex-1" />
+        </div>
       </div>
     </main>
     <div

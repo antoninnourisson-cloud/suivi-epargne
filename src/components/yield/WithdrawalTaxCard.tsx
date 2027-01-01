@@ -48,7 +48,7 @@ export const WithdrawalTaxCard: React.FC<Props> = ({
       key: 'base',
       header: 'Solde',
       numeric: true,
-      className: 'max-sm:hidden',
+      className: '@max-xl:hidden',
       amount: r => r.base,
       cell: r => <MoneyText value={r.base} />,
     },

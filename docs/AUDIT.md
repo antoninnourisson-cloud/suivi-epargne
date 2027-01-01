@@ -2928,7 +2928,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-16 · `[P3 - Évolution Produit]` · Sur ordinateur, l'app est une seule colonne étirée
 
-**Statut** : `[OUVERT]` · **Lot** : 3.9 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.9) : colonne de lecture de 720 px au plus, calée à gauche ; Accueil et Rendement sur deux colonnes dès 1 200 px ; les tableaux de Rendement suivent leur propre largeur ; « Demander à Pécule » est un bouton à contour. Tests : `e2e/desktop.spec.ts`, `navigation.test.ts` · **Lot** : 3.9 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `src/app/AppShell.tsx:138`, `src/components/Dashboard.tsx:436`
 - **Preuve** : Capture à 1 440 px : cartes de 1 088 px de large, barres de disponibilité et d'objectif sur toute la largeur, deux chiffres perdus à gauche d'une ligne vide. Dans le menu, « Demander à Pécule » et l'écran sélectionné ont la même pilule verte.
@@ -4062,7 +4062,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.8 | [AUDIT-UX-24](#audit-ux-24) | P2 | Paramètres : « Modifications enregistrées » s'affiche avant l'écriture sur Drive | `[OUVERT]` |
 | 3.8 | [AUDIT-UX-25](#audit-ux-25) | P2 | Projection selon la répartition : liste vide sans explication, et « le plus élevé » affiché plusieurs fois à égalité | `[OUVERT]` |
 | 3.8 | [AUDIT-UX-31](#audit-ux-31) | P3 | L'écran d'attente ne ressemble à aucun écran réel | `[OUVERT]` |
-| 3.9 | [AUDIT-UI-16](#audit-ui-16) | P3 | Sur ordinateur, l'app est une seule colonne étirée | `[OUVERT]` |
+| 3.9 | [AUDIT-UI-16](#audit-ui-16) | P3 | Sur ordinateur, l'app est une seule colonne étirée | `[RÉSOLU]` |
 | 4.1 | [AUDIT-UX-02](#audit-ux-02) | P2 | Des saisies et des lectures payées en quota sont perdues sans confirmation ni « Annuler » | `[OUVERT]` |
 | 4.1 | [AUDIT-UX-04](#audit-ux-04) | P2 | Geste Retour d'Android sans effet dans les feuilles en plusieurs étapes | `[OUVERT]` |
 | 4.1 | [AUDIT-UX-14](#audit-ux-14) | P2 | Barème de l'impôt : une tranche se supprime d'un toucher, sans question ni « Annuler » | `[OUVERT]` |

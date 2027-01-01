@@ -8,7 +8,15 @@ import { Eye, EyeOff, LogOut, Moon, Search, Sun } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { SeasonMark } from '../components/SeasonMark';
 import { openSettingsSection } from '../components/settings/sections';
-import { SCREEN_ICONS, SCREEN_LABELS, SIDE_SCREENS, type Place, type Screen, type View } from '../navigation';
+import {
+  SCREEN_ICONS,
+  SCREEN_LABELS,
+  SIDE_SCREENS,
+  type Place,
+  type Screen,
+  type View,
+  isWidePlace,
+} from '../navigation';
 import { APP_VERSION } from '../appVersion';
 import type { SyncPhase } from '../lib/sync/syncStatus';
 import { PullToSync } from './PullToSync';
@@ -243,7 +251,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         // La seule marge de bas de page de l'app : la barre (80 px) et le bouton « Mouvement » (80 px).
         className="outline-none flex-1 bg-surface p-4 md:p-8 overflow-y-auto relative h-dvh pb-[calc(10rem+env(safe-area-inset-bottom))] md:pb-12"
       >
-        <div className="max-w-7xl mx-auto">{children}</div>
+        <div className="max-w-7xl mx-auto">
+          <div className={isWidePlace(place) ? undefined : 'max-w-180'}>{children}</div>
+        </div>
       </main>
       {overlays}
       <SyncDetailSheet

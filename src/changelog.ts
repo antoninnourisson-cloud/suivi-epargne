@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01-8',
+    date: '2027-01-01',
+    title: 'Un écran d’ordinateur mieux rempli',
+    items: [
+      'Sur ordinateur, l’Accueil et Rendement passent sur deux colonnes : tout se voit presque sans défiler.',
+      'Les autres écrans gardent une largeur facile à lire, et le titre ne bouge plus d’un onglet à l’autre.',
+      '« Demander à Pécule » ressemble maintenant à un bouton, et non à l’écran ouvert.',
+      'Sur le téléphone, seul ce bouton change.',
+    ],
+  },
+  {
     version: '2027.01.01-7',
     date: '2027-01-01',
     title: 'Moins de texte, et un seul mot par chose',

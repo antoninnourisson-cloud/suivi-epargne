@@ -63,7 +63,11 @@ const TODO_ICONS: Record<HomeTodoIcon, TodoSpec['icon']> = {
 /** Premier lancement. Le total de départ est retenu : le premier compte fera monter le chiffre depuis zéro. */
 const EmptyHome = ({ actions }: { actions: HomeActions }) => {
   useCountUp(0);
-  return <WelcomeCard onAddAccount={actions.addAccount} onNavigate={actions.navigate} />;
+  return (
+    <div className="max-w-180">
+      <WelcomeCard onAddAccount={actions.addAccount} onNavigate={actions.navigate} />
+    </div>
+  );
 };
 
 /** « À faire » : chaque tâche avec son icône et ses boutons, la routine du mois à côté du titre. */
@@ -90,7 +94,7 @@ const HomeTodos = ({ model, doc, actions }: { model: HomeModel; doc: DashboardPr
   return <TodoList items={items} snooze={snooze} note={note} />;
 };
 
-/** Ce qui arrive, et les bons mois : côte à côte sur un grand écran. */
+/** Ce qui arrive, et les bons mois : côte à côte quand l'Accueil n'a qu'une colonne large. */
 const HomeRest = ({ model, actions }: { model: HomeModel; actions: HomeActions }) => {
   const { goodMonths, freshMilestones } = model.motivation;
   const { debits } = model.figures;
@@ -99,7 +103,7 @@ const HomeRest = ({ model, actions }: { model: HomeModel; actions: HomeActions }
   const hasAgenda = model.agenda.length > 0 || debits.length > 0;
   if (!hasMonths && !hasAgenda) return null;
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-2 wide:grid-cols-1 gap-4 items-start">
       {hasAgenda && <AgendaCard events={model.agenda} debits={debits} onNavigate={actions.navigate} />}
       {hasMonths && (
         <GoodMonthsLine
@@ -114,6 +118,8 @@ const HomeRest = ({ model, actions }: { model: HomeModel; actions: HomeActions }
 };
 
 const NO_ACTIONS: HomeActions = {};
+/** Une colonne vide s'efface : l'autre prend toute la largeur. */
+const HOME_COLUMN = 'min-w-0 wide:flex-1 space-y-4 empty:hidden';
 
 export const Dashboard: React.FC<DashboardProps> = ({ askSlot, ...props }) => {
   const { doc, derived = {}, actions = NO_ACTIONS } = props;
@@ -143,29 +149,38 @@ export const Dashboard: React.FC<DashboardProps> = ({ askSlot, ...props }) => {
       <PageHeader visuallyHidden title="Accueil" />
       {brief && <DailyBrief today={today} text={brief} />}
 
-      {/* 1. Où j'en suis : le chiffre principal, sa tendance et sa disponibilité. */}
-      <HomeHero figures={figures} hasParentalCapital={doc.accounts.some(a => a.parentalCapital > 0)} />
+      {/* Grand écran : où j'en suis et quoi faire à gauche, le mois et la suite à droite. */}
+      <div className="flex flex-col gap-4 wide:flex-row wide:items-start">
+        <div className={HOME_COLUMN}>
+          {/* 1. Où j'en suis : le chiffre principal, sa tendance et sa disponibilité. */}
+          <HomeHero figures={figures} hasParentalCapital={doc.accounts.some(a => a.parentalCapital > 0)} />
 
-      {/* 2. Ce qu'il y a à faire : la paie, la routine du mois et les alertes, dans une seule liste. */}
-      <HomeTodos model={model} doc={doc} actions={actions} />
+          {/* 2. Ce qu'il y a à faire : la paie, la routine du mois et les alertes, dans une seule liste. */}
+          <HomeTodos model={model} doc={doc} actions={actions} />
+        </div>
 
-      {/* 3. Le mois : bilan du précédent (s'il n'a pas été vu dans le rituel de paie), puis celui en cours. */}
-      {showPayReview && payReview && (
-        <FoldedPayReview
-          review={payReview}
-          open={model.reviewOpen}
-          lines={model.reviewLines}
-          onOpen={model.openReview}
-          onAction={actions.navigate}
-          onValidate={() => actions.validatePayReview?.(payReview.key)}
-        />
-      )}
-      {model.showSavingsCard && <SavingsCard gauge={model.gauge} period={period} yearGoal={yearGoal ?? undefined} />}
+        <div className={HOME_COLUMN}>
+          {/* 3. Le mois : bilan du précédent (s'il n'a pas été vu dans le rituel de paie), puis celui en cours. */}
+          {showPayReview && payReview && (
+            <FoldedPayReview
+              review={payReview}
+              open={model.reviewOpen}
+              lines={model.reviewLines}
+              onOpen={model.openReview}
+              onAction={actions.navigate}
+              onValidate={() => actions.validatePayReview?.(payReview.key)}
+            />
+          )}
+          {model.showSavingsCard && (
+            <SavingsCard gauge={model.gauge} period={period} yearGoal={yearGoal ?? undefined} />
+          )}
 
-      {/* 4. Ce qui arrive, et les bons mois. */}
-      <HomeRest model={model} actions={actions} />
-      {askSlot}
-      <InstallPrompt />
+          {/* 4. Ce qui arrive, et les bons mois. */}
+          <HomeRest model={model} actions={actions} />
+          {askSlot}
+          <InstallPrompt />
+        </div>
+      </div>
 
       {/* 5. Pour aller plus loin : repliable, mémorisé ; rien n'est calculé tant que c'est replié. */}
       <div>

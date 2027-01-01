@@ -67,6 +67,13 @@ export interface Place {
   tab?: ScreenTab;
 }
 
+/**
+ * Endroits qui servent à comparer : toute la largeur, sur deux colonnes. Les autres se lisent ou se
+ * remplissent : 720 px au plus, calés à gauche pour que titre et onglets ne bougent pas.
+ */
+const WIDE: ReadonlySet<string> = new Set(['dashboard', 'yield', 'simulator']);
+export const isWidePlace = ({ screen, tab }: Place): boolean => WIDE.has(tab ?? screen);
+
 export const SCREEN_LABELS: Record<Screen, string> = {
   dashboard: 'Accueil',
   update: 'Actualiser les soldes',

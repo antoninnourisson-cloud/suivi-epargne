@@ -13,7 +13,8 @@ export interface Column<R> {
   numeric?: boolean;
   /** Montants écrits par la ligne : les `MoneyText` de la colonne ont alors tous des centimes, ou aucun. */
   amount?: (row: R) => Amount | readonly Amount[];
-  /** Classes ajoutées à l'en-tête et aux cellules (ex. `max-sm:hidden` : colonne masquée sur téléphone). */
+  /** Classes ajoutées à l'en-tête et aux cellules (ex. `max-sm:hidden` : colonne masquée sur téléphone ;
+   * `@max-xl:hidden` : masquée quand le tableau lui-même est étroit, comme dans une demi-largeur). */
   className?: string;
 }
 
@@ -36,7 +37,7 @@ export const DataTable = <R,>({
 }: DataTableProps<R>) => {
   const amounts = columns.map(c => rows.flatMap(r => c.amount?.(r) ?? []));
   return (
-    <div className={`overflow-x-auto ${className}`}>
+    <div className={`@container overflow-x-auto ${className}`}>
       <table className="w-full text-sm tabular-nums">
         <caption className={showCaption ? 'text-left text-sm font-medium text-on-surface-variant pb-2' : 'sr-only'}>
           {caption}

@@ -51,7 +51,6 @@ const OWN_CUT: Record<string, string> = {
 const OWN_CONTAINER: Record<string, string> = {
   'app/AppShell.tsx': 'entrée active du menu',
   'components/Agenda.tsx': "icône ronde d'une échéance, par nature",
-  'components/AskNavButton.tsx': 'bouton du menu',
   'components/BottomNav.tsx': 'entrée active de la barre',
   'components/Button.tsx': 'variante du bouton',
   'components/ErrorBoundary.tsx': "icône ronde d'un écran en panne",

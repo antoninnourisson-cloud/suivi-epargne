@@ -23,7 +23,7 @@ const FiscalClock: React.FC<{ items: FiscalClockItem[] }> = ({ items }) => {
   return (
     <div className="space-y-6">
       <p className="text-base text-on-surface">{fiscalClockSummary(items)}</p>
-      <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Échéances fiscales">
+      <ul className="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-label="Échéances fiscales">
         {items.map(item => (
           <li
             key={item.id}
