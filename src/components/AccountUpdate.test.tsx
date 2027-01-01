@@ -78,7 +78,7 @@ const row = (name: RegExp) => screen.getByRole('button', { name }).closest('li')
 describe('Actualiser : « Inchangé »', () => {
   it('chaque ligne dit depuis quand le solde est vérifié ; « Inchangé » d’office pour un solde à revérifier', () => {
     setup([lep, ldds]);
-    expect(within(row(/^LEP/)).getByText('Solde vérifié il y a 4 mois').className).toMatch(/text-tertiary/);
+    expect(within(row(/^LEP/)).getByText('Solde vérifié il y a 4 mois').className).toMatch(/text-attention/);
     expect(within(row(/^LDDS/)).getByText('Solde vérifié il y a 10 jours')).toBeTruthy();
     expect(screen.getByLabelText('Solde de LEP inchangé')).toBeTruthy();
     // Solde récent : proposé seulement sur la ligne dépliée.

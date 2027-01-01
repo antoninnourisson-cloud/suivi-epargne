@@ -14,6 +14,7 @@ import {
   argbFromHex,
   hexFromArgb,
   Blend,
+  Contrast,
   Hct,
   SchemeFidelity,
   MaterialDynamicColors,
@@ -21,14 +22,20 @@ import {
 } from '@material/material-color-utilities';
 
 const SEED = APP_COLORS[DEFAULT_COLOR].seed; // vert sapin Pécule
-const GOLD = '#fbbf24'; // or Pécule (part des parents, accents)
+const GOLD = '#fbbf24'; // or de la marque (logo), et teinte de l'argent des parents
 // Couleurs de sens (« couleurs personnalisées » de Material 3), rapprochées du vert sapin
 // (Blend.harmonize) pour rester dans la même famille : gain (vert), perte (rouge).
 const GAIN = '#059669';
 const LOSS = '#e11d48';
+// Deux sens qui ne suivent pas la couleur de l'app, pour rester loin de l'or et du rouge :
+const ATTENTION = '#9a4600'; // orange : échéance proche, chose à vérifier
+const PROJECTS = '#31608f'; // bleu : épargne projets et envies
 
 const mdc = new MaterialDynamicColors();
-const gold = TonalPalette.fromHct(Hct.fromInt(argbFromHex(GOLD)));
+const paletteOf = color => TonalPalette.fromHct(Hct.fromInt(argbFromHex(color)));
+const gold = paletteOf(GOLD);
+const attention = paletteOf(ATTENTION);
+const projects = paletteOf(PROJECTS);
 const harmonized = color => TonalPalette.fromHct(Hct.fromInt(Blend.harmonize(argbFromHex(color), argbFromHex(SEED))));
 const gain = harmonized(GAIN);
 const loss = harmonized(LOSS);
@@ -68,18 +75,51 @@ const ROLES = [
   'shadow',
 ];
 const kebab = s => s.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
-const roleVars = scheme => ROLES.map(r => `  --md-${kebab(r)}: ${hexFromArgb(mdc[r]().getArgb(scheme))};`).join('\n');
-// Tons des couleurs de sens (gain, perte, parents) selon le contraste choisi :
+/**
+ * Boutons secondaires, bouton flottant, option choisie : Material s'arrête à 4,5 pour ces textes,
+ * qui paraissent alors éteints. Au moins 7 : d'abord en éloignant le texte de son fond, puis,
+ * quand le noir ou le blanc n'y suffisent pas, en éloignant le fond du texte. En clair, le texte
+ * d'une option choisie vise 9,5 : il doit être aussi net que celui des options voisines.
+ */
+const READABLE = 7.05;
+const readable = (scheme, container, goal = READABLE) => {
+  const on = `on${container[0].toUpperCase()}${container.slice(1)}`;
+  const palette = container.startsWith('primary') ? scheme.primaryPalette : scheme.secondaryPalette;
+  const toneOf = role => mdc[role]().getTone(scheme);
+  let [text, ground] = [toneOf(on), toneOf(container)];
+  const away = text > ground ? 1 : -1;
+  while (Contrast.ratioOfTones(text, ground) < goal && text > 0 && text < 100)
+    text = Math.min(100, Math.max(0, text + away));
+  while (Contrast.ratioOfTones(text, ground) < READABLE) ground -= away;
+  return { [on]: palette.tone(text), [container]: palette.tone(ground) };
+};
+const roleVars = scheme => {
+  const colors = {
+    ...Object.fromEntries(ROLES.map(r => [r, mdc[r]().getArgb(scheme)])),
+    ...readable(scheme, 'primaryContainer'),
+    ...readable(scheme, 'secondaryContainer', scheme.isDark ? READABLE : 9.5),
+  };
+  return ROLES.map(r => `  --md-${kebab(r)}: ${hexFromArgb(colors[r])};`).join('\n');
+};
+// Tons des couleurs de sens (gain, perte, parents, attention, projets) selon le contraste choisi :
 // [couleur, texte posé dessus, conteneur, texte du conteneur]. « normal » : contraste AA garanti.
 const TONES = {
   normal: { light: [40, 100, 90, 10], dark: [80, 20, 30, 90] },
   medium: { light: [30, 100, 90, 0], dark: [88, 10, 30, 98] },
   high: { light: [20, 100, 90, 0], dark: [95, 0, 20, 100] },
 };
-// Rôles de sens, déclarés une fois ici et employés partout (MoneyText, DeltaBadge, barres) :
-// - gain / loss : montant en hausse ou en baisse ;
-// - parents : la part des parents (même or que le rôle « tertiaire » de Pécule).
-const SEMANTIC = { gain, loss, parents: gold };
+// Rôles de sens : un rôle, un sens, et rien d'autre. Déclarés une fois ici, employés partout.
+// - gain : argent gagné ou arrivé ; loss : perte réelle ou solde négatif ;
+// - parents : l'argent des parents, seulement (or) ;
+// - attention : échéance proche, chose à vérifier (orange) ;
+// - projects : épargne projets et envies (bleu).
+// Pas de rôle « tertiaire » : une couleur d'accent sans sens finit par en avoir six.
+const SEMANTIC = { gain, loss, parents: gold, attention, projects };
+// Or et orange gardent leur pleine teinte dans leur conteneur ; les autres sont adoucies.
+const VIVID = new Set(['parents', 'attention']);
+// Gris d'une part qui n'est pas de l'épargne (virements fixes) : loin du vert en clair comme en
+// sombre, pour que deux parts voisines d'une barre se distinguent sans la couleur.
+const TRANSFERS_TONE = { light: 50, dark: 62 };
 const toneVars = (name, p, box, [c, on, container, onContainer]) =>
   [
     `  --md-${name}: ${hex(p, c)};`,
@@ -98,10 +138,8 @@ const themeVars = (seedHex, contrast, isDark) => {
     // Erreur sur la surface inversée (icône d'une notification d'erreur) : Material n'a pas de
     // rôle « inverse-error » ; comme inverse-primary, on prend l'erreur du thème opposé.
     `  --md-inverse-error: ${hexFromArgb(mdc.error().getArgb(scheme(!isDark)))};`,
-    // Or : rôle « tertiaire » de Pécule (conteneur clair, texte foncé lisible).
-    toneVars('tertiary', gold, gold, tones),
-    // Parents : exactement l'or du rôle tertiaire (conteneur compris).
-    ...Object.entries(SEMANTIC).map(([name, p]) => toneVars(name, p, name === 'parents' ? p : soft(p), tones)),
+    `  --md-transfers: ${hexFromArgb(scheme(isDark).neutralPalette.tone(TRANSFERS_TONE[isDark ? 'dark' : 'light']))};`,
+    ...Object.entries(SEMANTIC).map(([name, p]) => toneVars(name, p, VIVID.has(name) ? p : soft(p), tones)),
   ].join('\n');
 };
 const semanticTheme = Object.keys(SEMANTIC)
@@ -120,14 +158,13 @@ const css = `/* Généré par scripts/m3-theme.mjs (npm run theme) : ne pas modi
 @theme {
   /* Vert sapin de la marque, identique en clair et en sombre (écrans de connexion et de verrou). */
   --color-sapin: ${SEED};
+  /* Or de la marque : le logo et les deux petits dessins (saison, pousse), jamais un montant ni un texte. */
+  --color-or: ${GOLD};
 
   /* Rôles Material 3 (clair/sombre), utilisables en classes : bg-surface-container, text-on-surface… */
 ${ROLES.map(r => `  --color-${kebab(r)}: var(--md-${kebab(r)});`).join('\n')}
   --color-inverse-error: var(--md-inverse-error);
-  --color-tertiary: var(--md-tertiary);
-  --color-on-tertiary: var(--md-on-tertiary);
-  --color-tertiary-container: var(--md-tertiary-container);
-  --color-on-tertiary-container: var(--md-on-tertiary-container);
+  --color-transfers: var(--md-transfers);
   /* Rôles de sens : text-gain, bg-loss-container, text-on-parents-container… */
 ${semanticTheme}
 }

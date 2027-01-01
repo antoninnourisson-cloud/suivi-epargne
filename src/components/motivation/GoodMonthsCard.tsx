@@ -60,7 +60,7 @@ export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({
     <Card title="Bons mois" icon={CalendarCheck}>
       <div role="status">
         {mounted && fresh.length > 0 && (
-          <div className="mb-4 -mt-1 p-3 rounded-xl bg-tertiary-container text-on-tertiary-container flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="mb-4 -mt-1 p-3 rounded-xl bg-primary-container text-on-primary-container flex flex-wrap items-center gap-x-3 gap-y-2">
             <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
             <p className="flex-1 min-w-40 text-sm">
               <span className="font-medium">Nouveau jalon : </span>
@@ -70,7 +70,7 @@ export const GoodMonthsCard: React.FC<GoodMonthsCardProps> = ({
               <Button
                 variant="text"
                 size="sm"
-                className="text-on-tertiary-container! enabled:hover:bg-on-tertiary-container/8!"
+                className="text-on-primary-container! enabled:hover:bg-on-primary-container/8!"
                 onClick={onAcknowledge}
               >
                 Merci

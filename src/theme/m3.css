@@ -3,6 +3,8 @@
 @theme {
   /* Vert sapin de la marque, identique en clair et en sombre (écrans de connexion et de verrou). */
   --color-sapin: #14532d;
+  /* Or de la marque : le logo et les deux petits dessins (saison, pousse), jamais un montant ni un texte. */
+  --color-or: #fbbf24;
 
   /* Rôles Material 3 (clair/sombre), utilisables en classes : bg-surface-container, text-on-surface… */
   --color-primary: var(--md-primary);
@@ -35,10 +37,7 @@
   --color-scrim: var(--md-scrim);
   --color-shadow: var(--md-shadow);
   --color-inverse-error: var(--md-inverse-error);
-  --color-tertiary: var(--md-tertiary);
-  --color-on-tertiary: var(--md-on-tertiary);
-  --color-tertiary-container: var(--md-tertiary-container);
-  --color-on-tertiary-container: var(--md-on-tertiary-container);
+  --color-transfers: var(--md-transfers);
   /* Rôles de sens : text-gain, bg-loss-container, text-on-parents-container… */
   --color-gain: var(--md-gain);
   --color-on-gain: var(--md-on-gain);
@@ -52,18 +51,26 @@
   --color-on-parents: var(--md-on-parents);
   --color-parents-container: var(--md-parents-container);
   --color-on-parents-container: var(--md-on-parents-container);
+  --color-attention: var(--md-attention);
+  --color-on-attention: var(--md-on-attention);
+  --color-attention-container: var(--md-attention-container);
+  --color-on-attention-container: var(--md-on-attention-container);
+  --color-projects: var(--md-projects);
+  --color-on-projects: var(--md-on-projects);
+  --color-projects-container: var(--md-projects-container);
+  --color-on-projects-container: var(--md-on-projects-container);
 }
 
 :root {
   --md-primary: #003b1b;
   --md-on-primary: #ffffff;
   --md-primary-container: #14532d;
-  --md-on-primary-container: #87c695;
+  --md-on-primary-container: #b2f3bf;
   --md-inverse-primary: #96d5a3;
   --md-secondary: #4d6451;
   --md-on-secondary: #ffffff;
   --md-secondary-container: #cce7ce;
-  --md-on-secondary-container: #516855;
+  --md-on-secondary-container: #213726;
   --md-error: #ba1a1a;
   --md-on-error: #ffffff;
   --md-error-container: #ffdad6;
@@ -85,10 +92,7 @@
   --md-scrim: #000000;
   --md-shadow: #000000;
   --md-inverse-error: #ffb4ab;
-  --md-tertiary: #795900;
-  --md-on-tertiary: #ffffff;
-  --md-tertiary-container: #ffdf9f;
-  --md-on-tertiary-container: #261a00;
+  --md-transfers: #757873;
   --md-gain: #006d43;
   --md-on-gain: #ffffff;
   --md-gain-container: #bdeecd;
@@ -101,18 +105,26 @@
   --md-on-parents: #ffffff;
   --md-parents-container: #ffdf9f;
   --md-on-parents-container: #261a00;
+  --md-attention: #9a4600;
+  --md-on-attention: #ffffff;
+  --md-attention-container: #ffdbc9;
+  --md-on-attention-container: #321200;
+  --md-projects: #326190;
+  --md-on-projects: #ffffff;
+  --md-projects-container: #d1e4ff;
+  --md-on-projects-container: #001d36;
 }
 
 html.dark {
   --md-primary: #96d5a3;
   --md-on-primary: #00391a;
   --md-primary-container: #14532d;
-  --md-on-primary-container: #87c695;
+  --md-on-primary-container: #b2f3bf;
   --md-inverse-primary: #2e6a41;
   --md-secondary: #b3cdb5;
   --md-on-secondary: #1f3525;
   --md-secondary-container: #354c3a;
-  --md-on-secondary-container: #a2bca4;
+  --md-on-secondary-container: #cee8d0;
   --md-error: #ffb4ab;
   --md-on-error: #690005;
   --md-error-container: #93000a;
@@ -134,10 +146,7 @@ html.dark {
   --md-scrim: #000000;
   --md-shadow: #000000;
   --md-inverse-error: #ba1a1a;
-  --md-tertiary: #f9bd22;
-  --md-on-tertiary: #402d00;
-  --md-tertiary-container: #5c4300;
-  --md-on-tertiary-container: #ffdf9f;
+  --md-transfers: #949792;
   --md-gain: #72dba0;
   --md-on-gain: #003920;
   --md-gain-container: #234f37;
@@ -150,4 +159,12 @@ html.dark {
   --md-on-parents: #402d00;
   --md-parents-container: #5c4300;
   --md-on-parents-container: #ffdf9f;
+  --md-attention: #ffb68c;
+  --md-on-attention: #532200;
+  --md-attention-container: #753400;
+  --md-on-attention-container: #ffdbc9;
+  --md-projects: #9ecaff;
+  --md-on-projects: #003258;
+  --md-projects-container: #2b4968;
+  --md-on-projects-container: #d1e4ff;
 }

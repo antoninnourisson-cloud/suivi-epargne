@@ -75,7 +75,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
       />
 
       {missingSplitAccounts(split, accounts).length > 0 && (
-        <p className="text-sm text-on-tertiary-container bg-tertiary-container rounded-xl p-3">
+        <p className="text-sm bg-attention-container text-on-attention-container rounded-xl p-3">
           Un compte de votre répartition a été supprimé : sa part est redistribuée sur les autres.{' '}
           <button
             type="button"
@@ -163,7 +163,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
               </Button>
             )}
             <span
-              className={`text-sm tabular-nums ${Math.abs(total - 100) < 0.01 ? 'text-on-surface-variant' : 'text-on-tertiary-container bg-tertiary-container rounded-sm px-2 py-0.5'}`}
+              className={`text-sm tabular-nums ${Math.abs(total - 100) < 0.01 ? 'text-on-surface-variant' : 'bg-attention-container text-on-attention-container rounded-sm px-2 py-0.5'}`}
             >
               Total : {formatRate(total)}
               {!splitHasShares(split!, accounts)
@@ -203,7 +203,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
                 .map(p => (
                   <p
                     key={p.accountName}
-                    className="mt-2 text-on-tertiary-container bg-tertiary-container rounded-lg p-2 flex items-start gap-2"
+                    className="mt-2 bg-surface-container text-on-surface rounded-lg p-2 flex items-start gap-2"
                   >
                     <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                     {p.hint}

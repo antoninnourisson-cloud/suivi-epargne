@@ -76,7 +76,7 @@ export const DataCheckPanel: React.FC<{
         {audit && (
           <>
             {gaps.length > 0 ? (
-              <TriangleAlert className="w-5 h-5 shrink-0 text-tertiary" aria-hidden="true" />
+              <TriangleAlert className="w-5 h-5 shrink-0 text-attention" aria-hidden="true" />
             ) : (
               <CircleCheck className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />
             )}

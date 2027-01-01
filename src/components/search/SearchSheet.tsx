@@ -6,6 +6,7 @@ import type { SavingsAccount } from '../../types';
 import { frenchDay } from '../../lib/format';
 import { parseISODate } from '../../lib/dates';
 import { normalizeSearch, searchMovements } from '../../lib/movementSearch';
+import { movementTone } from '../../lib/movementTone';
 import { SEARCH_ENTRIES, searchEntries, type SearchTarget } from '../../lib/searchIndex';
 import { Modal } from '../Modal';
 import { IconButton, MoneyText } from '../ui';
@@ -159,7 +160,7 @@ export const SearchSheet: React.FC<SearchSheetProps> = ({ accounts, hasParental,
                 <MoneyText
                   value={m.type === 'IN' ? m.amount : -m.amount}
                   signed
-                  tone="auto"
+                  tone={movementTone(m)}
                   className="text-sm font-medium"
                 />
               }

@@ -56,7 +56,7 @@ export const IncomeCard = ({
       summary={incomeSummary}
     >
       {activePayslip && (
-        <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-tertiary-container text-on-tertiary-container p-3">
+        <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-surface-container text-on-surface p-3">
           <p className="flex items-start gap-2 text-sm">
             <FileCheck2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             Chiffres exacts de votre fiche{' '}

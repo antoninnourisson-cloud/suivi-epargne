@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01-2',
+    date: '2027-01-01',
+    title: 'Une couleur, un sens',
+    items: [
+      "L'or ne parle plus que de l'argent de vos parents.",
+      'Orange : une chose à vérifier. Bleu : vos projets. Vert : votre épargne et vos jalons. Rouge : une perte ou une erreur.',
+      "Un retrait voulu, un prélèvement ou un virement entre deux comptes n'est plus écrit en rouge.",
+      'Boutons secondaires, bouton « Mouvement » et option choisie : un texte plus net.',
+      'Barre de la paie : virements fixes en gris, projets hachurés. Les parts se distinguent même sans la couleur.',
+    ],
+  },
+  {
     version: '2027.01.01',
     date: '2027-01-01',
     title: 'Rendement, dès le 1er janvier',

@@ -185,16 +185,12 @@ export const Payslips: React.FC<PayslipsProps> = ({
       />
 
       {keysMissing && (
-        <div className="rounded-2xl bg-tertiary-container text-on-tertiary-container p-4 text-sm flex items-start gap-3">
+        <div className="rounded-2xl bg-surface-container text-on-surface p-4 text-sm flex items-start gap-3">
           <KeyRound className="w-5 h-5 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <p id={KEYS_NOTE_ID}>{keysNote(!!pickerApiKey, !!geminiApiKey)}</p>
             {onOpenKeys && (
-              <Button
-                variant="text"
-                onClick={onOpenKeys}
-                className="mt-1 -ml-3 px-3! max-sm:h-12 text-on-tertiary-container! enabled:hover:bg-on-tertiary-container/8!"
-              >
+              <Button variant="text" onClick={onOpenKeys} className="mt-1 -ml-3 px-3! max-sm:h-12">
                 Ouvrir « Clés et services »
               </Button>
             )}
@@ -270,7 +266,7 @@ export const Payslips: React.FC<PayslipsProps> = ({
                         </span>
                       )}
                       {anomaly && (
-                        <span className="ml-2 inline-flex items-center gap-1 h-6 px-2 rounded-sm text-xs font-medium bg-tertiary-container text-on-tertiary-container align-middle whitespace-nowrap">
+                        <span className="ml-2 inline-flex items-center gap-1 h-6 px-2 rounded-sm text-xs font-medium bg-attention-container text-on-attention-container align-middle whitespace-nowrap">
                           <AlertTriangle className="w-3 h-3" aria-hidden="true" /> À vérifier
                         </span>
                       )}

@@ -19,6 +19,7 @@ import { useToast } from './Toast';
 import { isRestitutionMovement, findCancellingGroups, CancellingGroup } from '../lib/accountOps';
 import { isInitialBalance, KEPT_LABEL } from '../lib/finance';
 import { signedAmount } from '../lib/money';
+import { movementTone, type MoneyTone } from '../lib/movementTone';
 import { compareText } from '../lib/compareText';
 import { hasParentalHistory } from '../lib/parentalMode';
 import { Button, Card, Chip, EmptyState, IconButton, ListItem, MoneyText, PageHeader, TextField } from './ui';
@@ -33,7 +34,7 @@ interface Entry {
   title: string;
   amount?: number; // signé
   /** Ni un gain ni une perte (capital rendu aux parents) : montant sans couleur de sens. */
-  neutral?: boolean;
+  tone?: MoneyTone;
   movementId?: string;
   rateEntryDate?: string;
   canRevertRate?: boolean;
@@ -54,15 +55,15 @@ interface Props {
   toolsSlot?: React.ReactNode;
 }
 
-// Pastilles de nature : parents en « tertiary » (ocre), comme sur l'Accueil et le Pilotage.
+// Pastilles de nature : l'or (« parents ») ne parle que de l'argent des parents.
 const BADGE: Record<Entry['kind'], { label: string; cls: string }> = {
   own: { label: 'Votre part', cls: 'bg-secondary-container text-on-secondary-container' },
-  parental: { label: 'Parents', cls: 'bg-tertiary-container text-on-tertiary-container' },
+  parental: { label: 'Parents', cls: 'bg-parents-container text-on-parents-container' },
   valuation: { label: 'Valorisation', cls: 'border border-outline-variant text-on-surface-variant' },
   adjustment: { label: "Correction (pas de l'épargne)", cls: 'bg-surface-container-highest text-on-surface-variant' },
   initial: { label: 'Solde initial', cls: 'bg-surface-container-highest text-on-surface-variant' },
   rate: { label: 'Taux', cls: 'border border-outline-variant text-on-surface-variant' },
-  restitution: { label: 'Restitution', cls: 'bg-tertiary-container text-on-tertiary-container' },
+  restitution: { label: 'Restitution', cls: 'bg-parents-container text-on-parents-container' },
 };
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -144,7 +145,7 @@ export const Journal: React.FC<Props> = ({
           title: m.label,
           amount: signedAmount(m),
           movementId: isRestitution ? undefined : m.id,
-          neutral: isRestitution,
+          tone: movementTone(m),
         });
       }
       // Historique des taux : une entrée { date, rate } = « rate » courait jusqu'à « date ».
@@ -172,7 +173,6 @@ export const Journal: React.FC<Props> = ({
         kind: 'restitution',
         title: restitution.done.kept ? KEPT_LABEL : 'Restitution du capital de vos parents',
         amount: restitution.done.kept ? total : -total,
-        neutral: true,
       });
     }
     // Comparaison directe, sans localeCompare : dates et identifiants n'ont pas d'accents, et la liste peut être longue.
@@ -249,7 +249,7 @@ export const Journal: React.FC<Props> = ({
       </details>
 
       {cancellingCount > 0 && (
-        <section className="p-4 rounded-2xl bg-tertiary-container text-on-tertiary-container space-y-3">
+        <section className="p-4 rounded-2xl bg-surface-container text-on-surface space-y-3">
           <p className="text-sm font-medium">
             {cancellingCount} mouvements s'annulent entre eux (même compte, même jour) : sans effet sur vos soldes, sans
             doute des tests.
@@ -363,11 +363,7 @@ export const Journal: React.FC<Props> = ({
                       {acc && <span>{acc.name}</span>}
                     </span>
                   }
-                  trailing={
-                    e.amount !== undefined ? (
-                      <MoneyText value={e.amount} signed tone={e.neutral ? 'neutral' : 'auto'} />
-                    ) : undefined
-                  }
+                  trailing={e.amount !== undefined ? <MoneyText value={e.amount} signed tone={e.tone} /> : undefined}
                   actions={
                     canToggle || canDelete || canRevert ? (
                       <>

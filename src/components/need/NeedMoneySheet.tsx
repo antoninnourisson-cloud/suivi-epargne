@@ -388,7 +388,7 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
               </p>
             )}
             {quinzaineGain >= 0.5 && (
-              <p className="rounded-xl p-3 flex items-start gap-2 bg-tertiary-container text-on-tertiary-container">
+              <p className="rounded-xl p-3 flex items-start gap-2 bg-surface-container-low text-on-surface">
                 <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
                   Le meilleur jour : le {dayOf(day)}. Retiré ce jour-là plutôt qu'aujourd'hui, l'argent garde environ{' '}
@@ -417,14 +417,17 @@ export const NeedMoneySheet: React.FC<NeedMoneySheetProps> = ({
             {fromLoan > 0 && (
               <p
                 role="status"
-                className="rounded-xl p-3 flex items-start gap-2 bg-tertiary-container text-on-tertiary-container"
+                className="rounded-xl p-3 flex items-start gap-2 bg-attention-container text-on-attention-container"
               >
                 <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>Ces lignes prennent {formatEUR(fromLoan)} sur la somme réservée à votre prêt étudiant.</span>
               </p>
             )}
             {precaution && (
-              <p role="status" className="rounded-xl p-3 flex items-start gap-2 bg-surface-container text-on-surface">
+              <p
+                role="status"
+                className="rounded-xl p-3 flex items-start gap-2 bg-surface-container-low text-on-surface"
+              >
                 <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
                   Votre épargne de précaution passera à {formatEUR(precaution.after, 0)}, sous son objectif de{' '}

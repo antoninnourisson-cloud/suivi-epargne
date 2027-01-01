@@ -155,7 +155,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
               )}
             </span>
             <span
-              className={`block text-xs truncate ${fresh.stale && !isChanged && !confirmed ? 'font-medium text-tertiary' : 'text-on-surface-variant'}`}
+              className={`block text-xs truncate ${fresh.stale && !isChanged && !confirmed ? 'font-medium text-attention' : 'text-on-surface-variant'}`}
             >
               Solde {describeCheckAge(fresh.days)}
             </span>
@@ -223,7 +223,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
               />
             </div>
             {showParental && (
-              <div className="rounded-xl bg-tertiary-container text-on-tertiary-container p-3">
+              <div className="rounded-xl bg-parents-container text-on-parents-container p-3">
                 <TextField
                   label="Part des parents"
                   suffix="€"
@@ -331,7 +331,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
               icon={Users}
               value={parental}
               diff={diffParental}
-              className="-mx-2 px-2 rounded-lg bg-tertiary-container text-on-tertiary-container"
+              className="-mx-2 px-2 rounded-lg bg-parents-container text-on-parents-container"
             />
           )}
           <div className="flex items-center justify-between gap-3 pt-2 mt-1 border-t border-outline-variant">

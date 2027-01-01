@@ -8,6 +8,7 @@ import { SavingsAccount } from '../types';
 import { Search, X } from 'lucide-react';
 import { formatSignedEUR, slashDay } from '../lib/format';
 import { ownNet, searchMovements, type MovementDirection } from '../lib/movementSearch';
+import { movementTone } from '../lib/movementTone';
 import { Card, IconButton, ListItem, MoneyText, SegmentedButton } from './ui';
 
 interface MovementSearchProps {
@@ -54,7 +55,7 @@ const Results = memo(
                   <time dateTime={m.date}>{slashDay(m.date)}</time> · {account.name}
                 </>
               }
-              trailing={<MoneyText value={m.type === 'IN' ? m.amount : -m.amount} signed tone="auto" />}
+              trailing={<MoneyText value={m.type === 'IN' ? m.amount : -m.amount} signed tone={movementTone(m)} />}
             />
           ))}
         </ul>

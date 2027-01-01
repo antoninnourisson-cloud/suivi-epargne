@@ -228,7 +228,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                             {/* Une seule ligne d'état ; banque, type, fiscalité et performance sont dans la fiche dépliée. */}
                             <div className="-mt-2 pb-2 flex flex-wrap items-center gap-x-2 text-xs text-on-surface-variant">
                               {fresh.limit !== null ? (
-                                <span className={fresh.stale ? 'font-medium text-tertiary' : undefined}>
+                                <span className={fresh.stale ? 'font-medium text-attention' : undefined}>
                                   Solde {describeCheckAge(fresh.days)}
                                 </span>
                               ) : (

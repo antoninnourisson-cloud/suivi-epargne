@@ -10,8 +10,8 @@ import { must } from '../../lib/must';
 
 const TONES = [
   'bg-primary-container text-on-primary-container',
-  'bg-tertiary-container text-on-tertiary-container',
   'bg-secondary-container text-on-secondary-container',
+  'bg-surface-container-highest text-on-surface',
 ];
 
 interface Props {

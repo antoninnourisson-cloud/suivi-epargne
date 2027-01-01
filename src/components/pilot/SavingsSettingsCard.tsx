@@ -120,7 +120,7 @@ export const SavingsSettingsCard = ({
         </div>
       )}
       {fixedNote && (
-        <p className="mt-3 text-sm text-on-tertiary-container bg-tertiary-container rounded-xl p-3 flex items-start gap-2 max-w-xl">
+        <p className="mt-3 text-sm bg-surface-container text-on-surface rounded-xl p-3 flex items-start gap-2 max-w-xl">
           <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {fixedNote}
         </p>
       )}

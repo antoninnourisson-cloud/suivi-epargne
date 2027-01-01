@@ -138,7 +138,7 @@ export const Hint: React.FC<{ children: React.ReactNode; className?: string; id?
   </p>
 );
 
-/** Encadré d'avertissement sobre (M3 : conteneur tertiaire). */
+/** Encadré sobre : information (neutre), chose à vérifier (orange), erreur (rouge). */
 export const Notice: React.FC<{
   children: React.ReactNode;
   tone?: 'info' | 'warning' | 'error';
@@ -147,7 +147,7 @@ export const Notice: React.FC<{
 }> = ({ children, tone = 'info', className = '', icon: Icon }) => {
   const tones = {
     info: 'bg-surface-container text-on-surface-variant',
-    warning: 'bg-tertiary-container text-on-tertiary-container',
+    warning: 'bg-attention-container text-on-attention-container',
     error: 'bg-error-container text-on-error-container',
   };
   return (

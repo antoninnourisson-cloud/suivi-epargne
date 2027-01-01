@@ -85,7 +85,7 @@ export interface ChartTheme {
   cursor: string;
   /** Série principale : la couleur de l'app (vert sapin au départ). */
   brand: string;
-  /** Part des parents : or (tertiaire). */
+  /** Part des parents : or. */
   gold: string;
   /** Troisième teinte, pour une série qui n'est pas de l'épargne (charges). */
   terracotta: string;

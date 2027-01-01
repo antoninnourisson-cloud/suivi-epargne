@@ -237,7 +237,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
         )}
 
         <p
-          className={`text-sm rounded-xl p-3 flex items-start gap-2 ${early ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-primary-container text-on-primary-container'}`}
+          className={`text-sm rounded-xl p-3 flex items-start gap-2 ${early ? 'bg-attention-container text-on-attention-container' : 'bg-primary-container text-on-primary-container'}`}
         >
           <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           {adviceOn(plan, shownDate)}
@@ -263,9 +263,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
               {plan.rows.map(r => (
                 <tr key={r.accountId}>
                   <td className="py-2.5 pr-3 font-medium text-on-surface">{r.name}</td>
-                  <td className="py-2.5 px-3 text-right font-medium text-tertiary whitespace-nowrap">
-                    {fmt(r.amount)}
-                  </td>
+                  <td className="py-2.5 px-3 text-right font-medium text-parents whitespace-nowrap">{fmt(r.amount)}</td>
                   <td className="py-2.5 pl-3 text-right text-on-surface-variant whitespace-nowrap">
                     ≈ {approxEUR(r.interest)}
                   </td>
@@ -273,7 +271,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
               ))}
               <tr className="font-medium">
                 <td className="py-2.5 pr-3 text-on-surface">Total</td>
-                <td className="py-2.5 px-3 text-right text-tertiary whitespace-nowrap">{fmt(plan.total)}</td>
+                <td className="py-2.5 px-3 text-right text-parents whitespace-nowrap">{fmt(plan.total)}</td>
                 <td className="py-2.5 pl-3 text-right text-on-surface whitespace-nowrap">
                   ≈ {approxEUR(plan.totalInterest)}
                 </td>
@@ -318,7 +316,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
             J'ai rendu l'argent : enregistrer la restitution
           </Button>
         ) : (
-          <div className="p-4 rounded-xl bg-tertiary-container text-on-tertiary-container space-y-4">
+          <div className="p-4 rounded-xl bg-parents-container text-on-parents-container space-y-4">
             <p className="text-sm font-medium">
               La part de vos parents ({fmt(plan.total)}) sera retirée de chaque compte. Votre part ne change pas.
             </p>
@@ -329,13 +327,13 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
               value={withdrawDate}
               error={withdrawError}
               onChange={e => setWithdrawDate(e.target.value)}
-              className="w-full sm:w-56 [&_label]:text-on-tertiary-container [&_input]:text-on-tertiary-container [&_input]:border-on-tertiary-container/60"
+              className="w-full sm:w-56 [&_label]:text-on-parents-container [&_input]:text-on-parents-container [&_input]:border-on-parents-container/60"
             />
             <div className="flex flex-wrap justify-end gap-2">
               <Button
                 variant="text"
                 onClick={() => setConfirming(false)}
-                className="text-on-tertiary-container! enabled:hover:bg-on-tertiary-container/8! max-sm:h-12"
+                className="text-on-parents-container! enabled:hover:bg-on-parents-container/8! max-sm:h-12"
               >
                 Annuler
               </Button>

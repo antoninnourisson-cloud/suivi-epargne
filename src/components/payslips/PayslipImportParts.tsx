@@ -187,7 +187,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
             {draft.error && (
               <div
                 role="alert"
-                className="rounded-xl bg-tertiary-container text-on-tertiary-container p-3 text-sm flex items-start gap-2"
+                className="rounded-xl bg-attention-container text-on-attention-container p-3 text-sm flex items-start gap-2"
               >
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="min-w-0">
@@ -275,7 +275,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
             {warnings.length > 0 && (
               <div
                 role="status"
-                className="rounded-xl bg-tertiary-container text-on-tertiary-container p-3 text-sm flex items-start gap-2"
+                className="rounded-xl bg-attention-container text-on-attention-container p-3 text-sm flex items-start gap-2"
               >
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="min-w-0 space-y-1">
@@ -289,7 +289,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId, va
             )}
             {samePeriod.length > 0 && (
               <p role="status" className="text-sm text-on-surface-variant flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-tertiary" aria-hidden="true" />
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-attention" aria-hidden="true" />
                 <span>
                   {samePeriod.length > 1 ? `${samePeriod.length} fiches existent déjà` : 'Une fiche existe déjà'} pour{' '}
                   {periodLabel}. Fiche rectificative ou déjà importée : remplacez. Deuxième employeur ou rappel de

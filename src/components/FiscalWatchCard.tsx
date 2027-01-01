@@ -132,7 +132,7 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
           )}
           {!compact && source && <p className="text-xs text-on-surface-variant">Source : {SOURCE_LABEL[source]}</p>}
           {!compact && refusedScale && (
-            <p className="text-xs text-tertiary mt-1">
+            <p className="text-xs text-attention mt-1">
               Barème de l'impôt relevé, mais écarté : {refusedScale}. Le vôtre ne change pas.
             </p>
           )}
@@ -213,7 +213,7 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
             {serverReport.rows.map(r => (
               <li key={r.key}>
                 <span className="font-medium text-on-surface">{r.label}</span> : {r.value}{' '}
-                <span className={r.sameAsApp ? 'text-gain' : 'font-medium text-tertiary'}>
+                <span className={r.sameAsApp ? 'text-gain' : 'font-medium text-attention'}>
                   {r.sameAsApp ? '(= app)' : '(≠ app)'}
                 </span>
                 {r.quote && (
@@ -225,7 +225,7 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
             ))}
           </ul>
           {serverReport.issues.length > 0 && (
-            <ul className="mt-3 list-disc pl-4 text-tertiary">
+            <ul className="mt-3 list-disc pl-4 text-attention">
               {serverReport.issues.map((x, i) => (
                 <li key={i}>{x}</li>
               ))}

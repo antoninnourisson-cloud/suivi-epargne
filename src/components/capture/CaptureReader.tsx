@@ -131,7 +131,7 @@ export const CaptureReader = <T,>({
       {isDemoSession() ? (
         <p className="mt-3 text-xs text-on-surface-variant">Mode démo : une lecture fictive, rien n'est envoyé.</p>
       ) : (
-        <p className="mt-3 rounded-xl bg-tertiary-container text-on-tertiary-container p-3 text-sm">{privacy}</p>
+        <p className="mt-3 rounded-xl bg-surface-container-low text-on-surface p-3 text-sm">{privacy}</p>
       )}
       <input
         ref={inputRef}

@@ -6,8 +6,9 @@ import React, { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import type { AccountMovement } from '../types';
 import { isRestitutionMovement } from '../lib/accountOps';
-import { formatEUR, shortDay } from '../lib/format';
-import { Button, IconButton, OverflowMenu } from './ui';
+import { shortDay } from '../lib/format';
+import { movementTone } from '../lib/movementTone';
+import { Button, IconButton, MoneyText, OverflowMenu } from './ui';
 
 export type DisplayMovement = AccountMovement & { grouped?: boolean };
 
@@ -38,12 +39,12 @@ export const AccountMovementList: React.FC<AccountMovementListProps> = ({ moveme
               <div className="flex-1 min-w-0 py-1.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-medium text-on-surface break-words min-w-0">{m.label}</span>
-                  <span
-                    className={`shrink-0 tabular-nums whitespace-nowrap text-sm font-medium ${m.type === 'IN' ? 'text-gain' : 'text-loss'}`}
-                  >
-                    {m.type === 'IN' ? '+' : '−'}
-                    {formatEUR(m.amount)}
-                  </span>
+                  <MoneyText
+                    value={m.type === 'IN' ? m.amount : -m.amount}
+                    signed
+                    tone={movementTone(m)}
+                    className="shrink-0 text-sm font-medium"
+                  />
                 </div>
                 <time dateTime={m.date} className="block text-xs text-on-surface-variant">
                   {shortDay(m.date, true)}

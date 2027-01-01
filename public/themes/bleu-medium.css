@@ -7,7 +7,7 @@
   --md-inverse-primary: #a7c8ff;
   --md-secondary: #28374e;
   --md-on-secondary: #ffffff;
-  --md-secondary-container: #5f6e87;
+  --md-secondary-container: #495871;
   --md-on-secondary-container: #ffffff;
   --md-error: #740006;
   --md-on-error: #ffffff;
@@ -30,10 +30,7 @@
   --md-scrim: #000000;
   --md-shadow: #000000;
   --md-inverse-error: #ffd2cc;
-  --md-tertiary: #5c4300;
-  --md-on-tertiary: #ffffff;
-  --md-tertiary-container: #ffdf9f;
-  --md-on-tertiary-container: #000000;
+  --md-transfers: #76777c;
   --md-gain: #005231;
   --md-on-gain: #ffffff;
   --md-gain-container: #bdeecd;
@@ -46,16 +43,24 @@
   --md-on-parents: #ffffff;
   --md-parents-container: #ffdf9f;
   --md-on-parents-container: #000000;
+  --md-attention: #753400;
+  --md-on-attention: #ffffff;
+  --md-attention-container: #ffdbc9;
+  --md-on-attention-container: #000000;
+  --md-projects: #134977;
+  --md-on-projects: #ffffff;
+  --md-projects-container: #d1e4ff;
+  --md-on-projects-container: #000000;
 }
 html.dark.dark {
   --md-primary: #cbddff;
   --md-on-primary: #00264d;
-  --md-primary-container: #6892d1;
+  --md-primary-container: #6d97d7;
   --md-on-primary-container: #000000;
   --md-inverse-primary: #144883;
   --md-secondary: #ceddfb;
   --md-on-secondary: #17263c;
-  --md-secondary-container: #8291ad;
+  --md-secondary-container: #8897b2;
   --md-on-secondary-container: #000000;
   --md-error: #ffd2cc;
   --md-on-error: #540003;
@@ -78,10 +83,7 @@ html.dark.dark {
   --md-scrim: #000000;
   --md-shadow: #000000;
   --md-inverse-error: #740006;
-  --md-tertiary: #ffd888;
-  --md-on-tertiary: #261a00;
-  --md-tertiary-container: #5c4300;
-  --md-on-tertiary-container: #fff8f2;
+  --md-transfers: #95969b;
   --md-gain: #89f2b5;
   --md-on-gain: #002111;
   --md-gain-container: #234f37;
@@ -94,4 +96,12 @@ html.dark.dark {
   --md-on-parents: #261a00;
   --md-parents-container: #5c4300;
   --md-on-parents-container: #fff8f2;
+  --md-attention: #ffd4bd;
+  --md-on-attention: #321200;
+  --md-attention-container: #753400;
+  --md-on-attention-container: #fff8f5;
+  --md-projects: #c7dfff;
+  --md-on-projects: #001d36;
+  --md-projects-container: #2b4968;
+  --md-on-projects-container: #f8f9ff;
 }

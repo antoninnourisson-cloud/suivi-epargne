@@ -42,12 +42,12 @@ const PER: Record<AlertGain['per'], { short: string; long: string }> = {
   once: { short: '', long: 'une fois' },
 };
 
-/** Puce dorée « +39 €/an » ; le texte complet est lu par les lecteurs d'écran. */
+/** Puce verte « +39 €/an » : un gain ; le texte complet est lu par les lecteurs d'écran. */
 const GainChip: React.FC<{ gain: AlertGain }> = ({ gain }) => {
   const amount = formatEUR(Math.round(gain.amount), 0);
   return (
     <span
-      className="inline-flex items-center h-6 px-2 rounded-sm bg-tertiary-container text-on-tertiary-container text-xs font-medium tabular-nums whitespace-nowrap"
+      className="inline-flex items-center h-6 px-2 rounded-sm bg-gain-container text-on-gain-container text-xs font-medium tabular-nums whitespace-nowrap"
       data-testid="gain-chip"
     >
       <span aria-hidden="true">

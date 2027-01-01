@@ -196,7 +196,7 @@ export const SoloPlanCard: React.FC<Props> = ({
           <ul className="space-y-1.5">
             {plan.milestones.map(m => (
               <li key={`${m.date}-${m.label}`} className="text-sm text-on-surface flex items-start gap-2">
-                <Flag className="w-4 h-4 shrink-0 mt-0.5 text-tertiary" aria-hidden="true" />
+                <Flag className="w-4 h-4 shrink-0 mt-0.5 text-primary" aria-hidden="true" />
                 <span>
                   <span className="font-medium">{monthYear(m.date)}</span> : {m.label}
                 </span>
@@ -205,12 +205,12 @@ export const SoloPlanCard: React.FC<Props> = ({
           </ul>
         )}
         {plan.closedPeas.length > 0 && (
-          <p className="text-sm rounded-xl p-3 bg-tertiary-container text-on-tertiary-container">
+          <p className="text-sm rounded-xl p-3 bg-attention-container text-on-attention-container">
             {closedPeaText(plan.closedPeas)}
           </p>
         )}
         {plan.unplaced >= 1 && (
-          <p className="text-sm rounded-xl p-3 bg-tertiary-container text-on-tertiary-container">
+          <p className="text-sm rounded-xl p-3 bg-attention-container text-on-attention-container">
             {formatEUR(plan.unplaced, 0)} versés ne trouvent pas de place (livrets pleins, ni assurance vie ni PEA) :
             ils restent sur le compte courant, sans intérêts, et sont comptés dans les totaux.
           </p>

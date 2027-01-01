@@ -475,7 +475,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 )}
               />
               {tip && (
-                <p className="mt-2 text-sm rounded-xl p-3 flex items-start gap-2 bg-tertiary-container text-on-tertiary-container">
+                <p className="mt-2 text-sm rounded-xl p-3 flex items-start gap-2 bg-surface-container-low text-on-surface">
                   <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     Retiré à cette date, ce montant ne rapporte déjà plus rien depuis le {since}. En attendant le{' '}

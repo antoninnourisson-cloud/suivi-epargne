@@ -7,6 +7,7 @@ import type { MonthLine } from '../../lib/monthSummary';
 import type { PayReview } from '../../lib/motivation';
 import { elideDe, formatEUR, formatMonth } from '../../lib/format';
 import { Button, Card, MoneyText } from '../ui';
+import type { MoneyTone } from '../../lib/movementTone';
 
 interface PayReviewCardProps {
   review: PayReview;
@@ -40,14 +41,14 @@ export const PayReviewCard: React.FC<PayReviewCardProps> = ({
         ? {
             label: 'Couvert par le joker : la série continue',
             icon: ShieldCheck,
-            cls: 'bg-tertiary-container text-on-tertiary-container',
+            cls: 'bg-primary-container text-on-primary-container',
           }
         : { label: 'Sous le seuil ce mois-ci', icon: Minus, cls: 'border border-outline text-on-surface-variant' };
   const StatusIcon = status.icon;
-  const stats: { label: string; value: number; signed?: boolean }[] = [
+  const stats: { label: string; value: number; signed?: boolean; tone?: MoneyTone }[] = [
     { label: 'Versements', value: review.deposits },
-    { label: 'Retraits', value: -review.withdrawals, signed: true },
-    { label: 'Valorisation', value: review.valuation, signed: true },
+    { label: 'Retraits', value: -review.withdrawals, signed: true, tone: 'flow' },
+    { label: 'Valorisation', value: review.valuation, signed: true, tone: 'auto' },
   ];
 
   return (
@@ -100,7 +101,7 @@ export const PayReviewCard: React.FC<PayReviewCardProps> = ({
           <div key={s.label} className="p-3 rounded-xl bg-surface-container min-w-0">
             <dt className="text-xs text-on-surface-variant">{s.label}</dt>
             <dd className="mt-0.5 text-sm font-medium text-on-surface">
-              <MoneyText value={s.value} signed={s.signed} decimals={0} tone={s.signed ? 'auto' : 'neutral'} />
+              <MoneyText value={s.value} signed={s.signed} decimals={0} tone={s.tone} />
             </dd>
           </div>
         ))}
@@ -111,7 +112,7 @@ export const PayReviewCard: React.FC<PayReviewCardProps> = ({
           {review.byAccount.map(a => (
             <li key={a.accountId} className="flex items-center justify-between gap-3 py-2 text-sm">
               <span className="min-w-0 truncate text-on-surface">{a.name}</span>
-              <MoneyText value={a.net} signed decimals={0} tone="auto" className="font-medium" />
+              <MoneyText value={a.net} signed decimals={0} tone="flow" className="font-medium" />
             </li>
           ))}
         </ul>

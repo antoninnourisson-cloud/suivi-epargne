@@ -181,7 +181,7 @@ export const SavingsCard: React.FC<SavingsCardProps> = ({ gauge, period, monthly
                   className="flex-1 flex flex-col items-center justify-end h-full gap-1 rounded-xs"
                 >
                   <div
-                    className={`w-full rounded-t-xs ${m.rate < 0 ? 'bg-loss' : 'bg-primary'} ${rateMonth === m.month ? 'ring-2 ring-tertiary ring-offset-1 ring-offset-surface-container-lowest' : ''}`}
+                    className={`w-full rounded-t-xs ${m.rate < 0 ? 'bg-loss' : 'bg-primary'} ${rateMonth === m.month ? 'ring-2 ring-on-surface ring-offset-1 ring-offset-surface-container-lowest' : ''}`}
                     style={{
                       height: `${h}%`,
                       backgroundImage: current ? CURRENT_HATCH : undefined,

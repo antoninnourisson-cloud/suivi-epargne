@@ -114,7 +114,7 @@ export const HomeMore: React.FC<HomeMoreProps> = ({ accounts, closedAccounts, pr
           </div>
           {projection.drift && (
             <div
-              className={`mt-4 flex items-start gap-2 p-3 rounded-xl text-sm ${projection.drift.changeRatio < 0 ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-gain-container text-on-gain-container'}`}
+              className={`mt-4 flex items-start gap-2 p-3 rounded-xl text-sm ${projection.drift.changeRatio < 0 ? 'bg-attention-container text-on-attention-container' : 'bg-gain-container text-on-gain-container'}`}
             >
               {projection.drift.changeRatio < 0 ? (
                 <TrendingDown className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />

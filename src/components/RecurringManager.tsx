@@ -111,7 +111,7 @@ export const RecurringManager: React.FC<RecurringManagerProps> = ({ accounts, re
                   <MoneyText
                     value={r.type === 'IN' ? r.amount : -r.amount}
                     signed
-                    tone={r.active ? 'auto' : 'neutral'}
+                    tone={r.active ? 'flow' : 'neutral'}
                   />
                 }
                 actions={

@@ -229,7 +229,7 @@ export const Wishes: React.FC<WishesProps> = ({
           price !== undefined ? (
             <MoneyText value={price} />
           ) : (
-            <span className="text-sm font-medium text-tertiary">Prix à compléter</span>
+            <span className="text-sm font-medium text-attention">Prix à compléter</span>
           )
         }
         actions={

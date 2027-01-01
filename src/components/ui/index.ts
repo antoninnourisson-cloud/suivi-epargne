@@ -5,6 +5,7 @@ export { Chip } from './Chip';
 export { DataTable, type Column } from './DataTable';
 export { DeltaBadge } from './DeltaBadge';
 export { EmptyState } from './EmptyState';
+export { HATCH, type Hatch } from './hatch';
 export { IconButton } from './IconButton';
 export { ListItem } from './ListItem';
 export { LoadFailure } from './LoadFailure';

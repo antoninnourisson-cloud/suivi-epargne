@@ -1,8 +1,9 @@
 // @vitest-environment node
-// Rôles de sens du thème (src/theme/m3.css, généré par scripts/m3-theme.mjs) : gain, perte et
-// part des parents sont déclarés UNE fois, en clair et en sombre, avec leur conteneur et leurs
-// textes. Ce test garde leur lisibilité (contraste AA, WCAG 1.4.3) et le lien entre « parents »
-// et l'or du rôle tertiaire : la part des parents garde la même couleur sur tous les écrans.
+// Rôles de sens du thème (src/theme/m3.css, généré par scripts/m3-theme.mjs) : gain, perte, argent
+// des parents, attention et projets sont déclarés UNE fois, en clair et en sombre, avec leur
+// conteneur et leurs textes. Ce test garde leur lisibilité (contraste AA, WCAG 1.4.3) et la règle
+// « un rôle, un sens » : deux rôles n'ont jamais la même couleur. Les autres couleurs et contrastes
+// (public/themes) sont contrôlés dans appearance.test.ts.
 import { describe, expect, it } from 'vitest';
 import { readNear } from '../test/readNear';
 
@@ -27,7 +28,7 @@ const contrast = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-const ROLES = ['gain', 'loss', 'parents'] as const;
+const ROLES = ['gain', 'loss', 'parents', 'attention', 'projects'] as const;
 const THEMES: [string, string][] = [
   ['clair', ':root'],
   ['sombre', 'html.dark'],
@@ -47,7 +48,7 @@ describe.each(THEMES)('rôles de sens, thème %s', (_label, selector) => {
       contrast(v[`on-${role}-container`], v[`${role}-container`]),
       'texte sur le conteneur',
     ).toBeGreaterThanOrEqual(4.5);
-    // Un montant en text-gain / text-loss / text-parents sur le fond de page et sur chaque niveau de carte.
+    // Un texte en text-gain, text-loss, text-parents, text-attention… sur le fond de page et sur chaque niveau de carte.
     for (const surface of [
       'surface',
       'surface-container-lowest',
@@ -59,10 +60,17 @@ describe.each(THEMES)('rôles de sens, thème %s', (_label, selector) => {
     }
   });
 
-  it('« parents » est exactement l’or du rôle tertiaire', () => {
-    expect(v.parents).toBe(v.tertiary);
-    expect(v['parents-container']).toBe(v['tertiary-container']);
-    expect(v['on-parents-container']).toBe(v['on-tertiary-container']);
+  it('un rôle, un sens : aucune couleur partagée, et plus de rôle « tertiaire » sans sens', () => {
+    const colors = [...ROLES, 'primary', 'error'].map(r => v[r]);
+    expect(new Set(colors).size).toBe(colors.length);
+    const grounds = [...ROLES, 'primary', 'secondary', 'error'].map(r => v[`${r}-container`]);
+    expect(new Set(grounds).size).toBe(grounds.length);
+    expect(Object.keys(v).filter(k => k.includes('tertiary'))).toEqual([]);
+  });
+
+  it('boutons secondaires, bouton flottant et option choisie : 7 au moins, aussi nets que leurs voisins', () => {
+    for (const box of ['primary-container', 'secondary-container'])
+      expect(contrast(v[`on-${box}`], v[box]), box).toBeGreaterThanOrEqual(7);
   });
 
   it('« inverse-error » (icône d’une notification d’erreur) se lit sur la surface inversée', () => {

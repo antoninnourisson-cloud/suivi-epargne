@@ -65,7 +65,7 @@ export const FixedTransfersCard = ({
 
       <ExpenseList expenses={expenses} form={form} />
       {expenses.some(e => duplicateNames.has(e.id)) && (
-        <p className="mt-2 text-sm text-on-tertiary-container bg-tertiary-container rounded-xl p-3 flex items-start gap-2">
+        <p className="mt-2 text-sm bg-attention-container text-on-attention-container rounded-xl p-3 flex items-start gap-2">
           <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />{' '}
           {expenses
             .filter(e => duplicateNames.has(e.id))

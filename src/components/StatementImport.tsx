@@ -392,7 +392,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({
                 {plural(s.movements.length, 'opération', 'opérations')}
               </p>
               {s.balanceUncertain && s.closingBalance !== undefined && (
-                <p className="mt-1 text-xs font-medium text-tertiary flex items-start gap-1.5">
+                <p className="mt-1 text-xs font-medium text-attention flex items-start gap-1.5">
                   <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" /> Solde à vérifier : les soldes du
                   fichier ne s'additionnent pas avec les opérations.
                 </p>
@@ -451,7 +451,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({
                     {c.older && (
                       <p
                         id={`${selectId}-older`}
-                        className="ml-8 text-xs font-medium text-tertiary flex items-start gap-1.5"
+                        className="ml-8 text-xs font-medium text-attention flex items-start gap-1.5"
                       >
                         <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />{' '}
                         {olderNote(statementClosingDate(s, data, today), c.older)}
@@ -467,7 +467,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({
                   </p>
                 )}
                 {gap !== null && Math.abs(gap) >= EPS && (
-                  <p className="text-xs font-medium text-tertiary flex items-start gap-1.5">
+                  <p className="text-xs font-medium text-attention flex items-start gap-1.5">
                     <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" /> Le relevé ne tombe pas juste (
                     {formatSignedEUR(gap, 2)} entre l'ancien solde, les opérations lues et le nouveau solde) : des
                     lignes ont pu être mal lues. Comparez avec votre relevé.
@@ -530,7 +530,7 @@ export const StatementImport: React.FC<StatementImportProps> = ({
                                 <span className="flex justify-between gap-2">
                                   <span className="text-on-surface break-words">{m.label}</span>
                                   <span
-                                    className={`tabular-nums whitespace-nowrap font-medium ${m.type === 'IN' ? 'text-gain' : 'text-loss'}`}
+                                    className={`tabular-nums whitespace-nowrap font-medium ${m.type === 'IN' ? 'text-gain' : 'text-on-surface'}`}
                                   >
                                     {m.type === 'IN' ? '+' : '−'}
                                     {formatEUR(m.amount, 2)}

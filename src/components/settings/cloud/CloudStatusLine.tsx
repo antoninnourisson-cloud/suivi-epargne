@@ -31,7 +31,7 @@ export const CloudStatusLine: React.FC<{
       )}
       {enrolled &&
         (backupCodeCheckDue(enrolled, clockDate()) ? (
-          <span className="block font-medium text-tertiary">
+          <span className="block font-medium text-attention">
             Votre code de secours n'a pas été retapé depuis un an : vérifiez qu'il est toujours à portée de main.
           </span>
         ) : (

@@ -236,7 +236,7 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
         <p className="mt-0.5 text-sm text-on-surface-variant">
           {describeFileSize(file.size)} · {describeReceivedAt(file.lastModified)}
         </p>
-        <p className="mt-3 rounded-xl bg-tertiary-container text-on-tertiary-container p-3 text-sm flex items-start gap-2">
+        <p className="mt-3 rounded-xl bg-attention-container text-on-attention-container p-3 text-sm flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>Vous n'avez rien partagé ? Annulez : le fichier sera effacé sans être lu.</span>
         </p>
@@ -284,7 +284,7 @@ export const ShareTargetHost: React.FC<ShareTargetHostProps> = props => {
         {noKey ? (
           <KeyRound className="w-6 h-6 shrink-0 text-primary" aria-hidden="true" />
         ) : (
-          <AlertTriangle className="w-6 h-6 shrink-0 text-tertiary" aria-hidden="true" />
+          <AlertTriangle className="w-6 h-6 shrink-0 text-attention" aria-hidden="true" />
         )}
         Fichier non importé
       </h2>

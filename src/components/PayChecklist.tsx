@@ -410,7 +410,7 @@ export const PayChecklist: React.FC<PayChecklistProps> = ({
           {suggestions.map(st => (
             <p
               key={st.accountName}
-              className="text-sm text-on-tertiary-container bg-tertiary-container rounded-xl p-3 flex items-start gap-2"
+              className="text-sm bg-surface-container-low text-on-surface rounded-xl p-3 flex items-start gap-2"
             >
               <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               {st.hint}

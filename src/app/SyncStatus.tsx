@@ -14,7 +14,7 @@ import { timeOf, shortDay } from '../lib/format';
 const DOT: Record<SyncPhase['kind'], string> = {
   offline: 'bg-outline',
   blocked: 'bg-error',
-  saving: 'bg-tertiary animate-pulse',
+  saving: 'bg-primary animate-pulse',
   error: 'bg-error',
   conflict: 'bg-error',
   'local-copy': 'bg-error',

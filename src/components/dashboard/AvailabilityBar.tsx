@@ -3,7 +3,7 @@
 // décorative (la légende dit tout) ; les parts moins disponibles sont en plus hachurées,
 // comme sur le graphique d'évolution, pour ne jamais compter sur la seule couleur.
 import React from 'react';
-import { MoneyText } from '../ui';
+import { HATCH, MoneyText, type Hatch } from '../ui';
 import { must } from '../../lib/must';
 import { availabilityShares } from '../../lib/homeSeries';
 
@@ -14,13 +14,8 @@ export interface AvailabilitySegment {
   amount: number;
   /** Classe de fond de la part (rôle Material). */
   color: string;
-  hatch?: 'light' | 'dense';
+  hatch?: Hatch;
 }
-
-const HATCH: Record<'light' | 'dense', string> = {
-  light: 'repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,255,255,.4) 4px 6px)',
-  dense: 'repeating-linear-gradient(-45deg, transparent 0 2px, rgba(255,255,255,.45) 2px 4px)',
-};
 
 const pct = (n: number) => `${Math.round(n)} %`;
 

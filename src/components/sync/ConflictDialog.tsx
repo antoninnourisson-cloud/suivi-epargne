@@ -196,7 +196,7 @@ export const ConflictDialog: React.FC<{
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} label={w.title} variant="sheet" className="max-w-3xl p-6">
       <h2 className="text-2xl text-on-surface mb-2 max-sm:mt-3 flex items-start gap-2">
-        <AlertTriangle className="w-6 h-6 mt-0.5 shrink-0 text-tertiary" aria-hidden="true" /> {w.title}
+        <AlertTriangle className="w-6 h-6 mt-0.5 shrink-0 text-attention" aria-hidden="true" /> {w.title}
       </h2>
       <p className="text-sm text-on-surface-variant mb-4">{w.intro}</p>
 

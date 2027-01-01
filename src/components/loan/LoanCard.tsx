@@ -128,13 +128,15 @@ export const LoanCard: React.FC<LoanCardProps> = ({
                 </div>
               )}
               {counted && (
-                <p className="rounded-xl bg-tertiary-container p-3 text-sm text-on-tertiary-container">
+                <p className="rounded-xl bg-attention-container p-3 text-sm text-on-attention-container">
                   « {counted} » a le même montant dans vos charges ou vos abonnements. Si c'est ce prêt, retirez-la : il
                   serait compté deux fois.
                 </p>
               )}
               {relay && <p className="text-sm text-on-surface-variant">{relay}</p>}
-              {gap && <p className="rounded-xl bg-tertiary-container p-3 text-sm text-on-tertiary-container">{gap}</p>}
+              {gap && (
+                <p className="rounded-xl bg-attention-container p-3 text-sm text-on-attention-container">{gap}</p>
+              )}
               {cover && (
                 <div className="border-t border-outline-variant pt-4 space-y-2">
                   <h4 className="text-sm font-medium text-on-surface">

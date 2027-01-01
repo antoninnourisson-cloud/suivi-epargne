@@ -30,10 +30,7 @@
   --md-scrim: #000000;
   --md-shadow: #000000;
   --md-inverse-error: #ffece9;
-  --md-tertiary: #402d00;
-  --md-on-tertiary: #ffffff;
-  --md-tertiary-container: #ffdf9f;
-  --md-on-tertiary-container: #000000;
+  --md-transfers: #837376;
   --md-gain: #003920;
   --md-on-gain: #ffffff;
   --md-gain-container: #bdeecd;
@@ -46,6 +43,14 @@
   --md-on-parents: #ffffff;
   --md-parents-container: #ffdf9f;
   --md-on-parents-container: #000000;
+  --md-attention: #532200;
+  --md-on-attention: #ffffff;
+  --md-attention-container: #ffdbc9;
+  --md-on-attention-container: #000000;
+  --md-projects: #003258;
+  --md-on-projects: #ffffff;
+  --md-projects-container: #d1e4ff;
+  --md-on-projects-container: #000000;
 }
 html.dark.dark {
   --md-primary: #ffebee;
@@ -78,10 +83,7 @@ html.dark.dark {
   --md-scrim: #000000;
   --md-shadow: #000000;
   --md-inverse-error: #600004;
-  --md-tertiary: #ffefd4;
-  --md-on-tertiary: #000000;
-  --md-tertiary-container: #402d00;
-  --md-on-tertiary-container: #ffffff;
+  --md-transfers: #a39295;
   --md-gain: #c0ffd6;
   --md-on-gain: #000000;
   --md-gain-container: #073822;
@@ -94,4 +96,12 @@ html.dark.dark {
   --md-on-parents: #000000;
   --md-parents-container: #402d00;
   --md-on-parents-container: #ffffff;
+  --md-attention: #ffede5;
+  --md-on-attention: #000000;
+  --md-attention-container: #532200;
+  --md-on-attention-container: #ffffff;
+  --md-projects: #e9f1ff;
+  --md-on-projects: #000000;
+  --md-projects-container: #123250;
+  --md-on-projects-container: #ffffff;
 }

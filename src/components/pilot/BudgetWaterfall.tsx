@@ -1,5 +1,5 @@
 // « Comment c'est calculé » : de la paie à l'épargne, ligne par ligne. Chaque
-// montant porte son signe écrit (− / +), la couleur ne sert que d'appui.
+// montant porte son signe écrit (− / +) ; un virement prévu n'est pas une perte : pas de rouge.
 import React from 'react';
 import { WaterfallRow } from '../../lib/pilotView';
 import { MoneyText } from '../ui';
@@ -7,9 +7,9 @@ import { MoneyText } from '../ui';
 const rowAmount = (r: WaterfallRow) => {
   switch (r.kind) {
     case 'minus':
-      return <MoneyText value={-r.amount} signed className={r.amount !== 0 ? 'text-loss' : ''} />;
+      return <MoneyText value={-r.amount} signed />;
     case 'adjust':
-      return <MoneyText value={r.amount} signed tone="auto" />;
+      return <MoneyText value={r.amount} signed tone="flow" />;
     default:
       return <MoneyText value={r.amount} />;
   }

@@ -26,8 +26,8 @@ interface Props {
 const BADGE: Record<TaxReturnLine['confidence'], { label: string; className: string }> = {
   exact: { label: 'à reporter', className: 'bg-primary-container text-on-primary-container' },
   estimate: { label: 'estimation', className: 'bg-secondary-container text-on-secondary-container' },
-  todo: { label: 'à faire', className: 'bg-error-container text-on-error-container' },
-  check: { label: 'à vérifier', className: 'bg-tertiary-container text-on-tertiary-container' },
+  todo: { label: 'à faire', className: 'bg-attention-container text-on-attention-container' },
+  check: { label: 'à vérifier', className: 'bg-attention-container text-on-attention-container' },
   info: { label: 'à savoir', className: 'bg-surface-container-highest text-on-surface-variant' },
 };
 

@@ -32,9 +32,9 @@ export const SeasonMark: React.FC<{ className?: string }> = ({ className = 'w-4 
       ) : (
         <g>
           {PETALS.map(a => (
-            <ellipse key={a} transform={`rotate(${a} 12 12)`} cx="12" cy="7" rx="3" ry="4" className="fill-tertiary" />
+            <ellipse key={a} transform={`rotate(${a} 12 12)`} cx="12" cy="7" rx="3" ry="4" className="fill-secondary" />
           ))}
-          <circle cx="12" cy="12" r="2.6" fill="#fbbf24" />
+          <circle cx="12" cy="12" r="2.6" className="fill-or" />
         </g>
       )}
     </svg>

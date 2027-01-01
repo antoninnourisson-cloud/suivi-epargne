@@ -89,7 +89,7 @@ export const LatentGainsCard: React.FC<Props> = ({ latentRows, missingDeposits, 
 };
 
 const PeaRoomLine: React.FC<{ room: number; low: boolean }> = ({ room, low }) => (
-  <span className={`block text-xs ${low ? 'font-medium text-tertiary' : 'font-normal text-on-surface-variant'}`}>
+  <span className={`block text-xs ${low ? 'font-medium text-attention' : 'font-normal text-on-surface-variant'}`}>
     Plafond de versements : {fmt(room)} restants
   </span>
 );

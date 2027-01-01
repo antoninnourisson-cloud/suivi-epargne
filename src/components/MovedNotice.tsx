@@ -113,7 +113,7 @@ export const MovedNotice: React.FC = () => {
         <li>Sur téléphone, installez l'app depuis la nouvelle adresse, puis supprimez l'ancienne icône.</li>
       </ul>
       {unsaved && (
-        <p role="status" className="mt-3 text-sm font-medium text-tertiary">
+        <p role="status" className="mt-3 text-sm font-medium text-attention">
           Des modifications sont encore en cours d'envoi vers Drive : patientez quelques secondes avant de continuer.
         </p>
       )}

@@ -178,12 +178,12 @@ export const SplitProjectionCard: React.FC<Props> = ({
                   · {sc.result.byAccount.map(b => `${b.name} ${formatEUR(b.amount, 0)}`).join(' · ')}
                 </p>
                 {sc.result.closedPeas.length > 0 && (
-                  <p className="mt-2 text-xs rounded-lg p-2 bg-tertiary-container text-on-tertiary-container">
+                  <p className="mt-2 text-xs rounded-lg p-2 bg-attention-container text-on-attention-container">
                     {closedPeaText(sc.result.closedPeas)}
                   </p>
                 )}
                 {sc.result.unplaced >= 1 && (
-                  <p className="mt-2 text-xs rounded-lg p-2 bg-tertiary-container text-on-tertiary-container">
+                  <p className="mt-2 text-xs rounded-lg p-2 bg-attention-container text-on-attention-container">
                     {formatEUR(sc.result.unplaced, 0)} versés ne trouvent pas de place (livrets pleins) : ils restent
                     sur le compte courant, sans intérêts.
                   </p>

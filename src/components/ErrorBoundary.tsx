@@ -141,9 +141,9 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode; 
     return (
       <div
         role="alert"
-        className="max-w-md mx-auto mt-12 bg-tertiary-container text-on-tertiary-container rounded-3xl p-6 text-center"
+        className="max-w-md mx-auto mt-12 bg-surface-container-low text-on-surface rounded-3xl p-6 text-center"
       >
-        <AlertTriangle className="w-8 h-8 mx-auto mb-3" aria-hidden="true" />
+        <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-error" aria-hidden="true" />
         <h2 className="text-[22px] leading-7 font-normal mb-1">Cet écran n'a pas pu s'afficher</h2>
         <p className="text-sm mb-4">
           Une nouvelle version de Pécule est peut-être disponible. Vos données ne sont pas touchées.

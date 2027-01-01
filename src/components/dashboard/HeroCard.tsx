@@ -7,8 +7,7 @@ import { formatEUR, slashDay } from '../../lib/format';
 import { AlertTriangle } from 'lucide-react';
 import type { HomeFigures } from './useHomeFigures';
 
-// L'or (rôle « parents », même teinte que le tertiaire) est réservé à la part des parents dans
-// toute l'app : la part « avec impôt » prend le vert secondaire, hachuré.
+// L'or (rôle « parents ») est réservé à la part des parents dans toute l'app : la part « avec impôt » prend le vert secondaire, hachuré.
 const SLICE_STYLE: Record<'available' | 'tax' | 'locked', Pick<AvailabilitySegment, 'color' | 'hatch'>> = {
   available: { color: 'bg-primary' },
   tax: { color: 'bg-secondary', hatch: 'light' },

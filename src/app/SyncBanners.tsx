@@ -98,7 +98,7 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
     {data.appOutdated && (
       <div
         role="alert"
-        className="mb-4 bg-tertiary-container text-on-tertiary-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="mb-4 bg-attention-container text-on-attention-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div className="flex items-center gap-2 text-sm font-medium">
           <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" /> Vos données ont été enregistrées par une
@@ -112,7 +112,7 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
     {data.sessionExpired && (
       <div
         role="alert"
-        className="mb-4 bg-tertiary-container text-on-tertiary-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="mb-4 bg-attention-container text-on-attention-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div className="flex items-center gap-2 text-sm font-medium">
           <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />{' '}
@@ -128,7 +128,7 @@ export const SyncBanners: React.FC<SyncBannersProps> = ({ data, shown, onReconne
     {data.syncConflict && (
       <div
         role="alert"
-        className="mb-4 bg-tertiary-container text-on-tertiary-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="mb-4 bg-attention-container text-on-attention-container rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div className="flex items-center gap-2 text-sm font-medium">
           <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" /> Vos données ont changé ici et sur un autre

@@ -387,14 +387,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                     )}
                   </>
                 }
-                trailing={
-                  <MoneyText
-                    value={-s.amount}
-                    signed
-                    tone={running ? 'auto' : 'neutral'}
-                    className={running ? '' : 'text-on-surface-variant'}
-                  />
-                }
+                trailing={<MoneyText value={-s.amount} signed className={running ? '' : 'text-on-surface-variant'} />}
                 actions={
                   <>
                     <IconButton
@@ -515,7 +508,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                   key={f.id}
                   headline={f.label}
                   supporting={slashDay(f.date)}
-                  trailing={<MoneyText value={-f.amount} signed tone="auto" />}
+                  trailing={<MoneyText value={-f.amount} signed />}
                   actions={
                     onUpdateBankFees && (
                       <IconButton

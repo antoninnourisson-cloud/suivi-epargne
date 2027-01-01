@@ -44,7 +44,7 @@ export const ForgotConfirm: React.FC<{
       <div
         role="radiogroup"
         aria-labelledby="lock-unsynced-title"
-        className="mb-4 rounded-2xl bg-tertiary-container text-on-tertiary-container p-4 text-sm"
+        className="mb-4 rounded-2xl bg-attention-container text-on-attention-container p-4 text-sm"
       >
         <p id="lock-unsynced-title" className="font-medium mb-3 flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />

@@ -35,7 +35,8 @@ const Node: React.FC<{ status: Status; down?: boolean }> = ({ status, down }) =>
         strokeDasharray="3 2.5"
       />
     );
-  if (status === 'joker') return <circle r="5" className="fill-tertiary" />;
+  if (status === 'joker')
+    return <circle r="5" className="fill-secondary-container stroke-secondary" strokeWidth="1.8" />;
   if (status === 'respite') return <ellipse cy={down ? 6 : -6} rx="4" ry="7" className="fill-secondary" />;
   return <circle r="3.5" className="fill-surface-container-lowest stroke-outline" strokeWidth="1.6" />;
 };
@@ -59,7 +60,7 @@ export const MonthsSprout: React.FC<{ months: MonthResult[]; year: number }> = (
     <div className="mt-4 max-w-md">
       <svg viewBox={`0 0 ${STEP * SLOTS} 100`} className="w-full h-auto" aria-hidden="true" data-testid="months-sprout">
         <path d={stem} fill="none" className="stroke-primary" strokeWidth="2.4" strokeLinecap="round" />
-        <circle cx="14" cy="88" r="10" fill="#fbbf24" />
+        <circle cx="14" cy="88" r="10" className="fill-or" />
         <circle cx="14" cy="88" r="6.5" fill="none" stroke="#b45309" strokeWidth="1.6" />
         {at.map(({ month: m, x, y }, i) => {
           const s = statusOf(m);

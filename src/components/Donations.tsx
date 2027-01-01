@@ -348,7 +348,7 @@ export const Donations: React.FC<DonationsProps> = ({
           <StatTile label="À déclarer à 66 %" value={<MoneyText value={summary.total66} />} hint="case 7UF" />
         </div>
         {summary.missingReceipts.length > 0 && (
-          <p className="mt-5 text-sm text-on-tertiary-container bg-tertiary-container rounded-xl p-3 flex items-start gap-2">
+          <p className="mt-5 text-sm bg-attention-container text-on-attention-container rounded-xl p-3 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               Reçu fiscal manquant : {summary.missingReceipts.map(d => d.organization).join(', ')}. Il n'est pas à
@@ -422,7 +422,7 @@ export const Donations: React.FC<DonationsProps> = ({
                       <button
                         type="button"
                         onClick={() => toggleReceipt(d.id)}
-                        className={`inline-flex items-center gap-1 min-h-12 sm:min-h-8 font-medium hover:underline ${d.receiptReceived ? 'text-primary' : 'text-tertiary'}`}
+                        className={`inline-flex items-center gap-1 min-h-12 sm:min-h-8 font-medium hover:underline ${d.receiptReceived ? 'text-primary' : 'text-attention'}`}
                       >
                         {d.receiptReceived ? (
                           <>

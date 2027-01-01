@@ -3,12 +3,12 @@
   --md-primary: #6d0034;
   --md-on-primary: #ffffff;
   --md-primary-container: #8c1f4b;
-  --md-on-primary-container: #ffa0bb;
+  --md-on-primary-container: #ffe1e7;
   --md-inverse-primary: #ffb1c6;
   --md-secondary: #864e5e;
   --md-on-secondary: #ffffff;
   --md-secondary-container: #fdb6c8;
-  --md-on-secondary-container: #7a4454;
+  --md-on-secondary-container: #3d1221;
   --md-error: #ba1a1a;
   --md-on-error: #ffffff;
   --md-error-container: #ffdad6;
@@ -30,10 +30,7 @@
   --md-scrim: #000000;
   --md-shadow: #000000;
   --md-inverse-error: #ffb4ab;
-  --md-tertiary: #795900;
-  --md-on-tertiary: #ffffff;
-  --md-tertiary-container: #ffdf9f;
-  --md-on-tertiary-container: #261a00;
+  --md-transfers: #837376;
   --md-gain: #006d43;
   --md-on-gain: #ffffff;
   --md-gain-container: #bdeecd;
@@ -46,17 +43,25 @@
   --md-on-parents: #ffffff;
   --md-parents-container: #ffdf9f;
   --md-on-parents-container: #261a00;
+  --md-attention: #9a4600;
+  --md-on-attention: #ffffff;
+  --md-attention-container: #ffdbc9;
+  --md-on-attention-container: #321200;
+  --md-projects: #326190;
+  --md-on-projects: #ffffff;
+  --md-projects-container: #d1e4ff;
+  --md-on-projects-container: #001d36;
 }
 html.dark.dark {
   --md-primary: #ffb1c6;
   --md-on-primary: #650030;
   --md-primary-container: #8c1f4b;
-  --md-on-primary-container: #ffa0bb;
+  --md-on-primary-container: #ffe1e7;
   --md-inverse-primary: #a5345e;
   --md-secondary: #fab3c6;
   --md-on-secondary: #502130;
   --md-secondary-container: #6d3949;
-  --md-on-secondary-container: #eba5b8;
+  --md-on-secondary-container: #ffdce4;
   --md-error: #ffb4ab;
   --md-on-error: #690005;
   --md-error-container: #93000a;
@@ -78,10 +83,7 @@ html.dark.dark {
   --md-scrim: #000000;
   --md-shadow: #000000;
   --md-inverse-error: #ba1a1a;
-  --md-tertiary: #f9bd22;
-  --md-on-tertiary: #402d00;
-  --md-tertiary-container: #5c4300;
-  --md-on-tertiary-container: #ffdf9f;
+  --md-transfers: #a39295;
   --md-gain: #72dba0;
   --md-on-gain: #003920;
   --md-gain-container: #234f37;
@@ -94,4 +96,12 @@ html.dark.dark {
   --md-on-parents: #402d00;
   --md-parents-container: #5c4300;
   --md-on-parents-container: #ffdf9f;
+  --md-attention: #ffb68c;
+  --md-on-attention: #532200;
+  --md-attention-container: #753400;
+  --md-on-attention-container: #ffdbc9;
+  --md-projects: #9ecaff;
+  --md-on-projects: #003258;
+  --md-projects-container: #2b4968;
+  --md-on-projects-container: #d1e4ff;
 }

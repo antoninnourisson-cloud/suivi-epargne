@@ -51,7 +51,7 @@ const ICONS: Record<AgendaKind, React.ComponentType<{ className?: string }>> = {
 const TONE = {
   money: 'bg-primary-container text-on-primary-container',
   admin: 'bg-secondary-container text-on-secondary-container',
-  parents: 'bg-tertiary-container text-on-tertiary-container',
+  parents: 'bg-parents-container text-on-parents-container',
   alert: 'bg-error-container text-on-error-container',
 };
 const TONES: Record<AgendaKind, string> = {
@@ -75,8 +75,8 @@ const monthTitle = (iso: string) => {
 /** Montant d'un événement : prélèvement en négatif, échéance récurrente avec son signe. */
 const amountOf = (e: AgendaEvent) => {
   if (e.amount === undefined) return null;
-  if (e.kind === 'subscription') return <MoneyText value={-e.amount} signed tone="auto" />;
-  if (e.kind === 'recurring') return <MoneyText value={e.amount} signed tone="auto" />;
+  if (e.kind === 'subscription') return <MoneyText value={-e.amount} signed />;
+  if (e.kind === 'recurring') return <MoneyText value={e.amount} signed tone="flow" />;
   return <MoneyText value={e.amount} className="text-on-surface" />;
 };
 

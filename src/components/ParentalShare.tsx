@@ -1,7 +1,7 @@
 // ================================================
 // FILE: src/components/ParentalShare.tsx
 // Part parentale : la réponse d'abord (votre capital et celui de vos parents, compte par
-// compte), puis la restitution et le plan solo, replié. Couleur des parents : rôle « tertiary », comme au Pilotage et à l'Accueil.
+// compte), puis la restitution et le plan solo, replié. Couleur des parents : rôle « parents » (or), réservé à leur argent dans toute l'app.
 // ================================================
 import React, { useMemo } from 'react';
 import { SavingsAccount, ParentalRestitution, type FiscalConfig } from '../types';
@@ -40,7 +40,7 @@ const SplitBar: React.FC<{ ownedPct: number; className?: string }> = ({ ownedPct
     aria-hidden="true"
   >
     {ownedPct > 0 && <div className="h-full bg-primary rounded-full" style={{ width: `${ownedPct}%` }} />}
-    {ownedPct < 100 && <div className="h-full bg-tertiary rounded-full flex-1" />}
+    {ownedPct < 100 && <div className="h-full bg-parents rounded-full flex-1" />}
   </div>
 );
 
@@ -134,10 +134,10 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
               <StatTile
                 label={
                   <span className="inline-flex items-center gap-2">
-                    <Users className="w-4 h-4 text-tertiary" aria-hidden="true" /> Capital parents
+                    <Users className="w-4 h-4 text-parents" aria-hidden="true" /> Capital parents
                   </span>
                 }
-                value={<MoneyText value={totalParental} className="text-tertiary" />}
+                value={<MoneyText value={totalParental} className="text-parents" />}
                 hint={`${(100 - ownedPct).toFixed(0)} % du total géré`}
               />
             </div>
@@ -187,7 +187,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
                           <AccountTotal account={{ ownedAmount: r.owned, parentalCapital: r.parental }} />
                         </td>
                         <td className="px-5 sm:px-3 py-3 text-right align-top">
-                          <MoneyText value={r.parental} className="text-tertiary font-medium" />
+                          <MoneyText value={r.parental} className="text-parents font-medium" />
                         </td>
                         <td className="hidden md:table-cell pl-3 pr-6 py-3 align-middle">
                           <SplitBar ownedPct={pct} className="h-2.5" />

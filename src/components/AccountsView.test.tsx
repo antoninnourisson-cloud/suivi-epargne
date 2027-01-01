@@ -94,7 +94,7 @@ describe('Mes comptes', () => {
       acc({ id: 'cc', name: 'Compte courant', type: AccountType.COMPTE_COURANT, balanceCheckedAt: daysAgo(20) }),
     ]);
     const cc = within(rowOf('Compte courant'));
-    expect(cc.getByText('Solde vérifié il y a 20 jours').className).not.toMatch(/text-tertiary/);
+    expect(cc.getByText('Solde vérifié il y a 20 jours').className).not.toMatch(/text-attention/);
     fireEvent.click(cc.getByRole('button', { name: /Confirmer le solde/ }));
     expect(handleSaveAccount).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'cc', balanceCheckedAt: localTodayISO() }),

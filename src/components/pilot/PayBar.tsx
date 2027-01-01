@@ -9,18 +9,26 @@
 import React from 'react';
 import { overSentence, type PayBar as PayBarData, type PayBarKey } from '../../lib/pilotView';
 import { formatEUR } from '../../lib/format';
-import { MoneyText } from '../ui';
+import { HATCH, MoneyText } from '../ui';
 
+// Le vert ne parle que d'épargne. Les parts voisines se distinguent aussi sans la couleur : gris
+// moyen, vert plein, bleu hachuré, clair avec un bord.
 const SWATCH: Record<PayBarKey, string> = {
-  fixed: 'bg-secondary',
+  fixed: 'bg-transfers',
   savings: 'bg-primary',
-  projects: 'bg-tertiary',
+  projects: 'bg-projects',
   leisure: 'bg-surface-container-highest border border-outline',
 };
 
+const patternOf = (part: PayBarKey) => (part === 'projects' ? { backgroundImage: HATCH.light } : undefined);
+
 /** Pastille de couleur d'une part (légende, titres des groupes du rituel). */
 export const PartSwatch: React.FC<{ part: PayBarKey }> = ({ part }) => (
-  <span aria-hidden="true" className={`inline-block h-3 w-3 shrink-0 rounded-full ${SWATCH[part]}`} />
+  <span
+    aria-hidden="true"
+    className={`inline-block h-3 w-3 shrink-0 rounded-full ${SWATCH[part]}`}
+    style={patternOf(part)}
+  />
 );
 
 interface PayBarProps {
@@ -50,7 +58,7 @@ export const PayBar: React.FC<PayBarProps> = ({ bar, notes = {}, decimals, settl
         {segments.map((s, i) => (
           <div
             key={`${s.key}-${s.cut ? 'cut' : 'part'}`}
-            style={{ flexGrow: s.grow, flexBasis: 0, minWidth: 4 }}
+            style={{ flexGrow: s.grow, flexBasis: 0, minWidth: 4, ...(s.cut ? undefined : patternOf(s.key)) }}
             className={`${s.cut ? 'border-2 border-dashed border-outline' : SWATCH[s.key]} ${i === 0 ? 'rounded-l-full' : ''} ${i === segments.length - 1 ? 'rounded-r-full' : ''}`}
           />
         ))}

@@ -579,7 +579,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 </p>
               )}
               {result.closedPeas.length > 0 && (
-                <p className="text-sm rounded-xl p-3 bg-tertiary-container text-on-tertiary-container">
+                <p className="text-sm rounded-xl p-3 bg-attention-container text-on-attention-container">
                   {closedPeaText(result.closedPeas)}
                 </p>
               )}

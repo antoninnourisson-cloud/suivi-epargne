@@ -48,9 +48,23 @@ describe('apparence', () => {
             ['loss', 'surface-container-lowest'],
             ['on-gain-container', 'gain-container'],
             ['on-loss-container', 'loss-container'],
-            ['on-tertiary-container', 'tertiary-container'],
+            ['on-parents-container', 'parents-container'],
+            ['attention', 'surface-container-high'],
+            ['on-attention-container', 'attention-container'],
+            ['projects', 'surface-container-high'],
+            ['on-projects-container', 'projects-container'],
           ])
             expect(ratio(v[text], v[ground]), `${file} : ${text} sur ${ground}`).toBeGreaterThanOrEqual(4.5);
+        }
+        for (const [name, v] of [['clair', varsOf(light)] as const, ['sombre', varsOf(dark)] as const]) {
+          for (const box of ['primary-container', 'secondary-container'])
+            expect(ratio(v[`on-${box}`], v[box]), `${file}, ${name} : ${box}`).toBeGreaterThanOrEqual(7);
+          // Barre de la paie : la part grise (virements fixes) et la verte se distinguent sans la couleur.
+          expect(ratio(v.transfers, v.primary), `${file}, ${name} : parts voisines`).toBeGreaterThanOrEqual(1.5);
+          expect(
+            ratio(v.transfers, v['surface-container-lowest']),
+            `${file}, ${name} : part grise`,
+          ).toBeGreaterThanOrEqual(3);
         }
         // Le contraste monte vraiment avec le niveau.
         if (contrast === 'high')

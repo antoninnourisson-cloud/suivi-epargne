@@ -128,6 +128,61 @@ describe('palette brute (Material 3)', () => {
     expect([raw, drop]).toEqual([null, null]);
     for (const kept of [role, white, scrim, sapin]) expect(kept).toBeTruthy();
   });
+
+  it('chaque couleur du thème s’affiche vraiment : le retrait des palettes n’en efface aucune', async () => {
+    // `--color-neutral-*: initial` effacerait aussi un rôle nommé « neutral » : la classe existerait
+    // dans le code, sans aucun style à l'écran.
+    const tailwind = await loadTailwind(readFileSync(SRC + 'index.css', 'utf8'));
+    const theme = readFileSync(SRC + 'theme/m3.css', 'utf8');
+    const names = Array.from(theme.matchAll(/^ {2}--color-([a-z-]+):/gm), m => m[1]);
+    expect(names).toEqual(expect.arrayContaining(['transfers', 'attention', 'projects-container', 'or', 'sapin']));
+    const css = tailwind.candidatesToCss(names.map(n => `bg-${n}`));
+    expect(names.filter((_, i) => !css[i])).toEqual([]);
+  });
+});
+
+// Un rôle, un sens (docs/AUDIT.md, partie 7). L'or des parents sert aussi à dire « attention » ou
+// « projet » dès qu'on l'emprunte : la liste de ceux qui parlent vraiment de leur argent est courte.
+describe('un rôle, un sens', () => {
+  const PARENTS = [
+    'components/AccountsView.tsx',
+    'components/Agenda.tsx',
+    'components/Journal.tsx',
+    'components/ParentalShare.tsx',
+    'components/RestitutionPanel.tsx',
+    'components/accounts/AccountDetails.tsx',
+    'components/accounts/form/CapitalSection.tsx',
+    'components/pilot/BookletFill.tsx',
+    'components/update/AccountUpdateRow.tsx',
+    'components/yield/InterestSummary.tsx',
+  ];
+  const using = (re: RegExp) => sources.filter(f => re.test(readFileSync(SRC + f, 'utf8')));
+  const role = (name: string) =>
+    new RegExp(`(?<![a-z-])(?:text|bg|border|fill|stroke|ring|accent|decoration|outline)-(?:on-)?${name}(?![a-z])`);
+
+  it('l’or n’habille que l’argent des parents', () => {
+    expect(using(role('parents'))).toEqual(PARENTS);
+  });
+
+  it('plus de rôle « tertiaire », ni de couleur écrite en dur dans un écran', () => {
+    expect(using(role('tertiary'))).toEqual([]);
+    const raw = using(/#[0-9a-fA-F]{6}\b/).filter(f => f.startsWith('components/') || f.startsWith('app/'));
+    // Dessins de la marque : le logo, et la pièce de la pousse.
+    expect(raw).toEqual(['components/Logo.tsx', 'components/motivation/MonthsSprout.tsx']);
+  });
+
+  it('l’or de la marque reste dans les dessins', () => {
+    expect(using(role('or'))).toEqual(['components/SeasonMark.tsx', 'components/motivation/MonthsSprout.tsx']);
+  });
+
+  it('le rouge d’une perte ne vient que d’un montant qui baisse, jamais d’un retrait voulu', () => {
+    expect(using(role('loss'))).toEqual([
+      'components/dashboard/SavingsCard.tsx',
+      'components/ui/DeltaBadge.tsx',
+      'components/ui/MoneyText.tsx',
+      'components/yield/RateTableCard.tsx',
+    ]);
+  });
 });
 
 describe('règle de lint « palette brute » (eslint.config.js)', () => {

@@ -1,6 +1,6 @@
 // Argent qui dort sur le compte courant : solde à confirmer, ou manque à gagner chiffré.
 import React from 'react';
-import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { CheckCircle2, Info, Lightbulb } from 'lucide-react';
 import type { SavingsAccount } from '../../types';
 import { describeIdleDestinations, type computeIdleCash } from '../../lib/idleCash';
 import { describeCheckAge } from '../../lib/freshness';
@@ -42,11 +42,8 @@ export const IdleCashNotice: React.FC<Props> = ({ staleCurrent, hasCash, idle, o
       </div>
     ) : null;
   return idle ? (
-    <div
-      role="note"
-      className="bg-tertiary-container text-on-tertiary-container rounded-2xl p-5 flex items-start gap-3"
-    >
-      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+    <div role="note" className="bg-surface-container text-on-surface rounded-2xl p-5 flex items-start gap-3">
+      <Lightbulb className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
       <div className="text-sm">
         <p className="font-medium mb-1">Manque à gagner</p>
         <p>
