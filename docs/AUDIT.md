@@ -4,7 +4,7 @@
 > **Règle du jour** : lecture seule. Aucun fichier de l'application, aucun test, aucune configuration n'a été modifié.
 > **Suite** : chaque constat est rattaché à un lot de [`docs/ROADMAP.md`](ROADMAP.md). Les règles de travail sont dans [`CLAUDE.md`](../CLAUDE.md).
 
-**Lire ce document.** Un constat a un identifiant fixe (`AUDIT-FIN-01`), une sévérité, une preuve (fichier et ligne, ou sortie de commande), une cause et une remédiation. Son statut passe de `[OUVERT]` à `[RÉSOLU]` avec le commit qui le ferme. Un identifiant ne se réutilise jamais. Un défaut découvert plus tard s'ajoute à la fin de sa famille. Les numéros de ligne sont ceux du commit audité : depuis la remise en forme du lot 2.1, les lire avec `git show 3bc3df1:chemin`.
+**Lire ce document.** Un constat a un identifiant fixe (`AUDIT-FIN-01`), une sévérité, une preuve (fichier et ligne, ou sortie de commande), une cause et une remédiation. Son statut passe de `[OUVERT]` à `[RÉSOLU]` avec le commit qui le ferme. Une évolution écartée par l'arbitrage passe à `[NON RETENU]`, sans code. Un identifiant ne se réutilise jamais. Un défaut découvert plus tard s'ajoute à la fin de sa famille. Les numéros de ligne sont ceux du commit audité : depuis la remise en forme du lot 2.1, les lire avec `git show 3bc3df1:chemin`.
 
 | Sévérité | Sens |
 |---|---|
@@ -3782,7 +3782,7 @@ Critère : fort effet, adapté à l'architecture (un document, des commandes pur
 
 #### AUDIT-PROD-01 · `[P3 - Évolution Produit]` · Évolutions utiles : total des comptes, scénarios gardés, plafond du LDDS, suppression en un geste
 
-**Statut** : `[OUVERT]` · **Lot** : 4.6 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.6 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/AccountsView.tsx:114`, `src/components/Simulator.tsx:81`, `src/components/Simulator.tsx:265`, `src/components/settings/SalarySections.tsx:189`, `src/app/useAccountActions.ts:278`
 - **Preuve** : Simulator : const [scenarios, setScenarios] = useState&lt;Scenario[]>([]) ; value={target} avec target = 0.<br>
@@ -3796,7 +3796,7 @@ Critère : fort effet, adapté à l'architecture (un document, des commandes pur
 
 #### AUDIT-PROD-02 · `[P3 - Évolution Produit]` · L'agenda n'affiche pas les retraits prévus par « J'ai besoin d'argent »
 
-**Statut** : `[OUVERT]` · **Lot** : 4.6 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.6 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/lib/agenda.ts:26`, `src/lib/plannedWithdrawals.ts:1`, `src/components/Dashboard.tsx:322`
 - **Preuve** : plannedWithdrawals est lu par l'Accueil (duePlannedWithdrawals), jamais par buildAgenda ni par calendarLinks.
@@ -3809,7 +3809,7 @@ Critère : fort effet, adapté à l'architecture (un document, des commandes pur
 
 #### AUDIT-PROD-03 · `[P3 - Évolution Produit]` · Évolution : rapprocher chaque compte de sa banque, et dire « expliqué au centime » ou « 12,40 € sans explication »
 
-**Statut** : `[OUVERT]` · **Lot** : 4.6 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.6 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/lib/freshness.ts:1`, `src/lib/statementImport.ts:295`, `src/components/AccountsView.tsx:1`
 - **Preuve** : Pécule sait déjà quand un solde a été vérifié (`balanceCheckedAt`), lit des relevés et calcule l'écart d'un relevé. Aucun écran ne dit si les mouvements notés expliquent le solde d'un compte.
@@ -3822,7 +3822,7 @@ Critère : fort effet, adapté à l'architecture (un document, des commandes pur
 
 #### AUDIT-PROD-04 · `[P3 - Évolution Produit]` · Évolution : corriger le montant ou la date d'un mouvement sans le supprimer
 
-**Statut** : `[OUVERT]` · **Lot** : 4.6 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` · **Lot** : 4.6 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/lib/commands/edits.ts:12`, `src/lib/commands/movements.ts:44`, `src/components/Journal.tsx:1`
 - **Preuve** : Les commandes sur un mouvement existant se limitent à renommer, marquer « Pas de l'épargne » et supprimer. Ni le montant ni la date ne se corrigent.
@@ -3835,33 +3835,35 @@ Critère : fort effet, adapté à l'architecture (un document, des commandes pur
 
 #### AUDIT-PROD-05 · `[P3 - Évolution Produit]` · Évolution : raccourcis clavier sur ordinateur
 
-**Statut** : `[OUVERT]` · **Lot** : 4.6 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[NON RETENU]` · **Lot** : 4.6 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Modal.tsx:146`, `src/lib/tablist.ts:11`
 - **Preuve** : Le clavier est bien géré dans les fenêtres, onglets, menus et formulaires (Échap, flèches, Début, Fin, Entrée). Il n'existe aucun raccourci global (rechercher, ajouter un mouvement).
 - **Conséquence** : Sur ordinateur, ajouter dix mouvements demande dix allers-retours à la souris.
 - **Cause racine** : Usage presque entièrement sur téléphone.
 - **Remédiation cible** : Deux raccourcis seulement s'ils sont demandés : « / » pour la recherche, « n » pour un mouvement, inactifs dans un champ. Recommandation : ne pas le faire tant que l'usage reste sur téléphone.
+- **Décision** : non retenu le 1er janvier 2027, sans code, comme l'arbitrage le recommande. À rouvrir si l'usage passe à l'ordinateur.
 - **Tests attendus** : Raccourci sans effet dans un champ de saisie et dans une fenêtre ouverte.
 
 <a id="audit-prod-06"></a>
 
 #### AUDIT-PROD-06 · `[P3 - Évolution Produit]` · Évolution : un historique des opérations, pour revenir en arrière après la disparition du message « Annuler »
 
-**Statut** : `[OUVERT]` · **Lot** : 4.6 · **Effort** : grand · **Vérification** : lu dans le code
+**Statut** : `[NON RETENU]` · **Lot** : 4.6 · **Effort** : grand · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/lib/commands/types.ts:28`, `src/components/Toast.tsx:75`, `src/services/setAsideVersions.ts:1`
 - **Preuve** : L'annulation vit 10 secondes au doigt, 30 au clavier. Ensuite, il reste les copies mensuelles et les versions mises de côté, qui remplacent tout le fichier.
 - **Conséquence** : Vous remarquez le soir une suppression faite le matin. Aucun moyen de la défaire seule.
 - **Cause racine** : Une opération n'est pas enregistrée comme telle : seul son résultat l'est.
 - **Remédiation cible** : Une fois l'annulation refaite par opérations inverses (AUDIT-DATA-01), garder les trente dernières sur l'appareil, avec « Défaire » quand c'est encore possible et une explication sinon. Recommandation : après la v1.0, car tout dépend de la solidité de AUDIT-DATA-01.
+- **Décision** : non retenu pour la v1.0, sans code, comme l'arbitrage le recommande. À reprendre après elle.
 - **Tests attendus** : Défaire une opération ancienne avec et sans opérations postérieures sur le même compte ; refus expliqué ; aucune donnée envoyée sur Drive.
 
 <a id="audit-prod-07"></a>
 
 #### AUDIT-PROD-07 · `[P3 - Évolution Produit]` · Évolution : un parcours guidé, une fois au premier lancement, puis dans les Paramètres
 
-**Statut** : `[OUVERT]` · **Lot** : 4.6 · **Effort** : moyen · **Vérification** : demande du propriétaire, 25 décembre 2026
+**Statut** : `[RÉSOLU]` · **Lot** : 4.6 · **Effort** : moyen · **Vérification** : demande du propriétaire, 25 décembre 2026
 
 - **Emplacements** : `src/components/dashboard/HomeCards.tsx:28`, `src/components/Settings.tsx`
 - **Preuve** : au premier lancement, une carte « Bienvenue dans Pécule » résume l'app en trois étapes, puis disparaît dès le premier compte. Rien ne présente ensuite Actualiser, la paie, les projets ou la sauvegarde, et rien ne permet d'y revenir.
@@ -4081,13 +4083,13 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 4.4 | [AUDIT-UX-29](#audit-ux-29) | P2 | « Demander à Pécule » : souvent plusieurs minutes d'attente possibles, sans bouton pour arrêter | `[OUVERT]` |
 | 4.5 | [AUDIT-UX-19](#audit-ux-19) | P2 | Verrou : le code PIN se tape une seule fois, à l'aveugle | `[OUVERT]` |
 | 4.5 | [AUDIT-UX-20](#audit-ux-20) | P2 | Verrou : « non disponible sur cet appareil » s'affiche à chaque ouverture avant la vérification | `[OUVERT]` |
-| 4.6 | [AUDIT-PROD-01](#audit-prod-01) | P3 | Évolutions utiles : total des comptes, scénarios gardés, plafond du LDDS, suppression en un geste | `[OUVERT]` |
-| 4.6 | [AUDIT-PROD-02](#audit-prod-02) | P3 | L'agenda n'affiche pas les retraits prévus par « J'ai besoin d'argent » | `[OUVERT]` |
-| 4.6 | [AUDIT-PROD-03](#audit-prod-03) | P3 | Évolution : rapprocher chaque compte de sa banque, et dire « expliqué au centime » ou « 12,40 € sans explication » | `[OUVERT]` |
-| 4.6 | [AUDIT-PROD-04](#audit-prod-04) | P3 | Évolution : corriger le montant ou la date d'un mouvement sans le supprimer | `[OUVERT]` |
-| 4.6 | [AUDIT-PROD-05](#audit-prod-05) | P3 | Évolution : raccourcis clavier sur ordinateur | `[OUVERT]` |
-| 4.6 | [AUDIT-PROD-06](#audit-prod-06) | P3 | Évolution : un historique des opérations, pour revenir en arrière après la disparition du message « Annuler » | `[OUVERT]` |
-| 4.6 | [AUDIT-PROD-07](#audit-prod-07) | P3 | Évolution : un parcours guidé, une fois au premier lancement, puis dans les Paramètres | `[OUVERT]` |
+| 4.6 | [AUDIT-PROD-01](#audit-prod-01) | P3 | Évolutions utiles : total des comptes, scénarios gardés, plafond du LDDS, suppression en un geste | `[RÉSOLU]` |
+| 4.6 | [AUDIT-PROD-02](#audit-prod-02) | P3 | L'agenda n'affiche pas les retraits prévus par « J'ai besoin d'argent » | `[RÉSOLU]` |
+| 4.6 | [AUDIT-PROD-03](#audit-prod-03) | P3 | Évolution : rapprocher chaque compte de sa banque, et dire « expliqué au centime » ou « 12,40 € sans explication » | `[RÉSOLU]` |
+| 4.6 | [AUDIT-PROD-04](#audit-prod-04) | P3 | Évolution : corriger le montant ou la date d'un mouvement sans le supprimer | `[RÉSOLU]` |
+| 4.6 | [AUDIT-PROD-05](#audit-prod-05) | P3 | Évolution : raccourcis clavier sur ordinateur | `[NON RETENU]` |
+| 4.6 | [AUDIT-PROD-06](#audit-prod-06) | P3 | Évolution : un historique des opérations, pour revenir en arrière après la disparition du message « Annuler » | `[NON RETENU]` |
+| 4.6 | [AUDIT-PROD-07](#audit-prod-07) | P3 | Évolution : un parcours guidé, une fois au premier lancement, puis dans les Paramètres | `[RÉSOLU]` |
 | 5.2 | [AUDIT-FIN-41](#audit-fin-41) | P3 | « Votre année » pouvait afficher 1 € de moins sur le total mis de côté | `[RÉSOLU]` |
 | 5.2 | [AUDIT-FIN-42](#audit-fin-42) | P3 | Le résumé donné à Gemini comptait déjà un mouvement daté de plus tard | `[RÉSOLU]` |
 | 5.3 | [AUDIT-DATA-22](#audit-data-22) | P3 | Import : un ancien fichier dont un montant est écrit en texte était refusé | `[RÉSOLU]` |

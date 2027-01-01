@@ -41,8 +41,11 @@ import {
   recordYearClosing,
   recordNeedWithdrawal,
   toggleMovementAdjustment,
+  editMovement,
 } from './index';
 import { withClosedAccounts } from '../closedAccounts';
+import { explanationsFor, reconcile } from '../reconcile';
+import { explainGaps } from './reconcile';
 import { balanceAt, isInitialBalance, isSavingsAccount, ownedTotalAt, rateOn, tracksDeposits } from '../finance';
 import { applyPatch } from './testHelpers';
 
@@ -437,9 +440,47 @@ const runSequence = (seed: number, steps: number) => {
       if (withMoves.length === 0) continue;
       const acc = pick(withMoves);
       const m = pick(acc.movements);
-      name = `deleteMovement ${m.id}`;
-      r = deleteMovement(s, { accountId: acc.id, movementId: m.id });
-      if (isRestitutionMovement(m)) expect(r.ok, where).toBe(false);
+      const gap = reconcile(acc, '2027-01-08')?.gaps[0];
+      if (gap && rnd() < 0.3) {
+        const answer = pick(explanationsFor(gap, tracksDeposits(acc.type)));
+        name = `explainGaps ${acc.id} ${gap.key} ${answer}`;
+        r = explainGaps(s, { accountId: acc.id, keys: [gap.key], answer, today: '2027-01-08' });
+        expect(r.ok, `${where} ${name}`).toBe(true);
+        if (r.ok) {
+          const after = applyPatch(s, r.next).accounts.find(a => a.id === acc.id)!;
+          expect([after.ownedAmount, after.parentalCapital], `${where} ${name}`).toEqual([
+            acc.ownedAmount,
+            acc.parentalCapital,
+          ]);
+          expect(
+            (reconcile(after, '2027-01-08')?.gaps ?? []).some(g => g.key === gap.key),
+            `${where} ${name}`,
+          ).toBe(false);
+        }
+      } else if (rnd() < 0.5) {
+        const amount = rnd() < 0.3 ? m.amount : Math.max(0.01, cents(4000));
+        const date = rnd() < 0.5 ? m.date : pick(SAMPLE_DATES);
+        name = `editMovement ${m.id} ${m.amount} → ${amount}, ${date}`;
+        r = editMovement(s, { accountId: acc.id, movementId: m.id, amount, date, label: rnd() < 0.5 ? m.label : 'y' });
+        if (r.ok) {
+          // Seuls ce mouvement et l'autre moitié de son virement bougent, et les soldes de leur seul écart.
+          const after = applyPatch(s, r.next).accounts;
+          for (const a of after) {
+            const was = accounts.find(x => x.id === a.id)!;
+            const mine = was.movements.find(x => x.id === m.id || (!!m.linkId && x.linkId === m.linkId));
+            const gap = mine ? round2(signedAmount({ ...mine, amount }) - signedAmount(mine)) : 0;
+            expect(round2(a.totalAmount - was.totalAmount), `${where} ${name} sur ${a.id}`).toBe(gap);
+            expect(
+              a.movements.map(x => x.id),
+              `${where} ${name}`,
+            ).toEqual(was.movements.map(x => x.id));
+          }
+        }
+      } else {
+        name = `deleteMovement ${m.id}`;
+        r = deleteMovement(s, { accountId: acc.id, movementId: m.id });
+      }
+      if (isRestitutionMovement(m) && !name.startsWith('explainGaps')) expect(r.ok, where).toBe(false);
     } else if (roll < 0.55) {
       const groups = findCancellingGroups(accounts);
       name = 'removeCancellingMovements';

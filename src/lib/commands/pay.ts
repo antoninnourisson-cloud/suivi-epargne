@@ -43,7 +43,7 @@ import { isISODay } from '../dates';
 
 /** Libellé des versements créés par la paie (le même qu'avant, cherchable dans le Journal). */
 export const PAY_DEPOSIT_LABEL = 'Virement de paie';
-const CHECK_CURRENT_NOTE = ' · Vérifiez le solde du compte courant.';
+export const CHECK_CURRENT_NOTE = ' · Vérifiez le solde du compte courant.';
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
 const isDay = (v: unknown): v is string => isISODay(v);

@@ -43,7 +43,8 @@ const setup = (accounts: SavingsAccount[], opened?: string) => {
       handleSaveAccount={handleSaveAccount}
       handleDeleteAccount={vi.fn()}
       handleDeleteMovement={vi.fn()}
-      handleRenameMovement={vi.fn()}
+      onEditMovement={vi.fn()}
+      onExplain={vi.fn(() => true)}
       hasParental={false}
     />,
   );
@@ -69,6 +70,20 @@ describe('Mes comptes', () => {
     const cc = within(rowOf('Compte courant'));
     expect(cc.getByText('Solde vérifié il y a 2 jours')).toBeTruthy();
     expect(cc.queryByRole('button', { name: /Confirmer le solde/ })).toBeNull();
+  });
+
+  it('total des comptes : la somme des lignes, et le total de la banque avec la part des parents (AUDIT-PROD-01)', () => {
+    const list = [
+      acc({ id: 'la', name: 'Livret A', ownedAmount: 8200.1, parentalCapital: 500, totalAmount: 8700.1 }),
+      acc({ id: 'ld', name: 'LDDS', ownedAmount: 7500.2, totalAmount: 7500.2 }),
+    ];
+    setup(list);
+    const total = screen.getByRole('rowheader', { name: 'Total' }).closest('tr')!.textContent!.replace(/\s/g, ' ');
+    expect(total).toContain('15 700,30 €');
+    expect(total).toContain('Total banque : 16 200,30 €');
+    cleanup();
+    setup(list.slice(0, 1));
+    expect(screen.queryByRole('rowheader', { name: 'Total' })).toBeNull();
   });
 
   it('compte partagé avec les parents : on confirme le total que la banque affiche, visible aussi sur téléphone', () => {
@@ -126,7 +141,8 @@ describe('Mes comptes', () => {
           }}
           handleDeleteAccount={removed => setList(prev => prev.filter(a => a.id !== removed.id))}
           handleDeleteMovement={vi.fn()}
-          handleRenameMovement={vi.fn()}
+          onEditMovement={vi.fn()}
+          onExplain={vi.fn(() => true)}
           hasParental={false}
         />
       );
@@ -220,7 +236,7 @@ describe('Mes comptes : mouvements d’un compte', () => {
       type: 'IN' as const,
     })),
   });
-  const openList = (onDelete = vi.fn(), onRename = vi.fn()) => {
+  const openList = (onDelete = vi.fn(), onEdit = vi.fn()) => {
     const setEditingAccount = vi.fn();
     render(
       <AccountsView
@@ -235,7 +251,8 @@ describe('Mes comptes : mouvements d’un compte', () => {
         handleSaveAccount={vi.fn()}
         handleDeleteAccount={vi.fn()}
         handleDeleteMovement={onDelete}
-        handleRenameMovement={onRename}
+        onEditMovement={onEdit}
+        onExplain={vi.fn(() => true)}
         hasParental={false}
       />,
     );
@@ -260,13 +277,13 @@ describe('Mes comptes : mouvements d’un compte', () => {
 
   it('menu « ⋮ » : renommer ou supprimer, Échap le referme et rend le focus', () => {
     const onDelete = vi.fn();
-    const onRename = vi.fn();
-    openList(onDelete, onRename);
+    const onEdit = vi.fn();
+    openList(onDelete, onEdit);
     const more = screen.getByRole('button', { name: 'Actions pour « Épargne 25 »' });
     expect(more.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(more);
     const menu = screen.getByRole('menu', { name: 'Actions pour « Épargne 25 »' });
-    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Renommer' }));
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Corriger' }));
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Supprimer' }));
     fireEvent.keyDown(menu, { key: 'Escape' });
@@ -276,8 +293,8 @@ describe('Mes comptes : mouvements d’un compte', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
     expect(onDelete).toHaveBeenCalledWith('la', 'm24');
     fireEvent.click(more);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Renommer' }));
-    expect(onRename).toHaveBeenCalledWith('la', 'm24', 'Épargne 25');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Corriger' }));
+    expect(onEdit).toHaveBeenCalledWith('la', 'm24');
     // Clic ailleurs : le menu se ferme.
     fireEvent.click(more);
     fireEvent.pointerDown(document.body);

@@ -1,5 +1,5 @@
 // Détail d'une ligne du journal, ouvert en la touchant : ce qu'elle est, ce qu'elle compte, et ses actions
-// (renommer, compter ou non comme épargne, supprimer, annuler un taux). Rien ne s'y saisit.
+// (corriger, compter ou non comme épargne, supprimer, annuler un taux). Rien ne s'y saisit.
 import React from 'react';
 import { PencilLine, PiggyBank, Trash2, Undo2 } from 'lucide-react';
 import { asksIfInterest } from '../../lib/finance';
@@ -17,7 +17,7 @@ interface EntrySheetProps {
   entry: JournalEntry;
   onClose: () => void;
   onDelete: (accountId: string, movementId: string) => void;
-  onRename: (accountId: string, movementId: string, currentLabel: string) => void;
+  onEdit: (accountId: string, movementId: string) => void;
   onSetNature: (accountId: string, movementId: string, nature: MovementNature) => void;
   onRevertRate: (accountId: string, entryDate: string) => void;
 }
@@ -33,7 +33,7 @@ export const EntrySheet: React.FC<EntrySheetProps> = ({
   entry,
   onClose,
   onDelete,
-  onRename,
+  onEdit,
   onSetNature,
   onRevertRate,
 }) => {
@@ -80,8 +80,15 @@ export const EntrySheet: React.FC<EntrySheetProps> = ({
         )}
         {own && (
           <>
-            <Button variant="outlined" onClick={() => onRename(own.account.id, own.movement.id, own.movement.label)}>
-              <PencilLine className="w-4 h-4" aria-hidden="true" /> Renommer
+            <Button
+              variant="outlined"
+              onClick={() => {
+                // La correction prend la place du détail : son « Annuler » reste à portée.
+                onClose();
+                onEdit(own.account.id, own.movement.id);
+              }}
+            >
+              <PencilLine className="w-4 h-4" aria-hidden="true" /> Corriger
             </Button>
             <Button variant="text" className="text-error!" onClick={() => onDelete(own.account.id, own.movement.id)}>
               <Trash2 className="w-4 h-4" aria-hidden="true" /> Supprimer

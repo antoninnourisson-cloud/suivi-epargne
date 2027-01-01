@@ -1,6 +1,6 @@
 // Mouvements d'un compte (fiche dépliée de « Mes comptes ») : une ligne sur deux niveaux
 // (libellé et montant, puis la date courte), lisible à 412 px. La liste suit le défilement de
-// la page (pas de zone défilante imbriquée) : 20 lignes, puis « Voir plus ». Renommer et
+// la page (pas de zone défilante imbriquée) : 20 lignes, puis « Voir plus ». Corriger et
 // supprimer sont dans un menu « ⋮ » sur téléphone, en boutons-icônes sur ordinateur.
 import React, { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -17,11 +17,11 @@ const MOVEMENTS_PAGE = 20;
 
 interface AccountMovementListProps {
   movements: DisplayMovement[];
-  onRename: (movementId: string, currentLabel: string) => void;
+  onEdit: (movementId: string) => void;
   onDelete: (movementId: string) => void;
 }
 
-export const AccountMovementList: React.FC<AccountMovementListProps> = ({ movements, onRename, onDelete }) => {
+export const AccountMovementList: React.FC<AccountMovementListProps> = ({ movements, onEdit, onDelete }) => {
   const [limit, setLimit] = useState(MOVEMENTS_PAGE);
   const shown = movements.slice(0, limit);
   const rest = movements.length - shown.length;
@@ -56,16 +56,12 @@ export const AccountMovementList: React.FC<AccountMovementListProps> = ({ moveme
                     className="md:hidden"
                     label={`Actions pour « ${m.label} »`}
                     actions={[
-                      { label: 'Renommer', icon: Pencil, onClick: () => onRename(m.id, m.label) },
+                      { label: 'Corriger', icon: Pencil, onClick: () => onEdit(m.id) },
                       { label: 'Supprimer', icon: Trash2, tone: 'danger', onClick: () => onDelete(m.id) },
                     ]}
                   />
                   <span className="max-md:hidden flex shrink-0">
-                    <IconButton
-                      icon={Pencil}
-                      label={`Renommer « ${m.label} »`}
-                      onClick={() => onRename(m.id, m.label)}
-                    />
+                    <IconButton icon={Pencil} label={`Corriger « ${m.label} »`} onClick={() => onEdit(m.id)} />
                     <IconButton
                       icon={Trash2}
                       tone="danger"

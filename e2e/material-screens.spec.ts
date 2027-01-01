@@ -119,7 +119,7 @@ test.describe('écrans Material 3 (démo)', () => {
 
     await lines.first().getByRole('button').click();
     const sheet = page.getByRole('dialog');
-    const rename = await sheet.getByRole('button', { name: 'Renommer' }).boundingBox();
+    const rename = await sheet.getByRole('button', { name: 'Corriger' }).boundingBox();
     expect(rename?.height).toBeGreaterThanOrEqual(48);
   });
 

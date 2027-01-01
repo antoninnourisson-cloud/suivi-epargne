@@ -12,6 +12,7 @@ export * from './restitution';
 export * from './accounts';
 export * from './balances';
 export * from './edits';
+export * from './editMovement';
 export * from './statement';
 export * from './pay';
 export * from './withdrawal';

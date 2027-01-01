@@ -18,13 +18,12 @@ import { buildYearInReview } from '../yearReview';
 import { curveMarks } from '../curveStory';
 import { reviewMovements } from '../statementImport';
 import { DEFAULT_FISCAL_CONFIG } from '../../constants';
-import { applyPatch } from './testHelpers';
+import { applyPatch, renameMovement } from './testHelpers';
 import {
   type CommandState,
   deleteMovement,
   keepParentalMoney,
   recordRestitution,
-  renameMovement,
   toggleMovementAdjustment,
   undoRestitution,
 } from './index';

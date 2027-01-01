@@ -79,6 +79,8 @@ export const STORAGE_KEYS = {
   updateDrafts: { key: 'pecule.updateDrafts', kind: 'trace' },
   /** Saisie en cours de la clôture de l'année, gardée le temps de la session (sessionStorage). */
   closingDrafts: { key: 'pecule.closingDrafts', kind: 'trace' },
+  /** Scénarios de « Et si… », gardés le temps de la session (sessionStorage). */
+  simulatorDraft: { key: 'pecule.simulatorDraft', kind: 'trace' },
 
   // --- État de cet appareil ---
   /** Identifiant aléatoire de cet appareil (signature des écritures). */

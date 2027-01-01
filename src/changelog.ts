@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01-11',
+    date: '2027-01-01',
+    title: 'Corriger sans effacer',
+    items: [
+      '« Corriger » sur un mouvement change son montant, sa date ou son nom. L’autre moitié d’un virement et la paie suivent.',
+      'Fiche d’un compte : « Expliqué au centime », ou l’écart avec votre banque et d’où il peut venir.',
+      'Mes comptes affiche le total, et un mouvement simple se supprime tout de suite, avec « Annuler ».',
+      '« Et si… » garde vos scénarios quand vous changez d’écran.',
+      'Un retrait prévu par « J’ai besoin d’argent » apparaît dans l’agenda.',
+      'Un parcours guidé en cinq étapes : Paramètres › À propos › Revoir le parcours guidé.',
+    ],
+  },
+  {
     version: '2027.01.01-10',
     date: '2027-01-01',
     title: 'Retrouver un mouvement en deux gestes',

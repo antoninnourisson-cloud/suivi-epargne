@@ -48,7 +48,7 @@ const setup = (trackingStartDate?: string) => {
     onRevertRate: vi.fn(),
     onRemoveCancelling: vi.fn(),
     onSetTrackingStart: vi.fn(),
-    onRenameMovement: vi.fn(),
+    onEditMovement: vi.fn(),
     onSetNature: vi.fn(),
     trackingStartDate,
   };
@@ -67,7 +67,7 @@ describe('Journal', () => {
         onRevertRate={() => {}}
         onRemoveCancelling={() => {}}
         onSetTrackingStart={() => {}}
-        onRenameMovement={() => {}}
+        onEditMovement={() => {}}
         onSetNature={() => {}}
       />,
     );
@@ -103,7 +103,7 @@ describe('Journal', () => {
       onRevertRate: vi.fn(),
       onRemoveCancelling: vi.fn(),
       onSetTrackingStart: vi.fn(),
-      onRenameMovement: vi.fn(),
+      onEditMovement: vi.fn(),
       onSetNature: vi.fn(),
     };
     const out = (from: SavingsAccount[]) => {
@@ -140,8 +140,11 @@ describe('Journal', () => {
     let sheet = openLine(/^Épargne du mois/);
     expect(sheet.getByText('Votre épargne')).toBeTruthy();
     expect(sheet.getByText('Livret A · B')).toBeTruthy();
-    fireEvent.click(sheet.getByRole('button', { name: 'Renommer' }));
-    expect(p.onRenameMovement).toHaveBeenCalledWith('la', 'm1', 'Épargne du mois');
+    fireEvent.click(sheet.getByRole('button', { name: 'Corriger' }));
+    expect(p.onEditMovement).toHaveBeenCalledWith('la', 'm1');
+    // La correction prend la place du détail : jamais deux feuilles l'une sur l'autre.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    sheet = openLine(/^Épargne du mois/);
     fireEvent.click(sheet.getByRole('button', { name: 'Supprimer' }));
     expect(p.onDeleteMovement).toHaveBeenCalledWith('la', 'm1');
     fireEvent.click(sheet.getByRole('button', { name: "Pas de l'épargne" }));
@@ -205,7 +208,7 @@ describe('Journal', () => {
         <Journal
           accounts={[{ ...must(accounts[0], 'un compte'), movements, rateHistory: [] }]}
           onDeleteMovement={() => {}}
-          onRenameMovement={() => {}}
+          onEditMovement={() => {}}
           onRevertRate={() => {}}
           onRemoveCancelling={() => {}}
           onSetTrackingStart={() => {}}

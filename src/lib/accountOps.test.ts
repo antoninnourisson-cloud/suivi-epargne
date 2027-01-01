@@ -12,13 +12,12 @@ import {
   linkedTransfer,
   deleteMovement,
   removeCancellingMovements,
-  renameMovement,
   toggleMovementAdjustment,
   updateBalances,
   isUndoError,
   type CommandState,
 } from './commands';
-import { applyPatch } from './commands/testHelpers';
+import { applyPatch, renameMovement } from './commands/testHelpers';
 import { AccountType, SavingsAccount, AccountMovement } from '../types';
 import { makeAccount } from '../test/factories';
 

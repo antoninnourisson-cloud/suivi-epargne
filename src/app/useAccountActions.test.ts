@@ -91,13 +91,27 @@ describe('refus des commandes', () => {
     expect(lastToast()).toMatchObject({ kind: 'error' });
   });
 
-  it('confirmation tardive sur un mouvement déjà supprimé ailleurs : rien ne se passe', () => {
+  it('un mouvement simple se supprime tout de suite, et « Annuler » le rend (AUDIT-PROD-01)', () => {
     const doc = withAccounts(
       account('a', {
         totalAmount: 150,
         ownedAmount: 150,
         movements: [{ id: 'm', date: '2026-10-01', amount: 50, label: 'Versement', type: 'IN' }],
       }),
+    );
+    const { result, dialog, lastToast, accountsWritten } = setup(doc);
+    act(() => result.current.deleteMovement('a', 'm'));
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(accountsWritten(0)[0]).toMatchObject({ totalAmount: 100, movements: [] });
+    act(() => lastToast().action!.onClick());
+    expect(accountsWritten(1)[0]).toMatchObject({ totalAmount: 150, movements: [{ id: 'm' }] });
+  });
+
+  it('confirmation tardive sur un virement déjà supprimé ailleurs : rien ne se passe', () => {
+    const leg = { id: 'm', date: '2026-10-01', amount: 50, label: 'Virement', type: 'IN' as const, linkId: 'l' };
+    const doc = withAccounts(
+      account('a', { totalAmount: 150, ownedAmount: 150, movements: [leg] }),
+      account('b', { totalAmount: 150, ownedAmount: 150, movements: [{ ...leg, id: 'n', type: 'OUT' }] }),
     );
     const { result, rerender, setters, addToast, dialog } = setup(doc);
     act(() => result.current.deleteMovement('a', 'm'));
@@ -110,6 +124,19 @@ describe('refus des commandes', () => {
 });
 
 describe('comptes', () => {
+  it('premier compte : le parcours guidé est proposé, une seule fois ; jamais aux comptes suivants (AUDIT-PROD-07)', () => {
+    const first = setup(withAccounts());
+    act(() => void first.result.current.saveAccount(account('a', { totalAmount: 10, ownedAmount: 10 })));
+    expect(first.setters.patchConfig).toHaveBeenCalledWith({ guidedTour: { step: 0 } });
+    const second = setup(withAccounts(account('a')));
+    act(() => void second.result.current.saveAccount(account('b', { totalAmount: 10, ownedAmount: 10 })));
+    expect(second.setters.patchConfig).not.toHaveBeenCalled();
+    const seen = withAccounts();
+    const again = setup({ ...seen, config: { ...seen.config, guidedTour: { step: 1, done: true } } });
+    act(() => void again.result.current.saveAccount(account('a', { totalAmount: 10, ownedAmount: 10 })));
+    expect(again.setters.patchConfig).not.toHaveBeenCalled();
+  });
+
   it('enregistrer : true et écrit ; refusé : false, message, rien d’écrit', () => {
     const { result, setters, lastToast } = setup(withAccounts(account('a')));
     let ok = false;
@@ -324,17 +351,28 @@ describe('mouvements', () => {
     expect(asked(emptied())).toBe(
       "« Retrait » sera supprimé. Pécule ne peut pas retrouver les versements cumulés d'avant ce retrait sur PEA : vous les ressaisirez dans sa fiche, d'après votre relevé.",
     );
-    expect(asked(emptied(-800))).toBe('« Retrait » sera supprimé.');
   });
 
-  it('renommer avec un libellé vide : rien d’écrit', () => {
+  it('corriger un mouvement : écrit, annoncé, et « Annuler » remet tout ; un refus revient à la feuille (AUDIT-PROD-04)', () => {
     const doc = withAccounts(
-      account('a', { movements: [{ id: 'm', date: '2026-10-01', amount: 5, label: 'Ancien', type: 'IN' }] }),
+      account('a', {
+        ownedAmount: 150,
+        totalAmount: 150,
+        movements: [{ id: 'm', date: '2026-10-01', amount: 150, label: 'Épargne', type: 'IN' }],
+      }),
     );
-    const { result, setters, dialog } = setup(doc);
-    act(() => result.current.renameMovement('a', 'm', 'Ancien'));
-    act(() => dialog.open.mock.calls[0][0].onConfirm!(''));
+    const { result, lastToast, accountsWritten, setters } = setup(doc);
+    const edit = { accountId: 'a', movementId: 'm', amount: 105, date: '2026-10-01', label: 'Épargne' };
+    let refused: string | null = '';
+    act(() => void (refused = result.current.editMovement({ ...edit, amount: 0 })));
+    expect(refused).toBe('Montant invalide.');
     expect(setters.setAccounts).not.toHaveBeenCalled();
+    act(() => void (refused = result.current.editMovement(edit)));
+    expect(refused).toBeNull();
+    expect(accountsWritten(0)[0]).toMatchObject({ ownedAmount: 105, totalAmount: 105 });
+    expect(lastToast().message).toMatch(/« Épargne » corrigé/);
+    act(() => lastToast().action!.onClick());
+    expect(accountsWritten(1)[0].totalAmount).toBe(150);
   });
 
   it('ne pas compter comme épargne : écrit, annoncé, et « Annuler » remet tout (AUDIT-UX-09)', () => {

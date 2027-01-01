@@ -30,6 +30,7 @@ import { expectedSavingsMonth, savingsMonthOf, savingsMonthOfPay, usualPayDate }
 import { isExtraNature } from './extraNature';
 import { localTodayISO, parisDayOf, isDayShaped, isISODay, isOldISODay } from './dates';
 import { sanitizePlannedWithdrawals } from './plannedWithdrawals';
+import { readGuidedTour } from './guidedTour';
 import {
   finite,
   isObj,
@@ -618,6 +619,11 @@ export const migrate = (raw: unknown): AppDoc => {
   if (config.payRaiseSeen !== undefined && (typeof config.payRaiseSeen !== 'string' || !config.payRaiseSeen))
     delete config.payRaiseSeen;
 
+  if (config.guidedTour !== undefined) {
+    const tour = readGuidedTour(config.guidedTour);
+    if (tour) config.guidedTour = tour;
+    else delete config.guidedTour;
+  }
   if (config.retirementCeiling !== undefined && !datedFigure(config.retirementCeiling, 'amount'))
     delete config.retirementCeiling;
   // Clôtures d'année : entrées illisibles écartées, champs inconnus conservés.

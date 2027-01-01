@@ -11,6 +11,7 @@ import { monthYear, shortDay, slashDay, capitalize } from '../lib/format';
 import { parseISODate, daysBetween } from '../lib/dates';
 import { useTodayDate } from '../hooks/useToday';
 import {
+  ArrowUpFromLine,
   CalendarDays,
   CalendarPlus,
   Wallet,
@@ -44,6 +45,7 @@ const ICONS: Record<AgendaKind, React.ComponentType<{ className?: string }>> = {
   review: Sparkles,
   maturity: Hourglass,
   loan: GraduationCap,
+  withdrawal: ArrowUpFromLine,
 };
 
 // Quatre familles de couleur (rôles Material 3) au lieu d'une teinte par sorte d'événement :
@@ -63,6 +65,7 @@ const TONES: Record<AgendaKind, string> = {
   rates: TONE.admin,
   fiscal: TONE.admin,
   loan: TONE.admin,
+  withdrawal: TONE.money,
   restitution: TONE.parents,
   lep: TONE.alert,
 };
@@ -75,7 +78,7 @@ const monthTitle = (iso: string) => {
 /** Montant d'un événement : prélèvement en négatif, échéance récurrente avec son signe. */
 const amountOf = (e: AgendaEvent) => {
   if (e.amount === undefined) return null;
-  if (e.kind === 'subscription') return <MoneyText value={-e.amount} signed />;
+  if (e.kind === 'subscription' || e.kind === 'withdrawal') return <MoneyText value={-e.amount} signed />;
   if (e.kind === 'recurring') return <MoneyText value={e.amount} signed tone="flow" />;
   // Ce qu'il faut placer, jamais la paie elle-même. Le mot est sous le montant : à côté, il sortait de la ligne à 200 %.
   if (e.kind === 'payday')

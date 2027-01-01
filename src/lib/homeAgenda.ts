@@ -31,17 +31,19 @@ export const debitsTotal = (debits: readonly UpcomingDebit[]): number => sumEuro
 /**
  * « Bientôt » de l'Accueil : les `count` premiers événements de l'agenda, sans
  * les prélèvements déjà listés dans « Prélèvements des 7 prochains jours » (même abonnement,
- * même jour), ni la paie quand une autre carte l'annonce déjà (`withoutPay`). Une échéance
+ * même jour), ni la paie quand une autre carte l'annonce déjà (`withoutPay`), ni un retrait prévu
+ * pour aujourd'hui (`todayISO`) : « À faire » propose de l'enregistrer. Une échéance
  * n'apparaît qu'une fois sur l'écran.
  */
 export const homeAgenda = (
   events: AgendaEvent[],
   debits: UpcomingDebit[],
-  { count = 3, withoutPay = false }: { count?: number; withoutPay?: boolean } = {},
+  { count = 3, withoutPay = false, todayISO }: { count?: number; withoutPay?: boolean; todayISO?: string } = {},
 ): AgendaEvent[] => {
   const listed = new Set(debits.map(d => `${d.s.name}|${formatISODay(d.date)}`));
   return events
     .filter(e => !(e.kind === 'subscription' && listed.has(`${e.title}|${e.date}`)))
     .filter(e => !(withoutPay && e.kind === 'payday'))
+    .filter(e => !(e.kind === 'withdrawal' && e.date === todayISO))
     .slice(0, count);
 };

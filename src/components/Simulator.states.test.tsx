@@ -14,6 +14,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  // Les scénarios restent d'un écran à l'autre, pas d'un essai à l'autre.
+  sessionStorage.clear();
   vi.useRealTimers();
 });
 

@@ -6,7 +6,8 @@ import {
   linkedTransfer,
   planMovementDeletion,
   deleteMovement,
-  renameMovement,
+  editMovement,
+  type MovementEdit,
   setMovementNature,
   type MovementNature,
   removeCancellingMovements,
@@ -17,20 +18,10 @@ import {
 } from '../../lib/commands';
 import type { RecurringMovement } from '../../types';
 import { formatEUR } from '../../lib/format';
-import { isRestitutionMovement, type CancellingGroup } from '../../lib/accountOps';
+import { type CancellingGroup } from '../../lib/accountOps';
 import type { ActionContext } from './context';
 
-export const movementsActions = ({
-  state,
-  s,
-  toast,
-  dialog,
-  now,
-  commit,
-  record,
-  undoAction,
-  showCommandError,
-}: ActionContext) => {
+export const movementsActions = ({ state, dialog, now, record, showCommandError }: ActionContext) => {
   /** Ajout rapide ; renvoie l'id du mouvement créé. */
   const addMovement = (
     accountId: string,
@@ -97,6 +88,16 @@ export const movementsActions = ({
         return;
       }
       const { movement, legs, isTransfer, isGroup, isCorrected, balance, depositsLost } = plan;
+      const remove = () => {
+        const r = deleteMovement(state(), { accountId, movementId });
+        if (r.ok) record(r);
+        else showCommandError(r);
+      };
+      // Une seule ligne, sans suite ailleurs : « Annuler » suffit, la question ne ferait que ralentir.
+      if (legs.length === 1 && depositsLost === undefined) {
+        remove();
+        return;
+      }
       dialog().open({
         kind: 'confirm',
         danger: true,
@@ -115,32 +116,16 @@ export const movementsActions = ({
             ? ''
             : ` Pécule ne peut pas retrouver les versements cumulés d'avant ce retrait sur ${depositsLost} : vous les ressaisirez dans sa fiche, d'après votre relevé.`
         }`,
-        onConfirm: () => {
-          const r = deleteMovement(state(), { accountId, movementId });
-          if (!r.ok) {
-            showCommandError(r);
-            return;
-          }
-          commit(r.next);
-          toast({ message: r.message, action: undoAction(r) });
-        },
+        onConfirm: remove,
       });
     },
 
-    renameMovement: (accountId: string, movementId: string, currentLabel: string) => {
-      const m = state()
-        .accounts.find(a => a.id === accountId)
-        ?.movements.find(x => x.id === movementId);
-      if (m && isRestitutionMovement(m)) return;
-      dialog().open({
-        kind: 'prompt',
-        title: 'Renommer le mouvement',
-        defaultValue: currentLabel,
-        confirmLabel: 'Renommer',
-        onConfirm: newLabel => {
-          if (newLabel) s().setAccounts(prev => renameMovement(prev, accountId, movementId, newLabel));
-        },
-      });
+    /** Montant, date ou libellé corrigés ; renvoie le refus à afficher dans la feuille, sinon `null`. */
+    editMovement: (edit: MovementEdit): string | null => {
+      const r = editMovement(state(), edit);
+      if (!r.ok) return r.error;
+      record(r);
+      return null;
     },
 
     /** Épargne, intérêts, ou ni l'un ni l'autre : annoncé, avec « Annuler ». */
@@ -175,8 +160,9 @@ export const movementsActions = ({
     },
 
     /**
-     * « Vérifier mes données » : écarts corrigés sans changer un solde ; `false` si rien n'a été fait. La
-     * commande (`repairGaps`) vient de la carte qui la propose : rare, elle ne pèse pas sur l'ouverture.
+     * « Vérifier mes données », ou un écart expliqué dans la fiche d'un compte : l'historique change, pas les
+     * soldes ; `false` si rien n'a été fait. La commande vient de la carte qui la propose : rare, elle ne pèse
+     * pas sur l'ouverture.
      */
     repairData: (repair: (state: CommandState) => CommandResult): boolean => {
       const r = repair(state());

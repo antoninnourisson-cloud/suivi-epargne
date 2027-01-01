@@ -43,7 +43,7 @@ interface Props {
   closedAccounts?: SavingsAccount[];
   restitution?: ParentalRestitution;
   onDeleteMovement: (accountId: string, movementId: string) => void;
-  onRenameMovement: (accountId: string, movementId: string, currentLabel: string) => void;
+  onEditMovement: (accountId: string, movementId: string) => void;
   onRevertRate: (accountId: string, entryDate: string) => void;
   onRemoveCancelling: (groups: CancellingGroup[]) => void;
   trackingStartDate?: string;
@@ -69,7 +69,7 @@ export const Journal: React.FC<Props> = ({
   closedAccounts,
   restitution,
   onDeleteMovement,
-  onRenameMovement,
+  onEditMovement,
   onRevertRate,
   onRemoveCancelling,
   trackingStartDate,
@@ -342,7 +342,7 @@ export const Journal: React.FC<Props> = ({
           entry={opened}
           onClose={() => setOpenKey(null)}
           onDelete={onDeleteMovement}
-          onRename={onRenameMovement}
+          onEdit={onEditMovement}
           onSetNature={onSetNature}
           onRevertRate={onRevertRate}
         />

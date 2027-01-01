@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { AccountType, type SavingsAccount } from '../../types';
 import { asksIfInterest } from '../finance/interest';
-import { renameMovement, revertRateChange, setMovementNature, toggleMovementAdjustment } from './edits';
+import { revertRateChange, setMovementNature, toggleMovementAdjustment } from './edits';
 import { quickAdd } from './quickAdd';
-import { applyPatch } from './testHelpers';
+import { applyPatch, renameMovement } from './testHelpers';
 
 const account = (id: string, type: AccountType, extra: Partial<SavingsAccount> = {}): SavingsAccount => ({
   id,

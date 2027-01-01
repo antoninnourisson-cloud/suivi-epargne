@@ -1,4 +1,4 @@
-// Modifications sans effet sur les soldes : libellé d'un mouvement, marque « ajustement »,
+// Modifications sans effet sur les soldes : nature d'un mouvement (épargne, intérêts, ni l'un ni l'autre),
 // annulation d'un changement de taux des livrets.
 import type { AccountMovement, SavingsAccount } from '../../types';
 import {
@@ -13,28 +13,6 @@ import { isInterestLabel } from '../labels';
 import { correctedDepositLines, readingLines, REGULATED_RATE_GROUPS } from '../finance';
 import { sameContent } from '../sameContent';
 import { CommandResult, CommandState, fail } from './types';
-
-/**
- * Renomme un mouvement. Le libellé d'une restitution aux parents ne change pas (il sert à la
- * reconnaître) ; un libellé vide est ignoré. Renvoie la même liste quand rien ne change.
- */
-export const renameMovement = (
-  accounts: SavingsAccount[],
-  accountId: string,
-  movementId: string,
-  label: string,
-): SavingsAccount[] => {
-  const movement = accounts.find(a => a.id === accountId)?.movements.find(m => m.id === movementId);
-  if (!label || !movement || isRestitutionMovement(movement)) return accounts;
-  return accounts.map(acc =>
-    acc.id !== accountId
-      ? acc
-      : {
-          ...acc,
-          movements: acc.movements.map(m => (m.id === movementId ? { ...m, label } : m)),
-        },
-  );
-};
 
 /**
  * Ce que vous dites d'un mouvement : de l'épargne, des intérêts de la banque, ou ni l'un ni l'autre

@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Simulator } from './Simulator';
+import { loadSimulatorDraft } from './simulator/draft';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { loanOutflows } from '../lib/loan';
 import { AccountType, type SavingsAccount, type StudentLoan } from '../types';
@@ -12,6 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   vi.useRealTimers();
 });
 
@@ -32,6 +34,41 @@ const loan: StudentLoan = { monthly: 310, nextOn: '2027-02-05', count: 6, parent
 const opts = { fixedSavings: false, calendar: {} };
 const plain = () => document.body.textContent!.replace(/\s/g, ' ');
 
+describe('Simulator, scénarios gardés (AUDIT-PROD-01)', () => {
+  const show = () =>
+    render(<Simulator pays={undefined} accounts={accounts} fiscalConfig={DEFAULT_FISCAL_CONFIG} monthPlan={100} />);
+  const input = (label: RegExp) => screen.getByLabelText<HTMLInputElement>(label);
+
+  it('objectif vide au départ ; achat, horizon et objectif retrouvés en revenant sur l’écran', () => {
+    show();
+    expect(input(/^Objectif/).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Achat' }));
+    fireEvent.change(input(/^Montant/), { target: { value: '1200' } });
+    fireEvent.change(input(/^Objectif/), { target: { value: '9000' } });
+    cleanup();
+    show();
+    expect(input(/^Montant/).value.replace(/\s/g, '')).toBe('1200');
+    expect(input(/^Objectif/).value.replace(/\s/g, '')).toBe('9000');
+    // Un de plus : il ne remplace pas celui qui est revenu.
+    fireEvent.click(screen.getByRole('button', { name: 'Achat' }));
+    expect(screen.getAllByLabelText(/^Montant/)).toHaveLength(2);
+  });
+
+  it('stockage retouché : ce qui n’a pas la bonne forme est ignoré', () => {
+    sessionStorage.setItem(
+      'pecule.simulatorDraft',
+      JSON.stringify({
+        horizon: '99',
+        target: 'x',
+        scenarios: [{ kind: 'purchase', id: 'a' }, null, { kind: 'autre', id: 'b' }],
+      }),
+    );
+    expect(loadSimulatorDraft()).toEqual({ horizon: '24', scenarios: [], target: null });
+    sessionStorage.setItem('pecule.simulatorDraft', '{');
+    expect(loadSimulatorDraft()).toEqual({ horizon: '24', scenarios: [], target: null });
+  });
+});
+
 describe('Simulator, achat et PEA de moins de 5 ans', () => {
   it("le dit : un retrait le fermerait, ou sa date d'ouverture manque", () => {
     const pea = (openingDate?: string): SavingsAccount => ({
@@ -50,6 +87,7 @@ describe('Simulator, achat et PEA de moins de 5 ans', () => {
       fireEvent.change(screen.getByLabelText(/^Montant/), { target: { value: '1000' } });
       const text = plain();
       cleanup();
+      sessionStorage.clear();
       return text;
     };
     expect(buy('2025-06-01')).toContain(

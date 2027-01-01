@@ -398,33 +398,6 @@ describe('actions sur les données', () => {
     expect(result.current).toBe(first);
   });
 
-  it('supprimer un mouvement : confirmation, puis « Annuler » remet le solde d’avant', () => {
-    const doc = {
-      ...emptyData(),
-      accounts: [
-        account('a', {
-          totalAmount: 150,
-          ownedAmount: 150,
-          movements: [{ id: 'm', date: '2026-10-01', amount: 50, label: 'Versement', type: 'IN' }],
-        }),
-      ],
-    };
-    const { result, setters, addToast, dialog } = setup(doc);
-    act(() => result.current.deleteMovement('a', 'm'));
-    const asked = dialog.open.mock.calls[0][0];
-    expect(asked).toMatchObject({ title: 'Supprimer le mouvement', danger: true, confirmLabel: 'Supprimer' });
-    act(() => asked.onConfirm!());
-    const after = setters.setAccounts.mock.calls[0][0] as SavingsAccount[];
-    expect(after[0]).toMatchObject({ totalAmount: 100, ownedAmount: 100, movements: [] });
-    const toast = addToast.mock.calls[0][0] as { action: { label: string; onClick: () => void } };
-    expect(toast.action.label).toBe('Annuler');
-    act(() => toast.action.onClick());
-    expect((setters.setAccounts.mock.calls[1][0] as SavingsAccount[])[0]).toMatchObject({
-      totalAmount: 150,
-      ownedAmount: 150,
-    });
-  });
-
   it('ajout rapide : le message donne le montant et « Annuler » retire le mouvement', () => {
     const doc = { ...emptyData(), accounts: [account('a', { totalAmount: 100, ownedAmount: 100 })] };
     const { result, setters, addToast } = setup(doc);
@@ -518,35 +491,6 @@ describe('actions sur les données', () => {
     expect(toast).toMatchObject({ message: 'Changement de taux annulé', action: { label: 'Rétablir' } });
     act(() => toast.action.onClick());
     expect((setters.setAccounts.mock.calls[1][0] as SavingsAccount[])[0].interestRate).toBe(1.7);
-  });
-
-  it('renommer : jamais une restitution aux parents ; sinon une saisie, appliquée à l’état le plus récent', () => {
-    const doc = {
-      ...emptyData(),
-      accounts: [
-        account('a', {
-          movements: [
-            { id: 'm', date: '2026-10-01', amount: 5, label: 'Ancien', type: 'IN' },
-            {
-              id: 'r',
-              date: '2027-01-01',
-              amount: 5,
-              label: 'Restitution aux parents',
-              type: 'OUT',
-              kind: 'parental',
-              tag: 'restitution',
-            },
-          ],
-        }),
-      ],
-    };
-    const { result, setters, dialog } = setup(doc);
-    act(() => result.current.renameMovement('a', 'r', 'Restitution aux parents'));
-    expect(dialog.open).not.toHaveBeenCalled();
-    act(() => result.current.renameMovement('a', 'm', 'Ancien'));
-    act(() => dialog.open.mock.calls[0][0].onConfirm!('Nouveau'));
-    const update = setters.setAccounts.mock.calls[0][0] as (prev: SavingsAccount[]) => SavingsAccount[];
-    expect(update(doc.accounts)[0].movements![0].label).toBe('Nouveau');
   });
 
   it('repartir de zéro : toast avec « Annuler » qui remet l’ancienne date', () => {

@@ -60,7 +60,8 @@ export interface AccountMovement {
   // (lib/finance : settledMovements), jamais comme un versement ou un retrait à part.
   // 'kept' : argent des parents gardé (leur part sort, la vôtre monte d'autant, le même jour et sur le
   // même compte) : rien n'a bougé à la banque, et ce n'est pas de l'épargne.
-  // 'deposit' : « c'est de l'argent que j'ai versé », répondu pour un mouvement dont le libellé parle d'intérêts.
+  // 'deposit' : « c'est de l'argent que j'ai versé (ou retiré) », répondu pour un mouvement dont le libellé parle
+  // d'intérêts, ou pour l'écart d'un solde relu : il ne se demande plus.
   tag?: 'initial' | 'restitution' | 'kept' | 'interest' | 'reading' | 'deposit-correction' | 'reread' | 'deposit';
   // Lignes d'une même saisie qui se compensent (clôture : intérêts au 31 décembre et leur reprise
   // sur le solde relu) : supprimées ensemble, sinon le solde du jour deviendrait faux.
@@ -596,6 +597,9 @@ export interface GlobalAppData {
     respiteMonths?: string[];
     // Jalons déjà montrés comme « nouveaux » (célébrés une seule fois, sur tous les appareils).
     milestonesSeen?: string[];
+    // Parcours guidé : étape en cours, `done` une fois terminé ou passé. Absent : jamais proposé (app déjà
+    // installée), ou pas encore de compte (lib/guidedTour).
+    guidedTour?: { step: number; done?: true };
     // Points de paie validés : clés 'YYYY-MM' du mois d'épargne (lib/payCalendar). Avant le
     // schéma v3, mois de versement de la paie : converties par migrate().
     payReviewsDone?: string[];

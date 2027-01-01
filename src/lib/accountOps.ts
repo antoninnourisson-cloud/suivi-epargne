@@ -260,6 +260,46 @@ export const applyMovement = (
   };
 };
 
+/**
+ * Le même mouvement, montant, date ou libellé corrigés, à sa place dans l'historique : soldes et versements
+ * cumulés suivent l'écart. Un retrait emporte la même proportion de gains qu'avant. `null` : l'effet du
+ * mouvement sur les versements cumulés est introuvable, on ne saurait pas les recalculer.
+ */
+export const replaceMovement = (
+  acc: SavingsAccount,
+  m: AccountMovement,
+  next: AccountMovement,
+): SavingsAccount | null => {
+  const moved = minus(signedCents(next), signedCents(m));
+  const swap = (by: AccountMovement) => acc.movements.map(x => (x.id === m.id ? by : x));
+  if (moved === ZERO) return { ...acc, movements: swap(next) };
+  const parental = m.kind === 'parental' ? plus(toCents(acc.parentalCapital), moved) : toCents(acc.parentalCapital);
+  const owned = m.kind === 'parental' ? toCents(acc.ownedAmount) : plus(toCents(acc.ownedAmount), moved);
+  let { totalDeposits } = acc;
+  let movements = swap(next);
+  if (totalDeposits !== undefined && tracksDeposits(acc.type)) {
+    const was = effectOnDeposits(acc, m);
+    if (was === undefined) return null;
+    const { depositsDelta: noted, ...bare } = next;
+    const plain = noted === undefined ? plainDepositsEffect(acc, bare) : null;
+    const effect = plain ?? proportion(was, toCents(next.amount), toCents(m.amount));
+    if (effect === undefined) return null;
+    ({ totalDeposits, movements } = settleDeposits(
+      acc,
+      swap(withDepositsEffect(acc, bare, effect)),
+      plus(minus(toCents(totalDeposits), was), effect),
+    ));
+  }
+  return {
+    ...acc,
+    ownedAmount: fromCents(owned),
+    parentalCapital: fromCents(parental),
+    totalAmount: fromCents(plus(owned, parental)),
+    totalDeposits,
+    movements,
+  };
+};
+
 /** Retire ces mouvements, le dernier saisi d'abord : un retrait d'avant la note se lit ainsi sur le compte qui l'a suivi. */
 export const removeMovements = (acc: SavingsAccount, ids: ReadonlySet<string>): SavingsAccount =>
   [...acc.movements]
@@ -557,6 +597,7 @@ export const prepareAccountsUndo = (
               else owned = plus(owned, back);
             }
             if (b.date !== a.date && curM.date === a.date) nextM = { ...nextM, date: b.date };
+            if (b.label !== a.label && curM.label === a.label) nextM = { ...nextM, label: b.label };
             if ((b.kind !== a.kind || b.tag !== a.tag) && curM.kind === a.kind && curM.tag === a.tag) {
               const { kind: _k, tag: _t, ...base } = nextM;
               nextM = { ...base, ...(b.kind ? { kind: b.kind } : {}), ...(b.tag ? { tag: b.tag } : {}) };
@@ -624,7 +665,16 @@ export const prepareAccountsUndo = (
               const [now, then] = [effectOnDeposits(cur, curById.get(c.id) ?? c), effectOnDeposits(after, c)];
               return now !== undefined && then !== undefined ? minus(plus(sum, now), then) : sum;
             }, ZERO);
-            const cmdDelta = plus(minus(toCents(after.totalDeposits), toCents(before.totalDeposits)), moved);
+            // Ligne corrigée par la commande, puis supprimée : elle a déjà rendu son effet, il n'y a plus d'écart à défaire.
+            const gone = edited.reduce((sum, b) => {
+              if (curById.has(b.id)) return sum;
+              const [then, was] = [effectOnDeposits(after, afterById.get(b.id) ?? b), effectOnDeposits(before, b)];
+              return then !== undefined && was !== undefined ? minus(plus(sum, then), was) : sum;
+            }, ZERO);
+            const cmdDelta = minus(
+              plus(minus(toCents(after.totalDeposits), toCents(before.totalDeposits)), moved),
+              gone,
+            );
             deposits = minus(deposits, cmdDelta);
           } else {
             const effectNow = (m: AccountMovement) =>

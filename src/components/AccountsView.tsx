@@ -7,6 +7,8 @@ import type { View } from '../navigation';
 import type { RateChangesInput } from '../lib/commands/rates';
 import { AccountForm, type AccountSaveMeta } from './AccountForm';
 import { AccountDetails } from './accounts/AccountDetails';
+import { ReconcileLine } from './accounts/ReconcileLine';
+import type { CommandResult, CommandState } from '../lib/commands';
 import { RegulatedRatesEditor } from './RegulatedRatesEditor';
 import { AccountMovementList, type DisplayMovement } from './AccountMovementList';
 import { AccountTotal } from './AccountTotal';
@@ -18,7 +20,7 @@ import { clockDate } from '../lib/clock';
 import { withBalanceCheck } from '../lib/commands/accounts';
 import { localTodayISO } from '../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../lib/freshness';
-import { ACCOUNT_TYPE_LABELS, totalsForTag } from '../lib/accountTypes';
+import { accountTotals, ACCOUNT_TYPE_LABELS, totalsForTag } from '../lib/accountTypes';
 import { Button, Chip, MoneyText, OverflowMenu, PageHeader, Section } from './ui';
 import { QuickAddPageButton } from './QuickAddFab';
 
@@ -36,7 +38,9 @@ interface AccountsViewProps {
   handleSaveAccount: (acc: SavingsAccount, meta?: AccountSaveMeta) => void;
   handleDeleteAccount: (acc: SavingsAccount) => void;
   handleDeleteMovement: (accountId: string, movementId: string) => void;
-  handleRenameMovement: (accountId: string, movementId: string, currentLabel: string) => void;
+  onEditMovement: (accountId: string, movementId: string) => void;
+  /** Dit d'où vient un écart avec la banque ; `false` si rien n'a été fait. */
+  onExplain: (explain: (state: CommandState) => CommandResult) => boolean;
   hasParental: boolean;
   /** « Lire un relevé » depuis la fiche d'un compte (proposé pour ce compte). */
   onReadStatement?: (accountId: string) => void;
@@ -56,7 +60,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   handleSaveAccount,
   handleDeleteAccount,
   handleDeleteMovement,
-  handleRenameMovement,
+  onEditMovement,
+  onExplain,
   hasParental,
   onReadStatement,
   onAddMovement,
@@ -98,6 +103,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   }, [accounts, effectiveTagFilter]);
   // Une seule écriture pour tout le tableau : des centimes partout, ou nulle part.
   const cents = columnDecimals(filteredAccounts.flatMap(a => [a.ownedAmount, a.parentalCapital]));
+  const listTotal = accountTotals(filteredAccounts);
   const tagTotal = effectiveTagFilter ? totalsForTag(accounts, effectiveTagFilter) : null;
 
   const openForm = (acc?: SavingsAccount) => {
@@ -303,6 +309,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                             <td colSpan={hasParental ? 4 : 3} className="p-4">
                               <div className="space-y-2">
                                 <AccountDetails account={acc} fiscalConfig={fiscalConfig} />
+                                <ReconcileLine account={acc} onExplain={onExplain} />
                                 {onReadStatement && (
                                   <Button
                                     variant="tonal"
@@ -326,7 +333,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                                 <AccountMovementList
                                   key={acc.id}
                                   movements={buildDisplayMovements(acc.movements)}
-                                  onRename={(id, label) => handleRenameMovement(acc.id, id, label)}
+                                  onEdit={id => onEditMovement(acc.id, id)}
                                   onDelete={id => handleDeleteMovement(acc.id, id)}
                                 />
                                 {acc.movements.length === 0 && (
@@ -342,6 +349,29 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     );
                   })}
                 </tbody>
+                {filteredAccounts.length > 1 && (
+                  <tfoot className="border-t border-outline-variant">
+                    <tr>
+                      <th scope="row" className="py-3 text-left text-sm font-medium text-on-surface">
+                        Total
+                      </th>
+                      <td className="pl-2 pr-1 md:px-6 py-3 text-right text-base font-medium text-on-surface tabular-nums">
+                        <span className="whitespace-nowrap">{formatEUR(listTotal.owned, cents)}</span>
+                        <AccountTotal
+                          account={{ ownedAmount: listTotal.owned, parentalCapital: listTotal.parental }}
+                          decimals={cents}
+                          className="font-normal"
+                        />
+                      </td>
+                      {hasParental && (
+                        <td className="hidden md:table-cell px-6 py-3 text-right font-medium text-parents tabular-nums">
+                          {formatEUR(listTotal.parental, cents)}
+                        </td>
+                      )}
+                      <td />
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </Section>

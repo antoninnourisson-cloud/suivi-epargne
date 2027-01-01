@@ -6,7 +6,7 @@ import { auditAccounts, isStartOf, type BalancePart, type DataGap } from '../aud
 import { accountStart } from '../finance/balanceAt';
 import { ZERO, fromCents, plus, toCents } from '../cents';
 import { sameContent } from '../sameContent';
-import { fail, type CommandPatch, type CommandResult, type CommandState } from './types';
+import { fail, type CommandPatch, type CommandResult, type CommandState, type UndoResult } from './types';
 import { must } from '../must';
 
 export type RepairableGap = Exclude<DataGap, { kind: 'unreadable' }>;
@@ -95,6 +95,34 @@ const revert = (current: SavingsAccount, before: SavingsAccount, after: SavingsA
     : null;
 };
 
+interface TouchedHistory {
+  list: 'accounts' | 'closedAccounts';
+  before: SavingsAccount;
+  after: SavingsAccount;
+}
+
+/** Rend l'historique d'avant une correction qui n'a changé aucun solde, ou refuse s'il a bougé depuis. */
+export const undoHistory =
+  (touched: TouchedHistory[]) =>
+  (current: CommandState): UndoResult => {
+    const patch: CommandPatch = {
+      accounts: current.accounts,
+      ...(touched.some(t => t.list === 'closedAccounts') ? { closedAccounts: current.closedAccounts } : {}),
+    };
+    for (const { list, before, after } of touched) {
+      const now = (patch[list] ?? []).find(a => a.id === before.id);
+      if (!now) return fail('forbidden', `Annulation impossible : « ${before.name} » a été supprimé depuis.`);
+      const back = revert(now, before, after);
+      if (!back)
+        return fail(
+          'forbidden',
+          `Annulation impossible : l'historique de « ${before.name} » a changé depuis cette correction.`,
+        );
+      patch[list] = (patch[list] ?? []).map(a => (a.id === back.id ? back : a));
+    }
+    return patch;
+  };
+
 /**
  * Corrige les écarts dont la clé est dans `keys`, recherchés dans l'état du moment : un écart disparu
  * depuis l'affichage est ignoré.
@@ -126,23 +154,6 @@ export const repairGaps = (
       gaps.length === 1
         ? "Écart corrigé, vos soldes n'ont pas bougé"
         : `${gaps.length} écarts corrigés, vos soldes n'ont pas bougé`,
-    undo: current => {
-      const patch: CommandPatch = {
-        accounts: current.accounts,
-        ...(closedTouched ? { closedAccounts: current.closedAccounts } : {}),
-      };
-      for (const { list, before, after } of touched) {
-        const now = (patch[list] ?? []).find(a => a.id === before.id);
-        if (!now) return fail('forbidden', `Annulation impossible : « ${before.name} » a été supprimé depuis.`);
-        const back = revert(now, before, after);
-        if (!back)
-          return fail(
-            'forbidden',
-            `Annulation impossible : l'historique de « ${before.name} » a changé depuis cette correction.`,
-          );
-        patch[list] = (patch[list] ?? []).map(a => (a.id === back.id ? back : a));
-      }
-      return patch;
-    },
+    undo: undoHistory(touched),
   };
 };

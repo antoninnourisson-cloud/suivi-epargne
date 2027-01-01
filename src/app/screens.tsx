@@ -8,6 +8,9 @@ import { LAST_VIEW_KEY } from '../hooks/portfolio/keys';
 import { ignore } from '../lib/ignore';
 
 export const Journal = lazyWithRetry(() => import('../components/Journal').then(m => ({ default: m.Journal })));
+export const GuidedTour = lazyWithRetry(() =>
+  import('../components/GuidedTour').then(m => ({ default: m.GuidedTour })),
+);
 export const Agenda = lazyWithRetry(() => import('../components/agendaQuickAdd').then(m => ({ default: m.Agenda })));
 export const Donations = lazyWithRetry(() => import('../components/Donations').then(m => ({ default: m.Donations })));
 export const Subscriptions = lazyWithRetry(() =>

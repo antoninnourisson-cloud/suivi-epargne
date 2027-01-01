@@ -16,6 +16,7 @@ import { FiscalWatchSlot } from './FiscalWatchSlot';
 import { withTaxNoticeBalance } from '../../lib/taxNoticeBalance';
 import { requestPaySettings, PAY_SETTINGS_INCOME_ID } from '../../components/pilot/paySettingsRequest';
 import { revealElementById } from '../../components/revealElement';
+import { TOUR_STEPS } from '../../lib/guidedTour';
 import type { RouteProps } from './context';
 
 export const SettingsRoute = ({ ctx }: RouteProps) => {
@@ -110,6 +111,14 @@ export const SettingsRoute = ({ ctx }: RouteProps) => {
       onSaveGeminiKey={data.setGeminiApiKey}
       onSavePickerKey={key => data.patchConfig({ pickerApiKey: key })}
       onRequestLogout={() => onRequestLogout(true)}
+      onReplayTour={
+        doc.accounts.length === 0
+          ? undefined
+          : () => {
+              data.patchConfig({ guidedTour: { step: 0 } });
+              setView(TOUR_STEPS[0]?.view ?? 'accounts');
+            }
+      }
     />
   );
 };

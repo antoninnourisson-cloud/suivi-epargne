@@ -186,6 +186,10 @@ describe("signaux de l'Accueil", () => {
       'Musique',
       "Paramètres fiscaux de l'année",
     ]);
+    // Retrait prévu pour aujourd'hui : « À faire » propose de l'enregistrer.
+    const planned = { date: '2026-10-22', kind: 'withdrawal' as const, title: 'Retrait prévu' };
+    const titles = (todayISO: string) => homeAgenda([planned], [], { todayISO }).map(e => e.title);
+    expect([titles('2026-10-21'), titles('2026-10-22')]).toEqual([['Retrait prévu'], []]);
     expect(homeAgenda(events, []).map(e => e.title)).toEqual([
       'Musique',
       'Paie attendue · épargne de novembre',

@@ -83,6 +83,8 @@ interface SettingsProps {
   onOpenPayday?: () => void;
   /** « Se déconnecter » (confirmation par App) : sa place sur mobile, hors de l'en-tête. */
   onRequestLogout?: () => void;
+  /** « Revoir le parcours guidé » ; absent : aucun compte à montrer. */
+  onReplayTour?: () => void;
 }
 
 type Edit<T> = (prev: T) => T;
@@ -114,6 +116,7 @@ export const Settings: React.FC<SettingsProps> = ({
   onChangeNotificationPrefs,
   hasParental,
   onRequestLogout,
+  onReplayTour,
 }) => {
   const toast = useToast();
   const { preference: themePreference } = useTheme();
@@ -484,7 +487,7 @@ export const Settings: React.FC<SettingsProps> = ({
           ),
         ])}
 
-        {card('about', 'À propos', Info, <AboutSection />, `Version ${LATEST_VERSION}`)}
+        {card('about', 'À propos', Info, <AboutSection onReplayTour={onReplayTour} />, `Version ${LATEST_VERSION}`)}
       </div>
     </div>
   );

@@ -5,7 +5,7 @@
 // la fourchette (1 000 tirages) se calcule dans un Web Worker (useBackgroundSimulation)
 // pour que la saisie reste fluide.
 import { useToday } from '../hooks/useToday';
-import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useId, useMemo, useState } from 'react';
 import { Plus, Wallet, Loader2 } from 'lucide-react';
 import type {
   FiscalConfig,
@@ -49,6 +49,7 @@ import {
   Notice,
 } from './ui';
 import { Disclosure } from './pilot/Disclosure';
+import { HORIZONS, loadSimulatorDraft, saveSimulatorDraft, type Horizon } from './simulator/draft';
 import { NumberInput } from './NumberInput';
 import { ChartFrame } from './charts/ChartFrame';
 import { ChartLegend, type LegendItem } from './charts/ChartParts';
@@ -78,7 +79,6 @@ interface SimulatorProps {
   fixedSavings?: boolean;
 }
 
-const HORIZONS = ['12', '24', '36', '60'] as const;
 const BAND_DELAY_MS = 300;
 /** Graine fixe de la fourchette : même saisie, même fourchette (écran stable). */
 const BAND_SEED = 2026;
@@ -96,7 +96,6 @@ const useDebounced = <T,>(value: T, ms: number): T => {
   }, [value, ms]);
   return settled;
 };
-type Horizon = (typeof HORIZONS)[number];
 
 /** Pourquoi un PEA n'a pas servi alors qu'il fallait encore de l'argent. */
 const keptPeaNote = (kept: KeptPea[], years: number): string => {
@@ -150,10 +149,14 @@ export const Simulator: React.FC<SimulatorProps> = ({
   fixedSavings,
 }) => {
   const today = useToday();
-  const [horizon, setHorizon] = useState<Horizon>('24');
-  const [scenarios, setScenarios] = useState<Scenario[]>([]);
-  const [target, setTarget] = useState(0);
-  const nextId = useRef(1);
+  // Ce qui a été composé revient quand on repasse par un autre écran.
+  const [kept] = useState(loadSimulatorDraft);
+  const [horizon, setHorizon] = useState<Horizon>(kept.horizon);
+  const [scenarios, setScenarios] = useState<Scenario[]>(kept.scenarios);
+  const [target, setTarget] = useState(kept.target ?? NaN);
+  useEffect(() => {
+    saveSimulatorDraft({ horizon, scenarios, target: target > 0 ? target : null });
+  }, [horizon, scenarios, target]);
   const resultId = useId();
   const dark = useIsDark();
 
@@ -267,7 +270,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   const hasRegulated = accounts.some(a => REGULATED_TYPES.includes(a.type));
 
   const add = (kind: ScenarioKind) => {
-    const id = `s${nextId.current++}`;
+    const id = crypto.randomUUID();
     const s: Scenario =
       kind === 'purchase' || kind === 'prepay'
         ? { kind, id, amount: 0, month: kind === 'prepay' ? 1 : Math.min(6, h) }
@@ -535,6 +538,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                   invalid={p.invalid}
                   value={target}
                   onChange={setTarget}
+                  emptyBehavior="none"
                   min={0}
                   suffix="€"
                 />

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildAgenda, computeYearReview } from './agenda';
 import { AccountMovement, AccountType, GlobalAppData, SavingsAccount } from '../types';
+import { calendarDates } from './calendarLinks';
 import { migrate } from './schema';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 
@@ -391,5 +392,44 @@ describe('relevé de décembre, puis saisies de janvier datées de décembre', (
         { date: '2026-12-02', totalAmount: 9000, ownedAmount: 9000 },
       ]),
     ).toBe(1000);
+  });
+});
+
+describe('retraits prévus par « J’ai besoin d’argent » (AUDIT-PROD-02)', () => {
+  const la = acc({ id: 'la', name: 'Livret A', ownedAmount: 3000 });
+  const ldds = acc({ id: 'ld', name: 'LDDS', ownedAmount: 3000 });
+  const plan = {
+    id: 'p',
+    date: '2027-02-12',
+    needDate: '2027-02-15',
+    lines: [
+      { accountId: 'la', amount: 1000 },
+      { accountId: 'ld', amount: 500 },
+    ],
+  };
+  const now = new Date(2027, 0, 5);
+  const planned = (plannedWithdrawals?: (typeof plan)[], accounts = [la, ldds]) => {
+    const data = base({ accounts, config: { ...base().config, plannedWithdrawals } });
+    return { data, found: buildAgenda(data, now).events.filter(e => e.kind === 'withdrawal') };
+  };
+
+  it('à sa date, avec ses comptes et son montant ; absent une fois enregistré ou supprimé', () => {
+    expect(planned([plan]).found).toEqual([
+      {
+        date: '2027-02-12',
+        kind: 'withdrawal',
+        title: 'Retrait prévu',
+        detail: 'Livret A et LDDS, pour le 15 février',
+        amount: 1500,
+        view: 'dashboard',
+      },
+    ]);
+    expect(planned().found).toEqual([]);
+    // Comptes supprimés depuis : rien à retirer.
+    expect(planned([plan], []).found).toEqual([]);
+  });
+
+  it('jamais proposé d’office à Google Agenda', () => {
+    expect(calendarDates(planned([plan]).data, now).map(d => d.title)).not.toContain('Retrait prévu');
   });
 });

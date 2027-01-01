@@ -26,7 +26,7 @@ import {
   REGULATED_TYPES,
 } from './finance';
 import { currentSavingsMonth, expectedPayDate, expectedSavingsMonth, savingsMonthOfPay } from './payCalendar';
-import { elideDe, formatMonth } from './format';
+import { elideDe, formatMonth, frenchDay, listFr } from './format';
 import { computeMonthTarget } from './payAdjustment';
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { loanChargeOf, loanHandover, loanStatus } from './loan';
@@ -37,7 +37,17 @@ import { closingApplies, isYearClosed, yearInterest } from './yearClosing';
 import { savingsByMonth } from './motivation';
 
 export type AgendaKind =
-  'payday' | 'subscription' | 'recurring' | 'rates' | 'restitution' | 'fiscal' | 'review' | 'maturity' | 'lep' | 'loan';
+  | 'payday'
+  | 'subscription'
+  | 'recurring'
+  | 'rates'
+  | 'restitution'
+  | 'fiscal'
+  | 'review'
+  | 'maturity'
+  | 'lep'
+  | 'loan'
+  | 'withdrawal';
 
 export interface AgendaEvent {
   date: string; // 'YYYY-MM-DD'
@@ -79,6 +89,19 @@ export const buildAgenda = (
       detail: a.institution || undefined,
       amount: a.ownedAmount,
       view: 'accounts',
+    });
+  }
+
+  // Retraits prévus par « J'ai besoin d'argent » : le jour venu, l'Accueil propose de les enregistrer.
+  for (const p of data.config?.plannedWithdrawals ?? []) {
+    const names = p.lines.flatMap(l => accounts.find(a => a.id === l.accountId)?.name ?? []);
+    if (names.length === 0) continue;
+    push(parseISODate(p.date), {
+      kind: 'withdrawal',
+      title: 'Retrait prévu',
+      detail: `${listFr(names)}, pour le ${frenchDay(parseISODate(p.needDate))}`,
+      amount: sumEuros(p.lines.map(l => l.amount)),
+      view: 'dashboard',
     });
   }
 

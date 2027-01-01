@@ -22,6 +22,7 @@ const OWN_TITLE: Record<string, string> = {
   'components/dashboard/HomeCards.tsx': "accueil d'un premier jour",
   'components/Dialog.tsx': 'boîte de dialogue courte, sans croix',
   'components/ErrorBoundary.tsx': "panne d'un écran",
+  'components/GuidedTour.tsx': "étape du parcours guidé, en tête d'un écran",
   'components/lock/ForgotConfirm.tsx': "étape de l'écran de verrouillage",
   'components/lock/ForgotRequest.tsx': "étape de l'écran de verrouillage",
   'components/lock/ResetRequestCard.tsx': "étape de l'écran de verrouillage",

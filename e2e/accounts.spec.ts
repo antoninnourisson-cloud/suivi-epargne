@@ -119,13 +119,13 @@ test.describe('Comptes (démo)', () => {
       const more = first.getByRole('button', { name: /^Actions pour «/ });
       await more.click();
       const menu = page.getByRole('menu');
-      await expect(menu.getByRole('menuitem', { name: 'Renommer' })).toBeFocused();
+      await expect(menu.getByRole('menuitem', { name: 'Corriger' })).toBeFocused();
       await expect(menu.getByRole('menuitem', { name: 'Supprimer' })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(menu).toBeHidden();
       await expect(more).toBeFocused();
     } else {
-      await expect(first.getByRole('button', { name: /^Renommer «/ })).toBeVisible();
+      await expect(first.getByRole('button', { name: /^Corriger «/ })).toBeVisible();
       await expect(first.getByRole('button', { name: /^Actions pour «/ })).toBeHidden();
     }
   });

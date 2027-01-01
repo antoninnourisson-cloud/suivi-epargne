@@ -7,7 +7,7 @@
 import { clockDate } from './clock';
 import { AccountType, FiscalConfig, SavingsAccount } from '../types';
 import { formatFraction } from './format';
-import { round2 } from './money';
+import { sumEuros } from './money';
 import { PFU_INCOME_TAX_RATE, isHousingSavingsIncomeTaxExempt, socialChargesRateFor } from './finance';
 
 export { ACCOUNT_TYPE_LABELS } from './accountTypeNames';
@@ -75,15 +75,19 @@ export const describeAccountTax = (
   }
 };
 
+/** Total de ces comptes, votre part et celle des parents, au centime. */
+export const accountTotals = (
+  accounts: Pick<SavingsAccount, 'ownedAmount' | 'parentalCapital'>[],
+): { owned: number; parental: number; count: number } => ({
+  owned: sumEuros(accounts.map(a => a.ownedAmount)),
+  parental: sumEuros(accounts.map(a => a.parentalCapital)),
+  count: accounts.length,
+});
+
 /** Total des comptes portant une étiquette (un projet : voyage, apport…), votre part et celle des parents. */
 export const totalsForTag = (
   accounts: Pick<SavingsAccount, 'tags' | 'ownedAmount' | 'parentalCapital'>[],
   tag: string,
 ): { owned: number; parental: number; count: number } => {
-  const tagged = accounts.filter(a => (a.tags || []).includes(tag));
-  return {
-    owned: round2(tagged.reduce((s, a) => s + a.ownedAmount, 0)),
-    parental: round2(tagged.reduce((s, a) => s + a.parentalCapital, 0)),
-    count: tagged.length,
-  };
+  return accountTotals(accounts.filter(a => (a.tags || []).includes(tag)));
 };

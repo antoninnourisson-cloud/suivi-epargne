@@ -153,6 +153,7 @@ export const useHomeModel = ({
   const payTodo = !!routine?.steps.some(s => s.key === 'pay' && s.due);
   const agenda = homeAgenda(derived.agendaNext ?? [], figures.debits, {
     withoutPay: period.byPay && (showSavingsCard || payTodo),
+    todayISO: today,
   });
   const openStep = (step: RoutineStepKey) =>
     openRoutineStep(step, {

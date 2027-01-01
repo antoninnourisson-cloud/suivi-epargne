@@ -1,7 +1,7 @@
 // « À propos » : version, liens (confidentialité, licence, code source, wiki, contact) et
 // historique complet des mises à jour.
 import React, { useState } from 'react';
-import { ExternalLink, Mail } from 'lucide-react';
+import { Compass, ExternalLink, Mail } from 'lucide-react';
 import { CHANGELOG, LATEST_VERSION } from '../../changelog';
 import { Button } from '../ui';
 import { CardSubheading } from './SettingsCard';
@@ -21,7 +21,7 @@ const LINKS: { label: string; href: string; external?: boolean }[] = [
 
 const buildSha = typeof __BUILD_SHA__ !== 'undefined' && __BUILD_SHA__ !== 'dev' ? __BUILD_SHA__ : null;
 
-export const AboutSection: React.FC = () => {
+export const AboutSection: React.FC<{ onReplayTour?: () => void }> = ({ onReplayTour }) => {
   const [all, setAll] = useState(false);
   const entries = all ? CHANGELOG : CHANGELOG.slice(0, SHOWN_FIRST);
   return (
@@ -30,6 +30,12 @@ export const AboutSection: React.FC = () => {
         Pécule, version <span className="font-medium tabular-nums">{LATEST_VERSION}</span>
         {buildSha && <span className="text-on-surface-variant"> ({buildSha})</span>}
       </p>
+
+      {onReplayTour && (
+        <Button variant="tonal" onClick={onReplayTour}>
+          <Compass className="w-4 h-4" aria-hidden="true" /> Revoir le parcours guidé
+        </Button>
+      )}
 
       <ul className="flex flex-wrap gap-3" aria-label="Liens utiles">
         {LINKS.map(l => (

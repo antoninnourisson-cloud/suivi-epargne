@@ -10,11 +10,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { emptyData } from '../lib/schema';
 import { must } from '../lib/must';
-import { makeAccount } from '../test/factories';
+import { makeAccount, makeMovement } from '../test/factories';
 import { AccountType } from '../types';
 import { AdvanceSheet } from './advances/AdvanceSheet';
 import { AskPecule } from './ask/AskPecule';
 import { CaptureReader } from './capture/CaptureReader';
+import { EditMovementSheet } from './journal/EditMovementSheet';
 import { LoanSheet } from './loan/LoanSheet';
 import { NeedMoneySheet } from './need/NeedMoneySheet';
 import { PayReceivedSheet } from './pilot/PayReceivedSheet';
@@ -37,6 +38,8 @@ const accounts = [
   makeAccount({ id: 'av', name: 'Assurance vie', type: AccountType.ASSURANCE_VIE, ownedAmount: 2000, interestRate: 2 }),
 ];
 const doc = { ...emptyData(), accounts };
+const noted = makeMovement({ id: 'm', amount: 150, label: 'Épargne du mois' });
+const withNoted = makeAccount({ id: 'n', name: 'Livret A', ownedAmount: 5000, movements: [noted] });
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const no = () => null;
@@ -66,6 +69,20 @@ const SHEETS: Sheet[] = [
         accounts={accounts}
         onClose={onClose}
         onSubmit={() => {}}
+      />
+    ),
+    start: field('Montant', '42'),
+  },
+  {
+    file: 'components/journal/EditMovementSheet.tsx',
+    name: 'Corriger un mouvement',
+    show: onClose => (
+      <EditMovementSheet
+        state={{ ...doc, accounts: [withNoted] }}
+        account={withNoted}
+        movement={noted}
+        onClose={onClose}
+        onSave={no}
       />
     ),
     start: field('Montant', '42'),

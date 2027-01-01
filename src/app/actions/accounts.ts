@@ -12,6 +12,7 @@ import {
 } from '../../lib/commands';
 import { localTodayISO } from '../../lib/dates';
 import { confirmRatesUnchanged } from '../../lib/finance';
+import { tourAfterFirstAccount } from '../../lib/guidedTour';
 import type { ActionContext } from './context';
 
 // Ce que la suppression d'un compte efface : son solde et ses mouvements (rangés dans le compte).
@@ -23,6 +24,8 @@ const deletionStake = (acc: SavingsAccount): string => {
 
 export const accountsActions = ({
   state,
+  doc,
+  s,
   toast,
   dialog,
   now,
@@ -50,7 +53,9 @@ export const accountsActions = ({
         showCommandError(r);
         return false;
       }
+      const tour = tourAfterFirstAccount(doc().config.guidedTour, state().accounts.length);
       record(r);
+      if (tour) s().patchConfig({ guidedTour: tour });
       return true;
     },
 

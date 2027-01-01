@@ -25,7 +25,7 @@ import { EvolutionRoute, SimulatorRoute, YieldRoute } from './routes/AnalysisRou
 import type { RouteContext, RouteProps } from './routes/context';
 import { HomeRoute } from './routes/HomeRoute';
 import { MonthRoute, PayslipsRoute, SubscriptionsRoute, WishesRoute } from './routes/PilotRoutes';
-import { ClosingSheet, Lazy, RatesSheet, ShareSheet, StatementSheet } from './screens';
+import { ClosingSheet, GuidedTour, Lazy, RatesSheet, ShareSheet, StatementSheet } from './screens';
 import { SettingsRoute } from './routes/SettingsRoute';
 import { AgendaRoute, CalendarRoute, DonationsRoute } from './routes/TaxRoutes';
 import { ScreenFrame } from './ScreenFrame';
@@ -170,9 +170,20 @@ export const ScreenRouter = memo(function ScreenRouter({
     sharedBillTaken,
   };
   const Route = ROUTES[place.tab ?? place.screen];
+  const tour = data.doc.config.guidedTour;
 
   return (
     <ScreenFrame place={place} hiddenTabs={hiddenTabs} onSelectTab={onSelectTab}>
+      {tour && !tour.done && data.doc.accounts.length > 0 && (
+        <Lazy>
+          <GuidedTour
+            state={tour}
+            place={place}
+            setView={setView}
+            onChange={guidedTour => data.patchConfig({ guidedTour })}
+          />
+        </Lazy>
+      )}
       {Route && <Route ctx={ctx} />}
       {ratesOpen && (
         <Lazy>
