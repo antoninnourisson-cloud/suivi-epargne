@@ -27,6 +27,7 @@ import {
 import { diffFiscalWatch, FiscalWatchResult } from '../../src/lib/fiscalWatch';
 import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
 import { AccountType } from '../../src/types';
+import { SECOND_ROUND_CRON } from '../src/handlers/cron';
 import { readNear } from '../../src/test/readNear';
 
 // Extraits des pages réelles (service-public.gouv.fr, octobre 2026), avec leurs pièges :
@@ -500,10 +501,10 @@ describe('routes /fiscal-watch et cron', () => {
 });
 
 describe('configuration', () => {
-  it('wrangler.toml déclare le binding AI et les deux crons (rappels quotidiens intacts)', () => {
+  it('wrangler.toml déclare le binding AI et les trois crons (rappels, second passage, veille)', () => {
     const toml = readNear('../wrangler.toml', import.meta.url);
     expect(toml).toMatch(/\[ai\]\s*\nbinding = "AI"/);
     const crons = /crons = (\[.*\])/.exec(toml)![1];
-    expect(JSON.parse(crons)).toEqual(['0 7 * * *', FISCAL_WATCH_CRON]);
+    expect(JSON.parse(crons)).toEqual(['0 7 * * *', SECOND_ROUND_CRON, FISCAL_WATCH_CRON]);
   });
 });

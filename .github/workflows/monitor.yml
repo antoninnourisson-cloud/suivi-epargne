@@ -110,18 +110,18 @@ jobs:
               # Envois de notifications (champ « notifications » de /status : tentés, reçus, en
               # échec au dernier passage quotidien ; « en échec » = refusés ou en erreur, hors
               # appareils disparus). Pas d'alerte pour un échec isolé : seulement si TOUS les
-              # envois du dernier passage ont échoué (au moins un tenté), ou si les 3 derniers
-              # passages quotidiens ont chacun eu au moins un échec. Champ absent (serveur
+              # envois du dernier passage ont échoué (au moins un tenté), ou si chacun des 3 derniers
+              # jours a eu un échec (dernier passage du jour : il y en a un second si le premier échoue). Champ absent (serveur
               # antérieur à cette surveillance) : rien à vérifier.
               if jq -e '(.notifications | type) == "object"' status.json > /dev/null 2>&1; then
                 n_att=$(jq -r '.notifications.attempted // 0' status.json)
                 n_ok=$(jq -r '.notifications.delivered // 0' status.json)
                 n_ko=$(jq -r '.notifications.failed // 0' status.json)
-                streak=$(jq -r '[(.history // [])[] | select(.cron == "daily")] | .[0:3] | if length == 3 and all(.[]; (.notifications.failed // 0) > 0) then "true" else "false" end' status.json 2>/dev/null || echo false)
+                streak=$(jq -r '[(.history // [])[] | select(.cron == "daily")] | group_by(.at[0:10]) | map(max_by(.at)) | reverse | .[0:3] | if length == 3 and all(.[]; (.notifications.failed // 0) > 0) then "true" else "false" end' status.json 2>/dev/null || echo false)
                 if [ "$n_att" -gt 0 ] && [ "$n_ko" -gt 0 ] && [ "$n_ok" -eq 0 ]; then
                   fail "Notifications : aucun des $n_att envoi(s) du dernier passage n'a abouti ($n_ko refusé(s) ou en erreur ; détail : Cloudflare → Workers → suivi-epargne-api → Logs)"
                 elif [ "$streak" = true ]; then
-                  fail "Notifications : au moins un envoi en échec lors de chacun des 3 derniers passages quotidiens (dernier passage : $n_ko sur $n_att ; détail : Cloudflare → Workers → suivi-epargne-api → Logs)"
+                  fail "Notifications : au moins un envoi en échec chacun des 3 derniers jours (dernier passage : $n_ko sur $n_att ; détail : Cloudflare → Workers → suivi-epargne-api → Logs)"
                 else
                   ok "Notifications ($n_ok reçu(s), $n_ko en échec sur $n_att tenté(s))"
                 fi

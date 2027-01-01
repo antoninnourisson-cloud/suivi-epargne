@@ -106,7 +106,7 @@ export const handleStatus = async (req: Request, env: Env): Promise<Response> =>
     // Envois de notifications du dernier passage quotidien (nombres seulement) : la
     // surveillance n'alerte que si tous ont échoué, ou si 3 passages de suite en ont eu.
     notifications: health?.notifications ? { ...health.notifications } : null,
-    // Veille fiscale du lundi et derniers passages des deux crons (heure, tâche, résultat,
+    // Veille fiscale du lundi et derniers passages des crons (heure, tâche, résultat,
     // catégorie d'erreur) : worker/src/cronLog.ts.
     fiscalWatch,
     history,

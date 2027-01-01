@@ -21,6 +21,7 @@ import { purgeDueBackupDeletions } from './backup';
 import { snoozeButton } from './snooze';
 import type { Env } from '../index';
 import { ignore } from '../../../src/lib/ignore';
+import { parisDayOf } from '../../../src/lib/dates';
 
 const SENT_TTL = 400 * DAY;
 // Valeur des marques « envoyé ». Les rappels de paie comptaient par mois de VERSEMENT
@@ -299,6 +300,25 @@ export const runDailyReminders = async (env: Env): Promise<void> => {
       notifications: errors.notifications,
     }).catch(e => console.error('cron log failed', e));
   }
+};
+
+/** Second passage du matin, une heure après le premier (wrangler.toml, à garder identique). */
+export const SECOND_ROUND_CRON = '0 8 * * *';
+
+/**
+ * Rappels du jour, puis relance de la veille fiscale si son dernier essai a échoué. Le second passage
+ * ne fait rien quand le premier a réussi : il rattrape le jour même un passage en échec, ou arrêté par
+ * Cloudflare (temps de calcul, AUDIT-PERF-03), qui n'a alors rien pu noter. Ce qui est déjà parti porte
+ * sa marque « envoyé » et ne repart pas.
+ */
+export const runDailyRound = async (env: Env, cron: string | undefined): Promise<void> => {
+  if (cron === SECOND_ROUND_CRON) {
+    const first = await env.STORE.get<CronHealth>('health:cron', 'json').catch(
+      ignore('état du premier passage illisible : on le refait', null),
+    );
+    if (first?.ok && parisDayOf(first.lastRunAt) === parisDayOf(clockDate())) return;
+  }
+  await runDailyReminders(env).finally(() => retryFiscalWatchIfFailed(env));
 };
 
 /**

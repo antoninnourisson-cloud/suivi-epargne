@@ -4,7 +4,7 @@ Ce que le serveur fait, et seulement ça :
 
 1. **Session Google persistante** — le serveur garde ton *refresh token* Google (chiffré) et
    délivre à l'app des jetons d'accès d'une heure. Tu ne te reconnectes plus, même en PWA.
-2. **Notifications push** — chaque jour à 7 h UTC, il relit ton fichier Drive et t'envoie les
+2. **Notifications push** — chaque jour à 7 h UTC (et à 8 h si ce passage a échoué), il relit ton fichier Drive et t'envoie les
    rappels : échéances récurrentes, révision des taux réglementés, intérêts parentaux de
    décembre, soldes à revérifier compte par compte (compte courant après 30 jours, livrets après
    90, placements à relevé annuel après 400), jour de paie (« Paie reçue ? » : virements fixes, épargne par compte, projets, puis le compte courant qui démarre au solde de départ du mois, estimé sans connaître le solde réel ; l'argent plaisir n'entre pas dans la relance ; seulement si la paie du
@@ -20,7 +20,7 @@ Ce que le serveur fait, et seulement ça :
    pouvoir les lire, et ne les efface jamais sur-le-champ (7 jours de délai, annulable).
 4. **Veille fiscale hebdomadaire**, détaillée ci-dessous.
 
-**Où est le code** (dans `worker/src/` ; les chemins `src/…` de ce document sont relatifs à `worker/`) : `index.ts` aiguille les routes et les deux crons vers `handlers/` (`auth`, `session`, `push`, `pushStore`, `backup`, `cron`, `status`, `http` pour les réponses communes et la limitation par compte) ; le reste est rangé par sujet (`google`, `sessions`, `deviceProof`, `security`, `crypto`, `subscriptions`, `webpush`, `reminders`, `fiscalSources`, `fiscalWatchJob`, `backupRetention`, `siteCheck`, `cronLog`, `userRecords`). Les rappels réutilisent le code de l'app (`../src/lib`, `../src/types.ts`) : une notification dit ce que dit la bannière correspondante.
+**Où est le code** (dans `worker/src/` ; les chemins `src/…` de ce document sont relatifs à `worker/`) : `index.ts` aiguille les routes et les tâches planifiées vers `handlers/` (`auth`, `session`, `push`, `pushStore`, `backup`, `cron`, `status`, `http` pour les réponses communes et la limitation par compte) ; le reste est rangé par sujet (`google`, `sessions`, `deviceProof`, `security`, `crypto`, `subscriptions`, `webpush`, `reminders`, `fiscalSources`, `fiscalWatchJob`, `backupRetention`, `siteCheck`, `cronLog`, `userRecords`). Les rappels réutilisent le code de l'app (`../src/lib`, `../src/types.ts`) : une notification dit ce que dit la bannière correspondante.
 
 La **veille fiscale** (`src/fiscalWatchJob.ts`) : chaque lundi à 5 h UTC,
 le serveur relit 10 pages officielles (`src/fiscalSources.ts`) : 9 de service-public.gouv.fr,
@@ -240,7 +240,7 @@ réponses) ; sinon `401` avec `REAUTH_REQUIRED` (session inconnue, ou d'avant la
   échec (`/status`, donc une issue `panne`) et envoie, au plus une fois tous les 3 jours,
   « Reconnectez-vous à Pécule pour garder vos rappels », ou « Rappels en pause » si le refus vise le
   serveur (`invalid_client`). Panne passagère (5xx, 429, délai, réseau) : aucun message, les rappels
-  manqués partent à la tournée suivante.
+  manqués partent au second passage, une heure après, sinon à la tournée du lendemain.
 
 ## Développement local
 `npm run dev` lance `wrangler dev` avec `EXTRA_ORIGINS=http://localhost:5173` (option `--var`) :
@@ -261,7 +261,7 @@ visible dans le tableau de bord (AI → Workers AI).
 | Écritures KV (put + delete) | 1 000 / jour | ~1 par connexion, 1 par jour et par session utilisée, 1 par rappel envoyé, 1 pour l'état de la tâche |
 | Lectures KV | 100 000 / jour | quelques centaines |
 | Workers AI | 10 000 neurones / jour | une veille (10 pages) ≈ 2 000 à 2 500 neurones (plafond codé : 6 000, pire cas estimé ≈ 3 500), une fois par semaine |
-| CPU | 10 ms par requête, tâche quotidienne comprise | pas encore relevé (voir MAINTENANCE.md § 6) ; l'attente réseau ne compte pas |
+| CPU | 10 ms par requête, tâche quotidienne comprise | tâche quotidienne au-dessus (médiane 29 ms, maximum 64 ms, relevé du 1er janvier 2027), tolérée car rare ; second passage à 8 h UTC si elle est arrêtée (voir MAINTENANCE.md § 6) ; l'attente réseau ne compte pas |
 
 Le state OAuth signé et le limiteur natif évitent des écritures KV ; une suppression de compte
 efface un marqueur par rappel envoyé (quelques centaines au plus), ce qui reste dans le quota.

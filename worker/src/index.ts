@@ -58,7 +58,7 @@ import { route } from './routes';
 import { NONCE_HEADER } from './deviceProof';
 import { corsHeaders, HSTS, json, htmlPage, rateLimited } from './handlers/http';
 import { AuthFailure, issuedNonces, RateLimitedError } from './handlers/session';
-import { runDailyReminders, runScheduledFiscalWatch, retryFiscalWatchIfFailed } from './handlers/cron';
+import { runDailyRound, runScheduledFiscalWatch } from './handlers/cron';
 
 export interface Env {
   STORE: KVNamespace;
@@ -131,12 +131,11 @@ export default {
   },
 
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    // Deux crons (wrangler.toml) : la veille fiscale du lundi, et les rappels quotidiens.
+    // Trois crons (wrangler.toml) : la veille fiscale du lundi, les rappels quotidiens et leur second passage.
     if (event.cron === FISCAL_WATCH_CRON) {
       ctx.waitUntil(runScheduledFiscalWatch(env));
       return;
     }
-    // Le cron quotidien relance aussi la veille fiscale si son dernier essai a échoué.
-    ctx.waitUntil(runDailyReminders(env).finally(() => retryFiscalWatchIfFailed(env)));
+    ctx.waitUntil(runDailyRound(env, event.cron));
   },
 };

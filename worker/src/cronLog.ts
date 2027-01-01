@@ -2,11 +2,11 @@
 // Rien sur les utilisateurs : des heures, des oui/non et des CATÉGORIES d'erreur, jamais un
 // message (qui pourrait citer un compte ou un fichier).
 //   health:fiscal-watch   dernier succès et dernier échec de la veille fiscale du lundi (cron)
-//   health:cron-log       les CRON_LOG_SIZE derniers passages des deux crons, le plus récent d'abord
+//   health:cron-log       les CRON_LOG_SIZE derniers passages des crons, le plus récent d'abord
 import { GoogleAuthError } from './google';
 import { ignore } from '../../src/lib/ignore';
 
-/** Les deux tâches planifiées (wrangler.toml) : rappels quotidiens et veille fiscale du lundi. */
+/** Les tâches planifiées (wrangler.toml) : rappels quotidiens (second passage compris) et veille fiscale du lundi. */
 type CronName = 'daily' | 'fiscal-watch';
 /** Catégorie d'erreur : lecture Drive, envoi de notification, jeton Google, veille, autre. */
 type CronErrorCategory = 'drive' | 'notification' | 'token' | 'watch' | 'other';

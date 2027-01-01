@@ -24,6 +24,7 @@ import { b64urlEncode } from '../../src/lib/base64';
 import { decryptString, encryptString } from '../src/crypto';
 import { MemoryKV, exportJwk, makeKeys } from './kvFake';
 import type { UserRecord } from '../src/userRecords';
+import { SECOND_ROUND_CRON } from '../src/handlers/cron';
 import { AccountType } from '../../src/types';
 
 const APP = 'https://owner.github.io/suivi-epargne/';
@@ -219,9 +220,9 @@ describe('tournée quotidienne des rappels', () => {
       ...config,
     },
   });
-  const runCron = async () => {
+  const runCron = async (cron = '0 7 * * *') => {
     let p: Promise<unknown> = Promise.resolve();
-    await worker.scheduled({ cron: '0 7 * * *' } as ScheduledEvent, env, {
+    await worker.scheduled({ cron } as ScheduledEvent, env, {
       waitUntil: (x: Promise<unknown>) => {
         p = x;
       },
@@ -274,6 +275,44 @@ describe('tournée quotidienne des rappels', () => {
 
     await runCron(); // même jour : déjà envoyé
     expect(push.sent).toHaveLength(1);
+  });
+
+  describe('second passage du matin', () => {
+    const logged = async () => ((await kv.get('health:cron-log', 'json')) as unknown[] | null)?.length ?? 0;
+    beforeEach(async () => {
+      await subscribeDevice();
+      google.files = [{ id: 'f1', modifiedTime: '2026-09-27T10:00:00Z', content: dataFile() }];
+    });
+
+    it('ne fait rien quand le premier a réussi', async () => {
+      await runCron();
+      const health = await kv.get('health:cron');
+      vi.setSystemTime(new Date('2026-09-28T08:00:00Z'));
+      await runCron(SECOND_ROUND_CRON);
+      expect(await kv.get('health:cron')).toBe(health);
+      expect(await logged()).toBe(1);
+      expect(push.sent).toHaveLength(1);
+    });
+
+    it("refait les rappels le jour même quand le premier a été arrêté avant d'avoir rien noté", async () => {
+      await kv.put(
+        'health:cron',
+        JSON.stringify({ lastRunAt: '2026-09-27T07:00:05Z', ok: true, lastOkAt: '2026-09-27T07:00:05Z' }),
+      );
+      vi.setSystemTime(new Date('2026-09-28T08:00:00Z'));
+      await runCron(SECOND_ROUND_CRON);
+      expect(push.sent).toHaveLength(1);
+      expect(await kv.get('health:cron', 'json')).toMatchObject({ ok: true, lastRunAt: '2026-09-28T08:00:00.000Z' });
+    });
+
+    it('rattrape un premier passage en échec, sans renvoyer ce qui est déjà parti', async () => {
+      await runCron();
+      await kv.put('health:cron', JSON.stringify({ lastRunAt: '2026-09-28T07:00:00Z', ok: false }));
+      vi.setSystemTime(new Date('2026-09-28T08:00:00Z'));
+      await runCron(SECOND_ROUND_CRON);
+      expect(await kv.get('health:cron', 'json')).toMatchObject({ ok: true });
+      expect(push.sent).toHaveLength(1);
+    });
   });
 
   it('mode discret : aucun montant ni nom de compte sur l’écran verrouillé', async () => {

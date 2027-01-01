@@ -2099,7 +2099,7 @@ Le découpage est bon dans son principe : calculs purs dans `src/lib`, commandes
 
 #### AUDIT-PERF-03 · `[P2 - Craft & Polish Pro]` · Temps de calcul de la tâche quotidienne : la documentation le dit sous la limite gratuite, personne ne l'a mesuré
 
-**Statut** : `[OUVERT]` (31 décembre 2026 : la documentation ne prétend plus rien, et `npm run bench` surveille la dérive sur un fichier de dix ans ; reste à lire le temps réel chez Cloudflare, une fois le propriétaire connecté) · **Lot** : 2.7 · **Effort** : moyen · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (temps lu chez Cloudflare sur 30 jours : médiane 29 ms, maximum 64 ms, 22 passages, aucun arrêté ; la limite de 10 ms est donc dépassée, et tolérée parce que la tâche est rare. Le calcul à froid est réparti entre des dizaines de petites fonctions : l'alléger ne ramènerait pas sous 10 ms. Un second passage, une heure après, refait donc les rappels le jour même quand le premier n'a pas abouti, et ne fait rien sinon ; protégé par « second passage du matin », `worker/test/tokenAndReminders.test.ts`. Chiffres dans MAINTENANCE.md § 6, dérive surveillée par `npm run bench`) · **Lot** : 2.7 · **Effort** : moyen · **Vérification** : reproduit
 
 - **Emplacements** : `MAINTENANCE.md:232`, `worker/README.md:261`, `worker/src/handlers/cron.ts:113`, `worker/src/google.ts:135`, `worker/src/reminders.ts:123`
 - **Preuve** : MAINTENANCE.md:232 : « CPU | 10 ms par requête (cron compris) | en dessous ». Mesure :<br>
@@ -4018,7 +4018,7 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 2.6 | [AUDIT-RES-06](#audit-res-06) | P3 | Copie de secours abîmée : l'erreur est présentée comme une panne du serveur | `[RÉSOLU]` |
 | 2.7 | [AUDIT-PERF-01](#audit-perf-01) | P2 | L'écran se fige à chaque ajout, dès quelques milliers de mouvements, et l'ouverture triple à 25 000 | `[RÉSOLU]` |
 | 2.7 | [AUDIT-PERF-02](#audit-perf-02) | P2 | Accueil : quand le grand chiffre monte, tout l'écran est redessiné à chaque image | `[RÉSOLU]` |
-| 2.7 | [AUDIT-PERF-03](#audit-perf-03) | P2 | Temps de calcul de la tâche quotidienne : la documentation le dit sous la limite gratuite, personne ne l'a mesuré | `[OUVERT]` |
+| 2.7 | [AUDIT-PERF-03](#audit-perf-03) | P2 | Temps de calcul de la tâche quotidienne : la documentation le dit sous la limite gratuite, personne ne l'a mesuré | `[RÉSOLU]` |
 | 2.8 | [AUDIT-DOC-01](#audit-doc-01) | P2 | README en retard sur l'app et très long, sans image ni fichier d'exemple pour la configuration | `[RÉSOLU]` |
 | 2.8 | [AUDIT-DOC-02](#audit-doc-02) | P2 | Deux feuilles de route, et quatre documents qui se recouvrent | `[RÉSOLU]` |
 | 2.8 | [AUDIT-REPO-05](#audit-repo-05) | P3 | Présentation du dépôt minimale sur GitHub | `[OUVERT]` |

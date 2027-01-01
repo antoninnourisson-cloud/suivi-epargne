@@ -74,9 +74,10 @@ invocation_logs = false
 [ai]
 binding = "AI"
 
-# Deux tâches planifiées, distinguées par event.cron dans src/index.ts (scheduled) :
+# Trois tâches planifiées (5 au plus par compte, offre gratuite), distinguées par event.cron dans src/index.ts (scheduled) :
 #   "0 7 * * *" rappels quotidiens : 07:00 UTC = 9 h à Paris en été, 8 h en hiver ;
+#   "0 8 * * *" second passage, qui ne fait rien si le premier a réussi (SECOND_ROUND_CRON, à garder identique) ;
 #   "0 5 * * MON" veille fiscale, le lundi à 05:00 UTC (FISCAL_WATCH_CRON, à garder identique ;
 #   en chiffres, Cloudflare compte 1 = dimanche : « 0 5 * * 1 » tournait le dimanche).
 [triggers]
-crons = ["0 7 * * *", "0 5 * * MON"]
+crons = ["0 7 * * *", "0 8 * * *", "0 5 * * MON"]
