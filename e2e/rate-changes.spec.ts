@@ -93,20 +93,27 @@ test.describe('Les taux ont changé (démo, téléphone)', () => {
     const status = page.getByRole('status').filter({ hasText: 'Taux mis à jour sur 2 comptes' });
     await expect(status).toBeVisible();
     await expect(task).toHaveCount(0);
-    // Taux annoncé : la fiche le montre avec sa date, et dit celui qui compte jusque-là.
-    await expectAccountRate(
-      page,
-      'LDDS',
-      '1,25',
-      'Dernier taux noté',
-      /Aujourd'hui 1,7\s%, puis 1,25\s% .*1er février 2027/,
-    );
 
-    // Un seul « Annuler » : les deux livrets reviennent à 1,7 %, et la tâche revient.
+    // Un seul « Annuler » : les deux livrets reviennent à 1,7 %, et la tâche revient. Tout de suite : le
+    // message reste dix secondes, une machine lente n'a pas le temps d'aller voir une fiche avant.
     await status.getByRole('button', { name: 'Annuler' }).click();
-    await expectAccountRate(page, 'Livret A', '1,7');
-    await goTo(page, 'Accueil', true);
     await expect(task).toBeVisible();
+    await expectAccountRate(page, 'Livret A', '1,7');
+    await expectAccountRate(page, 'LDDS', '1,7');
+
+    // Appliqué de nouveau. Taux annoncé : la fiche le montre avec sa date, et dit celui qui compte jusque-là.
+    await goTo(page, 'Accueil', true);
+    await task.getByRole('button', { name: 'Voir et appliquer' }).click();
+    await sheet.getByRole('button', { name: 'Appliquer' }).click();
+    await expect(sheet).toBeHidden();
+    for (const name of ['Livret A', 'LDDS'])
+      await expectAccountRate(
+        page,
+        name,
+        '1,25',
+        'Dernier taux noté',
+        /Aujourd'hui 1,7\s%, puis 1,25\s% .*1er février 2027/,
+      );
     expect(errors).toEqual([]);
   });
 
