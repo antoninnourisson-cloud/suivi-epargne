@@ -93,7 +93,24 @@ const SAMPLE = [
   wish('d', 'Vélo électrique', 1490, { category: 'Gros projets', url: 'https://www.exemple.fr/velo' }),
 ];
 
+/** Une action du menu « ⋮ » d'une envie. */
+const act = (name: string, action: 'Modifier' | 'Supprimer') => {
+  fireEvent.click(screen.getByRole('button', { name: `Actions pour ${name}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: action }));
+};
+
 describe('Envies : tri et envies à portée', () => {
+  it('tout est achetable : dit une fois en haut, jamais répété ligne par ligne (AUDIT-UI-25)', () => {
+    render(<Harness initial={SAMPLE} emergencyFund={emergency(20_000)} />);
+    expect(screen.getByText('Vous pouvez tout acheter sans y toucher.')).toBeTruthy();
+    expect(screen.queryByText('Possible sans toucher à la précaution')).toBeNull();
+  });
+
+  it('catégorie mixte : le total, et combien d’envies n’ont pas de prix', () => {
+    render(<Harness initial={[...SAMPLE, { id: 'z', name: 'Rideaux', category: 'Maison' }]} />);
+    expect(flat(screen.getByRole('region', { name: 'Maison' }))).toContain('438€+1sansprix');
+  });
+
   it('« Possible sans toucher à la précaution » sous les envies à portée seulement', () => {
     render(<Harness initial={SAMPLE} emergencyFund={emergency(5100)} />); // 100 € au-delà de la précaution
     const notes = screen.getAllByText('Possible sans toucher à la précaution').map(el => el.closest('li')!.textContent);
@@ -107,11 +124,11 @@ describe('Envies : tri et envies à portée', () => {
     render(<Harness initial={[unpriced, ...SAMPLE]} />);
     const names = () =>
       within(screen.getByRole('list', { name: 'Envies : Maison' }))
-        .getAllByRole('button', { name: /^Modifier/ })
-        .map(b => b.getAttribute('aria-label'));
-    expect(names()).toEqual(['Modifier Rideaux', 'Modifier Aspirateur robot', 'Modifier Lampe']);
+        .getAllByRole('button', { name: /^Actions pour/ })
+        .map(b => b.getAttribute('aria-label')?.replace('Actions pour ', ''));
+    expect(names()).toEqual(['Rideaux', 'Aspirateur robot', 'Lampe']);
     fireEvent.click(screen.getByRole('button', { name: 'Par prix' }));
-    expect(names()).toEqual(['Modifier Lampe', 'Modifier Aspirateur robot', 'Modifier Rideaux']);
+    expect(names()).toEqual(['Lampe', 'Aspirateur robot', 'Rideaux']);
   });
 });
 
@@ -136,7 +153,10 @@ describe('Envies', () => {
     const loisirs = screen.getByRole('region', { name: 'Loisirs' });
     expect(within(loisirs).getAllByText('Prix à compléter')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: "Je l'achète : Valise cabine" })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Modifier Valise cabine' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Compléter le prix : Valise cabine' })).toBeTruthy();
+    // Jamais « 0 € » pour une catégorie sans prix (AUDIT-UI-25).
+    expect(within(loisirs).getByText('Sans prix')).toBeTruthy();
+    expect(flat(loisirs)).not.toContain('0€');
     expect(screen.getByRole('button', { name: "Je l'achète : Lampe" })).toBeTruthy();
     const summary = screen.getByRole('region', { name: "Vos envies et l'argent disponible" });
     expect(flat(summary)).toContain('Vosenvies:1973€,et2enviessansprix.');
@@ -151,7 +171,7 @@ describe('Envies', () => {
 
   it('modifier une envie sans prix : le champ Prix est vide et le prix reste obligatoire', () => {
     render(<Harness initial={[{ id: 'z', name: 'Valise cabine', category: 'Loisirs' }]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Modifier Valise cabine' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Compléter le prix : Valise cabine' }));
     const sheet = screen.getByRole('dialog', { name: "Modifier l'envie" });
     expect((within(sheet).getByLabelText('Prix') as HTMLInputElement).value).toBe('');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Enregistrer' }));
@@ -233,7 +253,7 @@ describe('Envies', () => {
   it('modification : le prix change, sa date repasse à aujourd’hui ; sans changement de prix, la date reste', () => {
     render(<Harness initial={[wish('c', 'Atlas du monde', 45, { category: 'Livres', priceDate: '2026-08-04' })]} />);
     expect(screen.getByText('prix du 4 août : à revérifier')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Modifier Atlas du monde' }));
+    act('Atlas du monde', 'Modifier');
     let sheet = screen.getByRole('dialog', { name: "Modifier l'envie" });
     const price = within(sheet).getByLabelText('Prix');
     // Entrer dans le champ puis le quitter sans rien changer : la date ne bouge pas.
@@ -250,7 +270,7 @@ describe('Envies', () => {
     expect(flat(screen.getByRole('region', { name: 'Livres' }))).toContain('49€');
     expect(screen.queryByText(/à revérifier/)).toBeNull();
     // Réouverture : la date enregistrée est celle d'aujourd'hui.
-    fireEvent.click(screen.getByRole('button', { name: 'Modifier Grand atlas' }));
+    act('Grand atlas', 'Modifier');
     sheet = screen.getByRole('dialog', { name: "Modifier l'envie" });
     expect((within(sheet).getByLabelText('Prix relevé le') as HTMLInputElement).value).toBe('2026-11-05');
   });
@@ -258,7 +278,7 @@ describe('Envies', () => {
   it('suppression : retirée tout de suite, « Annuler » la remet à sa place', () => {
     const toasts: Omit<ToastItem, 'id'>[] = [];
     render(<Harness initial={SAMPLE} toasts={toasts} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Supprimer Aspirateur robot' }));
+    act('Aspirateur robot', 'Supprimer');
     expect(screen.queryByText('Aspirateur robot')).toBeNull();
     expect(flat(screen.getByRole('region', { name: 'Maison' }))).toContain('89€');
     expect(toasts).toHaveLength(1);

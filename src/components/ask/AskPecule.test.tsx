@@ -14,6 +14,7 @@ const ask =
       snap: { json: string; asOf: string },
       history: { role: string; text: string }[],
       q: string,
+      options: { signal: AbortSignal },
     ) => Promise<string>
   >();
 vi.mock('../../services/askPecule', async importOriginal => ({
@@ -142,7 +143,27 @@ describe('Demander à Pécule', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Partir' }));
     expect(props.onClose).toHaveBeenCalled();
     unmount();
+    // La requête s'arrête aussi : elle ne compte plus dans le quota (AUDIT-UX-29).
+    expect(ask.mock.calls[0][4].signal.aborted).toBe(true);
     resolve('trop tard');
     await Promise.resolve();
+  });
+
+  it('« Arrêter » dès la première seconde : requête abandonnée, question gardée, sans message d’erreur', async () => {
+    ask.mockImplementationOnce(
+      (_k, _s, _h, _q, { signal }) =>
+        new Promise((_, reject) => {
+          signal.addEventListener('abort', () => reject(new GeminiError('ARRÊTÉ', 'STOPPED')));
+        }),
+    );
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: ASK_SUGGESTIONS[1] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Arrêter' }));
+    expect(await screen.findByText('Arrêté. Votre question est toujours là.')).toBeTruthy();
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Votre question');
+    expect(field.value).toBe(ASK_SUGGESTIONS[1]);
+    expect(document.activeElement).toBe(field);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Arrêter' })).toBeNull();
   });
 });

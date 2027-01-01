@@ -17,6 +17,7 @@ const reply = (text: string) =>
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('askPecule', () => {
@@ -116,5 +117,88 @@ describe('aides de « Demander à Pécule »', () => {
     expect(prompt).toMatch(/N'invente jamais de chiffre/);
     expect(prompt).toMatch(/ne permettent pas de répondre/);
     expect(prompt).toMatch(/Tu ne peux rien modifier/);
+  });
+});
+
+describe('askPecule : attente bornée (AUDIT-UX-29)', () => {
+  const snapshot = { json: '{}', asOf: '2026-10-28' };
+  /** Google ne répond jamais : seul l'abandon de la requête termine l'appel. */
+  const silent = (_url: string, init: RequestInit) =>
+    new Promise<Response>((_, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('abandon', 'AbortError')));
+    });
+  const settle = (p: Promise<string>) => {
+    const seen: { code?: string; at?: number } = {};
+    const start = Date.now();
+    void p.catch((e: unknown) => {
+      seen.code = e instanceof GeminiError ? e.code : 'autre';
+      seen.at = Date.now() - start;
+    });
+    return seen;
+  };
+
+  it('service muet : un message en 90 secondes au plus', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(silent));
+    const seen = settle(askPecule('cle', snapshot, [], 'Combien ?'));
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(seen.code).toBe('OVERLOADED');
+    expect(seen.at).toBeLessThanOrEqual(90_000);
+  });
+
+  it('service lent et saturé à chaque essai : la même limite', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        await new Promise(r => setTimeout(r, 40_000));
+        return new Response('', { status: 503 });
+      }),
+    );
+    const seen = settle(askPecule('cle', snapshot, [], 'Combien ?'));
+    await vi.advanceTimersByTimeAsync(130_000);
+    expect(seen.code).toBe('OVERLOADED');
+    expect(seen.at).toBeLessThanOrEqual(90_000);
+  });
+
+  it('outil refusé, puis silence : une seule limite pour les deux essais', async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (calls++ > 0) return silent(url, init);
+        await new Promise(r => setTimeout(r, 30_000));
+        return new Response('outil inconnu', { status: 400 });
+      }),
+    );
+    const seen = settle(askPecule('cle', snapshot, [], 'Combien ?'));
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(calls).toBeGreaterThan(1);
+    expect(seen.code).toBe('OVERLOADED');
+    expect(seen.at).toBeLessThanOrEqual(90_000);
+  });
+
+  it('arrêt pendant la requête, puis pendant l’attente entre deux essais : tout de suite, sans nouvel appel', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(silent);
+    vi.stubGlobal('fetch', fetchMock);
+    const first = new AbortController();
+    const during = settle(askPecule('cle', snapshot, [], 'Combien ?', { signal: first.signal }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    first.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(during).toEqual({ code: 'STOPPED', at: 1_000 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const busy = vi.fn(async () => new Response('', { status: 503 }));
+    vi.stubGlobal('fetch', busy);
+    const second = new AbortController();
+    const between = settle(askPecule('cle', snapshot, [], 'Combien ?', { signal: second.signal }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    second.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(between).toEqual({ code: 'STOPPED', at: 1_000 });
+    expect(busy).toHaveBeenCalledTimes(1);
   });
 });

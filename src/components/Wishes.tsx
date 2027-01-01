@@ -31,6 +31,7 @@ import {
   wishesToComplete,
   wishesTotal,
   workTime,
+  type WishGroup,
   type WishSort,
 } from '../lib/wishes';
 import { useUndoableRemove } from './Toast';
@@ -48,6 +49,7 @@ import {
   IconButton,
   ListItem,
   MoneyText,
+  OverflowMenu,
   PageHeader,
   SegmentedButton,
   Section,
@@ -82,6 +84,19 @@ const siteOf = (url: string): string => {
   }
 };
 
+/** Total d'une catégorie : jamais « 0 € » pour des envies dont le prix manque (AUDIT-UI-25). */
+const GroupTotal: React.FC<{ group: WishGroup }> = ({ group }) => {
+  const missing = wishesToComplete(group.wishes);
+  if (missing === group.wishes.length)
+    return <span className="text-sm font-medium text-on-surface-variant">Sans prix</span>;
+  return (
+    <span className="text-base font-medium text-right">
+      <MoneyText value={group.total} />
+      {missing > 0 && <span className="text-sm font-normal text-on-surface-variant"> + {missing} sans prix</span>}
+    </span>
+  );
+};
+
 export const Wishes: React.FC<WishesProps> = ({
   wishes,
   categories,
@@ -109,6 +124,7 @@ export const Wishes: React.FC<WishesProps> = ({
   const unpriced = wishesToComplete(wishes);
   const hasPriced = open.length > unpriced;
   const spendable = spendableBeyondPrecaution(emergency);
+  const allAffordable = hasPriced && unpriced === 0 && spendable !== null && total <= spendable;
   const counts = useMemo(
     () => Object.fromEntries(wishCategoriesOf(categories).map(c => [c, wishCountIn(wishes, c)])),
     [wishes, categories],
@@ -181,7 +197,8 @@ export const Wishes: React.FC<WishesProps> = ({
     const work = workTime(price, monthlyPay);
     const askAgain = isStillWantedDue(w, today);
     // Achetable seule, sans entamer l'épargne de précaution (chaque envie est jugée à part).
-    const affordable = price !== undefined && spendable !== null && price <= spendable;
+    // Tout est achetable : la phrase du haut le dit, une fois pour toutes (AUDIT-UI-25).
+    const affordable = !allAffordable && price !== undefined && spendable !== null && price <= spendable;
     return (
       <ListItem
         key={w.id}
@@ -241,21 +258,31 @@ export const Wishes: React.FC<WishesProps> = ({
             <span className="text-sm font-medium text-attention">Prix à compléter</span>
           )
         }
+        menu={
+          <OverflowMenu
+            label={`Actions pour ${w.name}`}
+            actions={[
+              { label: 'Modifier', icon: Pencil, onClick: () => setSheet({ wish: w }) },
+              { label: 'Supprimer', icon: Trash2, tone: 'danger', onClick: () => remove(w) },
+            ]}
+          />
+        }
         actions={
           <>
-            {/* Sans prix, rien à retirer : on complète d'abord (crayon). */}
-            {price !== undefined && (
+            {/* Sans prix, rien à retirer : on complète d'abord. */}
+            {price === undefined ? (
+              <Button
+                variant="tonal"
+                onClick={() => setSheet({ wish: w })}
+                aria-label={`Compléter le prix : ${w.name}`}
+              >
+                <Pencil className="w-4 h-4" aria-hidden="true" /> Compléter le prix
+              </Button>
+            ) : (
               <Button variant="tonal" onClick={() => buy(w, price)} aria-label={`Je l'achète : ${w.name}`}>
                 <ShoppingBag className="w-4 h-4" aria-hidden="true" /> Je l'achète
               </Button>
             )}
-            <IconButton
-              icon={Pencil}
-              label={`Modifier ${w.name}`}
-              onClick={() => setSheet({ wish: w })}
-              data-focus-after-removal
-            />
-            <IconButton icon={Trash2} tone="danger" label={`Supprimer ${w.name}`} onClick={() => remove(w)} />
           </>
         }
       />
@@ -341,7 +368,7 @@ export const Wishes: React.FC<WishesProps> = ({
           key={g.category}
           title={g.category}
           icon={wishCategoryIcon(g.category)}
-          action={<MoneyText value={g.total} className="text-base font-medium" />}
+          action={<GroupTotal group={g} />}
         >
           <ul className="divide-y divide-outline-variant" aria-label={`Envies : ${g.category}`}>
             {g.wishes.map(wishRow)}

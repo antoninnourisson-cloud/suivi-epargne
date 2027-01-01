@@ -130,7 +130,7 @@ test('Envie à la volée : ajout sans prix par le raccourci, tâche de l’Accue
   await expect(page.getByRole('button', { name: "Je l'achète : Sac à dos" })).toHaveCount(0);
 
   for (const name of ['Sac à dos', 'Valise cabine']) {
-    await page.getByRole('button', { name: `Modifier ${name}` }).click();
+    await page.getByRole('button', { name: `Compléter le prix : ${name}` }).click();
     const sheet = page.getByRole('dialog', { name: "Modifier l'envie" });
     await sheet.getByLabel('Prix', { exact: true }).fill('60');
     await sheet.getByRole('button', { name: 'Enregistrer' }).click();
@@ -177,9 +177,10 @@ test('un nom de 150 caractères sans espace : la suppression s’annule toujours
   await expect(sheet).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-  await page.getByRole('button', { name: `Supprimer ${name}` }).click();
+  await page.getByRole('button', { name: `Actions pour ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Supprimer' }).click();
   const undo = page.getByRole('button', { name: 'Annuler' });
   await expect(undo).toBeInViewport({ ratio: 1 });
   await undo.click();
-  await expect(page.getByRole('button', { name: `Supprimer ${name}` })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: `Actions pour ${name}` })).toHaveCount(1);
 });

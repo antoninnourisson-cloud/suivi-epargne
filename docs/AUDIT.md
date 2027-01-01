@@ -2919,7 +2919,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-25 · `[P2 - Craft & Polish Pro]` · Envies : « 0 € » pour une catégorie sans prix, et la même phrase répétée sur chaque ligne
 
-**Statut** : `[OUVERT]` · **Lot** : 4.4 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 4.4) : « Sans prix », ou « 45 € + 1 sans prix », en tête de catégorie ; la phrase par ligne disparaît quand tout est achetable ; modifier et supprimer sont dans le menu de la ligne. Tests : `Wishes.test.tsx`, `e2e/wishes.spec.ts` · **Lot** : 4.4 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Wishes.tsx:198`, `src/components/Wishes.tsx:127`, `src/components/Wishes.tsx:149`, `src/components/Wishes.tsx:181`
 - **Preuve** : action={&lt;MoneyText value={g.total} />}. Capture mobile-clair-wishes : « Loisirs 0 € » au-dessus de « Valise cabine · Prix à compléter ». « Possible sans toucher à la précaution » figure sous les quatre envies, alors que le résumé dit déjà « Vous pouvez tout acheter sans y toucher ». Trois boutons par ligne, dont une corbeille visible en permanence.
@@ -3424,7 +3424,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-29 · `[P2 - Craft & Polish Pro]` · « Demander à Pécule » : souvent plusieurs minutes d'attente possibles, sans bouton pour arrêter
 
-**Statut** : `[OUVERT]` · **Lot** : 4.4 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 4.4) : une question reçoit une réponse ou un message en 90 secondes au plus, les deux essais compris ; « Arrêter » dès la première seconde, et fermer arrête aussi la requête. Tout autre appel a une limite, deux minutes par défaut. Tests : `askPecule.test.ts`, `AskPecule.test.tsx` · **Lot** : 4.4 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/services/geminiService.ts:507`, `src/services/geminiService.ts:512`, `src/services/geminiService.ts:159`, `src/services/geminiService.ts:313`, `src/services/geminiService.ts:150`, `src/components/ask/AskPecule.tsx:69`
 - **Preuve** : askGeminiChat et askGeminiWithSearch appellent generate sans deadlineMs, qui vaut alors Number.POSITIVE_INFINITY, alors que le commentaire dit « jamais plusieurs minutes d'attente sans réponse ». Les lectures de documents, elles, passent 150 à 240 s. AskPecule n'a ni annulation ni AbortSignal.<br>
@@ -4097,8 +4097,8 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 4.3 | [AUDIT-UX-06](#audit-ux-06) | P2 | Réglages repliés du Pilotage : leur valeur est cachée sur téléphone | `[OUVERT]` |
 | 4.3 | [AUDIT-UX-07](#audit-ux-07) | P2 | Boutons grisés sans explication, contre la règle écrite du kit | `[OUVERT]` |
 | 4.3 | [AUDIT-UX-22](#audit-ux-22) | P2 | Abonnements : « Modifier » semble ne rien faire sur téléphone | `[OUVERT]` |
-| 4.4 | [AUDIT-UI-25](#audit-ui-25) | P2 | Envies : « 0 € » pour une catégorie sans prix, et la même phrase répétée sur chaque ligne | `[OUVERT]` |
-| 4.4 | [AUDIT-UX-29](#audit-ux-29) | P2 | « Demander à Pécule » : souvent plusieurs minutes d'attente possibles, sans bouton pour arrêter | `[OUVERT]` |
+| 4.4 | [AUDIT-UI-25](#audit-ui-25) | P2 | Envies : « 0 € » pour une catégorie sans prix, et la même phrase répétée sur chaque ligne | `[RÉSOLU]` |
+| 4.4 | [AUDIT-UX-29](#audit-ux-29) | P2 | « Demander à Pécule » : souvent plusieurs minutes d'attente possibles, sans bouton pour arrêter | `[RÉSOLU]` |
 | 4.5 | [AUDIT-UX-19](#audit-ux-19) | P2 | Verrou : le code PIN se tape une seule fois, à l'aveugle | `[RÉSOLU]` |
 | 4.5 | [AUDIT-UX-20](#audit-ux-20) | P2 | Verrou : « non disponible sur cet appareil » s'affiche à chaque ouverture avant la vérification | `[RÉSOLU]` |
 | 4.6 | [AUDIT-PROD-01](#audit-prod-01) | P3 | Évolutions utiles : total des comptes, scénarios gardés, plafond du LDDS, suppression en un geste | `[RÉSOLU]` |

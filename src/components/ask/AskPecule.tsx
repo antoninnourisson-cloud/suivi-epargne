@@ -4,12 +4,12 @@
 // déconnexion (la fenêtre est alors retirée). Le verrou la recouvre sans l'effacer.
 import { clockDate } from '../../lib/clock';
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyRound, MessageCircleQuestion, Send } from 'lucide-react';
+import { KeyRound, MessageCircleQuestion, Send, Square } from 'lucide-react';
 import type { GlobalAppData } from '../../types';
 import type { SalaryTaxEstimate } from '../../lib/finance';
 import { buildAskSnapshot } from '../../lib/askSnapshot';
 import { askDateLabel, askPecule, describeAskError, ASK_QUESTION_MAX, type ChatTurn } from '../../services/askPecule';
-import { describeKeyError } from '../../services/geminiService';
+import { describeKeyError, GeminiError } from '../../services/geminiService';
 import { GeminiKeyLink } from '../GeminiKeyLink';
 import { Modal } from '../Modal';
 import { useCloseGuard } from '../useCloseGuard';
@@ -86,14 +86,17 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
   const [error, setError] = useState<{ message: string; question: string; key: boolean } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  // Réponse arrivée après la fermeture : ignorée.
+  // Fenêtre fermée : la requête s'arrête, et sa réponse est ignorée.
   const alive = useRef(true);
+  const request = useRef<AbortController | null>(null);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      request.current?.abort();
     };
   }, []);
+  const [stopped, setStopped] = useState(false);
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [turns, pending, error]);
@@ -101,21 +104,29 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
   const ask = async (text: string) => {
     const q = text.trim();
     if (!q || pending || !snapshot) return;
+    const controller = new AbortController();
+    request.current = controller;
     setPending(true);
+    setStopped(false);
     setError(null);
     setQuestion('');
     const history = turns;
     setTurns([...history, { role: 'user', text: q }]);
     try {
-      const answer = await askPecule(geminiApiKey, snapshot, history, q);
+      const answer = await askPecule(geminiApiKey, snapshot, history, q, { signal: controller.signal });
       if (alive.current) setTurns([...history, { role: 'user', text: q }, { role: 'model', text: answer }]);
     } catch (e) {
       if (!alive.current) return;
-      console.error('Demander à Pécule : échec', e);
       // La question sans réponse est retirée : elle reste proposée pour réessayer.
       setTurns(history);
-      setError({ message: describeAskError(e), question: q, key: describeKeyError(e) !== null });
       setQuestion(q);
+      if (e instanceof GeminiError && e.code === 'STOPPED') {
+        setStopped(true);
+        inputRef.current?.focus();
+        return;
+      }
+      console.error('Demander à Pécule : échec', e);
+      setError({ message: describeAskError(e), question: q, key: describeKeyError(e) !== null });
     } finally {
       if (alive.current) setPending(false);
     }
@@ -214,7 +225,12 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
               )}
               {pending && (
                 <p className="text-sm text-on-surface-variant" role="status">
-                  Pécule réfléchit…
+                  Pécule réfléchit… Une minute et demie au plus.
+                </p>
+              )}
+              {stopped && !pending && (
+                <p className="text-sm text-on-surface-variant" role="status">
+                  Arrêté. Votre question est toujours là.
                 </p>
               )}
               {error && (
@@ -246,15 +262,21 @@ export const AskPecule: React.FC<AskPeculeProps> = ({
                 placeholder="Votre question…"
                 className={`${fieldClass} h-auto min-h-14 py-3 resize-none flex-1 min-w-0`}
               />
-              <Button
-                type="submit"
-                disabled={pending || !question.trim()}
-                size="lg"
-                className="shrink-0"
-                aria-label="Envoyer la question"
-              >
-                <Send className="w-4 h-4" aria-hidden="true" /> <span className="hidden sm:inline">Envoyer</span>
-              </Button>
+              {pending ? (
+                <Button variant="tonal" size="lg" className="shrink-0" onClick={() => request.current?.abort()}>
+                  <Square className="w-4 h-4" aria-hidden="true" /> Arrêter
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  disabled={!question.trim()}
+                  size="lg"
+                  className="shrink-0"
+                  aria-label="Envoyer la question"
+                >
+                  <Send className="w-4 h-4" aria-hidden="true" /> <span className="hidden sm:inline">Envoyer</span>
+                </Button>
+              )}
             </form>
 
             <p className="mt-3 text-xs text-on-surface-variant">

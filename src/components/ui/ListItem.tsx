@@ -33,7 +33,7 @@ export const ListItem: React.FC<ListItemProps> = ({
   className = '',
 }) => {
   const value = trailing !== undefined && trailing !== null && trailing !== false && (
-    <span className="shrink-0 text-sm font-medium text-right">{trailing}</span>
+    <span className="shrink-0 ml-auto text-sm font-medium text-right">{trailing}</span>
   );
   if (onOpen)
     return (
@@ -58,7 +58,8 @@ export const ListItem: React.FC<ListItemProps> = ({
   return (
     <li id={id} className={`flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 py-3 ${className}`}>
       {leading && <span className="shrink-0">{leading}</span>}
-      <div className="min-w-0 flex-1">
+      {/* Texte agrandi : faute de place, le montant passe dessous au lieu de réduire le nom à une colonne de lettres. */}
+      <div className="min-w-[min(6rem,100%)] flex-1">
         <p className="text-sm font-medium text-on-surface break-words">{headline}</p>
         {supporting && <div className="mt-0.5 text-xs text-on-surface-variant break-words">{supporting}</div>}
       </div>

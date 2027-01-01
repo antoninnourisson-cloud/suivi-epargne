@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02-3',
+    date: '2027-01-02',
+    title: 'Une question ne fait plus attendre',
+    items: [
+      '« Demander à Pécule » : une réponse ou un message en une minute et demie au plus.',
+      'Le bouton « Arrêter » abandonne la question tout de suite, et la garde dans le champ.',
+      'Envies : une catégorie dont les prix manquent n’affiche plus « 0 € », mais « Sans prix ».',
+      'Envies : des lignes plus courtes. « Modifier » et « Supprimer » sont dans le menu à trois points.',
+    ],
+  },
+  {
     version: '2027.01.02-2',
     date: '2027-01-02',
     title: 'Un code qu’on ne peut plus mal taper',

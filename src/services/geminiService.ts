@@ -43,7 +43,7 @@ export class GeminiError extends Error {
   // 'AUTH' : clé absente ou refusée ; 'LEAKED' : clé bloquée par Google parce qu'elle a été publiée.
   constructor(
     message: string,
-    public code?: 'OVERLOADED' | 'AUTH' | 'LEAKED',
+    public code?: 'OVERLOADED' | 'AUTH' | 'LEAKED' | 'STOPPED',
   ) {
     super(message);
     this.name = 'GeminiError';
@@ -76,7 +76,12 @@ export interface ExtractOptions {
   requestTimeoutMs?: number;
   // Durée maximale de TOUT l'essai (tous modèles et reprises compris).
   deadlineMs?: number;
+  // Arrêt demandé (bouton « Arrêter », fenêtre fermée) : la requête en cours est abandonnée.
+  signal?: AbortSignal;
 }
+
+/** Sans durée demandée : deux minutes, toutes tentatives comprises. Jamais d'attente sans fin. */
+const DEFAULT_DEADLINE_MS = 120_000;
 
 /**
  * Lecture d'un document : peu de raisonnement suffit (relever des chiffres), et la réflexion par
@@ -95,7 +100,18 @@ const withThinking = (body: string, model: string, level: string | undefined): s
   });
 };
 
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+/** Attente, écourtée par un arrêt demandé. */
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>(resolve => {
+    if (signal?.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done);
+  });
 
 /** Corps illisible : `fallback`. Délai dépassé pendant la lecture : l'erreur remonte. */
 const unlessAborted =
@@ -111,11 +127,19 @@ type ModelReply = { ok: true; data: unknown } | { ok: false; status: number; tex
  * Un appel à un modèle donné, avec son propre délai maximal. Le délai couvre aussi la lecture de
  * la réponse : Google peut commencer à répondre, puis traîner.
  */
-const callModel = async (model: string, apiKey: string, body: string, timeoutMs: number): Promise<ModelReply> => {
+const callModel = async (
+  model: string,
+  apiKey: string,
+  body: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<ModelReply> => {
   // Timeout : sans lui, une requête qui pend laisserait l'écran "Analyse en cours..." et le
   // bouton morts jusqu'au rechargement de la page.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const stop = () => controller.abort();
+  const timer = setTimeout(stop, timeoutMs);
+  signal?.addEventListener('abort', stop);
   try {
     const r = await fetch(
       // Clé dans l'en-tête, pas dans l'URL : une query string atterrit dans les logs
@@ -133,6 +157,7 @@ const callModel = async (model: string, apiKey: string, body: string, timeoutMs:
       : { ok: false, status: r.status, text: await r.text().catch(unlessAborted('')) };
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
   }
 };
 
@@ -163,17 +188,19 @@ const generate = async (
   body: string,
   retryDelays: number[],
   timeoutMs: number,
-  extra: { thinkingLevel?: string; deadlineMs?: number } = {},
+  extra: { thinkingLevel?: string; deadlineMs?: number; signal?: AbortSignal } = {},
 ): Promise<string> => {
   if (!apiKey) throw new GeminiError('GEMINI_API_KEY_MISSING', 'AUTH');
   const models = modelChain();
-  const deadline = clockMs() + (extra.deadlineMs ?? Number.POSITIVE_INFINITY);
+  const deadline = clockMs() + (extra.deadlineMs ?? DEFAULT_DEADLINE_MS);
+  const stopped = () => extra.signal?.aborted === true;
   let lastFailure = '';
   outer: for (const model of models) {
     const modelBody = withThinking(body, model, extra.thinkingLevel);
     // Premier essai sans attente, puis un nouvel essai après chaque délai.
     for (const [attempt, delay] of [0, ...retryDelays].entries()) {
-      if (attempt > 0) await sleep(delay);
+      if (attempt > 0) await sleep(delay, extra.signal);
+      if (stopped()) throw new GeminiError('ARRÊTÉ', 'STOPPED');
       // Moins de 5 s avant la limite totale : inutile de lancer une requête de plus.
       const remaining = deadline - clockMs();
       if (remaining < 5_000) {
@@ -182,8 +209,9 @@ const generate = async (
       }
       let r: ModelReply;
       try {
-        r = await callModel(model, apiKey, modelBody, Math.min(timeoutMs, remaining));
+        r = await callModel(model, apiKey, modelBody, Math.min(timeoutMs, remaining), extra.signal);
       } catch (e: unknown) {
+        if (stopped()) throw new GeminiError('ARRÊTÉ', 'STOPPED');
         if ((e as { name?: string } | null)?.name === 'AbortError') {
           lastFailure = `${model} : délai dépassé`;
           continue outer;
@@ -644,6 +672,10 @@ export const extractBankStatement = async (
 
 // --- Demander à Pécule ---
 
+/** Une question attend 90 secondes au plus ; un modèle muet laisse, à mi-chemin, sa place au suivant. */
+const CHAT_DEADLINE_MS = 90_000;
+const CHAT_REQUEST_MS = 45_000;
+
 /** Un échange de la conversation : question (`user`) ou réponse (`model`). */
 export interface ChatTurn {
   role: 'user' | 'model';
@@ -655,7 +687,8 @@ export interface ChatTurn {
  * question en dernier. Seul outil : l'exécution de code de Gemini, pour faire les calculs
  * (sommes, écarts, moyennes) au lieu de les estimer ; Gemini ne lit que ce qui est envoyé.
  * Un modèle qui refuse cet outil (400, ex. modèle choisi dans Paramètres) est réinterrogé
- * sans. Même chaîne de modèles et mêmes reprises que le reste.
+ * sans. Même chaîne de modèles et mêmes reprises que le reste. Une réponse ou un message en 90 secondes au
+ * plus, les deux essais compris, et `signal` l'arrête tout de suite (AUDIT-UX-29).
  */
 export const askGeminiChat = async (
   apiKey: string,
@@ -663,6 +696,7 @@ export const askGeminiChat = async (
   turns: ChatTurn[],
   options: ExtractOptions = {},
 ): Promise<string> => {
+  const deadline = clockMs() + (options.deadlineMs ?? CHAT_DEADLINE_MS);
   const request = (withCode: boolean) =>
     generate(
       apiKey,
@@ -672,7 +706,8 @@ export const askGeminiChat = async (
         ...(withCode ? { tools: [{ code_execution: {} }] } : {}),
       }),
       options.retryDelaysMs ?? [2_000, 6_000],
-      options.requestTimeoutMs ?? 90_000,
+      options.requestTimeoutMs ?? CHAT_REQUEST_MS,
+      { deadlineMs: deadline - clockMs(), signal: options.signal },
     );
   try {
     return (await request(true)).trim();
