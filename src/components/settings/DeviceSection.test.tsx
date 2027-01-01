@@ -30,10 +30,10 @@ describe('DeviceSection', () => {
 
   it('stockage ordinaire : explique, puis redemande la protection', async () => {
     render(<DeviceSection />);
-    expect(await screen.findByText('Stockage ordinaire')).toBeTruthy();
+    expect(await screen.findByText('Données de cet appareil non protégées')).toBeTruthy();
     expect(screen.getByText(/presque plein/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Demander la protection/ }));
-    expect(await screen.findByText('Stockage protégé')).toBeTruthy();
+    expect(await screen.findByText('Données de cet appareil protégées')).toBeTruthy();
     expect(persist.request).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /Demander la protection/ })).toBeNull();
   });
@@ -54,7 +54,7 @@ describe('DeviceSection', () => {
     render(<DeviceSection />);
     expect(screen.getByText('Aucune erreur notée.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Copier/ })).toBeNull();
-    await screen.findByText('Stockage ordinaire');
+    await screen.findByText('Données de cet appareil non protégées');
   });
 
   it('journal : affiche, copie et efface les erreurs notées', async () => {
@@ -63,7 +63,7 @@ describe('DeviceSection', () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     render(<DeviceSection />);
-    await screen.findByText('Stockage ordinaire');
+    await screen.findByText('Données de cet appareil non protégées');
     expect(screen.getByText('Error: Solde # € introuvable')).toBeTruthy();
     expect(screen.getByText('Où : Dashboard')).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(2);

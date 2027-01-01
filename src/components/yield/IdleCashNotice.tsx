@@ -39,11 +39,10 @@ export const IdleCashNotice: React.FC<Props> = ({ staleCurrent, hasCash, idle, o
   return idle ? (
     <Notice role="note" size="lg" icon={Lightbulb} title="Manque à gagner">
       <p>
-        Vous avez <b className="font-medium">{formatEUR(idle.cash, 0)}</b> sur compte courant. Pécule y garde{' '}
-        {formatEUR(idle.buffer, 0)} pour les dépenses du quotidien (un mois et demi de dépenses). En plaçant{' '}
-        <b className="font-medium">{formatEUR(idle.placed, 0)}</b> sur {describeIdleDestinations(idle)} (jusqu'à{' '}
-        {formatRate(idle.bestRate)}), vous gagneriez environ <b className="font-medium">{formatEUR(idle.gain, 0)}/an</b>{' '}
-        d'intérêts en plus.
+        Placer <b className="font-medium">{formatEUR(idle.placed, 0)}</b> de votre compte courant sur{' '}
+        {describeIdleDestinations(idle)} (jusqu'à {formatRate(idle.bestRate)}) rapporterait environ{' '}
+        <b className="font-medium">{formatEUR(idle.gain, 0)} par an</b>. Pécule y garde {formatEUR(idle.buffer, 0)}, un
+        mois et demi de dépenses.
       </p>
     </Notice>
   ) : null;

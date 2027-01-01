@@ -195,7 +195,7 @@ export const Payslips: React.FC<PayslipsProps> = ({
     <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Fiches de paie"
-        subtitle="Importez une fiche depuis cet appareil ou depuis votre Drive : l'IA en lit les montants, vous les vérifiez avant d'enregistrer."
+        subtitle="Gemini lit les montants de la fiche, vous les vérifiez avant d'enregistrer."
         actions={
           !draft && (
             <PayslipPickButtons imp={imp} keysNoteId={KEYS_NOTE_ID} deviceRef={deviceRef} importRef={importRef} />

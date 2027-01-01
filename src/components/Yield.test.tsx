@@ -50,6 +50,7 @@ describe('Rendement', () => {
     // Le taux est d'un bloc (jamais coupé à 320 px) : la ligne se lit en entier.
     expect(within(table).getByText(inflationLine(/^après inflation \+0,79\s%$/))).toBeTruthy();
     expect(screen.getByText(/hausse des prix de 2025, 0,9\s% selon l'INSEE/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Comment lire ce tableau' }));
     expect(screen.getByRole('link', { name: /source/ }).getAttribute('href')).toBe(
       'https://www.insee.fr/fr/statistiques/8726461',
     );
@@ -486,8 +487,8 @@ describe('Rendement', () => {
     // Même calcul que l'alerte de l'Accueil (lib/idleCash) : 1 500 € gardés, 3 500 € placés à 1,7 %.
     const note = screen.getByText('Manque à gagner').parentElement!;
     expect(note.textContent).toMatch(/Pécule y garde 1\s500\s€/);
-    expect(note.textContent).toMatch(/En plaçant 3\s500\s€ sur le Livret A \(jusqu'à 1,7\s%\)/);
-    expect(note.textContent).toMatch(/environ 60\s€\/an/);
+    expect(note.textContent).toMatch(/Placer 3\s500\s€ de votre compte courant sur le Livret A \(jusqu'à 1,7\s%\)/);
+    expect(note.textContent).toMatch(/rapporterait environ 60\s€ par an/);
     cleanup();
     // Dépenses inconnues : pas de chiffre (le coussin ne peut pas être calculé).
     render(<Yield accounts={[livret, cc(iso)]} fiscalConfig={DEFAULT_FISCAL_CONFIG} />);

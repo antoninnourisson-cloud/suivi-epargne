@@ -2,7 +2,7 @@
 // FILE: src/components/RecurringManager.tsx
 // Déclaration des versements/retraits qui reviennent chaque mois. Rien n'est jamais écrit
 // automatiquement : le Dashboard PROPOSE l'écriture à l'échéance (voir findDueRecurring),
-// l'utilisateur confirme d'un clic.
+// l'utilisateur confirme d'un toucher.
 // ================================================
 import React, { useRef, useState } from 'react';
 import { SavingsAccount, RecurringMovement } from '../types';
@@ -84,7 +84,7 @@ export const RecurringManager: React.FC<RecurringManagerProps> = ({ accounts, re
     <div className="space-y-6">
       <p className="text-sm text-on-surface-variant flex items-start gap-2">
         <Repeat className="w-4 h-4 shrink-0 mt-0.5 text-primary" aria-hidden="true" />À l'échéance, l'Accueil vous
-        proposera d'enregistrer le mouvement en un clic. Rien n'est jamais ajouté sans votre confirmation.
+        propose d'enregistrer le mouvement : rien ne s'ajoute sans votre accord.
       </p>
 
       {recurringMovements.length > 0 && (

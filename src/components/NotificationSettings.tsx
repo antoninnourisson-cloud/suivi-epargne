@@ -16,6 +16,7 @@ import {
   PushState,
 } from '../services/pushService';
 import { Button, Notice, StateView } from './ui';
+import { Disclosure } from './pilot/Disclosure';
 import { Hint, useCardSummary } from './settings/SettingsCard';
 
 const STATE_SUMMARY: Record<PushState | 'loading' | 'failed', string | null> = {
@@ -91,13 +92,15 @@ export const NotificationSettings: React.FC<{
 
   return (
     <div className="space-y-4">
-      <Hint>
-        Recevez les rappels même app fermée : jour de paie, abonnements, échéances récurrentes, révision des taux
-        réglementés, bilan du mois, déclaration de revenus (en avril), soldes non actualisés… Vérification une fois par
-        jour ; chaque rappel n'est envoyé qu'une fois. Réglage propre à cet appareil. Les alertes de sécurité (retrait
-        du verrou demandé sur un autre appareil, effacement des copies de secours demandé) arrivent toujours, sans aucun
-        montant.
-      </Hint>
+      <Hint>Recevez vos rappels sur cet appareil, même quand Pécule est fermé.</Hint>
+      <Disclosure title="En savoir plus" appearance="inline" headingLevel={4}>
+        <Hint>
+          Jour de paie, abonnements, échéances récurrentes, révision des taux, bilan du mois, déclaration de revenus (en
+          avril), soldes à actualiser : Pécule vérifie une fois par jour et n'envoie chaque rappel qu'une fois. Les
+          alertes de sécurité (retrait du verrou demandé sur un autre appareil, effacement des copies de secours
+          demandé) arrivent toujours, sans aucun montant.
+        </Hint>
+      </Disclosure>
 
       {(state === 'loading' || state === 'failed') && (
         <StateView

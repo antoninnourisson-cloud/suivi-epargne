@@ -1,7 +1,9 @@
-// Les mots de la finance, expliqués court et avec vos propres chiffres. Aucun montant : la règle
-// seule. Chaque chiffre vient des calculs déjà utilisés par les écrans, jamais d'un nouveau.
+// Les mots de la finance et ceux de Pécule, expliqués court et avec vos propres chiffres. La règle ne
+// contient aucun montant ; chaque chiffre vient des calculs déjà utilisés par les écrans, jamais d'un
+// nouveau. Un mot qui peut être remplacé par un mot simple l'est, au lieu d'entrer ici (docs/LEXIQUE.md).
 import type { GlobalAppData } from '../types';
 import { AccountType } from '../types';
+import { fromCents, plus, toCents } from './cents';
 import { accountCeiling } from './finance/ceilings';
 import { clockDate } from './clock';
 import { computeIncomeTax, PFU_INCOME_TAX_RATE, rateOn, type SalaryTaxEstimate } from './finance';
@@ -23,7 +25,15 @@ export type WordId =
   | 'inflation'
   | 'quinzaine'
   | 'interets-composes'
-  | 'valorisation';
+  | 'valorisation'
+  | 'part'
+  | 'disponibilite'
+  | 'correction'
+  | 'synchronisation'
+  | 'copie-secours'
+  | 'ofx'
+  | 'gemini'
+  | 'cle-picker';
 
 export interface WordContext {
   data: Pick<GlobalAppData, 'accounts' | 'payslips' | 'fiscalConfig' | 'config'>;
@@ -33,6 +43,8 @@ export interface WordContext {
 export interface GlossaryWord {
   id: WordId;
   word: string;
+  /** Mot de l'app (et non de la finance ou de l'impôt) : rangé à part dans la feuille. */
+  app?: true;
   /** Mots tapés dans la loupe pour le trouver. */
   words: string;
   /** La règle, en une ou deux phrases. */
@@ -226,6 +238,78 @@ export const GLOSSARY: readonly GlossaryWord[] = [
     word: 'Variation de valeur',
     words: 'valorisation plus value moins value cours bourse variation',
     rule: "Un placement en bourse vaut plus ou moins selon les cours. Ce n'est pas de l'argent mis de côté, ni une perte tant que vous ne vendez pas : Pécule le compte à part de votre épargne.",
+    mine: () => null,
+  },
+  {
+    id: 'part',
+    app: true,
+    word: 'Votre part',
+    words: 'votre part capital de vos parents moi rendre restitution',
+    rule: 'Ce qui est à vous sur un compte. Le reste est le capital de vos parents : Pécule ne le compte jamais dans votre épargne et ne le propose jamais pour un retrait. Ses intérêts, eux, sont à vous.',
+    mine: ({ data }) => {
+      const accounts = data.accounts ?? [];
+      const total = (of: (a: (typeof accounts)[number]) => number) =>
+        fromCents(plus(...accounts.map(a => toCents(of(a)))));
+      const parents = total(a => a.parentalCapital);
+      return parents > 0
+        ? `Votre part : ${formatEUR(total(a => a.ownedAmount))}. Capital de vos parents : ${formatEUR(parents)}.`
+        : null;
+    },
+  },
+  {
+    id: 'disponibilite',
+    app: true,
+    word: 'Disponible, retirable avec impôt, bloqué',
+    words: 'disponible retirable avec impot bloque retrait hachures',
+    rule: "Disponible : vous le retirez quand vous voulez, sans rien perdre. Retirable avec impôt : vous pouvez le retirer aujourd'hui, mais l'impôt est plus lourd avant une certaine date (PEA, assurance vie). Bloqué : il ne peut pas sortir avant sa date (épargne salariale, retraite, PEL).",
+    mine: () => null,
+  },
+  {
+    id: 'correction',
+    app: true,
+    word: 'Correction de solde',
+    words: 'correction solde ecart pas de l epargne',
+    rule: 'Un écart entre Pécule et votre banque, remis juste sans dire que vous avez épargné. Elle change le solde, jamais le total de votre épargne du mois. Pour un vrai versement ou des intérêts, passez par « Actualiser ».',
+    mine: () => null,
+  },
+  {
+    id: 'synchronisation',
+    app: true,
+    word: 'Synchronisation',
+    words: 'synchronisation synchroniser drive enregistrer appareils hors ligne',
+    rule: "Pécule écrit chaque changement dans un fichier de votre Google Drive, et le relit à l'ouverture : vos appareils montrent ainsi la même chose. Sans réseau, le changement attend sur cet appareil, puis part tout seul.",
+    mine: () => null,
+  },
+  {
+    id: 'copie-secours',
+    app: true,
+    word: 'Sauvegarde de secours chiffrée',
+    words: 'sauvegarde copie secours chiffree code de secours cle serveur',
+    rule: 'Une copie de vos données gardée par le serveur de Pécule, au cas où votre fichier Drive serait perdu. Elle est rendue illisible avant de partir : seul votre code de secours la rouvre. Sans ce code, personne ne le peut, Pécule compris.',
+    mine: () => null,
+  },
+  {
+    id: 'ofx',
+    app: true,
+    word: 'Relevé OFX ou CSV',
+    words: 'ofx csv releve banque fichier import telecharger',
+    rule: "Deux formats de fichier que le site de votre banque propose au téléchargement, souvent dans « Télécharger mes opérations ». Pécule les lit sur votre appareil, sans rien envoyer. Un CSV s'ouvre aussi dans Excel.",
+    mine: () => null,
+  },
+  {
+    id: 'gemini',
+    app: true,
+    word: 'Gemini',
+    words: 'gemini google ia intelligence artificielle cle quota',
+    rule: "L'intelligence artificielle de Google. Pécule s'en sert pour lire un document (fiche de paie, relevé, avis d'impôt) ou répondre à une question, quand vous le demandez, et parfois pour vérifier les taux et plafonds officiels. C'est votre propre clé qui sert, et rien ne s'enregistre sans votre accord.",
+    mine: () => null,
+  },
+  {
+    id: 'cle-picker',
+    app: true,
+    word: 'Clé Google Picker',
+    words: 'cle picker google drive choisir fichier',
+    rule: "Un code gratuit, créé une fois chez Google, qui ouvre la fenêtre où vous choisissez un fichier de votre Drive. Sans elle, vous pouvez toujours prendre le fichier sur l'appareil.",
     mine: () => null,
   },
 ];

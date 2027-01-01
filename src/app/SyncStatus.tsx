@@ -8,6 +8,7 @@ import { RefreshCw } from 'lucide-react';
 import type { SyncBlockReason, SyncPhase } from '../lib/sync/syncStatus';
 import { syncErrorText } from '../lib/syncErrors';
 import { Modal } from '../components/Modal';
+import { Term } from '../components/glossary/Term';
 import { Button, SheetHeader, Notice } from '../components/ui';
 import { timeOf, shortDay } from '../lib/format';
 
@@ -195,6 +196,9 @@ const SyncDetail: React.FC<Omit<SyncDetailSheetProps, 'open'>> = ({
           {AT_RISK_TEXT}
         </Notice>
       )}
+      <p className="mt-3 text-sm text-on-surface-variant">
+        <Term id="synchronisation">Comment Pécule enregistre vos changements</Term>
+      </p>
       <dl className="mt-4 space-y-2 text-sm">
         <div>
           <dt className="text-on-surface-variant">Dernière écriture sur votre Drive</dt>

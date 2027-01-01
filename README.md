@@ -118,6 +118,7 @@ Schéma détaillé, modèle de données et mise en ligne : [docs/ARCHITECTURE.md
 | Vous voulez… | Lisez |
 |---|---|
 | savoir ce que fait chaque écran | [docs/FONCTIONS.md](docs/FONCTIONS.md) |
+| savoir quel mot employer dans un écran | [docs/LEXIQUE.md](docs/LEXIQUE.md) |
 | comprendre le code | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | proposer un changement, lancer les tests | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | voir ce qui vient ensuite, et pourquoi | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/AUDIT.md](docs/AUDIT.md) |

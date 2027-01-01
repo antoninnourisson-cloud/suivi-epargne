@@ -14,6 +14,8 @@ interface Option<T extends string> {
 const WIDTHS = {
   content: ['', 'px-2 min-[25rem]:px-4 gap-2'],
   full: ['w-full', 'flex-1 px-1 gap-1 sm:px-4 sm:gap-2'],
+  // À la taille du texte ; chaque libellé reste d'un bloc, et le segment passe à la ligne s'il manque de place (texte à 200 %).
+  wrap: ['flex-wrap', 'grow whitespace-nowrap px-2 min-[25rem]:px-4 gap-2'],
   phone: ['max-sm:w-full', 'px-4 gap-2 max-sm:flex-1 max-sm:px-1 max-sm:gap-1'],
 } as const;
 
@@ -22,7 +24,7 @@ interface SegmentedButtonProps<T extends string> {
   options: Option<T>[];
   value: T;
   onChange: (value: T) => void;
-  /** À la taille du texte, ou toute la largeur en parts égales : toujours, ou sur téléphone seulement. */
+  /** À la taille du texte (`wrap` : sur deux lignes au besoin), ou toute la largeur en parts égales : toujours, ou sur téléphone. */
   width?: keyof typeof WIDTHS;
   className?: string;
 }

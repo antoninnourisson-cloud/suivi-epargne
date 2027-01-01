@@ -132,8 +132,7 @@ export const JobOffersCard: React.FC<Props> = ({ grossAnnual, workBenefits, fisc
         </Disclosure>
       </div>
       <p className="mt-4 text-xs text-on-surface-variant">
-        Estimation avec le barème et le taux de cotisations des Paramètres, pour une personne seule : les cotisations
-        varient d'une entreprise à l'autre. Rien n'est enregistré.
+        Estimation pour une personne seule, au taux de cotisations des Paramètres. Rien n'est enregistré.
       </p>
     </Card>
   );

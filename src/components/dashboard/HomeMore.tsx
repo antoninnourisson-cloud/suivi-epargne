@@ -152,11 +152,11 @@ export const HomeMore: React.FC<HomeMoreProps> = ({
         </div>
       </Card>
 
-      <Card className="lg:col-span-2" title="Évolution de mon épargne nette">
+      <Card className="lg:col-span-2" title="Évolution de votre épargne">
         <div className="flex flex-col gap-3 -mt-2 mb-4">
           <p className="text-sm text-on-surface-variant">
             {accounts.some(a => isConstrainedAccount(a.type))
-              ? 'Zones hachurées : épargne disponible seulement avec impôt ou bloquée.'
+              ? 'Zones hachurées : épargne retirable avec impôt, ou bloquée.'
               : 'Votre part, compte par compte.'}
             {monthDelta !== null && (
               <>

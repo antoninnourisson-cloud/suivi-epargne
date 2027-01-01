@@ -56,7 +56,7 @@ export const BookletFill: React.FC<{ booklets: BookletStat[]; className?: string
                 )}
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-primary" aria-hidden="true" />
-                  Moi <MoneyText value={b.ownedAmount} />
+                  Votre part <MoneyText value={b.ownedAmount} />
                 </span>
                 {b.parentAmount > 0 && b.ownedAmount > 0 && (
                   <span>
@@ -68,7 +68,7 @@ export const BookletFill: React.FC<{ booklets: BookletStat[]; className?: string
                 </span>
               </div>
               {b.monthsToFull !== null && (
-                <p className="text-xs text-on-surface-variant">Plein dans ~{b.monthsToFull} mois au rythme actuel</p>
+                <p className="text-xs text-on-surface-variant">Plein dans environ {b.monthsToFull} mois, à ce rythme</p>
               )}
             </li>
           ))}

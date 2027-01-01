@@ -234,7 +234,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
 
       {yearFirst && yearCards}
 
-      <SegmentedButton label="Évolution affichée" options={TABS} value={tab} onChange={setTab} />
+      <SegmentedButton label="Évolution affichée" width="wrap" options={TABS} value={tab} onChange={setTab} />
       <div className="space-y-6">
         {tab === 'patrimoine' && (
           <div className="space-y-6">
@@ -329,9 +329,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
 
                 <Section title="Mois par mois">
                   <p className="mb-3 text-sm text-on-surface-variant">
-                    Tout ce qui a fait bouger votre argent dans le mois : épargne, intérêts, cours des placements,
-                    retraits. L'Accueil, lui, ne compte que l'épargne, et celle de décembre commence dès la paie de fin
-                    novembre.
+                    Épargne, intérêts, cours et retraits réunis ; l'Accueil, lui, ne compte que l'épargne.
                   </p>
                   <DataTable
                     caption="Variation de votre patrimoine mois par mois"

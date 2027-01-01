@@ -13,14 +13,14 @@ import { shortDay, timeOf } from '../../lib/format';
 
 const PERSIST_TEXT: Record<PersistState, { label: string; detail: string }> = {
   granted: {
-    label: 'Stockage protégé',
+    label: 'Données de cet appareil protégées',
     detail:
       "Le navigateur ne l'effacera pas pour faire de la place : vos saisies pas encore envoyées sur Drive, la copie hors ligne et le verrou restent sur cet appareil.",
   },
   'not-granted': {
-    label: 'Stockage ordinaire',
+    label: 'Données de cet appareil non protégées',
     detail:
-      "C'est le réglage habituel d'un site web. Sur un appareil presque plein, le navigateur peut effacer d'un coup ce que Pécule garde ici (saisies pas encore envoyées, copie hors ligne, verrou). Vos données sur Drive ne sont pas concernées. Le navigateur accorde la protection plus volontiers à une app installée et souvent ouverte.",
+      'Sur un appareil presque plein, le navigateur peut effacer ce que Pécule garde ici : saisies pas encore envoyées, copie hors ligne, verrou. Vos données sur Drive ne risquent rien.',
   },
   unsupported: {
     label: 'Protection non proposée',
@@ -69,9 +69,9 @@ export const DeviceSection: React.FC = () => {
   useCardSummary(
     'device',
     [
-      persist ? PERSIST_TEXT[persist].label : null,
+      persist === 'granted' ? 'Protégées' : null,
       journal.length === 0
-        ? 'aucune erreur notée'
+        ? 'Aucune erreur notée'
         : `${journal.length} erreur${journal.length > 1 ? 's' : ''} notée${journal.length > 1 ? 's' : ''}`,
     ]
       .filter(Boolean)
@@ -96,10 +96,7 @@ export const DeviceSection: React.FC = () => {
 
       <section aria-label="Journal des erreurs" className="pt-5 border-t border-outline-variant space-y-2">
         <CardSubheading icon={Bug}>Journal des erreurs</CardSubheading>
-        <Hint>
-          Les 20 dernières erreurs de Pécule sur cet appareil, pour aider à comprendre un problème. Rien n'est envoyé :
-          le journal reste ici, sans montant, nom ni contenu de fichier. Copiez-le pour le joindre à un message.
-        </Hint>
+        <Hint>Les 20 dernières erreurs, gardées ici sans montant ni nom. Copiez-les pour signaler un problème.</Hint>
         {journal.length === 0 ? (
           <p className="text-sm text-on-surface-variant">Aucune erreur notée.</p>
         ) : (

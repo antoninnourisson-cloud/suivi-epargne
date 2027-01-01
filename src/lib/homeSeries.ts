@@ -1,5 +1,5 @@
 // Séries de l'accueil (fonctions pures) : la petite courbe des derniers mois sous
-// « Mon épargne nette » et la variation sur 30 jours.
+// « Votre épargne » et la variation sur 30 jours.
 //
 // La courbe préfère le point mensuel de l'historique (valeur réellement constatée, votre
 // part) ; tant que l'historique compte moins de trois mois, elle est reconstituée à partir

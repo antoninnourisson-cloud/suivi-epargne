@@ -9,6 +9,7 @@ import { RestitutionPanel } from './RestitutionPanel';
 import { Users, User, Wallet } from 'lucide-react';
 import { columnDecimals, formatEUR } from '../lib/format';
 import { wholeShares } from '../lib/homeSeries';
+import { typeBesideName } from '../lib/accountTypeNames';
 import { AccountTotal } from './AccountTotal';
 import { KeepParentalCard } from './KeptParentalMoney';
 import type { LoanOutflows } from '../lib/loan';
@@ -34,7 +35,7 @@ interface ParentalShareProps {
   onOpenAccounts?: () => void;
 }
 
-/** Barre « moi / parents » : la répartition est aussi écrite à côté (la couleur ne porte pas seule l'information). */
+/** Barre « votre part / vos parents » : la répartition est aussi écrite à côté (la couleur ne porte pas seule l'information). */
 const SplitBar: React.FC<{ ownedPct: number; className?: string }> = ({ ownedPct, className = 'h-3' }) => (
   <div
     className={`w-full rounded-full overflow-hidden flex gap-0.5 bg-surface-container-highest ${className}`}
@@ -66,7 +67,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
       .map(a => ({
         id: a.id,
         name: a.name,
-        type: a.type,
+        type: typeBesideName(a),
         owned: a.ownedAmount,
         parental: a.parentalCapital,
         total: a.totalAmount,
@@ -128,7 +129,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
               <StatTile
                 label={
                   <span className="inline-flex items-center gap-2">
-                    <User className="w-4 h-4 text-primary" aria-hidden="true" /> Mon capital
+                    <User className="w-4 h-4 text-primary" aria-hidden="true" /> Votre part
                   </span>
                 }
                 value={<MoneyText value={totalOwned} className="text-primary" />}
@@ -137,7 +138,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
               <StatTile
                 label={
                   <span className="inline-flex items-center gap-2">
-                    <Users className="w-4 h-4 text-parents" aria-hidden="true" /> Capital parents
+                    <Users className="w-4 h-4 text-parents" aria-hidden="true" /> Capital de vos parents
                   </span>
                 }
                 value={<MoneyText value={totalParental} className="text-parents" />}
@@ -160,7 +161,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
                       Compte
                     </th>
                     <th scope="col" className="px-3 py-2 text-right text-xs font-medium text-on-surface-variant">
-                      Moi
+                      Votre part
                     </th>
                     <th
                       scope="col"
@@ -183,7 +184,7 @@ export const ParentalShare: React.FC<ParentalShareProps> = ({
                       <tr key={r.id}>
                         <th scope="row" className="pr-3 py-3 text-left align-top font-normal">
                           <div className="font-medium text-on-surface">{r.name}</div>
-                          <div className="text-xs text-on-surface-variant">{r.type}</div>
+                          {r.type && <div className="text-xs text-on-surface-variant">{r.type}</div>}
                         </th>
                         <td className="px-3 py-3 text-right align-top">
                           <MoneyText value={r.owned} decimals={cents} className="text-primary font-medium" />

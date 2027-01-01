@@ -13,6 +13,7 @@ import { closedPeaText } from '../lib/projectionEngine';
 import { formatEUR, formatRate } from '../lib/format';
 import { loanOutText, type LoanOutflows } from '../lib/loan';
 import { NumberInput } from './NumberInput';
+import { Disclosure } from './pilot/Disclosure';
 import { Card, SegmentedButton, TextField, Notice } from './ui';
 
 interface Props {
@@ -91,22 +92,7 @@ export const SplitProjectionCard: React.FC<Props> = ({
 
   return (
     <Card title="Projection selon la répartition">
-      <p className="-mt-2 text-sm text-on-surface-variant">
-        Taux nets : {la.name} {formatRate(netAnnualRate(la, fiscalConfig))} · {av.name}{' '}
-        {formatRate(
-          netAnnualRate(
-            assumedRates?.[av.id] !== undefined
-              ? { ...av, interestRate: assumedRates[av.id], managementFee: undefined }
-              : av,
-            fiscalConfig,
-          ),
-        )}{' '}
-        (après impôt et prélèvements sociaux d'un retrait, selon l'ancienneté du contrat). Taux supposés constants, à
-        partir de votre part actuelle
-        {restitutionInMonths !== undefined ? ' ; la restitution du capital de vos parents est prise en compte' : ''}
-        {loanOut ? ` ; ${loanOutText(loanOut)}` : ''}.
-      </p>
-      <div className="mt-4 flex flex-wrap items-start gap-4">
+      <div className="flex flex-wrap items-start gap-4">
         <TextField
           label="Épargne par mois"
           className="w-full sm:w-52"
@@ -172,10 +158,7 @@ export const SplitProjectionCard: React.FC<Props> = ({
                 </div>
                 <p className={`text-xs ${isBest ? '' : 'text-on-surface-variant'}`}>
                   dont {formatEUR(sc.result.interest, 0)} d'intérêts nets
-                  {sc.result.tax >= 0.5 && (
-                    <>, moins {formatEUR(sc.result.tax, 0)} d'impôt sur les placements vendus</>
-                  )}{' '}
-                  · {sc.result.byAccount.map(b => `${b.name} ${formatEUR(b.amount, 0)}`).join(' · ')}
+                  {sc.result.tax >= 0.5 && <>, moins {formatEUR(sc.result.tax, 0)} d'impôt sur les placements vendus</>}
                 </p>
                 {sc.result.closedPeas.length > 0 && (
                   <Notice tone="attention" className="mt-2">
@@ -195,11 +178,34 @@ export const SplitProjectionCard: React.FC<Props> = ({
           })}
         </ul>
       )}
-      <p className="mt-4 text-xs text-on-surface-variant">
-        Le Livret A est disponible à tout moment et sans impôt. L'Assurance Vie l'est aussi, mais un retrait est imposé
-        sur la part de gains (moins après {fiscalConfig.legalMaturity.assuranceVie} ans) : la différence de rendement se
-        paie en souplesse.
-      </p>
+      <Disclosure title="Comment c'est calculé" appearance="inline" headingLevel={4}>
+        <div className="space-y-2 text-sm text-on-surface-variant">
+          <p>
+            Taux nets : {la.name} {formatRate(netAnnualRate(la, fiscalConfig))} · {av.name}{' '}
+            {formatRate(
+              netAnnualRate(
+                assumedRates?.[av.id] !== undefined
+                  ? { ...av, interestRate: assumedRates[av.id], managementFee: undefined }
+                  : av,
+                fiscalConfig,
+              ),
+            )}{' '}
+            (après impôt et prélèvements sociaux d'un retrait, selon l'ancienneté du contrat). Taux supposés constants,
+            à partir de votre part actuelle
+            {restitutionInMonths !== undefined ? ' ; la restitution du capital de vos parents est prise en compte' : ''}
+            {loanOut ? ` ; ${loanOutText(loanOut)}` : ''}.
+          </p>
+          {scenarios.map(sc => (
+            <p key={sc.label}>
+              {sc.label} : {sc.result.byAccount.map(b => `${b.name} ${formatEUR(b.amount, 0)}`).join(' · ')}
+            </p>
+          ))}
+          <p>
+            Le {la.name} est disponible à tout moment et sans impôt. Sur {av.name}, un retrait est imposé sur sa part de
+            gains (moins après {fiscalConfig.legalMaturity.assuranceVie} ans).
+          </p>
+        </div>
+      </Disclosure>
     </Card>
   );
 };

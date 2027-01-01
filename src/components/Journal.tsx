@@ -203,10 +203,7 @@ export const Journal: React.FC<Props> = ({
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <PageHeader
-        title="Journal"
-        subtitle={`Tout ce qui a changé sur vos comptes : versements et retraits, ${withParents ? 'part des parents, ' : ''}variations de valeur, taux. Chaque mouvement peut être supprimé, avec annulation possible.`}
-      />
+      <PageHeader title="Journal" subtitle="Tout ce qui a changé sur vos comptes, du plus récent au plus ancien." />
 
       {toolsSlot}
 

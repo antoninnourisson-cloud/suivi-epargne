@@ -337,7 +337,11 @@ describe('QuickAddModal : choix Envie', () => {
   it('quatre choix ; Envie : nom (focus), prix, lien, catégories, ni compte, ni montant, ni date', () => {
     setupWish({ onTransfer: vi.fn(() => null) });
     expect(screen.getAllByRole('button', { name: /^(Dépôt|Retrait|Virement|Envie)$/ })).toHaveLength(4);
+    expect(screen.getByRole('dialog', { name: 'Ajouter un mouvement' })).toBeTruthy();
     chooseWish();
+    // Une envie n'est pas un mouvement : le titre le dit (AUDIT-UX-05).
+    expect(screen.getByRole('dialog', { name: 'Ajouter une envie' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Ajouter une envie' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Envie' }).getAttribute('aria-pressed')).toBe('true');
     expect(document.activeElement).toBe(screen.getByLabelText('Nom'));
     expect((screen.getByLabelText('Prix (facultatif)') as HTMLInputElement).value).toBe('');
@@ -427,7 +431,7 @@ describe('QuickAddModal : choix Envie', () => {
 
   it('saisie commencée : le voile ne ferme plus la feuille', () => {
     const { onClose } = setupWish({ initialKind: 'WISH' });
-    const scrim = screen.getByRole('dialog', { name: 'Ajouter un mouvement' }).parentElement!;
+    const scrim = screen.getByRole('dialog', { name: 'Ajouter une envie' }).parentElement!;
     fireEvent.click(scrim);
     expect(onClose).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Roman' } });

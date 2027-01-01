@@ -27,7 +27,7 @@ test.describe('Lire un relevé (démo)', () => {
     });
     await page.getByRole('button', { name: 'Lire un relevé' }).click();
     const dialog = page.getByRole('dialog', { name: 'Lire un relevé' });
-    await expect(dialog.getByText("Fichier lu sur votre téléphone : rien n'est envoyé.")).toBeVisible();
+    await expect(dialog.getByText("Lu sur cet appareil, rien n'est envoyé.")).toBeVisible();
     const day = '20261105';
     const ofx = `OFXHEADER:100
 DATA:OFXSGML

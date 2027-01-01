@@ -77,7 +77,7 @@ describe('buildAgenda', () => {
     // Nommée par le mois d'épargne qu'elle ouvre (paie du 27 octobre → épargne de novembre).
     expect(events.find(e => e.kind === 'payday')).toMatchObject({
       title: 'Paie attendue · épargne de novembre',
-      detail: expect.stringMatching(/^Montant à placer/),
+      detail: expect.stringMatching(/^à répartir avec « J'ai reçu ma paie »/),
     });
     expect(has('subscription', '2026-10-01')).toBe(true);
     expect(events.filter(e => e.title === 'Navigo').length).toBe(3); // 1er oct, nov, déc : deux mois seulement

@@ -2,6 +2,7 @@
 import { Users } from 'lucide-react';
 import type { SavingsAccount } from '../../../types';
 import { NumberInput } from '../../NumberInput';
+import { Term } from '../../glossary/Term';
 import { TextField } from '../../ui';
 import { sectionClass } from './sectionClass';
 import type { AccountDraft } from './useAccountDraft';
@@ -102,8 +103,7 @@ export const CapitalSection = ({
       )}
       {initialData && (
         <p className="text-xs text-on-surface-variant">
-          Un écart de solde saisi ici est enregistré comme une correction, qui ne compte pas comme épargne. Pour un
-          versement ou des intérêts, passez plutôt par « Actualiser ».
+          Un écart saisi ici est une <Term id="correction">correction</Term> : elle ne compte pas comme épargne.
         </p>
       )}
     </fieldset>

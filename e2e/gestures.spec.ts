@@ -50,7 +50,8 @@ test.describe('Gestes et affichage (démo, téléphone)', () => {
     // n'ajoute pas son propre « page précédente », voir overscroll-behavior-x dans index.css).
     await drag(page, [10, 500], [260, 505]);
     await expect(tab('Mouvements')).toHaveAttribute('aria-selected', 'true');
-    await drag(page, [90, 500], [320, 505]);
+    // Depuis la phrase du haut : plus bas, le doigt se poserait sur la recherche, où l'on déplace le curseur.
+    await drag(page, [90, 235], [320, 240]);
     await expect(tab('Soldes')).toHaveAttribute('aria-selected', 'true');
     // Un défilement vertical reste un défilement.
     await drag(page, [200, 600], [170, 300]);
@@ -66,7 +67,8 @@ test.describe('Gestes et affichage (démo, téléphone)', () => {
   test('« Ajouter un mouvement » : le bouton reste visible et les choix ne bougent pas', async ({ page }) => {
     await openDemo(page, 'accounts');
     await page.getByRole('button', { name: 'Ajouter un mouvement' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
+    // Le titre suit le choix : « Ajouter une envie » n'est pas un mouvement.
+    const sheet = page.getByRole('dialog', { name: /^Ajouter un(e envie| mouvement)$/ });
     await expect(sheet.getByRole('button', { name: 'Ajouter', exact: true })).toBeInViewport({ ratio: 1 });
     const kinds = sheet.getByRole('group', { name: 'Type de mouvement' });
     // L'ouverture glisse vers le haut : attendre qu'elle soit posée.

@@ -10,26 +10,7 @@ import { formatFraction } from './format';
 import { round2 } from './money';
 import { PFU_INCOME_TAX_RATE, isHousingSavingsIncomeTaxExempt, socialChargesRateFor } from './finance';
 
-/** Nom affiché dans la liste « Type » (la valeur enregistrée reste celle de l'enum). */
-export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
-  [AccountType.LIVRET_A]: 'Livret A',
-  [AccountType.LDDS]: 'LDDS',
-  [AccountType.LEP]: 'LEP',
-  [AccountType.LIVRET_BANCAIRE]: 'Livret bancaire (imposé)',
-  [AccountType.CEL]: 'CEL (compte épargne logement)',
-  [AccountType.PEL]: 'PEL (plan épargne logement)',
-  [AccountType.COMPTE_A_TERME]: 'Compte à terme',
-  [AccountType.COMPTE_COURANT]: 'Compte courant',
-  [AccountType.PEA]: 'PEA',
-  [AccountType.CTO]: 'Compte-titres (CTO)',
-  [AccountType.PER]: 'PER (épargne retraite)',
-  [AccountType.ASSURANCE_VIE]: 'Assurance vie',
-  [AccountType.PEE]: 'PEE (épargne salariale)',
-  [AccountType.CRYPTO]: 'Crypto',
-  [AccountType.IMMOBILIER]: 'Immobilier',
-  [AccountType.A_RECUPERER]: 'Argent à récupérer (dépôt, caution)',
-  [AccountType.AUTRE]: 'Autre',
-};
+export { ACCOUNT_TYPE_LABELS } from './accountTypeNames';
 
 /**
  * Règle fiscale et disponibilité du compte, en une ou deux phrases (taux des paramètres

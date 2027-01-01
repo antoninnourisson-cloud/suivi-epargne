@@ -280,10 +280,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
         subtitle={
           <>
             Rappel la veille du prélèvement, ou une semaine avant à partir de {fmt(SUBSCRIPTION_BIG_AMOUNT)}.
-            {isBackendEnabled()
-              ? " Les notifications doivent être activées sur l'appareil (Paramètres)."
-              : ' Les rappels nécessitent le serveur de notifications.'}{' '}
-            Vos soldes ne sont jamais modifiés.
+            {isBackendEnabled() ? ' À activer dans Paramètres › Notifications.' : ''}
           </>
         }
       />
@@ -335,7 +332,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
                   <>
                     {FREQUENCY_LABEL[s.frequency]}
                     {s.debitAccount && <> · {s.debitAccount}</>}
-                    {subscriptionShare(s) < s.amount && <> · ma part : {fmt(subscriptionShare(s))}</>}
+                    {subscriptionShare(s) < s.amount && <> · votre part : {fmt(subscriptionShare(s))}</>}
                     {s.payments && (
                       <>
                         {' '}
@@ -597,7 +594,7 @@ export const Subscriptions: React.FC<SubscriptionsProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <TextField
-              label="Ma part, si c'est partagé (facultatif)"
+              label="Votre part, si c'est partagé (facultatif)"
               suffix="€"
               inputMode="decimal"
               value={form.share}

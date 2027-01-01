@@ -107,9 +107,11 @@ test('Envie à la volée : ajout sans prix par le raccourci, tâche de l’Accue
     }
   }, LATEST_VERSION);
   await page.goto('/?demo=1&action=quickadd');
-  const dialog = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Envie', exact: true }).click();
+  const movement = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
+  await expect(movement).toBeVisible();
+  await movement.getByRole('button', { name: 'Envie', exact: true }).click();
+  // Une envie n'est pas un mouvement : le titre de la feuille suit le choix.
+  const dialog = page.getByRole('dialog', { name: 'Ajouter une envie' });
   await expect(dialog.getByLabel('Nom')).toBeFocused();
   await dialog.getByLabel('Nom').fill('Sac à dos');
   await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
@@ -151,7 +153,7 @@ test('Lien direct ?action=wish : la feuille s’ouvre sur Envie, le clavier va s
     }
   }, LATEST_VERSION);
   await page.goto('/?demo=1&action=wish');
-  const dialog = page.getByRole('dialog', { name: 'Ajouter un mouvement' });
+  const dialog = page.getByRole('dialog', { name: 'Ajouter une envie' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Envie', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByLabel('Nom')).toBeFocused();

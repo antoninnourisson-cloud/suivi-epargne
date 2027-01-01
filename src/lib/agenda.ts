@@ -102,12 +102,11 @@ export const buildAgenda = (
       const loan = data.config.paydayAmount === undefined ? loanChargeOf(data.loan, savingsMonth, calendar) : 0;
       const amount =
         savingsMonth === current ? computeMonthTarget(data, asOfDate).total : Math.max(0, round2(recurring - loan));
-      // Le montant est ce qu'il faut PLACER, pas la paie reçue : le détail le dit (un seul nom
-      // par montant, comme « l'objectif » du Pilotage et de l'Accueil).
+      // Le montant est ce qu'il faut PLACER, pas la paie reçue : l'Agenda l'écrit à côté (« 773 € à placer »).
       push(d, {
         kind: 'payday',
         title: `Paie attendue · épargne ${elideDe(formatMonth(savingsMonth))}`,
-        detail: amount > 0 ? "Montant à placer : à répartir avec « J'ai reçu ma paie » dans le Pilotage" : undefined,
+        detail: amount > 0 ? "à répartir avec « J'ai reçu ma paie » dans le Pilotage" : undefined,
         amount: amount > 0 ? amount : undefined,
         view: 'pilot',
       });

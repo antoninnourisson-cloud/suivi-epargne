@@ -76,14 +76,14 @@ describe('Part parentale', () => {
     const before = (a: HTMLElement, b: HTMLElement) =>
       !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(
-      before(screen.getByText('Capital parents'), screen.getByRole('heading', { name: 'Compte par compte' })),
+      before(screen.getByText('Capital de vos parents'), screen.getByRole('heading', { name: 'Compte par compte' })),
     ).toBe(true);
   });
 
   it('avec capital des parents : totaux, répartition écrite et tableau par compte', () => {
     renderShare([account('a', 'Livret A', 3000, 7000), account('b', 'LDDS', 2000, 0)]);
-    expect(screen.getByText('Mon capital')).toBeTruthy();
-    expect(screen.getByText('Capital parents')).toBeTruthy();
+    expect(screen.getAllByText('Votre part').length).toBeGreaterThan(0);
+    expect(screen.getByText('Capital de vos parents')).toBeTruthy();
     expect(screen.getByText('42 % du total géré')).toBeTruthy();
     expect(screen.getByText('58 % du total géré')).toBeTruthy();
     const table = screen.getByRole('table', { name: 'Votre part et celle de vos parents, compte par compte' });

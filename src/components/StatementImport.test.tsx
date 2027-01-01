@@ -196,7 +196,10 @@ ${today.split('-').reverse().join('/')};VIR RECU PRIME;150,00
   it('propose le compte, décoche le doublon, vérifie le relevé, puis importe', async () => {
     const read = vi.fn(async () => statement());
     const { onImport, onClose } = setup({ read });
-    expect(screen.getByText(/jamais au serveur de Pécule/)).toBeTruthy();
+    // Ce qui reste ici et ce qui part chez Google, avant de choisir (AUDIT-UX-05).
+    expect(screen.getByText("Lu sur cet appareil, rien n'est envoyé.")).toBeTruthy();
+    expect(screen.getByText(/^Envoyé à Google/).textContent).toMatch(/avec votre nom et vos numéros de compte\.$/);
+    expect(screen.getByText(/jamais vers le serveur de Pécule/)).toBeTruthy();
     pickFile();
     await screen.findByRole('heading', { name: 'Relecture du relevé' });
     expect((screen.getByLabelText('Compte dans Pécule') as HTMLSelectElement).value).toBe('la');

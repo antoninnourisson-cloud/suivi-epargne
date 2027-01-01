@@ -111,7 +111,7 @@ describe('Actualiser : « Inchangé »', () => {
     expect(screen.queryByText('1 solde confirmé')).toBeNull();
     fireEvent.click(chip);
     // Un seul compte : la ligne est déjà dépliée.
-    fireEvent.change(screen.getByLabelText('Ma part sur LEP'), { target: { value: '5100' } });
+    fireEvent.change(screen.getByLabelText('Votre part sur LEP'), { target: { value: '5100' } });
     expect(screen.queryByRole('button', { name: 'Solde de LEP inchangé' })).toBeNull();
     expect(screen.getByText('1 compte modifié')).toBeTruthy();
   });
@@ -132,7 +132,7 @@ describe('Actualiser : comptes synchronisés pendant « Vraiment ? »', () => {
     currentAccounts = [lep, ldds];
     const view = render(<AccountUpdate accounts={currentAccounts} {...props} />);
     fireEvent.click(screen.getByRole('button', { name: /^LEP/ }));
-    fireEvent.change(screen.getByLabelText('Ma part sur LEP'), { target: { value: '50000' } });
+    fireEvent.change(screen.getByLabelText('Votre part sur LEP'), { target: { value: '50000' } });
     fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
     return view;
   };
@@ -208,7 +208,7 @@ describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () 
   it('après une saisie : « Le reste est inchangé » ne touche pas au compte modifié', () => {
     setup([ldds, lep, { ...ldds, id: 'la', name: 'Livret A' }]);
     fireEvent.click(screen.getByRole('button', { name: /^LDDS/ }));
-    fireEvent.change(screen.getByLabelText('Ma part sur LDDS'), { target: { value: '3200' } });
+    fireEvent.change(screen.getByLabelText('Votre part sur LDDS'), { target: { value: '3200' } });
     fireEvent.click(screen.getByRole('button', { name: 'Le reste est inchangé' }));
     expect(screen.getByText('1 compte modifié · 2 soldes confirmés')).toBeTruthy();
   });
@@ -216,7 +216,7 @@ describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () 
   it('montants masqués : la question montre les siens, sinon on ne peut pas y répondre', () => {
     setup([ldds, lep]);
     fireEvent.click(screen.getByRole('button', { name: /^LDDS/ }));
-    fireEvent.change(screen.getByLabelText('Ma part sur LDDS'), { target: { value: '30000' } });
+    fireEvent.change(screen.getByLabelText('Votre part sur LDDS'), { target: { value: '30000' } });
     setDiscreetAmounts(true);
     try {
       fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
@@ -231,7 +231,7 @@ describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () 
   it('un zéro de trop : « Vraiment 30 000 € ? », « Corriger » n’enregistre rien, « Oui » enregistre', () => {
     const { onCommit } = setup([ldds, lep]);
     fireEvent.click(screen.getByRole('button', { name: /^LDDS/ }));
-    fireEvent.change(screen.getByLabelText('Ma part sur LDDS'), { target: { value: '30000' } });
+    fireEvent.change(screen.getByLabelText('Votre part sur LDDS'), { target: { value: '30000' } });
     const save = () => fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
     save();
     const dialog = screen.getByRole('dialog', { name: /^Vraiment 30\s000\s€ \?$/ });
@@ -246,12 +246,12 @@ describe('Actualiser : ordre, « Tout est inchangé » et fautes de frappe', () 
   it('un compte ramené à 0 € : la question est posée ; un champ vidé est refusé, jamais lu comme 0 €', () => {
     const { onCommit } = setup([ldds, lep]);
     fireEvent.click(screen.getByRole('button', { name: /^LDDS/ }));
-    fireEvent.change(screen.getByLabelText('Ma part sur LDDS'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Votre part sur LDDS'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getAllByText(/Montant non reconnu/).length).toBeGreaterThan(0);
     expect(onCommit).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Ma part sur LDDS'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Votre part sur LDDS'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
     expect(screen.getByRole('dialog', { name: /^Vraiment 0\s€ \?$/ })).toBeTruthy();
     expect(onCommit).not.toHaveBeenCalled();
@@ -311,7 +311,7 @@ describe('Actualiser : « Annuler » après avoir quitté l’écran (AUDIT-DATA
 
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: /^LEP/ }));
-    fireEvent.change(screen.getByLabelText('Ma part sur LEP'), { target: { value: '5100' } });
+    fireEvent.change(screen.getByLabelText('Votre part sur LEP'), { target: { value: '5100' } });
     fireEvent.click(screen.getByRole('button', { name: /Tout enregistrer/ }));
     expect(latest.find(a => a.id === 'lep')!.ownedAmount).toBe(5100);
 

@@ -16,7 +16,6 @@ import {
   FileDown,
   Paperclip,
   CheckCircle2,
-  Info,
   ExternalLink,
   X,
   ClipboardCheck,
@@ -45,6 +44,7 @@ import {
   Section,
   Notice,
 } from './ui';
+import { Disclosure } from './pilot/Disclosure';
 import { focusAfterRemoval } from './focusAfterRemoval';
 
 interface DonationsProps {
@@ -366,9 +366,8 @@ export const Donations: React.FC<DonationsProps> = ({
             </p>
           </Notice>
         )}
-        <p className="mt-4 text-xs text-on-surface-variant flex items-start gap-1.5">
-          <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
-          <span>
+        <Disclosure title="Comment c'est calculé" appearance="inline" headingLevel={4}>
+          <p className="text-sm text-on-surface-variant">
             Estimation : 75 % jusqu'à{' '}
             {year === Number(DONATION_75_RAISE_DATE.slice(0, 4))
               ? `${fmt(DONATION_75_CEILING_BEFORE_RAISE)} pour les dons faits jusqu'au 13 octobre ${year} et ${fmt(summary.ceiling75)} au total sur l'année`
@@ -376,8 +375,8 @@ export const Donations: React.FC<DonationsProps> = ({
             de dons aux organismes d'aide aux personnes en difficulté (l'excédent passe à 66 %), 66 % pour les autres,
             dans la limite de 20 % du revenu imposable. Les cases et plafonds peuvent changer chaque année : vérifiez
             sur impots.gouv.
-          </span>
-        </p>
+          </p>
+        </Disclosure>
         {(rows.length > 0 || taxHelper) && (
           <div className="mt-4 flex flex-wrap gap-2">
             {rows.length > 0 && (

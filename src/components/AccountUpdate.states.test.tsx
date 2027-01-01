@@ -82,7 +82,7 @@ describe('Actualiser : nominal', () => {
   it('une saisie transmet le compte, sa part au centime et la date du jour ; lui seul', () => {
     const { onSave } = mount([lep, ldds]);
     press(/^LEP/);
-    type('Ma part sur LEP', '5 100,55');
+    type('Votre part sur LEP', '5 100,55');
     press(/^Enregistrer$/);
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0]?.[0]).toEqual([
@@ -92,9 +92,9 @@ describe('Actualiser : nominal', () => {
 
   it('« Abandonner » revient aux soldes enregistrés et n’enregistre rien', () => {
     const { onSave } = mount([lep]);
-    type('Ma part sur LEP', '9999');
+    type('Votre part sur LEP', '9999');
     press('Abandonner');
-    expect(screen.getByLabelText<HTMLInputElement>('Ma part sur LEP').value).toMatch(/^5\s?000$/);
+    expect(screen.getByLabelText<HTMLInputElement>('Votre part sur LEP').value).toMatch(/^5\s?000$/);
     expect(saveAll().disabled).toBe(true);
     expect(onSave).not.toHaveBeenCalled();
   });
@@ -112,10 +112,10 @@ describe('Actualiser : nominal', () => {
   it('écran quitté avant d’enregistrer : la saisie est retrouvée et signalée', () => {
     const first = mount([lep, ldds]);
     press(/^LEP/);
-    type('Ma part sur LEP', '5100');
+    type('Votre part sur LEP', '5100');
     first.view.unmount();
     mount([lep, ldds]);
-    expect(screen.getByLabelText<HTMLInputElement>('Ma part sur LEP').value).toBe('5100');
+    expect(screen.getByLabelText<HTMLInputElement>('Votre part sur LEP').value).toBe('5100');
     expect(page()).toContain('1 compte modifié (saisie restaurée)');
   });
 
@@ -148,7 +148,7 @@ describe('Actualiser : attente et erreur', () => {
       </LastSaveContext.Provider>
     );
     const view = render(screenWith(null));
-    type('Ma part sur LEP', '5100');
+    type('Votre part sur LEP', '5100');
     press(/^Enregistrer$/);
     // En haut de l'écran et dans la barre du bas.
     const busy = must(
@@ -165,16 +165,16 @@ describe('Actualiser : attente et erreur', () => {
 
   it('refus à l’enregistrement : la phrase s’affiche et la saisie reste', () => {
     mount([lep], { onSave: () => 'LEP : refus inventé.' });
-    type('Ma part sur LEP', '5100');
+    type('Votre part sur LEP', '5100');
     press(/^Enregistrer$/);
     expect(screen.getByRole('alert').textContent).toBe('LEP : refus inventé.');
-    expect(screen.getByLabelText<HTMLInputElement>('Ma part sur LEP').value).toBe('5100');
+    expect(screen.getByLabelText<HTMLInputElement>('Votre part sur LEP').value).toBe('5100');
   });
 
   it('saisie illisible : refus qui nomme le compte, rien n’est transmis', () => {
     const { onSave } = mount([lep, ldds]);
     press(/^LDDS/);
-    type('Ma part sur LDDS', 'douze');
+    type('Votre part sur LDDS', 'douze');
     press(/^Enregistrer$/);
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getAllByRole('alert').some(a => /^LDDS : .*Montant non reconnu/.test(a.textContent ?? ''))).toBe(
@@ -236,7 +236,7 @@ describe('Actualiser : extrêmes', () => {
     const { onSave } = mount([{ ...lep, name, ownedAmount: 1_234_567.89, totalAmount: 1_234_567.89 }]);
     expect(screen.getByRole('heading', { level: 3 }).textContent).toContain(name);
     expect(page()).toContain(euros(1_234_567.89));
-    type(`Ma part sur ${name}`, '-50');
+    type(`Votre part sur ${name}`, '-50');
     press(/^Enregistrer$/);
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
@@ -288,7 +288,7 @@ describe('Actualiser : « Annuler » une fois l’écran quitté', () => {
     };
     render(<Harness />);
     press(/^LEP/);
-    type('Ma part sur LEP', '5100');
+    type('Votre part sur LEP', '5100');
     press(/^Enregistrer$/);
     press('Quitter');
     const account = (id: string) =>

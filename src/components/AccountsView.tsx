@@ -195,7 +195,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       scope="col"
                       className="pl-2 pr-1 md:px-6 py-3 text-xs font-medium text-on-surface-variant text-right"
                     >
-                      Ma part
+                      Votre part
                     </th>
                     {/* Mode solo : plus de colonne des parents. */}
                     {hasParental && (

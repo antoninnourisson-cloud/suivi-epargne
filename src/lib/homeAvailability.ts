@@ -26,7 +26,7 @@ export const availabilitySlices = (stats: AvailabilityBreakdown): AvailabilitySl
   if (stats.taxLocked > 0)
     out.push({
       key: 'tax',
-      label: 'Disponible avec impôt',
+      label: 'Retirable avec impôt',
       hint: 'Assurance vie et PEA récents',
       amount: stats.taxLocked,
     });

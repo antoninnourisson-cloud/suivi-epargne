@@ -30,7 +30,7 @@ test.describe('Accueil : plus de détails (démo)', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const more = page.locator('#home-more');
     await expect(more.getByText('Par établissement')).toBeVisible();
-    await expect(more.getByText('Évolution de mon épargne nette')).toBeVisible();
+    await expect(more.getByText('Évolution de votre épargne')).toBeVisible();
 
     // Période : une date de début saisie est gardée.
     const start = more.getByLabel('Début de la période', { exact: true });

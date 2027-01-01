@@ -222,6 +222,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       (!transfer || (!!destId && destId !== accountId));
   // Bouton grisé : la raison est écrite sous le bouton et lui est reliée (un montant trop
   // élevé est déjà expliqué sous le champ « Montant »).
+  const title = wish ? 'Ajouter une envie' : 'Ajouter un mouvement';
   const verb = transfer ? 'enregistrer' : 'ajouter';
   const whyDisabled = wish
     ? wishName.trim() === ''
@@ -312,7 +313,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     <Modal
       open={open}
       onClose={onClose}
-      label="Ajouter un mouvement"
+      label={title}
       variant="sheet"
       className="max-w-md p-4 sm:p-6 max-sm:h-[85dvh] flex flex-col"
       initialFocusRef={initialKind === 'WISH' ? nameRef : amountRef}
@@ -321,7 +322,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       {/* Hauteur fixe sur téléphone : la feuille est ancrée en bas, et un choix plus court (Virement)
           ferait glisser les boutons Dépôt, Retrait, Virement, Envie sous le doigt. */}
       <form onSubmit={submit} noValidate className="flex-1 flex flex-col">
-        <SheetHeader title="Ajouter un mouvement" onClose={onClose} />
+        <SheetHeader title={title} onClose={onClose} />
 
         <div className="space-y-5">
           {/* Texte agrandi (html { font-size: 200% }) : la largeur de la feuille, comptée en rem

@@ -6,7 +6,7 @@
 // pour que la saisie reste fluide.
 import { useToday } from '../hooks/useToday';
 import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Plus, Info, Wallet, Loader2 } from 'lucide-react';
+import { Plus, Wallet, Loader2 } from 'lucide-react';
 import type {
   FiscalConfig,
   ParentalRestitution,
@@ -48,6 +48,7 @@ import {
   TextField,
   Notice,
 } from './ui';
+import { Disclosure } from './pilot/Disclosure';
 import { NumberInput } from './NumberInput';
 import { ChartFrame } from './charts/ChartFrame';
 import { ChartLegend, type LegendItem } from './charts/ChartParts';
@@ -376,10 +377,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
   const summary = withScenario
     ? `Dans ${result.horizon} mois, votre épargne passerait de ${eur(result.start)} aujourd'hui à ${eur(result.scenarioEnd)} avec ce scénario, contre ${eur(result.baselineEnd)} avec votre plan actuel (écart ${formatSignedEUR(Math.round(result.gap), 0)}).`
     : `Avec votre plan actuel (${eur(plan)} par mois), votre épargne passerait de ${eur(result.start)} aujourd'hui à ${eur(result.baselineEnd)} dans ${result.horizon} mois.`;
-  const bandSentence =
-    last.p10 !== undefined && last.p90 !== undefined
-      ? ` Si vos prochains mois ressemblent à vos ${result.band?.historyMonths} derniers, vous seriez plutôt entre ${eur(last.p10)} et ${eur(last.p90)}.`
-      : '';
+  // Le chiffre et la fourchette sont écrits juste au-dessus : le graphique dit seulement ce qu'il montre.
+  const chartSummary = `De ${eur(result.start)} aujourd'hui à ${eur(result.scenarioEnd)} dans ${result.horizon} mois.`;
 
   // Le chiffre mis en avant suit le plan à la lettre ; la fourchette, elle, suit le rythme
   // réel des mois passés. On dit où il se place par rapport à elle, pour ne pas laisser un
@@ -410,7 +409,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
     <div>
       <PageHeader
         title="Et si…"
-        subtitle={`Comparez votre épargne avec et sans un achat, une pause ou un autre rythme.${hasParental ? " Seule votre part compte : le capital de vos parents n'est jamais utilisé." : ''}`}
+        subtitle="Comparez votre épargne avec et sans un achat, une pause ou un autre rythme."
       />
 
       {/* grid-cols-1 (minmax(0, 1fr)) : sur téléphone, la colonne ne s'élargit jamais au-delà de l'écran. */}
@@ -565,10 +564,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
                   <span className="tabular-nums whitespace-nowrap">{eur(last.p90)}</span> dans 8 cas sur 10.
                   {bandPosition !== 'inside' && (
                     <span className="block text-on-surface-variant">
-                      {withScenario
-                        ? 'Le chiffre ci-dessus suppose que vous suivez ce scénario à la lettre'
-                        : `Le chiffre ci-dessus suppose ${eur(plan)} mis de côté chaque mois`}{' '}
-                      : il est {bandPosition === 'above' ? 'au-dessus' : 'en dessous'} de cette fourchette.
+                      {withScenario ? 'Ce scénario' : 'Votre plan'} est{' '}
+                      {bandPosition === 'above' ? 'au-dessus' : 'en dessous'} de cette fourchette.
                     </span>
                   )}
                 </p>
@@ -661,7 +658,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
 
           <Card title="Votre épargne mois par mois">
             <ChartFrame
-              summary={summary + bandSentence}
+              summary={chartSummary}
               legend={<ChartLegend items={legend} />}
               table={
                 <DataTable
@@ -685,21 +682,22 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 )}
               </div>
             </ChartFrame>
-            <p className="mt-4 flex items-start gap-2 text-xs text-on-surface-variant">
-              <Info className="w-4 h-4 shrink-0 mt-px" aria-hidden="true" />
-              <span>
+            {!result.band && result.bandUnavailable && (
+              <p className="mt-4 text-sm text-on-surface-variant">
+                Pas de fourchette : {result.bandUnavailable.replace(/^./, c => c.toLowerCase())}
+              </p>
+            )}
+            <Disclosure title="Comment c'est calculé" appearance="inline" headingLevel={4}>
+              <p className="text-sm text-on-surface-variant">
+                {hasParental && "Seule votre part compte : le capital de vos parents n'est jamais utilisé. "}
                 {result.band ? (
                   <>
                     Fourchette tirée de vos propres mois passés : elle suit votre rythme d'épargne, pas les variations
                     des marchés (PEA, crypto…). Ce n'est pas une prévision garantie. ({result.band.historyMonths}{' '}
                     {history.source === 'payday' ? 'mois de paie' : 'mois'}, {formatNumber(result.band.runs, 0)}{' '}
-                    tirages.)
+                    essais.)
                   </>
-                ) : result.bandUnavailable ? (
-                  <>Pas de fourchette : {result.bandUnavailable.replace(/^./, c => c.toLowerCase())}</>
-                ) : (
-                  <>Fourchette en cours de calcul…</>
-                )}{' '}
+                ) : null}{' '}
                 Taux nets d'aujourd'hui, versements répartis comme dans le Pilotage.
                 {hasRegulated && (
                   <>
@@ -715,8 +713,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
                     le 31 décembre suivant : ils ne sont pas comptés dans les montants ci-dessus.
                   </>
                 )}
-              </span>
-            </p>
+              </p>
+            </Disclosure>
             <ProjectionAssumptionsNote assumptions={projection.assumptions} className="mt-4" />
           </Card>
         </div>

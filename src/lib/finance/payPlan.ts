@@ -8,6 +8,7 @@ import { subscriptionsAsExpenses } from './subscriptions';
 import { currentSavingsMonth, PayCalendarData } from '../payCalendar';
 import { formatISODay, parseISODate } from '../dates';
 import { formatRate } from '../format';
+import { shortTypeLabel } from '../accountTypeNames';
 
 // ---------------------------------------------------------------------------
 // Répartition de la paie, virement par virement
@@ -107,7 +108,7 @@ export const buildPayLines = (transfers: PayTransfer[], steps: PlacementStep[]):
       amount: round2(st.fillAmount),
       kind: 'saving' as const,
       accountId: st.accountId,
-      detail: `${st.type}${st.rate ? ` · ${formatRate(st.rate)}` : ''}`,
+      detail: `${shortTypeLabel(st.type)}${st.rate ? ` · ${formatRate(st.rate)}` : ''}`,
     })),
   ...transfers.filter(t => t.key === 't:projects').map(transferLine),
   ...transfers.filter(t => t.key === PAY_LEISURE_LINE).map(transferLine),

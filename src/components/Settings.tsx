@@ -32,6 +32,7 @@ import { useDiscreetMode } from '../hooks/useDiscreetMode';
 import { NotificationSettings } from './NotificationSettings';
 import { useToast } from './Toast';
 import { GeminiKeyLink } from './GeminiKeyLink';
+import { Term } from './glossary/Term';
 import { GeminiModelField } from './SettingsPanels';
 import { isBackendEnabled } from '../services/backendService';
 import { LATEST_VERSION } from '../changelog';
@@ -307,7 +308,7 @@ export const Settings: React.FC<SettingsProps> = ({
     <div className="max-w-3xl mx-auto animate-fade-in">
       <PageHeader
         title="Paramètres"
-        subtitle="Vos avantages et la fiscalité, les préférences de l'app, la sécurité et vos sauvegardes. Ouvrez une carte pour la modifier."
+        subtitle="Touchez une carte pour l'ouvrir."
         actions={
           <p role="status" className="text-sm text-on-surface-variant flex items-center gap-1.5">
             <Save className="w-4 h-4" aria-hidden="true" />{' '}
@@ -363,9 +364,8 @@ export const Settings: React.FC<SettingsProps> = ({
             KeyRound,
             <div className="space-y-5">
               <Hint>
-                Les fiches de paie, les avis d'imposition et les relevés bancaires sont lus par Gemini avec votre propre
-                clé, gardée sur cet appareil et effacée à la déconnexion ; la clé Picker sert à choisir un fichier déjà
-                sur votre Drive.
+                <Term id="gemini">Gemini</Term> lit vos documents avec votre clé ; la{' '}
+                <Term id="cle-picker">clé Picker</Term> sert à choisir un fichier de votre Drive.
               </Hint>
               <TextField
                 id="gemini-key"
@@ -376,7 +376,7 @@ export const Settings: React.FC<SettingsProps> = ({
                 value={localGeminiKey}
                 onChange={e => setGeminiDraft(e.target.value)}
                 placeholder="AIza..."
-                supporting="Sert à lire les fiches de paie et les relevés, et à la veille fiscale hebdomadaire. Créée sur Google AI Studio ; restreignez-la à l'API « Generative Language » dans Google Cloud."
+                supporting="Créée sur Google AI Studio ; limitez-la à l'API « Generative Language »."
               />
               <GeminiKeyLink className="px-1 text-primary" />
               <GeminiModelField />
@@ -389,12 +389,11 @@ export const Settings: React.FC<SettingsProps> = ({
                 value={localPickerKey}
                 onChange={e => setPickerDraft(e.target.value)}
                 placeholder="AIza..."
-                supporting="Permet de choisir une fiche déjà présente sur votre Drive. Créée dans Google Cloud Console, restreinte à l'API Picker."
+                supporting="Créée dans Google Cloud Console ; limitez-la à l'API Picker."
               />
               <Notice>
-                La clé Gemini reste sur cet appareil : elle n'est ni dans votre fichier Drive, ni dans les exports (à
-                ressaisir sur chaque appareil). La clé Picker, publique par nature, est synchronisée. Chaque analyse
-                utilise votre propre quota Gemini.
+                La clé Gemini reste sur cet appareil et s'efface à la déconnexion : ressaisissez-la sur chaque appareil.
+                La clé Picker, elle, suit votre fichier Drive.
               </Notice>
             </div>,
             keysSummary,
@@ -409,12 +408,12 @@ export const Settings: React.FC<SettingsProps> = ({
             Database,
             <div>
               <Hint>
-                Un export télécharge une copie locale de toutes vos données (sans votre clé Gemini). L'import remplace
-                les données actuelles puis les resynchronise sur Drive.
+                Exporter copie toutes vos données dans un fichier, sans votre clé Gemini. Importer remplace vos données
+                actuelles par celles d'un fichier.
               </Hint>
               <div className="mt-3 flex flex-wrap gap-2 items-center">
                 <Button variant="tonal" onClick={onExport}>
-                  <Download className="w-4 h-4" aria-hidden="true" /> Exporter (JSON)
+                  <Download className="w-4 h-4" aria-hidden="true" /> Exporter mes données
                 </Button>
                 <label className="touch-target h-10 px-6 rounded-full text-sm font-medium inline-flex items-center gap-2 border border-outline text-primary hover:bg-primary/8 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary has-[:focus-visible]:outline-offset-2">
                   <Upload className="w-4 h-4" aria-hidden="true" /> Importer un fichier

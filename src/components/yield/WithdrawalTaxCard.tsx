@@ -1,12 +1,13 @@
 // « Si vous retiriez vos gains » : brut, net, régime de chaque compte et export CSV.
 import React from 'react';
-import { FileDown, Info } from 'lucide-react';
+import { FileDown } from 'lucide-react';
 import { AccountType, type FiscalConfig } from '../../types';
-import { ACCOUNT_TYPE_LABELS } from '../../lib/accountTypes';
+import { typeBesideName } from '../../lib/accountTypeNames';
 import { AV_ANNUAL_ALLOWANCE } from '../../lib/finance';
 import { legalEUR } from '../../lib/format';
 import { downloadCsv } from '../../services/fileDownload';
 import { Term } from '../glossary/Term';
+import { Disclosure } from '../pilot/Disclosure';
 import { Button, DataTable, MoneyText, StatTile, type Column, Section } from '../ui';
 import { ProgressiveOptionNote } from './ProgressiveOptionNote';
 import { cryptoThresholdNote } from './yieldText';
@@ -38,7 +39,7 @@ export const WithdrawalTaxCard: React.FC<Props> = ({
         <>
           <span className="block">{r.name}</span>
           <span className="block text-xs font-normal text-on-surface-variant">
-            {[r.institution, ACCOUNT_TYPE_LABELS[r.type]].filter(Boolean).join(' · ')}
+            {[r.institution, typeBesideName(r)].filter(Boolean).join(' · ')}
           </span>
         </>
       ),
@@ -103,10 +104,7 @@ export const WithdrawalTaxCard: React.FC<Props> = ({
     >
       <div className="space-y-3">
         <p className="text-xs text-on-surface-variant">
-          <b className="font-medium text-on-surface">Rien à déclarer tant que vous ne retirez rien</b> : le PEA,
-          l'assurance vie et le compte-titres ne sont imposés qu'au moment d'un retrait ou d'une vente (les prélèvements
-          sociaux du fonds euros sont déjà retenus chaque année par l'assureur). Ce tableau estime le net que vous
-          toucheriez si vous retiriez maintenant les gains acquis cette année.
+          <b className="font-medium text-on-surface">Rien à déclarer tant que vous ne retirez rien.</b>
         </p>
         <div className="flex flex-wrap gap-x-8 gap-y-3">
           <StatTile
@@ -118,21 +116,27 @@ export const WithdrawalTaxCard: React.FC<Props> = ({
             value={netRows.length > 0 ? <MoneyText value={totals.net} className="text-gain" /> : '—'}
           />
         </div>
-        <p className="text-xs text-on-surface-variant flex items-start gap-1.5">
-          <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
-          <span>
-            <Term id="pfu">Taux forfaitaire</Term> ({flatRate(AccountType.CTO, fiscalConfig, today)} prélèvements
-            sociaux compris, {flatRate(AccountType.ASSURANCE_VIE, fiscalConfig, today)} sur l'assurance vie) ou régime
-            réduit selon l'ancienneté du compte.
-            {totals.hasProRata
-              ? ` Quand vos versements cumulés sont connus, c'est un vrai retrait de ce montant : seule sa part de gains est imposée, avec l'abattement annuel de ${legalEUR(AV_ANNUAL_ALLOWANCE)} après ${fiscalConfig.legalMaturity.assuranceVie} ans pour l'assurance vie, et sans les prélèvements sociaux du fonds euros, déjà payés chaque année. Sinon, tout le montant compte comme un gain : le vrai net peut être meilleur.`
-              : " Tout le montant compte ici comme un gain : lors d'un vrai retrait, seule la part de gains qu'il contient est imposée. Renseignez vos versements cumulés (fiche du compte) pour un calcul plus juste."}
-            {totals.hasClosing &&
-              ` Avant ${fiscalConfig.legalMaturity.pea} ans, tout retrait d'un PEA, même petit, le ferme : tout son gain devient imposable. Il est exclu du total net.`}
-            {totals.hasUnmodeled &&
-              ' Certains comptes (immobilier, PER…) ont un régime trop particulier pour être calculé ici : ils sont exclus du total net.'}
-          </span>
-        </p>
+        <Disclosure title="Comment c'est calculé" appearance="inline" headingLevel={4}>
+          <div className="space-y-2 text-sm text-on-surface-variant">
+            <p>
+              Le PEA, l'assurance vie et le compte-titres ne sont imposés qu'au moment d'un retrait ou d'une vente ; les
+              prélèvements sociaux du fonds euros sont déjà retenus chaque année par l'assureur. Le net est ce que vous
+              toucheriez en retirant maintenant les gains de l'année.
+            </p>
+            <p>
+              <Term id="pfu">Taux forfaitaire</Term> ({flatRate(AccountType.CTO, fiscalConfig, today)} prélèvements
+              sociaux compris, {flatRate(AccountType.ASSURANCE_VIE, fiscalConfig, today)} sur l'assurance vie) ou régime
+              réduit selon l'ancienneté du compte.
+              {totals.hasProRata
+                ? ` Quand vos versements cumulés sont connus, c'est un vrai retrait de ce montant : seule sa part de gains est imposée, avec l'abattement annuel de ${legalEUR(AV_ANNUAL_ALLOWANCE)} après ${fiscalConfig.legalMaturity.assuranceVie} ans pour l'assurance vie, et sans les prélèvements sociaux du fonds euros, déjà payés chaque année. Sinon, tout le montant compte comme un gain : le vrai net peut être meilleur.`
+                : " Tout le montant compte ici comme un gain : lors d'un vrai retrait, seule la part de gains qu'il contient est imposée. Renseignez vos versements cumulés (fiche du compte) pour un calcul plus juste."}
+              {totals.hasClosing &&
+                ` Avant ${fiscalConfig.legalMaturity.pea} ans, tout retrait d'un PEA, même petit, le ferme : tout son gain devient imposable. Il est exclu du total net.`}
+              {totals.hasUnmodeled &&
+                ' Certains comptes (immobilier, PER…) ont un régime trop particulier pour être calculé ici : ils sont exclus du total net.'}
+            </p>
+          </div>
+        </Disclosure>
         {progressiveOption && <ProgressiveOptionNote progressiveOption={progressiveOption} />}
       </div>
       <DataTable

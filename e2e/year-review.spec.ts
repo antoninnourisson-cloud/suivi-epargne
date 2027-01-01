@@ -63,7 +63,7 @@ test.describe('Votre année (démo)', () => {
     const pages = await readStory(sheet);
     expect(pages.length).toBeGreaterThanOrEqual(4);
     expect(pages[0]).toContain(`Mis de côté en ${YEAR}`);
-    for (const label of ['Épargne nette', 'Bons mois', `Cap sur ${YEAR + 1}`])
+    for (const label of ['Votre épargne', 'Bons mois', `Cap sur ${YEAR + 1}`])
       expect(pages.some(p => p.includes(label))).toBe(true);
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
@@ -77,7 +77,7 @@ test.describe('Votre année (démo)', () => {
     const pages = sheet.getByRole('list', { name: new RegExp(`Votre année ${YEAR}`) }).locator(':scope > li');
     expect(await pages.count()).toBeGreaterThanOrEqual(4);
     await expect(sheet.getByRole('heading', { name: new RegExp(`Mis de côté en ${YEAR}`) })).toBeVisible();
-    await expect(sheet.getByRole('heading', { name: /Épargne nette/ })).toBeAttached();
+    await expect(sheet.getByRole('heading', { name: /Votre épargne/ })).toBeAttached();
     await expect(sheet.getByRole('heading', { name: /Bons mois/ })).toBeAttached();
     await expect(sheet.getByRole('heading', { name: new RegExp(`Cap sur ${YEAR + 1}`) })).toBeAttached();
     await page.keyboard.press('Escape');

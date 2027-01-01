@@ -24,7 +24,7 @@ afterEach(() => {
 
 const flat = (s: string) => s.replace(/\s/g, ' ');
 const euros = (n: number) => flat(formatEUR(n, 0));
-const hero = () => flat(screen.getByLabelText('Mon épargne nette').textContent ?? '');
+const hero = () => flat(screen.getByLabelText('Votre épargne').textContent ?? '');
 
 const la = makeAccount({ id: 'la', name: 'Livret A', ownedAmount: 4000 });
 const ldds = makeAccount({ id: 'ldds', name: 'LDDS', type: AccountType.LDDS, ownedAmount: 1500 });
@@ -45,7 +45,7 @@ describe('Accueil : vide', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le Pilotage' }));
     expect(onAddAccount).toHaveBeenCalledTimes(1);
     expect(onNavigate).toHaveBeenCalledWith('pilot');
-    expect(screen.queryByLabelText('Mon épargne nette')).toBeNull();
+    expect(screen.queryByLabelText('Votre épargne')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Plus de détails/ })).toBeNull();
   });
 });
@@ -72,8 +72,8 @@ describe('Accueil : nominal', () => {
     openMore();
     expect(more.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('Par établissement')).toBeTruthy();
-    expect(screen.getByText('Évolution de mon épargne nette')).toBeTruthy();
-    expect(await screen.findByText(/Votre épargne nette est/, {}, { timeout: 15_000 })).toBeTruthy();
+    expect(screen.getByText('Évolution de votre épargne')).toBeTruthy();
+    expect(await screen.findByText(/Votre épargne est/, {}, { timeout: 15_000 })).toBeTruthy();
   });
 
   it('épargne de précaution : ce qui manque est dit et le choix 3 ou 6 mois est transmis', () => {

@@ -88,7 +88,7 @@ const parentalFieldInUpdate = async (page: Page, isMobile: boolean, name: string
   await goTo(page, 'Actualiser les soldes', isMobile);
   const toggle = page.locator('li > h3 > button').filter({ hasText: name }).first();
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-  await expect(page.getByRole('textbox', { name: `Ma part sur ${name}` })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: `Votre part sur ${name}` })).toBeVisible();
   return page.getByRole('textbox', { name: `Part des parents sur ${name}` });
 };
 
@@ -175,8 +175,8 @@ test.describe('Répétition générale de la restitution', () => {
       await expect(page.getByText(/^Intérêts de leur capital qu'ils vous ont offerts/)).toHaveText(
         new RegExp(`\\s: ${years}`),
       );
-      // Plus de part parentale : les cartes « Mon capital / Capital parents » disparaissent.
-      await expect(page.getByText('Capital parents')).toHaveCount(0);
+      // Plus de part parentale : les cartes « Votre part / Capital de vos parents » disparaissent.
+      await expect(page.getByText('Capital de vos parents')).toHaveCount(0);
 
       // Relevé CSV
       const [download] = await Promise.all([
@@ -188,7 +188,7 @@ test.describe('Répétition générale de la restitution', () => {
       const csv = await readFile((await download.path())!, 'utf-8');
       const csvEuros = (n: number) => n.toFixed(2).replace('.', ',');
       expect(csv.charCodeAt(0)).toBe(0xfeff);
-      expect(csv).toContain(`Relevé de restitution du capital parental;${day}`);
+      expect(csv).toContain(`Relevé de restitution du capital de vos parents;${day}`);
       for (const name of WITH_PARENTS) expect(csv).toContain(`${name};${csvEuros(before[name].parental)}`);
       expect(csv).toContain(`Total;${csvEuros(totalParents)}`);
       expect(csv).toMatch(/\r\n2026;\d+,\d\d\r\n/);
@@ -324,6 +324,6 @@ test('première ouverture après la restitution : une page à lire, une seule fo
   await expect(welcome).toBeHidden();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
-  await expect(page.getByRole('region', { name: 'Mon épargne nette' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Votre épargne' })).toBeVisible();
   await expect(welcome).toHaveCount(0);
 });

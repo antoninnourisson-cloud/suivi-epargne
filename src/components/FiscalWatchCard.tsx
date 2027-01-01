@@ -1,6 +1,6 @@
 // Propositions de la veille fiscale : chaque changement trouvé (par la veille hebdomadaire du
 // serveur ou par Gemini), sa source, et deux boutons (appliquer / ignorer). Rien ne change
-// sans un clic. Pour la veille du serveur, le détail du relevé permet de contrôler chaque
+// sans votre accord. Pour la veille du serveur, le détail du relevé permet de contrôler chaque
 // valeur (comparée aux paramètres de l'app, avec la phrase de la page d'où elle vient).
 import React from 'react';
 import { Radar, ExternalLink, Check, X, Loader2, RotateCw } from 'lucide-react';
@@ -9,7 +9,8 @@ import type { ServerWatchReport, WatchSource } from '../hooks/useFiscalWatch';
 import { Button } from './ui';
 import { useCardSummary, useInSettingsCard } from './settings/SettingsCard';
 import { ignore } from '../lib/ignore';
-import { shortDay, slashDay, timeOf, formatNumber } from '../lib/format';
+import { shortDay, slashDay, timeOf } from '../lib/format';
+import { watchErrorText } from '../lib/fiscalWatchError';
 
 /** État de la veille (useFiscalWatch) : la carte le reçoit tel quel. */
 interface FiscalWatchView {
@@ -38,23 +39,6 @@ interface Props {
   compact?: boolean;
 }
 
-// Message compréhensible à partir de l'erreur technique (le détail reste affiché entre parenthèses).
-const friendlyError = (e: string): string => {
-  if (/API_KEY_INVALID|API key not valid|401|403/i.test(e))
-    return `clé Gemini refusée : vérifiez-la dans Paramètres (${e.slice(0, 120)})`;
-  if (/429|quota|RESOURCE_EXHAUSTED/i.test(e)) return `quota Gemini dépassé, réessayez plus tard (${e.slice(0, 120)})`;
-  if (/google_search|tool|grounding|Search/i.test(e) && /400/.test(e))
-    return `la recherche Google n'est pas disponible avec ce modèle ou cette clé (${e.slice(0, 160)})`;
-  if (/illisible/i.test(e)) return 'Gemini a répondu, mais pas dans le format attendu. Réessayez.';
-  if (/BACKEND_503/.test(e)) return "l'IA du serveur est indisponible pour le moment.";
-  if (/BACKEND_502/.test(e)) return "le serveur n'a relevé aucune valeur cette fois (pages ou IA indisponibles).";
-  if (/BACKEND_UNREADABLE/.test(e)) return 'le serveur a répondu, mais pas dans le format attendu. Réessayez.';
-  if (/SESSION_EXPIRED/.test(e)) return 'session du serveur expirée : reconnectez-vous.';
-  if (/Failed to fetch|NetworkError|TypeError|BACKEND_TIMEOUT/i.test(e))
-    return 'connexion impossible (réseau ou bloqueur).';
-  return e.slice(0, 200);
-};
-
 const hostOf = (u: string) => {
   try {
     return new URL(u).hostname.replace(/^www\./, '');
@@ -64,8 +48,8 @@ const hostOf = (u: string) => {
 };
 
 const SOURCE_LABEL: Record<WatchSource, string> = {
-  server: 'IA Cloudflare (veille hebdomadaire du serveur)',
-  gemini: 'Gemini (votre clé)',
+  server: 'le serveur de Pécule, chaque semaine',
+  gemini: 'Gemini, avec votre clé',
 };
 
 export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) => {
@@ -120,10 +104,10 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
             {proposals.length > 0
               ? `${proposals.length} valeur${proposals.length > 1 ? 's' : ''} officielle${proposals.length > 1 ? 's ont' : ' a'} peut-être changé. Vérifiez la source avant d'appliquer.`
               : source === 'server'
-                ? "Chaque lundi, le serveur relit les pages officielles (service-public.gouv.fr) et l'IA de Cloudflare en relève les taux des livrets, plafonds, prélèvements sociaux, décote et barème."
+                ? 'Chaque lundi, le serveur relit les taux, plafonds et barèmes sur service-public.gouv.fr.'
                 : !canRun
-                  ? 'Ajoutez une clé Gemini (carte « Clés et services ») : Pécule vérifiera chaque semaine les taux, plafonds et barèmes officiels.'
-                  : 'Chaque semaine, Gemini vérifie sur les sites officiels les taux des livrets, plafonds, prélèvements sociaux, décote et barème.'}
+                  ? 'Ajoutez une clé Gemini (carte « Clés et services ») pour une vérification chaque semaine.'
+                  : 'Chaque semaine, Gemini vérifie les taux, plafonds et barèmes sur les sites officiels.'}
           </p>
           {!compact && checkedAt && (
             <p className="text-xs text-on-surface-variant mt-2">
@@ -138,12 +122,12 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
           )}
           {!compact && canRun && !running && !checkedAt && !lastError && (
             <p className="text-xs text-on-surface-variant mt-2">
-              Pas encore de vérification : cliquez sur « Vérifier maintenant ».
+              Pas encore de vérification : touchez « Vérifier maintenant ».
             </p>
           )}
           {!compact && lastError && !running && (
             <p role="alert" className="text-xs font-medium text-error mt-2 wrap-break-word">
-              Dernier essai en échec : {friendlyError(lastError)}
+              Dernier essai en échec : {watchErrorText(lastError)}
             </p>
           )}
           {!compact && running && (
@@ -214,7 +198,7 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
               <li key={r.key}>
                 <span className="font-medium text-on-surface">{r.label}</span> : {r.value}{' '}
                 <span className={r.sameAsApp ? 'text-gain' : 'font-medium text-attention'}>
-                  {r.sameAsApp ? '(= app)' : '(≠ app)'}
+                  {r.sameAsApp ? '(comme dans Pécule)' : '(différent de Pécule)'}
                 </span>
                 {r.quote && (
                   <span className="block italic wrap-break-word">
@@ -231,12 +215,6 @@ export const FiscalWatchCard: React.FC<Props> = ({ watch, onApply, compact }) =>
               ))}
             </ul>
           )}
-          <p className="mt-2">
-            Modèle : {serverReport.model}
-            {serverReport.neurons !== undefined && (
-              <> · environ {formatNumber(serverReport.neurons, 0)} neurones (offre gratuite : 10 000 par jour)</>
-            )}
-          </p>
         </details>
       )}
     </Shell>

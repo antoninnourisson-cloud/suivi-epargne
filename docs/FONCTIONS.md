@@ -2,11 +2,11 @@
 
 Une ligne par fonction. Les nouveautés, dans l'ordre où elles sont arrivées, sont dans [`src/changelog.ts`](../src/changelog.ts) ; le mode d'emploi est dans le [guide](https://github.com/antoninnourisson-cloud/suivi-epargne/wiki). Une fonction ajoutée ou retirée se met à jour ici.
 
-Sept écrans : Accueil, Actualiser, Comptes, Pilotage, Analyses, Impôts, Paramètres ([`src/navigation.ts`](../src/navigation.ts)). La **loupe**, en haut de l'écran, trouve un écran, un réglage, un compte, un mouvement ou un mot expliqué.
+Sept écrans : Accueil, Actualiser, Comptes, Pilotage, Analyses, Impôts, Paramètres ([`src/navigation.ts`](../src/navigation.ts)). La **loupe**, en haut de l'écran, trouve un écran, un réglage, un compte, un mouvement ou un mot expliqué. Un mot souligné en pointillé (impôt, banque, ou propre à Pécule) s'explique quand on le touche, avec vos chiffres.
 
 ## Accueil
 
-- **Votre épargne** : un chiffre, sa variation sur 30 jours, sa courbe sur un an, et ce qui est disponible tout de suite. Un toucher ouvre le reste : disponible avec impôt (assurance vie et PEA récents), bloqué (PER, PEE).
+- **Votre épargne** : un chiffre, sa variation sur 30 jours, sa courbe sur un an, et ce qui est disponible tout de suite. Un toucher ouvre le reste : retirable avec impôt (assurance vie et PEA récents), bloqué (PER, PEE).
 - **À faire** : trois lignes, une phrase et une action chacune. La paie à noter ou à répartir en tête, puis par date, en euros quand c'est possible. La routine du mois (paie, fiche de paie, soldes) en fait partie. « Voir tout » montre la suite, les explications et « Plus tard », qui laisse choisir quand.
 - **L'essentiel**, à la première ouverture du jour, en une phrase. Se coupe dans les Paramètres.
 - **Bilan du mois**, en une ligne jusqu'à sa validation ; **épargne du mois**, une jauge de la paie reçue à la suivante ; **Bientôt**, les trois prochaines échéances ; **bons mois**, la série et sa pousse.
@@ -54,6 +54,7 @@ Sept écrans : Accueil, Actualiser, Comptes, Pilotage, Analyses, Impôts, Param�
 
 ## Impôts
 
+- **Calendrier fiscal** : pour chaque PEA, assurance vie et épargne salariale, « Sans surcoût », « Retirable avec impôt » ou « Bloqué », et ce qui se libère ensuite.
 - **Impôt estimé** d'après le salaire ou les fiches de paie, et comparé à celui déjà prélevé.
 - **Dons et déclaration** : réductions, reçus, cases à remplir, date limite.
 - **« Avant le 31 décembre »** : ce qu'un versement sur le PER ou un don ferait économiser.

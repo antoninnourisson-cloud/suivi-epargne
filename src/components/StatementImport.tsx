@@ -10,6 +10,8 @@ import { AlertTriangle, CheckCircle2, FileText, KeyRound, Loader2, Upload } from
 import { AccountType, type SavingsAccount } from '../types';
 import { Modal } from './Modal';
 import { Button, fieldClass, MoneyText, SheetFooter, SheetHeader, Notice } from './ui';
+import { Disclosure } from './pilot/Disclosure';
+import { Term } from './glossary/Term';
 import {
   balanceOnlyByDefault,
   buildImportItems,
@@ -271,25 +273,32 @@ export const StatementImport: React.FC<StatementImportProps> = ({
   const pick = (
     <div className="space-y-4">
       <p className="text-sm text-on-surface-variant">
-        Choisissez le relevé de compte de votre banque : fichier OFX ou CSV, PDF, ou capture d'écran de son application.
-        Pécule propose ensuite les nouveaux soldes et les opérations à ajouter :{' '}
-        <strong className="font-medium text-on-surface">rien n'est enregistré avant votre validation</strong>.
+        Choisissez le relevé de votre banque : rien n'est enregistré avant votre validation.
       </p>
-      <p className="text-xs text-on-surface-variant">
-        {demo
-          ? 'Mode démo : un relevé fictif est lu, sans rien envoyer.'
-          : "Un PDF ou une capture est envoyé à Google Gemini avec votre clé, directement depuis cet appareil : jamais au serveur de Pécule, et il n'est pas gardé dans vos données."}
-      </p>
-      <p className="text-xs text-on-surface-variant">
-        Un fichier OFX ou CSV est lu sur votre téléphone, sans Gemini ni clé. Fichier lu sur votre téléphone : rien
-        n'est envoyé.
-      </p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-on-surface-variant">
+          <Term id="ofx">OFX, CSV</Term>
+        </dt>
+        <dd className="text-on-surface">Lu sur cet appareil, rien n'est envoyé.</dd>
+        <dt className="text-on-surface-variant">PDF, capture</dt>
+        <dd className="text-on-surface">
+          {demo ? (
+            'Mode démo : un relevé fictif est lu, sans rien envoyer.'
+          ) : (
+            <>
+              Envoyé à Google <Term id="gemini">Gemini</Term>, avec votre nom et vos numéros de compte.
+            </>
+          )}
+        </dd>
+      </dl>
       {!demo && (
-        <p className="text-xs text-on-surface-variant">
-          Un relevé contient votre nom, votre adresse et vos numéros de compte. Avec une clé Gemini gratuite, Google
-          peut utiliser le document pour améliorer ses modèles et le faire relire par des personnes : utilisez une clé
-          d'une offre payante si cela ne vous convient pas.
-        </p>
+        <Disclosure title="Ce que Google peut en faire" appearance="inline" headingLevel={4}>
+          <p className="text-sm text-on-surface-variant">
+            Le document part directement de cet appareil avec votre clé, jamais vers le serveur de Pécule. Avec une clé
+            gratuite, Google peut s'en servir pour améliorer ses modèles et le faire relire par des personnes : prenez
+            une clé d'une offre payante si cela ne vous convient pas.
+          </p>
+        </Disclosure>
       )}
       <input
         ref={fileRef}

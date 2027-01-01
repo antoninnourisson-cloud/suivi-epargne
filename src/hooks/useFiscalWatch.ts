@@ -23,6 +23,7 @@ import {
   type ServerFiscalWatch,
 } from '../services/backendService';
 import { recordError } from '../lib/errorJournal';
+import { knownWatchError } from '../lib/fiscalWatchError';
 import { ignore } from '../lib/ignore';
 
 export type { ServerWatchReport } from './fiscalWatchEngine';
@@ -43,7 +44,12 @@ const write = (s: StoredWatch) => lsSetJSON(KEY, s);
 /** Une proposition écartée le reste, quelle que soit l'espace (ordinaire ou insécable) de sa mise en forme. */
 const plainSpaces = (s: string) => s.replace(/\s/g, ' ');
 const signature = (p: FiscalProposal) => plainSpaces(`${p.key}=${p.proposed}`);
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** Texte gardé pour la carte, qui le traduit ; une erreur sans phrase prête va aussi au journal de l'appareil. */
+const errorText = (e: unknown): string => {
+  const text = e instanceof Error ? e.message : String(e);
+  if (!knownWatchError(text)) recordError('chargement', e);
+  return text;
+};
 
 const SERVER_RESULT_MAX_AGE_DAYS = 8;
 const NO_PROPOSALS: FiscalProposal[] = [];

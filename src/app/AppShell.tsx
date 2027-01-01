@@ -27,7 +27,7 @@ const DiscreetButton = ({ discreet, onToggle }: { discreet: boolean; onToggle: (
     label="Masquer les montants"
     aria-pressed={discreet}
     icon={discreet ? EyeOff : Eye}
-    title={discreet ? 'Montants masqués : cliquer pour les afficher' : 'Masquer les montants'}
+    title={discreet ? 'Montants masqués : toucher pour les afficher' : 'Masquer les montants'}
   />
 );
 

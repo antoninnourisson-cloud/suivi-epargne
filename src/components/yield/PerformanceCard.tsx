@@ -1,10 +1,10 @@
 // Performance des placements : valeur, versements, gain et rendement annuel mesuré.
 import React from 'react';
-import { Info } from 'lucide-react';
-import { ACCOUNT_TYPE_LABELS } from '../../lib/accountTypes';
 import { formatRate, monthYear } from '../../lib/format';
 import { round2 } from '../../lib/money';
+import { Disclosure } from '../pilot/Disclosure';
 import { DataTable, MoneyText, type Column, Section } from '../ui';
+import { TypeLine } from './TypeLine';
 import { signedPct } from './yieldText';
 import type { PerfRow } from './placementModel';
 
@@ -16,7 +16,7 @@ export const PerformanceCard: React.FC<{ performance: PerfRow[] }> = ({ performa
       cell: ({ account: a }) => (
         <>
           <span className="block">{a.name}</span>
-          <span className="block text-xs font-normal text-on-surface-variant">{ACCOUNT_TYPE_LABELS[a.type]}</span>
+          <TypeLine account={a} />
         </>
       ),
     },
@@ -102,16 +102,15 @@ export const PerformanceCard: React.FC<{ performance: PerfRow[] }> = ({ performa
         rows={performance}
         rowKey={r => r.account.id}
       />
-      <p className="py-4 text-xs text-on-surface-variant flex items-start gap-1.5">
-        <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
-        <span>
-          Rendement : gain annuel moyen tenant compte de la date de chaque versement et retrait (taux de rendement
-          interne), mesuré depuis le premier mouvement noté dans Pécule, avant impôt. Il se mesure dès qu'une valeur est
-          actualisée ; il n'est annualisé qu'après un an.
+      <Disclosure title="Comment c'est calculé" appearance="inline" headingLevel={4}>
+        <p className="text-sm text-on-surface-variant">
+          Rendement : le gain moyen par an, avant impôt, depuis le premier mouvement noté dans Pécule. Il tient compte
+          de la date de chaque versement et retrait. Il apparaît dès qu'une valeur est actualisée, et se donne par an
+          après douze mois.
           {performance.some(r => r.livretA) &&
             " Sous chaque rendement : ce qu'aurait rapporté le Livret A sur la même période, sans impôt, d'après les taux notés sur votre Livret A."}
-        </span>
-      </p>
+        </p>
+      </Disclosure>
     </Section>
   );
 };

@@ -36,7 +36,7 @@ const openDemo = async (page: Page) => {
   await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
 };
 
-/** Montant « Ma part » d'un compte dans « Mes comptes ». */
+/** Montant « Votre part » d'un compte dans « Mes comptes ». */
 const ownShareCell = (page: Page, name: string) =>
   page
     .locator('tbody > tr')

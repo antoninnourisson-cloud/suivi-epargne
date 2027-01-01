@@ -10,7 +10,7 @@ import { Chip, DeltaBadge, MoneyText, SegmentedButton, TextField, Notice } from 
 import { ESTIMATED_NOTE, quinzaineWithdrawalTip } from '../../lib/finance';
 import { parseISODate } from '../../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../../lib/freshness';
-import { elideDe, formatEUR, toInputAmount, frenchDay } from '../../lib/format';
+import { approxEUR, elideDe, formatEUR, toInputAmount, frenchDay } from '../../lib/format';
 import type { Adjust, Draft, DraftBreakdown, EntryMode } from './draft';
 
 interface AccountUpdateRowProps {
@@ -206,12 +206,12 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="rounded-xl border border-outline-variant p-3">
               <TextField
-                label="Ma part"
+                label="Votre part"
                 suffix="€"
                 type="text"
                 inputMode="decimal"
                 value={u.owned}
-                aria-label={`Ma part sur ${account.name}`}
+                aria-label={`Votre part sur ${account.name}`}
                 onChange={e => onOwnedChange(e.target.value)}
                 error={b.errors.owned}
                 supporting={`Actuellement ${formatEUR(account.ownedAmount, 2)}`}
@@ -266,7 +266,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
                 <SegmentedButton<'owned' | 'parental'>
                   label={`Part concernée sur ${account.name}`}
                   options={[
-                    { value: 'owned', label: 'Ma part' },
+                    { value: 'owned', label: 'Votre part' },
                     { value: 'parental', label: 'Parents' },
                   ]}
                   value={a.target}
@@ -320,7 +320,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
 
         {/* Récapitulatif : ce qui sera enregistré, quelle que soit la façon de saisir. */}
         <dl className="rounded-xl border border-outline-variant px-4 py-2 text-on-surface">
-          <SummaryLine label="Ma part" icon={User} value={owned} diff={diffOwned} />
+          <SummaryLine label="Votre part" icon={User} value={owned} diff={diffOwned} />
           {showParental && (
             <SummaryLine
               label="Part des parents"
@@ -396,7 +396,7 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
           <Notice icon={Lightbulb}>
             <p>
               Retiré le {frenchDay(when)}, ce montant ne rapporte déjà plus rien depuis le {since}. En attendant le{' '}
-              {frenchDay(parseISODate(tip.waitUntil))}, vous gardez ~{formatEUR(tip.gain, 0)} d'intérêts.
+              {frenchDay(parseISODate(tip.waitUntil))}, vous gardez environ {approxEUR(tip.gain)} d'intérêts.
             </p>
           </Notice>
         )}

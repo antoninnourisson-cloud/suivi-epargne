@@ -2839,7 +2839,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-21 · `[P2 - Craft & Polish Pro]` · Types de compte affichés avec leur valeur enregistrée au lieu de leur nom
 
-**Statut** : `[OUVERT]` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.6) : les types de compte viennent d'`ACCOUNT_TYPE_LABELS` (`src/lib/accountTypeNames.ts`), et ne s'écrivent à côté du nom que s'il ne les dit pas. Tests : `accountTypeNames.test.ts`, `AccountForm.test.tsx`, `FiscalCalendar.test.tsx` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/ParentalShare.tsx:38`, `src/components/ParentalShare.tsx:117`, `src/components/AccountForm.tsx:171`
 - **Preuve** : &lt;div className="text-xs …">{r.type}&lt;/div> ; name: … || `${type} - ${institution.trim()}`<br>
@@ -3065,7 +3065,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-05 · `[P2 - Craft & Polish Pro]` · Vocabulaire instable (Ma part, Votre part, Mon épargne nette, Moi) et textes trop longs avant d'agir
 
-**Statut** : `[OUVERT]` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.6) : lexique écrit (`docs/LEXIQUE.md`) et appliqué ; Rendement passe de 593 à 260 mots, « Et si » de 409 à 267, les explications dans des replis. Tests : `wordsGuard.test.ts`, `e2e/home-budget.spec.ts` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/pilot/BookletFill.tsx:44`, `src/components/pilot/BookletFill.tsx:48`, `src/components/dashboard/HomeMore.tsx:97`, `src/components/RecurringManager.tsx:63`, `src/components/FiscalWatchCard.tsx:85`, `src/components/QuickAddModal.tsx:218`, `src/components/NotificationSettings.tsx:70`, `src/components/dashboard/HomeCards.tsx:52`, `src/components/History.tsx:186`, `src/components/pilot/PayReceivedSheet.tsx:536`, `src/components/AccountsView.tsx:121`, `src/components/AccountForm.tsx:252`, `src/components/Dashboard.tsx:440`, `src/components/DashboardCharts.tsx:57`, `src/components/DashboardCharts.tsx:187`, `src/components/StatementImport.tsx:200`, `src/components/StatementImport.tsx:208`, `src/components/Yield.tsx:331`, `src/components/Yield.tsx:477`, `src/components/Donations.tsx:163`, `src/components/AccountForm.tsx:205`, `src/components/SettingsPanels.tsx:288`, `src/components/Subscriptions.tsx:160`, `src/components/update/AccountUpdateRow.tsx:213`, `src/components/Settings.tsx:219`
 - **Preuve** : La même somme s'appelle « Moi » (livrets), « Votre part » (Évolution), « Mon épargne nette » (Accueil). « Plein dans ~4 mois ». « en un clic », « cliquez » dans une app tactile. La feuille « Ajouter un mouvement » sert aussi à une envie, dont l'écran dit « Rien ici ne modifie vos soldes ». Paragraphes de trois à quatre lignes en tête de carte.
@@ -3173,7 +3173,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-12 · `[P2 - Craft & Polish Pro]` · Calendrier fiscal : une assurance vie ou un PEA retirables sont affichés « Bloqué » avec un cadenas
 
-**Statut** : `[OUVERT]` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.6) : trois statuts, « Bloqué » et le cadenas pour l'épargne salariale seulement, une phrase à la place des trois compteurs. Tests : `FiscalCalendar.test.tsx`, `fiscalClock.test.ts` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/FiscalCalendar.tsx:26`, `src/components/FiscalCalendar.tsx:40`, `src/components/FiscalCalendar.tsx:59`
 - **Preuve** : {item.isAvailable ? 'Disponible' : 'Bloqué'}. Sortie :<br>
@@ -3292,7 +3292,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-21 · `[P2 - Craft & Polish Pro]` · Agenda : « Paie attendue » affiche le montant à placer, pas la paie
 
-**Statut** : `[OUVERT]` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.6) : l'Agenda écrit « à placer » sous le montant. Au passage, à 200 %, un titre écrit lettre par lettre (Agenda, choix d'Évolution) est corrigé, et la mesure le repère partout. Tests : `agenda.test.ts`, `e2e/display.spec.ts` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/lib/agenda.ts:79`, `src/components/Agenda.tsx:120`
 - **Preuve** : title: `Paie attendue · épargne ${…}`, detail: "Montant à placer : …", amount<br>
@@ -3393,7 +3393,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-28 · `[P2 - Craft & Polish Pro]` · Fenêtre « Utiliser les chiffres réels » : le mois s'affiche en code (« la fiche de 2026-08 »)
 
-**Statut** : `[OUVERT]` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.6) : le mois s'écrit en toutes lettres (« de la fiche d'août 2026 »). Test : `useAccountActions.test.ts` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/app/useAccountActions.ts:376`, `src/lib/format.ts:56`
 - **Preuve** : `…les montants exacts de la fiche de ${p.extracted.period || 'cette fiche'}…`, alors que formatPeriod existe et sert dans Payslips.tsx:67.
@@ -3436,7 +3436,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-13 · `[P3 - Évolution Produit]` · Veille fiscale : jargon technique affiché (« neurones », nom du modèle, « (= app) », « cliquez »)
 
-**Statut** : `[OUVERT]` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.6) : ni neurones, ni nom de modèle, ni code d'erreur : `src/lib/fiscalWatchError.ts` traduit, et l'erreur inconnue va au journal. Tests : `fiscalWatchError.test.ts`, `useFiscalWatch.test.ts` · **Lot** : 3.6 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/FiscalWatchCard.tsx:38`, `src/components/FiscalWatchCard.tsx:39`, `src/components/FiscalWatchCard.tsx:85`, `src/components/FiscalWatchCard.tsx:133`, `src/components/FiscalWatchCard.tsx:144`
 - **Preuve** : if (/API_KEY_INVALID|API key not valid|401|403/i.test(e)) return `clé Gemini refusée : vérifiez-la dans Paramètres` : BACKEND_403 y tombe avant les lignes BACKEND_502 et BACKEND_503 ; BACKEND_429 est lu comme « quota Gemini dépassé ».<br>
@@ -3464,7 +3464,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UX-32 · `[P3 - Évolution Produit]` · La légende des mots ne couvre que la finance, pas les mots propres à l'app
 
-**Statut** : `[OUVERT]` · **Lot** : 3.6 · **Effort** : moyen · **Vérification** : demande du propriétaire, 25 décembre 2026
+**Statut** : `[RÉSOLU]` le 1er janvier 2027 (lot 3.6) : huit mots de Pécule dans la même légende, au toucher, au clavier et au survol, Échap referme. Tests : `GlossarySheet.test.tsx`, `glossary.test.ts`, `wordsGuard.test.ts` · **Lot** : 3.6 · **Effort** : moyen · **Vérification** : demande du propriétaire, 25 décembre 2026
 
 - **Emplacements** : `src/lib/glossary.ts`, `src/components/glossary/Term.tsx`
 - **Preuve** : le glossaire explique 14 mots, tous de finance ou d'impôt, et `Term` ne souligne un mot qu'à sept endroits. Aucun mot du fonctionnement de l'app n'y figure : synchronisation, copie de secours chiffrée, clé de secours, relevé OFX ou CSV, Gemini, part propre, correction de solde, capital à rendre.
@@ -4044,13 +4044,13 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.5 | [AUDIT-UX-01](#audit-ux-01) | P2 | Accueil : près de quatre écrans de haut, et la même information y revient jusqu'à quatre fois | `[RÉSOLU]` |
 | 3.5 | [AUDIT-UX-11](#audit-ux-11) | P2 | Libellés coupés sans moyen de les lire en entier | `[RÉSOLU]` |
 | 3.5 | [AUDIT-UI-17](#audit-ui-17) | P3 | Le bouton « Mouvement » recouvre du contenu, et « Plus » s'allume au lieu de dire où l'on est | `[RÉSOLU]` |
-| 3.6 | [AUDIT-UI-21](#audit-ui-21) | P2 | Types de compte affichés avec leur valeur enregistrée au lieu de leur nom | `[OUVERT]` |
-| 3.6 | [AUDIT-UX-05](#audit-ux-05) | P2 | Vocabulaire instable (Ma part, Votre part, Mon épargne nette, Moi) et textes trop longs avant d'agir | `[OUVERT]` |
-| 3.6 | [AUDIT-UX-12](#audit-ux-12) | P2 | Calendrier fiscal : une assurance vie ou un PEA retirables sont affichés « Bloqué » avec un cadenas | `[OUVERT]` |
-| 3.6 | [AUDIT-UX-21](#audit-ux-21) | P2 | Agenda : « Paie attendue » affiche le montant à placer, pas la paie | `[OUVERT]` |
-| 3.6 | [AUDIT-UX-28](#audit-ux-28) | P2 | Fenêtre « Utiliser les chiffres réels » : le mois s'affiche en code (« la fiche de 2026-08 ») | `[OUVERT]` |
-| 3.6 | [AUDIT-UX-13](#audit-ux-13) | P3 | Veille fiscale : jargon technique affiché (« neurones », nom du modèle, « (= app) », « cliquez ») | `[OUVERT]` |
-| 3.6 | [AUDIT-UX-32](#audit-ux-32) | P3 | La légende des mots ne couvre que la finance, pas les mots propres à l'app | `[OUVERT]` |
+| 3.6 | [AUDIT-UI-21](#audit-ui-21) | P2 | Types de compte affichés avec leur valeur enregistrée au lieu de leur nom | `[RÉSOLU]` |
+| 3.6 | [AUDIT-UX-05](#audit-ux-05) | P2 | Vocabulaire instable (Ma part, Votre part, Mon épargne nette, Moi) et textes trop longs avant d'agir | `[RÉSOLU]` |
+| 3.6 | [AUDIT-UX-12](#audit-ux-12) | P2 | Calendrier fiscal : une assurance vie ou un PEA retirables sont affichés « Bloqué » avec un cadenas | `[RÉSOLU]` |
+| 3.6 | [AUDIT-UX-21](#audit-ux-21) | P2 | Agenda : « Paie attendue » affiche le montant à placer, pas la paie | `[RÉSOLU]` |
+| 3.6 | [AUDIT-UX-28](#audit-ux-28) | P2 | Fenêtre « Utiliser les chiffres réels » : le mois s'affiche en code (« la fiche de 2026-08 ») | `[RÉSOLU]` |
+| 3.6 | [AUDIT-UX-13](#audit-ux-13) | P3 | Veille fiscale : jargon technique affiché (« neurones », nom du modèle, « (= app) », « cliquez ») | `[RÉSOLU]` |
+| 3.6 | [AUDIT-UX-32](#audit-ux-32) | P3 | La légende des mots ne couvre que la finance, pas les mots propres à l'app | `[RÉSOLU]` |
 | 3.7 | [AUDIT-A11Y-01](#audit-a11y-01) | P2 | Liens, cases à cocher et champs faits à la main sous la taille tactile de 48 px | `[OUVERT]` |
 | 3.7 | [AUDIT-A11Y-02](#audit-a11y-02) | P2 | À l'ouverture, le focus va au mauvais endroit dans plusieurs fenêtres | `[OUVERT]` |
 | 3.7 | [AUDIT-A11Y-03](#audit-a11y-03) | P2 | À faire : après « Plus tard », le focus tombe dans le vide et rien n'est annoncé | `[OUVERT]` |

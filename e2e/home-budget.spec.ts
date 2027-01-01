@@ -48,11 +48,42 @@ for (const { name, now } of MOMENTS)
     await expect.soft(main.getByText(/Jour de paie|Paie attendue|Paie du .* pas encore notée/)).toHaveCount(1);
   });
 
+/** Mots affichés (sans ceux réservés aux lecteurs d'écran) et mots soulignés en double. */
+const wording = () => {
+  const main = document.querySelector('main');
+  if (!main) throw new Error('écran absent');
+  const walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+  let words = 0;
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const e = n.parentElement;
+    if (!e?.checkVisibility() || e.closest('.sr-only, svg, select')) continue;
+    words += (n.textContent ?? '').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
+  }
+  const ids = [...main.querySelectorAll('[data-word]')].map(e => e.getAttribute('data-word'));
+  return { words, twice: ids.filter((id, i) => ids.indexOf(id) !== i) };
+};
+
+for (const view of ['yield', 'simulator'])
+  test(`${view} : moins de 300 mots affichés, les explications repliées`, async ({ page }) => {
+    await open(page, '2026-11-12T10:00:00', view);
+    // Le dernier bloc de l'écran, chargé après les autres.
+    const last = view === 'yield' ? 'Plus-values latentes' : 'Comparer deux emplois';
+    await expect(page.getByRole('heading', { name: last })).toBeAttached();
+    const { words, twice } = await page.evaluate(wording);
+    expect.soft(words).toBeGreaterThan(100);
+    expect.soft(words).toBeLessThan(300);
+    expect.soft(twice).toEqual([]);
+    const how = page.getByRole('button', { name: "Comment c'est calculé" }).first();
+    await how.click();
+    await expect(page.getByRole('region', { name: "Comment c'est calculé" }).first()).toBeVisible();
+  });
+
 /** Actions et chiffres cachés par le bouton flottant (dans la page). */
 const underFab = () => {
   const fab = document.querySelector('button.fixed[aria-label="Ajouter un mouvement"]');
   const main = document.querySelector('main');
-  if (!fab || !main) return [];
+  // Replié hors de l'écran (l'en-tête porte déjà le bouton) : invisible, il ne cache rien.
+  if (!fab || !main || fab.hasAttribute('inert')) return [];
   const box = fab.getBoundingClientRect();
   const hit = (r: DOMRect) =>
     r.width > 0 && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;

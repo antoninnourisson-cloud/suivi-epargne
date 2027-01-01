@@ -127,6 +127,14 @@ describe('AccountForm : compte détenu à l’étranger', () => {
     expect(f.saved().heldAbroad).toBe(true);
   });
 
+  it('compte laissé sans nom : le nom affiché du type, pas la valeur du fichier (AUDIT-UI-21)', () => {
+    const f = submit();
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: AccountType.COMPTE_COURANT } });
+    fireEvent.change(screen.getByLabelText(/^Banque/), { target: { value: 'BP' } });
+    f.save();
+    expect(f.saved().name).toBe('Compte courant - BP');
+  });
+
   it('sans réponse, rien n’est enregistré : un compte Revolut reste « à vérifier » dans l’aide', () => {
     // Nouveau compte : ni Oui ni Non.
     const f = submit();

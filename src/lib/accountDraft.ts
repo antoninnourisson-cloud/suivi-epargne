@@ -4,6 +4,7 @@ import { AccountType, type FiscalConfig, type SavingsAccount } from '../types';
 import { applyRateChange, hasCeiling, legalCeiling, personalCeiling, tracksDeposits } from './finance';
 import { depositsCashPlan, depositsGap, type AccountTouchedField } from './commands';
 import type { AccountPerformance } from './performance';
+import { defaultAccountName } from './accountTypeNames';
 import { isLikelyForeignAccount } from './taxReturn';
 import { isUnlikelyBalance, oddAmountsQuestion } from './unlikelyAmount';
 import { formatEUR, formatRate, slashDay, withClearAmounts } from './format';
@@ -259,7 +260,7 @@ export const accountToSave = (
     ...initial,
     movements: initial?.movements ?? [],
     id: initial?.id || newId(),
-    name: tidy(name) || `${type} - ${institution.trim()}`,
+    name: tidy(name) || defaultAccountName(type, institution),
     type,
     institution: tidy(institution),
     totalAmount: draft.totalAmount,

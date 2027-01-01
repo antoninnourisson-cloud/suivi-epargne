@@ -137,7 +137,7 @@ Direction : **« le carnet calme »** (Plan Directeur, [`docs/AUDIT.md`](docs/AU
 - **Accessibilité WCAG 2.2 AA** : clavier complet, focus visible, posé à l'ouverture et rendu à la fermeture, zones de 48 px, contrastes vérifiés en clair et en sombre, changements annoncés, mouvement réduit respecté.
 - **Aucune suppression sans filet** : « Annuler » par défaut, confirmation nommant l'objet quand l'annulation est impossible. Une saisie commencée ne se perd pas en silence.
 - **Un bouton inactif dit pourquoi.**
-- **Textes** : français, vouvoiement, mots de l'app, exemples en euros, pas de jargon.
+- **Textes** : français, vouvoiement, exemples en euros, pas de jargon, un seul mot par chose ([`docs/LEXIQUE.md`](docs/LEXIQUE.md)). Une phrase au plus avant d'agir ; le reste dans un repli.
 - **Téléphone d'abord** : penser et vérifier à 412 px, puis 320 et 360. Ni nouvelle entrée de menu, ni carte permanente de plus sur l'Accueil.
 
 ---

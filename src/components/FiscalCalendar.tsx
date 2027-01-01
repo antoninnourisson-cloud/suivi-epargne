@@ -2,61 +2,57 @@
 // assurance-vie devient disponible.
 import React, { useMemo } from 'react';
 import type { FiscalConfig, SavingsAccount } from '../types';
-import { computeFiscalClock, type FiscalClockItem } from '../lib/fiscalClock';
-import { Hourglass, Lock, Unlock } from 'lucide-react';
-import { Badge, Card, EmptyState, PageHeader, StatTile } from './ui';
+import { computeFiscalClock, FISCAL_STATUS_LABEL, fiscalClockSummary, type FiscalClockItem } from '../lib/fiscalClock';
+import { shortDay } from '../lib/format';
+import { Hourglass, Lock, Unlock, type LucideIcon } from 'lucide-react';
+import { Badge, Card, EmptyState, PageHeader } from './ui';
+
+/** Un cadenas fermé seulement pour ce qui ne peut pas sortir. */
+const ICON: Record<FiscalClockItem['status'], LucideIcon> = { free: Unlock, tax: Hourglass, locked: Lock };
 
 const FiscalClock: React.FC<{ items: FiscalClockItem[] }> = ({ items }) => {
   if (items.length === 0) {
     return (
       <Card>
-        <EmptyState icon={Hourglass} title="Aucun compte fiscal à échéance pour l'instant.">
-          Les PEA, PEE et assurances-vie avec une date d'ouverture apparaîtront ici.
+        <EmptyState icon={Hourglass} title="Aucune échéance pour l'instant">
+          Les PEA, PEE et assurances vie apparaissent ici dès que leur date d'ouverture est notée.
         </EmptyState>
       </Card>
     );
   }
-  const available = items.filter(i => i.isAvailable).length;
   return (
     <div className="space-y-6">
-      <Card>
-        <div className="grid grid-cols-3 gap-4 items-end">
-          <StatTile label="Comptes suivis" value={items.length} />
-          <StatTile label="Disponibles" value={available} />
-          <StatTile label="Encore bloqués" value={items.length - available} />
-        </div>
-      </Card>
+      <p className="text-base text-on-surface">{fiscalClockSummary(items)}</p>
       <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Échéances fiscales">
-        {items.map(item => {
-          const Icon = item.isAvailable ? Unlock : Lock;
-          return (
-            <li
-              key={item.id}
-              className="rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low p-5 text-on-surface flex flex-col gap-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <Badge tone={item.isAvailable ? 'gain' : 'neutral'} icon={Icon}>
-                  {item.isAvailable ? 'Disponible' : 'Bloqué'}
-                </Badge>
-                <span className="text-xs font-medium text-on-surface-variant">{item.type}</span>
-              </div>
-              <h3 className="text-base font-medium text-on-surface">{item.name}</h3>
-              {item.note && <p className="text-sm text-on-surface-variant">{item.note}</p>}
-              <dl className="mt-auto pt-4 border-t border-outline-variant flex items-end justify-between gap-3">
-                <div>
-                  <dt className="text-xs text-on-surface-variant">Échéance</dt>
-                  <dd className="text-sm text-on-surface tabular-nums">{item.date || '—'}</dd>
-                </div>
-                <div className="text-right">
-                  <dt className="text-xs text-on-surface-variant">{item.isAvailable ? 'Statut' : 'Encore'}</dt>
-                  <dd className={`text-xl tabular-nums ${item.isAvailable ? 'text-gain' : 'text-primary'}`}>
-                    {item.timeLeft}
-                  </dd>
-                </div>
-              </dl>
-            </li>
-          );
-        })}
+        {items.map(item => (
+          <li
+            key={item.id}
+            className="rounded-2xl border border-outline-variant bg-surface-container-lowest dark:bg-surface-container-low p-5 text-on-surface flex flex-col gap-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <h3 className="min-w-0 break-words text-base font-medium text-on-surface">{item.name}</h3>
+              <Badge tone={item.status === 'free' ? 'gain' : 'neutral'} icon={ICON[item.status]}>
+                {FISCAL_STATUS_LABEL[item.status]}
+              </Badge>
+            </div>
+            {item.type && <p className="text-xs text-on-surface-variant">{item.type}</p>}
+            {item.note && <p className="text-sm text-on-surface-variant">{item.note}</p>}
+            {item.status !== 'free' && (
+              <p className="mt-auto pt-3 border-t border-outline-variant text-sm text-on-surface tabular-nums">
+                {item.date ? (
+                  <>
+                    <time dateTime={item.date} className="whitespace-nowrap">
+                      {shortDay(item.date, true)}
+                    </time>
+                    , <span className="whitespace-nowrap">dans {item.timeLeft}</span>
+                  </>
+                ) : (
+                  'Date inconnue'
+                )}
+              </p>
+            )}
+          </li>
+        ))}
       </ul>
     </div>
   );
@@ -72,7 +68,7 @@ export const FiscalCalendar: React.FC<{ accounts: SavingsAccount[]; fiscalConfig
     <div className="animate-fade-in">
       <PageHeader
         title="Calendrier fiscal"
-        subtitle="Quand chaque PEA, PEE ou assurance-vie devient disponible sans surcoût d'impôt."
+        subtitle="Quand vos PEA, PEE et assurances vie se retirent sans surcoût d'impôt."
       />
       <FiscalClock items={items} />
     </div>

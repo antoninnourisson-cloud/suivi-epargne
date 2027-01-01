@@ -131,7 +131,7 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
     // Relevé pour les parents, au format d'Excel en français (voir lib/csv).
     const exportCsv = () =>
       downloadCsv(`restitution-parents-${done.date}.csv`, [
-        ['Relevé de restitution du capital parental', done.date],
+        ['Relevé de restitution du capital de vos parents', done.date],
         [],
         ['Compte', 'Capital rendu (€)'],
         ...done.accounts.map(a => [a.name, csvAmount(a.amount)]),
@@ -300,8 +300,8 @@ export const RestitutionPanel: React.FC<RestitutionPanelProps> = ({
               </p>
             ))}
             <p className="text-xs text-on-surface-variant flex items-start gap-1.5 pt-1">
-              <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /> Votre épargne nette ne change pas :
-              c'était leur argent. Leur rendre leur capital n'est pas un don, il n'y a rien à déclarer.
+              <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /> Votre épargne ne change pas : c'était
+              leur argent. Leur rendre leur capital n'est pas un don, il n'y a rien à déclarer.
             </p>
           </div>
         )}

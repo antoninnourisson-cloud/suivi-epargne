@@ -2,7 +2,8 @@
 import React from 'react';
 import { Info } from 'lucide-react';
 import { AccountType, type FiscalConfig, type SavingsAccount } from '../../types';
-import { ACCOUNT_TYPE_LABELS } from '../../lib/accountTypes';
+import { typeBesideName } from '../../lib/accountTypeNames';
+import { Disclosure } from '../pilot/Disclosure';
 import { DataTable, MoneyText, type Column, Section } from '../ui';
 import { cryptoThresholdNote, fmt } from './yieldText';
 import { peaRoom, type LatentRow } from './placementModel';
@@ -22,7 +23,7 @@ export const LatentGainsCard: React.FC<Props> = ({ latentRows, missingDeposits, 
         <>
           <span className="block">{a.name}</span>
           <span className="block text-xs font-normal text-on-surface-variant">
-            {ACCOUNT_TYPE_LABELS[a.type]} · valeur {fmt(a.totalAmount)}
+            {[typeBesideName(a), `valeur ${fmt(a.totalAmount)}`].filter(Boolean).join(' · ')}
           </span>
           {a.type === AccountType.PEA && a.totalDeposits !== undefined && <PeaRoomLine {...peaRoom(a, fiscalConfig)} />}
         </>
@@ -67,10 +68,6 @@ export const LatentGainsCard: React.FC<Props> = ({ latentRows, missingDeposits, 
 
   return (
     <Section title="Plus-values latentes">
-      <p className="mb-3 text-xs text-on-surface-variant">
-        Valeur − versements cumulés. En cas de retrait, seule cette part est imposée ; « Gain net si tout retiré » donne
-        ce qu'il resterait de la plus-value en vidant le compte aujourd'hui, en plus de vos versements.
-      </p>
       {latentRows.length > 0 && (
         <DataTable
           caption="Plus-values latentes et net si tout était retiré"
@@ -79,6 +76,12 @@ export const LatentGainsCard: React.FC<Props> = ({ latentRows, missingDeposits, 
           rowKey={r => r.account.id}
         />
       )}
+      <Disclosure title="Comment c'est calculé" appearance="inline" headingLevel={4}>
+        <p className="text-sm text-on-surface-variant">
+          Plus-value : la valeur moins vos versements. En cas de retrait, seule cette part est imposée. « Gain net si
+          tout retiré » : ce qu'il en resterait en vidant le compte aujourd'hui, en plus de vos versements.
+        </p>
+      </Disclosure>
       {missingDeposits.length > 0 && (
         <p className="py-4 text-xs text-on-surface-variant flex items-start gap-1.5">
           <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />

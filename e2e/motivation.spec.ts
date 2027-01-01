@@ -102,7 +102,7 @@ test.describe('Motivation (démo)', () => {
     await expect(page.getByLabel("Seuil d'un bon mois")).toHaveCount(0);
     await goTo(page, 'Accueil', isMobile);
     await expect(page.getByRole('heading', { name: 'Accueil', level: 2 })).toBeAttached();
-    await expect(page.getByRole('region', { name: 'Mon épargne nette' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Votre épargne' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Bons mois', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Bilan d/ })).toHaveCount(0);
   });

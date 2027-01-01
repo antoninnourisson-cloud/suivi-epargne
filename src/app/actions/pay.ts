@@ -12,7 +12,7 @@ import {
 } from '../../lib/commands';
 import { localTodayISO } from '../../lib/dates';
 import { savingsMonthOfPay } from '../../lib/payCalendar';
-import { plainEUR, elideDe, formatMonth } from '../../lib/format';
+import { plainEUR, elideDe, formatMonth, formatPeriod } from '../../lib/format';
 import { recommendPayDistribution, payBalanceBefore, balanceForAmount, receivedTotal } from '../../lib/payDistribution';
 import type { ActionContext } from './context';
 
@@ -220,11 +220,12 @@ export const payActions = ({
     applyPayslip: (p: PayslipRecord) => {
       if (p.extracted.grossAmount === undefined) return;
       const estimate = Math.round(p.extracted.grossAmount * 12);
+      const { period } = p.extracted;
       dialog().open({
         kind: 'confirm',
         confirmLabel: 'Appliquer',
         title: 'Utiliser les chiffres réels de cette fiche',
-        message: `Le Pilotage budgétaire affichera les montants exacts de la fiche de ${p.extracted.period || 'cette fiche'} (brut, charges, impôt réellement prélevé…) à la place de la formule théorique. Le brut annuel sera aussi mis à jour (${plainEUR(estimate)}, extrapolé), à la place de ${plainEUR(doc().config.grossAnnual)} actuellement.`,
+        message: `Le Pilotage budgétaire affichera les montants exacts ${period ? `de la fiche ${elideDe(formatPeriod(period))}` : 'de cette fiche'} (brut, charges, impôt réellement prélevé…) à la place de la formule théorique. Le brut annuel sera aussi mis à jour (${plainEUR(estimate)}, extrapolé), à la place de ${plainEUR(doc().config.grossAnnual)} actuellement.`,
         onConfirm: () => {
           s().patchConfig({ grossAnnual: estimate });
           s().setActivePayslipId(p.id);

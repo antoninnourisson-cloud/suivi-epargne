@@ -1,56 +1,68 @@
 // Calendrier fiscal (Impôts › Calendrier fiscal, ex-« Horloge fiscale » du Pilotage) : quand
 // chaque PEA, PEE ou assurance-vie devient disponible sans surcoût d'impôt.
 import { AccountType, type FiscalConfig, type SavingsAccount } from '../types';
+import { typeBesideName } from './accountTypeNames';
 import { computeMaturityCountdown, computePeeAvailability, describeMaturity } from './finance';
 import { parseISODate, formatISODay } from './dates';
-import { formatEUR, slashDay } from './format';
+import { formatEUR, longDay } from './format';
 
 export interface FiscalClockItem {
   id: string;
   name: string;
-  type: string;
-  date: string;
-  timeLeft: string;
-  isAvailable: boolean;
+  /** Type du compte, absent quand son nom le dit déjà. */
+  type?: string;
+  /** Jour de l'échéance (AAAA-MM-JJ), absent s'il est passé ou inconnu. */
+  date?: string;
+  /** Temps restant, en toutes lettres : « 5 ans et 6 mois ». */
+  timeLeft?: string;
+  /**
+   * `free` : sans surcoût d'impôt. `tax` : retirable aujourd'hui, avec plus d'impôt (PEA, assurance vie).
+   * `locked` : ne peut pas sortir (PEE). « Bloqué » ne se dit que de ce dernier, comme sur l'Accueil.
+   */
+  status: 'free' | 'tax' | 'locked';
+  /** Ce qui devient libre à l'échéance (votre part) : le compte, ou les versements du PEE de ce jour-là. */
+  amount: number;
   /** Précision en une phrase (ex. PEE : ce qui se débloque à l'échéance). */
   note?: string;
 }
+
+export const FISCAL_STATUS_LABEL: Record<FiscalClockItem['status'], string> = {
+  free: 'Sans surcoût',
+  tax: 'Retirable avec impôt',
+  locked: 'Bloqué',
+};
+
+/** « 5 ans et 6 mois », « 1 an », « 4 mois », « moins d'un mois ». */
+const inYearsAndMonths = (months: number): string => {
+  const [y, m] = [Math.floor(months / 12), months % 12];
+  if (y === 0 && m === 0) return "moins d'un mois";
+  return [y > 0 && `${y} an${y > 1 ? 's' : ''}`, m > 0 && `${m} mois`].filter(Boolean).join(' et ');
+};
 
 export const computeFiscalClock = (accounts: SavingsAccount[], fiscalConfig: FiscalConfig): FiscalClockItem[] =>
   accounts
     .filter(a => [AccountType.PEE, AccountType.PEA, AccountType.ASSURANCE_VIE].includes(a.type))
     .map((acc): FiscalClockItem | null => {
+      const base = { id: acc.id, name: acc.name, type: typeBesideName(acc), amount: acc.ownedAmount };
       // PEE : chaque versement est bloqué 5 ans (date de fin de contrat passée : tout est
       // libre). On annonce le prochain déblocage, calculé versement par versement.
       if (acc.type === AccountType.PEE) {
         const pee = computePeeAvailability(acc, fiscalConfig);
         const release = pee.nextRelease;
-        if (pee.blocked < 0.5)
-          return { id: acc.id, name: acc.name, type: acc.type, date: '', timeLeft: 'Disponible', isAvailable: true };
+        if (pee.blocked < 0.5) return { ...base, status: 'free' };
         const free = pee.available >= 1 ? `${formatEUR(pee.available, 0)} déjà disponibles. ` : '';
         // Solde initial d'un plan plus ancien, ou solde sans mouvements : dates de versement
         // inconnues, compté bloqué par prudence (jamais une date de déblocage inventée).
         const unknown = pee.undated
           ? "Une partie de votre solde n'a pas de date de versement connue (par exemple ce qui était déjà sur le plan quand vous l'avez ajouté) : elle est comptée bloquée par prudence. Votre relevé d'épargne salariale donne les dates exactes."
           : '';
-        if (!release) {
-          return {
-            id: acc.id,
-            name: acc.name,
-            type: acc.type,
-            date: '',
-            timeLeft: 'Date inconnue',
-            isAvailable: false,
-            note: `${free}${unknown}`,
-          };
-        }
+        if (!release) return { ...base, status: 'locked', note: `${free}${unknown}` };
         return {
-          id: acc.id,
-          name: acc.name,
-          type: acc.type,
-          date: slashDay(release.date),
-          timeLeft: `${Math.floor(release.monthsRemaining / 12) > 0 ? Math.floor(release.monthsRemaining / 12) + 'a ' : ''}${release.monthsRemaining % 12}m`,
-          isAvailable: false,
+          ...base,
+          status: 'locked',
+          amount: release.amount,
+          date: release.date,
+          timeLeft: inYearsAndMonths(release.monthsRemaining),
           note: `${free}${release.last ? 'Tout le reste se débloque' : `${formatEUR(release.amount, 0)} se débloquent`} à cette date : chaque versement reste bloqué ${fiscalConfig.legalMaturity.pee} ans.${unknown ? ` ${unknown}` : ''}`,
         };
       }
@@ -61,22 +73,30 @@ export const computeFiscalClock = (accounts: SavingsAccount[], fiscalConfig: Fis
       if (!countdown) {
         // computeMaturityCountdown renvoie null pour "déjà mature" : ici c'est une info
         // à afficher, pas à masquer.
-        return { id: acc.id, name: acc.name, type: acc.type, date: '', timeLeft: 'Disponible', isAvailable: true };
+        return { ...base, status: 'free' };
       }
-      const years = Math.floor(countdown.monthsRemaining / 12);
-      const months = countdown.monthsRemaining % 12;
       return {
-        id: acc.id,
-        name: acc.name,
-        type: acc.type,
-        date: slashDay(countdown.maturityDate),
-        timeLeft: `${years > 0 ? years + 'a ' : ''}${months}m`,
-        isAvailable: false,
-        // « Bloqué » jusqu'à l'échéance au sens de l'impôt seulement : on le précise.
+        ...base,
+        status: 'tax',
+        date: countdown.maturityDate,
+        timeLeft: inYearsAndMonths(countdown.monthsRemaining),
         note: `Retirable avant, avec plus d'impôt${acc.type === AccountType.PEA ? ' (et le plan est clôturé)' : ''}. À l'échéance : ${describeMaturity(acc, countdown, fiscalConfig).detail}.`,
       };
     })
     .filter((item): item is FiscalClockItem => item !== null);
+
+/** La réponse en une phrase : ce qui devient libre ensuite, combien et quand. */
+export const fiscalClockSummary = (items: readonly FiscalClockItem[]): string => {
+  const waiting = items.filter(i => i.status !== 'free');
+  if (waiting.length === 0) return 'Tout peut être retiré sans surcoût.';
+  const dated = waiting.flatMap(i => (i.date ? [{ ...i, date: i.date }] : []));
+  const next = dated.sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (!next) return 'Une partie de votre argent est bloquée, à une date que Pécule ne connaît pas.';
+  const what = next.status === 'locked' ? 'débloqués' : 'libres de surcoût';
+  return next.amount >= 0.01
+    ? `${formatEUR(next.amount)} seront ${what} le ${longDay(next.date)} (${next.name}).`
+    : `${next.name} sera libre de surcoût le ${longDay(next.date)}.`;
+};
 
 // ---------------------------------------------------------------------------
 // Anniversaire fiscal : le jour où un PEA atteint son 5e anniversaire ou une assurance vie son 8e

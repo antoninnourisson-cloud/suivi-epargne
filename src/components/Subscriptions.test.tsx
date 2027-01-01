@@ -44,13 +44,13 @@ describe('Abonnement partagé et paiement en plusieurs fois', () => {
     render(<Harness initial={[]} />);
     fill("Nom de l'abonnement", 'Loyer');
     fill('Montant', '1050');
-    fill("Ma part, si c'est partagé (facultatif)", '1200');
+    fill("Votre part, si c'est partagé (facultatif)", '1200');
     submit();
     expect(screen.getByRole('alert').textContent).toMatch(/plus petite que le montant prélevé/);
-    fill("Ma part, si c'est partagé (facultatif)", '350');
+    fill("Votre part, si c'est partagé (facultatif)", '350');
     submit();
     const row = screen.getAllByRole('listitem')[0];
-    expect(flat(row.textContent)).toMatch(/Loyer.*ma part : 350/);
+    expect(flat(row.textContent)).toMatch(/Loyer.*votre part : 350/);
     expect(flat(row.textContent)).toMatch(/1 050/);
     expect(flat(screen.getByText('Mensuels').parentElement!.textContent)).toMatch(/^Mensuels350 € \/mois/);
   });

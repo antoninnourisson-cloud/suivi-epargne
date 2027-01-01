@@ -53,7 +53,7 @@ for (const n of VOLUMES)
     for (let i = 0; i < 3; i++) {
       const start = Date.now();
       await page.goto('/');
-      await expect(page.getByLabel('Mon épargne nette').first()).toBeVisible({ timeout: 90_000 });
+      await expect(page.getByLabel('Votre épargne').first()).toBeVisible({ timeout: 90_000 });
       opened.push(Date.now() - start);
       await page.waitForTimeout(5000);
       booted.push(await page.evaluate(() => Math.max(0, ...window.__blocs)));

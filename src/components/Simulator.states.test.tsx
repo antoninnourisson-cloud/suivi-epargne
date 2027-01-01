@@ -66,7 +66,7 @@ describe('Et si : fourchette', () => {
     expect(page()).toContain('Calcul de la fourchette…');
     wait(400);
     expect(page()).not.toContain('Calcul de la fourchette…');
-    expect(page()).toMatch(/\(\d+ mois, 1 000 tirages\.\)/);
+    expect(page()).toMatch(/\(\d+ mois, 1 000 essais\.\)/);
   });
 });
 

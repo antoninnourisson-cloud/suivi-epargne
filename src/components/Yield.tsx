@@ -13,7 +13,6 @@ import type { LoanOutflows } from '../lib/loan';
 import type { ProjectionHypotheses } from '../lib/performance';
 import { SplitProjectionCard } from './SplitProjectionCard';
 import { ProjectionAssumptionsNote } from './ProjectionAssumptionsNote';
-import { Term } from './glossary/Term';
 import { PageHeader } from './ui';
 import { useYieldModel } from './yield/useYieldModel';
 import { InterestSummary } from './yield/InterestSummary';
@@ -83,17 +82,7 @@ export const Yield: React.FC<YieldProps> = ({
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <PageHeader
-        title="Rendement"
-        subtitle={
-          <>
-            « Net » : après frais, impôt et <Term id="prelevements-sociaux">prélèvements sociaux</Term>. «&nbsp;Après{' '}
-            <Term id="inflation">inflation</Term>&nbsp;» : ce que gagne vraiment votre pouvoir d'achat. « Acquis » :
-            gagné depuis le 1er janvier (règle des <Term id="quinzaine">quinzaines</Term> pour les livrets) ; « Attendu
-            » : l'année complète si vos soldes ne bougent plus.
-          </>
-        }
-      />
+      <PageHeader title="Rendement" subtitle="Ce que vos comptes vous rapportent." />
 
       <InterestSummary
         currentYear={currentYear}

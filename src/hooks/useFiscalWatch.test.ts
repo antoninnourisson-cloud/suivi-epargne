@@ -321,12 +321,14 @@ describe('carte de la veille', () => {
         onApply: () => {},
       }),
     );
-    expect(screen.getByText('Source : IA Cloudflare (veille hebdomadaire du serveur)')).toBeTruthy();
+    expect(screen.getByText('Source : le serveur de Pécule, chaque semaine')).toBeTruthy();
     expect(screen.getByText(/Détail du relevé : 2 valeurs, 1 différente de l'app/)).toBeTruthy();
     expect(screen.getByText(/Dons : réponse illisible/)).toBeTruthy();
+    expect(screen.getAllByText('(différent de Pécule)')).toHaveLength(1);
+    expect(document.body.textContent).not.toMatch(/neurone|cliquez|= app|@cf|llama/i);
     expect(screen.getByRole('button', { name: /Vérifier maintenant/ })).toBeTruthy();
   });
-  it('affiche « Gemini (votre clé) » pour un relevé Gemini', async () => {
+  it('dit « Gemini, avec votre clé » pour un relevé Gemini', async () => {
     const { render, screen, cleanup } = await import('@testing-library/react');
     cleanup();
     const { createElement } = await import('react');
@@ -345,7 +347,7 @@ describe('carte de la veille', () => {
         onApply: () => {},
       }),
     );
-    expect(screen.getByText('Source : Gemini (votre clé)')).toBeTruthy();
+    expect(screen.getByText('Source : Gemini, avec votre clé')).toBeTruthy();
     expect(screen.queryByText(/Détail du relevé/)).toBeNull();
   });
 });

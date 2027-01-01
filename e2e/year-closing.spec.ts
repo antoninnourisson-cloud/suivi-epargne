@@ -159,7 +159,7 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
 
   test("après la restitution, les textes passent en solo sans rien changer d'autre", async ({ page, isMobile }) => {
     await openDemo(page);
-    const hero = page.getByRole('region', { name: 'Mon épargne nette' });
+    const hero = page.getByRole('region', { name: 'Votre épargne' });
     await expect(hero).toContainText('Votre part, hors capital de vos parents');
 
     await goTo(page, 'Part parentale', isMobile);

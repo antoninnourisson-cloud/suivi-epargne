@@ -64,6 +64,7 @@ test.describe('Comptes (démo)', () => {
     const perf = page.getByRole('table', { name: /rendement annuel de chaque placement/ });
     await expect(perf.getByRole('row', { name: /Assurance vie/ })).toContainText(/\/ an/);
     await expect(page.getByRole('table', { name: /après inflation/ })).toContainText(/après inflation [+-][\d,]+\s%/);
+    await page.getByRole('button', { name: 'Comment lire ce tableau' }).click();
     await expect(page.getByText(/selon l'INSEE/)).toBeVisible();
   });
 

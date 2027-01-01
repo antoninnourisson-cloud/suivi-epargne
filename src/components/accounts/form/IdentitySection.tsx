@@ -1,7 +1,7 @@
 // Fiche d'un compte : nom, type, banque et fiscalité du type.
 import { Info } from 'lucide-react';
 import { AccountType } from '../../../types';
-import { ACCOUNT_TYPE_LABELS } from '../../../lib/accountTypes';
+import { ACCOUNT_TYPE_LABELS, defaultAccountName } from '../../../lib/accountTypeNames';
 import { TextField } from '../../ui';
 import type { AccountDraft } from './useAccountDraft';
 
@@ -18,7 +18,7 @@ export const IdentitySection = ({ draft }: { draft: AccountDraft }) => {
           setName(e.target.value);
           touch('name');
         }}
-        placeholder={`${ACCOUNT_TYPE_LABELS[type]}${institution ? ` - ${institution}` : ''}`}
+        placeholder={defaultAccountName(type, institution)}
       />
       <TextField
         id="acc-type"

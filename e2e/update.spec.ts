@@ -27,11 +27,11 @@ test.describe('Actualiser les soldes (démo)', () => {
     await openUpdate(page, isMobile);
     const row = page.getByRole('button', { name: /^LDDS/ });
     await expect(row).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByLabel('Ma part sur LDDS')).toBeHidden();
+    await expect(page.getByLabel('Votre part sur LDDS')).toBeHidden();
     await row.focus();
     await page.keyboard.press('Enter');
     await expect(row).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByLabel('Ma part sur LDDS')).toBeVisible();
+    await expect(page.getByLabel('Votre part sur LDDS')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Tout enregistrer' })).toBeDisabled();
   });
 
@@ -52,7 +52,7 @@ test.describe('Actualiser les soldes (démo)', () => {
   test('un zéro de trop : confirmation demandée, « Corriger » revient à la saisie', async ({ page, isMobile }) => {
     await openUpdate(page, isMobile);
     await page.getByRole('button', { name: /^LDDS/ }).click();
-    await page.getByLabel('Ma part sur LDDS').fill('30000');
+    await page.getByLabel('Votre part sur LDDS').fill('30000');
     await page.getByRole('button', { name: 'Tout enregistrer' }).click();
     const dialog = page.getByRole('dialog', { name: /^Vraiment 30\s000\s€/ });
     await expect(dialog).toContainText(/Il y avait 3\s000\s€/);
@@ -65,7 +65,7 @@ test.describe('Actualiser les soldes (démo)', () => {
     await openUpdate(page, isMobile);
     await page.getByRole('button', { name: /^LDDS/ }).click();
     // Démo : LDDS à 3 000 €, sans part parentale.
-    await page.getByLabel('Ma part sur LDDS').fill('3250');
+    await page.getByLabel('Votre part sur LDDS').fill('3250');
     const row = page.getByRole('button', { name: /^LDDS/ });
     await expect(row).toContainText('en hausse de 250,00 €');
     await expect(page.getByText('1 compte modifié')).toBeVisible();
@@ -110,7 +110,7 @@ test.describe('Actualiser les soldes (démo)', () => {
     await page.getByRole('button', { name: /^LEP/ }).click();
     // Démo : LEP de 10 000 € à 2,5 %, sans mouvement ⇒ 250 € d'intérêts 2026, crédités au 31/12.
     await page.getByLabel('Date du relevé de LEP').fill('2027-01-04');
-    await page.getByLabel('Ma part sur LEP').fill('7800');
+    await page.getByLabel('Votre part sur LEP').fill('7800');
     const interest = page.getByLabel('Dont intérêts sur LEP');
     await expect(interest).toHaveValue('250');
     await expect(page.getByText(/le reste \(50,00\s€\) est un versement/)).toBeVisible();
@@ -132,7 +132,7 @@ test.describe('Actualiser les soldes (démo)', () => {
     await openUpdate(page, isMobile);
     await page.getByRole('button', { name: /^Assurance vie/ }).click();
     // Démo : 4 300 € dont 4 000 € versés.
-    await page.getByLabel('Ma part sur Assurance vie').fill('4500');
+    await page.getByLabel('Votre part sur Assurance vie').fill('4500');
     const cash = page.getByLabel('Dont argent versé sur Assurance vie');
     await expect(cash).toHaveValue('0');
     await page.getByLabel('Versements cumulés sur Assurance vie').fill('4150');
@@ -146,7 +146,7 @@ test.describe('Actualiser les soldes (démo)', () => {
   test('la saisie survit à un changement d’écran, et « Abandonner » l’efface', async ({ page, isMobile }) => {
     await openUpdate(page, isMobile);
     await page.getByRole('button', { name: /^LDDS/ }).click();
-    await page.getByLabel('Ma part sur LDDS').fill('12345');
+    await page.getByLabel('Votre part sur LDDS').fill('12345');
     await expect(page.getByText('1 compte modifié')).toBeVisible();
     if (isMobile)
       await page
@@ -161,17 +161,17 @@ test.describe('Actualiser les soldes (démo)', () => {
         .getByRole('button', { name: 'Actualiser', exact: true })
         .click();
     else await page.locator('aside').getByRole('button', { name: 'Actualiser les soldes', exact: true }).click();
-    await expect(page.getByLabel('Ma part sur LDDS')).toHaveValue('12345');
+    await expect(page.getByLabel('Votre part sur LDDS')).toHaveValue('12345');
     await expect(page.getByText('1 compte modifié (saisie restaurée)')).toBeVisible();
     await page.getByRole('button', { name: 'Abandonner' }).click();
     await expect(page.getByText(/compte modifié/)).toBeHidden();
-    await expect(page.getByLabel('Ma part sur LDDS')).toHaveValue('3000');
+    await expect(page.getByLabel('Votre part sur LDDS')).toHaveValue('3000');
   });
 
   test('une saisie illisible est refusée, jamais enregistrée comme 0 €', async ({ page, isMobile }) => {
     await openUpdate(page, isMobile);
     await page.getByRole('button', { name: /^LDDS/ }).click();
-    await page.getByLabel('Ma part sur LDDS').fill('1.234,56');
+    await page.getByLabel('Votre part sur LDDS').fill('1.234,56');
     await expect(page.getByText('Montant non reconnu : écrivez par exemple 1 250.')).toBeVisible();
     await page.getByRole('button', { name: 'Tout enregistrer' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'LDDS :' })).toContainText('Montant non reconnu');

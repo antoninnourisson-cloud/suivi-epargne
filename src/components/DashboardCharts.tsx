@@ -72,7 +72,7 @@ export const StackedSavingsChart: React.FC<StackedProps> = ({
 
   const summary =
     first && last
-      ? describeEvolution('Votre épargne nette', totalOf(first), totalOf(last), first.date, last.date)
+      ? describeEvolution('Votre épargne', totalOf(first), totalOf(last), first.date, last.date)
       : 'Aucune donnée sur cette période.';
 
   const legendItems = accounts.map(a => ({
@@ -102,7 +102,7 @@ export const StackedSavingsChart: React.FC<StackedProps> = ({
       legend={<ChartLegend items={legendItems} label="Comptes, solde à la fin de la période" />}
       table={
         <DataTable
-          caption="Votre épargne nette par compte, un relevé par mois (le dernier disponible)"
+          caption="Votre épargne par compte, un relevé par mois (le dernier disponible)"
           columns={columns}
           rows={tableRows}
           rowKey={p => p.date}
@@ -120,7 +120,7 @@ export const StackedSavingsChart: React.FC<StackedProps> = ({
                     <stop offset="0%" stopColor={color} stopOpacity={0.42} />
                     <stop offset="100%" stopColor={color} stopOpacity={0.14} />
                   </linearGradient>
-                  {/* Hachures à 45° ton sur ton : épargne bloquée ou disponible avec impôt. */}
+                  {/* Hachures à 45° ton sur ton : épargne bloquée ou retirable avec impôt. */}
                   <pattern
                     id={`${uid}-s-${acc.id}`}
                     patternUnits="userSpaceOnUse"
@@ -201,7 +201,7 @@ export const StackedSavingsChart: React.FC<StackedProps> = ({
 
 /**
  * Répartition par établissement. Les montants reçus sont VOTRE PART (hors capital de vos
- * parents), comme la carte « Mon épargne nette » : le graphique le dit explicitement, il
+ * parents), comme la carte « Votre épargne » : le graphique le dit explicitement, il
  * n'est donc plus comparé aux soldes complets des comptes.
  */
 export const InstitutionChart: React.FC<{ data: { name: string; value: number }[]; withParents?: boolean }> = ({

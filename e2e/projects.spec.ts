@@ -30,6 +30,7 @@ test('deux emplois comparés : la différence suit le salaire de l’offre', asy
 
 test('un mot souligné s’explique, puis un autre ; la loupe trouve les mots', async ({ page }) => {
   await openDemo(page, 'yield');
+  await page.getByRole('button', { name: 'Comment lire ce tableau' }).click();
   await page
     .getByRole('button', { name: /^prélèvements sociaux/ })
     .first()

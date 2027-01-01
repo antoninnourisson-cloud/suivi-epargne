@@ -77,6 +77,14 @@ const amountOf = (e: AgendaEvent) => {
   if (e.amount === undefined) return null;
   if (e.kind === 'subscription') return <MoneyText value={-e.amount} signed />;
   if (e.kind === 'recurring') return <MoneyText value={e.amount} signed tone="flow" />;
+  // Ce qu'il faut placer, jamais la paie elle-même. Le mot est sous le montant : à côté, il sortait de la ligne à 200 %.
+  if (e.kind === 'payday')
+    return (
+      <span className="block text-right text-on-surface">
+        <MoneyText value={e.amount} />{' '}
+        <span className="block text-xs font-normal text-on-surface-variant">à placer</span>
+      </span>
+    );
   return <MoneyText value={e.amount} className="text-on-surface" />;
 };
 
@@ -134,9 +142,10 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
         <span className="flex-1 min-w-0">
           {/* Montant sur la ligne du titre : la date et le détail ont toute la largeur en dessous
             (à 320 px, une colonne de montant les cassait en trois lignes). */}
-          <span className="flex items-baseline justify-between gap-x-3">
-            <span className="min-w-0 text-sm font-medium text-on-surface break-words">{e.title}</span>
-            {amount && <span className="shrink-0 text-sm font-medium">{amount}</span>}
+          <span className="flex flex-wrap items-baseline gap-x-3">
+            {/* Moins de 8rem à côté du montant (texte à 200 %) : le montant passe dessous. */}
+            <span className="flex-1 basis-32 min-w-0 text-sm font-medium text-on-surface break-words">{e.title}</span>
+            {amount && <span className="ml-auto shrink-0 text-sm font-medium">{amount}</span>}
           </span>
           {/* « 14 oct. · dans 5 jours » sous le titre, sans couper la date. */}
           <span className="block text-xs text-on-surface-variant">
@@ -156,7 +165,7 @@ export const Agenda: React.FC<AgendaProps> = ({ data, onOpen }) => {
     <div className="space-y-6 animate-fade-in">
       <PageHeader
         title="Agenda"
-        subtitle="Les douze prochains mois : paies, prélèvements, révisions de taux et rendez-vous fiscaux. Les abonnements mensuels sont affichés sur deux mois."
+        subtitle="Vos douze prochains mois, avec les trois prochaines paies et deux mois d'abonnements."
         actions={
           <Button variant="tonal" aria-haspopup="dialog" onClick={() => setCalendarOpen(true)}>
             <CalendarPlus className="w-4 h-4" aria-hidden="true" /> Mettre dans Google Agenda

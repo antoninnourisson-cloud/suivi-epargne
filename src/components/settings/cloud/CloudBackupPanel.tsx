@@ -1,6 +1,8 @@
 // Panneau de Paramètres « Sauvegarde de secours chiffrée » : mise en page, un composant par mode.
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
+import { Term } from '../../glossary/Term';
+import { Disclosure } from '../../pilot/Disclosure';
 import { LoadFailure, StateView } from '../../ui';
 import { CardSubheading, Hint } from '../SettingsCard';
 import { RecoveryCodeCheck } from '../RecoveryCodeCheck';
@@ -39,12 +41,15 @@ export const CloudBackupPanel: React.FC<CloudBackupPanelProps> = props => {
     <div className="pt-5 mt-5 border-t border-outline-variant" data-testid="cloud-backup-panel">
       <CardSubheading icon={ShieldCheck}>Sauvegarde de secours chiffrée</CardSubheading>
       <Hint className="mt-1">
-        Une copie de vos données, chiffrée sur cet appareil avant l'envoi, gardée par le serveur de Pécule au cas où le
-        fichier Drive serait abîmé ou supprimé. Le serveur ne peut pas la lire : seul votre{' '}
-        <strong className="font-medium text-on-surface">code de secours</strong> permet de la déchiffrer. Envoi
-        automatique au plus une fois par semaine si vos données ont changé ; le serveur garde les copies récentes et au
-        moins une par mois sur un an, et ne les efface jamais sur-le-champ (7 jours de délai, annulable).
+        Une <Term id="copie-secours">copie que seul votre code de secours peut rouvrir</Term>, au cas où le fichier
+        Drive serait perdu.
       </Hint>
+      <Disclosure title="En savoir plus" appearance="inline" headingLevel={4}>
+        <Hint>
+          Une copie part au plus une fois par semaine, si vos données ont changé. Le serveur garde les copies récentes
+          et au moins une par mois sur un an. Il ne les efface jamais sur-le-champ : vous avez 7 jours pour annuler.
+        </Hint>
+      </Disclosure>
 
       {deletion && <CloudDeletionNotice deletion={deletion} busy={busy} onCancel={panel.cancelDeletion} />}
 

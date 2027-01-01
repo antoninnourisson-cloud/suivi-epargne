@@ -108,7 +108,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId }) 
         withPicker.showPicker();
         return;
       } catch (e) {
-        ignore('sélecteur refusé : le clic juste après prend le relais')(e);
+        ignore('sélecteur refusé : le calendrier ordinaire prend le relais juste après')(e);
       }
     }
     el.focus();
@@ -156,7 +156,7 @@ export const PayslipDraftCard: React.FC<DraftCardProps> = ({ imp, keysNoteId }) 
                 <PenLine className="w-4 h-4" aria-hidden="true" /> Saisir à la main
               </Button>
             </div>
-            <p className="text-xs text-on-surface-variant">L'analyse utilise votre quota Gemini, à chaque clic.</p>
+            <p className="text-xs text-on-surface-variant">Chaque analyse utilise votre quota Gemini.</p>
             {draft.localFile && (
               <p className="text-xs text-on-surface-variant">
                 Fiche lue sur cet appareil : elle n'est pas copiée sur votre Drive. Seuls son nom et les montants

@@ -202,7 +202,7 @@ export const buildYearInReview = (data: GlobalAppData, year: number, today: Date
   const kept = keptInYear > 0 ? `, dont ${eur(keptInYear)} de vos parents, que vous gardez` : '';
   pages.push({
     id: 'net',
-    label: 'Épargne nette',
+    label: 'Votre épargne',
     value: eur(review.netEnd),
     text:
       netStart < 1 && added >= 1

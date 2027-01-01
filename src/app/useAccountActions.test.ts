@@ -471,6 +471,11 @@ describe('Pilotage, veille fiscale, relevés', () => {
     expect(dialog.open).not.toHaveBeenCalled();
     act(() => result.current.applyPayslip({ id: 'p', fileName: 'f.pdf', extracted: { grossAmount: 2000 } } as never));
     expect(dialog.open.mock.calls[0][0].message).toContain('de cette fiche');
+    // Le mois en toutes lettres, avec l'élision, jamais son code (AUDIT-UX-28).
+    const dated = { id: 'p', fileName: 'f.pdf', extracted: { grossAmount: 2000, period: '2026-08' } };
+    act(() => result.current.applyPayslip(dated as never));
+    expect(dialog.open.mock.calls[1][0].message).toContain("de la fiche d'août 2026");
+    expect(dialog.open.mock.calls[1][0].message).not.toContain('2026-08');
   });
 
   it('retour à l’estimation théorique', () => {

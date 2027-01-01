@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.01-7',
+    date: '2027-01-01',
+    title: 'Moins de texte, et un seul mot par chose',
+    items: [
+      'Rendement et « Et si… » ont deux fois moins de texte. Les explications sont dans « Comment c’est calculé ».',
+      'Le même argent porte le même nom partout : « Votre épargne » pour le total, « Votre part » sur un compte, « Capital de vos parents » pour le leur.',
+      'Calendrier fiscal : une assurance vie ou un PEA que vous pouvez retirer n’est plus « Bloqué », mais « Retirable avec impôt ». Une phrase dit ce qui se libère ensuite.',
+      'L’Agenda écrit « 773 € à placer » à côté de votre paie : c’est ce qu’il y a à répartir, pas la paie.',
+      'Les mots de Pécule s’expliquent aussi : touchez un mot souligné (OFX, Gemini, sauvegarde de secours…) ou cherchez-le avec la loupe. Sur ordinateur, le survol suffit.',
+      'Un relevé à lire ? L’écran dit en deux lignes ce qui reste sur votre appareil et ce qui part chez Google.',
+    ],
+  },
+  {
     version: '2027.01.01-6',
     date: '2027-01-01',
     title: 'Un Accueil presque deux fois plus court',

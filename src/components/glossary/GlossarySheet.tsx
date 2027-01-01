@@ -1,4 +1,4 @@
-// Un mot de finance expliqué avec les chiffres de l'utilisateur, puis la liste des autres mots
+// Un mot expliqué avec les chiffres de l'utilisateur, puis la liste des autres mots
 // (textes et calculs : lib/glossary).
 import React, { useEffect, useRef, useState } from 'react';
 import { findWord, GLOSSARY, type WordContext, type WordId } from '../../lib/glossary';
@@ -42,16 +42,22 @@ export const GlossarySheet: React.FC<Props> = ({ wordId, onClose, ...context }) 
           <p className="text-base">{mine}</p>
         </Notice>
       )}
-      <section aria-label="Autres mots" className="mt-6">
-        <h3 className="text-sm font-medium text-on-surface-variant">Autres mots</h3>
-        <div className="mt-2 flex flex-wrap gap-x-2 gap-y-4 py-1">
-          {GLOSSARY.filter(w => w.id !== word.id).map(w => (
-            <Chip key={w.id} kind="suggestion" onClick={() => setCurrent(w.id)}>
-              {w.word}
-            </Chip>
-          ))}
-        </div>
-      </section>
+      {/* La famille du mot lu d'abord : finance, ou Pécule. */}
+      {(word.app ? [true, false] : [false, true]).map(app => {
+        const title = app ? 'Les mots de Pécule' : "Les mots de l'argent et de l'impôt";
+        return (
+          <section key={title} aria-label={title} className="mt-6">
+            <h3 className="text-sm font-medium text-on-surface-variant">{title}</h3>
+            <div className="mt-2 flex flex-wrap gap-x-2 gap-y-4 py-1">
+              {GLOSSARY.filter(w => w.id !== word.id && !!w.app === app).map(w => (
+                <Chip key={w.id} kind="suggestion" onClick={() => setCurrent(w.id)}>
+                  {w.word}
+                </Chip>
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </Modal>
   );
 };

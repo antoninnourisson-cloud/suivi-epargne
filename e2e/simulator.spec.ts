@@ -67,6 +67,8 @@ test.describe('Simulateur « Et si… » (démo)', () => {
 
       await openDemo(page);
       await goTo(page, 'Et si…', isMobile);
+      // L'explication est repliée, à un toucher.
+      await page.getByRole('button', { name: "Comment c'est calculé" }).first().click();
       const note = page.getByText(/Fourchette tirée de vos propres mois passés/);
       await expect(note).toBeVisible();
       // Ce que la fourchette représente : le rythme d'épargne, pas les marchés.

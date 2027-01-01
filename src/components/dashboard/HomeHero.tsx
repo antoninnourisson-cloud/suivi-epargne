@@ -41,8 +41,8 @@ export const HomeHero = ({ figures, hasParentalCapital }: HomeHeroProps) => {
 
   return (
     <HeroCard
-      regionLabel="Mon épargne nette"
-      label="Mon épargne nette"
+      regionLabel="Votre épargne"
+      label="Votre épargne"
       value={<CountUpAmount amount={mySavings} />}
       delta={<DeltaBadge value={delta30} period="sur 30 jours" />}
       // Mode solo (après la restitution) : plus de mention des parents.

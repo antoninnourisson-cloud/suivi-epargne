@@ -133,7 +133,7 @@ test.describe('Affichage (démo)', () => {
     await openDemo(page);
     const main = page.locator('main');
     // Désactivé par défaut : les montants sont lisibles.
-    await expect(main.getByText('Mon épargne nette').first()).toBeVisible();
+    await expect(main.getByText('Votre épargne').first()).toBeVisible();
     expect(await main.innerText()).not.toContain('••••');
 
     const eye = page.getByRole('button', { name: 'Masquer les montants' }).filter({ visible: true });
@@ -327,6 +327,17 @@ function faults(): string[] {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || el.closest('.sr-only')) continue;
     if ((r.right > window.innerWidth + 1 || r.left < -1) && !clipped(el)) found.add(`dépasse : ${name(el)}`);
+    // Un mot réparti sur trois lignes ou plus : sa colonne est trop étroite pour être lue.
+    for (const n of el.childNodes) {
+      if (n.nodeType !== Node.TEXT_NODE) continue;
+      for (const m of (n.textContent ?? '').matchAll(/\p{L}{3,20}/gu)) {
+        const range = document.createRange();
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        if (new Set([...range.getClientRects()].map(b => Math.round(b.top))).size > 2)
+          found.add(`en colonne : ${name(el)}`);
+      }
+    }
     if (el.tagName !== 'BUTTON') continue;
     const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n = words.nextNode(); n; n = words.nextNode()) {
