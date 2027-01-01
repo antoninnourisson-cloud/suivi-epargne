@@ -444,7 +444,7 @@ Constats fermés : 164 sur 213 (lot 3.5 : AUDIT-UI-14, 17, AUDIT-UX-01, 11 ; lot
     - Série complète après chaque montée de version ; build comparé en taille.
   - **Gestes du propriétaire** (dans le navigateur ou sur le téléphone, jamais par Claude)
     - GitHub → Settings → Rules : exiger les deux travaux de bout en bout, protéger les tags `v*`.
-  - **Avancement** (31 décembre 2026) : les quatre premiers critères sont remplis. Versions à jour (fichier principal 320,05 → 316,90 kB, démarrage 752,13 → 746,99 kB). Laissés de côté : `@vitejs/plugin-react` 6.4 (conflit connu avec une dépendance facultative, MAINTENANCE.md § 4), les versions de moins d'une semaine, les versions majeures (ESLint 10, TypeScript 7 : calendrier de MAINTENANCE.md). La surveillance relit chaque matin les protections du dépôt. **Restent** : le réglage GitHub ci-dessus (AUDIT-CI-01), puis passer `A REGLER` en `ECHEC` dans `scripts/check-repo-rules.mjs` ; la décision sur le certificat, étude et recommandation dans MAINTENANCE.md § 8.
+  - **Avancement** (31 décembre 2026) : les quatre premiers critères sont remplis. Versions à jour (fichier principal 320,05 → 316,90 kB, démarrage 752,13 → 746,99 kB). `@vitejs/plugin-react` 6.4, laissé de côté ce jour-là, est passé le 1er janvier 2027. Laissées de côté : les versions de moins d'une semaine, les versions majeures (ESLint 10, TypeScript 7 : calendrier de MAINTENANCE.md). La surveillance relit chaque matin les protections du dépôt. **Restent** : le réglage GitHub ci-dessus (AUDIT-CI-01), puis passer `A REGLER` en `ECHEC` dans `scripts/check-repo-rules.mjs` ; la décision sur le certificat, étude et recommandation dans MAINTENANCE.md § 8.
 
 <a id="lot-2-3"></a>
 
