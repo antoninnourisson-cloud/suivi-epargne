@@ -227,6 +227,11 @@ describe('délai après des échecs', () => {
     expect(getPinCooldownSeconds()).toBe(0);
   });
 
+  it('horloge remise à l’heure après des échecs : l’attente ne dure pas jusqu’à la date de ces échecs', () => {
+    setFails(9, NOW + 3 * 24 * 3600 * 1000);
+    expect(getPinCooldownSeconds()).toBe(0);
+  });
+
   it('un compteur illisible ne bloque pas', () => {
     localStorage.setItem(FAILS, '{pas du json');
     expect(getPinCooldownSeconds()).toBe(0);

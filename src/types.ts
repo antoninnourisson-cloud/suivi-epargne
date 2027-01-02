@@ -393,7 +393,7 @@ export interface ParentalRestitution {
   };
 }
 
-/** Prêt étudiant (lib/loan) : l'échéancier part du prochain prélèvement connu, puis suit le calendrier. */
+// Prêt étudiant (lib/loan) : l'échéancier part du prochain prélèvement connu, puis suit le calendrier.
 /** Qui paie une mensualité : vos parents, votre paie, ou la somme réservée. */
 export type LoanPayer = 'parents' | 'pay' | 'reserve';
 export interface LoanPayment {

@@ -76,7 +76,6 @@ interface SimulatorProps {
   /** Prêt étudiant, et vos mensualités à venir (lib/loan, loanOutflows). */
   loan?: StudentLoan;
   loanOut?: LoanOutflows;
-  /** Paies déclarées, et montant fixe d'épargne par paie : vos mois passés, pour la fourchette. */
   /** Paies déclarées : obligatoire, un oubli changerait les mois passés de la fourchette (AUDIT-TIME-10). */
   pays: PayRecord[] | undefined;
   fixedSavings?: boolean;

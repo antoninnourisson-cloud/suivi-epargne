@@ -23,14 +23,14 @@ export interface ReplaceTarget {
   revision: string | null;
 }
 
+/** « Chercher à nouveau » : fichier ouvert ; toujours le même problème ; Drive n'a pas pu être consulté (rien n'est su). */
+export type FindOutcome = 'found' | 'still' | 'unreachable';
+
 /**
  * Résultat d'une action de la fenêtre de choix. 'found' : un fichier lisible est réapparu, il est ouvert et
  * rien d'autre n'a été fait ; 'opened' : le fichier vide est ouvert tel quel ; 'invalid' : copie de
  * l'appareil inutilisable ; 'backup-invalid' : copie mensuelle inutilisable.
  */
-/** « Chercher à nouveau » : fichier ouvert ; toujours le même problème ; Drive n'a pas pu être consulté (rien n'est su). */
-export type FindOutcome = 'found' | 'still' | 'unreachable';
-
 export type MissingFileOutcome =
   'done' | 'found' | 'opened' | 'failed' | 'set-aside-failed' | 'invalid' | 'backup-invalid';
 

@@ -155,13 +155,13 @@ const DAY_SECONDS = 24 * 3600;
 /** Durée maximale gardée par le service de Google, 28 jours (firebase.google.com/docs/cloud-messaging/customize-messages/setting-message-lifespan). */
 export const MAX_PUSH_DAYS = 28;
 
+/** Délai maximal (ms) d'un envoi au service push. */
+const PUSH_TIMEOUT_MS = 15_000;
+
 /**
  * Envoie un message. Renvoie le statut HTTP du service de push : 404/410 signifient que
  * l'abonnement n'existe plus (appareil désinscrit) et doit être supprimé par l'appelant.
  */
-/** Délai maximal (ms) d'un envoi au service push. */
-const PUSH_TIMEOUT_MS = 15_000;
-
 export const sendPush = async (
   subscription: PushSubscriptionJSON,
   message: PushMessage,

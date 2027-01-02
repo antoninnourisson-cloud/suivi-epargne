@@ -27,8 +27,7 @@ import { QuickAddPageButton } from './QuickAddFab';
 interface AccountsViewProps {
   accounts: SavingsAccount[];
   fiscalConfig: FiscalConfig;
-  /** Mise à jour des taux des livrets (à partir de l'état le plus récent). */
-  /** Commande officielle pour mettre à jour les taux avec toast et « Annuler ». */
+  /** Met à jour les taux des livrets (à partir de l'état le plus récent), avec un message et « Annuler ». */
   onApplyRates: (input: RateChangesInput, onUndo?: () => void) => string | null;
   setView: (v: View) => void;
   editingAccount: SavingsAccount | undefined;

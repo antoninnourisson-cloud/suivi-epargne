@@ -62,7 +62,19 @@ Au départ, 197 constats : 211 observations relues une à une, dont les doublons
 Relecture contradictoire du code publié. Défauts nés des lots ou oubliés par eux, reproduits puis corrigés le jour même (« relecture des lots 1.2 à 1.5 » dans l'historique Git) :
 
 | Défaut | Gravité | Correction | Protégé par |
+|---|---|---|### Contre-audit du 2 janvier 2027 (lot 5.5)
+
+Relecture du code sans lire d'abord les conclusions ci-dessus, et installation dans un dossier vide en suivant seulement le README : installation, démo, types, lint, 5 735 tests et build réussis. Aucun secret actif, aucune donnée réelle, aucune faille connue dans les dépendances. Défauts trouvés, reproduits puis corrigés :
+
+| Défaut | Gravité | Correction | Protégé par |
 |---|---|---|---|
+| Clôture de l'année : « Voir votre année » n'ouvrait pas le bilan quand l'écran mettait un peu de temps à charger (l'année était écrite dans l'adresse, que la fermeture de la feuille efface) | moyenne | la demande attend en mémoire (`yearRequest.ts`) | `YearInReviewCard.test.tsx`, `e2e/year-closing.spec.ts` |
+| Retour juste après un changement d'écran y renvoyait aussitôt | moyenne | un écran choisi n'est plus remplacé par le dernier écran enregistré (`useAppNavigation.ts`) | `useAppNavigation.test.tsx`, `e2e/back-gesture.spec.ts` |
+| Barème de l'impôt 2027 absent, publié par service-public.gouv.fr | moyenne | barème ajouté, proposé et jamais appliqué d'office | `finance.test.ts`, `fiscalWatch.test.ts` |
+| Code faux tapé avec une horloge en avance : des heures d'attente une fois l'heure corrigée | faible | l'attente ne compte que le temps écoulé (`appLockService.ts`) | `appLockService.test.ts` |
+| Dix commentaires placés au-dessus de la mauvaise fonction | faible | remis à leur place | relecture |
+
+---|
 | Annuler « Tout est fait » après avoir décoché une ligne laissait le compte courant faux | élevée | `undoWithReading` (`commands/pay.ts`) remet le constat à sa place avant d'annuler, ou refuse | `pay.test.ts` |
 | Paie supprimée puis ressaisie le même mois : annuler la première touchait la seconde | élevée | même mouvement de constat exigé | `pay.test.ts`, `invariants.test.ts` (graine 1933) |
 | Fiche d'un compte : changer seulement la part des parents changeait le total | élevée | `mergeTouchedOnExisting` garde le total de la banque | `movements.test.ts`, `invariants.test.ts` |

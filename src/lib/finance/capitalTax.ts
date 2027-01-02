@@ -41,12 +41,6 @@ export interface CapitalTaxBreakdown {
 }
 
 /**
- * Répartit des intérêts/gains bruts entre prélèvements sociaux, impôt sur le revenu et net
- * réel, selon le type de compte et son ancienneté par rapport aux seuils légaux configurés.
- *
- * `asOfDate` est injectable pour les tests (sinon non-déterministe).
- */
-/**
  * Ancienneté d'un compte en années, alignée sur le calendrier : la partie entière est le
  * nombre d'anniversaires d'ouverture passés (5 ans pile le jour du 5e anniversaire, ni la
  * veille ni le lendemain), la partie décimale la progression vers le suivant.
@@ -162,6 +156,12 @@ const afterYearlyCharges = <T extends { type: AccountType; euroFundPct?: number 
   };
 };
 
+/**
+ * Répartit des intérêts/gains bruts entre prélèvements sociaux, impôt sur le revenu et net
+ * réel, selon le type de compte et son ancienneté par rapport aux seuils légaux configurés.
+ *
+ * `asOfDate` est injectable pour les tests (sinon non-déterministe).
+ */
 export const computeCapitalGainsTax = (
   account: { type: AccountType; openingDate?: string; euroFundPct?: number },
   grossInterest: number,

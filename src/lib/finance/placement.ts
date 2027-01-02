@@ -24,11 +24,6 @@ export const payslipSuperNet = (e: PayslipExtractedData): number | undefined =>
   (e.netAmount !== undefined && e.incomeTaxWithheld !== undefined ? e.netAmount - e.incomeTaxWithheld : undefined);
 
 /**
- * Capacité d'épargne mensuelle théorique : super net − charges fixes − loisirs − projets.
- * Le super net vient de la fiche de paie de référence si elle en donne un, sinon de la
- * formule (même règle que le Pilotage).
- */
-/**
  * Paie mensuelle nette (« super net ») : fiche de paie de référence, sinon la formule, avec les
  * règles de `year` (année de la paie : payYearOf, lib/payCalendar).
  */
@@ -48,6 +43,11 @@ export const computeMonthlyPay = (data: GlobalAppData, year?: number): number =>
   return (payslip && payslipSuperNet(payslip.extracted)) ?? formula;
 };
 
+/**
+ * Capacité d'épargne mensuelle théorique : super net − charges fixes − loisirs − projets.
+ * Le super net vient de la fiche de paie de référence si elle en donne un, sinon de la
+ * formule (même règle que le Pilotage).
+ */
 export const computeMonthlySavingsCapacity = (data: GlobalAppData, year?: number): number => {
   const c = data.config || ({} as GlobalAppData['config']);
   const superNet = computeMonthlyPay(data, year);

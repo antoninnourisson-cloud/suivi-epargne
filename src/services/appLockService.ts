@@ -198,7 +198,10 @@ export const getPinCooldownSeconds = (): number => {
     const { count, at } = JSON.parse(raw);
     if (!count || count < 4) return 0;
     const waitMs = Math.min(60_000, 2 ** (count - 3) * 1000);
-    return Math.max(0, Math.ceil((at + waitMs - clockMs()) / 1000));
+    const elapsed = clockMs() - at;
+    // Dernier échec daté du futur : l'horloge a été remise à l'heure. Attendre de la rattraper bloquerait
+    // des heures ou des jours ; l'avancer suffirait de toute façon à sauter l'attente.
+    return elapsed < 0 ? 0 : Math.max(0, Math.ceil((waitMs - elapsed) / 1000));
   } catch (e) {
     return ignore("compteur d'essais illisible : pas d'attente", 0)(e);
   }

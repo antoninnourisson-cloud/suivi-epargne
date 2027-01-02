@@ -144,13 +144,13 @@ export const transportExemptShare = (year: number, cfg: Pick<FiscalConfig, 'tran
     ? TRANSPORT_TEMPORARY_EXEMPT_SHARE
     : TRANSPORT_MANDATORY_SHARE;
 
+/** Pourcentage saisi, ramené entre 0 et 100 (illisible : 0). */
+export const clampPercent = (v: number): number => Math.min(100, Math.max(0, Number.isFinite(v) ? v : 0));
+
 /**
  * Remboursement transport mensuel, découpé en part exonérée et part imposable (celle qui
  * dépasse le plafond d'exonération de l'année). Avantage inactif : 0 et 0.
  */
-/** Pourcentage saisi, ramené entre 0 et 100 (illisible : 0). */
-export const clampPercent = (v: number): number => Math.min(100, Math.max(0, Number.isFinite(v) ? v : 0));
-
 export const splitTransportRefund = (
   navigo: WorkBenefits['navigo'],
   year: number,
