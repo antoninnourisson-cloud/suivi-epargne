@@ -31,6 +31,29 @@ let debt = 0;
 /** Entrées de fenêtres reprises par un changement d'écran (replaceState) : plus rien à retirer. */
 let surrendered = 0;
 
+/**
+ * Un retour demandé n'est pas immédiat : jusqu'à son `popstate`, le sommet de l'historique est encore
+ * l'entrée à retirer. Ce qui écrit dans l'historique entre-temps attend, sinon un écran ouvert dès la
+ * fermeture d'une feuille perdrait son entrée, et Retour quitterait l'app.
+ */
+const waiting: (() => void)[] = [];
+let overdue: ReturnType<typeof setTimeout> | undefined;
+/** Un navigateur qui ne répondrait pas ne bloque pas les écrans suivants. */
+const POP_TIMEOUT_MS = 2000;
+const flush = () => {
+  clearTimeout(overdue);
+  overdue = undefined;
+  while (expected === 0) {
+    const next = waiting.shift();
+    if (!next) return;
+    next();
+  }
+};
+const whenSettled = (write: () => void) => {
+  if (expected === 0) write();
+  else waiting.push(write);
+};
+
 type PopHandler = () => void;
 const modalHandlers: PopHandler[] = [];
 let navHandler: ((state: PecState) => void) | null = null;
@@ -39,6 +62,7 @@ let listening = false;
 const onPop = () => {
   if (expected > 0) {
     expected--;
+    flush();
     return;
   }
   const top = modalHandlers[modalHandlers.length - 1];
@@ -56,13 +80,14 @@ const listen = () => {
 };
 
 /** Pose l'entrée d'une fenêtre (à son ouverture ou quand un Retour refusé la remet). */
-export const pushModalEntry = () => {
-  try {
-    window.history.pushState({ pecModal: true, pecNav: navDepth } satisfies PecState, '');
-  } catch (e) {
-    ignore("historique indisponible : le bouton retour quitte l'app")(e);
-  }
-};
+export const pushModalEntry = () =>
+  whenSettled(() => {
+    try {
+      window.history.pushState({ pecModal: true, pecNav: navDepth } satisfies PecState, '');
+    } catch (e) {
+      ignore("historique indisponible : le bouton retour quitte l'app")(e);
+    }
+  });
 
 /** Enregistre la fenêtre la plus haute ; renvoie le retrait de l'écouteur. */
 export const registerModal = (handler: PopHandler): (() => void) => {
@@ -79,7 +104,9 @@ export const registerModal = (handler: PopHandler): (() => void) => {
  * l'entrée est retirée ici, dès que plus aucune fenêtre n'est ouverte (sinon elle est
  * « due » et partira avec la dernière).
  */
-export const releaseModalEntry = (entryPopped: boolean) => {
+export const releaseModalEntry = (entryPopped: boolean) => whenSettled(() => removeEntry(entryPopped));
+
+const removeEntry = (entryPopped: boolean) => {
   if (!entryPopped) {
     if (surrendered > 0) surrendered--;
     else debt++;
@@ -95,6 +122,10 @@ export const releaseModalEntry = (entryPopped: boolean) => {
   expected++;
   try {
     window.history.go(-n);
+    overdue = setTimeout(() => {
+      expected = 0;
+      flush();
+    }, POP_TIMEOUT_MS);
   } catch {
     expected--;
   }
@@ -125,14 +156,16 @@ export const registerNav = (handler: (state: PecState) => void): (() => void) =>
 export const pushNavEntry = (): number => {
   const depth = navDepth + 1;
   const state: PecState = { pecNav: depth };
-  try {
-    if (readState().pecModal) {
-      window.history.replaceState(state, '');
-      surrendered++;
-    } else window.history.pushState(state, '');
-  } catch (e) {
-    ignore("historique indisponible : le bouton retour quitte l'app")(e);
-  }
+  whenSettled(() => {
+    try {
+      if (readState().pecModal) {
+        window.history.replaceState(state, '');
+        surrendered++;
+      } else window.history.pushState(state, '');
+    } catch (e) {
+      ignore("historique indisponible : le bouton retour quitte l'app")(e);
+    }
+  });
   navDepth = depth;
   return depth;
 };

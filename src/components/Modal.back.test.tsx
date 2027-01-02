@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { getNavDepth, pushNavEntry, registerNav } from '../app/backHistory';
 import { Modal } from './Modal';
 
 const settle = () => new Promise<void>(r => setTimeout(r, 30));
@@ -55,6 +56,30 @@ describe('Geste Retour', () => {
     await vi.waitFor(() => expect(entryState()?.pecModal).toBeFalsy());
     await settle();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('écran changé dès la fermeture : un Retour revient à l’écran d’avant', async () => {
+    const onNav = vi.fn();
+    const stop = registerNav(onNav);
+    const sheet = (open: boolean) => (
+      <Modal open={open} onClose={() => {}} label="Feuille">
+        <button>Ok</button>
+      </Modal>
+    );
+    const { rerender } = render(sheet(true));
+    const before = getNavDepth();
+    rerender(sheet(false));
+    // Le navigateur n'a pas encore retiré l'entrée de la feuille.
+    expect(entryState()?.pecModal).toBe(true);
+    const depth = pushNavEntry();
+    expect(depth).toBe(before + 1);
+    await vi.waitFor(() => expect(window.history.state).toEqual({ pecNav: depth }));
+    await settle();
+    expect(window.history.state).toEqual({ pecNav: depth });
+    expect(onNav).not.toHaveBeenCalled();
+    await goBack();
+    expect(onNav).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it('fenêtres empilées : un Retour ferme la plus haute seulement', async () => {

@@ -15,6 +15,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02-8',
+    date: '2027-01-02',
+    title: 'Retour ramène toujours à l’écran d’avant',
+    items: [
+      'Fermer une fenêtre puis changer d’écran aussitôt : le bouton Retour du téléphone revient bien à l’écran d’avant, au lieu de quitter Pécule.',
+    ],
+  },
+  {
     version: '2027.01.02-7',
     date: '2027-01-02',
     title: 'Des graphiques qui se lisent seuls',
