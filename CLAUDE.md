@@ -47,6 +47,7 @@ Règles permanentes pour tout travail sur ce dépôt. Elles priment sur la vites
 | Parcours complets | `npm run e2e` ; comme la CI : `E2E_TARGET=build npm run e2e` |
 | Rejouer à une autre date | `TEST_NOW=2027-01-04T09:00` devant la commande de test |
 | Régénérer les couleurs | `npm run theme` |
+| Refaire les images de la présentation | `npm run dev`, puis `npm run captures` |
 
 Une série complète est lourde : la lancer seule, et découper les parcours en parties plutôt que d'en sauter.
 

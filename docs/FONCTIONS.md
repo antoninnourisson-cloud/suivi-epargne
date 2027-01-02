@@ -2,7 +2,7 @@
 
 Une ligne par fonction. Les nouveautés, dans l'ordre où elles sont arrivées, sont dans [`src/changelog.ts`](../src/changelog.ts) ; le mode d'emploi est dans le [guide](https://github.com/antoninnourisson-cloud/suivi-epargne/wiki). Une fonction ajoutée ou retirée se met à jour ici.
 
-Sept écrans : Accueil, Actualiser, Comptes, Pilotage, Analyses, Impôts, Paramètres ([`src/navigation.ts`](../src/navigation.ts)). La **loupe**, en haut de l'écran, trouve un écran, un réglage, un compte, un mouvement ou un mot expliqué. Un mot souligné en pointillé (impôt, banque, ou propre à Pécule) s'explique quand on le touche, avec vos chiffres.
+Sept écrans : Accueil, Actualiser, Comptes, Pilotage, Analyses, Impôts, Paramètres ([`src/navigation.ts`](../src/navigation.ts)). La **loupe**, en haut de l'écran, trouve un écran, un réglage, un compte, un mouvement ou un mot expliqué. Un mot souligné en pointillé (impôt, banque, ou propre à Pécule) s'explique quand on le touche, avec vos chiffres. Un parcours guidé en cinq étapes accueille la première ouverture ; il se revoit dans Paramètres › À propos.
 
 ## Accueil
 
@@ -26,7 +26,8 @@ Sept écrans : Accueil, Actualiser, Comptes, Pilotage, Analyses, Impôts, Param�
 
 - **Tous les types** : livrets réglementés et bancaires, CEL, PEL, compte à terme, compte courant, PEA, compte-titres, assurance vie, PER, PEE, crypto, immobilier, argent à récupérer.
 - **Votre part et celle des parents**, séparées sur chaque compte. Leur part ne se retire jamais ; ses intérêts sont à vous. Elle finit rendue, ou gardée, compte par compte, et cela s'annule.
-- **Mouvements** : recherche, étiquettes, virements liés, mouvements réguliers, « Pas de l'épargne », point de départ du suivi, « Vers un tableur ».
+- **Solde expliqué** : la fiche dit si les mouvements expliquent le solde au centime, ou l'écart et d'où il peut venir.
+- **Mouvements** : recherche, correction sur place (montant, date, nom), étiquettes, virements liés, mouvements réguliers, « Pas de l'épargne », point de départ du suivi, « Vers un tableur ».
 - **Taux datés** : chaque taux a sa date d'effet, et peut s'annuler.
 - **Versements cumulés** des placements, avec leur gain et leur rendement par an.
 - **Argent avancé** : qui vous doit quoi, avec un message prêt à envoyer. Les prénoms ne partent jamais chez Gemini.

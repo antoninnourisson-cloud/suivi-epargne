@@ -26,6 +26,7 @@
     "dead-exports": "node scripts/check-dead-exports.mjs",
     "check:docs": "node scripts/check-doc-amounts.mjs && node scripts/check-doc-links.mjs",
     "bench": "node scripts/bench.mjs",
+    "captures": "node scripts/presentation-captures.mjs",
     "prepare": "node scripts/pre-commit.mjs --install"
   },
   "dependencies": {

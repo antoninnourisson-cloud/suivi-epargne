@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02-11',
+    date: '2027-01-02',
+    title: 'La présentation de Pécule est à jour',
+    items: [
+      'La page de présentation dit ce que fait Pécule aujourd’hui, plus simplement, avec de nouvelles images.',
+      'La page « Confidentialité » explique ce que Google Agenda reçoit quand vous y ajoutez une échéance : le titre et le jour, jamais un montant.',
+    ],
+  },
+  {
     version: '2027.01.02-10',
     date: '2027-01-02',
     title: 'Le verrou n’attend plus pour rien, le bilan s’ouvre toujours',

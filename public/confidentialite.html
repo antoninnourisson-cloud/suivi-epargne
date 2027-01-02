@@ -29,7 +29,7 @@
 <body>
 <main>
   <h1>Règles de confidentialité</h1>
-  <p class="date">Pécule (anciennement Suivi Épargne) — application personnelle, non commerciale. Dernière mise à jour : décembre 2026.</p>
+  <p class="date">Pécule (anciennement Suivi Épargne) — application personnelle, non commerciale. Dernière mise à jour : janvier 2027.</p>
 
   <section>
     <h2>Où sont vos données</h2>
@@ -98,6 +98,7 @@
         </ul>
         Avec l'offre gratuite de Gemini, Google peut utiliser les contenus envoyés pour <strong>améliorer ses modèles</strong>, et des personnes peuvent les relire : n'importez un document et ne posez une question à « Demander à Pécule » que si cela vous convient, ou utilisez une clé d'une offre payante. Aucun document ni résumé n'est envoyé sans une action de votre part.</li>
       <li><strong>Cloudflare</strong> : héberge le serveur (Workers, stockage KV, Workers AI) ; gère aussi le nom de domaine pecule-app.com et se place devant le site pour lui ajouter des protections de sécurité (en-têtes HTTP), sans en modifier le contenu ; redirige enfin les messages envoyés à contact@pecule-app.com vers la boîte personnelle du propriétaire. Comme tout hébergeur, Cloudflare voit l'adresse IP et les requêtes techniques au moment où elles passent ; le journal des appels du serveur est désactivé, et seuls ses messages d'erreur (sans adresse IP ni contenu) sont conservés quelques jours. Il en va de même des rapports d'erreur de sécurité que le navigateur envoie quand il bloque un contenu inattendu dans une page : l'adresse bloquée, réduite à son site, et le chemin de la page sont gardés quelques jours dans ces journaux, sans adresse IP.</li>
+      <li><strong>Google Agenda</strong> (facultatif) : quand vous touchez une date de l'Agenda pour l'ajouter au vôtre, Pécule ouvre Google Agenda avec le titre et le jour de l'échéance (par exemple le nom d'un abonnement), sans aucun montant. Rien n'est ajouté avant votre validation dans Google Agenda.</li>
       <li><strong>GitHub Pages</strong> : héberge les fichiers de l'application (pages, scripts, icônes), sans aucune donnée vous concernant.</li>
       <li><strong>Services de notification</strong> (Google, Apple, Mozilla, Microsoft, selon l'appareil) : ils acheminent les notifications chiffrées sans pouvoir les lire.</li>
     </ul>

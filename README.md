@@ -80,6 +80,7 @@ Ces deux valeurs sont publiques : elles se lisent dans l'app publiée. Les vrais
 | `npm run check:docs` | documents : aucun montant réel, aucun lien mort |
 | `npm run dead-exports` | exports que plus rien n'utilise |
 | `npm run theme` | régénérer les couleurs Material |
+| `npm run captures` | refaire les images de la présentation, app lancée avec `npm run dev` |
 
 `npm run typecheck` et `npm test` demandent aussi les dépendances des deux serveurs : `npm ci --prefix worker` et `npm ci --prefix edge`, une fois.
 
@@ -122,6 +123,7 @@ Schéma détaillé, modèle de données et mise en ligne : [docs/ARCHITECTURE.md
 | comprendre le code | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | proposer un changement, lancer les tests | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | voir ce qui vient ensuite, et pourquoi | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/AUDIT.md](docs/AUDIT.md) |
+| voir ce que vaut la version 1.0 : notes, mesures, limites | [docs/RECETTE-V1.md](docs/RECETTE-V1.md) |
 | faire vivre l'app : pannes, échéances, invariants | [MAINTENANCE.md](MAINTENANCE.md) |
 | installer ou comprendre le serveur | [worker/README.md](worker/README.md) |
 | signaler une faille, connaître les protections | [SECURITY.md](SECURITY.md) |

@@ -21,7 +21,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: "Affichée en bas du menu et dans l'historique des mises à jour des Paramètres (ex. 2026.10.08)"
+      description: 'Affichée dans Paramètres, carte « À propos » (ex. 2027.01.02)'
   - type: input
     id: device
     attributes:
