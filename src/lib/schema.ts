@@ -349,6 +349,19 @@ const sanitizeFiscalConfig = (raw: unknown): FiscalConfig => {
     if (h.length > 0) f.taxBracketsHistory = h;
     else delete f.taxBracketsHistory;
   }
+  if (f.ceilingsHistory !== undefined) {
+    const h = arr<unknown>(f.ceilingsHistory).filter(
+      e =>
+        isObj(e) &&
+        ['livretA', 'ldds', 'lep'].includes(String(e.key)) &&
+        typeof e.amount === 'number' &&
+        e.amount > 0 &&
+        typeof e.replacedOn === 'string' &&
+        isISODay(e.replacedOn),
+    );
+    if (h.length > 0) f.ceilingsHistory = h;
+    else delete f.ceilingsHistory;
+  }
   const m = migrateFiscalConfig(f as unknown as FiscalConfig);
   return {
     ...m,

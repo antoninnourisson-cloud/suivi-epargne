@@ -171,6 +171,53 @@ describe('History', () => {
       '−9 300 €',
     ]);
   });
+
+  it('AUDIT-UI-13 : votre part en tête, légende et extrémités « Total » / « Votre part », 12 mois puis anciens groupés par année', () => {
+    const points = Array.from({ length: 36 }, (_, i) => {
+      const y = 2024 + Math.floor(i / 12);
+      const m = String((i % 12) + 1).padStart(2, '0');
+      const owned = 10000 + i * 500;
+      return snap(`${y}-${m}-28`, owned + 9500, owned);
+    });
+    render(<History history={points} expensesHistory={[]} />);
+
+    // « Votre part » précède « Total actuel » en tête de l'écran.
+    const dts = Array.from(document.querySelectorAll('dl dt')).map(el => el.textContent);
+    expect(dts[0]).toBe('Votre part');
+    expect(dts[1]).toBe('Total actuel');
+
+    // Légende avec « Total » et « dont vos parents », et étiquettes d'extrémité de courbes.
+    const legend = screen.getByRole('list', { name: /Valeurs/ });
+    expect(legend.textContent?.replace(/\s/g, ' ')).toContain('Total');
+    expect(legend.textContent?.replace(/\s/g, ' ')).toContain('dont vos parents');
+    const endLabels = Array.from(document.querySelectorAll('[data-curve-end]')).map(el =>
+      el.textContent?.replace(/\s/g, ' '),
+    );
+    expect(endLabels.some(t => t?.includes('Total'))).toBe(true);
+    expect(endLabels.some(t => t?.includes('Votre part'))).toBe(true);
+
+    // 36 points : 12 lignes affichées au départ dans « Mois par mois », puis ouverture groupée par année.
+    const mainTable = screen.getByRole('table', { name: 'Variation de votre patrimoine mois par mois' });
+    expect(mainTable.querySelectorAll('tbody tr')).toHaveLength(12);
+    const moreBtn = screen.getByRole('button', { name: /Voir les mois plus anciens/ });
+    fireEvent.click(moreBtn);
+    expect(screen.getByRole('heading', { name: '2025' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '2024' })).toBeTruthy();
+    expect(
+      screen.getByRole('table', { name: 'Variation de votre patrimoine en 2025' }).querySelectorAll('tbody tr'),
+    ).toHaveLength(12);
+    expect(
+      screen.getByRole('table', { name: 'Variation de votre patrimoine en 2024' }).querySelectorAll('tbody tr'),
+    ).toHaveLength(12);
+  });
+
+  it('AUDIT-UI-13 : sans capital des parents, pas de colonne Total en double sur ordinateur', () => {
+    render(<History history={[snap('2026-11-30', 8000, 8000), snap('2026-12-31', 8400, 8400)]} expensesHistory={[]} />);
+    const table = screen.getByRole('table', { name: 'Variation de votre patrimoine mois par mois' });
+    const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent);
+    expect(headers).not.toContain('Total');
+    expect(headers).toEqual(['Mois', 'Votre part', 'Variation tout compris']);
+  });
 });
 
 describe('SplitProjectionCard', () => {

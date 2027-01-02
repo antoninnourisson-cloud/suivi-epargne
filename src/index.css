@@ -221,6 +221,10 @@ html :focus-visible {
       height: max(100%, 48px);
       transform: translate(-50%, -50%);
     }
+    /* Barres du taux d'épargne : elles se partagent toute la largeur, une zone élargie mordrait sur la voisine. */
+    [data-rate-bars] button::before {
+      width: 100%;
+    }
   }
 }
 

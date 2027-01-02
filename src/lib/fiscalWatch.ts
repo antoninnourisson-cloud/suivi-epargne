@@ -19,6 +19,7 @@ import {
   TRANSPORT_TEMPORARY_LAST_YEAR,
   DONATION_75_CEILING,
   DONATION_75_RAISE_DATE,
+  withNewCeiling,
 } from './finance';
 import { localTodayISO, isISODay } from './dates';
 import { formatRate, plainEUR, slashDay, withClearAmounts } from './format';
@@ -213,7 +214,7 @@ const watchProposals = (r: FiscalWatchResult, fiscal: FiscalConfig, accounts: Sa
       current: eur(fiscal.ceilings[k]),
       proposed: eur(w.value),
       source: safeSource(w.source),
-      apply: s => ({ ...s, fiscal: { ...s.fiscal, ceilings: { ...s.fiscal.ceilings, [k]: w.value } } }),
+      apply: s => ({ ...s, fiscal: withNewCeiling(s.fiscal, k, w.value, localTodayISO()) }),
     });
   };
 

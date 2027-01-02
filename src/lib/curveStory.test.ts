@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AccountType, type AccountMovement, type GlobalAppData, type SavingsAccount } from '../types';
+import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import { curveMarks, yearAgo } from './curveStory';
+import { withNewCeiling } from './finance';
 
 const nb = (s: string) => s.replace(/\s/g, ' ');
 const point = (month: string, owned: number, total = owned) => ({
@@ -53,6 +55,19 @@ describe('repères de la courbe', () => {
     expect(texts(marks)).toEqual([
       [1, '2027-01', "Capital rendu à vos parents (9 500 €). Votre part, elle, n'a pas baissé."],
     ]);
+  });
+
+  it('plafond relevé ensuite : le mois où le livret s’est rempli garde son repère, au plafond d’alors (AUDIT-FIN-36)', () => {
+    const a = acc({ totalAmount: 22950, movements: [mv('2026-10-28', 500), mv('2026-11-28', 450)] });
+    const before = { ...DEFAULT_FISCAL_CONFIG, ceilings: { ...DEFAULT_FISCAL_CONFIG.ceilings, livretA: 22950 } };
+    const history = ['2026-10', '2026-11', '2026-12', '2027-01', '2027-02'].map(m => point(m, 1000));
+    const fiscalConfig = withNewCeiling(before, 'livretA', 25000, '2027-02-01');
+    expect(texts(curveMarks(history, data({ accounts: [a], fiscalConfig })))).toEqual([
+      [1, '2026-11', 'Livret A plein (22 950 €).'],
+    ]);
+    // Arrivé à l'ancien plafond après la hausse : il n'est pas plein.
+    const late = acc({ totalAmount: 22950, movements: [mv('2026-10-28', 500), mv('2027-02-10', 450)] });
+    expect(curveMarks(history, data({ accounts: [late], fiscalConfig }))).toEqual([]);
   });
 
   it('livret plein : le premier mois où son solde total touche le plafond', () => {

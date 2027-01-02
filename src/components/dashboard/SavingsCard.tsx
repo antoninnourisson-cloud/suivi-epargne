@@ -17,6 +17,8 @@ import {
 } from '../../lib/format';
 import type { PayPeriodSavings, SavingsGauge } from '../../lib/home';
 import type { YearGoalProgress } from '../../lib/yearGoal';
+import { shareOfPay, signedBars } from '../../lib/chartGeometry';
+import { must } from '../../lib/must';
 import { deMonth } from '../motivation/text';
 
 const fmtEUR = (v: number) => formatEUR(v, 0);
@@ -167,10 +169,24 @@ const RateLine: React.FC<{ period: PayPeriodSavings }> = ({ period }) => {
 };
 
 /** « Plus de détails » : le taux d'épargne, une barre par mois d'épargne. */
-export const SavingsRateCard: React.FC<{ period: PayPeriodSavings; monthlyPay: number }> = ({ period, monthlyPay }) => {
+export const SavingsRateCard: React.FC<{
+  period: PayPeriodSavings;
+  monthlyPay: number;
+  /** Objectif du mois, en euros ; 0 : la ligne montre la moyenne. */
+  goal?: number;
+}> = ({ period, monthlyPay, goal = 0 }) => {
   const [rateMonth, setRateMonth] = useState<string | null>(null);
   const { history, byPay, avgRate, avgCount } = period;
-  const maxRate = Math.max(1, ...history.map(m => Math.abs(m.rate)));
+  const target =
+    goal > 0 && monthlyPay > 0
+      ? { name: 'Objectif', rate: shareOfPay(goal, monthlyPay) }
+      : avgRate !== null && avgRate > 0
+        ? { name: 'Moyenne', rate: avgRate }
+        : null;
+  const shape = signedBars(
+    history.map(m => m.rate),
+    target && target.rate,
+  );
   const selected = history.find(m => m.month === rateMonth);
   // De paie en paie, chaque barre est un mois d'épargne (« Épargne de novembre »).
   const label = (month: string, withYear: boolean) =>
@@ -183,40 +199,79 @@ export const SavingsRateCard: React.FC<{ period: PayPeriodSavings; monthlyPay: n
           <span className="font-medium text-on-surface tabular-nums whitespace-nowrap">{formatRate(avgRate, 0)}</span>
         </p>
       )}
-      <div className="flex items-end gap-1 h-20">
-        {history.map((m, i) => {
-          const h = Math.max(2, (Math.abs(m.rate) / maxRate) * 100);
-          const current = i === history.length - 1;
-          return (
-            <button
-              type="button"
-              key={m.month}
-              onClick={() => setRateMonth(rateMonth === m.month ? null : m.month)}
-              aria-pressed={rateMonth === m.month}
-              aria-label={`${label(m.month, true)}${current ? ' (en cours)' : ''} : ${formatRate(m.rate, 0)}, ${fmtEUR(m.saved)}${m.rate < 0 ? ', retrait net' : ''}`}
-              className="flex-1 flex flex-col items-center justify-end h-full gap-1 rounded-xs"
-            >
-              <div
-                className={`w-full rounded-t-xs ${m.rate < 0 ? 'bg-loss' : 'bg-primary'} ${rateMonth === m.month ? 'ring-2 ring-on-surface ring-offset-1 ring-offset-surface-container-lowest' : ''}`}
-                style={{
-                  height: `${h}%`,
-                  backgroundImage: current ? CURRENT_HATCH : undefined,
-                  opacity: current ? 0.7 : undefined,
-                }}
-              />
-              <span
-                className={`text-xs font-medium ${current ? 'text-on-surface underline' : 'text-on-surface-variant'}`}
+      <div className="relative pt-5">
+        {/* Chaque mois occupe sa part entière de la largeur, sans vide ni recouvrement : le doigt tombe
+            toujours sur la barre la plus proche. */}
+        <div data-rate-bars className="flex">
+          {history.map((m, i) => {
+            const bar = must(shape.bars[i], 'barre du mois');
+            const last = i === history.length - 1;
+            const chosen = rateMonth === m.month;
+            return (
+              <button
+                type="button"
+                key={m.month}
+                onClick={() => setRateMonth(chosen ? null : m.month)}
+                aria-pressed={chosen}
+                aria-label={`${label(m.month, true)}${last ? ' (en cours)' : ''} : ${formatRate(m.rate, 0)}, ${fmtEUR(m.saved)}${m.rate < 0 ? ', retrait net' : ''}`}
+                className="flex-1 min-w-0 px-0.5 rounded-xs"
               >
-                {MONTH_INITIALS[Number(m.month.slice(5)) - 1]}
-              </span>
-            </button>
-          );
-        })}
+                <span className="relative block h-20">
+                  <span
+                    data-bar={bar.down ? 'down' : 'up'}
+                    className={`absolute inset-x-0 ${bar.down ? 'rounded-b-xs bg-loss' : 'rounded-t-xs bg-primary'} ${chosen ? 'ring-2 ring-on-surface ring-offset-1 ring-offset-surface-container-lowest' : ''}`}
+                    style={{
+                      top: `${bar.top}%`,
+                      height: `${bar.height}%`,
+                      backgroundImage: last ? CURRENT_HATCH : undefined,
+                      opacity: last ? 0.7 : undefined,
+                    }}
+                  />
+                  {(chosen || (last && !selected)) && (
+                    <span
+                      data-bar-label
+                      aria-hidden="true"
+                      className={`absolute z-10 -translate-y-full px-1 rounded-xs bg-surface-container-lowest/85 text-xs leading-4 font-medium text-on-surface tabular-nums whitespace-nowrap ${i < history.length / 2 ? 'left-0' : 'right-0'}`}
+                      style={{ top: `${bar.down ? shape.zero : bar.top}%` }}
+                    >
+                      {formatRate(m.rate, 0)}
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={`block mt-1 text-xs font-medium ${last ? 'text-on-surface underline' : 'text-on-surface-variant'}`}
+                >
+                  {MONTH_INITIALS[Number(m.month.slice(5)) - 1]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-5 h-20">
+          <span
+            data-zero-line
+            className="absolute inset-x-0 border-t border-outline"
+            style={{ top: `${shape.zero}%` }}
+          />
+          {shape.target !== null && (
+            <span
+              data-target-line
+              className="absolute inset-x-0 border-t border-dashed border-on-surface"
+              style={{ top: `${shape.target}%` }}
+            />
+          )}
+        </div>
       </div>
-      <p className="text-xs text-on-surface-variant mt-2 min-h-5" aria-live="polite">
+      {target && (
+        <p className="mt-2 flex items-center gap-2 text-xs text-on-surface-variant">
+          <span aria-hidden="true" className="w-4 border-t border-dashed border-on-surface" />
+          {target.name} : {formatRate(target.rate, 0)} de la paie
+        </p>
+      )}
+      <p className="text-xs text-on-surface-variant mt-1 min-h-5" aria-live="polite">
         {selected
           ? `${label(selected.month, false)} : ${formatRate(selected.rate, 0)} de la paie, ${formatSignedEUR(selected.saved, 0)}.`
-          : `Touchez une barre pour le détail. Part de votre paie nette (${fmtEUR(monthlyPay)}) mise de côté, ${byPay ? 'de paie en paie' : 'mois par mois'} ; ${byPay ? 'paie' : 'mois'} en cours hachuré${byPay ? 'e' : ''}, retraits en rouge.`}
+          : 'Touchez un mois. Sous la ligne : plus retiré que versé.'}
       </p>
     </Card>
   );

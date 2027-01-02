@@ -3,7 +3,7 @@
 // anneau, et sur téléphone chaque contrôle offre une cible tactile d'au moins 48 px.
 import { test, expect, type Page } from './fixtures';
 import { LATEST_VERSION } from '../src/changelog';
-import { screenReady } from './nav';
+import { openDetails, screenReady } from './nav';
 
 const openDemo = async (page: Page, view?: string) => {
   // « Quoi de neuf » déjà vu : la modale ne masque pas l'écran.
@@ -220,6 +220,31 @@ test.describe('Affichage (démo)', () => {
       });
       expect(small, view).toEqual([]);
     }
+  });
+
+  test('taux d’épargne à 320 px : chaque barre répond d’un bord à l’autre, sans mordre sur la voisine (AUDIT-UI-12)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'écran tactile seulement');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openDemo(page);
+    await openDetails(page);
+    const bars = page.locator('[data-rate-bars] button');
+    await bars.first().evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const count = await bars.count();
+    expect(count).toBeGreaterThanOrEqual(6);
+    for (let i = 0; i < count; i++) {
+      const hits = await bars.nth(i).evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return [0.1, 0.5, 0.9].map(x =>
+          el.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2)),
+        );
+      });
+      expect(hits, `barre ${i + 1}`).toEqual([true, true, true]);
+    }
+    await bars.nth(1).tap({ position: { x: 20, y: 40 } });
+    await expect(bars.nth(1)).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('sur téléphone, liens, lignes à cocher et champs se touchent sur 48 px (AUDIT-A11Y-01)', async ({

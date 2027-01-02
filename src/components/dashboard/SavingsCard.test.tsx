@@ -118,6 +118,34 @@ describe('SavingsCard', () => {
     expect(screen.getByText(/^Moyenne sur 8 paies/)).toBeTruthy();
   });
 
+  it('taux d’épargne : ligne de zéro, retrait en dessous, ligne d’objectif, étiquette sur la dernière barre ou la choisie (AUDIT-UI-12)', () => {
+    const history = Array.from({ length: 12 }, (_, i) => ({
+      month: `2026-${String(i + 1).padStart(2, '0')}`,
+      saved: i === 2 ? -300 : 500,
+      rate: i === 2 ? -15 : 25,
+    }));
+    const { container } = render(<SavingsRateCard period={period({ history })} monthlyPay={2000} goal={800} />);
+    const top = (sel: string) => parseFloat(container.querySelector<HTMLElement>(sel)!.style.top);
+    expect(top('[data-zero-line]')).toBeCloseTo((40 / 55) * 100, 3);
+    expect(top('[data-target-line]')).toBe(0);
+    expect(screen.getByText(/^Objectif : 40\s% de la paie$/)).toBeTruthy();
+    const down = container.querySelectorAll('[data-bar="down"]');
+    expect(down).toHaveLength(1);
+    expect(parseFloat((down[0] as HTMLElement).style.top)).toBeCloseTo(top('[data-zero-line]'), 3);
+    const labels = () =>
+      [...container.querySelectorAll('[data-bar-label]')].map(l => l.textContent?.replace(/\s/g, ' '));
+    expect(labels()).toEqual(['25 %']);
+    fireEvent.click(screen.getByRole('button', { name: /mars 2026.*retrait net/ }));
+    expect(labels()).toEqual(['−15 %']);
+    // Sans objectif : la moyenne ; ni l'un ni l'autre : aucune ligne.
+    cleanup();
+    render(<SavingsRateCard period={period({ history, avgRate: 22 })} monthlyPay={2000} />);
+    expect(screen.getByText(/^Moyenne : 22\s% de la paie$/)).toBeTruthy();
+    cleanup();
+    render(<SavingsRateCard period={period({ history: history.slice(0, 1), avgRate: null })} monthlyPay={2000} />);
+    expect(document.querySelector('[data-target-line]')).toBeNull();
+  });
+
   it('dit quand le bon mois et l’objectif sont acquis, et les retraits nets', () => {
     const p = period({ saved: 800, rate: null });
     render(

@@ -16,12 +16,23 @@ import { YearInReviewCard } from './year/YearInReviewCard';
 import type { GlobalAppData } from '../types';
 import { useIsDark, chartTheme } from '../lib/chartTheme';
 import { describeEvolution } from '../lib/chartData';
+import { hasSnapshotParents, snapshotDeltas, snapshotParentalAmount, splitMonthlyRows } from '../lib/wealthRows';
 import { curveMarks, yearAgo } from '../lib/curveStory';
 import { CurveStory } from './history/CurveStory';
 import { AreaSeriesChart, type AreaRow, type AreaSeries } from './charts/AreaSeriesChart';
 import { ChartFrame } from './charts/ChartFrame';
 import { ChartLegend } from './charts/ChartParts';
-import { Card, DataTable, EmptyState, MoneyText, PageHeader, SegmentedButton, type Column, Section } from './ui';
+import {
+  Button,
+  Card,
+  DataTable,
+  EmptyState,
+  MoneyText,
+  PageHeader,
+  Section,
+  SegmentedButton,
+  type Column,
+} from './ui';
 
 interface HistoryProps {
   history: PortfolioSnapshot[];
@@ -67,7 +78,7 @@ const deltaCell = (value: number | null, monthsGap: number) =>
 // celle du total (parents compris) sur ordinateur, à côté de la colonne Total. Sinon, le mois
 // de la restitution, −9 500 € s'afficheraient à côté d'une « Votre part » stable.
 const DELTA_COLUMNS: Column<DeltaRow>[] = [
-  { key: 'date', header: 'Mois', cell: r => shortMonthYear(r.date) },
+  { key: 'date', header: 'Mois', cell: r => <span className="whitespace-nowrap">{shortMonthYear(r.date)}</span> },
   {
     key: 'total',
     header: 'Total',
@@ -95,6 +106,13 @@ const DELTA_COLUMNS: Column<DeltaRow>[] = [
   },
 ];
 
+/** Aucun capital des parents : le total serait la même colonne, écrite deux fois. */
+const DELTA_COLUMNS_OWNED_ONLY: Column<DeltaRow>[] = DELTA_COLUMNS.filter(c => !/^(total|delta)$/.test(c.key)).map(
+  c => ({
+    ...c,
+    className: undefined,
+  }),
+);
 /** Chiffre de synthèse serré : deux ou trois tiennent sur une ligne de téléphone, avant la courbe. */
 const Figure: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="min-w-0">
@@ -106,6 +124,7 @@ const Figure: React.FC<{ label: string; children: React.ReactNode }> = ({ label,
 export const History: React.FC<HistoryProps> = ({ history, expensesHistory, reviewData, closingSlot }) => {
   const t = chartTheme(useIsDark());
   const [tab, setTab] = useState<Tab>('patrimoine');
+  const [showOlder, setShowOlder] = useState(false);
   const sorted = useMemo(() => [...history].sort((a, b) => a.date.localeCompare(b.date)), [history]);
   // Votre part (sapin) + capital de vos parents (or), empilés : leur somme est le total.
   const chartData = useMemo<AreaRow[]>(
@@ -115,15 +134,15 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
         title: monthYear(s.date),
         date: s.date,
         owned: s.ownedAmount,
-        parents: Math.max(0, s.totalAmount - s.ownedAmount),
+        parents: snapshotParentalAmount(s),
       })),
     [sorted],
   );
   const wealthSeries: AreaSeries[] = [
     { key: 'owned', label: 'Votre part', color: t.brand },
-    { key: 'parents', label: 'Capital de vos parents', color: t.gold },
+    { key: 'parents', label: 'dont vos parents', color: t.gold },
   ];
-  const showParents = sorted.some(s => s.totalAmount - s.ownedAmount > 0.5);
+  const showParents = sorted.some(hasSnapshotParents);
   const wealthColumns: Column<PortfolioSnapshot>[] = [
     { key: 'date', header: 'Mois', cell: r => monthYear(r.date) },
     {
@@ -139,18 +158,18 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
             key: 'parents',
             header: 'Capital de vos parents',
             numeric: true,
-            amount: (r: PortfolioSnapshot) => Math.max(0, r.totalAmount - r.ownedAmount),
-            cell: (r: PortfolioSnapshot) => <MoneyText value={Math.max(0, r.totalAmount - r.ownedAmount)} />,
+            amount: snapshotParentalAmount,
+            cell: (r: PortfolioSnapshot) => <MoneyText value={snapshotParentalAmount(r)} />,
+          },
+          {
+            key: 'total',
+            header: 'Total',
+            numeric: true,
+            amount: (r: PortfolioSnapshot) => r.totalAmount,
+            cell: (r: PortfolioSnapshot) => <MoneyText value={r.totalAmount} />,
           },
         ]
       : []),
-    {
-      key: 'total',
-      header: 'Total',
-      numeric: true,
-      amount: r => r.totalAmount,
-      cell: r => <MoneyText value={r.totalAmount} />,
-    },
   ];
 
   const expensesSorted = useMemo(
@@ -186,12 +205,13 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
             ),
           )
         : 1;
+      const { deltaTotal, deltaOwned } = snapshotDeltas(s, prev ?? null);
       rows.push({
         date: s.date,
         total: s.totalAmount,
         owned: s.ownedAmount,
-        deltaTotal: prev ? s.totalAmount - prev.totalAmount : null,
-        deltaOwned: prev ? s.ownedAmount - prev.ownedAmount : null,
+        deltaTotal,
+        deltaOwned,
         monthsGap,
       });
     });
@@ -212,7 +232,9 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
   const ownGrowth = latest && first ? round2(latest.ownedAmount - first.ownedAmount) : 0;
   // Prêt étudiant : ce qui reste à prélever, vos parents compris, à côté de votre patrimoine.
   const loan = useMemo(() => reviewData?.loan && loanStatus(reviewData.loan, formatISODay(today)), [reviewData, today]);
-  const parentsNow = !!latest && latest.totalAmount - latest.ownedAmount > 0.5;
+  const parentsNow = !!latest && hasSnapshotParents(latest);
+  const deltaColumns = showParents ? DELTA_COLUMNS : DELTA_COLUMNS_OWNED_ONLY;
+  const { recent: recentDeltas, olderByYear, olderCount } = useMemo(() => splitMonthlyRows(deltas), [deltas]);
 
   // Clôture et bilan annuel : en tête tant que l'année vient de finir, sous la courbe ensuite.
   const yearFirst = today.getMonth() < 2;
@@ -242,9 +264,9 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                 le tableau exigent au moins deux points. */}
             {latest && first && (
               <dl className="flex flex-wrap justify-between gap-x-4 gap-y-3">
-                {/* Sans capital des parents, le total EST votre part : un seul chiffre. */}
-                <Figure label={parentsNow ? 'Total actuel' : 'Votre patrimoine'}>{fmt(latest.totalAmount)}</Figure>
-                {parentsNow && <Figure label="Votre part">{fmt(latest.ownedAmount)}</Figure>}
+                {/* Votre part en tête ; sans capital des parents, le total est votre part : un seul chiffre. */}
+                <Figure label={parentsNow ? 'Votre part' : 'Votre patrimoine'}>{fmt(latest.ownedAmount)}</Figure>
+                {parentsNow && <Figure label="Total actuel">{fmt(latest.totalAmount)}</Figure>}
                 <Figure label={`${showParents ? 'Votre part depuis' : 'Depuis'} ${shortMonthYear(first.date)}`}>
                   <MoneyText value={ownGrowth} signed tone="auto" />
                 </Figure>
@@ -296,12 +318,26 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                         <ChartLegend
                           label={`Valeurs ${elideDe(monthYear(latest.date))}`}
                           items={[
-                            { key: 'owned', label: 'Votre part', color: t.brand, value: fmt(latest.ownedAmount) },
+                            {
+                              key: 'owned',
+                              label: 'Votre part',
+                              color: t.brand,
+                              shape: 'line',
+                              value: fmt(latest.ownedAmount),
+                            },
+                            {
+                              key: 'total',
+                              label: 'Total',
+                              color: t.gold,
+                              shape: 'line',
+                              value: fmt(latest.totalAmount),
+                            },
                             {
                               key: 'parents',
-                              label: 'Capital de vos parents',
+                              label: 'dont vos parents',
                               color: t.gold,
-                              value: fmt(Math.max(0, latest.totalAmount - latest.ownedAmount)),
+                              shape: 'band',
+                              value: fmt(snapshotParentalAmount(latest)),
                             },
                           ]}
                         />
@@ -322,6 +358,12 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                       stacked={showParents}
                       totalLabel={showParents ? 'Total' : undefined}
                       marks={chartMarks}
+                      endLabels={[
+                        ...(parentsNow
+                          ? [{ label: 'Total', value: fmt(latest.totalAmount), y: latest.totalAmount }]
+                          : []),
+                        { label: 'Votre part', value: fmt(latest.ownedAmount), y: latest.ownedAmount },
+                      ]}
                     />
                   </ChartFrame>
                   {marks.length > 0 && <CurveStory marks={marks} />}
@@ -333,10 +375,32 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                   </p>
                   <DataTable
                     caption="Variation de votre patrimoine mois par mois"
-                    columns={DELTA_COLUMNS}
-                    rows={deltas}
+                    columns={deltaColumns}
+                    rows={recentDeltas}
                     rowKey={r => r.date}
                   />
+                  {olderCount > 0 && (
+                    <Button
+                      variant="text"
+                      className="mt-2 -ml-3"
+                      aria-expanded={showOlder}
+                      onClick={() => setShowOlder(open => !open)}
+                    >
+                      {showOlder ? 'Masquer les mois plus anciens' : `Voir les mois plus anciens (${olderCount})`}
+                    </Button>
+                  )}
+                  {showOlder &&
+                    olderByYear.map(({ year, rows }) => (
+                      <div key={year} className="mt-4">
+                        <h4 className="mb-2 text-base font-medium text-on-surface">{year}</h4>
+                        <DataTable
+                          caption={`Variation de votre patrimoine en ${year}`}
+                          columns={deltaColumns}
+                          rows={rows}
+                          rowKey={r => r.date}
+                        />
+                      </div>
+                    ))}
                 </Section>
               </>
             )}
@@ -374,6 +438,7 @@ export const History: React.FC<HistoryProps> = ({ history, expensesHistory, revi
                 <AreaSeriesChart
                   data={expensesChartData}
                   series={[{ key: 'total', label: 'Charges fixes', color: t.terracotta }]}
+                  endLabels={[{ label: 'Charges fixes', value: fmt(newestExpense.total), y: newestExpense.total }]}
                 />
               </ChartFrame>
             </Card>

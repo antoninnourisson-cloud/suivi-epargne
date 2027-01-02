@@ -206,7 +206,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ askSlot, ...props }) => {
             closedAccounts={doc.closedAccounts}
             projection={projection}
             monthDelta={figures.monthDelta}
-            savingsRate={hasRate && <SavingsRateCard period={period} monthlyPay={monthlyPay} />}
+            savingsRate={
+              hasRate && (
+                <SavingsRateCard
+                  period={period}
+                  monthlyPay={monthlyPay}
+                  goal={model.gauge.hasPlan ? model.gauge.plan : 0}
+                />
+              )
+            }
             goodMonths={
               hasMonths && (
                 <GoodMonthsCard

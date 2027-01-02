@@ -8,6 +8,7 @@ import { DEFAULT_FISCAL_CONFIG } from '../constants';
 import {
   accountCeiling,
   balanceAt,
+  ceilingsOn,
   existedAt,
   internalTransfers,
   isSavingsAccount,
@@ -77,14 +78,20 @@ export const curveMarks = (history: PortfolioSnapshot[], data: StoryData): Curve
         add(month, 1, m.amount, `Retrait de ${eur(m.amount)} : ${m.label} (${a.name}).`);
     }
     if (LIVRETS.includes(a.type)) {
-      const ceiling = accountCeiling(a, data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG);
-      const full = months.map(month => balanceAt(a, endOf(month), 'total') >= ceiling - 0.5);
+      // Le plafond de chaque mois : un livret plein avant une hausse l'était vraiment (AUDIT-FIN-36).
+      const ceilings = months.map(month =>
+        accountCeiling(a, ceilingsOn(data.fiscalConfig ?? DEFAULT_FISCAL_CONFIG, endOf(month))),
+      );
+      const full = months.map((month, i) => balanceAt(a, endOf(month), 'total') >= (ceilings[i] ?? Infinity) - 0.5);
       // Ajouté à Pécule déjà plein : il ne s'est pas rempli ce mois-là.
       const at = full.findIndex((f, i) => {
         const previous = months[i - 1];
         return previous !== undefined && f && !full[i - 1] && existedAt(a, endOf(previous));
       });
-      if (at > 0) add(must(months[at], 'mois du plafond atteint'), 2, ceiling, `${a.name} plein (${eur(ceiling)}).`);
+      if (at > 0) {
+        const ceiling = must(ceilings[at], 'plafond de ce mois');
+        add(must(months[at], 'mois du plafond atteint'), 2, ceiling, `${a.name} plein (${eur(ceiling)}).`);
+      }
     }
   }
   for (const tier of SAVINGS_TIERS) {

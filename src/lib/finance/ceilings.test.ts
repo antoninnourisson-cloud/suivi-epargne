@@ -9,6 +9,7 @@ import { projectSavings } from '../projection';
 import { accrueMonth, placeDeposit, prepareProjection, startProjection } from '../projectionEngine';
 import {
   accountCeiling,
+  ceilingsOn,
   CEL_DEPOSIT_CEILING,
   computePlacementStrategy,
   depositRoom,
@@ -16,6 +17,7 @@ import {
   PEA_DEPOSIT_CEILING,
   PEL_DEPOSIT_CEILING,
   personalCeiling,
+  withNewCeiling,
 } from '../finance';
 
 const CFG: FiscalConfig = { ...DEFAULT_FISCAL_CONFIG, ceilings: { livretA: 22950, ldds: 12000, lep: 10000 } };
@@ -293,5 +295,49 @@ describe('PEA et PEL dans la répartition (AUDIT-FIN-21)', () => {
     // Nulle part où aller : dit, sans promettre un virement.
     const stuck = computePlacementStrategy(1000, [...livrets, pea(150000)], CFG, split([[AccountType.PEA, 100]]));
     expect(stuck.at(-1)!.hint).toMatch(/1\s000\s€ de votre répartition restent sur votre compte courant\.$/);
+  });
+});
+
+describe('plafonds passés (AUDIT-FIN-36)', () => {
+  const law = (livretA: number): FiscalConfig => ({
+    ...DEFAULT_FISCAL_CONFIG,
+    ceilings: { ...DEFAULT_FISCAL_CONFIG.ceilings, livretA },
+  });
+
+  it('deux hausses : chaque jour retrouve son plafond, les autres livrets ne bougent pas', () => {
+    const twice = withNewCeiling(
+      withNewCeiling(law(20_000), 'livretA', 22_000, '2026-03-10'),
+      'livretA',
+      25_000,
+      '2027-02-01',
+    );
+    const on = (day: string) => ceilingsOn(twice, day).ceilings;
+    expect(twice.ceilings.livretA).toBe(25_000);
+    expect(['2026-03-09', '2026-03-10', '2027-01-31', '2027-02-01'].map(d => on(d).livretA)).toEqual([
+      20_000, 22_000, 22_000, 25_000,
+    ]);
+    expect(on('2020-01-01').ldds).toBe(DEFAULT_FISCAL_CONFIG.ceilings.ldds);
+  });
+
+  it('deux remplacements le même jour : avant ce jour, c’est le premier plafond', () => {
+    const fixed = withNewCeiling(
+      withNewCeiling(law(20_000), 'livretA', 26_000, '2027-02-01'),
+      'livretA',
+      25_000,
+      '2027-02-01',
+    );
+    expect(ceilingsOn(fixed, '2027-01-31').ceilings.livretA).toBe(20_000);
+    expect(ceilingsOn(fixed, '2027-02-01').ceilings.livretA).toBe(25_000);
+  });
+
+  it('accepté dans la veille, l’ancien plafond est gardé', () => {
+    const [proposal] = diffFiscalWatch(
+      { livretACeiling: { value: 25_000, source: 'https://www.service-public.gouv.fr/x' } },
+      law(22_950),
+      [],
+    );
+    const { fiscal } = proposal!.apply({ fiscal: law(22_950), accounts: [] });
+    expect(fiscal.ceilings.livretA).toBe(25_000);
+    expect(fiscal.ceilingsHistory).toMatchObject([{ key: 'livretA', amount: 22_950 }]);
   });
 });

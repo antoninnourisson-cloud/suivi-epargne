@@ -301,6 +301,18 @@ describe('migrate : fichier abîmé', () => {
     }).fiscalConfig!;
     expect(f.salaryChargesRate).toBe(DEFAULT_FISCAL_CONFIG.salaryChargesRate);
     expect(f.ceilings).toEqual({ ...DEFAULT_FISCAL_CONFIG.ceilings, livretA: 30000 });
+    const past = { key: 'livretA', amount: 20000, replacedOn: '2026-03-10' };
+    const ceilingsHistory = [
+      past,
+      { ...past, key: 'pea' },
+      { ...past, amount: 0 },
+      { ...past, replacedOn: 'hier' },
+      null,
+    ];
+    expect(migrate({ accounts: [], fiscalConfig: { ceilingsHistory } }).fiscalConfig!.ceilingsHistory).toEqual([past]);
+    expect(migrate({ accounts: [], fiscalConfig: { ceilingsHistory: 'x' } }).fiscalConfig).not.toHaveProperty(
+      'ceilingsHistory',
+    );
     // Un plafond à 0 € (champ vidé avant décembre 2026) s'affichait « 0 € » alors que les calculs prenaient la vraie valeur.
     expect(
       migrate({ accounts: [], fiscalConfig: { ceilings: { livretA: 0, ldds: -5, lep: 9000 } } }).fiscalConfig!.ceilings,

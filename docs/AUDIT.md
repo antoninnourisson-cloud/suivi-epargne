@@ -733,7 +733,7 @@ Devises : l'app ne gère que l'euro, et refuse un relevé dans une autre monnaie
 <a id="audit-fin-36"></a>
 #### AUDIT-FIN-36 · `[P3 - Évolution Produit]` · Évolution : le repère « Livret A plein » disparaît si la loi relève ensuite le plafond
 
-**Statut** : `[OUVERT]` · **Lot** : 3.4 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.4) : les anciens plafonds sont gardés avec leur date (`ceilingsHistory`) ; un mois passé se juge avec le plafond de ce mois. · **Lot** : 3.4 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/lib/curveStory.ts` (repère « plein »), `src/lib/finance/ceilings.ts`
 - **Preuve** : Livret A arrivé à 22 950 € en novembre 2026, puis plafond porté à 25 000 € (exemple inventé). Le repère de novembre 2026 n'est plus sur la courbe.
@@ -2772,7 +2772,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-12 · `[P2 - Craft & Polish Pro]` · Barres du taux d'épargne : cibles qui se recouvrent, retraits dessinés vers le haut, aucun repère d'échelle
 
-**Statut** : `[OUVERT]` · **Lot** : 3.4 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.4) : chaque barre occupe toute sa part de la largeur et répond d'un bord à l'autre ; ligne de zéro, objectif en pointillé, valeur écrite sur le mois en cours ou choisi. · **Lot** : 3.4 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/dashboard/SavingsCard.tsx:125`, `src/components/dashboard/SavingsCard.tsx:129`, `src/components/dashboard/SavingsCard.tsx:135`, `src/components/dashboard/SavingsCard.tsx:145`, `src/index.css:137`, `e2e/display.spec.ts:164`
 - **Preuve** : flex-1 avec gap-1 : à 12 barres sur un écran de 412 px, il reste (338 − 44) / 12 = 24,5 px par barre. La règle tactile ajoute à chaque bouton une zone de 48 px, peinte par-dessus le bouton précédent : la barre suivante prend 7,7 px, soit le tiers droit de chaque barre.<br>
@@ -2787,7 +2787,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-UI-13 · `[P2 - Craft & Polish Pro]` · Évolution : la courbe or se lit comme « capital des parents » alors qu'elle montre le total, et le tableau s'allonge sans fin
 
-**Statut** : `[OUVERT]` · **Lot** : 3.4 · **Effort** : moyen · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.4) : votre part en tête, « Total » et « dont vos parents » en légende, valeurs au bout des courbes ; douze mois, puis les plus anciens par année. · **Lot** : 3.4 · **Effort** : moyen · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/History.tsx:88`, `src/components/History.tsx:170`, `src/components/History.tsx:186`, `src/components/History.tsx:62`
 - **Preuve** : Capture ordi-clair-history : la ligne or passe à 36 400 € sur l'axe, la légende or dit « Capital de vos parents 9 500 € ». Aucune étiquette « Total » sur le graphique (seulement dans la bulle). Sur mobile-clair-history, le tableau « Mois par mois » a une ligne de 40 px par mois, sans limite.
@@ -4057,9 +4057,9 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.3 | [AUDIT-UI-09](#audit-ui-09) | P2 | Échéance à l'Accueil arrondie à l'euro alors que le montant exact est enregistré | `[RÉSOLU]` |
 | 3.3 | [AUDIT-UI-10](#audit-ui-10) | P2 | Alertes de placement : « l'Linxea Spirit » au lieu de « le Linxea Spirit » | `[RÉSOLU]` |
 | 3.3 | [AUDIT-UI-11](#audit-ui-11) | P2 | Jalons : « 100 % » alors que le jalon n'est pas atteint | `[RÉSOLU]` |
-| 3.4 | [AUDIT-UI-12](#audit-ui-12) | P2 | Barres du taux d'épargne : cibles qui se recouvrent, retraits dessinés vers le haut, aucun repère d'échelle | `[OUVERT]` |
-| 3.4 | [AUDIT-UI-13](#audit-ui-13) | P2 | Évolution : la courbe or se lit comme « capital des parents » alors qu'elle montre le total, et le tableau s'allonge sans fin | `[OUVERT]` |
-| 3.4 | [AUDIT-FIN-36](#audit-fin-36) | P3 | Évolution : le repère « Livret A plein » disparaît si la loi relève ensuite le plafond | `[OUVERT]` |
+| 3.4 | [AUDIT-UI-12](#audit-ui-12) | P2 | Barres du taux d'épargne : cibles qui se recouvrent, retraits dessinés vers le haut, aucun repère d'échelle | `[RÉSOLU]` |
+| 3.4 | [AUDIT-UI-13](#audit-ui-13) | P2 | Évolution : la courbe or se lit comme « capital des parents » alors qu'elle montre le total, et le tableau s'allonge sans fin | `[RÉSOLU]` |
+| 3.4 | [AUDIT-FIN-36](#audit-fin-36) | P3 | Évolution : le repère « Livret A plein » disparaît si la loi relève ensuite le plafond | `[RÉSOLU]` |
 | 3.5 | [AUDIT-UI-14](#audit-ui-14) | P2 | 320 px de vide à la fin de chaque écran du téléphone | `[RÉSOLU]` |
 | 3.5 | [AUDIT-UX-01](#audit-ux-01) | P2 | Accueil : près de quatre écrans de haut, et la même information y revient jusqu'à quatre fois | `[RÉSOLU]` |
 | 3.5 | [AUDIT-UX-11](#audit-ux-11) | P2 | Libellés coupés sans moyen de les lire en entier | `[RÉSOLU]` |

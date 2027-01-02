@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02-7',
+    date: '2027-01-02',
+    title: 'Des graphiques qui se lisent seuls',
+    items: [
+      'Évolution : votre part d’abord, et la valeur écrite au bout de chaque courbe.',
+      'Évolution : les douze derniers mois, puis les plus anciens rangés par année.',
+      'Taux d’épargne : votre objectif en pointillé, et des barres faciles à toucher.',
+      'Quand un plafond change, les mois passés gardent celui de l’époque.',
+    ],
+  },
+  {
     version: '2027.01.02-6',
     date: '2027-01-02',
     title: 'Plus facile à toucher et à écouter',

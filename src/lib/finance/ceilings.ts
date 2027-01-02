@@ -2,7 +2,7 @@
 // Un compte ne porte un plafond que s'il est PERSONNEL ; sinon il suit le plafond légal des
 // Paramètres, donc une hausse acceptée dans la veille fiscale atteint tous les comptes.
 import { DEFAULT_FISCAL_CONFIG } from '../../constants';
-import { AccountType, type FiscalConfig, type SavingsAccount } from '../../types';
+import { AccountType, type FiscalConfig, type PastCeiling, type SavingsAccount } from '../../types';
 import { sumEuros, signedAmount, round2 } from '../money';
 import { isInterestMovement } from './interest';
 
@@ -90,6 +90,30 @@ export const personalCeiling = ({ type, ceiling }: Capped, cfg: Ceilings): numbe
 /** Plafond du compte, comparé à son solde : le vôtre, sinon celui de la loi ; 0 : aucun. */
 export const accountCeiling = (account: Capped, cfg: Ceilings): number =>
   personalCeiling(account, cfg) ?? legalCeiling(account.type, cfg);
+
+/** Nouveau plafond légal accepté : l'ancien reste avec sa date de fin (AUDIT-FIN-36). */
+export const withNewCeiling = (
+  cfg: FiscalConfig,
+  key: PastCeiling['key'],
+  amount: number,
+  today: string,
+): FiscalConfig => ({
+  ...cfg,
+  ceilings: { ...cfg.ceilings, [key]: amount },
+  ceilingsHistory: [...(cfg.ceilingsHistory ?? []), { key, amount: cfg.ceilings[key], replacedOn: today }],
+});
+
+/** Les plafonds légaux en vigueur un jour donné (AAAA-MM-JJ). */
+export const ceilingsOn = (cfg: Pick<FiscalConfig, 'ceilings' | 'ceilingsHistory'>, day: string): Ceilings => {
+  const ceilings = { ...cfg.ceilings };
+  // Du plus récent au plus ancien : le premier remplacement d'après ce jour donne le plafond d'alors.
+  const replaced = (cfg.ceilingsHistory ?? [])
+    .map((past, i) => ({ past, i }))
+    .filter(({ past }) => past.replacedOn > day)
+    .sort((a, b) => b.past.replacedOn.localeCompare(a.past.replacedOn) || b.i - a.i);
+  for (const { past } of replaced) ceilings[past.key] = past.amount;
+  return { ceilings };
+};
 
 /**
  * Ce que le compte a déjà pris de son plafond : son solde. PEL : sans les intérêts notés, qui

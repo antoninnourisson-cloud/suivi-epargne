@@ -453,6 +453,13 @@ export interface TaxBracket {
   rate: number;
 }
 
+/** Un plafond légal remplacé le `replacedOn` (AAAA-MM-JJ) : il valait jusqu'à la veille. */
+export interface PastCeiling {
+  key: 'livretA' | 'ldds' | 'lep';
+  amount: number;
+  replacedOn: string;
+}
+
 export interface FiscalConfig {
   salaryChargesRate: number;
   // Prélèvements sociaux sur les revenus du capital (18,6 % depuis le 1er janvier 2026 :
@@ -485,6 +492,8 @@ export interface FiscalConfig {
     ldds: number;
     lep: number;
   };
+  // Plafonds remplacés par la veille fiscale : chaque mois passé se compare au plafond de ce mois.
+  ceilingsHistory?: PastCeiling[];
   legalMaturity: {
     pea: number;
     assuranceVie: number;
