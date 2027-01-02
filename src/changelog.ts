@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02-12',
+    date: '2027-01-02',
+    title: 'Pécule passe en version 1.0',
+    items: [
+      'Tout ce que Pécule calcule a été revérifié : soldes, intérêts, paie, impôts. Le bilan complet est public, avec ses limites.',
+      'Le guide est réécrit, plus court, avec une page pour le prêt étudiant. Il s’ouvre depuis Paramètres, carte « À propos ».',
+    ],
+  },
+  {
     version: '2027.01.02-11',
     date: '2027-01-02',
     title: 'La présentation de Pécule est à jour',

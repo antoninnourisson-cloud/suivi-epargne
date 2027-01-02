@@ -92,7 +92,7 @@ Cherchez le symptôme, ouvrez la section indiquée. Les mentions **navigateur** 
 | Où | Exemple | À quoi il sert | Quand il change |
 |---|---|---|---|
 | L'app, [`src/changelog.ts`](src/changelog.ts), les tags et versions GitHub | `2026.12.31-7` | dire quelle mise à jour tourne sur le téléphone, et pouvoir y revenir | à chaque mise à jour visible |
-| `package.json` | `0.9.0`, puis `1.0.0` | dire où en est le produit | `1.0.0` et le tag `v1.0.0` à la recette de la v1.0 (lot 5.6), jamais avant ; ensuite, le deuxième nombre pour une nouvelle fonction, le premier si une ancienne copie de l'app ne peut plus lire le fichier |
+| `package.json` | `1.0.0` | dire où en est le produit | `1.0.0` depuis la recette de la v1.0 ([docs/RECETTE-V1.md](docs/RECETTE-V1.md)) ; le deuxième nombre pour une nouvelle fonction, le premier si une ancienne copie de l'app ne peut plus lire le fichier |
 
 L'app n'affiche que la version datée. [`scripts/dependencies.test.ts`](scripts/dependencies.test.ts) refuse `0.0.0` et une version datée dans `package.json`. Le plan du site (`sitemap.xml`) est écrit au build, à la date de la version publiée.
 
