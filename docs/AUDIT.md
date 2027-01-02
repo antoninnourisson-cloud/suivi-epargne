@@ -72,6 +72,7 @@ Relecture du code sans lire d'abord les conclusions ci-dessus, et installation d
 | Retour juste après un changement d'écran y renvoyait aussitôt | moyenne | un écran choisi n'est plus remplacé par le dernier écran enregistré (`useAppNavigation.ts`) | `useAppNavigation.test.tsx`, `e2e/back-gesture.spec.ts` |
 | Barème de l'impôt 2027 absent, publié par service-public.gouv.fr | moyenne | barème ajouté, proposé et jamais appliqué d'office | `finance.test.ts`, `fiscalWatch.test.ts` |
 | Code faux tapé avec une horloge en avance : des heures d'attente une fois l'heure corrigée | faible | l'attente ne compte que le temps écoulé (`appLockService.ts`) | `appLockService.test.ts` |
+| À l'ouverture, le texte s'affichait avec la police de l'appareil puis se recalait : l'écran de connexion bougeait | faible | police demandée avec la page (`index.html`) | `e2e/five-states.spec.ts` |
 | Dix commentaires placés au-dessus de la mauvaise fonction | faible | remis à leur place | relecture |
 
 ---|

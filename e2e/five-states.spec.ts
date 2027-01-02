@@ -96,11 +96,15 @@ test.describe('les cinq états de chaque écran', () => {
 
   test('attente : la forme de l’écran qui arrive, puis l’écran, sans décalage', async ({ page }) => {
     await page.addInitScript(() => {
-      const w = window as Window & { __shift?: number };
+      type Shift = PerformanceEntry & { value: number; sources: { node: Node | null }[] };
+      const w = window as Window & { __shift?: number; __moved?: string[] };
       w.__shift = 0;
+      w.__moved = [];
       new PerformanceObserver(list => {
-        for (const e of list.getEntries() as (PerformanceEntry & { value: number })[])
+        for (const e of list.getEntries() as Shift[]) {
           w.__shift = (w.__shift ?? 0) + e.value;
+          for (const s of e.sources) w.__moved?.push((s.node?.textContent ?? '').trim().slice(0, 40));
+        }
       }).observe({ type: 'layout-shift', buffered: true });
     });
     for (const { view, file, wait } of SCREENS) {
@@ -115,10 +119,24 @@ test.describe('les cinq états de chaque écran', () => {
       await shot(page, 'attente', view);
       release();
       await ready(page, view);
-      const shift = await page.evaluate(() => (window as Window & { __shift?: number }).__shift ?? 0);
-      expect.soft(shift, view).toBeLessThan(0.02);
+      const [shift, moved] = await page.evaluate(() => {
+        const w = window as Window & { __shift?: number; __moved?: string[] };
+        return [w.__shift ?? 0, w.__moved ?? []] as const;
+      });
+      expect.soft(shift, `${view}, ce qui a bougé : ${moved.join(' | ')}`).toBeLessThan(0.02);
       await page.unroute(fileOf(file));
     }
+  });
+
+  test('la police est demandée avec la page, une seule fois : le texte ne se recale pas', async ({ page }) => {
+    await page.goto('/?demo=1');
+    await ready(page, 'dashboard');
+    const fonts = await page.evaluate(() =>
+      (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+        .filter(r => r.name.includes('latin-wght-normal'))
+        .map(r => r.initiatorType),
+    );
+    expect(fonts).toEqual(['link']);
   });
 
   test('erreur : hors réseau, chaque écran le dit, et « Réessayer » l’ouvre', async ({ page, context }) => {

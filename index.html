@@ -48,6 +48,15 @@
     <link rel="icon" type="image/png" href="pwa-192x192.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="Pécule" />
+    <!-- Police demandée tout de suite, pas après la lecture des styles et le premier rendu : sinon le texte
+         s'affiche avec celle de l'appareil, puis se recale. Même fichier que src/index.css, nommé par Vite. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/node_modules/@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-wght-normal.woff2"
+      crossorigin
+    />
     <!--
       Connexions ouvertes d'avance vers les seules origines appelées au démarrage : l'API Drive
       et le Worker (jeton). `crossorigin` : ces appels fetch partent sans cookies. Les SDK

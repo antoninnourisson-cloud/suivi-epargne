@@ -21,6 +21,7 @@ export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
     items: [
       'Si l’heure du téléphone était fausse au moment d’un code faux, l’écran de verrouillage pouvait demander d’attendre des heures une fois l’heure corrigée. L’attente reste d’une minute au plus.',
       'Clôture de l’année : « Voir votre année » ouvre toujours votre bilan, même quand l’écran met un peu de temps à arriver.',
+      'À l’ouverture, le texte ne se recale plus : la police arrive en même temps que l’app.',
     ],
   },
   {
