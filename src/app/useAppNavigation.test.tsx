@@ -36,6 +36,19 @@ describe('Retour entre les écrans', () => {
     expect(result.current.place.screen).toBe('dashboard');
   });
 
+  it("Retour aussitôt après un changement d'écran : l'endroit enregistré en retard n'y renvoie pas", async () => {
+    const saved: string[] = [];
+    const { result, rerender } = renderHook(({ last }) => useViewState(last, v => saved.push(v)), {
+      initialProps: { last: 'dashboard' },
+    });
+    act(() => result.current.openScreen('settings'));
+    const late = saved.at(-1) ?? '';
+    expect(late).toBe('settings');
+    await back();
+    rerender({ last: late });
+    expect(result.current.place.screen).toBe('dashboard');
+  });
+
   it("un onglet touché n'ajoute pas d'entrée, et Retour retrouve l'onglet de l'écran", async () => {
     const { result } = setup();
     act(() => result.current.navigate('accounts'));

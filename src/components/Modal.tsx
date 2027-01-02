@@ -4,7 +4,7 @@
 // fenêtre du dessus (une entrée d'historique par fenêtre, voir app/backHistory.ts) et les
 // feuilles du bas remontent au-dessus du clavier.
 import React, { useEffect, useRef } from 'react';
-import { pushModalEntry, registerModal, releaseModalEntry, settlePoppedEntry } from '../app/backHistory';
+import { pushModalEntry, registerModal, releaseModalEntry } from '../app/backHistory';
 
 interface ModalProps {
   open: boolean;
@@ -109,7 +109,6 @@ export const Modal: React.FC<ModalProps> = ({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unregister = registerModal(() => {
       clearTimeout(timer);
-      if (popped) settlePoppedEntry();
       popped = true;
       // Sous le verrou (fenêtre inerte) : on reste, l'entrée revient.
       if (panelRef.current?.closest('[inert]')) {
@@ -137,7 +136,7 @@ export const Modal: React.FC<ModalProps> = ({
     return () => {
       clearTimeout(timer);
       unregister();
-      releaseModalEntry(popped);
+      releaseModalEntry();
     };
   }, [open]);
 

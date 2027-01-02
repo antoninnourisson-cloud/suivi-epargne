@@ -10,11 +10,19 @@ import { ignore } from '../lib/ignore';
 interface PecState {
   pecNav?: number;
   pecModal?: boolean;
+  /** Combien d'entrées de fenêtres au-dessus de l'écran, celle-ci comprise. */
+  pecLayers?: number;
 }
 
 const readState = (): PecState => {
   const s: unknown = window.history.state;
   return s && typeof s === 'object' ? (s as PecState) : {};
+};
+
+/** Entrées de fenêtres à retirer pour retrouver l'écran : lu dans l'entrée elle-même, jamais compté de mémoire. */
+const layers = (): number => {
+  const s = readState();
+  return s.pecModal ? (s.pecLayers ?? 1) : 0;
 };
 
 /** Profondeur de navigation courante (0 = entrée de départ). */
@@ -26,10 +34,6 @@ export const setNavDepth = (d: number) => {
 
 /** Retours qu'on a demandés nous-mêmes (retrait d'une entrée) : leur `popstate` est ignoré. */
 let expected = 0;
-/** Entrées de fenêtres déjà fermées, encore dans l'historique (fenêtre dessous toujours ouverte). */
-let debt = 0;
-/** Entrées de fenêtres reprises par un changement d'écran (replaceState) : plus rien à retirer. */
-let surrendered = 0;
 
 /**
  * Un retour demandé n'est pas immédiat : jusqu'à son `popstate`, le sommet de l'historique est encore
@@ -83,7 +87,7 @@ const listen = () => {
 export const pushModalEntry = () =>
   whenSettled(() => {
     try {
-      window.history.pushState({ pecModal: true, pecNav: navDepth } satisfies PecState, '');
+      window.history.pushState({ pecModal: true, pecLayers: layers() + 1, pecNav: navDepth } satisfies PecState, '');
     } catch (e) {
       ignore("historique indisponible : le bouton retour quitte l'app")(e);
     }
@@ -99,26 +103,10 @@ export const registerModal = (handler: PopHandler): (() => void) => {
   };
 };
 
-/**
- * Une fenêtre se ferme. `entryPopped` : le geste Retour a déjà retiré son entrée. Sinon
- * l'entrée est retirée ici, dès que plus aucune fenêtre n'est ouverte (sinon elle est
- * « due » et partira avec la dernière).
- */
-export const releaseModalEntry = (entryPopped: boolean) => whenSettled(() => removeEntry(entryPopped));
-
-const removeEntry = (entryPopped: boolean) => {
-  if (!entryPopped) {
-    if (surrendered > 0) surrendered--;
-    else debt++;
-  }
-  if (modalHandlers.length > 0 || debt === 0) return;
-  // On ne retire que ce qui est vraiment au sommet de l'historique : jamais une entrée d'écran.
-  if (!readState().pecModal) {
-    debt = 0;
-    return;
-  }
-  const n = debt;
-  debt = 0;
+/** Retire de l'historique les entrées de fenêtres qui le coiffent. */
+const dropLayers = () => {
+  const n = layers();
+  if (n === 0) return;
   expected++;
   try {
     window.history.go(-n);
@@ -132,12 +120,13 @@ const removeEntry = (entryPopped: boolean) => {
 };
 
 /**
- * Un Retour est arrivé avant que la fenêtre ait remis son entrée : c'est l'entrée d'une fenêtre déjà
- * fermée qui est partie. Elle n'est plus à retirer, sinon la fermeture reculerait d'un cran de trop.
+ * Une fenêtre s'est fermée. Les entrées partent ensemble, dès que plus aucune fenêtre n'est ouverte :
+ * celle d'une fenêtre fermée au-dessus d'une autre attend donc la dernière.
  */
-export const settlePoppedEntry = () => {
-  if (debt > 0) debt--;
-};
+export const releaseModalEntry = () =>
+  whenSettled(() => {
+    if (modalHandlers.length === 0) dropLayers();
+  });
 
 /** Écoute les retours vers un écran précédent (une seule fois, par useViewState). */
 export const registerNav = (handler: (state: PecState) => void): (() => void) => {
@@ -149,19 +138,15 @@ export const registerNav = (handler: (state: PecState) => void): (() => void) =>
 };
 
 /**
- * Nouvelle entrée pour un changement d'écran. Si l'entrée du sommet est celle d'une fenêtre qui
- * se ferme (lien de la feuille vers un écran), elle est reprise au lieu d'en empiler une
- * seconde : sa fermeture ne ferait sinon reculer d'un écran.
+ * Nouvelle entrée pour un changement d'écran. Les entrées de fenêtres du sommet (lien d'une feuille vers
+ * un écran) partent d'abord : Retour revient ainsi à l'écran d'avant, jamais à une fenêtre disparue.
  */
 export const pushNavEntry = (): number => {
   const depth = navDepth + 1;
-  const state: PecState = { pecNav: depth };
+  whenSettled(dropLayers);
   whenSettled(() => {
     try {
-      if (readState().pecModal) {
-        window.history.replaceState(state, '');
-        surrendered++;
-      } else window.history.pushState(state, '');
+      window.history.pushState({ pecNav: depth } satisfies PecState, '');
     } catch (e) {
       ignore("historique indisponible : le bouton retour quitte l'app")(e);
     }

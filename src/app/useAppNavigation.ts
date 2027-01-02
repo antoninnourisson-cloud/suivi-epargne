@@ -72,7 +72,9 @@ interface NavState {
  */
 export const useViewState = (lastView: string, setLastView: (v: string) => void) => {
   const [{ place, seq }, setState] = useState<NavState>({ place: { screen: 'dashboard' }, seq: 0 });
-  const deepLinkedRef = useRef(false);
+  // Un endroit a déjà été choisi (lien direct, écran ouvert) : l'endroit enregistré ne le remplace plus.
+  // Sans cela, Retour juste après un changement d'écran y serait renvoyé par son propre enregistrement.
+  const chosenRef = useRef(false);
   // Endroit de chaque profondeur d'historique (Retour y revient), et endroit courant lisible
   // hors d'un setState (l'entrée d'historique ne se pose pas dans une mise à jour d'état).
   const placesRef = useRef<Place[]>([]);
@@ -80,6 +82,7 @@ export const useViewState = (lastView: string, setLastView: (v: string) => void)
   const go = useCallback((next: Place) => {
     const current = currentRef.current;
     if (samePlace(current, next)) return;
+    chosenRef.current = true;
     if (current.screen !== next.screen) pushNavEntry();
     currentRef.current = next;
     setState(s => (samePlace(s.place, next) ? s : { place: next, seq: s.seq + 1 }));
@@ -88,7 +91,7 @@ export const useViewState = (lastView: string, setLastView: (v: string) => void)
   /** Endroit ouvert par un lien direct : le dernier endroit enregistré ne le remplace plus. */
   const openLinkedView = useCallback(
     (v: View, tab?: string) => {
-      deepLinkedRef.current = true;
+      chosenRef.current = true;
       navigate(v, tab);
     },
     [navigate],
@@ -120,7 +123,7 @@ export const useViewState = (lastView: string, setLastView: (v: string) => void)
   // l'écran précédent.
   useEffect(() => {
     const saved = parsePlace(lastView);
-    if (!saved || deepLinkedRef.current) return;
+    if (!saved || chosenRef.current) return;
     setState(s =>
       s.place.screen === 'dashboard' && !samePlace(s.place, saved) ? { place: saved, seq: s.seq + 1 } : s,
     );
