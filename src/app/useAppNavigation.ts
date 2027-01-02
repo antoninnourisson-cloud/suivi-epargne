@@ -19,6 +19,7 @@ import {
 } from '../navigation';
 import { isSettingsSection, openSettingsSection } from '../components/settings/sections';
 import { requestPaySheet } from '../components/pilot/paySheetRequest';
+import { requestYearReview } from '../components/year/yearRequest';
 import { lsGetJSON, lsSetJSON } from '../lib/storage';
 import { storageKey } from '../lib/storageKeys';
 import { getNavDepth, initNavDepth, pushNavEntry, registerNav, setNavDepth } from './backHistory';
@@ -189,13 +190,9 @@ export const useDeepLinks = (
     const onMessage = (e: MessageEvent) => {
       const target: unknown = e.data && e.data.type === 'open-view' ? e.data.view : null;
       if (!isView(target)) return;
-      // « Votre année » (notification de janvier) : l'année passe par l'adresse, lue par
-      // Analyses › Évolution à l'ouverture, et par un événement s'il est déjà affiché.
+      // « Votre année » (notification de janvier) : Analyses › Évolution l'ouvre sur cette année.
       const year = typeof e.data.year === 'string' && /^\d{4}$/.test(e.data.year) ? e.data.year : null;
-      if (year) {
-        window.history.replaceState(window.history.state, '', `${window.location.pathname}?year=${year}`);
-        window.dispatchEvent(new CustomEvent('pecule:open-year', { detail: Number(year) }));
-      }
+      if (year) requestYearReview(Number(year));
       // Alertes de sécurité (retrait du verrou, suppression de sauvegarde) : la carte
       // concernée des Paramètres s'ouvre aussi, comme avec `?section=` au démarrage.
       if (target === 'settings' && isSettingsSection(e.data.section)) openSettingsSection(e.data.section);

@@ -76,6 +76,7 @@ import { placeOf, type Place, type ScreenTab } from '../navigation';
 import type { DerivedData } from './useDerivedData';
 import type { AccountActions } from './useAccountActions';
 import type { FiscalWatch } from '../hooks/useFiscalWatch';
+import { peekRequestedYear } from '../components/year/yearRequest';
 
 afterEach(() => {
   cleanup();
@@ -177,7 +178,7 @@ describe('liens directs', () => {
         sw.dispatchEvent(new MessageEvent('message', { data: { type: 'open-view', view: 'history', year: '2026' } }));
       });
       expect(openView).toHaveBeenCalledWith('history');
-      expect(window.location.search).toBe('?year=2026');
+      expect(peekRequestedYear()).toBe(2026);
       expect((onYear.mock.calls[0][0] as CustomEvent).detail).toBe(2026);
       act(() => {
         sw.dispatchEvent(new MessageEvent('message', { data: { type: 'open-view', view: 'inconnu' } }));

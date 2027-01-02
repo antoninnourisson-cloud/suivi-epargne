@@ -126,6 +126,11 @@ test.describe("Clôture de l'année (démo, janvier)", () => {
     await (await closingTodo(page)).getByRole('button', { name: 'Ouvrir la clôture' }).click();
     await expect(step(page, 'statements')).toContainText(/^Fait\s: /);
     await expect(step(page, 'interest')).toContainText(/^Fait\s: /);
+    // Écran lent à charger : la fermeture de la feuille a fini de remonter l'historique quand il arrive.
+    await page.route('**/assets/*.js', async route => {
+      await new Promise(r => setTimeout(r, 300));
+      await route.continue();
+    });
     await step(page, 'review').getByRole('button', { name: 'Voir votre année 2026' }).click();
     await expect(page).toHaveTitle('Analyses · Évolution · Pécule');
     const review = page.getByRole('dialog', { name: 'Votre année 2026' });

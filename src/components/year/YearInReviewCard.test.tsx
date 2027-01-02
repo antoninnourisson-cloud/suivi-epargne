@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { makeAccount, makeDoc, makeMovement } from '../../test/factories';
 import { YearInReviewCard } from './YearInReviewCard';
+import { peekRequestedYear, requestYearReview } from './yearRequest';
 
 const data = makeDoc({
   accounts: [
@@ -42,5 +43,16 @@ describe('YearInReviewCard', () => {
     fireEvent.click(screen.getByRole('button', { name: /Voir votre année 2026/ }));
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Page suivante|Suivant/ }) !== null).toBe(pages);
+  });
+
+  it('année demandée avant que l’écran soit chargé : ouverte à son arrivée, une seule fois', () => {
+    screenIs(false);
+    requestYearReview(2026);
+    const first = render(<YearInReviewCard data={data} />);
+    expect(screen.getByRole('dialog', { name: 'Votre année 2026' })).toBeTruthy();
+    expect(peekRequestedYear()).toBeNull();
+    first.unmount();
+    render(<YearInReviewCard data={data} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

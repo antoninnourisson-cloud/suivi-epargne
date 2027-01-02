@@ -10,24 +10,13 @@ import { Badge, Button, HeroCard, Section } from '../ui';
 import { YearInReviewSheet } from './YearInReviewSheet';
 import { YearShareSheet } from './YearShareSheet';
 import { YearStory } from './YearStory';
-import { ignore } from '../../lib/ignore';
+import { clearRequestedYear, OPEN_YEAR_EVENT, peekRequestedYear } from './yearRequest';
 import { isPhoneWidth } from '../../lib/viewport';
-
-/** Année demandée par un lien direct (`?year=2026`), à ouvrir une seule fois. */
-const readLinkedYear = (): number | null => {
-  try {
-    const raw = new URLSearchParams(window.location.search).get('year');
-    const y = raw && /^\d{4}$/.test(raw) ? Number(raw) : null;
-    return y;
-  } catch (e) {
-    return ignore('adresse illisible : année par défaut', null)(e);
-  }
-};
 
 export const YearInReviewCard: React.FC<{ data: GlobalAppData }> = ({ data }) => {
   const today = useTodayDate();
   const years = useMemo(() => yearsWithData(data, today), [data, today]);
-  const [linked] = useState(readLinkedYear);
+  const [linked] = useState(peekRequestedYear);
   const [year, setYear] = useState(() =>
     linked !== null && linked <= today.getFullYear() ? linked : defaultReviewYear(years, today),
   );
@@ -44,25 +33,18 @@ export const YearInReviewCard: React.FC<{ data: GlobalAppData }> = ({ data }) =>
       if (!Number.isInteger(y) || y > today.getFullYear()) return;
       setYear(y);
       setView('review');
-      const params = new URLSearchParams(window.location.search);
-      params.delete('year');
-      const rest = params.toString();
-      window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : ''));
+      clearRequestedYear();
     };
-    window.addEventListener('pecule:open-year', onOpen);
-    return () => window.removeEventListener('pecule:open-year', onOpen);
+    window.addEventListener(OPEN_YEAR_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_YEAR_EVENT, onOpen);
   }, [today]);
 
-  // Lien consommé : retiré de l'adresse pour qu'un rechargement ne rouvre pas la feuille. Effet de
+  // Demande servie : oubliée, et retirée de l'adresse pour qu'un rechargement ne rouvre pas la feuille. Effet de
   // mise en page (avant les effets ordinaires) : la feuille, qui pose ensuite son entrée d'historique
   // pour le geste Retour, n'y recopie pas `year`. Jamais pendant le rendu : un rendu abandonné
   // (chargement à la demande) relirait l'adresse déjà nettoyée.
   useLayoutEffect(() => {
-    if (linked === null) return;
-    const params = new URLSearchParams(window.location.search);
-    params.delete('year');
-    const rest = params.toString();
-    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : ''));
+    if (linked !== null) clearRequestedYear();
   }, [linked]);
 
   const shareable = shareLines(story).length > 0;

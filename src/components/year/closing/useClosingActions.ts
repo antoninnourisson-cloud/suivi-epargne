@@ -13,6 +13,7 @@ import { downloadCsv, downloadJSON } from '../../../services/fileDownload';
 import type { View } from '../../../navigation';
 import type { FiscalConfig, GlobalAppData } from '../../../types';
 import { revealElementById } from '../../revealElement';
+import { requestYearReview } from '../yearRequest';
 import { closeYearWarning } from './closingSteps';
 import type { ClosingForm } from './useYearClosingForm';
 
@@ -54,8 +55,7 @@ export const useClosingActions = (
         // « Votre année » (Analyses › Évolution) s'ouvre sur l'année, comme depuis sa notification.
         if (!closings?.[String(year)]?.checked?.includes(CLOSING_CHECKS.review))
           onPatchConfig({ yearClosings: setClosingCheck(closings, year, CLOSING_CHECKS.review) });
-        window.history.replaceState(window.history.state, '', `${window.location.pathname}?year=${year}`);
-        window.dispatchEvent(new CustomEvent('pecule:open-year', { detail: year }));
+        requestYearReview(year);
         leave('history');
         break;
       case 'download-json':
