@@ -44,7 +44,7 @@ describe('errorJournal', () => {
 
   it("retire montants, textes cités, adresses mail et paramètres d'adresse", () => {
     expect(sanitizeMessage('Solde 12 345,67 € invalide pour "Livret A de Marie"')).toBe('Solde # € invalide pour "…"');
-    expect(sanitizeMessage("Cannot read 'marie@example.com' or jean.dupont@gmail.com")).toBe(
+    expect(sanitizeMessage("Cannot read 'marie@example.com' or jean.dupont@example.com")).toBe(
       'Cannot read "…" or [courriel]',
     );
     expect(sanitizeMessage('Failed to fetch https://pecule-app.com/assets/Agenda-B5W6.js?token=abc#x')).toBe(
