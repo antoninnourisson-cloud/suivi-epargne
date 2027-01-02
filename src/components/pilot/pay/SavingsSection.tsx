@@ -82,13 +82,15 @@ const AddedAccountItem: React.FC<{ row: AddedRow; plan: PayForm['plan'] }> = ({ 
   const patch = (p: Partial<AddedRow>) => setAdded(list => list.map(x => (x.id === a.id ? { ...x, ...p } : x)));
   return (
     <li className="py-2 flex flex-wrap items-center gap-3">
-      <input
-        type="checkbox"
-        checked={a.checked}
-        onChange={e => patch({ checked: e.target.checked })}
-        aria-label="Versement fait sur l'autre compte"
-        className="w-5 h-5 accent-primary"
-      />
+      <label className="-m-3.5 p-3.5 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={a.checked}
+          onChange={e => patch({ checked: e.target.checked })}
+          aria-label="Versement fait sur l'autre compte"
+          className="block w-5 h-5 accent-primary"
+        />
+      </label>
       <select
         value={a.accountId}
         onChange={e => patch({ accountId: e.target.value })}

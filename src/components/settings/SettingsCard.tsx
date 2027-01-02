@@ -76,8 +76,6 @@ export const SettingsCard: React.FC<SettingsCardProps> = ({
           id={`${base}-btn`}
           aria-expanded={open}
           aria-controls={`${base}-panel`}
-          aria-labelledby={`${base}-title`}
-          aria-describedby={line ? `${base}-summary` : undefined}
           onClick={onToggle}
           className={`w-full min-h-16 px-4 sm:px-5 py-3 flex items-center gap-4 text-left hover:bg-on-surface/8 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${open ? 'rounded-t-2xl' : 'rounded-2xl'}`}
         >
@@ -91,11 +89,7 @@ export const SettingsCard: React.FC<SettingsCardProps> = ({
             <span id={`${base}-title`} className="block text-base font-medium text-on-surface">
               {title}
             </span>
-            {line && (
-              <span id={`${base}-summary`} className="block text-sm text-on-surface-variant line-clamp-2">
-                {line}
-              </span>
-            )}
+            {line && <span className="block text-sm text-on-surface-variant line-clamp-2">{line}</span>}
           </span>
           <ChevronDown
             className={`w-5 h-5 shrink-0 text-on-surface-variant transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}

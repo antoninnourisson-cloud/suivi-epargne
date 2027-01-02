@@ -176,9 +176,9 @@ describe('Modifier un abonnement (AUDIT-UX-22)', () => {
   const save = (sheet: HTMLElement) => fireEvent.click(within(sheet).getByRole('button', { name: 'Enregistrer' }));
   const rows = () => screen.getAllByRole('listitem').map(r => (r.textContent ?? '').replace(/\s+/g, ' '));
 
-  it('ouvre une feuille à son nom, le focus dans le nom, le montant avec une virgule', () => {
+  it('ouvre une feuille à son nom, le focus sur son titre, le montant avec une virgule', () => {
     const sheet = open();
-    expect(document.activeElement).toBe(within(sheet).getByLabelText("Nom de l'abonnement"));
+    expect(document.activeElement).toBe(within(sheet).getByRole('heading', { name: 'Modifier Netflix' }));
     expect((within(sheet).getByLabelText('Montant') as HTMLInputElement).value).toBe('13,99');
   });
 

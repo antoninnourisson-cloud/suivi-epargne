@@ -41,7 +41,7 @@ test('Abonnements : « Modifier » ouvre sa feuille, et « Annuler » défait (A
   await page.getByRole('button', { name: "Ajouter l'abonnement" }).click();
   await page.getByRole('button', { name: 'Modifier Radio' }).click();
   const sheet = page.getByRole('dialog', { name: 'Modifier Radio' });
-  await expect(sheet.getByLabel("Nom de l'abonnement")).toBeFocused();
+  await expect(sheet.getByRole('heading', { name: 'Modifier Radio' })).toBeFocused();
   const amount = sheet.getByLabel('Montant', { exact: true });
   await expect(amount).toHaveValue('10,99');
   await amount.fill('');

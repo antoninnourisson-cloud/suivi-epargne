@@ -222,6 +222,60 @@ test.describe('Affichage (démo)', () => {
     }
   });
 
+  test('sur téléphone, liens, lignes à cocher et champs se touchent sur 48 px (AUDIT-A11Y-01)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'écran tactile seulement');
+    test.setTimeout(90_000);
+    for (const view of ['settings', 'update', 'donations', 'pilot&tab=wishes', 'yield', 'payslips', 'taxes']) {
+      await openDemo(page, view);
+      const closed = page.locator('main button[aria-expanded="false"]').filter({ hasNotText: 'Plus tard' });
+      for (let n = await closed.count(), left = 40; n > 0 && left > 0; n = await closed.count(), left--)
+        await closed.first().click();
+      await page.waitForTimeout(500); // contenus chargés à la demande
+      const small = await page.evaluate(() => {
+        const fields =
+          'input:not([type=checkbox], [type=radio], [type=file], [type=range], .sr-only), select, textarea';
+        return Array.from(
+          document.querySelectorAll<HTMLElement>(
+            `main :is(a[href], label:has(input:is([type=checkbox], [type=radio])), ${fields})`,
+          ),
+        )
+          .filter(el => el.getBoundingClientRect().width > 1 && !el.closest('[hidden]'))
+          .flatMap(el => {
+            const r = el.getBoundingClientRect();
+            const drawn = parseFloat(getComputedStyle(el, '::before').height) || 0;
+            const height = Math.max(r.height, drawn);
+            return height < 47.5 ? [`${Math.round(height)} px ${el.outerHTML.slice(0, 160)}`] : [];
+          });
+      });
+      expect.soft(small, view).toEqual([]);
+    }
+  });
+
+  test('texte à 200 % : les titres grandissent aussi et restent au-dessus du texte courant (AUDIT-A11Y-05)', async ({
+    page,
+  }) => {
+    for (const view of ['pilot', 'accounts', 'settings']) {
+      await openDemo(page, view);
+      const sizes = () =>
+        page.evaluate(() => {
+          const px = (el: Element | null) => (el ? parseFloat(getComputedStyle(el).fontSize) : 0);
+          return { title: px(document.querySelector('main h2')), root: px(document.documentElement) };
+        });
+      const before = await sizes();
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const after = await sizes();
+      expect(after.title, view).toBeCloseTo(before.title * 2, 0);
+      expect(after.title, view).toBeGreaterThan(after.root);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        view,
+      ).toBeLessThanOrEqual(0);
+    }
+  });
+
   // Texte agrandi dans les réglages d'Android (jusqu'à 200 %, html { font-size: 200% }) : rien ne
   // doit sortir de l'écran de 412 px, ni la barre du bas, ni l'en-tête, ni le choix du mouvement.
   for (const [scale, size] of [

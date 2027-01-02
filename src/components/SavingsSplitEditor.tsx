@@ -119,7 +119,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
                 <select
                   value={row.accountId}
                   onChange={e => setRows(split!.map((r, j) => (j === i ? { ...r, accountId: e.target.value } : r)))}
-                  className="flex-1 min-w-0 h-10 px-3 rounded-xs bg-transparent border border-outline text-sm text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none dark:bg-surface-container-low"
+                  className="flex-1 min-w-0 h-12 px-3 rounded-xs bg-transparent border border-outline text-sm text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none dark:bg-surface-container-low"
                   aria-label={`Compte ${i + 1}`}
                 >
                   {!eligible.some(a => a.id === row.accountId) && (
@@ -146,7 +146,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
                   min={0}
                   minMessage="Une part ne peut pas être négative : la précédente est conservée."
                   unreadableMessage="Part non reconnue, la précédente est conservée. Écrivez par exemple 25 ou 12,5."
-                  className="w-20 text-right tabular-nums h-10 px-3 rounded-xs bg-transparent border border-outline text-sm text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none"
+                  className="w-20 text-right tabular-nums h-12 px-3 rounded-xs bg-transparent border border-outline text-sm text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none"
                 />
                 <span className="text-sm text-on-surface-variant" aria-hidden="true">
                   %
@@ -197,7 +197,7 @@ export const SavingsSplitEditor: React.FC<Props> = ({
               type="date"
               value={from || ''}
               onChange={e => onChange(split, e.target.value || undefined)}
-              className="h-10 px-3 rounded-xs bg-transparent border border-outline text-sm text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none dark:[color-scheme:dark]"
+              className="h-12 px-3 rounded-xs bg-transparent border border-outline text-sm text-on-surface hover:border-on-surface focus:border-primary focus:border-2 outline-none dark:[color-scheme:dark]"
             />
             <span className="text-xs">
               {from ? `(plan automatique jusqu'au ${slashDay(from)})` : '(vide = dès maintenant)'}

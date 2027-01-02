@@ -1,9 +1,7 @@
 // Fiche d'un compte : les dates selon le type, et « Argent bloqué ».
 import { AccountType } from '../../../types';
-import { TextField } from '../../ui';
+import { CheckboxRow, TextField } from '../../ui';
 import type { AccountDraft } from './useAccountDraft';
-
-const checkboxRow = 'flex items-start gap-3 min-h-12 py-2 text-sm text-on-surface cursor-pointer';
 
 export const DatesSection = ({ draft }: { draft: AccountDraft }) => {
   const {
@@ -69,21 +67,16 @@ export const DatesSection = ({ draft }: { draft: AccountDraft }) => {
       </div>
 
       {type === AccountType.AUTRE && (
-        <label className={checkboxRow}>
-          <input
-            type="checkbox"
-            className="mt-0.5 w-5 h-5 shrink-0 accent-primary"
-            checked={blocked}
-            onChange={e => {
-              setBlocked(e.target.checked);
-              touch('blocked');
-            }}
-          />
-          <span>
-            <span className="font-medium">Argent bloqué</span> : il ne peut pas être retiré pour l'instant (compté à
-            part dans « Bloqué » sur l'Accueil).
-          </span>
-        </label>
+        <CheckboxRow
+          checked={blocked}
+          onChange={on => {
+            setBlocked(on);
+            touch('blocked');
+          }}
+        >
+          <span className="font-medium">Argent bloqué</span> : il ne peut pas être retiré pour l'instant (compté à part
+          dans « Bloqué » sur l'Accueil).
+        </CheckboxRow>
       )}
     </>
   );

@@ -35,6 +35,7 @@ import { revealElementById } from './revealElement';
 import {
   Button,
   Card,
+  CheckboxRow,
   EmptyState,
   IconButton,
   ListItem,
@@ -67,8 +68,6 @@ const driveUrl = (id: string) => `https://drive.google.com/file/d/${encodeURICom
 const ORG_FIELD_ID = 'donation-org';
 const DATE_FIELD_ID = 'donation-date';
 const focusOrgField = () => document.getElementById(ORG_FIELD_ID)?.focus();
-
-const checkboxRow = 'flex items-start gap-3 min-h-12 py-2 text-sm text-on-surface cursor-pointer';
 
 const DONATION_FIELDS = ['date', 'amount', 'organization', 'rate', 'note'] as const;
 // Le reçu se coche ou se joint d'un bloc : « Annuler » le rend d'un bloc aussi.
@@ -521,29 +520,18 @@ export const Donations: React.FC<DonationsProps> = ({
               onChange={e => set({ date: e.target.value })}
             />
           </div>
-          <label className={checkboxRow}>
-            <input
-              type="checkbox"
-              className="mt-0.5 w-5 h-5 shrink-0 accent-primary"
-              checked={draft.rate === 75}
-              onChange={e => set({ rate: e.target.checked ? 75 : 66 })}
-            />
-            <span>
-              <span className="font-medium">Aide aux personnes en difficulté</span> (repas, soins, logement : Restos du
-              cœur, Secours populaire…) : réduction de 75 % au lieu de 66 %.
-            </span>
-          </label>
+          <CheckboxRow checked={draft.rate === 75} onChange={on => set({ rate: on ? 75 : 66 })}>
+            <span className="font-medium">Aide aux personnes en difficulté</span> (repas, soins, logement : Restos du
+            cœur, Secours populaire…) : réduction de 75 % au lieu de 66 %.
+          </CheckboxRow>
           <div className="flex flex-wrap items-center gap-x-4">
-            <label className="flex items-center gap-3 min-h-12 text-sm text-on-surface cursor-pointer">
-              <input
-                type="checkbox"
-                className="w-5 h-5 shrink-0 accent-primary"
-                checked={draft.receiptReceived || !!draft.receiptFileId}
-                disabled={!!draft.receiptFileId}
-                onChange={e => set({ receiptReceived: e.target.checked })}
-              />
+            <CheckboxRow
+              checked={draft.receiptReceived || !!draft.receiptFileId}
+              disabled={!!draft.receiptFileId}
+              onChange={receiptReceived => set({ receiptReceived })}
+            >
               Reçu fiscal reçu
-            </label>
+            </CheckboxRow>
             {draft.receiptFileId ? (
               <span className="text-sm font-medium text-primary inline-flex items-center gap-1">
                 <Paperclip className="w-4 h-4" aria-hidden="true" /> {draft.receiptFileName || 'reçu'}

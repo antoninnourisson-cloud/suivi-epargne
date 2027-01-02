@@ -1,4 +1,4 @@
-// Feuille « Modifier Netflix » : ouverte par le crayon, sous les yeux, le focus dans le nom (AUDIT-UX-22).
+// Feuille « Modifier Netflix » : ouverte par le crayon, sous les yeux, le focus sur son titre (AUDIT-UX-22, A11Y-02).
 import React, { useState } from 'react';
 import type { Subscription } from '../../types';
 import { formatISODay } from '../../lib/dates';

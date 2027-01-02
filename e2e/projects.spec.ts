@@ -54,7 +54,10 @@ test('un mot souligné s’explique, puis un autre ; la loupe trouve les mots', 
 
 test('la page pour un proche se télécharge, sans aucun montant', async ({ page }) => {
   await openDemo(page, 'settings');
-  await page.locator('main').getByRole('button', { name: 'Sauvegardes et données', exact: true }).click();
+  await page
+    .locator('main')
+    .getByRole('button', { name: /^Sauvegardes et données/ })
+    .click();
   await page.getByRole('button', { name: 'Préparer la page' }).click();
   const sheet = page.getByRole('dialog', { name: 'Une page pour un proche' });
   const [file] = await Promise.all([

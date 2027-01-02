@@ -90,9 +90,9 @@ test.describe("Verrou de l'appareil (démo)", () => {
     await typePin(page, '246813');
     // Enregistré (dérivation du code terminée) : le clavier disparaît, le résumé change.
     await expect(card.getByRole('button', { name: 'OK', exact: true })).toBeHidden();
-    await expect(
-      page.locator('main').getByRole('button', { name: "Verrou de l'appareil", exact: true }),
-    ).toHaveAccessibleDescription(/Code PIN activé/);
+    await expect(page.locator('main').getByRole('button', { name: /^Verrou de l'appareil/ })).toHaveAccessibleName(
+      /Code PIN activé/,
+    );
 
     // 2. À la réouverture, l'app est verrouillée.
     await page.goto('/?demo=1');
@@ -196,7 +196,10 @@ test.describe("Verrou de l'appareil (démo)", () => {
     await typePin(page);
     const card = page.locator('main').getByRole('region', { name: "Verrou de l'appareil", exact: true });
     await card.getByLabel('Verrouiller').selectOption({ label: 'Immédiatement' });
-    await page.locator('main').getByRole('button', { name: 'Sauvegardes et données', exact: true }).click();
+    await page
+      .locator('main')
+      .getByRole('button', { name: /^Sauvegardes et données/ })
+      .click();
     const chooser = page.waitForEvent('filechooser');
     await page.locator('main').getByText('Importer un fichier').click();
     await chooser;

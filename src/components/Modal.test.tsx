@@ -64,11 +64,19 @@ describe('Focus à l’ouverture', () => {
   // jsdom ne mesure rien : sans cela, aucun élément ne compte comme visible.
   const visible = () => vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
 
-  it('sur le premier champ, sinon sur le titre, jamais sur la croix', () => {
-    const { unmount } = render(<Sheet />);
-    expect(document.activeElement?.textContent).toBe('Votre prêt');
-    unmount();
+  it('sur le titre, même quand la feuille a des champs (AUDIT-A11Y-02)', () => {
     render(<Sheet field />);
+    expect(document.activeElement?.textContent).toBe('Votre prêt');
+  });
+
+  it('sans titre de feuille : le premier champ où l’on tape, jamais un fichier masqué ni une case', () => {
+    render(
+      <Modal open onClose={() => {}} label="Feuille">
+        <input type="file" className="hidden" tabIndex={-1} />
+        <input type="checkbox" aria-label="Case" />
+        <input aria-label="Montant" />
+      </Modal>,
+    );
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Montant');
   });
 

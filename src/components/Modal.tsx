@@ -30,6 +30,9 @@ interface ModalProps {
   onBack?: () => void;
 }
 
+/** Champ où l'on tape : ni fichier, ni case, ni champ masqué. */
+const TEXT_FIELD =
+  ':is(input:not([type=file], [type=checkbox], [type=radio], [type=hidden], .hidden), select, textarea):not([disabled])';
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -164,10 +167,12 @@ export const Modal: React.FC<ModalProps> = ({
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
+    // Le titre d'abord : il dit où l'on est, et le clavier du téléphone ne cache pas la feuille à peine
+    // ouverte. Un formulaire court qui veut son champ le demande par `initialFocusRef` (AUDIT-A11Y-02).
     const first =
       initialFocusRef?.current ??
-      panel?.querySelector<HTMLElement>('input:not([disabled]), select, textarea') ??
       panel?.querySelector<HTMLElement>('[data-sheet-title]') ??
+      panel?.querySelector<HTMLElement>(TEXT_FIELD) ??
       panel?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? panel)?.focus();
     const prevOverflow = document.body.style.overflow;

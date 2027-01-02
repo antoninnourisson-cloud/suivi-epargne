@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RemoteCheck } from '../hooks/portfolio/syncContext';
 import { PullToSync } from './PullToSync';
 import { useSwipeTabs } from './useSwipeTabs';
 
@@ -95,7 +96,7 @@ describe('geste commencé sur un élément retiré entre-temps', () => {
   });
 
   it('l’Accueil tiré ne laisse pas sa bulle à l’écran', async () => {
-    const onSync = vi.fn(async () => {});
+    const onSync = vi.fn(async (): Promise<RemoteCheck> => 'same');
     const Home: React.FC = () => {
       const ref = useRef<HTMLElement>(null);
       return (
@@ -123,7 +124,7 @@ describe('geste commencé sur un élément retiré entre-temps', () => {
 });
 
 describe('PullToSync', () => {
-  const Home: React.FC<{ onSync: () => Promise<void> }> = ({ onSync }) => {
+  const Home: React.FC<{ onSync: () => Promise<RemoteCheck> }> = ({ onSync }) => {
     const ref = useRef<HTMLElement>(null);
     return (
       <>
@@ -148,7 +149,7 @@ describe('PullToSync', () => {
 
   it('tiré assez loin : relit Drive une fois, le dit, puis s’efface', async () => {
     vi.useFakeTimers();
-    const onSync = vi.fn(async () => {});
+    const onSync = vi.fn(async (): Promise<RemoteCheck> => 'same');
     render(<Home onSync={onSync} />);
     expect(await pull(320)).toBe('Relâchez');
     expect(onSync).toHaveBeenCalledTimes(1);
@@ -157,11 +158,48 @@ describe('PullToSync', () => {
       await vi.advanceTimersByTimeAsync(700);
     });
     expect(screen.queryByTestId('pull-to-sync')).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe('Synchronisation vérifiée');
+    expect(screen.getByRole('status').textContent).toBe('Vérifié : rien de nouveau sur Drive');
+  });
+
+  it.each([
+    ['updated', /mises à jour/],
+    ['offline', /Pas de réseau/],
+    ['session', /Reconnectez-vous/],
+    ['conflict', /Deux versions/],
+    ['failed', /pas répondu/],
+    ['busy', /déjà en cours/],
+    ['none', /Rien à synchroniser/],
+  ] as [RemoteCheck, RegExp][])(
+    '%s : le vrai résultat, annoncé et visible, jamais « vérifié » (AUDIT-A11Y-04)',
+    async (result, text) => {
+      vi.useFakeTimers();
+      render(<Home onSync={async () => result} />);
+      await pull(320);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(700);
+      });
+      expect(screen.getByRole('status').textContent).toMatch(text);
+      expect(screen.getByRole('status').textContent).not.toMatch(/vérifié/i);
+      expect(screen.getByTestId('pull-to-sync').textContent).toMatch(text);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(screen.queryByTestId('pull-to-sync')).toBeNull();
+    },
+  );
+
+  it('une erreur inattendue n’est pas une vérification', async () => {
+    vi.useFakeTimers();
+    render(<Home onSync={() => Promise.reject(new Error('panne'))} />);
+    await pull(320);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    expect(screen.getByRole('status').textContent).toMatch(/pas répondu/);
   });
 
   it('pas assez loin, ou page déjà descendue : rien', async () => {
-    const onSync = vi.fn(async () => {});
+    const onSync = vi.fn(async (): Promise<RemoteCheck> => 'same');
     render(<Home onSync={onSync} />);
     expect(await pull(250)).toBe('Tirez pour synchroniser');
     screen.getByRole('main').scrollTop = 40;

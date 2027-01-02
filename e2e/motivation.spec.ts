@@ -18,7 +18,7 @@ const openDemo = async (page: Page) => {
 
 /** Ouvre une carte des Paramètres (repliées par défaut). */
 const openCard = async (page: Page, name: string) => {
-  const button = page.locator('main').getByRole('button', { name, exact: true });
+  const button = page.locator('main').getByRole('button', { name: new RegExp(`^${name}( |$)`) });
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
 };

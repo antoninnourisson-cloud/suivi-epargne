@@ -12,7 +12,10 @@ const openData = async (page: Page) => {
     }
   }, LATEST_VERSION);
   await page.goto('/?demo=1&view=settings');
-  await page.locator('main').getByRole('button', { name: 'Sauvegardes et données', exact: true }).click();
+  await page
+    .locator('main')
+    .getByRole('button', { name: /^Sauvegardes et données/ })
+    .click();
 };
 const check = (page: Page) => page.getByRole('button', { name: 'Vérifier mes données' }).click();
 const result = (page: Page) => page.getByRole('status').filter({ hasText: /écart/ }).first();

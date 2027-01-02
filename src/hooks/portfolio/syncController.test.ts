@@ -620,6 +620,32 @@ const PATHS: [string, () => Promise<App>, (app: App) => Promise<unknown>][] = [
 ];
 const FAULTS: (Fault | null)[] = [null, 'réseau coupé', 'session expirée', 'stockage plein'];
 
+describe('la relecture demandée dit ce qui s’est passé (AUDIT-A11Y-04)', () => {
+  it('rien de nouveau, puis une version venue d’un autre appareil, puis deux versions à départager', async () => {
+    const app = openApp();
+    await app.load();
+    expect(await app.controller.checkRemote(true)).toBe('same');
+    otherDeviceWrites('ailleurs');
+    expect(await app.controller.checkRemote(true)).toBe('updated');
+    expect(marksOf(app.shown)).toContain('ailleurs');
+    app.edit('ici');
+    otherDeviceWrites('encore ailleurs');
+    expect(await app.controller.checkRemote(true)).toBe('conflict');
+    expect(await app.controller.checkRemote(true)).toBe('conflict');
+  });
+
+  it('sans réseau : aucune requête, et c’est dit', async () => {
+    const app = openApp();
+    await app.load();
+    vi.stubGlobal('navigator', { ...globalThis.navigator, onLine: false });
+    try {
+      expect(await app.controller.checkRemote(true)).toBe('offline');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('chaque remplacement, avec chaque panne : rien de saisi ne disparaît', () => {
   it.each(PATHS.flatMap(([name, prepare, run]) => FAULTS.map(f => [name, f, prepare, run] as const)))(
     '%s, %s',

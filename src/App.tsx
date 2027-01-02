@@ -172,9 +172,9 @@ const AppRoot: React.FC = () => {
   const nav = useViewState(data.lastView, data.setLastView);
   const { navigate: setView, openLinkedView, openScreen, selectTab, seq } = nav;
   // Accueil tiré vers le bas : reprend un envoi en échec, puis relit Drive.
-  const syncNow = async () => {
+  const syncNow = () => {
     data.retrySync();
-    await data.checkRemote();
+    return data.checkRemote();
   };
   // Loupe de l'en-tête : la feuille se ferme, puis l'endroit trouvé s'ouvre.
   const [searchOpen, setSearchOpen] = useState(false);

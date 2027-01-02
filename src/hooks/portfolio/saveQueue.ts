@@ -36,7 +36,7 @@ interface SaveDeps extends SyncContext {
   mirrorCurrent: () => Promise<boolean>;
   conflicts: SyncConflicts;
   /** Relit Drive tout de suite et affiche sa version si rien n'a été saisi ici. */
-  followRemote: () => Promise<void>;
+  followRemote: () => Promise<unknown>;
 }
 
 export const createSaveQueue = ({

@@ -2,8 +2,9 @@
 // « À faire » : rangé par échéance ; « Plus tard » : demain, la semaine prochaine, le mois prochain,
 // ou la date de retour propre à la tâche.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { Clock } from 'lucide-react';
+import { ToastContainer, ToastContext, useToasts } from './Toast';
 import { TodoList, type TodoSpec } from './TodoList';
 import { storageKey } from '../lib/storageKeys';
 
@@ -74,6 +75,28 @@ describe('TodoList : « Plus tard »', () => {
     openAll();
     fireEvent.click(screen.getByRole('button', { name: 'Plus tard' }));
     expect(choices()).toEqual(['Demain', 'La semaine prochaine', 'Le mois prochain']);
+  });
+  it('reportée : le focus va à la tâche voisine, c’est annoncé, et « Annuler » la remet (AUDIT-A11Y-03)', () => {
+    const Home = () => {
+      const { toasts, addToast, dismiss } = useToasts();
+      return (
+        <ToastContext.Provider value={addToast}>
+          <TodoList items={[spec('a', { lead: true }), spec('b')]} />
+          <ToastContainer toasts={toasts} onDismiss={dismiss} />
+        </ToastContext.Provider>
+      );
+    };
+    render(<Home />);
+    openAll();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Plus tard' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Demain' }));
+    act(() => void vi.advanceTimersByTime(50));
+    expect(screen.queryByText('Tâche a')).toBeNull();
+    expect(document.activeElement?.textContent).toBe('Tâche b');
+    expect(screen.getByText('Tâche reportée : demain').closest('[role="status"], [aria-live]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.getByText('Tâche a')).toBeTruthy();
+    expect(snoozed()).toEqual({});
   });
   it('un report qui dépasserait l’échéance n’est pas proposé', () => {
     render(<TodoList items={[spec('d', { due: '2026-11-28' })]} />);

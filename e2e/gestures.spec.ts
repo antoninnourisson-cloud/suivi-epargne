@@ -61,7 +61,9 @@ test.describe('Gestes et affichage (démo, téléphone)', () => {
   test('tirer l’Accueil vers le bas synchronise', async ({ page }) => {
     await openDemo(page);
     await drag(page, [200, 250], [200, 420]);
-    await expect(page.getByText('Synchronisation vérifiée')).toBeAttached();
+    // La démonstration n'a pas de Drive : le geste le dit, sans prétendre avoir vérifié.
+    await expect(page.getByTestId('pull-to-sync')).toHaveText('Rien à synchroniser');
+    await expect(page.getByRole('status').filter({ hasText: 'Rien à synchroniser' })).toBeAttached();
   });
 
   test('« Ajouter un mouvement » : le bouton reste visible et les choix ne bougent pas', async ({ page }) => {

@@ -15,7 +15,7 @@ import {
   isIosOutsideHomeScreen,
   PushState,
 } from '../services/pushService';
-import { Button, Notice, StateView } from './ui';
+import { Button, CheckboxRow, Notice, StateView } from './ui';
 import { Disclosure } from './pilot/Disclosure';
 import { Hint, useCardSummary } from './settings/SettingsCard';
 
@@ -183,17 +183,15 @@ export const NotificationSettings: React.FC<{
           <legend className="text-sm font-medium text-on-surface mb-2">
             Types de notifications (tous vos appareils)
           </legend>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
             {categories.map(c => (
-              <label key={c.id} className="flex items-start gap-3 text-sm text-on-surface cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-primary"
-                  checked={prefs[c.id] !== false}
-                  onChange={e => onChangePrefs({ ...prefs, [c.id]: e.target.checked })}
-                />
+              <CheckboxRow
+                key={c.id}
+                checked={prefs[c.id] !== false}
+                onChange={on => onChangePrefs({ ...prefs, [c.id]: on })}
+              >
                 {c.label}
-              </label>
+              </CheckboxRow>
             ))}
           </div>
         </fieldset>

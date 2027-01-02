@@ -4,7 +4,7 @@ import type { PayChecklistLine } from '../../../types';
 import { placementReason } from '../../../lib/pilotView';
 import { parseAmount } from '../../../lib/payDraft';
 import { isProjectsReduced } from '../../../lib/payDraftPlan';
-import { MoneyText, AmountField } from '../../ui';
+import { AmountField, CheckboxRow, MoneyText } from '../../ui';
 import type { PayForm } from '../usePayReceivedForm';
 
 export const PayLineItem: React.FC<{ line: PayChecklistLine; plan: PayForm['plan']; ids: string }> = ({
@@ -81,15 +81,9 @@ export const PayLineItem: React.FC<{ line: PayChecklistLine; plan: PayForm['plan
                   </select>
                 </label>
               )}
-              <label className="inline-flex items-center gap-2 min-h-12 sm:min-h-8 text-xs text-on-surface-variant cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={row.already}
-                  onChange={e => patchRow(l, { already: e.target.checked })}
-                  className="w-4 h-4 accent-primary"
-                />
+              <CheckboxRow checked={row.already} onChange={already => patchRow(l, { already })}>
                 Déjà enregistré (ne pas l'ajouter une seconde fois)
-              </label>
+              </CheckboxRow>
             </div>
           )}
         </div>

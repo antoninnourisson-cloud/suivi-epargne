@@ -18,6 +18,9 @@ export type StatusSnapshot = SyncStatus & {
   isAuthenticated: boolean;
 };
 
+/** Ce qu'une relecture de Drive a trouvé. `busy` : une autre lecture est en cours ; `none` : rien à relire (démonstration, relue à l'instant). */
+export type RemoteCheck = 'same' | 'updated' | 'offline' | 'session' | 'conflict' | 'failed' | 'busy' | 'none';
+
 /** Dernière écriture confirmée sur Drive pendant cette session. */
 export interface LastSave {
   at: Date;

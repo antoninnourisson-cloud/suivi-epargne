@@ -99,7 +99,7 @@ VERSION:102
     await page.getByRole('button', { name: 'Livret A : voir les mouvements', exact: true }).click({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Lire un relevé de Livret A' }).click();
     const dialog = page.getByRole('dialog', { name: 'Lire un relevé' });
-    await expect(dialog.getByRole('button', { name: /Choisir le relevé/ })).toBeFocused();
+    await expect(dialog.getByRole('heading', { name: 'Lire un relevé' })).toBeFocused();
     await dialog.getByRole('button', { name: 'Fermer' }).click();
     await expect(dialog).toBeHidden();
   });

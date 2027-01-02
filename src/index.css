@@ -185,16 +185,34 @@ html :focus-visible {
 }
 
 /* Écrans tactiles : la même zone de 48 px pour TOUS les contrôles (boutons de 40 px, puces de
-   32 px, segments, onglets, interrupteurs, boutons-icônes), sans toucher à leur aspect ni à la
+   32 px, segments, onglets, interrupteurs, boutons-icônes, liens), sans toucher à leur aspect ni à la
    mise en page. Couche « components » et :where() : une position donnée par une classe
    (absolute, fixed, sticky) reste prioritaire. Une case à cocher native n'a pas de ::before :
    l'entourer d'un <label> qui couvre toute la ligne. */
 @layer components {
   @media (pointer: coarse) {
-    :where(button, [role='button'], [role='switch'], [role='tab'], [role='checkbox'], [role='radio'], summary) {
+    :where(
+      button,
+      [role='button'],
+      [role='switch'],
+      [role='tab'],
+      [role='checkbox'],
+      [role='radio'],
+      summary,
+      a[href]
+    ) {
       position: relative;
     }
-    :where(button, [role='button'], [role='switch'], [role='tab'], [role='checkbox'], [role='radio'], summary)::before {
+    :where(
+      button,
+      [role='button'],
+      [role='switch'],
+      [role='tab'],
+      [role='checkbox'],
+      [role='radio'],
+      summary,
+      a[href]
+    )::before {
       content: '';
       position: absolute;
       left: 50%;

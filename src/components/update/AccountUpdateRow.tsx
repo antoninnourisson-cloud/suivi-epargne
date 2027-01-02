@@ -6,7 +6,7 @@ import React, { useId, useState } from 'react';
 import { ChevronDown, Lightbulb, Users, User, Pencil } from 'lucide-react';
 import { SavingsAccount } from '../../types';
 import { Button } from '../Button';
-import { Chip, DeltaBadge, MoneyText, SegmentedButton, TextField, Notice } from '../ui';
+import { CheckboxRow, Chip, DeltaBadge, MoneyText, SegmentedButton, TextField, Notice } from '../ui';
 import { ESTIMATED_NOTE, quinzaineWithdrawalTip } from '../../lib/finance';
 import { parseISODate } from '../../lib/dates';
 import { balanceFreshness, describeCheckAge, offersBalanceCheck } from '../../lib/freshness';
@@ -302,15 +302,9 @@ export const AccountUpdateRow: React.FC<AccountUpdateRowProps> = ({
               </Button>
             </div>
             {tracked && typeof depositsDraft === 'number' && a.target === 'owned' && (
-              <label className="flex items-center gap-2 text-sm text-on-surface">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 accent-primary"
-                  checked={a.isCash}
-                  onChange={e => onPatchAdjust({ isCash: e.target.checked })}
-                />
+              <CheckboxRow checked={a.isCash} onChange={isCash => onPatchAdjust({ isCash })}>
                 {a.sign > 0 ? 'Versement' : 'Retrait'} d'argent (et non une variation de valeur)
-              </label>
+              </CheckboxRow>
             )}
             <p className="text-xs text-on-surface-variant">
               L'écart s'ajoute au montant en cours de saisie, et n'est enregistré qu'avec le reste.

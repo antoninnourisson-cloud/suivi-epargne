@@ -20,6 +20,7 @@ import {
 import { APP_VERSION } from '../appVersion';
 import type { SyncPhase } from '../lib/sync/syncStatus';
 import { PullToSync } from './PullToSync';
+import type { RemoteCheck } from '../hooks/portfolio/syncContext';
 import { SyncDetailSheet, SyncStatus } from './SyncStatus';
 import { IconButton } from '../components/ui';
 
@@ -113,7 +114,7 @@ interface AppShellProps {
   /** Déconnexion du menu latéral (ordinateur) ; confirmée si des modifications attendent. */
   onRequestLogout: (alwaysConfirm: boolean) => void;
   /** Accueil tiré vers le bas (téléphone) : relit Drive tout de suite. */
-  onPullSync: () => Promise<void>;
+  onPullSync: () => Promise<RemoteCheck>;
   /** Loupe : écrans, réglages, comptes et mouvements (search/SearchSheet). */
   onSearch: () => void;
   mainRef: React.RefObject<HTMLElement | null>;

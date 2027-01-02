@@ -15,6 +15,8 @@ const readSnoozed = (): Record<string, number> =>
 export interface TodoSnooze {
   isSnoozed: (key: string) => boolean;
   snooze: (key: string, until: number) => void;
+  /** « Annuler » : la tâche revient tout de suite. */
+  wake: (key: string) => void;
 }
 
 export const useTodoSnooze = (): TodoSnooze => {
@@ -27,6 +29,12 @@ export const useTodoSnooze = (): TodoSnooze => {
     snooze: useCallback((key, until) => {
       // Les reports finis sont retirés au passage : la liste ne grossit plus sans fin.
       const next = { ...pruneSnoozed(readSnoozed(), clockMs()), [key]: until };
+      setSnoozed(next);
+      lsSetJSON(SNOOZE_KEY, next);
+    }, []),
+    wake: useCallback(key => {
+      const next = readSnoozed();
+      delete next[key];
       setSnoozed(next);
       lsSetJSON(SNOOZE_KEY, next);
     }, []),

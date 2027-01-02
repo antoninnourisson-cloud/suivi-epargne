@@ -28,7 +28,7 @@ const Harness: React.FC = () => {
       onToggleDiscreet={toggleDiscreet}
       onRequestLogout={() => {}}
       onSearch={() => {}}
-      onPullSync={async () => {}}
+      onPullSync={async () => 'none'}
       mainRef={{ current: null }}
       overlays={null}
     >

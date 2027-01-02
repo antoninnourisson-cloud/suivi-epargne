@@ -16,7 +16,9 @@ const openSettings = async (page: Page, query = '') => {
   await expect(page.getByRole('heading', { name: 'Paramètres', level: 2 })).toBeVisible();
 };
 
-const cardButton = (page: Page, name: string) => page.locator('main').getByRole('button', { name, exact: true });
+/** Le bouton d'une carte se nomme par son titre, suivi de son résumé. */
+const cardButton = (page: Page, name: string) =>
+  page.locator('main').getByRole('button', { name: new RegExp(`^${name.replace(/[()]/g, '\\$&')}( |$)`) });
 const cardRegion = (page: Page, name: string) => page.locator('main').getByRole('region', { name, exact: true });
 
 test.describe('Paramètres (démo)', () => {
@@ -25,8 +27,8 @@ test.describe('Paramètres (démo)', () => {
     const buttons = page.locator('main button[aria-expanded][aria-controls]');
     expect(await buttons.count()).toBeGreaterThanOrEqual(8);
     for (const b of await buttons.all()) await expect(b).toHaveAttribute('aria-expanded', 'false');
-    await expect(cardButton(page, 'Motivation')).toHaveAccessibleDescription(/Activée · seuil 500/);
-    await expect(cardButton(page, 'À propos')).toHaveAccessibleDescription(`Version ${LATEST_VERSION}`);
+    await expect(cardButton(page, 'Motivation')).toHaveAccessibleName(/^Motivation Activée · seuil 500/);
+    await expect(cardButton(page, 'À propos')).toHaveAccessibleName(`À propos Version ${LATEST_VERSION}`);
   });
 
   test("une carte s'ouvre et se ferme au clavier", async ({ page }) => {

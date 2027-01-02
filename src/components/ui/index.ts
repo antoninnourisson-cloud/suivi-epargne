@@ -3,6 +3,7 @@
 export { AmountField } from './AmountField';
 export { Badge, type BadgeTone } from './Badge';
 export { Card } from './Card';
+export { CheckboxRow, RadioRow } from './CheckboxRow';
 export { Chip } from './Chip';
 export { DataTable, type Column } from './DataTable';
 export { DeltaBadge } from './DeltaBadge';

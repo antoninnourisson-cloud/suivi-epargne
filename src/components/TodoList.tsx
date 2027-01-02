@@ -2,13 +2,15 @@
 // plus, une phrase et une action chacune ; « Voir tout » montre le reste, rangé par échéance
 // (lib/todoDue), avec l'explication, la seconde action et « Plus tard ».
 import { clockMs } from '../lib/clock';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { Badge, Button, Card, Chip } from './ui';
 import { formatEUR } from '../lib/format';
 import type { AlertGain } from '../lib/alerts';
 import { localTodayISO } from '../lib/dates';
-import { dueLabel, groupTodos, isUrgent, snoozeChoices } from '../lib/todoDue';
+import { dueLabel, groupTodos, isUrgent, snoozeChoices, type SnoozeChoice } from '../lib/todoDue';
+import { focusAfterRemoval } from './focusAfterRemoval';
+import { useUndoToast } from './Toast';
 import { useTodoSnooze, type TodoSnooze } from './useTodoSnooze';
 
 export interface TodoSpec {
@@ -73,7 +75,9 @@ export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze; note?:
   note,
 }) => {
   const own = useTodoSnooze();
-  const { isSnoozed, snooze: postpone } = snooze ?? own;
+  const { isSnoozed, snooze: postpone, wake } = snooze ?? own;
+  const undoToast = useUndoToast();
+  const listRef = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const today = localTodayISO();
@@ -84,6 +88,13 @@ export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze; note?:
   const groups = groupTodos(visible, today);
   const first = groups.flatMap(g => g.items).slice(0, SHOWN_BY_DEFAULT);
   const folded = [{ key: 'first', title: '', items: first }];
+  const shown = (showAll ? groups : folded).flatMap(g => g.items);
+  const putOff = (item: TodoSpec, choice: SnoozeChoice) => {
+    setAsking(null);
+    postpone(item.key, choice.until);
+    focusAfterRemoval(() => listRef.current, shown.indexOf(item));
+    undoToast(`Tâche reportée : ${choice.label.toLowerCase()}`, () => wake(item.key));
+  };
 
   return (
     <Card variant="filled" padding="none" aria-labelledby="todo-title" className="px-3 pb-2 sm:px-4">
@@ -97,7 +108,7 @@ export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze; note?:
         </h3>
         {note && <p className="text-sm text-on-surface-variant tabular-nums">{note}</p>}
       </div>
-      <div id="todo-list">
+      <div id="todo-list" ref={listRef}>
         {(showAll ? groups : folded).map(g => (
           <React.Fragment key={g.key}>
             {g.title && (
@@ -114,10 +125,7 @@ export const TodoList: React.FC<{ items: TodoSpec[]; snooze?: TodoSnooze; note?:
                   full={showAll}
                   asking={asking === item.key}
                   onAsk={() => setAsking(k => (k === item.key ? null : item.key))}
-                  onPostpone={until => {
-                    setAsking(null);
-                    postpone(item.key, until);
-                  }}
+                  onPostpone={choice => putOff(item, choice)}
                 />
               ))}
             </ul>
@@ -150,7 +158,7 @@ const TodoRow: React.FC<{
   full: boolean;
   asking: boolean;
   onAsk: () => void;
-  onPostpone: (until: number) => void;
+  onPostpone: (choice: SnoozeChoice) => void;
 }> = ({ item, today, full, asking, onAsk, onPostpone }) => {
   const isAction = item.tone === 'action';
   const secondary = full ? item.secondary : undefined;
@@ -163,7 +171,9 @@ const TodoRow: React.FC<{
           aria-hidden="true"
         />
         <div className="grow min-w-0">
-          <p className="font-medium text-on-surface break-words">{item.text}</p>
+          <p tabIndex={-1} data-focus-after-removal className="font-medium text-on-surface break-words outline-none">
+            {item.text}
+          </p>
           {full && item.detail && <p className="text-xs mt-1 text-on-surface-variant">{item.detail}</p>}
           {(item.primary || secondary || snoozable || item.due || item.gain) && (
             // Action principale d'abord, puis la date et le gain sur la même ligne, puis les actions
@@ -208,7 +218,7 @@ const TodoRow: React.FC<{
                 Me le redemander :
               </span>
               {snoozeChoices(item, clockMs()).map(c => (
-                <Chip key={c.label} kind="suggestion" onClick={() => onPostpone(c.until)}>
+                <Chip key={c.label} kind="suggestion" onClick={() => onPostpone(c)}>
                   {c.label}
                 </Chip>
               ))}

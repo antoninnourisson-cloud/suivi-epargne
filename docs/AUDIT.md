@@ -3505,7 +3505,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-A11Y-01 · `[P2 - Craft & Polish Pro]` · Liens, cases à cocher et champs faits à la main sous la taille tactile de 48 px
 
-**Statut** : `[OUVERT]` · **Lot** : 3.7 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.7) : une case ou un choix est une ligne entière de 48 px (`CheckboxRow`, `RadioRow`) ; liens et champs atteignent 48 px au doigt, mesurés sur sept écrans. · **Lot** : 3.7 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/NotificationSettings.tsx:124`, `src/components/AppLockScreen.tsx:412`, `src/components/AppLockScreen.tsx:416`, `src/components/FiscalWatchCard.tsx:110`, `src/components/pilot/PayReceivedSheet.tsx:405`, `src/components/SavingsSplitEditor.tsx:74`, `src/components/SavingsSplitEditor.tsx:89`, `src/components/SavingsSplitEditor.tsx:107`, `src/components/rates/RateChangesSheet.tsx:115`, `src/components/Yield.tsx:405`, `src/index.css:139`, `src/components/update/AccountUpdateRow.tsx:248`, `src/index.css:135`
 - **Preuve** : &lt;label className="flex items-start gap-3 text-sm …"> : une ligne de 20 px, 8 px d'écart avec la suivante. index.css:130 prévient : « Une case à cocher native n'a pas de ::before : l'entourer d'un &lt;label> qui couvre toute la ligne ». Le test e2e ne regarde que button, role et summary, donc ni les cases ni les liens.
@@ -3527,7 +3527,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-A11Y-02 · `[P2 - Craft & Polish Pro]` · À l'ouverture, le focus va au mauvais endroit dans plusieurs fenêtres
 
-**Statut** : `[OUVERT]` · **Lot** : 3.7 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.7) : une feuille s'ouvre sur son titre ; un formulaire court qui veut son champ le demande par `initialFocusRef`. Un fichier, une case ou un champ masqué ne reçoit jamais ce premier focus. · **Lot** : 3.7 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/Modal.tsx:131`, `src/components/capture/CaptureReader.tsx:96`, `src/components/wishes/WishCategoriesSheet.tsx:58`, `src/components/year/YearShareSheet.tsx:55`
 - **Preuve** : initialFocusRef?.current ?? panel?.querySelector('input:not([disabled]), select, textarea')<br>
@@ -3542,7 +3542,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-A11Y-03 · `[P2 - Craft & Polish Pro]` · À faire : après « Plus tard », le focus tombe dans le vide et rien n'est annoncé
 
-**Statut** : `[OUVERT]` · **Lot** : 3.7 · **Effort** : petit · **Vérification** : reproduit
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.7) : « Plus tard » : le focus passe à la tâche suivante, un message dit jusqu'à quand, avec « Annuler ». · **Lot** : 3.7 · **Effort** : petit · **Vérification** : reproduit
 
 - **Emplacements** : `src/components/TodoList.tsx:127`
 - **Preuve** : onClick={() => { setAsking(null); postpone(item.key, c.until); }}<br>
@@ -3556,7 +3556,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-A11Y-04 · `[P2 - Craft & Polish Pro]` · Tirer pour synchroniser annonce « Synchronisation vérifiée » même hors ligne ou session expirée
 
-**Statut** : `[OUVERT]` · **Lot** : 3.7 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.7) : le geste dit ce que Drive a vraiment répondu (à jour, mis à jour, pas de réseau, session expirée, deux versions, panne). · **Lot** : 3.7 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/app/PullToSync.tsx:45-55`, `src/app/PullToSync.tsx:68`, `src/App.tsx:122`, `src/hooks/portfolio/useDriveSync.ts:231-266`
 - **Preuve** : phase 'done' est posée quoi qu'il arrive ; checkRemote sort aussitôt si !browserOnline(), session expirée ou conflit, et avale ses erreurs sans rien renvoyer.
@@ -3570,7 +3570,7 @@ Règle cible : une liste a toujours ses quatre rendus (attente, vide, erreur, co
 
 #### AUDIT-A11Y-05 · `[P2 - Craft & Polish Pro]` · Taille de texte du navigateur à 200 % : les titres ne grandissent pas
 
-**Statut** : `[OUVERT]` · **Lot** : 3.7 · **Effort** : petit · **Vérification** : lu dans le code
+**Statut** : `[RÉSOLU]` le 2 janvier 2027 (lot 3.7) : à 200 %, les titres doublent comme le reste et restent plus grands que le texte ; rien ne sort de l'écran. · **Lot** : 3.7 · **Effort** : petit · **Vérification** : lu dans le code
 
 - **Emplacements** : `src/components/ui/PageHeader.tsx:33`, `src/components/ui/StatTile.tsx:19`, `src/components/BootSkeleton.tsx:26`
 - **Preuve** : text-[28px] leading-9 ; text-[44px] leading-[52px] ; text-[22px], alors que les autres textes sont en rem (text-sm, text-base).
@@ -4071,11 +4071,11 @@ Par lot d'exécution. À la clôture d'un lot, le statut de chaque constat passe
 | 3.6 | [AUDIT-UX-28](#audit-ux-28) | P2 | Fenêtre « Utiliser les chiffres réels » : le mois s'affiche en code (« la fiche de 2026-08 ») | `[RÉSOLU]` |
 | 3.6 | [AUDIT-UX-13](#audit-ux-13) | P3 | Veille fiscale : jargon technique affiché (« neurones », nom du modèle, « (= app) », « cliquez ») | `[RÉSOLU]` |
 | 3.6 | [AUDIT-UX-32](#audit-ux-32) | P3 | La légende des mots ne couvre que la finance, pas les mots propres à l'app | `[RÉSOLU]` |
-| 3.7 | [AUDIT-A11Y-01](#audit-a11y-01) | P2 | Liens, cases à cocher et champs faits à la main sous la taille tactile de 48 px | `[OUVERT]` |
-| 3.7 | [AUDIT-A11Y-02](#audit-a11y-02) | P2 | À l'ouverture, le focus va au mauvais endroit dans plusieurs fenêtres | `[OUVERT]` |
-| 3.7 | [AUDIT-A11Y-03](#audit-a11y-03) | P2 | À faire : après « Plus tard », le focus tombe dans le vide et rien n'est annoncé | `[OUVERT]` |
-| 3.7 | [AUDIT-A11Y-04](#audit-a11y-04) | P2 | Tirer pour synchroniser annonce « Synchronisation vérifiée » même hors ligne ou session expirée | `[OUVERT]` |
-| 3.7 | [AUDIT-A11Y-05](#audit-a11y-05) | P2 | Taille de texte du navigateur à 200 % : les titres ne grandissent pas | `[OUVERT]` |
+| 3.7 | [AUDIT-A11Y-01](#audit-a11y-01) | P2 | Liens, cases à cocher et champs faits à la main sous la taille tactile de 48 px | `[RÉSOLU]` |
+| 3.7 | [AUDIT-A11Y-02](#audit-a11y-02) | P2 | À l'ouverture, le focus va au mauvais endroit dans plusieurs fenêtres | `[RÉSOLU]` |
+| 3.7 | [AUDIT-A11Y-03](#audit-a11y-03) | P2 | À faire : après « Plus tard », le focus tombe dans le vide et rien n'est annoncé | `[RÉSOLU]` |
+| 3.7 | [AUDIT-A11Y-04](#audit-a11y-04) | P2 | Tirer pour synchroniser annonce « Synchronisation vérifiée » même hors ligne ou session expirée | `[RÉSOLU]` |
+| 3.7 | [AUDIT-A11Y-05](#audit-a11y-05) | P2 | Taille de texte du navigateur à 200 % : les titres ne grandissent pas | `[RÉSOLU]` |
 | 3.8 | [AUDIT-UI-23](#audit-ui-23) | P2 | Mes comptes : aucun état vide, un tableau sans lignes quand il n'y a pas de compte | `[RÉSOLU]` |
 | 3.8 | [AUDIT-UI-24](#audit-ui-24) | P2 | Actualiser : deux boutons d'enregistrement, et une barre flottante qui ignore la zone de gestes du téléphone | `[RÉSOLU]` |
 | 3.8 | [AUDIT-UX-17](#audit-ux-17) | P2 | Fichier introuvable : « Chercher à nouveau » ne répond rien | `[RÉSOLU]` |

@@ -31,7 +31,7 @@ import { createDriveLoad } from './driveLoad';
 import { createRestoreActions } from './restoreActions';
 import { createSaveQueue } from './saveQueue';
 import { createSyncConflicts } from './syncConflicts';
-import type { Retries, StatusSnapshot, SyncContext, SyncUi } from './syncContext';
+import type { RemoteCheck, Retries, StatusSnapshot, SyncContext, SyncUi } from './syncContext';
 import type { DocumentState } from './useDocument';
 import { ignore } from '../../lib/ignore';
 
@@ -232,25 +232,31 @@ export const createSyncController = ({
    * modification locale en attente, la nouvelle version est chargée en silence ; sinon
    * l'écran de choix s'ouvre AVANT toute écriture.
    */
-  const checkRemote = async (force = false) => {
+  const checkRemote = async (force = false): Promise<RemoteCheck> => {
     const { fileId, checkedAt } = engine.drive;
     const s = status();
-    if (!fileId || !engine.loaded || conflicts.current() || checking) return;
-    if (!s.isAuthenticated || s.sessionExpired || s.loading || s.loadFailed || !browserOnline()) return;
-    if (!force && clockMs() - checkedAt < REMOTE_CHECK_THROTTLE_MS) return;
+    if (s.sessionExpired) return 'session';
+    if (conflicts.current()) return 'conflict';
+    if (s.isAuthenticated && !browserOnline()) return 'offline';
+    if (s.loadFailed) return 'failed';
+    if (s.loading || checking) return 'busy';
+    if (!fileId || !engine.loaded || !s.isAuthenticated) return 'none';
+    if (!force && clockMs() - checkedAt < REMOTE_CHECK_THROTTLE_MS) return 'none';
     checking = true;
     engine.touch();
     try {
-      await engine.exclusive(async () => {
+      return await engine.exclusive(async (): Promise<RemoteCheck> => {
         const moved = () => fileId !== engine.drive.fileId || conflicts.current() !== null;
-        if (moved()) return;
+        const overtaken = () => (conflicts.current() ? 'conflict' : 'busy');
+        if (moved()) return overtaken();
         const meta = await getFileMeta(fileId);
-        if (meta.headRevisionId === engine.drive.revision) return; // rien de nouveau
+        if (meta.headRevisionId === engine.drive.revision) return 'same';
         const raw: unknown = await engine.live(readConfigFile(fileId));
-        if (moved() || !raw) return;
+        if (moved()) return overtaken();
+        if (!raw) return 'failed';
         if (canonicalize(raw) === engine.drive.canon) {
           engine.confirmRevision(meta.headRevisionId);
-          return;
+          return 'same';
         }
         if (!engine.showDrive({ revision: meta.headRevisionId, content: raw, savedAt: meta.modifiedTime })) {
           conflicts.openConflict(
@@ -265,14 +271,17 @@ export const createSyncController = ({
             },
             currentData(),
           );
-          return;
+          return 'conflict';
         }
         dispatch({ type: 'outdated', value: isFromNewerApp(raw) });
         if (!stampIsFromDevice(readWriteStamp(raw), deviceId(), meta.modifiedTime)) ui.setRemoteUpdatedAt(clockMs());
+        return 'updated';
       });
     } catch (err) {
       // Relecture impossible (réseau…) : sans conséquence, le contrôle avant écriture reste là.
-      if (classifySyncError(err) === 'session') dispatch({ type: 'session-expired' });
+      if (classifySyncError(err) !== 'session') return 'failed';
+      dispatch({ type: 'session-expired' });
+      return 'session';
     } finally {
       checking = false;
     }

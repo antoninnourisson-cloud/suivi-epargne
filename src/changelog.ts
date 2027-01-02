@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02-6',
+    date: '2027-01-02',
+    title: 'Plus facile à toucher et à écouter',
+    items: [
+      'Cases à cocher, liens et champs : toute la ligne se touche, sur la hauteur d’un doigt.',
+      'Une fenêtre s’ouvre sur son titre : le clavier ne cache plus la liste, et un lecteur d’écran dit où vous êtes.',
+      'À faire : « Plus tard » dit jusqu’à quand la tâche est reportée, avec « Annuler ».',
+      'Accueil : tirer vers le bas dit ce que Drive a vraiment répondu, même sans réseau.',
+    ],
+  },
+  {
     version: '2027.01.02-5',
     date: '2027-01-02',
     title: 'Chaque écran, même vide ou en attente',

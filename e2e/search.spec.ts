@@ -24,7 +24,7 @@ test('la loupe ouvre un réglage, un compte, puis une action', async ({ page }) 
   await sheet.getByLabel('Rechercher dans Pécule').fill('verrou');
   await sheet.getByRole('button', { name: /^Verrou de l'appareil/ }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.locator('main').getByRole('button', { name: "Verrou de l'appareil", exact: true })).toHaveAttribute(
+  await expect(page.locator('main').getByRole('button', { name: /^Verrou de l'appareil/ })).toHaveAttribute(
     'aria-expanded',
     'true',
   );

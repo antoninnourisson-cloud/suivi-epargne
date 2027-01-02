@@ -65,6 +65,8 @@ const VIEWS = [
   'history',
   'taxes&tab=calendar',
   'update',
+  'simulator',
+  'settings',
 ];
 
 // Le script d'axe est injecté dans la page : la politique de sécurité de l'app l'interdirait.
@@ -125,6 +127,28 @@ test.describe('Accessibilité WCAG A et AA (thème clair)', () => {
     await expect(page.getByRole('dialog', { name: "J'ai reçu ma paie" })).toBeVisible({ timeout: 20_000 });
     expect(await nouvelles(page, "feuille J'ai reçu ma paie")).toEqual([]);
   });
+
+  // Feuilles de l'app : aucune violation, et le focus arrive sur leur titre (AUDIT-A11Y-02).
+  const SHEETS: [nom: string, vue: string, bouton: RegExp][] = [
+    ['Abonnement', 'subscriptions', /^Modifier Musique/],
+    ['Catégories des envies', 'pilot&tab=wishes', /^Catégories/],
+    ['Lire un relevé', 'update', /^Lire un relevé/],
+  ];
+  for (const [nom, vue, bouton] of SHEETS) {
+    test(`feuille ${nom} : titre lu en premier, et le focus revient au bouton`, async ({ page }) => {
+      await page.goto(`/?demo=1&view=${vue}`);
+      await screenReady(page);
+      const opener = page.locator('main').getByRole('button', { name: bouton }).filter({ visible: true }).first();
+      await opener.click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator('[data-sheet-title]')).toBeFocused();
+      expect(await nouvelles(page, `feuille ${nom}`)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    });
+  }
 
   test('boîte de confirmation (annuler une restitution)', async ({ page }) => {
     await page.goto('/?demo=1&view=parental');

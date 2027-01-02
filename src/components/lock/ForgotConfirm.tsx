@@ -1,7 +1,7 @@
 // Étape « Retirer le verrou » (délai écoulé), avec le choix pour les modifications pas sur Drive.
 import React from 'react';
 import { Loader2 } from 'lucide-react';
-import { Button, Notice } from '../ui';
+import { Button, Notice, RadioRow } from '../ui';
 
 export const ForgotConfirm: React.FC<{
   titleRef: React.Ref<HTMLHeadingElement>;
@@ -49,34 +49,26 @@ export const ForgotConfirm: React.FC<{
         className="mb-4"
         title={<p id="lock-unsynced-title">Des modifications faites sur cet appareil ne sont pas encore sur Drive.</p>}
       >
-        <label className="flex items-start gap-3 mb-2 cursor-pointer">
-          <input
-            type="radio"
-            name="lock-unsynced"
-            className="mt-1 accent-current"
-            checked={!discardUnsynced}
-            onChange={() => setDiscardUnsynced(false)}
-          />
-          <span>
-            <span className="font-medium">Les garder sur cet appareil</span>
-            <br />
-            Dans une copie chiffrée, proposée après votre reconnexion avec ce compte Google.
-          </span>
-        </label>
-        <label className="flex items-start gap-3 cursor-pointer">
-          <input
-            type="radio"
-            name="lock-unsynced"
-            className="mt-1 accent-current"
-            checked={discardUnsynced}
-            onChange={() => setDiscardUnsynced(true)}
-          />
-          <span>
-            <span className="font-medium">Les effacer</span>
-            <br />
-            Elles seront perdues.
-          </span>
-        </label>
+        <RadioRow
+          className="text-inherit!"
+          name="lock-unsynced"
+          checked={!discardUnsynced}
+          onChoose={() => setDiscardUnsynced(false)}
+        >
+          <span className="font-medium">Les garder sur cet appareil</span>
+          <br />
+          Dans une copie chiffrée, proposée après votre reconnexion avec ce compte Google.
+        </RadioRow>
+        <RadioRow
+          className="text-inherit!"
+          name="lock-unsynced"
+          checked={discardUnsynced}
+          onChoose={() => setDiscardUnsynced(true)}
+        >
+          <span className="font-medium">Les effacer</span>
+          <br />
+          Elles seront perdues.
+        </RadioRow>
       </Notice>
     )}
 

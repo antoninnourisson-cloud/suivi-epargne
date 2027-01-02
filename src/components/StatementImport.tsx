@@ -124,7 +124,6 @@ export const StatementImport: React.FC<StatementImportProps> = ({
   const [data, setData] = useState<StatementData | null>(null);
   const [choices, setChoices] = useState<StatementAccountChoice[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
-  const pickRef = useRef<HTMLButtonElement>(null);
   const reviewTitleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   // Fenêtre fermée pendant la lecture : la réponse arrivée ensuite est ignorée.
@@ -350,7 +349,6 @@ export const StatementImport: React.FC<StatementImportProps> = ({
         data-testid="statement-file"
       />
       <Button
-        ref={pickRef}
         onClick={() => fileRef.current?.click()}
         disabled={step === 'reading'}
         isLoading={step === 'reading'}
@@ -638,7 +636,6 @@ export const StatementImport: React.FC<StatementImportProps> = ({
         label="Lire un relevé"
         variant="sheet"
         className="max-w-2xl p-4 sm:p-6"
-        initialFocusRef={pickRef}
         closeOnScrim={step === 'pick'}
         onBack={back}
       >
