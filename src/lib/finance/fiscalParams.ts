@@ -122,9 +122,14 @@ export const migrateFiscalConfig = (cfg: FiscalConfig): FiscalConfig => {
     if (Math.abs(out.socialChargesCapital - 0.172) < 1e-9)
       out.socialChargesCapital = DEFAULT_FISCAL_CONFIG.socialChargesCapital;
   }
-  if (!out.decote) out.decote = { ...DEFAULT_DECOTE };
-  if (out.standardAllowanceMin === undefined) out.standardAllowanceMin = DEFAULT_STANDARD_ALLOWANCE_MIN;
-  if (out.standardAllowanceCap === undefined) out.standardAllowanceCap = DEFAULT_STANDARD_ALLOWANCE_CAP;
+  // Décote et abattement de la même année que les tranches ; un barème sans les siens, ou saisi à la
+  // main, garde le repli.
+  const year: Partial<TaxScale> = identifyTaxScale(out.taxBrackets) ?? {};
+  if (!out.decote) out.decote = { ...(year.decote ?? DEFAULT_DECOTE) };
+  if (out.standardAllowanceMin === undefined)
+    out.standardAllowanceMin = year.allowanceMin ?? DEFAULT_STANDARD_ALLOWANCE_MIN;
+  if (out.standardAllowanceCap === undefined)
+    out.standardAllowanceCap = year.allowanceCap ?? DEFAULT_STANDARD_ALLOWANCE_CAP;
   if (out.lepCeilingPerHalfPart === undefined) out.lepCeilingPerHalfPart = DEFAULT_FISCAL_CONFIG.lepCeilingPerHalfPart;
   if (out.donation75Ceiling === undefined) out.donation75Ceiling = DEFAULT_FISCAL_CONFIG.donation75Ceiling;
   return out;

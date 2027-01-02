@@ -146,7 +146,7 @@ describe('format de septembre 2026 (avant le format versionné)', () => {
     expect(m.fiscalConfig.decote).toEqual({ single: 897, rate: 0.4525, threshold: 1982 });
     // Ancien barème gardé : c'est le rappel qui propose le nouveau, avec son plafond d'abattement.
     expect(m.fiscalConfig.taxBrackets[4]).toEqual({ limit: null, rate: 0.45 });
-    expect(findFiscalReview(m.fiscalConfig, new Date(2026, 9, 26)).newScale?.year).toBe(2026);
+    expect(findFiscalReview(m.fiscalConfig, new Date(2027, 0, 2)).newScale?.year).toBe(2027);
   });
 
   it("anciens champs gardés ; la clé Gemini ne sort pas de l'appareil", () => {

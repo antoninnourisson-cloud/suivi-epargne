@@ -18,11 +18,14 @@ import {
   lastRateRevision,
   findStaleRegulatedRates,
   findDueRecurring,
+  applyTaxScale,
 } from './finance';
-import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS, TAX_SCALES, LATEST_TAX_SCALE } from '../constants';
+import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS, TAX_SCALES } from '../constants';
 // Les valeurs attendues ci-dessous ont été calculées avec le barème 2024 : on le fige ici
 // pour que ces tests vérifient l'algorithme, pas le barème de l'année.
-const LEGACY_CFG = { ...DEFAULT_FISCAL_CONFIG, taxBrackets: TAX_SCALES[0].brackets };
+/** Paramètres de 2026 : ceux des exemples chiffrés ci-dessous. */
+const CFG_2026 = applyTaxScale(DEFAULT_FISCAL_CONFIG, TAX_SCALES[1]);
+const LEGACY_CFG = { ...CFG_2026, taxBrackets: TAX_SCALES[0].brackets };
 import {
   FiscalConfig,
   TaxBracket,
@@ -261,7 +264,7 @@ describe('computeIncome (super net)', () => {
   it('applique la décote 2026 aux petits impôts', () => {
     // 24 000 € brut, barème 2026 : assiette 17 394,32 ; impôt brut (17394.32-11600)*0.11 = 637.38 ;
     // décote 897 - 0.4525*637.38 = 608.59 => impôt 28.79.
-    const r = computeIncome({ ...baseInput, grossAnnual: 24000 }, DEFAULT_FISCAL_CONFIG, NO_BENEFITS);
+    const r = computeIncome({ ...baseInput, grossAnnual: 24000 }, CFG_2026, NO_BENEFITS);
     expect(r.netTaxableYear).toBeCloseTo(17394.32, 1);
     expect(r.taxAmount).toBeCloseTo(28.79, 1);
   });
@@ -278,16 +281,16 @@ describe('computeIncome (super net)', () => {
 
 describe('applyDecote', () => {
   it('annule un très petit impôt, ne touche pas un impôt au-dessus du seuil', () => {
-    expect(applyDecote(500, DEFAULT_FISCAL_CONFIG)).toBe(0);
-    expect(applyDecote(2500, DEFAULT_FISCAL_CONFIG)).toBe(2500);
-    expect(applyDecote(1200, DEFAULT_FISCAL_CONFIG)).toBeCloseTo(1200 - (897 - 0.4525 * 1200), 5);
+    expect(applyDecote(500, CFG_2026)).toBe(0);
+    expect(applyDecote(2500, CFG_2026)).toBe(2500);
+    expect(applyDecote(1200, CFG_2026)).toBeCloseTo(1200 - (897 - 0.4525 * 1200), 5);
   });
 });
 
 describe('migrateFiscalConfig', () => {
   it("passe les anciens 17,2 % à 18,6 % et garde 17,2 % pour l'assurance vie", () => {
     const old = {
-      ...DEFAULT_FISCAL_CONFIG,
+      ...CFG_2026,
       socialChargesCapital: 0.172,
       socialChargesLifeInsurance: undefined,
       decote: undefined,
@@ -326,7 +329,7 @@ describe('migrateFiscalConfig', () => {
       lepCeilingPerHalfPart: _h,
       lepIncomeCeiling: _l,
       ...old
-    } = DEFAULT_FISCAL_CONFIG;
+    } = CFG_2026;
     const m = migrateFiscalConfig(old);
     expect(m).toMatchObject({
       standardAllowanceCap: 14555,
@@ -1015,7 +1018,7 @@ describe('findDueRecurring', () => {
 
 describe('barème 2026', () => {
   it("retrouve l'exemple officiel : 30 000 € imposables → 2 103,99 €", () => {
-    expect(computeIncomeTax(30000, LATEST_TAX_SCALE.brackets)).toBeCloseTo(2103.99, 2);
+    expect(computeIncomeTax(30000, CFG_2026.taxBrackets)).toBeCloseTo(2103.99, 2);
   });
 });
 

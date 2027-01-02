@@ -15,11 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    version: '2027.01.02-9',
+    date: '2027-01-02',
+    title: 'Le barème de l’impôt 2027 est là',
+    items: [
+      'Impôt payé en 2027 sur les revenus de 2026 : tranches relevées de 2,2 %, avec la décote et l’abattement de 10 % de l’année. Chiffres de service-public.gouv.fr, à jour de la loi de finances.',
+      'Rien ne change sans vous : Pécule propose ce barème dans la clôture de l’année et dans Paramètres, et garde l’ancien dans l’historique.',
+      'Par exemple, 20 000 € imposables donnent 386 € d’impôt, au lieu de 445 € avec le barème de 2026.',
+    ],
+  },
+  {
     version: '2027.01.02-8',
     date: '2027-01-02',
     title: 'Retour ramène toujours à l’écran d’avant',
     items: [
       'Fermer une fenêtre puis changer d’écran aussitôt : le bouton Retour du téléphone revient bien à l’écran d’avant, au lieu de quitter Pécule.',
+      'Revenir en arrière juste après avoir changé d’écran : Pécule ne vous y renvoie plus.',
     ],
   },
   {

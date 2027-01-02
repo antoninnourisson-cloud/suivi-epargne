@@ -25,7 +25,8 @@ import {
   buildPagePrompt,
 } from '../src/fiscalWatchJob';
 import { diffFiscalWatch, FiscalWatchResult } from '../../src/lib/fiscalWatch';
-import { DEFAULT_FISCAL_CONFIG } from '../../src/constants';
+import { applyTaxScale } from '../../src/lib/finance';
+import { DEFAULT_FISCAL_CONFIG, TAX_SCALES } from '../../src/constants';
 import { AccountType } from '../../src/types';
 import { SECOND_ROUND_CRON } from '../src/handlers/cron';
 import { readNear } from '../../src/test/readNear';
@@ -305,7 +306,9 @@ describe('exécution de la veille', () => {
       { id: 'a', type: AccountType.LIVRET_A, interestRate: 1.7, movements: [] },
       { id: 'l', type: AccountType.LEP, interestRate: 2.5, movements: [] },
     ] as never[];
-    expect(diffFiscalWatch(run.values as FiscalWatchResult, DEFAULT_FISCAL_CONFIG, accounts)).toEqual([]);
+    // Pages de 2026 : comparées aux paramètres de 2026. Seul leur barème est écarté, l'app connaissant celui de 2027.
+    const fiscal = applyTaxScale(DEFAULT_FISCAL_CONFIG, TAX_SCALES[1]);
+    expect(diffFiscalWatch(run.values as FiscalWatchResult, fiscal, accounts)).toEqual([]);
   });
 
   it('propose bien un changement réel (nouveau plafond publié)', async () => {

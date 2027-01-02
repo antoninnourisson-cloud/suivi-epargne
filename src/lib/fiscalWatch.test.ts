@@ -15,7 +15,7 @@ describe('veille fiscale', () => {
     expect(parseFiscalWatch('pas de json')).toBeNull();
   });
   it('ne propose rien quand tout est à jour', () => {
-    const r = { livretARate: { value: 1.7 }, socialChargesGeneral: { value: 0.186 }, decoteSingle: { value: 897 } };
+    const r = { livretARate: { value: 1.7 }, socialChargesGeneral: { value: 0.186 }, decoteSingle: { value: 915 } };
     expect(diffFiscalWatch(r, DEFAULT_FISCAL_CONFIG, [la])).toEqual([]);
   });
   it("propose un nouveau taux et l'applique à la date d'effet", () => {
@@ -69,7 +69,7 @@ describe('veille fiscale', () => {
     const r = {
       socialChargesGeneral: { value: 18.6 },
       lepCeiling: { value: 10, source: 'javascript:alert(1)' },
-      allowanceCap: { value: 14700, source: 'http://x' },
+      allowanceCap: { value: 15000, source: 'http://x' },
     };
     const ps = diffFiscalWatch(r, DEFAULT_FISCAL_CONFIG, [la]);
     expect(ps.map(p => p.key)).toEqual(['standardAllowanceCap']);
@@ -102,8 +102,8 @@ describe('veille fiscale', () => {
     const with31 = CUR.taxBrackets.map((b, i) => (i === 2 ? { ...b, rate: 0.31 } : b));
     it('un taux seul modifié se voit : seule la tranche changée est écrite, avec son taux', () => {
       const [p] = propose(with31);
-      expect(plain(p.current)).toBe("jusqu'à 84 577 € : 30 %");
-      expect(plain(p.proposed)).toBe("jusqu'à 84 577 € : 31 %");
+      expect(plain(p.current)).toBe("jusqu'à 86 438 € : 30 %");
+      expect(plain(p.proposed)).toBe("jusqu'à 86 438 € : 31 %");
     });
     it('la dernière tranche se lit « au-delà »', () => {
       const [p] = propose(CUR.taxBrackets.map((b, i) => (i === 4 ? { ...b, rate: 0.46 } : b)));
@@ -162,7 +162,7 @@ describe('veille fiscale', () => {
     it('mode discret : les limites publiques restent lisibles', () => {
       setDiscreetAmounts(true);
       try {
-        expect(plain(propose(with31)[0].proposed)).toBe("jusqu'à 84 577 € : 31 %");
+        expect(plain(propose(with31)[0].proposed)).toBe("jusqu'à 86 438 € : 31 %");
       } finally {
         setDiscreetAmounts(false);
       }

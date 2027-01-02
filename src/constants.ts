@@ -42,11 +42,28 @@ export const TAX_SCALES: TaxScale[] = [
       { limit: Infinity, rate: 0.45 },
     ],
   },
+  {
+    // Loi de finances pour 2027. Vérifié le 2027-01-02 (pages à jour au 1er janvier 2027) :
+    // barème F1419, décote F34328, abattement de 10 % F1989, sur
+    // https://www.service-public.gouv.fr/particuliers/vosdroits/
+    year: 2027,
+    label: 'Barème 2027 (revenus 2026)',
+    decote: { single: 915, rate: 0.4525, threshold: 2022 },
+    allowanceCap: 14875,
+    allowanceMin: 520,
+    brackets: [
+      { limit: 11855, rate: 0 },
+      { limit: 30230, rate: 0.11 },
+      { limit: 86438, rate: 0.3 },
+      { limit: 185919, rate: 0.41 },
+      { limit: Infinity, rate: 0.45 },
+    ],
+  },
 ];
 export const LATEST_TAX_SCALE = must(TAX_SCALES.at(-1), 'barème le plus récent');
 
-// Plafond légal de l'abattement de 10 % sur les salaires. Exporté à part pour servir de
-// repli aux données utilisateur antérieures à l'ajout du champ (rétrocompatibilité).
+// Abattement de 10 % sur les salaires et décote de 2026 : repli des fichiers antérieurs à l'ajout de ces
+// champs, dont le barème est au plus celui de 2026. Le barème suivant apporte les siens (applyTaxScale).
 export const DEFAULT_STANDARD_ALLOWANCE_CAP = 14555;
 export const DEFAULT_STANDARD_ALLOWANCE_MIN = 509;
 export const DEFAULT_DECOTE = { single: 897, rate: 0.4525, threshold: 1982 };
@@ -66,9 +83,9 @@ export const DEFAULT_FISCAL_CONFIG: FiscalConfig = {
   socialChargesCapital: SOCIAL_CHARGES_2026,
   socialChargesLifeInsurance: SOCIAL_CHARGES_LIFE_INSURANCE,
   standardAllowance: 0.1,
-  standardAllowanceCap: DEFAULT_STANDARD_ALLOWANCE_CAP,
-  standardAllowanceMin: DEFAULT_STANDARD_ALLOWANCE_MIN,
-  decote: DEFAULT_DECOTE,
+  standardAllowanceCap: LATEST_TAX_SCALE.allowanceCap ?? DEFAULT_STANDARD_ALLOWANCE_CAP,
+  standardAllowanceMin: LATEST_TAX_SCALE.allowanceMin ?? DEFAULT_STANDARD_ALLOWANCE_MIN,
+  decote: LATEST_TAX_SCALE.decote ?? DEFAULT_DECOTE,
   // Dons aux organismes d'aide aux personnes en difficulté : 75 % jusqu'à 2 000 € depuis le
   // 14 octobre 2025 (1 000 € avant).
   donation75Ceiling: 2000,

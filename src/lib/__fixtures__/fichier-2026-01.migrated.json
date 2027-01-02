@@ -93,12 +93,12 @@
     "socialChargesCapital": 0.186,
     "socialChargesLifeInsurance": 0.172,
     "standardAllowance": 0.1,
-    "standardAllowanceCap": 14555,
-    "standardAllowanceMin": 509,
+    "standardAllowanceCap": 14875,
+    "standardAllowanceMin": 520,
     "decote": {
-      "single": 897,
+      "single": 915,
       "rate": 0.4525,
-      "threshold": 1982
+      "threshold": 2022
     },
     "donation75Ceiling": 2000,
     "ceilings": {
@@ -116,19 +116,19 @@
     "lepHouseholdParts": 1,
     "taxBrackets": [
       {
-        "limit": 11600,
+        "limit": 11855,
         "rate": 0
       },
       {
-        "limit": 29579,
+        "limit": 30230,
         "rate": 0.11
       },
       {
-        "limit": 84577,
+        "limit": 86438,
         "rate": 0.3
       },
       {
-        "limit": 181917,
+        "limit": 185919,
         "rate": 0.41
       },
       {
@@ -136,7 +136,7 @@
         "rate": 0.45
       }
     ],
-    "taxScaleYear": 2026
+    "taxScaleYear": 2027
   },
   "workBenefits": {
     "navigo": {

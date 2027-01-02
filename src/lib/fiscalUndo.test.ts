@@ -26,12 +26,12 @@ describe('revertFiscal', () => {
     const scale: FiscalConfig = {
       ...before,
       taxBrackets: before.taxBrackets.map((b, i) => (i === 2 ? { ...b, rate: 0.31 } : b)),
-      taxScaleYear: 2027,
+      taxScaleYear: 2030,
       taxBracketsHistory: [{ replacedOn: '2027-01-02', brackets: before.taxBrackets }],
     };
     const back = revertFiscal(scale, before, scale);
     expect(back).toEqual(before);
     expect(back && 'taxBracketsHistory' in back).toBe('taxBracketsHistory' in before);
-    expect(revertFiscal({ ...scale, taxScaleYear: 2028 }, before, scale)).toBeNull();
+    expect(revertFiscal({ ...scale, taxScaleYear: 2031 }, before, scale)).toBeNull();
   });
 });

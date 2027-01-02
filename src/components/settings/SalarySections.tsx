@@ -22,7 +22,7 @@ import {
   withBracketBack,
   withNewBracket,
 } from '../../lib/finance';
-import { LATEST_TAX_SCALE, SOCIAL_CHARGES_LIFE_INSURANCE } from '../../constants';
+import { DEFAULT_DECOTE, LATEST_TAX_SCALE, SOCIAL_CHARGES_LIFE_INSURANCE } from '../../constants';
 import { EPS, round2 } from '../../lib/money';
 import { Button, IconButton, MoneyText, Notice } from '../ui';
 import { useUndoToast } from '../Toast';
@@ -298,7 +298,7 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
   const changeDecote = (field: 'single' | 'threshold', value: number) =>
     setFiscal(prev => ({
       ...prev,
-      decote: { single: 897, rate: 0.4525, threshold: 1982, ...prev.decote, [field]: value },
+      decote: { ...DEFAULT_DECOTE, ...prev.decote, [field]: value },
     }));
 
   // Unités : les taux en % (comme les avantages salariaux), les montants en euros. La valeur
@@ -347,13 +347,13 @@ export const FiscalFields: React.FC<{ fiscal: FiscalConfig; setFiscal: SetState<
           <NumberField
             label="Décote : montant"
             suffix="€"
-            value={fiscal.decote?.single ?? 897}
+            value={fiscal.decote?.single ?? DEFAULT_DECOTE.single}
             onChange={v => changeDecote('single', v)}
           />
           <NumberField
             label="Décote : seuil d'impôt"
             suffix="€"
-            value={fiscal.decote?.threshold ?? 1982}
+            value={fiscal.decote?.threshold ?? DEFAULT_DECOTE.threshold}
             onChange={v => changeDecote('threshold', v)}
           />
           {social.map(field)}

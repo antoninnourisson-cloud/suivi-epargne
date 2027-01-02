@@ -7,7 +7,7 @@ import {
   withoutDeviceOnlyFields,
   APP_SCHEMA_VERSION,
 } from './schema';
-import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS } from '../constants';
+import { DEFAULT_FISCAL_CONFIG, DEFAULT_WORK_BENEFITS, TAX_SCALES } from '../constants';
 import { buildTaxReturnChecklist } from './taxReturn';
 import { generateChaos } from '../test/chaos/generate';
 import { makeAccount, makeMovement } from '../test/factories';
@@ -19,7 +19,7 @@ describe('migrate', () => {
     expect(d.accounts).toEqual([]);
     expect(d.config.grossAnnual).toBe(45000);
     expect(d.schemaVersion).toBe(APP_SCHEMA_VERSION);
-    expect(d.fiscalConfig?.decote?.single).toBe(897);
+    expect(d.fiscalConfig?.decote?.single).toBe(915);
   });
   it('conserve les champs inconnus (ajoutés par une version plus récente)', () => {
     const d = migrate({ accounts: [], config: { grossAnnual: 30000, futureField: 1 }, futureTop: { a: 1 } });
@@ -319,7 +319,15 @@ describe('migrate : fichier abîmé', () => {
     ).toEqual({ ...DEFAULT_FISCAL_CONFIG.ceilings, lep: 9000 });
     expect(f.legalMaturity).toEqual(DEFAULT_FISCAL_CONFIG.legalMaturity);
     expect(f.taxBrackets).toEqual(DEFAULT_FISCAL_CONFIG.taxBrackets);
+    // Tranches illisibles remplacées : la décote et l'abattement sont de la même année qu'elles.
     expect(f.decote).toEqual(DEFAULT_FISCAL_CONFIG.decote);
+    expect(f.standardAllowanceCap).toBe(DEFAULT_FISCAL_CONFIG.standardAllowanceCap);
+    const junk = migrate({ accounts: [], fiscalConfig: { taxBrackets: [{ limit: 'x' }] } }).fiscalConfig!;
+    expect(junk.decote).toEqual(DEFAULT_FISCAL_CONFIG.decote);
+    const { brackets } = TAX_SCALES[1];
+    expect(migrate({ accounts: [], fiscalConfig: { taxBrackets: brackets } }).fiscalConfig!.decote).toEqual(
+      TAX_SCALES[1].decote,
+    );
     expect(f.lepHouseholdParts).toBe(1.5);
     expect((f as unknown as Record<string, unknown>).futur).toBe('garde');
     // Un champ facultatif absent le reste : son absence a un sens (barème saisi à la main…).

@@ -1,11 +1,12 @@
-// Non-régression fiscale 2026 : chaque valeur attendue est ÉCRITE EN DUR d'après une source
+// Non-régression fiscale, 2026 puis 2027 : chaque valeur attendue est ÉCRITE EN DUR d'après une source
 // officielle (vérifiée le 2026-10-19), jamais recalculée depuis la configuration testée.
 // Une faute de frappe dans src/constants.ts ou une proposition de veille mal acceptée doit
 // faire échouer ce fichier. À mettre à jour chaque année avec les nouvelles sources.
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_FISCAL_CONFIG as CFG, LATEST_TAX_SCALE } from '../constants';
+import { DEFAULT_FISCAL_CONFIG, LATEST_TAX_SCALE, TAX_SCALES } from '../constants';
 import {
   applyDecote,
+  applyTaxScale,
   computeIncomeTax,
   computeCapitalGainsTax,
   computeWithdrawalTax,
@@ -14,11 +15,42 @@ import {
 import { AccountType } from '../types';
 
 const NOW = new Date(2026, 9, 19);
+/** Paramètres de 2026 : le barème de l'année, et ce qui ne dépend pas de lui. */
+const CFG = applyTaxScale(DEFAULT_FISCAL_CONFIG, TAX_SCALES[1], NOW);
+
+describe('paramètres 2027 figés (pages vérifiées le 1er janvier 2027, à jour de la loi de finances pour 2027)', () => {
+  it('barème des revenus 2026 (1 part)', () => {
+    // https://www.service-public.gouv.fr/particuliers/vosdroits/F1419
+    expect(LATEST_TAX_SCALE.year).toBe(2027);
+    expect(DEFAULT_FISCAL_CONFIG.taxBrackets).toEqual([
+      { limit: 11855, rate: 0 },
+      { limit: 30230, rate: 0.11 },
+      { limit: 86438, rate: 0.3 },
+      { limit: 185919, rate: 0.41 },
+      { limit: Infinity, rate: 0.45 },
+    ]);
+  });
+
+  it('décote : 915 € − 45,25 % de l’impôt brut, sous 2 022 € ; abattement entre 520 € et 14 875 €', () => {
+    // https://www.service-public.gouv.fr/particuliers/vosdroits/F34328 et F1989
+    expect(DEFAULT_FISCAL_CONFIG.decote).toEqual({ single: 915, rate: 0.4525, threshold: 2022 });
+    expect(DEFAULT_FISCAL_CONFIG.standardAllowance).toBe(0.1);
+    expect(DEFAULT_FISCAL_CONFIG.standardAllowanceMin).toBe(520);
+    expect(DEFAULT_FISCAL_CONFIG.standardAllowanceCap).toBe(14875);
+  });
+
+  it('20 000 € imposables → 386,37 €', () => {
+    // Brut (20 000 − 11 855) × 11 % = 895,95 € ; décote 915 − 895,95 × 45,25 % = 509,58 €.
+    const gross = computeIncomeTax(20000, DEFAULT_FISCAL_CONFIG.taxBrackets);
+    expect(gross).toBeCloseTo(895.95, 2);
+    expect(applyDecote(gross, DEFAULT_FISCAL_CONFIG)).toBeCloseTo(386.37, 2);
+  });
+});
 
 describe('paramètres 2026 figés', () => {
   it('barème des revenus 2025 (1 part)', () => {
     // https://www.service-public.gouv.fr/particuliers/vosdroits/F1419
-    expect(LATEST_TAX_SCALE.year).toBe(2026);
+    expect(CFG.taxScaleYear).toBe(2026);
     expect(CFG.taxBrackets).toEqual([
       { limit: 11600, rate: 0 },
       { limit: 29579, rate: 0.11 },

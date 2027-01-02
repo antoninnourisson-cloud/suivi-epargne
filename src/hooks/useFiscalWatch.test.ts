@@ -138,13 +138,13 @@ describe('barème de l’impôt relevé par le serveur', () => {
         value: DEFAULT_FISCAL_CONFIG.taxBrackets.map((b, i) => (i === 2 ? { ...b, rate: 0.31 } : b)),
       },
     });
-    expect(refusedScale(scale(2025), DEFAULT_FISCAL_CONFIG)).toBe('barème de 2025, plus ancien que celui de 2026');
-    expect(refusedScale(scale(2026), DEFAULT_FISCAL_CONFIG)).toBeUndefined();
+    expect(refusedScale(scale(2025), DEFAULT_FISCAL_CONFIG)).toBe('barème de 2025, plus ancien que celui de 2027');
+    expect(refusedScale(scale(2027), DEFAULT_FISCAL_CONFIG)).toBeUndefined();
   });
   it('valeurs publiques en clair, même en mode discret', () => {
     setDiscreetAmounts(true);
     try {
-      expect(row({})?.value.replace(/\s/g, ' ')).toMatch(/^11 600 € : 0 %/);
+      expect(row({})?.value.replace(/\s/g, ' ')).toMatch(/^11 855 € : 0 %/);
     } finally {
       setDiscreetAmounts(false);
     }
@@ -217,7 +217,7 @@ describe('useFiscalWatch', () => {
       }),
     );
     const { result } = renderHook(() => useFiscalWatch('cle-gemini', DEFAULT_FISCAL_CONFIG, [la], true));
-    await waitFor(() => expect(result.current.refusedScale).toBe('barème de 2025, plus ancien que celui de 2026'));
+    await waitFor(() => expect(result.current.refusedScale).toBe('barème de 2025, plus ancien que celui de 2027'));
     expect(result.current).toMatchObject({ source: 'gemini', proposals: [], serverReport: undefined });
   });
 

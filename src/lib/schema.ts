@@ -362,6 +362,8 @@ const sanitizeFiscalConfig = (raw: unknown): FiscalConfig => {
     if (h.length > 0) f.ceilingsHistory = h;
     else delete f.ceilingsHistory;
   }
+  // Avant la mise à niveau : la décote et l'abattement qui manquent sont ceux de ce barème.
+  f.taxBrackets = sanitizeBrackets(f.taxBrackets) ?? DEFAULT_FISCAL_CONFIG.taxBrackets;
   const m = migrateFiscalConfig(f as unknown as FiscalConfig);
   return {
     ...m,
@@ -370,7 +372,6 @@ const sanitizeFiscalConfig = (raw: unknown): FiscalConfig => {
     standardAllowance: m.standardAllowance ?? DEFAULT_FISCAL_CONFIG.standardAllowance,
     ceilings: positiveOr(withDefaults(m.ceilings, DEFAULT_FISCAL_CONFIG.ceilings), DEFAULT_FISCAL_CONFIG.ceilings),
     legalMaturity: withDefaults(m.legalMaturity, DEFAULT_FISCAL_CONFIG.legalMaturity),
-    taxBrackets: sanitizeBrackets(m.taxBrackets) ?? DEFAULT_FISCAL_CONFIG.taxBrackets,
   };
 };
 
